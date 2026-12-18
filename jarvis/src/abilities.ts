@@ -32,7 +32,7 @@ const abilities: readonly Ability[] = [
   { says: "office days and days off", needs: (config) => config.officeDays === true || config.dayOff === true },
   { says: "ringing his phone when he's lost it", hub: ["findPhone"] },
   { says: "sending things to his phone", hub: ["phoneInbox"] },
-  { says: "routines, several things done by one name", hub: ["routines"] },
+  { says: "routines, several things done by one name, which can start themselves at a time he sets on his phone", hub: ["routines"] },
   { says: "what the deal watcher has found", hub: ["deals"] },
   { says: "his projects and what he was last working on", hub: ["projects", "catchUp"] },
   { says: "his games and who's online", hub: ["playTime"] },

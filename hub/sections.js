@@ -135,7 +135,7 @@ export const tabIds = ["home", "media", "wall", "more"];
 /** @type {Record<string, string>} */
 export const movedHashes = { server: "more", wand: "wall", deck: "wall" };
 
-export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "mode-sheet", "note-dialog", "find-sheet"];
+export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet"];
 
 /** @type {string[]} */
 export const openIds = [

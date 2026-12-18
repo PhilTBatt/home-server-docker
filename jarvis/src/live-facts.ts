@@ -65,7 +65,7 @@ export const factsLead = "What's switched on for you in this chat, written by yo
 
 export const projectPagePattern = /^project[a-l]$/;
 
-export const phrasesFact = `Your own code does a lot by itself when Phil says one of its set phrases, and you never see those. When he asks for one of those things in any other words, it reaches you instead: do it straight away with ${phraseToolName}, from the list of them below, and never tell him which words to say. Only these are his alone, in their exact words: lockdown, guest mode, stop listening, running a routine, conversation mode, page-making mode, keeping or forgetting a page you made, and anything that clears or deletes.`;
+export const phrasesFact = `Your own code does a lot by itself when Phil says one of its set phrases, and you never see those. When he asks for one of those things in any other words, it reaches you instead: do it straight away with ${phraseToolName}, from the list of them below, and never tell him which words to say. Only these are his alone, in their exact words: lockdown, guest mode, stop listening, running a routine or putting back one he skipped, conversation mode, page-making mode, keeping or forgetting a page you made, and anything that clears or deletes.`;
 
 export function phrasesListed(list: readonly string[]): string {
   return `His set phrases, for ${phraseToolName}, each followed by what it does:\n${list.map((line) => `- ${line}`).join("\n")}`;

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { BuildWord } from "./build-list.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
-import { backGoneSay, cappedWhy, confirmNotes, runChat, shortSpokenLine, type ChatDeps, type NewChat, openQuestionMs, openQuestionOverNote } from "./chat.js";
+import { thinkingNoFollowNote, backGoneSay, cappedWhy, confirmNotes, runChat, shortSpokenLine, type ChatDeps, type NewChat, openQuestionMs, openQuestionOverNote } from "./chat.js";
 import { actionQuestion } from "./hub-tools.js";
 import type { Mode, ModeEvent, ModeHub } from "./modes.js";
 import type { Outcome } from "./answer-log.js";
@@ -16,6 +16,10 @@ import { morningUpSay, type MorningAnswer, type MorningEvent } from "./morning.j
 import { phoneStopSay } from "./interrupt.js";
 import { pageModeEndIn, pageModeStartIn, phonePageModeSay } from "./page-mode.js";
 import { phoneRoutineSay } from "./routines.js";
+import { thoughtWithinMs } from "./routine-starts.js";
+import { conversation } from "./conversation.js";
+import { noNumbers, type Helped } from "./look-up.js";
+import type { DueReminder, ReminderEvent } from "./reminders.js";
 import { reviewPhoneSay, reviewWordIn } from "./page-review.js";
 import { pinWordIn, type PinWord } from "./pin-words.js";
 import { examplePages } from "./phrases.js";
@@ -78,9 +82,11 @@ function fakeSession(label: string, asked: string[], answering?: Answering): Age
   };
 }
 
+const over = Promise.resolve();
+
 function fakeSpeech(spoken: string[]): AnswerSpeech {
   const report: SpeechReport = { firstSentenceMs: null, firstSoundMadeMs: null, firstSoundMs: null, longestSilenceMs: null, spoken: 0, failed: 0, failedMaking: 0, failedPlaying: 0, left: 0, requests: 0, requestedSentences: 0, problem: null, gaveUp: false, tooLong: false, stopped: false };
-  return { text: (text: string) => void spoken.push(text), gap: () => {}, tool: () => {}, restart: () => {}, end: () => {}, stop: () => void (report.stopped = true), finish: () => false, done: () => Promise.resolve(), report: () => report };
+  return { text: (text: string) => void spoken.push(text), gap: () => {}, tool: () => {}, restart: () => {}, end: () => {}, stop: () => void (report.stopped = true), finish: () => false, done: () => over, report: () => report };
 }
 
 function fakeDesk(options: { answers?: Array<"yes" | "no" | null>; failTelling?: boolean; refusePart?: number } = {}) {
@@ -1276,6 +1282,59 @@ test("a photo and thinking out loud aren't held up by a question he's left open 
   await chat.type("Sunday evening.");
   assert.deepEqual(chat.asked, [], "taken as when, as it would have been");
   await chat.end();
+});
+
+test("on the phone too, a yes with that's all after it answers what he just asked, and answers nothing when he didn't", { timeout: 5_000 }, async () => {
+  const says = { now: "Shall I add milk?" };
+  const chat = phoneChat({ words: true, answering: async () => says.now });
+  await chat.record({ ...recording, typed: "we're out of milk" });
+  says.now = "Added.";
+  await chat.record({ ...recording, typed: "Yes, lovely. That's all." });
+  assert.equal(chat.asked.at(-1), fromPhone("Yes, lovely."));
+  assert.equal(chat.asked.length, 2);
+  await chat.record({ ...recording, typed: "Yes, lovely. That's all." });
+  assert.equal(chat.asked.length, 2);
+  await chat.end();
+});
+
+test("while he's thinking out loud on his phone, what goes off in the room is said and nothing listens after it, unless the room is in conversation mode", { timeout: 10_000 }, async () => {
+  const bins: DueReminder = { id: "r1", text: "Take the bins out", at: "2026-12-03T06:45:00.000Z", late: false, urgent: false };
+  const found: Helped = { answer: "Otters hold hands.", error: null, numbers: { ...noNumbers, searches: 1 }, found: ["example.org"], opened: [], refused: [] };
+  for (const what of ["a reminder", "the morning", "a look-up"]) {
+    for (const [since, chatting, listens] of [[null, false, true], [0, false, false], [thoughtWithinMs, false, false], [thoughtWithinMs + 1, false, true], [0, true, true]] as const) {
+      const why = `${what}, ${since} since, ${chatting}`;
+      let at = Date.parse("2026-12-03T06:45:00Z");
+      let waiting: DueReminder[] = [];
+      let looked: (helped: Helped) => void = () => {};
+      let talking = false;
+      const follows: string[] = [];
+      const events = channel<ReminderEvent>();
+      const chat = phoneChat({ thinking: thinker().thinking, heard: "the shed", morning: [], wakeWhy: quietWhy, extra: {
+        clock: () => new Date(at),
+        followUp: { seconds: 5, ask: () => void follows.push("listening"), gapMs: 0 },
+        web: { helper: () => new Promise((resolve) => (looked = resolve)), now: () => at },
+        reminders: { news: { events: events.items, take: () => waiting.splice(0) }, hub: { answer: async () => {} } },
+        conversation: { ...conversation(), active: () => talking, next: () => ({ listenMs: 20_000 }) },
+      } });
+      if (what === "a look-up") await chat.hey(7, "look up otters");
+      if (since !== null) await chat.record(thinkPiece("00000000000000e7"));
+      at += since ?? 0;
+      talking = chatting;
+      waiting = [bins];
+      const before = chat.spoken.length;
+      if (what === "a look-up") looked(found);
+      else if (what === "the morning") await chat.wake();
+      else events.push({ kind: "reminders" });
+      await settled();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      for (let tries = 0; listens && follows.length === 0 && tries < 200; tries++) await new Promise((resolve) => setTimeout(resolve, 5));
+      assert.equal(chat.spoken.length, before + 1, `${why}: it's still said`);
+      assert.deepEqual(follows, listens ? ["listening"] : [], why);
+      assert.equal(chat.output().includes(`(${thinkingNoFollowNote})`), !listens, why);
+      events.close();
+      await chat.end();
+    }
+  }
 });
 
 test("in guest mode a photo isn't fetched, looked at or even heard about", async () => {

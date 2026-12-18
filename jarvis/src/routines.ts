@@ -1,7 +1,8 @@
 import { hubAsk, requestIn } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 
-export type Routine = { id: string; name: string; steps: string[] };
+export type RoutineTurn = { day: string; at: string; when: string };
+export type Routine = { id: string; name: string; steps: string[]; next?: RoutineTurn | null; skipped?: RoutineTurn[] };
 export type RoutineList = { list(): Routine[] };
 
 export const routinesFreshMs = 60_000;
@@ -24,14 +25,19 @@ export function routineNote(routine: Routine, done: number, skipped: number[]): 
 
 type Ask = (path: string, init: RequestInit, signal: AbortSignal, url: string) => Promise<{ status: number; fields: Record<string, unknown> }>;
 
-function routinesOf(value: unknown): Routine[] | null {
+function isTurn(value: unknown): value is RoutineTurn {
+  return typeof value === "object" && value !== null && ["day", "at", "when"].every((key) => typeof (value as Record<string, unknown>)[key] === "string");
+}
+
+export function routinesOf(value: unknown): Routine[] | null {
   if (!Array.isArray(value)) return null;
   const routines: Routine[] = [];
   for (const item of value) {
     if (typeof item !== "object" || item === null) return null;
     const fields = item as Record<string, unknown>;
     if (typeof fields.id !== "string" || typeof fields.name !== "string" || !Array.isArray(fields.steps) || !fields.steps.every((step) => typeof step === "string")) return null;
-    routines.push({ id: fields.id, name: fields.name, steps: fields.steps as string[] });
+    const starts = (fields.next === null || isTurn(fields.next)) && Array.isArray(fields.skipped) && fields.skipped.every(isTurn) ? { next: fields.next, skipped: fields.skipped } : {};
+    routines.push({ id: fields.id, name: fields.name, steps: fields.steps as string[], ...starts });
   }
   return routines;
 }

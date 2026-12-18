@@ -65,6 +65,8 @@ test("the kept file gives back only changes in the shape his code writes, and on
     { ...good, ms: at.getTime() - 25 * 3_600_000 },
     { ...good, undo: { kind: "hub", steps: [{ method: "DELETE", path: "/reminders/1" }], say: "x" } },
     { ...good, undo: { kind: "hub", steps: [{ method: "POST", path: "/lists/../lockdown" }], say: "x" } },
+    { ...good, undo: { kind: "hub", steps: [{ method: "POST", path: "/routines/0a1b2c3d/start" }], say: "x" } },
+    { ...good, undo: { kind: "hub", steps: [{ method: "DELETE", path: "/routines/0a1b2c3d" }], say: "x" } },
     { ...good, undo: { kind: "hub", steps: [{ method: "GET", path: "/lists/a" }], say: "x" } },
     { ...good, undo: { kind: "hub", steps: [], say: "x" } },
     { ...good, undo: { kind: "claude", tool: "made_up", input: "{}" } },

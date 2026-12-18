@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { beforeSignOff, pagePutUp, longestRingSeconds, ringGotWords, ringMishearings, saysRingStop, mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, closeWallPage, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport, movePage, upLevelWords } from "./code-words.js";
+import { beforeSignOff, yesOrDone, pagePutUp, longestRingSeconds, ringGotWords, ringMishearings, saysRingStop, mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, closeWallPage, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport, movePage, upLevelWords } from "./code-words.js";
 import { ringStopIn } from "./interrupt.js";
 
 const stillOpen = new Set<() => unknown>();
@@ -914,18 +914,20 @@ test("a move asks the hub's one route and says the page's title, or plainly why 
 });
 
 test("that's all after a real request sends the request, as a code word or to Claude, and after only thanks it still ends it", () => {
-  for (const said of ["Set a timer for ten minutes. That's all.", "Set a timer for ten minutes. That is all, thanks.", "Hey Jarvis, set a timer. That'll do.", "I like it. That's all for now.", "Yes. That's all.", "Yeah, thanks. That's all.", "Yep. That'll do.", "Done. That's all."]) {
+  for (const said of ["Set a timer for ten minutes. That's all.", "Set a timer for ten minutes. That is all, thanks.", "Hey Jarvis, set a timer. That'll do.", "I like it. That's all for now.", "Yes, the blue one. That's all.", "Yeah, do it. That'll do."]) {
     assert.equal(codeWordIn(said), null, said);
     assert.notEqual(beforeSignOff(said), null, said);
   }
   assert.equal(beforeSignOff("Set a timer for ten minutes. That's all."), "Set a timer for ten minutes.");
   assert.deepEqual(codeWordIn("Find my phone. That's all."), { kind: "phone" });
   assert.deepEqual(codeWordIn("What time is it? That's all.", true), { kind: "time" }, "the time still counts, since it's all he asked");
-  for (const said of ["Thanks Jarvis. That's all.", "Great. That's all.", "That's perfect, thank you. That's all.", "Okay, got it. That's all.", "All done, thanks. That's all.", "No. That's all.", "Nothing else. That's all.", "Never mind. That's all.", "Hey Jarvis. That's all."]) {
-    assert.deepEqual(codeWordIn(said), { kind: "never mind" }, said);
+  for (const said of ["Thanks Jarvis. That's all.", "Great. That's all.", "That's perfect, thank you. That's all.", "Okay, got it. That's all.", "All done, thanks. That's all.", "Done. That's all.", "Yeah, lovely. That's all.", "Yes, thank you. That's all.", "Yeah. That'll do.", "Yep. That's all.", "No. That's all.", "Nothing else. That's all.", "Never mind. That's all.", "Hey Jarvis. That's all."]) {
+    if (!said.includes("That'll do")) assert.deepEqual(codeWordIn(said), { kind: "never mind" }, said);
     assert.equal(beforeSignOff(said), null, said);
   }
   assert.deepEqual(codeWordIn("Set a timer for ten minutes. Never mind."), { kind: "never mind" }, "never mind still takes it back");
   for (const said of ["That's all.", "Set a timer. That's all?", "Set a timer."]) assert.equal(beforeSignOff(said), null, said);
   assert.equal(beforeSignOff("Got it. That's all.", (before) => before === "Got it."), "Got it.", "unless it answers something");
+  for (const said of ["Yes.", "Yeah, lovely.", "Oh yep", "All done."]) assert.equal(yesOrDone(said), true, said);
+  for (const said of ["No, thanks.", "Lovely.", "Yesterday.", "Got it."]) assert.equal(yesOrDone(said), false, said);
 });

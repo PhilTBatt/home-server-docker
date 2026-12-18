@@ -250,6 +250,16 @@ test("an inbox item or a project that's open shuts as guests come, and a half-ty
   assert.equal(page.byId("project-next-text").value, "Order the");
 });
 
+test("the sheet that sets when a routine starts itself shuts as guests come, since it names the routine", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.open("jarvis/routines");
+  await page.click(page.byId("routines-list").querySelectorAll("button").find((/** @type {any} */ one) => one.textContent === "Set a time" || one.textContent === "Change the time"));
+  assert.equal(page.byId("routines-sheet").open, true);
+  page.replies["/api/mode"] = mode("guest");
+  await page.pass(10_000, 1_000);
+  assert.equal(page.byId("routines-sheet").open, false);
+});
+
 test("guest mode first learnt of after the mode couldn't be read hides what was read meanwhile", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/mode": offline } });
   assert.notEqual(tile(page, "inbox"), hiddenWords);

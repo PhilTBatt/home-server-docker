@@ -1,7 +1,7 @@
 # 0228. Routines run only Jarvis's code words
 
 - Date: 2026-12-08
-- Status: proposed
+- Status: proposed; starting one at a set time is decided in 0298
 
 ## Context
 Phil wants routines by voice: "when I say I'm off, end the morning, keep the trains up and put the wall on standby", with a page listing them all (2 Dec, "yeah handy"). A routine is several things done on one phrase. Done by Claude, each run would cost a Claude answer and could do anything Claude can; done by Jarvis's code, it's quick and only does what his code words already do.

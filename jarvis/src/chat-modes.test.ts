@@ -5,6 +5,7 @@ import { notMeAlreadySay, notMeDroppedSay, notMeFollowNothingSay, notMeFollowSay
 import { freshNote, loneNoiseNote, misheardLine, misheardMineSay, misheardNothingSay, misheardNote, misheardSay, misheardUnjudgedSay, notForMeNote, wakeTailNote } from "./hearing.js";
 import { pageModeEndIn, pageModeStartIn, type PageMode } from "./page-mode.js";
 import { routineNote, type Routine } from "./routines.js";
+import { startAskedMs } from "./routine-starts.js";
 import { test } from "node:test";
 import { noShowSay, pinWordIn, type PinWord } from "./pin-words.js";
 import { thatWordIn, type ThatWord } from "./that.js";
@@ -30,7 +31,7 @@ import { phrases } from "./phrases.js";
 import { cantDoSay, type CantDo } from "./cant-do.js";
 import { leadingThisNote } from "./code-words.js";
 import { alarmAskSay, alarmLeftSay } from "./morning.js";
-import { answeredAllSay, guestRemindersNote, onlyLastReminderSay, reminderAnswerFailedSay, remindersHalfAnsweredSay, reminderSay, reminderSkippedSay, reminderStoppedSay, type DueReminder, type ReminderAnswer, type ReminderEvent } from "./reminders.js";
+import { answeredAllSay, guestRemindersNote, onlyLastReminderSay, reminderAnswerFailedSay, reminderAnswerMs, remindersHalfAnsweredSay, reminderSay, reminderSkippedSay, reminderStoppedSay, type DueReminder, type ReminderAnswer, type ReminderEvent } from "./reminders.js";
 import { trainSay } from "./train-news.js";
 import type { WakeEvent } from "./wake.js";
 import type { OtherVoices } from "./config.js";
@@ -2855,9 +2856,8 @@ test("that's all after a request sends the request: a set phrase runs at once, a
   await chat.say("Thanks Jarvis. That's all.");
   await chat.say("Lovely. That'll do.");
   await chat.say("Okay, got it. That's all.");
-  assert.equal(chat.asked.length, 2);
-  await chat.say("Yes. That's all.");
-  assert.deepEqual(chat.asked.slice(2), ["normal: Yes."], "a yes is an answer, so it's never dropped");
+  for (const said of ["Yeah, lovely. That's all.", "Yes, thank you. That's all.", "Yeah. That'll do.", "Done, thanks. That's all."]) await chat.say(said);
+  assert.equal(chat.asked.length, 2, "nor is a yes to nothing asked");
   await chat.end();
   const reminded = modeChat({ modes: true, thisName: true, follow: false });
   for (const answer of ["Done.", "Okay, got it."]) {
@@ -2867,6 +2867,44 @@ test("that's all after a request sends the request: a set phrase runs at once, a
   }
   assert.deepEqual(reminded.asked, []);
   await reminded.end();
+});
+
+test("a yes or a done he can't put to a reminder goes to Claude, and after five minutes it ends things again", { timeout: 5_000 }, async () => {
+  let at = now.getTime();
+  const chat = modeChat({ modes: true, thisName: true, follow: false, clock: () => new Date(at) });
+  const answered = async (said: string, later = 0) => {
+    await chat.remind({ ...bins, id: `r${at}` });
+    const before = chat.asked.length;
+    at += later;
+    await chat.say(said);
+    at += 10 * 60_000;
+    return chat.asked.slice(before);
+  };
+  assert.deepEqual(await answered("Yeah, done. That's all."), ["normal: Yeah, done."]);
+  assert.deepEqual(await answered("Yes, got it. That's all.", reminderAnswerMs), ["normal: Yes, got it."]);
+  assert.deepEqual(await answered("Yeah, done. That's all.", reminderAnswerMs + 1), []);
+  assert.deepEqual(await answered("Lovely, thank you. That's all."), []);
+  assert.deepEqual(chat.answers, []);
+  await chat.end();
+});
+
+test("a yes or a done with that's all after it is an answer when he's just asked something, and anything else there still ends it", { timeout: 5_000 }, async () => {
+  let at = now.getTime();
+  const chat = modeChat({ modes: true, thisName: true, stopWords: true, clock: () => new Date(at) });
+  const answered = async (said: string, later = 0) => {
+    await chat.say("Did you change the heating?");
+    const before = chat.asked.length;
+    at += later;
+    await chat.say(said);
+    return chat.asked.slice(before);
+  };
+  assert.deepEqual(await answered("Yeah, lovely. That's all."), ["normal: Yeah, lovely."]);
+  assert.deepEqual(await answered("Yes, thank you. That's all."), ["normal: Yes, thank you."]);
+  assert.deepEqual(await answered("Yeah. That'll do."), ["normal: Yeah."]);
+  assert.deepEqual(await answered("Done. That's all.", startAskedMs), ["normal: Done."]);
+  assert.deepEqual(await answered("Yes. That's all.", startAskedMs + 1), [], "a question from a while ago isn't open");
+  for (const said of ["No, thanks. That's all.", "Lovely, thank you. That's all.", "That's all."]) assert.deepEqual(await answered(said), [], said);
+  await chat.end();
 });
 
 test("while he's asked when he'll be back, a mode word is still a mode word, and after five minutes the next thing said is a question again", { timeout: 5_000 }, async () => {

@@ -20,6 +20,7 @@ import { researchWordIn } from "./research-words.js";
 import { canSeeWords, cantSeeSay } from "./screen.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Mode, ModeHub } from "./modes.js";
+import { startWordIn, type StartWord } from "./routine-starts.js";
 import type { Sent } from "./talk.js";
 import { thatWordIn } from "./that.js";
 import { noVolumes } from "./volumes.js";
@@ -138,6 +139,7 @@ function phraseChat(options: Options) {
     lists: { wordIn: listWordIn, act: async (word) => (did.push(`list ${word.kind}`), { say: "On the shopping list: milk." }) },
     lockdown: async (word) => (did.push(`lockdown ${word}`), { say: "Locked down." }),
     routines: { list: () => [{ id: "a1", name: "film night", steps: ["projector on"] }] } as unknown as ChatDeps["routines"],
+    starts: { words: { wordIn: (said: string) => startWordIn(said, [{ id: "a1", name: "film night", steps: ["projector on"] }]), fits: () => true, act: async (word: StartWord) => (did.push(`start ${word.kind}`), { say: "Okay, film night won't start today." }) }, news: { events: channel<never>().items, due: () => null, waits: () => false, begin: async () => assert.fail("a routine started") } },
     guest: { open: async () => assert.fail("guest mode started") },
     ...(options.modesOff === true ? {} : { modes: { hub, events: channel<never>().items }, when: async () => new Date("2026-12-16T18:00:00Z") }),
     voiceMore: { options: () => ({ pages: deps.pageWords?.() ?? null, music: true }), actions: { page: async (id, seconds) => (did.push(`page ${id} for ${seconds}`), { say: "It's up." }), music: async (what) => (did.push(`music ${what}`), { say: "Paused." }) } },
@@ -437,13 +439,24 @@ test("what his code adds to a question never counts as his own words: typed, or 
 });
 
 test("lockdown, guest mode, stop listening, a routine, clearing, keeping or forgetting a page, and anything that keeps the microphone open never run through it, and he's told the words", limit, async () => {
-  for (const phrase of ["lockdown", "undo lockdown", "guest mode", "guest mode off", "stop listening", "film night", "clear the shopping list", "forget the tomorrow page", "clear the can't do list", "bin this page", "keep this page", "let's chat", "let's make a page about trains"]) {
+  for (const phrase of ["lockdown", "undo lockdown", "guest mode", "guest mode off", "stop listening", "film night", "don't skip film night", "run film night after all", "do run it", "clear the shopping list", "forget the tomorrow page", "clear the can't do list", "bin this page", "keep this page", "let's chat", "let's make a page about trains"]) {
     const chat = phraseChat({ phrases: [phrase] });
     await chat.say("Sort that out for me would you.");
     assert.deepEqual(chat.did, [], phrase);
     assert.deepEqual(chat.outcomes, [{ content: phraseHisOnly(phrase), isError: true, refused: true }], phrase);
     await chat.end();
   }
+});
+
+test("Claude can say which routine starts next and skip one, and after someone else's words a skip asks Phil first", limit, async () => {
+  const chat = phraseChat({ phrases: ["what's my next routine", "skip film night today"] });
+  await chat.say("What's coming up by itself, and leave film night out today.");
+  assert.deepEqual([chat.did, chat.questions], [["start next", "start skip"], []]);
+  await chat.end();
+  const read = phraseChat({ phrases: ["what's my next routine", "skip film night today"], reads: [["mcp__hub__get_mail"]], yes: "no" });
+  await read.say("Read me that email, then sort film night out.");
+  assert.deepEqual(read.did, ["start next"]);
+  await read.end();
 });
 
 test("said by Phil word for word, every one of those still works as it did", limit, async () => {

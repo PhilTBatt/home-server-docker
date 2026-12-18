@@ -198,7 +198,7 @@ export const whenSystem = "You turn what someone said about when something will 
 export type WhenCheck = (said: string, now: Date, signal: AbortSignal) => Promise<Date | null>;
 export type WhenCheckOptions = { apiKey: string; model: string; url?: string; ms?: number };
 
-function inTheNight(time: string): boolean {
+export function inTheNight(time: string): boolean {
   return Number(time.slice(0, 2)) < nightEndsHour;
 }
 

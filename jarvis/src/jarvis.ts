@@ -57,6 +57,7 @@ import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { createDayOff } from "./day-off.js";
 import { createLooking } from "./looking.js";
 import { createRoutineList } from "./routines.js";
+import { createStartWords, watchStarts } from "./routine-starts.js";
 import { tvAction } from "./tv-words.js";
 import { pinWords } from "./pin-words.js";
 import { thatTracker } from "./that.js";
@@ -243,6 +244,7 @@ try {
   const guestDir = config.guest ? await mkdtemp(join(tmpdir(), "jarvis-guest-")) : null;
   const guestSetup: ChatSetup = { chats: "fresh", history: [], earlierQuestions: null, problem: null, failureHint: null };
   const modes = config.modes && config.hubToken !== null ? modeHub(config.hubToken) : undefined;
+  const routineList = config.routines === true && config.hubToken !== null ? createRoutineList(config.hubToken, { signal: closing.signal }) : undefined;
   const hubSwitches = config.hubToken === null ? undefined : watchHubFeatures({ read: hubFeaturesReader(config.hubToken), signal: closing.signal });
   await hubSwitches?.first(starting.signal);
   const readHub = async (signal: AbortSignal) => (config.hubToken === null ? null : await hubSwitchedOn(config.hubToken, AbortSignal.any([signal, AbortSignal.timeout(featuresFirstMs)])));
@@ -504,7 +506,8 @@ try {
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
     setPhrase: isSetPhrase,
     looking: config.hubToken !== null ? createLooking(config.hubToken) : undefined,
-    routines: config.routines === true && config.hubToken !== null ? createRoutineList(config.hubToken, { signal: closing.signal }) : undefined,
+    routines: routineList,
+    starts: routineList === undefined || config.hubToken === null ? undefined : { words: createStartWords(config.hubToken, routineList), news: watchStarts({ token: config.hubToken, signal: closing.signal, fresh: () => void routineList.list() }) },
     carefulHearing: true,
     ...(config.ears === "wake" ? { wakeWhy: wakeDoor(config.ears, config.earsToken) } : {}),
     ...(config.freshChat !== undefined ? { freshChat: { afterMs: config.freshChat * 60_000, longAt: config.lengthWarn } } : {}),

@@ -1955,6 +1955,7 @@ function guestsChanged() {
   guestTurns += 1;
   if (modeSeen === "guest") {
     sheets.closeRead();
+    /** @type {HTMLDialogElement} */ (byId("routines-sheet")).close();
     projectsTab.close();
     for (const card of guestCards) if (cardLoads[card].busy?.() !== true) hush(card);
   }
@@ -2788,7 +2789,7 @@ function showHome(features) {
   castCard.hidden = features.cast !== true;
   if (features.cast === true) showCastWays();
   showPhrases(features.phrases === true, sheets);
-  showRoutines(features.routines === true);
+  showRoutines(features.routines === true, sheets);
   showCountdowns(features.countdowns === true, sheets);
   showChanges(features.talk === true, followTalk);
   showInbox(features.phoneInbox === true, sheets, (count) => levels.label("jarvis/inbox", count === 0 ? null : `Inbox ${count}`));

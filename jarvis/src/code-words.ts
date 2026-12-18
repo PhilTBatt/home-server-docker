@@ -38,8 +38,8 @@ const trainAsking = /^(?:(?:tell me|give me|check|get|show me) (?:the |my )?|(?:
 
 export const neverMindWords = ["never mind", "nevermind", "that's all", "that is all"];
 export const signOffWords = ["that's all", "that is all", "that'll do", "that will do"];
-const pleasant = "(?:that's |that is |it's |all |very |i'm )?(?:great|perfect|lovely|brilliant|excellent|fine|good|cool|nice|nice one|sorted)|(?:that's |that is |it's |all |i'm )done";
-const onlyPleasantries = new RegExp(`^(?:(?:${fillersBefore}|hey|hi|\\S*vis|cheers|ta|nope|right|alright|all right|never mind|nevermind|nothing|nothing else|i see|i know|(?:i |i've |i have )?got it|i get it|very much|so much|a lot|for that|${pleasant})(?: |$))+$`);
+const pleasant = "(?:that's |that is |it's |all |very |i'm )?(?:great|perfect|lovely|brilliant|excellent|fine|good|cool|nice|nice one|sorted|done)";
+const onlyPleasantries = new RegExp(`^(?:(?:${fillersBefore}|hey|hi|\\S*vis|cheers|ta|yes|yeah|yep|nope|right|alright|all right|never mind|nevermind|nothing|nothing else|i see|i know|(?:i |i've |i have )?got it|i get it|very much|so much|a lot|for that|${pleasant})(?: |$))+$`);
 export const phoneWords = ["find my phone", "help me find my phone", "where's my phone", "where is my phone", "ring my phone", "ping my phone"];
 export const foundWords = ["found it", "i found it", "i've found it", "i have found it", "found my phone", "i found my phone", "i've found my phone", "i have found my phone", "found the phone", "i've found the phone", "got my phone", "i've got my phone", "stop ringing", "stop ringing my phone", "you can stop ringing", "you can stop ringing my phone", "stop finding my phone", "stop the ringing", "stop the phone", "stop the phone ringing", "stop my phone ringing", "stop it ringing", "make it stop ringing", "turn off the ringing"];
 export const projectorOnWords = ["projector on", "turn the projector on", "turn on the projector", "switch the projector on", "switch on the projector", "put the projector on", "wake the projector", "wake up the projector"];
@@ -183,6 +183,10 @@ export function beforeSignOff(said: string, answers: (before: string) => boolean
   const before = said.slice(0, said.lastIndexOf(last)).trim();
   const words = plainWords(before);
   return words === "" || (onlyPleasantries.test(words) && !answers(before)) ? null : before;
+}
+
+export function yesOrDone(said: string): boolean {
+  return /\b(?:yes|yeah|yep|done)\b/.test(plainWords(said));
 }
 
 export function codeWordIn(said: string, clock = false, web = false, projector = false, pages: readonly WallPageWords[] | null = null, dogs = false, sets = false, moves = false): CodeWord | null {
