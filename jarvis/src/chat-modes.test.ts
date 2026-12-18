@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { fullLengthNote, ringGoing, ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
 import { stoppedNote } from "./interrupt.js";
-import { notMeAlreadySay, notMeDroppedSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, wakeNothingSay, wakeUnjudgedSay, type Marked, type WakeNumbers, type WakeWhy } from "./wake-why.js";
+import { notMeAlreadySay, notMeDroppedSay, notMeFollowNothingSay, notMeFollowSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, wakeNothingSay, wakeUnjudgedSay, type Marked, type WakeNumbers, type WakeWhy } from "./wake-why.js";
 import { freshNote, loneNoiseNote, misheardLine, misheardMineSay, misheardNothingSay, misheardNote, misheardSay, misheardUnjudgedSay, notForMeNote, wakeTailNote } from "./hearing.js";
 import { pageModeEndIn, pageModeStartIn, type PageMode } from "./page-mode.js";
 import { routineNote, type Routine } from "./routines.js";
@@ -2341,6 +2341,24 @@ test("that wasn't me, straight after a wake Claude answered, drops it like you m
   await chat.end();
 });
 
+test("that wasn't me after the TV talks in a follow-up drops the TV's words and marks nothing, so his own wake before it isn't marked false", { timeout: 5_000 }, async () => {
+  const time = movingClock();
+  const { ears, calls } = fakeEars();
+  const chat = modeChat({ modes: true, wakeWhy: ears, clock: time.clock });
+  await chat.say("What time is the train?");
+  time.forward(10_000);
+  await chat.sayFollow("And now the weather where you are.");
+  assert.equal(chat.asked.length, 2, "the TV's words reached Claude");
+  time.forward(10_000);
+  await chat.say("That was the TV.");
+  assert.deepEqual(calls, [], "nothing is marked: the wake before it was his own");
+  assert.equal(chat.spoken.at(-1), notMeFollowSay);
+  assert.ok(chat.output().includes(`(${notMeNote})`));
+  await chat.say("What time is the train?");
+  assert.ok(chat.asked[2].startsWith(`normal: ${misheardLine}\n\n`), chat.asked[2]);
+  await chat.end();
+});
+
 test("that wasn't me said later than 3 minutes after the wake marks and drops nothing, and says so", { timeout: 5_000 }, async () => {
   assert.equal(notMeWithinMs, 180_000);
   const time = movingClock();
@@ -2456,19 +2474,17 @@ test("no, it wasn't me or that wasn't me said in the follow-up to his question i
   await chat.end();
 });
 
-test("that wasn't me after a follow-up Claude answered marks the wake word before it and drops nothing, since the wake isn't the last thing heard", { timeout: 5_000 }, async () => {
+test("that wasn't me after a follow-up his own code answered has no words to drop, says so, and still marks nothing", { timeout: 5_000 }, async () => {
   const time = movingClock();
   const { ears, calls } = fakeEars();
   const chat = modeChat({ modes: true, wakeWhy: ears, clock: time.clock, follow: true });
   await chat.say("Hi, I'm poor.");
-  await chat.sayFollow("And tomorrow?");
-  assert.equal(chat.asked.length, 2);
+  await chat.sayFollow("What time is it?");
+  assert.equal(chat.asked.length, 1, "the clock is his own code");
   await chat.say("That wasn't me.");
-  assert.deepEqual(calls, ["mark 1"]);
-  assert.equal(chat.spoken.at(-1), notMeMarkedSay);
+  assert.deepEqual(calls, []);
+  assert.equal(chat.spoken.at(-1), notMeFollowNothingSay);
   assert.ok(!chat.output().includes(notMeNote));
-  await chat.say("What time is the train?");
-  assert.ok(!chat.asked[2].includes(misheardLine));
   await chat.end();
 });
 

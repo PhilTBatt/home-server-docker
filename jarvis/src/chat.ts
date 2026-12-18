@@ -72,7 +72,7 @@ import { noShowSay, type PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
 import { listDoes, type ListsWords } from "./lists.js";
 import { reviewPhoneSay, type PageReviewWords } from "./page-review.js";
-import { notMeAlreadySay, notMeDroppedSay, notMeFailedSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, ownWake, phoneNotMeNote, sawWake, wakeBefore, wakeHeardSay, wakeNothingSay, wakeUnjudgedSay, wakeWhatSay, wakeWordBefore, wakeWordIn, type WakeWhy, type WakeWord, type Woke, type WokeBy } from "./wake-why.js";
+import { notMeAlreadySay, notMeDroppedSay, notMeFailedSay, notMeFollowNothingSay, notMeFollowSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, ownWake, phoneNotMeNote, sawWake, wakeBefore, wakeHeardSay, wakeNothingSay, wakeUnjudgedSay, wakeWhatSay, wakeWordBefore, wakeWordIn, type WakeWhy, type WakeWord, type Woke, type WokeBy } from "./wake-why.js";
 import { phonePageModeSay, type PageMode, type PageModeReply } from "./page-mode.js";
 import { dayOffDoes, dayOffWordIn, type DayOffAct } from "./day-off.js";
 import { lookingIn, lookingQuestion, wallLookingNote, type Looking } from "./looking.js";
@@ -2032,6 +2032,13 @@ async function onWakeWord(deps: ChatDeps, state: ChatState, ears: WakeWhy, word:
     if (last === null) return wakeNothingSay;
     if (word === "heard") return wakeHeardSay(last);
     return wakeWhatSay(last, last.by === "wake" && last.id !== null ? await ears.facts(last.id, deps.closing) : null, now);
+  }
+  if (last !== null && last.by === "follow" && now - last.at <= notMeWithinMs) {
+    if (state.lastHeard !== "claude") return notMeFollowNothingSay;
+    state.misheard = true;
+    state.lastHeard = "none";
+    deps.write(`  (${notMeNote})\n`);
+    return notMeFollowSay;
   }
   const target = wakeWordBefore(state.wakes, spoken);
   if (target === null || now - target.at > notMeWithinMs) return notMeNothingSay;
