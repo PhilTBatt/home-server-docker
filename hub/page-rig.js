@@ -19,7 +19,7 @@ registerHooks({
 
 /**
  * @typedef {{ method: string, path: string, body: unknown, outlives?: boolean }} Ask
- * @typedef {unknown | ((ask: Ask) => unknown)} Reply
+ * @typedef {unknown | ((ask: Ask, signal?: AbortSignal | null) => unknown)} Reply
  */
 
 export const offline = Symbol("offline");
@@ -97,8 +97,11 @@ class PageHistory {
 }
 
 class PageWindow extends PageTarget {
-  /** @param {string} hash */
-  constructor(hash) {
+  /**
+   * @param {string} hash
+   * @param {string} [search]
+   */
+  constructor(hash, search = "") {
     super();
     const view = this;
     this.isSecureContext = true;
@@ -112,7 +115,7 @@ class PageWindow extends PageTarget {
     this.location = {
       kept: hash,
       pathname: "/",
-      search: "",
+      search,
       host: "hub.home",
       origin: "https://hub.home",
       get href() {
@@ -164,17 +167,17 @@ class PageWindow extends PageTarget {
 }
 
 /**
- * @param {{ features?: Record<string, unknown> | typeof offline, replies?: Record<string, Reply>, hash?: string, history?: { state: unknown, hash: string }[], login?: boolean, motion?: "on" | "reduced" | "missing" }} [options]
+ * @param {{ features?: Record<string, unknown> | typeof offline, replies?: Record<string, Reply>, hash?: string, history?: { state: unknown, hash: string }[], login?: boolean, motion?: "on" | "reduced" | "missing", html?: string, script?: string, search?: string, around?: Record<string, unknown>, otherwise?: Reply }} [options]
  */
 export async function openPage(options = {}) {
   mock.timers.reset();
   mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: startedAt });
-  const view = new PageWindow(options.hash ?? options.history?.at(-1)?.hash ?? "");
+  const view = new PageWindow(options.hash ?? options.history?.at(-1)?.hash ?? "", options.search);
   if (options.history !== undefined) {
     view.history.entries = options.history;
     view.history.at = options.history.length - 1;
   }
-  const page = new PageDocument(html, view);
+  const page = new PageDocument(options.html ?? html, view);
   /** @type {{ move: string | undefined, from: string[], to: string[] }[]} */
   const swaps = [];
   const growing = () => page.querySelectorAll(".grows").map((one) => one.id || one.dataset.tile || one.dataset.page || "");
@@ -205,8 +208,8 @@ export async function openPage(options = {}) {
     const one = { method, path: address, ...(init?.keepalive === true ? { outlives: true } : {}), body: typeof init?.body === "string" ? JSON.parse(init.body) : (init?.body ?? null) };
     asks.push(one);
     const key = [`${method} ${address}`, `${method} ${path}`, address, path].find((name) => name in replies);
-    const kept = key === undefined ? undefined : replies[key];
-    const reply = typeof kept === "function" ? await kept(one) : kept;
+    const kept = key === undefined ? options.otherwise : replies[key];
+    const reply = typeof kept === "function" ? await kept(one, init?.signal) : kept;
     if (reply === offline) throw new TypeError("fetch failed");
     if (reply === silent) return new Promise(() => {});
     if (reply === undefined) return replied(404, { error: "switched off" });
@@ -223,6 +226,7 @@ export async function openPage(options = {}) {
     HTMLElement: PageElement,
     Element: PageElement,
     Node: PageElement,
+    ...options.around,
   };
   for (const [name, value] of Object.entries(around)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   Object.assign(view, around, { document: page });
@@ -230,7 +234,7 @@ export async function openPage(options = {}) {
     for (let turn = 0; turn < 12; turn++) await new Promise((done) => setImmediate(done));
   };
   opened += 1;
-  await import(`./app.js?page=${opened}`);
+  await import(`./${options.script ?? "app.js"}?page=${opened}`);
   await settle();
   const pass = async (/** @type {number} */ ms, /** @type {number} */ most = 500) => {
     let left = ms;

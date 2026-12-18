@@ -11,7 +11,7 @@ export function fixture(file, name) {
   const text = readFileSync(new URL(`./${file}.test.js`, import.meta.url), "utf8");
   /** @type {Record<string, unknown>} */
   const known = {};
-  for (const found of text.matchAll(/^const (\w+) = (.*);$|^function (\w+)\((.*)\) \{\n([^]*?)\n\}$/gm)) {
+  for (const found of text.matchAll(/^const (\w+) = (.*|[^\n]*[[{(]\n(?: .*\n|\n)*[\]})]+[^\n]*);$|^function (\w+)\((.*)\) \{\n([^]*?)\n\}$/gm)) {
     const [, constant, value, made, taken, body] = found;
     const source = constant === undefined ? `function (${taken}) {\n${body}\n}` : value;
     try {

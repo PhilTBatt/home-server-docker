@@ -158,6 +158,7 @@ fullPages.push("tln-shown");
 fullPages.push("pz-shown");
 fullPages.push("cv-shown");
 fullPages.push("cp-shown");
+fullPages.push("wf-shown");
 export const keepOutMs = 1_000;
 export const roomWaiting = "Building the room in 3D. If it never comes, the Preact pages need building: bash host/hub-build.sh";
 export const tramRadarWaiting = "Opening the trams. If it never comes, the Preact pages need building: bash host/hub-build.sh";
@@ -5509,6 +5510,7 @@ async function followJarvis(signal) {
     } catch {
       if (signal.aborted) return;
       state.jarvisFailures++;
+      state.seq = -1;
       pages.seen = { opens: null, backs: null };
       carriedOn(render);
       await pause(retryMs, signal);

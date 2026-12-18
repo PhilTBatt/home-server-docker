@@ -1,0 +1,547 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fixture } from "./page-replies.js";
+import { pageEvent } from "./page-dom.js";
+import { replied } from "./page-rig.js";
+import { openWall, wallItem } from "./wall-rig.js";
+
+/** @typedef {Awaited<ReturnType<typeof openWall>>} Wall */
+
+const second = 1_000;
+const minute = 60 * second;
+
+/** @type {Record<string, { from: [string, string], shows: string }>} */
+const ownPages = {
+  server: { from: ["wall-map", "map"], shows: "mapped" },
+  switches: { from: ["wall-switches", "board"], shows: "switched" },
+  security: { from: ["wall-security", "page"], shows: "secured" },
+  health: { from: ["wall-health", "page"], shows: "healthy" },
+  code: { from: ["wall-code", "page"], shows: "coded" },
+  brain: { from: ["wall-brain", "page"], shows: "starry" },
+  timeline: { from: ["wall-timeline", "page"], shows: "traced" },
+  roadmap: { from: ["wall-roadmap", "pasted"], shows: "rm-shown" },
+  pages: { from: ["wall-pages", "map"], shows: "listed" },
+  today: { from: ["wall-today", "page"], shows: "flowing" },
+  phone: { from: ["wall-phone", "page"], shows: "hunting" },
+  network: { from: ["wall-network", "page"], shows: "networked" },
+  media: { from: ["wall-media", "page"], shows: "watching-media" },
+  weather: { from: ["wall-weather", "page"], shows: "weathered" },
+  github: { from: ["wall-github", "page"], shows: "gh-shown" },
+  built: { from: ["wall-built", "fromTheApi"], shows: "built-shown" },
+  remember: { from: ["wall-remember", "fromTheApi"], shows: "rem-shown" },
+  memory: { from: ["wall-memory", "pasted"], shows: "mem-shown" },
+  wifi: { from: ["wall-wifi", "fromTheApi"], shows: "wf-shown" },
+  sky: { from: ["wall-sky", "fromTheApi"], shows: "ns-shown" },
+  devices: { from: ["home-devices", "page"], shows: "dv-shown" },
+  explorer: { from: ["wall-devices-view", "explorerPage"], shows: "ex-shown" },
+  playtime: { from: ["wall-playtime", "fromTheApi"], shows: "pt-shown" },
+  projects: { from: ["wall-projects", "fromTheApi"], shows: "pj-shown" },
+  calendar: { from: ["wall-calendar", "fixture"], shows: "cal-shown" },
+  mail: { from: ["wall-mail", "fixture"], shows: "gm-shown" },
+  connections: { from: ["wall-connections", "fixture"], shows: "cn-shown" },
+  commute: { from: ["wall-commute", "fromTheApi"], shows: "cm-shown" },
+  house: { from: ["wall-house", "page"], shows: "hm-shown" },
+  daymap: { from: ["wall-daymap", "page"], shows: "dy-shown" },
+  wrapped: { from: ["wall-wrapped", "fixture"], shows: "yw-shown" },
+  diagnostics: { from: ["wall-diagnostics", "doneFixture"], shows: "dg-shown" },
+  mission: { from: ["wall-mission", "pasted"], shows: "msn-shown" },
+  notebook: { from: ["wall-notebook", "page"], shows: "nbw-shown" },
+  shared: { from: ["wall-shared", "page"], shows: "sh-shown" },
+  circuit: { from: ["wall-circuit", "page"], shows: "ccw-shown" },
+};
+
+/** @type {Record<string, { from: [string, string], shows: string }>} */
+const builtPages = {
+  sets: { from: ["wall-sets", "page"], shows: "ps-shown" },
+  growth: { from: ["wall-growth-view", "page"], shows: "cg-shown" },
+  library: { from: ["wall-library", "shelves"], shows: "lb-shown" },
+  dealwatch: { from: ["wall-dealwatch-view", "page"], shows: "dw-shown" },
+  football: { from: ["wall-football", "watched"], shows: "fb-shown" },
+  goodnight: { from: ["wall-goodnight", "samplePage"], shows: "gn-shown" },
+  party: { from: ["wall-party", "page"], shows: "pz-shown" },
+  departures: { from: ["wall-departures", "samplePage"], shows: "sbd-shown" },
+  trams: { from: ["wall-tram-radar", "page"], shows: "tmr-shown" },
+  trainrun: { from: ["wall-trainrun", "samplePage"], shows: "tx-shown" },
+  railradar: { from: ["wall-railradar", "page"], shows: "rr-shown" },
+  reach: { from: ["wall-reach", "page"], shows: "rch-shown" },
+  traindiagram: { from: ["wall-trainlines", "diagram"], shows: "tln-shown" },
+};
+
+/** @param {Record<string, { from: [string, string] }>} list */
+function detailsFor(list) {
+  return Object.fromEntries(Object.entries(list).map(([id, { from }]) => {
+    const made = fixture(...from);
+    return [id, typeof made === "function" ? made() : made];
+  }));
+}
+
+/** @param {Wall} wall */
+function orbit(wall) {
+  return wall.byId("items").querySelectorAll(".item").filter((/** @type {any} */ one) => !one.classList.contains("gone")).map((/** @type {any} */ one) => one.querySelector(".item-label")?.textContent ?? one.textContent).sort();
+}
+
+/** @param {Wall} wall */
+function pageNow(wall) {
+  return wall.byId("stage").className.split(" ").filter((/** @type {string} */ name) => !["stage", "opened", ""].includes(name));
+}
+
+/**
+ * @param {Wall} wall
+ * @param {string} key
+ */
+async function walkTo(wall, key) {
+  for (let step = 0; step < 40; step++) {
+    await wall.key(key, { repeat: step > 1 });
+    if (wall.byId("bubble").classList.contains("on")) return true;
+  }
+  return false;
+}
+
+/** @param {Wall} wall */
+function cardNow(wall) {
+  return wall.byId("card").classList.contains("shut") || !wall.shown("card") ? null : wall.text("card-title");
+}
+
+/** @param {Wall} wall */
+function fine(wall, words = "") {
+  assert.deepEqual(wall.troubles, [], words);
+}
+
+test("the wall opens on its main page with the clock, the day, Jarvis and what's on the orbit, asks for nothing it isn't offered, and a quiet minute goes by", async () => {
+  const wall = await openWall();
+  assert.deepEqual([wall.text("clock"), wall.text("day"), wall.text("label")], ["08:05", "Monday 14 December", "Waiting"]);
+  assert.deepEqual(orbit(wall), ["Deals", "Server"]);
+  assert.deepEqual([pageNow(wall), cardNow(wall), wall.shown("login"), wall.shown("caption")], [[], null, false, false]);
+  wall.hub.picture = { ...wall.hub.picture, day: "Tuesday 15 December", items: [wallItem({ value: "8/9", note: "a disk needs a look" })] };
+  await wall.pass(minute);
+  assert.equal(wall.text("clock"), "08:06");
+  assert.equal(wall.text("day"), "Tuesday 15 December", "a new picture within half a minute");
+  assert.deepEqual(orbit(wall), ["Server"]);
+  assert.match(wall.text("items"), /8\/9.*a disk needs a look/);
+  assert.deepEqual([...new Set(wall.asks.map((ask) => `${ask.method} ${ask.path.split("?")[0]}`))].sort(), ["GET /api/wall", "GET /api/wall/jarvis"]);
+  assert.ok(wall.asks.length <= 9, `${wall.asks.length} asks in a minute: it waits to be told, it doesn't hammer`);
+  fine(wall);
+});
+
+const timer = { text: "Pasta", from: "2026-12-14T08:04:00.000Z", due: "2026-12-14T08:15:00.000Z", timer: true };
+
+/** @type {Record<string, { picture: Record<string, unknown>, looks?: string, asks?: string, says?: [string, RegExp] }>} */
+const switches = {
+  "the remote": { picture: { remote: true } },
+  "the wand": { picture: { wand: true }, asks: "/api/wall/wand" },
+  "the weather along the top": { picture: { weatherTop: "on" }, asks: "/api/wall/weather" },
+  resting: { picture: { standby: 5 } },
+  "the city at rest": { picture: { standby: 5, cityStandby: true } },
+  notes: { picture: { notes: { count: 2, days: ["2026-12-14", null] } } },
+  music: { picture: { music: { progressMs: 60_000, durationMs: 200_000, device: "Kitchen", next: [{ title: "Two", by: "Someone" }] }, musicBars: true, playing: { title: "Neon Harbour", by: "Paper Satellites" } }, looks: "music-on" },
+  "the modes' looks": { picture: { modeLooks: { held: 2, sessions: { working: 1, waiting: 1 } } }, looks: "ml-normal" },
+  "the big timer": { picture: { bigTimer: true, timers: [timer] }, looks: "big-timer" },
+  "low power": { picture: { lowPower: true }, looks: "low-power" },
+  "trying again when it can't draw": { picture: { retry: true } },
+  "the Preact pages": { picture: { preact: true, devicesR9: true } },
+  "the shaped orbit": { picture: { shapedOrbit: true } },
+  "his voice from the wall": { picture: { voice: true }, asks: "/api/wall/voice/next" },
+  "the night sky": { picture: { sky: true } },
+  "more than one surface": { picture: { surfaces: true } },
+  casting: { picture: { cast: true, castTalk: true } },
+  games: { picture: { games: true, gamesR9: true }, asks: "/api/wall/pong" },
+  touching: { picture: { wand: true, touch: true, hands: true } },
+  "the glow": { picture: { glow: "dim", glowStates: true }, asks: "/api/events/today" },
+  "a train to catch": { picture: { phase: "morning", train: { leaves: "08:12", expected: "08:14", platform: "2", to: "Testing Town", cancelled: false, late: true, inMinutes: 9 } }, says: ["middle", /Your train.*08:12.*to Testing Town.*platform 2/] },
+  "the morning alarm": { picture: { phase: "morning", morning: { phase: "sound", at: "08:05", snoozedUntil: null } }, looks: "morning-on" },
+};
+
+test("the wall starts with each of its switches on, one at a time and all together, shows what it's for, and throws nothing", async () => {
+  const everything = Object.assign({}, ...Object.values(switches).map((one) => one.picture), { phase: "daytime", morning: null, train: null, music: null, playing: null, timers: [] });
+  for (const [name, { picture, looks, asks, says }] of [...Object.entries(switches), /** @type {[string, (typeof switches)[string]]} */ (["everything", { picture: everything, looks: "low-power", asks: "/api/wall/wand" }])]) {
+    const wall = await openWall({ picture });
+    await wall.pass(6 * second);
+    fine(wall, name);
+    assert.notEqual(wall.text("label"), "Can't connect", name);
+    if (looks !== undefined) assert.equal(wall.is(looks), true, `${name}: ${wall.page.body.className}`);
+    if (asks !== undefined) assert.ok(wall.asked(asks) >= 1, name);
+    if (says !== undefined) assert.match(wall.text(says[0]), says[1], name);
+    await wall.see(() => wall.hub.open("deals", "Deals"));
+    assert.equal(cardNow(wall), "2", name);
+    fine(wall, name);
+  }
+});
+
+test("with every switch off the wall looks like none of them and asks for nothing of theirs", async () => {
+  const wall = await openWall();
+  await wall.pass(30 * second);
+  for (const [name, { looks, asks }] of Object.entries(switches)) {
+    if (looks !== undefined) assert.equal(wall.is(looks), false, name);
+    if (asks !== undefined) assert.equal(wall.asked(asks), 0, name);
+  }
+  fine(wall);
+});
+
+test("a running timer is big on the wall with its name and counts down by itself", async () => {
+  const wall = await openWall({ picture: { bigTimer: true, timers: [timer] } });
+  const first = wall.text("bt");
+  await wall.pass(65 * second);
+  assert.notEqual(wall.text("bt"), first);
+  assert.match(first, /Pasta/);
+  fine(wall);
+});
+
+test("the same wall starts on the phone for touching, on a cast screen, and where the Preact pages were never built", async () => {
+  const touch = await openWall({ search: "?touch=1", picture: { wand: true, touch: true, preact: true } });
+  await touch.pass(5 * second);
+  assert.equal(touch.is("tw-touch"), true);
+  await touch.key("f");
+  assert.equal(touch.shown("setup"), false, "the phone never opens the wall's set-up");
+  fine(touch);
+  const cast = await openWall({ search: "?cast=1", picture: { cast: true } });
+  assert.equal(cast.shown("wcast"), true, "Start waits for a tap");
+  fine(cast);
+  const plain = await openWall({ search: "?cast=1" });
+  assert.equal(plain.shown("wcast"), false, "not with WALL_CAST off");
+  const bare = await openWall({ built: false, picture: { preact: true }, details: detailsFor(builtPages) });
+  await bare.see(() => bare.hub.open("growth", "The city"));
+  await bare.pass(2 * second);
+  assert.deepEqual([pageNow(bare), cardNow(bare)], [[], "Reading the city"]);
+  fine(bare);
+});
+
+test("Jarvis shows each thing he's doing, muted, asleep at bedtime, off, and with guests", async () => {
+  const wall = await openWall();
+  for (const [activity, words] of [["heard", "Heard you"], ["listening", "Listening"], ["thinking", "Thinking"], ["looking", "Looking it up"], ["speaking", "Speaking"], ["done", "Done"], ["needs", "Needs you"], ["waiting", "Waiting"]]) {
+    await wall.see(() => wall.hub.say({ activity }));
+    assert.equal(wall.text("label"), words);
+    assert.equal(wall.byId("pose").getAttribute("aria-label"), `Jarvis: ${words}`);
+    const pose = activity === "speaking" ? "pose-speaking" : `pose-${activity}`;
+    if (wall.page.getElementById(pose) !== null) assert.ok(wall.byId("pose").children.length > 0, `${activity} has its drawing`);
+  }
+  await wall.see(() => wall.hub.say({ muted: true }));
+  assert.equal(wall.text("label"), "Muted");
+  await wall.see(() => wall.hub.say({ muted: false, running: false }));
+  assert.equal(wall.text("label"), "Jarvis is off");
+  const night = await openWall({ picture: { phase: "bedtime", mode: "bedtime" } });
+  assert.equal(night.text("label"), "Sleepy");
+  assert.equal(night.is("phase-bedtime"), true);
+  fine(wall);
+  fine(night);
+});
+
+test("what was heard and what he says are captions with whose words they are, and they go on their own", async () => {
+  const wall = await openWall();
+  await wall.see(() => wall.hub.say({ activity: "thinking", heard: { text: "what's the weather", voice: "owner", slot: null, ageMs: 0 } }));
+  assert.deepEqual([wall.shown("caption"), wall.text("caption-who"), wall.text("caption-text"), wall.is("captioned")], [true, "You said", "“what's the weather”", true]);
+  await wall.see(() => wall.hub.say({ activity: "speaking", heard: null, said: "Nine degrees and dry.", saidAgeMs: 0 }));
+  assert.deepEqual([wall.text("caption-who"), wall.text("caption-text")], ["Jarvis", "Nine degrees and dry."]);
+  await wall.see(() => wall.hub.say({ activity: "waiting" }));
+  await wall.pass(12 * second);
+  assert.deepEqual([wall.shown("caption"), wall.is("captioned")], [false, false]);
+  fine(wall);
+});
+
+test("every page opens when the hub says so and goes when it says back, one after another, each drawn by its own page", async () => {
+  for (const [pages, picture] of /** @type {const} */ ([[ownPages, { preact: true, devicesR9: true }], [builtPages, { preact: true }]])) {
+    const wall = await openWall({ picture, details: detailsFor(pages) });
+    for (const [id, { shows }] of Object.entries(pages)) {
+      await wall.see(() => wall.hub.open(id, id));
+      await wall.pass(second);
+      assert.ok(pageNow(wall).includes(shows), `${id}: ${pageNow(wall)}`);
+      assert.equal(pageNow(wall).filter((/** @type {string} */ name) => name !== "ps-on").length, 1, `${id} is the only page up: ${pageNow(wall)}`);
+      assert.equal(cardNow(wall), null, id);
+      fine(wall, id);
+    }
+    await wall.see(() => wall.hub.back());
+    assert.deepEqual([pageNow(wall), wall.byId("stage").classList.contains("opened")], [[], false]);
+    if (pages === builtPages) assert.ok(wall.drawn.filter((one) => one.name.startsWith("draw")).length >= Object.keys(pages).length, "the Preact pages were each given something to draw");
+    fine(wall);
+  }
+});
+
+/** @param {string | null} open */
+function folders(open) {
+  const tile = (/** @type {string} */ id) => ({ id, title: `The ${id} page`, say: `show me the ${id}`, full: true, private: false, section: "Trains" });
+  return {
+    kind: "pages",
+    guest: false,
+    hidden: 0,
+    open,
+    folders: [{ id: "folderday", title: "Day", say: "show me the day pages", count: 2, sections: [{ name: "Trains", say: "show me the day pages", count: 2 }] }, { id: "folderserver", title: "Server", say: "show me the server pages", count: 1, sections: [{ name: "Trains", say: "show me the server pages", count: 1 }] }],
+    pages: open === "folderday" ? [tile("train"), tile("weather")] : open === "folderserver" ? [tile("server")] : [],
+  };
+}
+
+test("moving from one folder to another shows the new one as soon as the hub has it, keeps the old one up until then, and never goes back to it", async () => {
+  const wall = await openWall({ details: { pages: folders("folderday") } });
+  await wall.see(() => wall.hub.open("pages", "The pages"));
+  assert.match(wall.text("pm-panels"), /The train page/);
+  /** @type {() => void} */
+  let send = () => {};
+  wall.hub.details.pages = () => new Promise((resolve) => (send = () => resolve(folders("folderserver"))));
+  await wall.see(() => wall.hub.open("pages", "The pages"));
+  assert.match(wall.text("pm-panels"), /The train page/, "the old folder stays up while the new one is read, so it never flashes");
+  const asked = wall.asks.filter((ask) => ask.path === "/api/wall/pages/pages").length;
+  await wall.see(() => send());
+  assert.match(wall.text("pm-panels"), /The server page/);
+  assert.doesNotMatch(wall.text("pm-panels"), /The train page/);
+  wall.hub.details.pages = folders("folderserver");
+  await wall.pass(5 * second);
+  assert.equal(wall.asks.filter((ask) => ask.path === "/api/wall/pages/pages").length, asked, "and isn't read over and over");
+  fine(wall);
+});
+
+test("a page goes back to the main page by itself after its two minutes even if the hub never says so, and one that's kept up stays", async () => {
+  const wall = await openWall();
+  await wall.see(() => wall.hub.open("deals", "Deals"));
+  wall.hub.away = true;
+  await wall.pass(118 * second);
+  assert.equal(cardNow(wall), "2");
+  await wall.pass(3 * second);
+  assert.equal(cardNow(wall), null);
+  const kept = await openWall({ details: detailsFor({ server: ownPages.server }) });
+  kept.hub.say({ pin: { id: "server", how: "keep", by: "words", ageMs: 0, leftMs: null } });
+  await kept.see(() => kept.hub.open("server", "The server", { shownMs: 12 * 60 * minute }));
+  assert.equal(kept.shown("kp-pin"), true);
+  await kept.pass(30 * minute, 5 * second);
+  assert.deepEqual(pageNow(kept), ["mapped"]);
+  fine(wall);
+  fine(kept);
+});
+
+test("a page's words are read again while it's up, so it doesn't go stale, and a card says plainly when the hub can't be read", async () => {
+  const wall = await openWall({ details: { server: fixture("wall-map", "map")() } });
+  const reads = () => wall.asks.filter((ask) => ask.path === "/api/wall/pages/server").length;
+  await wall.see(() => wall.hub.open("server", "The server"));
+  assert.equal(reads(), 1);
+  await wall.pass(95 * second);
+  assert.ok(reads() >= 3, `${reads()} reads in a minute and a half`);
+  await wall.see(() => wall.hub.open("weather", "The weather"));
+  await wall.pass(second);
+  assert.deepEqual([pageNow(wall), cardNow(wall)], [[], "Reading the weather"]);
+  fine(wall);
+});
+
+test("with the hub away the wall keeps what it had, says so once it's sure, keeps trying, and comes back by itself with the page that's open", async () => {
+  const wall = await openWall({ details: detailsFor({ server: ownPages.server }) });
+  await wall.see(() => wall.hub.open("deals", "Deals"));
+  wall.hub.away = true;
+  await wall.see(() => wall.hub.changes.stir());
+  assert.equal(wall.text("label"), "Waiting", "one missed look isn't news");
+  await wall.pass(10 * second);
+  assert.equal(wall.text("label"), "Can't connect");
+  await wall.pass(10 * minute, 5 * second);
+  assert.equal(wall.text("label"), "Can't connect");
+  assert.deepEqual([orbit(wall), cardNow(wall)], [["Deals", "Server"], null]);
+  wall.forget();
+  await wall.pass(30 * second);
+  assert.ok(wall.asked("/api/wall/jarvis") >= 8 && wall.asked("/api/wall/jarvis") <= 11, `${wall.asked("/api/wall/jarvis")} looks in half a minute, so it's neither stopped nor hammering`);
+  assert.ok(wall.asked("/api/wall") >= 4 && wall.asked("/api/wall") <= 6);
+  Object.assign(wall.hub, { away: false, seq: 1, opens: 0, backs: 0 });
+  wall.hub.open("server", "The server");
+  await wall.pass(7 * second);
+  assert.equal(wall.text("label"), "Waiting");
+  assert.deepEqual(pageNow(wall), ["mapped"], "the hub started again and counts from nothing, and its open page still shows");
+  wall.hub.away = true;
+  wall.hub.changes.stir();
+  await wall.pass(10 * second);
+  assert.equal(wall.text("label"), "Can't connect");
+  wall.hub.away = false;
+  await wall.pass(7 * second);
+  assert.equal(wall.text("label"), "Waiting", "back within seconds even when nothing has changed on the hub, not when its next answer is due");
+  fine(wall);
+});
+
+test("a hub that hangs instead of answering is given up on and tried again, and the wall doesn't stay stuck when it's back", async () => {
+  const wall = await openWall();
+  wall.hub.hung = true;
+  wall.hub.changes.stir();
+  await wall.pass(75 * second);
+  assert.equal(wall.text("label"), "Can't connect");
+  wall.hub.hung = false;
+  wall.hub.say({ activity: "listening" });
+  await wall.pass(45 * second);
+  assert.equal(wall.text("label"), "Listening");
+  fine(wall);
+});
+
+test("with only the picture to go by the wall locks too, and shuts a page that was opened on the wall itself", async () => {
+  const wall = await openWall({ picture: { remote: true } });
+  await walkTo(wall, "ArrowUp");
+  await wall.key("Enter");
+  assert.notEqual(cardNow(wall), null);
+  wall.replies["/api/wall/jarvis"] = () => replied(502, { error: "not now" });
+  wall.hub.locked = true;
+  await wall.pass(40 * second);
+  assert.deepEqual([wall.is("ld-on"), cardNow(wall)], [true, null]);
+  fine(wall);
+});
+
+test("a page's details read before guest mode are never drawn in it", async () => {
+  const shelf = fixture("wall-mail", "fixture");
+  const wall = await openWall({ details: { mail: shelf } });
+  await wall.see(() => wall.hub.open("mail", "Your mail"));
+  assert.deepEqual(pageNow(wall), ["gm-shown"]);
+  wall.hub.details.mail = () => replied(403, { error: "private in guest mode" });
+  wall.hub.picture = { ...wall.hub.picture, mode: "guest" };
+  await wall.pass(30 * second);
+  assert.deepEqual(pageNow(wall), [], "what was read before is let go with the mode, whoever asks");
+  fine(wall);
+});
+
+test("a wall that isn't logged in shows a pairing code, waits for the phone, then starts by itself", async () => {
+  let state = "waiting";
+  const wall = await openWall({ refused: true, replies: { "POST /api/wall/pair": { code: "123456", seconds: 300 }, "GET /api/wall/pair": () => new Promise((resolve) => setTimeout(() => resolve({ state, seconds: 280 }), 2 * second)) } });
+  assert.deepEqual([wall.shown("login"), wall.text("pair-code")], [true, "123 456"]);
+  const asked = wall.asked("/api/wall/pair", "POST");
+  await wall.pass(6 * second);
+  assert.equal(wall.asked("/api/wall/pair", "POST"), asked, "one code, not a new one at every look");
+  wall.hub.refused = false;
+  state = "paired";
+  await wall.pass(3 * second);
+  assert.deepEqual([wall.shown("login"), wall.text("pair-code"), orbit(wall)], [false, "", ["Deals", "Server"]]);
+  fine(wall);
+});
+
+test("pairing that's closed, or a code that runs out, is said and tried again", async () => {
+  let closed = true;
+  let codes = 0;
+  const wall = await openWall({ refused: true, replies: { "POST /api/wall/pair": () => (closed ? replied(409, { error: "closed" }) : { code: `11111${++codes}`, seconds: 300 }), "GET /api/wall/pair": () => new Promise((resolve) => setTimeout(() => resolve({ state: "gone", seconds: 0 }), 20 * second)) } });
+  assert.equal(wall.text("pair-code"), "");
+  assert.notEqual(wall.text("login-message"), "");
+  closed = false;
+  await wall.pass(6 * second);
+  assert.equal(wall.text("pair-code"), "111 111");
+  await wall.pass(21 * second);
+  assert.equal(wall.text("pair-code"), "111 112");
+  fine(wall);
+});
+
+test("with the TV's remote the arrows bring up a pointer, OK opens what it's on, Back closes it, and none of it works with WALL_REMOTE off", async () => {
+  const wall = await openWall({ picture: { remote: true } });
+  assert.equal(wall.shown("pointer"), false);
+  assert.deepEqual([await walkTo(wall, "ArrowUp"), wall.shown("pointer")], [true, true]);
+  await wall.key("Enter");
+  const title = cardNow(wall);
+  assert.ok(title === "2" || title === "9/9", `${title}`);
+  assert.equal(wall.byId("stage").classList.contains("opened"), true);
+  await wall.key("Backspace");
+  assert.equal(cardNow(wall), null);
+  await wall.pass(10 * second);
+  assert.equal(wall.shown("pointer"), false, "and the pointer goes when it's left alone");
+  const without = await openWall();
+  assert.equal(await walkTo(without, "ArrowUp"), false);
+  assert.equal(without.shown("pointer"), false);
+  fine(wall);
+  fine(without);
+});
+
+test("the corners' set-up opens on F, Escape puts them back, and Save keeps them on this screen", async () => {
+  const wall = await openWall();
+  await wall.key("f");
+  assert.deepEqual([wall.shown("setup"), wall.is("fitting")], [true, true]);
+  await wall.click(wall.page.querySelectorAll(".handle")[0]);
+  await wall.key("ArrowRight", { shiftKey: true });
+  await wall.key("Escape");
+  assert.deepEqual([wall.shown("setup"), wall.is("fitting"), wall.stored.size], [false, false, 0]);
+  await wall.key("F");
+  await wall.click(wall.page.querySelectorAll(".handle")[0]);
+  await wall.key("ArrowRight", { shiftKey: true });
+  await wall.click("fit-save");
+  assert.equal(wall.shown("setup"), false);
+  assert.equal(wall.stored.size, 1);
+  const stored = Object.fromEntries(wall.stored);
+  const again = await openWall({ stored });
+  assert.notEqual(again.byId("stage").style.transform, (await openWall()).byId("stage").style.transform, "and the next time the wall opens it's fitted as it was left");
+  fine(wall);
+  fine(again);
+});
+
+test("something new on the orbit is welcomed once, and nothing is on the wall's first picture", async () => {
+  const wall = await openWall();
+  assert.equal(wall.shown("middle"), false);
+  wall.hub.picture = { ...wall.hub.picture, items: [wallItem(), wallItem({ key: "deals", label: "Deals", value: "2" }), wallItem({ key: "reminder", label: "Reminder", value: "10:00", note: "bins" })] };
+  await wall.pass(31 * second);
+  assert.deepEqual(orbit(wall), ["Deals", "Server"]);
+  assert.match(wall.text("middle"), /10:00/, "the new one is in the middle first");
+  await wall.pass(20 * second);
+  assert.deepEqual(orbit(wall), ["Deals", "Reminder", "Server"]);
+  fine(wall);
+});
+
+test("answers that make no sense never stop the wall: it counts them as missed, keeps what it had and carries on", async () => {
+  const wall = await openWall();
+  for (const nonsense of [null, [], "x", 5, {}, { items: null }, { items: [], timers: 3 }]) {
+    wall.replies["/api/wall"] = () => nonsense;
+    await wall.pass(40 * second);
+    assert.deepEqual(orbit(wall), ["Deals", "Server"], JSON.stringify(nonsense));
+  }
+  const wallReply = wall.hub.replies()["/api/wall"];
+  wall.replies["/api/wall"] = wallReply;
+  await wall.pass(7 * second);
+  for (const id of Object.keys(ownPages)) {
+    for (const nonsense of [{}, { kind: id }, [], "x", null]) {
+      wall.hub.details[id] = nonsense;
+      await wall.see(() => wall.hub.open(id, id));
+      assert.deepEqual(pageNow(wall), [], `${id} ${JSON.stringify(nonsense)}`);
+    }
+  }
+  await wall.see(() => wall.hub.back());
+  assert.equal(wall.text("label"), "Waiting");
+  fine(wall);
+});
+
+test("the wall stops asking while nobody's logged in, and a tab that's hidden and shown again goes on as before", async () => {
+  const wall = await openWall();
+  wall.page.hidden = true;
+  wall.page.dispatchEvent(pageEvent("visibilitychange"));
+  await wall.pass(minute);
+  wall.page.hidden = false;
+  wall.page.dispatchEvent(pageEvent("visibilitychange"));
+  await wall.see(() => wall.hub.say({ activity: "listening" }));
+  assert.equal(wall.text("label"), "Listening");
+  wall.hub.refused = true;
+  wall.replies["POST /api/wall/pair"] = () => replied(409, { error: "closed" });
+  await wall.see(() => wall.hub.changes.stir());
+  assert.equal(wall.shown("login"), true);
+  wall.forget();
+  await wall.pass(2 * minute);
+  assert.equal(wall.asked("/api/wall") + wall.asked("/api/wall/jarvis"), 0);
+  fine(wall);
+});
+
+test("while a page covers the wall the remote's pointer reaches nothing behind it, whichever page it is, and reaches it again once it's gone", async () => {
+  const list = { ...ownPages, ...builtPages };
+  const wall = await openWall({ picture: { remote: true, preact: true, devicesR9: true }, details: detailsFor(list) });
+  const reaching = () => wall.byId("bubble").classList.contains("on");
+  assert.equal(await walkTo(wall, "ArrowUp"), true);
+  for (const id of Object.keys(list)) {
+    await wall.see(() => wall.hub.open(id, id));
+    await wall.pass(second);
+    await wall.key("ArrowUp");
+    await wall.key("ArrowDown");
+    assert.equal(reaching(), false, id);
+    await wall.see(() => wall.hub.back());
+    await wall.key("ArrowUp");
+    await wall.key("ArrowDown");
+    assert.equal(reaching(), true, `back from ${id}`);
+  }
+  fine(wall);
+});
+
+test("a card Claude puts up is drawn, goes when the wall goes back, and one that's private goes the moment guests are here", async () => {
+  const card = { from: "claude-code", id: "test-card", title: "Test card", private: true, seconds: 120, ageMs: 0, body: { parts: [{ type: "text", text: "Milk and bread" }] } };
+  let guests = false;
+  const wall = await openWall({ picture: { preact: true }, replies: { "/api/wall/canvas": () => ({ id: "canvas", at: "", details: guests ? null : card }) } });
+  const drawn = () => wall.drawn.filter((one) => one.name === "drawCanvas").length;
+  await wall.see(() => wall.hub.open("canvas", "A card"));
+  await wall.pass(second);
+  assert.deepEqual([pageNow(wall), drawn() > 0], [["cv-shown"], true]);
+  assert.match(JSON.stringify(wall.drawn.findLast((one) => one.name === "drawCanvas")?.given[1]), /Milk and bread/);
+  await wall.see(() => wall.hub.back());
+  assert.deepEqual(pageNow(wall), []);
+  await wall.see(() => wall.hub.open("canvas", "A card"));
+  await wall.pass(second);
+  guests = true;
+  wall.hub.picture = { ...wall.hub.picture, mode: "guest" };
+  await wall.pass(30 * second);
+  assert.deepEqual([pageNow(wall), wall.text("cv-box")], [["cv-shown"], "That card isn't on the wall any more."]);
+  fine(wall);
+});

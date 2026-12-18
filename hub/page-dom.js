@@ -170,6 +170,7 @@ export class PageElement extends PageTarget {
     this.parentElement = null;
     /** @type {Record<string, any>} */
     this.style = {
+      transform: "",
       setProperty(/** @type {string} */ name, /** @type {string} */ value) {
         this[name] = value;
       },
@@ -316,7 +317,7 @@ export class PageElement extends PageTarget {
 
   /** @param {(PageElement | PageText | string)[]} nodes */
   taken(nodes) {
-    return nodes.map((one) => {
+    return nodes.flatMap((one) => (one instanceof PageElement && one.tagName === "FRAGMENT" ? one.childNodes : [one])).map((one) => {
       const node = typeof one === "string" || typeof one === "number" ? new PageText(String(one)) : one;
       if (node instanceof PageElement) node.remove();
       node.parentElement = this;
@@ -545,6 +546,23 @@ export class PageElement extends PageTarget {
 
   select() {}
 
+  get content() {
+    const inside = this.ownerDocument.createElement("fragment");
+    inside.childNodes = this.childNodes;
+    return inside;
+  }
+
+  /**
+   * @param {boolean} [deep]
+   * @returns {PageElement}
+   */
+  cloneNode(deep = false) {
+    const copy = this.ownerDocument.createElement(this.tagName.toLowerCase());
+    for (const [name, value] of this.attributes) copy.attributes.set(name, value);
+    if (deep) copy.append(...this.childNodes.map((one) => (one instanceof PageElement ? one.cloneNode(true) : new PageText(one.data))));
+    return copy;
+  }
+
   scrollIntoView() {
     this.ownerDocument.scrolledInto = this;
   }
@@ -633,6 +651,8 @@ export class PageDocument extends PageTarget {
     this.found = new Map();
     /** @type {PageElement | null} */
     this.scrolledInto = null;
+    /** @type {PageElement | null} */
+    this.fullscreenElement = null;
     const root = new PageElement("root", this);
     this.documentElement = root;
     readInto(root, html, this);
