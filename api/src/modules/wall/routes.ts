@@ -46,6 +46,7 @@ export const pairOpenGuest = { error: "Pairing isn't opened while the hub is in 
 export const pairOpenLocked = { error: "The hub is locked down, so pairing isn't opened" };
 export const pairNeedsJson = { error: "Ask for a code with a JSON body, application/json" };
 export const noSuchPage = { error: `page must be one of the wall's pages: ${pageIds.join(", ")}` };
+export const anotherPage = { error: "Another page is up now, so it was left alone" };
 export const pageByWrong = { error: `by must be ${pageBys.join(", ")}` };
 export const pageSecondsWrong = { error: `seconds must be a whole number from ${pageShortestSeconds} to ${pageLongestSeconds}` };
 export const privateInGuest = { error: "That page is private, so it isn't shown while the hub is in guest mode" };
@@ -357,6 +358,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   app.post("/page/back", { bodyLimit }, async (request, reply) => {
     const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
     if (!isPageBy(body.by)) return reply.code(400).send(pageByWrong);
+    if (body.only !== undefined && desk.view(now()).page?.id !== body.only) return reply.code(409).send(anotherPage);
     return { back: goBack(body.by) };
   });
 

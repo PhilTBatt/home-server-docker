@@ -1,3 +1,4 @@
+import { pageUndoMs, type Did, type HubUndo } from "./undo.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { dogWordFor, type DogThing } from "./dog-words.js";
 import { showControlIn, slideshowIn, type ShowWord } from "./show-words.js";
@@ -180,7 +181,7 @@ export function codeWordIn(said: string, clock = false, web = false, projector =
   return last === null ? null : codeWordAlone(last, false, false, projector, pages, dogs, sets, moves);
 }
 
-export type CodeWordReply = { say: string; note?: string; rang?: true; ringSeconds?: number; stopped?: boolean };
+export type CodeWordReply = { say: string; note?: string; did?: Did; rang?: true; ringSeconds?: number; stopped?: boolean };
 export const longestRingSeconds = 120;
 
 export const stopMyselfReply: CodeWordReply = { say: "Say just stop listening, and ears will stop.", note: "ears only mutes itself when stop listening is all you say, or mute it on the server with bash host/ears.sh mute" };
@@ -317,11 +318,15 @@ const pageFailed = "I couldn't put that on the wall.";
 const backFailed = "I couldn't reach the wall.";
 const wallOffNote = "the wall is off in the hub, so set WALL=on in api/.env and rebuild the hub";
 
+export function pagePutUp(id: string, lastsMs = pageUndoMs): { what: string; undo: HubUndo } {
+  return { what: "put a page up on the wall", undo: { kind: "hub", steps: [{ method: "POST", path: "/wall/page/back", body: { by: "words", only: id } }], say: backSay, lastsMs } };
+}
+
 export async function openWallPage(token: string | null, id: string, signal: AbortSignal, url = hubApiUrl, by: "words" | "wand" = "words"): Promise<CodeWordReply> {
   if (token === null) return { say: pageFailed, note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page", { page: id, by }, token, signal, url);
-    if (status === 200) return { say: by === "words" ? (pageHellos[id] ?? pageShownSay) : pageShownSay };
+    if (status === 200) return { say: by === "words" ? (pageHellos[id] ?? pageShownSay) : pageShownSay, did: pagePutUp(id) };
     if (status === 403) return { say: pagePrivateSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: pageFailed, note: wallOffNote };
     return { say: pageFailed, note: `the hub said: ${errorOf(fields, status)}` };

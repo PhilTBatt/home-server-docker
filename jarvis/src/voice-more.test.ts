@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { hubOffNote, pagePrivateSay, type WallPageWords } from "./code-words.js";
+import { pagePutUp, hubOffNote, pagePrivateSay, type WallPageWords } from "./code-words.js";
 import { wholeNumbersIn, chainableKinds, chainMostParts, chainParts, everyBoundsSay, everyIn, isBackPart, moreReply, moreWordIn, musicMove, musicVolume, noSuchPageSay, openPageFor, pageAsked, pageForBoundsSay, secondsSaid, spanIn, thenBackIn, voiceMoreActions, volumeBoundsSay, type MoreWord, type PageSetPlug, type VoiceMoreActions } from "./voice-more.js";
 import { modeWordIn } from "./modes.js";
 
@@ -192,8 +192,8 @@ test("the volume is 0 to 100 and a set changes every 5 seconds to 10 minutes, or
 
 test("a timed page asks the hub as words with its seconds, and says how long it's up for", async () => {
   const hub = await standInHub((_request, body) => ({ status: 200, body: { open: "weather", seconds: (JSON.parse(body) as { seconds: number }).seconds } }));
-  assert.deepEqual(await openPageFor(token, "weather", 60, signal, hub.url), { say: "It's on the wall for a minute." });
-  assert.deepEqual(await openPageFor(token, "weather", 30, signal, hub.url), { say: "It's on the wall for 30 seconds." });
+  assert.deepEqual(await openPageFor(token, "weather", 60, signal, hub.url), { say: "It's on the wall for a minute.", did: pagePutUp("weather", 60_000) });
+  assert.deepEqual(await openPageFor(token, "weather", 30, signal, hub.url), { say: "It's on the wall for 30 seconds.", did: pagePutUp("weather", 30_000) });
   assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.authorization, one.body]), [
     ["POST", "/wall/page", `Bearer ${token}`, JSON.stringify({ page: "weather", by: "words", seconds: 60 })],
     ["POST", "/wall/page", `Bearer ${token}`, JSON.stringify({ page: "weather", by: "words", seconds: 30 })],
@@ -208,10 +208,12 @@ test("a timed page asks the hub as words with its seconds, and says how long it'
 
 test("music words post to the hub's Spotify routes, and say when Spotify is off or the hub said no", async () => {
   const hub = await standInHub(() => ({ status: 204, body: {} }));
-  assert.deepEqual(await musicMove(token, "pause", signal, hub.url), { say: "Paused." });
-  assert.deepEqual(await musicMove(token, "next", signal, hub.url), { say: "Next one." });
-  assert.deepEqual(await musicVolume(token, 30, signal, hub.url), { say: "The music's at 30%." });
-  assert.deepEqual(hub.asked.map((one) => [one.url, one.body]), [["/spotify/pause", "{}"], ["/spotify/next", "{}"], ["/spotify/volume", JSON.stringify({ percent: 30 })]]);
+  assert.deepEqual(await musicMove(token, "pause", signal, hub.url), { say: "Paused.", did: { what: "paused the music", undo: { kind: "hub", steps: [{ method: "POST", path: "/spotify/play", body: {} }], say: "Playing again.", lastsMs: 900_000 } } });
+  assert.deepEqual(await musicMove(token, "next", signal, hub.url), { say: "Next one.", did: { what: "skipped a song", undo: { kind: "hub", steps: [{ method: "POST", path: "/spotify/previous", body: {} }], say: "Back to the one before.", lastsMs: 900_000 } } });
+  assert.deepEqual(await musicVolume(token, 30, signal, hub.url), { say: "The music's at 30%.", did: { what: "set the music to 30%", undo: { kind: "none", why: "I couldn't see how loud it was before" } } });
+  assert.deepEqual(hub.asked.map((one) => [one.url, one.body]), [["/spotify/pause", "{}"], ["/spotify/next", "{}"], ["/spotify/playing", ""], ["/spotify/volume", JSON.stringify({ percent: 30 })]]);
+  const loud = await standInHub((one) => (one.url === "/spotify/playing" ? { status: 200, body: { device: { volumePercent: 55 } } } : { status: 204, body: {} }));
+  assert.deepEqual((await musicVolume(token, 30, signal, loud.url)).did?.undo, { kind: "hub", steps: [{ method: "POST", path: "/spotify/volume", body: { percent: 55 } }], say: "The music's back at 55%.", lastsMs: 900_000 }, "seen first, so it can go back to it");
   const off = await standInHub(() => ({ status: 404, body: { error: "Spotify is switched off" } }));
   assert.match((await musicMove(token, "play", signal, off.url)).note ?? "", /SPOTIFY=on/);
   const none = await standInHub(() => ({ status: 404, body: { error: "Nothing is playing" } }));

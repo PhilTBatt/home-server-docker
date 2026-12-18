@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { hubOffNote, pagePrivateSay, pageShownSay, type WallPageWords } from "./code-words.js";
+import { pagePutUp, hubOffNote, pagePrivateSay, pageShownSay, type WallPageWords } from "./code-words.js";
 import { cantOpenSay, notPointingSay, openPointed, readWandState, wandFailedSay } from "./wand.js";
 
 const token = "h".repeat(40);
@@ -47,13 +47,13 @@ function wandHub(pointing: unknown, opened: { status: number; body: unknown } = 
 
 test("open that asks the wand what's pointed at with the hub's token, then opens that page by the wand", async () => {
   const hub = await wandHub({ kind: "item", key: "server", title: "The server" });
-  assert.deepEqual(await openPointed(token, pages, false, signal, hub.url), { say: pageShownSay });
+  assert.deepEqual(await openPointed(token, pages, false, signal, hub.url), { say: pageShownSay, did: pagePutUp("server") });
   assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.authorization, one.body]), [
     ["GET", "/wand/state", `Bearer ${token}`, ""],
     ["POST", "/wall/page", `Bearer ${token}`, JSON.stringify({ page: "server", by: "wand" })],
   ]);
   const card = await wandHub({ kind: "card", key: "server", title: "The server" });
-  assert.deepEqual(await openPointed(token, pages, false, signal, card.url), { say: pageShownSay }, "a card opens its page too");
+  assert.deepEqual(await openPointed(token, pages, false, signal, card.url), { say: pageShownSay, did: pagePutUp("server") }, "a card opens its page too");
 });
 
 test("with nothing pointed at he says so, and opens nothing", async () => {
@@ -77,7 +77,7 @@ test("in a guest chat a private page stays shut without asking the wall; an open
   assert.deepEqual(await openPointed(token, pages, true, signal, hub.url), { say: pagePrivateSay });
   assert.deepEqual(hub.asked.map((one) => one.url), ["/wand/state"]);
   const open = await wandHub({ kind: "item", key: "server", title: "The server" });
-  assert.deepEqual(await openPointed(token, pages, true, signal, open.url), { say: pageShownSay });
+  assert.deepEqual(await openPointed(token, pages, true, signal, open.url), { say: pageShownSay, did: pagePutUp("server") });
   const refused = await wandHub({ kind: "item", key: "deals", title: "Deals" }, { status: 403, body: { error: "That page is private" } });
   assert.deepEqual(await openPointed(token, pages, false, signal, refused.url), { say: pagePrivateSay }, "the hub's own refusal is the second guard");
 });

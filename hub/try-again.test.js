@@ -28,6 +28,7 @@ const routes = {
   "shared-card": ["/api/shared"],
   "phrases-card": ["/api/phrases"],
   "routines-card": ["/api/routines"],
+  "changes-card": ["/api/changes"],
   "canvas-card": ["/api/canvas", "/api/canvas/pages"],
   "daymap-card": ["/api/daymap"],
   "today-card": ["/api/events/today"],

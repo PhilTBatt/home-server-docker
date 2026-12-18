@@ -723,7 +723,7 @@ test("he says what he last changed, and \"undo that\" puts his volumes back", { 
   const chat = morningChat({ journal: true, volumes });
   await settled();
   await chat.say("Hey Jarvis, what did you just do?");
-  assert.ok(chat.output().includes("Jarvis: I haven't changed anything since I started.\n"), chat.output());
+  assert.ok(chat.output().includes("Jarvis: I haven't changed anything in the last day.\n"), chat.output());
   chat.finishAll();
   await chat.say("Quieter");
   chat.finishAll();
@@ -782,7 +782,7 @@ test("undo the last two puts back a mode and then the volumes, and a switch of m
   assert.ok(chat.output().includes("Jarvis: Back to normal mode. My volumes are back as they were.\n"), chat.output());
   chat.finishAll();
   await chat.say("What did you just do?");
-  assert.ok(chat.output().includes("Jarvis: I haven't changed anything since I started.\n"), chat.output());
+  assert.ok(chat.output().includes("Jarvis: I haven't changed anything in the last day.\n"), chat.output());
   await chat.end();
 });
 

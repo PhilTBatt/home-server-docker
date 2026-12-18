@@ -1,3 +1,4 @@
+import { mostSteps } from "./undo.js";
 import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 
@@ -179,10 +180,15 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
             if (!Array.isArray(there)) return there;
           }
           const added: string[] = [];
+          const ids: string[] = [];
           const already: string[] = [];
           for (const item of word.items) {
             const { status, fields } = await ask(token, `${path(word.list)}/items`, { method: "POST", body: JSON.stringify({ text: item }) }, signal);
-            if (status === 201) added.push(item);
+            if (status === 201) {
+              added.push(item);
+              const made = fields.item;
+              if (typeof made === "object" && made !== null && typeof (made as Record<string, unknown>).id === "string") ids.push(String((made as Record<string, unknown>).id));
+            }
             else if (status === 200) already.push(item);
             else if (status === 409) {
               const tooMany = typeof fields.error === "string" && fields.error.startsWith("There are already");
@@ -192,7 +198,7 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
             else return refusal(word, status, fields);
           }
           const was = already.length === 0 ? "" : `${added.length === 0 ? "" : " "}${joined(already).replace(/^./, (letter) => letter.toUpperCase())} ${already.length === 1 ? "was" : "were"} already on it.`;
-          return { say: `${added.length === 0 ? "" : `Added ${joined(added)}${onThe(word.list)}.`}${was}`, note: `added ${added.length}, already there ${already.length}` };
+          return { say: `${added.length === 0 ? "" : `Added ${joined(added)}${onThe(word.list)}.`}${was}`, note: `added ${added.length}, already there ${already.length}`, ...(ids.length === 0 || ids.length !== added.length ? {} : { did: { what: `added ${joined(added)} to the ${word.list} list`, undo: { kind: "hub", steps: ids.map((id) => ({ method: "DELETE", path: `${path(word.list)}/items/${id}` })), say: `Took ${joined(added)} off the ${word.list} list again.` } } as const }) };
         }
         const items = await held(token, word, signal);
         if (!Array.isArray(items)) return items;
@@ -204,13 +210,13 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
             return { say: `That would take ${items.length === 1 ? "the 1 thing" : `all ${items.length} things`} off the ${word.list} list. Say clear the ${word.list} list again to do it.`, note: "a list is only cleared when it's said twice within 30 seconds" };
           }
           const { status, fields } = await ask(token, path(word.list), { method: "DELETE" }, signal);
-          return status === 200 ? { say: `Cleared the ${word.list} list.`, note: `${things(typeof fields.cleared === "number" ? fields.cleared : 0)} gone` } : refusal(word, status, fields);
+          return status === 200 ? { say: `Cleared the ${word.list} list.`, note: `${things(typeof fields.cleared === "number" ? fields.cleared : 0)} gone`, did: { what: `cleared the ${word.list} list`, undo: items.length > mostSteps ? { kind: "none", why: "there was too much on it" } : { kind: "hub", steps: items.map((item) => ({ method: "POST", path: `${path(word.list)}/items`, body: { text: item.text } })), say: `Everything's back on the ${word.list} list.` } } } : refusal(word, status, fields);
         }
         const found = matchHeld(items, word.item);
         if (found === "none") return { say: `${word.item.replace(/^./, (letter) => letter.toUpperCase())} isn't on the ${word.list} list.` };
         if (found === "several") return { say: "More than one thing on the list has that in it, so say the whole of the one you mean." };
         const { status, fields } = await ask(token, `${path(word.list)}/items/${found.id}`, { method: "DELETE" }, signal);
-        return status === 200 ? { say: `Took ${word.item} off.`, note: `took ${found.id} off, ${things(items.length - 1)} left` } : refusal(word, status, fields);
+        return status === 200 ? { say: `Took ${word.item} off.`, note: `took ${found.id} off, ${things(items.length - 1)} left`, did: { what: `took ${found.text} off the ${word.list} list`, undo: { kind: "hub", steps: [{ method: "POST", path: `${path(word.list)}/items`, body: { text: found.text } }], say: `${found.text.replace(/^./, (letter) => letter.toUpperCase())} is back on the ${word.list} list.` } } } : refusal(word, status, fields);
       } catch (error) {
         return { say: failed(word), note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` };
       }

@@ -274,6 +274,15 @@ test("a refresh leaves a device's half-typed name alone", async () => {
   assert.equal(page.byId("home-devices-list").querySelector("input")?.value, "Telly in the");
 });
 
+test("with everything on, every card is on some page to see, but the morning's, which waits for a morning", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const shown = new Set();
+  await page.tour(() => {
+    for (const card of Object.keys(cardRules)) if (page.shown(card)) shown.add(card);
+  });
+  assert.deepEqual(Object.keys(cardRules).filter((card) => !shown.has(card)), ["morning-card"]);
+});
+
 test("switching one thing off takes its card away and stops what only it asks for, and everything else stays", async () => {
   const flags = featuresOf("all");
   const round = async (/** @type {Record<string, boolean>} */ features) => {

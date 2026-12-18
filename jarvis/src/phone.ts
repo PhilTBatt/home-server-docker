@@ -126,7 +126,7 @@ export function phoneAskingNote(question: string): string {
   return fitsPhone(question) ? `${phoneQuestion(question)} Answer yes or no on your phone` : phoneTooLongNote(phoneQuestion(question).length);
 }
 
-export type PhoneRequest = { id: string; audio: Uint8Array; pointing?: PhonePointing; typed?: string; mark?: true };
+export type PhoneRequest = { id: string; audio: Uint8Array; pointing?: PhonePointing; typed?: string; mark?: true; back?: string };
 export type PhoneEvent = { kind: "phone" } | { kind: "phone note"; line: string };
 export type PhoneNews = { events: AsyncIterable<PhoneEvent>; take(): PhoneRequest | null };
 export type NextReply = { status: number; request: PhoneRequest | null; fields: Record<string, unknown> };
@@ -167,8 +167,10 @@ export function typedFrom(text: string): string {
 }
 
 export const markHeader = "talk-mark";
+export const backHeader = "talk-back";
+const backPattern = /^[0-9a-f]{8}$/;
 
-export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = false): PhoneDesk {
+export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = false, backs = false): PhoneDesk {
   const auth = { Authorization: `Bearer ${token}` };
   const sent = async (path: string, body: unknown, signal: AbortSignal): Promise<Record<string, unknown>> => {
     const { status, fields } = await hubAsk(path, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
@@ -177,8 +179,15 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = fa
   };
   return {
     async next(signal) {
-      const asks = [...(taps ? ["taps=1"] : []), ...(marks ? ["marks=1"] : [])];
+      const asks = [...(taps ? ["taps=1"] : []), ...(marks ? ["marks=1"] : []), ...(backs ? ["backs=1"] : [])];
       const response = await fetch(`${url}/talk/next${asks.length === 0 ? "" : `?${asks.join("&")}`}`, { headers: auth, redirect: "error", signal: limited(signal, nextMs) });
+      if (response.status === 200 && backs && response.headers.get(backHeader) !== null) {
+        const id = response.headers.get("talk-id") ?? "";
+        const back = response.headers.get(backHeader) ?? "";
+        await response.body?.cancel().catch(() => {});
+        if (!idPattern.test(id) || !backPattern.test(back)) return { status: 200, request: null, fields: { error: "what to put back couldn't be read" } };
+        return { status: 200, request: { id, audio: new Uint8Array(0), back }, fields: {} };
+      }
       if (response.status === 200 && response.headers.get(markHeader) !== null) {
         const id = response.headers.get("talk-id") ?? "";
         await response.body?.cancel().catch(() => {});

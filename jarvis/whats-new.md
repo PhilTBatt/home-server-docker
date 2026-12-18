@@ -115,3 +115,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-18: If two batches of patches clash as you put them in, Claude Code tries to fit them together in a copy, on your plan, and shows you what it changed before anything goes live. It only does it when you run it yourself.
 - 2026-12-18: One command checks that everything I can show lines up: that every page can be opened and goes back where you came from, that every wall page has words, and that nothing is on in the hub and off in me.
 - 2026-12-18 JARVIS_HUB_TOOLS: Ask me if any patches are waiting, what went in last, or what's next on the build list. Say add something to the build list and I keep it there for the next chat that builds.
+- 2026-12-18 JARVIS_PHONE: On the phone, my page now has what I've changed in the last day, each with a button to put it back, and it says which can't be. Undo that works after a restart now too.

@@ -23,6 +23,7 @@ import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadLists, showListsSection } from "./lists-section.js";
+import { loadChanges, showChanges } from "./changes-card.js";
 import { loadInbox as loadPhoneInbox, showInbox } from "./phone-inbox-card.js";
 import { loadShared, showSharedCard } from "./shared-card.js";
 import { showTrackpad } from "./trackpad.js";
@@ -676,10 +677,11 @@ const talkLeastMs = 400;
 const talkPollMs = 700;
 const talkGiveUpMs = 7 * 60_000;
 const talkMostMisses = 3;
+const changesSettleMs = 1_500;
 const askingWords = "Jarvis is asking:";
 const gaveUpWords = "Stopped waiting: Jarvis took longer than 7 minutes.";
-/** @type {{ attempt: number, asks: number, late: string, misses: number, context: AudioContext | null, worklet: boolean, stream: MediaStream | null, source: MediaStreamAudioSourceNode | null, node: AudioWorkletNode | null, mute: GainNode | null, chunks: Float32Array[], holding: boolean, startedAt: number, stopTimer: number | undefined, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, coming: boolean, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], pointing: string | null }} */
-const talking = { attempt: 0, asks: 0, late: "", misses: 0, context: null, worklet: false, stream: null, source: null, node: null, mute: null, chunks: [], holding: false, startedAt: 0, stopTimer: undefined, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, coming: false, fetching: null, live: false, playAt: 0, playing: [], pointing: null };
+/** @type {{ attempt: number, asks: number, late: string, misses: number, context: AudioContext | null, worklet: boolean, stream: MediaStream | null, source: MediaStreamAudioSourceNode | null, node: AudioWorkletNode | null, mute: GainNode | null, chunks: Float32Array[], holding: boolean, startedAt: number, stopTimer: number | undefined, id: string | null, since: number, pollTimer: number | undefined, played: boolean, voices: AudioBuffer[], wanted: number, coming: boolean, fetching: string | null, live: boolean, playAt: number, playing: AudioBufferSourceNode[], settled: string | null, pointing: string | null }} */
+const talking = { attempt: 0, asks: 0, late: "", misses: 0, context: null, worklet: false, stream: null, source: null, node: null, mute: null, chunks: [], holding: false, startedAt: 0, stopTimer: undefined, id: null, since: 0, pollTimer: undefined, played: false, voices: [], wanted: 0, coming: false, fetching: null, live: false, playAt: 0, playing: [], pointing: null, settled: null };
 /** @type {[string, string][]} */
 const modeChoices = [["normal", "Normal"], ["guest", "Guest"], ["bedtime", "Bedtime"], ["gaming", "Gaming"], ["coding", "Coding"], ["away", "Away"]];
 /** @type {Record<string, { colour: string, paths: string }>} */
@@ -2709,6 +2711,7 @@ function showHome(features) {
   showPhrases(features.phrases === true, sheets);
   showRoutines(features.routines === true);
   showCountdowns(features.countdowns === true, sheets);
+  showChanges(features.talk === true, followTalk);
   showInbox(features.phoneInbox === true, sheets, (count) => levels.label("jarvis/inbox", count === 0 ? null : `Inbox ${count}`));
   showInboxFrom();
   showSharedCard(features.shared === true);
@@ -2785,6 +2788,7 @@ const cardLoads = {
   "cast-card": { every: castEveryMs, load: () => loadCastFound() },
   "phrases-card": { every: 0, load: () => loadPhrases() },
   "routines-card": { every: 0, load: () => loadRoutines() },
+  "changes-card": { every: 0, load: () => loadChanges() },
   "bins-card": { every: 0, load: () => loadBins() },
   "countdowns-card": { every: 0, load: () => loadCountdowns() },
   "inbox-card": { every: 0, load: () => loadPhoneInbox() },
@@ -3935,6 +3939,21 @@ function showTaps(key, answers) {
 }
 
 /**
+ * @param {string} id
+ * @param {string} [words]
+ */
+function followTalk(id, words = "Waiting for Jarvis to pick it up...") {
+  clearTalk();
+  talkTaps.replaceChildren();
+  talkTaps.hidden = true;
+  talking.id = id;
+  talking.since = Date.now();
+  talkSheet.hidden = false;
+  talkStatus.textContent = words;
+  talking.pollTimer = setTimeout(pollTalk, talkPollMs);
+}
+
+/**
  * @param {string} key
  * @param {string} answer
  */
@@ -3949,13 +3968,7 @@ async function sendTap(key, answer) {
       for (const button of talkTaps.querySelectorAll("button")) button.disabled = false;
       return;
     }
-    clearTalk();
-    talkTaps.replaceChildren();
-    talkTaps.hidden = true;
-    talking.id = reply.id;
-    talking.since = Date.now();
-    talkStatus.textContent = "Waiting for Jarvis to pick it up...";
-    talking.pollTimer = setTimeout(pollTalk, talkPollMs);
+    followTalk(reply.id);
   } catch {
     talkStatus.textContent = "Couldn't reach the API.";
     for (const button of talkTaps.querySelectorAll("button")) button.disabled = false;
@@ -4174,6 +4187,12 @@ function showTalkView(view) {
   talkStatus.textContent = statusWith(talking.late, view.state, words[view.state]);
 }
 
+function readChangesAgain() {
+  if (levels.now().page !== "jarvis") return;
+  loadedAt.delete("changes-card");
+  void loadCard("changes-card");
+}
+
 async function pollTalk() {
   const id = talking.id;
   if (id === null) return;
@@ -4199,6 +4218,10 @@ async function pollTalk() {
   talking.misses = 0;
   const view = got.reply;
   showTalkView(view);
+  if ((view.state === "answered" || view.state === "failed") && talking.settled !== id) {
+    talking.settled = id;
+    setTimeout(readChangesAgain, changesSettleMs);
+  }
   talking.coming = view.voiceComing;
   if (talking.live) showPlay();
   if (voicePieces(view) > talking.voices.length) fetchVoices(id, voicePieces(view));

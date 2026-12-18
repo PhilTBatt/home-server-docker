@@ -114,7 +114,7 @@ test("reading, taking off and clearing are caught in their usual words, clearing
 test("adding posts each thing to the hub with his token and says what was added, what was already there and when the list is full", async () => {
   const hub = await standIn([{ name: "shopping", items: [item("0000000a", "Eggs")] }, { name: "to do", items: [item("0000000b", "paint the shed")] }]);
   const lists = listsWords({ token: "jarvis-token", url: hub.url });
-  assert.deepEqual(await lists.act({ kind: "add", list: "shopping", items: ["milk"] }, signal), { say: "Added milk.", note: "added 1, already there 0" });
+  assert.deepEqual(await lists.act({ kind: "add", list: "shopping", items: ["milk"] }, signal), { say: "Added milk.", note: "added 1, already there 0", did: { what: "added milk to the shopping list", undo: { kind: "hub", steps: [{ method: "DELETE", path: "/lists/shopping/items/aaaaaaa1" }], say: "Took milk off the shopping list again." } } });
   assert.deepEqual(hub.seen.at(-1), { path: "POST /lists/shopping/items", auth: "Bearer jarvis-token", body: { text: "milk" } });
   assert.deepEqual(hub.seen.map((one) => one.path), ["POST /lists/shopping/items"], "the shopping list is never looked up first");
   assert.equal((await lists.act({ kind: "add", list: "shopping", items: ["bread", "tea"] }, signal)).say, "Added bread and tea.");
@@ -191,7 +191,7 @@ test("taking something off finds it by the whole of what he said or the one thin
   assert.equal(matchHeld(held, "eggs"), "none");
   const hub = await standIn([{ name: "shopping", items: [item("0000000a", "milk"), item("0000000b", "brown bread"), item("0000000c", "white bread")] }]);
   const lists = listsWords({ token: "jarvis-token", url: hub.url });
-  assert.deepEqual(await lists.act({ kind: "remove", list: "shopping", item: "milk" }, signal), { say: "Took milk off.", note: "took 0000000a off, 2 things left" });
+  assert.deepEqual(await lists.act({ kind: "remove", list: "shopping", item: "milk" }, signal), { say: "Took milk off.", note: "took 0000000a off, 2 things left", did: { what: "took milk off the shopping list", undo: { kind: "hub", steps: [{ method: "POST", path: "/lists/shopping/items", body: { text: "milk" } }], say: "Milk is back on the shopping list." } } });
   assert.deepEqual(hub.seen.at(-1), { path: "DELETE /lists/shopping/items/0000000a", auth: "Bearer jarvis-token", body: {} });
   assert.equal((await lists.act({ kind: "remove", list: "shopping", item: "milk" }, signal)).say, "Milk isn't on the shopping list.");
   assert.equal((await lists.act({ kind: "remove", list: "shopping", item: "bread" }, signal)).say, "More than one thing on the list has that in it, so say the whole of the one you mean.");
@@ -216,7 +216,7 @@ test("clearing only happens when it's said twice within 30 seconds for the same 
   assert.match((await lists.act(clear, signal)).say, /Say clear the shopping list again/);
   assert.equal(deleted(), 0);
   now += listClearAgainMs;
-  assert.deepEqual(await lists.act(clear, signal), { say: "Cleared the shopping list.", note: "2 things gone" });
+  assert.deepEqual(await lists.act(clear, signal), { say: "Cleared the shopping list.", note: "2 things gone", did: { what: "cleared the shopping list", undo: { kind: "hub", steps: ["milk", "eggs"].map((text) => ({ method: "POST", path: "/lists/shopping/items", body: { text } })), say: "Everything's back on the shopping list." } } });
   assert.deepEqual(hub.seen.at(-1), { path: "DELETE /lists/shopping", auth: "Bearer jarvis-token", body: {} });
   assert.deepEqual(hub.held().map((one) => one.name), ["diy"]);
   assert.equal((await lists.act(clear, signal)).say, "The shopping list is already empty.");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hubActionTools, hubMusicChanges, hubMusicControls, hubNoYesTools, hubWallTools } from "./hub-tools.js";
-import { changingTools, claudeEntry, correctionIn, entry, inputText, inputChars, journalWordIn, kept, journalKeep, whatSay } from "./journal.js";
+import { changeId, changesTold, changeViews, inputChars, readJournal, type Done, changingTools, claudeEntry, correctionIn, entry, inputText, journalWordIn, kept, journalKeep, whatSay } from "./journal.js";
 
 const at = new Date("2026-12-03T07:55:00Z");
 
@@ -37,4 +37,41 @@ test("a tool that can't be reversed is noted as one, and others as Claude's to u
 test("every hub tool Jarvis may change things with is in the journal's list, so a new one can't be left out of undo; only the music controls aren't", () => {
   const music = new Set([...hubMusicControls, ...hubMusicChanges]);
   for (const tool of [...hubActionTools, ...hubNoYesTools, ...hubWallTools]) if (!music.has(tool)) assert.ok(changingTools.includes(tool), tool);
+});
+
+const noted = (over: Partial<Done> = {}): Done => ({ at: "07:00", ms: at.getTime() - 60_000, by: "code", what: "did something", undo: { kind: "none", why: "no reason" }, ...over });
+
+test("each change has an id of its own, plain words for the phone, and whether it goes back by itself, through Claude or not at all", () => {
+  const page = noted({ what: "put a page up on the wall", undo: { kind: "hub", steps: [{ method: "POST", path: "/wall/page/back" }], say: "Back.", lastsMs: 120_000 } });
+  const list = [noted(), noted({ what: "another" }), page, claudeEntry("set_countdown", { name: "Holiday", date: "2026-12-25" }, at), claudeEntry("open_wall_page", {}, at), claudeEntry("set_leave_plan", "rubbish", at)];
+  const views = changeViews(list, at);
+  assert.deepEqual(views.map((one) => [one.what, one.way, one.why]), [["used set leave plan", "ask", null], ["opened a page on the wall", "ask", null], ["set a countdown: Holiday, 2026-12-25", "ask", null], ["put a page up on the wall", "back", null], ["another", "none", "no reason"], ["did something", "none", "no reason"]]);
+  assert.equal(new Set(views.map((one) => one.id)).size, views.length);
+  assert.ok(views.every((one) => /^[0-9a-f]{8}$/.test(one.id)));
+  assert.equal(changeId(list[0]), changeId({ ...list[0] }), "the same after a restart");
+  const later = new Date(at.getTime() + 5 * 60_000);
+  assert.ok(!changeViews(list, later).some((one) => one.what === "put a page up on the wall"), "a page that's gone by itself isn't offered, since putting it back would close another");
+  assert.deepEqual(changeViews(list, new Date(at.getTime() + 25 * 3_600_000)), [], "a day is as long as any is kept");
+  assert.equal(changeViews([noted(), noted()], at).length, 1, "never the same id twice");
+  assert.equal(changeViews(Array.from({ length: 60 }, (_one, n) => noted({ what: `change ${n}` })), at).length, changesTold);
+});
+
+test("the kept file gives back only changes in the shape his code writes, and only to places his code puts things back through", () => {
+  const good = noted({ undo: { kind: "hub", steps: [{ method: "DELETE", path: "/lists/shopping/items/aaaaaaa1" }], say: "Gone." } });
+  assert.deepEqual(readJournal(JSON.stringify([good]), at), [good]);
+  const bad: unknown[] = [
+    { ...good, by: "someone" },
+    { ...good, ms: at.getTime() + 3_600_000 },
+    { ...good, ms: at.getTime() - 25 * 3_600_000 },
+    { ...good, undo: { kind: "hub", steps: [{ method: "DELETE", path: "/reminders/1" }], say: "x" } },
+    { ...good, undo: { kind: "hub", steps: [{ method: "POST", path: "/lists/../lockdown" }], say: "x" } },
+    { ...good, undo: { kind: "hub", steps: [{ method: "GET", path: "/lists/a" }], say: "x" } },
+    { ...good, undo: { kind: "hub", steps: [], say: "x" } },
+    { ...good, undo: { kind: "claude", tool: "made_up", input: "{}" } },
+    { ...good, undo: { kind: "claude", tool: "set_reminder", input: "x".repeat(inputChars + 1) } },
+    { ...good, undo: null },
+    null,
+  ];
+  assert.deepEqual(readJournal(JSON.stringify(bad), at), []);
+  for (const text of ["", "{", "{}", "5"]) assert.deepEqual(readJournal(text, at), []);
 });

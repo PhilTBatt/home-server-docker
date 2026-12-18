@@ -10,7 +10,7 @@ import { createFolderPick, folderIds, guessedHome, homeOf } from "./folders.js";
 import { atTheTop, besideInFolder, besideNoFolders, besideTheMap, folderOrder, moveCallers, movePhrases, moveShape, moves, nothingBeside, nothingBesideAt, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
 import { cardOnlyPages, pageShownMs, wallFolders, wallPages } from "./pages.js";
 import { createJarvisDesk } from "./jarvis.js";
-import { privateInGuest, wall as wallRoutes, wallReads } from "./routes.js";
+import { anotherPage, privateInGuest, wall as wallRoutes, wallReads } from "./routes.js";
 
 const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", WALL_TRACKPAD: "on" };
 const hub = { authorization: `Bearer ${env.API_TOKEN}` };
@@ -174,6 +174,14 @@ test("the phone, the hub's token and Jarvis's token move the wall; the wall's ow
     assert.equal((await app.inject({ url: "/wall/jarvis", headers: hub })).json().page, null, "the page was closed");
   }
   assert.deepEqual((await move("close")).json(), { move: "close", phrase: "back", back: false }, "with nothing open it says so, as POST /wall/page/back does");
+  const back = async (only: string) => {
+    const reply = await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "words", only } });
+    return [reply.statusCode, reply.json()];
+  };
+  await open(opens[0]);
+  assert.deepEqual(await back(opens[1]), [409, anotherPage], "putting one page back never closes another that's up now");
+  assert.deepEqual(await back(opens[0]), [200, { back: true }]);
+  assert.deepEqual(await back(opens[0]), [409, anotherPage], "nor does it say it did something once the page has gone");
   for (const payload of [{ move: "sideways", by: "wand" }, { move: "up" }, { move: "up", by: "wand", page: "server" }, {}]) {
     const reply = await app.inject({ method: "POST", url: "/wall/page/move", headers: hub, payload });
     assert.deepEqual([reply.statusCode, reply.json()], [400, moveShape], JSON.stringify(payload));

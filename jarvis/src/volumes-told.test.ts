@@ -191,5 +191,5 @@ test("the store he's given is watched only with the switch on: every load and ev
   assert.equal(chat.split("state.volumes = ").length - 1, 3, "his volumes change in three places in chat.ts: the load, a volume word and an undo");
   assert.match(chat, /state\.volumes = await deps\.volumes\.store\.load\(\);/);
   assert.match(chat, /state\.volumes = next;\n  await volumes\.store\.save\(next\)/);
-  assert.match(chat, /state\.volumes = last\.undo\.before;\n        await deps\.volumes\.store\.save\(last\.undo\.before\)/, "and each goes through the store, so the hub is never left with numbers he's moved on from");
+  assert.match(chat, /state\.volumes = done\.undo\.before;\n      await deps\.volumes\.store\.save\(done\.undo\.before\)/, "and each goes through the store, so the hub is never left with numbers he's moved on from");
 });

@@ -593,6 +593,14 @@
         </header>
         <div id="segments-jarvis" class="segments" role="group" aria-label="Jarvis" hidden></div>
         <div id="view-jarvis-inbox" class="stack view" hidden>
+          <section id="changes-card" aria-labelledby="changes-heading" hidden>
+            <details class="fold">
+              <summary><span class="fold-words"><h2 id="changes-heading" class="fold-name">What Jarvis changed</h2><span id="changes-sub" class="fold-sub">And putting it back</span></span></summary>
+              <ul id="changes-list" class="rows"></ul>
+              <p id="changes-empty" class="small" hidden></p>
+            </details>
+            <p id="changes-status" class="small" aria-live="polite"></p>
+          </section>
           <button id="inbox-from" class="pick" type="button" aria-haspopup="dialog" hidden>From: everyone</button>
           <div id="inbox-jarvis">
             <section id="inbox-card" class="stack" aria-labelledby="inbox-heading" hidden>

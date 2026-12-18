@@ -223,6 +223,9 @@ import { createProjectPages, projectsR9 } from "./modules/wall/projects-r9.js";
 import { projectKey, projectsOn } from "./modules/projects/settings.js";
 import { createBrainSearch, type BrainSearch } from "./modules/projects/brain.js";
 import { projectBrain } from "./modules/projects/brain-routes.js";
+import { changesStore, createChanges } from "./modules/changes/changes.js";
+import { changesRoutes } from "./modules/changes/routes.js";
+import { createTalkDesk } from "./modules/talk/desk.js";
 import { createPatches, noPatches, type Patches } from "./modules/roadmap/patches.js";
 import { createRoadmap, roadmapNotRead, roadmapPage, type RoadmapReader } from "./modules/roadmap/roadmap.js";
 import { sharedPage } from "./modules/shared/page.js";
@@ -530,7 +533,10 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const signInSession = async (request: FastifyRequest) => (loginSessions === undefined || tokenFromHeader(request.headers.authorization) !== undefined ? (request.caller === "jarvis" ? "token jarvis" : "token") : `login ${(await loginSessions.keyOf(request.cookies[sessionCookie])) ?? "none"}`);
   const spotifyParts = options.config.features.spotify ? (options.spotify ?? spotifyFor(options.config.spotify, (line) => app.log.info(line))) : undefined;
   app.register(spotify, { prefix: "/spotify", features: options.config.features, spotify: spotifyParts, guest: () => guestNow(), sessionOf: signInSession });
-  app.register(talk, { prefix: "/talk", features: options.config.features, wand: options.config.features.wall && options.config.wall.wand });
+  const talkDesk = createTalkDesk();
+  app.register(talk, { prefix: "/talk", features: options.config.features, wand: options.config.features.wall && options.config.wall.wand, desk: talkDesk });
+  const jarvisChanges = createChanges();
+  app.register(changesRoutes, { prefix: "/changes", changes: jarvisChanges, desk: options.config.features.talk ? talkDesk : undefined, guestNow: () => guestNow() });
   const officeDays = options.config.officeDays === undefined ? undefined : options.office;
   app.register(officeRoutes, { prefix: "/office-days", office: officeDays, trainDays: options.config.features.trainAlerts ? options.config.trainAlerts.days : undefined });
   const shown: WallSources = {
@@ -1033,6 +1039,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     for (const store of [...personalStores(parts), ...(deliveriesReader === undefined ? [] : [deliveriesStore(deliveriesReader, options.deliveriesFile)]), ...(phoneInbox === undefined ? [] : [inboxStore(phoneInbox, options.phoneInboxFile)]), ...(sharedThings === undefined ? [] : [sharedStore(sharedThings, options.sharedFile)]), opensStore(appOpens, options.opensFile), circuitsStore(circuitStore, options.circuitsFile), ...(keptLists === undefined ? [] : [listsStore(keptLists, options.listsFile)]), ...(pageReview === undefined ? [] : [pageReviewStore(pageReview, options.pageReviewFile)]), ...(houseMap === undefined ? [] : [houseMapStore(houseMap, options.houseMapFile)]), ...(options.personalStores ?? [])]) privacyStores.add(store);
     if (trainExplorer !== undefined && !trainExplorer.client.standIn) privacyStores.add(platformStore(trainExplorer.platforms));
     if (options.config.remindersLater?.on === true && features.reminders && options.reminders !== undefined) privacyStores.add(laterStore(options.reminders));
+    if (features.talk) privacyStores.add(changesStore(jarvisChanges));
   }
   app.register(privacy, { prefix: "/privacy", stores: privacyStores, forget: options.config.privacy?.forget === true, jarvis: privacyDesk, guest: () => guestNow() });
   return app;

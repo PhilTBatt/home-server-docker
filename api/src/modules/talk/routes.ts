@@ -49,6 +49,7 @@ export const badAnswers = { error: `answers must be a list of 1 to ${mostAnswers
 
 export const marksFromPhil = { error: "A that-wasn't-me comes from the phone or with the hub's token, never with Jarvis's own: it stands for what Phil said" };
 export const markHeader = "talk-mark";
+export const backHeader = "talk-back";
 
 export function marksAsked(query: unknown): boolean {
   return typeof query === "object" && query !== null && (query as Record<string, unknown>).marks === "1";
@@ -134,17 +135,19 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
     if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
     const taps = tapsAsked(request.query);
     const marks = marksAsked(request.query);
-    let taken = desk.take(now(), taps, marks);
+    const backs = typeof request.query === "object" && request.query !== null && (request.query as Record<string, unknown>).backs === "1";
+    let taken = desk.take(now(), taps, marks, backs);
     if (taken === null) {
       const gone = new AbortController();
       reply.raw.once("close", () => gone.abort());
       await desk.waitForWork(waitMs, AbortSignal.any([gone.signal, closing.signal]));
       if (gone.signal.aborted || closing.signal.aborted) return reply.code(204).send();
-      taken = desk.take(now(), taps, marks);
+      taken = desk.take(now(), taps, marks, backs);
     }
     if (taken === null) return reply.code(204).send();
     app.log.info({ talk: { id: taken.id } }, "Jarvis took a recording from the phone");
     if ("mark" in taken) return reply.code(200).header("talk-id", taken.id).header(markHeader, "not-me").header("cache-control", "no-store").type("text/plain; charset=utf-8").send("");
+    if ("back" in taken) return reply.code(200).header("talk-id", taken.id).header(backHeader, taken.back).header("cache-control", "no-store").type("text/plain; charset=utf-8").send("");
     if ("typed" in taken) return reply.code(200).header("talk-id", taken.id).header("cache-control", "no-store").type("text/plain; charset=utf-8").send(taken.typed);
     if (taken.pointing !== null) reply.header(pointingHeader, pointingToHeader(taken.pointing));
     return reply.code(200).header("talk-id", taken.id).header("cache-control", "no-store").type("application/octet-stream").send(taken.audio);

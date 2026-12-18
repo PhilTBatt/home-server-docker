@@ -49,6 +49,7 @@ import { askHubForBins, tellHubBinsSaid, watchBins } from "./bin-news.js";
 import { askHubForDisruption, tellHubDisruptionSaid, watchDisruptions } from "./disruption-news.js";
 import { earsSounds, houseSoundNews, relaySounds, soundToHub, type SoundsRelay } from "./house-sounds.js";
 import { morningWiring, type MorningDeps } from "./morning.js";
+import { changesToHub, fileJournal, putBackThrough, tellChanges, type ChangesTeller } from "./changes-told.js";
 import { onBuildWord } from "./build-list.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { createDayOff } from "./day-off.js";
@@ -124,6 +125,7 @@ let wakeHold: { close(): void } | undefined;
 let wall: Wall | undefined;
 let tapAnswers: TapAnswers | undefined;
 let switchTeller: SwitchesTeller | undefined;
+let changesTeller: ChangesTeller | undefined;
 let volumesTeller: VolumesTeller | undefined;
 let phrasesTeller: PhrasesTeller | undefined;
 let brainTeller: BrainTeller | undefined;
@@ -166,6 +168,7 @@ try {
   wall = config.wall && config.hubToken !== null ? createWall({ send: hubWall(config.hubToken), now, note: noteLine }) : undefined;
   const tapsWall = wall;
   tapAnswers = config.phone && config.hubToken !== null ? createTapAnswers({ hub: hubAnswers(config.hubToken), wall: tapsWall === undefined ? undefined : (list) => tapsWall.answers(list), note: noteLine }) : undefined;
+  changesTeller = config.phone && config.hubToken !== null ? tellChanges({ send: changesToHub(config.hubToken), note: noteLine }) : undefined;
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
   volumesTeller = config.volumesShown === true && config.wall && config.hubToken !== null ? tellHubVolumes({ send: volumesToHub(config.hubToken), usual: config.volume, note: noteLine }) : undefined;
   const volumesSeen = volumesTeller;
@@ -480,6 +483,7 @@ try {
       },
     },
     morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on), usual: () => levels.answers }), config.officeDays === true ? config.hubToken : null) : undefined,
+    ...(config.hubToken === null ? {} : { journalStore: fileJournal(), changesTold: (changes) => changesTeller?.tell(changes), putBack: putBackThrough(config.hubToken) }),
     buildList: config.hubToken === null ? undefined : (word, signal) => onBuildWord(config.hubToken, word, signal),
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
@@ -499,7 +503,7 @@ try {
     lockdownYes: lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
     wall: quieting?.chat ?? shown?.chat,
     features: hubSwitches?.events,
-    phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake"), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, true, piece) } : undefined,
+    phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake", true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, true, piece) } : undefined,
     newChat: async () => {
       const setup = await setUpNewChat(config.chats, config.engine);
       atTheHub = (await readHub(closing.signal)) ?? atTheHub;
@@ -516,6 +520,7 @@ try {
   wall?.close();
   tapAnswers?.close();
   switchTeller?.close();
+  changesTeller?.close();
   volumesTeller?.close();
   phrasesTeller?.close();
   brainTeller?.close();

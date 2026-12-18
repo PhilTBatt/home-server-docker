@@ -45,7 +45,8 @@ import { codeWordDoes, modeDoes, moreDoes, morningDoes, phoneAwaySay, phoneLockd
 import { keepSaid, missedIn, missedQuestion, outsideSince, saidSince } from "./missed.js";
 import { allFailed, dayIn, dayNote, dayOutside, dayQuestion, type DayDeps } from "./day.js";
 import { cantDoEntry, cantDoIn, cantDoSay, cantDoWordIn, clearedCantDoSay, improveQuestion, type CantDoKind, type CantDoStore } from "./cant-do.js";
-import { claudeEntry, correctionIn, correctionQuestion, entry, isChangingTool, tooOld, journalWordIn, kept, mostUndo, nothingToUndoSay, undoQuestion, whatSay, type Done, type JournalWord } from "./journal.js";
+import { journalTidyMs, type JournalStore } from "./changes-told.js";
+import { changeId, changeViews, changeWords, stillThere, claudeEntry, correctionIn, correctionQuestion, entry, isChangingTool, lastDay, tooOld, journalWordIn, kept, mostUndo, nothingToUndoSay, undoQuestion, whatSay, type ChangeView, type Done, type HubStep, type JournalWord } from "./journal.js";
 import { moreNewsIn, moreWithinMs, newsSay, toSay, whatsNewIn, whatsNewReply, type WhatsNew } from "./whats-new.js";
 import { phrasesIn } from "./phrase-words.js";
 import { applyWord, levelFor, noVolumes, tellVolumes, volumeWordIn, type VolumeStore, type VolumeWord, type Volumes } from "./volumes.js";
@@ -335,6 +336,9 @@ export type ChatDeps = {
   cantDo?: CantDoStore;
   sayAgain?: true;
   journal?: true;
+  journalStore?: JournalStore;
+  changesTold?: (changes: () => ChangeView[]) => void;
+  putBack?: (steps: readonly HubStep[], signal: AbortSignal) => Promise<string | null>;
   why?: true;
   volumes?: { usual: number; store: VolumeStore; set(level: number, answers: boolean): Promise<void> };
   said?: (line: string, outside?: boolean) => void;
@@ -748,8 +752,10 @@ async function rateLast(deps: ChatDeps, rating: Rating): Promise<string> {
   return result === "saved" ? `${rateNotes.saved} ${rating}` : rateNotes[result];
 }
 
+const pagesToolPrefix = "mcp__pages__";
+
 function shortName(name: string): string {
-  return name.startsWith(hubToolPrefix) ? name.slice(hubToolPrefix.length) : name;
+  return name.startsWith(hubToolPrefix) ? name.slice(hubToolPrefix.length) : name.startsWith(pagesToolPrefix) ? name.slice(pagesToolPrefix.length) : name;
 }
 
 export function refusedNote(tools: string[]): string {
@@ -937,7 +943,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     });
     waiting = asked.catch(() => {});
     return asked.then((yes) => {
-      if (!yes) unnote(state, tool);
+      if (!yes) unnote(deps, state, tool);
       if (!yes) declined.add(shortName(tool));
       return yes;
     });
@@ -2177,6 +2183,7 @@ async function sayLine(deps: ChatDeps, state: ChatState, reply: CodeWordReply, k
     state.said = keepSaid(state.said, { at: londonStamp(now).slice(11), said: reply.say.replace(/\s+/g, " ").trim().replace(/"/g, "'"), heard: null, ms: now.getTime(), ...(kind === "outside" ? { outside: true as const } : {}) });
   }
   state.hearing = null;
+  if (reply.did !== undefined) noteDone(deps, state, "code", reply.did.what, reply.did.undo);
   deps.write(`Jarvis: ${printable(reply.say)}\n`);
   if (reply.note !== undefined) deps.write(`  (${printable(reply.note)})\n`);
   const speech = deps.speak?.(state.finishing.length === 0 ? undefined : Promise.all(state.finishing.map((old) => old.done())).then(() => {})) ?? null;
@@ -2986,6 +2993,7 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
     deps.prompt();
     return "go";
   }
+  if (request.back !== undefined) return onPhoneBack(deps, state, phone, request.id, request.back, signal);
   let text: string;
   try {
     text = (request.typed ?? (await phone.hear(request.audio, signal))).replace(/\s+/g, " ").trim();
@@ -3010,6 +3018,10 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   deps.tapAnswers?.clear();
   const word = deps.phoneWords === true || own ? phoneWordOf(deps, state, text) : null;
   if (word !== null) return onPhoneWord(deps, state, phone, request.id, text, word, signal, own);
+  return askFromPhone(deps, state, phone, request.id, withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, await lookingOr(deps, state, missedOr(deps, state, text))))), request.pointing)), text, signal);
+}
+
+async function askFromPhone(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, question: string, asked: string, signal: AbortSignal, own: string | null = asked): Promise<"go" | "stop"> {
   const outcome: { got: { text: string } | { error: string } | null } = { got: null };
   const onPhoneDeps: ChatDeps = {
     ...deps,
@@ -3018,17 +3030,17 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
     wall: deps.wall?.quiet,
     askYes: (question, asking) => {
       deps.write(`  (${printable(phoneAskingNote(question))})\n`);
-      return askOnPhone(phone, request.id, question, asking);
+      return askOnPhone(phone, id, question, asking);
     },
     answered: (got) => (outcome.got = got),
   };
-  const going = await ask(onPhoneDeps, state, withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, await lookingOr(deps, state, missedOr(deps, state, text))))), request.pointing)), undefined, text);
+  const going = await ask(onPhoneDeps, state, question, undefined, own, asked);
   spoke(deps, state);
   const got = outcome.got;
   if (got === null || "error" in got) {
-    await tellPhone(deps, () => phone.desk.failed(request.id, got === null ? "Jarvis didn't answer." : `Jarvis couldn't answer: ${got.error}`, signal));
+    await tellPhone(deps, () => phone.desk.failed(id, got === null ? "Jarvis didn't answer." : `Jarvis couldn't answer: ${got.error}`, signal));
   } else {
-    await replyOnPhone(deps, state, phone, request.id, got.text.trim() === "" ? phoneEmptySay : got.text, signal);
+    await replyOnPhone(deps, state, phone, id, got.text.trim() === "" ? phoneEmptySay : got.text, signal);
   }
   if (going === "stop") return "stop";
   deps.prompt();
@@ -3337,7 +3349,7 @@ async function setLevel(deps: ChatDeps, level: number, answers = true): Promise<
 function noteClaude(deps: ChatDeps, state: ChatState, tool: string, input: unknown): void {
   if (deps.journal !== true || state.undoing || state.guest || state.mode === "guest") return;
   const done = claudeEntry(tool, input, deps.clock?.() ?? new Date());
-  state.journal = kept(state.journal, done);
+  setJournal(deps, state, kept(state.journal, done));
   if (done.undo.kind === "claude") state.lastAskChanges = [...state.lastAskChanges, done];
 }
 
@@ -3347,7 +3359,7 @@ function cue(deps: ChatDeps, state: ChatState, ok: boolean): void {
 
 function noteDone(deps: ChatDeps, state: ChatState, by: Done["by"], what: string, undo: Done["undo"]): void {
   if (deps.journal !== true || state.undoing || state.guest || state.mode === "guest") return;
-  state.journal = kept(state.journal, entry(by, what, undo, deps.clock?.() ?? new Date()));
+  setJournal(deps, state, kept(state.journal, entry(by, what, undo, deps.clock?.() ?? new Date())));
 }
 
 async function onVolumeWord(deps: ChatDeps, state: ChatState, word: VolumeWord): Promise<string> {
@@ -3377,9 +3389,73 @@ async function sayAlert(deps: ChatDeps, state: ChatState, say: string, kind: Alo
     .then(() => setLevel(deps, levelFor(state.volumes, "answers", volumes?.usual ?? usual)));
 }
 
-function unnote(state: ChatState, tool: string): void {
+function unnote(deps: ChatDeps, state: ChatState, tool: string): void {
   const last = state.journal.at(-1);
-  if (last !== undefined && last.by === "claude" && last.what === `called ${shortName(tool)}`) state.journal = state.journal.slice(0, -1);
+  if (last !== undefined && last.by === "claude" && last.what === `called ${shortName(tool)}`) setJournal(deps, state, state.journal.slice(0, -1));
+}
+
+export const backGoneSay = "I can't find that change any more, so I've left everything as it is.";
+
+export function backAsked(done: Done): string {
+  return `Put back: ${changeWords(done)}`;
+}
+
+export function journalUnsavedNote(why: string): string {
+  return `what I changed couldn't be saved, so the list won't last past a restart: ${why}`;
+}
+
+function setJournal(deps: ChatDeps, state: ChatState, journal: Done[], save = true): void {
+  state.journal = lastDay(journal, deps.clock?.() ?? new Date());
+  if (save) void deps.journalStore?.save(state.journal).catch((error: unknown) => deps.write(`  (${printable(journalUnsavedNote(reasonOf(error)))})\n`));
+  deps.changesTold?.(() => changeViews(state.journal, deps.clock?.() ?? new Date()));
+}
+
+async function putBack(deps: ChatDeps, state: ChatState, done: Done, how: "voice" | "typed"): Promise<{ say: string; done: boolean } | null> {
+  state.undoing = true;
+  try {
+    if (done.undo.kind === "volumes") {
+      if (deps.volumes === undefined) return { say: volumesOffSay, done: false };
+      state.volumes = done.undo.before;
+      await deps.volumes.store.save(done.undo.before).catch((error: unknown) => deps.write(`  (${printable(volumeUnsavedNote(reasonOf(error)))})\n`));
+      await setLevel(deps, levelFor(done.undo.before, "answers", deps.volumes.usual));
+      return { say: "My volumes are back as they were.", done: true };
+    }
+    if (done.undo.kind === "mode") return (await setMode(deps, state, done.undo.before, null, how)) ? { say: `Back to ${done.undo.before} mode.`, done: true } : null;
+    if (done.undo.kind === "hub") {
+      const problem = deps.putBack === undefined ? "his hub tools are off" : await deps.putBack(done.undo.steps, deps.closing ?? new AbortController().signal);
+      if (problem === null) return { say: done.undo.say, done: true };
+      deps.write(`  (${printable(problem)})\n`);
+      return { say: "I couldn't put that back.", done: false };
+    }
+    return { say: nothingToUndoSay, done: false };
+  } finally {
+    state.undoing = false;
+  }
+}
+
+async function onPhoneBack(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, back: string, signal: AbortSignal): Promise<"go" | "stop"> {
+  const done = state.journal.find((one) => changeId(one) === back && stillThere(one, deps.clock?.() ?? new Date()));
+  const says = async (say: string): Promise<"go"> => {
+    deps.write(`Jarvis: ${printable(say)}\n`);
+    await replyOnPhone(deps, state, phone, id, say, signal);
+    deps.prompt();
+    return "go";
+  };
+  if (done === undefined) return says(backGoneSay);
+  deps.write(`${phonePrefix}${printable(backAsked(done))}\n`);
+  await tellPhone(deps, () => phone.desk.heard(id, backAsked(done), signal));
+  if (done.undo.kind === "none") return says(`That can't be put back: ${done.undo.why}.`);
+  if (done.undo.kind === "claude") {
+    const before = state.journal;
+    state.madeUp = true;
+    state.turn++;
+    const going = await askFromPhone(deps, state, phone, id, withPhoneTag(undoQuestion(done, "Phil tapped Put it back, on his phone, beside one of your changes. Your own code noted it at")), backAsked(done), signal, null);
+    if (state.journal.some((one) => !before.includes(one))) setJournal(deps, state, state.journal.filter((one) => one !== done));
+    return going;
+  }
+  const put = await putBack(deps, state, done, "typed");
+  if (put?.done === true) setJournal(deps, state, state.journal.filter((one) => one !== done));
+  return says(put?.say ?? "I couldn't put that back.");
 }
 
 async function onJournalWord(deps: ChatDeps, state: ChatState, word: JournalWord, heard: Heard): Promise<"go" | "stop"> {
@@ -3396,6 +3472,7 @@ async function onJournalWord(deps: ChatDeps, state: ChatState, word: JournalWord
     return "go";
   }
   const said: string[] = [];
+  state.journal = state.journal.filter((done) => stillThere(done, deps.clock?.() ?? new Date()));
   for (let step = 0; step < Math.min(word.count, mostUndo); step++) {
     const last = state.journal.at(-1);
     if (last === undefined) {
@@ -3420,27 +3497,17 @@ async function onJournalWord(deps: ChatDeps, state: ChatState, word: JournalWord
     }
     if (last.undo.kind === "claude") {
       if (said.length > 0) await sayLine(deps, state, { say: said.join(" ") });
-      state.journal = state.journal.slice(0, -1);
+      setJournal(deps, state, state.journal.slice(0, -1));
       deps.write(`  (${undoClaudeNote})\n`);
       state.madeUp = true;
       const going = await ask(deps, state, undoQuestion(last), heard, null, heard?.text ?? "");
       return going === "stop" ? "stop" : "go";
     }
-    state.undoing = true;
-    try {
-      if (last.undo.kind === "volumes" && deps.volumes !== undefined) {
-        state.volumes = last.undo.before;
-        await deps.volumes.store.save(last.undo.before).catch((error: unknown) => deps.write(`  (${printable(volumeUnsavedNote(reasonOf(error)))})\n`));
-        await setLevel(deps, levelFor(last.undo.before, "answers", deps.volumes.usual));
-        said.push("My volumes are back as they were.");
-      } else if (last.undo.kind === "mode") {
-        if (!(await setMode(deps, state, last.undo.before, null, voiced(heard) ? "voice" : "typed"))) break;
-        said.push(`Back to ${last.undo.before} mode.`);
-      }
-    } finally {
-      state.undoing = false;
-    }
-    state.journal = state.journal.slice(0, -1);
+    const put = await putBack(deps, state, last, voiced(heard) ? "voice" : "typed");
+    if (put === null) break;
+    said.push(put.say);
+    if (!put.done) break;
+    setJournal(deps, state, state.journal.slice(0, -1));
   }
   await sayLine(deps, state, { say: said.length === 0 ? nothingToUndoSay : said.join(" ") });
   return "go";
@@ -3861,6 +3928,15 @@ async function finishQuestions(deps: ChatDeps, state: ChatState): Promise<void> 
 export async function runChat(deps: ChatDeps): Promise<void> {
   let current = deps;
   const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, othersWords: false, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, switching: null, lastReminder: null, replay: null, rangAt: null, ringUntil: null, heardFull: false, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null, followSeconds: null, relistens: 0, lastSaid: null, lastSaidOutside: false, journal: [], lastAskChanges: [], undoing: false, asks: 0, lastWhy: null, volumes: noVolumes, said: [], spokeAt: null, aloudCovered: false, madeUp: false, outsideComing: false, routineStep: null, misheard: false, lastHeard: "none", wakes: [], lastTalkAt: null, screenUntil: null, nextPhrase: null, nextSaid: null, newsOffered: null, dayAsk: null, heardCount: 0 };
+  if (deps.journalStore !== undefined) {
+    const now = deps.clock?.() ?? new Date();
+    const read = await deps.journalStore.load(now).catch(() => null);
+    setJournal(deps, state, read ?? [], read !== null);
+  }
+  const tidying = deps.journalStore === undefined ? null : setInterval(() => {
+    if (lastDay(state.journal, deps.clock?.() ?? new Date()).length < state.journal.length) setJournal(deps, state, state.journal);
+  }, deps.journalStore.tidyMs ?? journalTidyMs);
+  tidying?.unref?.();
   const base = deps;
   current.write(`${greeting}\n`);
   if (deps.volumes !== undefined) {
@@ -4065,6 +4141,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
     state.lookUp = null;
     found?.end();
     if (retrying !== null) clearInterval(retrying);
+    if (tidying !== null) clearInterval(tidying);
     retry?.end();
     if (state.questions !== null) await finishQuestions(current, state).catch(() => {});
     if (state.listening && current.talk !== undefined) await dropListening({ ...current, talk: current.talk }, state).catch(() => {});

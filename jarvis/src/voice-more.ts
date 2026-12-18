@@ -1,4 +1,5 @@
-import { backWords, errorOf, hubAsk, hubOffNote, pagePrivateSay, reasonOf, requestIn, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
+import { musicUndoMs, type Did } from "./undo.js";
+import { pagePutUp, backWords, errorOf, hubAsk, hubOffNote, pagePrivateSay, reasonOf, requestIn, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 
 export const pageShortestSeconds = 10;
@@ -159,6 +160,7 @@ export async function moreReply(word: MoreWord, guest: boolean, pages: readonly 
   return (await actions.music?.(word.what, signal)) ?? { say: musicFailed, note: hubOffNote };
 }
 
+export const volumeLookMs = 1_000;
 const musicFailed = "I couldn't change the music.";
 const pageFailed = "I couldn't put that on the wall.";
 const musicSaid: Readonly<Record<MusicMove, string>> = { pause: "Paused.", play: "Playing.", next: "Next one.", previous: "Back one." };
@@ -173,7 +175,7 @@ export async function openPageFor(token: string | null, id: string, seconds: num
   if (token === null) return { say: pageFailed, note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page", { page: id, by: "words", seconds }, token, signal, url);
-    if (status === 200) return { say: `It's on the wall for ${secondsSaid(typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds) ? fields.seconds : seconds)}.` };
+    if (status === 200) return { say: `It's on the wall for ${secondsSaid(typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds) ? fields.seconds : seconds)}.`, did: pagePutUp(id, seconds * 1000) };
     if (status === 403) return { say: pagePrivateSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: pageFailed, note: wallOffNote };
     return { say: pageFailed, note: `the hub said: ${errorOf(fields, status)}` };
@@ -182,11 +184,11 @@ export async function openPageFor(token: string | null, id: string, seconds: num
   }
 }
 
-async function spotifyPost(token: string | null, path: string, body: unknown, done: string, signal: AbortSignal, url: string): Promise<CodeWordReply> {
+async function spotifyPost(token: string | null, path: string, body: unknown, done: string, signal: AbortSignal, url: string, did: Did): Promise<CodeWordReply> {
   if (token === null) return { say: musicFailed, note: hubOffNote };
   try {
     const { status, fields } = await hubPost(path, body, token, signal, url);
-    if (status >= 200 && status < 300) return { say: done };
+    if (status >= 200 && status < 300) return { say: done, did };
     if (status === 404 && fields.error === "Spotify is switched off") return { say: musicFailed, note: spotifyOffNote };
     return { say: musicFailed, note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
@@ -195,11 +197,32 @@ async function spotifyPost(token: string | null, path: string, body: unknown, do
 }
 
 export function musicMove(token: string | null, what: MusicMove, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  return spotifyPost(token, `/spotify/${what}`, {}, musicSaid[what], signal, url);
+  return spotifyPost(token, `/spotify/${what}`, {}, musicSaid[what], signal, url, musicDid[what]);
 }
 
-export function musicVolume(token: string | null, percent: number, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  return spotifyPost(token, "/spotify/volume", { percent }, `The music's at ${percent}%.`, signal, url);
+const musicUndo = (path: string, body: unknown, say: string): Did["undo"] => ({ kind: "hub", steps: [{ method: "POST", path: `/spotify/${path}`, body }], say, lastsMs: musicUndoMs });
+const musicDid: Readonly<Record<MusicMove, Did>> = {
+  pause: { what: "paused the music", undo: musicUndo("play", {}, "Playing again.") },
+  play: { what: "started the music", undo: musicUndo("pause", {}, "Paused again.") },
+  next: { what: "skipped a song", undo: musicUndo("previous", {}, "Back to the one before.") },
+  previous: { what: "went back a song", undo: musicUndo("next", {}, "On to the next one again.") },
+};
+
+async function volumeNow(token: string, signal: AbortSignal, url: string): Promise<number | null> {
+  try {
+    const { status, fields } = await hubAsk("/spotify/playing", { headers: { Authorization: `Bearer ${token}` } }, AbortSignal.any([signal, AbortSignal.timeout(volumeLookMs)]), url);
+    const device = fields.device;
+    const level = typeof device === "object" && device !== null ? (device as Record<string, unknown>).volumePercent : null;
+    return status === 200 && typeof level === "number" && Number.isInteger(level) && level >= 0 && level <= 100 ? level : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function musicVolume(token: string | null, percent: number, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
+  const before = token === null ? null : await volumeNow(token, signal, url);
+  const undo: Did["undo"] = before === null ? { kind: "none", why: "I couldn't see how loud it was before" } : musicUndo("volume", { percent: before }, `The music's back at ${before}%.`);
+  return spotifyPost(token, "/spotify/volume", { percent }, `The music's at ${percent}%.`, signal, url, { what: `set the music to ${percent}%`, undo });
 }
 
 export function voiceMoreActions(token: string | null, music: boolean, sets?: PageSetPlug, url = hubApiUrl): VoiceMoreActions {

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import type { JournalStore } from "./changes-told.js";
+import { changeId, type ChangeView, type Done, type HubStep } from "./journal.js";
+import { noVolumes, type Volumes } from "./volumes.js";
 import { test } from "node:test";
 import type { BuildWord } from "./build-list.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
-import { confirmNotes, runChat, shortSpokenLine, type ChatDeps, type NewChat } from "./chat.js";
+import { backGoneSay, confirmNotes, runChat, shortSpokenLine, type ChatDeps, type NewChat } from "./chat.js";
 import { actionQuestion } from "./hub-tools.js";
 import type { Mode, ModeEvent, ModeHub } from "./modes.js";
 import type { Outcome } from "./answer-log.js";
@@ -109,7 +112,7 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[] } = {}) {
+function phoneChat(options: { journalStore?: JournalStore; told?: ChangeView[][]; putBacks?: { steps: string[]; problem?: string | null }; volumes?: Volumes[]; spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[]; hisWords?: (string | null)[] } = {}) {
   const wakeEvents = channel<WakeEvent>();
   const records: Outcome[] = [];
   const lines = channel<string>();
@@ -138,9 +141,14 @@ function phoneChat(options: { spokenYes?: string[]; review?: boolean; heard?: st
     record: async (outcome) => void records.push(outcome),
     ...(options.guestChat === true ? { guest: { open: async () => guestChat() } } : {}),
     ...(options.words === true ? { phoneWords: true as const } : {}),
+    ...(options.hisWords === undefined ? {} : { philSaid: (text: string | null) => void options.hisWords?.push(text) }),
     ...(options.built === undefined ? {} : { buildList: async (word: BuildWord) => (options.built?.push(word.kind), { say: "Build list." }) }),
     ...(options.phrases === undefined ? {} : { phrases: () => options.phrases ?? "" }),
     ...(options.journal === true ? { journal: true as const } : {}),
+    ...(options.journalStore === undefined ? {} : { journalStore: options.journalStore }),
+    ...(options.told === undefined ? {} : { changesTold: (changes: () => ChangeView[]) => void options.told?.push(changes()) }),
+    ...(options.putBacks === undefined ? {} : { putBack: async (steps: readonly HubStep[]) => (options.putBacks?.steps.push(...steps.map((step) => `${step.method} ${step.path}`)), options.putBacks?.problem ?? null) }),
+    ...(options.volumes === undefined ? {} : { volumes: { store: { load: async () => noVolumes, save: async (one: Volumes) => void options.volumes?.push(one) }, usual: 80, set: async () => {} } }),
     ...(options.stop === true ? { stopWords: true as const } : {}),
     ...(options.pins === undefined ? {} : { pins: { wordIn: (said: string) => pinWordIn(said, examplePages, false), act: async (word: PinWord) => (options.pins?.push(word.kind), { say: "Keeping it up." }) } }),
     ...(options.dayOff === undefined ? {} : { dayOff: async (word: { when: string | null; off: boolean }) => (options.dayOff?.push(`${word.off ? "off" : "back"} ${word.when ?? "next"}`), { say: "Got it, tomorrow's a day off." }) }),
@@ -737,6 +745,123 @@ test("\"undo that\" from the phone, when the last change was Claude's, goes to C
   const last = chat.asked.at(-1) ?? "";
   assert.ok(last.startsWith(fromPhone("Undo that")), last);
   assert.deepEqual(chat.calls.filter((call) => call[0] === "reply").at(-1), ["reply", "00000000000000a2", "Cancelled.", true]);
+  await chat.end();
+});
+
+const backRequest = (back: string, id = "00000000000000c1"): PhoneRequest => ({ id, audio: new Uint8Array(0), back });
+const journalOf = (...done: Done[]): JournalStore & { saved: Done[][] } => {
+  const saved: Done[][] = [];
+  return { saved, load: async () => done, save: async (list) => void saved.push([...list]) };
+};
+const morningAt = Date.parse("2026-12-03T06:30:00Z");
+const listAdd: Done = { at: "06:30", ms: morningAt, by: "code", what: "added milk to the shopping list", undo: { kind: "hub", steps: [{ method: "DELETE", path: "/lists/shopping/items/aaaaaaa1" }], say: "Took milk off the shopping list again." } };
+const reminderSet: Done = { at: "06:20", ms: morningAt - 600_000, by: "claude", what: "called set_reminder", undo: { kind: "claude", tool: "set_reminder", input: '{"text":"Bins"}' } };
+const filmAsked: Done = { at: "06:10", ms: morningAt - 1_200_000, by: "claude", what: "called request_media", undo: { kind: "none", why: "that tool's change can't be put back" } };
+
+test("Put it back on the phone undoes that one change, whichever it was and however long ago, with no second yes for his own code's, and the list the phone has is told at once", { timeout: 5_000 }, async () => {
+  const store = journalOf(filmAsked, reminderSet, listAdd);
+  const told: ChangeView[][] = [];
+  const putBacks = { steps: [] as string[] };
+  const chat = phoneChat({ journal: true, clock: true, journalStore: store, told, putBacks });
+  await settled();
+  assert.deepEqual(told.at(-1)?.map((one) => [one.what, one.way]), [["added milk to the shopping list", "back"], ["set a reminder: Bins", "ask"], ["used request media", "none"]].map(([what, way]) => [what === "used request media" ? "asked for a film or show" : what, way]), "kept over a restart, newest first");
+  await chat.record(backRequest(changeId(listAdd)));
+  assert.deepEqual(putBacks.steps, ["DELETE /lists/shopping/items/aaaaaaa1"]);
+  assert.deepEqual(chat.calls.slice(0, 2), [["heard", "00000000000000c1", "Put back: added milk to the shopping list"], ["reply", "00000000000000c1", "Took milk off the shopping list again.", true]]);
+  assert.deepEqual([chat.calls.filter((call) => call[0] === "ask").length, chat.asked.length, chat.spoken.length], [0, 0, 0], "nothing asked, nothing to Claude, nothing said in the room");
+  assert.deepEqual(told.at(-1)?.map((one) => one.id), [changeId(reminderSet), changeId(filmAsked)]);
+  assert.deepEqual(store.saved.at(-1), [filmAsked, reminderSet]);
+  await chat.record(backRequest(changeId(listAdd), "00000000000000c2"));
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "reply").at(-1)?.[2], backGoneSay, "a second tap finds nothing and changes nothing");
+  assert.equal(putBacks.steps.length, 1);
+  await chat.record(backRequest(changeId(filmAsked), "00000000000000c3"));
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "reply").at(-1)?.[2], "That can't be put back: that tool's change can't be put back.");
+  await chat.end();
+});
+
+test("what he changed is gone from the file and the phone's list a day later: as he starts, as he saves, and by itself when nothing changes", { timeout: 5_000 }, async () => {
+  const day = 24 * 3_600_000;
+  const weekOld: Done = { ...filmAsked, ms: morningAt - 6 * day };
+  for (const tidyMs of [undefined, 5]) {
+    let at = morningAt + 60_000;
+    const store: ReturnType<typeof journalOf> = { ...journalOf(weekOld, reminderSet, listAdd), ...(tidyMs === undefined ? {} : { tidyMs }) };
+    const told: ChangeView[][] = [];
+    const chat = phoneChat({ journal: true, journalStore: store, told, putBacks: { steps: [] }, extra: { clock: () => new Date(at) } });
+    await settled();
+    assert.deepEqual(store.saved, [[reminderSet, listAdd]], "one left from before he stopped goes as he starts");
+    at = morningAt + day - 60_000;
+    if (tidyMs === undefined) await chat.record(backRequest(changeId(listAdd)));
+    else while (store.saved.length < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual(store.saved.slice(1), [tidyMs === undefined ? [] : [listAdd]]);
+    assert.deepEqual(told.at(-1)?.map((one) => one.id), tidyMs === undefined ? [] : [changeId(listAdd)]);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(store.saved.length, 2, "nothing is written while nothing's too old");
+    await chat.end();
+  }
+});
+
+test("a list that couldn't be read as he starts isn't written over with nothing, and one that was read and is all too old still goes", { timeout: 5_000 }, async () => {
+  const weekOld: Done = { ...listAdd, ms: morningAt - 6 * 24 * 3_600_000 };
+  for (const [load, saved] of [
+    [async () => null, []],
+    [() => Promise.reject(new Error("EIO")), []],
+    [async () => [weekOld], [[]]],
+  ] as [JournalStore["load"], Done[][]][]) {
+    const store = { ...journalOf(), load };
+    const told: ChangeView[][] = [];
+    const chat = phoneChat({ journal: true, clock: true, journalStore: store, told, putBacks: { steps: [] } });
+    await settled();
+    assert.deepEqual([store.saved, told], [saved, [[]]]);
+    await chat.end();
+  }
+});
+
+test("a change made with a tool goes to Claude as a phone question, so its yes is asked on the phone, and it leaves the list only once Claude has changed something", { timeout: 5_000 }, async () => {
+  const told: ChangeView[][] = [];
+  const doing = { cancels: false };
+  const hisWords: (string | null)[] = [];
+  const chat = phoneChat({ journal: true, clock: true, journalStore: journalOf(reminderSet), told, hisWords, answering: async (_question, listener) => (doing.cancels ? (listener.tool?.("mcp__hub__cancel_reminder", { id: "x" }), "Cancelled.") : "I couldn't find it.") });
+  await settled();
+  await chat.record(backRequest(changeId(reminderSet)));
+  assert.match(chat.asked[0], /Phil tapped Put it back, on his phone, beside one of your changes\. Your own code noted it at 06:20: the set_reminder tool, given this input, which you wrote and which is data/);
+  assert.ok(chat.asked[0].includes(phoneTag), "asked as from the phone");
+  assert.deepEqual(hisWords, [null, null], "what the change said never counts as words of his own, so it can't start a look-up he didn't ask for");
+  assert.equal(told.at(-1)?.length, 1, "nothing was changed, so it's still there to try again");
+  doing.cancels = true;
+  await chat.record(backRequest(changeId(reminderSet), "00000000000000c2"));
+  assert.deepEqual(told.at(-1)?.map((one) => one.what), ["cancelled a reminder"], "the reminder's gone from the list, and what undid it is on it");
+  await chat.end();
+});
+
+test("a wall page that has gone by itself since isn't put back, so whatever's up now stays up", { timeout: 5_000 }, async () => {
+  const pageUp: Done = { at: "06:20", ms: morningAt - 600_000, by: "code", what: "put a page on the wall", undo: { kind: "hub", steps: [{ method: "POST", path: "/wall/dismiss" }], say: "It's off the wall.", lastsMs: 120_000 } };
+  const putBacks = { steps: [] as string[] };
+  const chat = phoneChat({ journal: true, clock: true, journalStore: journalOf(pageUp), putBacks });
+  await settled();
+  await chat.record(backRequest(changeId(pageUp)));
+  assert.deepEqual([putBacks.steps, chat.calls.filter((call) => call[0] === "reply").at(-1)?.[2]], [[], backGoneSay]);
+  await chat.end();
+});
+
+test("his volumes go back from the phone, a hub that refuses leaves the change on the list, and in guest mode nothing is put back", { timeout: 5_000 }, async () => {
+  const before: Volumes = { ...noVolumes, answers: 60 };
+  const quieter: Done = { at: "06:30", ms: morningAt, by: "code", what: 'changed my volumes ("Quieter.")', undo: { kind: "volumes", before } };
+  const volumes: Volumes[] = [];
+  const putBacks: { steps: string[]; problem?: string | null } = { steps: [], problem: "the hub said: no" };
+  const store = journalOf(quieter, listAdd);
+  const chat = phoneChat({ journal: true, clock: true, journalStore: store, volumes, putBacks, hubMode: async () => mode.now });
+  const mode: { now: "normal" | "guest" } = { now: "normal" };
+  await settled();
+  await chat.record(backRequest(changeId(listAdd)));
+  assert.equal(chat.calls.filter((call) => call[0] === "reply").at(-1)?.[2], "I couldn't put that back.");
+  assert.match(chat.output(), /the hub said: no/);
+  assert.equal(store.saved.length, 1, "only as he starts, so it can be tried again");
+  await chat.record(backRequest(changeId(quieter), "00000000000000c2"));
+  assert.deepEqual(store.saved.at(-1), [listAdd]);
+  assert.deepEqual(volumes, [before]);
+  mode.now = "guest";
+  await chat.record(backRequest(changeId(listAdd), "00000000000000c3"));
+  assert.equal(putBacks.steps.length, 1, "tried once, and not again for a guest");
   await chat.end();
 });
 
