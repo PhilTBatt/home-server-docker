@@ -1,3 +1,4 @@
+import { thatWordIn, type ThatWord } from "./that.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -1806,6 +1807,29 @@ test("the count of bare Hey Jarvises starts again with each new follow-up, even 
   chat.wake.push({ kind: "done", id: 9, answer: earsDone("Hey Jarvis."), textMs: 400 });
   await pause(20);
   assert.equal(chat.output().split(onlyAddressedNote).length - 1, 3, chat.output());
+  chat.lines.close();
+  await chat.running;
+});
+
+test("send that to my phone after a look-up sends the look-up's words, not an older answer", { timeout: 5_000 }, async () => {
+  const looking = fakeWeb([]);
+  const kept: string[] = [];
+  const sent: string[] = [];
+  let last: string | null = null;
+  const that = { keep: (text: string) => void ((last = text), kept.push(text)), forget: () => void (last = null), wordIn: thatWordIn, act: async (word: ThatWord) => (sent.push(`${word}: ${last ?? "nothing"}`), { say: "Sent to your phone." }) };
+  const chat = followChat({ "What's two and two?": said("Four.") }, 0, { web: looking.web, that });
+  chat.wake.push({ kind: "wake", id: 3 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 3, answer: earsDone("What's two and two?"), textMs: 900 });
+  await pause(20);
+  assert.equal(last, "Four.");
+  await spokenLookUp(chat, looking, 4, "Hey Jarvis, look up the latest Node version.", "Node 26 is the latest.");
+  assert.equal(last, "Node 26 is the latest.", "the look-up's answer is that now");
+  chat.wake.push({ kind: "wake", id: 5 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 5, answer: earsDone("Send that to my phone."), textMs: 900 });
+  await pause(20);
+  assert.deepEqual(sent, ["phone: Node 26 is the latest."]);
   chat.lines.close();
   await chat.running;
 });

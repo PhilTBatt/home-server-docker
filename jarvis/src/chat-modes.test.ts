@@ -2471,3 +2471,26 @@ test("that wasn't me after a follow-up Claude answered marks the wake word befor
   assert.ok(!chat.asked[2].includes(misheardLine));
   await chat.end();
 });
+
+test("a list he read out is that, so send that to my phone sends the list, and words of his own before the that word go to Claude", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, that: true, lists: true, pages: true });
+  await chat.say("What's two and two?");
+  await chat.say("Jarvis, what's on the shopping list?");
+  await chat.say("Send that to my phone.");
+  assert.equal(chat.phone.at(-1), "that phone On the shopping list: milk.", "the list's words, not the answer before them");
+  const asked = chat.asked.length;
+  const sent = chat.phone.length;
+  await chat.say("Buy milk, eggs and bread. Send that to my phone.");
+  assert.equal(chat.asked.length, asked + 1, "Claude gets the whole thing");
+  assert.equal(chat.phone.length, sent, "and no older answer is sent");
+  await chat.end();
+});
+
+test("a new chat lets go of that, so the last chat's answer can't be sent from the next one", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, that: true });
+  await chat.say("What's two and two?");
+  await chat.type("new");
+  await chat.say("Send that to my phone.");
+  assert.equal(chat.phone.at(-1), "that phone nothing");
+  await chat.end();
+});

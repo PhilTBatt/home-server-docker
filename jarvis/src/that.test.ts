@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { actionQuestion, allowedHubTools, hubActionTools, hubNoYesTools, hubServerFor, isHubAction, needsHubYes } from "./hub-tools.js";
 import { thatDoes } from "./phone-words.js";
 import { phoneInboxActionTools, sendToPhoneText } from "./phone-inbox-tools.js";
-import { brainNote, cardText, plainAnswer, nothingYetSay, thatBrainSay, thatCanvasOffNote, thatCanvasOffSay, thatCard, thatCardSeconds, thatGuestSay, thatInboxOffNote, thatKeptMs, thatPhoneMost, thatPhoneSay, thatStaleSay, thatTracker, thatUploadOffNote, thatWallCutSay, thatWallSay, thatWordIn } from "./that.js";
+import { onlyPolite, brainNote, cardText, plainAnswer, nothingYetSay, thatBrainSay, thatCanvasOffNote, thatCanvasOffSay, thatCard, thatCardSeconds, thatGuestSay, thatInboxOffNote, thatKeptMs, thatPhoneMost, thatPhoneSay, thatStaleSay, thatTracker, thatUploadOffNote, thatWallCutSay, thatWallSay, thatWordIn } from "./that.js";
 
 const signal = new AbortController().signal;
 const banned = /(?:<[A-Za-z/!?]|&[A-Za-z#][A-Za-z0-9]*;|:\/\/|\]\(|\*\*|```|\p{M}{3,})/u;
@@ -174,4 +174,12 @@ test("an answer that is one long run of letters goes on a card in a moment, and 
   const took = performance.now() - started;
   assert.deepEqual([card.cut, card.text.length, /^a+\u2026$/.test(card.text)], [true, 560, true]);
   assert.ok(took < 2_000, `${Math.round(took)} ms; 300,000 letters took the old pattern over 20 seconds`);
+});
+
+test("the last sentence is a that word only when what came before is politeness, so words of his own before it go to Claude whole", () => {
+  for (const said of ["Okay. Put that on the wall.", "Thanks Jarvis. Send that to my phone.", "Great. Nice one. Save that to the brain.", "Hey Jarvis. Send it to my phone.", "Yes please. Send that to my phone.", "Ok great. Send that to my phone.", "Oh nice. Put that on the wall.", "Thank you very much. Send that to my phone."]) assert.notEqual(thatWordIn(said), null, said);
+  for (const said of ["Buy milk, eggs and bread. Send that to my phone.", "The code is 4471. Save that to my notes.", "I liked the second one. Put that on the wall.", "Remind me at six. Send that to my phone.", "Yes the one about the train please, thanks so much, great. Send that to my phone.", "Good dog. Send that to my phone."]) assert.equal(thatWordIn(said), null, said);
+  assert.equal(onlyPolite("Send that to my phone."), true);
+  assert.equal(onlyPolite("Okay. Thanks. Send that to my phone."), true);
+  assert.equal(onlyPolite("Okay then, milk. Send that to my phone."), false);
 });

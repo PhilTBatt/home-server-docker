@@ -1161,6 +1161,7 @@ async function startNewChat(deps: ChatDeps, state: ChatState, guest?: { open(): 
     return deps;
   }
   await deps.recordNewChat?.(state.lastRequestTokens);
+  deps.that?.forget();
   state.misheard = false;
   state.lastHeard = "none";
   deps.session.close();
@@ -1906,7 +1907,9 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     state.turn++;
     await hush(deps, state);
     const refused = state.guest || heldForGuest(state);
-    await sayLine(deps, state, refused ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.lists.act(listWord, deps.closing ?? new AbortController().signal), !refused && listWord.kind === "read" ? "outside" : "own");
+    const listReply = refused ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.lists.act(listWord, deps.closing ?? new AbortController().signal);
+    await sayLine(deps, state, listReply, !refused && listWord.kind === "read" ? "outside" : "own");
+    if (!refused && listWord.kind === "read") deps.that?.keep(listReply.say);
     return "go";
   }
   const reviewWord = state.questions === null && deps.pageReview !== undefined ? deps.pageReview.wordIn(sent.heard.text) : null;
@@ -2200,6 +2203,7 @@ async function onLookedUp(deps: ChatDeps, state: ChatState, event: LookedUpEvent
   if (answered && deps.web !== undefined) state.lastLookUp = { question: event.looked.question, answer: event.looked.say, at: deps.web.now() };
   deps.interrupt?.();
   await sayLine(deps, state, { say: event.looked.say, note: answered ? fromWebNote(event.looked) : lookUpFailedNote(event.looked) }, "skip");
+  if (answered && !state.guest && !heldForGuest(state)) deps.that?.keep(event.looked.say);
   if (deps.fromPhone !== true) state.lastSaidOutside = true;
   if (answered && running.spoken) openFollow(deps, state, state.lastLookUp);
   deps.prompt();

@@ -45,7 +45,18 @@ export function thatWordIn(said: string): ThatWord | null {
   const whole = wordAlone(said);
   if (whole !== null) return whole;
   const last = lastSentenceOf(said);
-  return last === null || /\?\s*$/.test(last) ? null : wordAlone(last);
+  if (last === null || /\?\s*$/.test(last) || !onlyPolite(said)) return null;
+  return wordAlone(last);
+}
+
+const politeWords = new Set(["hey", "ok", "okay", "oh", "ah", "right", "alright", "all", "yes", "yeah", "yep", "good", "great", "nice", "one", "cool", "perfect", "brilliant", "lovely", "excellent", "thanks", "thank", "you", "cheers", "please", "got", "it", "that's", "helpful", "useful", "the", "well", "done", "jarvis", "very", "so", "much"]);
+
+export function onlyPolite(said: string): boolean {
+  const sentences = said.split(/(?<=[.!?\u2026])\s+/).filter((sentence) => /[a-z0-9]/i.test(sentence));
+  return sentences.slice(0, -1).every((sentence) => {
+    const words = sentence.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z' ]+/g, " ").trim().split(/\s+/);
+    return words.length <= 6 && words.every((word) => politeWords.has(word));
+  });
 }
 
 const controls = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u2028-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB]/g;
