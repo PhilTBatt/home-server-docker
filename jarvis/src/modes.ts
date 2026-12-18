@@ -1,4 +1,4 @@
-import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn } from "./code-words.js";
+import { errorOf, hubAsk, lastSentenceOf, nightEndsHour, reasonOf, requestIn } from "./code-words.js";
 import { firstTextOf, messagesUrl } from "./direct.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { pause } from "./wake.js";
@@ -198,9 +198,14 @@ export const whenSystem = "You turn what someone said about when something will 
 export type WhenCheck = (said: string, now: Date, signal: AbortSignal) => Promise<Date | null>;
 export type WhenCheckOptions = { apiKey: string; model: string; url?: string; ms?: number };
 
+function inTheNight(time: string): boolean {
+  return Number(time.slice(0, 2)) < nightEndsHour;
+}
+
 export function whenInput(said: string, now: Date): string {
   const clock = londonClock(now);
-  return `Now in London: ${clock.weekday} ${clock.day} ${clock.time}\nThey said: ${said.replace(/\s+/g, " ").trim().slice(0, whenMost)}`;
+  const night = inTheNight(clock.time) ? `\nTheir night isn't over, so tomorrow means ${clock.weekday} ${clock.day}` : "";
+  return `Now in London: ${clock.weekday} ${clock.day} ${clock.time}${night}\nThey said: ${said.replace(/\s+/g, " ").trim().slice(0, whenMost)}`;
 }
 
 export function readWhen(body: unknown, now: Date): Date | null {
@@ -233,6 +238,7 @@ export function whenCheck(options: WhenCheckOptions): WhenCheck {
 export function whenSaid(at: Date, now: Date): string {
   const clock = londonClock(at);
   const [today, tomorrow] = daysFrom(now, 2);
+  if (inTheNight(londonClock(now).time) && (clock.day === tomorrow || (clock.day === today && !inTheNight(clock.time)))) return `${clock.weekday} at ${clock.time}`;
   const day = clock.day === today ? "today" : clock.day === tomorrow ? "tomorrow" : `${clock.weekday} ${Number(clock.day.slice(8))} ${new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", month: "long" }).format(at)}`;
   return `${day} at ${clock.time}`;
 }

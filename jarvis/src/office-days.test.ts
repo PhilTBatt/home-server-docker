@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { officeFailedSay, officeOffNote, officeSay, officeToday, officeWordIn, onOfficeDays, setOfficeDay } from "./office-days.js";
+import { dayNamed, officeDoes, saidDay, officeFailedSay, officeOffNote, officeSay, officeToday, officeWordIn, onOfficeDays, setOfficeDay } from "./office-days.js";
 
 async function standIn(answer: (request: IncomingMessage, body: string) => { status: number; body: unknown }) {
   const seen: { method: string; url: string; body: string; auth: string }[] = [];
@@ -35,21 +35,21 @@ test("questions, other days and anything else aren't caught, so they go to Claud
 });
 
 test("what he hears says what changed, or that it already was", () => {
-  assert.equal(officeSay({ when: "tomorrow", office: true }, true, true), "Got it, tomorrow is an office day. Your trains will be watched.");
-  assert.equal(officeSay({ when: "tomorrow", office: true }, true, false), "Got it, tomorrow is an office day.");
-  assert.equal(officeSay({ when: "today", office: false }, true), "Got it, today is a home day. No trains.");
-  assert.equal(officeSay({ when: "tomorrow", office: true }, false), "Tomorrow's already an office day.");
-  assert.equal(officeSay({ when: "today", office: false }, false), "Today's already a home day.");
+  assert.equal(officeSay("Wednesday", true, true, true), "Got it, Wednesday is an office day. Your trains will be watched.");
+  assert.equal(officeSay("Wednesday", true, true, false), "Got it, Wednesday is an office day.");
+  assert.equal(officeSay("Friday", false, true), "Got it, Friday is a home day. No trains.");
+  assert.equal(officeSay("Wednesday", true, false), "Wednesday's already an office day.");
+  assert.equal(officeSay("Friday", false, false), "Friday's already a home day.");
 });
 
 test("a change posts when and office to the hub with its token, and the hub's answer picks the words", async () => {
   let trains = true;
   const hub = await standIn(() => ({ status: 200, body: { changed: true, trains, day: { day: "2026-12-02", weekday: "wed", office: true, oneOff: true }, view: {} } }));
   try {
-    assert.deepEqual(await setOfficeDay("hub-token", { when: "tomorrow", office: true }, signal, hub.url), { say: "Got it, tomorrow is an office day. Your trains will be watched." });
-    assert.deepEqual(hub.seen, [{ method: "POST", url: "/office-days/one-off", body: '{"when":"tomorrow","office":true}', auth: "Bearer hub-token" }]);
+    assert.deepEqual(await setOfficeDay("hub-token", { when: "tomorrow", office: true }, signal, hub.url), { say: "Got it, Wednesday is an office day. Your trains will be watched." });
+    assert.deepEqual(hub.seen, [{ method: "POST", url: "/office-days/one-off", body: '{"when":"tomorrow","office":true,"said":true}', auth: "Bearer hub-token" }]);
     trains = false;
-    assert.deepEqual(await setOfficeDay("hub-token", { when: "tomorrow", office: true }, signal, hub.url), { say: "Got it, tomorrow is an office day." }, "a day outside TRAIN_ALERT_DAYS, or train alerts off, promises no watching");
+    assert.deepEqual(await setOfficeDay("hub-token", { when: "tomorrow", office: true }, signal, hub.url), { say: "Got it, Wednesday is an office day." }, "a day outside TRAIN_ALERT_DAYS, or train alerts off, promises no watching");
   } finally {
     await hub.close();
   }
@@ -84,4 +84,19 @@ test("the morning's first train is left out on a home day, and said as before on
   } finally {
     await hub.close();
   }
+});
+
+test("the day is named by London's clock, and tomorrow before 4am is the morning coming", () => {
+  const at = (iso: string) => new Date(iso);
+  assert.deepEqual(saidDay("tomorrow", at("2026-12-18T00:30:00Z")), { when: "today", name: "Friday" });
+  assert.deepEqual(saidDay("tomorrow", at("2026-12-18T03:59:59Z")), { when: "today", name: "Friday" });
+  assert.deepEqual(saidDay("tomorrow", at("2026-12-18T04:00:00Z")), { when: "tomorrow", name: "Saturday" });
+  assert.deepEqual(saidDay("tomorrow", at("2026-12-18T23:59:00Z")), { when: "tomorrow", name: "Saturday" });
+  assert.deepEqual(saidDay("today", at("2026-12-18T00:30:00Z")), { when: "today", name: "Friday" });
+  assert.deepEqual(saidDay("tomorrow", at("2026-07-01T23:30:00Z")), { when: "today", name: "Thursday" }, "half past midnight in summer");
+  assert.deepEqual(saidDay("tomorrow", at("2026-12-31T12:00:00Z")), { when: "tomorrow", name: "Friday" }, "over the year's end");
+  assert.equal(dayNamed("2026-12-18", "then"), "Friday");
+  for (const odd of [undefined, null, 5, "tomorrow", "2026-12-18T00:00"]) assert.equal(dayNamed(odd, "then"), "then");
+  assert.equal(officeDoes({ when: "tomorrow", office: false }, at("2026-12-18T01:00:00Z")), "make Friday a home day");
+  assert.equal(officeDoes({ when: "tomorrow", office: true }, at("2026-12-18T09:00:00Z")), "make Saturday an office day");
 });

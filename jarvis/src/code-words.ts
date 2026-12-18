@@ -214,9 +214,13 @@ function londonParts(at: Date): Record<string, string> {
   return Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at).map((part) => [part.type, part.value]));
 }
 
+export const nightEndsHour = 4;
+
 export function timeLine(at: Date): string {
   const parts = londonParts(at);
-  return `[Time now: ${parts.hour}:${parts.minute} on ${parts.weekday} ${parts.day} ${parts.month} ${parts.year}, in London.]`;
+  const day = `${parts.weekday} ${parts.day} ${parts.month}`;
+  const night = Number(parts.hour) < nightEndsHour ? ` It's before 4 in the morning, so if he says tomorrow he means ${day}, the day he's about to wake up to: name that day in your answer.` : "";
+  return `[Time now: ${parts.hour}:${parts.minute} on ${day} ${parts.year}, in London.${night}]`;
 }
 
 export function withTimeLine(message: string, line: string | null): string {

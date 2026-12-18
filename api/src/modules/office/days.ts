@@ -1,4 +1,5 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
+import { nightEndsMinutes } from "../goodnight/goodnight.js";
 import { dayNames, londonNow } from "../trains/alerts.js";
 
 export const officeWhens = ["today", "tomorrow"] as const;
@@ -26,6 +27,10 @@ export function nextDay(day: string): string {
 export function weekdayOf(day: string): string {
   const [year, month, date] = day.split("-").map(Number);
   return dayNames[(new Date(Date.UTC(year, month - 1, date)).getUTCDay() + 6) % 7];
+}
+
+export function saidWhen(when: OfficeWhen, now: Date): OfficeWhen {
+  return when === "tomorrow" && londonNow(now).minutes < nightEndsMinutes ? "today" : when;
 }
 
 function isDay(value: unknown): value is string {

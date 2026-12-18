@@ -134,3 +134,16 @@ test("a day off that couldn't be saved is a 500 that says so", async () => {
   assert.deepEqual([reply.statusCode, reply.json()], [500, dayOffNotSaved]);
   assert.equal((await app.inject({ method: "GET", url: "/morning" })).json().dayOff, undefined);
 });
+
+test("a day off tomorrow, as Phil says it between midnight and 4am, turns off the alarm he's about to wake to, and the answer says which day that is", async () => {
+  const { app, clock } = setup();
+  clock.now = new Date("2026-12-01T00:40:00.000Z");
+  const said = await app.inject({ method: "POST", url: "/morning/off", payload: { when: "tomorrow", off: true, said: true } });
+  assert.deepEqual([said.json().changed, said.json().day, said.json().view.phase, said.json().view.dayOff], [true, "2026-12-01", "skipped", true]);
+  const undone = await app.inject({ method: "POST", url: "/morning/off", payload: { when: "tomorrow", off: false, said: true } });
+  assert.deepEqual([undone.json().changed, undone.json().day], [true, "2026-12-01"]);
+  clock.now = new Date("2026-12-01T04:00:00.000Z");
+  const later = await app.inject({ method: "POST", url: "/morning/off", payload: { when: "tomorrow", off: true, said: true } });
+  assert.deepEqual([later.json().day, later.json().view.offTomorrow], ["2026-12-02", true]);
+  assert.equal((await app.inject({ method: "POST", url: "/morning/off", payload: { when: "tomorrow", off: true, said: "yes" } })).statusCode, 400);
+});

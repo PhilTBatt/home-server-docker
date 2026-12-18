@@ -1,4 +1,4 @@
-import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
+import { errorOf, hubAsk, lastSentenceOf, londonStamp, nightEndsHour, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 
 export type OfficeWord = { when: "today" | "tomorrow"; office: boolean };
@@ -24,25 +24,41 @@ export function officeWordIn(said: string): OfficeWord | null {
   return last === null || /\?\s*$/.test(last) ? null : wordIn(last);
 }
 
+function weekdayAt(year: number, month: number, day: number): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long" }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+export function saidDay(when: OfficeWord["when"], now: Date): { when: OfficeWord["when"]; name: string } {
+  const stamp = londonStamp(now);
+  const meant = when === "tomorrow" && Number(stamp.slice(11, 13)) < nightEndsHour ? "today" : when;
+  const [year, month, day] = stamp.slice(0, 10).split("-").map(Number);
+  return { when: meant, name: weekdayAt(year, month, meant === "tomorrow" ? day + 1 : day) };
+}
+
+export function dayNamed(date: unknown, otherwise: string): string {
+  const match = typeof date === "string" ? /^(\d{4})-(\d\d)-(\d\d)$/.exec(date) : null;
+  return match === null ? otherwise : weekdayAt(Number(match[1]), Number(match[2]), Number(match[3]));
+}
+
+export function officeDoes(word: OfficeWord, now: Date): string {
+  return `make ${saidDay(word.when, now).name} ${word.office ? "an office day" : "a home day"}`;
+}
+
 export const officeFailedSay = "I couldn't change your office day.";
 export const officeOffNote = "office days are off in the hub, so set OFFICE_DAYS in api/.env, like tue,thu, and restart the hub";
 
-function dayWords(when: OfficeWord["when"]): string {
-  return when === "today" ? "Today" : "Tomorrow";
+export function officeSay(name: string, office: boolean, changed: boolean, trains = false): string {
+  if (!changed) return `${name}'s already ${office ? "an office day" : "a home day"}.`;
+  return office ? `Got it, ${name} is an office day.${trains ? " Your trains will be watched." : ""}` : `Got it, ${name} is a home day. No trains.`;
 }
 
-export function officeSay(word: OfficeWord, changed: boolean, trains = false): string {
-  if (!changed) return word.office ? `${dayWords(word.when)}'s already an office day.` : `${dayWords(word.when)}'s already a home day.`;
-  return word.office ? `Got it, ${word.when} is an office day.${trains ? " Your trains will be watched." : ""}` : `Got it, ${word.when} is a home day. No trains.`;
-}
-
-export async function setOfficeDay(token: string | null, word: OfficeWord, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
+export async function setOfficeDay(token: string | null, word: OfficeWord, signal: AbortSignal, url = hubApiUrl, now = new Date()): Promise<CodeWordReply> {
   if (token === null) return { say: officeFailedSay, note: "office days go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
   try {
-    const { status, fields } = await hubAsk("/office-days/one-off", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ when: word.when, office: word.office }) }, signal, url);
+    const { status, fields } = await hubAsk("/office-days/one-off", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ when: word.when, office: word.office, said: true }) }, signal, url);
     if (status === 404 && fields.error === "Office days are switched off") return { say: officeFailedSay, note: officeOffNote };
     if (status !== 200 || typeof fields.changed !== "boolean") return { say: officeFailedSay, note: `the hub said: ${errorOf(fields, status)}` };
-    return { say: officeSay(word, fields.changed, fields.trains === true) };
+    return { say: officeSay(dayNamed((fields.day as { day?: unknown } | null | undefined)?.day, saidDay(word.when, now).name), word.office, fields.changed, fields.trains === true) };
   } catch (error) {
     return { say: officeFailedSay, note: `couldn't reach the hub: ${reasonOf(error)}` };
   }

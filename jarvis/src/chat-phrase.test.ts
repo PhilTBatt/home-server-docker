@@ -252,7 +252,7 @@ test("the screen setting changed through it counts from the next answer", limit,
 
 test("a day off and away ask first, out loud or typed, and a no does nothing", limit, async () => {
   for (const [phrase, does, did] of [
-    ["I'm off tomorrow", "make tomorrow a day off: no morning alarm, train alerts or office nudges", "day off true tomorrow"],
+    ["I'm off tomorrow", "make Wednesday a day off: no morning alarm, train alerts or office nudges", "day off true tomorrow"],
     ["I'm away until tomorrow evening", "switch to away mode until tomorrow evening", "mode away 2026-12-16T18:00:00.000Z voice"],
     ["I'm not here", "switch to away mode", "mode away open voice"],
   ]) {
@@ -279,7 +279,7 @@ test("the alarm turned off in any other words quietens it for five minutes while
   await going.end();
   const quiet = phraseChat({ phrases: [], perAnswer: [["turn off the morning alarm"]] });
   await quiet.say("Kill tomorrow's wake up alarm.");
-  assert.equal(quiet.outcomes[0].content, phraseDone([alarmAskSay]));
+  assert.equal(quiet.outcomes[0].content, phraseDone([alarmAskSay("Wednesday")]));
   assert.deepEqual(quiet.did, []);
   await quiet.say("Yes.");
   assert.deepEqual([quiet.did, quiet.asked.length], [["day off true tomorrow"], 1]);

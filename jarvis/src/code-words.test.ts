@@ -438,8 +438,10 @@ test("without the clock, asking the time or the date is no code word at all, how
 
 test("the time line gives London's time and date in one bracketed line, through summer time and past midnight, and goes after the message", () => {
   assert.equal(timeLine(new Date("2026-11-26T13:52:40Z")), "[Time now: 13:52 on Thursday 26 November 2026, in London.]");
-  assert.equal(timeLine(new Date("2026-07-01T23:30:00Z")), "[Time now: 00:30 on Thursday 2 July 2026, in London.]");
-  assert.equal(timeLine(new Date("2026-01-01T00:05:00Z")), "[Time now: 00:05 on Thursday 1 January 2026, in London.]");
+  assert.equal(timeLine(new Date("2026-07-01T23:30:00Z")), "[Time now: 00:30 on Thursday 2 July 2026, in London. It's before 4 in the morning, so if he says tomorrow he means Thursday 2 July, the day he's about to wake up to: name that day in your answer.]");
+  assert.equal(timeLine(new Date("2026-01-01T00:05:00Z")), "[Time now: 00:05 on Thursday 1 January 2026, in London. It's before 4 in the morning, so if he says tomorrow he means Thursday 1 January, the day he's about to wake up to: name that day in your answer.]");
+  assert.ok(timeLine(new Date("2026-12-18T03:59:00Z")).includes("means Friday 18 December,"));
+  assert.equal(timeLine(new Date("2026-12-18T04:00:00Z")), "[Time now: 04:00 on Friday 18 December 2026, in London.]", "the night ends at 4, as it does for a day off");
   assert.equal(withTimeLine("What's next?", "[Time now: 13:52 on Thursday 26 November 2026, in London.]"), "What's next?\n\n[Time now: 13:52 on Thursday 26 November 2026, in London.]");
   assert.equal(withTimeLine("What's next?", null), "What's next?");
 });

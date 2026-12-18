@@ -2554,7 +2554,7 @@ test("not going into work asks whether it's a day off or working from home, with
   const time = movingClock("2026-12-14T07:40:00Z");
   const chat = modeChat({ modes: true, dayOff: true, clock: time.clock });
   await chat.say("I'm not going into work.");
-  assert.equal(chat.spoken.at(-1), workAskSay("today"));
+  assert.equal(chat.spoken.at(-1), workAskSay("Monday"));
   assert.deepEqual(chat.phone, [], "nothing changes until he says which");
   assert.equal(chat.asked.length, 0);
   await chat.say("Day off.");
@@ -2563,11 +2563,11 @@ test("not going into work asks whether it's a day off or working from home, with
   assert.equal(chat.asked.length, 1, "the answer counts once, then it's ordinary words");
   time.forward(6 * 3_600_000);
   await chat.say("Jarvis, I'm not going into work.");
-  assert.equal(chat.spoken.at(-1), workAskSay("tomorrow"), "after midday, no day said means tomorrow");
+  assert.equal(chat.spoken.at(-1), workAskSay("Tuesday"), "after midday, no day said means tomorrow");
   await chat.say("Working from home.");
   assert.deepEqual(chat.phone, ["off today", "home tomorrow"]);
   await chat.say("I'm not going into work today.");
-  assert.equal(chat.spoken.at(-1), workAskSay("today"), "a day he says is the day");
+  assert.equal(chat.spoken.at(-1), workAskSay("Monday"), "a day he says is the day");
   await chat.say("What's the weather like?");
   await chat.say("Day off.");
   assert.equal(chat.phone.length, 2, "anything else lets the question go");
@@ -2587,20 +2587,20 @@ test("in guest mode not going into work asks nothing and changes nothing", { tim
   await chat.say("I'm not going into work.");
   await chat.say("Day off.");
   assert.deepEqual(chat.phone.filter((one) => one.startsWith("off") || one.startsWith("home")), []);
-  assert.ok(!chat.spoken.includes(workAskSay("today")) && !chat.spoken.includes(workAskSay("tomorrow")));
+  assert.ok(!chat.spoken.some((line) => line.includes("working from home")));
   await chat.end();
 });
 
 test("turn off the morning alarm outside the morning asks whether he means tomorrow's, and yes turns off only the alarm while no leaves it", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, dayOff: true });
   await chat.say("Turn off the morning alarm.");
-  assert.equal(chat.spoken.at(-1), alarmAskSay);
+  assert.equal(chat.spoken.at(-1), alarmAskSay("Saturday"));
   assert.deepEqual(chat.phone, []);
   await chat.say("Yes.");
   assert.deepEqual(chat.phone, ["alarm tomorrow"]);
   await chat.say("Jarvis, cancel my alarm.");
   await chat.say("No.");
-  assert.equal(chat.spoken.at(-1), alarmLeftSay);
+  assert.equal(chat.spoken.at(-1), alarmLeftSay("Saturday"));
   assert.deepEqual(chat.phone, ["alarm tomorrow"]);
   await chat.say("Jarvis, cancel my alarm.");
   await chat.say("What time is it?");
@@ -2913,4 +2913,33 @@ test("done after a reminder does nothing once the hub is in guest mode with JARV
   assert.deepEqual(chat.answers, []);
   assert.equal(chat.spoken.at(-1), guestHeldSay);
   await chat.end();
+});
+
+test("after midnight, not going in tomorrow and turning off the alarm both mean the morning coming, and the question names it, even if he answers after four", { timeout: 5_000 }, async () => {
+  const time = movingClock("2026-12-15T03:59:30Z");
+  const chat = modeChat({ modes: true, dayOff: true, clock: time.clock });
+  await chat.say("I'm not going into work tomorrow.");
+  assert.equal(chat.spoken.at(-1), workAskSay("Tuesday"));
+  time.forward(60_000);
+  await chat.say("Day off.");
+  assert.deepEqual(chat.phone, ["off today"], "the day he was asked about, though it's gone four since");
+  await chat.say("Turn off the morning alarm.");
+  assert.equal(chat.spoken.at(-1), alarmAskSay("Wednesday"), "from four, tomorrow is tomorrow again");
+  await chat.end();
+  const night = modeChat({ modes: true, dayOff: true, clock: () => new Date("2026-12-15T01:00:00Z") });
+  await night.say("Turn off the morning alarm.");
+  assert.equal(night.spoken.at(-1), alarmAskSay("Tuesday"));
+  await night.say("No.");
+  assert.equal(night.spoken.at(-1), alarmLeftSay("Tuesday"));
+  await night.say("Turn off the morning alarm.");
+  await night.say("Yes.");
+  assert.deepEqual(night.phone, ["alarm today"]);
+  await night.end();
+  const four = movingClock("2026-12-15T03:59:30Z");
+  const late = modeChat({ modes: true, dayOff: true, clock: four.clock });
+  await late.say("Turn off the morning alarm.");
+  four.forward(60_000);
+  await late.say("No.");
+  assert.equal(late.spoken.at(-1), alarmLeftSay("Tuesday"), "left on for the morning he was asked about, though it's gone four since");
+  await late.end();
 });

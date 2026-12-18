@@ -109,7 +109,8 @@ test("London times are read and written both sides of the clocks changing, and a
 
 test("the when check sends the time now and the words, reads only a London time after now and within the 30 days the hub takes, and anything else is no answer", () => {
   const now = new Date("2026-11-27T03:10:00Z");
-  assert.equal(whenInput("  back on   Sunday evening ", now), "Now in London: Friday 2026-11-27 03:10\nThey said: back on Sunday evening");
+  assert.equal(whenInput("  back on   Sunday evening ", now), "Now in London: Friday 2026-11-27 03:10\nTheir night isn't over, so tomorrow means Friday 2026-11-27\nThey said: back on Sunday evening");
+  assert.equal(whenInput("tomorrow evening", new Date("2026-11-27T04:00:00Z")), "Now in London: Friday 2026-11-27 04:00\nThey said: tomorrow evening");
   const said = (text: string) => ({ content: [{ type: "text", text }] });
   assert.equal(readWhen(said("2026-11-29 18:00"), now)?.toISOString(), "2026-11-29T18:00:00.000Z");
   assert.equal(readWhen(said(" 2026-11-29T18:00 "), now)?.toISOString(), "2026-11-29T18:00:00.000Z");
@@ -159,9 +160,19 @@ test("what he says about times and modes reads naturally", () => {
   assert.equal(modeSays.bedtime, "Bedtime mode. I'll stay quiet.");
 });
 
+test("between midnight and 4am a time is said with its weekday, so tomorrow is never the wrong day", () => {
+  const night = new Date("2026-12-18T00:30:00Z");
+  assert.equal(whenSaid(new Date("2026-12-18T18:00:00Z"), night), "Friday at 18:00");
+  assert.equal(whenSaid(new Date("2026-12-19T18:00:00Z"), night), "Saturday at 18:00");
+  assert.equal(whenSaid(new Date("2026-12-18T02:00:00Z"), night), "today at 02:00", "still the same night");
+  assert.equal(whenSaid(new Date("2026-12-21T18:00:00Z"), night), "Monday 21 December at 18:00");
+  assert.equal(whenSaid(new Date("2026-12-19T18:00:00Z"), new Date("2026-12-18T04:00:00Z")), "tomorrow at 18:00");
+  assert.equal(whenSaid(new Date("2026-07-02T17:00:00Z"), new Date("2026-07-01T23:30:00Z")), "Thursday at 18:00", "half past midnight in summer");
+});
+
 test("tomorrow is the next London day when the clocks change", () => {
   const changed = new Date("2026-10-24T23:30:00Z");
-  assert.equal(whenSaid(new Date("2026-10-26T09:00:00Z"), changed), "tomorrow at 09:00");
+  assert.equal(whenSaid(new Date("2026-10-26T09:00:00Z"), changed), "Monday at 09:00", "half past midnight on the long day, so it's named");
   assert.equal(whenSaid(new Date("2027-03-29T08:00:00Z"), new Date("2027-03-27T23:30:00Z")), "Monday 29 March at 09:00");
   assert.equal(whenSaid(new Date("2027-03-28T08:00:00Z"), new Date("2027-03-27T23:30:00Z")), "tomorrow at 09:00");
 });

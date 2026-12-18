@@ -15,7 +15,7 @@ import type { DueReminder, ReminderEvent } from "./reminders.js";
 import type { NewThing } from "./whats-new.js";
 import type { CantDo } from "./cant-do.js";
 import { clearedCantDoSay } from "./cant-do.js";
-import { alarmAskSay, alarmWakingSay, morningStopSay, morningFailedSay, morningHint, morningSnoozeSay, morningTrainMs, morningUpSay, type MorningAnswer, type MorningEvent, type MorningPhase } from "./morning.js";
+import { alarmWakingSay, morningStopSay, morningFailedSay, morningHint, morningSnoozeSay, morningTrainMs, morningUpSay, type MorningAnswer, type MorningEvent, type MorningPhase } from "./morning.js";
 import type { ModeEvent, ModeHub, ModeState } from "./modes.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -937,7 +937,7 @@ test("turn off the morning alarm while the sound is still building says it can't
   chat.finishAll();
   await chat.say("Hey Jarvis, turn off the morning alarm.");
   assert.ok(chat.output().includes(`Jarvis: ${alarmWakingSay}\n`), chat.output());
-  assert.ok(!chat.output().includes(alarmAskSay));
+  assert.ok(!chat.output().includes("Do you mean"));
   await chat.say("Yes.");
   assert.deepEqual(done, []);
   assert.deepEqual(chat.told, []);

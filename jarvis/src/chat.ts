@@ -53,7 +53,7 @@ import { phrasesIn } from "./phrase-words.js";
 import { applyWord, levelFor, noVolumes, tellVolumes, volumeWordIn, type VolumeStore, type VolumeWord, type Volumes } from "./volumes.js";
 import { alarmAnswerIn, alarmAnswers, alarmAskSay, alarmLeftSay, alarmOffIn, alarmWakingSay, louderBy, morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase, morningAnswerOf, morningStopSay, type MorningWord } from "./morning.js";
 import { buildDoes, buildWordIn, type BuildWord } from "./build-list.js";
-import { officeWordIn, type OfficeWord } from "./office-days.js";
+import { officeDoes, officeWordIn, saidDay, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
 import { lockAskSay, lockCancelledSay, lockdownAskMs, lockdownHearingMs, lockdownWordIn, lockGuestNote, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote, lockYesIn, type LockdownWord } from "./lockdown.js";
 import { tvWordIn, type TvWord } from "./tv-words.js";
@@ -800,7 +800,7 @@ type AskFirst = { does: string; roomOnly?: true };
 
 function askedFirst(deps: ChatDeps, state: ChatState, phrase: string, own: string): AskFirst | null {
   const dayOff = deps.dayOff === undefined ? null : dayOffWordIn(phrase);
-  if (dayOff?.off === true) return { does: dayOffDoes(dayOff) };
+  if (dayOff?.off === true) return { does: dayOffDoes(dayOff, new Date(nowMs(deps))) };
   const mode = spokenModeWord({ ...deps, guest: undefined }, state, phrase);
   if (mode?.kind === "away") return mode.until === null ? { does: "switch to away mode", roomOnly: true } : { does: `switch to away mode until ${mode.until}` };
   if (deps.that?.wordIn(phrase) === "brain") return { does: thatDoes("brain") };
@@ -1849,13 +1849,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.buildList(buildWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
+  const asked = state.dayAsk;
   const dayAnswer = state.questions === null && (deps.voices === undefined || voice === undefined || voice.owner) ? dayAnswerOf(deps, state, sent.heard.text) : null;
   state.dayAsk = null;
   if (dayAnswer === "leave") {
     counted(sent.heard, state);
     state.turn++;
     await hush(deps, state);
-    await sayLine(deps, state, { say: alarmLeftSay });
+    await sayLine(deps, state, { say: alarmLeftSay(saidDay(asked?.when ?? "tomorrow", new Date(nowMs(deps))).name) });
     return "go";
   }
   const notGoing = dayAnswer === null && state.questions === null && deps.dayOff !== undefined ? notGoingIn(sent.heard.text) : null;
@@ -1873,8 +1874,8 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
       return "go";
     }
     const now = deps.clock?.() ?? new Date();
-    const when = notGoing === null ? "tomorrow" : (notGoing.when ?? whenUnsaid(now));
-    await sayLine(deps, state, { say: notGoing === null ? alarmAskSay : workAskSay(when) });
+    const { when, name } = saidDay(notGoing === null ? "tomorrow" : (notGoing.when ?? whenUnsaid(now)), now);
+    await sayLine(deps, state, { say: notGoing === null ? alarmAskSay(name) : workAskSay(name) });
     state.dayAsk = { kind: notGoing === null ? "alarm" : "work", when, at: now.getTime(), heard: state.heardCount };
     deps.tapAnswers?.offer(notGoing === null ? alarmAnswers : workAnswers, "code");
     if (voiced(sent.heard)) openFollow(deps, state);
@@ -3218,15 +3219,16 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (foundWindow(deps, state) && phoneFoundIn(text)) return { does: "stop ringing your phone" };
   const mode = spokenModeWord(deps, state, text);
   if (mode !== null) return modeDoes(mode);
-  if (deps.officeDays !== undefined && officeWordIn(text) !== null) return { does: "change your office days" };
+  const office = deps.officeDays === undefined ? null : officeWordIn(text);
+  if (office !== null) return { does: officeDoes(office, new Date(nowMs(deps))) };
   const buildWord = deps.buildList === undefined ? null : buildWordIn(text);
   if (buildWord !== null) return { does: buildDoes(buildWord) };
   const dayAnswer = dayAnswerOf(deps, state, text);
-  if (dayAnswer !== null) return { does: dayAnswer === "leave" ? "leave tomorrow's morning alarm on" : dayOffDoes(dayAnswer) };
+  if (dayAnswer !== null) return { does: dayAnswer === "leave" ? `leave ${saidDay(state.dayAsk?.when ?? "tomorrow", new Date(nowMs(deps))).name}'s morning alarm on` : dayOffDoes(dayAnswer, new Date(nowMs(deps))) };
   if (deps.dayOff !== undefined && notGoingIn(text) !== null) return { does: notGoingDoes(), asks: true };
-  if (deps.dayOff !== undefined && alarmOffIn(text)) return state.morning !== null && wakingPhases.includes(state.morning.phase) ? { not: alarmWakingSay } : { does: "ask whether you mean tomorrow's alarm", asks: true };
+  if (deps.dayOff !== undefined && alarmOffIn(text)) return state.morning !== null && wakingPhases.includes(state.morning.phase) ? { not: alarmWakingSay } : { does: `ask whether you mean ${saidDay("tomorrow", new Date(nowMs(deps))).name}'s alarm`, asks: true };
   const dayOff = deps.dayOff === undefined ? null : dayOffWordIn(text);
-  if (dayOff !== null) return { does: dayOffDoes(dayOff) };
+  if (dayOff !== null) return { does: dayOffDoes(dayOff, new Date(nowMs(deps))) };
   const screen = screenWordIn(text);
   if (screen !== null) return { does: screenDoes(screen) };
   if (deps.volumes !== undefined && volumeWordIn(text) !== null) return { does: "change my volume" };

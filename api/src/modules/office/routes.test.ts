@@ -65,3 +65,20 @@ test("POST /one-off says whether the train alerts run that day: only when it's a
   assert.equal(await ask(make(undefined), true), false);
   assert.equal(await ask(make(["wed"]), false), false);
 });
+
+test("tomorrow, as Phil says it between midnight and 4am in London, is the day he's about to wake up to; from 4am, and from a button, it's the next one", async () => {
+  const { app, clock } = setup();
+  const set = async (at: string, payload: object) => {
+    clock.now = new Date(at);
+    const response = await app.inject({ method: "POST", url: "/office-days/one-off", payload });
+    return [response.statusCode, response.json().day?.day, response.json().day?.weekday];
+  };
+  assert.deepEqual(await set("2026-12-01T00:30:00.000Z", { when: "tomorrow", office: false, said: true }), [200, "2026-12-01", "tue"]);
+  assert.deepEqual(await set("2026-12-01T03:59:00.000Z", { when: "tomorrow", office: false, said: true }), [200, "2026-12-01", "tue"]);
+  assert.deepEqual(await set("2026-12-01T04:00:00.000Z", { when: "tomorrow", office: true, said: true }), [200, "2026-12-02", "wed"]);
+  assert.deepEqual(await set("2026-12-01T23:59:00.000Z", { when: "tomorrow", office: true, said: true }), [200, "2026-12-02", "wed"]);
+  assert.deepEqual(await set("2026-12-01T00:30:00.000Z", { when: "today", office: false, said: true }), [200, "2026-12-01", "tue"]);
+  assert.deepEqual(await set("2026-12-01T00:30:00.000Z", { when: "tomorrow", office: true }), [200, "2026-12-02", "wed"], "the phone's button names the day it changes");
+  assert.deepEqual(await set("2026-07-01T23:30:00.000Z", { when: "tomorrow", office: false, said: true }), [200, "2026-07-02", "thu"], "half past midnight in summer");
+  assert.deepEqual((await set("2026-12-01T00:30:00.000Z", { when: "tomorrow", office: true, said: false }))[0], 400);
+});

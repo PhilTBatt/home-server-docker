@@ -644,9 +644,9 @@ test("with JARVIS_WALL_PINS on, keeping a page up from the phone is a code word 
 
 test("with JARVIS_DAY_OFF on, a day off from the phone is asked about there first, then set and answered on the phone", { timeout: 5_000 }, async () => {
   const set: string[] = [];
-  const chat = phoneChat({ words: true, dayOff: set, heard: "I'm off tomorrow.", answers: ["yes"] });
+  const chat = phoneChat({ words: true, clock: true, dayOff: set, heard: "I'm off tomorrow.", answers: ["yes"] });
   await chat.record();
-  assert.deepEqual(chat.calls.filter((call) => call[0] === "ask"), [["ask", recording.id, 'Heard "I\'m off tomorrow.": make tomorrow a day off: no morning alarm, train alerts or office nudges?']]);
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "ask"), [["ask", recording.id, 'Heard "I\'m off tomorrow.": make Friday a day off: no morning alarm, train alerts or office nudges?']]);
   assert.deepEqual(set, ["off tomorrow"]);
   assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, "Got it, tomorrow's a day off.", true]);
   assert.deepEqual(chat.asked, []);

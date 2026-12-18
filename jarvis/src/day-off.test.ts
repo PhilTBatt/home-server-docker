@@ -4,7 +4,7 @@ import { createDayOff, alarmNothingSay, alarmOffSay, homeNothingSay, notGoingIn,
 
 type Call = { path: string; method: string; body: unknown };
 
-function fakeHub(parts: { morning?: boolean; office?: boolean; dayOff?: boolean; offTomorrow?: boolean; officeToday?: boolean; officeTomorrow?: boolean; changed?: boolean; fail?: string } = {}) {
+function fakeHub(parts: { morning?: boolean; office?: boolean; dayOff?: boolean; offTomorrow?: boolean; officeToday?: boolean; officeTomorrow?: boolean; changed?: boolean; fail?: string; early?: boolean } = {}) {
   const calls: Call[] = [];
   const offs: string[] = [];
   const ask = async (path: string, init: RequestInit, _signal: AbortSignal) => {
@@ -17,16 +17,18 @@ function fakeHub(parts: { morning?: boolean; office?: boolean; dayOff?: boolean;
       if (parts.morning === false) return { status: 404, fields: { error: "The morning is switched off" } };
       if (method === "GET") return { status: 200, fields: { phase: "none", ...(parts.dayOff === true ? { dayOff: true } : {}), ...(parts.offTomorrow === true ? { offTomorrow: true } : {}) } };
       offs.push(`${body.when} ${body.off}`);
-      return { status: 200, fields: { changed: parts.changed ?? true, day: "2026-12-08", view: {} } };
+      return { status: 200, fields: { changed: parts.changed ?? true, day: body.when === "tomorrow" && parts.early !== true ? "2026-12-09" : "2026-12-08", view: {} } };
     }
     if (parts.office === false) return { status: 404, fields: { error: "Office days are switched off" } };
     if (method === "GET") return { status: 200, fields: { today: { day: "2026-12-08", office: parts.officeToday ?? true, oneOff: false }, tomorrow: { day: "2026-12-09", office: parts.officeTomorrow ?? false, oneOff: false } } };
-    return { status: 200, fields: { changed: true } };
+    return { status: 200, fields: { changed: true, day: { day: body.when === "tomorrow" && parts.early !== true ? "2026-12-09" : "2026-12-08" } } };
   };
   return { calls, offs, ask };
 }
 
 const signal = new AbortController().signal;
+const tuesday = new Date("2026-12-08T09:00:00Z");
+const make = (ask: Parameters<typeof createDayOff>[2], at = tuesday) => createDayOff("token-1", "http://hub", ask, () => at);
 
 test("a day off is said as one of its words and today or tomorrow, on its own or as the last thing said; calling it off needs its own words, with or without a day", () => {
   assert.deepEqual(dayOffWordIn("I'm off today."), { when: "today", off: true });
@@ -40,30 +42,30 @@ test("a day off is said as one of its words and today or tomorrow, on its own or
 });
 
 test("what a day off does, as the phone asks it", () => {
-  assert.equal(dayOffDoes({ when: "tomorrow", off: true }), "make tomorrow a day off: no morning alarm, train alerts or office nudges");
-  assert.equal(dayOffDoes({ when: "today", off: false }), "call off today's day off");
-  assert.equal(dayOffDoes({ when: null, off: false }), "call off your day off");
+  assert.equal(dayOffDoes({ when: "tomorrow", off: true }, tuesday), "make Wednesday a day off: no morning alarm, train alerts or office nudges");
+  assert.equal(dayOffDoes({ when: "today", off: false }, tuesday), "call off Tuesday's day off");
+  assert.equal(dayOffDoes({ when: null, off: false }, tuesday), "call off your day off");
 });
 
 test("what he says names only the parts the hub has on", () => {
-  assert.equal(dayOffSay("today", true, { morning: true, office: true }, true), "Got it, today's a day off: no morning alarm and no train alerts or office nudges.");
-  assert.equal(dayOffSay("tomorrow", true, { morning: true, office: false }, true), "Got it, tomorrow's a day off: no morning alarm.");
-  assert.equal(dayOffSay("tomorrow", true, { morning: false, office: true }, true), "Got it, tomorrow's a day off: no train alerts or office nudges.");
-  assert.equal(dayOffSay("today", true, { morning: true, office: true }, false), "Today's already a day off.");
-  assert.equal(dayOffSay("today", false, { morning: true, office: true }, true), "Okay, today isn't a day off any more. The morning's back on.");
-  assert.equal(dayOffSay("tomorrow", false, { morning: false, office: true }, false), "Tomorrow wasn't a day off.");
+  assert.equal(dayOffSay("Tuesday", true, { morning: true, office: true }, true), "Got it, Tuesday's a day off: no morning alarm and no train alerts or office nudges.");
+  assert.equal(dayOffSay("Wednesday", true, { morning: true, office: false }, true), "Got it, Wednesday's a day off: no morning alarm.");
+  assert.equal(dayOffSay("Wednesday", true, { morning: false, office: true }, true), "Got it, Wednesday's a day off: no train alerts or office nudges.");
+  assert.equal(dayOffSay("Tuesday", true, { morning: true, office: true }, false), "Tuesday's already a day off.");
+  assert.equal(dayOffSay("Tuesday", false, { morning: true, office: true }, true), "Okay, Tuesday isn't a day off any more. The morning's back on.");
+  assert.equal(dayOffSay("Wednesday", false, { morning: false, office: true }, false), "Wednesday wasn't a day off.");
 });
 
 test("a day off turns off that day's morning and makes an office day a home day; calling it off puts back only what it changed", async () => {
   const hub = fakeHub({ officeToday: true });
-  const act = createDayOff("token-1", "http://hub", hub.ask);
-  assert.deepEqual(await act({ when: "today", off: true }, signal), { say: "Got it, today's a day off: no morning alarm and no train alerts or office nudges." });
-  assert.deepEqual(hub.calls.filter((call) => call.method === "POST"), [{ path: "/morning/off", method: "POST", body: { when: "today", off: true } }, { path: "/office-days/one-off", method: "POST", body: { when: "today", office: false } }]);
+  const act = make(hub.ask);
+  assert.deepEqual(await act({ when: "today", off: true }, signal), { say: "Got it, Tuesday's a day off: no morning alarm and no train alerts or office nudges." });
+  assert.deepEqual(hub.calls.filter((call) => call.method === "POST"), [{ path: "/morning/off", method: "POST", body: { when: "today", said: true, off: true } }, { path: "/office-days/one-off", method: "POST", body: { when: "today", said: true, office: false } }]);
   hub.calls.length = 0;
   await act({ when: "today", off: false }, signal);
-  assert.deepEqual(hub.calls.filter((call) => call.method === "POST"), [{ path: "/morning/off", method: "POST", body: { when: "today", off: false } }, { path: "/office-days/one-off", method: "POST", body: { when: "today", office: true } }]);
+  assert.deepEqual(hub.calls.filter((call) => call.method === "POST"), [{ path: "/morning/off", method: "POST", body: { when: "today", said: true, off: false } }, { path: "/office-days/one-off", method: "POST", body: { when: "today", said: true, office: true } }]);
   const home = fakeHub({ officeTomorrow: false });
-  const other = createDayOff("token-1", "http://hub", home.ask);
+  const other = make(home.ask);
   await other({ when: "tomorrow", off: true }, signal);
   await other({ when: "tomorrow", off: false }, signal);
   assert.equal(home.calls.some((call) => call.path === "/office-days/one-off"), false, "a day that was already a home day is left alone both ways");
@@ -71,36 +73,36 @@ test("a day off turns off that day's morning and makes an office day a home day;
 
 test("calling off with no day says which one it finds, today first, or that none is set", async () => {
   const hub = fakeHub({ dayOff: true, offTomorrow: true });
-  await createDayOff("token-1", "http://hub", hub.ask)({ when: null, off: false }, signal);
+  await make(hub.ask)({ when: null, off: false }, signal);
   assert.deepEqual(hub.offs, ["today false"]);
   const later = fakeHub({ offTomorrow: true });
-  await createDayOff("token-1", "http://hub", later.ask)({ when: null, off: false }, signal);
+  await make(later.ask)({ when: null, off: false }, signal);
   assert.deepEqual(later.offs, ["tomorrow false"]);
   const none = fakeHub({});
-  assert.equal((await createDayOff("token-1", "http://hub", none.ask)({ when: null, off: false }, signal)).say, noDayOffSay);
+  assert.equal((await make(none.ask)({ when: null, off: false }, signal)).say, noDayOffSay);
   assert.deepEqual(none.offs, []);
 });
 
 test("with only one part on in the hub, the other is skipped; with neither, he says there's nothing to turn off; a failure says so with the hub's words", async () => {
   const noMorning = fakeHub({ morning: false });
-  assert.equal((await createDayOff("token-1", "http://hub", noMorning.ask)({ when: "today", off: true }, signal)).say, "Got it, today's a day off: no train alerts or office nudges.");
+  assert.equal((await make(noMorning.ask)({ when: "today", off: true }, signal)).say, "Got it, Tuesday's a day off: no train alerts or office nudges.");
   const noOffice = fakeHub({ office: false });
-  assert.equal((await createDayOff("token-1", "http://hub", noOffice.ask)({ when: "today", off: true }, signal)).say, "Got it, today's a day off: no morning alarm.");
+  assert.equal((await make(noOffice.ask)({ when: "today", off: true }, signal)).say, "Got it, Tuesday's a day off: no morning alarm.");
   const neither = fakeHub({ morning: false, office: false });
-  const nothing = await createDayOff("token-1", "http://hub", neither.ask)({ when: "today", off: true }, signal);
+  const nothing = await make(neither.ask)({ when: "today", off: true }, signal);
   assert.deepEqual(nothing, { say: dayOffNothingSay, note: "set MORNING=on with MORNING_AT, or OFFICE_DAYS, in api/.env for a day off to change anything" });
   const broken = fakeHub({ fail: "/morning/off" });
-  assert.deepEqual(await createDayOff("token-1", "http://hub", broken.ask)({ when: "today", off: true }, signal), { say: dayOffFailedSay, note: "the hub's morning said: It broke" });
-  const thrown = await createDayOff("token-1", "http://hub", async () => Promise.reject(new Error("connect ECONNREFUSED")))({ when: "today", off: true }, signal);
+  assert.deepEqual(await make(broken.ask)({ when: "today", off: true }, signal), { say: dayOffFailedSay, note: "the hub's morning said: It broke" });
+  const thrown = await make(async () => Promise.reject(new Error("connect ECONNREFUSED")))({ when: "today", off: true }, signal);
   assert.deepEqual(thrown, { say: dayOffFailedSay, note: "couldn't reach the hub: connect ECONNREFUSED" });
 });
 
 test("with the hub's morning off, calling off with no day finds the office day he made a home day, and puts it back", async () => {
   const hub = fakeHub({ morning: false, officeToday: true });
-  const act = createDayOff("token-1", "http://hub", hub.ask);
+  const act = make(hub.ask);
   await act({ when: "today", off: true }, signal);
   hub.calls.length = 0;
-  assert.deepEqual(await act({ when: null, off: false }, signal), { say: "Okay, today isn't a day off any more." });
+  assert.deepEqual(await act({ when: null, off: false }, signal), { say: "Okay, Tuesday isn't a day off any more." });
   assert.deepEqual(hub.calls.filter((call) => call.method === "POST" && call.path === "/office-days/one-off"), [{ path: "/office-days/one-off", method: "POST", body: { when: "today", office: true } }]);
   assert.equal((await act({ when: null, off: false }, signal)).say, noDayOffSay, "once it's back, there's none to find");
 });
@@ -108,16 +110,16 @@ test("with the hub's morning off, calling off with no day finds the office day h
 test("when the morning changed but the office days then fail, he says what was done and what wasn't, not that it all failed", async () => {
   const parts: Parameters<typeof fakeHub>[0] = { officeToday: true, fail: "/office-days/one-off" };
   const hub = fakeHub(parts);
-  const act = createDayOff("token-1", "http://hub", hub.ask);
-  assert.deepEqual(await act({ when: "today", off: true }, signal), { say: `Got it, today's a day off: no morning alarm. ${dayOffOfficeFailedSay}`, note: "the hub's office days said: It broke" });
+  const act = make(hub.ask);
+  assert.deepEqual(await act({ when: "today", off: true }, signal), { say: `Got it, Tuesday's a day off: no morning alarm. ${dayOffOfficeFailedSay}`, note: "the hub's office days said: It broke" });
   const fine = { officeToday: true } as Parameters<typeof fakeHub>[0] & object;
   const back = fakeHub(fine);
-  const again = createDayOff("token-1", "http://hub", back.ask);
+  const again = make(back.ask);
   await again({ when: "today", off: true }, signal);
   fine.fail = "/office-days/one-off";
-  assert.deepEqual(await again({ when: "today", off: false }, signal), { say: `Okay, today isn't a day off any more. The morning's back on. ${dayOffOfficeBackFailedSay}`, note: "the hub's office days said: It broke" });
+  assert.deepEqual(await again({ when: "today", off: false }, signal), { say: `Okay, Tuesday isn't a day off any more. The morning's back on. ${dayOffOfficeBackFailedSay}`, note: "the hub's office days said: It broke" });
   const unchanged = fakeHub({ officeToday: true, changed: false, fail: "/office-days/one-off" });
-  assert.deepEqual(await createDayOff("token-1", "http://hub", unchanged.ask)({ when: "today", off: true }, signal), { say: dayOffFailedSay, note: "the hub's office days said: It broke" });
+  assert.deepEqual(await make(unchanged.ask)({ when: "today", off: true }, signal), { say: dayOffFailedSay, note: "the hub's office days said: It broke" });
 });
 
 test("the other ways of saying a day off are caught with their day, and never as a question", () => {
@@ -141,7 +143,7 @@ test("with no day said it's today before midday in London and tomorrow from midd
   assert.equal(whenUnsaid(new Date("2026-12-14T00:30:00Z")), "today");
   assert.equal(whenUnsaid(new Date("2026-07-14T10:59:00Z")), "today", "11:59 in London");
   assert.equal(whenUnsaid(new Date("2026-07-14T11:00:00Z")), "tomorrow", "midday in London");
-  assert.equal(workAskSay("today"), "Is today a day off, or are you working from home?");
+  assert.equal(workAskSay("Friday"), "Is Friday a day off, or are you working from home?");
 });
 
 test("the answer to which one is read from a few short words, and nothing else counts", () => {
@@ -152,23 +154,35 @@ test("the answer to which one is read from a few short words, and nothing else c
 
 test("working from home changes only the office day, leaving the morning alone, and says so when office days are off", async () => {
   const hub = fakeHub();
-  assert.deepEqual(await createDayOff("token-1", "http://hub", hub.ask)({ when: "today", off: true, home: true }, signal), { say: "Got it, today is a home day. No trains." });
-  assert.deepEqual(hub.calls, [{ path: "/office-days/one-off", method: "POST", body: { when: "today", office: false } }]);
+  assert.deepEqual(await make(hub.ask)({ when: "today", off: true, home: true }, signal), { say: "Got it, Tuesday is a home day. No trains." });
+  assert.deepEqual(hub.calls, [{ path: "/office-days/one-off", method: "POST", body: { when: "today", said: true, office: false } }]);
   assert.deepEqual(hub.offs, [], "the morning alarm isn't touched");
   const off = fakeHub({ office: false });
-  assert.equal((await createDayOff("token-1", "http://hub", off.ask)({ when: "tomorrow", off: true, home: true }, signal)).say, homeNothingSay);
+  assert.equal((await make(off.ask)({ when: "tomorrow", off: true, home: true }, signal)).say, homeNothingSay);
   const broken = fakeHub({ fail: "/office-days/one-off" });
-  assert.equal((await createDayOff("token-1", "http://hub", broken.ask)({ when: "today", off: true, home: true }, signal)).say, dayOffFailedSay);
-  assert.equal(dayOffDoes({ when: "tomorrow", off: true, home: true }), "make tomorrow a home day: no train alerts or office nudges, and the morning alarm stays");
+  assert.equal((await make(broken.ask)({ when: "today", off: true, home: true }, signal)).say, dayOffFailedSay);
+  assert.equal(dayOffDoes({ when: "tomorrow", off: true, home: true }, tuesday), "make Wednesday a home day: no train alerts or office nudges, and the morning alarm stays");
 });
 
 test("turning off just the alarm asks only the morning, never the office days, and says when the morning's off or it was off already", async () => {
   const hub = fakeHub();
-  assert.deepEqual(await createDayOff("token-1", "http://hub", hub.ask)({ when: "tomorrow", off: true, alarm: true }, signal), { say: alarmOffSay("tomorrow", true) });
-  assert.deepEqual(hub.calls, [{ path: "/morning/off", method: "POST", body: { when: "tomorrow", off: true } }]);
+  assert.deepEqual(await make(hub.ask)({ when: "tomorrow", off: true, alarm: true }, signal), { say: alarmOffSay("Wednesday", true) });
+  assert.deepEqual(hub.calls, [{ path: "/morning/off", method: "POST", body: { when: "tomorrow", said: true, off: true } }]);
   const already = fakeHub({ changed: false });
-  assert.equal((await createDayOff("token-1", "http://hub", already.ask)({ when: "tomorrow", off: true, alarm: true }, signal)).say, "Tomorrow's morning alarm was already off.");
+  assert.equal((await make(already.ask)({ when: "tomorrow", off: true, alarm: true }, signal)).say, "Wednesday's morning alarm was already off.");
   const off = fakeHub({ morning: false });
-  assert.equal((await createDayOff("token-1", "http://hub", off.ask)({ when: "tomorrow", off: true, alarm: true }, signal)).say, alarmNothingSay);
-  assert.equal(dayOffDoes({ when: "tomorrow", off: true, alarm: true }), "turn off tomorrow's morning alarm");
+  assert.equal((await make(off.ask)({ when: "tomorrow", off: true, alarm: true }, signal)).say, alarmNothingSay);
+  assert.equal(dayOffDoes({ when: "tomorrow", off: true, alarm: true }, tuesday), "turn off Wednesday's morning alarm");
+});
+
+test("tomorrow said between midnight and 4am is the day he's about to wake up to, in what's asked of the hub, what's changed and what's said", async () => {
+  const early = new Date("2026-12-08T01:10:00Z");
+  const hub = fakeHub({ officeToday: true, officeTomorrow: false, early: true });
+  assert.deepEqual(await make(hub.ask, early)({ when: "tomorrow", off: true }, signal), { say: "Got it, Tuesday's a day off: no morning alarm and no train alerts or office nudges." });
+  assert.deepEqual(hub.calls.filter((call) => call.method === "POST").map((call) => call.body), [{ when: "tomorrow", said: true, off: true }, { when: "tomorrow", said: true, office: false }], "the hub hears his own word and that he said it");
+  assert.equal((await make(hub.ask, early)({ when: "tomorrow", off: true, home: true }, signal)).say, "Got it, Tuesday is a home day. No trains.");
+  assert.equal((await make(hub.ask, early)({ when: "tomorrow", off: true, alarm: true }, signal)).say, alarmOffSay("Tuesday", true));
+  assert.equal(dayOffDoes({ when: "tomorrow", off: true }, early), "make Tuesday a day off: no morning alarm, train alerts or office nudges");
+  const noMorning = fakeHub({ morning: false, officeToday: true, early: true });
+  assert.equal((await make(noMorning.ask, early)({ when: "tomorrow", off: true }, signal)).say, "Got it, Tuesday's a day off: no train alerts or office nudges.");
 });
