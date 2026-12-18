@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import type { EarsState } from "./ears.js";
 import { frameBytes, frameLevel } from "./levels.js";
-import { backgroundMs, beforeMs, behindBytes, checkMs, checkSpanMs, checkSpeechMs, createListener, createRecent, cutInMs, howToRestart, micGaveUpProblem, micQuietMs, micQuietProblem, micReopeningProblem, micReopens, gapMs, holdMs, lateMs, longestPieceBytes, noChatWaiting, noRoomYet, presenceMs, retryMs, roomFrames, soundAround, soundBytes, stillSpeaking, stillSpeakingPress, wholeMsBytes, wakeHost, wakeOff, wakePort, wakeWord, type Listener, type ListenerDeps } from "./listener.js";
+import { backgroundMs, beforeMs, behindBytes, checkMs, checkSpanMs, checkSpeechMs, createListener, createRecent, cutInMs, howToRestart, micGaveUpProblem, micQuietMs, micQuietProblem, micReopeningProblem, micReopens, notListening, gapMs, holdMs, lateMs, longestPieceBytes, noChatWaiting, noRoomYet, presenceMs, retryMs, roomFrames, soundAround, soundBytes, stillSpeaking, stillSpeakingPress, wholeMsBytes, wakeHost, wakeOff, wakePort, wakeWord, type Listener, type ListenerDeps } from "./listener.js";
 import type { Recording, Stopped } from "./recorder.js";
 import type { Detector } from "./silero.js";
 import type { By, Tap } from "./tap.js";
@@ -100,9 +100,9 @@ function setUp(options: Partial<ListenerDeps> & { failConnects?: number; slowSto
   const created = createListener({
     ears: () => ({
       state: () => earsState.state,
-      start(by) {
+      start(by, over) {
         started.push(by);
-        if (earsState.state !== "idle") return { ok: false, error: `ears is ${earsState.state}` };
+        if (earsState.state !== "idle" && !(over === true && earsState.state === "working")) return { ok: false, error: `ears is ${earsState.state}` };
         earsState.state = "recording";
         taps.push((listener as Listener).tap(by));
         return { ok: true };
@@ -2259,4 +2259,210 @@ test("a recording started by speech while Jarvis speaks carries no noise-check f
   earsState.state = "idle";
   listener.release("chat-1");
   await listener.close();
+});
+
+test("while Whisper works on the last recording, Hey Jarvis is still listened for when there's a speech detector to check it with, and a spoken one starts a new recording over it", { timeout: 5_000 }, async () => {
+  const checker = speechChecker();
+  for (const deps of [{ secondCheck: checker.check }, { check: checker.check }]) {
+    const { listener, connected, streams, detectors, started, sound, earsState, lines } = setUp(deps);
+    listener.waiting();
+    await connected(1);
+    earsState.state = "working";
+    streams[0].onSound(sound(20, 11));
+    assert.equal(listener.view().listening, true, "fed while Whisper works");
+    streams[0].onSound(sound(77, 6));
+    detectors[0].detect();
+    await until(() => started.length === 1);
+    assert.deepEqual([started, earsState.state], [["wake"], "recording"]);
+    assert.equal(lines.filter((line) => line.startsWith("Couldn't record")).length, 0);
+    await listener.close();
+  }
+});
+
+test("while Whisper works on the last recording, a cough, a check that fails, or his own voice in the sound before it never counts as a second Hey Jarvis", { timeout: 5_000 }, async () => {
+  const checker = speechChecker();
+  const cough = setUp({ secondCheck: checker.check });
+  cough.listener.waiting();
+  await cough.connected(1);
+  cough.earsState.state = "working";
+  cough.streams[0].onSound(cough.sound(20, 13));
+  cough.streams[0].onSound(cough.sound(77, 2));
+  cough.detectors[0].detect();
+  await until(() => cough.lines.some((line) => line.includes("so it was taken as a noise, like a cough, and ignored.")));
+  assert.deepEqual([cough.started, cough.earsState.state], [[], "working"]);
+  await cough.listener.close();
+  const failing = setUp({ secondCheck: speechChecker("the model broke").check });
+  failing.listener.waiting();
+  await failing.connected(1);
+  failing.earsState.state = "working";
+  failing.streams[0].onSound(failing.sound(77, 15));
+  failing.detectors[0].detect();
+  await until(() => failing.lines.includes("Couldn't check the wake word for speech (the model broke), so it was ignored."));
+  await pause(5);
+  assert.deepEqual([failing.started, failing.earsState.state], [[], "working"]);
+  await failing.listener.close();
+  const his = setUp({ secondCheck: checker.check, interrupt: "wake" });
+  his.listener.waiting();
+  await his.connected(1);
+  his.earsState.state = "working";
+  his.listener.hold("aa");
+  his.streams[0].onSound(his.sound(77, 15));
+  his.detectors[0].detect();
+  await until(() => his.lines.at(-1) === notListening);
+  await pause(5);
+  assert.deepEqual([his.started, his.earsState.state], [[], "working"]);
+  await his.listener.close();
+});
+
+test("while Whisper works on the last recording, loud sound over Jarvis starts nothing with interrupting set to speech, since only a checked Hey Jarvis may take its place", { timeout: 5_000 }, async () => {
+  const { listener, connected, streams, sound, started, earsState } = setUp({ interrupt: "speech", secondCheck: speechChecker().check });
+  listener.waiting();
+  await connected(1);
+  for (let frame = 0; frame < roomFrames; frame++) streams[0].onSound(sound(400));
+  listener.hold("aa");
+  earsState.state = "working";
+  streams[0].onSound(sound(5000, 6));
+  assert.deepEqual(started, []);
+  earsState.state = "idle";
+  streams[0].onSound(sound(5000, 6));
+  assert.deepEqual(started, ["wake"]);
+  await listener.close();
+});
+
+test("a wake word taken unchecked never takes the place of a recording Whisper is working on, even if Whisper began while it was on its way", { timeout: 5_000 }, async () => {
+  const overs: (boolean | undefined)[] = [];
+  const checker = speechChecker();
+  const state: { now: EarsState } = { now: "idle" };
+  const { listener, connected, streams, detectors, sound } = setUp({ secondCheck: checker.check, ears: () => ({ state: () => state.now, start: (_by, over) => (overs.push(over), { ok: false, error: "x" }), fail: () => {} }) });
+  listener.waiting();
+  await connected(1);
+  streams[0].onSound(sound(77, 15));
+  detectors[0].detect();
+  await until(() => overs.length === 1);
+  state.now = "working";
+  streams[0].onSound(sound(77, 15));
+  detectors[0].detect();
+  await until(() => overs.length === 2);
+  assert.deepEqual(overs, [false, true]);
+  await listener.close();
+});
+
+const bothWays: [string, Partial<ListenerDeps>][] = [
+  ["loudness", {}],
+  ["silero", { detector: () => ({ frame: async () => Promise.reject(new Error("model broke")) }) }],
+];
+
+test("a wake word that cuts in before ears has heard a second of the room since listening began again is judged against the room it last knew, however recordings end, so a TV isn't taken for speech", { timeout: 10_000 }, async () => {
+  for (const [way, deps] of bothWays) {
+    const { listener, connected, streams, detectors, sound, lines, started, taps, earsState } = setUp({ interrupt: "wake", startWithinMs: 300, ...deps });
+    listener.waiting();
+    await connected(1);
+    streams[0].onSound(sound(400, roomFrames));
+    earsState.state = "working";
+    streams[0].onSound(sound(400));
+    earsState.state = "idle";
+    listener.hold("aa");
+    streams[0].onSound(sound(5000, 5));
+    detectors[0].detect();
+    await until(() => started.length === 1);
+    assert.ok(lines.includes("Heard the wake word. The room's background is 400, so speech is anything above 1200."), `${way}: ${lines.join("\n")}`);
+    listener.release("aa");
+    await pause(80);
+    streams[0].onSound(sound(900, 3));
+    const stopped = await taps[0].ended;
+    assert.deepEqual([stopped.unheard, stopped.ender], [true, way], "the TV at 900 isn't speech in a room of 400");
+    await listener.close();
+  }
+});
+
+test("the reply window after a reminder is judged against the room just before he spoke, not the room at the last wake word, however recordings end and whether or not he can be interrupted", { timeout: 10_000 }, async () => {
+  for (const [way, deps] of bothWays) {
+    for (const interrupt of ["off", "wake"] as const) {
+      const { listener, connected, streams, detectors, sound, started, taps, earsState } = setUp({ interrupt, startWithinMs: 300, ...deps });
+      const reply = async (level: number) => {
+        listener.hold("aa");
+        streams[0].onSound(sound(5000, 3));
+        listener.release("aa");
+        await pause(80);
+        const result = listener.follow(300, () => ((earsState.state = "recording"), listener.tap("follow"), { ok: true as const, id: 1 }));
+        assert.equal(result.ok, true);
+        const tap = taps[taps.length - 1];
+        streams[0].onSound(sound(level, 3));
+        streams[0].onSound(sound(0, 2));
+        const stopped = await tap.ended;
+        earsState.state = "idle";
+        return stopped.unheard === true ? "nothing" : "a reply";
+      };
+      listener.waiting();
+      await connected(1);
+      streams[0].onSound(sound(50, roomFrames));
+      detectors[0].detect();
+      await until(() => started.length === 1);
+      await taps[0].stop("x");
+      earsState.state = "idle";
+      await pause(5);
+      streams[0].onSound(sound(600, 30));
+      assert.equal(await reply(900), "nothing", `${way}, ${interrupt}: the TV came on since, so 900 isn't speech in a room of 600`);
+      streams[0].onSound(sound(50, 30));
+      assert.equal(await reply(500), "a reply", `${way}, ${interrupt}: the TV is off again, so a quiet "done" counts`);
+      await listener.close();
+    }
+  }
+});
+
+test("a word too soft to count as speech, said after ears looked at the words, is louder than the room, so the early text isn't used, however recordings end", { timeout: 10_000 }, async () => {
+  const speech = (): Detector => ({ frame: async (sound) => (new DataView(sound.buffer, sound.byteOffset, sound.length).getInt16(0, true) >= 900 ? [0.9] : [0.1]) });
+  for (const [way, deps] of [["loudness", {}], ["silero", { detector: speech }]] as [string, Partial<ListenerDeps>][]) {
+    for (const [room, after, used] of [[40, 250, false], [40, 60, true], [200, 250, true], [200, 450, false]] as const) {
+      const { listener, connected, streams, detectors, sound, started, taps } = setUp({ quietForMs: 900, words: async () => "turn the lights off in the", ...deps });
+      listener.waiting();
+      await connected(1);
+      streams[0].onSound(sound(room, roomFrames));
+      detectors[0].detect();
+      await until(() => started.length === 1);
+      streams[0].onSound(sound(1000, 2));
+      for (let frame = 0; frame < 5; frame++) {
+        streams[0].onSound(sound(room));
+        await pause(1);
+      }
+      for (let frame = 0; frame < 2; frame++) streams[0].onSound(sound(after));
+      await pause(1);
+      streams[0].onSound(sound(room, 40));
+      const stopped = await taps[0].ended;
+      assert.deepEqual([stopped.ender, stopped.text !== undefined], [way, used], `${way}: ${after} after a look, in a room of ${room}`);
+      await listener.close();
+    }
+  }
+});
+
+test("with nothing to wait for, ears sets no timer, so it never spins round looking for something to do", { timeout: 5_000 }, async () => {
+  const { listener, connected, earsState, changes } = setUp({ presenceMs: 10, holdMs: 10, gapMs: 10 });
+  await pause(30);
+  assert.equal(changes(), 0);
+  const done = listener.waiting();
+  await connected(1);
+  done();
+  listener.hold("aa");
+  listener.release("aa");
+  earsState.state = "muted";
+  await pause(60);
+  const settled = changes();
+  await pause(60);
+  assert.equal(changes(), settled, "once the chat has gone and nothing is held, nothing more runs");
+  listener.update();
+  const after = changes();
+  await pause(60);
+  assert.equal(changes(), after, "and looking again sets nothing going");
+  await listener.close();
+});
+
+test("a second Hey Jarvis that comes through late is checked on as much sound as one that isn't, with the noise check on or only there for this", () => {
+  const kept = (deps: Parameters<typeof setUp>[0]) => {
+    const sizes: number[] = [];
+    setUp({ ...deps, recent: (bytes) => (sizes.push(bytes), createRecent(bytes)) });
+    return sizes[0];
+  };
+  const { check } = speechChecker();
+  assert.ok(kept({}) < kept({ check }), "without any check there's less to keep");
+  assert.equal(kept({ secondCheck: check }), kept({ check }));
 });

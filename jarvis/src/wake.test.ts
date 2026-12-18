@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { EarsAnswer, EarsCall } from "./ears-client.js";
-import { busyClaimMs, createFollowAsk, eager, holdEveryMs, holderId, oldEarsLine, oldFollowWhy, recordingFollowWhy, retryMs, spokenOf, startWakeHold, stopOnCutIn, waitAskMs, wakeStatus, watchWake, type WakeEvent } from "./wake.js";
+import { againWhy, busyClaimMs, createFollowAsk, eager, holdEveryMs, holderId, oldEarsLine, oldFollowWhy, recordingFollowWhy, retryMs, spokenOf, startWakeHold, stopOnCutIn, waitAskMs, wakeStatus, watchWake, type WakeEvent } from "./wake.js";
 import { createYesListen } from "./spoken-yes.js";
 
 function view(fields: Partial<EarsAnswer> = {}): EarsAnswer {
@@ -57,6 +57,7 @@ test("the wake word's status says it's on, or why it's off and what to do", () =
   assert.equal(wakeStatus(view({ wake: { on: false, listening: false, held: false, problem: null } })), "off: ears has the wake word off, so set EARS_WAKE=on in ears/.env and start it again with bash host/ears.sh start");
   assert.equal(wakeStatus(view({ wake: null })), "off: ears has the wake word off, so set EARS_WAKE=on in ears/.env and start it again with bash host/ears.sh start");
   assert.equal(wakeStatus(view({ wake: { on: true, listening: false, held: false, problem: "the wake-word server can't be reached (ENOTFOUND)" } })), "off: the wake-word server can't be reached (ENOTFOUND)");
+  assert.equal(wakeStatus(view({ wake: { on: true, listening: true, held: false, problem: null, slow: "Whisper has taken over 10 seconds on the last recording. Say Hey Jarvis again to drop it and start over" } })), "on, but Whisper has taken over 10 seconds on the last recording. Say Hey Jarvis again to drop it and start over");
   assert.equal(wakeStatus(view({ status: 404, version: undefined })), oldEarsLine);
   assert.equal(wakeStatus(view({ version: null })), oldEarsLine);
   assert.equal(oldEarsLine, "off: this ears doesn't know the wake word yet, so start it again with bash host/ears.sh start, which rebuilds it");
@@ -939,4 +940,68 @@ test("with the real watcher: the yes's follow-up and its words never reach the c
   assert.deepEqual((await chat.next()).value, { kind: "no follow-up", why: recordingFollowWhy }, "the chat's own ask still reaches the chat");
   assert.deepEqual(ears.asked.filter((one) => one.method === "POST").map((one) => one.path), ["/wake/follow?within=5000", "/wake/claim?id=8"]);
   signal.abort();
+});
+
+test("a second Hey Jarvis while ears works out the first is claimed at once, even by a busy chat, and the first is done as dropped before it, with none of its words", { timeout: 5_000 }, async () => {
+  for (const text of [null, "Turn the lights off."]) {
+    const signal = new AbortController();
+    const waits: number[] = [];
+    const ears = pretendEars(
+      [
+        view({ version: 1, state: "recording", current: { id: 5, by: "wake", claimed: false } }),
+        view({ version: 3, state: "working", lastId: 5, last: last(null) }),
+        view({ version: 4, state: "recording", lastId: 5, current: { id: 6, by: "wake", claimed: false }, last: last(text, text === null ? "called off" : null) }),
+        view({ version: 6, state: "idle", lastId: 6, last: last("What's the time?") }),
+      ],
+      [view({ version: 2, state: "recording", current: { id: 5, by: "wake", claimed: true } }), view({ version: 5, state: "recording", lastId: 5, current: { id: 6, by: "wake", claimed: true }, last: last(null, "called off") })],
+    );
+    let busy = false;
+    const events = watchWake({ call: ears.call, signal: signal.signal, wait: async (ms) => void waits.push(ms), first: "on: say Hey Jarvis", busy: () => busy });
+    assert.deepEqual(await take(events, 1), [{ kind: "wake", id: 5 }]);
+    busy = true;
+    const [dropped, second, done] = await take(events, 3);
+    assert.deepEqual(dropped.kind === "done" && [dropped.id, dropped.again, dropped.answer.last?.text, dropped.answer.last?.textProblem], [5, true, null, againWhy]);
+    assert.deepEqual(second, { kind: "wake", id: 6 });
+    assert.deepEqual(done.kind === "done" && [done.id, done.again, done.answer.last?.text], [6, undefined, "What's the time?"]);
+    assert.deepEqual(waits, [], "it already had the first, so it doesn't wait for an idle chat");
+    assert.deepEqual(ears.asked.filter((one) => one.method === "POST").map((one) => one.path), ["/wake/claim?id=5", "/wake/claim?id=6"]);
+    signal.abort();
+  }
+});
+
+test("a second Hey Jarvis another chat took first leaves this chat's done as ears says it, and a recording of its own still being ended isn't mistaken for a second", { timeout: 5_000 }, async () => {
+  const signal = new AbortController();
+  const ears = pretendEars(
+    [
+      view({ version: 1, state: "recording", current: { id: 5, by: "wake", claimed: false } }),
+      view({ version: 3, state: "recording", lastId: 5, current: { id: 6, by: "wake", claimed: false }, last: last(null, "called off") }),
+    ],
+    [view({ version: 2, state: "recording", current: { id: 5, by: "wake", claimed: true } }), view({ status: 409 })],
+  );
+  const events = watchWake({ call: ears.call, signal: signal.signal, wait: noPause, first: "on: say Hey Jarvis" });
+  const got = await take(events, 2);
+  assert.deepEqual(got[1].kind === "done" && [got[1].id, got[1].again, got[1].answer.last?.textProblem], [5, undefined, "called off"]);
+  signal.abort();
+});
+
+test("a second Hey Jarvis while a spoken yes is being worked out ends the yes as nothing heard, never as a yes, and the new recording is the chat's", { timeout: 5_000 }, async () => {
+  const signal = new AbortController();
+  const ears = pretendEars(
+    [
+      view({ version: 1, state: "working", lastId: 7, last: last(null) }),
+      view({ version: 2, state: "recording", lastId: 7, current: { id: 8, by: "wake", claimed: false }, last: last("Yes, go ahead.") }),
+    ],
+    [view({ version: 2, state: "recording", id: 7, current: { id: 7, by: "follow", claimed: true } }), view({ version: 3, state: "recording", lastId: 7, current: { id: 8, by: "wake", claimed: true } })],
+  );
+  const follow = createFollowAsk();
+  const yes = createYesListen({ follow });
+  const answered = yes.listen(5_000, signal.signal);
+  await new Promise((resolve) => setImmediate(resolve));
+  const chat: WakeEvent[] = [];
+  const events = eager(watchWake({ call: ears.call, signal: signal.signal, wait: noPause, first: "on: say Hey Jarvis", follow }), (event) => yes.take(event) === true || void chat.push(event));
+  assert.deepEqual(await answered, { kind: "heard", text: null, problem: againWhy });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(chat, [{ kind: "wake", id: 8 }]);
+  signal.abort();
+  for await (const _ of events) break;
 });

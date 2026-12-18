@@ -433,7 +433,7 @@ services:
       - wake
     user: "10400:10400"
     init: true
-    command: ["--threshold", "${WAKE_THRESHOLD:-0.5}"]
+    command: ["--threshold", "${WAKE_THRESHOLD:-0.5}", "--refractory-seconds", "0.5"]
     volumes:
       - type: bind
         source: ./openwakeword/health.py

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nightNotChecked, nightNotYours, nightTooLittle, onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, type WakeCheck, falseWakeLine, wakesKept, claimMs, clearedByCancel, clearedByMute, clearedLater, textKeptMs, slowText, slowTextMs, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
+import { againBeforeText, nightAgain, noWordsWhy, nightNotChecked, nightNotYours, nightTooLittle, onlySounds, onlySoundsWhy, cancelledBeforeText, notYourVoice, voiceNotChecked, voiceTooQuiet, voiceCheckMs, type VoiceGate, type WakeCheck, falseWakeLine, wakesKept, claimMs, clearedByCancel, clearedByMute, clearedLater, textKeptMs, slowText, slowTextMs, createEars, failedBeforeText, flippedBeforeText, movedOn, mutedBeforeText, notTakenWhy, saysStopListening, secondsText, speechLine, startsMuted, stopListeningWhy, stoppedListening, thatOneEnded, wordsLine } from "./ears.js";
 import type { Recording, Stopped } from "./recorder.js";
 import type { VoiceResult } from "./voice-id.js";
 import type { ToText } from "./whisper.js";
@@ -1680,4 +1680,89 @@ test("a wake still being recorded can't be marked, and ears keeps only the last 
   assert.notEqual(ears.wakeFacts(ids[1]), null);
   assert.equal(ears.markFalse(ids[wakesKept]), "marked");
   assert.equal(lines.filter((line) => line.startsWith("Marked")).length, 1);
+});
+
+test("a checked second Hey Jarvis while Whisper works on the first takes its place: the first is called off and its words never turn up, however late Whisper answers", async () => {
+  const whisper = pretendWhisper();
+  const { ears, lines, recordings } = setUp("pretend", whisper.toText);
+  await ears.unmute();
+  ears.start("wake");
+  ears.claim(1);
+  const stopping = ears.stop(1);
+  await until(() => whisper.asked.length === 1);
+  assert.deepEqual(ears.start("wake"), { ok: false, error: "ears is still turning the last recording into text" }, "without the check it waits its turn, as before");
+  assert.equal(recordings.length, 1);
+  const second = ears.start("wake", true);
+  assert.deepEqual([second.ok, second.ok && second.id, ears.view().state, ears.current()], [true, 2, "recording", { id: 2, by: "wake", claimed: false }]);
+  assert.equal(whisper.asked[0].signal.aborted, true);
+  assert.deepEqual(lines.slice(-2), [`Not turned into text: ${againBeforeText}.`, "Recording started by the wake word."]);
+  const first = await stopping;
+  assert.deepEqual([first.ok && first.view.last?.text, first.ok && first.view.last?.textProblem], [null, againBeforeText]);
+  whisper.asked[0].answer("Turn the lights off.");
+  for (let turn = 0; turn < 5; turn++) await tick();
+  assert.deepEqual([ears.view().state, ears.view().last?.text, ears.lastId()], ["recording", null, 1]);
+  assert.deepEqual(await ears.cancel(1), { ok: false, error: "that recording has already ended" }, "letting go of the first doesn't touch the second");
+  ears.claim(2);
+  const ending = ears.stop(2);
+  await until(() => whisper.asked.length === 2);
+  whisper.asked[1].answer("What time is it?");
+  await ending;
+  assert.deepEqual([ears.view().state, ears.view().last?.text, ears.lastId()], ["idle", "What time is it?", 2]);
+  assert.equal(ears.wakeFacts(1)?.words, false);
+  assert.equal(againBeforeText, "you said Hey Jarvis again before it was turned into text, so the new one took its place");
+});
+
+test("a second recording that can't start while Whisper works on the first is a failure, with the first called off too", async () => {
+  const whisper = pretendWhisper();
+  let broken = false;
+  const lines: string[] = [];
+  const ears = createEars({
+    microphone: "pretend",
+    record: () => {
+      if (broken) throw new Error("no recorder");
+      return pretendRecording();
+    },
+    log: (line) => lines.push(line),
+    toText: whisper.toText,
+  });
+  await ears.unmute();
+  ears.start("wake");
+  void ears.stop();
+  await until(() => whisper.asked.length === 1);
+  broken = true;
+  assert.equal(ears.start("wake", true).ok, false);
+  assert.deepEqual([ears.view().state, whisper.asked[0].signal.aborted, ears.view().last?.textProblem], ["failed", true, failedBeforeText]);
+});
+
+test("with the night rule, a second Hey Jarvis at night never drops the first, since its voice can't be checked before it would, unless guests are on", async () => {
+  for (const [night, guests, taken] of [[true, false, false], [true, true, true], [false, false, true]] as const) {
+    const whisper = pretendWhisper();
+    const ears = createEars({ microphone: "pretend", record: () => pretendRecording(), log: () => {}, toText: whisper.toText, voice: { mode: "observe", threshold: 0.5, check: async () => ({ ...yours, who: "voiceprint", owner: true }), night: () => night } });
+    await ears.unmute();
+    if (guests) ears.guests(true);
+    ears.start("wake");
+    void ears.stop();
+    await until(() => whisper.asked.length === 1);
+    const second = ears.start("wake", true);
+    assert.deepEqual([second.ok, ears.view().state], [taken, taken ? "recording" : "working"]);
+    if (!second.ok) assert.equal(second.error, nightAgain);
+    assert.equal(whisper.asked[0].signal.aborted, taken);
+  }
+  assert.equal(nightAgain, "it's night, and a second Hey Jarvis can't drop the first before its voice is checked");
+});
+
+test("a recording Whisper hears no words in is logged and says so, and doesn't count as a wake that led to words", async () => {
+  for (const empty of ["", "  \n "]) {
+    const whisper = pretendWhisper();
+    const { ears, lines } = setUp("pretend", whisper.toText);
+    await ears.unmute();
+    ears.start("wake");
+    const stopping = ears.stop();
+    await until(() => whisper.asked.length === 1);
+    whisper.asked[0].answer(empty);
+    await stopping;
+    assert.deepEqual([ears.view().last?.text, ears.view().last?.textProblem], [null, noWordsWhy]);
+    assert.deepEqual(lines.slice(-2), ["Turned into text in 0 seconds.", "Not turned into text: Whisper heard no words."]);
+    assert.equal(ears.wakeFacts(1)?.words, false);
+  }
 });

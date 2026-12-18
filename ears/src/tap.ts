@@ -4,6 +4,7 @@ import { heardSpeech, type Detector } from "./silero.js";
 import { checkAfterMs, doneAfterMs, judgeWithinMs, judgeWords, moreAfterMs, type Verdict } from "./turn.js";
 
 export const detectorBehindMs = 1_000;
+export const softFrames = 2;
 
 export type By = "push" | "wake" | "follow" | "button";
 
@@ -11,7 +12,7 @@ export type Asking = { n: number; text: string };
 
 export type Tap = Recording & { readonly by: By; push(sound: Uint8Array): void; fail(reason: string): void; asking(): Asking | null; judge(n: number, verdict: "done" | "more"): boolean };
 
-export type Words = { toText: (sound: Uint8Array, signal: AbortSignal) => Promise<string>; usualMs: number; judging?: () => boolean; changed?: () => void };
+export type Words = { toText: (sound: Uint8Array, signal: AbortSignal) => Promise<string>; usualMs: number; softAbove?: number; judging?: () => boolean; changed?: () => void };
 
 export type Judged = { detector: Detector; end: SpeechEnd; fallback: (level: number) => boolean; failed?: (why: string) => void };
 
@@ -36,6 +37,7 @@ export function startTap(options: TapOptions): Tap {
   const pieces: Uint8Array[] = [];
   const frames = createFrames();
   const cutter = createCutter();
+  const sinceLook = createFrames();
   let judging: Promise<void> = Promise.resolve();
   const waiting: { frame: Uint8Array; at: number }[] = [];
   let broken = false;
@@ -55,6 +57,7 @@ export function startTap(options: TapOptions): Tap {
   let text: string | null = null;
   let ask: (Asking & { at: number }) | null = null;
   let asks = 0;
+  let soft = 0;
 
   function soundSoFar(): Uint8Array {
     const sound = new Uint8Array(before.length + kept);
@@ -74,7 +77,7 @@ export function startTap(options: TapOptions): Tap {
     looking = null;
     const sound = soundSoFar();
     pieces.length = 0;
-    over = { reason, failed, bytes, ms: now() - began, sound, ...(unheard ? { unheard: true as const } : {}), ...(options.ender === undefined ? {} : { ender: options.ender }), ...(options.pauseMs === undefined ? {} : { pauseMs: options.pauseMs }), ...speechOf(options), ...(words === null ? {} : { words: { looks, verdict, by: judgedBy } }), ...(text === null || failed ? {} : { text }) };
+    over = { reason, failed, bytes, ms: now() - began, sound, ...(unheard ? { unheard: true as const } : {}), ...(options.ender === undefined ? {} : { ender: options.ender }), ...(options.pauseMs === undefined ? {} : { pauseMs: options.pauseMs }), ...speechOf(options), ...(words === null ? {} : { words: { looks, verdict, by: judgedBy } }), ...(text === null || failed || soft >= softFrames ? {} : { text }) };
     finish(over);
     return ended;
   }
@@ -89,6 +92,8 @@ export function startTap(options: TapOptions): Tap {
     const calledOff = new AbortController();
     looking = calledOff;
     looks++;
+    soft = 0;
+    sinceLook.clear();
     listening.toText(soundSoFar(), calledOff.signal).then(
       (heard) => {
         if (looking !== calledOff || over !== null) return;
@@ -157,6 +162,7 @@ export function startTap(options: TapOptions): Tap {
       }
       pieces.push(new Uint8Array(sound));
       kept += sound.length;
+      if (looked && words?.softAbove !== undefined) for (const level of sinceLook.push(sound)) if (level > words.softAbove) soft++;
       const judged = options.judged;
       if (judged !== undefined && judged !== null) {
         const settle = (speech: boolean) => {

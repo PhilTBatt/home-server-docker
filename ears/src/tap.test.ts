@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createQuietEnd, createSpeechEnd, frameBytes } from "./levels.js";
 import type { Detector } from "./silero.js";
-import { detectorBehindMs, startTap } from "./tap.js";
+import { detectorBehindMs, softFrames, startTap } from "./tap.js";
 
 function loud(level: number, frames = 1): Uint8Array {
   const sound = new Uint8Array(frameBytes * frames);
@@ -295,7 +295,7 @@ test("a wake tap names how it was set to end, however it ended, a push tap names
   assert.equal("ender" in (await push.stop("asked to stop")), false);
 });
 
-function wordsTap(options: { judging?: boolean; usualMs?: number; by?: "wake" | "follow" | "button" } = {}) {
+function wordsTap(options: { judging?: boolean; usualMs?: number; softAbove?: number; by?: "wake" | "follow" | "button" } = {}) {
   const asked: { sound: Uint8Array; signal: AbortSignal; answer: (text: string) => void; fail: () => void }[] = [];
   let changes = 0;
   const usualMs = options.usualMs ?? 1500;
@@ -305,6 +305,7 @@ function wordsTap(options: { judging?: boolean; usualMs?: number; by?: "wake" | 
     words: {
       toText: (sound, signal) => new Promise<string>((resolve, reject) => asked.push({ sound, signal, answer: resolve, fail: () => reject(new Error("no Whisper")) })),
       usualMs,
+      softAbove: options.softAbove,
       judging: () => options.judging === true,
       changed: () => changes++,
     },
@@ -546,4 +547,45 @@ test("words the rules can judge are never put to a chat, a recording that failed
   await second.tap.stop("asked to stop");
   assert.equal(second.tap.asking(), null);
   assert.equal(second.tap.judge(1, "done"), false);
+});
+
+test("the text read at a pause is used again only if what came after that look was never clearly louder than the room for 0.2 seconds, counted from that look alone", { timeout: 5_000 }, async () => {
+  assert.equal(softFrames, 2);
+  const after = async (steps: (made: ReturnType<typeof wordsTap>) => Promise<void>) => {
+    const made = wordsTap({ softAbove: 100 });
+    await made.speak();
+    await made.quiet(4);
+    made.asked[0].answer("turn the lights off");
+    await made.settle();
+    await steps(made);
+    await made.quiet(30);
+    return made.ended()?.text;
+  };
+  assert.equal(await after(async () => {}), "turn the lights off");
+  assert.equal(await after(async (made) => made.tap.push(loud(150, 2))), undefined, "a last word said softly, so Whisper gets the whole recording");
+  assert.equal(await after(async (made) => (made.tap.push(loud(150, 1)), await made.quiet(2), made.tap.push(loud(150, 1)))), undefined, "in two bits is as good as in one");
+  assert.equal(await after(async (made) => made.tap.push(loud(150, 1))), "turn the lights off", "a click is too short to be a word");
+  assert.equal(await after(async (made) => made.tap.push(loud(100, 5))), "turn the lights off", "no louder than the line isn't clearly louder");
+  const before = wordsTap({ softAbove: 100 });
+  await before.speak();
+  before.tap.push(loud(150, 3));
+  await before.quiet(1);
+  before.asked[0].answer("turn the lights off");
+  await before.settle();
+  await before.quiet(30);
+  assert.equal(before.ended()?.text, "turn the lights off", "soft sound from before the look was in what Whisper read");
+  const again = async (steps: (made: ReturnType<typeof wordsTap>) => void) =>
+    after(async (made) => {
+      made.tap.push(loud(150, 3));
+      made.tap.push(loud(1000, 1).subarray(0, frameBytes / 2));
+      await made.speak(2);
+      made.tap.push(loud(0, 1).subarray(0, frameBytes / 2));
+      await made.quiet(4);
+      assert.equal(made.asked.length, 2);
+      made.asked[1].answer("turn the lights off in the hall");
+      await made.settle();
+      steps(made);
+    });
+  assert.equal(await again(() => {}), "turn the lights off in the hall", "each look starts the count again");
+  assert.equal(await again((made) => made.tap.push(loud(150, 1))), "turn the lights off in the hall", "and nothing left over from before it is added to a click");
 });

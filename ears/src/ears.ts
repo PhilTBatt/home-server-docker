@@ -35,7 +35,7 @@ export type EarsDeps = { microphone: Microphone | null; record: (by: By) => Reco
 
 export type Ears = {
   view(): EarsView;
-  start(by?: By): { ok: true; view: EarsView; id: number } | Refused;
+  start(by?: By, over?: boolean): { ok: true; view: EarsView; id: number } | Refused;
   stop(id?: number): Promise<{ ok: true; seconds: number; view: EarsView } | Refused>;
   cancel(id?: number): Promise<{ ok: true; seconds: number; view: EarsView } | Refused>;
   mute(why: string | null): Promise<void>;
@@ -102,6 +102,8 @@ function within<T>(ms: number, work: Promise<T>): Promise<T> {
 export const mutedBeforeText = "it was muted before it was turned into text";
 export const flippedBeforeText = "the switch was flipped before it was turned into text, so a mute may have come and gone";
 export const cancelledBeforeText = "it was cancelled before it was turned into text";
+export const againBeforeText = "you said Hey Jarvis again before it was turned into text, so the new one took its place";
+export const nightAgain = "it's night, and a second Hey Jarvis can't drop the first before its voice is checked";
 export const clearedByMute = "it was cleared by a mute";
 export const clearedByCancel = "it was cancelled after it was turned into text, so it was cleared";
 export const textKeptMs = 30_000;
@@ -109,6 +111,10 @@ export const slowTextMs = 10_000;
 
 export function slowText(ms: number): string {
   return `Whisper has taken over ${secondsText(ms)} on the last recording, and ears can't hear you until it answers or gives up`;
+}
+
+export function slowAgain(ms: number): string {
+  return `Whisper has taken over ${secondsText(ms)} on the last recording. Say Hey Jarvis again to drop it and start over`;
 }
 
 export function clearedLater(ms: number): string {
@@ -127,6 +133,7 @@ export const nightTooLittle = "it's night, and there was too little speech in it
 export const nightNotChecked = "it's night, and the voice in it couldn't be checked, so it was ignored";
 export const voiceCheckMs = 10_000;
 export const stopListeningWhy = "it heard its spoken code word to stop";
+export const noWordsWhy = "Whisper heard no words";
 export const onlySoundsWhy = "Whisper heard only sounds, like a cough, and no words";
 
 export function onlySounds(text: string): boolean {
@@ -261,6 +268,11 @@ export function createEars(deps: EarsDeps): Ears {
           void Promise.resolve().then(() => muteSelf(stopListeningWhy));
           return;
         }
+        if (text.trim() === "") {
+          heard.textProblem = noWordsWhy;
+          deps.log(`Not turned into text: ${noWordsWhy}.`);
+          return;
+        }
         if (deps.onlySounds === true && onlySounds(text)) {
           heard.textProblem = onlySoundsWhy;
           deps.log(`Not turned into text: ${onlySoundsWhy}.`);
@@ -328,11 +340,13 @@ export function createEars(deps: EarsDeps): Ears {
 
   const ears: Ears = {
     view,
-    start(by = "push") {
+    start(by = "push", over = false) {
       if (state === "muted") return refuse("ears is muted");
       if (state === "failed") return refuse(`ears failed (${reason}), so it records nothing until it's unmuted again`);
       if (state === "recording") return refuse("ears is already recording");
-      if (state === "working") return refuse("ears is still turning the last recording into text");
+      const again = state === "working";
+      if (again && !over) return refuse("ears is still turning the last recording into text");
+      if (again && !guests && deps.voice?.night?.() === true) return refuse(nightAgain);
       if (ending !== null) return refuse("ears is still ending the last recording");
       if (deps.microphone === null) return refuse("no microphone is set, so there's nothing to record from");
       let started: Recording;
@@ -343,8 +357,10 @@ export function createEars(deps: EarsDeps): Ears {
         reason = `the recorder couldn't start: ${error instanceof Error ? error.message : String(error)}`;
         deps.log(`Recording failed to start: ${reason}.`);
         changed();
+        if (again) void dropText(failedBeforeText);
         return refuse(`ears failed (${reason})`);
       }
+      if (again) void dropText(againBeforeText);
       count++;
       const id = count;
       ids.set(started, id);

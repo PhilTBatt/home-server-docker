@@ -38,6 +38,7 @@ test("the muted line is read from ears's status exactly, and anything else is un
   assert.equal(wakeStatus({ ...answer, state: "idle", wake: { on: true, listening: true, held: false, problem: null } }), onLine);
   assert.equal(mutedFrom(mutedLine), true);
   assert.equal(mutedFrom(onLine), false);
+  assert.equal(mutedFrom(wakeStatus({ ...answer, state: "working", wake: { on: true, listening: true, held: false, problem: null, slow: "Whisper is slow" } })), false, "a slow Whisper isn't a mute");
   assert.equal(mutedFrom("off: ears answered 500"), null);
 });
 

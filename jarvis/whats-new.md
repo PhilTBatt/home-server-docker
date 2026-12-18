@@ -118,3 +118,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-18 JARVIS_PHONE: On the phone, my page now has what I've changed in the last day, each with a button to put it back, and it says which can't be. Undo that works after a restart now too.
 - 2026-12-18 SEARCH: There's a Find anything box at the top of the phone's Home page now: pages, reminders, countdowns, deliveries, settings and things you can say to me, all in one place.
 - 2026-12-18 JARVIS_DAY_OFF: Tell me to turn the alarm off in any words you like and I go quiet for five minutes, then check you're up. I never take it as you saying you're up.
+- 2026-12-18: If you say Hey Jarvis again while I'm still working out what you said, I drop the first and listen to the new one. A cough can't do that. I also hear Hey Jarvis straight after a cough now, judge the room as it is just before you speak, and catch a last word said softly.

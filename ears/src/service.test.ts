@@ -5,7 +5,7 @@ import { createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { movedOn, slowText } from "./ears.js";
+import { againBeforeText, movedOn, slowAgain, slowText } from "./ears.js";
 import { notAsking, wakeOffError } from "./server.js";
 import { chooseRecorder, gatedWords, nightWords, notOwnersSoFar, notYoursSoFar, pretendMic, startService, type Service } from "./service.js";
 import type { SileroStep } from "./silero.js";
@@ -1017,4 +1017,70 @@ test("with EARS_NIGHT_VOICE, ears itself ignores a wake-word recording in anothe
     await service.close();
     await keepWaiting;
   }
+});
+
+test("a second Hey Jarvis while Whisper is still on the first starts a new recording, the waiting chat is told the first came to nothing, and only the second's words are ever given", { timeout: 30_000 }, async (t) => {
+  const stand = await standInWakeServer();
+  t.after(() => stand.close());
+  const switchAt = await quietSwitch();
+  const answers: ((text: string) => void)[] = [];
+  let speech = false;
+  const service = await startService({
+    config: { token, microphone: "pretend", micLevel: 80, micControl: "Capture", micBoost: "keep", micBoostControl: "Internal Mic Boost", wake: true, wakeEnd: "silero", wakePauseMs: 1500, turnWords: false, interrupt: "off", voiceId: { mode: "off" as const, threshold: 0.5 } },
+    log: () => {},
+    switchAt,
+    everyMs: 20,
+    port: 0,
+    host: "127.0.0.1",
+    toText: () => new Promise<string>((resolve) => answers.push(resolve)),
+    wake: { connect: stand.connect, settleMs: 0, presenceMs: 5_000, slowTextMs: 30 },
+    loadSilero: async () => async (_input, state) => ({ probability: speech ? 0.9 : 0, state }),
+  });
+  services.push(service);
+  const base = `http://127.0.0.1:${(service.server.address() as AddressInfo).port}`;
+  const call = async (method: string, path: string) => (await fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${token}` } })).json();
+  await call("GET", "/wait");
+  await writeFile(switchAt, "unmuted 1\n");
+  const chatWaits = async (done: () => boolean) => {
+    const began = performance.now();
+    while (!done()) {
+      if (performance.now() - began > 8_000) throw new Error("waited too long");
+      const gone = new AbortController();
+      setTimeout(() => gone.abort(), 100);
+      await fetch(`${base}/wait?after=1000000&run=${service.wake.full().run}`, { headers: { authorization: `Bearer ${token}` }, signal: gone.signal }).catch(() => {});
+    }
+  };
+  await chatWaits(() => stand.heard.since > 6400);
+  stand.fire();
+  await until(() => service.ears.current() !== null);
+  const id = service.ears.current()?.id ?? 0;
+  await call("POST", `/wake/claim?id=${id}`);
+  const stopping = call("POST", `/recording/stop?id=${id}`);
+  await until(() => answers.length === 1);
+  await until(() => "slow" in (service.wake.full().wake as object), 8_000);
+  const slow = service.wake.full().wake as { problem: string | null; slow: string };
+  assert.deepEqual([slow.problem, slow.slow], [null, slowAgain(30)], "the wake word still works, so it's no problem of its");
+  const starts = () => stand.heard.types.filter((type) => type === "audio-start").length;
+  await chatWaits(() => starts() === 2 && stand.heard.since > 48_000);
+  stand.fire();
+  await pause(200);
+  assert.deepEqual([service.ears.view().state, service.ears.current()], ["working", null], "a sound with no speech in it doesn't take the first one's place");
+  speech = true;
+  await chatWaits(() => stand.heard.since > 80_000);
+  stand.fire();
+  await until(() => service.ears.current() !== null);
+  assert.deepEqual(service.ears.current(), { id: id + 1, by: "wake", claimed: false });
+  const first = await stopping;
+  assert.deepEqual([first.last.text, first.last.textProblem, first.lastId], [null, againBeforeText, id]);
+  answers[0]("Turn the lights off.");
+  await call("POST", `/wake/claim?id=${id + 1}`);
+  const ending = call("POST", `/recording/stop?id=${id + 1}`);
+  await until(() => answers.length === 2);
+  assert.equal(service.ears.view().last?.text, null);
+  answers[1]("What's the time?");
+  const second = await ending;
+  assert.deepEqual([second.last.text, second.lastId, "slow" in (service.wake.full().wake as object)], ["What's the time?", id + 1, false]);
+  assert.equal(slowAgain(10_000), "Whisper has taken over 10 seconds on the last recording. Say Hey Jarvis again to drop it and start over");
+  await writeFile(switchAt, "muted\n");
+  await until(() => recorders().length === 0);
 });

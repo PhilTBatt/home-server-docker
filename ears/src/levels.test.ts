@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { backgroundLevel, createCutter, createFrames, createQuietEnd, createSpeechEnd, enders, frameBytes, frameLevel, frameMs, quietestShare, quietForMs, settleMs, speakingAtLeast, speakingLevel, speakingTimes, startWithinMs } from "./levels.js";
+import { backgroundLevel, createCutter, createFrames, createQuietEnd, createSpeechEnd, enders, frameBytes, frameLevel, frameMs, quietestShare, quietForMs, settleMs, softLevel, speakingAtLeast, speakingLevel, speakingTimes, startWithinMs } from "./levels.js";
 
 function samples(values: number[]): Uint8Array {
   const sound = new Uint8Array(values.length * 2);
@@ -191,4 +191,8 @@ test("the pause that ends a recording can be changed while it runs, and it says 
   assert.equal(longer.quietMs(), 200);
   assert.equal(longer.push(0), null);
   assert.deepEqual(longer.push(0), { reason: "it went quiet for 0.4 seconds after you spoke", spoke: true });
+});
+
+test("a sound counts as louder than the room from twice the room's level, and never under 100", () => {
+  assert.deepEqual([0, 20, 50, 51, 400].map(softLevel), [100, 100, 100, 102, 800]);
 });

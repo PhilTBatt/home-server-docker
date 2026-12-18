@@ -221,3 +221,10 @@ test("why ears couldn't score a recording's voice is kept only as one of its thr
   assert.deepEqual([both?.voice, both?.unscored], [{ who: "voiceprint", owner: true, score: 0.8 }, undefined]);
   assert.equal(readEarsAnswer(200, { state: "idle", last: recorded }).last !== null && "unscored" in (readEarsAnswer(200, { state: "idle", last: recorded }).last ?? {}), false);
 });
+
+test("what ears says about a slow Whisper is read tidied and cut like any other words of its, and anything but words is left out", () => {
+  const plain = { on: true, listening: false, held: false, problem: null };
+  assert.deepEqual(readEarsAnswer(200, { version: 1, wake: { ...plain, slow: "Whisper\nis slow" } }).wake, { ...plain, slow: "Whisper is slow" });
+  assert.ok((readEarsAnswer(200, { version: 1, wake: { ...plain, slow: "x".repeat(500) } }).wake?.slow?.length ?? 0) <= 200);
+  for (const slow of [null, 3, true, ["x"]]) assert.deepEqual(readEarsAnswer(200, { version: 1, wake: { ...plain, slow } }).wake, plain, String(slow));
+});

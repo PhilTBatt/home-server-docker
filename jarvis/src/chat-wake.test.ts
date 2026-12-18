@@ -5,6 +5,8 @@ import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import { logLine, type LogContext, type Outcome } from "./answer-log.js";
 import type { AnswerSpeech } from "./answer-speech.js";
+import { keepListening } from "./keep-listening.js";
+import { againWhy } from "./wake.js";
 import { fullLengthNote, noiseNote, onlyAddressedNote, relistensInARow, buttonListeningNote, chatInputs, hushNotes, neverMindNote, droppedNote, lateNote, otherChatNote, turnNote, stoppedWatchingLine, followGapMs, followLimitNote, followListeningNote, followUpsInARow, heardPrefix, listeningNote, fromWebNote, lookUpFailedNote, followingOnNote, lookingUpNote, lookUpsOffReply, lookUpStoppedNote, type WebDeps, noFollowHeardNote, noFollowUpNote, notSentNote, runChat, wakeListeningNote, wakeStatusNote, type ChatDeps, type ChatInput } from "./chat.js";
 import { earsStoppedWhy, hubOffNote } from "./code-words.js";
 import { stoppedNote } from "./interrupt.js";
@@ -1830,6 +1832,27 @@ test("send that to my phone after a look-up sends the look-up's words, not an ol
   chat.wake.push({ kind: "done", id: 5, answer: earsDone("Send that to my phone."), textMs: 900 });
   await pause(20);
   assert.deepEqual(sent, ["phone: Node 26 is the latest."]);
+  chat.lines.close();
+  await chat.running;
+});
+
+test("a first recording dropped by a second Hey Jarvis is noted and never asked, opens no follow-up even while he's kept listening, and the second is taken and asked", { timeout: 5_000 }, async () => {
+  const missed: string[] = [];
+  const kept = keepListening({ silenceMs: 20_000, capMs: 60_000, ownerOnly: false });
+  kept.start();
+  const chat = followChat({ "What's the time?": said("Ten past nine.") }, 0, { conversation: { ...kept, missed: () => void missed.push("missed"), quiet: () => void missed.push("quiet") } });
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone(null), textMs: 0, again: true });
+  chat.wake.push({ kind: "wake", id: 5 });
+  await settled();
+  assert.ok(chat.output().includes(`(${againWhy})\nYou:   (${wakeListeningNote})\nYou: `), chat.output());
+  assert.deepEqual(chat.events, ["interrupt", "chime", "interrupt", "interrupt", "chime"]);
+  assert.deepEqual([chat.asks, missed], [[], []]);
+  chat.wake.push({ kind: "done", id: 5, answer: earsDone("What's the time?"), textMs: 950 });
+  await settled();
+  assert.equal(chat.events.filter((event) => event.startsWith("ask")).length, 1);
+  assert.ok(chat.output().includes("Jarvis: Ten past nine."), chat.output());
   chat.lines.close();
   await chat.running;
 });

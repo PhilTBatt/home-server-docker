@@ -8,19 +8,20 @@ export const retryMs = 2_000;
 export const holdEveryMs = 5_000;
 export const busyClaimMs = 1_000;
 
-export type WakeEvent = { kind: "wake"; id: number; follow?: true; button?: true; cut?: true; wakeMs?: number } | { kind: "hush"; id: number } | { kind: "done"; id: number; answer: EarsAnswer; textMs: number } | { kind: "status"; line: string } | { kind: "no follow-up"; why: string } | { kind: "late"; behindMs: number | null } | { kind: "noise" } | { kind: "turn"; id: number; verdict: TurnVerdict | null; ms: number; counted: boolean };
+export type WakeEvent = { kind: "wake"; id: number; follow?: true; button?: true; cut?: true; wakeMs?: number } | { kind: "hush"; id: number } | { kind: "done"; id: number; answer: EarsAnswer; textMs: number; again?: true } | { kind: "status"; line: string } | { kind: "no follow-up"; why: string } | { kind: "late"; behindMs: number | null } | { kind: "noise" } | { kind: "turn"; id: number; verdict: TurnVerdict | null; ms: number; counted: boolean };
 
 export const mutedLine = `off while ears is muted, so ${unmuteHint}`;
 export const onLine = "on: say Hey Jarvis";
 
 export function mutedFrom(line: string): boolean | null {
   if (line === mutedLine) return true;
-  if (line === onLine) return false;
+  if (line === onLine || line.startsWith("on, ")) return false;
   return null;
 }
 
 export const oldEarsLine = "off: this ears doesn't know the wake word yet, so start it again with bash host/ears.sh start, which rebuilds it";
 export const oldFollowWhy = "this ears doesn't know follow-ups yet, so start it again with bash host/ears.sh start, which rebuilds it";
+export const againWhy = "you said Hey Jarvis again, so what you said before it was dropped";
 export const recordingFollowWhy = "ears is already recording for the chat, so it can't listen for a follow-up";
 
 export type FollowAsk = { ask(withinMs: number): void; take(): number | null; onAsk(poke: () => void): () => void };
@@ -64,6 +65,7 @@ export function wakeStatus(answer: EarsAnswer): string {
   if (answer.state === "failed") return `off: ears failed (${answer.reason ?? "no reason given"}), so ${unmuteHint} to start it again`;
   if (answer.wake === undefined || answer.wake === null || !answer.wake.on) return "off: ears has the wake word off, so set EARS_WAKE=on in ears/.env and start it again with bash host/ears.sh start";
   if (answer.wake.problem !== null) return `off: ${answer.wake.problem}`;
+  if (answer.wake.slow !== undefined) return `on, but ${answer.wake.slow}`;
   return onLine;
 }
 
@@ -175,12 +177,13 @@ export async function* watchWake(deps: WatchDeps): AsyncGenerator<WakeEvent> {
         if (noiseSeen !== null && noiseSeen.run === run && noise > noiseSeen.count) yield { kind: "noise" };
         noiseSeen = { run, count: noise };
       }
-      if (taken === null && (answer.current?.by === "wake" || answer.current?.by === "button") && !answer.current.claimed) {
+      if ((taken === null || (answer.current?.id !== taken.id && answer.state === "recording")) && (answer.current?.by === "wake" || answer.current?.by === "button") && !answer.current.claimed) {
         const id: number = answer.current.id;
+        const first = taken;
         const button = answer.current.by === "button";
         let claimed: EarsAnswer | null = null;
         const cut = answer.wake?.interrupt !== undefined && deps.speaking?.() === true;
-        if (deps.busy?.() === true && !cut) {
+        if (deps.busy?.() === true && !cut && first === null) {
           await wait(deps.busyClaimMs ?? busyClaimMs, deps.signal);
           if (deps.signal.aborted) return;
         }
@@ -191,6 +194,7 @@ export async function* watchWake(deps: WatchDeps): AsyncGenerator<WakeEvent> {
         }
         if (claimed?.status === 200) {
           taken = { id, endedAt: null };
+          if (first !== null) yield { kind: "done", id: first.id, answer: { ...answer, last: answer.last === null ? null : { ...answer.last, text: null, textProblem: againWhy } }, textMs: 0, again: true };
           yield { kind: "wake", id, ...(button ? { button: true as const } : {}), ...(cut ? { cut: true as const } : {}), ...(deps.timed === true ? { wakeMs: Math.max(0, Math.round(now() - answeredAt)) } : {}) };
           answer = claimed;
         }

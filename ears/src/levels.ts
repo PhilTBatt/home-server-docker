@@ -5,6 +5,8 @@ export const frameBytes = (bytesPerSecond * frameMs) / 1000;
 export const quietestShare = 0.2;
 export const speakingTimes = 3;
 export const speakingAtLeast = 300;
+export const softTimes = 2;
+export const softAtLeast = 100;
 export const settleMs = 800;
 export const startWithinMs = 5_000;
 export const quietForMs = 1_500;
@@ -29,6 +31,10 @@ export function backgroundLevel(levels: readonly number[]): number {
 
 export function speakingLevel(background: number): number {
   return Math.max(speakingAtLeast, background * speakingTimes);
+}
+
+export function softLevel(background: number): number {
+  return Math.max(softAtLeast, background * softTimes);
 }
 
 export type Cutter = { push(sound: Uint8Array): Uint8Array[]; clear(): void };

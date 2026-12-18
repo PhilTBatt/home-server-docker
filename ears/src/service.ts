@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createChanges, type Changes } from "./changes.js";
 import { isNight, type Config } from "./config.js";
-import { createEars, type Ears, type VoiceGate } from "./ears.js";
+import { createEars, slowAgain, slowTextMs, type Ears, type VoiceGate } from "./ears.js";
 import { createLoudness } from "./loudness.js";
 import { createBeepLabeller, createSounds, hearsIn, soundsFor } from "./sounds.js";
 import { createListener, wakeHost, wakeOff, wakePort, type Listener, type ListenerDeps } from "./listener.js";
@@ -126,7 +126,8 @@ export async function startService(options: ServiceOptions): Promise<Service> {
   };
   const wakeView = () => {
     const view = listener?.view() ?? wakeOff;
-    return { ...view, problem: view.problem ?? (listener === null ? null : ears.trouble()), guests: ears.guestsOn() };
+    const slow = listener === null ? null : ears.trouble();
+    return { ...view, problem: view.problem ?? (silero === null ? slow : null), ...(slow === null || silero === null ? {} : { slow: slowAgain(tuning.slowTextMs ?? slowTextMs) }), guests: ears.guestsOn() };
   };
   const full = () => ({ ...ears.view(), lastId: ears.lastId(), current: ears.current(), wake: wakeView(), ...asked() });
   changes = createChanges(full);
@@ -137,11 +138,12 @@ export async function startService(options: ServiceOptions): Promise<Service> {
     listener = createListener({
       ...tuning,
       quietForMs: tuning.quietForMs ?? options.config.wakePauseMs,
-      ears: () => ({ state: () => ears.view().state, start: (by) => ears.start(by), fail: (why) => ears.fail(why) }),
+      ears: () => ({ state: () => ears.view().state, start: (by, over) => ears.start(by, over), fail: (why) => ears.fail(why) }),
       stream: (onSound) => startRecording({ recorder, limitMs: null, keep: false, onSound }),
       connect: tuning.connect ?? ((signal) => connectWyoming({ host: wakeHost, port: wakePort, signal })),
       detector: silero === null || !sileroEnd ? undefined : () => createDetector(silero),
       check: silero === null || !noiseCheck ? undefined : () => createDetector(silero),
+      secondCheck: silero === null ? undefined : () => createDetector(silero),
       checkRunMs: options.config.noiseRunMs,
       interruptCheck: options.config.interruptCheck === true,
       micReopen: options.config.micReopen === true,

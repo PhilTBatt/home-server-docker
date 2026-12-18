@@ -60,7 +60,7 @@ import type { ResearchWord } from "./research-words.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modes as modeNames, modeSays, modesBackNote, modesOffSay, modeWordIn, nextAt, speaksUnprompted, whenBackAsk, whenNotCaught, whenSaid, ModesOff, type Mode, type ModeEvent, type ModeHub, type ModeWord, type WhenCheck } from "./modes.js";
 import { seconds, type Answer } from "./timing.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
-import { pause, spokenOf, type WakeEvent } from "./wake.js";
+import { againWhy, pause, spokenOf, type WakeEvent } from "./wake.js";
 import { judgeYes, spokenYesAsk, yesAgainNote, yesHeardNote, yesListenMs, yesListeningNote, yesLongerSay, yesQuietCheckMs, yesQuietMs, yesTalkingNote, yesUnquietNote, type YesListened } from "./spoken-yes.js";
 import { doneSoundsAllowed } from "./done-sounds.js";
 import { createHold, markOnly, notForMeMark, freshDue, freshNote, misheardIn, misheardNote, misheardMineSay, misheardNothingSay, misheardUnjudgedSay, misheardSay, loneNoiseNote, notForMeNote, onlyNoise, wakeTailNote, withMisheard, withoutWakeTail } from "./hearing.js";
@@ -3661,6 +3661,12 @@ async function onWake(deps: ChatDeps, state: ChatState, event: WakeEvent): Promi
   state.wakeId = null;
   state.talkId = null;
   deps.interrupt?.();
+  if (event.again === true) {
+    noteWake(deps, state, { ok: false, why: againWhy }, follow ? "follow" : state.button ? "button" : "wake", event.id);
+    deps.write(`  (${againWhy})\n`);
+    deps.prompt();
+    return "go";
+  }
   if (follow && unheard(event.answer) && deps.conversation?.active() === true) {
     deps.conversation.quiet();
     openFollow(deps, state);

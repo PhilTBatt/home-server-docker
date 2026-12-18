@@ -406,7 +406,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     }
     /^Turned into text in / && kind != "" { text[kind]++ }
     /^(Not turned into text|Couldn.t turn it into text): / && kind != "" { untext[kind]++ }
-    /^Not turned into text: Whisper heard only sounds, / && kind != "" { text[kind]-- }
+    /^Not turned into text: Whisper heard (only sounds, |no words\.$)/ && kind != "" { text[kind]-- }
     /^Voice: Best score( of [0-9]+ voiceprints?)?: -?[0-9.]+, .* counts as [a-z0-9-]+(, the owner)?\.$/ {
       line = $0
       value = line; sub(/^Voice: Best score( of [0-9]+ voiceprints?)?: /, "", value); sub(/,.*$/, "", value)
@@ -480,7 +480,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     /^Recording started by the wake word\.$/ { checked = pending; checkedRun = pendingRun; pending = 0; wordsNow = 0 }
     /^Recording stopped after .*, so it wasn.t sent to Whisper\.$/ && checked { add("false run", checkedRun) }
     /^Turned into text in / && checked { add("real run", checkedRun); wordsNow = 1 }
-    /^Not turned into text: Whisper heard only sounds, / && wordsNow { held["real run"]--; add("false run", checkedRun); wordsNow = 0 }
+    /^Not turned into text: Whisper heard (only sounds, |no words\.$)/ && wordsNow { held["real run"]--; add("false run", checkedRun); wordsNow = 0 }
     /^Marked as a false wake afterwards: it had led to (words|nothing), (with [0-9]+ ms of speech in one run in its last second|unchecked by the noise check|checked as a cut-in), (voice score -?[0-9.]+|no voice score)(, let through by the night rule)?\.$/ {
       marked++
       if (/ it had led to words, with [0-9]+ ms /) { value = $0; sub(/^.* it had led to words, with /, "", value); sub(/ ms .*$/, "", value); add("marked run", value + 0) }
@@ -619,7 +619,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       printf "- Talk-button recordings: %d, and %d that failed to start. A chat took %d, and no chat took %d in time. Of them: no speech in time, so not sent to Whisper, %d; %s\n", started["button"], unpressed, pressTaken, untaken["button"], quiet["button"], outcomes("button")
       printf "- Other recordings (/talk, or ask.js start): %d. Of them: %s\n", started["other"], outcomes("other")
       if (held["whisper"] + slowText + gaveUpText > 0) {
-        printf "- Whisper: turned %d recordings into text, in %s. Slow (over 10 seconds, and ears hears nothing meanwhile): %d. Given up at its limit: %d.\n", held["whisper"], spread("whisper"), slowText, gaveUpText
+        printf "- Whisper: turned %d recordings into text, in %s. Slow (over 10 seconds, and ears hears at most a second \"Hey Jarvis\" meanwhile): %d. Given up at its limit: %d.\n", held["whisper"], spread("whisper"), slowText, gaveUpText
         limit = int(3 * highest("whisper") / 1000 + 0.999)
         if (limit < 15) limit = 15
         if (gaveUpText > 0) printf "- Suggested EARS_WHISPER_LIMIT: none from these figures, since Whisper was given up on %d times. If there\047s a line for it, raise it or delete it.\n", gaveUpText

@@ -276,7 +276,7 @@ check "it only starts when it's named, which host/ears.sh does when EARS_WAKE is
       - wake" "$(grep -A1 '^    profiles:$' <<< "$wake")"
 check "it runs as a user with no account on the server, not root and not mine" '    user: "10400:10400"' "$(grep '^    user:' <<< "$wake")"
 check "and with Docker's init as its first process, so a stop reaches it" '    init: true' "$(grep '^    init:' <<< "$wake")"
-check "its threshold comes from the script, and is openWakeWord's own 0.5 if it's run another way" '    command: ["--threshold", "${WAKE_THRESHOLD:-0.5}"]' "$(grep '^    command:' <<< "$wake")"
+check "its threshold comes from the script, and is openWakeWord's own 0.5 if it's run another way, and it can hear Hey Jarvis again half a second after a cough it took for one" '    command: ["--threshold", "${WAKE_THRESHOLD:-0.5}", "--refractory-seconds", "0.5"]' "$(grep '^    command:' <<< "$wake")"
 check "its one file is its health check, mounted read-only, and Docker won't make it if it's missing" "    volumes:
       - type: bind
         source: ./openwakeword/health.py
@@ -706,7 +706,7 @@ expected_report="$unset_settings
 - Follow-up windows: 4. Of them: no speech in time, 1; cancelled, muted or failed, 1; turned into text, 1; not turned into text after all, 1.
 - Talk-button recordings: 4, and 1 that failed to start. A chat took 3, and no chat took 1 in time. Of them: no speech in time, so not sent to Whisper, 1; cancelled, muted or failed, 0; turned into text, 2; not turned into text after all, 0.
 - Other recordings (/talk, or ask.js start): 4. Of them: cancelled, muted or failed, 1; turned into text, 1; not turned into text after all, 2.
-- Whisper: turned 6 recordings into text, in a median of 750 ms, 500 to 1000. Slow (over 10 seconds, and ears hears nothing meanwhile): 0. Given up at its limit: 0.
+- Whisper: turned 6 recordings into text, in a median of 750 ms, 500 to 1000. Slow (over 10 seconds, and ears hears at most a second "Hey Jarvis" meanwhile): 0. Given up at its limit: 0.
 - Suggested: leave EARS_WHISPER_LIMIT off. Whisper was never slow here.
 - Speech in wake recordings, from 2 with speech (leaving out any cut short): first heard after a median of 1.1 s (0.9 to 1.3 s); a median of 2.5 s of speech; longest pause between words a median of 0.6 s, at most 0.9 s.
 - Speech in follow-up windows, from 2 with speech (leaving out any cut short): first heard after a median of 1.0 s (1.0 to 1.0 s); a median of 0.4 s of speech; longest pause between words a median of 0.0 s, at most 0.0 s.
@@ -933,6 +933,20 @@ check "and the same for cut-ins, taken and refused" "- Cut-ins while Jarvis was 
 check "and how late the wake word reached ears, how many cut-ins were lost as too late, and how long he took to stop" "- How long \"Hey Jarvis\" took to reach ears after it was said, for the 7 taken: a median of 130 ms, 100 to 900. Ignored as too late while Jarvis was speaking, so a cut-in was lost: 1.
 - After a cut-in, Jarvis stopped speaking in a median of 430 ms, 340 to 520, from 2 timed." "$(grep -e '^- How long' -e '^- After a cut-in' <<< "$output")"
 check "and a log from before those lines were written has none of the five" "0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c -e 'Noise check on' -e 'Of the wake words' -e 'took to reach ears' -e 'After a cut-in')"
+{
+  for text in "Turned into text in 0.5 seconds." "Turned into text in 0.5 seconds.
+Not turned into text: Whisper heard no words." "Not turned into text: you said Hey Jarvis again before it was turned into text, so the new one took its place."; do
+    echo "Checked the wake word: 800 ms of speech in the 1.5 seconds before it, 800 ms in one run in its last second, so it counts as spoken.
+Recording started by the wake word.
+A Jarvis chat took the wake-word recording.
+Recording stopped after 3 seconds: it went quiet for 1.5 seconds after you spoke.
+$text"
+  done
+} > "$work/empty-log.txt"
+output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/empty-log.txt" with_fakes wake-report)
+check "a recording Whisper heard no words in is a false wake, not one turned into text, and one a second Hey Jarvis dropped is neither" "- Wake recordings: 3, and 0 that failed to start. A chat took 3, and no chat took 0 in time. Of them: no speech in time, so not sent to Whisper (a false wake, or nothing said after it), 0; cancelled, muted or failed, 0; turned into text, 1; not turned into text after all, 2.
+- Of the wake words counted as spoken: 1 led to words (longest unbroken run a median of 800 ms, 800 to 800); 1 led to nothing said, a false wake (longest unbroken run a median of 800 ms, 800 to 800)." "$(grep -e '^- Wake recordings' -e '^- Of the wake words' <<< "$output")"
+check "the report reads those lines as ears writes them, word for word" "1|1|1" "$(grep -cF 'export const noWordsWhy = "Whisper heard no words";' "$here/../ears/src/ears.ts")|$(grep -cF 'deps.log(`Not turned into text: ${noWordsWhy}.`);' "$here/../ears/src/ears.ts")|$(grep -cF 'export const againBeforeText = "you said Hey Jarvis again before it was turned into text, so the new one took its place";' "$here/../ears/src/ears.ts")"
 check "the report reads the lines ears writes, word for word: what the check measured" "1" "$(grep -c 'ms in one run in its last second, so it counts as \${aNoise ? "a noise" : "spoken"}\.' "$here/../ears/src/listener.ts")"
 check "how late a wake word came" "1" "$(grep -cF 'The wake word reached ears ${Math.round(late)} ms after its own time.' "$here/../ears/src/listener.ts")"
 check "a cut-in lost as too late" "1" "$(grep -cF 'It came while Jarvis was speaking, so a cut-in was lost.' "$here/../ears/src/listener.ts")"
@@ -968,7 +982,7 @@ Recording stopped after 2 seconds: asked to stop.
 Turned into text in 0 seconds: the text made while you paused was used.
 LOG
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/deaf-log.txt" with_fakes wake-report)
-check "the report says how long Whisper took, how often it was slow and gave up, leaving out text it didn't have to make, and how often the microphone went quiet, came back and was opened again" "0|- Whisper: turned 2 recordings into text, in a median of 7750 ms, 1000 to 14500. Slow (over 10 seconds, and ears hears nothing meanwhile): 2. Given up at its limit: 1.
+check "the report says how long Whisper took, how often it was slow and gave up, leaving out text it didn't have to make, and how often the microphone went quiet, came back and was opened again" "0|- Whisper: turned 2 recordings into text, in a median of 7750 ms, 1000 to 14500. Slow (over 10 seconds, and ears hears at most a second \"Hey Jarvis\" meanwhile): 2. Given up at its limit: 1.
 - The microphone went quiet while it was open: 3 times, and sound came back 2 times (after 12.4 seconds at the longest). Ears opened it again 4 times, and gave up doing that 1 times." "$?|$(grep -e '^- Whisper' -e '^- The microphone' <<< "$output")"
 check "and a log with no text made and a microphone that never went quiet has neither line" "0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/voice-log.txt" with_fakes wake-report | grep -c -e '^- Whisper' -e '^- The microphone')"
 check "the report reads these lines word for word too: a quiet microphone" "1" "$(grep -cF 'The microphone has gone quiet: no sound for ${secondsOf(quietLimit)} while it'"'"'s open.' "$here/../ears/src/listener.ts")"
@@ -1180,7 +1194,7 @@ check "the times it couldn't hear are added up" "- When ears couldn't hear: mute
 check "so are the wake words and the recordings" "- \"Hey Jarvis\" heard: 3. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough.
 - Wake recordings: 3, and 0 that failed to start. A chat took 0, and no chat took 0 in time. Of them: no speech in time, so not sent to Whisper (a false wake, or nothing said after it), 0; cancelled, muted or failed, 0; turned into text, 3; not turned into text after all, 0.
 - Talk-button recordings: 1, and 0 that failed to start. A chat took 0, and no chat took 0 in time. Of them: no speech in time, so not sent to Whisper, 0; cancelled, muted or failed, 0; turned into text, 1; not turned into text after all, 0." "$(grep -e '^- "Hey Jarvis" heard' -e '^- Wake recordings' -e '^- Talk-button recordings' <<< "$output")"
-check "Whisper's times and its suggestion come from all of them" "- Whisper: turned 4 recordings into text, in a median of 2400 ms, 1100 to 14500. Slow (over 10 seconds, and ears hears nothing meanwhile): 1. Given up at its limit: 0.
+check "Whisper's times and its suggestion come from all of them" "- Whisper: turned 4 recordings into text, in a median of 2400 ms, 1100 to 14500. Slow (over 10 seconds, and ears hears at most a second \"Hey Jarvis\" meanwhile): 1. Given up at its limit: 0.
 - Suggested: EARS_WHISPER_LIMIT=44, about 3 times Whisper's slowest here, 14.5 seconds." "$(grep -e '^- Whisper' -e 'EARS_WHISPER_LIMIT=4' <<< "$output")"
 check "and the speech measured" "- Speech in wake recordings, from 3 with speech (leaving out any cut short): first heard after a median of 0.6 s (0.4 to 0.8 s); a median of 2.1 s of speech; longest pause between words a median of 0.3 s, at most 0.5 s." "$(grep '^- Speech in wake' <<< "$output")"
 check "saved voices have no names, so they're counted as the owner's or another voiceprint, beside the new log's names" "- Voice ID: counted as sam (the owner), 1 (scores 0.81 to 0.81, median 0.81); the owner in earlier logs, 1 (scores 0.71 to 0.71, median 0.71); another voiceprint in earlier logs, 1 (scores 0.62 to 0.62, median 0.62); nobody, 1 (scores 0.21 to 0.21, median 0.21); too little speech to judge, 0; couldn't be checked, 0. Not turned into text because of the voice: 0. Let through because guests were on: 0." "$(grep '^- Voice ID' <<< "$output")"
@@ -1193,7 +1207,7 @@ docker compose logs -t --no-log-prefix ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" 
 before=$(cat "$saved")
 printf '20261209 99 0 500 words here\n20261209 99 25 1 2 ; rm\nnot a line\n20261209 77 25 600000\n' >> "$saved"
 output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/next-log.txt" with_fakes wake-report)
-check "a line in the file that isn't only numbers is left out of the report, and a line of numbers is counted" "- \"Hey Jarvis\" heard: 3. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough.|- Whisper: turned 5 recordings into text, in a median of 2900 ms, 1100 to 600000. Slow (over 10 seconds, and ears hears nothing meanwhile): 1. Given up at its limit: 0." "$(grep '^- "Hey Jarvis" heard' <<< "$output")|$(grep '^- Whisper' <<< "$output")"
+check "a line in the file that isn't only numbers is left out of the report, and a line of numbers is counted" "- \"Hey Jarvis\" heard: 3. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough.|- Whisper: turned 5 recordings into text, in a median of 2900 ms, 1100 to 600000. Slow (over 10 seconds, and ears hears at most a second \"Hey Jarvis\" meanwhile): 1. Given up at its limit: 0." "$(grep '^- "Hey Jarvis" heard' <<< "$output")|$(grep '^- Whisper' <<< "$output")"
 check "and the save that follows drops it, keeping the rest" "$before
 20261209 77 25 600000" "$(grep -v ' 77 ' "$saved")
 $(grep ' 77 ' "$saved")"
