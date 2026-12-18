@@ -19,11 +19,12 @@ import { reviewPhoneSay, reviewWordIn } from "./page-review.js";
 import { pinWordIn, type PinWord } from "./pin-words.js";
 import { examplePages } from "./phrases.js";
 import { phoneWordNotDoneSay, phoneFindSay, phoneWordDoneSay, phoneWordNoSay, phoneWordUnansweredSay } from "./phone-words.js";
-import { DeskRefused, phoneGoneNote, phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, phoneTag, phoneAskingNote, phoneQuestion, phoneTooLongNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceCutNote, phoneVoiceNote, pointingLine, type PhoneDesk, type PhoneEvent, type PhoneRequest } from "./phone.js";
+import { DeskRefused, mostPhoneChars, withPhoneCut, phoneCutLine, phoneCutNote, phoneGoneNote, phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, phoneTag, phoneAskingNote, phoneQuestion, phoneTooLongNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceCutNote, phoneVoiceNote, pointingLine, type PhoneDesk, type PhoneEvent, type PhoneRequest } from "./phone.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
 import type { WakeEvent } from "./wake.js";
 import { notMeDroppedSay, notMeNote, notMeNothingSay, phoneNotMeNote, type WakeWhy } from "./wake-why.js";
+import type { NewThing } from "./whats-new.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -1135,5 +1136,80 @@ test("past JARVIS_LENGTH_CAP the phone is told why nothing was asked", { timeout
   assert.deepEqual(chat.calls.at(-1), ["failed", recording.id, `Jarvis couldn't answer: ${cappedWhy}`]);
   assert.deepEqual(chat.spoken, [], "and nothing is said in the room");
   await chat.end();
+});
+
+
+test("a very long answer reaches the phone cut at a sentence, saying so, and his voice is given the same words", { timeout: 5_000 }, async () => {
+  const long = "It rained again on the moor. ".repeat(800);
+  const chat = phoneChat({ answering: async () => long });
+  await chat.record();
+  const sent = chat.calls.find((call) => call[0] === "reply")?.[2] as string;
+  assert.ok(sent.length <= mostPhoneChars && sent.endsWith(`on the moor.\n\n${phoneCutLine}`), sent.slice(-120));
+  assert.equal(chat.voiced[0], sent);
+  assert.ok(chat.output().includes(`(${phoneCutNote(long.length)})`));
+  await chat.end();
+});
+const tooLong = `${"It rained again on the moor. ".repeat(700)}Then it stopped.`;
+
+const typedOnPhone = (text: string): PhoneRequest => ({ id: "00000000000000a2", audio: new Uint8Array(32_000), typed: text });
+
+const cutFromPhone = (text: string) => withPhoneCut(fromPhone(text), "It rained again on the moor.");
+
+test("carry on from the phone, after an answer too long for it, goes to Claude with where the phone's words stopped, once it's been answered never again", { timeout: 5_000 }, async () => {
+  const answers: (string | Error)[] = [tooLong, new Error("overloaded"), "Then it stopped.", "Dry."];
+  const hisWords: string[] = [];
+  const controls: string[] = [];
+  const answering: Answering = async () => {
+    const next = answers.shift() ?? "Fine.";
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  const chat = phoneChat({ words: true, answers: ["yes"], hisWords, answering, extra: { pageWords: () => [], wallWords: { page: async () => ({ say: "unused" }), back: async () => ({ say: "unused" }), show: async () => ({ say: "unused" }), control: async (what) => (controls.push(what), { say: "Carrying on." }) } } });
+  await chat.record();
+  for (const text of ["Carry on.", "Keep going", "What about tomorrow?"]) await chat.record(typedOnPhone(text));
+  assert.deepEqual(chat.asked.slice(1), [cutFromPhone("Carry on."), cutFromPhone("Keep going"), fromPhone("What about tomorrow?")], "one that failed can be asked again");
+  assert.ok(!hisWords.some((words) => words?.includes("moor")), "it's never taken as his own words");
+  assert.deepEqual(controls, []);
+  await chat.record(typedOnPhone("Carry on."));
+  assert.deepEqual([chat.asked.length, controls], [4, ["go on"]], "with nothing cut it's the slideshow's words again");
+  await chat.end();
+});
+
+test("carry on after some of what's new, offered since the long answer, is the rest of the news", { timeout: 5_000 }, async () => {
+  const news: NewThing[] = Array.from({ length: 9 }, (_, index) => ({ day: "2026-12-01", needs: null, text: `I can do thing ${index}.` }));
+  const told = new Set<string>();
+  const chat = phoneChat({ words: true, answers: ["yes", "yes"], answering: async () => tooLong, extra: { whatsNew: { things: news, unseen: () => news.filter((one) => !told.has(one.text)), markSeen: async (said) => said.forEach((one) => told.add(one.text)) } } });
+  await chat.record();
+  await chat.record(typedOnPhone("What's new?"));
+  const first = told.size;
+  await chat.record(typedOnPhone("Carry on."));
+  assert.ok(first > 0 && told.size > first, `${first} then ${told.size}`);
+  assert.equal(chat.asked.length, 1);
+  await chat.end();
+});
+
+test("what a cut answer ended with is forgotten with the chat, and never outlives a guest mode, with or without a guest chat", { timeout: 5_000 }, async () => {
+  const fresh = (asked: string[]) => async () => ({ session: fakeSession("fresh", asked), record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [], web: undefined });
+  let at = Date.parse("2026-12-03T08:00:00Z");
+  const later: string[] = [];
+  const gap = phoneChat({ answering: async () => tooLong, extra: { clock: () => new Date(at), freshChat: { afterMs: 3 * 3_600_000, longAt: 80_000 }, newChat: fresh(later) } });
+  await gap.record();
+  at += 4 * 3_600_000;
+  await gap.record(typedOnPhone("Carry on."));
+  assert.ok(later.length === 1 && !later[0].includes("moor"), later.join("\n"));
+  await gap.end();
+  for (const guestChat of [true, false]) {
+    const after: string[] = [];
+    const chat = phoneChat({ guestChat, answering: async () => tooLong, extra: { newChat: fresh(after) } });
+    await chat.record();
+    await chat.mode("guest");
+    await chat.record(typedOnPhone("Carry on."));
+    await chat.type("Carry on.");
+    await chat.mode("normal");
+    await chat.record(typedOnPhone("Carry on."));
+    const asked = [...chat.asked.slice(1), ...after];
+    assert.deepEqual([asked.length, asked.filter((one) => one.includes("moor"))], [guestChat ? 2 : 1, []], asked.join("\n"));
+    await chat.end();
+  }
 });
 

@@ -6,7 +6,7 @@ import type { Features } from "../../config.js";
 import { askMs, workMs, createTalkDesk, isWav, keptMs, leastTalkBytes, mostKept, mostTalkBytes, mostTextChars, mostVoicePieces, mostWaiting, pickUpMs, seenMs, tidyText } from "./desk.js";
 import { buildApp as wholeApp } from "../../app.js";
 import { readConfig } from "../../config.js";
-import { answersFromPhil, askedByJarvis, jarvisTakes, recordingsFromPhil, sweepMs, switchedOff, talk, unknownId } from "./routes.js";
+import { answersFromPhil, askedByJarvis, jarvisTakes, recordingsFromPhil, replyBody, sweepMs, switchedOff, talk, unknownId } from "./routes.js";
 import { mock } from "node:test";
 import { mostPointingHeader, pointingHeader, readPointing } from "./pointing.js";
 
@@ -156,7 +156,7 @@ test("recordings must be raw 16-bit sound, from a quarter second to 30 seconds",
   assert.equal(json.statusCode, 415);
 });
 
-test("Jarvis's small messages about a recording can be at most 16 KB each", async () => {
+test("Jarvis's small messages about a recording can be at most 16 KB each, and only his answer 64 KB", async () => {
   const { app } = buildApp();
   const id = await taken(app);
   const sized = (bytes: number) => {
@@ -165,9 +165,10 @@ test("Jarvis's small messages about a recording can be at most 16 KB each", asyn
   };
   assert.equal(Buffer.byteLength(sized(16 * 1024)), 16 * 1024);
   for (const route of ["heard", "reply", "failed", "ask", "answer", "withdraw", "no-voice"]) {
-    const over = await app.inject({ method: "POST", url: `/talk/${id}/${route}`, headers: { "content-type": "application/json" }, payload: sized(16 * 1024 + 1) });
+    const most = route === "reply" ? 64 * 1024 : 16 * 1024;
+    const over = await app.inject({ method: "POST", url: `/talk/${id}/${route}`, headers: { "content-type": "application/json" }, payload: sized(most + 1) });
     assert.equal(over.statusCode, 413, route);
-    const fits = await app.inject({ method: "POST", url: `/talk/${id}/${route}`, headers: { "content-type": "application/json" }, payload: sized(16 * 1024) });
+    const fits = await app.inject({ method: "POST", url: `/talk/${id}/${route}`, headers: { "content-type": "application/json" }, payload: sized(most) });
     assert.notEqual(fits.statusCode, 413, route);
   }
 });
@@ -603,4 +604,21 @@ test("only Jarvis, or the hub's token he uses without his own, takes a recording
     for (const one of his.slice(1)) assert.notEqual((await app.inject(one)).statusCode, 403, `${caller} ${one.method} ${one.url}`);
   }
   await app.close();
+});
+
+test("the longest answer Jarvis sends gets to the phone whole, even in letters that take three bytes or need escaping, and past that the hub keeps no more", async () => {
+  const { app } = buildApp();
+  for (const letter of ["a", "\u20ac", '"', "\n."]) {
+    const id = await taken(app);
+    const text = letter.repeat(Math.floor(mostTextChars / letter.length) - 1) + "z";
+    const reply = await app.inject({ method: "POST", url: `/talk/${id}/reply`, payload: { text, voice: false } });
+    assert.equal(reply.statusCode, 200, JSON.stringify(letter));
+    const view = await app.inject({ method: "GET", url: `/talk/${id}` });
+    assert.equal(view.json().text, tidyText(text, mostTextChars));
+    assert.ok(view.json().text.endsWith("z"));
+  }
+  const id = await taken(app);
+  const over = await app.inject({ method: "POST", url: `/talk/${id}/reply`, payload: { text: "a".repeat(replyBody) } });
+  assert.equal(over.statusCode, 413);
+  assert.ok(mostKept * mostTextChars * 2 < 1024 * 1024, "all the answers it keeps at once stay under a megabyte");
 });

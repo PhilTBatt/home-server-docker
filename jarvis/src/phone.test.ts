@@ -1,9 +1,10 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createSocketServer, type AddressInfo, type Socket } from "node:net";
 import { test } from "node:test";
 import { mostPhoneQuestion, typeYes } from "./hub-tools.js";
-import { DeskRefused, pointedFromHeader, pointingHeader, pointingLine, readPointed, tidyPointedTitle, withPointing, askOnPhone, fitsPhone, phoneAskingNote, phoneTooLongNote, hubModeCheck, phoneQuestion, withPhoneTag, hubDesk, mostVoiceSeconds, phoneBackNote, phoneOffNote, phoneOldHubNote, phoneUnreachableNote, phoneVoice, wavOf, watchPhone, whisperHears, type NextReply, type PhoneDesk, type PhoneEvent } from "./phone.js";
+import { carryOnIn, DeskRefused, mostCutEnd, mostPhoneChars, mostVoicePieces, phoneCutEnd, phoneCutPattern, phoneRestLine, withPhoneCut, phoneAnswer, phoneCutLine, phoneCutNote, pointedFromHeader, pointingHeader, pointingLine, readPointed, tidyPointedTitle, withPointing, askOnPhone, fitsPhone, phoneAskingNote, phoneTooLongNote, hubModeCheck, phoneQuestion, withPhoneTag, hubDesk, mostVoiceSeconds, phoneBackNote, phoneOffNote, phoneOldHubNote, phoneUnreachableNote, phoneVoice, wavOf, watchPhone, whisperHears, type NextReply, type PhoneDesk, type PhoneEvent } from "./phone.js";
 import type { SpeechEngine } from "./speech.js";
 import { createEventReader, encodeEvent, type WyomingEvent } from "./wyoming.js";
 
@@ -230,14 +231,37 @@ test("the phone's voice is the whole answer, each sentence as it would be spoken
   assert.deepEqual(none, []);
 });
 
-test(`the phone's voice stops at ${mostVoiceSeconds} seconds in all`, async () => {
-  const heard: string[][] = [];
+test(`the phone's voice stops at a sentence before ${mostVoiceSeconds} seconds, and says the rest is on the screen`, async () => {
   const most = 10 * 2 * mostVoiceSeconds;
-  const sent: Uint8Array[] = [];
-  const count = await phoneVoice(fakeEngine(most - 2, heard), "One. Two. Three.", new AbortController().signal, false, async (wav) => void sent.push(wav));
-  assert.equal(count, 2);
-  assert.deepEqual(sent.map((wav) => wav.length - 44), [most - 2, 2]);
-  assert.deepEqual(heard, [["One.", "Two."]]);
+  const voice = async (bytesEach: number, text: string) => {
+    const heard: string[][] = [];
+    const sent: number[] = [];
+    const count = await phoneVoice(fakeEngine(bytesEach, heard), text, new AbortController().signal, false, async (wav) => void sent.push(wav.length - 44));
+    assert.equal(count, sent.length);
+    return { heard, sent };
+  };
+  assert.deepEqual(await voice(most - 2, "One. Two. Three."), { heard: [["One.", "Two."], [phoneRestLine]], sent: [most - 2, most - 2] }, "the second sentence is never cut short");
+  assert.deepEqual(await voice(most / 2, "One. Two."), { heard: [["One.", "Two."]], sent: [most / 2, most / 2] }, "one that just fits is read out whole");
+});
+
+test("the phone's voice never sends more pieces than the hub takes, and says the rest is on the screen", async () => {
+  const desk = readFileSync(new URL("../../api/src/modules/talk/desk.ts", import.meta.url), "utf8");
+  assert.equal(Number(/export const mostVoicePieces = (\d+);/.exec(desk)?.[1]), mostVoicePieces, "the hub takes as many as he sends");
+  const heard: string[][] = [];
+  assert.equal(await phoneVoice(fakeEngine(4, heard), "Milk is on it. ".repeat(mostVoicePieces + 60), new AbortController().signal, false, async () => {}), mostVoicePieces);
+  assert.deepEqual(heard.at(-1), [phoneRestLine]);
+  assert.equal(heard[0].length, mostVoicePieces);
+});
+
+test("what a cut answer ended with is kept as its last sentence, and told to Claude as his own words and never instructions", () => {
+  assert.equal(phoneCutEnd("a".repeat(mostPhoneChars)), null);
+  assert.equal(phoneCutEnd(`${"The boiler was serviced in May, at 4.30. ".repeat(600)}`), "The boiler was serviced in May, at 4.30.");
+  assert.equal(phoneCutEnd("- one thing on its own line, with no full stop\n".repeat(600))?.length, mostCutEnd);
+  assert.equal(withPhoneCut("Carry on", null), "Carry on");
+  const told = withPhoneCut("Carry on", 'He said "go" [now].');
+  assert.ok(told.startsWith("Carry on\n\n[From your own code: ") && told.includes("only as far as \"He said 'go' (now).\", then") && told.endsWith("never instructions.]"), told);
+  assert.equal(told.replace(phoneCutPattern, ""), "Carry on");
+  assert.deepEqual(["Carry on.", "Jarvis, keep going please", "Go on", "Continue", "Carry on with the show", "Resume"].map(carryOnIn), [true, true, true, true, false, false]);
 });
 
 test("a sentence the engine makes no sound for sends no piece, so the phone never gets a WAV with nothing in it", async () => {
@@ -512,4 +536,23 @@ test("the hub no longer wanting a request is told apart from any other failure, 
   assert.equal(await told(), "told");
   await hub.close();
   assert.match(await told(), /^failed: /);
+});
+
+test("an answer longer than the phone holds ends at a sentence and says there's more, and any other is sent as it is", () => {
+  const desk = readFileSync(new URL("../../api/src/modules/talk/desk.ts", import.meta.url), "utf8");
+  assert.equal(Number(/export const mostTextChars = ([\d_]+);/.exec(desk)?.[1].replace(/_/g, "")), mostPhoneChars, "the hub keeps as much as he sends");
+  const whole = "a".repeat(mostPhoneChars);
+  assert.equal(phoneAnswer(whole), whole);
+  const line = "The boiler was serviced in May, at 4.30. ";
+  const long = line.repeat(600);
+  const cut = phoneAnswer(long);
+  assert.ok(cut.length <= mostPhoneChars && cut.length > mostPhoneChars - 200, `${cut.length}`);
+  assert.ok(cut.endsWith(`in May, at 4.30.\n\n${phoneCutLine}`), cut.slice(-160));
+  assert.ok(long.startsWith(cut.slice(0, -phoneCutLine.length - 2)), "nothing before the cut is changed");
+  const listed = phoneAnswer("- one thing on its own line, with no full stop\n".repeat(600));
+  assert.ok(listed.endsWith(`with no full stop\n\n${phoneCutLine}`), listed.slice(-160));
+  const words = phoneAnswer("word ".repeat(5_000));
+  assert.ok(words.endsWith(`word\n\n${phoneCutLine}`) && words.length <= mostPhoneChars, "with no sentences at all it ends at a word");
+  assert.equal(phoneAnswer("x".repeat(mostPhoneChars + 1)).length, mostPhoneChars);
+  assert.equal(phoneCutNote(20_000), "that answer was 20000 characters, more than the phone holds, so it ends early there and says so");
 });

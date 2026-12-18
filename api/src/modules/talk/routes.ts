@@ -12,6 +12,7 @@ export const switchedOff = { error: "Talking to Jarvis from the phone is switche
 export const unknownId = { error: "There's no such recording: it may have been forgotten, after 10 minutes" };
 
 const smallBody = 16 * 1024;
+export const replyBody = 64 * 1024;
 const quiet = { logLevel: "warn" as const };
 
 type IdParams = { Params: { id: string } };
@@ -190,7 +191,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
     return answered(reply, desk.heard(request.params.id, text, now()), "Jarvis already said what he heard");
   });
 
-  app.post<IdParams>("/:id/reply", { bodyLimit: smallBody }, async (request, reply) => {
+  app.post<IdParams>("/:id/reply", { bodyLimit: replyBody }, async (request, reply) => {
     if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
     const text = readText(request.body, "text");
     if (text === null) return reply.code(400).send({ error: "text must be Jarvis's answer" });

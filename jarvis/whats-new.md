@@ -21,6 +21,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-18: Finish a request with that's all and I still do it. Not now, Jarvis puts something off, just as not now does.
 - 2026-12-18 JARVIS_REMINDERS: When I read you two reminders together, done or snooze answers both.
 - 2026-12-18 JARVIS_DAY_OFF: Say I'm off tomorrow after midnight and I take it as the morning you're about to wake up to. I name the day as well, so you can tell if I've got it wrong.
+- 2026-12-18 JARVIS_PHONE: Long answers on your phone are whole now, where they used to stop short. If one's really too long I say so, and you can ask me to carry on.
 
 ## Already told
 

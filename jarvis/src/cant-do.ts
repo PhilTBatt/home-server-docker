@@ -1,6 +1,7 @@
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { londonStamp, requestIn } from "./code-words.js";
+import { phoneCutPattern } from "./phone.js";
 
 export const cantDoKinds = ["cant", "misheard", "failed", "doubted"] as const;
 export type CantDoKind = (typeof cantDoKinds)[number];
@@ -24,7 +25,7 @@ export const clearWords = ["clear the can't do list", "empty the can't do list",
 const kindWords: Record<CantDoKind, string> = { cant: "I couldn't do it", misheard: "I misheard it", failed: "it failed", doubted: "I doubted it was him" };
 
 function tidy(text: string): string {
-  const plain = text.replace(/\[Asked from his phone, through the hub\.\]/g, "").replace(/\s+/g, " ").trim().replace(/"/g, "'");
+  const plain = text.replace(phoneCutPattern, "").replace(/\[Asked from his phone, through the hub\.\]/g, "").replace(/\s+/g, " ").trim().replace(/"/g, "'");
   return plain.length <= textChars ? plain : `${plain.slice(0, textChars - 1)}…`;
 }
 

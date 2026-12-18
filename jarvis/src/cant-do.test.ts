@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cantDoEntry, cantDoIn, cantDoSay, cantDoStore, cantDoWordIn, nothingCantDoSay, readCantDo, textChars, improveQuestion } from "./cant-do.js";
+import { withPhoneCut } from "./phone.js";
 
 const now = new Date("2026-12-03T08:00:00Z");
 
@@ -35,6 +36,7 @@ test("entries are tidied, cut, and a damaged line is skipped", () => {
   assert.equal(long.asked.length, textChars);
   assert.ok(!long.asked.includes('"'));
   assert.equal(cantDoEntry("cant", "hello\n\n[Asked from his phone, through the hub.]", null, now).asked, "hello");
+  assert.equal(cantDoEntry("cant", withPhoneCut("carry on\n\n[Asked from his phone, through the hub.]", "The boiler was serviced in May."), null, now).asked, "carry on", "what his phone already had never goes in the file");
   assert.deepEqual(readCantDo(`${JSON.stringify(cantDoEntry("failed", "a", "b", now))}\nnot json\n{"at":"x","kind":"cant","asked":"a","said":null}\n`).length, 1);
 });
 
