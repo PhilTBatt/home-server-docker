@@ -1,10 +1,19 @@
 #!/bin/bash
 
+since=""
 case "$1" in
   "") dry_run=no ;;
   --dry-run) dry_run=yes ;;
+  --since)
+    dry_run=no
+    since="$2"
+    if [ -z "$since" ] || [ $# -ne 2 ]; then
+      echo "Usage: bash host/hub-update.sh [--dry-run | --since <commit>]" >&2
+      exit 1
+    fi
+    ;;
   *)
-    echo "Usage: bash host/hub-update.sh [--dry-run]" >&2
+    echo "Usage: bash host/hub-update.sh [--dry-run | --since <commit>]" >&2
     exit 1
     ;;
 esac
@@ -16,18 +25,31 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   exit 1
 fi
 
-git fetch --quiet || exit 1
-before=$(git rev-parse HEAD)
-after=$(git rev-parse '@{upstream}') || exit 1
+if [ -n "$since" ]; then
+  before=$(git rev-parse --verify --quiet "$since^{commit}") || { echo "There's no commit called $since here, so nothing was rebuilt." >&2; exit 1; }
+  after=$(git rev-parse HEAD)
+  if [ "$before" = "$after" ]; then
+    echo "Nothing has changed since ${before:0:7}."
+    exit 0
+  fi
+  if ! git merge-base --is-ancestor "$before" "$after"; then
+    echo "${before:0:7} isn't in this server's history, so what changed since it can't be worked out. Nothing was rebuilt." >&2
+    exit 1
+  fi
+else
+  git fetch --quiet || exit 1
+  before=$(git rev-parse HEAD)
+  after=$(git rev-parse '@{upstream}') || exit 1
 
-if [ "$before" = "$after" ]; then
-  echo "Already up to date."
-  exit 0
-fi
+  if [ "$before" = "$after" ]; then
+    echo "Already up to date."
+    exit 0
+  fi
 
-if ! git merge-base --is-ancestor "$before" "$after"; then
-  echo "This server has commits that aren't on GitHub. Push them first, then run this again." >&2
-  exit 1
+  if ! git merge-base --is-ancestor "$before" "$after"; then
+    echo "This server has commits that aren't on GitHub. Push them first, then run this again." >&2
+    exit 1
+  fi
 fi
 
 unlisted() {
@@ -202,7 +224,7 @@ planted_repos() {
   local where
   for where in . ../hub-memory/inbox; do
     [ -d "$where" ] || continue
-    find "$where" -xdev -mindepth 2 -name .git -not -path './.git/*' -not -path './.claude/worktrees/*' -print 2> /dev/null
+    find "$where" -xdev -mindepth 2 -name .git -not -path './.git/*' -not -path './.claude/worktrees/*' -not -path './patches/.trial.*' -print 2> /dev/null
     find "$where" -xdev -mindepth 2 -type f -name HEAD -not -path './.git/*' -not -path '*/.git/*' -print 2> /dev/null | while IFS= read -r head; do
       [ -d "$(dirname "$head")/objects" ] && dirname "$head"
     done
@@ -218,7 +240,7 @@ warn_repos() {
   sed 's/^/  /' <<< "$repos" | cat -v
 }
 
-echo "New on GitHub:"
+if [ -n "$since" ]; then echo "Already here, since ${before:0:7}:"; else echo "New on GitHub:"; fi
 git --no-pager log --oneline "$before..$after" | cat -v
 echo
 if [ ${#steps[@]} -eq 0 ]; then
@@ -259,7 +281,7 @@ if [ "$dry_run" = yes ]; then
   exit 0
 fi
 
-if [ ${#watched[@]} -gt 0 ]; then
+if [ ${#watched[@]} -gt 0 ] && [ -z "$since" ]; then
   echo
   git --no-pager diff --stat "$before" "$after"
   echo
@@ -289,7 +311,7 @@ if [ ${#watched[@]} -gt 0 ]; then
   fi
 fi
 
-git merge --ff-only --no-overwrite-ignore --quiet "$after" || exit 1
+[ -n "$since" ] || git merge --ff-only --no-overwrite-ignore --quiet "$after" || exit 1
 trap warn_strays EXIT
 for i in "${!steps[@]}"; do
   echo

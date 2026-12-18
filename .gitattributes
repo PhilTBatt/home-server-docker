@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.bin binary
+jarvis/whats-new.md merge=union
+.claude/rules/*.md merge=union

@@ -31,7 +31,7 @@ start() {
     return 0
   fi
   mkdir -p "$state" && rm -f "$stop_file"
-  if ! tmux -L "$socket" start-server \; set-option -g history-limit "$history" \; set-option -g mouse on \; new-session -d -s "$session" -x 200 -y 50 -c "$dir" "$self run"; then
+  if ! tmux -L "$socket" start-server \; set-option -g history-limit "$history" \; set-option -g mouse on \; new-session -d -s "$session" -x 200 -y 50 -c "$dir" "$self run" 9>&-; then
     echo "tmux couldn't start Jarvis's session." >&2
     exit 1
   fi

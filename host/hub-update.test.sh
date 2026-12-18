@@ -622,12 +622,54 @@ echo "gitdir: /somewhere" > "$work/server/google/x/.git"
 mkdir -p "$work/server/chores"
 echo "not a repo" > "$work/server/chores/HEAD"
 git -C "$work/server" worktree add -q "$work/server/.claude/worktrees/calm-owl" 2> /dev/null
+mkdir -p "$work/server/patches/.trial.abc123"
+echo "gitdir: /somewhere" > "$work/server/patches/.trial.abc123/.git"
 change api/src/server.ts
 output=$(update)
 warned=$(sed -n "/^Warning: these look like git repos/,/^[^ ]/p" <<< "$output" | grep '^  ' | LC_ALL=C sort -u | tr '\n' '|')
-check "a .git folder or file at any depth, a bare repo (HEAD beside objects) and one in the brain's inbox are named, in a package's folder too; the repo's own .git, Claude Code's worktrees and a lone HEAD aren't" "  ../hub-memory/inbox/sub/.git|  ./api/data/notes/.git|  ./google/x/.git|  ./jarvis/data/deep/er/bare|  ./mcp/node_modules/pkg/.git|" "$warned"
+check "a .git folder or file at any depth, a bare repo (HEAD beside objects) and one in the brain's inbox are named, in a package's folder too; the repo's own .git, Claude Code's worktrees, the patch script's own throwaway copy and a lone HEAD aren't" "  ../hub-memory/inbox/sub/.git|  ./api/data/notes/.git|  ./google/x/.git|  ./jarvis/data/deep/er/bare|  ./mcp/node_modules/pkg/.git|" "$warned"
 check "before the update and again after it" "2" "$(grep -c '^Warning: these look like git repos' <<< "$output")"
 check_has "and it says not to go into them" "Don't cd into them: look from here with ls -la, and delete any you didn't make:" "$output"
+
+fresh_repos
+change api/src/server.ts caddy/Caddyfile
+start=$(git -C "$work/server" rev-parse HEAD)
+git -C "$work/server" pull -q 2> /dev/null
+output=$(update --since "$start")
+check "with --since, it rebuilds for what's already here since that commit, without fetching, merging or asking" "0|docker compose build api
+docker compose up --wait api
+docker compose restart caddy" "$?|$(docker_log)"
+check_has "and says what it's rebuilding for" "Already here, since ${start:0:7}:" "$output"
+check "it never asks, even though the Caddyfile changed, since whatever put the commits here already did" "0" "$(grep -c 'Update to this?' <<< "$output")"
+check_has "it still warns and finishes as an update does" "Up to date at $(git -C "$work/server" rev-parse --short HEAD)." "$output"
+
+fresh_repos
+output=$(update --since "$(git -C "$work/server" rev-parse HEAD)")
+check "--since the commit it's already at does nothing" "0|Nothing has changed since $(git -C "$work/server" rev-parse --short HEAD).|" "$?|$output|$(docker_log)"
+
+fresh_repos
+output=$(update --since nonsense)
+check "--since something that isn't a commit stops" "1|" "$?|$(docker_log)"
+check_has "and says so" "There's no commit called nonsense here, so nothing was rebuilt." "$output"
+
+fresh_repos
+change api/src/server.ts
+ahead=$(git -C "$work/laptop" rev-parse HEAD)
+git -C "$work/server" fetch -q 2> /dev/null
+output=$(update --since "$ahead")
+check "--since a commit that isn't in this server's history stops" "1|" "$?|$(docker_log)"
+
+fresh_repos
+output=$(update --since)
+check "--since with no commit is a usage line" "1|Usage: bash host/hub-update.sh [--dry-run | --since <commit>]" "$?|$output"
+
+fresh_repos
+change api/src/server.ts
+start=$(git -C "$work/server" rev-parse HEAD)
+git -C "$work/server" pull -q 2> /dev/null
+echo edited >> "$work/server/api/src/server.ts"
+output=$(update --since "$start")
+check "--since refuses with uncommitted changes, like an update" "1|" "$?|$(docker_log)"
 
 settings_repos() {
   fresh_repos

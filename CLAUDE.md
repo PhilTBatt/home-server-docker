@@ -50,6 +50,8 @@ README.md says what every setting does, for me. It's long: search it, don't read
 - Rebuild the MCP image: `docker compose build mcp`
 - Build the wall's Preact pages: `bash host/hub-build.sh`
 - Update from GitHub: `bash host/hub-update.sh` (`--dry-run` shows what it would do)
+- Batches of patches: `bash host/patches.sh` lists what's waiting; only I run `apply` and `undo` (`docs/patches.md`)
+- Check the settings files before a restart: `bash host/settings-check.sh`
 - Back up: `sudo home-hub-backup`
 - API logs: `docker compose logs --tail 20 api`
 - Jarvis: `home-hub-jarvis start`, `stop`, `restart`, `status` and `attach` (detach with Ctrl+B then D). He costs API credits, so only I start him.

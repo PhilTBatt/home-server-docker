@@ -1,0 +1,86 @@
+# Batches and the patch script
+
+`bash host/patches.sh` puts batches of patches in, in whatever order their zips arrived, and takes the last one back out. It replaces the apply script each chat used to write for its own batch (record 0263). It's run from `~/docker`, by you, over SSH. Nothing else can run it: not Jarvis, not the phone, not a chore.
+
+## What a batch is
+A zip in `~/docker/patches/` (git ignores the folder). It holds `batch.json` and the `.patch` files it names, all at the top level, and nothing else. A zip with a script, a folder, a link, a file outside its top level or a `.patch` its `batch.json` doesn't name is left out and named. Nothing in a zip is ever run: the patches are applied by git, and that's all.
+
+`batch.json`:
+
+```json
+{
+  "format": 1,
+  "name": "review-highs",
+  "chat": "overnight 18 Dec",
+  "base": { "commit": "<the commit it was made on>", "tree": "<that commit's tree>" },
+  "needs": ["another-batch"],
+  "records": ["why-the-lights"],
+  "patches": [
+    { "name": "cancel-that", "file": "01-cancel-that.patch", "subject": "cancel that leaves a reminder alone", "tree": "<the tree after this patch>", "touches": ["jarvis", "api"], "settings": ["JARVIS_REMINDERS"], "data": false }
+  ]
+}
+```
+
+- Names are lowercase letters, digits and dashes. A subject is one plain line with no number on it.
+- `needs` names batches that must be in first. `touches` is one or more of `api`, `jarvis`, `mcp`, `hub`, `ears`, `host`, `compose`, `docs`. `settings` are names only, never values. `data: true` means the patch changes how saved data is written, so undo can't put that data back.
+- `tree` is `git rev-parse 'HEAD^{tree}'` after that patch, in the chat's own copy.
+
+## Numbers are given as a batch goes in
+A patch has a name, not a number. When it goes in, its commit's subject becomes `NNN: subject`, with the next number after the highest in git's history. Wherever a patch's files need a number they don't have yet, they write a name:
+
+- `@@PATCH:cancel-that@@` becomes that patch's number.
+- `@@RECORD:why-the-lights@@` becomes the next decision record number, four digits, in a file's text and in its name (`docs/decisions/@@RECORD:why-the-lights@@-why-the-lights.md`).
+
+A name can point at a patch or record in the same batch or in one that's already in (`api/data/patches/numbers.tsv` keeps them). A name nothing has given a number leaves the batch out. So two chats never claim the same range, and nothing is renumbered by hand.
+
+## Building on by itself
+For each waiting batch, in the order `needs` gives and then the order the zips arrived:
+
+1. **It fits as it is.** The repo's tree is the one the batch was made on. Each patch is applied and its tree compared with the one the chat tested; a difference means the zip is damaged or was changed, and the batch is left out.
+2. **Something else went in first.** Git replays each patch with a three-way merge. `jarvis/whats-new.md` and `.claude/rules/*.md` keep both sides' added lines (`merge=union` in `.gitattributes`), because nearly every patch adds a line to them. README is left out of that on purpose: its lines are whole paragraphs that patches edit in place, and keeping both sides of an edited paragraph would leave two versions of it without saying so.
+3. **A real clash.** The batch is left out, the ones that don't need it carry on, and it prints a line to paste into a chat.
+
+A batch that clashed is tried again whenever another one goes in during the same run, so a batch made on top of another needs no `needs` line to end up after it: it fails the first time round, the other goes in, and it then fits as it is.
+
+All of it happens in a throwaway copy (a git worktree in `patches/`). Then, still in the copy, the settings files are checked (`host/settings-check.sh`), and the test suites for the folders that changed are run with README's own commands, with the changed `host/` scripts' tests. If anything fails, nothing on the server has changed.
+
+Then it shows what would go in, what had to be built on top, what was left out and why, and any setting the patches use that isn't in a settings file yet, and asks once. On `y` it moves the repo on to the tried commits, pushes, rebuilds through `bash host/hub-update.sh --since <before>` (so what gets rebuilt is decided in one place), and restarts Jarvis if his code changed and he was running. Ears comes back muted, and only you unmute it.
+
+**The throwaway copy is not a sandbox, and the trees prove the zip is whole, not who made it.** Before the question, the copy's changed `host/` tests, README's test lines and the settings check all run as you, so a batch is trusted the way a script you were sent is trusted: only put in zips from your own chats. The update script's line-by-line show-and-ask for compose files, Dockerfiles, the Caddyfile, host scripts and Claude Code's files isn't shown on this path, so before its question the script lists every such file the batch changes, with the `git diff` command to read one. A batch that adds a file `.gitignore` keeps out of git (a `.env`, say) is refused whole, since it would write over your own copy.
+
+If the rebuild fails or the hub doesn't come back, it takes the patches out again with reversing commits, pushes, and rebuilds the old version. History is never rewritten.
+
+## The commands
+- `bash host/patches.sh` or `list`: what's waiting, in what order, what's already in and as which numbers, what can't go in yet, and anything added to the build list by voice.
+- `bash host/patches.sh apply`: as above. `--yes` skips the one question, for a run with no terminal.
+- `bash host/patches.sh undo`: takes the last batch back out with `git revert`, rebuilds and restarts. It says which patches changed saved data.
+- `bash host/patches.sh note "words"`: your remark on the last batch.
+- `bash host/patches.sh stats`: how many runs, how many went in first time, how long they took, what stopped the others, and your notes.
+- `bash host/patches.sh fit`: the first part of the fit check: a line two batches both added, a name left where a number should be, a patch or record number used twice, and the settings files' lines.
+
+A batch that was put back or undone counts as waiting again, not as in: its reversed commits don't count, its old numbers are never used again, and trying it again gives it new ones. Two zips with the same batch name: the older is used and the newer is named and left alone. `list` won't run while an `apply` is going.
+
+It refuses to start with uncommitted changes, while another run is going, or with under 1 GB of disk or 300 MB of memory free. Killed part way, the next run says where it got to: before the repo moved, it tidies up and starts again; after, it carries on from the rebuild.
+
+`api/data/patches/log.jsonl` gets a line for each run: when, the numbers, how long, what stopped it, whether it was built on top. Numbers, times and fixed words only, never a subject or a name.
+
+## From the laptop
+```powershell
+$p = "$HOME\Downloads\patches"
+New-Item -ItemType Directory -Force $p | Out-Null
+Move-Item "$HOME\Downloads\batch-*.zip" $p -Force -ErrorAction SilentlyContinue
+ssh phil@192.168.0.200 "mkdir -p docker/patches docker/patches/done && ls docker/patches docker/patches/done" | Set-Variable have
+Get-ChildItem "$p\batch-*.zip" | Where-Object { $have -notcontains $_.Name } | ForEach-Object { scp $_.FullName phil@192.168.0.200:docker/patches/ }
+ssh -t phil@192.168.0.200 "cd docker && bash host/patches.sh list && bash host/patches.sh apply"
+```
+`ssh -t` gives the script a terminal, so it can ask its one question.
+
+## How it was checked
+- `bash host/patches.test.sh` makes throwaway repos, a pretend GitHub and a pretend chat's clone, and puts the script through each case: a batch from an old commit, the same batch twice, batches in the wrong order with and without `needs`, a patch that doesn't give the tested tree, a bad settings line, a failing test, a hub that doesn't come back, killed before and after the repo moved, hand-made changes, a full disk, low memory, a second run, and zips that try to leave their folder, bring a script, aren't zips or claim their own number. Each guard was taken out once to see a test fail.
+- **December's history, replayed (18 Dec).** The repo was put back to patch 382, and the four batches that followed (the circuit studio, hand control, research, and the Jarvis round as it was redone on 504: 30 patches) were handed over in the wrong order, the Jarvis round first, with no `needs` at all. All 30 went in by themselves in one run, and the files at the end were identical to what was done by hand (`git diff` against the real commit after 390 was empty). The circuit studio fitted as it was; research and hand control were built on top in the other order from the real one and still gave the same files; the Jarvis round then fitted as it was. What it doesn't show: the Jarvis round as first built on 382 is gone, so the real clash couldn't be replayed. Trying the redone one straight onto 382 clashes in its first patch (`CLAUDE.md`, which that patch splits up and the other batches edit), and that kind still goes back to a chat.
+- One mistake made while replaying is worth keeping: the first try merged every file line by line, because a `merge=union` line had been appended to a `.gitattributes` with no line break at its end, which put it on the `*` line. Everything "went in", with the same line three times in two test files and no clash reported. That is exactly what `merge=union` does to a line two batches both changed, and why README isn't given it.
+
+## What isn't built yet
+- Claude Code fixing a clash on the server by itself. A clash is still handed to a chat.
+- The rest of the fit check: pages that can be reached, phrases and tools that line up, and the look of a new page beside its neighbours.
+- Jarvis saying what's waiting, and the build list page reading the log.
