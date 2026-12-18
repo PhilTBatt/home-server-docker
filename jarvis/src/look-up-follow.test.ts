@@ -61,7 +61,8 @@ test("the check asks the model once, with its own instructions, four tokens and 
     assert.equal(api.seen.length, 1);
     const [{ headers, body }] = api.seen;
     assert.equal(headers["x-api-key"], "sk-ant-test-key");
-    assert.deepEqual(body, { model: "claude-haiku-5-5", max_tokens: 4, system: followOnSystem, messages: [{ role: "user", content: followOnInput("who released it?", earlier) }] });
+    assert.equal(readFollowVerdict({ content: [{ type: "thinking", thinking: "", signature: "x" }, { type: "text", text: "look" }] }), "look", "thinking first doesn't lose the answer");
+    assert.deepEqual(body, { model: "claude-haiku-5-5", max_tokens: 4, thinking: { type: "disabled" }, system: followOnSystem, messages: [{ role: "user", content: followOnInput("who released it?", earlier) }] });
   } finally {
     await api.close();
   }

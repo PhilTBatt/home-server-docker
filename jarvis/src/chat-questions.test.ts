@@ -4,7 +4,7 @@ import { closedMessage, type AgentSession, type AnswerListener } from "./agent.j
 import type { Outcome } from "./answer-log.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import { beginLine, endLine, questionsOffNote, type BrainQuestions, type FiledReply } from "./brain-questions.js";
-import { capNote, capReachedNote, costLine, fileItNotes, followLimitNote, fileItReply, heardPrefix, keptHereNote, lookingNote, lookUpInQuestionsNote, noQuestionsReply, nothingFiledReply, questionNote, questionsCommandNote, questionsOpenNote, runChat, skippedNote, stoppedMessage, talkCommandNote, tooLongNote, unreadableSay, type ChatDeps } from "./chat.js";
+import { cappedSay, openQuestionMs, openQuestionOverNote, capNote, capReachedNote, costLine, fileItNotes, followLimitNote, fileItReply, heardPrefix, keptHereNote, lookingNote, lookUpInQuestionsNote, noQuestionsReply, nothingFiledReply, questionNote, questionsCommandNote, questionsOpenNote, runChat, skippedNote, stoppedMessage, talkCommandNote, tooLongNote, unreadableSay, type ChatDeps } from "./chat.js";
 import { questionWords, stopMyselfReply, stoppedReply } from "./code-words.js";
 import type { EarsAnswer } from "./ears-client.js";
 import type { SpeechReport } from "./speech-queue.js";
@@ -405,6 +405,25 @@ test("past the length cap nothing is asked, and the look counts towards the chat
   await noted.running;
 });
 
+test("past the length cap, brain questions and a lesson asked for out loud say so, rather than nothing", { timeout: 5_000 }, async () => {
+  const teach = { latest: async () => Promise.reject(new Error("unused")), file: async () => Promise.reject(new Error("unused")) };
+  for (const [id, said] of ["Brain questions.", "Teach me the last patch."].entries()) {
+    const chat = questionsChat(replying(both), { lengthCap: 1000, knownSize: 1200, teach });
+    chat.wake.push({ kind: "wake", id });
+    await settled();
+    chat.wake.push({ kind: "done", id, answer: earsDone(said), textMs: 900 });
+    await settled();
+    await pause(5);
+    assert.deepEqual([chat.spoken, chat.events, chat.follows], [[cappedSay], [], []], said);
+    assert.ok(chat.output().includes(`  (${capNote(1000)})\n`), chat.output());
+    chat.lines.push(id === 0 ? "/questions" : "/teach");
+    await settled();
+    assert.equal(chat.spoken.length, 1, "typed, the window says it");
+    chat.lines.close();
+    await chat.running;
+  }
+});
+
 test("when the hub won't take the note, he says why and shows what would have been filed, so nothing is lost", { timeout: 5_000 }, async () => {
   const chat = questionsChat(replying(block(...gapLines)), {}, { say: "I couldn't file your answers.", note: "note uploads are off in the hub, so set MEMORY_UPLOAD=on in api/.env and restart the hub", saved: false });
   chat.lines.push("/questions");
@@ -706,13 +725,13 @@ test("with look-ups off, a hub tool used while finding brain questions tells his
   await chat.running;
 });
 
-test("with careful hearing and the fresh chat on, a noise said in answer to a brain question is the answer, and the questions aren't put away for a fresh chat after a long wait", { timeout: 5_000 }, async () => {
+test("with careful hearing and the fresh chat on, a noise said in answer to a brain question is the answer, and the questions aren't put away for a fresh chat while there's still time to answer", { timeout: 5_000 }, async () => {
   let at = Date.parse("2026-11-26T09:30:00Z");
   const opened: string[] = [];
   const chat = questionsChat(replying(both), {
     carefulHearing: true,
     clock: () => new Date(at),
-    freshChat: { afterMs: 3 * 3_600_000, longAt: 80_000 },
+    freshChat: { afterMs: 3 * 60_000, longAt: 80_000 },
     newChat: async () => {
       opened.push("new");
       throw new Error("no new chat in the middle of the questions");
@@ -724,7 +743,7 @@ test("with careful hearing and the fresh chat on, a noise said in answer to a br
   chat.lines.push("/questions");
   await settled();
   assert.ok(chat.output().includes("Which garden centre is Alpha?"), chat.output());
-  at += 11 * 3_600_000;
+  at += 4 * 60_000;
   chat.wake.push({ kind: "wake", id: 1 });
   await settled();
   chat.wake.push({ kind: "done", id: 1, answer: earsDone("Oh."), textMs: 900 });
@@ -733,6 +752,37 @@ test("with careful hearing and the fresh chat on, a noise said in answer to a br
   assert.deepEqual(opened, []);
   assert.ok(!chat.output().includes("only a noise or an exclamation"), chat.output());
   assert.ok(chat.output().includes("Is the boiler service in March or May?"), `the noise was taken as his answer to the first: ${chat.output()}`);
+  chat.lines.close();
+  await chat.running;
+});
+
+test("questions left unanswered for five minutes are closed when he's next spoken to, filing what was answered without saying it, and what was said is asked", { timeout: 5_000 }, async () => {
+  let at = morning.getTime();
+  const chat = questionsChat(replying(both), { clock: () => new Date(at) }, undefined, { "What's the weather?\n\n[Time now: 09:40 on Thursday 26 November 2026, in London.]": "Dry." });
+  chat.lines.push("/questions");
+  await settled();
+  chat.lines.push("The one on the ring road.");
+  await settled();
+  at += openQuestionMs;
+  chat.lines.push("It's in May, I think.");
+  await settled();
+  assert.equal(chat.notes.length, 1, "typed at his window, where the question is on screen, it's still the answer");
+  assert.ok(chat.notes[0].includes("> It's in May, I think."), chat.notes[0]);
+  chat.lines.push("/questions");
+  await settled();
+  chat.lines.push("The one by the station.");
+  await settled();
+  const spoken = chat.spoken.length;
+  at += openQuestionMs;
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  assert.equal(chat.notes.length, 2);
+  assert.ok(chat.notes[1].includes("> The one by the station."), chat.notes[1]);
+  assert.ok(chat.output().includes(`(${openQuestionOverNote})`), chat.output());
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("What's the weather?"), textMs: 900 });
+  await settled();
+  assert.equal(chat.events.at(-1)?.split("\n")[0], "ask What's the weather?");
+  assert.deepEqual(chat.spoken.slice(spoken), ["Dry."], "nothing about filing is said over it");
   chat.lines.close();
   await chat.running;
 });

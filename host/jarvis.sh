@@ -203,7 +203,7 @@ else
   keep=(--no-recreate)
   echo "$voice is already running, so this script will leave it as it is and won't stop it afterwards."
 fi
-PIPER_VOICE="$piper_name" docker compose up -d "${keep[@]}" --wait --wait-timeout 120 "$voice" || echo "$voice isn't ready, so Jarvis will say his voice is off. If the lines above don't say why, try: docker compose logs --tail 20 $voice" >&2
+PIPER_VOICE="$piper_name" docker compose up -d "${keep[@]}" --wait --wait-timeout 300 "$voice" || echo "$voice isn't ready, so Jarvis will say his voice is off. If the lines above don't say why, try: docker compose logs --tail 20 $voice" >&2
 trap - INT
 
 if [ "$ears" != off ]; then

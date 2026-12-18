@@ -13,6 +13,8 @@ import type { WakeEvent } from "./wake.js";
 test("not now and again in some minutes are snooze words; anything else isn't", () => {
   assert.deepEqual(snoozeWordIn("Not now."), { minutes: null });
   assert.deepEqual(snoozeWordIn("Hey Jarvis, tell me later please"), { minutes: null });
+  for (const said of ["Not now, Jarvis.", "Not now, cheers.", "Not now then.", "Not now, thanks Jarvis.", "Tell me later then, cheers Jarvis."]) assert.deepEqual(snoozeWordIn(said), { minutes: null }, said);
+  assert.deepEqual(snoozeWordIn("Again in an hour, Jarvis."), { minutes: 60 });
   assert.deepEqual(snoozeWordIn("again in an hour"), { minutes: 60 });
   assert.deepEqual(snoozeWordIn("Say that again in 20 minutes."), { minutes: 20 });
   assert.deepEqual(snoozeWordIn("tell me in half an hour"), { minutes: 30 });

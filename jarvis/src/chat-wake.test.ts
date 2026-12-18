@@ -7,7 +7,7 @@ import { logLine, type LogContext, type Outcome } from "./answer-log.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import { keepListening } from "./keep-listening.js";
 import { againWhy } from "./wake.js";
-import { fullLengthNote, noiseNote, onlyAddressedNote, relistensInARow, buttonListeningNote, chatInputs, hushNotes, neverMindNote, droppedNote, lateNote, otherChatNote, turnNote, stoppedWatchingLine, followGapMs, followLimitNote, followListeningNote, followUpsInARow, heardPrefix, listeningNote, fromWebNote, lookUpFailedNote, followingOnNote, lookingUpNote, lookUpsOffReply, lookUpStoppedNote, type WebDeps, noFollowHeardNote, noFollowUpNote, notSentNote, runChat, wakeListeningNote, wakeStatusNote, type ChatDeps, type ChatInput } from "./chat.js";
+import { cappedSay, fullLengthNote, unansweredSay, noiseNote, onlyAddressedNote, relistensInARow, buttonListeningNote, chatInputs, hushNotes, neverMindNote, droppedNote, lateNote, otherChatNote, turnNote, stoppedWatchingLine, followGapMs, followLimitNote, followListeningNote, followUpsInARow, heardPrefix, listeningNote, fromWebNote, lookUpFailedNote, followingOnNote, lookingUpNote, lookUpsOffReply, lookUpStoppedNote, type WebDeps, noFollowHeardNote, noFollowUpNote, notSentNote, runChat, wakeListeningNote, wakeStatusNote, type ChatDeps, type ChatInput } from "./chat.js";
 import { earsStoppedWhy, hubOffNote } from "./code-words.js";
 import { stoppedNote } from "./interrupt.js";
 import { foundNothing, lookingUp, lookUpFailed, noNumbers, noQuestion, withEarlier, type Earlier, type Helped, type Helper, type LookedUp } from "./look-up.js";
@@ -1012,13 +1012,18 @@ test("an answer that failed, or a question over the length cap, opens no follow-
   await pause(20);
   assert.ok(chat.output().includes("What's the weather?"), chat.output());
   assert.deepEqual(chat.asks, []);
-  const capped = followChat({ "What's the time?": said("Ten past nine.") }, 0, { lengthCap: 1, knownSize: 5 });
+  const told = speakers();
+  const capped = followChat({ "What's the time?": said("Ten past nine.") }, 0, { lengthCap: 1, knownSize: 5, speak: told.speak });
   capped.wake.push({ kind: "wake", id: 4 });
   await settled();
   capped.wake.push({ kind: "done", id: 4, answer: earsDone("What's the time?"), textMs: 900 });
   await pause(20);
   assert.deepEqual(capped.events.filter((event) => event.startsWith("ask")), []);
   assert.deepEqual(capped.asks, []);
+  assert.deepEqual(told.lines, [cappedSay], "he says why, rather than nothing");
+  capped.lines.push("What's the time?");
+  await settled();
+  assert.equal(told.lines.length, 1, "typed, the window says it");
   chat.lines.close();
   capped.lines.close();
   await Promise.all([chat.running, capped.running]);
@@ -1855,4 +1860,72 @@ test("a first recording dropped by a second Hey Jarvis is noted and never asked,
   assert.ok(chat.output().includes("Jarvis: Ten past nine."), chat.output());
   chat.lines.close();
   await chat.running;
+});
+
+const couldnt: Script = async () => {
+  throw new Error("The API stopped with an error: overloaded");
+};
+
+function speakers(...speeches: AnswerSpeech[]) {
+  const lines: string[] = [];
+  return { lines, speak: () => {
+    const speech = speeches.shift() ?? fakeSpeech([]);
+    return { ...speech, text: (text: string) => void lines.push(text) };
+  } };
+}
+
+test("a question said out loud that Claude can't answer gets a line said, and the next one is still asked", { timeout: 5_000 }, async () => {
+  const told = speakers();
+  const chat = followChat({ "What's the time?": couldnt, "And now?": said("Ten past nine.") }, 0, { speak: told.speak, aloud: true });
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("What's the time?"), textMs: 900 });
+  await pause(20);
+  assert.equal(unansweredSay, "I couldn't reach Claude. Ask me again in a minute.");
+  assert.deepEqual(told.lines, [unansweredSay]);
+  assert.ok(chat.output().includes(`Jarvis couldn't answer: The API stopped with an error: overloaded\n`), chat.output());
+  assert.deepEqual(chat.asks, [], "nothing was answered, so there's nothing to follow up");
+  chat.wake.push({ kind: "wake", id: 5 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 5, answer: earsDone("And now?"), textMs: 900 });
+  await pause(20);
+  assert.ok(chat.events.includes("ask And now?"), "the line isn't passed on with the next question");
+  assert.deepEqual(told.lines, [unansweredSay, "Ten past nine."]);
+  chat.lines.close();
+  await chat.running;
+});
+
+test("a typed question Claude can't answer is only shown, and so is one stopped with the chat", { timeout: 5_000 }, async () => {
+  const told = speakers();
+  const chat = wakeChat({ "What's the time?": couldnt, Stop: async () => Promise.reject(new Error(closedMessage)) }, [], { speak: told.speak });
+  chat.lines.push("What's the time?");
+  await settled();
+  chat.wake.push({ kind: "wake", id: 5 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 5, answer: earsDone("Stop"), textMs: 900 });
+  await pause(20);
+  assert.deepEqual(told.lines, []);
+  chat.lines.close();
+  await chat.running;
+});
+
+test("when a spoken question runs out of time and the chat has to end, the line is heard out first, but never for longer than the limit", { timeout: 5_000 }, async () => {
+  for (const ends of [true, false]) {
+    let finish = () => {};
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    const cuts: string[] = [];
+    const held: AnswerSpeech = { ...fakeSpeech([]), stop: () => (cuts.push("cut"), finish()), done: () => done };
+    const told = speakers(fakeSpeech([]), held);
+    const chat = wakeChat({ "What's the time?": () => new Promise<Answer>(() => {}) }, [], { speak: told.speak, questionTimeoutMs: 20, lastWordsMs: ends ? 60_000 : 150 });
+    chat.wake.push({ kind: "wake", id: 4 });
+    await settled();
+    chat.wake.push({ kind: "done", id: 4, answer: earsDone("What's the time?"), textMs: 900 });
+    await until(() => told.lines.length > 0);
+    await pause(50);
+    assert.deepEqual([told.lines, cuts], [[unansweredSay], []], "still talking, and nothing cuts it off");
+    if (ends) finish();
+    await until(() => chat.output().includes("Jarvis has stopped"));
+    assert.ok(chat.output().includes("Jarvis has stopped. Start him again"), chat.output());
+    await chat.running;
+  }
 });

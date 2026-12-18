@@ -103,6 +103,8 @@ export function phoneUnheardNote(why: string): string {
   return `a recording came from your phone, but it couldn't be turned into words: ${why}`;
 }
 
+export const phoneGoneNote = "the phone has stopped waiting for that one, so it wasn't asked";
+
 export function phoneTellNote(why: string): string {
   return `couldn't tell the phone: ${why}`;
 }
@@ -129,7 +131,7 @@ export function phoneAskingNote(question: string): string {
 
 export type PhoneRequest = { id: string; audio: Uint8Array; pointing?: PhonePointing; typed?: string; mark?: true; back?: string; think?: ThinkWork };
 export type PhoneEvent = { kind: "phone" } | { kind: "phone note"; line: string };
-export type PhoneNews = { events: AsyncIterable<PhoneEvent>; take(): PhoneRequest | null };
+export type PhoneNews = { events: AsyncIterable<PhoneEvent>; take(): PhoneRequest | null; peek?(): PhoneRequest | null };
 export type NextReply = { status: number; request: PhoneRequest | null; fields: Record<string, unknown> };
 
 export type PhoneDesk = {
@@ -160,6 +162,8 @@ function limited(signal: AbortSignal, ms: number): AbortSignal {
   return AbortSignal.any([signal, AbortSignal.timeout(ms)]);
 }
 
+export class DeskRefused extends Error {}
+
 export const mostTypedChars = 200;
 export const typedType = "text/plain";
 
@@ -175,6 +179,7 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = fa
   const auth = { Authorization: `Bearer ${token}` };
   const sent = async (path: string, body: unknown, signal: AbortSignal): Promise<Record<string, unknown>> => {
     const { status, fields } = await hubAsk(path, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
+    if (status === 404 || status === 409) throw new DeskRefused(`the hub said: ${errorOf(fields, status)}`);
     if (status !== 200) throw new Error(`the hub said: ${errorOf(fields, status)}`);
     return fields;
   };
@@ -304,6 +309,7 @@ export function watchPhone(deps: PhoneWatchDeps): PhoneNews {
       waiting = null;
       return taken;
     },
+    peek: () => waiting,
   };
 }
 

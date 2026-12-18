@@ -17,6 +17,7 @@ export const lockAskSay = "Lock everything down?";
 export const lockCancelledSay = "Okay, I haven't locked it down.";
 export const lockNoAnswerSay = "No yes, so I haven't locked it down.";
 export const lockNoAnswerNote = "no yes to the lockdown in time, so it wasn't locked";
+export const lockGuestNote = "guest mode came on before a yes to the lockdown, so it wasn't locked";
 export const lockTypedNote = "something was typed instead of a yes to the lockdown, so it wasn't locked";
 export const lockedSay = "Locked down. Only your phone can undo it.";
 export const alreadyLockedSay = "The hub's already locked down. Only your phone can undo it.";

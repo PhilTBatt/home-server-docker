@@ -27,7 +27,7 @@ const notNowWords = ["not now", "not right now", "not now thanks", "tell me late
 const againPattern = /^(?:(?:say|tell me) (?:it|that) again|tell me again|remind me again|again|say (?:it|that)|tell me) in (.+)$/;
 
 export function snoozeWordIn(said: string): SnoozeWord | null {
-  const words = said.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(?:(?:hey|hi|ok|okay) )?(?:\S*vis )?/, "").replace(/^(?:(?:ok|okay|thanks|thank you|cheers|please|just) )+/, "").replace(/ (?:please|thanks|thank you)$/, "");
+  const words = said.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(?:(?:hey|hi|ok|okay) )?(?:\S*vis )?/, "").replace(/^(?:(?:ok|okay|thanks|thank you|cheers|please|just) )+/, "").replace(/(?: (?:please|thanks|thank you|jarvis|cheers|then))+$/, "");
   if (notNowWords.includes(words)) return { minutes: null };
   const again = againPattern.exec(words);
   if (again === null) return null;

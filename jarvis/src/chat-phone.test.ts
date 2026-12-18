@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { BuildWord } from "./build-list.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
-import { backGoneSay, confirmNotes, runChat, shortSpokenLine, type ChatDeps, type NewChat } from "./chat.js";
+import { backGoneSay, cappedWhy, confirmNotes, runChat, shortSpokenLine, type ChatDeps, type NewChat, openQuestionMs, openQuestionOverNote } from "./chat.js";
 import { actionQuestion } from "./hub-tools.js";
 import type { Mode, ModeEvent, ModeHub } from "./modes.js";
 import type { Outcome } from "./answer-log.js";
@@ -19,7 +19,7 @@ import { reviewPhoneSay, reviewWordIn } from "./page-review.js";
 import { pinWordIn, type PinWord } from "./pin-words.js";
 import { examplePages } from "./phrases.js";
 import { phoneWordNotDoneSay, phoneFindSay, phoneWordDoneSay, phoneWordNoSay, phoneWordUnansweredSay } from "./phone-words.js";
-import { phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, phoneTag, phoneAskingNote, phoneQuestion, phoneTooLongNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceCutNote, phoneVoiceNote, pointingLine, type PhoneDesk, type PhoneEvent, type PhoneRequest } from "./phone.js";
+import { DeskRefused, phoneGoneNote, phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, phoneTag, phoneAskingNote, phoneQuestion, phoneTooLongNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceCutNote, phoneVoiceNote, pointingLine, type PhoneDesk, type PhoneEvent, type PhoneRequest } from "./phone.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
 import type { WakeEvent } from "./wake.js";
@@ -113,7 +113,7 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { thinking?: Thinking; hearing?: () => Promise<string>; journalStore?: JournalStore; told?: ChangeView[][]; putBacks?: { steps: string[]; problem?: string | null }; volumes?: Volumes[]; spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[]; hisWords?: (string | null)[] } = {}) {
+function phoneChat(options: { thinking?: Thinking; hearing?: () => Promise<string>; journalStore?: JournalStore; told?: ChangeView[][]; putBacks?: { steps: string[]; problem?: string | null }; volumes?: Volumes[]; spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[]; hisWords?: (string | null)[]; gone?: boolean; extra?: Partial<ChatDeps> } = {}) {
   const wakeEvents = channel<WakeEvent>();
   const records: Outcome[] = [];
   const lines = channel<string>();
@@ -173,8 +173,9 @@ function phoneChat(options: { thinking?: Thinking; hearing?: () => Promise<strin
           waiting = null;
           return taken;
         },
+        peek: () => waiting,
       },
-      desk,
+      desk: options.gone === true ? { ...desk, heard: async () => Promise.reject(new DeskRefused("the hub said: That one isn't waiting to be heard")) } : desk,
       hear: async (audio) => {
         hears.push(audio.length);
         if (options.hearing !== undefined) return options.hearing();
@@ -198,6 +199,7 @@ function phoneChat(options: { thinking?: Thinking; hearing?: () => Promise<strin
       askMs: 300,
       wait: () => new Promise((resolve) => setImmediate(resolve)),
     },
+    ...options.extra,
   };
   const running = runChat(deps);
   return {
@@ -217,6 +219,10 @@ function phoneChat(options: { thinking?: Thinking; hearing?: () => Promise<strin
       morningNews.push({ kind: "morning", view: { phase: "speaking", day: "2026-12-03", at: "06:45", speakSlot: 0 } });
       await settled();
     },
+    async nudge() {
+      phoneEvents.push({ kind: "phone" });
+      await settled();
+    },
     async note(line: string) {
       phoneEvents.push({ kind: "phone note", line });
       await settled();
@@ -228,6 +234,9 @@ function phoneChat(options: { thinking?: Thinking; hearing?: () => Promise<strin
     async hey(id: number, text: string) {
       wakeEvents.push({ kind: "wake", id });
       await settled();
+      await this.heard(id, text);
+    },
+    async heard(id: number, text: string) {
       wakeEvents.push({ kind: "done", id, answer: { status: 200, state: "idle", reason: null, error: null, seconds: null, last: { seconds: 3.4, reason: "it went quiet for 1.5 seconds after you spoke", text, textProblem: null } }, textMs: 900 });
       await settled();
     },
@@ -1020,3 +1029,111 @@ test("in guest mode, or when the mode can't be read, a piece isn't heard at all 
   assert.deepEqual(told, []);
   await halfway.end();
 });
+
+test("a phone question waits while he's asked when you'll be back, but for five minutes at most, and a mark gets through at once", { timeout: 5_000 }, async () => {
+  let at = Date.parse("2026-12-03T10:00:00Z");
+  const marks: number[] = [];
+  const set: string[] = [];
+  const hub: ModeHub = { get: async () => Promise.reject(new Error("unused")), set: async (mode) => (set.push(mode), { mode, until: null, by: "typed" }), schedule: async () => {} };
+  const chat = phoneChat({ wakeWhy: { facts: async () => null, mark: async (id) => (marks.push(id), "marked") }, extra: { clock: () => new Date(at), modes: { hub, events: (async function* () {})() } } });
+  await chat.type("/mode away");
+  assert.deepEqual(set, ["away"]);
+  await chat.record({ ...markRequest, id: "00000000000000b4" });
+  assert.deepEqual(chat.calls, [["reply", "00000000000000b4", notMeNothingSay, false]], "that wasn't me isn't held up by the question");
+  await chat.record(recording);
+  at += openQuestionMs - 1;
+  await chat.nudge();
+  assert.deepEqual(chat.hears, [], "still waiting for the answer in the room");
+  at += 1;
+  await chat.nudge();
+  assert.deepEqual(chat.hears, [32_000]);
+  assert.ok(chat.output().includes(`(${openQuestionOverNote})`), chat.output());
+  assert.equal(chat.asked.length, 1);
+  await chat.type("What's on?");
+  assert.equal(chat.asked.length, 2, "and the next thing typed isn't taken as when");
+  await chat.end();
+});
+
+test("a question the phone has stopped waiting for is dropped, not asked late, but a hub that can't be reached doesn't stop it", { timeout: 5_000 }, async () => {
+  const gone = phoneChat({ gone: true });
+  await gone.record();
+  assert.deepEqual(gone.asked, []);
+  assert.ok(gone.output().includes(`(${phoneGoneNote})`), gone.output());
+  await gone.end();
+  const down = phoneChat({ failTelling: true });
+  await down.record();
+  assert.equal(down.asked.length, 1);
+  await down.end();
+});
+
+test("a question from the phone starts a fresh chat after the quiet gap, as one said in the room does", { timeout: 5_000 }, async () => {
+  let at = Date.parse("2026-12-03T08:00:00Z");
+  const asked: string[] = [];
+  const chat = phoneChat({ extra: { clock: () => new Date(at), freshChat: { afterMs: 3 * 3_600_000, longAt: 80_000 }, newChat: async () => ({ session: fakeSession("fresh", asked), record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [], web: undefined }) } });
+  await chat.record();
+  at += 2 * 3_600_000;
+  await chat.record({ ...recording, id: "00000000000000a2" });
+  assert.equal(chat.asked.length, 2);
+  at += 4 * 3_600_000;
+  await chat.record({ ...recording, id: "00000000000000a3" });
+  assert.deepEqual([chat.asked.length, asked.length], [2, 1]);
+  await chat.type("And tomorrow?");
+  assert.equal(asked.length, 2, "the room carries on in the same fresh chat");
+  await chat.end();
+});
+test("a fresh chat is started from the phone or the keyboard when he was the last to speak in the room, but never while he's still speaking", { timeout: 5_000 }, async () => {
+  let at = Date.parse("2026-12-03T08:00:00Z");
+  let speaking = false;
+  const fresh: string[] = [];
+  const opened: number[] = [];
+  const chat = phoneChat({ extra: {
+    clock: () => new Date(at),
+    freshChat: { afterMs: 3 * 3_600_000, longAt: 80_000 },
+    speak: () => {
+      let stop = () => {};
+      const over = speaking ? new Promise<void>((resolve) => (stop = resolve)) : Promise.resolve();
+      return { ...fakeSpeech([]), stop: () => stop(), done: () => over };
+    },
+    newChat: async () => (opened.push(at), { session: fakeSession("fresh", fresh), record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [], web: undefined }),
+  } });
+  await chat.type("What's on?");
+  at += 4 * 3_600_000;
+  await chat.record();
+  assert.deepEqual([chat.asked.length, fresh.length, opened.length], [1, 1, 1]);
+  await chat.type("And tomorrow?");
+  at += 4 * 3_600_000;
+  await chat.type("And on Sunday?");
+  assert.deepEqual([fresh.length, opened.length], [3, 2]);
+  speaking = true;
+  await chat.type("Read me the long one.");
+  at += 4 * 3_600_000;
+  await chat.type("And the next?");
+  assert.deepEqual([fresh.length, opened.length], [5, 2]);
+  await chat.end();
+});
+
+test("a phone request while he's recording your answer doesn't close the question it answers, even past the five minutes", { timeout: 5_000 }, async () => {
+  let at = Date.parse("2026-12-03T10:00:00Z");
+  const whens: string[] = [];
+  const hub: ModeHub = { get: async () => Promise.reject(new Error("unused")), set: async (mode, until) => ({ mode, until: until?.toISOString() ?? null, by: "voice" }), schedule: async () => {} };
+  const chat = phoneChat({ wakeWhy: { facts: async () => null, mark: async () => "marked" }, extra: { clock: () => new Date(at), modes: { hub, events: (async function* () {})() }, when: async (said) => (whens.push(said), new Date(at + 3_600_000)) } });
+  await chat.hey(1, "I'm going away.");
+  at += openQuestionMs - 1_000;
+  await chat.wakeOnly(2);
+  at += 2_000;
+  await chat.record();
+  assert.ok(!chat.output().includes(openQuestionOverNote), chat.output());
+  await chat.heard(2, "At eleven.");
+  assert.deepEqual([whens, chat.asked], [["At eleven."], []]);
+  await chat.end();
+});
+
+test("past JARVIS_LENGTH_CAP the phone is told why nothing was asked", { timeout: 5_000 }, async () => {
+  const chat = phoneChat({ extra: { lengthCap: 1000, knownSize: 1200 } });
+  await chat.record();
+  assert.deepEqual(chat.asked, []);
+  assert.deepEqual(chat.calls.at(-1), ["failed", recording.id, `Jarvis couldn't answer: ${cappedWhy}`]);
+  assert.deepEqual(chat.spoken, [], "and nothing is said in the room");
+  await chat.end();
+});
+

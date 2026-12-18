@@ -6,7 +6,7 @@
   "scripts": {
     "test": "tsc && node --test \"dist/**/*.test.js\"",
     "speed-test": "tsc && node dist/speed-test.js",
-    "chat": "tsc && node dist/jarvis.js",
+    "chat": "tsc --noCheck && node dist/jarvis.js",
     "check-settings": "tsc --noCheck --outDir dist-check && node dist-check/check-settings.js",
     "compare": "tsc && node dist/compare.js",
     "engine-check": "tsc && node dist/check-engine.js",

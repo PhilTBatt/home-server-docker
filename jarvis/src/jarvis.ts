@@ -95,7 +95,7 @@ import { startTalk } from "./talk.js";
 import { askHubForChanges, watchTrainChanges } from "./train-news.js";
 import { turnCheck } from "./turn-check.js";
 import { followOnCheck } from "./look-up-follow.js";
-import { voiceFor } from "./voice.js";
+import { lostVoice, tellNoVoice, voiceFor } from "./voice.js";
 import { createFollowAsk, eager, mutedFrom, spokenOf, startWakeHold, stopOnCutIn, watchWake } from "./wake.js";
 import { createYesListen } from "./spoken-yes.js";
 import { conversation } from "./conversation.js";
@@ -370,6 +370,7 @@ try {
   hold?.during(() => starts.then(() => {}));
   const started = await starts;
   ({ mode: voice, speaker } = started);
+  if (lostVoice(config, started.mode) && config.hubToken !== null) void tellNoVoice(config.hubToken, new Date(), closing.signal).then(noteLine);
   let guestNow = false;
   let morningLoud = false;
   const speaking = speaker === null || config.speaksOn === undefined || config.hubToken === null ? speaker : speakingOnWall(speaker, { where: config.speaksOn, send: hubClips(config.hubToken), stop: hubStops(config.hubToken), guest: () => guestNow, server: () => morningLoud, note: noteLine });

@@ -88,6 +88,13 @@ function readingError(error: unknown): string {
   return "The connection dropped mid-answer";
 }
 
+export function firstTextOf(body: unknown): string {
+  const content = typeof body === "object" && body !== null ? (body as { content?: unknown }).content : null;
+  const blocks = Array.isArray(content) ? (content as ({ type?: unknown; text?: unknown } | null)[]) : [];
+  const text = blocks.find((block) => block?.type === "text" && typeof block.text === "string")?.text;
+  return typeof text === "string" ? text.trim() : "";
+}
+
 function requestBody(request: DirectRequest): string {
   const body: Record<string, unknown> = {
     model: request.model,

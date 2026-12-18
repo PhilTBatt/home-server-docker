@@ -16,6 +16,10 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-17: I only tell you what's new when you ask, three things at a time.
 - 2026-12-17: Ask me what I can do and I'll answer from what's switched on, not from an old list.
 - 2026-12-18 JARVIS_PHONE: When I'm talking on your phone, tap Stop to hush me. My words stay up for you to read, and Play again says it all from the start.
+- 2026-12-18: If I can't get an answer from Claude, I say so now instead of going quiet on you.
+- 2026-12-18 JARVIS_VOICE: If my voice doesn't come up when I start, your phone gets a message, so you find out before the morning does.
+- 2026-12-18: Finish a request with that's all and I still do it. Not now, Jarvis puts something off, just as not now does.
+- 2026-12-18 JARVIS_REMINDERS: When I read you two reminders together, done or snooze answers both.
 
 ## Already told
 

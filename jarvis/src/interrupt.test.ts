@@ -23,7 +23,8 @@ test("JARVIS_INTERRUPT is off unless set to on, needs the wake word, shows in th
 test("stop and its plain forms count, with Hey Jarvis and fillers around them or as the last sentence; questions about stopping and other words don't", () => {
   for (const word of stopWords) assert.equal(stopWordIn(word), true, word);
   for (const said of ["Hey Jarvis, stop.", "Jarvis stop!", "Stop, please.", "OK stop", "Okay, stop now.", "Right, that's enough.", "Hey Jarvis, be quiet.", "No, that's wrong. Stop.", "Can you stop?", "Stop talking, Jarvis.", "Hush now", "hey jarvis shut up"]) assert.equal(stopWordIn(said), true, said);
-  for (const said of ["Stop the music.", "Where's the nearest bus stop?", "Stop. What's the weather?", "Is that enough?", "", "Never mind.", "Stop listening.", "Quiet mode on.", "Don't stop."]) assert.equal(stopWordIn(said), false, said);
+  for (const said of ["That'll do.", "Great. That'll do.", "Stop. That'll do."]) assert.equal(stopWordIn(said), true, said);
+  for (const said of ["Set a timer for ten minutes. That'll do.", "Tell me about the moon. That's all.", "Stop the music.", "Where's the nearest bus stop?", "Stop. What's the weather?", "Is that enough?", "", "Never mind.", "Stop listening.", "Quiet mode on.", "Don't stop."]) assert.equal(stopWordIn(said), false, said);
   assert.ok(!/\?/.test(phoneStopSay));
   assert.match(stoppedNote, /nothing was asked/);
 });

@@ -139,7 +139,7 @@ function channel<T>() {
   return { items: read(), push: (item: T) => (waiting.push(item), wake()), close: () => ((over = true), wake()) };
 }
 
-function laterChat(options: { later?: boolean; mode?: Mode; clock?: Date; extra?: Partial<ChatDeps> } = {}) {
+function laterChat(options: { later?: boolean; mode?: Mode; clock?: Date | (() => Date); extra?: Partial<ChatDeps> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const reminderEvents = channel<ReminderEvent>();
@@ -171,7 +171,7 @@ function laterChat(options: { later?: boolean; mode?: Mode; clock?: Date; extra?
     prompt: () => void (output += "You: "),
     questionTimeoutMs: 1000,
     wake: wake.items,
-    clock: () => options.clock ?? new Date("2026-12-05T21:30:05.000Z"),
+    clock: () => (typeof options.clock === "function" ? options.clock() : (options.clock ?? new Date("2026-12-05T21:30:05.000Z"))),
     reminders: { news: { events: reminderEvents.items, take: () => waiting.splice(0) }, hub: { answer: async () => {} } },
     later: options.later !== false,
     cantDo,
@@ -246,5 +246,24 @@ test("with careful hearing on, a do-it-later he ran himself isn't something Phil
   assert.ok(chat.output().includes(`Jarvis: ${misheardNothingSay}`), chat.output());
   assert.ok(!chat.output().includes(misheardSay), chat.output());
   assert.equal(chat.asked.length, 1);
+  await chat.end();
+});
+
+test("something he does later by himself doesn't count as Phil talking, so the quiet gap before a fresh chat still runs from what Phil last said", async () => {
+  let at = Date.parse("2026-12-05T19:00:05.000Z");
+  let opened = 0;
+  const fresh: string[] = [];
+  const chat = laterChat({ clock: () => new Date(at), extra: { freshChat: { afterMs: 3 * 3_600_000, longAt: 80_000 }, newChat: async () => {
+    opened++;
+    return { session: { ask: async (question) => (fresh.push(question), { text: "Hello.", firstWordsMs: 1, totalMs: 2 }), readyMs: () => null, costUsd: () => 0, stoppedReason: () => null, close: () => {} }, record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [], web: undefined };
+  } } });
+  await chat.say("What's on tonight?");
+  at = Date.parse("2026-12-05T21:30:05.000Z");
+  await chat.remind(due());
+  assert.equal(chat.asked.length, 2, "it was done");
+  assert.equal(opened, 0);
+  at = Date.parse("2026-12-05T22:10:05.000Z");
+  await chat.say("And tomorrow?");
+  assert.deepEqual([opened, fresh.length, chat.asked.length], [1, 1, 2]);
   await chat.end();
 });

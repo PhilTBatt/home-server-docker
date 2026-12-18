@@ -10,22 +10,27 @@ import { noShowSay, pinWordIn, type PinWord } from "./pin-words.js";
 import { thatWordIn, type ThatWord } from "./that.js";
 import { listWordIn, type ListWord } from "./lists.js";
 import { reviewWordIn, type ReviewWord } from "./page-review.js";
-import { lockAskSay, lockCancelledSay, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote } from "./lockdown.js";
+import { beginLine, endLine } from "./brain-questions.js";
+import { lockAskSay, lockCancelledSay, lockGuestNote, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote } from "./lockdown.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import type { BuildWord } from "./build-list.js";
-import { guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOffSay, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
+import { nothingFiledReply, openQuestionMs, guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOffSay, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
+import { createSnoozes } from "./snooze.js";
+import { noVolumes } from "./volumes.js";
+import { researchWordIn } from "./research-words.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modeSays, modesBackNote, modesOffNote, ModesOff, whenBackAsk, whenNotCaught, modeUnsavedNote, modeUnsavedSay, type Mode, type ModeEvent, type ModeHub, type ModeState } from "./modes.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
 import type { TrainEvent } from "./train-news.js";
 import { workAskMs, workAskSay } from "./day-off.js";
 import { isSetPhrase } from "./phrase-ways.js";
+import { phrases } from "./phrases.js";
 import { cantDoSay, type CantDo } from "./cant-do.js";
 import { leadingThisNote } from "./code-words.js";
 import { alarmAskSay, alarmLeftSay } from "./morning.js";
-import { guestRemindersNote, reminderSay, reminderSkippedSay, reminderStoppedSay, type DueReminder, type ReminderAnswer, type ReminderEvent } from "./reminders.js";
+import { answeredAllSay, guestRemindersNote, onlyLastReminderSay, reminderAnswerFailedSay, remindersHalfAnsweredSay, reminderSay, reminderSkippedSay, reminderStoppedSay, type DueReminder, type ReminderAnswer, type ReminderEvent } from "./reminders.js";
 import { trainSay } from "./train-news.js";
 import type { WakeEvent } from "./wake.js";
 import type { OtherVoices } from "./config.js";
@@ -64,6 +69,8 @@ function channel<T>() {
   };
 }
 
+const brainBlock = [beginLine, "question: Which garden centre is Alpha?", "files: people/alpha.md", "kind: gap", "wrong: Alpha is never explained.", "question: Is the boiler service in March or May?", "files: house/boiler.md", "kind: mistake", "wrong: The files disagree.", endLine].join("\n");
+
 function fakeSession(label: string, asked: string[]): AgentSession & { closed: () => boolean } {
   let stopped: string | null = null;
   return {
@@ -74,7 +81,7 @@ function fakeSession(label: string, asked: string[]): AgentSession & { closed: (
         listener.tool?.("mcp__hub__stop_phone_ring", {});
         listener.toolDone?.("mcp__hub__stop_phone_ring", !/and fail/i.test(question));
       }
-      const text = /pod bay doors/i.test(question) ? "I can't do that from here." : /ladies and gentlemen/i.test(question) ? "[not for me]" : /change the heating/i.test(question) ? "Someone set it to 21. Was that you?" : `${label} answer.`;
+      const text = question.startsWith("This message comes from your own code, not from Phil") ? brainBlock : /pod bay doors/i.test(question) ? "I can't do that from here." : /ladies and gentlemen/i.test(question) ? "[not for me]" : /change the heating/i.test(question) ? "Someone set it to 21. Was that you?" : `${label} answer.`;
       if (/started again/i.test(question)) {
         listener.text?.("Sure, ");
         listener.restart?.();
@@ -136,7 +143,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }, 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { unsaved?: boolean; buildList?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean } = {}) {
+function modeChat(options: { unsaved?: boolean; buildList?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean; answerFails?: string[]; extra?: Partial<ChatDeps> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -185,7 +192,12 @@ function modeChat(options: { unsaved?: boolean; buildList?: boolean; thisName?: 
           return taken;
         },
       },
-      hub: { answer: async (id, answer) => void answers.push([id, answer]) },
+      hub: {
+        answer: async (id, answer) => {
+          if (options.answerFails?.includes(id) === true) throw new Error("the hub said: it's restarting");
+          answers.push([id, answer]);
+        },
+      },
     },
     ...(options.follow === false ? {} : { followUp: { seconds: 5, ask: () => void follows.push("follow"), gapMs: 0, ...(options.noFollowAfterFull === true ? { notAfterFull: true as const } : {}) } }),
     codeWords: { note: async () => ({ say: "Noted." }), phone: async () => (phone.push("rang"), options.phoneFails === true ? { say: "I couldn't reach your phone." } : { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true as const, ...(options.ring === undefined ? {} : { ringSeconds: options.ring.seconds }) }), trains: async () => ({ say: "unused" }), found: async () => (phone.push("found"), options.ring?.going?.() === false ? { say: "Good. It wasn't ringing.", stopped: false } : { say: "Good, I've stopped it ringing.", ...(options.ring === undefined ? {} : { stopped: true }) }), ...(options.projector === true ? { projector: async (on: boolean) => (phone.push(on ? "projector on" : "projector off"), { say: on ? "Turning the projector on." : "Turning the projector off." }) } : {}), ...(options.dogs === true ? { dogs: async (what: "fed" | "walked", asked: boolean) => (phone.push(`dogs ${what}${asked ? "?" : ""}`), { say: asked ? `Yes, the dogs were ${what} at 08:00.` : `Noted, the dogs have been ${what}.` }) } : {}) },
@@ -235,6 +247,7 @@ function modeChat(options: { unsaved?: boolean; buildList?: boolean; thisName?: 
     ...(options.ears === false ? {} : { earsGuests: async (on: boolean) => void guestsThrough.push(on) }),
     ...(options.guest === false ? {} : { guest: { open: async () => chatFor("guest") } }),
     ...(options.modes === true ? { modes: { hub: hub.hub, events: modeEvents.items, ...(options.retryMs === undefined ? {} : { retryMs: options.retryMs }) }, when: async (said: string) => (whens.push(said), options.when === undefined ? new Date("2026-11-29T18:00:00Z") : options.when) } : {}),
+    ...options.extra,
   };
   const running = runChat(deps);
   let id = 0;
@@ -1995,7 +2008,10 @@ test("with JARVIS_FRESH_CHAT set, the first question after the quiet gap starts 
   await chat.say("And tomorrow?");
   assert.deepEqual(chat.opened, []);
   at += 11 * 3_600_000;
-  await chat.say("What time is the train?");
+  const saying = chat.sayAfter("What time is the train?", 60);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(chat.opened, [], "his chime and the listening never wait for a new chat to open");
+  await saying;
   assert.deepEqual(chat.opened, ["normal"]);
   assert.ok(chat.output().includes(`(${freshNote(660)})`), chat.output());
   assert.equal(chat.asked.length, 3);
@@ -2650,4 +2666,251 @@ test("a mode the hub switched but couldn't save is said out loud after his usual
     assert.equal(chat.spoken.filter((line) => line.includes(modeUnsavedSay)).length, unsaved ? 8 : 0);
     await chat.end();
   }
+});
+
+test("with JARVIS_GUEST off and the hub in guest mode, even with a question of his left open, no set phrase said in the room changes anything, reads anything out or reaches Claude, whatever kind it is", { timeout: 60_000 }, async () => {
+  const reached: Record<string, string[]> = {};
+  const kinds = new Set<string>();
+  for (const phrase of phrases) {
+    const said = phrase.says[0] ?? "";
+    const marks: string[] = [];
+    const mark = (what: string) => async () => (marks.push(what), { say: `${what}.` });
+    const chat = modeChat({ modes: true, guest: false, buildList: true, pages: true, built: true, sets: { running: true }, moves: true, projector: true, dogs: true, office: true, dayOff: true, tvs: true, pins: true, that: true, lists: true, review: true, more: { music: true }, lockdown: true, ring: { seconds: 30 }, stopWords: true, cantDo: [], routines: [{ id: "0a1b2c3d", name: "Heading out", steps: ["projector off"] }], extra: {
+      setPhrase: isSetPhrase,
+      snooze: createSnoozes({ signal: new AbortController().signal, wait: () => new Promise(() => {}), now: () => now.getTime() }),
+      questions: { exists: async () => true, file: async () => (marks.push("questions filed"), { say: "Filed.", saved: true }), now: () => now },
+      teach: { latest: mark("lesson"), file: async () => (marks.push("lesson filed"), { say: "Filed.", saved: true }), now: () => now },
+      volumes: { store: { load: async () => noVolumes, save: async () => void marks.push("volumes") }, usual: 80, set: async () => {} },
+      research: { wordIn: researchWordIn, act: mark("research") },
+      journal: true,
+    } });
+    await chat.type("/questions");
+    assert.equal(chat.spoken.at(-1), "Which garden centre is Alpha?");
+    await chat.remind(bins);
+    await chat.hub.hub.set("guest", null, "typed", new AbortController().signal);
+    await chat.mode({ mode: "guest", until: null, by: "phone" });
+    chat.phone.length = chat.answers.length = chat.hub.sets.length = chat.hub.schedules.length = marks.length = 0;
+    const before = chat.asked.length;
+    await chat.say(`${said[0].toUpperCase()}${said.slice(1)}${said.endsWith("?") ? "" : "."}`);
+    const got = [...marks, ...chat.phone, ...chat.answers.map(([id, answer]) => `reminder ${id} ${answer.kind}`), ...chat.hub.sets.map((set) => `mode ${set.mode}`), ...chat.hub.schedules.map((set) => `${set.mode} at ${set.at}`), ...(chat.asked.length > before ? ["Claude"] : [])];
+    kinds.add(phrase.matcher);
+    if (got.length > 0) reached[phrase.id] = got;
+    await chat.end();
+  }
+  assert.ok(kinds.size > 25, `every kind of phrase was tried, ${kinds.size} of them`);
+  assert.deepEqual(reached, { lockdown: ["lockdown lock"], "lockdown-undo": ["lockdown undo"] }, "anyone may lock the hub, and undoing it by voice only says the phone can");
+});
+
+test("guest mode coming on with JARVIS_GUEST off closes whatever he'd asked, so what a guest says next answers nothing", { timeout: 10_000 }, async () => {
+  const filed: string[] = [];
+  const said: string[] = [];
+  const cut: string[] = [];
+  const brain = modeChat({ modes: true, guest: false, extra: {
+    speak: () => {
+      let line = "";
+      return { ...fakeSpeech([]), text: (text: string) => void said.push((line += text)), stop: () => void cut.push(line) };
+    },
+    questions: { exists: async () => true, file: async (text: string) => (filed.push(text), { say: "Filed.", saved: true }), now: () => now },
+  } });
+  await brain.say("Brain questions.");
+  await brain.say("The one by the station.");
+  assert.equal(said.at(-1), "Is the boiler service in March or May?");
+  said.length = cut.length = 0;
+  await brain.mode({ mode: "guest", until: null, by: "phone" });
+  assert.deepEqual(cut, ["Is the boiler service in March or May?"], "he stops reading it out");
+  assert.deepEqual(said, [guestHeldSay], "and nothing about filing is said");
+  assert.equal(filed.length, 1);
+  assert.ok(filed[0].includes("> The one by the station."), filed[0]);
+  await brain.say("It's in May, I think.");
+  assert.deepEqual([said, filed.length], [[guestHeldSay, guestHeldSay], 1]);
+  await brain.end();
+
+  const back = modeChat({ modes: true, guest: false });
+  await back.say("I'm going away.");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual([back.spoken.at(-1), back.follows], [whenBackAsk, ["follow"]]);
+  await back.mode({ mode: "guest", until: null, by: "phone" });
+  await back.sayFollow("Sunday evening.");
+  assert.equal(back.spoken.filter((line) => line === guestHeldSay).length, 1, "he isn't listening for an answer any more");
+  await back.say("Sunday evening.");
+  assert.deepEqual([back.whens, back.spoken.at(-1), back.hub.sets.length], [[], guestHeldSay, 1]);
+  await back.end();
+
+  const locking = modeChat({ modes: true, guest: false, lockdown: true, lockYes: { needed: true, ms: 60 } });
+  await locking.say("Lockdown.");
+  await locking.mode({ mode: "guest", until: null, by: "phone" });
+  assert.ok(locking.output().includes(`(${lockGuestNote})`), locking.output());
+  await locking.say("Yes.");
+  assert.deepEqual([locking.phone, locking.spoken.at(-1)], [["lockdown asked?"], guestHeldSay]);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(locking.spoken.at(-1), guestHeldSay, "nor does he say later that nobody answered");
+  await locking.end();
+
+  const alarm = modeChat({ modes: true, guest: false, dayOff: true });
+  await alarm.say("Turn off the morning alarm.");
+  assert.equal(alarm.spoken.at(-1), alarmAskSay("Saturday"));
+  await alarm.mode({ mode: "guest", until: null, by: "phone" });
+  await alarm.mode({ mode: "normal", until: null, by: "phone" });
+  await alarm.say("Yes.");
+  assert.deepEqual([alarm.phone, alarm.asked], [[], ["normal: Yes."]], "a yes after it isn't the alarm's");
+  await alarm.end();
+});
+
+test("a lockdown waiting for its yes is dropped when a guest chat opens, so a guest's yes doesn't lock the hub", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, lockdown: true, lockYes: { needed: true, ms: 60 } });
+  await chat.say("Lockdown.");
+  assert.equal(chat.spoken.at(-1), lockAskSay);
+  await chat.mode({ mode: "guest", until: null, by: "phone" });
+  assert.ok(chat.output().includes(`(${lockGuestNote})`), chat.output());
+  await chat.say("Yes.");
+  assert.deepEqual([chat.phone, chat.asked], [["lockdown asked?"], ["guest: Yes."]]);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(!chat.spoken.includes(lockNoAnswerSay));
+  await chat.end();
+});
+
+test("questions nobody answered close without a word: a reminder he's saying still stops when he's spoken to, and say that again says the reminder", { timeout: 5_000 }, async () => {
+  for (const answered of [false, true]) {
+    let at = now.getTime();
+    const said: string[] = [];
+    const cut: string[] = [];
+    const chat = modeChat({ follow: false, clock: () => new Date(at), extra: {
+      sayAgain: true,
+      speak: () => {
+        let line = "";
+        return { ...fakeSpeech([]), text: (text: string) => void said.push((line += text)), stop: () => void cut.push(line) };
+      },
+      questions: { exists: async () => true, file: async () => ({ say: "Filed.", note: "filed it", saved: true }), now: () => now },
+    } });
+    await chat.say("Brain questions.");
+    if (answered) await chat.say("The one by the station.");
+    at += openQuestionMs;
+    await chat.remind(bins);
+    assert.equal(said.at(-1), reminderSay([bins]));
+    cut.length = 0;
+    await chat.say("Say that again.");
+    assert.deepEqual([cut[0], said.slice(-2)], [reminderSay([bins]), [reminderSay([bins]), reminderSay([bins])]]);
+    assert.ok(chat.output().includes(`  (${answered ? "filed it" : nothingFiledReply.note})\n`), chat.output());
+    assert.ok(!chat.output().includes(answered ? "Jarvis: Filed." : `Jarvis: ${nothingFiledReply.say}`), chat.output());
+    await chat.end();
+  }
+});
+
+const water: DueReminder = { id: "r2", text: "Water the plants", at: "2026-11-27T10:00:00.000Z", late: false, urgent: false, repeats: true };
+
+test("two reminders said together are both marked done or snoozed by one answer, and cancel still takes only the last", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true });
+  const remindBoth = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await chat.remind(bins, water);
+    assert.equal(chat.spoken.at(-1), reminderSay([bins, water]));
+  };
+  await remindBoth();
+  await chat.type("Done.");
+  assert.deepEqual(chat.answers.splice(0), [["r1", { kind: "done" }], ["r2", { kind: "done" }]]);
+  assert.equal(chat.spoken.at(-1), "Marked both as done.");
+  await remindBoth();
+  await chat.type("Snooze for ten minutes.");
+  assert.deepEqual(chat.answers.splice(0), [["r1", { kind: "snooze", minutes: 10 }], ["r2", { kind: "snooze", minutes: 10 }]]);
+  assert.equal(chat.spoken.at(-1), "Snoozed both for 10 minutes.");
+  await remindBoth();
+  await chat.type("Cancel it.");
+  assert.deepEqual(chat.answers.splice(0), [["r2", { kind: "done" }]], "the last one repeats, so only this time is skipped");
+  assert.equal(chat.spoken.at(-1), `${reminderSkippedSay} ${onlyLastReminderSay}`);
+  await remindBoth();
+  await chat.type("Stop reminding me.");
+  assert.deepEqual(chat.answers.splice(0), [["r2", { kind: "stop" }]]);
+  await chat.end();
+  assert.equal(answeredAllSay({ kind: "done" }, 3), "Marked all 3 as done.");
+  assert.equal(answeredAllSay({ kind: "snooze", minutes: 60 }, 3), "Snoozed all 3 for an hour.");
+});
+
+test("a reminder answer that didn't reach the hub is said as that, and so is one that reached it for only some of them", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, answerFails: ["r1", "f2"] });
+  await chat.remind(bins);
+  await chat.say("Done.");
+  assert.deepEqual(chat.answers, []);
+  assert.equal(chat.spoken.at(-1), reminderAnswerFailedSay);
+  assert.ok(chat.output().includes("(reminder: the hub said: it's restarting)"), chat.output());
+  await remindWhenQuiet(chat, { ...bins, id: "f2" });
+  await chat.say("Snooze it.");
+  assert.equal(chat.spoken.at(-1), reminderAnswerFailedSay);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await chat.remind(bins, water);
+  await chat.say("Done.");
+  assert.deepEqual(chat.answers, [["r2", { kind: "done" }]]);
+  assert.equal(chat.spoken.at(-1), remindersHalfAnsweredSay);
+  assert.deepEqual(chat.asked, [], "Claude is asked nothing about it");
+  await chat.end();
+});
+
+test("that's all after a request sends the request: a set phrase runs at once, anything else goes to Claude whole, and after thanks it still ends it", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, thisName: true, stopWords: true });
+  await chat.say("Set a timer for ten minutes. That's all.");
+  assert.deepEqual(chat.asked, ["normal: Set a timer for ten minutes. That's all."]);
+  await chat.say("Set another for five minutes. That'll do.");
+  assert.equal(chat.asked.length, 2, "that'll do isn't a stop word after a request");
+  await chat.say("Gaming mode. That's all.");
+  assert.deepEqual(chat.hub.sets.map((set) => set.mode), ["gaming"]);
+  await chat.say("Thanks Jarvis. That's all.");
+  await chat.say("Lovely. That'll do.");
+  await chat.say("Okay, got it. That's all.");
+  assert.equal(chat.asked.length, 2);
+  await chat.say("Yes. That's all.");
+  assert.deepEqual(chat.asked.slice(2), ["normal: Yes."], "a yes is an answer, so it's never dropped");
+  await chat.end();
+  const reminded = modeChat({ modes: true, thisName: true, follow: false });
+  for (const answer of ["Done.", "Okay, got it."]) {
+    await reminded.remind(bins);
+    await reminded.say(`${answer} That's all.`);
+    assert.deepEqual(reminded.answers.splice(0), [["r1", { kind: "done" }]], answer);
+  }
+  assert.deepEqual(reminded.asked, []);
+  await reminded.end();
+});
+
+test("while he's asked when he'll be back, a mode word is still a mode word, and after five minutes the next thing said is a question again", { timeout: 5_000 }, async () => {
+  let at = now.getTime();
+  const chat = modeChat({ modes: true, clock: () => new Date(at) });
+  await chat.say("I'm going away.");
+  assert.equal(chat.spoken.at(-1), whenBackAsk);
+  await chat.say("I'm back.");
+  assert.deepEqual(chat.hub.sets.at(-1), { mode: "normal", until: null, by: "voice" });
+  assert.deepEqual(chat.whens, []);
+  await chat.say("I'm going away.");
+  at += openQuestionMs;
+  await chat.say("What's the weather?");
+  assert.deepEqual(chat.whens, [], "nobody answered in time");
+  assert.deepEqual(chat.asked, ["normal: What's the weather?"]);
+  await chat.say("I'm going away.");
+  at += openQuestionMs - 1;
+  await chat.say("Sunday evening.");
+  assert.deepEqual(chat.whens, ["Sunday evening."]);
+  await chat.end();
+});
+
+test("set back to normal on the phone with when he'll be back unanswered, the next thing said is a question; the hub saying away leaves it open", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true });
+  await chat.say("I'm going away.");
+  await chat.mode({ mode: "away", until: null, by: "voice" });
+  await chat.mode({ mode: "normal", until: null, by: "phone" });
+  await chat.say("What's the weather like?");
+  assert.deepEqual([chat.whens, chat.asked], [[], ["normal: What's the weather like?"]]);
+  assert.equal(chat.hub.sets.length, 1, "and away isn't set again");
+  await chat.say("I'm going away.");
+  await chat.mode({ mode: "away", until: null, by: "voice" });
+  await chat.say("Sunday evening.");
+  assert.deepEqual(chat.whens, ["Sunday evening."]);
+  await chat.end();
+});
+
+test("done after a reminder does nothing once the hub is in guest mode with JARVIS_GUEST off, typed or said", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, guest: false });
+  await chat.remind(bins);
+  await chat.mode({ mode: "guest", until: null, by: "phone" });
+  await chat.say("Done.");
+  await chat.type("Done.");
+  assert.deepEqual(chat.answers, []);
+  assert.equal(chat.spoken.at(-1), guestHeldSay);
+  await chat.end();
 });

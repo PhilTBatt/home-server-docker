@@ -1,4 +1,4 @@
-import { messagesUrl } from "./direct.js";
+import { firstTextOf, messagesUrl } from "./direct.js";
 import { answerCap, capped, questionCap, type Earlier } from "./look-up.js";
 
 export const followOnMs = 5 * 60_000;
@@ -21,9 +21,7 @@ export function followOnInput(said: string, earlier: Earlier): string {
 }
 
 export function readFollowVerdict(body: unknown): FollowVerdict | null {
-  const content = typeof body === "object" && body !== null ? (body as { content?: unknown }).content : null;
-  const first = Array.isArray(content) ? (content[0] as { type?: unknown; text?: unknown } | undefined) : undefined;
-  const word = first?.type === "text" && typeof first.text === "string" ? first.text.trim().toLowerCase().replace(/[^a-z]+$/, "") : "";
+  const word = firstTextOf(body).toLowerCase().replace(/[^a-z]+$/, "");
   return word === "look" || word === "chat" ? word : null;
 }
 
@@ -33,7 +31,7 @@ export function followOnCheck(options: FollowOnCheckOptions): FollowOnCheck {
       const response = await fetch(options.url ?? messagesUrl, {
         method: "POST",
         headers: { "x-api-key": options.apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model: options.model, max_tokens: 4, system: followOnSystem, messages: [{ role: "user", content: followOnInput(said, earlier) }] }),
+        body: JSON.stringify({ model: options.model, max_tokens: 4, thinking: { type: "disabled" }, system: followOnSystem, messages: [{ role: "user", content: followOnInput(said, earlier) }] }),
         redirect: "error",
         signal: AbortSignal.any([signal, AbortSignal.timeout(options.ms ?? followOnCheckMs)]),
       });

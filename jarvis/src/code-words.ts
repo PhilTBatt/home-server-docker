@@ -37,6 +37,9 @@ export function requestIn(text: string): string {
 const trainAsking = /^(?:(?:tell me|give me|check|get|show me) (?:the |my )?|(?:what are|what're|what's|what is) (?:the|my) |(?:the|my) )/;
 
 export const neverMindWords = ["never mind", "nevermind", "that's all", "that is all"];
+export const signOffWords = ["that's all", "that is all", "that'll do", "that will do"];
+const pleasant = "(?:that's |that is |it's |all |very |i'm )?(?:great|perfect|lovely|brilliant|excellent|fine|good|cool|nice|nice one|sorted)|(?:that's |that is |it's |all |i'm )done";
+const onlyPleasantries = new RegExp(`^(?:(?:${fillersBefore}|hey|hi|\\S*vis|cheers|ta|nope|right|alright|all right|never mind|nevermind|nothing|nothing else|i see|i know|(?:i |i've |i have )?got it|i get it|very much|so much|a lot|for that|${pleasant})(?: |$))+$`);
 export const phoneWords = ["find my phone", "help me find my phone", "where's my phone", "where is my phone", "ring my phone", "ping my phone"];
 export const foundWords = ["found it", "i found it", "i've found it", "i have found it", "found my phone", "i found my phone", "i've found my phone", "i have found my phone", "found the phone", "i've found the phone", "got my phone", "i've got my phone", "stop ringing", "stop ringing my phone", "you can stop ringing", "you can stop ringing my phone", "stop finding my phone", "stop the ringing", "stop the phone", "stop the phone ringing", "stop my phone ringing", "stop it ringing", "make it stop ringing", "turn off the ringing"];
 export const projectorOnWords = ["projector on", "turn the projector on", "turn on the projector", "switch the projector on", "switch on the projector", "put the projector on", "wake the projector", "wake up the projector"];
@@ -174,9 +177,19 @@ export function lastSentenceOf(said: string): string | null {
   return sentences.length > 1 ? sentences[sentences.length - 1] : null;
 }
 
+export function beforeSignOff(said: string, answers: (before: string) => boolean = () => false): string | null {
+  const last = lastSentenceOf(said);
+  if (last === null || /\?\s*$/.test(last) || !signOffWords.includes(requestIn(last))) return null;
+  const before = said.slice(0, said.lastIndexOf(last)).trim();
+  const words = plainWords(before);
+  return words === "" || (onlyPleasantries.test(words) && !answers(before)) ? null : before;
+}
+
 export function codeWordIn(said: string, clock = false, web = false, projector = false, pages: readonly WallPageWords[] | null = null, dogs = false, sets = false, moves = false): CodeWord | null {
   const whole = codeWordAlone(said, clock, web, projector, pages, dogs, sets, moves);
   if (whole !== null) return whole;
+  const before = beforeSignOff(said);
+  if (before !== null) return codeWordIn(before, clock, web, projector, pages, dogs, sets, moves);
   const last = lastSentenceOf(said);
   return last === null ? null : codeWordAlone(last, false, false, projector, pages, dogs, sets, moves);
 }

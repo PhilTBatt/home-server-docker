@@ -166,3 +166,9 @@ test("npm run lab-trial builds Jarvis and runs the trial program", () => {
   const scripts = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { scripts: Record<string, string> }).scripts;
   assert.equal(scripts["lab-trial"], "tsc && node dist/lab-trial.js");
 });
+
+test("starting Jarvis builds every file afresh without checking its types again, which the tests have done", () => {
+  const scripts = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { scripts: Record<string, string> }).scripts;
+  assert.equal(scripts.chat, "tsc --noCheck && node dist/jarvis.js");
+  assert.match(scripts.test, /^tsc && /, "the tests still check them");
+});

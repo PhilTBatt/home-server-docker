@@ -170,5 +170,13 @@ export function answeredSay(answer: ReminderAnswer, repeats = false): string {
   if (repeats && answer.kind === "stop") return reminderStoppedSay;
   return answer.kind === "snooze" ? `Snoozed for ${answer.minutes === 60 ? "an hour" : answer.minutes % 60 === 0 ? `${answer.minutes / 60} hours` : `${answer.minutes} minute${answer.minutes === 1 ? "" : "s"}`}.` : answer.kind === "done" ? reminderDoneSay : reminderCancelledSay;
 }
+
+export function answeredAllSay(answer: ReminderAnswer, count: number): string {
+  const all = count === 2 ? "both" : `all ${count}`;
+  return answer.kind === "snooze" ? answeredSay(answer).replace(/^Snoozed/, `Snoozed ${all}`) : `Marked ${all} as done.`;
+}
+
+export const onlyLastReminderSay = "That's only the last one I read out.";
+export const remindersHalfAnsweredSay = "I couldn't reach the hub about all of those reminders, so check them on your phone.";
 export const reminderAnswerFailedSay = "I couldn't reach the hub about that reminder.";
 export const guestRemindersNote = "a reminder came in; it isn't said in guest mode";

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -8,7 +10,7 @@ import { piperName } from "./piper.js";
 import type { Player } from "./player.js";
 import { MicrophonePassedIn, type SoundCard } from "./sound-card.js";
 import { wakePhraseSaid, type SpeechEngine } from "./speech.js";
-import { readySentence, startVoice, voiceFor, voiceOffLine, voiceOnLine, voiceParts, voiceSayMs, voiceStartHint, type Voice, type VoiceParts } from "./voice.js";
+import { lostVoice, noVoiceText, noVoiceTitle, noVoiceToldNote, readySentence, startVoice, tellNoVoice, voiceFor, voiceOffLine, voiceOnLine, voiceParts, voiceSayMs, voiceStartHint, type Voice, type VoiceParts } from "./voice.js";
 
 const card: SoundCard = { number: 1, device: "plughw:1,0", speakers: "pcmC1D0p", mixer: "controlC1" };
 
@@ -464,4 +466,43 @@ test("the voice his chats use never sends his wake phrase to Kokoro", async (con
   assert.equal(bodies.length, 1);
   assert.ok(bodies[0].includes(`I listen for ${wakePhraseSaid}.`), bodies[0]);
   assert.ok(!/hey jarvis/i.test(bodies[0]), bodies[0]);
+});
+
+test("only a Jarvis who listens for Hey Jarvis, and should have had a voice, has lost one", () => {
+  assert.equal(lostVoice({ voice: "kokoro", ears: "wake" }, "off"), true);
+  assert.equal(lostVoice({ voice: "piper", ears: "wake" }, "off"), true);
+  assert.equal(lostVoice({ voice: "kokoro", ears: "wake" }, "kokoro"), false, "it started");
+  assert.equal(lostVoice({ voice: "off", ears: "wake" }, "off"), false, "it was never asked for");
+  assert.equal(lostVoice({ voice: "kokoro", ears: "push" }, "off"), false, "someone is sitting at his window");
+  assert.equal(lostVoice({ voice: "kokoro", ears: "off" }, "off"), false);
+});
+
+test("starting with no voice puts one message in the phone inbox, saying when and what to do, and a hub that won't take it is only noted", async () => {
+  const seen: { method?: string; url?: string; token?: string; body: unknown }[] = [];
+  let status = 201;
+  const server = createServer((request, response) => {
+    let raw = "";
+    request.on("data", (piece: Buffer) => (raw += piece.toString()));
+    request.on("end", () => {
+      seen.push({ method: request.method, url: request.url, token: request.headers.authorization, body: JSON.parse(raw) });
+      response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(status === 201 ? { id: "0123abcd" } : { error: "The phone inbox is switched off" }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const at = new Date("2026-12-18T06:05:00Z");
+  const signal = new AbortController().signal;
+  assert.equal(await tellNoVoice("token-for-tests", at, signal, url), noVoiceToldNote);
+  assert.deepEqual(seen, [{ method: "POST", url: "/inbox", token: "Bearer token-for-tests", body: { title: noVoiceTitle, text: noVoiceText(at) } }]);
+  assert.match(noVoiceText(at), /^I started at 06:05 without my voice, .*morning wake-up.*home-hub-jarvis restart/);
+  status = 404;
+  assert.equal(await tellNoVoice("token-for-tests", at, signal, url), "your phone wasn't told his voice didn't start: The phone inbox is switched off");
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  assert.match(await tellNoVoice("token-for-tests", at, signal, url), /^your phone wasn't told his voice didn't start: /);
+});
+
+test("the chat sends that message as soon as it knows the voice didn't start", async () => {
+  const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  const told = source.indexOf("if (lostVoice(config, started.mode) && config.hubToken !== null) void tellNoVoice(config.hubToken, new Date(), closing.signal).then(noteLine);");
+  assert.ok(told > source.indexOf("const started = await starts;") && told < source.indexOf("await runChat("), "after the voice was tried and before the chat");
 });

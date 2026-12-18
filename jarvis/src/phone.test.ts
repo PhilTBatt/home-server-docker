@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { createServer as createSocketServer, type AddressInfo, type Socket } from "node:net";
 import { test } from "node:test";
 import { mostPhoneQuestion, typeYes } from "./hub-tools.js";
-import { pointedFromHeader, pointingHeader, pointingLine, readPointed, tidyPointedTitle, withPointing, askOnPhone, fitsPhone, phoneAskingNote, phoneTooLongNote, hubModeCheck, phoneQuestion, withPhoneTag, hubDesk, mostVoiceSeconds, phoneBackNote, phoneOffNote, phoneOldHubNote, phoneUnreachableNote, phoneVoice, wavOf, watchPhone, whisperHears, type NextReply, type PhoneDesk, type PhoneEvent } from "./phone.js";
+import { DeskRefused, pointedFromHeader, pointingHeader, pointingLine, readPointed, tidyPointedTitle, withPointing, askOnPhone, fitsPhone, phoneAskingNote, phoneTooLongNote, hubModeCheck, phoneQuestion, withPhoneTag, hubDesk, mostVoiceSeconds, phoneBackNote, phoneOffNote, phoneOldHubNote, phoneUnreachableNote, phoneVoice, wavOf, watchPhone, whisperHears, type NextReply, type PhoneDesk, type PhoneEvent } from "./phone.js";
 import type { SpeechEngine } from "./speech.js";
 import { createEventReader, encodeEvent, type WyomingEvent } from "./wyoming.js";
 
@@ -132,8 +132,10 @@ test("watching the phone passes on a recording, then nudges every 2 seconds unti
   assert.deepEqual(got, [{ kind: "phone" }, { kind: "phone" }, { kind: "phone" }]);
   assert.deepEqual(waits, [2_000, 2_000]);
   assert.equal(asked.length, 1);
+  assert.deepEqual(news.peek?.(), request, "looking at it leaves it there");
   assert.deepEqual(news.take(), request);
   assert.equal(news.take(), null);
+  assert.equal(news.peek?.(), null);
 });
 
 test("watching the phone says once when the hub has TALK off, is too old, or can't be reached, waits 10 seconds between tries, and says when it's back", { timeout: 5_000 }, async (t) => {
@@ -493,4 +495,21 @@ test("pointing is read strictly, its title tidied and cut to 80 UTF-16 units wit
   assert.equal(withPointing("hi", null), "hi");
   assert.equal(withPointing("hi", { kind: "item", key: "a", title: "T" }), `${pointingLine("T")}\n\nhi`);
   assert.equal(pointingLine('a"b\\c[d]\u2019e\uff08f\uff09'), '[From your own code: Phil is pointing his phone at "a b c d e f" on the wall.]');
+});
+
+test("the hub no longer wanting a request is told apart from any other failure, so only that drops it", { timeout: 5_000 }, async () => {
+  let status = 409;
+  const hub = await standInHub((_seen, response) => json(response, status, { error: "Jarvis already said what he heard" }));
+  const desk = hubDesk("a-token", hub.url);
+  const signal = new AbortController().signal;
+  const told = () => desk.heard("00000000000000a1", "hello", signal).then(() => "told", (error: unknown) => (error instanceof DeskRefused ? `refused: ${error.message}` : `failed: ${(error as Error).message}`));
+  assert.equal(await told(), "refused: the hub said: Jarvis already said what he heard");
+  status = 404;
+  assert.match(await told(), /^refused: /);
+  status = 500;
+  assert.match(await told(), /^failed: /);
+  status = 200;
+  assert.equal(await told(), "told");
+  await hub.close();
+  assert.match(await told(), /^failed: /);
 });

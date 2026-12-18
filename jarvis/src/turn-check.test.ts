@@ -37,6 +37,7 @@ test("the answer counts only when its first part is the one word done or more, w
   assert.deepEqual([readTurnVerdict(body("done")), readTurnVerdict(body("more")), readTurnVerdict(body(" Done.\n")), readTurnVerdict(body("MORE!"))], ["done", "more", "done", "more"]);
   for (const bad of [body("done more"), body("yes"), body(""), body("not done"), body("done", "thinking"), body(4), { content: [] }, { content: "done" }, {}, null, "done", 7]) assert.equal(readTurnVerdict(bad), null, JSON.stringify(bad));
   assert.equal(readTurnVerdict({ content: [{ type: "text", text: "more" }, { type: "text", text: "done" }] }), "more");
+  assert.equal(readTurnVerdict({ content: [{ type: "thinking", thinking: "", signature: "x" }, null, { type: "text", text: "done" }] }), "done", "thinking first doesn't lose the answer");
 });
 
 test("the quick check is one small request to the Messages API with the key, the model and what was said, and gives back done or more", async () => {
@@ -46,7 +47,7 @@ test("the quick check is one small request to the Messages API with the key, the
   assert.equal(api.seen.length, 1);
   const seen = api.seen[0];
   assert.deepEqual([seen.method, seen.url, seen.headers["x-api-key"], seen.headers["anthropic-version"], seen.headers["content-type"]], ["POST", "/v1/messages", "key-for-tests", "2023-06-01", "application/json"]);
-  assert.deepEqual(JSON.parse(seen.body), { model: "a-model", max_tokens: 4, system: turnCheckSystem, messages: [{ role: "user", content: "turn the lights off and" }] });
+  assert.deepEqual(JSON.parse(seen.body), { model: "a-model", max_tokens: 4, thinking: { type: "disabled" }, system: turnCheckSystem, messages: [{ role: "user", content: "turn the lights off and" }] });
   await check("x".repeat(turnCheckMost + 40), new AbortController().signal);
   assert.equal(JSON.parse(api.seen[1].body).messages[0].content, "x".repeat(turnCheckMost));
   await closed(api.server);

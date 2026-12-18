@@ -1,6 +1,8 @@
 import type { Speaker } from "./answer-speech.js";
 import { printable } from "./chat.js";
+import { errorOf, hubAsk, londonStamp, reasonOf } from "./code-words.js";
 import type { Config, VoiceMode } from "./config.js";
+import { hubApiUrl } from "./hub-tools.js";
 import { createKokoro } from "./kokoro.js";
 import { instantEngine } from "./line-cache.js";
 import { createPiper } from "./piper.js";
@@ -71,4 +73,24 @@ export async function voiceFor(config: Pick<Config, "voice" | "kokoroVoice" | "k
   const voice = await start(voiceParts(config, signal, dir));
   write(printable(voice.line));
   return voice.on ? { mode: config.voice, speaker: voice.speaker, ...(voice.card === undefined ? {} : { card: voice.card }) } : { mode: "off", speaker: null };
+}
+
+export const noVoiceTitle = "Jarvis has no voice";
+export const noVoiceToldNote = "your phone has a message saying his voice didn't start";
+
+export function noVoiceText(at: Date): string {
+  return `I started at ${londonStamp(at).slice(11)} without my voice, so you won't hear me, and that includes the morning wake-up. To try again, on the server from ~/docker: home-hub-jarvis restart, then bash host/ears.sh unmute. If it keeps happening, home-hub-jarvis attach shows why.`;
+}
+
+export function lostVoice(config: Pick<Config, "voice" | "ears">, started: VoiceMode): boolean {
+  return config.voice !== "off" && config.ears === "wake" && started === "off";
+}
+
+export async function tellNoVoice(token: string, at: Date, signal: AbortSignal, url = hubApiUrl): Promise<string> {
+  try {
+    const { status, fields } = await hubAsk("/inbox", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ title: noVoiceTitle, text: noVoiceText(at) }) }, signal, url);
+    return status === 201 ? noVoiceToldNote : `your phone wasn't told his voice didn't start: ${errorOf(fields, status)}`;
+  } catch (error) {
+    return `your phone wasn't told his voice didn't start: ${reasonOf(error)}`;
+  }
 }

@@ -285,8 +285,8 @@ plain_run="docker compose run --rm -e API_TOKEN jarvis | card= group= token=hub-
 voice_run="docker compose -f docker-compose.yaml -f compose/docker-compose.sound.yaml run --rm -e API_TOKEN jarvis"
 build_line="docker build -q -t home-hub-jarvis jarvis | card= group= token="
 ps_line="docker compose ps --status running --quiet kokoro | card= group= token="
-up_line="docker compose up -d --wait --wait-timeout 120 kokoro | card= group= token="
-kept_line="docker compose up -d --no-recreate --wait --wait-timeout 120 kokoro | card= group= token="
+up_line="docker compose up -d --wait --wait-timeout 300 kokoro | card= group= token="
+kept_line="docker compose up -d --no-recreate --wait --wait-timeout 300 kokoro | card= group= token="
 stop_line="docker compose stop kokoro | card= group= token="
 
 fresh
@@ -577,8 +577,8 @@ saved() {
 }
 
 piper_ps="docker compose ps --status running --quiet piper | card= group= token="
-piper_up_line="docker compose up -d --wait --wait-timeout 120 piper | card= group= token="
-piper_kept="docker compose up -d --no-recreate --wait --wait-timeout 120 piper | card= group= token="
+piper_up_line="docker compose up -d --wait --wait-timeout 300 piper | card= group= token="
+piper_kept="docker compose up -d --no-recreate --wait --wait-timeout 300 piper | card= group= token="
 piper_stop="docker compose stop piper | card= group= token="
 hf=https://huggingface.co/rhasspy/piper-voices/resolve/main
 
@@ -594,7 +594,7 @@ $piper_up_line
 $voice_run | card=1 group=$(group 1) token=hub-test-token
 $piper_stop" "$(cat "$work/docker.log")"
 check "and succeeds" "0" "$status"
-check "Piper is started with the default voice, en_GB-alan-medium, passed in as PIPER_VOICE" "PIPER_VOICE=en_GB-alan-medium for: docker compose up -d --wait --wait-timeout 120 piper" "$(cat "$work/docker.log.piper")"
+check "Piper is started with the default voice, en_GB-alan-medium, passed in as PIPER_VOICE" "PIPER_VOICE=en_GB-alan-medium for: docker compose up -d --wait --wait-timeout 300 piper" "$(cat "$work/docker.log.piper")"
 check_has "it says it's starting Piper" "Starting piper, Jarvis's speech engine..." "$output"
 check_has "and stopping it afterwards" "Stopping piper..." "$output"
 check "and downloads nothing" "" "$(cat "$work/curl.log")"
@@ -603,7 +603,7 @@ fresh
 piper_up 'JARVIS_PIPER_VOICE="en_GB-northern_english_male-medium" # mine'
 voice_files en_GB-northern_english_male-medium
 run > /dev/null
-check "JARVIS_PIPER_VOICE, read as Docker reads it, is the voice Piper is started with" "PIPER_VOICE=en_GB-northern_english_male-medium for: docker compose up -d --wait --wait-timeout 120 piper" "$(cat "$work/docker.log.piper")"
+check "JARVIS_PIPER_VOICE, read as Docker reads it, is the voice Piper is started with" "PIPER_VOICE=en_GB-northern_english_male-medium for: docker compose up -d --wait --wait-timeout 300 piper" "$(cat "$work/docker.log.piper")"
 
 fresh
 piper_up
@@ -624,7 +624,7 @@ $ps_line
 $up_line
 $voice_run | card=1 group=$(group 1) token=hub-test-token
 $stop_line" "$(cat "$work/docker.log")"
-check "PIPER_VOICE is empty for Kokoro's start, so it changes nothing there" "PIPER_VOICE= for: docker compose up -d --wait --wait-timeout 120 kokoro" "$(cat "$work/docker.log.piper")"
+check "PIPER_VOICE is empty for Kokoro's start, so it changes nothing there" "PIPER_VOICE= for: docker compose up -d --wait --wait-timeout 300 kokoro" "$(cat "$work/docker.log.piper")"
 
 fresh
 voice_on

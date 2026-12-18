@@ -1,5 +1,5 @@
 import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn } from "./code-words.js";
-import { messagesUrl } from "./direct.js";
+import { firstTextOf, messagesUrl } from "./direct.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { pause } from "./wake.js";
 import { hoursOf, untilIn, type ClockTime } from "./time-words.js";
@@ -12,7 +12,7 @@ export type Notice = "trains" | "reminder" | "session" | "achievement" | "recap"
 
 export const modePollMs = 5_000;
 export const whenMs = 4_000;
-export const whenMostDays = 60;
+export const whenMostDays = 30;
 export const whenMost = 200;
 
 export function speaksUnprompted(mode: Mode, notice: Notice, urgent = false): boolean {
@@ -204,9 +204,7 @@ export function whenInput(said: string, now: Date): string {
 }
 
 export function readWhen(body: unknown, now: Date): Date | null {
-  const content = typeof body === "object" && body !== null ? (body as { content?: unknown }).content : null;
-  const first = Array.isArray(content) ? (content[0] as { type?: unknown; text?: unknown } | undefined) : undefined;
-  const text = first?.type === "text" && typeof first.text === "string" ? first.text.trim() : "";
+  const text = firstTextOf(body);
   const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(text);
   if (match === null) return null;
   const at = fromLondon(match[1], match[2]);
@@ -220,7 +218,7 @@ export function whenCheck(options: WhenCheckOptions): WhenCheck {
       const response = await fetch(options.url ?? messagesUrl, {
         method: "POST",
         headers: { "x-api-key": options.apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model: options.model, max_tokens: 16, system: whenSystem, messages: [{ role: "user", content: whenInput(said, now) }] }),
+        body: JSON.stringify({ model: options.model, max_tokens: 16, thinking: { type: "disabled" }, system: whenSystem, messages: [{ role: "user", content: whenInput(said, now) }] }),
         redirect: "error",
         signal: AbortSignal.any([signal, AbortSignal.timeout(options.ms ?? whenMs)]),
       });
@@ -252,7 +250,7 @@ export function awaySay(until: Date | null, now: Date): string {
 }
 
 export const whenBackAsk = "When will you be back?";
-export const whenNotCaught = "I didn't catch when, so I'll keep away mode on until you tell me you're back.";
+export const whenNotCaught = "I didn't catch a time in the next month, so I'll keep away mode on until you tell me you're back.";
 export const guestOffByVoiceSay = "Only Phil can turn guest mode off. Type slash guest off, or use the phone page.";
 export const guestModeRefusedSay = "Modes can't be changed in guest mode.";
 export const modesOffSay = "Modes are off.";
