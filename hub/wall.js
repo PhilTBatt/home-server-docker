@@ -67,6 +67,7 @@ import { afterDetail, carriedOn, detailGaveUp, detailReopened, detailRetryDue, i
 import { createGlow, followGlow, glowLayerId, glowLevelOf, glowLimitMs, glowStateOf, glowStatesOf } from "./wall-glow.js";
 import { isWindowPage, windowNote, windowView } from "./wall-window.js";
 import { isMumPage, mumNote, mumView, tourLeft } from "./wall-mum.js";
+import { isOffPage, offKey, offNote, offView, ownLine } from "./wall-show-off.js";
 import { goodnightNote, goodnightView, isGoodnightPage } from "./wall-goodnight.js";
 import { departuresNote, departuresView, isDeparturesPage } from "./wall-departures.js";
 import { isTrainRunPage, trainRunNote, trainRunView } from "./wall-trainrun.js";
@@ -4563,6 +4564,21 @@ function showWindow(open, now) {
   return true;
 }
 
+/** @type {{ openFor: string, page: import("./wall-show-off.js").OffPage | null }} */
+const showingOff = { openFor: "", page: null };
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @returns {import("./wall-show-off.js").OffPage | null}
+ */
+function offPageNow(open) {
+  if (open?.page.id !== "showoff") return (showingOff.page = null);
+  if (showingOff.openFor !== openKey(open)) Object.assign(showingOff, { openFor: openKey(open), page: null });
+  const got = detailsShown(detail, "showoff", Date.now());
+  if (isOffPage(got)) showingOff.page = got;
+  return showingOff.page;
+}
+
 /**
  * @param {import("./wall-cards.js").Opened | null} open
  * @param {number} now
@@ -4572,20 +4588,35 @@ function showMum(open, now) {
   const box = byId("mum");
   const got = open?.page.id === "mum" ? detailsShown(detail, "mum", Date.now()) : null;
   const page = isMumPage(got) ? got : null;
-  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-mum-view");
+  const off = offPageNow(open);
+  const views = page === null && off === null ? null : preactPages.viewsFor(state.picture, "wall-mum-view");
   const drawer = isMumDrawer(views) ? views : null;
-  const shown = open !== null && page !== null && drawer !== null;
+  const shown = open !== null && (page !== null || off !== null) && drawer !== null;
   stage.classList.toggle("sm-shown", shown);
+  box.classList.toggle("shw-on", shown && off !== null);
+  stage.classList.toggle("shw-up", shown && off !== null);
   box.hidden = !shown;
-  if (!shown || open === null || page === null || drawer === null) {
+  if (!shown || open === null || drawer === null) {
     const loaded = preactPages.loaded("wall-mum-view");
     if (box.dataset.shown !== undefined && isMumDrawer(loaded)) loaded.forgetMum(byId("sm-scene"));
     delete box.dataset.shown;
+    stage.classList.remove("shw-said");
     return false;
   }
   const elapsed = pageLengthMs(open) - pageLeftMs(open, now);
   setText(byId("sm-by"), byLine(open.page.by) || "On the wall");
   byId("sm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  if (off !== null) {
+    byId("sm-run").style.transform = `scaleX(${1 - tourLeft(off, elapsed)})`;
+    const key = `show off ${offKey(off, elapsed)}`;
+    stage.classList.toggle("shw-said", ownLine(off, state.jarvis?.said ?? null));
+    if (box.dataset.shown === key) return true;
+    box.dataset.shown = key;
+    drawer.drawMum(byId("sm-scene"), offView(off, elapsed, Date.now()));
+    box.setAttribute("aria-description", offNote);
+    return true;
+  }
+  if (page === null) return false;
   byId("sm-run").style.transform = `scaleX(${tourLeft(page, elapsed)})`;
   const view = mumView(page, elapsed);
   const key = `preact ${view.key}`;

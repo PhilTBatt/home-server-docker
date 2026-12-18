@@ -57,6 +57,7 @@ const shownSources = {
   disruptions: (config: Config) => config.disruptions !== undefined,
   search: (config: Config) => config.search?.on === true,
   routines: (config: Config) => config.routines?.on === true,
+  showMum: (config: Config) => config.features.wall && config.wall.showMum !== undefined,
   trainDiagram: (config: Config) => config.trainLines?.diagram === true && config.features.wall && config.wall.preact === true,
 } satisfies Record<string, (config: Config) => boolean>;
 

@@ -1,5 +1,5 @@
 import { readAnswers, tidyText } from "../talk/desk.js";
-import { pageHeldLongestMs, pageShownMs, type PageBy } from "./pages.js";
+import { pageHeldLongestMs, pageShownMs, usualShownMs, type PageBy } from "./pages.js";
 
 export const activities = ["waiting", "heard", "listening", "thinking", "looking", "speaking", "done", "needs"] as const;
 export const voices = ["owner", "other", "unknown"] as const;
@@ -202,7 +202,7 @@ export function createJarvisDesk(): JarvisDesk {
         ...(report.answers === undefined ? {} : { answers: [...report.answers] }),
       };
     },
-    openPage(id, by, at, forMs = pageShownMs) {
+    openPage(id, by, at, forMs = usualShownMs(id)) {
       page = { id, by, at, shownMs: Math.max(0, forMs) };
       opens++;
       seq++;

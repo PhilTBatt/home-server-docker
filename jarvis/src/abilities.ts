@@ -25,6 +25,7 @@ const abilities: readonly Ability[] = [
   { says: "countdowns", hub: ["countdowns"] },
   { says: "music on Spotify", hub: ["spotify"] },
   { says: "putting pages up on the wall", hub: ["wall"], needs: (config) => config.wallPages !== "off" },
+  { says: "showing off to visitors, with a two-minute tour of himself on the wall, when he says show off", hub: ["showMum"], needs: (config) => config.wallPages !== "off" },
   { says: "making a new page for the wall when he describes one", hub: ["wall"], needs: (config) => config.pages === true },
   { says: "the projector and the TVs", hub: ["projector"] },
   { says: "modes for gaming, coding, bedtime and being away", hub: ["modes"] },

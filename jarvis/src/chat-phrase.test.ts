@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
+import { pagePutUp } from "./code-words.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import type { ToolOutcome } from "./brain-tools.js";
 import { modesOffSay } from "./modes.js";
@@ -61,7 +62,7 @@ const noPatchSay = "There's no patch to teach yet.";
 const phil: EarsVoice = { owner: true, who: null, score: 0.8 };
 const stranger: EarsVoice = { owner: false, who: "sam", score: 0.2 };
 
-type Options = { phrases: string[]; waking?: boolean; perAnswer?: string[][]; due?: DueReminder[]; reads?: string[][]; shows?: boolean; yes?: string | null; voices?: boolean; modesOff?: boolean; tool?: boolean; claudeChanged?: boolean; phoneAnswer?: "yes" | "no"; research?: string };
+type Options = { tour?: true; phrases: string[]; waking?: boolean; perAnswer?: string[][]; due?: DueReminder[]; reads?: string[][]; shows?: boolean; yes?: string | null; voices?: boolean; modesOff?: boolean; tool?: boolean; claudeChanged?: boolean; phoneAnswer?: "yes" | "no"; research?: string };
 
 function phraseChat(options: Options) {
   const did: string[] = [];
@@ -127,8 +128,8 @@ function phraseChat(options: Options) {
     confirm: async (question) => (questions.push(question), options.yes === undefined ? "yes" : options.yes),
     outside: { allow: () => {}, block: () => {}, saw: () => void outside.push("saw"), askPageWith: () => {} },
     codeWords: { note: async (text: string) => (did.push(`note ${text}`), { say: "Noted." }), phone: async () => (did.push("rang"), { say: "Your phone's ringing for 30 seconds.", rang: true as const, ringSeconds: 30 }), found: async () => (did.push("found"), { say: "Stopped.", stopped: true }), trains: async () => (did.push("trains"), { say: "The 18:12 is on time." }), server: async () => (did.push("server"), { say: "All well.", note: "a note for the window" }), explain: async () => ({ say: "unused" }) } as unknown as ChatDeps["codeWords"],
-    pageWords: () => [{ id: "weather", title: "The weather", say: ["show me the weather"], private: false }, { id: "built", title: "The page Jarvis made", say: ["show me the page you made"], private: false }, { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false }],
-    wallWords: { page: async (id) => (did.push(`page ${id}`), { say: "It's on the wall." }), back: async () => (did.push("back"), { say: "Back." }), forget: async (id) => (did.push(`forget ${id}`), { say: "Forgotten." }), ...(options.shows === true ? { show: async () => ({ say: "Going." }), control: async () => "no show" as const } : {}) },
+    pageWords: () => [...(options.tour === true ? [{ id: "showoff", title: "Show off", say: ["show off"], private: false }] : []), { id: "weather", title: "The weather", say: ["show me the weather"], private: false }, { id: "built", title: "The page Jarvis made", say: ["show me the page you made"], private: false }, { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false }],
+    wallWords: { page: async (id) => (did.push(`page ${id}`), { say: "It's on the wall.", ...(options.tour === true ? { did: pagePutUp(id) } : {}) }), back: async () => (did.push("back"), { say: "Back." }), forget: async (id) => (did.push(`forget ${id}`), { say: "Forgotten." }), ...(options.shows === true ? { show: async () => ({ say: "Going." }), control: async () => "no show" as const } : {}) },
     that: { wordIn: thatWordIn, keep: () => {}, forget: () => {}, act: async (word: string) => (did.push(`that ${word}`), { say: "Saved." }) } as unknown as ChatDeps["that"],
     officeDays: async (word) => (did.push(`office ${word.office} ${word.when}`), { say: "Got it." }),
     dayOff: async (word) => (did.push(`day off ${word.off} ${word.when}`), { say: "Enjoy it." }),
@@ -141,6 +142,7 @@ function phraseChat(options: Options) {
     ...(options.modesOff === true ? {} : { modes: { hub, events: channel<never>().items }, when: async () => new Date("2026-12-16T18:00:00Z") }),
     voiceMore: { options: () => ({ pages: deps.pageWords?.() ?? null, music: true }), actions: { page: async (id, seconds) => (did.push(`page ${id} for ${seconds}`), { say: "It's up." }), music: async (what) => (did.push(`music ${what}`), { say: "Paused." }) } },
     whatsNew: { things: news, unseen: () => news.filter((one) => !told.has(one.text)), markSeen: async (said) => said.forEach((one) => told.add(one.text)) },
+    ...(options.tour === true ? { tour: { events: channel<never>().items, start: () => void did.push("tour on"), stop: () => {}, running: () => false, take: () => null } } : {}),
     journal: true,
     why: true,
     sayAgain: true,
@@ -604,4 +606,19 @@ test("offered the rest, he listens for the answer without Hey Jarvis", limit, as
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual(chat.follows, ["follow"], "not once there's nothing left");
   await chat.end();
+});
+
+test("asked to show off in other words, the spoken tour starts in the room; from the phone it's only on the wall", limit, async () => {
+  const room = phraseChat({ phrases: ["show off"], tour: true });
+  await room.say("Go on, impress my mates.");
+  assert.deepEqual(room.did, ["page showoff", "tour on"]);
+  await room.end();
+  const asked = phraseChat({ phrases: ["show off"], tour: true });
+  await asked.fromPhone("go on, impress my mates");
+  assert.deepEqual(asked.did, ["page showoff"]);
+  await asked.end();
+  const said = phraseChat({ phrases: [], tour: true });
+  await said.fromPhone("show off");
+  assert.deepEqual(said.did, ["page showoff"], "nor in its own words from the phone");
+  await said.end();
 });

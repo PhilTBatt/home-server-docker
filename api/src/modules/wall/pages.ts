@@ -4,6 +4,11 @@ export const pageShownMs = 120_000;
 export const pageShortestSeconds = 10;
 export const pageLongestSeconds = 600;
 export const pageHeldLongestMs = 43_200_000;
+export const showOffShownMs = 160_000;
+
+export function usualShownMs(id: string): number {
+  return id === "showoff" ? showOffShownMs : pageShownMs;
+}
 
 export function isPageSeconds(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= pageShortestSeconds && value <= pageLongestSeconds;
@@ -62,6 +67,7 @@ export const wallPages: readonly WallPage[] = [
   { id: "daymap", title: "The map of your day", say: ["show me my day", "show me the map of my day", "show me where i've been today"] },
   { id: "wrapped", title: "Your year", say: ["show me my year", "show me my year wrapped", "show me my wrapped"] },
   { id: "mum", title: "Show mum", say: ["show mum", "show mum what you can do", "show my mum what you can do", "show us what you can do", "give us the tour"] },
+  { id: "showoff", title: "Show off", say: ["show off", "show them what you can do", "show him what you can do", "show her what you can do", "show everyone what you can do", "show my mates what you can do", "show my friends what you can do", "show them what you've got", "show them what i've built", "show off for me"] },
   { id: "diagnostics", title: "Diagnostics", say: ["run diagnostics", "run the diagnostics", "run a diagnostic", "run a full diagnostic", "run full diagnostics", "show me the diagnostics"] },
   { id: "mission", title: "Mission control", say: ["show me mission control", "show me what happened while i slept", "show me while i slept", "show me the lab"] },
   { id: "room", title: "Your room in 3D", say: ["show me my room", "show me the room twin", "show me the room layout"] },
@@ -113,7 +119,7 @@ export const wallFolders: readonly WallFolder[] = [
     id: "folderjarvis",
     title: "Jarvis",
     say: ["show me the jarvis folder", "open the jarvis folder", "show me the jarvis pages", "show me your pages"],
-    sections: [{ name: "Jarvis", say: [], ids: ["how", "brain", "timeline", "today", "modes", "mum", "pages", "sets", "built", "canvas", "claudepage"] }],
+    sections: [{ name: "Jarvis", say: [], ids: ["how", "brain", "timeline", "today", "modes", "mum", "showoff", "pages", "sets", "built", "canvas", "claudepage"] }],
   },
   {
     id: "folderhouse",
@@ -141,7 +147,7 @@ export const wallFolders: readonly WallFolder[] = [
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
-export const openOnlyPages: readonly string[] = ["brain", "roadmap", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit"];
+export const openOnlyPages: readonly string[] = ["brain", "roadmap", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "showoff", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit"];
 export const outsideTextPages: readonly string[] = ["shared"];
 export const cardOnlyPages: readonly string[] = ["canvas", "claudepage"];
 export const takesWordsFrom: Readonly<Record<string, string>> = { remember: "reminder" };

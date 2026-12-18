@@ -27,7 +27,7 @@ import { forgetBuiltPage } from "./built-words.js";
 import { keepShowingPage } from "./claude-page-words.js";
 import { mapMarksOn } from "./map-marks.js";
 import { controlSlideshow, startSlideshow } from "./show-words.js";
-import { builtListed, projectorCodeWords, findPhone, keepPageWords, movePage, openWallPage, pageListFirstMs, phoneFound, saveVoiceNote, serverCheck, trainTimes, wallBack, wallPageList, type PageMove } from "./code-words.js";
+import { builtListed, closeWallPage, projectorCodeWords, findPhone, keepPageWords, movePage, openWallPage, pageListFirstMs, phoneFound, saveVoiceNote, serverCheck, trainTimes, wallBack, wallPageList, type PageMove } from "./code-words.js";
 import { fillerFor } from "./filler.js";
 import { setUpChats, setUpNewChat, type ChatSetup } from "./chat-store.js";
 import { apiChatSystem, guestChatSystem, apiMaxTokens, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor, withToolSearch } from "./chat.js";
@@ -45,6 +45,8 @@ import { createSnoozes } from "./snooze.js";
 import { askHubForAchievements, watchAchievements } from "./achievement-news.js";
 import { voiceMoreActions } from "./voice-more.js";
 import { askHubForSundayRecap, tellHubRecapSaid, watchSundayRecap } from "./recap-news.js";
+import { askHubForTour, createTourVoice } from "./tour-voice.js";
+import { answersToHub, countAnswers, tellHubAnswers, type AnswersTeller } from "./answers-told.js";
 import { askHubForBins, tellHubBinsSaid, watchBins } from "./bin-news.js";
 import { askHubForDisruption, tellHubDisruptionSaid, watchDisruptions } from "./disruption-news.js";
 import { earsSounds, houseSoundNews, relaySounds, soundToHub, type SoundsRelay } from "./house-sounds.js";
@@ -129,6 +131,7 @@ let tapAnswers: TapAnswers | undefined;
 let switchTeller: SwitchesTeller | undefined;
 let changesTeller: ChangesTeller | undefined;
 let volumesTeller: VolumesTeller | undefined;
+let answersTeller: AnswersTeller | undefined;
 let phrasesTeller: PhrasesTeller | undefined;
 let brainTeller: BrainTeller | undefined;
 let spendWatch: SpendWatch | undefined;
@@ -174,6 +177,7 @@ try {
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
   volumesTeller = config.volumesShown === true && config.wall && config.hubToken !== null ? tellHubVolumes({ send: volumesToHub(config.hubToken), usual: config.volume, note: noteLine }) : undefined;
   const volumesSeen = volumesTeller;
+  answersTeller = config.wall && config.log && config.hubToken !== null ? tellHubAnswers({ count: () => countAnswers(answerLogFile, new Date()), send: answersToHub(config.hubToken) }) : undefined;
   const phrasesShown = config.hubToken === null ? [] : phrasesNow(switchesOf(config));
   phrasesTeller = config.hubToken !== null ? tellPhrases({ send: phrasesToHub(config.hubToken), shown: phrasesShown, note: noteLine }) : undefined;
   barsRelay = config.musicBars === true && config.hubToken !== null && config.earsToken !== null ? relayBars({ read: earsLevel(config.earsToken), send: levelToHub(config.hubToken) }) : undefined;
@@ -434,7 +438,7 @@ try {
     spokenYes: yesListen === undefined || wake === undefined ? undefined : { listen: (withinMs, signal) => yesListen.listen(withinMs, signal), busy: () => yesListen.busy() },
     pageMode,
     codeWords: { note: (text, signal) => saveVoiceNote(text, config.hubToken, signal), phone: (signal) => findPhone(config.hubToken, signal), found: (signal) => phoneFound(config.hubToken, signal), trains: (signal) => trainTimes(config.hubToken, signal), server: (signal) => serverCheck(config.hubToken, signal), ...(config.explain === true ? { explain: explainAction(config.hubToken) } : {}), ...(projectorWiring.action === undefined ? {} : { projector: projectorWiring.action }), ...dogCodeWords(config.dogLog === true, config.hubToken) },
-    wallWords: pageWords === undefined ? undefined : { page: (id, signal) => openWallPage(config.hubToken, id, signal), back: (signal) => wallBack(config.hubToken, signal), ...(config.pageMoves === true ? { move: (move: PageMove, signal: AbortSignal) => movePage(config.hubToken, move, signal) } : {}), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepShowingPage(config.hubToken, pageWords.current(), signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), ...(config.pageSets === undefined ? {} : { show: (word, signal) => startSlideshow(config.hubToken, word, signal), control: (what, signal) => controlSlideshow(config.hubToken, what, signal) }), himself: config.wallPages === "on" },
+    wallWords: pageWords === undefined ? undefined : { page: (id, signal) => openWallPage(config.hubToken, id, signal), back: (signal) => wallBack(config.hubToken, signal), close: (id, signal) => closeWallPage(config.hubToken, id, signal), ...(config.pageMoves === true ? { move: (move: PageMove, signal: AbortSignal) => movePage(config.hubToken, move, signal) } : {}), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepShowingPage(config.hubToken, pageWords.current(), signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), ...(config.pageSets === undefined ? {} : { show: (word, signal) => startSlideshow(config.hubToken, word, signal), control: (what, signal) => controlSlideshow(config.hubToken, what, signal) }), himself: config.wallPages === "on" },
     projectorWords: projectorWiring.projectorWords,
     dogWords: config.dogLog === true,
     voiceMore: config.hubToken !== null ? { options: () => ({ pages: pageWords?.current() ?? null, music: config.hubActions && config.musicYes !== "all" }), actions: voiceMoreActions(config.hubToken, config.hubActions && config.musicYes !== "all") } : undefined,
@@ -457,6 +461,7 @@ try {
     earsGuests: guestDoor(config.ears, earsCall),
     sessions: config.sessions && config.hubToken !== null ? watchSessions({ ask: askHubForSessions(config.hubToken), signal: closing.signal }) : undefined,
     achievements: config.achievements === true && config.hubToken !== null ? watchAchievements({ ask: askHubForAchievements(config.hubToken), signal: closing.signal }) : undefined,
+    tour: pageWords !== undefined && config.hubToken !== null ? createTourVoice({ ask: askHubForTour(config.hubToken), signal: closing.signal }) : undefined,
     recap: config.recapSunday === true && config.hubToken !== null ? watchSundayRecap({ ask: askHubForSundayRecap(config.hubToken, config.places === true), tell: tellHubRecapSaid(config.hubToken), signal: closing.signal }) : undefined,
     bins: config.bins === true && config.hubToken !== null ? watchBins({ ask: askHubForBins(config.hubToken), tell: tellHubBinsSaid(config.hubToken), signal: closing.signal }) : undefined,
     disruptions: config.disruptions === true && config.hubToken !== null ? watchDisruptions({ ask: askHubForDisruption(config.hubToken), tell: tellHubDisruptionSaid(config.hubToken), signal: closing.signal }) : undefined,
@@ -525,6 +530,7 @@ try {
   switchTeller?.close();
   changesTeller?.close();
   volumesTeller?.close();
+  answersTeller?.close();
   phrasesTeller?.close();
   brainTeller?.close();
   spendWatch?.close();

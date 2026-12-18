@@ -59,6 +59,7 @@ import { createKuma } from "./modules/kuma/read.js";
 import { createDrill } from "./modules/drill/read.js";
 import { createBackupWatch, drillAlertOf, startBackupWatch } from "./modules/system/backup-watch.js";
 import { startWatching } from "./modules/events/watch.js";
+import { createMonthTally, talliedFeed } from "./modules/wall/month-tally.js";
 import { createForecast } from "./modules/forecast/forecast.js";
 import { createDiary, diaryTickMs } from "./modules/diary/diary.js";
 import { patternsFor } from "./modules/patterns/setup.js";
@@ -99,7 +100,8 @@ if (lockdown !== undefined) {
 }
 const connections = config.connections?.on === true ? createConnectionStatus() : undefined;
 if (connections !== undefined) watchFetches(connections);
-const events = config.features.events
+const monthTally = config.features.wall && config.wall.showMum !== undefined ? createMonthTally({ log: (facts, line) => app.log.warn({ monthTally: facts }, line) }) : undefined;
+const plainEvents = config.features.events
   ? createEventFeed({
       store: createEventStore(undefined, { keepYesterday: config.diary?.on === true }),
       log: {
@@ -108,6 +110,7 @@ const events = config.features.events
       },
     })
   : undefined;
+const events = plainEvents === undefined || monthTally === undefined ? plainEvents : talliedFeed(plainEvents, monthTally);
 const lights = config.wled === undefined
   ? undefined
   : createLights({
@@ -283,7 +286,7 @@ const location = config.location === undefined ? undefined : createLocation(conf
 
 const dayTally = config.dayMap === undefined || location === undefined ? undefined : createDayTally({ log: (facts) => app.log.warn({ dayMap: facts }, "the day map's counts") });
 
-const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, bins, location, dayTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
+const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 appReady = true;

@@ -2197,6 +2197,44 @@ test("with WALL_WEATHER and WALL_WEATHER_TOP on, the wall's token reads the weat
   assert.equal((await guestApp.inject({ method: "GET", url: "/wall/weather", cookies: { wall_token: wallToken } })).statusCode, 200);
 });
 
+test("show off comes with show mum: the same switch, a longer page, the same in guest mode, and Jarvis's own count of his answers", async () => {
+  const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
+  const counts = { at: "2026-12-18T10:00:00Z", commits: 723, patches: 345, tests: 900, days: [["2026-08-25", 1, 0]] as [string, number, number][] };
+  const monthTally = { add: async () => {}, view: async () => ({ since: "2026-12-18", whole: false, counts: { mornings: 0, trains: 2, reminders: 0, bins: 0 } }), kept: async () => ({ items: 1, oldest: null }), forget: async () => {} };
+  const preactOn = { ...config, jarvisToken: "fake-jarvis-token-0123456789abcdef", features: { ...config.features, modes: true }, wall: { ...config.wall, preact: true as const } };
+  const mine = { authorization: "Bearer fake-jarvis-token-0123456789abcdef" };
+  const off = await buildRealApp({ logger: false, config: preactOn, wallSources: sources });
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "showoff"));
+  assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "showoff", by: "words" } })).statusCode, 404);
+  assert.equal((await off.inject({ method: "POST", url: "/wall/jarvis/answered", headers: mine, payload: { answered: 5 } })).statusCode, 404);
+  const modes = { view: () => ({ mode: "guest" as const, since: "2026-12-18T10:00:00Z", until: null, by: "phone" as const, overriddenAt: null }), watch: () => {}, onChange: () => {} } as unknown as Modes;
+  const on = await buildRealApp({ logger: false, config: { ...preactOn, wall: { ...preactOn.wall, privatePages: ["brain"], showMum: { stops: ["hello"] } } }, wallSources: sources, modes, codeCounts: async () => counts, monthTally, decisions: async () => null });
+  const listed = (await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((page: { id: string }) => page.id === "showoff");
+  assert.ok(listed.say.includes("show off") && listed.say.includes("show them what you can do"));
+  assert.equal((await on.inject({ method: "POST", url: "/wall/jarvis/answered", cookies: goodCookie, payload: { answered: 5 } })).statusCode, 403, "the phone's login doesn't speak for him");
+  assert.equal((await on.inject({ method: "POST", url: "/wall/jarvis/answered", headers: mine, payload: { answered: "lots" } })).statusCode, 400);
+  assert.deepEqual((await on.inject({ method: "POST", url: "/wall/jarvis/answered", headers: mine, payload: { answered: 412 } })).json(), { answered: 412 });
+  const wall = { cookies: { wall_token: wallToken } };
+  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/showoff", ...wall })).statusCode, 404, "open-only: not while it's shut");
+  assert.deepEqual((await on.inject({ method: "POST", url: "/wall/page", headers: mine, payload: { page: "showoff", by: "words" } })).json(), { open: "showoff", seconds: 160 });
+  assert.equal((await on.inject({ method: "GET", url: "/wall/jarvis", ...wall })).json().page.shownMs, 160_000);
+  const read = await on.inject({ method: "GET", url: "/wall/pages/showoff", headers: mine });
+  assert.equal(read.statusCode, 200, "Jarvis reads it to say each stop's line");
+  const details = read.json().details;
+  assert.deepEqual(details.stops.map((stop: { id: string }) => stop.id), ["hello", "city", "built", "month"], "the sky, the brain and the boards have nothing here, so they're left out");
+  assert.deepEqual(details.stops[2].frames.at(-1).commits, 723);
+  assert.deepEqual(details.stops[3].tiles.map((tile: { id: string; value: number }) => [tile.id, tile.value]), [["answers", 412], ["trains", 2]]);
+  assert.ok(details.say.length > 0);
+  const pages = (await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages as { id: string; say: string[]; private: boolean }[];
+  for (const words of details.say as string[]) {
+    const offered = pages.find((page) => page.say.includes(words));
+    assert.equal(offered?.private, false, words);
+    assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: mine, payload: { page: offered?.id, by: "words" } })).statusCode, 200, `${words} works while guests are here`);
+    assert.equal((await on.inject({ method: "GET", url: `/wall/pages/${offered?.id}`, ...wall })).statusCode, 200, words);
+  }
+  assert.deepEqual((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "mum", by: "words" } })).json(), { open: "mum", seconds: 120 }, "show mum is as it was");
+});
+
 test("with WALL_SHOW_MUM off the tour isn't listed or opened; on, show mum opens it, the wall's token reads its stops while it's open, and the picture is unchanged", async () => {
   const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
   const preactOn = { ...config, wall: { ...config.wall, preact: true as const } };

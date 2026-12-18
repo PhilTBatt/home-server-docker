@@ -47,7 +47,7 @@ export function readStops(text: string): TourStop[] | null {
   return ["hello", ...chosen];
 }
 
-function count(value: unknown): number | null {
+export function count(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? Math.min(value, mostCount) : null;
 }
 
@@ -90,12 +90,28 @@ function factGlance(page: NetworkPage): Glance | null {
   return { title: "A fun fact", line: `This house blocked ${shown} ads and trackers in the last day.`, big: shown, small: "ads and trackers blocked", dots: 0 };
 }
 
+export function wordsToSay(words: readonly { page: string; say: string }[], pagesOn: (id: string) => boolean, most: number): string[] {
+  return words.filter((one) => pagesOn(one.page)).slice(0, most).map((one) => one.say);
+}
+
+export function laidOut<Id extends string, Made extends object>(stops: readonly Id[], seconds: Readonly<Record<Id, number>>, make: (id: Id) => Made | null): { stops: ({ id: Id; from: number; to: number } & Made)[]; seconds: number } {
+  const out: ({ id: Id; from: number; to: number } & Made)[] = [];
+  let at = 0;
+  for (const id of stops) {
+    const made = make(id);
+    if (made === null) continue;
+    out.push({ id, from: at, to: at + seconds[id], ...made });
+    at += seconds[id];
+  }
+  return { stops: out, seconds: at };
+}
+
 async function settled<T>(read: (() => Promise<T>) | undefined): Promise<T | null> {
   if (read === undefined) return null;
   return read().catch(() => null);
 }
 
-function caught<T>(read: (() => T) | undefined): T | null {
+export function caught<T>(read: (() => T) | undefined): T | null {
   if (read === undefined) return null;
   try {
     return read();
@@ -119,16 +135,12 @@ export async function showMumPage(stops: readonly TourStop[], sources: MumSource
     sky: () => (sky === null ? null : skyGlance(sky)),
     fact: () => (network === null ? null : factGlance(network)),
   };
-  const out: MumStop[] = [];
   let credit: string | null = null;
-  let at = 0;
-  for (const id of stops) {
+  const tour = laidOut(stops, stopSeconds, (id) => {
     const glance = glances[id]();
-    if (glance === null) continue;
+    if (glance === null) return null;
     if (glance.credit !== undefined) credit = glance.credit.slice(0, 80);
-    out.push({ id, from: at, to: at + stopSeconds[id], title: glance.title, line: glance.line, big: glance.big, small: glance.small, dots: glance.dots });
-    at += stopSeconds[id];
-  }
-  const say = handOverWords.filter((one) => sources.pagesOn(one.page)).slice(0, mostSay).map((one) => one.say);
-  return { kind: "mum", stops: out, seconds: at, say, credit };
+    return { title: glance.title, line: glance.line, big: glance.big, small: glance.small, dots: glance.dots };
+  });
+  return { kind: "mum", stops: tour.stops, seconds: tour.seconds, say: wordsToSay(handOverWords, sources.pagesOn, mostSay), credit };
 }

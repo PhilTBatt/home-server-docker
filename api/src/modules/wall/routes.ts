@@ -5,7 +5,8 @@ import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./ja
 import { codePattern, createPairWindow, createPairings, pairCookie, pairIdPattern, pairOpenMs, pairingMs, refusedLoggedEvery, type PairWindow, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
-import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, wallPages, wordsNow, type PageBy } from "./pages.js";
+import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, usualShownMs, wallPages, wordsNow, type PageBy } from "./pages.js";
+import { answeredBodyLimit, type Answered } from "./answered.js";
 import { atTheTop, moveCallers, movePhrases, moveShape, nothingBesideAt, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
 import { notSwiped } from "../wand/wand.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
@@ -51,6 +52,7 @@ export const pageByWrong = { error: `by must be ${pageBys.join(", ")}` };
 export const pageSecondsWrong = { error: `seconds must be a whole number from ${pageShortestSeconds} to ${pageLongestSeconds}` };
 export const privateInGuest = { error: "That page is private, so it isn't shown while the hub is in guest mode" };
 export const noPageDetails = { error: "That page has nothing more than its card on the wall yet, or what it shows is switched off" };
+export const answeredOff = { error: "How many questions Jarvis answered isn't taken while the show-off tour is off: set WALL_SHOW_MUM to on in api/.env" };
 export const pageSwitchedOff = { error: "That page is switched off, so it isn't opened on the wall" };
 export const pageBinned = { error: "That page is binned in page review, so it isn't opened on the wall. Un-bin it from the phone's page review." };
 export const pageByCardOnly = { error: "That page opens only when Claude Code or Jarvis sends a card, never by its name" };
@@ -84,7 +86,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -263,6 +265,13 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return { count: volumeNames.length };
   });
 
+  app.post("/jarvis/answered", { ...quiet, bodyLimit: answeredBodyLimit }, async (request, reply) => {
+    if (options.answered === undefined) return reply.code(404).send(answeredOff);
+    if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTells);
+    const told = options.answered.tell(request.body, now());
+    return "refused" in told ? reply.code(400).send({ error: told.refused }) : told;
+  });
+
   app.post("/jarvis/brain", { ...quiet, bodyLimit: brainBodyLimit }, async (request, reply) => {
     if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTells);
     const told = brainMaps.tell(request.body, now());
@@ -311,8 +320,8 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if (keptId === null && projectRef === null && folder === null && !isPageId(body.page)) return { code: 400, body: noSuchPage };
     if (!isPageBy(body.by)) return { code: 400, body: pageByWrong };
     if (body.seconds !== undefined && !isPageSeconds(body.seconds)) return { code: 400, body: pageSecondsWrong };
-    const seconds = body.seconds === undefined ? pageShownMs / 1000 : (body.seconds as number);
     const page = keptId !== null ? "built" : projectRef !== null ? "projects" : folder !== null ? "pages" : (body.page as string);
+    const seconds = body.seconds === undefined ? usualShownMs(page) / 1000 : (body.seconds as number);
     if (cardOnlyPages.includes(page)) {
       app.log.info({ page: { id: page, by: body.by, refused: "card only" } }, "a page that only a card opens wasn't opened by name");
       return { code: 409, body: pageByCardOnly };

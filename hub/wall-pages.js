@@ -3,7 +3,7 @@
 export const pageGroups = [
   { name: "Your day", tone: "yellow", ids: ["train", "weather", "calendar", "mail", "daymap", "map", "trams", "railradar", "reach", "sky", "reminder", "remember", "projects", "notebook", "music", "playtime", "commute", "wrapped", "goodnight", "trainrun", "traindiagram", "trainmap", "party", "departures"] },
   { name: "The server", tone: "mint", ids: ["server", "growth", "window", "health", "switches", "security", "code", "github", "roadmap", "memory", "connections", "diagnostics", "mission", "backup", "alerts"] },
-  { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "today", "modes", "mum", "pages", "sets"] },
+  { name: "Jarvis", tone: "accent", ids: ["how", "brain", "timeline", "today", "modes", "mum", "showoff", "pages", "sets"] },
   { name: "Around the house", tone: "purple", ids: ["phone", "network", "devices", "explorer", "house", "room", "media", "library", "football", "deals", "dealwatch", "wifi"] },
   { name: "Pages Jarvis made", tone: "mint", ids: ["built", "kepta", "keptb", "keptc", "keptd", "kepte", "keptf", "keptg", "kepth", "kepti", "keptj", "keptk", "keptl"] },
 ];
@@ -14,12 +14,12 @@ export const panelGap = 12;
 export const wideGroup = "Pages Jarvis made";
 export const wideColumns = 7;
 export const wideTileHeight = 40;
-export const mapMost = 76;
+export const mapMost = 78;
 export const mapBottom = 640;
 export const compactColumns = 4;
-export const compactTileHeight = 36;
-export const compactTileGap = 5;
-export const compactGap = 10;
+export const compactTileHeight = 34;
+export const compactTileGap = 4;
+export const compactGap = 8;
 export const folderTones = { folderday: "yellow", folderserver: "mint", folderjarvis: "accent", folderhouse: "purple", foldersettings: "blue" };
 export const mostFolders = 8;
 export const mostSections = 8;

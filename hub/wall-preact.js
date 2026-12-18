@@ -27,7 +27,7 @@ export const preactFolder = "./dist/";
  * @typedef {import("./wall-orbit.js").RingTagView} RingTagView
  * @typedef {{ drawRingTag: (box: HTMLElement, view: RingTagView) => void, forgetRingTag: (box: HTMLElement) => void }} RingTagDrawer
  * @typedef {import("./wall-mum.js").MumView} MumView
- * @typedef {{ drawMum: (box: HTMLElement, view: MumView) => void, forgetMum: (box: HTMLElement) => void }} MumDrawer
+ * @typedef {{ drawMum: (box: HTMLElement, view: MumView | import("./wall-show-off.js").OffView) => void, forgetMum: (box: HTMLElement) => void }} MumDrawer
  * @typedef {import("./wall-goodnight.js").GoodnightView} GoodnightView
  * @typedef {{ drawGoodnight: (box: HTMLElement, view: GoodnightView) => void, forgetGoodnight: (box: HTMLElement) => void }} GoodnightDrawer
  * @typedef {{ drawTrainRun: (box: HTMLElement, view: import("./wall-trainrun.js").TrainRunView) => void, forgetTrainRun: (box: HTMLElement) => void }} TrainRunDrawer

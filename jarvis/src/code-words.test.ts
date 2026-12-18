@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
-import { pagePutUp, longestRingSeconds, ringGotWords, ringMishearings, saysRingStop, mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport, movePage, upLevelWords } from "./code-words.js";
+import { pagePutUp, longestRingSeconds, ringGotWords, ringMishearings, saysRingStop, mostWallPages, onlyAddressed, pointedWords, backSay, backWords, pageHellos, keepPageWords, openWallPage, pageListEveryMs, pageListRetryMs, pagePrivateSay, pageShownSay, readWallPages, closeWallPage, wallBack, wallPageList, type WallPageWords, projectorCodeWords, projectorPower, clockReply, dateWords, timeLine, timeWords, withTimeLine, codeWordIn, codeWordMs, lastSentenceOf, spokenJourneys, earsStoppedWhy, fillersAfter, fillersBefore, findPhone, foundWords, hubOffNote, phoneFound, phoneFoundIn, londonStamp, neverMindWords, noteTitle, phoneWords, saveVoiceNote, serverCheck, serverWords, spokenChecksMost, spokenDoctor, spokenTrains, spokenTrainsMost, stopMyselfReply, trainTimes, trainWords, voiceNoteText, type DoctorReport, movePage, upLevelWords } from "./code-words.js";
 import { ringStopIn } from "./interrupt.js";
 
 const stillOpen = new Set<() => unknown>();
@@ -667,6 +668,19 @@ test("back asks the hub to go back to the main page, whether or not the hub had 
   const off = await standInHub(() => ({ status: 404, body: { error: "The wall is switched off" } }));
   assert.deepEqual(await wallBack(token, signal, off.url), { say: "I couldn't reach the wall.", note: "the wall is off in the hub, so set WALL=on in api/.env and rebuild the hub" });
   assert.deepEqual(await wallBack(null, signal, off.url), { say: "I couldn't reach the wall.", note: hubOffNote });
+});
+
+test("closing one page names it to the hub, and says so when another page is up instead", async () => {
+  const hub = await standInHub(() => ({ status: 200, body: { back: true } }));
+  assert.deepEqual(await closeWallPage(token, "showoff", signal, hub.url), { say: backSay });
+  assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.body]), [["POST", "/wall/page/back", JSON.stringify({ by: "words", only: "showoff" })]]);
+  const other = await standInHub(() => ({ status: 409, body: { error: "Another page is up now, so it was left alone" } }));
+  assert.equal(await closeWallPage(token, "showoff", signal, other.url), "another page");
+  const off = await standInHub(() => ({ status: 404, body: { error: "The wall is switched off" } }));
+  assert.deepEqual(await closeWallPage(token, "showoff", signal, off.url), { say: "I couldn't reach the wall.", note: "the hub said: The wall is switched off" });
+  assert.deepEqual(await closeWallPage(null, "showoff", signal, off.url), { say: "I couldn't reach the wall.", note: hubOffNote });
+  assert.match((await closeWallPage(token, "showoff", signal, "http://127.0.0.1:9") as { note: string }).note, /^couldn't reach the hub: /);
+  assert.match(readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8"), /close: \(id, signal\) => closeWallPage\(config\.hubToken, id, signal\)/, "and that's what closes the tour");
 });
 
 test("the page list is read at start, again every minute until it's read, then every ten minutes, warning once, and stops when told", async () => {

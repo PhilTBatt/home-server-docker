@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardOnlyPages, hiddenNow, isPageBy, isPageId, openOnlyPages, pageIds, pageShownMs, readPrivatePages, takesWordsFrom, wallPages, wordsNow } from "./pages.js";
+import { cardOnlyPages, hiddenNow, isPageBy, isPageId, openOnlyPages, pageIds, pageShownMs, readPrivatePages, showOffShownMs, takesWordsFrom, usualShownMs, wallPages, wordsNow } from "./pages.js";
 
 test("the wall's pages are one list, each with a short name, a title and the words that open it", () => {
   for (const id of pageIds) assert.match(id, /^[a-z]{2,20}$/, "a short name in lower-case letters");
@@ -11,8 +11,10 @@ test("the wall's pages are one list, each with a short name, a title and the wor
   for (const id of ["brain", "network", "media", "map"]) assert.ok(openOnlyPages.includes(id), `${id}: its details are only given while its page is open`);
   const said = wordsNow(wallPages, () => false).flatMap((page) => page.say);
   assert.equal(new Set(said).size, said.length, "no two pages share words, once a page that takes words has taken them");
-  for (const words of said.filter((one) => !wallPages.some((page) => (page.id === "mum" || page.id === "goodnight" || page.id === "party") && page.say.includes(one)))) assert.match(words, /^(?:show me|show my|put|what's on|what's new|what's the|what do i|run) [a-z' ]{2,40}[a-z]$/, words);
+  for (const words of said.filter((one) => !wallPages.some((page) => (page.id === "mum" || page.id === "showoff" || page.id === "goodnight" || page.id === "party") && page.say.includes(one)))) assert.match(words, /^(?:show me|show my|put|what's on|what's new|what's the|what do i|run) [a-z' ]{2,40}[a-z]$/, words);
   assert.deepEqual(wallPages.find((page) => page.id === "mum"), { id: "mum", title: "Show mum", say: ["show mum", "show mum what you can do", "show my mum what you can do", "show us what you can do", "give us the tour"] }, "the tour's words don't start show me");
+  assert.ok(wallPages.find((page) => page.id === "showoff")?.say.includes("show off") && wallPages.find((page) => page.id === "showoff")?.say.includes("show them what you can do"), "nor do some of the longer tour's");
+  assert.deepEqual([usualShownMs("showoff"), usualShownMs("mum")], [showOffShownMs, pageShownMs]);
   assert.deepEqual(wallPages.find((page) => page.id === "goodnight"), { id: "goodnight", title: "Goodnight", say: ["goodnight", "good night", "night night", "show me goodnight", "show me tomorrow", "show me today and tomorrow"] }, "nor do goodnight's: saying goodnight opens it, as the TideNight board has it");
   assert.deepEqual(wallPages.find((page) => page.id === "party"), { id: "party", title: "Party mode", say: ["party mode", "show me party mode", "show me the party", "it's party time"] }, "nor do party mode's first and last, said as on the board");
   for (const words of said) assert.match(words, /^[a-z][a-z' ]{2,60}[a-z]$/, `${words}: Jarvis takes only these`);

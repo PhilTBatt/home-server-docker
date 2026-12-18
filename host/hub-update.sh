@@ -323,6 +323,7 @@ if [ ${#watched[@]} -gt 0 ] && [ -z "$since" ]; then
 fi
 
 [ -n "$since" ] || git merge --ff-only --no-overwrite-ignore --quiet "$after" || exit 1
+bash host/code-counts.sh 2> /dev/null || true
 trap warn_strays EXIT
 pages=built
 for i in "${!steps[@]}"; do

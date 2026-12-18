@@ -10406,12 +10406,12 @@ body.looking-up .jarvis .sun {
 
 .pm-compact .pm-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  gap: 4px;
 }
 
 .pm-compact .pm-tile {
-  height: 36px;
-  padding: 3px 8px;
+  height: 34px;
+  padding: 2px 8px;
   gap: 1px;
 }
 

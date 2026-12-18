@@ -22,7 +22,7 @@ export const guestBadge = "No brain, no private stuff, no play time";
  * @param {number} most
  * @returns {value is string}
  */
-function isWords(value, most) {
+export function isWords(value, most) {
   return typeof value === "string" && value.length > 0 && value.length <= most && !/[\u0000-\u001f\u007f-\u009f]/.test(value);
 }
 
@@ -30,7 +30,7 @@ function isWords(value, most) {
  * @param {unknown} value
  * @returns {value is number}
  */
-function isSeconds(value) {
+export function isSeconds(value) {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 600;
 }
 
@@ -84,15 +84,25 @@ export function dotsAround(count) {
 }
 
 /**
+ * @param {{ stops: { from: number, to: number }[], seconds: number }} page
+ * @param {number} elapsedMs
+ * @returns {{ index: number, done: boolean, into: number }}
+ */
+export function stopAt(page, elapsedMs) {
+  const seconds = Math.max(0, elapsedMs / 1000);
+  const found = page.stops.findIndex((stop) => seconds >= stop.from && seconds < stop.to);
+  const done = page.stops.length === 0 || seconds >= page.seconds;
+  const index = done ? page.stops.length : Math.max(0, found);
+  return { index, done, into: seconds - (done ? page.seconds : (page.stops[index]?.from ?? 0)) };
+}
+
+/**
  * @param {MumPage} page
  * @param {number} elapsedMs
  * @returns {MumView}
  */
 export function mumView(page, elapsedMs) {
-  const seconds = Math.max(0, elapsedMs / 1000);
-  const found = page.stops.findIndex((stop) => seconds >= stop.from && seconds < stop.to);
-  const done = page.stops.length === 0 || seconds >= page.seconds;
-  const index = done ? page.stops.length : Math.max(0, found);
+  const { index, done } = stopAt(page, elapsedMs);
   const stop = done ? null : page.stops[index];
   const chips = page.stops.map((one, i) => ({ id: one.id, title: one.title, when: `${clockOf(one.from)} – ${clockOf(one.to)}`, state: /** @type {StopState} */ (i < index ? "past" : i === index ? "now" : "next") }));
   const glance = stop === null ? null : { id: stop.id, title: stop.title, line: stop.line, big: stop.big, small: stop.small, dots: dotsAround(stop.dots) };
@@ -102,7 +112,7 @@ export function mumView(page, elapsedMs) {
 }
 
 /**
- * @param {MumPage} page
+ * @param {{ seconds: number }} page
  * @param {number} elapsedMs
  * @returns {number}
  */

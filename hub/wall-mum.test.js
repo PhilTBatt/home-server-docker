@@ -128,8 +128,8 @@ test("the wall shows the tour full screen, so nothing behind it can be pointed a
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   assert.match(wall, /fullPages\.push\("sm-shown"\);/);
   const body = wall.slice(wall.indexOf("function showMum("), wall.indexOf("function showLook("));
-  assert.match(body, /const views = page === null \? null : preactPages\.viewsFor\(state\.picture, "wall-mum-view"\);/);
-  assert.match(body, /const shown = open !== null && page !== null && drawer !== null;/);
+  assert.match(body, /const views = page === null && off === null \? null : preactPages\.viewsFor\(state\.picture, "wall-mum-view"\);/);
+  assert.match(body, /const shown = open !== null && \(page !== null \|\| off !== null\) && drawer !== null;/);
   assert.match(body, /drawer\.drawMum\(byId\("sm-scene"\), view\);/);
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
   assert.match(html, /<link rel="stylesheet" href="wall-mum\.css">/);

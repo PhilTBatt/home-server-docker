@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { JarvisDesk } from "../wall/jarvis.js";
-import { hiddenNow, openOnlyPages, pageShownMs, shownMsOf, wallPages } from "../wall/pages.js";
+import { hiddenNow, openOnlyPages, shownMsOf, usualShownMs, wallPages } from "../wall/pages.js";
 import { pageBinned, privateInGuest, readPageDetails } from "../wall/routes.js";
 import { createWand, nextPage, notSwiped, pageOfPointing, readGesture, readMove, readPointing, screenPattern, titleOf, type Pointing, type Wand } from "./wand.js";
 
@@ -92,12 +92,12 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
     if (taken.kept && gesture.kind === "flick-up" && gesture.page !== undefined) {
       options.desk.openPage(gesture.page, "wand", at);
       opened++;
-      return { ...taken, open: gesture.page, seconds: pageShownMs / 1000 };
+      return { ...taken, open: gesture.page, seconds: usualShownMs(gesture.page) / 1000 };
     }
     if (taken.kept && swiped !== undefined) {
       options.desk.openPage(swiped, "wand", at);
       opened++;
-      return { ...taken, open: swiped, seconds: pageShownMs / 1000 };
+      return { ...taken, open: swiped, seconds: usualShownMs(swiped) / 1000 };
     }
     return taken;
   });

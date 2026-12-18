@@ -34,6 +34,7 @@ import { morningAnswers, reminderAnswers, tappedAnswerNote, withTapAnswers, type
 import { askOnPhone, phoneVoiceCutNote, phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, withPhoneTag, withPointing, phoneAskingNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceNote, type PhoneEvent, type PhoneParts } from "./phone.js";
 import { achievementSay, guestAchievementsNote, type AchievementEvent, type AchievementNews } from "./achievement-news.js";
 import { guestRecapNote, recapSaidFailedNote, recapSay, type RecapEvent, type RecapNews } from "./recap-news.js";
+import { tourPageId, whyTour, type TourEvent, type TourVoice } from "./tour-voice.js";
 import { disruptionSaidFailedNote, disruptionSay, guestDisruptionNote, type DisruptionEvent, type DisruptionNews } from "./disruption-news.js";
 import { guestSoundsNote, houseSoundSay, type HouseSoundEvent, type HouseSoundNews } from "./house-sounds.js";
 import { binsSaidFailedNote, binsUnsaidNote, guestBinsNote, type BinsEvent, type BinsNews } from "./bin-news.js";
@@ -410,6 +411,7 @@ export type ChatDeps = {
   sessions?: SessionNews;
   achievements?: AchievementNews;
   recap?: RecapNews;
+  tour?: TourVoice;
   disruptions?: DisruptionNews;
   houseSounds?: HouseSoundNews;
   bins?: BinsNews;
@@ -419,7 +421,7 @@ export type ChatDeps = {
 
 export type CodeWordActions = { note(text: string, signal: AbortSignal): Promise<CodeWordReply>; phone(signal: AbortSignal): Promise<CodeWordReply>; trains(signal: AbortSignal): Promise<CodeWordReply>; server?(signal: AbortSignal): Promise<CodeWordReply>; explain?: ExplainAction; found?(signal: AbortSignal): Promise<CodeWordReply>; projector?(on: boolean, signal: AbortSignal): Promise<CodeWordReply>; dogs?(what: DogThing, asked: boolean, signal: AbortSignal): Promise<CodeWordReply> };
 
-export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; keep?(signal: AbortSignal): Promise<CodeWordReply>; forget?(id: string, signal: AbortSignal): Promise<CodeWordReply>; show?(word: Extract<CodeWord, { kind: "slideshow" }>, signal: AbortSignal): Promise<CodeWordReply>; control?(what: ShowControl, signal: AbortSignal): Promise<CodeWordReply | "no show">; move?(move: PageMove, signal: AbortSignal): Promise<CodeWordReply>; himself?: boolean };
+export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; close?(id: string, signal: AbortSignal): Promise<CodeWordReply | "another page">; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; keep?(signal: AbortSignal): Promise<CodeWordReply>; forget?(id: string, signal: AbortSignal): Promise<CodeWordReply>; show?(word: Extract<CodeWord, { kind: "slideshow" }>, signal: AbortSignal): Promise<CodeWordReply>; control?(what: ShowControl, signal: AbortSignal): Promise<CodeWordReply | "no show">; move?(move: PageMove, signal: AbortSignal): Promise<CodeWordReply>; himself?: boolean };
 
 export const neverMindNote = "left there, so nothing was asked";
 
@@ -876,6 +878,7 @@ async function usePhrase(deps: ChatDeps, state: ChatState, from: { heard?: Heard
     state.heardFull = before.heardFull;
     state.asks = before.asks;
   }
+  if (ran && inRoom && word?.kind === "page" && word.id === tourPageId) deps.tour?.start();
   return ran ? { content: phraseDone(lines), isError: false } : { content: phraseUnknown, isError: true };
 }
 
@@ -1265,7 +1268,7 @@ async function dropListening(deps: ChatDeps & { talk: Talk }, state: ChatState):
 }
 
 type ModeRetry = { kind: "mode retry" };
-type NewsEvent = TrainEvent | LookedUpEvent | ModeEvent | ModeRetry | ReminderEvent | SnoozeEvent | MorningEvent | SessionEvent | PhoneEvent | FeaturesEvent | AchievementEvent | RecapEvent | HouseSoundEvent | BinsEvent | DisruptionEvent;
+type NewsEvent = TrainEvent | LookedUpEvent | ModeEvent | ModeRetry | ReminderEvent | SnoozeEvent | MorningEvent | SessionEvent | PhoneEvent | FeaturesEvent | AchievementEvent | RecapEvent | TourEvent | HouseSoundEvent | BinsEvent | DisruptionEvent;
 export type ChatInput = { kind: "line"; text: string } | WakeEvent | NewsEvent;
 
 export async function* chatInputs(lines: AsyncIterable<string>, events?: AsyncIterable<WakeEvent>, closing?: AbortSignal, news?: AsyncIterable<NewsEvent>): AsyncGenerator<ChatInput> {
@@ -2003,7 +2006,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
   if (word === null && deps.stopWords === true && stopWordIn(sent.heard.text)) {
     state.turn++;
     await hush(deps, state);
-    deps.write(`  (${stoppedNote})\n`);
+    if (!(await tourStopped(deps, state))) deps.write(`  (${stoppedNote})\n`);
     return "go";
   }
   const more = word === null ? moreOf(deps, sent.heard.text) : null;
@@ -2319,6 +2322,7 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
       return;
     }
     if (word.what === "stop") {
+      if (await tourStopped(deps, state)) return;
       if (stopWordIn(said) && deps.fromPhone !== true) deps.write(`  (${stoppedNote})\n`);
       else await sayLine(deps, state, { say: noShowSay });
       return;
@@ -2351,6 +2355,8 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
     const actions = deps.wallWords;
     const reply = word.kind === "page" ? await actions?.page(word.id, signal) : word.kind === "pointed" ? await actions?.pointed?.(state.guest, signal) : await actions?.back(signal);
     if (reply === "wand off") return reply;
+    if (word.kind === "page" && word.id === tourPageId && reply?.did !== undefined && deps.fromPhone !== true) deps.tour?.start();
+    else if (word.kind !== "pointed") deps.tour?.stop();
     await sayLine(deps, state, reply ?? { say: "I couldn't reach the wall.", note: hubOffNote });
     return;
   }
@@ -3304,6 +3310,24 @@ async function onRecap(deps: ChatDeps, state: ChatState, event: RecapEvent): Pro
   deps.prompt();
 }
 
+async function onTour(deps: ChatDeps, state: ChatState): Promise<void> {
+  const line = deps.tour?.take() ?? null;
+  if (line === null || !quiet(state) || state.questions !== null || heldForGuest(state)) return;
+  deps.interrupt?.();
+  await settle(deps, state);
+  await sayLine(deps, state, { say: line }, "skip", whyTour);
+  deps.prompt();
+}
+
+async function tourStopped(deps: ChatDeps, state: ChatState): Promise<boolean> {
+  if (deps.tour?.running() !== true) return false;
+  deps.tour.stop();
+  const reply = await deps.wallWords?.close?.(tourPageId, deps.closing ?? new AbortController().signal);
+  if (reply === "another page") return false;
+  await sayLine(deps, state, reply ?? { say: "I couldn't reach the wall.", note: hubOffNote });
+  return true;
+}
+
 async function onDisruption(deps: ChatDeps, state: ChatState, event: DisruptionEvent): Promise<void> {
   if (event.kind === "disruption note") {
     if (state.guest) return;
@@ -4020,7 +4044,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
   await tellEars(base, current, false);
   try {
     current.prompt();
-    const news = [current.features, current.trains?.events, found?.events, current.modes?.events, retry?.events, current.reminders?.news.events, current.snooze?.events, current.morning?.news.events, current.sessions?.events, current.phone?.news.events, current.achievements?.events, current.recap?.events, current.houseSounds?.events, current.bins?.events, current.disruptions?.events].filter((source) => source !== undefined) as AsyncIterable<NewsEvent>[];
+    const news = [current.features, current.trains?.events, found?.events, current.modes?.events, retry?.events, current.reminders?.news.events, current.snooze?.events, current.morning?.news.events, current.sessions?.events, current.phone?.news.events, current.achievements?.events, current.recap?.events, current.tour?.events, current.houseSounds?.events, current.bins?.events, current.disruptions?.events].filter((source) => source !== undefined) as AsyncIterable<NewsEvent>[];
     for await (const input of readied(chatInputs(current.lines, current.wake, current.closing, news.length === 0 ? undefined : news.length === 1 ? news[0] : merged<NewsEvent>(...news)), deps.ready)) {
       if (input.kind === "reminders" || input.kind === "reminders note") {
         if ((await onReminders(current, state, input)) === "stop") break;
@@ -4044,6 +4068,10 @@ export async function runChat(deps: ChatDeps): Promise<void> {
       }
       if (input.kind === "recap" || input.kind === "recap note") {
         await onRecap(current, state, input);
+        continue;
+      }
+      if (input.kind === "tour") {
+        await onTour(current, state);
         continue;
       }
       if (input.kind === "disruption" || input.kind === "disruption note") {

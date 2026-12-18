@@ -311,7 +311,7 @@ export async function wallPageList(token: string, signal: AbortSignal, url = hub
 }
 
 export const pageShownSay = "It's on the wall.";
-export const pageHellos: Readonly<Record<string, string>> = { mum: "Hello! I'm Jarvis. Let me show you what I can do. Say back any time to stop the tour.", goodnight: "Night. Here's today and tomorrow on the wall." };
+export const pageHellos: Readonly<Record<string, string>> = { mum: "Hello! I'm Jarvis. Let me show you what I can do. Say back any time to stop the tour.", showoff: "Hello, I'm Jarvis. Here's what I am, how I was built, and what I'm for.", goodnight: "Night. Here's today and tomorrow on the wall." };
 export const pagePrivateSay = "That page is private while guests are here.";
 export const backSay = "Back to the main page.";
 const pageFailed = "I couldn't put that on the wall.";
@@ -341,6 +341,18 @@ export async function wallBack(token: string | null, signal: AbortSignal, url = 
     const { status, fields } = await hubPost("/wall/page/back", { by: "words" }, token, signal, url);
     if (status === 200) return { say: backSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: backFailed, note: wallOffNote };
+    return { say: backFailed, note: `the hub said: ${errorOf(fields, status)}` };
+  } catch (error) {
+    return { say: backFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+  }
+}
+
+export async function closeWallPage(token: string | null, id: string, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply | "another page"> {
+  if (token === null) return { say: backFailed, note: hubOffNote };
+  try {
+    const { status, fields } = await hubPost("/wall/page/back", { by: "words", only: id }, token, signal, url);
+    if (status === 200) return { say: backSay };
+    if (status === 409) return "another page";
     return { say: backFailed, note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
     return { say: backFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };

@@ -1,5 +1,7 @@
 import { render } from "preact";
 import { guestBadge, type MumGlance, type MumView } from "../wall-mum.js";
+import type { OffView } from "../wall-show-off.js";
+import { ShowOffScene } from "./wall-show-off-scenes.js";
 
 const drawn = new WeakSet<HTMLElement>();
 
@@ -102,12 +104,12 @@ export function ShowMumScene({ view }: { view: MumView }) {
   );
 }
 
-export function drawMum(box: HTMLElement, view: MumView): void {
+export function drawMum(box: HTMLElement, view: MumView | OffView): void {
   if (!drawn.has(box)) {
     box.replaceChildren();
     drawn.add(box);
   }
-  render(<ShowMumScene view={view} />, box);
+  render("tour" in view ? <ShowOffScene view={view} /> : <ShowMumScene view={view} />, box);
 }
 
 export function forgetMum(box: HTMLElement): void {
