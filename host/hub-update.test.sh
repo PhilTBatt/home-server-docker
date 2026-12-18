@@ -612,6 +612,26 @@ check "before the update and again after it" "2" "$(grep -c '^Warning: these Cla
 check_has "with what to do" "Read them, and delete any you didn't make:" "$output"
 
 fresh_repos
+mkdir -p "$work/server/api/data/notes/.git" "$work/server/jarvis/data/deep/er/bare/objects" "$work/server/google/x" "$work/hub-memory/inbox/sub/.git" "$work/server/docs/objects" "$work/server/mcp/node_modules/pkg/.git"
+echo "ref: refs/heads/main" > "$work/server/jarvis/data/deep/er/bare/HEAD"
+echo "gitdir: /somewhere" > "$work/server/google/x/.git"
+mkdir -p "$work/server/chores"
+echo "not a repo" > "$work/server/chores/HEAD"
+git -C "$work/server" worktree add -q "$work/server/.claude/worktrees/calm-owl" 2> /dev/null
+change api/src/server.ts
+output=$(update)
+warned=$(sed -n "/^Warning: these look like git repos/,/^[^ ]/p" <<< "$output" | grep '^  ' | LC_ALL=C sort -u | tr '\n' '|')
+check "a .git folder or file at any depth, a bare repo (HEAD beside objects) and one in the brain's inbox are named, in a package's folder too; the repo's own .git, Claude Code's worktrees and a lone HEAD aren't" "  ../hub-memory/inbox/sub/.git|  ./api/data/notes/.git|  ./google/x/.git|  ./jarvis/data/deep/er/bare|  ./mcp/node_modules/pkg/.git|" "$warned"
+check "before the update and again after it" "2" "$(grep -c '^Warning: these look like git repos' <<< "$output")"
+check_has "and it says not to go into them" "Don't cd into them: look from here with ls -la, and delete any you didn't make:" "$output"
+
+fresh_repos
+rm -rf "$work/hub-memory"
+change api/src/server.ts
+output=$(update)
+check "with none planted, nothing is said about repos" "0" "$(grep -c 'look like git repos' <<< "$output")"
+
+fresh_repos
 change mcp/src/server.ts
 output=$(FAKE_WRITE="$work/server/mcp/CLAUDE.local.md" DOCKER_FAIL="npm test" update)
 check "a step that fails after writing a Claude Code file still gets the warning, since the script ends with it whatever happens" "1|  mcp/CLAUDE.local.md" "$?|$(sed -n "/^Warning: these Claude Code files/,\$p" <<< "$output" | grep '^  mcp/')"

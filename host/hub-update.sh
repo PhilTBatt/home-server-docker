@@ -188,10 +188,32 @@ offer_installs() {
 warn_strays() {
   local strays
   strays=$(git -c core.quotePath=false ls-files --others -- ':(glob)**/CLAUDE*.md' ':(glob)**/AGENTS*.md' ':(glob)**/.claude/**' | grep -vxE 'CLAUDE\.local\.md|\.claude/settings\.local\.json|\.claude/scheduled_tasks\.json|\.claude/worktrees/[^/]+/|.*node_modules/.*')
-  [ -n "$strays" ] || return
+  if [ -n "$strays" ]; then
+    echo
+    echo "Warning: these Claude Code files aren't in git, so nothing from GitHub made them, and Claude Code reads them when it works in their folder. A container that can write there could have. Read them, and delete any you didn't make:"
+    sed 's/^/  /' <<< "$strays" | cat -v
+  fi
+  warn_repos
+}
+
+planted_repos() {
+  local where
+  for where in . ../hub-memory/inbox; do
+    [ -d "$where" ] || continue
+    find "$where" -xdev -mindepth 2 -name .git -not -path './.git/*' -not -path './.claude/worktrees/*' -print 2> /dev/null
+    find "$where" -xdev -mindepth 2 -type f -name HEAD -not -path './.git/*' -not -path '*/.git/*' -print 2> /dev/null | while IFS= read -r head; do
+      [ -d "$(dirname "$head")/objects" ] && dirname "$head"
+    done
+  done | LC_ALL=C sort -u
+}
+
+warn_repos() {
+  local repos
+  repos=$(planted_repos)
+  [ -n "$repos" ] || return 0
   echo
-  echo "Warning: these Claude Code files aren't in git, so nothing from GitHub made them, and Claude Code reads them when it works in their folder. A container that can write there could have. Read them, and delete any you didn't make:"
-  sed 's/^/  /' <<< "$strays" | cat -v
+  echo "Warning: these look like git repos inside this one, and nothing here makes any. Running git in one, or opening it in VS Code, can run whatever its config says, as you. A container that can write there could have made it. Don't cd into them: look from here with ls -la, and delete any you didn't make:"
+  sed 's/^/  /' <<< "$repos" | cat -v
 }
 
 echo "New on GitHub:"

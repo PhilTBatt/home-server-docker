@@ -1067,5 +1067,28 @@ printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LOG=off\nJARVIS_PAGES=on\n' > "
 run > /dev/null
 check "a skill folder that's a link to somewhere else isn't lent" "$pages_line" "$(cat "$work/docker.log")"
 
+for linked in jarvis/.env api/.env ears/.env; do
+  fresh
+  mkdir -p "$work/repo/ears"
+  echo "SECRET=not-a-real-secret" > "$work/elsewhere.env"
+  rm -f "$work/repo/$linked"
+  ln -s "$work/elsewhere.env" "$work/repo/$linked"
+  output=$(run 2>&1)
+  check "a settings file that's a link stops him: $linked" "1" "$?"
+  check "before Docker is asked for anything: $linked" "" "$(cat "$work/docker.log")"
+  check_has "and it says which file and what to do: $linked" "$linked is a link, not a file, so Jarvis isn't starting." "$output"
+  check "and what the link points at is never printed: $linked" "no" "$([[ "$output" == *not-a-real-secret* ]] && echo yes || echo no)"
+done
+
+compose="$here/../docker-compose.yaml"
+jarvis_service=$(awk '/^  jarvis:$/ { on = 1; next } on && /^  [a-z]/ { on = 0 } on' "$compose")
+check_has "his settings file is mounted over itself, read-only, so he can't write it or swap it for a link from inside" "      - type: bind
+        source: ./jarvis/.env
+        target: /app/.env
+        read_only: true
+        bind:
+          create_host_path: false" "$jarvis_service"
+check "and that mount comes after his own folder's, or it would be hidden under it" "yes" "$(awk '/- \.\/jarvis:\/app$/ { first = NR } /target: \/app\/\.env$/ { second = NR } END { print (first > 0 && second > first) ? "yes" : "no" }' <<< "$jarvis_service")"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

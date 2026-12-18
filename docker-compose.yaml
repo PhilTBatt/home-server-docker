@@ -289,6 +289,12 @@ services:
       driver: none
     volumes:
       - ./jarvis:/app
+      - type: bind
+        source: ./jarvis/.env
+        target: /app/.env
+        read_only: true
+        bind:
+          create_host_path: false
       - ./mcp:/mcp:ro
       - type: bind
         source: ../hub-memory

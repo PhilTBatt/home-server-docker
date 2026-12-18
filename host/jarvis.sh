@@ -2,6 +2,13 @@
 
 cd "$(dirname "$0")/.." || exit 1
 
+for settings_file in jarvis/.env api/.env ears/.env; do
+  if [ -L "$settings_file" ]; then
+    echo "$settings_file is a link, not a file, so Jarvis isn't starting. Nothing in this repo makes one: something that can write in that folder did. See where it points with: ls -l $settings_file, then remove it and put your settings file back." >&2
+    exit 1
+  fi
+done
+
 setting() {
   sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "${2:-jarvis/.env}" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
 }
