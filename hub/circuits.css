@@ -1271,8 +1271,14 @@
   color: var(--text);
 }
 
+.cs-run-hold {
+  min-width: 0;
+  container: cs-run / inline-size;
+}
+
 .cs-run {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -1324,13 +1330,14 @@
 }
 
 .cs-run-time {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   min-width: 0;
   margin: 0;
-  padding: 0 4px;
+  padding: 0 2px;
+  overflow: hidden;
   font-size: 0.92rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
@@ -1347,9 +1354,35 @@
   white-space: nowrap;
 }
 
-@media (max-width: 380px) {
+@container cs-run (max-width: 440px) {
   .cs-pace-word {
     display: none;
+  }
+}
+
+@container cs-run (max-width: 388px) {
+  .cs-run {
+    row-gap: 2px;
+  }
+
+  .cs-run-time {
+    order: -1;
+    flex: 0 0 100%;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .cs-run > :last-child {
+    margin-left: auto;
+  }
+}
+
+@container cs-run (max-width: 300px) {
+  .cs-run > .cs-run-stopped {
+    order: -1;
+    flex-basis: 100%;
   }
 }
 
@@ -2528,16 +2561,19 @@
     align-items: stretch;
   }
 
-  .cs-run {
+  .cs-run-hold {
     flex: 1 1 auto;
+    align-self: flex-end;
   }
 
-  .cs-run .cs-run-word {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
+  @container cs-run (width > 440px) {
+    .cs-run .cs-run-word {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+    }
   }
 
   .cs-scope {
@@ -2557,10 +2593,6 @@
     justify-content: flex-end;
     gap: 0 10px;
     font-size: 0.75rem;
-  }
-
-  .cs-run {
-    align-self: flex-end;
   }
 
   .cs-code {

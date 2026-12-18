@@ -1219,17 +1219,19 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
         ) : null}
         {bar}
         {readOnly || typing ? null : (
-          <RunBar
-            controller={controller}
-            snap={snap}
-            probing={probing}
-            onCode={() => setViewId("code")}
-            onProbe={() => {
-              setScope(true);
-              setProbing(!probing);
-              setViewId("board");
-            }}
-          />
+          <div class="cs-run-hold">
+            <RunBar
+              controller={controller}
+              snap={snap}
+              probing={probing}
+              onCode={() => setViewId("code")}
+              onProbe={() => {
+                setScope(true);
+                setProbing(!probing);
+                setViewId("board");
+              }}
+            />
+          </div>
         )}
       </div>
       {trayShown ? <Tray hand={state.hand} marks={trayMarks} onPick={(kind) => setState((before) => pickKind(before, kind))} /> : null}

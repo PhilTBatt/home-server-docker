@@ -83,7 +83,7 @@ export function RunBar({ controller, snap, probing, onProbe, onCode }: { control
       ) : (
         <p class="cs-run-time" role="status" aria-live="off">
           {snap.mode === "build" ? <span class="cs-run-ready">Ready</span> : <strong>{clockWords(time)}</strong>}
-          {loading ? <span class="cs-run-pace">loading the Pico…</span> : rough !== null ? <span class="cs-run-pace" title={rough}>approximately</span> : pace !== null ? (
+          {loading ? <span class="cs-run-pace">loading<span class="cs-pace-word"> the Pico</span>…</span> : rough !== null ? <span class="cs-run-pace" title={rough}>approx<span class="cs-pace-word">imately</span></span> : pace !== null ? (
             <span class="cs-run-pace" title={pace}>
               {pace.startsWith("running at ") ? (
                 <>

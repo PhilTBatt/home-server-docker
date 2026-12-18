@@ -131,3 +131,23 @@ test("no words on the studio's page are under 12px, drawings aside, and its menu
   assert.match(of(".cs-stage"), /isolation: isolate;/);
   assert.match(of(".cs-top"), /z-index: 3;/);
 });
+
+test("the run bar's clock has room beside the buttons at any width of the bar, or a line of its own over them", () => {
+  const of = (/** @type {string} */ name) => rules.find(({ selectors }) => selectors.includes(name))?.body ?? "";
+  const px = (/** @type {string} */ name, /** @type {string} */ what) => Number(new RegExp(`(?:^|\\s)${what}: (?:\\d+px )*(\\d+)px;`).exec(of(name))?.[1]);
+  const longestClock = 86;
+  const pauseWord = 44;
+  const own = /@container cs-run \(max-width: (\d+)px\) \{\s*\.cs-run \{[^}]*\}\s*\.cs-run-time \{([^}]*)\}/.exec(css);
+  const worded = /@media \(orientation: landscape\) and \(max-height: 540px\) \{[^]*?@container cs-run \(width > (\d+)px\) \{\s*\.cs-run \.cs-run-word \{\s*position: static;/.exec(css);
+  assert.ok(own !== null && worded !== null);
+  const buttons = px(".cs-run-main", "min-width") + 3 * px(".cs-round", "width") + px(".cs-run-size", "min-width") + 5 * px(".cs-run", "gap") + 2 * px(".cs-run", "padding");
+  assert.equal(buttons, 300);
+  assert.ok(Number(own[1]) + 1 - buttons >= longestClock, "just above where it moves to a line of its own");
+  assert.ok(Number(worded[1]) + 1 - buttons - pauseWord >= longestClock, "and where Play and Pause are written out");
+  assert.match(own[2], /order: -1;\s*flex: 0 0 100%;/);
+  assert.match(of(".cs-run-hold"), /container: cs-run \/ inline-size;/);
+  assert.match(of(".cs-run"), /flex-wrap: wrap;/);
+  assert.match(of(".cs-run-time"), /flex: 1 1 0;[^]*min-width: 0;[^]*overflow: hidden;/, "whatever it says, it's cut short rather than laid over Reset");
+  const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";
+  assert.match(studio, /<div class="cs-run-hold">\s*<RunBar/);
+});
