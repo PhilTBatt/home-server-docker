@@ -303,7 +303,136 @@ clean_up() {
     git worktree remove --force "$trial" 2> /dev/null || rm -rf "$trial"
   done
   git worktree prune 2> /dev/null
-  rm -rf "$store/.unpacked" "$store/.failures"
+  rm -rf "$store/.unpacked" "$store/.failures" "$state.new"
+}
+
+unsaved() {
+  git status --porcelain --untracked-files=no
+}
+
+jarvis_runs() {
+  command -v home-hub-jarvis > /dev/null 2>&1 && home-hub-jarvis status 2> /dev/null 9>&- | grep -q '^Jarvis is running'
+}
+
+span() {
+  git log --format=%s "$1..$2" 2> /dev/null | sed -n 's/^\(Revert "\)*\([0-9][0-9]*\): .*/\2/p' | LC_ALL=C sort -n | sed -n '1p;$p' | paste -sd' ' | grep . || echo 0 0
+}
+
+cut_here() {
+  case "${PATCHES_STOP_AFTER:-}" in "$1" | "$job_did-$1") exit 99 ;; esac
+}
+
+save_job() {
+  local text zip
+  printf -v text '%s %s %s\ndid %s\nbatch %s %s %s %s %s\njarvis %s\n' "$job_phase" "$job_from" "$job_to" "$job_did" "$job_before" "$job_tip" "${job_first:-0}" "${job_last:-0}" "${job_data:-0}" "$job_jarvis"
+  for zip in "${job_zips[@]}"; do text+="zip $zip"$'\n'; done
+  [ -z "$job_numbers" ] || text+="$(sed '/^$/d; s/^/number /' <<< "$job_numbers")"$'\n'
+  printf '%s' "$text" > "$state.new" && mv -f "$state.new" "$state"
+}
+
+read_job() {
+  local key rest
+  job_did=""
+  job_jarvis=""
+  job_zips=()
+  job_numbers=""
+  if [ ! -f "$state" ]; then
+    read_old_job
+    return
+  fi
+  {
+    read -r job_phase job_from job_to
+    while read -r key rest; do
+      case "$key" in
+        did) job_did=$rest ;;
+        batch) read -r job_before job_tip job_first job_last job_data <<< "$rest" ;;
+        jarvis) job_jarvis=$rest ;;
+        zip) job_zips+=("$rest") ;;
+        number) job_numbers+="$rest"$'\n' ;;
+      esac
+    done
+  } < "$state"
+  [ -n "$job_did" ] || read_old_job
+}
+
+read_old_job() {
+  local name patch found=no pending="$store/.pending-zips" since="$state"
+  [ -f "$state" ] || [ -s "$pending" ] || return 1
+  if [ -f "$pending" ]; then
+    since="$pending"
+    mapfile -t job_zips < "$pending"
+  fi
+  job_data=0
+  load_batches > /dev/null
+  load_subjects
+  for name in "${batches[@]:-}"; do
+    [ -n "$name" ] && grep -qxF -- "$(basename "${batch_zip[$name]}")" "$pending" 2> /dev/null || continue
+    [ "$(batch_state "$name")" != applied ] || found=yes
+    for patch in ${batch_patches[$name]}; do
+      [ "${patch_data[$name/$patch]}" != yes ] || job_data=$((job_data + 1))
+    done
+  done
+  if [ ! -f "$state" ]; then
+    [ "$found" = yes ] && git reflog -1 --format=%gs | grep -qE '^merge [0-9a-f]{40}: Fast-forward$' || return 1
+    job_phase=building
+    job_from=$(git rev-parse 'HEAD@{1}')
+    job_to=$(git rev-parse HEAD)
+  fi
+  job_did=apply
+  ! git log --format=%s -1 "$job_to" 2> /dev/null | grep -q '^Revert "' || job_did=back
+  job_before="$job_from"
+  job_tip="$job_to"
+  read -r job_first job_last < <(span "$job_from" "$job_to")
+  job_numbers=$(cat "$store/.pending-numbers" 2> /dev/null)
+  [ ! "$HOME/.local/state/home-hub/jarvis-stop" -nt "$since" ] || job_jarvis=stopped
+}
+
+forget_job() {
+  rm -f "$store/.pending-numbers" "$store/.pending-zips" "$state"
+}
+
+job_place() {
+  if git merge-base --is-ancestor "$job_to" HEAD 2> /dev/null && ! git log --format=%s "$job_to..HEAD" | grep -q '^Revert "'; then echo moved
+  elif [ "$job_phase" = merging ] && git merge-base --is-ancestor "$job_from" HEAD 2> /dev/null; then echo waiting
+  else echo lost
+  fi
+}
+
+job_names() {
+  if [ "$job_first" = "$job_last" ]; then echo "Patch $job_first is"; else echo "$job_first to $job_last are"; fi
+}
+
+job_words() {
+  if [ "$job_did" = apply ]; then say "$(job_names) in git, but what's running may still be what was there before that, or some of each."
+  else say "$(job_names) out of git again, but what's running may still be what was there before that, or some of each."
+  fi
+}
+
+lost_words() {
+  say "A run was stopped part way, and the repo isn't where it left it (it expected ${job_to:0:7} in its history, with nothing reversed since). Look with: git log --oneline -5, then delete patches/.state when it's right."
+}
+
+unfinished() {
+  local place
+  read_job || return 1
+  place=$(job_place)
+  if [ "$place" = lost ]; then lost_words; return 0; fi
+  if [ "$place" = waiting ]; then
+    if [ -n "$(unsaved)" ]; then
+      say "The last run stopped while it was moving the repo on, so some of the files git says are changed may be its doing, not yours. To set them all aside, yours too, where git keeps them: git stash -u. Then run this again."
+      return 0
+    fi
+    [ "$job_did" = back ] || return 1
+    job_did=apply
+  fi
+  say "The last run stopped before it had finished. $(job_words)"
+  [ "$job_jarvis" != stopped ] || jarvis_runs || say "Jarvis is stopped until then."
+  say "To carry on from where it got to: bash host/patches.sh apply"
+}
+
+refuse() {
+  unfinished >&2
+  stop "$1"
 }
 
 list() {
@@ -315,6 +444,8 @@ list() {
       return 0
     fi
   fi
+  local zip_words="Its zip can go."
+  if unfinished; then zip_words="Leave its zip until that's finished."; fi
   load_batches
   load_subjects
   order_batches
@@ -329,7 +460,7 @@ list() {
     local count
     count=$(wc -w <<< "${batch_patches[$name]}")
     case "$status" in
-      applied) say "In: $name ($count patches${batch_chat[$name]:+, from ${batch_chat[$name]}}), as $(batch_numbers "$name"). Its zip can go." ;;
+      applied) say "In: $name ($count patches${batch_chat[$name]:+, from ${batch_chat[$name]}}), as $(batch_numbers "$name"). $zip_words" ;;
       part) say "Part in: $name ($count patches): some of it is in git's history and some isn't. That needs a chat to look at: don't apply it." ;;
       waiting)
         if [ -n "$missing" ]; then say "Waiting, and can't go in yet: $name ($count patches) needs $missing first, which isn't here and isn't in."
@@ -361,17 +492,15 @@ asked() {
 
 guards() {
   git rev-parse --git-dir > /dev/null 2>&1 || stop "This isn't a git repo."
-  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-    stop "You have uncommitted changes, so nothing was done. Commit them or put them back first: git status"
-  fi
   mkdir -p "$store" || stop "Couldn't make patches/."
   exec 9> "$store/.lock"
   flock -n 9 || stop "Another run of this script is going, so nothing was done."
+  [ -z "$(unsaved)" ] || refuse "You have uncommitted changes, so nothing was done. Commit them or put them back first: git status"
   local free mem
   free=$(df -Pm "$root" | awk 'NR == 2 { print $4 }')
-  [ "${PATCHES_FREE_MB:-$free}" -ge "$min_disk_mb" ] || stop "Only ${PATCHES_FREE_MB:-$free} MB of disk is free and this needs $min_disk_mb, so nothing was done."
+  [ "${PATCHES_FREE_MB:-$free}" -ge "$min_disk_mb" ] || refuse "Only ${PATCHES_FREE_MB:-$free} MB of disk is free and this needs $min_disk_mb, so nothing was done."
   mem=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo 2> /dev/null)
-  [ "${PATCHES_MEM_MB:-${mem:-$min_mem_mb}}" -ge "$min_mem_mb" ] || stop "Only ${PATCHES_MEM_MB:-$mem} MB of memory is free and this needs $min_mem_mb, so nothing was done."
+  [ "${PATCHES_MEM_MB:-${mem:-$min_mem_mb}}" -ge "$min_mem_mb" ] || refuse "Only ${PATCHES_MEM_MB:-$mem} MB of memory is free and this needs $min_mem_mb, so nothing was done."
 }
 
 record_line() {
@@ -382,6 +511,7 @@ record_line() {
 suite_command() {
   local line
   line=$(sed -n '/^### Running the tests on the server/,$p' "$1/README.md" | grep -m 1 "^git ls-files -z $2 " | sed "s|source=\$PWD/|source=$root/|g")
+  line=${line//docker run --rm /docker run --rm --init }
   if [ ${#fixed[@]} -gt 0 ] && [[ "$line" != *"npm ci"* ]]; then line=${line//docker run --rm /docker run --rm --network none }; fi
   printf '%s' "$line"
 }
@@ -399,6 +529,7 @@ keep_failure() {
 run_suites() {
   local where="$1" changed="$2" part command out failed=""
   [ "${PATCHES_TESTS:-yes}" = yes ] || { say "Tests were skipped (PATCHES_TESTS=no)."; return 0; }
+  trap 'trap - INT; clean_up; echo; say "Stopped while the tests were running: nothing was changed."; exit 130' INT
   for part in api ears mcp jarvis hub; do
     grep -q "^$part/" <<< "$changed" || continue
     command=$(suite_command "$where" "$part")
@@ -408,7 +539,7 @@ run_suites() {
       continue
     fi
     say "  Testing $part..."
-    out=$(cd "$where" && bash -c "$(whole_output "$command")" 2>&1)
+    out=$(cd "$where" && bash -c "$(whole_output "$command")" 2>&1 9>&-)
     if grep -q '^ℹ fail 0$' <<< "$out" && grep -q '^ℹ tests [1-9]' <<< "$out"; then
       say "  $part: $(grep '^ℹ tests' <<< "$out" | head -n 1 | sed 's/^ℹ //'), none failed."
     else
@@ -423,7 +554,7 @@ run_suites() {
   while IFS= read -r test; do
     [ -n "$test" ] && [ -f "$where/$test" ] || continue
     say "  Testing $test..."
-    out=$(cd "$where" && bash "$test" 2>&1)
+    out=$(cd "$where" && bash "$test" 2>&1 9>&-)
     if [[ "$(tail -n 1 <<< "$out")" == *" passed, 0 failed" ]]; then
       say "  $test: $(tail -n 1 <<< "$out")."
     else
@@ -435,7 +566,7 @@ run_suites() {
   done < <(grep '^host/' <<< "$changed" | sed -n 's|^\(host/[A-Za-z0-9-]*\)\(\.test\)\{0,1\}\.\(sh\|mjs\)$|\1.test.sh|p' | LC_ALL=C sort -u)
   if [ -f "$where/host/fit.mjs" ]; then
     local faults
-    faults=$(new_faults "$where")
+    faults=$(new_faults "$where" 9>&-)
     if [ -z "$faults" ]; then
       say "  Pages, phrases, settings and docs line up as well as they did before."
     else
@@ -445,6 +576,7 @@ run_suites() {
       failed+="fit "
     fi
   fi
+  trap - INT
   [ -z "$failed" ]
 }
 
@@ -461,6 +593,19 @@ fix_changed=""
 fix_answer=""
 claude=""
 failures=""
+interrupted=no
+job_phase=""
+job_did=""
+job_from=""
+job_to=""
+job_before=""
+job_tip=""
+job_first=0
+job_last=0
+job_data=0
+job_jarvis=""
+job_zips=()
+job_numbers=""
 declare -A left_why left_kind set_aside
 update_script=${PATCHES_UPDATE:-host/hub-update.sh}
 
@@ -504,7 +649,7 @@ plain_values() {
 
 holds_secret() {
   local secrets one
-  secrets=$(cat api/.env jarvis/.env ears/.env .env 2> /dev/null | sed -nE 's/^[[:space:]]*(export[[:space:]]+)?[A-Z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASS|URL|TOPIC)[A-Z0-9_]*[[:space:]]*[=:][[:space:]]*//p' | plain_values | awk 'length > 12' | while IFS= read -r one; do grep -qF -- "$one" "$1" || printf '%s\n' "$one"; done)
+  secrets=$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?[A-Z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASS|URL|TOPIC)[A-Z0-9_]*[[:space:]]*[=:][[:space:]]*//p' api/.env jarvis/.env ears/.env .env 2> /dev/null | plain_values | awk 'length > 12' | while IFS= read -r one; do grep -qF -- "$one" "$1" || printf '%s\n' "$one"; done)
   [ -n "$secrets" ] || return 1
   ! cmp -s "$1" "$2" && diff "$1" "$2" 2> /dev/null | sed -n 's/^> //p' | grep -qF -f <(printf '%s\n' "$secrets")
 }
@@ -635,7 +780,7 @@ tell_hub() {
   local name why before="" lines=""
   mkdir -p "$data" 2> /dev/null || return 0
   load_subjects
-  [ "$(sed -n 's/.*"next":\([0-9]*\).*/\1/p' "$data/waiting.json" 2> /dev/null)" = "$(next_number)" ] && before=$(cat "$data/waiting.json")
+  [ "$(sed -n 's/.*"head":"\([0-9a-f]*\)".*/\1/p' "$data/waiting.json" 2> /dev/null)" = "$(git rev-parse HEAD)" ] && before=$(cat "$data/waiting.json")
   for name in "${batches[@]:-}"; do
     [ -n "$name" ] && [ -f "${batch_zip[$name]:-}" ] || continue
     case "$(batch_state "$name")" in
@@ -653,7 +798,7 @@ tell_hub() {
     esac
     lines+="${lines:+,}{\"name\":\"$name\",\"patches\":$(wc -w <<< "${batch_patches[$name]}"),\"why\":\"$why\"}"
   done
-  printf '{"at":"%s","next":%s,"waiting":[%s]}\n' "$(now)" "$(next_number)" "$lines" > "$data/.waiting.new" 2> /dev/null && mv -f "$data/.waiting.new" "$data/waiting.json"
+  printf '{"at":"%s","head":"%s","next":%s,"waiting":[%s]}\n' "$(now)" "$(git rev-parse HEAD)" "$(next_number)" "$lines" > "$data/.waiting.new" 2> /dev/null && mv -f "$data/.waiting.new" "$data/waiting.json"
 }
 
 apply_batch() {
@@ -691,7 +836,7 @@ apply_batch() {
   done
   local kind key value given="" saves=() mended=()
   while IFS=$'\t' read -r key kind value; do
-    [ -n "$key" ] || continue
+    [[ "$key" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [[ "$value" =~ ^[0-9]+$ ]] || continue
     [ "$kind" = patch ] && [ -z "${token[@@PATCH:$key@@]:-}" ] && token["@@PATCH:$key@@"]="$value"
     [ "$kind" = record ] && [ -z "${token[@@RECORD:$key@@]:-}" ] && token["@@RECORD:$key@@"]="$value"
   done < <(cat "$numbers" 2> /dev/null)
@@ -762,118 +907,207 @@ apply_batch() {
   return 0
 }
 
-finish_live() {
-  local before="$1" tip="$2" changed
-  changed=$(git diff --name-only "$before" "$tip")
-  printf 'building %s %s\n' "$before" "$tip" > "$state"
-  if [ "${PATCHES_PUSH:-yes}" = yes ]; then
-    say "Pushing to GitHub..."
-    git push --quiet || say "The push didn't work. The patches are in here; push them yourself later with: git push"
-  fi
-  [ "${PATCHES_STOP_AFTER:-}" = push ] && exit 99
-  say "Rebuilding what changed..."
-  local was_running=no
-  if command -v home-hub-jarvis > /dev/null 2>&1 && home-hub-jarvis status 2> /dev/null 9>&- | grep -q '^Jarvis is running'; then was_running=yes; fi
-  if [ "$was_running" = yes ] && grep -qE '^(jarvis/package-lock\.json$|mcp/)' <<< "$changed"; then
-    say "Stopping Jarvis while his packages and tools are rebuilt..."
-    home-hub-jarvis stop 9>&-
-    jarvis_stopped=yes
-  fi
-  if ! bash "$update_script" --since "$before" 9>&-; then
-    return 1
-  fi
-  rm -f "$state"
-  if [ "$was_running" = yes ] && grep -qE '^(jarvis/|mcp/|host/jarvis\.sh$|docker-compose|compose/)' <<< "$changed"; then
-    say "Restarting Jarvis so he has the changes..."
-    if home-hub-jarvis status 2> /dev/null 9>&- | grep -q '^Jarvis is running'; then home-hub-jarvis restart 9>&- || return 2; else home-hub-jarvis start 9>&- || return 2; fi
-    jarvis_stopped=no
-    say "Ears starts muted. Only you unmute it: bash host/ears.sh unmute"
-  fi
-  return 0
+reversed() {
+  local at one tree
+  at=$(git rev-parse HEAD)
+  for one in $(git rev-list "$1..$2"); do
+    tree=$(git merge-tree --write-tree --no-messages --merge-base="$one" "$at" "$one^" 2> /dev/null) || return 1
+    at=$(git commit-tree "$tree" -p "$at" -m "Revert \"$(git log --format=%s -1 "$one")\"" -m "This reverts commit $one.") || return 1
+  done
+  printf '%s\n' "$at"
 }
 
-put_back() {
-  local before="$1" tip="$2" why="$3"
-  say
-  say "$why So the patches are being taken back out, and the old version rebuilt."
-  if ! git revert --no-edit "$before..$tip" > /dev/null 2>&1; then
-    git revert --abort 2> /dev/null
-    say "Git couldn't take them back out by itself. The patches are still in: this needs you or a chat to look at it. Nothing more was changed."
-    rm -f "$state"
-    return 1
-  fi
-  rm -f "$state"
-  forget_numbers "$(git log --reverse --format=%s "$before..$tip" | head -n 1 | cut -d: -f1)" "$(git log --format=%s -1 "$tip" | cut -d: -f1)"
-  [ "${PATCHES_PUSH:-yes}" = yes ] && { git push --quiet || say "The push didn't work. Push later with: git push"; }
-  if bash "$update_script" --since "$tip" 9>&-; then
-    say "The old version is running again. The patches and what took them out are both in git's history."
-  else
-    say "Rebuilding the old version failed too. Run it again yourself: bash host/hub-update.sh --since ${tip:0:7}"
-  fi
-  if [ "$jarvis_stopped" = yes ]; then
-    say "Starting Jarvis again, as he was stopped for the rebuild..."
-    home-hub-jarvis start 9>&- || say "He didn't start: home-hub-jarvis start"
-    jarvis_stopped=no
-  fi
-  return 0
+move_on() {
+  job_phase=merging
+  job_did="$1"
+  job_from="$2"
+  job_to="$3"
+  save_job || return 1
+  cut_here state
+  setsid --wait git merge --ff-only --no-overwrite-ignore --quiet "$job_to" < /dev/null || return 1
+  cut_here merge
 }
 
-resume() {
-  [ -f "$state" ] || return 0
-  local phase before tip
-  read -r phase before tip < "$state"
-  if [ "$(git rev-parse HEAD)" = "$before" ]; then
-    rm -f "$state"
-    return 0
-  fi
-  if [ "$(git rev-parse HEAD)" = "$tip" ]; then
-    say "The last run stopped after its patches went in and before the rebuild finished. Carrying on from the rebuild."
-    local started
-    started=$(date +%s)
-    local first last result=ok
-    first=$(git log --reverse --format=%s "$before..$tip" | head -n 1 | cut -d: -f1)
-    last=$(git log --format=%s -1 "$tip" | cut -d: -f1)
-    if [ -f "$store/.pending-numbers" ]; then
-      mkdir -p "$data" 2> /dev/null && cat "$store/.pending-numbers" >> "$numbers" 2> /dev/null
-      rm -f "$store/.pending-numbers"
-    fi
-    finish_live "$before" "$tip"
-    case $? in
-      0) say "Done: the rebuild finished. $first to $last are in and running." ;;
-      1) if put_back "$before" "$tip" "The rebuild failed."; then result="put back"; else result="rebuild failed"; fi ;;
-      *) say "Jarvis didn't restart. The hub has the changes. See why with: home-hub-jarvis attach"; result=jarvis ;;
-    esac
-    if [ "$result" != "put back" ] && [ -f "$store/.pending-zips" ]; then
-      mkdir -p "$store/done"
-      local zip
-      while IFS= read -r zip; do [ -f "$store/$zip" ] && mv -f "$store/$zip" "$store/done/"; done < "$store/.pending-zips"
-    fi
-    rm -f "$store/.pending-zips"
-    if [[ "$first" =~ ^[0-9]+$ ]] && [[ "$last" =~ ^[0-9]+$ ]]; then
-      record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"$result\",\"first\":$first,\"last\":$last,\"before\":\"$before\",\"tip\":\"$tip\",\"batches\":0,\"builtOn\":0,\"leftOut\":0,\"dataChanged\":0,\"resumed\":true,\"seconds\":$(($(date +%s) - started))}"
-    fi
-    load_batches > /dev/null
-    tell_hub
-    clean_up
-    [ "$result" = ok ]
-    exit
-  fi
-  say "A run was stopped part way, and the repo isn't where it left it (it expected ${tip:0:7} or ${before:0:7}). Nothing was done. Look with: git log --oneline -5, then delete patches/.state when it's right."
-  exit 1
+keep_numbers() {
+  local line
+  mkdir -p "$data" 2> /dev/null || return 0
+  while IFS= read -r line; do
+    [ -n "$line" ] && ! grep -qxF -- "$line" "$numbers" 2> /dev/null && printf '%s\n' "$line" >> "$numbers" 2> /dev/null
+  done <<< "$job_numbers"
 }
-
-pending_numbers=""
-jarvis_stopped=no
 
 forget_numbers() {
   [ -f "$numbers" ] || return 0
-  local first="$1" last="$2" kept
-  kept=$(awk -F'\t' -v first="$first" -v last="$last" '!(($2 == "patch" || $2 == "batch") && $3 + 0 >= first + 0 && $3 + 0 <= last + 0)' "$numbers") || return 0
-  printf '%s\n' "$kept" | sed '/^$/d' > "$numbers"
+  awk -F'\t' -v first="$job_first" -v last="$job_last" '$0 != "" && !(($2 == "patch" || $2 == "batch") && $3 + 0 >= first + 0 && $3 + 0 <= last + 0)' "$numbers" > "$state.new" && mv -f "$state.new" "$numbers"
 }
 
+finish_live() {
+  local changed
+  changed=$(git diff --name-only --no-renames "$job_from" HEAD)
+  if [ -z "$job_jarvis" ]; then
+    job_jarvis=no
+    if jarvis_runs; then job_jarvis=yes; fi
+  elif [ "$job_jarvis" = no ] && jarvis_runs; then
+    job_jarvis=again
+  fi
+  job_phase=building
+  save_job
+  if [ "$job_did" = apply ]; then keep_numbers; else forget_numbers; fi
+  cut_here numbers
+  [ "$interrupted" = no ] || return 1
+  if [ "${PATCHES_PUSH:-yes}" = yes ]; then
+    say "Pushing to GitHub..."
+    git push --quiet || say "The push didn't work. What's in here is right; push it yourself later with: git push"
+  fi
+  cut_here push
+  [ "$interrupted" = no ] || return 1
+  [ -z "$(unsaved)" ] || return 3
+  say "Rebuilding what changed..."
+  if [ "$job_jarvis" != no ] && grep -qE '^(jarvis/package-lock\.json$|mcp/)' <<< "$changed" && jarvis_runs; then
+    say "Stopping Jarvis while his packages and tools are rebuilt..."
+    job_jarvis=stopped
+    save_job
+    home-hub-jarvis stop 9>&-
+  fi
+  cut_here stop
+  [ "$interrupted" = no ] || return 1
+  if ! bash "$update_script" --since "$job_from" 9>&-; then
+    [ -z "$(unsaved)" ] || return 3
+    return 1
+  fi
+  cut_here rebuild
+  if [ "$job_jarvis" != no ] && [ "$job_jarvis-$job_did" != yes-back ] && grep -qE '^(jarvis/|mcp/|host/jarvis\.sh$|docker-compose|compose/)' <<< "$changed"; then
+    if jarvis_runs; then
+      say "Restarting Jarvis so he has the changes..."
+      home-hub-jarvis restart 9>&- || return 2
+    else
+      say "Starting Jarvis again..."
+      home-hub-jarvis start 9>&- || return 2
+    fi
+    job_jarvis=again
+    save_job
+    say "Ears starts muted. Only you unmute it: bash host/ears.sh unmute"
+  fi
+  cut_here jarvis
+  return 0
+}
+
+older_script_words() {
+  [ -n "$(git diff --name-only --no-renames "$1" "$2" -- host/patches.sh)" ] && ! git show "$1:host/patches.sh" 2> /dev/null | grep -q '^read_job() {' || return 0
+  say "This puts the older version of this script back too, and if this is cut off, the older one tells you wrong: its list says nothing about it. Run bash host/patches.sh apply to finish the rebuild, then home-hub-jarvis start. If that rebuild fails, it puts the patches back in. Otherwise it'll say patches called Revert are in and running, which means they're out. If its undo then offers the same patches again, say no."
+}
+
+put_back() {
+  local why="The rebuild failed, or the hub didn't come back." out
+  trap '' INT
+  [ "$interrupted" = no ] || why="You stopped it."
+  interrupted=no
+  say
+  say "$why So the patches are being taken back out, and the old version rebuilt."
+  older_script_words "$job_before" "$job_tip"
+  if out=$(reversed "$job_before" "$job_tip") && move_on back "$(git rev-parse HEAD)" "$out"; then
+    trap 'interrupted=yes' INT
+    return 0
+  fi
+  job_phase=building
+  job_did=apply
+  job_from="$job_before"
+  job_to="$job_tip"
+  save_job
+  trap 'interrupted=yes' INT
+  say "Git couldn't take them back out by itself, so nothing more was changed. $(job_words) This needs you or a chat to look at it. Running this script's apply or undo again tries the rebuild again with them still in, without asking."
+  return 1
+}
+
+finish_job() {
+  local started="$1" more="$2" went result=ok finished=yes did=apply seconds
+  finish_live
+  went=$?
+  if [ "$went" -eq 1 ] && [ "$job_did" = apply ]; then
+    if put_back; then
+      finish_live
+      went=$?
+    else
+      went=4
+    fi
+  fi
+  if [ "$job_jarvis" = stopped ] && [ "$went" -ne 0 ] && [ "$went" -ne 2 ] && ! jarvis_runs; then
+    say "Starting Jarvis again, as he was stopped for the rebuild..."
+    home-hub-jarvis start 9>&- || say "He didn't start: home-hub-jarvis start"
+  fi
+  if [ "$went" -eq 3 ]; then
+    say "Stopped there: these have changes that aren't committed, and the rebuild won't run over them. They're as you left them:"
+    unsaved | head -n 10 | cut -c4- | sed 's/^/  /' | cat -v
+    say "$(job_words) Commit them or put them back, then carry on from the rebuild: bash host/patches.sh apply"
+    return 1
+  fi
+  case "$job_did/$went" in
+    apply/2) say "Jarvis didn't restart. The hub has the changes. See why with: home-hub-jarvis attach. To take the batch back out: bash host/patches.sh undo"; result=jarvis ;;
+    apply/4) result="rebuild failed"; finished=no ;;
+    back/1) result="put back"; finished=no ;;
+    back/*) result="put back" ;;
+    undo/1) result="rebuild failed"; finished=no ;;
+  esac
+  seconds=$(($(date +%s) - started))
+  [ "$job_did" != undo ] || did=undo
+  if ! tail -n 1 "$log" 2> /dev/null | grep -q "\"did\":\"$did\",\"result\":\"$result\".*\"tip\":\"$job_tip\""; then
+    if [ "$did" = undo ]; then record_line "{\"at\":\"$(now)\",\"did\":\"undo\",\"result\":\"$result\",\"first\":$job_first,\"last\":$job_last,\"tip\":\"$job_tip\",\"seconds\":$seconds}"
+    else record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"$result\",\"first\":$job_first,\"last\":$job_last,\"before\":\"$job_before\",\"tip\":\"$job_tip\",$more\"dataChanged\":$job_data,\"seconds\":$seconds}"
+    fi
+  fi
+  cut_here log
+  if [ "$finished" = no ]; then
+    [ "$went" -ne 1 ] || say "$([ "$interrupted" = yes ] && echo "You stopped the rebuild." || echo "The rebuild failed.") $(job_words) Once what's above is put right, carry on from the rebuild: bash host/patches.sh apply"
+    [ "$went" -ne 1 ] || say "Until then no other batch can go in. If it takes a new batch to put it right: rm patches/.state, then bash host/patches.sh apply, then bash host/hub-update.sh --since ${job_from:0:7} for whatever this one left half done."
+    return 1
+  fi
+  if [ "$job_did" = apply ]; then
+    local zip
+    mkdir -p "$store/done"
+    for zip in "${job_zips[@]}"; do [ -f "$store/$zip" ] && mv -f "$store/$zip" "$store/done/"; done
+  fi
+  forget_job
+  case "$job_did/$went" in
+    apply/0) say; say "Done: $(job_names) in and running. To take them back out: bash host/patches.sh undo" ;;
+    back/*) say "The old version is running again. The patches and what took them out are both in git's history." ;;
+    undo/*) say "Done: $(job_names) out." ;;
+  esac
+  [ "$went" -ne 2 ] || [ "$job_did" = apply ] || say "Jarvis didn't start, though. See why with: home-hub-jarvis attach"
+  [ "$result" = ok ]
+}
+
+resume() {
+  local place
+  read_job || { forget_job; return 0; }
+  place=$(job_place)
+  if [ "$place" = lost ]; then
+    say "$(lost_words) Nothing was done."
+    exit 1
+  fi
+  if [ "$place" = waiting ] && [ "$job_did" != back ]; then
+    forget_job
+    say "The last run stopped before it had changed anything."
+    return 0
+  fi
+  if [ "$place" = waiting ]; then
+    job_did=apply
+    job_from="$job_before"
+    job_to="$job_tip"
+  fi
+  trap 'interrupted=yes' INT
+  say "The last run stopped before it had finished. $(job_words) Carrying on from the rebuild."
+  finish_job "$(date +%s)" '"batches":0,"builtOn":0,"leftOut":0,"resumed":true,'
+  local went=$?
+  load_batches > /dev/null
+  tell_hub
+  clean_up
+  exit "$went"
+}
+
+pending_numbers=""
+
 outside_containers() {
-  grep -E '^(host/|compose/|caddy/|\.claude/|\.github/|docker-compose|\.gitattributes$|\.gitignore$|\.mcp\.json$|CLAUDE\.md$|AGENTS\.md$)|(^|/)(Dockerfile[^/]*|\.dockerignore)$' <<< "$1" | grep -v '\.test\.' | head -n 40
+  grep -E '^"?(host/|compose/|caddy/|chores/|\.github/|docker-compose)|^"?(.*/)?(\.claude/|(CLAUDE|AGENTS)(\.local)?\.md"?$|(Dockerfile[^/]*|\.dockerignore|\.gitattributes|\.gitignore|\.mcp\.json|([^/]*[-.])?compose([-.][^/]*)?\.ya?ml)"?$)' <<< "$1" | grep -vE '^host/[^/]*\.test\.(sh|mjs)$'
 }
 
 try_waiting() {
@@ -980,9 +1214,9 @@ try_waiting() {
 mend_tests() {
   local trial="$1" before="$2" at failed_parts again
   [ ${#built_on[@]} -gt 0 ] || return 1
-  fix_ready || return 1
   fix_why=""
   for ((at = 1; at <= most_fix_tries; at++)); do
+    fix_ready || return 1
     failed_parts=$(find "$failures" -name '*.txt' -printf '%f\n' 2> /dev/null | sed 's/\.txt$//')
     say "  Claude Code is looking at what failed, in a copy, on your plan (try $at of $most_fix_tries, up to $((fix_seconds / 60)) minutes)..."
     fix_tests "$trial" "$before" || continue
@@ -1065,7 +1299,7 @@ apply() {
   rm -rf "$failures"
   if [ ${#unsafe_undo[@]} -gt 0 ]; then say "These change how saved data is written, so undo can't put their data back: ${unsafe_undo[*]}"; fi
   local outside
-  outside=$(outside_containers "$changed")
+  outside=$(outside_containers "$(git -c core.quotePath=false diff --name-only --no-renames "$before" "$tip")")
   if [ -n "$outside" ]; then
     say "These files run outside the containers, or decide what runs, and their changes aren't shown here line by line. To read them first: git diff ${before:0:7} ${tip:0:7} -- <file>"
     sed 's/^/  /' <<< "$outside" | cat -v
@@ -1087,34 +1321,27 @@ apply() {
       return 1
     fi
   fi
-  printf '%s' "$pending_numbers" > "$store/.pending-numbers"
-  : > "$store/.pending-zips"
-  for name in "${went_in[@]}"; do basename "${batch_zip[$name]}" >> "$store/.pending-zips"; done
-  printf 'merging %s %s\n' "$before" "$tip" > "$state"
-  git merge --ff-only --no-overwrite-ignore --quiet "$tip" || { rm -f "$state" "$store/.pending-numbers" "$store/.pending-zips"; clean_up; stop "Couldn't move this repo on to the tried copy. Nothing was changed."; }
-  printf 'building %s %s\n' "$before" "$tip" > "$state"
-  mkdir -p "$data" 2> /dev/null && printf '%s' "$pending_numbers" >> "$numbers" 2> /dev/null
-  rm -f "$store/.pending-numbers"
-  [ "${PATCHES_STOP_AFTER:-}" = merge ] && exit 99
-  local first last result=ok
-  first=$(git log --reverse --format=%s "$before..$tip" | head -n 1 | cut -d: -f1)
-  last=$(git log --format=%s -1 "$tip" | cut -d: -f1)
-  finish_live "$before" "$tip"
-  case $? in
-    0) ;;
-    1) if put_back "$before" "$tip" "The rebuild failed, or the hub didn't come back."; then result="put back"; else result="rebuild failed"; fi ;;
-    *) say "Jarvis didn't restart. The hub has the changes. See why with: home-hub-jarvis attach. To take the batch back out: bash host/patches.sh undo"; result="jarvis" ;;
-  esac
-  mkdir -p "$store/done"
-  for name in "${went_in[@]}"; do [ "$result" = "put back" ] || mv -f "${batch_zip[$name]}" "$store/done/" 2> /dev/null; done
-  rm -f "$store/.pending-zips"
-  record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"$result\",\"first\":$first,\"last\":$last,\"before\":\"$before\",\"tip\":\"$tip\",\"batches\":${#went_in[@]},\"builtOn\":${#built_on[@]},\"leftOut\":${#left_out[@]},\"dataChanged\":${#unsafe_undo[@]},\"fixed\":${#fixed[@]},\"fixTries\":$fix_tries,\"seconds\":$(($(date +%s) - started))}"
-  clean_up
-  if [ "$result" = ok ]; then
-    say
-    say "Done: $first to $last are in and running. To take them back out: bash host/patches.sh undo"
+  if [ -n "$(unsaved)" ]; then
+    say "These changed while this was going and aren't committed, so nothing was put in. They're as you left them:"
+    unsaved | head -n 10 | cut -c4- | sed 's/^/  /' | cat -v
+    say "Commit them or put them back, then run this again."
+    clean_up
+    return 1
   fi
-  [ "$result" = ok ]
+  trap 'interrupted=yes' INT
+  job_before="$before"
+  job_tip="$tip"
+  read -r job_first job_last < <(span "$before" "$tip")
+  job_data=${#unsafe_undo[@]}
+  job_jarvis=""
+  job_numbers="$pending_numbers"
+  job_zips=()
+  for name in "${went_in[@]}"; do job_zips+=("$(basename "${batch_zip[$name]}")"); done
+  move_on apply "$before" "$tip" || { forget_job; clean_up; stop "Couldn't move this repo on to the tried copy. Nothing was changed."; }
+  finish_job "$started" "\"batches\":${#went_in[@]},\"builtOn\":${#built_on[@]},\"leftOut\":${#left_out[@]},\"fixed\":${#fixed[@]},\"fixTries\":$fix_tries,"
+  local went=$?
+  clean_up
+  return "$went"
 }
 
 last_apply() {
@@ -1151,10 +1378,12 @@ undo() {
   if [ -z "${tip:-}" ]; then
     stop "There's no batch this script put in that hasn't been taken out already, so nothing was done."
   fi
+  read -r first last < <(span "$before" "$tip")
   if ! git merge-base --is-ancestor "$tip" HEAD; then
     stop "The last batch ($first to $last) isn't in this repo's history any more, so nothing was done."
   fi
   say "This takes $first to $last back out with new commits that reverse them. History isn't rewritten."
+  older_script_words "$before" "$tip"
   [ "$data_changed" -gt 0 ] && say "$data_changed of them changed how saved data is written. The code goes back, but data they already rewrote stays as it is."
   if [ "$yes" != yes ]; then
     local answer
@@ -1164,27 +1393,26 @@ undo() {
       return 1
     fi
   fi
-  local started here
+  local started out
   started=$(date +%s)
-  here=$(git rev-parse HEAD)
-  if ! git revert --no-edit "$before..$tip" > /dev/null 2>&1; then
-    git revert --abort 2> /dev/null
-    stop "Something that went in after this batch changes the same lines, so git couldn't take it out by itself. Nothing was changed."
-  fi
-  local now_at
-  now_at=$(git rev-parse HEAD)
-  forget_numbers "$first" "$last"
-  finish_live "$here" "$now_at"
+  [ -z "$(unsaved)" ] || stop "You have uncommitted changes, so nothing was done. Commit them or put them back first: git status"
+  out=$(reversed "$before" "$tip") || stop "Something that went in after this batch changes the same lines, so git couldn't take it out by itself. Nothing was changed."
+  trap 'interrupted=yes' INT
+  job_before="$before"
+  job_tip="$tip"
+  job_first="$first"
+  job_last="$last"
+  job_data="$data_changed"
+  job_jarvis=""
+  job_numbers=""
+  job_zips=()
+  move_on undo "$(git rev-parse HEAD)" "$out" || { forget_job; stop "Couldn't move this repo on to the version without them. Nothing was changed."; }
+  finish_job "$started" ""
   local went=$?
-  rm -f "$state"
-  if [ "$went" -ne 1 ]; then
-    [ "$went" -eq 0 ] || say "Jarvis didn't restart. See why with: home-hub-jarvis attach"
-    record_line "{\"at\":\"$(now)\",\"did\":\"undo\",\"result\":\"ok\",\"first\":$first,\"last\":$last,\"tip\":\"$tip\",\"seconds\":$(($(date +%s) - started))}"
-    say "Done: $first to $last are out."
-  else
-    record_line "{\"at\":\"$(now)\",\"did\":\"undo\",\"result\":\"rebuild failed\",\"first\":$first,\"last\":$last,\"tip\":\"$tip\",\"seconds\":$(($(date +%s) - started))}"
-    stop "The code is back as it was, but the rebuild failed. Run it again: bash host/hub-update.sh --since ${here:0:7}"
-  fi
+  load_batches > /dev/null
+  tell_hub
+  clean_up
+  return "$went"
 }
 
 note() {
@@ -1232,7 +1460,7 @@ if ok:
         print(f"Clashes Claude Code fitted together: {mended}, in {sum(int(one.get('fixTries', 0)) for one in applies)} tries.")
     print(f"Batches built on top of something else by themselves: {sum(int(one.get('builtOn', 0)) for one in ok)}. Left out for a chat: {sum(int(one.get('leftOut', 0)) for one in applies)}.")
 for why, count in sorted(stopped.items()):
-    print(f"Stopped by {why}: {count}.")
+    print("".join(ch for ch in f"Stopped by {why}: {count}." if " " <= ch <= "~"))
 print("December before this script, for comparison: four batches redone by hand and two outages in under three weeks.")
 for words in notes[-10:]:
     print("Note: " + "".join(ch for ch in words if " " <= ch <= "~"))
@@ -1240,7 +1468,7 @@ PY
 }
 
 switch_states() {
-  cat "$root/api/.env" "$root/jarvis/.env" 2> /dev/null | awk '
+  sed '' "$root/api/.env" "$root/jarvis/.env" 2> /dev/null | awk '
     { sub(/\r$/, "") }
     match($0, /^[ \t]*(export[ \t]+)?[A-Z][A-Z0-9_]*[ \t]*=/) {
       name = substr($0, RSTART, RLENGTH)
@@ -1262,7 +1490,7 @@ lines_up() {
   if [ "${PATCHES_NODE:-docker}" = docker ]; then
     command -v docker > /dev/null 2>&1 || { echo "look fit: docker isn't here, so the pages, phrases and settings weren't checked"; return 0; }
     git -C "$where" ls-files -z -- ':!hub/map' ':!*.wasm' ':!*.task' ':!*.pmtiles' ':!*.uf2' ':!*.woff2' ':!*.png' | tar -C "$where" --null --no-recursion --ignore-failed-read -T - -cf - 2> /dev/null |
-      docker run --rm -i --network none -u node --cap-drop ALL --security-opt no-new-privileges:true -e FIT_SWITCHES="$states" "$node_image" sh -c 'mkdir /tmp/r && tar -C /tmp/r -xf - && cd /tmp/r && node host/fit.mjs /tmp/r' 2> /dev/null
+      docker run --rm --init -i --network none -u node --cap-drop ALL --security-opt no-new-privileges:true -e FIT_SWITCHES="$states" "$node_image" sh -c 'mkdir /tmp/r && tar -C /tmp/r -xf - && cd /tmp/r && node host/fit.mjs /tmp/r' 2> /dev/null
   else
     FIT_SWITCHES="$states" "$PATCHES_NODE" "$where/host/fit.mjs" "$where" 2> /dev/null
   fi | LC_ALL=C grep -E '^(wrong|look|checked) ' | head -n 200

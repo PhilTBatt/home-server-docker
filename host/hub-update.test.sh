@@ -321,6 +321,46 @@ git -C "$work/laptop" push -q 2>/dev/null
 output=$(update)
 check_has "the always-on script is offered for /usr/local/bin as home-hub-jarvis" "Skipped. To install it later: sudo install host/jarvis-always.sh /usr/local/bin/home-hub-jarvis" "$output"
 check_has "and its template service for systemd's folder" "Skipped. To install it later: sudo install -m 644 host/home-hub-jarvis@.service /etc/systemd/system/home-hub-jarvis@.service" "$output"
+before=$(git -C "$work/server" rev-parse HEAD~1)
+mkfifo "$work/answers"
+exec 3<> "$work/answers"
+(cd "$work/server" && PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" exec setsid --wait env --default-signal=INT bash host/hub-update.sh --since "$before") <&3 > "$work/asking.out" 2>&1 &
+asking=$!
+for _ in $(seq 300); do grep -q '^Changed: host/home-hub-jarvis@.service' "$work/asking.out" 2> /dev/null && break; sleep 0.1; done
+sleep 0.5
+pkill -INT -f "^bash host/hub-update.sh --since $before\$"
+wait "$asking"
+went=$?
+exec 3>&-
+check "Ctrl+C at a question about installing a file ends the questions and not the update, so the patch script doesn't take it for a rebuild that failed" "0" "$went"
+check_has "and what wasn't installed is listed" "Stopped asking. The update itself is in.
+
+These files run outside Docker and changed. Install them yourself:
+  host/home-hub-jarvis@.service: sudo install -m 644 host/home-hub-jarvis@.service /etc/systemd/system/home-hub-jarvis@.service
+  host/jarvis-always.sh: sudo install host/jarvis-always.sh /usr/local/bin/home-hub-jarvis" "$(cat "$work/asking.out")"
+
+yes_then_stop() {
+  printf '#!/bin/bash\n' > "$work/bin/sudo"
+  chmod +x "$work/bin/sudo"
+  before=$(git -C "$work/server" rev-parse HEAD~1)
+  exec 3<> "$work/answers"
+  (cd "$work/server" && PATH="$work/bin:$PATH" DOCKER_LOG="$work/docker.log" exec setsid --wait env --default-signal=INT bash host/hub-update.sh --since "$before") <&3 > "$work/asking.out" 2>&1 &
+  asking=$!
+  for _ in $(seq 300); do grep -q "^Changed: $1" "$work/asking.out" 2> /dev/null && break; sleep 0.1; done
+  echo y >&3
+  for _ in $(seq 300); do grep -q "^Changed: $2" "$work/asking.out" 2> /dev/null && break; sleep 0.1; done
+  sleep 0.5
+  pkill -INT -f "^bash host/hub-update.sh --since $before\$"
+  wait "$asking"
+  exec 3>&-
+  rm "$work/bin/sudo"
+}
+yes_then_stop host/home-hub-jarvis@.service host/jarvis-always.sh
+check "one he'd already said yes to isn't listed to install again, and he's told how to make it count" "Stopped asking. The update itself is in.
+What you installed counts once you've run: sudo systemctl daemon-reload
+
+These files run outside Docker and changed. Install them yourself:
+  host/jarvis-always.sh: sudo install host/jarvis-always.sh /usr/local/bin/home-hub-jarvis" "$(sed -n '/^Stopped asking/,$p' "$work/asking.out")"
 
 fresh_repos
 printf '#!/bin/bash\n' > "$work/laptop/host/morning-mic.sh"
@@ -331,6 +371,9 @@ git -C "$work/laptop" push -q 2>/dev/null
 output=$(update)
 check_has "the morning's mic script is offered for /usr/local/bin as home-hub-morning-mic" "Skipped. To install it later: sudo install host/morning-mic.sh /usr/local/bin/home-hub-morning-mic" "$output"
 check_has "and its timer for systemd's folder" "Skipped. To install it later: sudo install -m 644 host/home-hub-morning-mic@.timer /etc/systemd/system/home-hub-morning-mic@.timer" "$output"
+yes_then_stop host/home-hub-morning-mic@.timer host/morning-mic.sh
+check_has "a timer he'd said yes to before Ctrl+C says both commands it still needs" "What you installed counts once you've run: sudo systemctl daemon-reload
+and then: sudo systemctl try-restart home-hub-morning-mic@*.timer" "$(cat "$work/asking.out")"
 
 fresh_repos
 printf '#!/bin/bash\n' > "$work/laptop/host/updates.sh"

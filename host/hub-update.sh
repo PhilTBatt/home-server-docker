@@ -177,9 +177,16 @@ show_change() {
   git --no-pager -c core.quotePath=false diff --text --no-color --no-renames "$before" "$after" -- "${@/#/:(literal)}" | cat -v
 }
 
+print_reload() {
+  [ "$reload" = yes ] || return 0
+  echo "What you installed counts once you've run: sudo systemctl daemon-reload"
+  for timer in "${timers[@]}"; do echo "and then: sudo systemctl try-restart ${timer/@./@*.}"; done
+}
+
 offer_installs() {
   [ -z "$installs" ] && return
   local reload=no timers=()
+  trap 'echo; echo "Stopped asking. The update itself is in."; print_reload; print_installs; tell_pages; exit 0' INT
   for file in $installs; do
     if [ -z "$(destination "$file")" ] || [ "$file" = host/daemon.json ]; then
       echo
@@ -201,6 +208,7 @@ offer_installs() {
       continue
     fi
     echo "Installed."
+    installs=$(grep -vxF -- "$file" <<< "$installs")
     case "$file" in
       *.service) reload=yes ;;
       *@.timer) reload=yes; timer=${file#host/}; timers+=("${timer%@.timer}@*.timer") ;;
@@ -217,6 +225,17 @@ offer_installs() {
       sudo systemctl try-restart "$timer"
     done
   fi
+}
+
+tell_pages() {
+  [ "$pages" = failed ] || return 0
+  echo
+  if [ -n "$(ls -A hub/dist 2> /dev/null)" ]; then
+    echo "One thing didn't work: the pages built from hub/src (the circuit studio and the wall's newer pages) couldn't be rebuilt, so the ones from before are still up. Everything else is in."
+  else
+    echo "One thing didn't work: the pages built from hub/src (the circuit studio and the wall's newer pages) couldn't be built, so they won't open yet. Everything else is in."
+  fi
+  echo "What went wrong is above. Once it's fixed: bash host/hub-build.sh"
 }
 
 warn_strays() {
@@ -351,12 +370,4 @@ if [ "$always_on" = yes ] && grep -qE '^(jarvis/|mcp/|host/jarvis\.sh$|docker-co
 fi
 [ "$ears_changed" = yes ] && to_start_ears
 offer_installs
-if [ "$pages" = failed ]; then
-  echo
-  if [ -n "$(ls -A hub/dist 2> /dev/null)" ]; then
-    echo "One thing didn't work: the pages built from hub/src (the circuit studio and the wall's newer pages) couldn't be rebuilt, so the ones from before are still up. Everything else is in."
-  else
-    echo "One thing didn't work: the pages built from hub/src (the circuit studio and the wall's newer pages) couldn't be built, so they won't open yet. Everything else is in."
-  fi
-  echo "What went wrong is above. Once it's fixed: bash host/hub-build.sh"
-fi
+tell_pages

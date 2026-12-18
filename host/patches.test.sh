@@ -44,15 +44,17 @@ check_lacks() {
   fi
 }
 
-mkdir "$work/bin"
+home="$work/home"
+jarvis_stop="$home/.local/state/home-hub/jarvis-stop"
+mkdir -p "$work/bin" "$home/.local/bin" "$(dirname "$jarvis_stop")"
 cat > "$work/bin/home-hub-jarvis" << 'FAKE'
 #!/bin/bash
 echo "home-hub-jarvis $*" >> "$CALLS"
 [ -e "/proc/$$/fd/9" ] && echo "home-hub-jarvis $1 was handed the lock" >> "$CALLS.lock"
 case "$1" in
   status) if [ -e "$WORK/jarvis-running" ]; then echo "Jarvis is running. See him with: home-hub-jarvis attach"; else echo "Jarvis isn't running."; fi ;;
-  stop) rm -f "$WORK/jarvis-running" ;;
-  start | restart) [ -n "${JARVIS_WONT_START:-}" ] && exit 1; touch "$WORK/jarvis-running" ;;
+  stop) touch "$HOME/.local/state/home-hub/jarvis-stop"; rm -f "$WORK/jarvis-running" ;;
+  start | restart) [ -n "${JARVIS_WONT_START:-}" ] && exit 1; rm -f "$HOME/.local/state/home-hub/jarvis-stop"; touch "$WORK/jarvis-running" ;;
 esac
 exit 0
 FAKE
@@ -62,7 +64,7 @@ server="$work/server"
 chat="$work/chat"
 
 fresh() {
-  rm -rf "$work/origin.git" "$server" "$chat" "$work/zips" "$work/calls" "$work/calls.lock" "$work/jarvis-running" "$work/batch"
+  rm -rf "$work/origin.git" "$server" "$chat" "$work/zips" "$work/calls" "$work/calls.lock" "$work/jarvis-running" "$work/batch" "$jarvis_stop" "$work/rebuilding"
   mkdir -p "$work/zips"
   touch "$work/calls"
   git init -q --bare -b main "$work/origin.git"
@@ -73,6 +75,10 @@ fresh() {
 #!/bin/bash
 echo "hub-update.sh $1 ${2:0:7} at $(git log --format=%s -1 | cut -d: -f1)" >> "$CALLS"
 [ -e "/proc/$$/fd/9" ] && echo "hub-update.sh was handed the lock" >> "$CALLS.lock"
+[ -z "${SAVED_MEANWHILE:-}" ] || echo mine >> "$SAVED_MEANWHILE"
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then echo "You have uncommitted changes. Commit them first, then run this again."; exit 1; fi
+if [ -e "$WORK/jarvis-running" ] && git diff --name-only "$2" HEAD | grep -q '^mcp/'; then echo "Jarvis is running always on. Stop him first with: home-hub-jarvis stop"; exit 1; fi
+if [ -n "${REBUILD_HANGS:-}" ] && ! git log --format=%s -1 | grep -q '^Revert'; then touch "$WORK/rebuilding"; exec sleep 60; fi
 if [ -n "${REBUILD_FAILS:-}" ] && ! git log --format=%s -1 | grep -q '^Revert'; then echo "The API didn't come back."; exit 1; fi
 if [ -n "${REBUILD_ALWAYS_FAILS:-}" ]; then exit 1; fi
 echo "Up to date."
@@ -159,7 +165,7 @@ deliver() {
 }
 
 run() {
-  (cd "$server" && PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 bash host/patches.sh "$@" 2>&1)
+  (cd "$server" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 bash host/patches.sh "$@" 2>&1)
 }
 
 subjects() {
@@ -345,7 +351,7 @@ output=$(PATCHES_STOP_AFTER=merge run apply --yes)
 check "killed after the patches went in and before the rebuild" "99|41: the start|42: the lights dim|" "$?|$(subjects)|$(cat "$work/calls")"
 output=$(run apply --yes)
 check "the next run says where it got to and carries on from the rebuild" "0|1" "$?|$(grep -c hub-update "$work/calls")"
-check_has "in plain words" "The last run stopped after its patches went in and before the rebuild finished. Carrying on from the rebuild." "$output"
+check_has "in plain words" "The last run stopped before it had finished. Patch 42 is in git, but what's running may still be what was there before that, or some of each. Carrying on from the rebuild." "$output"
 check "the zip is moved to done, as after a run that wasn't stopped" "lights.zip|" "$(ls "$server/patches/done")|$(ls -A "$server/patches" | grep -v -e '^done$' -e '^\.lock$')"
 output=$(run undo --yes)
 check "and undo can take that batch out, though the run that put it in was stopped part way" "0|41: the start|42: the lights dim|Revert \"42: the lights dim\"" "$?|$(subjects)"
@@ -547,8 +553,6 @@ check_has "stats sums the runs" "Runs: 1. Went in first time: 1. Taken back out:
 check_has "with the notes" "Note: went in first time, took a while" "$output"
 check_has "and December to compare with" "December before this script, for comparison: four batches redone by hand and two outages in under three weeks." "$output"
 
-home="$work/home"
-mkdir -p "$home/.local/bin"
 cat > "$home/.local/bin/claude" << 'FAKE'
 #!/bin/bash
 if [ "$1" = --help ]; then [ -e "$HOME/old" ] || echo "  --restricted  Restricted mode"; exit 0; fi
@@ -617,6 +621,10 @@ check_has "and is said" "Out of line: phone: an old fault" "$output"
 check_has "what's only worth a look is kept apart" "Worth a look, though nothing is broken:
   wall: an empty section" "$output"
 check "it's told which switches are on and off, by name, the last line of each counting, and never any other value" "API_TOKEN=set BINS=on CANVAS=off JARVIS_BINS=on MORNING=off WALL_SPEAKING=set" "$(sed -n 's/.*with: //p' "$work/calls.fit" | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort | paste -sd' ')"
+printf 'CANVAS=on\nMORNING=on' > "$server/api/.env"
+: > "$work/calls.fit"
+fit_run fit > /dev/null
+check "a last line with no line break after it is read whole, and so is the next file's first" "CANVAS=on JARVIS_BINS=on MORNING=on" "$(sed -n 's/.*with: //p' "$work/calls.fit" | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort | paste -sd' ')"
 touch "$server/host/broken-fit"
 output=$(fit_run fit)
 check_has "a check that doesn't finish is said, never taken as fine" "The pages, phrases and settings couldn't be read, so they weren't checked." "$output"
@@ -781,6 +789,13 @@ printf 'API_TOKEN="made-up-token-one" # changed in May\nSEERR_URL=http://a-name-
 echo 'echo "both made-up-token-one" > api/code.txt; echo Both.' > "$home/does"
 output=$(fix_run apply --yes --fix)
 check_has "with a note after it or in quotes, the same" "That try was thrown away: something from a settings file turned up in api/code.txt." "$output"
+two_that_clash
+printf 'MORNING=on\nAPI_TOKEN=made-up-token-two' > "$server/api/.env"
+printf 'JARVIS_BINS=on\n' > "$server/jarvis/.env"
+echo 'echo "both made-up-token-two" > api/code.txt; echo Both.' > "$home/does"
+output=$(fix_run apply --yes --fix)
+check_has "and on a last line with no line break after it, with another settings file behind" "That try was thrown away: something from a settings file turned up in api/code.txt." "$output"
+rm -f "$server/jarvis/.env"
 two_that_clash 'echo "two http://a-name-in-the-file:5055" > api/code.txt'
 printf 'SEERR_URL=http://a-name-in-the-file:5055 # the same\n' > "$server/api/.env"
 echo 'printf "two http://a-name-in-the-file:5055\nthree\n" > api/code.txt; echo Both.' > "$home/does"
@@ -875,6 +890,9 @@ check_has "and what to do about it" "heating: its patches go on, but a test fail
 check "its zip stays waiting and the other's doesn't" "heating.zip" "$(ls "$server/patches" | grep zip)"
 check "its numbers aren't kept" "dimmer|lights" "$(cut -f1 "$server/api/data/patches/numbers.tsv" | paste -sd'|')"
 two_that_clash 'echo two >> api/code.txt' "$breaks"
+output=$(PATCHES_FIX_MOST=1 fix_run apply --yes --fix)
+check "once it's had all it gets in one run, no more tries are announced" "1|1|1" "$(cat "$home/count")|$(grep -c 'is looking at what failed' <<< "$output")|$(grep -c 'has had 1 tries in this run' <<< "$output")"
+two_that_clash 'echo two >> api/code.txt' "$breaks"
 output=$(fix_run apply --yes)
 check "with nobody there it's left out the same way, with no try at mending it" "0|41: the start|42: the lights dim|no" "$?|$(subjects)|$([ -e "$home/count" ] && echo yes || echo no)"
 
@@ -952,16 +970,16 @@ for how in --fix --no-fix; do
   echo "$both" > "$home/does"
   output=$(SUITE_SAYS="$work/suite-says" fix_run apply --yes "$how")
   if [ "$how" = --fix ]; then
-    check "the tests of what Claude Code wrote run with no network, bar the API's, which has to fetch its packages" "docker run --rm -i -u node made-up sh -c npm ci > /dev/null 2>&1 && npm test 2>&1|docker run --rm --network none -i -u node made-up sh -c npm test 2>&1" "$(paste -sd'|' "$work/calls.docker")"
+    check "the tests of what Claude Code wrote run with no network, bar the API's, which has to fetch its packages" "docker run --rm --init -i -u node made-up sh -c npm ci > /dev/null 2>&1 && npm test 2>&1|docker run --rm --network none --init -i -u node made-up sh -c npm test 2>&1" "$(paste -sd'|' "$work/calls.docker")"
   else
-    check "the tests' whole output is read, so a failing test can be named, and an ordinary batch's tests run as README has them" "docker run --rm -i -u node made-up sh -c npm ci > /dev/null 2>&1 && npm test 2>&1|docker run --rm -i -u node made-up sh -c npm test 2>&1" "$(paste -sd'|' "$work/calls.docker")"
+    check "the tests' whole output is read, so a failing test can be named, and an ordinary batch's tests run as README has them" "docker run --rm --init -i -u node made-up sh -c npm ci > /dev/null 2>&1 && npm test 2>&1|docker run --rm --init -i -u node made-up sh -c npm test 2>&1" "$(paste -sd'|' "$work/calls.docker")"
   fi
 done
 check "README's own test commands still end the way the script cuts them" "5" "$(sed -n '/^### Running the tests on the server/,$p' "$here/../README.md" | grep '^git ls-files -z ' | grep -cE " 2>&1 \| grep -E \"\^ℹ \([a-z|]+\)\"'$")"
 rm -f "$work/bin/docker"
 
 waiting_now() {
-  sed -E 's/"at":"[^"]*"/"at":"then"/' "$server/api/data/patches/waiting.json"
+  sed -E 's/"at":"[^"]*","head":"'"$(git -C "$server" rev-parse HEAD)"'"/"at":"then"/' "$server/api/data/patches/waiting.json"
 }
 two_that_clash
 run list > /dev/null
@@ -973,6 +991,10 @@ check "a look at the list afterwards still says why, as nothing has gone in sinc
 touch -d '+2 seconds' "$server/patches/heating.zip"
 run list > /dev/null
 check "until the zip is a new one" '{"at":"then","next":43,"waiting":[{"name":"heating","patches":1,"why":"builds on"}]}' "$(waiting_now)"
+two_that_clash
+run apply --yes > /dev/null
+run undo --yes > /dev/null
+check "once what it clashed with is taken out, it isn't said to clash any more" '{"at":"then","next":43,"waiting":[{"name":"heating","patches":1,"why":"ready"}]}' "$(waiting_now)"
 two_that_clash 'echo two >> api/code.txt' "$breaks"
 run apply --yes > /dev/null
 check "a batch left out for a test says that" '{"at":"then","next":43,"waiting":[{"name":"heating","patches":1,"why":"fails a test"}]}' "$(waiting_now)"
@@ -998,6 +1020,315 @@ check_has "with nothing in it obeyed by the terminal" '^[[31mwords' "$output"
 run asked done > /dev/null
 check "and once a chat has it, it's cleared, with the last lot kept" "no|2" "$([ -e "$server/api/data/patches/asked.txt" ] && echo yes || echo no)|$(wc -l < "$server/api/data/patches/asked-done.txt")"
 check "asking for nothing says so" "0|Nothing has been asked for." "$?|$(run asked)"
+
+with_tools() {
+  fresh
+  mkdir -p "$server/mcp"
+  echo one > "$server/mcp/code.txt"
+  sed -i '/^git ls-files -z jarvis/a git ls-files -z mcp > /dev/null \&\& cat jarvis/result.txt' "$server/README.md"
+  git -C "$server" add -A
+  git -C "$server" commit -q --amend --no-edit
+  git -C "$server" push -q --force origin main 2> /dev/null
+  begin_batch tools
+  add_patch newtool "a new tool" 'echo two >> mcp/code.txt' no mcp
+  add_patch another "another tool" 'echo three >> mcp/code.txt' yes mcp
+  end_batch
+  deliver tools
+  touch "$work/jarvis-running"
+}
+how_it_is() {
+  echo "$(subjects)|$(paste -sd' ' "$server/mcp/code.txt")|$([ -e "$work/jarvis-running" ] && echo running || echo stopped)|$(ls -A "$server/patches" | grep -v '^\.lock$' | paste -sd' ')|$(cut -f3 "$server/api/data/patches/numbers.tsv" 2> /dev/null | paste -sd' ')|$([ "$(git -C "$server" rev-parse HEAD)" = "$(git -C "$work/origin.git" rev-parse main)" ] && echo pushed)"
+}
+logged() {
+  grep -o '"did":"[a-z]*","result":"[a-z ]*","first":[0-9]*,"last":[0-9]*' "$server/api/data/patches/log.jsonl" | sed -E 's/"did":"([a-z]*)","result":"([a-z ]*)","first":([0-9]*),"last":([0-9]*)/\1 \2 \3 \4/' | paste -sd'|'
+}
+both_in="41: the start|42: a new tool|43: another tool"
+both_out="$both_in|Revert \"43: another tool\"|Revert \"42: a new tool\""
+unfinished_in="The last run stopped before it had finished. 42 to 43 are in git, but what's running may still be what was there before that, or some of each."
+unfinished_out="The last run stopped before it had finished. 42 to 43 are out of git again, but what's running may still be what was there before that, or some of each."
+
+for at in state merge numbers stop rebuild jarvis log; do
+  with_tools
+  PATCHES_STOP_AFTER=$at run apply --yes > /dev/null
+  check "cut off at '$at' of an apply" 99 "$?"
+  output=$(run list)
+  if [ "$at" = state ]; then
+    check_has "before the repo moved, the batch is still waiting" "Waiting: tools (2 patches, from a test chat). It fits as it is." "$output"
+  else
+    check "list says first that it isn't finished ($at)" "$unfinished_in" "$(head -n 1 <<< "$output")"
+    check_has "and how to carry on ($at)" "To carry on from where it got to: bash host/patches.sh apply" "$output"
+    check_has "and not to throw the zip away ($at)" "In: tools (2 patches, from a test chat), as 42 to 43. Leave its zip until that's finished." "$output"
+  fi
+  output=$(run apply --yes)
+  check "the next apply finishes it, with Jarvis running again and one line in the log ($at)" "0|$both_in|one two three|running|done|42 43 42|pushed|apply ok 42 43" "$?|$(how_it_is)|$(logged)"
+  check_has "undo will still say what it can't put back ($at)" '"dataChanged":1' "$(cat "$server/api/data/patches/log.jsonl")"
+
+  : > "$work/calls"
+  PATCHES_STOP_AFTER=$at run undo --yes > /dev/null
+  check "cut off at '$at' of an undo" 99 "$?"
+  output=$(run list)
+  if [ "$at" = state ]; then
+    check_lacks "before the repo moved, nothing is said to be unfinished" "hadn't finished" "$output"
+  else
+    check "list says first that the undo isn't finished ($at)" "$unfinished_out" "$(head -n 1 <<< "$output")"
+  fi
+  output=$(run undo --yes)
+  check "the next undo finishes that one, and never puts the batch back in ($at)" "0|$both_out|one|running|done||pushed|apply ok 42 43|undo ok 42 43" "$?|$(how_it_is)|$(logged)"
+  check_has "saying what's out ($at)" "Done: 42 to 43 are out." "$output"
+  check "what was rebuilt last is the old version ($at)" "hub-update.sh --since $(git -C "$server" rev-parse --short HEAD~2) at Revert \"42" "$(grep hub-update "$work/calls" | tail -n 1)"
+  output=$(run undo --yes)
+  check "and there's nothing more to take out ($at)" "1|There's no batch this script put in that hasn't been taken out already, so nothing was done." "$?|$output"
+done
+
+for at in back-state back-merge back-numbers back-stop back-rebuild back-jarvis back-log; do
+  with_tools
+  output=$(REBUILD_FAILS=yes PATCHES_STOP_AFTER=$at run apply --yes)
+  check "cut off at '$at', on the way back from a rebuild that failed" 99 "$?"
+  output=$(run list)
+  if [ "$at" = back-state ]; then check "list says first that the batch is in and not finished ($at)" "$unfinished_in" "$(head -n 1 <<< "$output")"
+  else check "list says first that the way back isn't finished ($at)" "$unfinished_out" "$(head -n 1 <<< "$output")"
+  fi
+  output=$(REBUILD_FAILS=yes run undo --yes)
+  check "the next run, whichever it is, finishes the way back ($at)" "1|$both_out|one|running|tools.zip||pushed|apply put back 42 43" "$?|$(how_it_is)|$(logged)"
+  check "with the old version rebuilt last ($at)" "hub-update.sh --since $(git -C "$server" rev-parse --short HEAD~2) at Revert \"42" "$(grep hub-update "$work/calls" | tail -n 1)"
+done
+
+with_tools
+PATCHES_STOP_AFTER=stop run apply --yes > /dev/null
+check_has "cut off with Jarvis stopped, list says he is" "Jarvis is stopped until then." "$(run list)"
+output=$(REBUILD_FAILS=yes run apply --yes)
+check "and when the run that carries on can't rebuild, he's started again with the old version" "1|$both_out|one|running|tools.zip||pushed|apply put back 42 43" "$?|$(how_it_is)|$(logged)"
+
+with_tools
+output=$(REBUILD_ALWAYS_FAILS=yes run apply --yes)
+check "when the old version won't rebuild either, the patches are out, Jarvis is started again and it isn't called finished" "1|$both_out|one|running|.state tools.zip||pushed|apply put back 42 43" "$?|$(how_it_is)|$(logged)"
+check_has "in plain words" "The rebuild failed. 42 to 43 are out of git again, but what's running may still be what was there before that, or some of each. Once what's above is put right, carry on from the rebuild: bash host/patches.sh apply" "$output"
+check_has "with the way round it when only a new batch will mend it" "If it takes a new batch to put it right: rm patches/.state, then bash host/patches.sh apply, then bash host/hub-update.sh --since $(git -C "$server" rev-parse --short=7 HEAD~2) for whatever this one left half done." "$output"
+output=$(run apply --yes)
+check "and the next run rebuilds it, with no second line in the log" "1|$both_out|one|running|tools.zip||pushed|apply put back 42 43" "$?|$(how_it_is)|$(logged)"
+check_has "saying so" "The old version is running again." "$output"
+output=$(run apply --yes)
+check "after which the batch can be tried again" "0|apply put back 42 43|apply ok 44 45" "$?|$(logged)"
+output=$(REBUILD_ALWAYS_FAILS=yes run undo --yes)
+check "an undo whose rebuild fails starts Jarvis again and isn't called finished either" "1|running|.state done" "$?|$([ -e "$work/jarvis-running" ] && echo running || echo stopped)|$(ls -A "$server/patches" | grep -v '^\.lock$' | paste -sd' ')"
+output=$(run undo --yes)
+check "and the next run finishes it" "0|apply put back 42 43|apply ok 44 45|undo rebuild failed 44 45|undo ok 44 45" "$?|$(logged)"
+
+as_the_last_version_left_it() {
+  local before="$1" at="$2"
+  sed -n 's/^zip //p' "$server/patches/.state" > "$server/patches/.pending-zips"
+  sed -n 's/^number //p' "$server/patches/.state" > "$server/patches/.pending-numbers"
+  [ "$before" = merge ] || rm "$server/patches/.pending-numbers"
+  sleep 0.02
+  if [ "$at" = rebuilt ]; then rm "$server/patches/.state"; else sed -i '2,$d' "$server/patches/.state"; fi
+}
+for at in merge stop rebuilt; do
+  with_tools
+  if [ "$at" = rebuilt ]; then PATCHES_STOP_AFTER=rebuild run apply --yes > /dev/null; else PATCHES_STOP_AFTER=$at run apply --yes > /dev/null; fi
+  as_the_last_version_left_it "$at" "$at"
+  [ "$at" = merge ] || { sleep 0.02; touch "$jarvis_stop"; }
+  output=$(run)
+  check "a run of the version before this one, cut off ($at), is told as it is" "$unfinished_in" "$(head -n 1 <<< "$output")"
+  [ "$at" = merge ] || check_has "with Jarvis known to be stopped by that run, from when he was ($at)" "Jarvis is stopped until then." "$output"
+  output=$(run apply --yes)
+  check "and finished, with Jarvis running again ($at)" "0|$both_in|one two three|running|done|42 43 42|pushed|apply ok 42 43" "$?|$(how_it_is)|$(logged)"
+  check_has "knowing from its zip which patches change saved data ($at)" '"dataChanged":1' "$(cat "$server/api/data/patches/log.jsonl")"
+done
+with_tools
+rm "$work/jarvis-running"
+touch "$jarvis_stop"
+sleep 0.02
+PATCHES_STOP_AFTER=push run apply --yes > /dev/null
+as_the_last_version_left_it push push
+output=$(run apply --yes)
+check "a Jarvis who was stopped before that run began is left stopped" "0|$both_in|one two three|stopped|done|42 43 42|pushed" "$?|$(how_it_is)"
+
+with_tools
+rm "$work/jarvis-running"
+PATCHES_STOP_AFTER=push run apply --yes > /dev/null
+touch "$work/jarvis-running"
+output=$(run apply --yes)
+check "a Jarvis who was off when the run began and has been started since is stopped for the rebuild, so a good batch isn't taken out" "0|$both_in|one two three|running|done|42 43 42|pushed|apply ok 42 43" "$?|$(how_it_is)|$(logged)"
+
+with_tools
+PATCHES_STOP_AFTER=push run apply --yes > /dev/null
+sed -i 's/two/two by hand/' "$server/mcp/code.txt"
+git -C "$server" commit -q -a -m "by hand"
+output=$(REBUILD_FAILS=yes run apply --yes)
+check "when git can't reverse the patches, since a commit of his changes the same lines, everything stays as it is" "1|$both_in|by hand|one two by hand three|running|.state tools.zip" "$?|$(how_it_is | cut -d'|' -f1-7)"
+check_has "and it says what the next run would do" "Running this script's apply or undo again tries the rebuild again with them still in, without asking." "$output"
+
+with_script() {
+  fresh
+  sed -i "$1" "$server/host/patches.sh"
+  git -C "$server" commit -q -a --amend --no-edit
+  git -C "$server" push -q --force origin main 2> /dev/null
+  begin_batch script
+  add_patch newer "the script is newer" "cp $here/patches.sh host/patches.sh" no host
+  end_batch
+  deliver script
+  run apply --yes > /dev/null
+  printf 'n\n' | run undo
+}
+check_has "an undo that puts back a script too old to know about undos says first what it'll get wrong" "If that rebuild fails, it puts the patches back in. Otherwise it'll say patches called Revert are in and running, which means they're out." "$(with_script 's/read_job/read_it/g')"
+output=$(with_script 's/^set -u$/set -u /')
+check "and one that puts back a script that knows doesn't" "1|0" "$(grep -c '^This takes 42 to 42 back out' <<< "$output")|$(grep -c 'older one tells you wrong' <<< "$output")"
+
+with_tools
+PATCHES_STOP_AFTER=push run apply --yes > /dev/null
+git -C "$server" revert --no-edit HEAD~2..HEAD > /dev/null
+output=$(run apply --yes)
+check "taken out by hand after being cut off, it's said and nothing is done" "1|0" "$?|$(grep -c hub-update "$work/calls")"
+check_has "with what to do" "A run was stopped part way, and the repo isn't where it left it" "$output"
+
+with_tools
+PATCHES_STOP_AFTER=state run apply --yes > /dev/null
+echo two >> "$server/mcp/code.txt"
+output=$(run apply --yes)
+check "cut off while the repo itself was moving, the files are left alone and it's said whose they may be" "1|one two" "$?|$(paste -sd' ' "$server/mcp/code.txt")"
+check_has "with a way on that loses nothing" "To set them all aside, yours too, where git keeps them: git stash -u. Then run this again.
+You have uncommitted changes, so nothing was done." "$output"
+
+background_run() {
+  (cd "$server" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 exec setsid --wait env --default-signal=INT,HUP bash host/patches.sh "$@") > "$work/background.out" 2>&1 < /dev/null &
+  background=$!
+}
+signal_once_there() {
+  local group one
+  for _ in $(seq 300); do [ -e "$2" ] && break; sleep 0.1; done
+  group=$(pgrep -f '^bash host/patches.sh apply --yes$' | while read -r one; do [ "$(readlink "/proc/$one/cwd")" = "$server" ] && ps -o pgid= -p "$one" | tr -d ' '; done | head -n 1)
+  kill "-$1" -- "-$group"
+  if [ -n "${3:-}" ]; then
+    for _ in $(seq 300); do [ -e "$3" ] && break; sleep 0.05; done
+    kill "-$1" -- "-$group"
+  fi
+  wait "$background" 2> /dev/null
+}
+with_tools
+REBUILD_HANGS=yes background_run apply --yes
+signal_once_there HUP "$work/rebuilding"
+check "a connection lost during the rebuild leaves Jarvis stopped for now" "$both_in|stopped" "$(subjects)|$([ -e "$work/jarvis-running" ] && echo running || echo stopped)"
+check_has "which list says" "Jarvis is stopped until then." "$(run list)"
+output=$(run apply --yes)
+check "and the next run finishes and starts him" "0|$both_in|one two three|running|done|42 43 42|pushed|apply ok 42 43" "$?|$(how_it_is)|$(logged)"
+
+cat > "$work/bin/git" << 'FAKE'
+#!/bin/bash
+PATH="${PATH#*:}"
+if [ "$1" = merge ]; then touch "$WORK/rebuilding"; sleep 1; fi
+exec git "$@"
+FAKE
+chmod +x "$work/bin/git"
+with_tools
+background_run apply --yes
+signal_once_there HUP "$work/rebuilding"
+rm "$work/bin/git"
+flock -w 30 "$server/patches/.lock" true
+check "a connection lost while the repo is moving doesn't stop the move half way" "$both_in|one two three|" "$(subjects)|$(paste -sd' ' "$server/mcp/code.txt")|$(git -C "$server" status --porcelain)"
+check "so list knows where it got to" "$unfinished_in" "$(run list | head -n 1)"
+
+with_tools
+REBUILD_HANGS=yes background_run apply --yes
+signal_once_there INT "$work/rebuilding"
+check "Ctrl+C during the rebuild takes the patches back out and leaves the old version running, with Jarvis" "$both_out|one|running|tools.zip||pushed|apply put back 42 43" "$(how_it_is)|$(logged)"
+check_has "saying why" "You stopped it. So the patches are being taken back out, and the old version rebuilt." "$(cat "$work/background.out")"
+
+cat > "$work/bin/git" << 'FAKE'
+#!/bin/bash
+PATH="${PATH#*:}"
+if [ "$1" = merge-tree ] && [ ! -e "$WORK/reversing" ]; then touch "$WORK/reversing"; sleep 1; fi
+exec git "$@"
+FAKE
+chmod +x "$work/bin/git"
+with_tools
+rm -f "$work/reversing"
+REBUILD_HANGS=yes background_run apply --yes
+signal_once_there INT "$work/rebuilding" "$work/reversing"
+rm "$work/bin/git"
+check "a second Ctrl+C while the patches are being reversed doesn't leave them in" "$both_out|one|running|tools.zip||pushed|apply put back 42 43" "$(how_it_is)|$(logged)"
+
+cat > "$work/bin/docker" << 'FAKE'
+#!/bin/bash
+echo "docker $*" >> "$CALLS.docker"
+if [ "$(cat "$WORK/docker-does")" = deaf ]; then trap '' INT HUP; else trap 'exit 130' INT HUP; fi
+cat > /dev/null
+touch "$WORK/testing"
+for _ in $(seq 40); do sleep 0.1 & wait $!; done
+printf 'ℹ tests 3\nℹ pass 3\nℹ fail 0\n'
+FAKE
+chmod +x "$work/bin/docker"
+for how in heeds deaf; do
+  fresh
+  rm -f "$work/testing"
+  echo "$how" > "$work/docker-does"
+  sed -i 's#^git ls-files -z api .*#git ls-files -z api | docker run --rm -i made-up#' "$server/README.md"
+  git -C "$server" commit -q -a --amend --no-edit
+  git -C "$server" push -q --force origin main 2> /dev/null
+  begin_batch lights
+  add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+  end_batch
+  deliver lights
+  background_run apply --yes
+  if [ "$how" = heeds ]; then
+    signal_once_there INT "$work/testing"
+    check "Ctrl+C while the tests run stops there, and isn't taken for a test that failed" "130|41: the start|Stopped while the tests were running: nothing was changed." "$?|$(subjects)|$(tail -n 1 "$work/background.out")"
+    check "leaving no copy behind" "lights.zip" "$(ls -A "$server/patches" | grep -v '^\.lock$')"
+  else
+    signal_once_there HUP "$work/testing"
+    output=$(run list)
+    check_has "a container left running by a lost connection doesn't hold up the next run" "Waiting: lights (1 patches, from a test chat). It fits as it is." "$output"
+  fi
+done
+rm -f "$work/bin/docker" "$work/calls.docker"
+
+fresh
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+end_batch
+deliver lights
+sed -i "s#^git ls-files -z api .*#git ls-files -z api > /dev/null \&\& echo mine >> $server/jarvis/code.txt \&\& cat api/result.txt#" "$server/README.md"
+git -C "$server" commit -q -a --amend --no-edit
+git -C "$server" push -q --force origin main 2> /dev/null
+output=$(run apply --yes)
+check "a file he saves while the tests run stops the batch before it goes in, and stays as he left it" "1|41: the start||one mine" "$?|$(subjects)|$(cat "$work/calls")|$(paste -sd' ' "$server/jarvis/code.txt")"
+check_has "naming the file" "These changed while this was going and aren't committed, so nothing was put in. They're as you left them:
+  jarvis/code.txt" "$output"
+
+with_tools
+output=$(SAVED_MEANWHILE="$server/jarvis/code.txt" run apply --yes)
+check "one he saves once the patches are in stops the rebuild, takes nothing back out and leaves Jarvis running" "1|$both_in|one two three|running|.state tools.zip|42 43 42|pushed|one mine" "$?|$(how_it_is)|$(paste -sd' ' "$server/jarvis/code.txt")"
+check_has "saying how to go on" "42 to 43 are in git, but what's running may still be what was there before that, or some of each. Commit them or put them back, then carry on from the rebuild: bash host/patches.sh apply" "$output"
+output=$(run apply --yes)
+check "with it still there the next run stops too" "1|1" "$?|$(grep -c hub-update "$work/calls")"
+check_has "and says both things" "$unfinished_in" "$output"
+check_has "the second being his change" "You have uncommitted changes, so nothing was done." "$output"
+git -C "$server" commit -q -a -m "by hand"
+output=$(run apply --yes)
+check "once he's committed it, it carries on with his commit on top" "0|$both_in|by hand|one two three|running|done|42 43 42|pushed|apply ok 42 43" "$?|$(how_it_is)|$(logged)"
+output=$(run undo --yes)
+check "and undo takes out the batch and leaves his commit" "0|one mine|$both_in|by hand|Revert \"43: another tool\"|Revert \"42: a new tool\"" "$?|$(paste -sd' ' "$server/jarvis/code.txt")|$(subjects)"
+
+fresh
+mkdir -p "$server/api/data/patches"
+printf 'zz\tpatch\t1/;1e touch %s/ran #\nlights.*\tpatch\t7\nolder\tpatch\t12\n' "$work" > "$server/api/data/patches/numbers.tsv"
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo "by @@PATCH:dim""mer@@, after @@PATCH:old""er@@" >> api/code.txt'
+end_batch
+deliver lights
+output=$(run apply --yes)
+check "a line put among the numbers that isn't a name and a number is never used, since the hub's container can write there" "0|by 42, after 12|no" "$?|$(tail -n 1 "$server/api/code.txt")|$([ -e "$work/ran" ] && echo yes || echo no)"
+printf '{"did":"apply","result":"odd \\u001b[31mwords"}\n' >> "$server/api/data/patches/log.jsonl"
+check_has "nor is anything in the log obeyed by the terminal" "Stopped by odd [31mwords: 1." "$(run stats)"
+printf '{"did":"apply","result":"ok","before":"%s","tip":"%s","first":900,"last":901,"dataChanged":0}\n' "$(git -C "$server" rev-parse HEAD~1)" "$(git -C "$server" rev-parse HEAD)" >> "$server/api/data/patches/log.jsonl"
+check_has "and undo says the numbers git has, not the log's" "This takes 42 to 42 back out" "$(printf 'n\n' | run undo)"
+
+fresh
+begin_batch many
+add_patch rules "many notes and a hook" 'for one in $(seq 10 60); do echo x > ".claude/rules/r$one.md"; done; echo x > host/zz-tool.sh; echo x > host/zz-tool.test.sh; mkdir -p jarvis/.claude chores; echo "{}" > jarvis/.claude/settings.json; echo read > api/CLAUDE.md; echo read > docs/AGENTS.md; echo x > chores/a.job; echo x > api/.gitattributes; echo two >> api/code.txt' no "host jarvis"
+end_batch
+deliver many
+output=$(run apply --yes | sed -n '/^These files run outside/,/^[^ T]/p')
+check "every file that runs outside the containers or decides what runs is named before the question, however many and wherever they are" "51|host/zz-tool.sh jarvis/.claude/settings.json api/CLAUDE.md docs/AGENTS.md chores/a.job api/.gitattributes|no" "$(grep -c '^  \.claude/rules/r' <<< "$output")|$(for one in host/zz-tool.sh jarvis/.claude/settings.json api/CLAUDE.md docs/AGENTS.md chores/a.job api/.gitattributes; do grep -qx "  $one" <<< "$output" && echo "$one"; done | paste -sd' ')|$(grep -q -e api/code.txt -e zz-tool.test.sh <<< "$output" && echo yes || echo no)"
 
 output=$(run apply --sideways)
 check "an option it doesn't know is a usage line" "2" "$?"
