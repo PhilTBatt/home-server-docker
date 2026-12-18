@@ -39,7 +39,7 @@ export function readLeavePlan(env: Record<string, string | undefined>, base: { l
   const switchText = env.LEAVE_PLANNER ?? "";
   if (switchText !== "" && switchText !== "on" && switchText !== "off") notOnOrOff.push("LEAVE_PLANNER");
   if (switchText !== "on") return { settings: null, missing, notOnOrOff, notAllowed };
-  if (base.leave?.nudge !== true) notAllowed.push("LEAVE_PLANNER (on needs LEAVE_NUDGE=on and its settings too, since it sets the leave-now nudge)");
+  if (base.leave?.nudge !== true) notAllowed.push("LEAVE_PLANNER (on needs TRAIN_ALERTS=on, with LEAVE_TRAIN and LEAVE_WALK_MINUTES set, since it sets the leave-now nudge)");
   if (!base.journeys) notAllowed.push("LEAVE_PLANNER (on needs TRAIN_JOURNEYS=on too, with TRAIN_EXPLORER=on)");
   if (base.timetable === null || base.timetable.out === null) notAllowed.push("LEAVE_PLANNER (on needs TRAM_TIMETABLE=on with TRAMS_FROM and TRAMS_TO set too, since the tram leg starts at TRAMS_FROM)");
   const placesText = env.LEAVE_PLACES ?? "";

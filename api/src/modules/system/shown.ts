@@ -59,6 +59,15 @@ const shownSources = {
   search: (config: Config) => config.search?.on === true,
   routines: (config: Config) => config.routines?.on === true,
   showMum: (config: Config) => config.features.wall && config.wall.showMum !== undefined,
+  remindersLater: (config: Config) => config.remindersLater?.on === true && config.features.reminders,
+  lockdown: (config: Config) => config.lockdown?.on === true,
+  wallPins: (config: Config) => config.features.wall && config.wall.pins === true,
+  achievements: (config: Config) => config.achievements?.on === true && (config.steam?.on === true || config.xbox?.on === true),
+  timings: (config: Config) => config.timings?.on === true,
+  spend: (config: Config) => config.spend.on,
+  recapSunday: (config: Config) => config.recap?.sunday === true,
+  patterns: (config: Config) => config.patterns?.on === true && config.features.events,
+  teach: (config: Config) => config.teach !== undefined && config.features.catchUp,
   trainDiagram: (config: Config) => config.trainLines?.diagram === true && config.features.wall && config.wall.preact === true,
 } satisfies Record<string, (config: Config) => boolean>;
 

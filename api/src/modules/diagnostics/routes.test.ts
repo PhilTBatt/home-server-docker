@@ -11,7 +11,7 @@ import { createDiagnostics, type DiagnosticsView } from "./run.js";
 const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "test-qbit-key", JELLYFIN_API_KEY: "test-jellyfin-key", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", LOGIN_GUARD: "off" };
 const wallToken = "made-up-wall-token-0123456789abcdef";
 const goodHeader = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
-const wallOn = { WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble" };
+const wallOn = { WALL_TOKEN: wallToken };
 
 test("GET /diagnostics waits for a whole run and gives it, kept from the browser's cache", async () => {
   const app = Fastify();
@@ -31,23 +31,22 @@ test("GET /diagnostics is a 404 saying how to switch it on while DIAGNOSTICS is 
   assert.deepEqual(diagnosticsOff, reply.json());
 });
 
-test("with DIAGNOSTICS off there's no route, page or feature; on, the hub's token runs all five for real and the wall's doesn't, and the page needs WALL_PREACT too", async () => {
-  const off = await buildApp({ logger: false, config: readConfig({ ...env, ...wallOn, WALL_PREACT: "on" }) });
+test("without them there's no route, page or feature; they're built in, so the hub's token runs all five for real and the wall's doesn't, and the page is on the wall", async () => {
+  const off = await buildApp({ logger: false, config: { ...readConfig({ ...env, ...wallOn }), diagnostics: undefined } });
   assert.equal((await off.inject({ method: "GET", url: "/diagnostics", headers: goodHeader })).statusCode, 404);
   assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "diagnostics"));
   assert.equal("diagnostics" in (await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
   assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "diagnostics", by: "words" } })).statusCode, 404);
   await off.close();
-  const alone = await buildApp({ logger: false, config: readConfig({ ...env, ...wallOn, DIAGNOSTICS: "on" }) });
+  const alone = await buildApp({ logger: false, config: readConfig(env) });
   const read = await alone.inject({ method: "GET", url: "/diagnostics", headers: goodHeader });
-  assert.equal(read.statusCode, 200, "the route, so Jarvis and Claude Code, need DIAGNOSTICS alone");
+  assert.equal(read.statusCode, 200, "the route, so Jarvis and Claude Code, needs no wall");
   const view = read.json() as DiagnosticsView;
   assert.deepEqual(view.steps.map((step) => step.id), ["doctor", "connections", "backup", "security", "suites"]);
   assert.deepEqual(view.steps.map((step) => step.state === "waiting" || step.state === "running"), [false, false, false, false, false], "every one has a real answer");
-  assert.deepEqual([view.steps[1].state, view.steps[4].state], ["off", "off"], "connections and chores are off here");
+  assert.equal(view.steps[4].state, "off", "chores are off here");
   assert.equal(view.offer, null, "nothing to offer while chores are off");
   assert.equal((await alone.inject({ method: "GET", url: "/diagnostics", cookies: { wall_token: wallToken } })).statusCode, 401, "the wall's token only reads the page while it's open");
-  assert.ok(!(await alone.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "diagnostics"), "the page is Preact only");
   await alone.close();
 });
 
@@ -56,7 +55,7 @@ test("on the wall: opening the page starts a run whose ticks the wall reads as t
   const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
   const asked: string[] = [];
   const chores: Chores = { request: async (job) => { asked.push(job); return { refused: "no", status: 409 }; }, result: async () => null, latest: async (job) => { asked.push(`latest ${job}`); return { id: "0123456789abcdef", state: "done", job, exit: 0, timedOut: false, seconds: 100, startedAt: "2026-11-30T04:00:00Z", endedAt: new Date().toISOString().replace(/\.\d+Z$/, "Z"), limitSeconds: 900, why: null, output: [] }; } };
-  const app = await buildApp({ logger: false, config: readConfig({ ...env, ...wallOn, MODES: "on", CHORES: "on", WALL_PREACT: "on", DIAGNOSTICS: "on" }), modes, chores });
+  const app = await buildApp({ logger: false, config: readConfig({ ...env, ...wallOn, CHORES: "on" }), modes, chores });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
   assert.deepEqual(listed.find((page: { id: string }) => page.id === "diagnostics"), { id: "diagnostics", title: "Diagnostics", say: ["run diagnostics", "run the diagnostics", "run a diagnostic", "run a full diagnostic", "run full diagnostics", "show me the diagnostics"], private: false });
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/diagnostics", cookies: { wall_token: wallToken } })).statusCode, 404, "nothing runs until the page is open");

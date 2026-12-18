@@ -32,15 +32,8 @@ async function appWith(env: Record<string, string>, options: { guest?: boolean }
   return { app, file, modes, sent };
 }
 
-test("PHONE_INBOX is left out unless set to on, and anything else is refused in the usual words", () => {
-  assert.ok(!("phoneInbox" in readConfig(fewest)));
-  assert.ok(!("phoneInbox" in readConfig({ ...fewest, PHONE_INBOX: "off" })));
-  assert.deepEqual(readConfig({ ...fewest, PHONE_INBOX: "on" }).phoneInbox, { on: true });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...fewest, PHONE_INBOX: value }), { message: "Settings in api/.env with a value that isn't allowed: PHONE_INBOX (off or on)" }, value);
-});
-
-test("with PHONE_INBOX off, every /inbox route is a 404 saying how to switch it on and the phone isn't told", async () => {
-  const { app } = await appWith({});
+test("without it, every /inbox route is a 404 and the phone isn't told", async () => {
+  const app = await buildApp({ logger: false, config: { ...readConfig(fewest), phoneInbox: undefined } });
   for (const method of ["GET", "POST", "DELETE"] as const) {
     const reply = await app.inject({ method, url: "/inbox", headers: hub, payload: method === "POST" ? { text: "hello" } : undefined });
     assert.deepEqual([reply.statusCode, reply.json()], [404, inboxOff], method);
@@ -156,7 +149,7 @@ test("a file of the wrong shape is read as empty and never trusted", async () =>
 });
 
 test("the inbox is listed on what the hub knows about me, with its size and age, and forgetting it clears it", async () => {
-  const { app } = await appWith({ PHONE_INBOX: "on", PRIVACY: "on", PRIVACY_FORGET: "on" });
+  const { app } = await appWith({ PRIVACY: "on", PRIVACY_FORGET: "on" });
   await app.inject({ method: "POST", url: "/inbox", headers: jarvis, payload: { text: secret } });
   const rows = (await app.inject({ url: "/privacy", headers: hub })).json().stores as { id: string; place: string; items: number; forget: string; holds: string; kept: string }[];
   const row = rows.find((one) => one.id === "phone-inbox");
@@ -166,8 +159,6 @@ test("the inbox is listed on what the hub knows about me, with its size and age,
   const forgot = await app.inject({ method: "POST", url: "/privacy/phone-inbox/forget", cookies: phone, payload: { yes: "phone-inbox" } });
   assert.deepEqual([forgot.statusCode, forgot.json().done, forgot.json().row.items], [200, "forgot", 0]);
   assert.deepEqual((await app.inject({ url: "/inbox", cookies: phone })).json().items, []);
-  const without = await appWith({ PRIVACY: "on" });
-  assert.ok(!((await without.app.inject({ url: "/privacy", headers: hub })).json().stores as { id: string }[]).some((one) => one.id === "phone-inbox"));
 });
 
 test("words for the phone say who may send and read", () => {

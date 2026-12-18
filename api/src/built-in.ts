@@ -1,0 +1,42 @@
+import type { Features, SwitchFeature } from "./config.js";
+
+export const builtInHub = [
+  "REMINDERS", "COUNTDOWNS", "MODES", "TRAINS", "COMMUTE_STATS", "FORECAST", "PHRASES", "ROUTINES", "SEARCH", "EVENTS",
+  "WALL", "WALL_PREACT", "WALL_REMOTE", "WALL_MODE_LOOKS", "WALL_RETRY", "WALL_FOLDERS", "WALL_PAGE_SETS", "PAGE_REVIEW", "WALL_LOOKING", "WALL_CAST",
+  "WALL_SHAPED_ORBIT", "WALL_NOTES", "WALL_MUSIC", "WALL_LOOKUPS", "WALL_WEATHER", "WALL_BUILT_PAGES", "WALL_BIG_TIMER", "WALL_REMEMBER", "WALL_MORNING_R9", "WALL_LEAVE_R9",
+  "WALL_DEVICES_R9", "WALL_PROJECTS_R9", "WALL_CITY", "WALL_CITY_GROWTH", "WALL_CITY_WINDOW", "WALL_SKY", "WALL_SHOW_MUM", "WALL_GAMES_R9", "WALL_LIBRARY", "WALL_TOUCH",
+  "CONNECTIONS", "DIAGNOSTICS", "FIND_PHONE", "PHONE_INBOX", "MEMORY_INBOX", "MEMORY_UPLOAD", "PLAY_TIME", "HOUSE_MAP", "ALERTS", "HEARTBEAT",
+  "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "PARTS", "LAB_NOTEBOOK", "SETTINGS", "SETTINGS_GENERAL", "BINS", "STATION_BOARDS", "LEAVE_NUDGE",
+] as const;
+
+export type BuiltInFeature = Exclude<keyof Features, SwitchFeature>;
+
+export const featureNeeds: Readonly<Record<BuiltInFeature, readonly string[]>> = {
+  alerts: ["NTFY_TOPIC"],
+  heartbeat: ["HEALTHCHECK_URL"],
+  memoryInbox: [],
+  memoryUpload: [],
+  findPhone: ["NTFY_TOPIC"],
+  trains: ["RAIL_DATA_KEY"],
+  expiryAlerts: ["NTFY_TOPIC"],
+  watchers: ["NTFY_TOPIC"],
+  catchUp: [],
+  modes: [],
+  reminders: ["NTFY_TOPIC"],
+  wall: ["WALL_TOKEN"],
+  events: [],
+};
+
+export const forecastNeeds = ["FORECAST_LATITUDE", "FORECAST_LONGITUDE"] as const;
+export const binsNeeds = ["BINS_HOUSE", "BINS_STREET", "BINS_POSTCODE"] as const;
+export const stationBoardNeeds = ["RAIL_DATA_KEY", "TRAINS_BOARD_URL"] as const;
+export const leaveNudgeNeeds = ["LEAVE_TRAIN", "LEAVE_WALK_MINUTES"] as const;
+
+export function there(env: Readonly<Record<string, string | undefined>>, ...names: readonly string[]): boolean {
+  return names.every((name) => (env[name] ?? "") !== "");
+}
+
+export function builtInLine(env: Readonly<Record<string, string | undefined>>): string | null {
+  const left = builtInHub.filter((name) => (env[name]?.trim() ?? "") !== "");
+  return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in api/.env does nothing and" : "these lines in api/.env do nothing and"} can go: ${left.join(", ")}`;
+}

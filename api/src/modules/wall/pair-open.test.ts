@@ -48,11 +48,11 @@ async function hubWith(settings: Record<string, string>) {
   return { app, clock, modes, lockdown, ask, open, state, pairingLines, config };
 }
 
-test("WALL_PAIR_WINDOW is off unless set to on, left out of the settings while off, needs WALL, and anything else is refused", () => {
+test("WALL_PAIR_WINDOW is off unless set to on, left out of the settings while off, needs the wall, and anything else is refused", () => {
   assert.equal("pairWindow" in readConfig(env).wall, false);
   assert.equal("pairWindow" in readConfig({ ...env, WALL_PAIR_WINDOW: "off" }).wall, false);
   assert.equal(readConfig(windowed).wall.pairWindow, true);
-  assert.throws(() => readConfig({ ...windowed, WALL: "off", WALL_TOKEN: "" }), /WALL_PAIR_WINDOW \(on needs WALL=on too\)/);
+  assert.throws(() => readConfig({ ...windowed, WALL_TOKEN: "" }), /WALL_PAIR_WINDOW \(on needs WALL_TOKEN set too\)/);
   assert.throws(() => readConfig({ ...env, WALL_PAIR_WINDOW: "yes" }), /WALL_PAIR_WINDOW/);
   assert.equal("pairWindow" in featuresShown(readConfig(env), false), false);
   assert.equal(featuresShown(readConfig(windowed), false).pairWindow, true);

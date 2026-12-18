@@ -313,14 +313,14 @@ test("pace needs page sets and a running show", async () => {
   assert.equal((await app.inject({ method: "POST", url: "/wall/pin/pace", payload: { gapSeconds: 3, by: "words" } })).statusCode, 400);
 });
 
-test("WALL_PINS is off unless on, and on needs WALL", () => {
+test("WALL_PINS is off unless on, and on needs the wall", () => {
   const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off" };
   const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
   const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
   assert.equal("pins" in readConfig(base).wall, false);
   assert.equal("pins" in readConfig({ ...base, WALL_PINS: "off" }).wall, false);
   assert.equal(readConfig({ ...base, WALL_PINS: "on" }).wall.pins, true);
-  assert.throws(() => readConfig({ ...base, WALL: "off", WALL_PINS: "on" }), /WALL_PINS \(on needs WALL=on too\)/);
+  assert.throws(() => readConfig({ ...base, WALL_TOKEN: "", WALL_PINS: "on" }), /WALL_PINS \(on needs WALL_TOKEN set too\)/);
   assert.throws(() => readConfig({ ...base, WALL_PINS: "yes" }), /WALL_PINS/);
 });
 

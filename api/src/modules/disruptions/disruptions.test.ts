@@ -111,11 +111,11 @@ function deps(extra: Partial<DisruptionDeps> = {}): DisruptionDeps & { sent: Not
 
 const boardWithMessage = { from: "Testford", to: "Madeup Central", departures: [], buses: 0, messages: ["Engineering works are closing the line between Testford and Pretend Bridge\u200b, so trains may be cancelled."] };
 
-test("DISRUPTIONS is off unless on, needs TRAINS, and the feed needs its own address and key", () => {
+test("DISRUPTIONS is off unless on, needs the rail key, and the feed needs its own address and key", () => {
   assert.equal(readDisruptions({}, { trains: true }).settings, null);
   assert.deepEqual(readDisruptions({ DISRUPTIONS: "off" }, { trains: true }), { settings: null, missing: [], notAllowed: [] });
   assert.match(readDisruptions({ DISRUPTIONS: "yes" }, { trains: true }).notAllowed.join(), /DISRUPTIONS \(off or on\)/);
-  assert.match(readDisruptions({ DISRUPTIONS: "on" }, { trains: false }).notAllowed.join(), /needs TRAINS=on/);
+  assert.match(readDisruptions({ DISRUPTIONS: "on" }, { trains: false }).notAllowed.join(), /needs RAIL_DATA_KEY set/);
   assert.deepEqual(readDisruptions({ DISRUPTIONS: "on" }, { trains: true }).settings, { source: "board", url: "", key: "", evening: 19 * 60, morning: 6 * 60 + 30 });
   assert.deepEqual(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "feed" }, { trains: true }).missing, ["DISRUPTIONS_URL", "DISRUPTIONS_KEY"]);
   assert.match(readDisruptions({ DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "feed", DISRUPTIONS_URL: "https://example.com/incidents", DISRUPTIONS_KEY: "made-up-key-123456" }, { trains: true }).notAllowed.join(), /DISRUPTIONS_URL/);

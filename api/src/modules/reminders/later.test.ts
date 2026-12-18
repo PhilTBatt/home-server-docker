@@ -180,11 +180,11 @@ test("POST /reminders takes kind ask with a time or home true, and refuses the r
   assert.match(reply.json().error, /REMINDERS_LATER/);
 });
 
-test("REMINDERS_LATER is off unless set, needs REMINDERS, and reaches the hub's reminders", async () => {
-  const base = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), REMINDERS: "on", NTFY_TOPIC: "test-topic-0000" };
+test("REMINDERS_LATER is off unless set, needs the ntfy topic, and reaches the hub's reminders", async () => {
+  const base = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), NTFY_TOPIC: "test-topic-0000" };
   assert.equal(readConfig(base).remindersLater, undefined);
   assert.deepEqual(readConfig({ ...base, REMINDERS_LATER: "on" }).remindersLater, { on: true });
-  assert.throws(() => readConfig({ ...base, REMINDERS: "off", REMINDERS_LATER: "on" }), /REMINDERS_LATER/);
+  assert.throws(() => readConfig({ ...base, NTFY_TOPIC: "", REMINDERS_LATER: "on" }), /REMINDERS_LATER \(on needs NTFY_TOPIC set too/);
   const dir = await mkdtemp(join(tmpdir(), "later-setup-"));
   const on = remindersFor({ ntfyTopic: "t", patterns: undefined, remindersLater: { on: true } }, undefined, {}, dir);
   await on.load(at("2026-12-05T21:00:00.000Z"));

@@ -9,7 +9,6 @@ import { createNextStore } from "../projects/next.js";
 import type { ProjectCommit, ProjectRead, Projects, ProjectsRead } from "../projects/types.js";
 import type { BrainFind } from "../projects/brain.js";
 import type { Modes } from "../modes/modes.js";
-import { openOnlyPages, wallPages } from "./pages.js";
 import { projectsPage } from "./projects.js";
 import { createProjectPages, findProject, projectPageIds, projectPagesList, projectSlots, projectsR9, r9Caps, recentDays, sayFor, slotsFor, spokenName, weekOf } from "./projects-r9.js";
 
@@ -140,37 +139,19 @@ async function projectsApp(extra: Record<string, string>, mode = { now: "normal"
   return { app, searched };
 }
 
-test("WALL_PROJECTS_R9 is off unless set, needs WALL_PREACT, and is shown in the hub's features for the phone", async () => {
-  assert.equal("projectsR9" in readConfig(settings).wall, false);
-  assert.equal(readConfig({ ...settings, WALL_PREACT: "on", WALL_PROJECTS_R9: "on" }).wall.projectsR9, true);
-  assert.throws(() => readConfig({ ...settings, WALL_PROJECTS_R9: "on" }), /WALL_PROJECTS_R9 \(on needs WALL_PREACT=on too\)/);
-  assert.throws(() => readConfig({ ...settings, WALL_PREACT: "on", WALL_PROJECTS_R9: "yes" }), /WALL_PROJECTS_R9 \(off or on\)/);
-  const { app } = await projectsApp({ WALL_PREACT: "on", WALL_PROJECTS_R9: "on" });
+test("the projects pages are in the hub's features for the phone", async () => {
+  const { app } = await projectsApp({});
   assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: hub })).json().projectsR9, true);
-  const off = await projectsApp({ WALL_PREACT: "on" });
-  assert.equal("projectsR9" in (await off.app.inject({ method: "GET", url: "/system/features", headers: hub })).json(), false);
-});
-
-test("with WALL_PROJECTS_R9 off nothing changes: no project pages, no r9, and a project name is ignored", async () => {
-  const { app, searched } = await projectsApp({ WALL_PREACT: "on" });
-  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.map((page: { id: string }) => page.id);
-  assert.ok(!listed.some((id: string) => id.startsWith("project") && id !== "projects"));
-  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "projecta", by: "words" } })).statusCode, 400);
-  const opened = await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "projects", project: "nothing", by: "words" } });
-  assert.deepEqual([opened.statusCode, opened.json().open], [200, "projects"]);
-  const details = (await app.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).json().details;
-  assert.deepEqual(Object.keys(details).sort(), ["at", "guest", "kind", "projects", "source"]);
-  assert.deepEqual(searched, []);
 });
 
 test("with it on, each project is listed with its words, opened by voice, by Jarvis or from the phone, and an unknown name is refused", async () => {
-  const { app, searched } = await projectsApp({ WALL_PREACT: "on", WALL_PROJECTS_R9: "on", WALL_PROJECTS_BRAIN: "on" });
+  const { app, searched } = await projectsApp({ WALL_PROJECTS_BRAIN: "on" });
   const pages = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages as { id: string; title: string; say: string[]; private: boolean }[];
   assert.deepEqual(pages.filter((page) => /^project[a-f]$/.test(page.id)), [
     { id: "projecta", title: "card-game", say: ["show me card game", "show me the card game project", "show me my card game project", "show me project card game"], private: false },
     { id: "projectb", title: "SmallNet", say: ["show me small net", "show me the small net project", "show me my small net project", "show me project small net"], private: false },
   ]);
-  assert.equal(pages.length, wallPages.filter((page) => !openOnlyPages.filter((id) => id !== "brain" && id !== "roadmap" && id !== "projects" && id !== "circuit").includes(page.id)).length + 2);
+  assert.deepEqual(pages.filter((page) => page.id.startsWith("project")).map((page) => page.id), ["projects", "projecta", "projectb"]);
   const map = await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "projects", by: "words" } });
   assert.deepEqual([map.statusCode, map.json().open], [200, "projects"]);
   let details = (await app.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).json().details;
@@ -202,7 +183,7 @@ test("with it on, each project is listed with its words, opened by voice, by Jar
 
 test("in guest mode a project's page follows patch 106: a private one shows counts only, nothing from the brain, and a private projects page isn't opened at all", async () => {
   const mode = { now: "normal" };
-  const { app, searched } = await projectsApp({ WALL_PREACT: "on", WALL_PROJECTS_R9: "on" }, mode);
+  const { app, searched } = await projectsApp({}, mode);
   mode.now = "guest";
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "projectb", by: "words" } })).statusCode, 200);
   const details = (await app.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).json().details;
@@ -210,17 +191,16 @@ test("in guest mode a project's page follows patch 106: a private one shows coun
   for (const words of ["SmallNet", "A private message", "A private todo", "secret run", "Fix the shuffle", "discard pile."]) assert.ok(!text.includes(words), words);
   assert.deepEqual(details.r9.open, { index: 1, commits: [], todos: [], run: null, brain: { state: "guest", notes: [] } });
   assert.deepEqual(searched, []);
-  const hiding = await projectsApp({ WALL_PREACT: "on", WALL_PROJECTS_R9: "on", WALL_PRIVATE_PAGES: "projects" }, mode);
+  const hiding = await projectsApp({ WALL_PRIVATE_PAGES: "projects" }, mode);
   assert.equal((await hiding.app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "projecta", by: "words" } })).statusCode, 403);
   assert.ok((await hiding.app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.filter((page: { id: string }) => page.id === "projecta").every((page: { private: boolean }) => page.private));
 });
 
-test("WALL_PROJECTS_BRAIN is off unless set and needs WALL_PROJECTS_R9; with it off a project's page on the wall shows nothing from the brain and the brain isn't searched", async () => {
-  assert.equal("projectsBrain" in readConfig({ ...settings, WALL_PREACT: "on", WALL_PROJECTS_R9: "on" }).wall, false);
-  assert.equal(readConfig({ ...settings, WALL_PREACT: "on", WALL_PROJECTS_R9: "on", WALL_PROJECTS_BRAIN: "on" }).wall.projectsBrain, true);
-  assert.throws(() => readConfig({ ...settings, WALL_PREACT: "on", WALL_PROJECTS_BRAIN: "on" }), /WALL_PROJECTS_BRAIN \(on needs WALL_PROJECTS_R9=on too\)/);
-  assert.throws(() => readConfig({ ...settings, WALL_PREACT: "on", WALL_PROJECTS_R9: "on", WALL_PROJECTS_BRAIN: "yes" }), /WALL_PROJECTS_BRAIN \(off or on\)/);
-  const { app, searched } = await projectsApp({ WALL_PREACT: "on", WALL_PROJECTS_R9: "on" });
+test("WALL_PROJECTS_BRAIN is off unless set; with it off a project's page on the wall shows nothing from the brain and the brain isn't searched", async () => {
+  assert.equal("projectsBrain" in readConfig(settings).wall, false);
+  assert.equal(readConfig({ ...settings, WALL_PROJECTS_BRAIN: "on" }).wall.projectsBrain, true);
+  assert.throws(() => readConfig({ ...settings, WALL_PROJECTS_BRAIN: "yes" }), /WALL_PROJECTS_BRAIN \(off or on\)/);
+  const { app, searched } = await projectsApp({});
   const voice = await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "projecta", by: "words" } });
   assert.equal(voice.statusCode, 200);
   const details = (await app.inject({ method: "GET", url: "/wall/pages/projects", cookies: { wall_token: wallToken } })).json().details;

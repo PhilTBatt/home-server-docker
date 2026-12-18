@@ -56,7 +56,7 @@ test("a fact's name is lower case letters, digits and dashes, at most 40", () =>
   assert.equal(factName("x".repeat(41)), null);
 });
 
-test("the facts are states only: the checks, the health page's tiles and cards, and the switches that are on", () => {
+test("the facts are states only: the checks, the health page's tiles and cards, and the main switches that are on, with nothing said of what's built in", () => {
   const lines = explainFacts(report, page, someOn);
   assert.deepEqual(lines, [
     "check disk problem",
@@ -71,8 +71,6 @@ test("the facts are states only: the checks, the health page's tiles and cards, 
     "card cpu ok",
     "card heat unchecked",
     "card beszel problem",
-    "switch alerts on",
-    "switch trains on",
     "switch chores on",
   ]);
   const all = lines.join("\n");

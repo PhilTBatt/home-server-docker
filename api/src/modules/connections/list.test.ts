@@ -34,7 +34,7 @@ test("each connection is one entry with a short id, a name, its hosts, the switc
   for (const [i, one] of connectionList.entries()) for (const other of connectionList.slice(i + 1)) for (const host of one.hosts) for (const theirs of other.hosts) assert.ok(!hostMatches(host, theirs) && !hostMatches(theirs, host), `${one.id} and ${other.id} overlap`);
 });
 
-test("every switch a connection names is one api/.env reads", () => {
+test("every switch or setting a connection names is one api/.env reads", () => {
   const config = [join(sourceFolder, "config.ts"), ...sources(join(sourceFolder, "modules")).filter((path) => path.endsWith("/settings.ts"))].map((path) => readFileSync(path, "utf8")).join("\n");
   for (const one of connectionList) for (const name of one.switches) assert.ok(config.includes(`"${name}"`), `${one.id}: ${name}`);
 });
@@ -56,19 +56,18 @@ test("the limits are OpenXBL's 150 an hour, the Met Office's 360 a day and adsb.
   assert.equal(planesLimitPerDay, 500, "adsb.lol's 500 reads a day without a key; the hub keeps itself to 450");
 });
 
-test("with every switch off, every connection says it's off; each one's own switch turns it on", () => {
+test("with every switch off and nothing set, every connection says it's off; each one's own switch or setting turns it on", () => {
   const config = readConfig(off);
   assert.deepEqual(connectionList.filter((one) => one.on(config)).map((one) => one.id), []);
   const on = (more: Record<string, string>) => connectionList.filter((one) => one.on(readConfig({ ...off, ...more }))).map((one) => one.id);
-  assert.deepEqual(on({ HEARTBEAT: "on", HEALTHCHECK_URL: "https://hc-ping.com/not-a-real-check" }), ["healthchecks"]);
-  assert.deepEqual(on({ ALERTS: "on", NTFY_TOPIC: "made-up-topic" }), ["ntfy"]);
-  assert.deepEqual(on({ CATCH_UP: "on" }), ["github"]);
+  assert.deepEqual(on({ HEALTHCHECK_URL: "https://hc-ping.com/not-a-real-check" }), ["healthchecks"]);
+  assert.deepEqual(on({ NTFY_TOPIC: "made-up-topic" }), ["ntfy"]);
+  assert.deepEqual(on({ CATCH_UP_REPOS: "alpha/one" }), ["github"]);
   assert.deepEqual(on({ CHORES: "on", UPDATE_WATCH: "on" }), ["dockerhub", "ghcr"]);
-  assert.deepEqual(on({ FORECAST: "on", FORECAST_LATITUDE: "51.50", FORECAST_LONGITUDE: "-0.12" }), ["openmeteo"]);
-  assert.deepEqual(on({ PLANES: "on", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" }), ["planes"]);
-  assert.deepEqual(on({ STATION_BOARDS: "on", RAIL_DATA_KEY: "made-up-key", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/made-up-board" }), ["trains"], "any station's board uses the train times' connection");
-  assert.ok(connectionList.find((one) => one.id === "trains")?.switches.includes("STATION_BOARDS"));
-  assert.deepEqual(on({ BINS: "on", BINS_HOUSE: "1", BINS_STREET: "Made Up Road", BINS_POSTCODE: "ZZ9 9ZZ" }), ["bins"]);
+  assert.deepEqual(on({ FORECAST_LATITUDE: "51.50", FORECAST_LONGITUDE: "-0.12" }), ["openmeteo"]);
+  assert.deepEqual(on({ PLANES: "on", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" }), ["openmeteo", "planes"], "the planes need home's place, which is all the forecast needs");
+  assert.deepEqual(on({ RAIL_DATA_KEY: "made-up-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/made-up-board" }), ["trains"]);
+  assert.deepEqual(on({ BINS_HOUSE: "1", BINS_STREET: "Made Up Road", BINS_POSTCODE: "ZZ9 9ZZ" }), ["bins"]);
 });
 
 test("every outside address written in the API's code belongs to a listed connection, so a new one can't be missed", () => {

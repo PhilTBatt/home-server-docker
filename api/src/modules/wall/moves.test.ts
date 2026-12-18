@@ -18,8 +18,9 @@ const jarvis = { authorization: `Bearer ${env.JARVIS_API_TOKEN}` };
 const wall = { authorization: `Bearer ${env.WALL_TOKEN}` };
 const phone = { hub_token: env.API_TOKEN };
 
-async function hubWith(more: Record<string, string> = {}) {
-  const config = readConfig({ ...env, ...more });
+async function hubWith(more: Record<string, string> = {}, folders = false) {
+  const read = readConfig({ ...env, ...more });
+  const config = folders ? read : { ...read, wall: { ...read.wall, folders: undefined } };
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   const app = await buildApp({ logger: false, config, modes });
@@ -34,7 +35,7 @@ async function hubWith(more: Record<string, string> = {}) {
   return { app, modes, move, open, opens, canShow, inFolderOf, onWall };
 }
 
-const foldersEitherWay: readonly Record<string, string>[] = [{}, { WALL_FOLDERS: "on" }];
+const foldersEitherWay = [false, true] as const;
 const walkedOnto = (id: string) => id !== "pages" && !notSwiped.includes(id) && !cardOnlyPages.includes(id);
 
 test("each move names a phrase, a body is exactly a move and who it's by, and every page on the wall has a folder to go up to", () => {
@@ -147,11 +148,11 @@ test("the edges of the walk: a page with no folder counts as last in the folder 
   }
 });
 
-test("WALL_TRACKPAD is left out unless on and needs WALL; off, the route is a 404 and the phone isn't told of it", async () => {
+test("WALL_TRACKPAD is left out unless on and needs the wall; off, the route is a 404 and the phone isn't told of it", async () => {
   assert.equal("trackpad" in readConfig({ ...env, WALL_TRACKPAD: "off" }).wall, false);
   assert.equal(readConfig(env).wall.trackpad, true);
   assert.throws(() => readConfig({ ...env, WALL_TRACKPAD: "yes" }), /WALL_TRACKPAD \(off or on\)/);
-  assert.throws(() => readConfig({ ...env, WALL: "off" }), /WALL_TRACKPAD \(on needs WALL=on too\)/);
+  assert.throws(() => readConfig({ ...env, WALL_TOKEN: "" }), /WALL_TRACKPAD \(on needs WALL_TOKEN set too\)/);
   const off = await hubWith({ WALL_TRACKPAD: "off" });
   const none = await off.move("close");
   assert.deepEqual([none.statusCode, none.json()], [404, trackpadOff]);
@@ -193,9 +194,9 @@ test("the phone, the hub's token and Jarvis's token move the wall; the wall's ow
 });
 
 test("left and right go round the open page's folder and no further, whether folders are on or off, and a folder with one page has nothing beside it", async () => {
-  for (const more of foldersEitherWay) {
-    const { app, move, open, opens, canShow, inFolderOf, onWall } = await hubWith(more);
-    const said = JSON.stringify(more);
+  for (const folders of foldersEitherWay) {
+    const { app, move, open, opens, canShow, inFolderOf, onWall } = await hubWith({}, folders);
+    const said = folders ? "folders" : "no folders";
     const page = opens.find(walkedOnto) ?? "";
     const inFolder = inFolderOf(page);
     const from = inFolder.indexOf(page);
@@ -212,7 +213,7 @@ test("left and right go round the open page's folder and no further, whether fol
     await open(alone);
     for (const way of ["next", "previous"]) {
       const none = await move(way);
-      assert.deepEqual([none.statusCode, none.json()], [409, more.WALL_FOLDERS === "on" ? besideInFolder : besideNoFolders], `${said}: ${way} from ${alone}`);
+      assert.deepEqual([none.statusCode, none.json()], [409, folders ? besideInFolder : besideNoFolders], `${said}: ${way} from ${alone}`);
     }
     assert.equal(await onWall(), alone, `${said}: and the page stayed up`);
     for (const id of cardOnlyPages) assert.ok(!opens.includes(id), `${id} is never walked onto`);
@@ -241,7 +242,7 @@ test("the route with folders off: with nothing open next opens the touch swipe's
 });
 
 test("the route with folders on: up from a page opens its folder, then every page, then stops; left and right stay inside the folder, and at a folder step to the next one", async () => {
-  const { app, move, open, opens, canShow } = await hubWith({ WALL_FOLDERS: "on" });
+  const { app, move, open, opens, canShow } = await hubWith({}, true);
   const page = opens.find((id) => id !== "pages" && folderOrder(homeOf(id)?.folder ?? "").filter(canShow).length >= 2);
   assert.ok(page !== undefined);
   const folder = homeOf(page)?.folder ?? "";
@@ -271,9 +272,9 @@ test("in guest mode a private page is stepped over and not counted, whether fold
   const pair = bare.inFolderOf(bare.opens.find((id) => walkedOnto(id) && bare.inFolderOf(id).length === 2) ?? "");
   await bare.app.close();
   assert.ok(third !== undefined && pair.length === 2, "a folder of three or more and a folder of two");
-  for (const more of foldersEitherWay) {
-    const { app, modes, move, open, onWall } = await hubWith({ ...more, WALL_PRIVATE_PAGES: `${second},${pair[1]},pages` });
-    const said = JSON.stringify(more);
+  for (const folders of foldersEitherWay) {
+    const { app, modes, move, open, onWall } = await hubWith({ WALL_PRIVATE_PAGES: `${second},${pair[1]},pages` }, folders);
+    const said = folders ? "folders" : "no folders";
     await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
     await open(first);
     assert.equal((await move("next")).json().open, third, `${said}: the private one is skipped`);
@@ -281,7 +282,7 @@ test("in guest mode a private page is stepped over and not counted, whether fold
     await open(pair[0]);
     for (const way of ["next", "previous"]) {
       const none = await move(way);
-      assert.deepEqual([none.statusCode, none.json()], [409, more.WALL_FOLDERS === "on" ? besideInFolder : besideNoFolders], `${said}: the private page isn't counted, so ${way} from the one page left finds nothing`);
+      assert.deepEqual([none.statusCode, none.json()], [409, folders ? besideInFolder : besideNoFolders], `${said}: the private page isn't counted, so ${way} from the one page left finds nothing`);
     }
     assert.equal(await onWall(), pair[0]);
     const up = await move("up");
@@ -291,9 +292,9 @@ test("in guest mode a private page is stepped over and not counted, whether fold
 });
 
 test("while a slideshow runs, next and previous step the show, as the phrases they're tied to do, and don't take it over, whether folders are on or off", async () => {
-  for (const more of foldersEitherWay) {
-    const { app, move } = await hubWith({ ...more, WALL_PREACT: "on", WALL_PAGE_SETS: "on" });
-    const said = JSON.stringify(more);
+  for (const folders of foldersEitherWay) {
+    const { app, move } = await hubWith({}, folders);
+    const said = folders ? "folders" : "no folders";
     const started = await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { sets: ["visual"], by: "words" } });
     assert.equal(started.statusCode, 200, said);
     for (const way of ["next", "previous"]) {

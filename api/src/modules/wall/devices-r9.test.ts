@@ -12,13 +12,6 @@ const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: 
 const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
 const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
 
-test("WALL_DEVICES_R9 is left out unless set to on, and anything else is refused", () => {
-  assert.equal("devicesR9" in readConfig(base).wall, false);
-  assert.equal("devicesR9" in readConfig({ ...base, WALL_DEVICES_R9: "off" }).wall, false);
-  assert.equal(readConfig({ ...base, WALL_DEVICES_R9: "on" }).wall.devicesR9, true);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...base, WALL_DEVICES_R9: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_DEVICES_R9 (off or on)" }, value);
-});
-
 test("with it on the picture says devicesR9 true, and without it the key isn't there, so the picture is as before", async () => {
   const off = await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, at);
   assert.equal("devicesR9" in off, false);
@@ -29,24 +22,18 @@ test("with it on the picture says devicesR9 true, and without it the key isn't t
   assert.deepEqual({ ...on, preact: undefined, devicesR9: undefined }, { ...off, preact: undefined, devicesR9: undefined }, "nothing else changes");
 });
 
-test("GET /wall carries devicesR9: true only with WALL_DEVICES_R9=on and WALL_PREACT=on", async () => {
-  const read = async (extra: Record<string, string>) => {
+test("GET /wall carries devicesR9 as true, whatever a line left in api/.env says", async () => {
+  for (const extra of [{}, { WALL_DEVICES_R9: "off" }] as Record<string, string>[]) {
     const app = await buildApp({ logger: false, config: readConfig({ ...base, ...extra }) });
     const answer = await app.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } });
     await app.close();
-    assert.equal(answer.statusCode, 200);
-    return answer.json() as Record<string, unknown>;
-  };
-  const on = await read({ WALL_DEVICES_R9: "on", WALL_PREACT: "on" });
-  assert.equal(on.devicesR9, true);
-  assert.equal(on.preact, true);
-  assert.equal("devicesR9" in (await read({ WALL_DEVICES_R9: "on" })), false, "without WALL_PREACT the picture doesn't carry it");
-  assert.equal("devicesR9" in (await read({})), false);
-  assert.equal("devicesR9" in (await read({ WALL_PREACT: "on" })), false);
+    assert.deepEqual([answer.statusCode, (answer.json() as Record<string, unknown>).devicesR9], [200, true]);
+  }
 });
 
-test("the phone's features list says devicesR9 only with the switch on and DEVICES on, so the phone's card changes only then", async () => {
-  const config = readConfig(base);
+test("the phone's features list says devicesR9 only with DEVICES on and the wall there", async () => {
+  const read = readConfig(base);
+  const config = { ...read, wall: { ...read.wall, devicesR9: undefined } };
   assert.equal("devicesR9" in featuresShown(config, false), false);
   assert.equal("devicesR9" in featuresShown({ ...config, wall: { ...config.wall, devicesR9: true } }, false), false, "no devices, no new card");
   assert.equal("devicesR9" in featuresShown({ ...config, devices: { on: true, ping: false } }, false), false);

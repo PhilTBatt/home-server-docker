@@ -84,10 +84,12 @@ test("with LIBRARY_YOUTUBE_SUBS on the app hands the Google sign-in's subscripti
   await app.close();
 });
 
-test("WALL_LIBRARY needs the wall, Preact and the library", () => {
-  refused({ WALL_LIBRARY: "on" }, /WALL_LIBRARY \(on needs WALL=on, WALL_PREACT=on and LIBRARY=on too\)/);
-  assert.throws(() => readConfig({ ...on, WALL_LIBRARY: "on" }), /WALL_LIBRARY/);
-  assert.equal(readConfig({ ...on, WALL_PREACT: "on", WALL_LIBRARY: "on" }).wall.library, true);
+test("the library's page is on the wall with the wall and the library, whatever a line left for WALL_LIBRARY says", () => {
+  for (const left of ["on", "off", "yes"]) {
+    assert.equal(readConfig({ ...base, WALL_LIBRARY: left }).wall.library, undefined);
+    assert.equal(readConfig({ ...on, WALL_TOKEN: "", WALL_LIBRARY: left }).wall.library, undefined);
+    assert.equal(readConfig({ ...on, WALL_LIBRARY: left }).wall.library, true);
+  }
 });
 
 test("genres and channels are short plain names and proper ids, each once", () => {
@@ -103,9 +105,10 @@ function fakeLibrary(): Library {
   return { shelves: async () => shelves, search: async () => ({ items: [], dropped: 0 }), browse: async () => ({ items: [], total: 0, start: 0 }), title: async () => { throw new Error("no"); }, sessions: async () => [], play: async () => ({ ok: true, state: "playing", device: null }), poster: async () => ({ type: "image/png", body: new Uint8Array([1]) }), youtube: async () => ({ source: { state: "off", why: null }, channels: [], subscriptions: { state: "off", why: null, channels: 0, at: null }, searchesLeft: 0 }), youtubeSearch: async () => ({ why: "off", searchesLeft: 0 }), stream: async () => { throw new Error("no"); }, show: () => undefined, shown: () => null, hold: () => null, posters: { get: async () => null, size: () => ({ entries: 0, bytes: 0 }) } };
 }
 
-test("the app serves the library to the hub's token, lets the wall's token read posters only, and gives the wall's page only with WALL_LIBRARY", async () => {
+test("the app serves the library to the hub's token, lets the wall's token read posters only, and gives the wall's page only where the wall has it", async () => {
   const library = fakeLibrary();
-  const plain = await buildApp({ logger: false, config: readConfig(on), library });
+  const read = readConfig(on);
+  const plain = await buildApp({ logger: false, config: { ...read, wall: { ...read.wall, library: undefined } }, library });
   const hub = { authorization: `Bearer ${apiToken}` };
   const wall = { authorization: `Bearer ${wallToken}` };
   assert.equal((await plain.inject({ method: "GET", url: "/library", headers: hub })).statusCode, 200);
@@ -115,7 +118,7 @@ test("the app serves the library to the hub's token, lets the wall's token read 
   assert.equal((await plain.inject({ method: "POST", url: "/library/show", headers: hub, payload: { itemId: user } })).statusCode, 404);
   assert.equal((await plain.inject({ method: "GET", url: "/wall/pages/library", headers: hub })).statusCode, 404);
   await plain.close();
-  const walled = await buildApp({ logger: false, config: readConfig({ ...on, WALL_PREACT: "on", WALL_LIBRARY: "on" }), library });
+  const walled = await buildApp({ logger: false, config: read, library });
   assert.equal((await walled.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "library", by: "words" } })).statusCode, 200);
   const details = await walled.inject({ method: "GET", url: "/wall/pages/library", headers: wall });
   assert.deepEqual([details.statusCode, details.json().details.look, details.json().details.shelves.counts], [200, "shelves", { films: 3, shows: 1 }]);

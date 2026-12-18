@@ -37,7 +37,7 @@ async function appWith(env: Record<string, string>, options: { guest?: boolean; 
 const openOnWall = async (app: Awaited<ReturnType<typeof appWith>>["app"]) => (await app.inject({ url: "/wall/jarvis?after=-1", headers: hub })).json().page as { id: string; by: string; shownMs?: number } | null;
 
 
-const on = { PAGE_REVIEW: "on", WALL_PREACT: "on", WALL_PAGE_SETS: "on", WALL_PINS: "on", WALL_TRACKPAD: "on", WALL_FOLDERS: "on", WAND: "on", WALL_TOUCH: "on" };
+const on = { WALL_PINS: "on", WALL_TRACKPAD: "on", WAND: "on" };
 type App = Awaited<ReturnType<typeof appWith>>["app"];
 const bin = (app: App, page: string) => app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "binned", page } });
 const open = (app: App, page: string, who: object = { headers: hub }) => app.inject({ method: "POST", url: "/wall/page", ...who, payload: { page, by: "words" } });
@@ -189,7 +189,8 @@ test("binning the page Jarvis made takes its kept pages with it, and binning the
   const kept: BuiltPages = { show: () => undefined, showing: () => null, list: async () => [{ id: "kepta", title: "Tomorrow", cards: ["backup", "alerts"], keptAt: at }], openKept: async () => true, keep: async () => ({ refused: "nothing" }), forget: async () => ({ refused: "unknown" }) };
   const read = { source: { state: "ok" as const, why: null }, at, projects: [{ owner: "example-user", name: "card-game" } as ProjectRead] };
   const projects: Projects = { read: () => read, refresh: async () => read, start: () => undefined, stop: () => undefined };
-  const { app } = await appWith({ ...on, WALL_FOLDERS: "off", WALL_BUILT_PAGES: "on", WALL_PROJECTS_R9: "on", PROJECTS: "example-user/card-game", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab" }, { more: { builtPages: kept, projects } });
+  const config = readConfig({ ...fewest, ...on, PROJECTS: "example-user/card-game", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab" });
+  const { app } = await appWith(on, { more: { config: { ...config, wall: { ...config.wall, folders: undefined } }, builtPages: kept, projects } });
   const ids = async () => (await listed(app)).map((page) => page.id);
   const onMap = async () => {
     await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "pages" } });
@@ -276,12 +277,12 @@ test("anything else that opens a page through the desk can't put a binned one up
   assert.equal(guarded.view(3000).page?.id, "departures");
 });
 
-test("switching PAGE_REVIEW off brings every binned page back and leaves the file as it was", async () => {
+test("without the review every binned page is back, and it leaves the file as it was", async () => {
   const text = binnedFile("alerts", "health", "server");
   const withIt = await appWith(on, { text });
   assert.equal((await open(withIt.app, "alerts")).statusCode, 409, "read from the file at start, before anything asks for the review");
   assert.ok(!(await listed(withIt.app)).some((page) => page.id === "alerts"));
-  const { app, file } = await appWith({ ...on, PAGE_REVIEW: "off" }, { text });
+  const { app, file } = await appWith(on, { text, more: { config: { ...readConfig({ ...fewest, ...on }), pageReview: undefined } } });
   for (const page of ["alerts", "health", "server"]) assert.equal((await open(app, page)).statusCode, 200, page);
   assert.ok((await listed(app)).some((page) => page.id === "alerts"));
   assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { page: "alerts", how: "keep", by: "claude" } })).statusCode, 200);

@@ -42,7 +42,7 @@ export function readDisruptions(env: Record<string, string | undefined>, context
   const switchText = value("DISRUPTIONS");
   if (switchText !== "" && switchText !== "on" && switchText !== "off") notAllowed.push("DISRUPTIONS (off or on)");
   if (switchText !== "on") return { settings: null, missing, notAllowed };
-  if (!context.trains) notAllowed.push("DISRUPTIONS (on needs TRAINS=on too: it watches the stations in TRAINS_FROM, TRAINS_TO and TRAINS_CHANGE_AT)");
+  if (!context.trains) notAllowed.push("DISRUPTIONS (on needs RAIL_DATA_KEY set too: it watches the stations in TRAINS_FROM, TRAINS_TO and TRAINS_CHANGE_AT)");
   const sourceText = value("DISRUPTIONS_SOURCE");
   const source = sourceText === "" ? "board" : (disruptionSources as readonly string[]).includes(sourceText) ? (sourceText as DisruptionSource) : null;
   if (source === null) notAllowed.push("DISRUPTIONS_SOURCE (board, feed or both: board reads the messages on the departure board the hub already reads, feed asks National Rail's Disruptions API, both does both so you can compare)");

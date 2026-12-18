@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { buildApp as buildRealApp } from "./app.js";
 import { createChangeFeed } from "./modules/trains/changes.js";
-import type { Config } from "./config.js";
+import { switchKeys, type Config } from "./config.js";
 import type { DealWatcher } from "./modules/deals/watcher.js";
 import { createExpiryChecker } from "./modules/expiry/checker.js";
 import { createTries } from "./modules/system/doctor.js";
@@ -1219,7 +1219,7 @@ test("the wall's token reads the switches page, with what Jarvis last told the h
   const details = read.json().details;
   assert.equal(details.kind, "switches");
   assert.deepEqual(details.groups.map((group: { id: string }) => group.id), ["hub", "hand", "jarvis"]);
-  assert.equal(details.groups[0].rows.length, Object.keys(config.features).length);
+  assert.equal(details.groups[0].rows.length, Object.keys(switchKeys).length);
   assert.equal(details.flipping, config.features.chores && config.features.switches ? "on" : config.features.chores ? "off" : "chores-off");
   assert.deepEqual(details.groups[1].rows.map((row: { key: string; on: boolean }) => [row.key, row.on]), [["DEALS_AI", config.deals.ai], ["LOGIN_GUARD", config.login.guard], ["LOGIN_SESSIONS", false]]);
   assert.deepEqual(details.groups[2].rows.map((row: { key: string; value: string }) => [row.key, row.value]), [["JARVIS_WALL", "on"], ["JARVIS_VOICE", "piper"]]);
@@ -1236,10 +1236,10 @@ test("the wall's token reads the switches page, with what Jarvis last told the h
 test("with the settings list on, the wall's token reads every switch by category on the switches page, never a value, and never in guest mode", async () => {
   const read = async (app: Awaited<ReturnType<typeof buildRealApp>>) => (await app.inject({ method: "GET", url: "/wall/pages/switches", cookies: { wall_token: wallToken } })).json().details;
   const before = await read(await buildRealApp({ logger: false, config }));
-  assert.deepEqual(Object.keys(before), ["kind", "flipping", "groups", "jarvisAgeMs"], "with SETTINGS off the page is the one it always was");
+  assert.deepEqual(Object.keys(before), ["kind", "flipping", "groups", "jarvisAgeMs"], "with no list handed to it the page is the one it always was");
   const handed = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await handed.load(new Date("2026-11-27T12:00:00.000Z"));
-  const seen = { REMINDERS: { value: "on", given: true }, MORNING: { value: "off", given: true }, FORECAST_SOURCE: { value: "plantedvalue", given: true } };
+  const seen = { REMINDERS_LATER: { value: "on", given: true }, MORNING: { value: "off", given: true }, FORECAST_SOURCE: { value: "plantedvalue", given: true } };
   const listed = { ...config, settings: { on: true as const, seen, flip: false } };
   const app = await buildRealApp({ logger: false, config: listed, modes: handed });
   const reply = await app.inject({ method: "GET", url: "/wall/pages/switches", cookies: { wall_token: wallToken } });
@@ -1250,7 +1250,7 @@ test("with the settings list on, the wall's token reads every switch by category
   const flipping = { ...config, features: { ...config.features, chores: true, switches: true } };
   const told = async (flip: boolean) => read(await buildRealApp({ logger: false, config: { ...flipping, settings: { on: true as const, seen, flip } } }));
   assert.deepEqual([(await told(true)).phone, "phone" in (await told(false)), (await told(false)).flipping], [true, false, "on"], "with SETTINGS_FLIP on and switch flipping on, the wall says the phone can change them");
-  assert.deepEqual(categories[0].rows.slice(0, 2), [{ key: "MORNING", name: "the wake-up in the morning", on: false }, { key: "REMINDERS", name: "reminders", on: true }]);
+  assert.deepEqual(categories[0].rows.slice(0, 2), [{ key: "MORNING", name: "the wake-up in the morning", on: false }, { key: "REMINDERS_LATER", name: "things for Jarvis to do later", on: true }]);
   assert.deepEqual(Object.keys(categories[0]), ["id", "name", "rows"]);
   assert.equal(reply.body.includes("plantedvalue"), false, "a setting's value never goes to the wall");
   assert.equal(categories.flatMap((category: { rows: { key: string; on: boolean }[] }) => category.rows).find((row: { key: string }) => row.key === "FORECAST_SOURCE").on, true);

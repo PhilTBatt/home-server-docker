@@ -37,11 +37,11 @@ const env = {
   SWITCHES: "off",
 };
 
-test("WALL_GAMES is left out unless on, and on needs WALL=on", () => {
+test("WALL_GAMES is left out unless on, and on needs the wall", () => {
   assert.equal(readConfig(env).wall.games, undefined);
   assert.equal(readConfig({ ...env, WALL_GAMES: "on" }).wall.games, true);
   assert.throws(() => readConfig({ ...env, WALL_GAMES: "yes" }));
-  assert.throws(() => readConfig({ ...env, WALL: "off", WALL_GAMES: "on" }), /WALL_GAMES/);
+  assert.throws(() => readConfig({ ...env, WALL_TOKEN: "", WALL_GAMES: "on" }), /WALL_GAMES/);
 });
 
 test("a seat cookie opens only the game's own routes, the wall's token only reads the game, and only the hub's token starts one", async () => {

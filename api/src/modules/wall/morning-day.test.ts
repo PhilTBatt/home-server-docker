@@ -60,14 +60,6 @@ function sources(office: boolean, phase: MorningPhase, asked: Asked, guest = fal
   };
 }
 
-test("WALL_MORNING_R9 is left out unless set to on, needs WALL_PREACT=on, and anything else is refused", () => {
-  assert.equal("morningR9" in readConfig(base).wall, false);
-  assert.equal("morningR9" in readConfig({ ...base, WALL_MORNING_R9: "off" }).wall, false);
-  assert.equal(readConfig({ ...base, WALL_PREACT: "on", WALL_MORNING_R9: "on" }).wall.morningR9, true);
-  assert.throws(() => readConfig({ ...base, WALL_MORNING_R9: "on" }), { message: "Settings in api/.env with a value that isn't allowed: WALL_MORNING_R9 (on needs WALL_PREACT=on too)" });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...base, WALL_MORNING_R9: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_MORNING_R9 (off or on)" }, value);
-});
-
 test("the morning's day comes only with both switches on and only while the morning page shows, and nothing extra is asked otherwise", async () => {
   assert.deepEqual(morningShownPhases, ["brightening", "sound", "speaking", "snoozed"]);
   for (const settings of [{ speaking: "wobble", trainAlerts: null }, { speaking: "wobble", trainAlerts: null, preact: true }, { speaking: "wobble", trainAlerts: null, morningR9: true }] as PictureSettings[]) {

@@ -10,7 +10,7 @@ import type { Friends, FriendsRead } from "./types.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
 const steamOn = { STEAM: "on", STEAM_API_KEY: "AAAABBBBCCCCDDDDEEEEFFFF00001111", STEAM_ID: "76561190000000077" };
-const r9 = { WALL_PREACT: "on", WALL_GAMES_R9: "on", WALL_GAME_CARD: "on" };
+const r9 = { WALL_GAME_CARD: "on" };
 const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const wall = { cookies: { wall_token: fewest.WALL_TOKEN } };
 const shown = steamOf({ appid: 440, name: "Test Fortress", since: "2026-11-29T19:05:00.000Z" });
@@ -58,7 +58,7 @@ test("with GAMES_FRIENDS on, GET /friends answers with the hub's token (never th
   assert.equal((await app.inject({ method: "GET", url: "/friends" })).statusCode, 401);
 });
 
-test("the wall's picture carries friends only with GAMES_FRIENDS, WALL_GAMES_R9 and WALL_PREACT on, and only in gaming mode; guest mode never asks", async () => {
+test("the wall's picture carries friends only with GAMES_FRIENDS on, and only in gaming mode; guest mode never asks", async () => {
   const on = counted();
   const gaming = (await (await appIn("gaming", { ...steamOn, ...r9, GAMES_FRIENDS: "on" }, on.friends)).inject({ method: "GET", url: "/wall", ...wall })).json();
   assert.equal(gaming.gamesR9, true);
@@ -73,12 +73,12 @@ test("the wall's picture carries friends only with GAMES_FRIENDS, WALL_GAMES_R9 
   }
 });
 
-test("with any of the switches off, the picture has no friends key and nothing is asked; with WALL_GAMES_R9 off it's as before", async () => {
-  for (const env of [{ ...steamOn, GAMES_FRIENDS: "on", WALL_GAME_CARD: "on" } as Record<string, string>, { ...steamOn, GAMES_FRIENDS: "on", WALL_GAMES_R9: "on", WALL_GAME_CARD: "on" }, { ...steamOn, GAMES_FRIENDS: "on", WALL_PREACT: "on", WALL_GAME_CARD: "on" }, { ...steamOn, ...r9 }]) {
+test("with GAMES_FRIENDS off, the picture has no friends key and nothing is asked", async () => {
+  for (const env of [steamOn, { ...steamOn, GAMES_FRIENDS: "off" }, { ...steamOn, ...r9 }] as Record<string, string>[]) {
     const one = counted();
     const picture = (await (await appIn("gaming", env, one.friends)).inject({ method: "GET", url: "/wall", ...wall })).json();
     assert.equal("friends" in picture, false, JSON.stringify(env));
     assert.equal(one.asked(), 0);
-    assert.equal("gamesR9" in picture, env.WALL_GAMES_R9 === "on" && env.WALL_PREACT === "on", JSON.stringify(env));
+    assert.equal(picture.gamesR9, true);
   }
 });

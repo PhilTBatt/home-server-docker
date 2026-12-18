@@ -32,12 +32,12 @@ const visits = (day: string) =>
       : [],
   );
 
-test("the day map's switches are off unless set; DAY_MAP needs LOCATION, the wall's page needs DAY_MAP and WALL, and the songs need DAY_MAP and SPOTIFY", () => {
+test("the day map's switches are off unless set; DAY_MAP needs LOCATION, the wall's page needs DAY_MAP and the wall, and the songs need DAY_MAP and SPOTIFY", () => {
   assert.deepEqual(readDayMap({}, { location: false, wall: false, spotify: false }), { settings: null, notAllowed: [] });
   assert.deepEqual(readDayMap({ DAY_MAP: "on", WALL_DAY_MAP: "on", DAY_MAP_MUSIC: "on" }, { location: true, wall: true, spotify: true }).settings, { on: true, wall: true, music: true });
   assert.match(readDayMap({ DAY_MAP: "on" }, { location: false, wall: true, spotify: true }).notAllowed.join(), /DAY_MAP \(on needs LOCATION=on/);
   assert.match(readDayMap({ WALL_DAY_MAP: "on" }, { location: true, wall: true, spotify: true }).notAllowed.join(), /WALL_DAY_MAP \(on needs DAY_MAP=on/);
-  assert.match(readDayMap({ DAY_MAP: "on", WALL_DAY_MAP: "on" }, { location: true, wall: false, spotify: true }).notAllowed.join(), /WALL_DAY_MAP \(on needs WALL=on/);
+  assert.match(readDayMap({ DAY_MAP: "on", WALL_DAY_MAP: "on" }, { location: true, wall: false, spotify: true }).notAllowed.join(), /WALL_DAY_MAP \(on needs WALL_TOKEN set/);
   assert.match(readDayMap({ DAY_MAP: "on", DAY_MAP_MUSIC: "on" }, { location: true, wall: true, spotify: false }).notAllowed.join(), /DAY_MAP_MUSIC \(on needs SPOTIFY=on/);
   assert.match(readDayMap({ DAY_MAP_MUSIC: "on" }, { location: true, wall: true, spotify: true }).notAllowed.join(), /DAY_MAP_MUSIC \(on needs DAY_MAP=on/);
   assert.match(readDayMap({ DAY_MAP: "yes" }, { location: true, wall: true, spotify: true }).notAllowed.join(), /DAY_MAP \(off or on\)/);

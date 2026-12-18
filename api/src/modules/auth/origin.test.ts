@@ -19,7 +19,7 @@ import { tooManyWrong } from "./routes.js";
 import { jarvisTakes } from "../talk/routes.js";
 import { createLoginSessions } from "./sessions.js";
 
-const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "on", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", HUB_HOSTNAME: "home-server", SHARED: "on", COUNTDOWNS: "on", PARTS: "on", WAND: "on" };
+const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "on", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", HUB_HOSTNAME: "home-server", SHARED: "on", COUNTDOWNS: "on", PARTS: "on", WAND: "on" };
 const checked = { ...fewest, LOGIN_ORIGIN_CHECK: "on" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
@@ -80,7 +80,7 @@ const recording = { "content-type": "application/octet-stream" };
 const changes: (Sent & { name: string; works: number })[] = [
   { name: "a POST with a JSON body, as the mode buttons send", method: "POST", url: "/mode", payload: { mode: "gaming", by: "phone" }, works: 200 },
   { name: "the share page's POST, which only the phone's login may send", method: "POST", url: "/shared", payload: { title: "A page", text: "", url: "https://example.org/a", print: false }, works: 201 },
-  { name: "a POST with no body, to a route that's switched off", method: "POST", url: "/phone/find", works: 404 },
+  { name: "a POST with no body, to a route that's off", method: "POST", url: "/phone/find", works: 404 },
   { name: "a recording, sent as bytes, while Jarvis isn't running", method: "POST", url: "/talk", payload: Buffer.alloc(32_000), headers: recording, works: 503 },
   { name: "a PATCH", method: "PATCH", url: "/parts/:part", payload: { place: "Drawer 2" }, works: 200 },
   { name: "a PUT to a route that's switched off", method: "PUT", url: "/room-twin/room", payload: { width: 400, depth: 300 }, works: 404 },
@@ -104,7 +104,7 @@ const refused = (reply: { statusCode: number; body: string }) => reply.statusCod
 test("LOGIN_ORIGIN_CHECK is off unless written as on, takes only on or off, needs no other setting, isn't a switch a chore can flip and is on the list of logins settings", () => {
   const off = readConfig(fewest);
   assert.deepEqual(off.login, { guard: false, sessions: false }, "left out, the login settings are what they were");
-  assert.deepEqual(readConfig({ ...fewest, LOGIN_ORIGIN_CHECK: "off" }), off);
+  assert.deepEqual({ ...readConfig({ ...fewest, LOGIN_ORIGIN_CHECK: "off" }), settings: off.settings }, off);
   assert.deepEqual(readConfig({ ...fewest, LOGIN_ORIGIN_CHECK: "" }), off);
   assert.deepEqual(readConfig(checked).login, { guard: false, sessions: false, originCheck: true });
   assert.deepEqual(readConfig({ ...checked, HUB_HOSTNAME: undefined, LOGIN_GUARD: "on", LOGIN_SESSIONS: "on" }).login, { guard: true, sessions: true, originCheck: true });

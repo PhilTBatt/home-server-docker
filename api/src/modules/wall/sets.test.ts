@@ -333,29 +333,19 @@ test("a page opened for a while ends the show and stays up for its own seconds, 
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null);
 });
 
-test("WALL_PAGE_SETS is off unless on, and on needs WALL and WALL_PREACT", () => {
-  const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off" };
-  const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
-  const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
-  assert.equal("pageSets" in readConfig(base).wall, false);
-  assert.equal("pageSets" in readConfig({ ...base, WALL_PAGE_SETS: "off" }).wall, false);
-  assert.equal(readConfig({ ...base, WALL_PAGE_SETS: "on", WALL_PREACT: "on" }).wall.pageSets, true);
-  assert.throws(() => readConfig({ ...base, WALL_PAGE_SETS: "on" }), /WALL_PAGE_SETS \(on needs WALL=on and WALL_PREACT=on too\)/);
-  assert.throws(() => readConfig({ ...base, WALL_PAGE_SETS: "yes", WALL_PREACT: "on" }), /WALL_PAGE_SETS/);
-});
-
-test("in the whole app the sets page opens and gives its sets only with WALL_PAGE_SETS on, and the wall's view has a show only then", async () => {
+test("in the whole app the sets page opens and gives its sets, and without them the wall's view has no show", async () => {
   const { buildApp } = await import("../../app.js");
-  const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off", WALL_PREACT: "on" };
+  const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off"};
   const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
   const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
   const auth = { authorization: `Bearer ${env.API_TOKEN}` };
-  const off = await buildApp({ logger: false, config: readConfig(base) });
+  const read = readConfig(base);
+  const off = await buildApp({ logger: false, config: { ...read, wall: { ...read.wall, pageSets: undefined } } });
   assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: auth, payload: { page: "sets", by: "words" } })).statusCode, 404);
   assert.equal((await off.inject({ method: "GET", url: "/wall/sets", headers: auth })).statusCode, 404);
   assert.equal("show" in (await off.inject({ method: "GET", url: "/wall/jarvis", headers: auth })).json(), false);
   await off.close();
-  const on = await buildApp({ logger: false, config: readConfig({ ...base, WALL_PAGE_SETS: "on" }) });
+  const on = await buildApp({ logger: false, config: read });
   assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: auth, payload: { page: "sets", by: "words" } })).statusCode, 200);
   const details = (await on.inject({ method: "GET", url: "/wall/pages/sets", headers: auth })).json();
   assert.equal(details.details.kind, "sets");

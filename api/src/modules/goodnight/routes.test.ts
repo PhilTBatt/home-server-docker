@@ -28,21 +28,21 @@ test("GET /goodnight is a 404 saying how to switch it on while GOODNIGHT is off"
   assert.deepEqual(goodnightOff, reply.json());
 });
 
-test("with GOODNIGHT off the hub has no route, no page and no feature for it; with it on, the hub's token reads it and the wall's doesn't, and the page needs WALL_PREACT too", async () => {
-  const off = await buildApp({ logger: false, config: readConfig({ ...env, WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", WALL_PREACT: "on" }) });
+test("with GOODNIGHT off the hub has no route, no page and no feature for it; with it on, the hub's token reads it and the wall's doesn't, and the page is on the wall too", async () => {
+  const off = await buildApp({ logger: false, config: readConfig({ ...env, WALL_TOKEN: wallToken }) });
   assert.equal((await off.inject({ method: "GET", url: "/goodnight", headers: goodHeader })).statusCode, 404);
   assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "goodnight"));
   assert.equal("goodnight" in (await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
   await off.close();
-  const alone = await buildApp({ logger: false, config: readConfig({ ...env, WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", GOODNIGHT: "on" }) });
+  const alone = await buildApp({ logger: false, config: readConfig({ ...env, GOODNIGHT: "on" }) });
   assert.equal((await alone.inject({ method: "GET", url: "/goodnight", headers: goodHeader })).statusCode, 200, "the route, so Jarvis and Claude Code, need GOODNIGHT alone");
-  assert.ok(!(await alone.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "goodnight"), "the page is Preact only, so it needs WALL_PREACT too");
+  assert.equal((await alone.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).statusCode, 404, "with no wall there's no page either");
   await alone.close();
   let mode = "normal";
   const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
   const soon = new Date(Date.now() + 60 * 60_000).toISOString();
   const reminders = { list: () => [{ id: "00000001", text: "Bins out", kind: "reminder", mode: null, first: soon, at: soon, repeat: null, urgent: false, snoozedTo: null, firedAt: null, createdAt: soon }] } as unknown as Reminders;
-  const config = readConfig({ ...env, WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", MODES: "on", REMINDERS: "on", NTFY_TOPIC: "made-up-topic-0123456789", WALL_PREACT: "on", GOODNIGHT: "on" });
+  const config = readConfig({ ...env, WALL_TOKEN: wallToken, NTFY_TOPIC: "made-up-topic-0123456789", GOODNIGHT: "on" });
   const app = await buildApp({ logger: false, config, modes, reminders });
   const read = await app.inject({ method: "GET", url: "/goodnight", headers: goodHeader });
   assert.equal(read.statusCode, 200);

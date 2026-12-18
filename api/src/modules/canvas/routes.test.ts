@@ -16,7 +16,7 @@ const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMOR
 const wallToken = "test-wall-token-0123456789abcdef0123";
 const jarvisToken = "test-jarvis-token-0123456789abcdef0123";
 const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", JARVIS_API_TOKEN: jarvisToken };
-const on = { CANVAS: "on", WALL_PREACT: "on" };
+const on = { CANVAS: "on" };
 const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const jarvis = { authorization: `Bearer ${jarvisToken}` };
 const wall = { authorization: `Bearer ${wallToken}` };
@@ -30,7 +30,7 @@ function modesAt(mode: { now: Mode }): Modes {
 }
 
 async function built(settings: Record<string, string> = on, more: { mode?: { now: Mode }; desk?: JarvisDesk; logger?: { write: (line: string) => void } } = {}) {
-  const config: Config = readConfig({ ...env, ...(more.mode === undefined ? {} : { MODES: "on" }), ...settings });
+  const config: Config = readConfig({ ...env, ...settings });
   return buildApp({ logger: more.logger === undefined ? false : ({ stream: more.logger } as never), config, modes: more.mode === undefined ? undefined : modesAt(more.mode), jarvisDesk: more.desk });
 }
 
@@ -58,7 +58,7 @@ test("CANVAS and MCP_CANVAS are off unless on, aren't switch chores, MCP_CANVAS 
 
 test("with CANVAS off every /canvas route and GET /wall/canvas is a 404 saying how to switch it on, the wall's token reaches neither, and the lists are as they were", async () => {
   const desk = createJarvisDesk();
-  const app = await built({ WALL_PREACT: "on" }, { desk });
+  const app = await built({}, { desk });
   for (const [method, url, payload] of [["POST", "/canvas", card()], ["GET", "/canvas", undefined], ["POST", "/canvas/answer", { from: "claude-code", id: "shopping-list", answer: { type: "buttons", button: "now" } }], ["GET", "/canvas/answers", undefined], ["GET", "/wall/canvas", undefined]] as const) {
     const reply = await app.inject({ method, url, headers: hub, ...(payload === undefined ? {} : { payload }) });
     assert.deepEqual([reply.statusCode, reply.json()], [404, canvasOff], `${method} ${url}`);
@@ -69,15 +69,15 @@ test("with CANVAS off every /canvas route and GET /wall/canvas is a 404 saying h
   assert.ok(!("canvas" in features));
   assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "canvas"));
   const { cardOnlyPages, wallPages } = await import("../wall/pages.js");
-  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", headers: wall })).json().details as { pages: { id: string }[] };
-  assert.deepEqual(map.pages.map((page) => page.id), wallPages.map((page) => page.id).filter((id) => id !== "built" && !cardOnlyPages.includes(id)), "the map of maps lists the pages it listed before, with no tile for a page only a card opens");
+  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", headers: wall })).json().details as { folders: { count: number }[] };
+  assert.equal(map.folders.reduce((sum, folder) => sum + folder.count, 0), wallPages.filter((page) => !cardOnlyPages.includes(page.id)).length, "the map of maps counts the pages it counted before, with no tile for a page only a card opens");
   assert.equal(desk.view(Date.now()).page, null, "nothing opened");
   const onApp = await built();
   assert.equal((await onApp.inject({ method: "GET", url: "/system/features", headers: hub })).json().canvas, true, "on, the app learns it from the features list");
 });
 
 test("the card page is never listed, opened by name, swiped to or put in a slideshow: only a card opens it, and it has no words", async () => {
-  const app = await built({ ...on, WALL_PAGE_SETS: "on" });
+  const app = await built();
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages as { id: string }[];
   assert.ok(!listed.some((page) => page.id === "canvas"));
   for (const by of ["words", "jarvis", "wand"]) {
@@ -85,15 +85,15 @@ test("the card page is never listed, opened by name, swiped to or put in a slide
     assert.deepEqual([reply.statusCode, reply.json()], [409, pageByCardOnly], by);
   }
   assert.equal((await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["canvas"], by: "claude" } })).statusCode, 409);
-  const { wallPages, openOnlyPages, wordsNow } = await import("../wall/pages.js");
+  const { cardOnlyPages, wallPages, openOnlyPages, wordsNow } = await import("../wall/pages.js");
   const page = wallPages.find((one) => one.id === "canvas");
   assert.deepEqual(page, { id: "canvas", title: "From Claude", say: [] });
   assert.ok(openOnlyPages.includes("canvas"));
   assert.deepEqual(wordsNow([page as never], () => false), [page]);
   const { pageMap } = await import("../wall/page-map.js");
   assert.equal(pageMap([page as never], ["canvas"], [], false).pages[0]?.say, null, "the map of maps copes with a page with no words");
-  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", headers: wall })).json().details as { pages: { id: string }[] };
-  assert.ok(map.pages.length > 0 && !map.pages.some((page) => page.id === "canvas"), "on, the map of maps still has no tile for it: no words open it, so it isn't a card on the main page either");
+  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", headers: wall })).json().details as { folders: { count: number }[] };
+  assert.equal(map.folders.reduce((sum, folder) => sum + folder.count, 0), wallPages.filter((one) => !cardOnlyPages.includes(one.id)).length, "on, the map of maps still has no tile for it: no words open it, so it isn't a card on the main page either");
 });
 
 test("POST /canvas takes the hub's token as Claude Code and Jarvis's as Jarvis, never a login or the wall's token, and from must be the caller", async () => {
@@ -241,8 +241,8 @@ test("a wall card opens the card page for its seconds, the wall reads it only wh
   assert.equal((await app.inject({ method: "GET", url: "/wall/canvas", cookies: login })).statusCode, 404);
 });
 
-test("cards for the wall need WALL and WALL_PREACT, phone cards need neither, and the refusal says which switch", async () => {
-  const settingsList: Record<string, string>[] = [{ CANVAS: "on" }, { CANVAS: "on", WALL_PREACT: "on", WALL: "off", WALL_TOKEN: "" }];
+test("cards for the wall need the wall, phone cards don't, and the refusal says which switch", async () => {
+  const settingsList: Record<string, string>[] = [{ CANVAS: "on", WALL_TOKEN: "" }];
   for (const settings of settingsList) {
     const app = await built(settings);
     const reply = await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: card() });

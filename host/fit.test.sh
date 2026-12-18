@@ -129,8 +129,8 @@ output=$(fit)
 check_has "a wall page nothing draws" "wrong wall: nothing draws the page The zebra" "$output"
 restore api/src/modules/wall/pages.ts
 
-change api/src/modules/settings/registry.ts '{ key: "BINS",' '{ key: "BINS_BY_POST",'
-check_has "a setting README never mentions" "wrong settings: README never mentions BINS_BY_POST" "$(fit)"
+change api/src/modules/settings/registry.ts '{ key: "PLANES",' '{ key: "PLANES_BY_POST",'
+check_has "a setting README never mentions" "wrong settings: README never mentions PLANES_BY_POST" "$(fit)"
 restore api/src/modules/settings/registry.ts
 
 change docs/patches.md '`host/settings-check.sh`' '`host/settings-checker.sh`'

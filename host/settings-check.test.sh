@@ -37,6 +37,7 @@ cat > "$work/bin/docker" <<'FAKE'
 echo "docker $*" >> "$DOCKER_LOG"
 refusal="The hub wouldn't start with these settings. Settings in api/.env that must be on or off: MORNING."
 if [ -n "${DOCKER_FAIL:-}" ] && [[ "$*" == *"$DOCKER_FAIL"* ]]; then echo "${DOCKER_SAYS:-$refusal}"; exit 1; fi
+printf '%b' "${DOCKER_PRINTS:-}"
 exit 0
 FAKE
 chmod +x "$work/bin/docker"
@@ -47,6 +48,7 @@ fresh() {
   touch "$work/docker.log"
   cp "$here/settings-check.sh" "$work/repo/host/settings-check.sh"
   echo 'const names = ["MCP_HEARING", "CANVAS", "MORNING", "API_TOKEN"];' > "$work/repo/api/src/modules/settings/check.ts"
+  echo 'export const builtInHub = ["COUNTDOWNS", "WALL_SKY"] as const;' > "$work/repo/api/src/built-in.ts"
   echo 'const names = ["JARVIS_INTERRUPT", "JARVIS_RESEARCH", "ANTHROPIC_API_KEY"];' > "$work/repo/jarvis/src/config.ts"
   printf '#!/bin/bash\necho "jarvis.sh $*" >> "$DOCKER_LOG"\n[ -z "${JARVIS_CHECK_FAILS:-}" ]\n' > "$work/repo/host/jarvis.sh"
   printf 'API_TOKEN=not-a-real-token\nMORNING=on\n' > "$work/repo/api/.env"
@@ -73,6 +75,16 @@ fresh
 printf 'API_TOKEN=not-a-real-token\nMCP_HEARING=onCANVAS=on\n' > "$work/repo/api/.env"
 output=$(run)
 check "the same in the hub's file, as on 17 December" "1|api/.env, line 2: MCP_HEARING and CANVAS are stuck together on one line. Put CANVAS on a line of its own." "$?|$output"
+
+fresh
+printf 'API_TOKEN=not-a-real-token\nMCP_HEARING=onWALL_SKY=on\nCOUNTDOWNS=onCANVAS=on\n' > "$work/repo/api/.env"
+output=$(run)
+check "a name that's built in now is still known, so a line stuck to one, or to its end, is caught" "1|api/.env, line 2: MCP_HEARING and WALL_SKY are stuck together on one line. Put WALL_SKY on a line of its own. api/.env, line 3: COUNTDOWNS and CANVAS are stuck together on one line. Put CANVAS on a line of its own." "$?|$(tr '\n' ' ' <<< "$output" | sed 's/ $//')"
+
+fresh
+printf 'API_TOKEN=not-a-real-token\nCOUNTDOWNS=maybe\nWALL_SKY=off\n' > "$work/repo/api/.env"
+output=$(run)
+check "and a line left for one, whatever it says, is fine" "0|" "$?|$output"
 
 fresh
 printf 'MORNING=on\nAPI_TOKEN=sk-not-a-real-keyMORNING=on\n' > "$work/repo/api/.env"
@@ -122,6 +134,10 @@ check "named files are the only ones checked" "0|" "$?|$output"
 fresh
 output=$(run hub)
 check "for the hub it then asks the new image to read the settings with the hub's own code" "0|docker compose run --rm --no-deps -T api node dist/check-settings.js" "$?|$(cat "$work/docker.log")"
+
+fresh
+output=$(DOCKER_PRINTS="The hub's settings are fine.\\nBuilt in now, so this line in api/.env does nothing and can go: WALL_SKY\\n" run hub)
+check "and what it says is shown whole: that they're fine, and any lines that do nothing now" "0|The hub's settings are fine.|Built in now, so this line in api/.env does nothing and can go: WALL_SKY|" "$?|$(tr '\n' '|' <<< "$output")"
 
 fresh
 output=$(DOCKER_FAIL=check-settings.js run hub)

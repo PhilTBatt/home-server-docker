@@ -10,19 +10,19 @@ import { createJarvisSwitches, flippingOf, jarvisSwitchesKeptMs, jarvisSwitchesS
 const allOn = Object.fromEntries(Object.keys(switchKeys).map((key) => [key, true])) as Features;
 const byHand = { dealsAi: false, loginGuard: true, loginSessions: false };
 
-test("the hub's group is every feature switch, in the settings file's order, with its label and the chore that would flip it", () => {
-  const page = switchboardPage({ ...allOn, reminders: false }, byHand, null);
+test("the hub's group is every main switch, in the settings file's order, with its label and the chore that would flip it", () => {
+  const page = switchboardPage({ ...allOn, morning: false }, byHand, null);
   assert.equal(page.kind, "switches");
   assert.equal(page.flipping, "on");
   const hub = page.groups[0];
   assert.equal(hub.id, "hub");
   assert.deepEqual(hub.rows.map((row) => row.key), Object.values(switchKeys));
-  assert.deepEqual(hub.rows.map((row) => row.label), Object.values(featureLabels));
-  assert.deepEqual(hub.rows.find((row) => row.key === "REMINDERS"), { key: "REMINDERS", label: "reminders", on: false, value: "off", flip: "switch-on-reminders" });
-  assert.deepEqual(hub.rows.find((row) => row.key === "FIND_PHONE"), { key: "FIND_PHONE", label: "find my phone", on: true, value: "on", flip: "switch-off-find-phone" });
+  assert.deepEqual(hub.rows.map((row) => row.label), (Object.keys(switchKeys) as (keyof Features)[]).map((feature) => featureLabels[feature]));
+  assert.deepEqual(hub.rows.find((row) => row.key === "MORNING"), { key: "MORNING", label: "the morning", on: false, value: "off", flip: "switch-on-morning" });
+  assert.deepEqual(hub.rows.find((row) => row.key === "TRAIN_ALERTS"), { key: "TRAIN_ALERTS", label: "train alerts", on: true, value: "on", flip: "switch-off-train-alerts" });
   for (const row of hub.rows) assert.deepEqual(switchOfJob(row.flip ?? ""), { key: row.key, on: !row.on }, row.key);
-  const shut = switchboardPage({ ...allOn, sessions: false, talk: false, wall: false, spotify: false }, byHand, null).groups[0].rows;
-  assert.deepEqual(shut.filter((row) => !row.on).map((row) => [row.key, row.flip]), [["SESSIONS", null], ["SPOTIFY", "switch-on-spotify"], ["TALK", null], ["WALL", null]], "no chore switches on what the phone can't, so none is offered");
+  const shut = switchboardPage({ ...allOn, sessions: false, talk: false, projector: false, spotify: false }, byHand, null).groups[0].rows;
+  assert.deepEqual(shut.filter((row) => !row.on).map((row) => [row.key, row.flip]), [["SESSIONS", null], ["SPOTIFY", "switch-on-spotify"], ["TALK", null], ["PROJECTOR", null]], "no chore switches on what the phone can't, so none is offered");
 });
 
 test("with chores or switch flipping off, nothing has a chore, and the page says which", () => {
@@ -138,7 +138,7 @@ test("Jarvis's switches on the wall have the phone's plain names, and every one 
 });
 
 test("with the settings list the page has every hub switch by category: its key, its plain name and whether the list counts it as on", () => {
-  const seen = seenOf({ REMINDERS: "on", MORNING: "off", FORECAST_SOURCE: "metoffice", WALL_GLOW: "blinding", TRAMS: "a-secret-typed-on-the-wrong-line" }, { REMINDERS: "on", MORNING: "off", WALL_GLOW: "off" });
+  const seen = seenOf({ REMINDERS_LATER: "on", MORNING: "off", FORECAST_SOURCE: "metoffice", WALL_GLOW: "blinding", TRAMS: "a-secret-typed-on-the-wrong-line" }, { REMINDERS_LATER: "on", MORNING: "off", WALL_GLOW: "off" });
   const settings = settingsPage(seen, allOn, null);
   const categories = switchboardPage(allOn, byHand, null, settings).categories ?? [];
   assert.deepEqual(categories.map((category) => [category.id, category.name]), settingCategories.map((category) => [category.id, category.name]));
@@ -149,14 +149,14 @@ test("with the settings list the page has every hub switch by category: its key,
   }
   assert.deepEqual(categories.flatMap((category) => category.rows.map((row) => [row.key, row.name, row.on])), settings.hub.groups.flatMap((group) => group.rows.map((row) => [row.key, row.name, row.on])), "on is the settings list's own, so the wall and the phone's Switches page count the same");
   const onOf = (key: string) => categories.flatMap((category) => category.rows).find((row) => row.key === key)?.on;
-  assert.deepEqual(["REMINDERS", "MORNING", "SEARCH"].map(onOf), [true, false, false], "a line that says on, one that says off, and no line");
+  assert.deepEqual(["REMINDERS_LATER", "MORNING", "ROADMAP"].map(onOf), [true, false, false], "a line that says on, one that says off, and no line");
   assert.deepEqual(["FORECAST_SOURCE", "WALL_GLOW", "TRAMS", "FIND_PHONE_RING", "WALL_SPEAKING"].map(onOf), [true, false, false, false, false], "a line with one of the setting's own words counts as on; a line with anything else, a default that's a word, and nothing at all don't");
   const sent = JSON.stringify(categories);
   for (const never of ["metoffice", "blinding", "secret", "once", "unset"]) assert.equal(sent.includes(never), false, never);
 });
 
 test("only the picked fields reach the wall, whatever else the settings list holds", () => {
-  const settings = settingsPage(seenOf({ REMINDERS: "on" }, {}), allOn, null);
+  const settings = settingsPage(seenOf({ REMINDERS_LATER: "on" }, {}), allOn, null);
   const planted = { ...settings, hub: { ...settings.hub, groups: settings.hub.groups.map((group) => ({ ...group, about: "planted-about", phone: "planted-rule", rows: group.rows.map((row) => ({ ...row, value: "planted-value", flip: "planted-chore", say: "planted-say", warning: "planted-warning", phone: "planted-rule" })) })) } };
   const page = switchboardPage(allOn, byHand, null, planted);
   assert.equal(JSON.stringify(page).includes("planted"), false, "a value, a chore, a warning, a category's blurb or a field added later never rides along");
@@ -173,5 +173,5 @@ test("the main switches and the three by hand read the same in the categories as
   const rows = [...page.groups[0].rows, ...page.groups[1].rows];
   assert.equal(rows.length, Object.keys(switchKeys).length + 3);
   assert.deepEqual(rows.map((row) => [row.key, dots.get(row.key)]), rows.map((row) => [row.key, row.on]));
-  assert.deepEqual(rows.filter((row) => row.on).map((row) => row.key), ["MODES", "REMINDERS", "CHORES", "WALL", "EVENTS", "SWITCHES", "LOGIN_GUARD", "LOGIN_SESSIONS"]);
+  assert.deepEqual(rows.filter((row) => row.on).map((row) => row.key), ["CHORES", "SWITCHES", "LOGIN_GUARD", "LOGIN_SESSIONS"]);
 });

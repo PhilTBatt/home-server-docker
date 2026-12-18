@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { buildApp } from "../../app.js";
-import { readConfig } from "../../config.js";
+import { readConfig, type WallSettings } from "../../config.js";
 import { cityNow, cityStages, districtNames, districts, growthPage } from "./growth.js";
 import { growthOff, growthRoutes } from "./growth-routes.js";
 import { wallPages } from "./pages.js";
@@ -19,15 +19,6 @@ const apiToken = "test-token-0123456789abcdef0123456789";
 const env = { API_TOKEN: apiToken, QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off" };
 const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
 const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
-
-test("WALL_CITY_GROWTH is left out unless set to on, needs WALL and WALL_PREACT, and anything else is refused", () => {
-  assert.equal("cityGrowth" in readConfig(base).wall, false);
-  assert.equal("cityGrowth" in readConfig({ ...base, WALL_CITY_GROWTH: "off" }).wall, false);
-  assert.equal(readConfig({ ...base, WALL_PREACT: "on", WALL_CITY_GROWTH: "on" }).wall.cityGrowth, true);
-  assert.throws(() => readConfig({ ...base, WALL_CITY_GROWTH: "on" }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CITY_GROWTH (on needs WALL=on and WALL_PREACT=on too)" });
-  assert.throws(() => readConfig({ ...base, WALL: "off", WALL_PREACT: "on", WALL_CITY_GROWTH: "on" }), /WALL_CITY_GROWTH \(on needs WALL=on and WALL_PREACT=on too\)/);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...base, WALL_PREACT: "on", WALL_CITY_GROWTH: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CITY_GROWTH (off or on)" }, value);
-});
 
 test("today's city is every container on the server map, in four districts, never the host's Tailscale or an outside service", () => {
   const now = cityNow();
@@ -114,22 +105,21 @@ test("GET /city/growth is a 404 that says how to switch it on while it's off, an
   assert.deepEqual(answer.json(), JSON.parse(JSON.stringify(growthPage(records, at))));
 });
 
-async function served(extra: Record<string, string>) {
-  return buildApp({ logger: false, config: readConfig({ ...base, ...extra }), decisions: async () => records });
+async function served(more: Partial<WallSettings> = {}) {
+  const read = readConfig(base);
+  return buildApp({ logger: false, config: { ...read, wall: { ...read.wall, ...more } }, decisions: async () => records });
 }
 
-test("with WALL_CITY_GROWTH off the page isn't listed or opened and GET /city/growth is a 404; on, the hub's token reads it, and the wall's token only the open page", async () => {
+test("without it the page isn't listed or opened and GET /city/growth is a 404; it's built in, so the hub's token reads it, and the wall's token only the open page", async () => {
   const hub = { authorization: `Bearer ${apiToken}` };
   const wall = { cookies: { wall_token: wallToken } };
-  for (const extra of [{}, { WALL_PREACT: "on" }] as Record<string, string>[]) {
-    const off = await served(extra);
-    assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "growth"));
-    assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "growth", by: "words" } })).statusCode, 404);
-    assert.equal((await off.inject({ method: "GET", url: "/city/growth", headers: hub })).statusCode, 404);
-    assert.equal("cityGrowth" in (await off.inject({ method: "GET", url: "/wall", ...wall })).json(), false, "the picture has nothing of it");
-    await off.close();
-  }
-  const on = await served({ WALL_PREACT: "on", WALL_CITY_GROWTH: "on" });
+  const off = await served({ cityGrowth: undefined });
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "growth"));
+  assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "growth", by: "words" } })).statusCode, 404);
+  assert.equal((await off.inject({ method: "GET", url: "/city/growth", headers: hub })).statusCode, 404);
+  assert.equal("cityGrowth" in (await off.inject({ method: "GET", url: "/wall", ...wall })).json(), false, "the picture has nothing of it");
+  await off.close();
+  const on = await served();
   assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.find((page: { id: string }) => page.id === "growth"), { id: "growth", title: "How the city was built", say: ["show me how the city was built", "show me how the city grew", "show me the city growing"], private: false });
   const read = await on.inject({ method: "GET", url: "/city/growth", headers: hub });
   assert.deepEqual([read.statusCode, read.json().kind, read.json().stages.length, read.json().now.records, read.json().now.buildings.length], [200, "growth", 5, 2, 21]);

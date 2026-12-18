@@ -95,10 +95,9 @@ test("the rows quote what to say for each volume and for an office day; Jarvis's
   for (const words of ["set your volume to 60", "alarm volume 40", "set the reminders volume to 30", "what's your volume", "I'm going in tomorrow", "I'm working from home today"]) assert.ok(said.includes(words), words);
 });
 
-test("SETTINGS_GENERAL is off unless on; off, the route is a 404; on, only the phone and the hub's token read it, never in guest mode, and no key or topic is in the answer", async () => {
-  assert.ok(!("settingsGeneral" in readConfig(fewest)));
-  assert.throws(() => readConfig({ ...fewest, SETTINGS_GENERAL: "yes" }), /SETTINGS_GENERAL \(off or on\)/);
-  const off = await buildApp({ logger: false, config: readConfig(fewest) });
+test("the Settings page is built in: only the phone and the hub's token read it, never in guest mode, and no key or topic is in the answer; without it the route is a 404", async () => {
+  for (const left of ["on", "off", "yes"]) assert.equal(readConfig({ ...fewest, SETTINGS_GENERAL: left }).settingsGeneral?.on, true, left);
+  const off = await buildApp({ logger: false, config: { ...readConfig(fewest), settingsGeneral: undefined } });
   const none = await off.inject({ url: "/settings/general", headers: hub });
   assert.deepEqual([none.statusCode, none.json()], [404, generalOff]);
   assert.ok(!("settingsGeneral" in (await off.inject({ url: "/system/features", headers: hub })).json()));
@@ -106,7 +105,7 @@ test("SETTINGS_GENERAL is off unless on; off, the route is a 404; on, only the p
   const dir = await mkdtemp(join(tmpdir(), "general-"));
   const routinesFile = join(dir, "routines.json");
   await writeFile(routinesFile, JSON.stringify({ routines: [] }));
-  const config = readConfig({ ...fewest, SETTINGS_GENERAL: "on", OFFICE_DAYS: "tue,thu", ROUTINES: "on", STEAM_API_KEY: "steam-key-not-to-be-shown", WALL_PRIVATE_PAGES: "weather" });
+  const config = readConfig({ ...fewest, OFFICE_DAYS: "tue,thu", STEAM_API_KEY: "steam-key-not-to-be-shown", WALL_PRIVATE_PAGES: "weather" });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   const app = await buildApp({ logger: false, config, modes, routinesFile });
@@ -117,7 +116,8 @@ test("SETTINGS_GENERAL is off unless on; off, the route is a 404; on, only the p
     assert.equal(reply.headers["cache-control"], "no-store");
     const rows = reply.json().groups.flatMap((group: { rows: { id: string; value: string }[] }) => group.rows);
     const value = (id: string) => rows.find((row: { id: string }) => row.id === id)?.value;
-    assert.deepEqual([value("hub-switches"), value("office-days"), value("routines"), value("hidden-pages"), value("key-steam"), value("key-ntfy"), value("key-xbox"), value("voice")], ["The Switches page is switched off", "Tue and Thu", "0 saved, of 20 at most", "2 pages", "Set", "Set", "Not set", "Waiting for Jarvis to send his switches"]);
+    assert.match(value("hub-switches") ?? "", /^\d+ on, \d+ off$/);
+    assert.deepEqual([value("office-days"), value("routines"), value("hidden-pages"), value("key-steam"), value("key-ntfy"), value("key-xbox"), value("voice")], ["Tue and Thu", "0 saved, of 20 at most", "2 pages", "Set", "Set", "Not set", "Waiting for Jarvis to send his switches"]);
     assert.deepEqual([value("tram-change"), value("later"), value("walk")], ["Not used", "Doing things later is switched off", "Not set"]);
     for (const secret of ["steam-key-not-to-be-shown", "test-topic-not-to-be-shown", fewest.API_TOKEN, fewest.WALL_TOKEN, fewest.JARVIS_API_TOKEN]) assert.ok(!reply.body.includes(secret), secret);
   }
@@ -132,7 +132,7 @@ test("SETTINGS_GENERAL is off unless on; off, the route is a 404; on, only the p
   const guest = await app.inject({ url: "/settings/general", cookies: phone });
   assert.deepEqual([guest.statusCode, guest.json()], [403, settingsGuest], "office days say when the house is empty, so a guest never sees the page");
   await app.close();
-  const both = await buildApp({ logger: false, config: readConfig({ ...fewest, SETTINGS_GENERAL: "on", SETTINGS: "on" }) });
+  const both = await buildApp({ logger: false, config: readConfig(fewest) });
   const counts = (await both.inject({ url: "/settings/general", cookies: phone })).json().groups[0].rows[0];
   assert.match(counts.value, /^\d+ on, \d+ off$/);
   assert.equal(counts.link, generalLinks.switches);
@@ -146,13 +146,14 @@ test("the facts are gathered from the real hub: later counts only what's waiting
   assert.ok("added" in (await reminders.add(ask, at)));
   assert.ok("added" in (await reminders.add({ ...ask, text: "Wall standby" }, at)));
   assert.ok("added" in (await reminders.add({ ...ask, kind: "reminder" as const, text: "Bins" }, at)));
-  const app = await buildApp({ logger: false, config: readConfig({ ...fewest, SETTINGS_GENERAL: "on", REMINDERS_LATER: "on", MODES: "off", WALL_PRIVATE_PAGES: "weather" }), reminders });
+  const read = readConfig({ ...fewest, REMINDERS_LATER: "on", WALL_PRIVATE_PAGES: "weather" });
+  const app = await buildApp({ logger: false, config: { ...read, features: { ...read.features, modes: false } }, reminders });
   const rows = (await app.inject({ url: "/settings/general", headers: hub })).json().groups.flatMap((group: { rows: { id: string; value: string }[] }) => group.rows);
   const value = (id: string) => rows.find((row: { id: string }) => row.id === id)?.value;
   assert.deepEqual([value("later"), value("hidden-pages"), value("tram-change")], ["2 waiting, of 10 at most", "Guest mode needs MODES and WALL on", "Not used"]);
   await app.close();
   const tram = async (more: Record<string, string>) => {
-    const one = await buildApp({ logger: false, config: readConfig({ ...fewest, SETTINGS_GENERAL: "on", TRAM_TIMETABLE: "on", ...more }) });
+    const one = await buildApp({ logger: false, config: readConfig({ ...fewest, TRAM_TIMETABLE: "on", ...more }) });
     const row = (await one.inject({ url: "/settings/general", headers: hub })).json().groups[2].rows[2];
     await one.close();
     return [row.id, row.value, row.set];
@@ -207,11 +208,11 @@ test("with JARVIS_VOLUMES_SHOWN on and his numbers fresh the three rows show the
 test("at the route: his numbers reach the Settings page only from his own token, only while his switches say to show them, and nowhere else", async () => {
   const levels = { voice: 60, alarm: 37, reminders: 41, quiet: false, defaults: ["alarm"] };
   const post = (app: Awaited<ReturnType<typeof buildApp>>, headers: Record<string, string> | undefined, cookies?: Record<string, string>) => app.inject({ method: "POST", url: "/wall/jarvis/volumes", headers, cookies, payload: { volumes: levels } });
-  const off = await buildApp({ logger: false, config: readConfig(fewest) });
+  const off = await buildApp({ logger: false, config: { ...readConfig(fewest), settingsGeneral: undefined } });
   const closed = await post(off, jarvis);
-  assert.deepEqual([closed.statusCode, closed.json()], [404, volumesNotTaken], "with SETTINGS_GENERAL off the hub takes nothing, as before");
+  assert.deepEqual([closed.statusCode, closed.json()], [404, volumesNotTaken], "without the page the hub takes nothing");
   await off.close();
-  const app = await buildApp({ logger: false, config: readConfig({ ...fewest, SETTINGS_GENERAL: "on", SETTINGS: "on" }) });
+  const app = await buildApp({ logger: false, config: readConfig(fewest) });
   const sound = async () => (await app.inject({ url: "/settings/general", cookies: phone })).json().groups[1].rows.map((row: { value: string }) => row.value);
   const tell = (switches: Record<string, string>) => app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches } });
   assert.equal((await tell({ JARVIS_WALL: "on", JARVIS_VOLUMES_SHOWN: "on" })).statusCode, 200);
@@ -315,7 +316,7 @@ const planning = { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOU
 
 test("at the route the three walks come from the real settings, each from its own line: set, not set, not used, and the train change only with trains on and a change station", async () => {
   const day = async (more: Record<string, string>) => {
-    const app = await buildApp({ logger: false, config: readConfig({ ...fewest, SETTINGS_GENERAL: "on", ...more }) });
+    const app = await buildApp({ logger: false, config: readConfig({ ...fewest, ...more }) });
     const reply = await app.inject({ url: "/settings/general", headers: hub });
     await app.close();
     assert.equal(reply.statusCode, 200);
@@ -324,13 +325,13 @@ test("at the route the three walks come from the real settings, each from its ow
   assert.deepEqual(await day({ ...commute, ...changing, ...leaving, ...tramStops, TRAMS_CHANGE_MINUTES: "6" }), [["walk", "12 minutes", true], ["train-change", "3 minutes", true], ["tram-change", "6 minutes", true]], "three different numbers, each on its own row");
   assert.deepEqual(await day({ ...commute, ...changing, ...leaving, ...tramStops }), [["walk", "12 minutes", true], ["train-change", "3 minutes", true], ["tram-change", "8 minutes (not set)", false]], "the hub's usual 8 for the tram is never passed off as a line of yours, whatever the other two are");
   assert.deepEqual(await day({ ...commute, ...leaving }), [["walk", "12 minutes", true], ["tram-change", "Not used", false]], "trains with no change station: no row for changing trains");
-  assert.deepEqual(await day({ ...changing, TRAINS: "off", TRAIN_ALERTS: "off", LEAVE_WALK_MINUTES: "12", TRAMS_CHANGE_MINUTES: "6" }), [["walk", "Not used", false], ["tram-change", "Not used", false]], "lines that are there but whose features are off: the walk is said to be not used, and the change between trains isn't shown");
+  assert.deepEqual(await day({ ...changing, TRAIN_ALERTS: "off", LEAVE_WALK_MINUTES: "12", TRAMS_CHANGE_MINUTES: "6" }), [["walk", "Not used", false], ["tram-change", "Not used", false]], "lines that are there but whose features are off: the walk is said to be not used, and the change between trains isn't shown");
   assert.deepEqual(await day({ ...commute, ...changing }), [["walk", "Not set", false], ["train-change", "3 minutes", true], ["tram-change", "Not used", false]], "no leave nudge and no line: not set");
-  assert.deepEqual(await day({ ...commute, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", LEAVE_SPARE_MINUTES: "5" }), [["walk", "Not used", false], ["tram-change", "Not used", false]], "the leave nudge off with its lines still there");
+  assert.deepEqual(await day({ ...commute, LEAVE_WALK_MINUTES: "12", LEAVE_SPARE_MINUTES: "5" }), [["walk", "Not used", false], ["tram-change", "Not used", false]], "the walk with no LEAVE_TRAIN, so there's no leave nudge to use it");
 });
 
 test("no station, stop or place's name is ever on the Settings page, and the walk from the tram stop to work isn't shown: only minutes and set or not", async () => {
-  const env = { ...fewest, SETTINGS_GENERAL: "on", ...commute, ...changing, ...leaving, ...tramStops, TRAMS_CHANGE_MINUTES: "6", ...planning };
+  const env = { ...fewest, ...commute, ...changing, ...leaving, ...tramStops, TRAMS_CHANGE_MINUTES: "6", ...planning };
   const config = readConfig(env);
   assert.deepEqual([config.trains.from, config.trains.to, config.trains.journey?.at, config.tramTimetable?.out?.from, config.tramTimetable?.out?.to, config.leavePlan?.places.map((place) => [place.name, place.stop, place.walk])], ["AAA", "BBB", "CCC", "Example Square", "Example Quay", [["Work", "Far End", 4]]], "the names are really in the hub's settings");
   const app = await buildApp({ logger: false, config });

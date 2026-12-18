@@ -25,15 +25,15 @@ async function appWith(env: Record<string, string>, guest = false) {
   return buildApp({ logger: false, config, modes, steam, playTime });
 }
 
-test("PLAY_TIME is left out unless set to on, and anything else is refused", () => {
-  assert.equal(readConfig(fewest).playTime, undefined);
-  assert.equal(readConfig({ ...fewest, PLAY_TIME: "off" }).playTime, undefined);
-  assert.deepEqual(readConfig({ ...fewest, PLAY_TIME: "on" }).playTime, { on: true });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...fewest, PLAY_TIME: value }), { message: "Settings in api/.env with a value that isn't allowed: PLAY_TIME (off or on)" }, value);
+test("play time is there with Steam or Xbox, whatever a line left for PLAY_TIME says", () => {
+  for (const left of [undefined, "on", "off", "yes"]) {
+    assert.equal(readConfig({ ...fewest, PLAY_TIME: left }).playTime, undefined, `${left}`);
+    assert.deepEqual(readConfig({ ...fewest, ...steamOn, PLAY_TIME: left }).playTime, { on: true }, `${left}`);
+  }
 });
 
-test("with PLAY_TIME off, or on with neither Steam nor Xbox, GET /playtime is a 404 that says how, and the play time page isn't listed", async () => {
-  for (const env of [steamOn, { PLAY_TIME: "on" }]) {
+test("with neither Steam nor Xbox, GET /playtime is a 404 that says how, and the play time page isn't listed", async () => {
+  for (const env of [{}, { PLAY_TIME: "on" }] as Record<string, string>[]) {
     const app = await appWith(env);
     const reply = await app.inject({ method: "GET", url: "/playtime", headers: hub });
     assert.deepEqual([reply.statusCode, reply.json()], [404, playTimeOff]);

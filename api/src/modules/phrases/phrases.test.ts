@@ -74,15 +74,8 @@ test("the routes take a good list, refuse a bad one with the shape, and are 404s
   }
 });
 
-test("PHRASES is left out of the settings unless set to on, and anything else is refused in the usual words", () => {
-  assert.equal("phrases" in readConfig(env), false);
-  assert.equal("phrases" in readConfig({ ...env, PHRASES: "off" }), false);
-  assert.deepEqual(readConfig({ ...env, PHRASES: "on" }).phrases, { on: true });
-  assert.throws(() => readConfig({ ...env, PHRASES: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: PHRASES (off or on)" });
-});
-
-test("in the app, only the hub's token tells and reads /phrases, and the phone page's features say phrases only with PHRASES on", async () => {
-  const app = await buildApp({ logger: false, config: readConfig({ ...env, PHRASES: "on" }) });
+test("in the app, only the hub's token tells and reads /phrases, and the phone page's features say phrases", async () => {
+  const app = await buildApp({ logger: false, config: readConfig(env) });
   for (const auth of [{ headers: wall }, { cookies: { wall_token: env.WALL_TOKEN } }, {}]) {
     assert.equal((await app.inject({ method: "POST", url: "/phrases", payload: { phrases: [phrase()] }, ...auth })).statusCode, 401);
     assert.equal((await app.inject({ method: "GET", url: "/phrases", ...auth })).statusCode, 401);
@@ -90,7 +83,7 @@ test("in the app, only the hub's token tells and reads /phrases, and the phone p
   assert.equal((await app.inject({ method: "POST", url: "/phrases", headers: hub, payload: { phrases: [phrase()] } })).statusCode, 200);
   assert.deepEqual((await app.inject({ method: "GET", url: "/phrases", headers: hub })).json().phrases, [phrase()]);
   assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: hub })).json().phrases, true);
-  const off = await buildApp({ logger: false, config: readConfig(env) });
+  const off = await buildApp({ logger: false, config: { ...readConfig(env), phrases: undefined } });
   assert.equal((await off.inject({ method: "GET", url: "/phrases", headers: hub })).statusCode, 404);
-  assert.equal("phrases" in (await off.inject({ method: "GET", url: "/system/features", headers: hub })).json(), false, "off means the phone page is exactly as before");
+  assert.equal("phrases" in (await off.inject({ method: "GET", url: "/system/features", headers: hub })).json(), false);
 });

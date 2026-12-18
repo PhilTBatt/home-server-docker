@@ -123,8 +123,8 @@ test("next unsorted by voice says when none is left, and in guest mode Jarvis's 
   assert.match(reviewGuest.error, /guest mode/);
 });
 
-test("with PAGE_REVIEW off, Jarvis's token gets the same 404 as everyone", async () => {
-  const { app } = await appWith({});
+test("without the wall, Jarvis's token gets the same 404 as everyone", async () => {
+  const { app } = await appWith({ WALL_TOKEN: "" });
   for (const [url, payload] of [["/page-review/show", { step: "next unsorted" }], ["/page-review/pile", { pile: "binned" }], ["/page-review/unbin", {}]] as const) assert.equal((await asJarvis(app, url, payload)).statusCode, 404, url);
 });
 

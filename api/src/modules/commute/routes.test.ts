@@ -23,22 +23,21 @@ async function appWith(env: Record<string, string>, guest = false) {
   return buildApp({ logger: false, config, modes, commute });
 }
 
-test("COMMUTE_STATS is left out unless on, needs TRAIN_ALERTS, and anything else is refused", () => {
-  assert.equal(readConfig(fewest).commute, undefined);
-  assert.equal(readConfig({ ...fewest, COMMUTE_STATS: "off" }).commute, undefined);
-  assert.deepEqual(readConfig({ ...fewest, COMMUTE_STATS: "on" }).commute, { on: true });
-  assert.throws(() => readConfig({ ...fewest, COMMUTE_STATS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: COMMUTE_STATS (off or on)" });
-  assert.throws(() => readConfig({ ...fewest, TRAIN_ALERTS: "off", COMMUTE_STATS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: COMMUTE_STATS (on needs TRAIN_ALERTS=on too, since the journeys are read from the train alerts' boards)" });
+test("commute stats are there with the train alerts, whatever a line left for COMMUTE_STATS says", () => {
+  for (const left of [undefined, "on", "off", "yes"]) {
+    assert.deepEqual(readConfig({ ...fewest, COMMUTE_STATS: left }).commute, { on: true }, `${left}`);
+    assert.equal(readConfig({ ...fewest, TRAIN_ALERTS: "off", COMMUTE_STATS: left }).commute, undefined, `${left}`);
+  }
 });
 
-test("COMMUTE_STATS on makes the commute page private in guest mode, listed or not, and once only", () => {
-  assert.ok(!readConfig(fewest).wall.privatePages.includes("commute"));
-  assert.deepEqual(readConfig({ ...fewest, COMMUTE_STATS: "on" }).wall.privatePages, ["commute", "roadmap"]);
-  assert.deepEqual(readConfig({ ...fewest, COMMUTE_STATS: "on", WALL_PRIVATE_PAGES: "deals,commute" }).wall.privatePages, ["deals", "commute", "roadmap"]);
+test("the commute page is private in guest mode, listed or not, and once only", () => {
+  assert.ok(!readConfig({ ...fewest, TRAIN_ALERTS: "off" }).wall.privatePages.includes("commute"));
+  assert.deepEqual(readConfig(fewest).wall.privatePages, ["commute", "roadmap"]);
+  assert.deepEqual(readConfig({ ...fewest, WALL_PRIVATE_PAGES: "deals,commute" }).wall.privatePages, ["deals", "commute", "roadmap"]);
 });
 
-test("with COMMUTE_STATS off GET /commute is a 404 that says how, the page isn't listed and the features list doesn't say commute", async () => {
-  const app = await appWith({});
+test("without the train alerts GET /commute is a 404 that says how, the page isn't listed and the features list doesn't say commute", async () => {
+  const app = await appWith({ TRAIN_ALERTS: "off" });
   const reply = await app.inject({ method: "GET", url: "/commute", headers: hub });
   assert.deepEqual([reply.statusCode, reply.json()], [404, commuteOff]);
   assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "commute"));

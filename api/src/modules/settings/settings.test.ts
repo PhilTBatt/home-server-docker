@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { buildApp } from "../../app.js";
-import { featureLabels, readConfig, switchKeys, type Features } from "../../config.js";
+import { featureLabels, readConfig, switchKeys, type SwitchFeature } from "../../config.js";
 import { createModes } from "../modes/modes.js";
 import { createJarvisSwitches } from "../wall/switchboard.js";
 import { howGroups } from "../wall/how.js";
@@ -13,7 +13,7 @@ import { jarvisOtherGroup, settingsPage } from "./page.js";
 import { hubSettings, isOn, jarvisNames, seenOf, settingCategories, settingSet, settingUnset, settingWord } from "./registry.js";
 import { settingsGuest, settingsOff, settingsReaders, settingsRoutes } from "./routes.js";
 
-const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "on", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic" };
+const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "on", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const phone = { hub_token: fewest.API_TOKEN };
@@ -84,20 +84,21 @@ test("the list is tidy: no setting twice, every category used and known, names s
 });
 
 test("a value is only ever on, off, one of that setting's own words, set or unset, and always a word the page will take", () => {
-  const seen = seenOf({ SHARED: "on", WAND: "off", TRAM_RADAR: "live", TRAMS: "a-secret-typed-on-the-wrong-line", WALL_GLOW: "dim", BINS: "", LOCATION: "sk-test-not-a-real-key", PROJECTOR_POWER: "wake-sleep", FOOTBALL_COMPETITION: "PL", XBOX_API_BASE: "https://xbl.example/api", FORECAST_SOURCE: "metoffice", REMINDERS: " on " }, { SHARED: "on", WAND: "off", WALL_GLOW: "dim", XBOX_API_BASE: "https://xbl.example/api", FIND_PHONE_RING: "once", SEARCH: "off" });
+  const seen = seenOf({ SHARED: "on", WAND: "off", TRAM_RADAR: "live", TRAMS: "a-secret-typed-on-the-wrong-line", WALL_GLOW: "dim", PLANES: "", LOCATION: "sk-test-not-a-real-key", PROJECTOR_POWER: "wake-sleep", FOOTBALL_COMPETITION: "PL", XBOX_API_BASE: "https://xbl.example/api", FORECAST_SOURCE: "metoffice", ROADMAP: " on ", REMINDERS: "on" }, { SHARED: "on", WAND: "off", WALL_GLOW: "dim", XBOX_API_BASE: "https://xbl.example/api", FIND_PHONE_RING: "once", NFC: "off" });
   assert.deepEqual([seen.SHARED, seen.WAND, seen.TRAM_RADAR, seen.WALL_GLOW], [{ value: "on", given: true }, { value: "off", given: true }, { value: "live", given: true }, { value: "dim", given: true }]);
   assert.deepEqual([seen.PROJECTOR_POWER.value, seen.FOOTBALL_COMPETITION.value], ["wake-sleep", "PL"], "a word with a hyphen or capitals is still a word");
   assert.deepEqual(seen.FORECAST_SOURCE, { value: "metoffice", given: true }, "one of its own words shows even when the feature it belongs to is off and the hub never read it");
   assert.deepEqual([seen.TRAMS.value, seen.LOCATION.value], [settingSet, settingSet], "never the text itself");
   assert.deepEqual(seen.XBOX_API_BASE, { value: settingSet, given: true }, "an address is never shown, even when it's one the hub allows");
-  assert.deepEqual(seen.REMINDERS, { value: "on", given: true }, "spaces round a value don't hide it");
+  assert.deepEqual(seen.ROADMAP, { value: "on", given: true }, "spaces round a value don't hide it");
+  assert.equal("REMINDERS" in seen, false, "what's built in isn't a switch, so a line left for one isn't shown");
   assert.deepEqual(seen.FIND_PHONE_RING, { value: "once", given: false }, "with no line, the default the hub chose is shown, marked as not set");
-  assert.deepEqual(seen.SEARCH, { value: "off", given: false });
-  assert.deepEqual(seen.BINS, { value: "off", given: false }, "an on-or-off switch with no line is off, as every one of them is unless set");
+  assert.deepEqual(seen.NFC, { value: "off", given: false });
+  assert.deepEqual(seen.PLANES, { value: "off", given: false }, "an on-or-off switch with no line is off, as every one of them is unless set");
   assert.deepEqual(seen.FORECAST_SOURCE === undefined ? null : seenOf({}, {}).FORECAST_SOURCE, { value: settingUnset, given: false }, "a choice of words with no line, which the hub didn't read, is just unset: the page doesn't guess its default");
   assert.deepEqual([seenOf({}, {}).DISRUPTIONS_SOURCE, seenOf({}, {}).TRAIN_SHARE_VIEW, seenOf({}, {}).RTT_TOKEN_KIND, seenOf({}, {}).TRAM_RADAR].map((one) => one.value), ["board", "detailed", "access", "off"], "four choices are read by their own modules, which don't note what they chose, so the list says what a missing line means");
   assert.ok(readFileSync(join(src, "modules", "disruptions", "settings.ts"), "utf8").includes('sourceText === "" ? "board"') && readFileSync(join(src, "modules", "trainshare", "settings.ts"), "utf8").includes('viewText === "" ? "detailed"') && readFileSync(join(src, "modules", "rtt", "settings.ts"), "utf8").includes('kindText === "" ? "access"'), "and those are the modules' own defaults");
-  for (const key of ["DEALS_SEEN", "EBAY_ENVIRONMENT", "WALL_SPEAKING", "DEALS_AI"]) assert.deepEqual(seenOf({}, { [key]: "memory" })[key], { value: settingUnset, given: false }, `${key} has no default: with its feature on a missing line stops the hub starting, so a missing line is never shown as a value`);
+  for (const key of ["DEALS_SEEN", "EBAY_ENVIRONMENT", "DEALS_AI"]) assert.deepEqual(seenOf({}, { [key]: "memory" })[key], { value: settingUnset, given: false }, `${key} has no default: with its feature on a missing line stops the hub starting, so a missing line is never shown as a value`);
   assert.deepEqual(seenOf({}, {}).XBOX_API_BASE, { value: settingUnset, given: false }, "a setting that isn't on or off never reads off just because it has no line");
   assert.deepEqual(seenOf({}, { XBOX_API_BASE: "https://xbl.example/api" }).XBOX_API_BASE, { value: settingUnset, given: false }, "a default that's an address isn't shown either, and isn't called set when nothing was");
   assert.equal(seenOf({ WALL_GLOW: "blinding" }, { WALL_GLOW: "off" }).WALL_GLOW.value, settingSet, "a value the hub refused isn't shown, nor mistaken for the default");
@@ -108,15 +109,15 @@ test("a value is only ever on, off, one of that setting's own words, set or unse
   assert.deepEqual(["on", "once", "off", settingUnset].map((value) => isOn({ value, given: false })), [true, false, false, false], "a default that's a word, like how the phone rings, doesn't count as something switched on");
   const config = readFileSync(join(src, "config.ts"), "utf8");
   const required = [...[...config.matchAll(/\breadChoice\(\s*"([A-Z][A-Z0-9_]+)",\s*(?:\[[^\]]*\](?: as const)?|[A-Za-z]+),\s*([^)]+?)\)/g)].filter(([, , needed]) => needed.trim() !== "false").map(([, key]) => key), ...[...config.matchAll(/\breadSwitch\(\s*"([A-Z][A-Z0-9_]+)",\s*([^)]+)\)/g)].filter(([, , needed]) => needed.trim() !== "false").map(([, key]) => key)].sort();
-  assert.deepEqual(required, ["DEALS_AI", "DEALS_SEEN", "EBAY_ENVIRONMENT", "WALL_SPEAKING"], "the settings config.ts needs a line for whenever their feature is on");
+  assert.deepEqual(required, ["DEALS_AI", "DEALS_SEEN", "EBAY_ENVIRONMENT"], "the settings config.ts needs a line for whenever their feature is on");
   assert.deepEqual(hubSettings.filter((entry) => entry.needed === true).map((entry) => entry.key).sort(), required, "and exactly those are marked as having no default in the list");
   const lists = [...config.matchAll(/\breadChoice\(\s*"([A-Z][A-Z0-9_]+)",\s*\[([^\]]*)\]/g)];
-  assert.ok(lists.length > 100, `${lists.length} choice lists written out in config.ts`);
+  assert.ok(lists.length > 60, `${lists.length} choice lists written out in config.ts`);
   for (const [, key, words] of lists) for (const [, word] of words.matchAll(/"([^"]*)"/g)) assert.match(word, settingWord, `${key}'s choice ${word} must be a word the Switches page takes, or it shows as set`);
 });
 
 test("the page groups the hub's settings by category with counts, names a flip only for the switches a chore can flip and only while flipping is on, and groups Jarvis's as How Jarvis works does, by their plain names", () => {
-  const config = readConfig({ ...fewest, SETTINGS: "on", SHARED: "on", CHORES: "on", SWITCHES: "on", NIGHTLY_TESTS: "off" });
+  const config = readConfig({ ...fewest, SHARED: "on", MORNING: "on", MORNING_AT: "06:45", CHORES: "on", SWITCHES: "on", NIGHTLY_TESTS: "off" });
   assert.ok(config.settings !== undefined);
   const page = settingsPage(config.settings.seen, config.features, null);
   assert.equal(page.jarvis, null);
@@ -124,19 +125,20 @@ test("the page groups the hub's settings by category with counts, names a flip o
   assert.equal(page.hub.on + page.hub.off, hubSettings.length);
   const row = (key: string) => page.hub.groups.flatMap((group) => group.rows).find((one) => one.key === key);
   assert.deepEqual(row("SHARED"), { key: "SHARED", name: "share to the hub from any app", value: "on", given: true, on: true, flip: null, say: null, tap: false, warning: null }, "on, but not one a chore flips");
-  assert.deepEqual(row("REMINDERS"), { key: "REMINDERS", name: "reminders", value: "on", given: true, on: true, flip: "switch-off-reminders", say: "reminders", tap: false, warning: null });
+  assert.deepEqual(row("MORNING"), { key: "MORNING", name: "the wake-up in the morning", value: "on", given: true, on: true, flip: "switch-off-morning", say: "the morning", tap: false, warning: null });
+  assert.deepEqual(["REMINDERS", "WALL", "SETTINGS"].map(row), [undefined, undefined, undefined], "what's built in has no row");
   assert.deepEqual([row("TALK")?.flip, row("TALK")?.say, row("TALK")?.name], [null, null, "talk to Jarvis from the phone"], "TALK is off, and no chore switches it on, so nothing says to ask for one");
-  assert.deepEqual(["WALL", "CHORES", "SWITCHES"].map((key) => [row(key)?.flip, row(key)?.say]), [["switch-off-wall", "the wall"], ["switch-off-chores", "dev chores"], ["switch-off-switches", "switch flipping"]], "while they're on, a chore can still switch them off");
-  const byHand = ["CHORES", "SESSIONS", "TALK", "WALL", "SWITCHES"];
-  for (const feature of Object.keys(switchKeys) as (keyof Features)[]) assert.equal(row(switchKeys[feature])?.say, row(switchKeys[feature])?.on === false && byHand.includes(switchKeys[feature]) ? null : featureLabels[feature], switchKeys[feature]);
-  const talkOn = settingsPage(readConfig({ ...fewest, SETTINGS: "on", CHORES: "on", SWITCHES: "on", TALK: "on" }).settings?.seen ?? {}, config.features, null).hub.groups.flatMap((group) => group.rows).find((one) => one.key === "TALK");
+  assert.deepEqual(["CHORES", "SWITCHES"].map((key) => [row(key)?.flip, row(key)?.say]), [["switch-off-chores", "dev chores"], ["switch-off-switches", "switch flipping"]], "while they're on, a chore can still switch them off");
+  const byHand = ["CHORES", "SESSIONS", "TALK", "PROJECTOR", "SWITCHES"];
+  for (const feature of Object.keys(switchKeys) as SwitchFeature[]) assert.equal(row(switchKeys[feature])?.say, row(switchKeys[feature])?.on === false && byHand.includes(switchKeys[feature]) ? null : featureLabels[feature], switchKeys[feature]);
+  const talkOn = settingsPage(readConfig({ ...fewest, CHORES: "on", SWITCHES: "on", TALK: "on" }).settings?.seen ?? {}, config.features, null).hub.groups.flatMap((group) => group.rows).find((one) => one.key === "TALK");
   assert.deepEqual([talkOn?.flip, talkOn?.say], ["switch-off-talk", "talk to Jarvis"], "what to say is the name Jarvis knows it by, whatever the page calls it");
-  assert.deepEqual(row("SEARCH"), { key: "SEARCH", name: "search everything the hub keeps", value: "off", given: false, on: false, flip: null, say: null, tap: false, warning: null });
+  assert.deepEqual(row("NFC"), { key: "NFC", name: "the Tags card, for trying NFC tags", value: "off", given: false, on: false, flip: null, say: null, tap: false, warning: null });
   assert.deepEqual(row("FIND_PHONE_RING"), { key: "FIND_PHONE_RING", name: "how Find my phone rings", value: "once", given: false, on: false, flip: null, say: null, tap: false, warning: null });
   for (const group of page.hub.groups) assert.equal(group.on, group.rows.filter((one) => one.on).length, group.id);
   for (const one of page.hub.groups.flatMap((group) => group.rows)) assert.equal(one.flip !== null, (Object.values(switchKeys) as string[]).includes(one.key) && (one.on || !byHand.includes(one.key)), one.key);
   for (const one of page.hub.groups.flatMap((group) => group.rows)) assert.equal(one.say === null, one.flip === null, one.key);
-  const noFlips = settingsPage(readConfig({ ...fewest, SETTINGS: "on" }).settings?.seen ?? {}, readConfig(fewest).features, null);
+  const noFlips = settingsPage(readConfig(fewest).settings?.seen ?? {}, readConfig(fewest).features, null);
   assert.ok(noFlips.hub.groups.flatMap((group) => group.rows).every((one) => one.flip === null && one.say === null), "with SWITCHES off nothing names a flip");
   const told = settingsPage(config.settings.seen, config.features, { switches: [["JARVIS_EARS", "wake"], ["JARVIS_CONVERSATION", "off"], ["JARVIS_NEW_ONE", "on"]], ageMs: 2000 });
   assert.ok(told.jarvis !== null);
@@ -147,15 +149,14 @@ test("the page groups the hub's settings by category with counts, names a flip o
   assert.deepEqual(told.jarvis.groups[1].rows.map((one) => one.name), ["new one"], "one with no plain name yet goes by its name in the file");
 });
 
-test("SETTINGS is off unless on; off, the route is a 404 and nothing is kept; on, the phone, the hub's token and Jarvis's read it, the wall's token and a guest don't", async () => {
-  assert.ok(!("settings" in readConfig(fewest)));
-  assert.throws(() => readConfig({ ...fewest, SETTINGS: "yes" }), /SETTINGS \(off or on\)/);
-  const off = await buildApp({ logger: false, config: readConfig(fewest) });
+test("the Switches page is built in: the phone, the hub's token and Jarvis's read it, the wall's token and a guest don't, and with no list handed to it the route is a 404", async () => {
+  for (const left of ["on", "off", "yes"]) assert.equal(readConfig({ ...fewest, SETTINGS: left }).settings?.on, true, left);
+  const off = await buildApp({ logger: false, config: { ...readConfig(fewest), settings: undefined } });
   const none = await off.inject({ url: "/settings", headers: hub });
   assert.deepEqual([none.statusCode, none.json()], [404, settingsOff]);
   assert.ok(!("settings" in (await off.inject({ url: "/system/features", headers: hub })).json()));
   await off.close();
-  const config = readConfig({ ...fewest, SETTINGS: "on" });
+  const config = readConfig(fewest);
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
   const app = await buildApp({ logger: false, config, modes });
@@ -177,7 +178,7 @@ test("SETTINGS is off unless on; off, the route is a 404 and nothing is kept; on
 });
 
 test("the route checks who's asking for itself, so it doesn't lean on the lock alone: only the phone's login, the hub's token and Jarvis's", async () => {
-  const config = readConfig({ ...fewest, SETTINGS: "on" });
+  const config = readConfig(fewest);
   const who: { caller: string } = { caller: "none" };
   const app = Fastify();
   app.decorateRequest("caller", "none");

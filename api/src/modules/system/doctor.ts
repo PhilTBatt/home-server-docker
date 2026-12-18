@@ -1,3 +1,4 @@
+import { featureNeeds, type BuiltInFeature } from "../../built-in.js";
 import type { Features } from "../../config.js";
 import { whenText, type ExpiryStatus } from "../expiry/checker.js";
 import { formatLondonTime } from "../notify/daily.js";
@@ -146,6 +147,11 @@ function off(name: string, setting: string): Check {
   return { name, state: "off", detail: `Switched off (${setting}).`, next: null };
 }
 
+function waiting(name: string, feature: BuiltInFeature): Check {
+  const needs = featureNeeds[feature];
+  return { name, state: "off", detail: needs.length === 0 ? "Off." : `Off until ${listed([...needs])} ${needs.length === 1 ? "is" : "are"} set in api/.env.`, next: null };
+}
+
 function found(problems: Problem[], code: Problem["code"]): Problem | undefined {
   return problems.find((problem) => problem.code === code);
 }
@@ -196,7 +202,7 @@ function backupCheck(seen: Seen, now: Date): Check {
 
 function heartbeatCheck(seen: Seen): Check {
   const name = "Heartbeat";
-  if (!seen.features.heartbeat) return off(name, "HEARTBEAT");
+  if (!seen.features.heartbeat) return waiting(name, "heartbeat");
   const last = seen.heartbeat;
   if (last === null) return { name, state: "warn", detail: "No ping to Healthchecks.io has finished since the API started.", next: "It pings every 5 minutes, so ask again in a few minutes." };
   if (!last.ok) return { name, state: "problem", detail: `The last ping to Healthchecks.io, ${formatLondonTime(last.at)}, failed.`, next: "docker compose logs --tail 20 api shows why: look for heartbeat failed." };
@@ -205,7 +211,7 @@ function heartbeatCheck(seen: Seen): Check {
 
 function alertsCheck(seen: Seen): Check {
   const name = "Phone alerts";
-  if (!seen.features.alerts) return off(name, "ALERTS");
+  if (!seen.features.alerts) return waiting(name, "alerts");
   const last = seen.alerts;
   if (last === null) return { name, state: "warn", detail: "No alert check has finished since the API started.", next: "It checks every 5 minutes, so ask again in a few minutes." };
   if (!last.ok) return { name, state: "problem", detail: `The last alert check, ${formatLondonTime(last.at)}, couldn't finish, so a change may not have reached your phone.`, next: "docker compose logs --tail 20 api shows why: look for notification check failed." };
@@ -229,7 +235,7 @@ function libraryCheck(seen: Seen): Check {
 
 function inboxCheck(seen: Seen): Check {
   const name = "Brain inbox";
-  if (!seen.features.memoryInbox || seen.inbox === null) return off(name, "MEMORY_INBOX");
+  if (!seen.features.memoryInbox || seen.inbox === null) return waiting(name, "memoryInbox");
   if ("failed" in seen.inbox) return { name, state: "problem", detail: "Couldn't read the brain inbox.", next: "The API reads ~/hub-memory/inbox through a mount, so check that folder is still there and readable: ls -ld ~/hub-memory/inbox." };
   return { name, state: "ok", detail: `${seen.inbox.value === 0 ? "No" : seen.inbox.value} note${seen.inbox.value === 1 ? "" : "s"} waiting.`, next: null };
 }
@@ -246,14 +252,14 @@ function dealsCheck(seen: Seen): Check {
 
 function trainsCheck(seen: Seen): Check {
   const name = "Train times";
-  if (!seen.features.trains || seen.trains === null) return off(name, "TRAINS");
+  if (!seen.features.trains || seen.trains === null) return waiting(name, "trains");
   if ("failed" in seen.trains) return { name, state: "problem", detail: sentence(`The departure board didn't answer: ${seen.trains.failed}`), next: "Ask again in a minute. If it keeps failing, docker compose logs --tail 20 api shows when it started." };
   return { name, state: "ok", detail: "The departure board answered.", next: null };
 }
 
 function expiryCheck(seen: Seen): Check {
   const name = "Expiry list";
-  if (!seen.features.expiryAlerts || seen.expiries === null) return off(name, "EXPIRY_ALERTS");
+  if (!seen.features.expiryAlerts || seen.expiries === null) return waiting(name, "expiryAlerts");
   const unsaved = found(seen.problems, "expiry-state");
   if ("failed" in seen.expiries) return { name, state: "problem", detail: [sentence(seen.expiries.failed), unsaved?.message].filter((line) => line !== undefined).join(" "), next: "GET /expiry, or get_expiries, says what's wrong with expiry/items.json." };
   const items = seen.expiries.value;
@@ -268,7 +274,7 @@ function expiryCheck(seen: Seen): Check {
 
 function watchersCheck(seen: Seen): Check {
   const name = "Watchers";
-  if (!seen.features.watchers || seen.watchers === null) return off(name, "WATCHERS");
+  if (!seen.features.watchers || seen.watchers === null) return waiting(name, "watchers");
   const unread = seen.watchers.filter((watcher) => watcher.lastCheck?.ok === false);
   const unsent = seen.watchers.filter((watcher) => watcher.waitingToSend);
   const lines = [...unread.map((watcher) => `Couldn't check for ${watcher.what} last time.`), ...unsent.map((watcher) => `It happened, but the notification for ${watcher.what} couldn't be sent yet.`)];

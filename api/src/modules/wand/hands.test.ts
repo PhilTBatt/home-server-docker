@@ -161,14 +161,13 @@ test("the wand's own kinds and the touch kinds are read just as before with HAND
   }
 });
 
-test("HANDS is left out unless on, and on needs WALL and WAND on", () => {
+test("HANDS is left out unless on, and on needs the wall and WAND on", () => {
   assert.equal("hands" in readConfig(env).wall, false);
   assert.equal("hands" in readConfig({ ...env, WAND: "on", HANDS: "off" }).wall, false);
   assert.equal(readConfig({ ...env, WAND: "on", HANDS: "on" }).wall.hands, true);
-  assert.equal("touch" in readConfig({ ...env, WAND: "on", HANDS: "on" }).wall, false, "it doesn't switch touch on with it");
   for (const value of ["yes", "On", "1", "true"]) assert.throws(() => readConfig({ ...env, WAND: "on", HANDS: value }), /HANDS \(in the top-level \.env: off or on\)/, value);
-  assert.throws(() => readConfig({ ...env, HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL=on and WAND=on in api\/\.env too\)/);
-  assert.throws(() => readConfig({ ...env, WALL: "off", WAND: "on", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL=on and WAND=on in api\/\.env too\)/);
+  assert.throws(() => readConfig({ ...env, HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL_TOKEN set and WAND=on in api\/\.env too\)/);
+  assert.throws(() => readConfig({ ...env, WALL_TOKEN: "", WAND: "on", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL_TOKEN set and WAND=on in api\/\.env too\)/);
 });
 
 test("GET /wall and the phone's features carry hands: true only with HANDS on", async () => {
@@ -180,11 +179,10 @@ test("GET /wall and the phone's features carry hands: true only with HANDS on", 
     await app.close();
     return { picture, features, shown: featuresShown(config, false) };
   };
-  const off = await read({ WAND: "on", WALL_TOUCH: "on" });
+  const off = await read({ WAND: "on" });
   assert.deepEqual(["hands" in off.picture, "hands" in off.features, "hands" in off.shown], [false, false, false]);
   const on = await read({ WAND: "on", HANDS: "on" });
   assert.deepEqual([on.picture.hands, on.features.hands, on.shown.hands], [true, true, true]);
-  assert.deepEqual(["touch" in on.picture, "touch" in on.features], [false, false]);
 });
 
 test("with HANDS on the hub's token sends each new kind and the wall reads it with its own, but the wall's token can't send one", async () => {

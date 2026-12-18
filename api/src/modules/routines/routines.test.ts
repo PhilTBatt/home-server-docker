@@ -80,27 +80,15 @@ test("the routes list, save and remove routines with no-store, and are a 404 whi
   assert.ok(routineFileBad.error.includes("/data/routines.json"));
 });
 
-test("ROUTINES is off unless set, and only on or off", () => {
-  const base = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), NTFY_TOPIC: "test-topic-0000" };
-  assert.equal(readConfig(base).routines, undefined);
-  assert.deepEqual(readConfig({ ...base, ROUTINES: "on" }).routines, { on: true });
-  assert.throws(() => readConfig({ ...base, ROUTINES: "yes" }), /ROUTINES/);
-});
-
-test("the phone page's features say routines only with ROUTINES on, whether or not PHRASES is", async () => {
+test("the phone page's features say routines and phrases, whatever a line left for either says", async () => {
   const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", LOGIN_GUARD: "off" };
   for (const key of Object.values(switchKeys)) env[key] ??= "off";
-  const hub = { authorization: `Bearer ${env.API_TOKEN}` };
-  const features = async (more: Record<string, string>) => {
+  for (const more of [{}, { ROUTINES: "off", PHRASES: "maybe" }]) {
     const app = await buildApp({ logger: false, config: readConfig({ ...env, ...more }), routines: memory().routines });
-    const reply = (await app.inject({ method: "GET", url: "/system/features", headers: hub })).json();
+    const reply = (await app.inject({ method: "GET", url: "/system/features", headers: { authorization: `Bearer ${env.API_TOKEN}` } })).json();
     await app.close();
-    return { routines: reply.routines, phrases: reply.phrases, has: "routines" in reply };
-  };
-  assert.deepEqual(await features({ ROUTINES: "on" }), { routines: true, phrases: undefined, has: true });
-  assert.deepEqual(await features({ ROUTINES: "on", PHRASES: "on" }), { routines: true, phrases: true, has: true });
-  assert.deepEqual(await features({ PHRASES: "on" }), { routines: undefined, phrases: true, has: false });
-  assert.deepEqual(await features({}), { routines: undefined, phrases: undefined, has: false });
+    assert.deepEqual([reply.routines, reply.phrases], [true, true]);
+  }
 });
 
 test("a full list of the longest routines is read back after a restart, in the widest letters too", async () => {

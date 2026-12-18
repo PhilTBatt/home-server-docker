@@ -145,18 +145,14 @@ test("in guest mode a folder is refused when the map of maps is private, and lis
   assert.ok(listed.filter((page) => isFolderId(page.id)).every((page) => page.private));
 });
 
-test("WALL_FOLDERS is off unless on, needs WALL, and with it off the map of maps and the page list are exactly as before", async () => {
+test("without folders the map of maps and the page list are the plain ones; with them, as it's built, every page is in one folder", async () => {
   const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off" };
   const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
   const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
-  assert.equal("folders" in readConfig(base).wall, false);
-  assert.equal("folders" in readConfig({ ...base, WALL_FOLDERS: "off" }).wall, false);
-  assert.equal(readConfig({ ...base, WALL_FOLDERS: "on" }).wall.folders, true);
-  assert.throws(() => readConfig({ ...base, WALL: "off", WALL_FOLDERS: "on" }), /WALL_FOLDERS \(on needs WALL=on too\)/);
-  assert.throws(() => readConfig({ ...base, WALL_FOLDERS: "yes" }), /WALL_FOLDERS/);
+  const read = readConfig(base);
   const { buildApp } = await import("../../app.js");
   const auth = { authorization: `Bearer ${env.API_TOKEN}` };
-  const off = await buildApp({ logger: false, config: readConfig(base) });
+  const off = await buildApp({ logger: false, config: { ...read, wall: { ...read.wall, folders: undefined } } });
   const offList = (await off.inject({ method: "GET", url: "/wall/pages", headers: auth })).json().pages as { id: string }[];
   assert.ok(!offList.some((page) => isFolderId(page.id)));
   assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: auth, payload: { page: "folderday", by: "words" } })).statusCode, 400, "with it off a folder isn't a page");
@@ -165,7 +161,7 @@ test("WALL_FOLDERS is off unless on, needs WALL, and with it off the map of maps
   assert.deepEqual(Object.keys(offMap).sort(), ["guest", "hidden", "kind", "pages"]);
   assert.ok(offMap.pages.every((page: Record<string, unknown>) => !("section" in page)));
   await off.close();
-  const on = await buildApp({ logger: false, config: readConfig({ ...base, WALL_FOLDERS: "on" }) });
+  const on = await buildApp({ logger: false, config: read });
   const onList = (await on.inject({ method: "GET", url: "/wall/pages", headers: auth })).json().pages as { id: string }[];
   assert.deepEqual(onList.filter((page) => !isFolderId(page.id)), offList, "the pages themselves are listed as before, with the folders after them");
   assert.deepEqual((await on.inject({ method: "POST", url: "/wall/page", headers: auth, payload: { page: "folderday", by: "words" } })).json(), { open: "folderday", seconds: 120 });

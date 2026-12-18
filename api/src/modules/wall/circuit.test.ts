@@ -130,9 +130,9 @@ test("in the whole app the page has no switch of its own: with the wall's Preact
   assert.ok(!guest.body.includes("Example"), "nothing of the circuit reaches the wall in guest mode");
 });
 
-test("with WALL_PREACT off the page isn't listed and doesn't open, like the wall's other Preact pages", async () => {
-  const app = await appWith({ WALL_PREACT: "off" });
-  assert.ok(!(await app.inject({ url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "circuit"));
+test("without the wall the page isn't there to list or open", async () => {
+  const app = await appWith({ WALL_TOKEN: "" });
+  assert.equal((await app.inject({ url: "/wall/pages", headers: hub })).statusCode, 404);
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "circuit", by: "words" } })).statusCode, 404);
 });
 

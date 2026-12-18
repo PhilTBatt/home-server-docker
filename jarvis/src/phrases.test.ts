@@ -8,7 +8,7 @@ import { examplePages, matchers, phrases, phrasesNow, phrasesSay, phrasesFailedS
 
 const chat = readFileSync(new URL("../src/chat.ts", import.meta.url), "utf8");
 const config = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
-const hubConfig = readFileSync(new URL("../../api/src/config.ts", import.meta.url), "utf8");
+const hubConfig = ["config", "built-in"].map((name) => readFileSync(new URL(`../../api/src/${name}.ts`, import.meta.url), "utf8")).join("\n");
 const hubPhrases = readFileSync(new URL("../../api/src/modules/phrases/phrases.ts", import.meta.url), "utf8");
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 

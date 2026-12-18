@@ -1,3 +1,4 @@
+import { featureNeeds, forecastNeeds, there, type BuiltInFeature } from "./built-in.js";
 import { keysOf, type KeyState } from "./modules/settings/general.js";
 import { seenOf, type Seen } from "./modules/settings/registry.js";
 import { boardAheadMinutes, clockMinutes, dayNames, readDays, readWindow, type AlertSettings } from "./modules/trains/alerts.js";
@@ -89,6 +90,8 @@ export type Features = {
   switches: boolean;
 };
 
+export type SwitchFeature = "dailySummary" | "deals" | "trainAlerts" | "chores" | "sessions" | "spotify" | "talk" | "projector" | "morning" | "switches";
+
 export type DealSettings = {
   seen: "memory" | "disk";
   ebayEnvironment: "production" | "sandbox";
@@ -160,6 +163,8 @@ export type WallSettings = {
   map?: true;
   mapMarks?: true;
 };
+
+const builtInWall = { modeLooks: true, bigTimer: true, remember: true, retry: true, looking: true, preact: true, pageSets: true, folders: true, morningR9: true, leaveR9: true, devicesR9: true, projectsR9: true, city: true, cityGrowth: true, shapedOrbit: true, gamesR9: true, cast: true } as const satisfies Partial<WallSettings>;
 
 export type CatchUpSettings = {
   repos: string[];
@@ -291,31 +296,26 @@ export type Config = {
   features: Features;
 };
 
-export const switchKeys: Record<keyof Features, string> = {
-  alerts: "ALERTS",
-  heartbeat: "HEARTBEAT",
+export const switchKeys: Record<SwitchFeature, string> = {
   dailySummary: "DAILY_SUMMARY",
-  memoryInbox: "MEMORY_INBOX",
-  memoryUpload: "MEMORY_UPLOAD",
   deals: "DEALS",
-  findPhone: "FIND_PHONE",
-  trains: "TRAINS",
   trainAlerts: "TRAIN_ALERTS",
-  expiryAlerts: "EXPIRY_ALERTS",
-  watchers: "WATCHERS",
-  catchUp: "CATCH_UP",
-  modes: "MODES",
-  reminders: "REMINDERS",
   chores: "CHORES",
   sessions: "SESSIONS",
   spotify: "SPOTIFY",
   talk: "TALK",
-  wall: "WALL",
   projector: "PROJECTOR",
-  events: "EVENTS",
   morning: "MORNING",
   switches: "SWITCHES",
 };
+
+export function isSwitch(feature: keyof Features): feature is SwitchFeature {
+  return feature in switchKeys;
+}
+
+export function waitsFor(feature: keyof Features): readonly string[] {
+  return isSwitch(feature) ? [switchKeys[feature]] : featureNeeds[feature as BuiltInFeature];
+}
 
 export const featureLabels: Record<keyof Features, string> = {
   alerts: "alerts",
@@ -403,40 +403,40 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (apiToken !== "" && apiToken.length < 32) notAllowed.push("API_TOKEN (32 characters or more, like what openssl rand -hex 32 prints)");
   const qbitApiKey = read("QBIT_API_KEY");
   const jellyfinApiKey = read("JELLYFIN_API_KEY");
+  const builtIn = (feature: BuiltInFeature): boolean => there(env, ...featureNeeds[feature]);
   const features = {
-    alerts: readSwitch(switchKeys.alerts),
-    heartbeat: readSwitch(switchKeys.heartbeat),
+    alerts: builtIn("alerts"),
+    heartbeat: builtIn("heartbeat"),
     dailySummary: readSwitch(switchKeys.dailySummary),
-    memoryInbox: readSwitch(switchKeys.memoryInbox),
-    memoryUpload: readSwitch(switchKeys.memoryUpload),
+    memoryInbox: builtIn("memoryInbox"),
+    memoryUpload: builtIn("memoryUpload"),
     deals: readSwitch(switchKeys.deals),
-    findPhone: readSwitch(switchKeys.findPhone),
-    trains: readSwitch(switchKeys.trains),
+    findPhone: builtIn("findPhone"),
+    trains: builtIn("trains"),
     trainAlerts: readSwitch(switchKeys.trainAlerts),
-    expiryAlerts: readSwitch(switchKeys.expiryAlerts),
-    watchers: readSwitch(switchKeys.watchers),
-    catchUp: readSwitch(switchKeys.catchUp),
-    modes: readSwitch(switchKeys.modes),
-    reminders: readSwitch(switchKeys.reminders),
+    expiryAlerts: builtIn("expiryAlerts"),
+    watchers: builtIn("watchers"),
+    catchUp: builtIn("catchUp"),
+    modes: builtIn("modes"),
+    reminders: builtIn("reminders"),
     chores: readSwitch(switchKeys.chores),
     sessions: readSwitch(switchKeys.sessions),
     spotify: readSwitch(switchKeys.spotify),
     talk: readSwitch(switchKeys.talk),
-    wall: readSwitch(switchKeys.wall),
+    wall: builtIn("wall"),
     projector: readSwitch(switchKeys.projector),
-    events: readSwitch(switchKeys.events),
+    events: builtIn("events"),
     morning: readSwitch(switchKeys.morning),
     switches: readSwitch(switchKeys.switches),
   };
   const spend = { on: readChoice("SPEND", ["off", "on"] as const, false) === "on" };
   const nightlyOn = readChoice("NIGHTLY_TESTS", ["off", "on"] as const, false) === "on";
   const diaryOn = readChoice("DIARY", ["off", "on"] as const, false) === "on";
-  if (diaryOn && !features.events) notAllowed.push("DIARY (on needs EVENTS=on too)");
   const backupExpectedOn = readChoice("BACKUP_EXPECTED", ["off", "on"] as const, false) === "on";
   const backupStaleDays = readStaleDays(backupExpectedOn ? read("BACKUP_STALE_DAYS", false) : "");
   if (backupStaleDays === null) notAllowed.push(`BACKUP_STALE_DAYS (how many days without a good backup before the hub warns, a whole number from 1 to ${mostBackupStaleDays}, like ${defaultBackupStaleDays})`);
-  const ntfyTopic = read("NTFY_TOPIC", backupExpectedOn || nightlyOn || spend.on || features.alerts || features.dailySummary || features.deals || features.findPhone || features.trainAlerts || features.expiryAlerts || features.watchers || features.reminders);
-  const healthcheckUrl = read("HEALTHCHECK_URL", features.heartbeat);
+  const ntfyTopic = read("NTFY_TOPIC", backupExpectedOn || nightlyOn || spend.on || features.dailySummary || features.deals || features.trainAlerts);
+  const healthcheckUrl = read("HEALTHCHECK_URL", false);
   const deals: DealSettings = {
     seen: readChoice("DEALS_SEEN", ["memory", "disk"], features.deals),
     ebayEnvironment: readChoice("EBAY_ENVIRONMENT", ["production", "sandbox"], features.deals),
@@ -476,9 +476,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (changeAt !== "" && safeBoardUrl(boardUrl) !== null && detailsUrl === null) notAllowed.push("TRAINS_BOARD_URL (with TRAINS_CHANGE_AT set, an address ending in GetDepartureBoard or GetDepBoardWithDetails)");
   const journey = changeAt !== "" && walk !== null && arrivalsUrl !== null && detailsUrl !== null ? { at: changeAt, walk, arrivalsKey, arrivalsUrl, detailsUrl } : undefined;
   const trains: TrainSettings = { key: railKey, from, to, boardUrl: safeBoardUrl(boardUrl) ?? "", ...(journey === undefined ? {} : { journey }) };
-  if (features.trainAlerts && env.TRAINS === "off") notAllowed.push("TRAIN_ALERTS (on needs TRAINS=on too)");
+  if (features.trainAlerts && !features.trains) notAllowed.push("TRAIN_ALERTS (on needs RAIL_DATA_KEY set too, for the departure board)");
   const stationsRead = readStationBoards(env, { key: /^[\x21-\x7E]{1,200}$/.test(railKey) ? railKey : "", boardUrl: safeBoardUrl(boardUrl) ?? "", home: from });
-  missing.push(...stationsRead.missing.filter((name) => !missing.includes(name)));
   notAllowed.push(...stationsRead.notAllowed);
   const officeText = read("OFFICE_DAYS", false);
   const officeDays = officeText === "" ? [] : readDays(officeText);
@@ -501,8 +500,6 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   notOnOrOff.push(...watched.notOnOrOff);
   notAllowed.push(...watched.notAllowed);
   const leave = readLeave(env, { trainAlerts: features.trainAlerts, alerts: trainAlerts });
-  missing.push(...leave.missing);
-  notOnOrOff.push(...leave.notOnOrOff);
   notAllowed.push(...leave.notAllowed);
   const tramsRead = readTrams(env);
   missing.push(...tramsRead.missing);
@@ -541,7 +538,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const redirectUri = redirectText === "" ? "" : readRedirectUri(redirectText);
   if (redirectUri === null) notAllowed.push("SPOTIFY_REDIRECT_URI (exactly the Redirect URI in your app's settings: an https address, or http on 127.0.0.1 or [::1] with a port, with a path and no ?, # or spaces, like https://hub.home/spotify.html)");
   const spotify: SpotifySettings = { clientId: spotifyClientId, redirectUri: redirectUri ?? "" };
-  const wallToken = read("WALL_TOKEN", features.wall);
+  const wallToken = read("WALL_TOKEN", false);
   if (wallToken !== "" && !/^[\x21-\x7E]{32,200}$/.test(wallToken)) notAllowed.push("WALL_TOKEN (32 to 200 printable characters with no spaces, like what openssl rand -hex 24 prints)");
   else if (wallToken !== "" && wallToken === apiToken) notAllowed.push("WALL_TOKEN (a different token from API_TOKEN, since it only lets a screen show the wall)");
   const jarvisToken = read("JARVIS_API_TOKEN", false);
@@ -552,65 +549,39 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const standbyText = read("WALL_STANDBY", false);
   const standby = standbyText === "" || standbyText === "off" ? null : /^[1-9]\d{0,2}$/.test(standbyText) && Number(standbyText) >= 5 && Number(standbyText) <= 120 ? Number(standbyText) : undefined;
   if (standby === undefined) notAllowed.push("WALL_STANDBY (off, or how many quiet minutes before the wall rests, from 5 to 120, like 20)");
-  const wall: WallSettings = { token: wallToken, speaking: readChoice("WALL_SPEAKING", wallSpeakings, features.wall), privatePages: privatePages ?? [], remote: readChoice("WALL_REMOTE", ["off", "on"] as const, false) === "on", standby: standby ?? null, notes: readChoice("WALL_NOTES", ["off", "on"] as const, false) === "on", music: readChoice("WALL_MUSIC", ["off", "on"] as const, false) === "on", lookUps: readChoice("WALL_LOOKUPS", ["off", "on"] as const, false) === "on", wand: readChoice("WAND", ["off", "on"] as const, false) === "on", weather: readChoice("WALL_WEATHER", ["off", "on"] as const, false) === "on", weatherTop: readChoice("WALL_WEATHER_TOP", weatherTops, false), builtPages: readChoice("WALL_BUILT_PAGES", ["off", "on"] as const, false) === "on" };
-  if (readChoice("WALL_BIG_TIMER", ["off", "on"] as const, false) === "on") wall.bigTimer = true;
-  if (wall.wand && !features.wall) notAllowed.push("WAND (on needs WALL=on too)");
-  if (wall.builtPages && !features.wall) notAllowed.push("WALL_BUILT_PAGES (on needs WALL=on too)");
-  if (readChoice("WALL_MODE_LOOKS", ["off", "on"] as const, false) === "on") wall.modeLooks = true;
-  if (readChoice("WALL_REMEMBER", ["off", "on"] as const, false) === "on") wall.remember = true;
+  const wall: WallSettings = { token: wallToken, speaking: readChoice("WALL_SPEAKING", wallSpeakings, false), privatePages: privatePages ?? [], remote: features.wall, standby: standby ?? null, notes: features.wall, music: features.wall, lookUps: features.wall, wand: readChoice("WAND", ["off", "on"] as const, false) === "on", weather: features.wall, weatherTop: readChoice("WALL_WEATHER_TOP", weatherTops, false), builtPages: features.wall, ...(features.wall ? builtInWall : {}) };
+  if (wall.wand && !features.wall) notAllowed.push("WAND (on needs WALL_TOKEN set too)");
+  if (features.wall && wall.wand) wall.touch = true;
   if (readChoice("WALL_LOW_POWER", ["off", "on"] as const, false) === "on") wall.lowPower = true;
-  if (readChoice("WALL_RETRY", ["off", "on"] as const, false) === "on") wall.retry = true;
-  if (readChoice("WALL_LOOKING", ["off", "on"] as const, false) === "on") wall.looking = true;
-  if (wall.looking === true && !features.wall) notAllowed.push("WALL_LOOKING (on needs WALL=on too)");
   const glow = readChoice("WALL_GLOW", glowLevels, false);
   if (glow !== "off") wall.glow = glow;
-  if (wall.glow !== undefined && !features.wall) notAllowed.push("WALL_GLOW (dim or on needs WALL=on too)");
+  if (wall.glow !== undefined && !features.wall) notAllowed.push("WALL_GLOW (dim or on needs WALL_TOKEN set too)");
   if (readChoice("WALL_GLOW_STATES", ["off", "on"] as const, false) === "on") wall.glowStates = true;
   if (wall.glowStates === true && wall.glow === undefined) notAllowed.push("WALL_GLOW_STATES (on needs WALL_GLOW set to dim or on too)");
-  if (readChoice("WALL_PREACT", ["off", "on"] as const, false) === "on") wall.preact = true;
-  if (readChoice("WALL_PAGE_SETS", ["off", "on"] as const, false) === "on") wall.pageSets = true;
-  if (wall.pageSets === true && (!features.wall || wall.preact !== true)) notAllowed.push("WALL_PAGE_SETS (on needs WALL=on and WALL_PREACT=on too)");
-  if (readChoice("WALL_FOLDERS", ["off", "on"] as const, false) === "on") wall.folders = true;
-  if (wall.folders === true && !features.wall) notAllowed.push("WALL_FOLDERS (on needs WALL=on too)");
   if (readChoice("WALL_TRACKPAD", ["off", "on"] as const, false) === "on") wall.trackpad = true;
-  if (wall.trackpad === true && !features.wall) notAllowed.push("WALL_TRACKPAD (on needs WALL=on too)");
-  if (readChoice("WALL_MORNING_R9", ["off", "on"] as const, false) === "on") wall.morningR9 = true;
-  if (wall.morningR9 === true && wall.preact !== true) notAllowed.push("WALL_MORNING_R9 (on needs WALL_PREACT=on too)");
-  if (readChoice("WALL_LEAVE_R9", ["off", "on"] as const, false) === "on") wall.leaveR9 = true;
-  if (readChoice("WALL_DEVICES_R9", ["off", "on"] as const, false) === "on") wall.devicesR9 = true;
-  if (readChoice("WALL_PROJECTS_R9", ["off", "on"] as const, false) === "on") wall.projectsR9 = true;
-  if (wall.projectsR9 === true && wall.preact !== true) notAllowed.push("WALL_PROJECTS_R9 (on needs WALL_PREACT=on too)");
+  if (wall.trackpad === true && !features.wall) notAllowed.push("WALL_TRACKPAD (on needs WALL_TOKEN set too)");
   if (readChoice("WALL_PROJECTS_BRAIN", ["off", "on"] as const, false) === "on") wall.projectsBrain = true;
-  if (wall.projectsBrain === true && wall.projectsR9 !== true) notAllowed.push("WALL_PROJECTS_BRAIN (on needs WALL_PROJECTS_R9=on too)");
-  if (readChoice("WALL_CITY", ["off", "on"] as const, false) === "on") wall.city = true;
-  if (wall.city === true && wall.preact !== true) notAllowed.push("WALL_CITY (on needs WALL_PREACT=on too)");
   if (readChoice("WALL_CITY_STANDBY", ["off", "on"] as const, false) === "on") wall.cityStandby = true;
-  if (wall.cityStandby === true && (wall.city !== true || wall.standby === null)) notAllowed.push("WALL_CITY_STANDBY (on needs WALL_CITY=on and WALL_STANDBY set to minutes too)");
-  if (readChoice("WALL_CITY_GROWTH", ["off", "on"] as const, false) === "on") wall.cityGrowth = true;
-  if (wall.cityGrowth === true && (!features.wall || wall.preact !== true)) notAllowed.push("WALL_CITY_GROWTH (on needs WALL=on and WALL_PREACT=on too)");
-  if (readChoice("WALL_SHAPED_ORBIT", ["off", "on"] as const, false) === "on") wall.shapedOrbit = true;
-  if (wall.shapedOrbit === true && !(features.wall && wall.preact === true)) notAllowed.push("WALL_SHAPED_ORBIT (on needs WALL=on and WALL_PREACT=on too)");
+  if (wall.cityStandby === true && wall.standby === null) notAllowed.push("WALL_CITY_STANDBY (on needs WALL_STANDBY set to minutes too)");
   if (readChoice("WALL_VOICE", ["off", "on"] as const, false) === "on") wall.voice = true;
-  if (wall.voice === true && !features.wall) notAllowed.push("WALL_VOICE (on needs WALL=on too)");
+  if (wall.voice === true && !features.wall) notAllowed.push("WALL_VOICE (on needs WALL_TOKEN set too)");
   if (readChoice("WALL_GAMES", ["off", "on"] as const, false) === "on") wall.games = true;
-  if (wall.games === true && !features.wall) notAllowed.push("WALL_GAMES (on needs WALL=on too)");
-  if (readChoice("WALL_TOUCH", ["off", "on"] as const, false) === "on") wall.touch = true;
-  if (wall.touch === true && !(features.wall && wall.wand)) notAllowed.push("WALL_TOUCH (on needs WALL=on and WAND=on too)");
+  if (wall.games === true && !features.wall) notAllowed.push("WALL_GAMES (on needs WALL_TOKEN set too)");
   const handsText = read("HANDS", false);
   picked.HANDS = handsText === "on" ? "on" : "off";
   if (handsText !== "" && handsText !== "off" && handsText !== "on") notAllowed.push("HANDS (in the top-level .env: off or on)");
   if (handsText === "on") wall.hands = true;
-  if (wall.hands === true && !(features.wall && wall.wand)) notAllowed.push("HANDS (in the top-level .env: on needs WALL=on and WAND=on in api/.env too)");
+  if (wall.hands === true && !(features.wall && wall.wand)) notAllowed.push("HANDS (in the top-level .env: on needs WALL_TOKEN set and WAND=on in api/.env too)");
   if (readChoice("MUSIC_BARS", ["off", "on"] as const, false) === "on") wall.musicBars = true;
-  if (wall.musicBars === true && !(features.wall && wall.music)) notAllowed.push("MUSIC_BARS (on needs WALL=on and WALL_MUSIC=on too)");
+  if (wall.musicBars === true && !features.wall) notAllowed.push("MUSIC_BARS (on needs WALL_TOKEN set too)");
   if (readChoice("WALL_SURFACES", ["off", "on"] as const, false) === "on") wall.surfaces = true;
   const roomTwinOn = readChoice("ROOM_TWIN", ["off", "on"] as const, false) === "on";
   if (readChoice("WALL_ROOM_TWIN", ["off", "on"] as const, false) === "on") {
-    if (!roomTwinOn || !features.wall || wall.preact !== true) notAllowed.push("WALL_ROOM_TWIN (on needs ROOM_TWIN=on, WALL=on and WALL_PREACT=on too)");
+    if (!roomTwinOn || !features.wall) notAllowed.push("WALL_ROOM_TWIN (on needs ROOM_TWIN=on and WALL_TOKEN set too)");
     else wall.roomTwin = true;
   }
   if (readChoice("WALL_MAP", ["off", "on"] as const, false) === "on") {
-    if (!features.wall || wall.preact !== true) notAllowed.push("WALL_MAP (on needs WALL=on and WALL_PREACT=on too)");
+    if (!features.wall) notAllowed.push("WALL_MAP (on needs WALL_TOKEN set too)");
     else wall.map = true;
   }
   if (readChoice("WALL_MAP_MARKS", ["off", "on"] as const, false) === "on") {
@@ -618,17 +589,14 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     else wall.mapMarks = true;
   }
   if (readChoice("WALL_GAME_CARD", ["off", "on"] as const, false) === "on") wall.gameCard = true;
-  if (readChoice("WALL_GAMES_R9", ["off", "on"] as const, false) === "on") wall.gamesR9 = true;
-  if (readChoice("WALL_CAST", ["off", "on"] as const, false) === "on") wall.cast = true;
-  if (wall.cast === true && !features.wall) notAllowed.push("WALL_CAST (on needs WALL=on too)");
   if (readChoice("WALL_CAST_TALK", ["off", "on"] as const, false) === "on") {
-    if (wall.cast !== true || !features.talk) notAllowed.push("WALL_CAST_TALK (on needs WALL_CAST=on and TALK=on too)");
+    if (!features.wall || !features.talk) notAllowed.push("WALL_CAST_TALK (on needs WALL_TOKEN set and TALK=on too)");
     else wall.castTalk = true;
   }
   if (readChoice("WALL_PAIR_WINDOW", ["off", "on"] as const, false) === "on") wall.pairWindow = true;
-  if (wall.pairWindow === true && !features.wall) notAllowed.push("WALL_PAIR_WINDOW (on needs WALL=on too)");
+  if (wall.pairWindow === true && !features.wall) notAllowed.push("WALL_PAIR_WINDOW (on needs WALL_TOKEN set too)");
   if (readChoice("WALL_PINS", ["off", "on"] as const, false) === "on") wall.pins = true;
-  if (wall.pins === true && !features.wall) notAllowed.push("WALL_PINS (on needs WALL=on too)");
+  if (wall.pins === true && !features.wall) notAllowed.push("WALL_PINS (on needs WALL_TOKEN set too)");
   const loginOriginCheck = readChoice("LOGIN_ORIGIN_CHECK", ["off", "on"] as const, false) === "on";
   const login: LoginSettings = { guard: readSwitch("LOGIN_GUARD"), sessions: readChoice("LOGIN_SESSIONS", ["off", "on"] as const, false) === "on", ...(loginOriginCheck ? { originCheck: true } : {}) };
   const projectorHost = read("PROJECTOR_HOST", features.projector);
@@ -727,7 +695,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const kuma: KumaSettings = { on: kumaOn, url: kumaUrl ?? defaultKumaUrl, slug: kumaPage ?? "" };
   const updates = { on: readChoice("SECURITY_UPDATES", ["off", "on"] as const, false) === "on" };
   const drill = { on: readChoice("BACKUP_DRILL", ["off", "on"] as const, false) === "on" };
-  const forecastOn = readChoice("FORECAST", ["off", "on"] as const, false) === "on";
+  const forecastOn = forecastNeeds.some((name) => there(env, name));
   const forecastSource = forecastOn ? readChoice("FORECAST_SOURCE", forecastSourceChoices, false) : "openmeteo";
   const latitudeText = forecastOn ? read("FORECAST_LATITUDE", true) : "";
   const latitude = latitudeText === "" ? 0 : readCoordinate(latitudeText, 90);
@@ -738,17 +706,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const metofficeKey = forecastOn && sourcesOf(forecastSource).includes("metoffice") ? read("METOFFICE_API_KEY", true) : "";
   if (metofficeKey !== "" && !validMetofficeKey(metofficeKey)) notAllowed.push("METOFFICE_API_KEY (the Met Office DataHub key: 10 to 400 printable characters with no spaces)");
   const forecast: ForecastSettings = { on: forecastOn, source: forecastSource, latitude: latitude ?? 0, longitude: longitude ?? 0, metofficeKey };
-  if (readChoice("WALL_SKY", ["off", "on"] as const, false) === "on") {
-    if (!features.wall) notAllowed.push("WALL_SKY (on needs WALL=on too)");
-    const skyLatitudeText = forecastOn ? "" : read("FORECAST_LATITUDE", true);
-    const skyLongitudeText = forecastOn ? "" : read("FORECAST_LONGITUDE", true);
-    const skyLatitude = forecastOn ? latitude : skyLatitudeText === "" ? 0 : readCoordinate(skyLatitudeText, 90);
-    const skyLongitude = forecastOn ? longitude : skyLongitudeText === "" ? 0 : readCoordinate(skyLongitudeText, 180);
-    if (!forecastOn && skyLatitude === null) notAllowed.push("FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)");
-    if (!forecastOn && skyLongitude === null) notAllowed.push("FORECAST_LONGITUDE (a longitude in decimal degrees from -180 to 180, like 20.00)");
-    wall.sky = { latitude: skyLatitude ?? 0, longitude: skyLongitude ?? 0 };
-  }
-  const planesRead = readPlanes(env, forecastOn ? { latitude: latitude ?? 0, longitude: longitude ?? 0 } : (wall.sky ?? null));
+  if (features.wall && forecastOn) wall.sky = { latitude: forecast.latitude, longitude: forecast.longitude };
+  const planesRead = readPlanes(env, forecastOn ? { latitude: latitude ?? 0, longitude: longitude ?? 0 } : null);
   missing.push(...planesRead.missing);
   notAllowed.push(...planesRead.notAllowed);
   const binsRead = readBins(env);
@@ -758,7 +717,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   missing.push(...rttRead.missing);
   notAllowed.push(...rttRead.notAllowed);
   const watchTrainsOn = readChoice("WATCHERS_TRAINS", ["off", "on"] as const, false) === "on";
-  if (watchTrainsOn && (!features.watchers || env.TRAIN_EXPLORER !== "on")) notAllowed.push("WATCHERS_TRAINS (on needs WATCHERS=on and TRAIN_EXPLORER=on too)");
+  if (watchTrainsOn && (!features.watchers || env.TRAIN_EXPLORER !== "on")) notAllowed.push("WATCHERS_TRAINS (on needs NTFY_TOPIC set and TRAIN_EXPLORER=on too)");
   const shareRead = readTrainShare(env, env.TRAIN_EXPLORER === "on");
   notAllowed.push(...shareRead.notAllowed);
   const railRead = readRail(env, rttRead.settings);
@@ -779,12 +738,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const linesRead = readTrainLines(env, rttRead.settings);
   missing.push(...linesRead.missing);
   notAllowed.push(...linesRead.notAllowed);
-  if (readChoice("WALL_CITY_WINDOW", ["off", "on"] as const, false) === "on") {
-    if (!features.wall || wall.sky === undefined || wall.preact !== true) notAllowed.push("WALL_CITY_WINDOW (on needs WALL=on, WALL_SKY=on and WALL_PREACT=on too)");
-    wall.cityWindow = true;
-  }
-  if (readChoice("WALL_SHOW_MUM", ["off", "on"] as const, false) === "on") {
-    if (!features.wall || wall.preact !== true) notAllowed.push("WALL_SHOW_MUM (on needs WALL=on and WALL_PREACT=on too)");
+  if (wall.sky !== undefined) wall.cityWindow = true;
+  if (features.wall) {
     const stops = readStops(read("SHOW_MUM_STOPS", false));
     if (stops === null) notAllowed.push(`SHOW_MUM_STOPS (the tour's stops in order, with commas between: ${tourStops.join(", ")})`);
     wall.showMum = { stops: stops ?? [...defaultStops] };
@@ -797,26 +752,21 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const quietLogsOn = readChoice("API_QUIET_LOGS", ["off", "on"] as const, false) === "on";
   const trustedProxy = read("TRUSTED_PROXY", false);
   if (trustedProxy !== "" && (!proxyNamePattern.test(trustedProxy) || notProxyNames.includes(trustedProxy))) notAllowed.push("TRUSTED_PROXY (the proxy's name on Docker's network, which is caddy, or left empty)");
-  const phrasesOn = readChoice("PHRASES", ["off", "on"] as const, false) === "on";
   const nfcOn = readChoice("NFC", ["off", "on"] as const, false) === "on";
-  const connectionsOn = readChoice("CONNECTIONS", ["off", "on"] as const, false) === "on";
   const goodnightOn = readChoice("GOODNIGHT", ["off", "on"] as const, false) === "on";
-  const diagnosticsOn = readChoice("DIAGNOSTICS", ["off", "on"] as const, false) === "on";
   const devicesOn = readChoice("DEVICES", ["off", "on"] as const, false) === "on";
   const devices: DevicesSettings = { on: devicesOn, ping: readChoice("DEVICES_PING", ["off", "on"] as const, false) === "on" };
   const explorer: ExplorerSettings = { on: readChoice("EXPLORER", ["off", "on"] as const, false) === "on" };
   if (explorer.on && !devicesOn) notAllowed.push("EXPLORER (on needs DEVICES=on too)");
-  const houseMapOn = readChoice("HOUSE_MAP", ["off", "on"] as const, false) === "on";
-  if (houseMapOn && !devicesOn) notAllowed.push("HOUSE_MAP (on needs DEVICES=on too)");
   const xboxOn = readChoice("XBOX", ["off", "on"] as const, false) === "on";
   const xboxKey = xboxOn ? read("XBOX_API_KEY", true) : "";
   if (xboxKey !== "" && !validXboxKey(xboxKey)) notAllowed.push("XBOX_API_KEY (the OpenXBL key from xbl.io: 16 to 200 printable characters with no spaces)");
   const xboxBase = xboxOn ? readChoice("XBOX_API_BASE", xboxBases, false) : defaultXboxBase;
-  if (read("PLAY_TIME", false) === "on" && !wall.privatePages.includes("playtime")) wall.privatePages.push("playtime");
-  const playTimeOn = readChoice("PLAY_TIME", ["off", "on"] as const, false) === "on";
-  if (read("COMMUTE_STATS", false) === "on" && !wall.privatePages.includes("commute")) wall.privatePages.push("commute");
-  const commuteOn = readChoice("COMMUTE_STATS", ["off", "on"] as const, false) === "on";
-  if (commuteOn && !features.trainAlerts) notAllowed.push("COMMUTE_STATS (on needs TRAIN_ALERTS=on too, since the journeys are read from the train alerts' boards)");
+  const steamOn = readChoice("STEAM", ["off", "on"] as const, false) === "on";
+  const playTimeOn = steamOn || xboxOn;
+  if (playTimeOn && !wall.privatePages.includes("playtime")) wall.privatePages.push("playtime");
+  const commuteOn = features.trainAlerts;
+  if (commuteOn && !wall.privatePages.includes("commute")) wall.privatePages.push("commute");
   const wrappedOn = readChoice("WRAPPED", ["off", "on"] as const, false) === "on";
   if (wrappedOn && !wall.privatePages.includes("wrapped")) wall.privatePages.push("wrapped");
   const achievementsOn = readChoice("ACHIEVEMENTS", ["off", "on"] as const, false) === "on";
@@ -855,10 +805,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (explainOn && !features.chores) notAllowed.push("EXPLAIN (on needs CHORES=on too, since the runner gathers the facts and asks claude -p)");
   const teachOn = readChoice("TEACH", ["off", "on"] as const, false) === "on";
   const teachRepo = teachOn ? read("TEACH_REPO", true) : "";
-  if (teachOn && !features.catchUp) notAllowed.push("TEACH (on needs CATCH_UP=on too, since the last patch comes from catch-up's commits)");
   if (teachRepo !== "" && !catchUp.repos.includes(teachRepo)) notAllowed.push("TEACH_REPO (the Home Hub repo as owner/repo, written exactly as it is in CATCH_UP_REPOS)");
   const patternsOn = readChoice("PATTERNS", ["off", "on"] as const, false) === "on";
-  if (patternsOn && !features.events) notAllowed.push("PATTERNS (on needs EVENTS=on too, since it counts from the events feed)");
   const memoryWatchOn = readChoice("MEMORY_WATCH", ["off", "on"] as const, false) === "on";
   const missionOn = readChoice("MISSION", ["off", "on"] as const, false) === "on";
   if (missionOn && !wall.privatePages.includes("mission")) wall.privatePages.push("mission");
@@ -870,7 +818,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wifiSsid !== "" && !validSsid(wifiSsid)) notAllowed.push("WIFI_SSID (the main network's name as phones see it: 1 to 32 bytes, no control characters or spaces at either end)");
   const wifiPassword = guestWifiOn ? read("WIFI_PASSWORD", true) : "";
   if (wifiPassword !== "" && !validWifiPassword(wifiPassword)) notAllowed.push("WIFI_PASSWORD (the main network's WPA password: 8 to 63 printable characters)");
-  if (guestWifiOn && !(features.wall && features.modes)) notAllowed.push("GUEST_WIFI (on needs WALL=on and MODES=on too, since the code only shows in guest mode)");
+  if (guestWifiOn && !features.wall) notAllowed.push("GUEST_WIFI (on needs WALL_TOKEN set too, since the code shows on the wall)");
   const deckOn = readChoice("DECK", ["off", "on"] as const, false) === "on";
   const deckKeys = readDeckKeys(deckOn ? read("DECK_KEYS", false) : "");
   if (deckKeys === null) notAllowed.push("DECK_KEYS (how many keys the deck has, like a real Stream Deck: 6, 8, 15 or 32)");
@@ -887,10 +835,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (deckbuilderToken !== "" && !/^[\x21-\x7E]{32,200}$/.test(deckbuilderToken)) notAllowed.push("DECKBUILDER_TOKEN (32 to 200 printable characters with no spaces, like what openssl rand -hex 24 prints)");
   else if (deckbuilderToken !== "" && (deckbuilderToken === apiToken || deckbuilderToken === wallToken)) notAllowed.push("DECKBUILDER_TOKEN (a different token from API_TOKEN and WALL_TOKEN, since it only lets the game send its runs)");
   const houseSoundsOn = readChoice("HOUSE_SOUNDS", ["off", "on"] as const, false) === "on";
-  const labNotebookOn = readChoice("LAB_NOTEBOOK", ["off", "on"] as const, false) === "on";
-  const partsOn = readChoice("PARTS", ["off", "on"] as const, false) === "on";
   const partsDealsOn = readChoice("PARTS_DEALS", ["off", "on"] as const, false) === "on";
-  if (partsDealsOn && (!partsOn || !features.deals)) notAllowed.push("PARTS_DEALS (on needs PARTS=on and DEALS=on too)");
+  if (partsDealsOn && !features.deals) notAllowed.push("PARTS_DEALS (on needs DEALS=on too)");
   const partyOn = readChoice("PARTY", ["off", "on"] as const, false) === "on";
   const partyLightsOn = readChoice("PARTY_LIGHTS", ["off", "on"] as const, false) === "on";
   if (partyLightsOn && (!partyOn || !wledOn)) notAllowed.push("PARTY_LIGHTS (on needs PARTY=on and WLED=on too)");
@@ -899,31 +845,21 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const canvasPicturesOn = readChoice("CANVAS_PICTURES", ["off", "on"] as const, false) === "on";
   if (canvasPicturesOn && !canvasOn) notAllowed.push("CANVAS_PICTURES (on needs CANVAS=on too)");
   const canvasPagesOn = readChoice("CANVAS_PAGES", ["off", "on"] as const, false) === "on";
-  if (canvasPagesOn && (!canvasOn || !features.wall || wall.preact !== true)) notAllowed.push("CANVAS_PAGES (on needs CANVAS=on, WALL=on and WALL_PREACT=on too)");
+  if (canvasPagesOn && (!canvasOn || !features.wall)) notAllowed.push("CANVAS_PAGES (on needs CANVAS=on and WALL_TOKEN set too)");
   const canvasJarvisPagesOn = readChoice("CANVAS_JARVIS_PAGES", ["off", "on"] as const, false) === "on";
   if (canvasJarvisPagesOn && (!canvasPagesOn || jarvisToken === "")) notAllowed.push("CANVAS_JARVIS_PAGES (on needs CANVAS_PAGES=on and Jarvis's own token, JARVIS_API_TOKEN, too)");
-  const countdownsOn = readChoice("COUNTDOWNS", ["off", "on"] as const, false) === "on";
-  const phoneInboxOn = readChoice("PHONE_INBOX", ["off", "on"] as const, false) === "on";
   const sharedOn = readChoice("SHARED", ["off", "on"] as const, false) === "on";
   const listsOn = readChoice("LISTS", ["off", "on"] as const, false) === "on";
-  const pageReviewOn = readChoice("PAGE_REVIEW", ["off", "on"] as const, false) === "on";
-  if (pageReviewOn && !features.wall) notAllowed.push("PAGE_REVIEW (on needs WALL=on too)");
   const circuitsPhotoCheckOn = readChoice("CIRCUITS_PHOTO_CHECK", ["off", "on"] as const, false) === "on";
   if (circuitsPhotoCheckOn && (jarvisToken === "" || !login.sessions)) notAllowed.push("CIRCUITS_PHOTO_CHECK (on needs LOGIN_SESSIONS=on and Jarvis's own token, JARVIS_API_TOKEN, too)");
   const talkPhotoOn = readChoice("TALK_PHOTO", ["off", "on"] as const, false) === "on";
   if (talkPhotoOn && (!features.talk || jarvisToken === "" || !login.sessions)) notAllowed.push("TALK_PHOTO (on needs TALK=on, LOGIN_SESSIONS=on and Jarvis's own token, JARVIS_API_TOKEN, too)");
-  const settingsOn = readChoice("SETTINGS", ["off", "on"] as const, false) === "on";
   const settingsFlipOn = readChoice("SETTINGS_FLIP", ["off", "on"] as const, false) === "on";
-  const settingsGeneralOn = readChoice("SETTINGS_GENERAL", ["off", "on"] as const, false) === "on";
-  if (settingsFlipOn && !settingsOn) notAllowed.push("SETTINGS_FLIP (on needs SETTINGS=on too)");
   if (sharedOn && !wall.privatePages.includes("shared")) wall.privatePages.push("shared");
   const remindersLaterOn = readChoice("REMINDERS_LATER", ["off", "on"] as const, false) === "on";
-  if (remindersLaterOn && !features.reminders) notAllowed.push("REMINDERS_LATER (on needs REMINDERS=on too)");
-  const searchOn = readChoice("SEARCH", ["off", "on"] as const, false) === "on";
-  const routinesOn = readChoice("ROUTINES", ["off", "on"] as const, false) === "on";
+  if (remindersLaterOn && !features.reminders) notAllowed.push("REMINDERS_LATER (on needs NTFY_TOPIC set too, for reminders)");
   const watchersActOn = readChoice("WATCHERS_ACT", ["off", "on"] as const, false) === "on";
-  if (watchersActOn && (!features.watchers || !remindersLaterOn)) notAllowed.push("WATCHERS_ACT (on needs WATCHERS=on and REMINDERS_LATER=on too)");
-  const steamOn = readChoice("STEAM", ["off", "on"] as const, false) === "on";
+  if (watchersActOn && !remindersLaterOn) notAllowed.push("WATCHERS_ACT (on needs REMINDERS_LATER=on too)");
   const steamKey = steamOn ? read("STEAM_API_KEY", true) : "";
   if (steamKey !== "" && !validSteamKey(steamKey)) notAllowed.push("STEAM_API_KEY (the Steam Web API key from steamcommunity.com/dev/apikey: 32 letters and digits, 0 to 9 and A to F)");
   const steamId = steamOn ? read("STEAM_ID", true) : "";
@@ -956,10 +892,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const youtubeChannelsText = youtubeOn ? read("LIBRARY_YOUTUBE_CHANNELS", !youtubeSubsOn) : "";
   const youtubeChannels = youtubeChannelsText === "" ? [] : readChannels(youtubeChannelsText);
   if (youtubeChannels === null) notAllowed.push("LIBRARY_YOUTUBE_CHANNELS (1 to 10 YouTube channel ids, each 24 characters starting UC, with commas between)");
-  if (readChoice("WALL_LIBRARY", ["off", "on"] as const, false) === "on") {
-    if (!(features.wall && wall.preact === true && libraryOn)) notAllowed.push("WALL_LIBRARY (on needs WALL=on, WALL_PREACT=on and LIBRARY=on too)");
-    wall.library = true;
-  }
+  if (features.wall && libraryOn) wall.library = true;
   const footballOn = readChoice("FOOTBALL", ["off", "on"] as const, false) === "on";
   const footballKey = footballOn ? read("FOOTBALL_KEY", true) : "";
   if (footballKey !== "" && !validFootballKey(footballKey)) notAllowed.push("FOOTBALL_KEY (the API token football-data.org emailed you: 20 to 64 letters and digits)");
@@ -983,7 +916,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   notAllowed.push(...location.notAllowed);
   if (deckbuilderToken !== "" && location.settings !== null && deckbuilderToken === location.settings.token) notAllowed.push("DECKBUILDER_TOKEN (a different token from LOCATION_TOKEN, since the game's token must never post where you are, nor the phone's location app send game runs)");
   const forecastHereOn = readChoice("FORECAST_HERE", ["off", "on"] as const, false) === "on";
-  if (forecastHereOn && !forecastOn) notAllowed.push("FORECAST_HERE (on needs FORECAST=on too)");
+  if (forecastHereOn && !forecastOn) notAllowed.push("FORECAST_HERE (on needs FORECAST_LATITUDE and FORECAST_LONGITUDE set too)");
   if (forecastHereOn && location.settings === null) notAllowed.push("FORECAST_HERE (on needs LOCATION=on too)");
   const dayMap = readDayMap(env, { location: location.settings !== null, wall: features.wall, spotify: features.spotify });
   notAllowed.push(...dayMap.notAllowed);
@@ -996,5 +929,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (notAllowed.length > 0) problems.push(`Settings in api/.env with a value that isn't allowed: ${notAllowed.join(", ")}`);
   if (problems.length > 0) throw new ConfigProblems(problems.join(". "), missing, notOnOrOff, notAllowed);
 
-  return { apiToken, ...(jarvisToken === "" ? {} : { jarvisToken }), qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, ...(backupExpectedOn ? { backupExpected: { staleDays: backupStaleDays ?? defaultBackupStaleDays } } : {}), forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(quietLogsOn ? { quietLogs: { on: true as const } } : {}), ...(trustedProxy === "" ? {} : { trustedProxy }), ...(phrasesOn ? { phrases: { on: true as const } } : {}), ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(missionOn ? { mission: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), ...(connectionsOn ? { connections: { on: true } as const } : {}), ...(goodnightOn ? { goodnight: { on: true } as const } : {}), ...(diagnosticsOn ? { diagnostics: { on: true } as const } : {}), ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(deckbuilderOn ? { deckbuilder: { on: true as const, token: deckbuilderToken } } : {}), ...(houseSoundsOn ? { houseSounds: { on: true as const } } : {}), ...(labNotebookOn ? { labNotebook: { on: true as const } } : {}), ...(partsOn ? { parts: { deals: partsDealsOn } } : {}), ...(canvasOn ? { canvas: { on: true as const, ...(canvasPicturesOn ? { pictures: true as const } : {}), ...(canvasPagesOn ? { pages: true as const } : {}), ...(canvasJarvisPagesOn ? { jarvisPages: true as const } : {}) } } : {}), ...(partyOn ? { party: { on: true as const, lights: partyLightsOn } } : {}), ...(countdownsOn ? { countdowns: { on: true as const } } : {}), ...(phoneInboxOn ? { phoneInbox: { on: true as const } } : {}), ...(sharedOn ? { shared: { on: true as const } } : {}), ...(listsOn ? { lists: { on: true as const } } : {}), ...(pageReviewOn ? { pageReview: { on: true as const } } : {}), ...(circuitsPhotoCheckOn ? { circuitsPhotoCheck: { on: true as const } } : {}), ...(talkPhotoOn ? { talkPhoto: { on: true as const } } : {}), ...(settingsOn ? { settings: { on: true as const, seen: seenOf(env, picked), flip: settingsFlipOn, ...(settingsFlipOn ? { startEnv: Object.fromEntries(Object.entries(env).filter((pair): pair is [string, string] => typeof pair[1] === "string")) } : {}) } } : {}), ...(settingsGeneralOn ? { settingsGeneral: { on: true as const, keys: keysOf(env), lines: { tramChange: (env.TRAMS_CHANGE_MINUTES ?? "").trim() !== "", walk: (env.LEAVE_WALK_MINUTES ?? "").trim() !== "" } } } : {}), ...(remindersLaterOn ? { remindersLater: { on: true as const } } : {}), ...(watchersActOn ? { watchersAct: true as const } : {}), ...(searchOn ? { search: { on: true as const } } : {}), ...(routinesOn ? { routines: { on: true as const } } : {}), ...(leave.settings === null ? {} : { leave: leave.settings }), ...(tramsRead.settings === null ? {} : { trams: tramsRead.settings }), ...(timetableRead.settings === null ? {} : { tramTimetable: timetableRead.settings }), ...(radarRead.settings === null ? {} : { tramRadar: radarRead.settings }), ...(planesRead.settings === null ? {} : { planes: planesRead.settings }), ...(rttRead.settings === null ? {} : { trainExplorer: rttRead.settings }), ...(disruptionsRead.settings === null ? {} : { disruptions: disruptionsRead.settings }), ...(leavePlanRead.settings === null ? {} : { leavePlan: leavePlanRead.settings }), ...(railRead.stations === null ? {} : { railStations: railRead.stations }), ...(railRead.radar === null ? {} : { railRadar: railRead.radar }), ...(reachRead.settings === null ? {} : { reach: reachRead.settings }), ...(linesRead.settings === null ? {} : { trainLines: linesRead.settings }), ...(rttRead.settings === null || shareRead.settings === null ? {} : { trainShare: shareRead.settings }), ...(stationsRead.settings === null ? {} : { stationBoards: stationsRead.settings }), ...(binsRead.settings === null ? {} : { bins: binsRead.settings }), ...(deliveriesRead.on ? { deliveries: { on: true as const } } : {}), ...(watchTrainsOn && rttRead.settings !== null ? { watchTrains: true as const } : {}), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(footballOn && footballTeam !== null && footballMotd !== null && footballUnlock !== null ? { football: { on: true as const, key: footballKey, team: footballTeam, competition: footballCompetition, motd: footballMotd, unlockMinutes: footballUnlock } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(commuteOn ? { commute: { on: true as const } } : {}), ...(wrappedOn ? { wrapped: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(gamesFriendsOn ? { gamesFriends: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(roadmapOn ? { roadmap: { on: true as const } } : {}), ...(libraryOn ? { library: { on: true as const, url: libraryUrl ?? defaultLibraryUrl, user: libraryUser, token: libraryToken, genres: libraryGenres ?? [], play: libraryPlay, phone: libraryPhone, youtube: youtubeOn ? { key: youtubeKey === "" ? null : youtubeKey, channels: youtubeChannels ?? [], subscriptions: youtubeSubsOn } : null } } : {}), ...(googleOn ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar, gmailOn, youtubeSubsOn), calendar: googleCalendar, gmail: gmailOn, youtube: youtubeSubsOn } } : {}), ...(houseMapOn && devicesOn ? { houseMap: { on: true as const } } : {}), ...(roomTwinOn ? { roomTwin: { on: true as const } } : {}), ...(hubHostname === null || hubHostname === "bad" ? {} : { hubHostname }), ...(projectorTvs === null ? {} : { projectorTvs }), ...(screens === null ? {} : { screens }), ...(lockdownOn ? { lockdown: { on: true as const, suggest: lockdownSuggest, ...(lockdownConfirm ? { confirm: true as const } : {}) } } : {}), ...(privacyOn ? { privacy: { on: true as const, forget: privacyForget } } : {}), ...(labOn && labStandin !== null && labStandin !== "" ? { lab: { standin: labStandin } } : {}), ...(location.settings !== null ? { location: location.settings } : read("LOCATION_KEEP_DAYS", false) === "" ? {} : { locationKeepDays: location.keepDays }), ...(forecastHereOn && forecastOn && location.settings !== null ? { forecastHere: { on: true as const } } : {}), ...(dayMap.settings === null ? {} : { dayMap: dayMap.settings }), ...(recapOn ? { recap: { on: true as const, sunday: recapSunday } } : {}), features };
+  return { apiToken, ...(jarvisToken === "" ? {} : { jarvisToken }), qbitApiKey, jellyfinApiKey, ntfyTopic, healthcheckUrl, deals, trains, trainAlerts, catchUp, modes, phone, spotify, wall, login, projector, morning, network, media, beszel, kuma, updates, drill, ...(backupExpectedOn ? { backupExpected: { staleDays: backupStaleDays ?? defaultBackupStaleDays } } : {}), forecast, github, devices, explorer, projects, spend, ...(diaryOn ? { diary: { on: true as const } } : {}), ...(batchOn ? { notifyBatch: { on: true, minutes: batchMinutes ?? defaultBatchMinutes } } : {}), ...(nightlyOn ? { nightly: { on: true as const, at: nightlyAt ?? defaultNightlyAt } } : {}), ...(explainOn ? { explain: { on: true } } : {}), ...(timingsOn ? { timings: { on: true as const } } : {}), ...(quietLogsOn ? { quietLogs: { on: true as const } } : {}), ...(trustedProxy === "" ? {} : { trustedProxy }), phrases: { on: true as const }, ...(teachOn ? { teach: { repo: teachRepo } } : {}), ...(patternsOn ? { patterns: { on: true as const } } : {}), ...(whoHome.settings === null ? {} : { whoHome: whoHome.settings }), ...(memoryWatchOn ? { memoryWatch: { on: true as const } } : {}), ...(missionOn ? { mission: { on: true as const } } : {}), ...(updateWatchOn ? { updateWatch: { on: true as const } } : {}), ...(guestWifiOn ? { guestWifi: { ssid: wifiSsid, password: wifiPassword } } : {}), ...(deckOn && deckKeys !== null ? { deck: { on: true, keys: deckKeys } } : {}), ...(nfcOn ? { nfc: { on: true } as const } : {}), connections: { on: true as const }, ...(goodnightOn ? { goodnight: { on: true } as const } : {}), diagnostics: { on: true as const }, ...(wledOn ? { wled: { url: wledUrl ?? "" } } : {}), ...(dogLogOn ? { dogLog: { on: true as const } } : {}), ...(deckbuilderOn ? { deckbuilder: { on: true as const, token: deckbuilderToken } } : {}), ...(houseSoundsOn ? { houseSounds: { on: true as const } } : {}), labNotebook: { on: true as const }, parts: { deals: partsDealsOn }, ...(canvasOn ? { canvas: { on: true as const, ...(canvasPicturesOn ? { pictures: true as const } : {}), ...(canvasPagesOn ? { pages: true as const } : {}), ...(canvasJarvisPagesOn ? { jarvisPages: true as const } : {}) } } : {}), ...(partyOn ? { party: { on: true as const, lights: partyLightsOn } } : {}), countdowns: { on: true as const }, phoneInbox: { on: true as const }, ...(sharedOn ? { shared: { on: true as const } } : {}), ...(listsOn ? { lists: { on: true as const } } : {}), ...(features.wall ? { pageReview: { on: true as const } } : {}), ...(circuitsPhotoCheckOn ? { circuitsPhotoCheck: { on: true as const } } : {}), ...(talkPhotoOn ? { talkPhoto: { on: true as const } } : {}), settings: { on: true as const, seen: seenOf(env, picked), flip: settingsFlipOn, ...(settingsFlipOn ? { startEnv: Object.fromEntries(Object.entries(env).filter((pair): pair is [string, string] => typeof pair[1] === "string")) } : {}) }, settingsGeneral: { on: true as const, keys: keysOf(env), lines: { tramChange: (env.TRAMS_CHANGE_MINUTES ?? "").trim() !== "", walk: (env.LEAVE_WALK_MINUTES ?? "").trim() !== "" } }, ...(remindersLaterOn ? { remindersLater: { on: true as const } } : {}), ...(watchersActOn ? { watchersAct: true as const } : {}), search: { on: true as const }, routines: { on: true as const }, ...(leave.settings === null ? {} : { leave: leave.settings }), ...(tramsRead.settings === null ? {} : { trams: tramsRead.settings }), ...(timetableRead.settings === null ? {} : { tramTimetable: timetableRead.settings }), ...(radarRead.settings === null ? {} : { tramRadar: radarRead.settings }), ...(planesRead.settings === null ? {} : { planes: planesRead.settings }), ...(rttRead.settings === null ? {} : { trainExplorer: rttRead.settings }), ...(disruptionsRead.settings === null ? {} : { disruptions: disruptionsRead.settings }), ...(leavePlanRead.settings === null ? {} : { leavePlan: leavePlanRead.settings }), ...(railRead.stations === null ? {} : { railStations: railRead.stations }), ...(railRead.radar === null ? {} : { railRadar: railRead.radar }), ...(reachRead.settings === null ? {} : { reach: reachRead.settings }), ...(linesRead.settings === null ? {} : { trainLines: linesRead.settings }), ...(rttRead.settings === null || shareRead.settings === null ? {} : { trainShare: shareRead.settings }), ...(stationsRead.settings === null ? {} : { stationBoards: stationsRead.settings }), ...(binsRead.settings === null ? {} : { bins: binsRead.settings }), ...(deliveriesRead.on ? { deliveries: { on: true as const } } : {}), ...(watchTrainsOn && rttRead.settings !== null ? { watchTrains: true as const } : {}), ...(officeOn ? { officeDays: { days: officeDays } } : {}), ...(watched.settings.change || watched.settings.home !== null ? { trainWatch: watched.settings } : {}), ...(steamOn ? { steam: { on: true, key: steamKey, id: steamId } } : {}), ...(xboxOn ? { xbox: { on: true, key: xboxKey, base: xboxBase } } : {}), ...(footballOn && footballTeam !== null && footballMotd !== null && footballUnlock !== null ? { football: { on: true as const, key: footballKey, team: footballTeam, competition: footballCompetition, motd: footballMotd, unlockMinutes: footballUnlock } } : {}), ...(playTimeOn ? { playTime: { on: true as const } } : {}), ...(commuteOn ? { commute: { on: true as const } } : {}), ...(wrappedOn ? { wrapped: { on: true as const } } : {}), ...(achievementsOn ? { achievements: { on: true as const } } : {}), ...(gamesFriendsOn ? { gamesFriends: { on: true as const } } : {}), ...(projectsBrainOn ? { projectsBrain: { on: true as const } } : {}), ...(roadmapOn ? { roadmap: { on: true as const } } : {}), ...(libraryOn ? { library: { on: true as const, url: libraryUrl ?? defaultLibraryUrl, user: libraryUser, token: libraryToken, genres: libraryGenres ?? [], play: libraryPlay, phone: libraryPhone, youtube: youtubeOn ? { key: youtubeKey === "" ? null : youtubeKey, channels: youtubeChannels ?? [], subscriptions: youtubeSubsOn } : null } } : {}), ...(googleOn ? { google: { on: true as const, clientId: googleClientId, clientSecret: googleClientSecret, scopes: googleScopesFor(googleCalendar, gmailOn, youtubeSubsOn), calendar: googleCalendar, gmail: gmailOn, youtube: youtubeSubsOn } } : {}), ...(devicesOn ? { houseMap: { on: true as const } } : {}), ...(roomTwinOn ? { roomTwin: { on: true as const } } : {}), ...(hubHostname === null || hubHostname === "bad" ? {} : { hubHostname }), ...(projectorTvs === null ? {} : { projectorTvs }), ...(screens === null ? {} : { screens }), ...(lockdownOn ? { lockdown: { on: true as const, suggest: lockdownSuggest, ...(lockdownConfirm ? { confirm: true as const } : {}) } } : {}), ...(privacyOn ? { privacy: { on: true as const, forget: privacyForget } } : {}), ...(labOn && labStandin !== null && labStandin !== "" ? { lab: { standin: labStandin } } : {}), ...(location.settings !== null ? { location: location.settings } : read("LOCATION_KEEP_DAYS", false) === "" ? {} : { locationKeepDays: location.keepDays }), ...(forecastHereOn && forecastOn && location.settings !== null ? { forecastHere: { on: true as const } } : {}), ...(dayMap.settings === null ? {} : { dayMap: dayMap.settings }), ...(recapOn ? { recap: { on: true as const, sunday: recapSunday } } : {}), features };
 }

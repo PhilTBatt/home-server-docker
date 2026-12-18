@@ -28,16 +28,14 @@ function fetcherOf(body: unknown, asked: string[] = [], status = 200): typeof fe
   return (async (url: string) => (asked.push(url), new Response(JSON.stringify(body), { status }))) as typeof fetch;
 }
 
-test("STATION_BOARDS is off unless set, needs the train times' key and board address, and takes a short list of names", () => {
+test("any station's board is there once the train times' key and board address are, whatever a line left for STATION_BOARDS says, and takes a short list of names", () => {
   const rail = { key: "k", boardUrl: "https://api1.raildata.org.uk/b", home: "HOM" };
-  assert.deepEqual(readStationBoards({}, rail), { settings: null, missing: [], notAllowed: [] });
-  assert.deepEqual(readStationBoards({ STATION_BOARDS: "off" }, rail).settings, null);
-  assert.deepEqual(readStationBoards({ STATION_BOARDS: "yes" }, rail).notAllowed, ["STATION_BOARDS (off or on)"]);
-  assert.deepEqual(readStationBoards({ STATION_BOARDS: "on" }, rail).missing, ["RAIL_DATA_KEY", "TRAINS_BOARD_URL"]);
-  const on = readStationBoards({ STATION_BOARDS: "on", RAIL_DATA_KEY: "k", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/b", STATION_BOARD_NAMES: "Alpha:AAA, Beta  Town :BBB" }, rail);
-  assert.deepEqual(on, { settings: { key: "k", boardUrl: "https://api1.raildata.org.uk/b", names: [{ name: "Alpha", crs: "AAA" }, { name: "Beta Town", crs: "BBB" }], home: "HOM" }, missing: [], notAllowed: [] });
-  assert.equal(readStationBoards({ STATION_BOARDS: "on", RAIL_DATA_KEY: "k", TRAINS_BOARD_URL: "x" }, { ...rail, home: "" }).settings?.home, "");
-  assert.equal(readStationBoards({ STATION_BOARDS: "on", RAIL_DATA_KEY: "k", TRAINS_BOARD_URL: "x" }, { ...rail, boardUrl: "" }).settings, null, "a board address the train settings refused gives no boards");
+  for (const env of [{}, { RAIL_DATA_KEY: "k" }, { TRAINS_BOARD_URL: "https://api1.raildata.org.uk/b" }, { RAIL_DATA_KEY: "k", TRAINS_BOARD_URL: "" }] as Record<string, string>[]) for (const left of ["on", "off", "yes"]) assert.deepEqual(readStationBoards({ ...env, STATION_BOARDS: left }, rail), { settings: null, notAllowed: [] }, "off, and never an error, until both are set");
+  for (const left of ["on", "off", "yes", undefined]) assert.equal(readStationBoards({ RAIL_DATA_KEY: "k", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/b", STATION_BOARDS: left }, rail).settings?.key, "k", `${left}`);
+  const on = readStationBoards({ RAIL_DATA_KEY: "k", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/b", STATION_BOARD_NAMES: "Alpha:AAA, Beta  Town :BBB" }, rail);
+  assert.deepEqual(on, { settings: { key: "k", boardUrl: "https://api1.raildata.org.uk/b", names: [{ name: "Alpha", crs: "AAA" }, { name: "Beta Town", crs: "BBB" }], home: "HOM" }, notAllowed: [] });
+  assert.equal(readStationBoards({ RAIL_DATA_KEY: "k", TRAINS_BOARD_URL: "x" }, { ...rail, home: "" }).settings?.home, "");
+  assert.equal(readStationBoards({ RAIL_DATA_KEY: "k", TRAINS_BOARD_URL: "x" }, { ...rail, boardUrl: "" }).settings, null, "a board address the train settings refused gives no boards");
   assert.equal(readStationBoards({ STATION_BOARD_NAMES: "nope" }, rail).notAllowed.length, 1, "a bad list is refused even while off");
 });
 

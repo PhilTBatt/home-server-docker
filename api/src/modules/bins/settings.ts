@@ -1,3 +1,5 @@
+import { binsNeeds, there } from "../../built-in.js";
+
 export type BinsSettings = { premisesUrl: string; jobsUrl: string; house: string; street: string; postcode: string; evening: number };
 
 export const binsHost = "opendata.leeds.gov.uk";
@@ -51,9 +53,7 @@ export function readBins(env: Record<string, string | undefined>): { settings: B
   const missing: string[] = [];
   const notAllowed: string[] = [];
   const value = (name: string) => env[name] ?? "";
-  const switchText = value("BINS");
-  if (switchText !== "" && switchText !== "on" && switchText !== "off") notAllowed.push("BINS (off or on)");
-  if (switchText !== "on") return { settings: null, missing, notAllowed };
+  if (!binsNeeds.some((name) => there(env, name))) return { settings: null, missing, notAllowed };
   const url = (name: string, fallback: string): string | null => {
     const text = value(name);
     const read = text === "" ? fallback : safeBinsUrl(text);

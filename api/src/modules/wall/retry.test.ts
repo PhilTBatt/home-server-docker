@@ -11,13 +11,6 @@ const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: 
 const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
 const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
 
-test("WALL_RETRY is left out unless set to on, and anything else is refused", () => {
-  assert.equal("retry" in readConfig(base).wall, false);
-  assert.equal("retry" in readConfig({ ...base, WALL_RETRY: "off" }).wall, false);
-  assert.equal(readConfig({ ...base, WALL_RETRY: "on" }).wall.retry, true);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...base, WALL_RETRY: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_RETRY (off or on)" }, value);
-});
-
 test("with retry on the picture says retry true, and without it the key isn't there, so the picture is as before", async () => {
   const off = await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, at);
   assert.equal("retry" in off, false);
@@ -27,17 +20,11 @@ test("with retry on the picture says retry true, and without it the key isn't th
   assert.deepEqual({ ...on, retry: undefined }, { ...off, retry: undefined }, "nothing else changes");
 });
 
-test("GET /wall carries retry: true only with WALL_RETRY=on, as a boolean", async () => {
-  const read = async (extra: Record<string, string>) => {
+test("GET /wall carries retry as true, whatever a line left in api/.env says", async () => {
+  for (const extra of [{}, { WALL_RETRY: "off" }] as Record<string, string>[]) {
     const app = await buildApp({ logger: false, config: readConfig({ ...base, ...extra }) });
     const answer = await app.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } });
     await app.close();
-    assert.equal(answer.statusCode, 200);
-    return answer.json() as Record<string, unknown>;
-  };
-  const on = await read({ WALL_RETRY: "on" });
-  assert.equal(typeof on.retry, "boolean");
-  assert.equal(on.retry, true);
-  assert.equal("retry" in (await read({})), false);
-  assert.equal("retry" in (await read({ WALL_RETRY: "off" })), false);
+    assert.deepEqual([answer.statusCode, (answer.json() as Record<string, unknown>).retry], [200, true]);
+  }
 });

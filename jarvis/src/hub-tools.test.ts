@@ -501,7 +501,7 @@ test("run_chore for a switch says which of the hub's switches, which way, and th
   assert.equal(actionQuestion("run_chore", { job: "switch-on-reminders" }), "Jarvis wants to switch the hub's REMINDERS on, editing api/.env and restarting the API. Type yes to let him, or anything else to stop it");
   assert.equal(actionQuestion("run_chore", { job: "switch-off-find-phone" }), "Jarvis wants to switch the hub's FIND_PHONE off, editing api/.env and restarting the API. Type yes to let him, or anything else to stop it");
   assert.equal(actionQuestion("run_chore", { job: "switch-on-sessions" }), "Jarvis wants to switch the hub's SESSIONS on, but the hub will refuse: SESSIONS is only switched on in api/.env on the server. Type yes to let him, or anything else to stop it");
-  for (const key of ["CHORES", "TALK", "WALL", "SWITCHES"]) assert.match(actionQuestion("run_chore", { job: `switch-on-${key.toLowerCase()}` }), /but the hub will refuse/, key);
+  for (const key of ["CHORES", "TALK", "PROJECTOR", "SWITCHES"]) assert.match(actionQuestion("run_chore", { job: `switch-on-${key.toLowerCase()}` }), /but the hub will refuse/, key);
   assert.equal(actionQuestion("run_chore", { job: "switch-off-talk" }), "Jarvis wants to switch the hub's TALK off, editing api/.env and restarting the API. Type yes to let him, or anything else to stop it");
   for (const job of ["switch-on-", "switch-on-Reminders", "switch-maybe-reminders", "switch-on-a"]) assert.equal(actionQuestion("run_chore", { job }), "Jarvis wants to run a chore the runner won't accept. Type yes to let him, or anything else to stop it", job);
 });

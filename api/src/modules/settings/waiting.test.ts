@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildApp } from "../../app.js";
+import { readConfig, switchKeys } from "../../config.js";
+import { notSwitches } from "./check.js";
+import { hubSettings } from "./registry.js";
+import { waitingGroup, waitingWhere, waitingWhereMany, withWaiting } from "./waiting.js";
+
+const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])) };
+const all = { ...fewest, RAIL_DATA_KEY: "test-rail-key", TRAINS_FROM: "AAA", TRAINS_TO: "BBB", TRAINS_BOARD_URL: "https://api1.raildata.org.uk/example/LDBWS/api/20220120/GetDepartureBoard", TRAIN_ALERTS: "on", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45", NTFY_TOPIC: "test-topic", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00", BINS_HOUSE: "12", BINS_STREET: "Example Street", BINS_POSTCODE: "ZZ99ZZ", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", HEALTHCHECK_URL: "https://hc.example/ping/test" };
+
+test("the Settings page names what each part that's off is waiting for, by the setting's name only, and says nothing once they're all there", () => {
+  const group = waitingGroup(readConfig(fewest));
+  assert.ok(group !== null);
+  assert.deepEqual(group.rows.map((row) => [row.id, row.value]), [
+    ["waiting-phone", "Waiting for NTFY_TOPIC"],
+    ["waiting-wall", "Waiting for WALL_TOKEN"],
+    ["waiting-trains", "Waiting for RAIL_DATA_KEY"],
+    ["waiting-leave", "Waiting for TRAIN_ALERTS, LEAVE_TRAIN and LEAVE_WALK_MINUTES"],
+    ["waiting-forecast", "Waiting for FORECAST_LATITUDE and FORECAST_LONGITUDE"],
+    ["waiting-bins", "Waiting for BINS_HOUSE, BINS_STREET and BINS_POSTCODE"],
+    ["waiting-heartbeat", "Waiting for HEALTHCHECK_URL"],
+  ]);
+  const known = new Set([...hubSettings.map((entry) => entry.key), ...notSwitches]);
+  for (const row of group.rows) {
+    assert.ok([...row.value.matchAll(/[A-Z_]{4,}/g)].every(([name]) => known.has(name)), row.value);
+    assert.ok(/^[a-z][a-z0-9-]{1,39}$/.test(row.id) && row.name.length <= 60 && row.value.length <= 80 && row.where.length <= 200 && !row.set && row.link === null, `${row.id} is a row the phone's page takes`);
+  }
+  assert.deepEqual([group.rows[0].where, group.rows[4].where], [waitingWhere, waitingWhereMany]);
+  assert.equal(waitingGroup(readConfig(all)), null);
+  assert.deepEqual(waitingGroup(readConfig({ ...all, HEALTHCHECK_URL: "", FORECAST_LATITUDE: "", FORECAST_LONGITUDE: "" }))?.rows.map((row) => row.id), ["waiting-forecast", "waiting-heartbeat"], "only what's still off");
+  const page = { groups: [{ id: "one", name: "One", about: "The first", rows: [] }] };
+  assert.equal(withWaiting(page, null), page);
+  assert.deepEqual(withWaiting(page, group).groups.map((one) => one.id), ["one", "waiting"]);
+});
+
+test("GET /settings/general carries it after the page's own groups, without a value in it, and the whole page is as it was when nothing is waiting", async () => {
+  const read = async (env: Record<string, string>) => {
+    const app = await buildApp({ logger: false, config: readConfig(env) });
+    const reply = await app.inject({ url: "/settings/general", headers: { authorization: `Bearer ${fewest.API_TOKEN}` } });
+    await app.close();
+    assert.equal(reply.statusCode, 200);
+    return reply;
+  };
+  const some = await read({ ...all, HEALTHCHECK_URL: "", WALL_TOKEN: "" });
+  assert.deepEqual(some.json().groups.at(-1), waitingGroup(readConfig({ ...all, HEALTHCHECK_URL: "", WALL_TOKEN: "" })));
+  for (const value of [all.RAIL_DATA_KEY, all.NTFY_TOPIC, all.BINS_STREET, all.API_TOKEN]) assert.ok(!some.body.includes(value), "a name only, never what's set");
+  const none = (await read(all)).json();
+  assert.equal(none.groups.some((group: { id: string }) => group.id === "waiting"), false);
+  assert.deepEqual(some.json().groups.slice(0, -1).map((group: { id: string }) => group.id), none.groups.map((group: { id: string }) => group.id));
+});

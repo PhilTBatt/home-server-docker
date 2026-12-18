@@ -88,8 +88,8 @@ test("LEAVE_PLANNER is off unless on; on, it needs the nudge, the journey search
   assert.deepEqual(readLeavePlan({ LEAVE_PLANNER: "on" }, base).missing, ["LEAVE_PLACES"]);
   assert.deepEqual(readLeavePlan({ LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Example Quay+4, Gym = Far End,Example Quay Two" }, base).settings, { places: [{ name: "Work", stop: "Example Quay", walk: 4 }, { name: "Gym", stop: "Far End", walk: 0 }, { name: "Example Quay Two", stop: "Example Quay Two", walk: 0 }] });
   const on = { LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Example Quay" };
-  assert.match(readLeavePlan(on, { ...base, leave: { ...leave, nudge: false } }).notAllowed.join(), /LEAVE_NUDGE/);
-  assert.match(readLeavePlan(on, { ...base, leave: undefined }).notAllowed.join(), /LEAVE_NUDGE/);
+  assert.match(readLeavePlan(on, { ...base, leave: { ...leave, nudge: false } }).notAllowed.join(), /TRAIN_ALERTS=on, with LEAVE_TRAIN and LEAVE_WALK_MINUTES set/);
+  assert.match(readLeavePlan(on, { ...base, leave: undefined }).notAllowed.join(), /TRAIN_ALERTS=on, with LEAVE_TRAIN and LEAVE_WALK_MINUTES set/);
   assert.match(readLeavePlan(on, { ...base, journeys: false }).notAllowed.join(), /TRAIN_JOURNEYS/);
   assert.match(readLeavePlan(on, { ...base, timetable: null }).notAllowed.join(), /TRAM_TIMETABLE/);
   assert.match(readLeavePlan(on, { ...base, timetable: { url: timetable.url, change: 8, out: null, home: null } }).notAllowed.join(), /TRAMS_FROM/);

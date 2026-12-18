@@ -16,6 +16,7 @@ import { batchTickMs, createBatcher, createBatchStore, heldPath } from "./module
 import { currentProblems, readStatus } from "./modules/system/routes.js";
 import { sendHeartbeat } from "./modules/notify/heartbeat.js";
 import { createDailySummary } from "./modules/notify/daily.js";
+import { builtInLine } from "./built-in.js";
 import { readConfig } from "./config.js";
 import { loggerOf } from "./request-logs.js";
 import { countWaiting } from "./modules/memory/routes.js";
@@ -289,6 +290,8 @@ const dayTally = config.dayMap === undefined || location === undefined ? undefin
 const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
+const builtIn = builtInLine(process.env);
+if (builtIn !== null) app.log.info(builtIn);
 appReady = true;
 for (const one of early.splice(0)) app.log.warn({ lockdown: one.facts }, one.line);
 

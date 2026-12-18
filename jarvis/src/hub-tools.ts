@@ -208,7 +208,7 @@ export function watchText(input: unknown): string | null {
   return `watch for ${what}, for up to ${span}, and tell your phone once when it happens${then}`;
 }
 
-export const switchesOnByHand = ["CHORES", "SESSIONS", "TALK", "WALL", "SWITCHES"];
+export const switchesOnByHand = ["CHORES", "SESSIONS", "TALK", "PROJECTOR", "SWITCHES"];
 
 export function deskOnly(name: string, input: unknown): string | null {
   const job = name === "run_chore" && typeof input === "object" && input !== null ? (input as Record<string, unknown>).job : undefined;

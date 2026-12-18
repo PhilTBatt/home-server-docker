@@ -1,4 +1,4 @@
-import { switchKeys, type Features } from "../../config.js";
+import { switchKeys, type Features, type SwitchFeature } from "../../config.js";
 import { applyMost } from "../chores/chores.js";
 import type { Change } from "./check.js";
 import { hubSettings, type Seen } from "./registry.js";
@@ -6,37 +6,24 @@ import { hubSettings, type Seen } from "./registry.js";
 export type FlipWay = "both" | "off-only" | "never";
 export type FlipRule = { way: FlipWay; offWarning?: string };
 
-export const flipRules: Record<keyof Features, FlipRule> = {
+export const flipRules: Record<SwitchFeature, FlipRule> = {
   chores: { way: "never" },
   switches: { way: "never" },
   sessions: { way: "off-only" },
   talk: { way: "off-only" },
-  wall: { way: "off-only" },
-  alerts: { way: "both", offWarning: "The hub stops telling your phone when something's wrong." },
-  heartbeat: { way: "both", offWarning: "The outside monitor stops hearing from the server, so it will say the server is down." },
-  modes: { way: "both", offWarning: "Guest, bedtime, gaming and away modes all stop, so anything guest mode hides shows again." },
+  projector: { way: "off-only" },
   morning: { way: "both", offWarning: "There's no wake-up on the wall or from Jarvis until it's back on." },
   dailySummary: { way: "both" },
-  memoryInbox: { way: "both" },
-  memoryUpload: { way: "both" },
   deals: { way: "both" },
-  findPhone: { way: "both" },
-  trains: { way: "both" },
   trainAlerts: { way: "both" },
-  expiryAlerts: { way: "both" },
-  watchers: { way: "both" },
-  catchUp: { way: "both" },
-  reminders: { way: "both" },
   spotify: { way: "both" },
-  projector: { way: "both" },
-  events: { way: "both" },
 };
 
 export const flipOff = { error: "Flipping a switch from the phone is switched off: set SETTINGS_FLIP to on in api/.env" };
 export const flipCallers = { error: "A switch is flipped here from the phone's own page or with the hub's token. Jarvis asks for the chore himself, with his own question" };
 export const flipGuest = { error: "The hub's in guest mode, so no switch is flipped from the phone until that's off" };
 export const flipElsewhere = { error: "That didn't come from the hub's own page, so nothing was changed" };
-export const flipBody = { error: `Send exactly { "changes": [{ "key": "REMINDERS", "on": true }] }: 1 to ${applyMost} of the hub's switches, each once, with true or false` };
+export const flipBody = { error: `Send exactly { "changes": [{ "key": "TRAIN_ALERTS", "on": true }] }: 1 to ${applyMost} of the hub's switches, each once, with true or false` };
 export const flipNotASwitch = { error: "That isn't one of the hub's switches" };
 export const flipWontStart = { error: "The hub wouldn't start with those changes" };
 export const offOnlyWarning = "From the phone this can only be switched off. Switching it back on is done in api/.env on the server.";
@@ -88,8 +75,8 @@ export function createFlipRepeats<T>(): FlipRepeats<T> {
   };
 }
 
-export function featureOfSwitch(key: string): keyof Features | null {
-  return (Object.keys(switchKeys) as (keyof Features)[]).find((feature) => switchKeys[feature] === key) ?? null;
+export function featureOfSwitch(key: string): SwitchFeature | null {
+  return (Object.keys(switchKeys) as SwitchFeature[]).find((feature) => switchKeys[feature] === key) ?? null;
 }
 
 export function choreSwitchesOn(key: string): boolean {
@@ -101,7 +88,7 @@ export function choreOnByHand(key: string): { error: string } {
   return { error: `${key} is only switched on in api/.env on the server, never by a chore, as from the phone. A chore can still switch it off` };
 }
 
-export function tapFor(feature: keyof Features, on: boolean): { allowed: true; warning: string | null } | { allowed: false; why: string } {
+export function tapFor(feature: SwitchFeature, on: boolean): { allowed: true; warning: string | null } | { allowed: false; why: string } {
   const rule = flipRules[feature];
   if (rule.way === "never") return { allowed: false, why: `${switchKeys[feature]} is only ever changed in api/.env on the server: switched off from here, the hub couldn't switch it back on` };
   if (rule.way === "off-only" && on) return { allowed: false, why: `${switchKeys[feature]} can be switched off from the phone, but it's only switched on in api/.env on the server` };

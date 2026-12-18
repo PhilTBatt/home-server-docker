@@ -1,4 +1,4 @@
-import { featureLabels, switchKeys, type Features } from "../../config.js";
+import { featureLabels, switchKeys, type Features, type SwitchFeature } from "../../config.js";
 import { switchJobOf } from "../chores/chores.js";
 import { flippingOf, type Flipping, type JarvisSwitchesView } from "../wall/switchboard.js";
 import { howGroups } from "../wall/how.js";
@@ -14,7 +14,7 @@ export const jarvisOtherGroup = { id: "other", name: "Everything else of his", a
 export function settingsPage(seen: Readonly<Record<string, Seen>>, features: Features, jarvis: JarvisSwitchesView | null, taps = false, soon = false): SettingsPage {
   const flipping = flippingOf(features);
   const tapping = taps && flipping === "on";
-  const spoken = new Map<string, string>((Object.keys(switchKeys) as (keyof Features)[]).map((feature) => [switchKeys[feature], featureLabels[feature]]));
+  const spoken = new Map<string, string>((Object.keys(switchKeys) as SwitchFeature[]).map((feature) => [switchKeys[feature], featureLabels[feature]]));
   const groups: SettingGroup[] = settingCategories.map((category) => {
     const rows = hubSettings
       .filter((entry) => entry.category === category.id)

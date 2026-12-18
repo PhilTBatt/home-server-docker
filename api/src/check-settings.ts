@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { builtInLine } from "./built-in.js";
 import { readConfig } from "./config.js";
 
 export const hubSettingsFine = "The hub's settings are fine.";
@@ -6,7 +7,7 @@ export const hubSettingsFine = "The hub's settings are fine.";
 export function checkSettings(env: Readonly<Record<string, string | undefined>>): { ok: boolean; line: string } {
   try {
     readConfig(env);
-    return { ok: true, line: hubSettingsFine };
+    return { ok: true, line: [hubSettingsFine, builtInLine(env)].filter((line) => line !== null).join("\n") };
   } catch (error) {
     return { ok: false, line: `The hub wouldn't start with these settings. ${error instanceof Error ? error.message : "Its settings couldn't be read"}.` };
   }

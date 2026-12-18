@@ -5,22 +5,22 @@ import { defaultLeaveLink, readLeave, readLeaveLink } from "./leave-settings.js"
 
 const alerts: AlertSettings = { days: ["tue"], start: 7 * 60, end: 8 * 60 + 30, reminder: 6 * 60 + 45 };
 const base = { trainAlerts: true, alerts };
-const all = { LEAVE_NUDGE: "on", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", LEAVE_SPARE_MINUTES: "4" };
+const all = { LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", LEAVE_SPARE_MINUTES: "4" };
 
-test("off by default, and off with nothing set; LEAVE_TRAIN alone is kept for the change watch", () => {
-  assert.deepEqual(readLeave({}, base), { settings: null, missing: [], notOnOrOff: [], notAllowed: [] });
-  assert.deepEqual(readLeave({ LEAVE_NUDGE: "off" }, base).settings, null);
+test("off, and never an error, until the train and the walk are both set; LEAVE_TRAIN alone is kept for the change watch", () => {
+  assert.deepEqual(readLeave({}, base), { settings: null, notAllowed: [] });
+  for (const left of ["on", "off", "yes"]) assert.deepEqual(readLeave({ LEAVE_NUDGE: left }, base), { settings: null, notAllowed: [] }, left);
+  assert.deepEqual(readLeave({ LEAVE_WALK_MINUTES: "12" }, base), { settings: null, notAllowed: [] }, "the walk with no train of yours");
   assert.deepEqual(readLeave({ LEAVE_TRAIN: "07:14" }, base).settings, { nudge: false, train: "07:14", walk: 0, spare: 0, link: null });
   assert.equal(readLeave({ LEAVE_TRAIN: "07:14" }, { ...base, trainAlerts: false }).settings, null, "nothing to follow without the train alerts");
 });
 
-test("on, it needs the train alerts, the train and the walk; the spare minutes default to none and the button to the hub's address", () => {
+test("it's there with the train alerts, the train and the walk, whatever a line left for LEAVE_NUDGE says; the spare minutes default to none and the button to the hub's address", () => {
   assert.deepEqual(readLeave(all, base).settings, { nudge: true, train: "07:14", walk: 12, spare: 4, link: defaultLeaveLink });
   assert.deepEqual(readLeave({ ...all, LEAVE_SPARE_MINUTES: undefined, LEAVE_APP_URL: "none" }, base).settings, { nudge: true, train: "07:14", walk: 12, spare: 0, link: null });
   assert.equal(readLeave({ ...all, LEAVE_APP_URL: "https://hub.test/app/" }, base).settings?.link, "https://hub.test/app/");
-  assert.deepEqual(readLeave({ LEAVE_NUDGE: "on" }, base).missing, ["LEAVE_TRAIN", "LEAVE_WALK_MINUTES"]);
-  assert.deepEqual(readLeave(all, { ...base, trainAlerts: false }).notAllowed, ["LEAVE_NUDGE (on needs TRAIN_ALERTS=on too)"]);
-  assert.deepEqual(readLeave({ ...all, LEAVE_NUDGE: "yes" }, base).notOnOrOff, ["LEAVE_NUDGE"]);
+  assert.deepEqual(readLeave(all, { ...base, trainAlerts: false }), { settings: null, notAllowed: [] }, "and plainly off without the alerts");
+  for (const left of ["on", "off", "yes"]) assert.deepEqual(readLeave({ ...all, LEAVE_NUDGE: left }, base), readLeave(all, base), left);
 });
 
 test("bad values are refused with what's allowed", () => {

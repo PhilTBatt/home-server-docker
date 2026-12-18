@@ -24,10 +24,10 @@ test("WALL_GLOW is left out when unset or off, kept as dim or on, and anything e
   for (const value of ["yes", "On", "1", "bright", "low"]) assert.throws(() => readConfig({ ...base, WALL_GLOW: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_GLOW (off or dim or on)" }, value);
 });
 
-test("WALL_GLOW dim or on needs WALL=on, and off is fine without it", () => {
-  assert.throws(() => readConfig({ ...base, WALL: "off", WALL_GLOW: "on" }), /WALL_GLOW \(dim or on needs WALL=on too\)/);
-  assert.throws(() => readConfig({ ...base, WALL: "off", WALL_GLOW: "dim" }), /WALL_GLOW \(dim or on needs WALL=on too\)/);
-  assert.equal("glow" in readConfig({ ...base, WALL: "off", WALL_GLOW: "off" }).wall, false);
+test("WALL_GLOW dim or on needs the wall, and off is fine without it", () => {
+  assert.throws(() => readConfig({ ...base, WALL_TOKEN: "", WALL_GLOW: "on" }), /WALL_GLOW \(dim or on needs WALL_TOKEN set too\)/);
+  assert.throws(() => readConfig({ ...base, WALL_TOKEN: "", WALL_GLOW: "dim" }), /WALL_GLOW \(dim or on needs WALL_TOKEN set too\)/);
+  assert.equal("glow" in readConfig({ ...base, WALL_TOKEN: "", WALL_GLOW: "off" }).wall, false);
 });
 
 test("the picture carries glow only when it's set, and nothing else changes", async () => {

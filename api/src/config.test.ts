@@ -2,21 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readConfig, switchedOff, switchKeys } from "./config.js";
 import { pageIds } from "./modules/wall/pages.js";
+import { defaultStops } from "./modules/wall/show-mum.js";
 
-const featureCount = Object.keys(switchKeys).length;
+const featureCount = 23;
 
 const complete = {
   API_TOKEN: "test-token-0123456789abcdef0123456789",
   QBIT_API_KEY: "test-qbit-key",
   JELLYFIN_API_KEY: "test-jellyfin-key",
-  ALERTS: "on",
-  HEARTBEAT: "on",
   DAILY_SUMMARY: "on",
-  MEMORY_INBOX: "on",
-  MEMORY_UPLOAD: "on",
   DEALS: "on",
-  FIND_PHONE: "on",
-  TRAINS: "on",
   NTFY_TOPIC: "test-topic",
   HEALTHCHECK_URL: "https://hc-ping.com/test",
   DEALS_SEEN: "memory",
@@ -32,34 +27,34 @@ const complete = {
   TRAIN_ALERT_DAYS: "mon,wed",
   TRAIN_ALERT_WINDOW: "07:00-08:30",
   TRAIN_ALERT_REMINDER: "06:45",
-  EXPIRY_ALERTS: "on",
-  WATCHERS: "on",
-  CATCH_UP: "on",
-  MODES: "on",
-  REMINDERS: "on",
   CHORES: "on",
   SESSIONS: "on",
   SPOTIFY: "on",
   SPOTIFY_CLIENT_ID: "0123456789abcdef0123456789abcdef",
   SPOTIFY_REDIRECT_URI: "https://hub.home/spotify.html",
   TALK: "on",
-  WALL: "on",
   WALL_TOKEN: "test-wall-token-0123456789abcdef0123",
   WALL_SPEAKING: "wobble",
   LOGIN_GUARD: "off",
   PROJECTOR: "on",
   PROJECTOR_HOST: "192.168.1.23",
-  EVENTS: "on",
   MORNING: "on",
   MORNING_AT: "06:45",
   SWITCHES: "on",
 };
 
-const allOff = { ...complete, ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
+const allOff = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", PROJECTOR: "off", MORNING: "off", SWITCHES: "off" };
+const silent = { NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined };
+const bareWall = { token: "", speaking: "wobble", privatePages: ["commute", "roadmap"], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
+const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, modeLooks: true, bigTimer: true, remember: true, retry: true, looking: true, preact: true, pageSets: true, folders: true, morningR9: true, leaveR9: true, devicesR9: true, projectsR9: true, city: true, cityGrowth: true, shapedOrbit: true, gamesR9: true, cast: true, showMum: { stops: defaultStops } };
 const dealSettings = { seen: "memory", ebayEnvironment: "production", ebayClientId: "test-ebay-id", ebayClientSecret: "test-ebay-secret", ai: false };
 
+const withoutPage = (config: object): object => ({ ...config, settings: undefined });
+
 test("reads every setting into its own field", () => {
-  assert.deepEqual(readConfig(complete), {
+  const { settings, settingsGeneral, ...config } = readConfig(complete);
+  assert.deepEqual([settings?.on, settings?.flip, settingsGeneral?.on, settingsGeneral?.lines], [true, false, true, { tramChange: false, walk: false }]);
+  assert.deepEqual(config, {
     apiToken: "test-token-0123456789abcdef0123456789",
     qbitApiKey: "test-qbit-key",
     jellyfinApiKey: "test-jellyfin-key",
@@ -72,7 +67,7 @@ test("reads every setting into its own field", () => {
     modes: { bedtimeFrom: null, bedtimeUntil: null },
     phone: { ring: "once", seconds: 30 },
     spotify: { clientId: "0123456789abcdef0123456789abcdef", redirectUri: "https://hub.home/spotify.html" },
-    wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: ["roadmap"], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false },
+    wall: fullWall,
     login: { guard: false, sessions: false },
     projector: { host: "192.168.1.23", power: "wake-sleep" },
     morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
@@ -88,6 +83,18 @@ test("reads every setting into its own field", () => {
     explorer: { on: false },
     projects: { repos: [], token: "" },
     spend: { on: false },
+    phrases: { on: true },
+    connections: { on: true },
+    diagnostics: { on: true },
+    labNotebook: { on: true },
+    parts: { deals: false },
+    countdowns: { on: true },
+    phoneInbox: { on: true },
+    pageReview: { on: true },
+    search: { on: true },
+    routines: { on: true },
+    stationBoards: { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [], home: "AAA" },
+    commute: { on: true },
     features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true },
   });
 });
@@ -123,6 +130,20 @@ test("ignores anything else in the environment", () => {
     "explorer",
     "projects",
     "spend",
+    "phrases",
+    "connections",
+    "diagnostics",
+    "labNotebook",
+    "parts",
+    "countdowns",
+    "phoneInbox",
+    "pageReview",
+    "settings",
+    "settingsGeneral",
+    "search",
+    "routines",
+    "stationBoards",
+    "commute",
     "features",
   ]);
 });
@@ -139,25 +160,25 @@ test("a missing setting is named in the error", () => {
 });
 
 test("an empty setting counts as missing", () => {
-  assert.throws(() => readConfig({ ...complete, HEALTHCHECK_URL: "" }), {
-    message: "Missing settings in api/.env: HEALTHCHECK_URL",
+  assert.throws(() => readConfig({ ...complete, MORNING_AT: "" }), {
+    message: "Missing settings in api/.env: MORNING_AT",
   });
 });
 
 test("with nothing set, the always-needed settings and every switch are named, in a fixed order", () => {
   assert.throws(() => readConfig({}), {
-    message: "Missing settings in api/.env: API_TOKEN, QBIT_API_KEY, JELLYFIN_API_KEY, ALERTS, HEARTBEAT, DAILY_SUMMARY, MEMORY_INBOX, MEMORY_UPLOAD, DEALS, FIND_PHONE, TRAINS, TRAIN_ALERTS, EXPIRY_ALERTS, WATCHERS, CATCH_UP, MODES, REMINDERS, CHORES, SESSIONS, SPOTIFY, TALK, WALL, PROJECTOR, EVENTS, MORNING, SWITCHES, LOGIN_GUARD",
+    message: "Missing settings in api/.env: API_TOKEN, QBIT_API_KEY, JELLYFIN_API_KEY, DAILY_SUMMARY, DEALS, TRAIN_ALERTS, CHORES, SESSIONS, SPOTIFY, TALK, PROJECTOR, MORNING, SWITCHES, LOGIN_GUARD",
   });
 });
 
-test("with every switch on and nothing else set, every other setting is named, in a fixed order", () => {
-  assert.throws(() => readConfig({ ALERTS: "on", HEARTBEAT: "on", DAILY_SUMMARY: "on", MEMORY_INBOX: "on", MEMORY_UPLOAD: "on", DEALS: "on", FIND_PHONE: "on", TRAINS: "on", TRAIN_ALERTS: "on", EXPIRY_ALERTS: "on", WATCHERS: "on", CATCH_UP: "on", MODES: "on", REMINDERS: "on", CHORES: "on", SESSIONS: "on", SPOTIFY: "on", TALK: "on", WALL: "on", LOGIN_GUARD: "on", PROJECTOR: "on", EVENTS: "on", MORNING: "on", SWITCHES: "on" }), {
-    message: "Missing settings in api/.env: API_TOKEN, QBIT_API_KEY, JELLYFIN_API_KEY, NTFY_TOPIC, HEALTHCHECK_URL, DEALS_SEEN, EBAY_ENVIRONMENT, EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, DEALS_AI, RAIL_DATA_KEY, TRAINS_FROM, TRAINS_TO, TRAINS_BOARD_URL, TRAIN_ALERT_DAYS, TRAIN_ALERT_WINDOW, TRAIN_ALERT_REMINDER, SPOTIFY_CLIENT_ID, SPOTIFY_REDIRECT_URI, WALL_TOKEN, WALL_SPEAKING, PROJECTOR_HOST, MORNING_AT",
+test("with every main switch on and nothing else set, every other setting is named, in a fixed order", () => {
+  assert.throws(() => readConfig({ DAILY_SUMMARY: "on", DEALS: "on", TRAIN_ALERTS: "on", CHORES: "on", SESSIONS: "on", SPOTIFY: "on", TALK: "on", LOGIN_GUARD: "on", PROJECTOR: "on", MORNING: "on", SWITCHES: "on" }), {
+    message: "Missing settings in api/.env: API_TOKEN, QBIT_API_KEY, JELLYFIN_API_KEY, NTFY_TOPIC, DEALS_SEEN, EBAY_ENVIRONMENT, EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, DEALS_AI, TRAIN_ALERT_DAYS, TRAIN_ALERT_WINDOW, TRAIN_ALERT_REMINDER, SPOTIFY_CLIENT_ID, SPOTIFY_REDIRECT_URI, PROJECTOR_HOST, MORNING_AT. Settings in api/.env with a value that isn't allowed: TRAIN_ALERTS (on needs RAIL_DATA_KEY set too, for the departure board)",
   });
 });
 
 test("the error never includes a setting's value", () => {
-  const env = { ...complete, QBIT_API_KEY: undefined, NTFY_TOPIC: "", ALERTS: "maybe" };
+  const env = { ...complete, QBIT_API_KEY: undefined, NTFY_TOPIC: "", DAILY_SUMMARY: "maybe" };
   const secrets = [complete.API_TOKEN, complete.JELLYFIN_API_KEY, complete.HEALTHCHECK_URL, "maybe"];
   assert.throws(
     () => readConfig(env),
@@ -171,214 +192,57 @@ test("the environment passed in is left unchanged", () => {
   assert.deepEqual(env, complete);
 });
 
-test("each switch can be turned off on its own", () => {
-  assert.deepEqual(readConfig({ ...complete, ALERTS: "off" }).features, {
-    alerts: false,
-    heartbeat: true,
-    dailySummary: true,
-    memoryInbox: true,
-    memoryUpload: true,
-    deals: true,
-    findPhone: true,
-    trains: true,
-    trainAlerts: true,
-    expiryAlerts: true,
-    watchers: true,
-    catchUp: true,
-    modes: true,
-    reminders: true,
-    chores: true,
-    sessions: true,
-    spotify: true,
-    talk: true,
-    wall: true,
-    projector: true, events: true, morning: true, switches: true,
-  });
-  assert.deepEqual(readConfig({ ...complete, HEARTBEAT: "off" }).features, {
-    alerts: true,
-    heartbeat: false,
-    dailySummary: true,
-    memoryInbox: true,
-    memoryUpload: true,
-    deals: true,
-    findPhone: true,
-    trains: true,
-    trainAlerts: true,
-    expiryAlerts: true,
-    watchers: true,
-    catchUp: true,
-    modes: true,
-    reminders: true,
-    chores: true,
-    sessions: true,
-    spotify: true,
-    talk: true,
-    wall: true,
-    projector: true, events: true, morning: true, switches: true,
-  });
-  assert.deepEqual(readConfig({ ...complete, DAILY_SUMMARY: "off" }).features, {
-    alerts: true,
-    heartbeat: true,
-    dailySummary: false,
-    memoryInbox: true,
-    memoryUpload: true,
-    deals: true,
-    findPhone: true,
-    trains: true,
-    trainAlerts: true,
-    expiryAlerts: true,
-    watchers: true,
-    catchUp: true,
-    modes: true,
-    reminders: true,
-    chores: true,
-    sessions: true,
-    spotify: true,
-    talk: true,
-    wall: true,
-    projector: true, events: true, morning: true, switches: true,
-  });
-  assert.deepEqual(readConfig({ ...complete, MEMORY_INBOX: "off" }).features, {
-    alerts: true,
-    heartbeat: true,
-    dailySummary: true,
-    memoryInbox: false,
-    memoryUpload: true,
-    deals: true,
-    findPhone: true,
-    trains: true,
-    trainAlerts: true,
-    expiryAlerts: true,
-    watchers: true,
-    catchUp: true,
-    modes: true,
-    reminders: true,
-    chores: true,
-    sessions: true,
-    spotify: true,
-    talk: true,
-    wall: true,
-    projector: true, events: true, morning: true, switches: true,
-  });
-  assert.deepEqual(readConfig({ ...complete, MEMORY_UPLOAD: "off" }).features, {
-    alerts: true,
-    heartbeat: true,
-    dailySummary: true,
-    memoryInbox: true,
-    memoryUpload: false,
-    deals: true,
-    findPhone: true,
-    trains: true,
-    trainAlerts: true,
-    expiryAlerts: true,
-    watchers: true,
-    catchUp: true,
-    modes: true,
-    reminders: true,
-    chores: true,
-    sessions: true,
-    spotify: true,
-    talk: true,
-    wall: true,
-    projector: true, events: true, morning: true, switches: true,
-  });
+test("each main switch can be turned off on its own, and nothing else goes with it", () => {
+  const everyOne = readConfig(complete).features;
+  assert.deepEqual(Object.keys(everyOne).length, 23);
+  for (const [feature, name] of Object.entries(switchKeys)) assert.deepEqual(readConfig({ ...complete, PROJECTOR_HOST: "192.168.1.23", [name]: "off" }).features, { ...everyOne, [feature]: false }, name);
 });
 
 test("a missing switch is refused like any other setting", () => {
-  assert.throws(() => readConfig({ ...complete, HEARTBEAT: undefined }), {
-    message: "Missing settings in api/.env: HEARTBEAT",
+  assert.throws(() => readConfig({ ...complete, CHORES: undefined }), {
+    message: "Missing settings in api/.env: CHORES",
   });
 });
 
 test("a switch that isn't exactly on or off is refused by name", () => {
   for (const value of ["yes", "true", "1", "On", "OFF", " on", "on "]) {
-    assert.throws(() => readConfig({ ...complete, ALERTS: value }), {
-      message: "Settings in api/.env that must be on or off: ALERTS",
+    assert.throws(() => readConfig({ ...complete, CHORES: value }), {
+      message: "Settings in api/.env that must be on or off: CHORES",
     });
   }
 });
 
 test("every switch with a bad value is named at once", () => {
-  assert.throws(() => readConfig({ ...complete, ALERTS: "yes", DAILY_SUMMARY: "no" }), {
-    message: "Settings in api/.env that must be on or off: ALERTS, DAILY_SUMMARY",
+  assert.throws(() => readConfig({ ...complete, DAILY_SUMMARY: "no", CHORES: "yes" }), {
+    message: "Settings in api/.env that must be on or off: DAILY_SUMMARY, CHORES",
   });
 });
 
 test("missing settings and bad switches are reported together in one error", () => {
-  assert.throws(() => readConfig({ ...complete, API_TOKEN: undefined, HEARTBEAT: "yes" }), {
-    message: "Missing settings in api/.env: API_TOKEN. Settings in api/.env that must be on or off: HEARTBEAT",
+  assert.throws(() => readConfig({ ...complete, API_TOKEN: undefined, CHORES: "yes" }), {
+    message: "Missing settings in api/.env: API_TOKEN. Settings in api/.env that must be on or off: CHORES",
   });
 });
 
-test("the ping address is only needed when the heartbeat is on", () => {
-  const config = readConfig({ ...complete, HEARTBEAT: "off", HEALTHCHECK_URL: undefined });
-  assert.equal(config.features.heartbeat, false);
-  assert.equal(config.healthcheckUrl, "");
-});
-
-test("the ntfy topic is needed when alerts are on, even with the daily summary off", () => {
-  assert.throws(() => readConfig({ ...complete, DAILY_SUMMARY: "off", NTFY_TOPIC: undefined }), {
-    message: "Missing settings in api/.env: NTFY_TOPIC",
-  });
-});
-
-test("the ntfy topic is needed when the daily summary is on, even with alerts off", () => {
-  assert.throws(() => readConfig({ ...complete, ALERTS: "off", NTFY_TOPIC: undefined }), {
-    message: "Missing settings in api/.env: NTFY_TOPIC",
-  });
-});
-
-test("the ntfy topic is needed when finding the phone is on, even with everything else that sends to it off", () => {
-  assert.throws(() => readConfig({ ...complete, ALERTS: "off", DAILY_SUMMARY: "off", DEALS: "off", NTFY_TOPIC: undefined }), {
+test("the ntfy topic is needed when the daily summary is on, even with everything else that sends to it off", () => {
+  assert.throws(() => readConfig({ ...allOff, DAILY_SUMMARY: "on", NTFY_TOPIC: undefined }), {
     message: "Missing settings in api/.env: NTFY_TOPIC",
   });
 });
 
 test("the ntfy topic is needed when train alerts are on, even with everything else that sends to it off", () => {
-  assert.throws(() => readConfig({ ...complete, ALERTS: "off", DAILY_SUMMARY: "off", DEALS: "off", FIND_PHONE: "off", NTFY_TOPIC: undefined }), {
+  assert.throws(() => readConfig({ ...allOff, TRAIN_ALERTS: "on", NTFY_TOPIC: undefined }), {
     message: "Missing settings in api/.env: NTFY_TOPIC",
   });
 });
 
-test("the ntfy topic is needed when expiry alerts are on, even with everything else that sends to it off", () => {
-  assert.throws(() => readConfig({ ...complete, ALERTS: "off", DAILY_SUMMARY: "off", DEALS: "off", FIND_PHONE: "off", TRAIN_ALERTS: "off", NTFY_TOPIC: undefined }), {
-    message: "Missing settings in api/.env: NTFY_TOPIC",
-  });
-});
-
-test("the ntfy topic isn't needed when alerts, the daily summary, the deal watcher, finding the phone, train alerts, expiry alerts, watchers and reminders are all off", () => {
-  const config = readConfig({ ...complete, ALERTS: "off", DAILY_SUMMARY: "off", DEALS: "off", FIND_PHONE: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", REMINDERS: "off", NTFY_TOPIC: undefined });
+test("the ntfy topic isn't needed when the daily summary, the deal watcher and the train alerts are all off: what's built in is plainly off without it", () => {
+  const config = readConfig({ ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", NTFY_TOPIC: undefined });
   assert.equal(config.ntfyTopic, "");
-});
-
-test("EXPIRY_ALERTS must be written out, as exactly on or off, and needs no setting but the ntfy topic", () => {
-  assert.throws(() => readConfig({ ...complete, EXPIRY_ALERTS: undefined }), { message: "Missing settings in api/.env: EXPIRY_ALERTS" });
-  for (const value of ["yes", "On", "true", " on"]) assert.throws(() => readConfig({ ...complete, EXPIRY_ALERTS: value }), { message: "Settings in api/.env that must be on or off: EXPIRY_ALERTS" }, value);
-  assert.equal(readConfig({ ...complete, EXPIRY_ALERTS: "off" }).features.expiryAlerts, false);
-  const on = readConfig({ ...allOff, EXPIRY_ALERTS: "on", HEALTHCHECK_URL: undefined });
-  assert.deepEqual(switchedOff(on.features), ["alerts", "heartbeat", "daily summary", "brain inbox", "note uploads", "deal watcher", "find my phone", "train times", "train alerts", "watchers", "catch-up", "modes", "reminders", "dev chores", "sessions", "Spotify", "talk to Jarvis", "the wall", "the projector", "the events feed", "the morning", "switch flipping"]);
-});
-
-test("WATCHERS must be written out, as exactly on or off, and needs no setting but the ntfy topic", () => {
-  assert.throws(() => readConfig({ ...complete, WATCHERS: undefined }), { message: "Missing settings in api/.env: WATCHERS" });
-  for (const value of ["yes", "On", "true", " on"]) assert.throws(() => readConfig({ ...complete, WATCHERS: value }), { message: "Settings in api/.env that must be on or off: WATCHERS" }, value);
-  assert.equal(readConfig({ ...complete, WATCHERS: "off" }).features.watchers, false);
-  const on = readConfig({ ...allOff, WATCHERS: "on", HEALTHCHECK_URL: undefined });
-  assert.deepEqual(switchedOff(on.features), ["alerts", "heartbeat", "daily summary", "brain inbox", "note uploads", "deal watcher", "find my phone", "train times", "train alerts", "expiry alerts", "catch-up", "modes", "reminders", "dev chores", "sessions", "Spotify", "talk to Jarvis", "the wall", "the projector", "the events feed", "the morning", "switch flipping"]);
-  assert.throws(() => readConfig({ ...allOff, WATCHERS: "on", NTFY_TOPIC: undefined }), { message: "Missing settings in api/.env: NTFY_TOPIC" });
+  assert.deepEqual(switchedOff(config.features), ["alerts", "daily summary", "deal watcher", "find my phone", "train alerts", "expiry alerts", "watchers", "reminders"]);
 });
 
 const testGithubToken = "github_pat_test_0123456789abcdefghij";
-
-test("CATCH_UP must be written out, as exactly on or off, and needs no other setting, not even the ntfy topic", () => {
-  assert.throws(() => readConfig({ ...complete, CATCH_UP: undefined }), { message: "Missing settings in api/.env: CATCH_UP" });
-  for (const value of ["yes", "On", "true", " on"]) assert.throws(() => readConfig({ ...complete, CATCH_UP: value }), { message: "Settings in api/.env that must be on or off: CATCH_UP" }, value);
-  assert.equal(readConfig({ ...complete, CATCH_UP: "off" }).features.catchUp, false);
-  const on = readConfig({ ...allOff, CATCH_UP: "on", NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined });
-  assert.equal(on.features.catchUp, true);
-  assert.deepEqual(on.catchUp, { repos: [], token: "" });
-  assert.deepEqual(switchedOff(on.features), ["alerts", "heartbeat", "daily summary", "brain inbox", "note uploads", "deal watcher", "find my phone", "train times", "train alerts", "expiry alerts", "watchers", "modes", "reminders", "dev chores", "sessions", "Spotify", "talk to Jarvis", "the wall", "the projector", "the events feed", "the morning", "switch flipping"]);
-});
 
 test("CATCH_UP_REPOS and CATCH_UP_GITHUB_TOKEN are read as given, in order, and both may be left out", () => {
   const config = readConfig({ ...complete, CATCH_UP_REPOS: "alpha/one,Beta-2/two.three_4,gamma/.github", CATCH_UP_GITHUB_TOKEN: testGithubToken });
@@ -422,7 +286,6 @@ test("CATCH_UP_REPOS takes up to ten repos, each an owner and a name as GitHub a
       return true;
     }, value);
   }
-  assert.throws(() => readConfig({ ...complete, CATCH_UP: "off", CATCH_UP_REPOS: "alpha" }), { message: /CATCH_UP_REPOS/ }, "it's checked with the switch off too");
 });
 
 test("CATCH_UP_GITHUB_TOKEN must be a fine-grained token, and a refusal names the setting, never the token", () => {
@@ -442,7 +305,7 @@ test("SPOTIFY must be written out, as exactly on or off, and needs no ntfy topic
   for (const value of ["yes", "On", "true", " on"]) assert.throws(() => readConfig({ ...complete, SPOTIFY: value }), { message: "Settings in api/.env that must be on or off: SPOTIFY" }, value);
   const on = readConfig({ ...allOff, SPOTIFY: "on", NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined });
   assert.equal(on.features.spotify, true);
-  assert.deepEqual(switchedOff(on.features), ["alerts", "heartbeat", "daily summary", "brain inbox", "note uploads", "deal watcher", "find my phone", "train times", "train alerts", "expiry alerts", "watchers", "catch-up", "modes", "reminders", "dev chores", "sessions", "talk to Jarvis", "the wall", "the projector", "the events feed", "the morning", "switch flipping"]);
+  assert.deepEqual(switchedOff(on.features), ["alerts", "heartbeat", "daily summary", "deal watcher", "find my phone", "train alerts", "expiry alerts", "watchers", "reminders", "dev chores", "sessions", "talk to Jarvis", "the projector", "the morning", "switch flipping"]);
   assert.deepEqual(on.spotify, { clientId: "0123456789abcdef0123456789abcdef", redirectUri: "https://hub.home/spotify.html" });
 });
 
@@ -475,7 +338,7 @@ test("TALK must be written out, as exactly on or off, and needs no other setting
   for (const value of ["yes", "On", "true", " on"]) assert.throws(() => readConfig({ ...complete, TALK: value }), { message: "Settings in api/.env that must be on or off: TALK" }, value);
   const on = readConfig({ ...allOff, TALK: "on", NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined });
   assert.equal(on.features.talk, true);
-  assert.deepEqual(switchedOff(on.features), ["alerts", "heartbeat", "daily summary", "brain inbox", "note uploads", "deal watcher", "find my phone", "train times", "train alerts", "expiry alerts", "watchers", "catch-up", "modes", "reminders", "dev chores", "sessions", "Spotify", "the wall", "the projector", "the events feed", "the morning", "switch flipping"]);
+  assert.deepEqual(switchedOff(on.features), ["alerts", "heartbeat", "daily summary", "deal watcher", "find my phone", "train alerts", "expiry alerts", "watchers", "reminders", "dev chores", "sessions", "Spotify", "the projector", "the morning", "switch flipping"]);
   assert.equal(readConfig({ ...complete, TALK: "off" }).features.talk, false);
 });
 
@@ -485,7 +348,7 @@ test("LOGIN_GUARD must be written out, as exactly on or off, needs no other sett
   for (const value of ["yes", "On", "true", " on", "on "]) assert.throws(() => readConfig({ ...complete, LOGIN_GUARD: value }), { message: "Settings in api/.env that must be on or off: LOGIN_GUARD" }, value);
   const on = readConfig({ ...allOff, LOGIN_GUARD: "on", NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined });
   assert.deepEqual(on.login, { guard: true, sessions: false });
-  assert.equal(switchedOff(on.features).length, featureCount);
+  assert.equal(switchedOff(on.features).length, 16, "the ten main switches, and the six parts that wait for the topic or the ping address");
   assert.deepEqual(readConfig({ ...complete, LOGIN_GUARD: "off" }).login, { guard: false, sessions: false });
   assert.deepEqual(readConfig({ ...complete, LOGIN_GUARD: "on" }).features, readConfig(complete).features);
 });
@@ -502,15 +365,9 @@ test("LOGIN_SESSIONS is off unless written as on, needs no other setting, isn't 
   for (const value of ["yes", "On", "true", " on", "on ", "1"]) assert.throws(() => readConfig({ ...complete, LOGIN_SESSIONS: value }), { message: "Settings in api/.env with a value that isn't allowed: LOGIN_SESSIONS (off or on)" }, value);
 });
 
-test("FIND_PHONE must be written out, as exactly on or off", () => {
-  assert.throws(() => readConfig({ ...complete, FIND_PHONE: undefined }), { message: "Missing settings in api/.env: FIND_PHONE" });
-  assert.throws(() => readConfig({ ...complete, FIND_PHONE: "yes" }), { message: "Settings in api/.env that must be on or off: FIND_PHONE" });
-  assert.equal(readConfig({ ...complete, FIND_PHONE: "off" }).features.findPhone, false);
-});
-
 test("a switch with a bad value doesn't make its settings required", () => {
-  assert.throws(() => readConfig({ ...allOff, HEARTBEAT: "yes", HEALTHCHECK_URL: undefined }), {
-    message: "Settings in api/.env that must be on or off: HEARTBEAT",
+  assert.throws(() => readConfig({ ...allOff, MORNING: "yes", MORNING_AT: undefined }), {
+    message: "Settings in api/.env that must be on or off: MORNING",
   });
 });
 
@@ -521,9 +378,9 @@ test("the API token and service keys are needed even with every feature off", ()
   );
 });
 
-test("everything off still works when the feature settings are present", () => {
+test("every main switch off still works when the feature settings are present, and what's built in stays on", () => {
   const config = readConfig(allOff);
-  assert.deepEqual(config.features, { alerts: false, heartbeat: false, dailySummary: false, memoryInbox: false, memoryUpload: false, deals: false, findPhone: false, trains: false, trainAlerts: false, expiryAlerts: false, watchers: false, catchUp: false, modes: false, reminders: false, chores: false, sessions: false, spotify: false, talk: false, wall: false, projector: false, events: false, morning: false, switches: false });
+  assert.deepEqual(config.features, { alerts: true, heartbeat: true, dailySummary: false, memoryInbox: true, memoryUpload: true, deals: false, findPhone: true, trains: true, trainAlerts: false, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: false, sessions: false, spotify: false, talk: false, wall: true, projector: false, events: true, morning: false, switches: false });
   assert.equal(config.ntfyTopic, "test-topic");
   assert.equal(config.healthcheckUrl, "https://hc-ping.com/test");
 });
@@ -565,43 +422,8 @@ test("switchedOff names each feature that's off, in plain words and a fixed orde
 });
 
 test("switchedOff agrees with what readConfig reads", () => {
-  const config = readConfig({ ...complete, HEARTBEAT: "off" });
+  const config = readConfig({ ...complete, HEALTHCHECK_URL: undefined });
   assert.deepEqual(switchedOff(config.features), ["heartbeat"]);
-});
-
-test("the brain inbox switch needs no other setting", () => {
-  assert.equal(readConfig({ ...allOff, MEMORY_INBOX: "on", NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined }).features.memoryInbox, true);
-});
-
-test("a missing MEMORY_INBOX is refused, so the brain inbox can't switch itself off quietly", () => {
-  assert.throws(() => readConfig({ ...complete, MEMORY_INBOX: undefined }), {
-    message: "Missing settings in api/.env: MEMORY_INBOX",
-  });
-});
-
-test("MEMORY_INBOX must be exactly on or off", () => {
-  assert.throws(() => readConfig({ ...complete, MEMORY_INBOX: "yes" }), {
-    message: "Settings in api/.env that must be on or off: MEMORY_INBOX",
-  });
-});
-
-test("a missing MEMORY_UPLOAD is refused like any other switch", () => {
-  assert.throws(() => readConfig({ ...complete, MEMORY_UPLOAD: undefined }), {
-    message: "Missing settings in api/.env: MEMORY_UPLOAD",
-  });
-});
-
-test("MEMORY_UPLOAD must be exactly on or off", () => {
-  assert.throws(() => readConfig({ ...complete, MEMORY_UPLOAD: "On" }), {
-    message: "Settings in api/.env that must be on or off: MEMORY_UPLOAD",
-  });
-});
-
-test("note uploads and the inbox count switch separately", () => {
-  const features = readConfig({ ...complete, MEMORY_INBOX: "off", MEMORY_UPLOAD: "on" }).features;
-  assert.equal(features.memoryInbox, false);
-  assert.equal(features.memoryUpload, true);
-  assert.deepEqual(switchedOff(features), ["brain inbox"]);
 });
 
 const dealsOff = { ...complete, DEALS: "off", DEALS_SEEN: undefined, EBAY_ENVIRONMENT: undefined, EBAY_CLIENT_ID: undefined, EBAY_CLIENT_SECRET: undefined, DEALS_AI: undefined };
@@ -638,10 +460,10 @@ test("with the deal watcher on, each of its settings is needed, and all the miss
 });
 
 test("the deal watcher needs the ntfy topic even with alerts and the daily summary off", () => {
-  assert.throws(() => readConfig({ ...complete, ALERTS: "off", DAILY_SUMMARY: "off", NTFY_TOPIC: undefined }), {
+  assert.throws(() => readConfig({ ...allOff, DEALS: "on", NTFY_TOPIC: undefined }), {
     message: "Missing settings in api/.env: NTFY_TOPIC",
   });
-  assert.equal(readConfig({ ...dealsOff, ALERTS: "off", DAILY_SUMMARY: "off", FIND_PHONE: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", REMINDERS: "off", NTFY_TOPIC: undefined }).ntfyTopic, "");
+  assert.equal(readConfig({ ...dealsOff, DAILY_SUMMARY: "off", TRAIN_ALERTS: "off", NTFY_TOPIC: undefined }).ntfyTopic, "");
 });
 
 test("the deal watcher's settings are read as given", () => {
@@ -672,9 +494,9 @@ test("a choice with a bad value is refused even while the deal watcher is off, s
 });
 
 test("every kind of problem is reported together, in a fixed order", () => {
-  assert.throws(() => readConfig({ ...complete, API_TOKEN: undefined, HEARTBEAT: "yes", DEALS_SEEN: "file", EBAY_ENVIRONMENT: "live", EBAY_CLIENT_SECRET: undefined }), {
+  assert.throws(() => readConfig({ ...complete, API_TOKEN: undefined, CHORES: "yes", DEALS_SEEN: "file", EBAY_ENVIRONMENT: "live", EBAY_CLIENT_SECRET: undefined }), {
     message:
-      "Missing settings in api/.env: API_TOKEN, EBAY_CLIENT_SECRET. Settings in api/.env that must be on or off: HEARTBEAT. Settings in api/.env with a value that isn't allowed: DEALS_SEEN (memory or disk), EBAY_ENVIRONMENT (production or sandbox)",
+      "Missing settings in api/.env: API_TOKEN, EBAY_CLIENT_SECRET. Settings in api/.env that must be on or off: CHORES. Settings in api/.env with a value that isn't allowed: DEALS_SEEN (memory or disk), EBAY_ENVIRONMENT (production or sandbox)",
   });
 });
 
@@ -711,11 +533,11 @@ test("DEALS_PAGE is off unless it says on, needs DEALS=on, and changes nothing e
   for (const value of ["yes", "ON", "true"]) assert.throws(() => readConfig({ ...complete, DEALS_PAGE: value }), { message: "Settings in api/.env with a value that isn't allowed: DEALS_PAGE (off or on)" });
 });
 
-test("train times need the rail key, both stations and the board's address while they're on, and not while they're off", () => {
-  assert.throws(() => readConfig({ ...complete, RAIL_DATA_KEY: undefined, TRAINS_FROM: undefined, TRAINS_TO: "", TRAINS_BOARD_URL: undefined }), {
-    message: "Missing settings in api/.env: RAIL_DATA_KEY, TRAINS_FROM, TRAINS_TO, TRAINS_BOARD_URL",
+test("train times need both stations and the board's address once the rail key is set, and nothing without it", () => {
+  assert.throws(() => readConfig({ ...complete, TRAINS_FROM: undefined, TRAINS_TO: "", TRAINS_BOARD_URL: undefined }), {
+    message: "Missing settings in api/.env: TRAINS_FROM, TRAINS_TO, TRAINS_BOARD_URL",
   });
-  const off = readConfig({ ...complete, TRAINS: "off", TRAIN_ALERTS: "off", RAIL_DATA_KEY: undefined, TRAINS_FROM: undefined, TRAINS_TO: undefined, TRAINS_BOARD_URL: undefined });
+  const off = readConfig({ ...complete, TRAIN_ALERTS: "off", RAIL_DATA_KEY: undefined, TRAINS_FROM: undefined, TRAINS_TO: undefined, TRAINS_BOARD_URL: undefined });
   assert.deepEqual([off.features.trains, off.trains], [false, { key: "", from: "", to: "", boardUrl: "" }]);
 });
 
@@ -724,18 +546,13 @@ test("a station must be three capital letters, and the board an https address on
     assert.throws(() => readConfig({ ...complete, TRAINS_TO: station }), { message: "Settings in api/.env with a value that isn't allowed: TRAINS_TO (a station's three-letter code in capitals, like KGX)" }, station);
   }
   for (const url of ["http://api1.raildata.org.uk/board", "https://raildata.org.uk.example.com/board", "https://example.com/raildata.org.uk", "https://user:pass@api1.raildata.org.uk/board", "https://api1.raildata.org.uk/board?x=1", "https://api1.raildata.org.uk/board#x", "https://api1.raildata.org.uk/LDBWS/api/20220120/GetDepartureBoard/{crs}", "not a url"]) {
-    assert.throws(() => readConfig({ ...complete, TRAINS: "off", TRAIN_ALERTS: "off", TRAINS_BOARD_URL: url }), { message: "Settings in api/.env with a value that isn't allowed: TRAINS_BOARD_URL (an https address on raildata.org.uk ending just before the station code, with no ?, # or {crs} part)" }, url);
+    assert.throws(() => readConfig({ ...complete, TRAIN_ALERTS: "off", RAIL_DATA_KEY: undefined, TRAINS_BOARD_URL: url }), { message: "Settings in api/.env with a value that isn't allowed: TRAINS_BOARD_URL (an https address on raildata.org.uk ending just before the station code, with no ?, # or {crs} part)" }, url);
   }
   assert.equal(readConfig({ ...complete, TRAINS_BOARD_URL: "https://raildata.org.uk/x//" }).trains.boardUrl, "https://raildata.org.uk/x");
 });
 
 test("an error about the train settings never includes the rail key", () => {
   assert.throws(() => readConfig({ ...complete, RAIL_DATA_KEY: "secret-rail-key", TRAINS_FROM: "bad" }), (error: Error) => !error.message.includes("secret-rail-key"));
-});
-
-test("TRAINS must be written out, as exactly on or off", () => {
-  assert.throws(() => readConfig({ ...complete, TRAINS: undefined }), { message: "Missing settings in api/.env: TRAINS" });
-  assert.throws(() => readConfig({ ...complete, TRAINS: "yes" }), { message: "Settings in api/.env that must be on or off: TRAINS" });
 });
 
 test("the rail key must be printable with no spaces, said without its value, and the two stations must differ", () => {
@@ -765,7 +582,7 @@ test("with a change station, train times follow the journey through it, with the
 
 test("a change station needs the walk and the arrival board's key and address while train times are on, and not while they're off", () => {
   assert.throws(() => readConfig({ ...complete, TRAINS_CHANGE_AT: "CCC", TRAINS_BOARD_URL: journey.TRAINS_BOARD_URL }), { message: "Missing settings in api/.env: TRAINS_CHANGE_MINUTES, RAIL_ARRIVALS_KEY, TRAINS_ARRIVALS_URL" });
-  assert.equal(readConfig({ ...complete, TRAINS: "off", TRAIN_ALERTS: "off", TRAINS_CHANGE_AT: "CCC", TRAINS_BOARD_URL: journey.TRAINS_BOARD_URL }).features.trains, false);
+  assert.equal(readConfig({ ...complete, TRAIN_ALERTS: "off", RAIL_DATA_KEY: undefined, TRAINS_CHANGE_AT: "CCC", TRAINS_BOARD_URL: journey.TRAINS_BOARD_URL }).features.trains, false);
 });
 
 test("the change station, walk and arrival board's address are checked, and the arrival key is never shown", () => {
@@ -794,11 +611,10 @@ test("train alerts need their days, window and reminder while they're on, and no
   assert.deepEqual(switchedOff(off.features), ["train alerts"]);
 });
 
-test("train alerts need train times on too, said only when TRAINS is off rather than missing or wrong", () => {
-  assert.throws(() => readConfig({ ...complete, TRAINS: "off" }), { message: "Settings in api/.env with a value that isn't allowed: TRAIN_ALERTS (on needs TRAINS=on too)" });
-  assert.throws(() => readConfig({ ...complete, TRAINS: "yes" }), { message: "Settings in api/.env that must be on or off: TRAINS" });
-  assert.throws(() => readConfig({ ...complete, TRAINS: undefined }), { message: "Missing settings in api/.env: TRAINS" });
-  assert.equal(readConfig({ ...alertsOff, TRAINS: "off" }).features.trains, false);
+test("train alerts need the rail key, whatever a line left for TRAINS says, and say so by its name", () => {
+  assert.throws(() => readConfig({ ...complete, RAIL_DATA_KEY: undefined }), { message: "Settings in api/.env with a value that isn't allowed: TRAIN_ALERTS (on needs RAIL_DATA_KEY set too, for the departure board)" });
+  for (const left of ["off", "on", "yes", ""]) assert.deepEqual(readConfig({ ...complete, TRAINS: left }), readConfig(complete), `TRAINS=${left}`);
+  assert.equal(readConfig({ ...alertsOff, RAIL_DATA_KEY: undefined, TRAINS: "on" }).features.trains, false);
 });
 
 test("the days are names with commas between, in any case and order, kept in the week's order without repeats", () => {
@@ -830,15 +646,6 @@ test("the reminder must come before the window ends, and no more than two hours 
   }
 });
 
-test("MODES must be written out, as exactly on or off, and needs no other setting, not even the ntfy topic", () => {
-  assert.throws(() => readConfig({ ...complete, MODES: undefined }), { message: "Missing settings in api/.env: MODES" });
-  assert.throws(() => readConfig({ ...complete, MODES: "yes" }), { message: "Settings in api/.env that must be on or off: MODES" });
-  assert.equal(readConfig({ ...complete, MODES: "off" }).features.modes, false);
-  const on = readConfig({ ...allOff, MODES: "on", NTFY_TOPIC: undefined });
-  assert.equal(on.features.modes, true);
-  assert.deepEqual(on.modes, { bedtimeFrom: null, bedtimeUntil: null });
-});
-
 test("BEDTIME_FROM is off when left out or set to off, and otherwise a time from 00:00 to 05:59", () => {
   assert.equal(readConfig({ ...complete, BEDTIME_FROM: "off" }).modes.bedtimeFrom, null);
   assert.deepEqual(readConfig({ ...complete, BEDTIME_FROM: "00:30", BEDTIME_UNTIL: "07:15" }).modes, { bedtimeFrom: 30, bedtimeUntil: 435 });
@@ -849,9 +656,8 @@ test("BEDTIME_FROM is off when left out or set to off, and otherwise a time from
   }
 });
 
-test("BEDTIME_UNTIL is needed with BEDTIME_FROM while modes are on, and is a time before midday later than BEDTIME_FROM", () => {
+test("BEDTIME_UNTIL is needed with BEDTIME_FROM, and is a time before midday later than BEDTIME_FROM", () => {
   assert.throws(() => readConfig({ ...complete, BEDTIME_FROM: "00:30" }), { message: "Missing settings in api/.env: BEDTIME_UNTIL" });
-  assert.equal(readConfig({ ...complete, MODES: "off", BEDTIME_FROM: "00:30" }).modes.bedtimeFrom, 30);
   assert.deepEqual(readConfig({ ...complete, BEDTIME_UNTIL: "07:00" }).modes, { bedtimeFrom: null, bedtimeUntil: 420 });
   for (const value of ["12:00", "23:00", "7:00", "07:5"]) {
     assert.throws(() => readConfig({ ...complete, BEDTIME_UNTIL: value }), { message: "Settings in api/.env with a value that isn't allowed: BEDTIME_UNTIL (a 24-hour time before midday, like 07:30)" }, value);
@@ -859,20 +665,6 @@ test("BEDTIME_UNTIL is needed with BEDTIME_FROM while modes are on, and is a tim
   for (const value of ["00:30", "00:10"]) {
     assert.throws(() => readConfig({ ...complete, BEDTIME_FROM: "00:30", BEDTIME_UNTIL: value }), { message: "Settings in api/.env with a value that isn't allowed: BEDTIME_UNTIL (a time later than BEDTIME_FROM)" }, value);
   }
-});
-
-test("a bad bedtime is refused even while modes are off, so a typo can't wait for the day they're switched on", () => {
-  assert.throws(() => readConfig({ ...complete, MODES: "off", BEDTIME_FROM: "22:00" }), /BEDTIME_FROM/);
-  assert.throws(() => readConfig({ ...complete, MODES: "off", BEDTIME_UNTIL: "19:00" }), /BEDTIME_UNTIL/);
-});
-
-test("REMINDERS must be written out, as exactly on or off, and needs the ntfy topic while it's on", () => {
-  assert.throws(() => readConfig({ ...complete, REMINDERS: undefined }), { message: "Missing settings in api/.env: REMINDERS" });
-  assert.throws(() => readConfig({ ...complete, REMINDERS: "On" }), { message: "Settings in api/.env that must be on or off: REMINDERS" });
-  assert.equal(readConfig({ ...complete, REMINDERS: "off" }).features.reminders, false);
-  assert.throws(() => readConfig({ ...allOff, REMINDERS: "on", NTFY_TOPIC: undefined }), { message: "Missing settings in api/.env: NTFY_TOPIC" });
-  assert.equal(readConfig({ ...allOff, REMINDERS: "on" }).features.reminders, true);
-  assert.equal(readConfig({ ...allOff, NTFY_TOPIC: undefined }).ntfyTopic, "");
 });
 
 test("FIND_PHONE_RING is once unless it says clear or repeat, and FIND_PHONE_SECONDS is 30 unless it's 10 to 120", () => {
@@ -885,7 +677,7 @@ test("FIND_PHONE_RING is once unless it says clear or repeat, and FIND_PHONE_SEC
   for (const value of ["9", "121", "30.5", "thirty", "030", "-30", "1000"]) {
     assert.throws(() => readConfig({ ...complete, FIND_PHONE_SECONDS: value }), { message: "Settings in api/.env with a value that isn't allowed: FIND_PHONE_SECONDS (a whole number of seconds from 10 to 120, like 30)" }, value);
   }
-  assert.throws(() => readConfig({ ...complete, FIND_PHONE: "off", FIND_PHONE_RING: "loud" }), /FIND_PHONE_RING/);
+  assert.throws(() => readConfig({ ...allOff, ...silent, FIND_PHONE_RING: "loud" }), /FIND_PHONE_RING/);
 });
 
 test("CHORES must be written out, as exactly on or off, and needs no other setting, not even the ntfy topic", () => {
@@ -902,16 +694,18 @@ test("SESSIONS must be written out, as exactly on or off, and needs no other set
   assert.equal(readConfig({ ...allOff, SESSIONS: "on", NTFY_TOPIC: undefined }).features.sessions, true);
 });
 
-test("the wall's token and speaking style are only needed while WALL is on", () => {
-  const off = readConfig({ ...complete, WALL: "off", WALL_TOKEN: undefined, WALL_SPEAKING: undefined });
-  assert.deepEqual(off.wall, { token: "", speaking: "wobble", privatePages: ["roadmap"], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false });
-  assert.equal(off.features.wall, false);
-  assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined }), { message: "Missing settings in api/.env: WALL_TOKEN" });
-  assert.throws(() => readConfig({ ...complete, WALL_SPEAKING: "" }), { message: "Missing settings in api/.env: WALL_SPEAKING" });
+test("without the wall's token there's no wall and nothing of it, whatever a line left for WALL says; the speaking style is the wobble unless set", () => {
+  for (const left of [undefined, "on", "off", "yes"]) {
+    const off = readConfig({ ...complete, WALL: left, WALL_TOKEN: undefined, WALL_SPEAKING: undefined });
+    assert.deepEqual(off.wall, bareWall);
+    assert.equal(off.features.wall, false);
+  }
+  assert.deepEqual(readConfig({ ...complete, WALL_SPEAKING: undefined }).wall, fullWall);
+  assert.deepEqual(readConfig({ ...complete, WALL_SPEAKING: "" }).wall, fullWall);
 });
 
 test("the wall can speak with the string instead of the wobble", () => {
-  assert.deepEqual(readConfig({ ...complete, WALL_SPEAKING: "string" }).wall, { token: "test-wall-token-0123456789abcdef0123", speaking: "string", privatePages: ["roadmap"], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false });
+  assert.deepEqual(readConfig({ ...complete, WALL_SPEAKING: "string" }).wall, { ...fullWall, speaking: "string" });
 });
 
 test("the wall's speaking style is one of the two by name", () => {
@@ -963,14 +757,14 @@ test("JARVIS_API_TOKEN can't be the hub's, the wall's, the game's or the phone's
   const same = "s".repeat(40);
   const refusal = "JARVIS_API_TOKEN (a different token from API_TOKEN, WALL_TOKEN, DECKBUILDER_TOKEN and LOCATION_TOKEN, since it tells the hub a request is Jarvis's)";
   assert.throws(() => readConfig({ ...complete, API_TOKEN: same, JARVIS_API_TOKEN: same }), (error: Error) => error.message === `Settings in api/.env with a value that isn't allowed: ${refusal}`);
-  for (const other of [{ WALL_TOKEN: same }, { WALL: "off", WALL_TOKEN: same }, { DECKBUILDER: "on", DECKBUILDER_TOKEN: same }, { DECKBUILDER_TOKEN: same }, { LOCATION: "on", LOCATION_TOKEN: same }, { LOCATION_TOKEN: same }]) {
+  for (const other of [{ WALL_TOKEN: same }, { DECKBUILDER: "on", DECKBUILDER_TOKEN: same }, { DECKBUILDER_TOKEN: same }, { LOCATION: "on", LOCATION_TOKEN: same }, { LOCATION_TOKEN: same }]) {
     assert.throws(() => readConfig({ ...complete, ...other, JARVIS_API_TOKEN: same }), (error: Error) => error.message.includes(refusal) && !error.message.includes(same), JSON.stringify(Object.keys(other)));
   }
   assert.equal(readConfig({ ...complete, DECKBUILDER_TOKEN: "t".repeat(40), LOCATION_TOKEN: "u".repeat(40), JARVIS_API_TOKEN: same }).jarvisToken, same);
 });
 
 test("the wall is named among what's switched off", () => {
-  assert.ok(switchedOff(readConfig({ ...complete, WALL: "off" }).features).includes("the wall"));
+  assert.ok(switchedOff(readConfig({ ...complete, WALL_TOKEN: undefined }).features).includes("the wall"));
   assert.ok(!switchedOff(readConfig(complete).features).includes("the wall"));
 });
 
@@ -1018,24 +812,19 @@ test("SCREEN_PROFILES is left out unless set to a list, isn't a switch chore, ne
   assert.throws(() => readConfig({ ...complete, SCREEN_PROFILES: "on" }), /SCREEN_PROFILES \(off, or up to 5 screens/);
 });
 
-test("EVENTS must be written out, as exactly on or off, and needs no other setting", () => {
-  assert.equal(readConfig(complete).features.events, true);
-  assert.equal(readConfig({ ...complete, EVENTS: "off" }).features.events, false);
-  assert.throws(() => readConfig({ ...complete, EVENTS: undefined }), { message: "Missing settings in api/.env: EVENTS" });
-  assert.throws(() => readConfig({ ...complete, EVENTS: "yes" }), /EVENTS/);
-  assert.deepEqual(switchedOff({ ...readConfig(complete).features, events: false }), ["the events feed"]);
-});
-
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
-  assert.deepEqual(readConfig(complete).wall.privatePages, ["roadmap"]);
-  assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder", "roadmap"]);
+  assert.deepEqual(readConfig(complete).wall.privatePages, ["commute", "roadmap"]);
+  assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder", "commute", "roadmap"]);
   assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), (error: Error) => error.message.includes(`Settings in api/.env with a value that isn't allowed: WALL_PRIVATE_PAGES (the wall's pages to hide in guest mode, by name, with commas between: ${pageIds.join(", ")})`) && pageIds.includes("server") && pageIds.includes("trainmap"));
 });
 
-test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
-  assert.ok(!readConfig(complete).wall.privatePages.includes("playtime"));
-  assert.deepEqual(readConfig({ ...complete, PLAY_TIME: "on" }).wall.privatePages, ["playtime", "roadmap"]);
-  assert.deepEqual(readConfig({ ...complete, PLAY_TIME: "on", WALL_PRIVATE_PAGES: "deals,playtime" }).wall.privatePages, ["deals", "playtime", "roadmap"]);
+test("play time and commute stats are there with Steam or Xbox and with the train alerts, and each then makes its page private in guest mode, listed or not, and once only", () => {
+  const steam = { STEAM: "on", STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000001" };
+  const xbox = { XBOX: "on", XBOX_API_KEY: "not-a-real-xbox-key-0123456789" };
+  assert.deepEqual([readConfig(allOff).wall.privatePages, readConfig(allOff).playTime, readConfig(allOff).commute], [["roadmap"], undefined, undefined]);
+  for (const games of [steam, xbox]) assert.deepEqual([readConfig({ ...allOff, ...games }).playTime, readConfig({ ...allOff, ...games }).wall.privatePages], [{ on: true }, ["playtime", "roadmap"]]);
+  assert.deepEqual([readConfig(complete).commute, readConfig(complete).wall.privatePages], [{ on: true }, ["commute", "roadmap"]]);
+  assert.deepEqual(readConfig({ ...complete, ...steam, WALL_PRIVATE_PAGES: "deals,playtime,commute" }).wall.privatePages, ["deals", "playtime", "commute", "roadmap"]);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {
@@ -1047,14 +836,6 @@ test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything 
   for (const value of ["4", "121", "020", "on", "20m", "1.5", "-5"]) assert.throws(() => readConfig({ ...complete, WALL_STANDBY: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_STANDBY (off, or how many quiet minutes before the wall rests, from 5 to 120, like 20)" }, value);
 });
 
-test("WALL_BIG_TIMER is off unless set to on, left out of the settings while off, and anything else is refused", () => {
-  assert.equal("bigTimer" in readConfig(complete).wall, false);
-  assert.equal("bigTimer" in readConfig({ ...complete, WALL_BIG_TIMER: "off" }).wall, false);
-  assert.equal(readConfig({ ...complete, WALL_BIG_TIMER: "on" }).wall.bigTimer, true);
-  assert.equal(readConfig({ ...complete, REMINDERS: "off", WALL_BIG_TIMER: "on" }).wall.bigTimer, true, "without REMINDERS the API still starts, and there are simply no timers to show");
-  for (const value of ["yes", "ON", "true"]) assert.throws(() => readConfig({ ...complete, WALL_BIG_TIMER: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_BIG_TIMER (off or on)" }, value);
-});
-
 test("WALL_SURFACES is off unless set to on, left out of the settings while off, and anything else is refused", () => {
   assert.equal("surfaces" in readConfig(complete).wall, false);
   assert.equal("surfaces" in readConfig({ ...complete, WALL_SURFACES: "off" }).wall, false);
@@ -1062,60 +843,24 @@ test("WALL_SURFACES is off unless set to on, left out of the settings while off,
   for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_SURFACES: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_SURFACES (off or on)" }, value);
 });
 
-test("WALL_CAST is off unless set to on, left out of the settings while off, needs WALL, and anything else is refused", () => {
-  assert.equal("cast" in readConfig(complete).wall, false);
-  assert.equal("cast" in readConfig({ ...complete, WALL_CAST: "off" }).wall, false);
-  assert.equal(readConfig({ ...complete, WALL_CAST: "on" }).wall.cast, true);
-  assert.throws(() => readConfig({ ...complete, WALL: "off", WALL_TOKEN: "", WALL_CAST: "on" }), /WALL_CAST \(on needs WALL=on too\)/);
-  assert.equal("cast" in readConfig({ ...complete, WALL: "off", WALL_TOKEN: "", WALL_CAST: "off" }).wall, false);
-  for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_CAST: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CAST (off or on)" }, value);
-});
-
-test("WALL_CAST_TALK is off unless set to on, left out of the settings while off, needs WALL_CAST and TALK, and anything else is refused", () => {
+test("WALL_CAST_TALK is off unless set to on, left out of the settings while off, needs the wall and TALK, and anything else is refused", () => {
   assert.equal("castTalk" in readConfig(complete).wall, false);
-  assert.equal("castTalk" in readConfig({ ...complete, WALL_CAST: "on" }).wall, false);
-  assert.equal("castTalk" in readConfig({ ...complete, WALL_CAST: "on", WALL_CAST_TALK: "off" }).wall, false);
-  assert.equal(readConfig({ ...complete, WALL_CAST: "on", WALL_CAST_TALK: "on" }).wall.castTalk, true);
-  assert.deepEqual({ ...readConfig({ ...complete, WALL_CAST: "on", WALL_CAST_TALK: "on" }), wall: undefined }, { ...readConfig({ ...complete, WALL_CAST: "on" }), wall: undefined }, "nothing outside the wall's settings changes");
-  assert.throws(() => readConfig({ ...complete, WALL_CAST_TALK: "on" }), /WALL_CAST_TALK \(on needs WALL_CAST=on and TALK=on too\)/);
-  assert.throws(() => readConfig({ ...complete, WALL_CAST: "on", TALK: "off", WALL_CAST_TALK: "on" }), /WALL_CAST_TALK \(on needs WALL_CAST=on and TALK=on too\)/);
+  assert.equal("castTalk" in readConfig({ ...complete, WALL_CAST_TALK: "off" }).wall, false);
+  assert.equal(readConfig({ ...complete, WALL_CAST_TALK: "on" }).wall.castTalk, true);
+  assert.deepEqual(withoutPage({ ...readConfig({ ...complete, WALL_CAST_TALK: "on" }), wall: undefined }), withoutPage({ ...readConfig(complete), wall: undefined }), "nothing outside the wall's settings changes");
+  const needs = /WALL_CAST_TALK \(on needs WALL_TOKEN set and TALK=on too\)/;
+  assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined, WALL_CAST_TALK: "on" }), needs);
+  assert.throws(() => readConfig({ ...complete, TALK: "off", WALL_CAST_TALK: "on" }), needs);
   assert.equal("castTalk" in readConfig({ ...complete, TALK: "off", WALL_CAST_TALK: "off" }).wall, false);
-  for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_CAST: "on", WALL_CAST_TALK: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CAST_TALK (off or on)" }, value);
+  for (const value of ["yes", "ON", "2"]) assert.throws(() => readConfig({ ...complete, WALL_CAST_TALK: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CAST_TALK (off or on)" }, value);
 });
 
-test("WALL_MUSIC is off unless set to on, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.music, false);
-  assert.equal(readConfig({ ...complete, WALL_MUSIC: "on" }).wall.music, true);
-  assert.throws(() => readConfig({ ...complete, WALL_MUSIC: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: WALL_MUSIC (off or on)" });
-});
-
-test("WALL_LOOKUPS is off unless set to on, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.lookUps, false);
-  assert.equal(readConfig({ ...complete, WALL_LOOKUPS: "on" }).wall.lookUps, true);
-  assert.equal(readConfig({ ...complete, WALL_LOOKUPS: "off" }).wall.lookUps, false);
-  assert.throws(() => readConfig({ ...complete, WALL_LOOKUPS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: WALL_LOOKUPS (off or on)" });
-});
-
-test("WALL_NOTES is off unless set to on, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.notes, false);
-  assert.equal(readConfig({ ...complete, WALL_NOTES: "on" }).wall.notes, true);
-  assert.throws(() => readConfig({ ...complete, WALL_NOTES: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: WALL_NOTES (off or on)" });
-});
-
-test("WAND is off unless set to on, needs WALL on, and anything else is refused", () => {
+test("WAND is off unless set to on, brings touching the wall with it, needs the wall, and anything else is refused", () => {
   assert.equal(readConfig(complete).wall.wand, false);
-  assert.equal(readConfig({ ...complete, WAND: "on" }).wall.wand, true);
-  assert.equal(readConfig({ ...complete, WAND: "off" }).wall.wand, false);
+  for (const left of [undefined, "on", "off", "yes"]) assert.deepEqual([readConfig({ ...complete, WAND: "on", WALL_TOUCH: left }).wall, readConfig({ ...complete, WAND: "off", WALL_TOUCH: left }).wall], [{ ...fullWall, wand: true, touch: true }, fullWall], `WALL_TOUCH=${left}`);
   assert.throws(() => readConfig({ ...complete, WAND: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: WAND (off or on)" });
-  assert.throws(() => readConfig({ ...complete, WALL: "off", WAND: "on" }), /WAND \(on needs WALL=on too\)/);
-  assert.equal(readConfig({ ...complete, WALL: "off", WAND: "off" }).wall.wand, false);
-});
-
-test("WALL_REMOTE is off unless set to on, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.remote, false);
-  assert.equal(readConfig({ ...complete, WALL_REMOTE: "on" }).wall.remote, true);
-  assert.equal(readConfig({ ...complete, WALL_REMOTE: "off" }).wall.remote, false);
-  assert.throws(() => readConfig({ ...complete, WALL_REMOTE: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: WALL_REMOTE (off or on)" });
+  assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined, WAND: "on" }), /WAND \(on needs WALL_TOKEN set too\)/);
+  assert.equal(readConfig({ ...complete, WALL_TOKEN: undefined, WAND: "off" }).wall.wand, false);
 });
 
 test("the network's sources are off by default, AdGuard's address is the one inside Docker's network, and no login is needed while they're off", () => {
@@ -1276,14 +1021,15 @@ const forecastDefaults = { on: false, source: "openmeteo", latitude: 0, longitud
 const forecastOn = { FORECAST: "on", FORECAST_LATITUDE: "10.004", FORECAST_LONGITUDE: "20.006" };
 const fakeMetofficeKey = "fake-metoffice-key-0123456789abcdef";
 
-test("the forecast is off by default, and nothing else of the forecast's is read while it's off", () => {
+test("the forecast is off until home's latitude and longitude are set, and nothing else of the forecast's is read till then", () => {
   assert.deepEqual(readConfig(complete).forecast, forecastDefaults);
-  assert.deepEqual(readConfig({ ...complete, FORECAST: "off" }).forecast, forecastDefaults);
-  assert.deepEqual(readConfig({ ...complete, FORECAST_SOURCE: "nowhere", FORECAST_LATITUDE: "north", FORECAST_LONGITUDE: "999", METOFFICE_API_KEY: "has space" }).forecast, forecastDefaults);
+  for (const left of ["on", "off", "yes"]) assert.deepEqual(readConfig({ ...complete, FORECAST: left }).forecast, forecastDefaults, left);
+  assert.deepEqual(readConfig({ ...complete, FORECAST_SOURCE: "nowhere", METOFFICE_API_KEY: "has space" }).forecast, forecastDefaults);
 });
 
-test("FORECAST=on needs the latitude and longitude, rounds them to 2 decimal places, and asks Open-Meteo unless told otherwise", () => {
-  assert.throws(() => readConfig({ ...complete, FORECAST: "on" }), { message: "Missing settings in api/.env: FORECAST_LATITUDE, FORECAST_LONGITUDE" });
+test("the forecast needs both the latitude and the longitude, rounds them to 2 decimal places, and asks Open-Meteo unless told otherwise", () => {
+  assert.throws(() => readConfig({ ...complete, FORECAST_LATITUDE: "10.00" }), { message: "Missing settings in api/.env: FORECAST_LONGITUDE" });
+  assert.throws(() => readConfig({ ...complete, FORECAST_LONGITUDE: "20.00" }), { message: "Missing settings in api/.env: FORECAST_LATITUDE" });
   assert.deepEqual(readConfig({ ...complete, ...forecastOn }).forecast, { on: true, source: "openmeteo", latitude: 10, longitude: 20.01, metofficeKey: "" });
   assert.deepEqual(readConfig({ ...complete, ...forecastOn, FORECAST_LATITUDE: "-0.001", FORECAST_LONGITUDE: "-179.999" }).forecast, { on: true, source: "openmeteo", latitude: 0, longitude: -180, metofficeKey: "" });
   assert.deepEqual(readConfig({ ...complete, ...forecastOn, FORECAST_LATITUDE: "90", FORECAST_LONGITUDE: "0" }).forecast, { on: true, source: "openmeteo", latitude: 90, longitude: 0, metofficeKey: "" });
@@ -1302,12 +1048,10 @@ test("the forecast's settings are refused in the usual words when they can't be 
     const value = Object.values(env)[0];
     assert.throws(() => readConfig({ ...complete, ...forecastOn, ...env }), (error: Error) => error.message.startsWith(`Settings in api/.env with a value that isn't allowed: ${named} (`) && !error.message.replace(/ \([^)]*\)/g, "").includes(value), JSON.stringify(env));
   };
-  for (const value of ["yes", "On", "1"]) refused({ FORECAST: value }, "FORECAST");
   for (const value of ["bbc", "Both", "met office"]) refused({ FORECAST_SOURCE: value }, "FORECAST_SOURCE");
   for (const value of ["90.01", "-91", "north", "1e1", "10,5", " 10", "10.", "0x10"]) refused({ FORECAST_LATITUDE: value }, "FORECAST_LATITUDE");
   for (const value of ["180.5", "-181", "east", "Infinity"]) refused({ FORECAST_LONGITUDE: value }, "FORECAST_LONGITUDE");
   for (const value of ["short", "has a space in it", "tab\tkey-0123456789", "k".repeat(401)]) refused({ FORECAST_SOURCE: "both", METOFFICE_API_KEY: value } as Record<string, string>, "METOFFICE_API_KEY");
-  assert.throws(() => readConfig({ ...complete, FORECAST: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST (off or on)" });
   assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_SOURCE: "bbc" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_SOURCE (openmeteo or metoffice or both)" });
   assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_LATITUDE: "91" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)" });
   assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_LONGITUDE: "181" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LONGITUDE (a longitude in decimal degrees from -180 to 180, like 20.00)" });
@@ -1319,30 +1063,12 @@ test("FORECAST doesn't join the hub's own switch list", () => {
   assert.ok(!Object.keys(readConfig({ ...complete, ...forecastOn }).features).some((key) => /forecast/i.test(key)));
 });
 
-test("WALL_WEATHER is off unless set to on, does nothing without FORECAST, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.weather, false);
-  assert.equal(readConfig({ ...complete, ...forecastOn, WALL_WEATHER: "on" }).wall.weather, true);
-  assert.equal(readConfig({ ...complete, WALL_WEATHER: "off" }).wall.weather, false);
-  assert.throws(() => readConfig({ ...complete, ...forecastOn, WALL_WEATHER: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: WALL_WEATHER (off or on)" });
-  assert.equal(readConfig({ ...complete, WALL_WEATHER: "on" }).wall.weather, true, "without FORECAST the API still starts, and the hub leaves the page off, like WALL_MUSIC without SPOTIFY");
-  assert.equal(readConfig({ ...complete, FORECAST: "off", WALL_WEATHER: "on" }).wall.weather, true);
-});
-
-test("WALL_WEATHER_TOP is off unless set to calm or on, does nothing without FORECAST, and anything else is refused", () => {
+test("WALL_WEATHER_TOP is off unless set to calm or on, does nothing without the forecast, and anything else is refused", () => {
   assert.equal(readConfig(complete).wall.weatherTop, "off");
   for (const value of ["off", "calm", "on"] as const) assert.equal(readConfig({ ...complete, ...forecastOn, WALL_WEATHER_TOP: value }).wall.weatherTop, value);
   assert.equal(readConfig({ ...complete, WALL_WEATHER_TOP: "off" }).wall.weatherTop, "off");
   for (const value of ["yes", "ripples", "On"]) assert.throws(() => readConfig({ ...complete, ...forecastOn, WALL_WEATHER_TOP: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_WEATHER_TOP (off or calm or on)" }, value);
-  for (const value of ["calm", "on"] as const) assert.equal(readConfig({ ...complete, FORECAST: "off", WALL_WEATHER_TOP: value }).wall.weatherTop, value, "without FORECAST the API still starts, and the hub draws nothing, like WALL_NOTES without MEMORY_INBOX");
-});
-
-test("WALL_BUILT_PAGES is off unless set to on, needs WALL, isn't a switch chore, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.builtPages, false);
-  assert.equal(readConfig({ ...complete, WALL_BUILT_PAGES: "on" }).wall.builtPages, true);
-  assert.equal(readConfig({ ...complete, WALL_BUILT_PAGES: "off" }).wall.builtPages, false);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_BUILT_PAGES: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_BUILT_PAGES (off or on)" }, value);
-  assert.throws(() => readConfig({ ...complete, WALL: "off", WALL_TOKEN: "", WALL_BUILT_PAGES: "on" }), /WALL_BUILT_PAGES \(on needs WALL=on too\)/);
-  assert.equal(Object.keys(readConfig({ ...complete, WALL_BUILT_PAGES: "on" }).features).length, featureCount);
+  for (const value of ["calm", "on"] as const) assert.equal(readConfig({ ...complete, WALL_WEATHER_TOP: value }).wall.weatherTop, value, "without the forecast the API still starts, and the hub draws nothing");
 });
 
 test("the GitHub page is off by default, and its token isn't read while it's off", () => {
@@ -1365,58 +1091,22 @@ test("GITHUB doesn't join the hub's own switch list, and the catch-up token is s
   assert.equal(config.catchUp.token, "");
 });
 
-test("WALL_MODE_LOOKS is off unless set to on, does nothing without MODES, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.modeLooks, undefined, "left out, the wall's settings are as they were");
-  assert.equal(readConfig({ ...complete, WALL_MODE_LOOKS: "off" }).wall.modeLooks, undefined);
-  assert.equal(readConfig({ ...complete, WALL_MODE_LOOKS: "on" }).wall.modeLooks, true);
-  assert.equal(readConfig({ ...complete, MODES: "off", WALL_MODE_LOOKS: "on" }).wall.modeLooks, true, "without MODES the API still starts, and the hub sends no look, like WALL_MUSIC without SPOTIFY");
-  for (const value of ["yes", "On", "gaming"]) assert.throws(() => readConfig({ ...complete, WALL_MODE_LOOKS: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_MODE_LOOKS (off or on)" }, value);
+test("the night sky and the window over the city are there with the wall and the forecast's place, rounded, and a place that can't be right is said once", () => {
+  for (const left of [undefined, "on", "off", "yes"]) {
+    const skies = { WALL_SKY: left, WALL_CITY_WINDOW: left };
+    assert.deepEqual([readConfig({ ...complete, ...skies }).wall.sky, readConfig({ ...complete, ...skies }).wall.cityWindow], [undefined, undefined], "no place, no sky");
+    assert.deepEqual([readConfig({ ...complete, ...forecastOn, ...skies }).wall.sky, readConfig({ ...complete, ...forecastOn, ...skies }).wall.cityWindow], [{ latitude: 10, longitude: 20.01 }, true]);
+    assert.deepEqual(readConfig({ ...complete, ...forecastOn, ...skies, WALL_TOKEN: undefined }).wall, bareWall, "no wall, no sky");
+  }
+  assert.deepEqual(readConfig({ ...complete, FORECAST_LATITUDE: "-0.004", FORECAST_LONGITUDE: "179.996" }).wall.sky, { latitude: 0, longitude: 180 });
+  assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_LATITUDE: "91" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)" }, "said once, not twice");
 });
 
-test("WALL_SKY is left out unless set to on, takes the forecast's place rounded, or reads it itself with the forecast off, needs WALL, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.sky, undefined);
-  assert.equal(readConfig({ ...complete, WALL_SKY: "off", FORECAST_LATITUDE: "north" }).wall.sky, undefined, "off, the place isn't read");
-  assert.deepEqual(readConfig({ ...complete, ...forecastOn, WALL_SKY: "on" }).wall.sky, { latitude: 10, longitude: 20.01 });
-  assert.deepEqual(readConfig({ ...complete, WALL_SKY: "on", FORECAST_LATITUDE: "-0.004", FORECAST_LONGITUDE: "179.996" }).wall.sky, { latitude: 0, longitude: 180 });
-  assert.deepEqual(readConfig({ ...complete, WALL_SKY: "on", FORECAST_LATITUDE: "10.004", FORECAST_LONGITUDE: "20.006" }).forecast, forecastDefaults, "the forecast stays off");
-  assert.throws(() => readConfig({ ...complete, WALL_SKY: "on" }), { message: "Missing settings in api/.env: FORECAST_LATITUDE, FORECAST_LONGITUDE" });
-  assert.throws(() => readConfig({ ...complete, WALL_SKY: "on", FORECAST_LATITUDE: "91", FORECAST_LONGITUDE: "20" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)" });
-  assert.throws(() => readConfig({ ...complete, ...forecastOn, FORECAST_LATITUDE: "91", WALL_SKY: "on" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)" }, "said once, not twice");
-  assert.throws(() => readConfig({ ...complete, ...forecastOn, WALL: "off", WALL_SKY: "on" }), /WALL_SKY \(on needs WALL=on too\)/);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_SKY: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_SKY (off or on)" }, value);
-});
-
-test("WALL_CITY_WINDOW is left out unless set to on, needs WALL, WALL_SKY and WALL_PREACT, and anything else is refused", () => {
-  const sky = { WALL_SKY: "on", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" };
-  assert.equal(readConfig(complete).wall.cityWindow, undefined);
-  assert.equal(readConfig({ ...complete, ...sky, WALL_PREACT: "on", WALL_CITY_WINDOW: "off" }).wall.cityWindow, undefined);
-  assert.equal(readConfig({ ...complete, ...sky, WALL_PREACT: "on", WALL_CITY_WINDOW: "on" }).wall.cityWindow, true);
-  const needs = /WALL_CITY_WINDOW \(on needs WALL=on, WALL_SKY=on and WALL_PREACT=on too\)/;
-  assert.throws(() => readConfig({ ...complete, WALL_PREACT: "on", WALL_CITY_WINDOW: "on" }), needs, "without the sky");
-  assert.throws(() => readConfig({ ...complete, ...sky, WALL_CITY_WINDOW: "on" }), needs, "without Preact");
-  assert.throws(() => readConfig({ ...complete, ...sky, WALL: "off", WALL_PREACT: "on", WALL_CITY_WINDOW: "on" }), needs, "without the wall");
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_CITY_WINDOW: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_CITY_WINDOW (off or on)" }, value);
-});
-
-test("WALL_SHOW_MUM is left out unless set to on, needs WALL and WALL_PREACT, and SHOW_MUM_STOPS picks the tour's stops, hello always first", () => {
-  assert.equal(readConfig(complete).wall.showMum, undefined);
-  assert.equal(readConfig({ ...complete, WALL_PREACT: "on", WALL_SHOW_MUM: "off" }).wall.showMum, undefined);
-  assert.equal(readConfig({ ...complete, WALL_PREACT: "on", WALL_SHOW_MUM: "off", SHOW_MUM_STOPS: "nonsense" }).wall.showMum, undefined, "the stops aren't read while it's off");
-  assert.deepEqual(readConfig({ ...complete, WALL_PREACT: "on", WALL_SHOW_MUM: "on" }).wall.showMum, { stops: ["hello", "weather", "house", "server", "music", "fact"] });
-  assert.deepEqual(readConfig({ ...complete, WALL_PREACT: "on", WALL_SHOW_MUM: "on", SHOW_MUM_STOPS: " sky, weather ,sky,hello " }).wall.showMum, { stops: ["hello", "sky", "weather"] });
-  const needs = /WALL_SHOW_MUM \(on needs WALL=on and WALL_PREACT=on too\)/;
-  assert.throws(() => readConfig({ ...complete, WALL_SHOW_MUM: "on" }), needs, "without Preact");
-  assert.throws(() => readConfig({ ...complete, WALL: "off", WALL_PREACT: "on", WALL_SHOW_MUM: "on" }), needs, "without the wall");
-  assert.throws(() => readConfig({ ...complete, WALL_PREACT: "on", WALL_SHOW_MUM: "on", SHOW_MUM_STOPS: "weather,brain" }), /SHOW_MUM_STOPS \(the tour's stops in order, with commas between: hello, weather, house, server, music, sky, fact\)/);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_SHOW_MUM: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_SHOW_MUM (off or on)" }, value);
-});
-
-test("WALL_REMEMBER is left out unless set to on, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.remember, undefined);
-  assert.equal(readConfig({ ...complete, WALL_REMEMBER: "off" }).wall.remember, undefined);
-  assert.equal(readConfig({ ...complete, WALL_REMEMBER: "on" }).wall.remember, true);
-  assert.equal(readConfig({ ...complete, REMINDERS: "off", WALL_REMEMBER: "on" }).wall.remember, true, "without REMINDERS it's quietly off: the page has nothing to read, so it isn't listed");
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_REMEMBER: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_REMEMBER (off or on)" }, value);
+test("the tour for mum is there with the wall, and SHOW_MUM_STOPS picks its stops, hello always first", () => {
+  assert.equal(readConfig({ ...complete, WALL_TOKEN: undefined, SHOW_MUM_STOPS: "nonsense" }).wall.showMum, undefined, "the stops aren't read without the wall");
+  for (const left of [undefined, "on", "off", "yes"]) assert.deepEqual(readConfig({ ...complete, WALL_SHOW_MUM: left }).wall.showMum, { stops: ["hello", "weather", "house", "server", "music", "fact"] });
+  assert.deepEqual(readConfig({ ...complete, SHOW_MUM_STOPS: " sky, weather ,sky,hello " }).wall.showMum, { stops: ["hello", "sky", "weather"] });
+  assert.throws(() => readConfig({ ...complete, SHOW_MUM_STOPS: "weather,brain" }), /SHOW_MUM_STOPS \(the tour's stops in order, with commas between: hello, weather, house, server, music, sky, fact\)/);
 });
 
 test("SPEND is off unless set to on, refused in the usual words otherwise, and on needs the ntfy topic even with everything else that sends to it off", () => {
@@ -1447,14 +1137,6 @@ test("NFC is left out unless set to on, refused in the usual words otherwise, an
   assert.equal(Object.keys(readConfig({ ...complete, NFC: "on" }).features).length, featureCount);
 });
 
-test("CONNECTIONS is left out unless set to on, refused in the usual words otherwise, and isn't a switch chore", () => {
-  assert.ok(!("connections" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("connections" in readConfig({ ...complete, CONNECTIONS: "off" })));
-  assert.deepEqual(readConfig({ ...complete, CONNECTIONS: "on" }).connections, { on: true });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, CONNECTIONS: value }), { message: "Settings in api/.env with a value that isn't allowed: CONNECTIONS (off or on)" }, value);
-  assert.equal(Object.keys(readConfig({ ...complete, CONNECTIONS: "on" }).features).length, featureCount);
-});
-
 test("GOODNIGHT is left out unless set to on, refused in the usual words otherwise, needs nothing else, and isn't a switch chore", () => {
   assert.ok(!("goodnight" in readConfig(complete)), "left out, the config is as it was");
   assert.ok(!("goodnight" in readConfig({ ...complete, GOODNIGHT: "off" })));
@@ -1463,14 +1145,6 @@ test("GOODNIGHT is left out unless set to on, refused in the usual words otherwi
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, GOODNIGHT: value }), { message: "Settings in api/.env with a value that isn't allowed: GOODNIGHT (off or on)" }, value);
   assert.equal(Object.keys(readConfig({ ...complete, GOODNIGHT: "on" }).features).length, featureCount);
   assert.ok(!Object.values(switchKeys).includes("GOODNIGHT"));
-});
-
-test("DIAGNOSTICS is left out unless set to on, refused in the usual words otherwise, and isn't a switch chore", () => {
-  assert.ok(!("diagnostics" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("diagnostics" in readConfig({ ...complete, DIAGNOSTICS: "off" })));
-  assert.deepEqual(readConfig({ ...complete, DIAGNOSTICS: "on" }).diagnostics, { on: true });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DIAGNOSTICS: value }), { message: "Settings in api/.env with a value that isn't allowed: DIAGNOSTICS (off or on)" }, value);
-  assert.equal(Object.keys(readConfig({ ...complete, DIAGNOSTICS: "on" }).features).length, featureCount);
 });
 
 test("NOTIFY_BATCH and NOTIFY_BATCH_MINUTES are refused in the usual words when they can't be right", () => {
@@ -1491,11 +1165,11 @@ test("XBOX_API_BASE takes only OpenXBL's two bases, xbl.io/api/v2 unless set, an
   assert.equal(readConfig({ ...complete, XBOX_API_BASE: "https://example.org" }).xbox, undefined);
 });
 
-test("WALL_VOICE is left out unless set to on, needs WALL=on, and anything else is refused", () => {
+test("WALL_VOICE is left out unless set to on, needs the wall, and anything else is refused", () => {
   assert.equal(readConfig(complete).wall.voice, undefined);
   assert.equal(readConfig({ ...complete, WALL_VOICE: "off" }).wall.voice, undefined);
   assert.equal(readConfig({ ...complete, WALL_VOICE: "on" }).wall.voice, true);
-  assert.throws(() => readConfig({ ...complete, WALL: "off", WALL_VOICE: "on" }), /WALL_VOICE \(on needs WALL=on too\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined, WALL_VOICE: "on" }), /WALL_VOICE \(on needs WALL_TOKEN set too\)/);
   for (const value of ["yes", "On", "wall"]) assert.throws(() => readConfig({ ...complete, WALL_VOICE: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_VOICE (off or on)" }, value);
 });
 
@@ -1534,25 +1208,23 @@ test("MISSION is left out unless set to on, needs nothing more, makes mission co
   for (const value of ["yes", "On", "1", "true"]) assert.throws(() => readConfig({ ...complete, MISSION: value }), { message: "Settings in api/.env with a value that isn't allowed: MISSION (off or on)" });
   assert.deepEqual(Object.keys(readConfig({ ...complete, MISSION: "on" }).features), Object.keys(readConfig(complete).features));
   assert.ok(!readConfig(complete).wall.privatePages.includes("mission"));
-  assert.deepEqual(readConfig({ ...complete, MISSION: "on" }).wall.privatePages, ["roadmap", "mission"], "and mission control is private in guest mode");
-  assert.deepEqual(readConfig({ ...complete, MISSION: "on", WALL_PRIVATE_PAGES: "deals,mission" }).wall.privatePages, ["deals", "mission", "roadmap"]);
+  assert.deepEqual(readConfig({ ...complete, MISSION: "on" }).wall.privatePages, ["commute", "roadmap", "mission"], "and mission control is private in guest mode");
+  assert.deepEqual(readConfig({ ...complete, MISSION: "on", WALL_PRIVATE_PAGES: "deals,mission" }).wall.privatePages, ["deals", "mission", "commute", "roadmap"]);
 });
 
-test("DIARY is left out unless set to on, needs EVENTS=on, and is refused in the usual words otherwise", () => {
+test("DIARY is left out unless set to on, and is refused in the usual words otherwise", () => {
   assert.ok(!("diary" in readConfig(complete)), "left out, the config is as it was");
   assert.ok(!("diary" in readConfig({ ...complete, DIARY: "off" })));
-  assert.deepEqual(readConfig({ ...complete, EVENTS: "on", DIARY: "on" }).diary, { on: true });
-  assert.equal(Object.keys(readConfig({ ...complete, EVENTS: "on", DIARY: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
-  assert.throws(() => readConfig({ ...complete, EVENTS: "off", DIARY: "on" }), { message: "Settings in api/.env with a value that isn't allowed: DIARY (on needs EVENTS=on too)" });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, EVENTS: "on", DIARY: value }), { message: "Settings in api/.env with a value that isn't allowed: DIARY (off or on)" }, value);
+  assert.deepEqual(readConfig({ ...complete, DIARY: "on" }).diary, { on: true });
+  assert.equal(Object.keys(readConfig({ ...complete, DIARY: "on" }).features).length, 23, "not a switch chore, so the runner's list doesn't change");
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DIARY: value }), { message: "Settings in api/.env with a value that isn't allowed: DIARY (off or on)" }, value);
 });
 
-test("PATTERNS is left out unless set to on, needs EVENTS, and anything else is refused in the usual words", () => {
+test("PATTERNS is left out unless set to on, and anything else is refused in the usual words", () => {
   assert.equal(readConfig(complete).patterns, undefined);
   assert.equal(readConfig({ ...complete, PATTERNS: "off" }).patterns, undefined);
   assert.deepEqual(readConfig({ ...complete, PATTERNS: "on" }).patterns, { on: true });
   assert.throws(() => readConfig({ ...complete, PATTERNS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: PATTERNS (off or on)" });
-  assert.throws(() => readConfig({ ...complete, EVENTS: "off", PATTERNS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: PATTERNS (on needs EVENTS=on too, since it counts from the events feed)" });
 });
 
 test("BACKUP_EXPECTED is left out unless set to on, takes BACKUP_STALE_DAYS (2 unless set, 1 to 30), needs NTFY_TOPIC and isn't a switch chore", () => {
@@ -1594,7 +1266,7 @@ test("GUEST_WIFI's settings are refused by name, never repeating the network's n
   assert.throws(() => readConfig({ ...complete, GUEST_WIFI: "on" }), { message: "Missing settings in api/.env: WIFI_SSID, WIFI_PASSWORD" });
   for (const value of ["yes", "On"]) assert.throws(() => readConfig({ ...complete, GUEST_WIFI: value }), { message: "Settings in api/.env with a value that isn't allowed: GUEST_WIFI (off or on)" }, value);
   assert.throws(() => readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "x".repeat(33), WIFI_PASSWORD: "seven77" }), (error: Error) => error.message === "Settings in api/.env with a value that isn't allowed: WIFI_SSID (the main network's name as phones see it: 1 to 32 bytes, no control characters or spaces at either end), WIFI_PASSWORD (the main network's WPA password: 8 to 63 printable characters)" && !error.message.includes("seven77"));
-  assert.throws(() => readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "Hub", WIFI_PASSWORD: "guest pass", MODES: "off" }), { message: "Settings in api/.env with a value that isn't allowed: GUEST_WIFI (on needs WALL=on and MODES=on too, since the code only shows in guest mode)" });
+  assert.throws(() => readConfig({ ...complete, GUEST_WIFI: "on", WIFI_SSID: "Hub", WIFI_PASSWORD: "guest pass", WALL_TOKEN: "" }), { message: "Settings in api/.env with a value that isn't allowed: GUEST_WIFI (on needs WALL_TOKEN set too, since the code shows on the wall)" });
 });
 
 test("DECK is left out unless set to on, DECK_KEYS is 15 unless set, a real Stream Deck's key count, and anything else is refused", () => {
@@ -1606,20 +1278,12 @@ test("DECK is left out unless set to on, DECK_KEYS is 15 unless set, a real Stre
   for (const keys of ["12", "36", "15 "]) assert.throws(() => readConfig({ ...complete, DECK: "on", DECK_KEYS: keys }), { message: "Settings in api/.env with a value that isn't allowed: DECK_KEYS (how many keys the deck has, like a real Stream Deck: 6, 8, 15 or 32)" }, keys);
 });
 
-test("MUSIC_BARS is off unless set to on, left out of the settings while off, needs WALL and WALL_MUSIC, and anything else is refused", () => {
+test("MUSIC_BARS is off unless set to on, left out of the settings while off, needs the wall, and anything else is refused", () => {
   assert.equal("musicBars" in readConfig(complete).wall, false);
   assert.equal("musicBars" in readConfig({ ...complete, MUSIC_BARS: "off" }).wall, false);
-  assert.equal(readConfig({ ...complete, WALL_MUSIC: "on", MUSIC_BARS: "on" }).wall.musicBars, true);
-  assert.throws(() => readConfig({ ...complete, MUSIC_BARS: "on" }), /MUSIC_BARS \(on needs WALL=on and WALL_MUSIC=on too\)/);
-  for (const value of ["yes", "ON", "true"]) assert.throws(() => readConfig({ ...complete, WALL_MUSIC: "on", MUSIC_BARS: value }), /MUSIC_BARS \(off or on\)/, value);
-});
-
-test("LAB_NOTEBOOK is left out unless set to on, isn't a switch chore, and anything else is refused in the usual words", () => {
-  assert.ok(!("labNotebook" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("labNotebook" in readConfig({ ...complete, LAB_NOTEBOOK: "off" })));
-  assert.deepEqual(readConfig({ ...complete, LAB_NOTEBOOK: "on" }).labNotebook, { on: true });
-  assert.equal(Object.keys(readConfig({ ...complete, LAB_NOTEBOOK: "on" }).features).length, featureCount);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, LAB_NOTEBOOK: value }), { message: "Settings in api/.env with a value that isn't allowed: LAB_NOTEBOOK (off or on)" }, value);
+  assert.equal(readConfig({ ...complete, MUSIC_BARS: "on" }).wall.musicBars, true);
+  assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined, MUSIC_BARS: "on" }), /MUSIC_BARS \(on needs WALL_TOKEN set too\)/);
+  for (const value of ["yes", "ON", "true"]) assert.throws(() => readConfig({ ...complete, MUSIC_BARS: value }), /MUSIC_BARS \(off or on\)/, value);
 });
 
 test("PARTY is left out unless set to on, isn't a switch chore, and anything else is refused in the usual words", () => {
@@ -1647,36 +1311,33 @@ test("DOG_LOG is left out unless set to on, isn't a switch chore, and anything e
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, DOG_LOG: value }), { message: "Settings in api/.env with a value that isn't allowed: DOG_LOG (off or on)" }, value);
 });
 
-test("PARTS and PARTS_DEALS are left out unless set to on, aren't switch chores, and PARTS_DEALS needs PARTS and DEALS", () => {
-  assert.ok(!("parts" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("parts" in readConfig({ ...complete, PARTS: "off", PARTS_DEALS: "off" })));
-  assert.deepEqual(readConfig({ ...complete, PARTS: "on" }).parts, { deals: false });
-  assert.deepEqual(readConfig({ ...complete, PARTS: "on", PARTS_DEALS: "on" }).parts, { deals: true });
-  assert.equal(Object.keys(readConfig({ ...complete, PARTS: "on", PARTS_DEALS: "on" }).features).length, featureCount);
-  for (const env of [{ PARTS_DEALS: "on" }, { PARTS: "off", PARTS_DEALS: "on" }, { PARTS: "on", PARTS_DEALS: "on", DEALS: "off" }]) assert.throws(() => readConfig({ ...complete, ...env }), { message: "Settings in api/.env with a value that isn't allowed: PARTS_DEALS (on needs PARTS=on and DEALS=on too)" }, JSON.stringify(env));
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PARTS: value }), { message: "Settings in api/.env with a value that isn't allowed: PARTS (off or on)" }, value);
+test("PARTS_DEALS is off unless set to on, isn't a switch chore, and needs DEALS; the parts list itself is always there", () => {
+  for (const left of [undefined, "on", "off", "yes"]) assert.deepEqual(readConfig({ ...complete, PARTS: left }).parts, { deals: false });
+  assert.deepEqual(readConfig({ ...complete, PARTS_DEALS: "on" }).parts, { deals: true });
+  assert.equal(Object.keys(readConfig({ ...complete, PARTS_DEALS: "on" }).features).length, featureCount);
+  assert.throws(() => readConfig({ ...complete, PARTS_DEALS: "on", DEALS: "off" }), { message: "Settings in api/.env with a value that isn't allowed: PARTS_DEALS (on needs DEALS=on too)" });
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PARTS_DEALS: value }), { message: "Settings in api/.env with a value that isn't allowed: PARTS_DEALS (off or on)" }, value);
 });
 
-test("BINS is left out unless set to on, isn't a switch chore, and on needs the house, street and postcode, keeping the council's own file addresses unless set", () => {
-  assert.ok(!("bins" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("bins" in readConfig({ ...complete, BINS: "off", BINS_HOUSE: "<" })), "nothing else is read while it's off");
-  assert.deepEqual(readConfig({ ...complete, BINS: "on", BINS_HOUSE: "1", BINS_STREET: "Made Up Road", BINS_POSTCODE: "ZZ9 9ZZ" }).bins, { premisesUrl: "https://opendata.leeds.gov.uk/downloads/bins/dm_premises.csv", jobsUrl: "https://opendata.leeds.gov.uk/downloads/bins/dm_jobs.csv", house: "1", street: "Made Up Road", postcode: "ZZ99ZZ", evening: 1080 });
-  assert.equal(Object.keys(readConfig({ ...complete, BINS: "on", BINS_HOUSE: "1", BINS_STREET: "Made Up Road", BINS_POSTCODE: "ZZ9 9ZZ" }).features).length, Object.keys(readConfig(complete).features).length);
-  assert.ok(!Object.values(switchKeys).includes("BINS"));
-  assert.throws(() => readConfig({ ...complete, BINS: "on" }), { message: "Missing settings in api/.env: BINS_HOUSE, BINS_STREET, BINS_POSTCODE" });
-  assert.throws(() => readConfig({ ...complete, BINS: "on", BINS_HOUSE: "1", BINS_STREET: "Made Up Road", BINS_POSTCODE: "ZZ9 9ZZ", BINS_PREMISES_URL: "https://evil.example/x.csv" }), /BINS_PREMISES_URL \(an https address of a \.csv file on opendata\.leeds\.gov\.uk/);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, BINS: value }), { message: "Settings in api/.env with a value that isn't allowed: BINS (off or on)" }, value);
+test("bin day is there once any of the house, street and postcode is set, then needs all three, and keeps the council's own file addresses unless set", () => {
+  const home = { BINS_HOUSE: "1", BINS_STREET: "Made Up Road", BINS_POSTCODE: "ZZ9 9ZZ" };
+  for (const left of [undefined, "on", "off", "yes"]) {
+    assert.ok(!("bins" in readConfig({ ...complete, BINS: left, BINS_EVENING: "never" })), "nothing else is read without a house");
+    assert.deepEqual(readConfig({ ...complete, ...home, BINS: left }).bins, { premisesUrl: "https://opendata.leeds.gov.uk/downloads/bins/dm_premises.csv", jobsUrl: "https://opendata.leeds.gov.uk/downloads/bins/dm_jobs.csv", house: "1", street: "Made Up Road", postcode: "ZZ99ZZ", evening: 1080 });
+  }
+  assert.throws(() => readConfig({ ...complete, BINS_HOUSE: "1" }), { message: "Missing settings in api/.env: BINS_STREET, BINS_POSTCODE" });
+  assert.throws(() => readConfig({ ...complete, ...home, BINS_PREMISES_URL: "https://evil.example/x.csv" }), /BINS_PREMISES_URL \(an https address of a \.csv file on opendata\.leeds\.gov\.uk/);
 });
 
 test("PLANES is left out unless set to on, isn't a switch chore, reads home's place like the sky does and shares it with the forecast, with PLANES_RADIUS_KM and PLANES_KEY optional", () => {
   assert.ok(!("planes" in readConfig(complete)), "left out, the config is as it was");
   assert.ok(!("planes" in readConfig({ ...complete, PLANES: "off", PLANES_RADIUS_KM: "99" })), "nothing else is read while it's off");
   assert.deepEqual(readConfig({ ...complete, PLANES: "on", FORECAST_LATITUDE: "10.004", FORECAST_LONGITUDE: "20.006" }).planes, { latitude: 10, longitude: 20.01, radiusKm: 20, key: "" });
-  assert.deepEqual(readConfig({ ...complete, PLANES: "on", FORECAST: "on", FORECAST_LATITUDE: "10.004", FORECAST_LONGITUDE: "20.006", PLANES_RADIUS_KM: "10", PLANES_KEY: "made-up-key-123" }).planes, { latitude: 10, longitude: 20.01, radiusKm: 10, key: "made-up-key-123" });
+  assert.deepEqual(readConfig({ ...complete, PLANES: "on", FORECAST_LATITUDE: "10.004", FORECAST_LONGITUDE: "20.006", PLANES_RADIUS_KM: "10", PLANES_KEY: "made-up-key-123" }).planes, { latitude: 10, longitude: 20.01, radiusKm: 10, key: "made-up-key-123" });
   assert.equal(Object.keys(readConfig({ ...complete, PLANES: "on", FORECAST_LATITUDE: "1", FORECAST_LONGITUDE: "2" }).features).length, Object.keys(readConfig(complete).features).length);
   assert.ok(!Object.values(switchKeys).includes("PLANES"));
   assert.throws(() => readConfig({ ...complete, PLANES: "on" }), { message: "Missing settings in api/.env: FORECAST_LATITUDE, FORECAST_LONGITUDE" });
-  assert.throws(() => readConfig({ ...complete, PLANES: "on", FORECAST: "on", FORECAST_LATITUDE: "north", FORECAST_LONGITUDE: "2" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)" }, "said once, not twice");
+  assert.throws(() => readConfig({ ...complete, PLANES: "on", FORECAST_LATITUDE: "north", FORECAST_LONGITUDE: "2" }), { message: "Settings in api/.env with a value that isn't allowed: FORECAST_LATITUDE (a latitude in decimal degrees from -90 to 90, like 10.00)" }, "said once, not twice");
   assert.throws(() => readConfig({ ...complete, PLANES: "on", FORECAST_LATITUDE: "1", FORECAST_LONGITUDE: "2", PLANES_RADIUS_KM: "100" }), { message: "Settings in api/.env with a value that isn't allowed: PLANES_RADIUS_KM (how far from home to show planes, a whole number of kilometres from 5 to 40, like 20)" });
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, PLANES: value }), { message: "Settings in api/.env with a value that isn't allowed: PLANES (off or on)" }, value);
 });
@@ -1693,17 +1354,17 @@ test("TRAIN_EXPLORER is left out unless set to on, isn't a switch chore, needs R
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, TRAIN_EXPLORER: value }), { message: "Settings in api/.env with a value that isn't allowed: TRAIN_EXPLORER (off or on)" }, value);
 });
 
-test("WATCHERS_TRAINS is left out unless set to on, isn't a switch chore, and needs WATCHERS=on and TRAIN_EXPLORER=on", () => {
+test("WATCHERS_TRAINS is left out unless set to on, isn't a switch chore, and needs the ntfy topic and TRAIN_EXPLORER=on", () => {
   const explorer = { TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on" };
-  assert.ok(!("watchTrains" in readConfig({ ...complete, ...explorer, WATCHERS: "on" })), "left out, the config is as it was");
-  assert.ok(!("watchTrains" in readConfig({ ...complete, ...explorer, WATCHERS: "on", WATCHERS_TRAINS: "off" })));
-  assert.equal(readConfig({ ...complete, ...explorer, WATCHERS: "on", WATCHERS_TRAINS: "on" }).watchTrains, true);
-  assert.equal(Object.keys(readConfig({ ...complete, ...explorer, WATCHERS: "on", WATCHERS_TRAINS: "on" }).features).length, Object.keys(readConfig(complete).features).length);
+  assert.ok(!("watchTrains" in readConfig({ ...complete, ...explorer })), "left out, the config is as it was");
+  assert.ok(!("watchTrains" in readConfig({ ...complete, ...explorer, WATCHERS_TRAINS: "off" })));
+  assert.equal(readConfig({ ...complete, ...explorer, WATCHERS_TRAINS: "on" }).watchTrains, true);
+  assert.equal(Object.keys(readConfig({ ...complete, ...explorer, WATCHERS_TRAINS: "on" }).features).length, Object.keys(readConfig(complete).features).length);
   assert.ok(!Object.values(switchKeys).includes("WATCHERS_TRAINS"));
-  const needs = { message: "Settings in api/.env with a value that isn't allowed: WATCHERS_TRAINS (on needs WATCHERS=on and TRAIN_EXPLORER=on too)" };
-  assert.throws(() => readConfig({ ...complete, ...explorer, WATCHERS: "off", WATCHERS_TRAINS: "on" }), needs);
-  assert.throws(() => readConfig({ ...complete, WATCHERS: "on", WATCHERS_TRAINS: "on" }), needs);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, ...explorer, WATCHERS: "on", WATCHERS_TRAINS: value }), { message: "Settings in api/.env with a value that isn't allowed: WATCHERS_TRAINS (off or on)" }, value);
+  const needs = { message: "Settings in api/.env with a value that isn't allowed: WATCHERS_TRAINS (on needs NTFY_TOPIC set and TRAIN_EXPLORER=on too)" };
+  assert.throws(() => readConfig({ ...allOff, ...silent, ...explorer, WATCHERS_TRAINS: "on" }), needs);
+  assert.throws(() => readConfig({ ...complete, WATCHERS_TRAINS: "on" }), needs);
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, ...explorer, WATCHERS_TRAINS: value }), { message: "Settings in api/.env with a value that isn't allowed: WATCHERS_TRAINS (off or on)" }, value);
 });
 
 test("TRAIN_SHARE is left out unless set to on, isn't a switch chore, needs TRAIN_EXPLORER, and TRAIN_SHARE_VIEW is detailed unless simple", () => {
@@ -1738,14 +1399,13 @@ test("the change watch and the way home are carried only when on, and refused wi
   assert.throws(() => readConfig({ ...complete, TRAINS_HOME: "on" }), /Missing settings in api\/\.env: TRAINS_HOME_WINDOW, TRAINS_HOME_REMINDER/);
 });
 
-test("the leave-now nudge is carried only when LEAVE_NUDGE is on or LEAVE_TRAIN is set, and refused without what it needs", () => {
+test("the leave-now nudge is there with the train alerts, your train and the walk, and LEAVE_TRAIN alone is kept for the change watch; nothing missing stops a start", () => {
   assert.equal("leave" in readConfig(complete), false);
-  assert.equal("leave" in readConfig({ ...complete, LEAVE_NUDGE: "off" }), false);
+  assert.equal("leave" in readConfig({ ...complete, LEAVE_WALK_MINUTES: "12" }), false, "the walk alone is no nudge yet");
   assert.deepEqual(readConfig({ ...complete, LEAVE_TRAIN: "07:14" }).leave, { nudge: false, train: "07:14", walk: 0, spare: 0, link: null });
-  assert.deepEqual(readConfig({ ...complete, LEAVE_NUDGE: "on", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", LEAVE_SPARE_MINUTES: "3" }).leave, { nudge: true, train: "07:14", walk: 12, spare: 3, link: "https://hub.home/" });
-  assert.throws(() => readConfig({ ...complete, LEAVE_NUDGE: "on" }), { message: "Missing settings in api/.env: LEAVE_TRAIN, LEAVE_WALK_MINUTES" });
-  assert.throws(() => readConfig({ ...complete, LEAVE_NUDGE: "on", LEAVE_TRAIN: "06:30", LEAVE_WALK_MINUTES: "12" }), /LEAVE_TRAIN \(a train inside TRAIN_ALERT_WINDOW\)/);
-  assert.throws(() => readConfig({ ...complete, TRAIN_ALERTS: "off", LEAVE_NUDGE: "on", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12" }), /LEAVE_NUDGE \(on needs TRAIN_ALERTS=on too\)/);
+  for (const left of [undefined, "on", "off", "yes"]) assert.deepEqual(readConfig({ ...complete, LEAVE_NUDGE: left, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", LEAVE_SPARE_MINUTES: "3" }).leave, { nudge: true, train: "07:14", walk: 12, spare: 3, link: "https://hub.home/" }, `LEAVE_NUDGE=${left}`);
+  assert.throws(() => readConfig({ ...complete, LEAVE_TRAIN: "06:30", LEAVE_WALK_MINUTES: "12" }), /LEAVE_TRAIN \(a train inside TRAIN_ALERT_WINDOW\)/);
+  assert.equal("leave" in readConfig({ ...complete, TRAIN_ALERTS: "off", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12" }), false);
 });
 
 test("DEVICES and DEVICES_PING are off unless set, take only off or on, and need nothing else", () => {
@@ -1785,33 +1445,27 @@ test("WALL_GAME_CARD is left out unless set to on, and anything else is refused"
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, WALL_GAME_CARD: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_GAME_CARD (off or on)" }, value);
 });
 
-test("WALL_GAMES_R9 and GAMES_FRIENDS are left out unless set to on, and anything else is refused", () => {
-  assert.equal(readConfig(complete).wall.gamesR9, undefined);
-  assert.equal(readConfig({ ...complete, WALL_GAMES_R9: "off" }).wall.gamesR9, undefined);
-  assert.equal(readConfig({ ...complete, WALL_GAMES_R9: "on" }).wall.gamesR9, true);
+test("GAMES_FRIENDS is left out unless set to on, and anything else is refused", () => {
   assert.equal("gamesFriends" in readConfig(complete), false);
   assert.equal("gamesFriends" in readConfig({ ...complete, GAMES_FRIENDS: "off" }), false);
   assert.deepEqual(readConfig({ ...complete, GAMES_FRIENDS: "on" }).gamesFriends, { on: true });
-  for (const value of ["yes", "On", "1"]) {
-    assert.throws(() => readConfig({ ...complete, WALL_GAMES_R9: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_GAMES_R9 (off or on)" }, value);
-    assert.throws(() => readConfig({ ...complete, GAMES_FRIENDS: value }), { message: "Settings in api/.env with a value that isn't allowed: GAMES_FRIENDS (off or on)" }, value);
-  }
+  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, GAMES_FRIENDS: value }), { message: "Settings in api/.env with a value that isn't allowed: GAMES_FRIENDS (off or on)" }, value);
 });
 
-test("HANDS is left out unless set to on, on needs WALL and WAND on, and anything else is refused", () => {
+test("HANDS is left out unless set to on, on needs the wall and WAND on, and anything else is refused", () => {
   assert.equal("hands" in readConfig(complete).wall, false);
   assert.equal("hands" in readConfig({ ...complete, HANDS: "off" }).wall, false);
-  assert.equal("hands" in readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: "" }).wall, false, "an empty value is the same as unset");
-  assert.equal("hands" in readConfig({ ...complete, WALL: "on", WAND: "on" }).wall, false);
-  assert.equal(readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: "on" }).wall.hands, true);
-  for (const value of ["yes", "On", "1", "ON"]) assert.throws(() => readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: value }), /HANDS \(in the top-level \.env: off or on\)/, value);
-  assert.throws(() => readConfig({ ...complete, WALL: "on", WAND: "off", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL=on and WAND=on in api\/\.env too\)/);
-  assert.throws(() => readConfig({ ...complete, WALL: "off", WAND: "on", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL=on and WAND=on in api\/\.env too\)/);
+  assert.equal("hands" in readConfig({ ...complete, WAND: "on", HANDS: "" }).wall, false, "an empty value is the same as unset");
+  assert.equal("hands" in readConfig({ ...complete, WAND: "on" }).wall, false);
+  assert.equal(readConfig({ ...complete, WAND: "on", HANDS: "on" }).wall.hands, true);
+  for (const value of ["yes", "On", "1", "ON"]) assert.throws(() => readConfig({ ...complete, WAND: "on", HANDS: value }), /HANDS \(in the top-level \.env: off or on\)/, value);
+  assert.throws(() => readConfig({ ...complete, WAND: "off", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL_TOKEN set and WAND=on in api\/\.env too\)/);
+  assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined, WAND: "on", HANDS: "on" }), /HANDS \(in the top-level \.env: on needs WALL_TOKEN set and WAND=on in api\/\.env too\)/);
 });
 
 test("a bad HANDS value, or HANDS on without the wall and the wand, says the line is in the top-level .env, where it lives", () => {
-  assert.throws(() => readConfig({ ...complete, WALL: "on", WAND: "on", HANDS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: HANDS (in the top-level .env: off or on)" });
-  assert.throws(() => readConfig({ ...complete, HANDS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: HANDS (in the top-level .env: on needs WALL=on and WAND=on in api/.env too)" });
+  assert.throws(() => readConfig({ ...complete, WAND: "on", HANDS: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: HANDS (in the top-level .env: off or on)" });
+  assert.throws(() => readConfig({ ...complete, HANDS: "on" }), { message: "Settings in api/.env with a value that isn't allowed: HANDS (in the top-level .env: on needs WALL_TOKEN set and WAND=on in api/.env too)" });
   assert.doesNotThrow(() => readConfig({ ...complete, HANDS: "off" }));
 });
 
@@ -1868,8 +1522,8 @@ test("GMAIL is off unless on, then needs the same Desktop client, asks gmail.met
   assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/gmail.metadata"], calendar: false, gmail: true, youtube: false });
   const both = readConfig({ ...complete, GMAIL: "on", GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
   assert.deepEqual(both.google?.scopes, ["https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/gmail.metadata"]);
-  assert.deepEqual(both.wall.privatePages, ["roadmap", "mail"]);
-  assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, WALL_PRIVATE_PAGES: "deals,mail" }).wall.privatePages, ["deals", "mail", "roadmap"]);
+  assert.deepEqual(both.wall.privatePages, ["commute", "roadmap", "mail"]);
+  assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, WALL_PRIVATE_PAGES: "deals,mail" }).wall.privatePages, ["deals", "mail", "commute", "roadmap"]);
   assert.throws(() => readConfig({ ...complete, GMAIL: "on" }), /Missing settings in api\/\.env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET/);
   assert.throws(() => readConfig({ ...complete, GMAIL: "yes" }), /GMAIL \(off or on\)/);
 });
@@ -1928,14 +1582,6 @@ test("DECKBUILDER is left out unless set to on, then needs its own DECKBUILDER_T
   assert.equal(readConfig({ ...complete, DECKBUILDER: "on", DECKBUILDER_TOKEN: token, LOCATION_TOKEN: token }).deckbuilder?.token, token, "a LOCATION_TOKEN line with LOCATION off opens nothing, so it isn't compared");
 });
 
-test("HOUSE_MAP is off unless set, takes only off or on, and needs DEVICES on", () => {
-  assert.equal("houseMap" in readConfig(complete), false);
-  assert.deepEqual(readConfig({ ...complete, DEVICES: "on", HOUSE_MAP: "on" }).houseMap, { on: true });
-  assert.equal("houseMap" in readConfig({ ...complete, DEVICES: "on", HOUSE_MAP: "off" }), false);
-  assert.throws(() => readConfig({ ...complete, DEVICES: "on", HOUSE_MAP: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: HOUSE_MAP (off or on)" });
-  assert.throws(() => readConfig({ ...complete, HOUSE_MAP: "on" }), { message: "Settings in api/.env with a value that isn't allowed: HOUSE_MAP (on needs DEVICES=on too)" });
-});
-
 test("HOUSE_SOUNDS is left out unless set to on, and anything else is refused", () => {
   assert.equal("houseSounds" in readConfig(complete), false);
   assert.equal("houseSounds" in readConfig({ ...complete, HOUSE_SOUNDS: "off" }), false);
@@ -1943,17 +1589,17 @@ test("HOUSE_SOUNDS is left out unless set to on, and anything else is refused", 
   for (const value of ["yes", "ON", "beeps"]) assert.throws(() => readConfig({ ...complete, HOUSE_SOUNDS: value }), /HOUSE_SOUNDS \(off or on\)/, value);
 });
 
-test("ROOM_TWIN is off unless set and takes only off or on; WALL_ROOM_TWIN needs ROOM_TWIN, WALL and WALL_PREACT", () => {
+test("ROOM_TWIN is off unless set and takes only off or on; WALL_ROOM_TWIN needs ROOM_TWIN and the wall", () => {
   assert.equal("roomTwin" in readConfig(complete), false);
   assert.deepEqual(readConfig({ ...complete, ROOM_TWIN: "on" }).roomTwin, { on: true });
   assert.equal("roomTwin" in readConfig({ ...complete, ROOM_TWIN: "off" }), false);
   assert.equal(readConfig({ ...complete, ROOM_TWIN: "on" }).wall.roomTwin, undefined);
   assert.throws(() => readConfig({ ...complete, ROOM_TWIN: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: ROOM_TWIN (off or on)" });
-  const wallOn = { ...complete, WALL: "on", WALL_PREACT: "on", ROOM_TWIN: "on" };
+  const wallOn = { ...complete, ROOM_TWIN: "on" };
   assert.equal(readConfig({ ...wallOn, WALL_ROOM_TWIN: "on" }).wall.roomTwin, true);
   assert.equal(readConfig({ ...wallOn, WALL_ROOM_TWIN: "off" }).wall.roomTwin, undefined);
-  for (const missing of ["ROOM_TWIN", "WALL", "WALL_PREACT"]) {
-    assert.throws(() => readConfig({ ...wallOn, [missing]: "off", WALL_ROOM_TWIN: "on" }), { message: /WALL_ROOM_TWIN \(on needs ROOM_TWIN=on, WALL=on and WALL_PREACT=on too\)/ }, missing);
+  for (const missing of ["ROOM_TWIN", "WALL_TOKEN"]) {
+    assert.throws(() => readConfig({ ...wallOn, [missing]: "", WALL_ROOM_TWIN: "on" }), { message: /WALL_ROOM_TWIN \(on needs ROOM_TWIN=on and WALL_TOKEN set too\)/ }, missing);
   }
 });
 
@@ -1965,18 +1611,11 @@ test("API_TOKEN must be 32 characters or more, whatever they are, so a short one
   assert.throws(() => readConfig({ ...complete, API_TOKEN: "\u00e9".repeat(16) }), { message: /API_TOKEN \(32 characters or more/ }, "16 characters is short, though they take 32 bytes");
 });
 
-test("STATION_BOARDS is left out unless set to on, isn't a switch chore, and uses the train times' key and board address with TRAINS_FROM as home's station", () => {
-  assert.ok(!("stationBoards" in readConfig(complete)), "left out, the config is as it was");
-  assert.ok(!("stationBoards" in readConfig({ ...complete, STATION_BOARDS: "off" })));
-  assert.deepEqual(readConfig({ ...complete, STATION_BOARDS: "on", STATION_BOARD_NAMES: "Alpha:AAA,Gamma Town:GGG" }).stationBoards, { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [{ name: "Alpha", crs: "AAA" }, { name: "Gamma Town", crs: "GGG" }], home: "AAA" });
-  assert.deepEqual(readConfig({ ...complete, TRAINS: "off", TRAIN_ALERTS: "off", STATION_BOARDS: "on" }).stationBoards?.names, [], "it doesn't need the train times on");
-  assert.equal(Object.keys(readConfig({ ...complete, STATION_BOARDS: "on" }).features).length, Object.keys(readConfig(complete).features).length);
-  assert.ok(!Object.values(switchKeys).includes("STATION_BOARDS"));
-  const { RAIL_DATA_KEY: _key, TRAINS_BOARD_URL: _url, ...noRail } = complete;
-  assert.throws(() => readConfig({ ...noRail, TRAINS: "off", TRAIN_ALERTS: "off", STATION_BOARDS: "on" }), { message: "Missing settings in api/.env: RAIL_DATA_KEY, TRAINS_BOARD_URL" });
-  assert.throws(() => readConfig({ ...noRail, STATION_BOARDS: "on" }), { message: "Missing settings in api/.env: RAIL_DATA_KEY, TRAINS_BOARD_URL" }, "said once, not twice");
-  assert.throws(() => readConfig({ ...complete, STATION_BOARDS: "on", STATION_BOARD_NAMES: "Alpha:aaa" }), /STATION_BOARD_NAMES \(empty, or up to 30 stations as name:CODE/);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...complete, STATION_BOARDS: value }), { message: "Settings in api/.env with a value that isn't allowed: STATION_BOARDS (off or on)" }, value);
+test("any station's board is there with the train times' key and board address, with TRAINS_FROM as home's station, and plainly off without them", () => {
+  for (const left of [undefined, "on", "off", "yes"]) assert.deepEqual(readConfig({ ...complete, STATION_BOARDS: left, STATION_BOARD_NAMES: "Alpha:AAA,Gamma Town:GGG" }).stationBoards, { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [{ name: "Alpha", crs: "AAA" }, { name: "Gamma Town", crs: "GGG" }], home: "AAA" }, `STATION_BOARDS=${left}`);
+  assert.ok(!("stationBoards" in readConfig({ ...complete, TRAIN_ALERTS: "off", RAIL_DATA_KEY: undefined })));
+  assert.throws(() => readConfig({ ...complete, TRAINS_BOARD_URL: undefined }), { message: "Missing settings in api/.env: TRAINS_BOARD_URL" }, "said once, not twice");
+  assert.throws(() => readConfig({ ...complete, STATION_BOARD_NAMES: "Alpha:aaa" }), /STATION_BOARD_NAMES \(empty, or up to 30 stations as name:CODE/);
 });
 
 test("RAIL_STATIONS and RAIL_RADAR are left out unless set to on, aren't switch chores, and RAIL_RADAR needs the train explorer", () => {
@@ -2001,7 +1640,7 @@ test("REACH_MAP is left out unless set to on, isn't a switch chore, needs the jo
 });
 
 test("LEAVE_PLANNER is left out unless on, isn't a switch chore, needs the nudge, the journey search and the tram timetable, and gives the tram timetable its places' stops", () => {
-  const needs = { LEAVE_NUDGE: "on", LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "on", TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay" };
+  const needs = { LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", TRAIN_JOURNEYS: "on", TRAM_TIMETABLE: "on", TRAMS_FROM: "Example Square", TRAMS_TO: "Example Quay" };
   const off = readConfig({ ...complete, ...needs });
   assert.ok(!("leavePlan" in off));
   assert.equal(off.tramTimetable?.places, undefined, "off, the timetable keeps what it kept before");
@@ -2013,18 +1652,18 @@ test("LEAVE_PLANNER is left out unless on, isn't a switch chore, needs the nudge
   assert.ok(!Object.values(switchKeys).includes("LEAVE_PLANNER"));
   assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "on" }), { message: "Missing settings in api/.env: LEAVE_PLACES" });
   assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "maybe" }), /must be on or off: LEAVE_PLANNER/);
-  assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_NUDGE: "off", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs LEAVE_NUDGE=on/);
+  assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_WALK_MINUTES: "", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs TRAIN_ALERTS=on, with LEAVE_TRAIN and LEAVE_WALK_MINUTES set/);
   assert.throws(() => readConfig({ ...complete, ...needs, TRAIN_JOURNEYS: "off", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs TRAIN_JOURNEYS=on/);
   assert.throws(() => readConfig({ ...complete, ...needs, TRAM_TIMETABLE: "off", LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=Far End" }), /LEAVE_PLANNER \(on needs TRAM_TIMETABLE=on/);
   assert.throws(() => readConfig({ ...complete, ...needs, LEAVE_PLANNER: "on", LEAVE_PLACES: "Work=<Far End>" }), /LEAVE_PLACES \(up to 8 places/);
 });
 
-test("DISRUPTIONS is left out unless set to on, isn't a switch chore, needs TRAINS, and the feed needs its own address and key", () => {
+test("DISRUPTIONS is left out unless set to on, isn't a switch chore, needs the rail key, and the feed needs its own address and key", () => {
   assert.ok(!("disruptions" in readConfig(complete)));
   assert.ok(!("disruptions" in readConfig({ ...complete, DISRUPTIONS: "off" })));
   assert.deepEqual(readConfig({ ...complete, DISRUPTIONS: "on" }).disruptions, { source: "board", url: "", key: "", evening: 19 * 60, morning: 6 * 60 + 30 });
   assert.ok(!Object.values(switchKeys).includes("DISRUPTIONS"));
-  assert.throws(() => readConfig({ ...complete, TRAINS: "off", DISRUPTIONS: "on" }), /DISRUPTIONS \(on needs TRAINS=on too/);
+  assert.throws(() => readConfig({ ...complete, RAIL_DATA_KEY: undefined, DISRUPTIONS: "on" }), /DISRUPTIONS \(on needs RAIL_DATA_KEY set too/);
   assert.throws(() => readConfig({ ...complete, DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "feed" }), { message: "Missing settings in api/.env: DISRUPTIONS_URL, DISRUPTIONS_KEY" });
   assert.equal(readConfig({ ...complete, DISRUPTIONS: "on", DISRUPTIONS_SOURCE: "both", DISRUPTIONS_URL: "https://api1.raildata.org.uk/made-up/stations/disruptions/incidents", DISRUPTIONS_KEY: "made-up-key-123456" }).disruptions?.source, "both");
 });

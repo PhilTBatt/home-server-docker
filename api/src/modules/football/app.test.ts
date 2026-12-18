@@ -51,10 +51,8 @@ test("with FOOTBALL on, the hub's token reads the spoiler-safe view, the wall's 
   assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: hub })).json().football, true);
 });
 
-test("the wall's football page is there only with WALL_PREACT too, gives the same spoiler-safe view only while open, and is the wall token's to read", async () => {
-  const plain = await buildApp({ logger: false, config: readConfig(on), football: reader, footballWatched: await watchedHere() });
-  assert.ok(!(await plain.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "football"), "it's a Preact page, so not without WALL_PREACT");
-  const app = await buildApp({ logger: false, config: readConfig({ ...on, WALL_PREACT: "on" }), football: reader, footballWatched: await watchedHere() });
+test("the wall's football page is there with the wall, gives the same spoiler-safe view only while open, and is the wall token's to read", async () => {
+  const app = await buildApp({ logger: false, config: readConfig(on), football: reader, footballWatched: await watchedHere() });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages;
   assert.deepEqual(listed.find((page: { id: string }) => page.id === "football"), { id: "football", title: "Football", say: ["show me the football", "show me the fixtures", "show me the league table"], private: false });
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/football", cookies: wall })).statusCode, 404, "not while it's closed");

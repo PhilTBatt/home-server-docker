@@ -163,15 +163,14 @@ test("withTeachCard adds the card to the picture only when there is one and the 
 
 const offEnv: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])) };
 
-test("TEACH is left out unless on, needs CATCH_UP=on and TEACH_REPO, which must be one of CATCH_UP_REPOS, and isn't read while off", () => {
+test("TEACH is left out unless on, needs TEACH_REPO, which must be one of CATCH_UP_REPOS, and isn't read while off", () => {
   assert.equal(readConfig(offEnv).teach, undefined);
   assert.equal(readConfig({ ...offEnv, TEACH: "off", TEACH_REPO: "not a repo" }).teach, undefined);
-  const on = { ...offEnv, CATCH_UP: "on", CATCH_UP_REPOS: `beta/other,${repo}`, TEACH: "on", TEACH_REPO: repo };
+  const on = { ...offEnv, CATCH_UP_REPOS: `beta/other,${repo}`, TEACH: "on", TEACH_REPO: repo };
   assert.deepEqual(readConfig(on).teach, { repo });
   assert.throws(() => readConfig({ ...on, TEACH: "yes" }), { message: "Settings in api/.env with a value that isn't allowed: TEACH (off or on)" });
   assert.throws(() => readConfig({ ...on, TEACH_REPO: "" }), { message: "Missing settings in api/.env: TEACH_REPO" });
   assert.throws(() => readConfig({ ...on, TEACH_REPO: "gamma/three" }), { message: "Settings in api/.env with a value that isn't allowed: TEACH_REPO (the Home Hub repo as owner/repo, written exactly as it is in CATCH_UP_REPOS)" });
-  assert.throws(() => readConfig({ ...on, CATCH_UP: "off" }), { message: /TEACH \(on needs CATCH_UP=on too/ });
 });
 
 function teachConfig(teach: boolean): Config {

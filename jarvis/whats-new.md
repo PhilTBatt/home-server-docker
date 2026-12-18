@@ -147,3 +147,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-18 JARVIS_PHONE: Take or pick a photo on the phone and ask me about it, out loud or typed. It goes to Claude, so it's off until you set TALK_PHOTO on the server, and I can only tell you what I see.
 - 2026-12-18 JARVIS_ROUTINES: Routines can start themselves. On your phone, at Routines, pick every day, weekdays or office days and a time, and I'll say which one's starting and do it. Say not today to skip one, or ask me what's my next routine.
 - 2026-12-18: If your connection drops while patches are going in, the next run of the script says where it got to, finishes the job and starts me again. Press Ctrl+C and it takes them back out.
+- 2026-12-18: Most of the hub's own parts are just there now, with no switch each. One that's off says which setting it's waiting for, on the Settings page and in the server check, and a tap can't switch the projector on any more.

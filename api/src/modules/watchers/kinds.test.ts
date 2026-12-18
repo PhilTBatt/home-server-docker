@@ -142,10 +142,10 @@ test("a then is refused unless acting is on, and then must be 3 to 200 character
   assert.deepEqual(readAsked({ kind: "disk-free-below", percent: 10, name: "Alpha" }, true), { refused: "A disk-free-below watcher takes only kind, percent, hours and then" });
 });
 
-test("WATCHERS_ACT is off unless set, and needs WATCHERS and REMINDERS_LATER", () => {
-  const base = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), REMINDERS: "on", WATCHERS: "on", REMINDERS_LATER: "on", NTFY_TOPIC: "test-topic-0000" };
+test("WATCHERS_ACT is off unless set, and needs REMINDERS_LATER", () => {
+  const base = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), REMINDERS_LATER: "on", NTFY_TOPIC: "test-topic-0000" };
   assert.equal(readConfig(base).watchersAct, undefined);
   assert.equal(readConfig({ ...base, WATCHERS_ACT: "on" }).watchersAct, true);
-  for (const missing of [{ WATCHERS: "off" }, { REMINDERS_LATER: "off" }]) assert.throws(() => readConfig({ ...base, ...missing, WATCHERS_ACT: "on" }), /WATCHERS_ACT \(on needs WATCHERS=on and REMINDERS_LATER=on too\)/, JSON.stringify(missing));
+  assert.throws(() => readConfig({ ...base, REMINDERS_LATER: "off", WATCHERS_ACT: "on" }), /WATCHERS_ACT \(on needs REMINDERS_LATER=on too\)/);
   assert.throws(() => readConfig({ ...base, WATCHERS_ACT: "yes" }), /WATCHERS_ACT/);
 });

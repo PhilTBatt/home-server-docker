@@ -62,18 +62,18 @@ test("with everything healthy, every check is ok with plain words and nothing to
   ]);
 });
 
-test("every switched-off feature is off, never a problem, with its setting named and nothing to try", () => {
+test("every feature that's off is off, never a problem, with its switch or the setting it waits for named and nothing to try", () => {
   const seen: Seen = { ...healthy(), features: allOff, heartbeat: { at: "2026-11-26T11:55:00Z", ok: false }, alerts: { at: "2026-11-26T11:55:00Z", ok: false }, inbox: null, trains: null, expiries: null, watchers: null, problems: [problem("deals-list", "The deal watcher's search list has a problem: x.")] };
   const report = examine(seen, now);
   const offChecks = report.checks.filter((check) => check.state === "off");
   assert.deepEqual(offChecks, [
-    { name: "Heartbeat", state: "off", detail: "Switched off (HEARTBEAT).", next: null },
-    { name: "Phone alerts", state: "off", detail: "Switched off (ALERTS).", next: null },
-    { name: "Brain inbox", state: "off", detail: "Switched off (MEMORY_INBOX).", next: null },
+    { name: "Heartbeat", state: "off", detail: "Off until HEALTHCHECK_URL is set in api/.env.", next: null },
+    { name: "Phone alerts", state: "off", detail: "Off until NTFY_TOPIC is set in api/.env.", next: null },
+    { name: "Brain inbox", state: "off", detail: "Off.", next: null },
     { name: "Deal watcher", state: "off", detail: "Switched off (DEALS).", next: null },
-    { name: "Train times", state: "off", detail: "Switched off (TRAINS).", next: null },
-    { name: "Expiry list", state: "off", detail: "Switched off (EXPIRY_ALERTS).", next: null },
-    { name: "Watchers", state: "off", detail: "Switched off (WATCHERS).", next: null },
+    { name: "Train times", state: "off", detail: "Off until RAIL_DATA_KEY is set in api/.env.", next: null },
+    { name: "Expiry list", state: "off", detail: "Off until NTFY_TOPIC is set in api/.env.", next: null },
+    { name: "Watchers", state: "off", detail: "Off until NTFY_TOPIC is set in api/.env.", next: null },
   ]);
   assert.equal(report.state, "ok");
   assert.equal(report.summary, "Everything's OK: 6 checks fine, 7 switched off.");
@@ -252,8 +252,8 @@ function watcher(what: string, lastCheck: WatcherView["lastCheck"], waitingToSen
   return { kind: "disk-free-below", percent: 10, id: "0a1b2c3d", what, hours: 24, createdAt: "2026-11-26T11:00:00.000Z", expiresAt: "2026-11-27T11:00:00.000Z", lastCheck, waitingToSend };
 }
 
-test("watchers are off with their switch off, even with a list", () => {
-  assert.deepEqual(checkOf({ ...healthy(), features: { ...allOn, watchers: false }, watchers: [watcher("Jellyfin to answer", { at: "2026-11-26T11:59:00.000Z", ok: false })] }, "Watchers"), { name: "Watchers", state: "off", detail: "Switched off (WATCHERS).", next: null });
+test("watchers are off without the ntfy topic, even with a list", () => {
+  assert.deepEqual(checkOf({ ...healthy(), features: { ...allOn, watchers: false }, watchers: [watcher("Jellyfin to answer", { at: "2026-11-26T11:59:00.000Z", ok: false })] }, "Watchers"), { name: "Watchers", state: "off", detail: "Off until NTFY_TOPIC is set in api/.env.", next: null });
 });
 
 test("watchers are fine when every last check read its source, counting what's watched", () => {

@@ -21,16 +21,8 @@ function daysFromToday(days: number): string {
   return new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-test("COUNTDOWNS is left out unless set to on, isn't a feature or a switch chore, and anything else is refused in the usual words", () => {
-  assert.ok(!("countdowns" in readConfig(fewest)));
-  assert.ok(!("countdowns" in readConfig({ ...fewest, COUNTDOWNS: "off" })));
-  assert.deepEqual(readConfig({ ...fewest, COUNTDOWNS: "on" }).countdowns, { on: true });
-  assert.equal(Object.keys(readConfig({ ...fewest, COUNTDOWNS: "on" }).features).length, 23);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...fewest, COUNTDOWNS: value }), { message: "Settings in api/.env with a value that isn't allowed: COUNTDOWNS (off or on)" }, value);
-});
-
-test("with COUNTDOWNS off, every /countdowns route is a 404 saying how to switch it on, the phone isn't told and the wall's picture has no countdowns", async () => {
-  const app = await buildApp({ logger: false, config: readConfig(fewest), countdowns: await store() });
+test("without them, every /countdowns route is a 404, the phone isn't told and the wall's picture has no countdowns", async () => {
+  const app = await buildApp({ logger: false, config: { ...readConfig(fewest), countdowns: undefined }, countdowns: await store() });
   for (const [method, url] of [["GET", "/countdowns"], ["POST", "/countdowns"], ["DELETE", "/countdowns/00000001"]] as const) {
     const reply = await app.inject({ method, url, headers: hub, payload: method === "POST" ? { name: "Christmas", day: 25, month: 12 } : undefined });
     assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Countdowns are switched off: set COUNTDOWNS to on in api/.env" }], `${method} ${url}`);
@@ -40,7 +32,7 @@ test("with COUNTDOWNS off, every /countdowns route is a 404 saying how to switch
 });
 
 test("with COUNTDOWNS on, the hub's token sets, lists and cancels, the wall's token can't, the phone is told, and the wall's picture carries the soonest", async () => {
-  const app = await buildApp({ logger: false, config: readConfig({ ...fewest, COUNTDOWNS: "on" }), countdowns: await store() });
+  const app = await buildApp({ logger: false, config: readConfig(fewest), countdowns: await store() });
   assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: hub })).json().countdowns, true);
   for (const auth of [{ headers: wall }, { cookies: { wall_token: fewest.WALL_TOKEN } }, {}]) {
     assert.equal((await app.inject({ method: "GET", url: "/countdowns", ...auth })).statusCode, 401);

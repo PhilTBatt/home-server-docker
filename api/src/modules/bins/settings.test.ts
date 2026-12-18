@@ -2,17 +2,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultJobsUrl, defaultPremisesUrl, readBins, readEvening, readPostcode, safeBinsUrl } from "./settings.js";
 
-const on = { BINS: "on", BINS_HOUSE: "12", BINS_STREET: "Example Street", BINS_POSTCODE: "zz9 9zz" };
+const on = { BINS_HOUSE: "12", BINS_STREET: "Example Street", BINS_POSTCODE: "zz9 9zz" };
 
-test("BINS is off unless set to on, and nothing else is read while it's off", () => {
+test("bin day is off until any of the house, street and postcode is set, whatever a line left for BINS says, and nothing else is read till then", () => {
   assert.deepEqual(readBins({}), { settings: null, missing: [], notAllowed: [] });
-  assert.deepEqual(readBins({ BINS: "off", BINS_HOUSE: "<", BINS_EVENING: "99" }), { settings: null, missing: [], notAllowed: [] });
-  for (const value of ["yes", "On", "1"]) assert.deepEqual(readBins({ BINS: value }).notAllowed, ["BINS (off or on)"]);
+  for (const left of ["on", "off", "yes"]) {
+    assert.deepEqual(readBins({ BINS: left, BINS_EVENING: "99", BINS_JOBS_URL: "nowhere" }), { settings: null, missing: [], notAllowed: [] }, left);
+    assert.deepEqual(readBins({ ...on, BINS: left }), readBins(on), left);
+  }
 });
 
 test("on, it needs the house, street and postcode, keeps the council's addresses unless set, and reads the evening time", () => {
   assert.deepEqual(readBins(on).settings, { premisesUrl: defaultPremisesUrl, jobsUrl: defaultJobsUrl, house: "12", street: "Example Street", postcode: "ZZ99ZZ", evening: 1080 });
-  assert.deepEqual(readBins({ BINS: "on" }).missing, ["BINS_HOUSE", "BINS_STREET", "BINS_POSTCODE"]);
+  assert.deepEqual(readBins({ BINS_HOUSE: "12" }).missing, ["BINS_STREET", "BINS_POSTCODE"]);
+  assert.deepEqual(readBins({ BINS_STREET: "Example Street" }).missing, ["BINS_HOUSE", "BINS_POSTCODE"]);
+  assert.deepEqual(readBins({ BINS_POSTCODE: "zz9 9zz" }).missing, ["BINS_HOUSE", "BINS_STREET"]);
   assert.equal(readBins({ ...on, BINS_EVENING: "19:30" }).settings?.evening, 1170);
   assert.deepEqual(readBins({ ...on, BINS_HOUSE: "Flat 1, 12", BINS_STREET: "St. Mary's Road (North)" }).settings?.house, "Flat 1, 12");
 });

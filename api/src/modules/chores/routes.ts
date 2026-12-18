@@ -6,7 +6,7 @@ import { applyJob, choreJobFor, choreJobs, idPattern, switchOfJob, type Chores }
 export const chores: FastifyPluginAsync<{ features: Features; chores?: Chores; now?: () => Date; phoneFlipsByPage?: boolean }> = async (app, options) => {
   const switchedOff = { error: "Chores are switched off" };
   const isJob = choreJobFor(options.features.sessions, options.features.switches);
-  const jobsText = `job must be one of ${choreJobs.join(", ")}${options.features.sessions ? ", or session-start-<name> or session-stop-<name> for a session the runner knows" : ""}${options.features.switches ? ", or switch-on-<switch> or switch-off-<switch> for one of the hub's switches, like switch-on-reminders" : ""}`;
+  const jobsText = `job must be one of ${choreJobs.join(", ")}${options.features.sessions ? ", or session-start-<name> or session-stop-<name> for a session the runner knows" : ""}${options.features.switches ? ", or switch-on-<switch> or switch-off-<switch> for one of the hub's switches, like switch-on-deals" : ""}`;
 
   app.post<{ Params: { job: string } }>("/:job", { bodyLimit: 1024 }, async (request, reply) => {
     if (!options.features.chores || options.chores === undefined) return reply.code(404).send(switchedOff);

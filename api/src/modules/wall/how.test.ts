@@ -86,35 +86,35 @@ test("the speakers say where he speaks: JARVIS_SPEAKS_ON's wall or both, and not
   assert.equal(byId(howPage(allOn, told({ ...everything, JARVIS_VOICE: "off", JARVIS_SPEAKS_ON: "wall" })).steps).speakers.state, "off");
 });
 
-test("a part Jarvis has on but whose hub switch is off is blocked, naming the hub's switch", () => {
+test("a part Jarvis has on but whose hub switch is off is blocked, naming the hub's switch, or the setting it waits for when it's built in", () => {
   const hubOff = { ...allOn, wall: false, talk: false, modes: false, trainAlerts: false, reminders: false, morning: false, projector: false, sessions: false, memoryUpload: false, findPhone: false, trains: false };
   const page = howPage(hubOff, told(everything));
   const reach = byId(page.reach);
   assert.deepEqual(
     ["wall", "phone", "modes", "trains", "reminders", "morning", "sessions", "opens"].map((id) => [id, reach[id].state, reach[id].blockedBy]),
     [
-      ["wall", "blocked", ["WALL"]],
+      ["wall", "blocked", ["WALL_TOKEN"]],
       ["phone", "blocked", ["TALK"]],
-      ["modes", "blocked", ["MODES"]],
+      ["modes", "blocked", []],
       ["trains", "blocked", ["TRAIN_ALERTS"]],
-      ["reminders", "blocked", ["REMINDERS"]],
+      ["reminders", "blocked", ["NTFY_TOPIC"]],
       ["morning", "blocked", ["MORNING"]],
       ["sessions", "blocked", ["SESSIONS"]],
-      ["opens", "blocked", ["WALL"]],
+      ["opens", "blocked", ["WALL_TOKEN"]],
     ],
   );
   const words = byId(page.words);
   assert.deepEqual(
     ["notes", "phone", "trains", "server", "clock", "projector", "pages", "modes", "guest"].map((id) => [id, words[id].state, words[id].blockedBy]),
     [
-      ["notes", "blocked", ["MEMORY_UPLOAD"]],
-      ["phone", "blocked", ["FIND_PHONE"]],
-      ["trains", "blocked", ["TRAINS"]],
+      ["notes", "blocked", []],
+      ["phone", "blocked", ["NTFY_TOPIC"]],
+      ["trains", "blocked", ["RAIL_DATA_KEY"]],
       ["server", "on", []],
       ["clock", "on", []],
       ["projector", "blocked", ["PROJECTOR"]],
-      ["pages", "blocked", ["WALL"]],
-      ["modes", "blocked", ["MODES"]],
+      ["pages", "blocked", ["WALL_TOKEN"]],
+      ["modes", "blocked", []],
       ["guest", "on", []],
     ],
   );

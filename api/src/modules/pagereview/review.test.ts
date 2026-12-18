@@ -8,7 +8,6 @@ import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { quietLogger, type QuietLogger } from "../../request-logs.js";
 import { createModes } from "../modes/modes.js";
-import { hubSettings } from "../settings/registry.js";
 import { cardOnlyPages, pageLongestSeconds, wallFolders, wallPages } from "../wall/pages.js";
 import { pageReviewOff, readPileAsk, readShowAsk, reviewFirst, reviewFromPhone, reviewGuest, reviewJarvisOnly, reviewLast, reviewNoPage, reviewNoSuch, reviewNoneUnsorted, reviewNotRead, reviewNotSaved, reviewPageOff, reviewPileShape, reviewReaders, reviewShowShape, stepTarget } from "./routes.js";
 import { createPageReview, readReviewFile, reviewCouldNotRead, reviewCounts, reviewFileMostBytes, reviewNote, reviewNoteMost, reviewTodo, reviewablePages } from "./review.js";
@@ -45,19 +44,16 @@ async function appWith(env: Record<string, string>, options: { guest?: boolean; 
 
 const openOnWall = async (app: Awaited<ReturnType<typeof appWith>>["app"]) => (await app.inject({ url: "/wall/jarvis?after=-1", headers: hub })).json().page as { id: string; by: string; shownMs?: number } | null;
 
-test("PAGE_REVIEW is left out unless set to on, needs WALL on, takes only on or off and is a desk setting in the wall's category", () => {
-  assert.ok(!("pageReview" in readConfig(fewest)));
-  assert.ok(!("pageReview" in readConfig({ ...fewest, PAGE_REVIEW: "off" })));
-  assert.deepEqual(readConfig({ ...fewest, PAGE_REVIEW: "on" }).pageReview, { on: true });
-  assert.throws(() => readConfig({ ...fewest, WALL: "off", PAGE_REVIEW: "on" }), { message: /PAGE_REVIEW \(on needs WALL=on too\)/ });
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...fewest, PAGE_REVIEW: value }), { message: "Settings in api/.env with a value that isn't allowed: PAGE_REVIEW (off or on)" }, value);
-  const entry = hubSettings.find((one) => one.key === "PAGE_REVIEW");
-  assert.deepEqual([entry?.category, entry?.phone], ["wall", "desk"]);
+test("sorting the wall's pages is there with the wall, whatever a line left for PAGE_REVIEW says", () => {
+  for (const left of [undefined, "on", "off", "yes"]) {
+    assert.deepEqual(readConfig({ ...fewest, PAGE_REVIEW: left }).pageReview, { on: true }, `${left}`);
+    assert.equal(readConfig({ ...fewest, WALL_TOKEN: "", PAGE_REVIEW: left }).pageReview, undefined, `${left}`);
+  }
 });
 
-test("with PAGE_REVIEW off every /page-review route is a 404 saying how to switch it on, the features list has no pageReview, the privacy page has no entry and a file on disk is never read", async () => {
+test("without the wall every /page-review route is a 404, the features list has no pageReview, the privacy page has no entry and a file on disk is never read", async () => {
   const text = JSON.stringify({ pages: { weather: { pile: "finished", note: null, at } } });
-  const { app, file } = await appWith({ PRIVACY: "on" }, { text });
+  const { app, file } = await appWith({ PRIVACY: "on", WALL_TOKEN: "" }, { text });
   for (const [method, url] of [["GET", "/page-review"], ["GET", "/page-review/todo"], ["POST", "/page-review/show"], ["POST", "/page-review/pile"], ["DELETE", "/page-review"], ["DELETE", "/page-review/weather"]] as const) {
     for (const who of [{ cookies: phone }, { headers: hub }, { headers: jarvis }]) {
       const reply = await app.inject({ method, url, ...who, payload: method === "POST" ? { page: "weather", pile: "finished" } : undefined });
@@ -68,7 +64,7 @@ test("with PAGE_REVIEW off every /page-review route is a 404 saying how to switc
   assert.ok(!((await app.inject({ url: "/privacy", headers: hub })).json().stores as { id: string }[]).some((one) => one.id === "page-review"));
   assert.equal(await readFile(file, "utf8"), text);
   let reads = 0;
-  const unread = await buildApp({ logger: false, config: readConfig(fewest), pageReview: createPageReview({ read: async () => { reads += 1; return text; } }) });
+  const unread = await buildApp({ logger: false, config: readConfig({ ...fewest, WALL_TOKEN: "" }), pageReview: createPageReview({ read: async () => { reads += 1; return text; } }) });
   assert.equal((await unread.inject({ url: "/page-review", headers: hub })).statusCode, 404);
   assert.equal(reads, 0);
 });

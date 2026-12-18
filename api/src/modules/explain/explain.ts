@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readdir, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { switchKeys, type Features } from "../../config.js";
+import { switchKeys, type Features, type SwitchFeature } from "../../config.js";
 import { createChores, idPattern, pickUpMs, type ChoreLog, type ChoreResult } from "../chores/chores.js";
 import type { DoctorReport } from "../system/doctor.js";
 import type { HealthPage } from "../wall/health.js";
@@ -52,7 +52,7 @@ export function explainFacts(report: DoctorReport | null, page: HealthPage | nul
     lines.push(factLine("card", "memory", page.memoryState), factLine("card", "disk", page.diskState), factLine("card", "cpu", page.cpuState), factLine("card", "heat", page.heatState));
     lines.push(factLine("card", "beszel", page.beszel === "failed" ? "problem" : page.beszel));
   }
-  for (const [feature, key] of Object.entries(switchKeys) as [keyof Features, string][]) if (features[feature]) lines.push(factLine("switch", key, "on"));
+  for (const [feature, key] of Object.entries(switchKeys) as [SwitchFeature, string][]) if (features[feature]) lines.push(factLine("switch", key, "on"));
   return [...new Set(lines.filter((line): line is string => line !== null))].slice(0, mostFacts);
 }
 

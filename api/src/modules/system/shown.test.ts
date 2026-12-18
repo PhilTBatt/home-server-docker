@@ -15,10 +15,12 @@ async function featuresOf(more: Partial<typeof config>): Promise<Record<string, 
   return reply.json() as Record<string, unknown>;
 }
 
-test("with every switch off the features list is the config's features, exactly", async () => {
-  assert.deepEqual(featuresShown(config, false), config.features);
-  assert.deepEqual(await featuresOf({}), config.features);
-  assert.deepEqual(featuresShown(config, true), { ...config.features, loginSessions: true });
+const always = { connections: true, countdowns: true, phoneInbox: true, diagnostics: true, labNotebook: true, settings: true, settingsGeneral: true, search: true, routines: true };
+
+test("with every switch off and nothing set the features list is the config's features and what's built in and needs nothing, exactly", async () => {
+  assert.deepEqual(featuresShown(config, false), { ...config.features, ...always });
+  assert.deepEqual(await featuresOf({}), { ...config.features, ...always, phrases: true, parts: true });
+  assert.deepEqual(featuresShown(config, true), { ...config.features, ...always, loginSessions: true });
 });
 
 test("with UPDATE_WATCH on the features list says imageUpdates, so the phone page asks for the card only then", async () => {
@@ -125,7 +127,7 @@ test("with DEALS_PAGE on the features list says dealsPage, so the phone asks for
 });
 
 test("with CONNECTIONS on the features list says connections, so the wall and phone know the page is there", () => {
-  assert.equal("connections" in featuresShown(config, false), false);
+  assert.equal("connections" in featuresShown({ ...config, connections: undefined }, false), false);
   assert.equal(featuresShown({ ...config, connections: { on: true } }, false).connections, true);
 });
 
@@ -136,6 +138,28 @@ test("with COMMUTE_STATS on (it needs TRAIN_ALERTS) the features list says commu
 });
 
 test("with DIAGNOSTICS on the features list says diagnostics, so the wall and phone know the page is there", () => {
-  assert.equal("diagnostics" in featuresShown(config, false), false);
+  assert.equal("diagnostics" in featuresShown({ ...config, diagnostics: undefined }, false), false);
   assert.equal(featuresShown({ ...config, diagnostics: { on: true } }, false).diagnostics, true);
+});
+
+test("the hub's half of nine pairs is on the features list, each only while the hub would really do it, so Jarvis can go by the hub's switch", async () => {
+  const steam = { on: true as const, key: "0123456789ABCDEF0123456789ABCDEF", id: "76561190000000000" };
+  const topic = { ...config, features: { ...config.features, reminders: true } };
+  const walled = { ...config, features: { ...config.features, wall: true } };
+  const cases: [string, typeof config, typeof config][] = [
+    ["remindersLater", { ...topic, remindersLater: { on: true } }, { ...config, remindersLater: { on: true } }],
+    ["lockdown", { ...config, lockdown: { on: true, suggest: false } }, config],
+    ["wallPins", { ...walled, wall: { ...config.wall, pins: true } }, { ...config, wall: { ...config.wall, pins: true } }],
+    ["achievements", { ...config, achievements: { on: true }, steam }, { ...config, achievements: { on: true } }],
+    ["timings", { ...config, timings: { on: true } }, config],
+    ["spend", { ...config, spend: { on: true } }, config],
+    ["recapSunday", { ...config, recap: { on: true, sunday: true } }, { ...config, recap: { on: true, sunday: false } }],
+    ["patterns", { ...config, patterns: { on: true } }, config],
+    ["teach", { ...config, teach: { repo: "alpha/one" } }, config],
+  ];
+  for (const [key, on, off] of cases) {
+    assert.equal((featuresShown(on, false) as Record<string, unknown>)[key], true, key);
+    assert.equal(key in featuresShown(off, false), false, `${key}: left out, never false, so an older hub and one with it off look the same`);
+  }
+  assert.equal((await featuresOf({ timings: { on: true } })).timings, true, "and the route sends them");
 });

@@ -1,4 +1,4 @@
-import { switchKeys, type Features } from "../../config.js";
+import { waitsFor, type Features } from "../../config.js";
 import type { JarvisSwitchesView } from "./switchboard.js";
 import type { TimingsSummary } from "../timings/timings.js";
 
@@ -212,14 +212,15 @@ function partOf(rule: Rule, switches: Map<string, string> | null, features: Feat
   if (switches === null) return { id: rule.id, state: "untold", value: null, blockedBy: [] };
   const own = switches.get(rule.when[0]);
   if (own === undefined || !rule.when[1].includes(own)) return { id: rule.id, state: "off", value, blockedBy: [] };
+  const hubOff = (rule.hub ?? []).filter((name) => features[name] !== true);
   const blockedBy = [
     ...(rule.needs ?? []).filter((key) => {
       const needed = switches.get(key);
       return needed === undefined || needed === "off";
     }),
-    ...(rule.hub ?? []).filter((name) => features[name] !== true).map((name) => switchKeys[name]),
+    ...hubOff.flatMap(waitsFor),
   ];
-  return { id: rule.id, state: blockedBy.length > 0 ? "blocked" : "on", value, blockedBy };
+  return { id: rule.id, state: blockedBy.length > 0 || hubOff.length > 0 ? "blocked" : "on", value, blockedBy };
 }
 
 function groupOf(group: HowGroup, switches: Map<string, string> | null): GroupPart {

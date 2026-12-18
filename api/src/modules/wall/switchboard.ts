@@ -1,4 +1,4 @@
-import { featureLabels, switchKeys, type Features } from "../../config.js";
+import { featureLabels, switchKeys, type Features, type SwitchFeature } from "../../config.js";
 import { switchJobOf } from "../chores/chores.js";
 import { choreSwitchesOn } from "../settings/flip.js";
 import type { SettingsPage } from "../settings/page.js";
@@ -65,7 +65,7 @@ export function switchCategories(settings: SettingsPage): SwitchCategory[] {
 export function switchboardPage(features: Features, byHand: ByHand, jarvis: JarvisSwitchesView | null, settings?: SettingsPage, phone = false): SwitchboardPage {
   const flipping = flippingOf(features);
   const onOff = (on: boolean) => (on ? "on" : "off");
-  const hub: SwitchRow[] = (Object.keys(switchKeys) as (keyof Features)[]).map((name) => {
+  const hub: SwitchRow[] = (Object.keys(switchKeys) as SwitchFeature[]).map((name) => {
     const key = switchKeys[name];
     const on = features[name] === true;
     return { key, label: featureLabels[name], on, value: onOff(on), flip: flipping === "on" && (on || choreSwitchesOn(key)) ? switchJobOf(key, !on) : null };

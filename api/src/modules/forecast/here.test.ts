@@ -45,13 +45,13 @@ function reader(position: () => Position, more: { source?: ForecastSettings["sou
 
 const at = (where: { lat: number; lon: number }, when = start, place: string | null = null): Position => ({ fix: { ...where, at: when }, place, home: null });
 
-test("FORECAST_HERE is off unless on, needs FORECAST and LOCATION on, and anything else stops start-up", () => {
+test("FORECAST_HERE is off unless on, needs the forecast and LOCATION on, and anything else stops start-up", () => {
   const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
-  const both = { FORECAST: "on", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.01", LOCATION: "on", LOCATION_TOKEN: "location-token-0123456789abcdef0123" };
+  const both = { FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.01", LOCATION: "on", LOCATION_TOKEN: "location-token-0123456789abcdef0123" };
   assert.equal(readConfig({ ...fewest, ...both }).forecastHere, undefined);
   assert.equal(readConfig({ ...fewest, ...both, FORECAST_HERE: "off" }).forecastHere, undefined);
   assert.deepEqual(readConfig({ ...fewest, ...both, FORECAST_HERE: "on" }).forecastHere, { on: true });
-  assert.throws(() => readConfig({ ...fewest, ...both, FORECAST: "off", FORECAST_HERE: "on" }), /FORECAST_HERE \(on needs FORECAST=on too\)/);
+  assert.throws(() => readConfig({ ...fewest, ...both, FORECAST_LATITUDE: "", FORECAST_LONGITUDE: "", FORECAST_HERE: "on" }), /FORECAST_HERE \(on needs FORECAST_LATITUDE and FORECAST_LONGITUDE set too\)/);
   assert.throws(() => readConfig({ ...fewest, ...both, LOCATION: "off", FORECAST_HERE: "on" }), /FORECAST_HERE \(on needs LOCATION=on too\)/);
   assert.throws(() => readConfig({ ...fewest, ...both, FORECAST_HERE: "yes" }), /FORECAST_HERE \(off or on\)/);
 });

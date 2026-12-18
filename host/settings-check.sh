@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/.." || exit 1
 
 known_names() {
-  cat api/src/modules/settings/check.ts api/src/modules/settings/registry.ts api/src/config.ts jarvis/src/config.ts jarvis/src/switches.ts ears/src/config.ts 2> /dev/null | grep -oE '[A-Z][A-Z0-9_]{3,}' | LC_ALL=C sort -u
+  cat api/src/modules/settings/check.ts api/src/modules/settings/registry.ts api/src/config.ts api/src/built-in.ts jarvis/src/config.ts jarvis/src/switches.ts ears/src/config.ts 2> /dev/null | grep -oE '[A-Z][A-Z0-9_]{3,}' | LC_ALL=C sort -u
 }
 
 check_file() {

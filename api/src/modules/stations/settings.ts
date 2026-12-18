@@ -1,3 +1,5 @@
+import { stationBoardNeeds, there } from "../../built-in.js";
+
 export type StationName = { name: string; crs: string };
 
 export type StationBoardSettings = { key: string; boardUrl: string; names: StationName[]; home: string };
@@ -34,18 +36,13 @@ export function readStationNames(value: string): StationName[] | null {
   return names;
 }
 
-export function readStationBoards(env: Record<string, string | undefined>, rail: { key: string; boardUrl: string; home: string }): { settings: StationBoardSettings | null; missing: string[]; notAllowed: string[] } {
-  const missing: string[] = [];
+export function readStationBoards(env: Record<string, string | undefined>, rail: { key: string; boardUrl: string; home: string }): { settings: StationBoardSettings | null; notAllowed: string[] } {
   const notAllowed: string[] = [];
   const value = (name: string) => env[name] ?? "";
-  const switchText = value("STATION_BOARDS");
-  if (switchText !== "" && switchText !== "on" && switchText !== "off") notAllowed.push("STATION_BOARDS (off or on)");
   const namesText = value("STATION_BOARD_NAMES");
   const names = readStationNames(namesText);
   if (names === null) notAllowed.push(`STATION_BOARD_NAMES (empty, or up to ${mostStationNames} stations as name:CODE with commas between, each name up to ${mostStationNameChars} letters, digits, spaces and ' & ( ) . - and each code three capital letters, like Alpha:AAA,Beta Town:BBB)`);
-  if (switchText !== "on") return { settings: null, missing, notAllowed };
-  if (value("RAIL_DATA_KEY") === "") missing.push("RAIL_DATA_KEY");
-  if (value("TRAINS_BOARD_URL") === "") missing.push("TRAINS_BOARD_URL");
-  if (missing.length > 0 || notAllowed.length > 0 || names === null || rail.key === "" || rail.boardUrl === "") return { settings: null, missing, notAllowed };
-  return { settings: { key: rail.key, boardUrl: rail.boardUrl, names, home: crsPattern.test(rail.home) ? rail.home : "" }, missing, notAllowed };
+  if (!there(env, ...stationBoardNeeds)) return { settings: null, notAllowed };
+  if (notAllowed.length > 0 || names === null || rail.key === "" || rail.boardUrl === "") return { settings: null, notAllowed };
+  return { settings: { key: rail.key, boardUrl: rail.boardUrl, names, home: crsPattern.test(rail.home) ? rail.home : "" }, notAllowed };
 }
