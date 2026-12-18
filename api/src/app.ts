@@ -544,7 +544,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(spotify, { prefix: "/spotify", features: options.config.features, spotify: spotifyParts, guest: () => guestNow(), sessionOf: signInSession });
   const talkDesk = createTalkDesk();
   const thinking = createThinking();
-  app.register(talk, { prefix: "/talk", features: options.config.features, wand: options.config.features.wall && options.config.wall.wand, desk: talkDesk, thinking, shut: () => (lockdownStore?.locked() === true ? "locked" : guestNow() ? "guest" : null), ...(options.config.features.memoryUpload ? { saveNote: (note: { title: string; text: string }) => saveNote(options.notebookInbox ?? inboxPath, note, new Date()) } : {}) });
+  app.register(talk, { prefix: "/talk", features: options.config.features, wand: options.config.features.wall && options.config.wall.wand, desk: talkDesk, thinking, photo: { on: options.config.talkPhoto?.on === true, origins: ownOrigins(options.config.hubHostname), ownerOf: signInSession }, shut: () => (lockdownStore?.locked() === true ? "locked" : guestNow() ? "guest" : null), ...(options.config.features.memoryUpload ? { saveNote: (note: { title: string; text: string }) => saveNote(options.notebookInbox ?? inboxPath, note, new Date()) } : {}) });
   const jarvisChanges = createChanges();
   app.register(changesRoutes, { prefix: "/changes", changes: jarvisChanges, desk: options.config.features.talk ? talkDesk : undefined, guestNow: () => guestNow() });
   const officeDays = options.config.officeDays === undefined ? undefined : options.office;

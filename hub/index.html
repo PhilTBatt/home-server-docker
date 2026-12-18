@@ -1305,9 +1305,26 @@
               <button id="talk-no" type="button">No</button>
             </div>
           </div>
+          <div id="photo-in" class="photo-in" hidden>
+            <div class="photo-in-top">
+              <canvas id="photo-in-picture" class="photo-in-picture" width="1" height="1" role="img" aria-label="The photo you're asking about"></canvas>
+              <button id="photo-in-remove" type="button">Remove</button>
+            </div>
+            <p id="photo-in-note" class="small"></p>
+            <form id="photo-in-form" class="photo-in-form">
+              <input id="photo-in-text" type="text" aria-label="Your question about the photo" autocomplete="off">
+              <button id="photo-in-ask" class="think-go" type="submit">Ask</button>
+            </form>
+          </div>
           <div class="talk-choices talk-buttons">
             <div id="think-buttons" class="talk-choices think-buttons" hidden></div>
             <button id="talk-think" type="button" hidden>Think out loud</button>
+            <div id="talk-photo" class="talk-choices" role="group" aria-label="Ask about a photo" hidden>
+              <button id="talk-photo-take" type="button">Take a photo</button>
+              <button id="talk-photo-pick" type="button">Pick one</button>
+            </div>
+            <input id="photo-in-take" type="file" accept="image/*" capture="environment" aria-label="Take a photo" hidden>
+            <input id="photo-in-pick" type="file" accept="image/*" aria-label="Pick a photo" hidden>
             <button id="talk-not-me" type="button" hidden>That wasn't me</button>
             <button id="talk-play" type="button" hidden>Play again</button>
             <button id="talk-close" class="plain" type="button">Close</button>

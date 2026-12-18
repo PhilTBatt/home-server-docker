@@ -10,6 +10,7 @@ import { backGoneSay, cappedWhy, confirmNotes, runChat, shortSpokenLine, type Ch
 import { actionQuestion } from "./hub-tools.js";
 import type { Mode, ModeEvent, ModeHub } from "./modes.js";
 import type { Outcome } from "./answer-log.js";
+import { photoFailedSay, photoGoneSay, type Photos } from "./photo-question.js";
 import { thinkFailedSay, thinkNotKeptSay, type ThinkAsk, type Thinking, type ThinkSorted } from "./think-aloud.js";
 import { morningUpSay, type MorningAnswer, type MorningEvent } from "./morning.js";
 import { phoneStopSay } from "./interrupt.js";
@@ -114,7 +115,7 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { thinking?: Thinking; hearing?: () => Promise<string>; journalStore?: JournalStore; told?: ChangeView[][]; putBacks?: { steps: string[]; problem?: string | null }; volumes?: Volumes[]; spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[]; hisWords?: (string | null)[]; gone?: boolean; extra?: Partial<ChatDeps> } = {}) {
+function phoneChat(options: { photos?: Photos; that?: string[]; thinking?: Thinking; hearing?: () => Promise<string>; journalStore?: JournalStore; told?: ChangeView[][]; putBacks?: { steps: string[]; problem?: string | null }; volumes?: Volumes[]; spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[]; hisWords?: (string | null)[]; gone?: boolean; extra?: Partial<ChatDeps> } = {}) {
   const wakeEvents = channel<WakeEvent>();
   const records: Outcome[] = [];
   const lines = channel<string>();
@@ -144,6 +145,8 @@ function phoneChat(options: { thinking?: Thinking; hearing?: () => Promise<strin
     ...(options.guestChat === true ? { guest: { open: async () => guestChat() } } : {}),
     ...(options.words === true ? { phoneWords: true as const } : {}),
     ...(options.hisWords === undefined ? {} : { philSaid: (text: string | null) => void options.hisWords?.push(text) }),
+    ...(options.photos === undefined ? {} : { photos: options.photos }),
+    ...(options.that === undefined ? {} : { that: { keep: (text: string) => void options.that?.push(text), forget: () => {}, wordIn: () => null, act: async () => ({ say: "unused" }) } }),
     ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
     ...(options.built === undefined ? {} : { buildList: async (word: BuildWord) => (options.built?.push(word.kind), { say: "Build list." }) }),
     ...(options.phrases === undefined ? {} : { phrases: () => options.phrases ?? "" }),
@@ -1213,3 +1216,72 @@ test("what a cut answer ended with is forgotten with the chat, and never outlive
   }
 });
 
+
+const photoKey = "ab".repeat(16);
+const photoAsk: PhoneRequest = { id: "00000000000000d1", audio: new Uint8Array(32_000), photo: photoKey };
+
+function looker(options: { gone?: boolean; looked?: { text: string } | { problem: string; why: string } } = {}) {
+  const seen: string[] = [];
+  const photos: Photos = {
+    take: async (key) => (seen.push(`took ${key}`), options.gone === true ? Promise.reject(new Error("the hub replied 404")) : new Uint8Array([0xff, 0xd8, 0xff, 0xd9])),
+    look: async (photo, question) => (seen.push(`looked at ${photo.length} bytes: ${question}`), options.looked ?? { text: "It's a 470 ohm resistor, sir." }),
+  };
+  return { photos, seen };
+}
+
+test("a question with a photo is answered by looking at it, with his voice, and never reaches his usual chat or a set phrase", async () => {
+  const { photos, seen } = looker();
+  const that: string[] = [];
+  const chat = phoneChat({ photos, that, words: true, clock: true, heard: "what time is it" });
+  await chat.record(photoAsk);
+  assert.deepEqual(seen, [`took ${photoKey}`, "looked at 4 bytes: what time is it"]);
+  assert.deepEqual(chat.calls.slice(0, 2), [["heard", photoAsk.id, "what time is it"], ["reply", photoAsk.id, "It's a 470 ohm resistor, sir.", true]]);
+  assert.deepEqual([chat.asked, chat.voiced, that], [[], ["It's a 470 ohm resistor, sir."], ["It's a 470 ohm resistor, sir."]], "his chat, with its tools, never sees the photo's answer, and it can still be sent on as that");
+  await chat.record({ ...photoAsk, audio: new Uint8Array(0), typed: "what is this?" });
+  assert.equal(seen.at(-1), "looked at 4 bytes: what is this?");
+  assert.equal(chat.hears.length, 1);
+  await chat.end();
+});
+
+test("a photo that's gone, or that Claude couldn't look at, is said, and nothing's made up", async () => {
+  const gone = looker({ gone: true });
+  const chat = phoneChat({ photos: gone.photos });
+  await chat.record(photoAsk);
+  assert.deepEqual([chat.calls.at(-1), gone.seen.length, chat.asked], [["failed", photoAsk.id, photoGoneSay], 1, []]);
+  await chat.end();
+  const failing = phoneChat({ photos: looker({ looked: { problem: photoFailedSay, why: "The API replied 500" } }).photos });
+  await failing.record(photoAsk);
+  assert.deepEqual(failing.calls.at(-1), ["failed", photoAsk.id, photoFailedSay]);
+  await failing.end();
+  const without = phoneChat({});
+  await without.record(photoAsk);
+  assert.deepEqual([without.calls.at(-1), without.asked], [["failed", photoAsk.id, photoFailedSay], []], "never answered as if there were no photo");
+  await without.end();
+});
+
+test("a photo and thinking out loud aren't held up by a question he's left open in the room, which stays open", { timeout: 5_000 }, async () => {
+  const { photos, seen } = looker();
+  const { thinking, told } = thinker();
+  const hub: ModeHub = { get: async () => Promise.reject(new Error("unused")), set: async (mode) => ({ mode, until: null, by: "typed" }), schedule: async () => {} };
+  const chat = phoneChat({ photos, thinking, heard: "what is this", extra: { modes: { hub, events: (async function* () {})() } } });
+  await chat.type("/mode away");
+  await chat.record(photoAsk);
+  assert.deepEqual([seen.length, chat.calls[1]], [2, ["reply", photoAsk.id, "It's a 470 ohm resistor, sir.", true]], "before the hub lets the photo go");
+  await chat.record(thinkPiece("00000000000000e6"));
+  assert.deepEqual(told, ["heard 00000000000000e6 what is this"]);
+  await chat.record(thinkSort());
+  assert.equal(chat.calls.filter((call) => call[0] === "reply").length, 2);
+  await chat.record(recording);
+  assert.deepEqual([chat.hears, chat.asked], [[32_000, 640_000], []], "a question for his chat still waits");
+  await chat.type("Sunday evening.");
+  assert.deepEqual(chat.asked, [], "taken as when, as it would have been");
+  await chat.end();
+});
+
+test("in guest mode a photo isn't fetched, looked at or even heard about", async () => {
+  const { photos, seen } = looker();
+  const chat = phoneChat({ photos, hubMode: async () => "guest" });
+  await chat.record(photoAsk);
+  assert.deepEqual([seen, chat.hears, chat.calls.length], [[], [], 1]);
+  await chat.end();
+});

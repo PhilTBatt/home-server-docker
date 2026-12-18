@@ -20,6 +20,7 @@ export const keptMs = 10 * 60_000;
 export const idPattern = /^[0-9a-f]{16}$/;
 export const mostAnswers = 3;
 export const mostAnswerChars = 40;
+export const mostTypedChars = 200;
 export const answersKeptMs = 3 * 60_000;
 export const answerPattern = /^[\p{L}\p{N} ',.!?&-]+$/u;
 
@@ -33,7 +34,7 @@ export type Changed = "done" | "unknown" | "wrong state" | "too big" | "too long
 
 export type Answers = { taps: boolean; key: string | null; answers: string[] };
 
-export type Taken = { id: string; audio: Buffer; pointing: Pointing | null } | { id: string; typed: string; pointing: null } | { id: string; mark: true; pointing: null } | { id: string; back: string; pointing: null } | { id: string; think: string; pointing: null };
+export type Taken = { id: string; audio: Buffer; pointing: Pointing | null; photo?: string } | { id: string; typed: string; pointing: null; photo?: string } | { id: string; mark: true; pointing: null } | { id: string; back: string; pointing: null } | { id: string; think: string; pointing: null };
 
 type Entry = {
   id: string;
@@ -55,12 +56,16 @@ type Entry = {
   mark?: true;
   back?: string;
   think?: string;
+  photo?: string;
 };
 
 export type TalkDesk = {
   jarvisSeen(at: number): boolean;
-  add(audio: Buffer, at: number, pointing?: Pointing | null): Added;
-  take(at: number, taps?: boolean, marks?: boolean, backs?: boolean, thinks?: boolean): Taken | null;
+  add(audio: Buffer, at: number, pointing?: Pointing | null, photo?: string | null): Added;
+  typed(text: string, photo: string, at: number): Added;
+  knows(able: { thinks: boolean; photos: boolean }, at: number): void;
+  photosNow(at: number): boolean;
+  take(at: number, taps?: boolean, marks?: boolean, backs?: boolean, thinks?: boolean, photos?: boolean): Taken | null;
   notMe(at: number): Added;
   putBack(change: string, at: number): Added;
   think(thought: string, at: number): Added;
@@ -116,6 +121,7 @@ export const notMeOff = "Jarvis isn't taking that just now: it's for the wake wo
 export const notRunning = "Jarvis isn't running on the server";
 export const backsOff = "This Jarvis is older than the hub and can't put things back from the phone: restart him with home-hub-jarvis restart";
 export const thinksOff = "This Jarvis is older than the hub and can't hear you think out loud: restart him with home-hub-jarvis restart";
+export const photosOld = "This Jarvis is older than the hub and can't look at a photo: restart him with home-hub-jarvis restart";
 export const thinkWaiting = "Jarvis is already sorting that";
 export const backWaiting = "That's already waiting for Jarvis";
 export const notMeWaiting = "That's already waiting for Jarvis";
@@ -132,6 +138,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
   let marksSeen = -Infinity;
   let backsSeen = -Infinity;
   let thinksSeen = -Infinity;
+  let photosSeen = -Infinity;
   let offered: { key: string; answers: string[]; at: number } | null = null;
 
   function sweep(at: number): void {
@@ -195,7 +202,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
     jarvisSeen(at) {
       return at - lastSeen <= seenMs;
     },
-    add(audio, at, pointing = null) {
+    add(audio, at, pointing = null, photo = null) {
       sweep(at);
       if (audio.length < leastTalkBytes) return { refused: "That recording was too short to hear anything", status: 400 };
       if (audio.length > mostTalkBytes) return { refused: `Recordings can be at most ${mostTalkSeconds} seconds`, status: 400 };
@@ -203,19 +210,36 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
       const full = room(at);
       if (full !== null) return full;
       const id = makeId();
-      entries.set(id, { id, state: "waiting", audio, typed: null, pointing, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at });
+      entries.set(id, { id, state: "waiting", audio, typed: null, pointing, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at, ...(photo === null ? {} : { photo }) });
       for (const wake of [...waiters]) wake();
       return { id };
     },
-    take(at, taps = false, marks = false, backs = false, thinks = false) {
+    typed(text, photo, at) {
+      sweep(at);
+      const full = room(at);
+      if (full !== null) return full;
+      const id = makeId();
+      entries.set(id, { id, state: "waiting", audio: null, typed: text, pointing: null, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at, photo });
+      for (const wake of [...waiters]) wake();
+      return { id };
+    },
+    knows(able, at) {
+      if (able.thinks) thinksSeen = at;
+      if (able.photos) photosSeen = at;
+    },
+    photosNow(at) {
+      return at - photosSeen <= seenMs;
+    },
+    take(at, taps = false, marks = false, backs = false, thinks = false, photos = false) {
       sweep(at);
       lastSeen = at;
       if (taps) tapsSeen = at;
       if (marks) marksSeen = at;
       if (backs) backsSeen = at;
-      if (thinks) thinksSeen = at;
       for (const entry of entries.values()) {
         if (entry.state !== "waiting") continue;
+        if (entry.photo !== undefined && !photos) continue;
+        const photo = entry.photo === undefined ? {} : { photo: entry.photo };
         if (entry.mark === true) {
           if (!marks) continue;
           entry.state = "taken";
@@ -235,7 +259,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
           const typed = entry.typed;
           entry.typed = null;
           entry.state = "taken";
-          return { id: entry.id, typed, pointing: null };
+          return { id: entry.id, typed, pointing: null, ...photo };
         }
         if (entry.audio === null) continue;
         const audio = entry.audio;
@@ -243,7 +267,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
         entry.audio = null;
         entry.pointing = null;
         entry.state = "taken";
-        return { id: entry.id, audio, pointing };
+        return { id: entry.id, audio, pointing, ...photo };
       }
       return null;
     },

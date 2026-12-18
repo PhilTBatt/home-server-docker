@@ -1,11 +1,11 @@
-import { askDirect } from "./direct.js";
+import { askDirect, type ImageBlock, type TextBlock } from "./direct.js";
 import { answerCost, type Prices } from "./prices.js";
 import { pause } from "./wake.js";
 
 export const askOnceMs = 90_000;
 export const askAgainMs = 1_500;
 
-export type AskOnceRequest = { system: string; question: string; maxTokens: number };
+export type AskOnceRequest = { system: string; question: string | (ImageBlock | TextBlock)[]; maxTokens: number };
 export type AskedOnce = { text: string; ms: number; tries: number; inputTokens: number; outputTokens: number; costEstimateUsd: number | null; cut?: true };
 export type AskOnce = (request: AskOnceRequest, signal: AbortSignal) => Promise<AskedOnce>;
 export type AskOnceSettings = { apiKey: string; model: string; now: () => number; prices?: Prices; skipThinking?: boolean; url?: string; timeoutMs?: number; againMs?: number };

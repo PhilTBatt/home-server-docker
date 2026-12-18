@@ -73,6 +73,7 @@ import { glowState } from "./glow-state.js";
 import type { SpokenPiece, WallChat } from "./wall.js";
 import { noShowSay, type PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
+import { photoFailedSay, photoGoneSay, photoNote, type Photos } from "./photo-question.js";
 import { hearPiece, thinkFailedSay, thinkNotKeptSay, thinkQuestionLead, thinkWords, type ThinkAsk, type Thinking, type ThinkWork } from "./think-aloud.js";
 import { listDoes, type ListsWords } from "./lists.js";
 import { reviewPhoneSay, type PageReviewWords } from "./page-review.js";
@@ -348,6 +349,7 @@ export type ChatDeps = {
   changesTold?: (changes: () => ChangeView[]) => void;
   putBack?: (steps: readonly HubStep[], signal: AbortSignal) => Promise<string | null>;
   thinking?: Thinking;
+  photos?: Photos;
   why?: true;
   volumes?: { usual: number; store: VolumeStore; set(level: number, answers: boolean): Promise<void> };
   said?: (line: string, outside?: boolean) => void;
@@ -3064,7 +3066,9 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
     return "go";
   }
   const phone = deps.phone;
-  if (phone === undefined || !quiet(state) || ((state.questions !== null || state.awaitingBack) && phone.news.peek?.()?.mark !== true)) return "go";
+  const next = phone?.news.peek?.();
+  const apart = next?.mark === true || next?.photo !== undefined || next?.think !== undefined;
+  if (phone === undefined || !quiet(state) || ((state.questions !== null || state.awaitingBack) && !apart)) return "go";
   const request = phone.news.take();
   if (request === null) return "go";
   const signal = deps.closing ?? new AbortController().signal;
@@ -3112,6 +3116,7 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   }
   deps.write(`${phonePrefix}${printable(text)}\n`);
   if (!(await stillWanted(deps, phone, request.id, text, signal))) return "go";
+  if (request.photo !== undefined) return onPhoto(deps, state, phone, request.id, request.photo, text, signal);
   state.turn++;
   const own = request.typed !== undefined && deps.tapAnswers?.own(text) === true;
   deps.tapAnswers?.clear();
@@ -3165,6 +3170,25 @@ async function sortThinking(deps: ChatDeps, state: ChatState, phone: NonNullable
     return voice(...said);
   };
   await replyOnPhone(deps, state, { ...phone, voice: roomFirst }, id, say, signal);
+}
+
+async function onPhoto(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, key: string, question: string, signal: AbortSignal): Promise<"go"> {
+  const photos = deps.photos;
+  deps.write(`  (${photoNote})\n`);
+  const photo = photos === undefined ? new Error("photos are off") : await photos.take(key, signal).catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
+  if (signal.aborted) return "go";
+  const looked = photos === undefined || photo instanceof Error ? { problem: photos === undefined ? photoFailedSay : photoGoneSay, why: reasonOf(photo) } : await photos.look(photo, question, signal);
+  if (signal.aborted) return "go";
+  if ("problem" in looked) {
+    deps.write(`  (it couldn't be looked at: ${printable(looked.why)})\n`);
+    await tellPhone(deps, () => phone.desk.failed(id, looked.problem, signal));
+  } else {
+    deps.write(`Jarvis: ${printable(looked.text)}\n`);
+    deps.that?.keep(looked.text);
+    await replyOnPhone(deps, state, phone, id, looked.text, signal);
+  }
+  deps.prompt();
+  return "go";
 }
 
 async function askFromPhone(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, question: string, asked: string, signal: AbortSignal, own: string | null = asked): Promise<"go" | "stop"> {

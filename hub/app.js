@@ -1,5 +1,6 @@
 // @ts-check
 import { createThinkAloud, thinkPanel } from "./think-aloud.js";
+import { createPhotoIn } from "./photo-in.js";
 import { lookAgainMs, onArrival, playWords, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
 import { answerButtons, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
 import { answerBody, refusedNote, statusWith } from "./talk-yes.js";
@@ -3961,6 +3962,7 @@ async function loadTalkStatus() {
   thinks = running && isObject(got.reply) && got.reply.thinks === true;
   showThinkButton();
   if (!("text" in got) && isObject(got.reply) && got.reply.thinking === true) think.found();
+  if (!("text" in got)) photoIn.offer(running && isObject(got.reply) && got.reply.photos === true);
   if (running && isObject(got.reply) && got.reply.taps === true) startTaps();
 }
 
@@ -4204,6 +4206,54 @@ const think = createThinkAloud({
   hidden: () => document.hidden,
 });
 
+const photoIn = createPhotoIn({
+  box: byId("photo-in"),
+  canvas: /** @type {HTMLCanvasElement} */ (byId("photo-in-picture")),
+  ways: [
+    { button: byId("talk-photo-take"), input: /** @type {HTMLInputElement} */ (byId("photo-in-take")) },
+    { button: byId("talk-photo-pick"), input: /** @type {HTMLInputElement} */ (byId("photo-in-pick")) },
+  ],
+  add: byId("talk-photo"),
+  remove: byId("photo-in-remove"),
+  note: byId("photo-in-note"),
+  text: /** @type {HTMLInputElement} */ (byId("photo-in-text")),
+  form: /** @type {HTMLFormElement} */ (byId("photo-in-form")),
+  say: (words) => void (talkStatus.textContent = words),
+  shown: clearTalk,
+  typed: (text) => void askTyped(text),
+});
+
+/**
+ * @param {string} text
+ */
+async function askTyped(text) {
+  const button = /** @type {HTMLButtonElement} */ (byId("photo-in-ask"));
+  if (button.disabled) return;
+  button.disabled = true;
+  clearTalk();
+  talkStatus.textContent = "Sending the photo...";
+  try {
+    const photo = await photoIn.key();
+    if ("why" in photo) {
+      talkStatus.textContent = photo.why;
+      return;
+    }
+    const response = await fetch("/api/talk/typed", { method: "POST", headers: { "Content-Type": "application/json", "talk-photo": photo.key }, body: JSON.stringify({ text }) });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    if (response.status !== 202 || !isObject(reply) || typeof reply.id !== "string") {
+      talkStatus.textContent = `Couldn't send it: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
+      return;
+    }
+    photoIn.forget();
+    followTalk(reply.id);
+  } catch {
+    talkStatus.textContent = "Couldn't reach the API.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
 /**
  * @param {string | null} [pointing]
  */
@@ -4297,6 +4347,15 @@ async function finishTalking() {
     /** @type {Record<string, string>} */
     const headers = { "Content-Type": "application/octet-stream" };
     if (talking.pointing !== null) headers["talk-pointing"] = talking.pointing;
+    const withPhoto = photoIn.has();
+    if (withPhoto) {
+      const photo = await photoIn.key();
+      if ("why" in photo) {
+        talkStatus.textContent = photo.why;
+        return;
+      }
+      headers["talk-photo"] = photo.key;
+    }
     talking.pointing = null;
     const response = await fetch("/api/talk", { method: "POST", headers, body: pcm.buffer });
     /** @type {unknown} */
@@ -4308,6 +4367,7 @@ async function finishTalking() {
       return;
     }
     talkButton.classList.remove("asleep");
+    if (withPhoto) photoIn.forget();
     talking.id = reply.id;
     talking.since = Date.now();
     talkStatus.textContent = "Waiting for Jarvis to pick it up...";
@@ -4611,6 +4671,7 @@ talkNotMe.addEventListener("click", sendNotMe);
 talkThink.addEventListener("click", () => think.start());
 talkClose.addEventListener("click", () => {
   think.close();
+  photoIn.forget();
   clearTalk();
   talkSheet.hidden = true;
 });

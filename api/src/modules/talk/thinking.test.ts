@@ -292,7 +292,7 @@ test("one thrown away while it waits to be sorted isn't handed to Jarvis, and th
 
 for (const [why, status, refusal] of [["guest", 409, thinkGuest], ["locked", 423, thinkLocked]] as const) {
   test(`${why === "guest" ? "guest mode" : "lockdown"} coming on halfway stops it there: no piece is taken or handed over, nothing's sorted or sent, and what was heard is still there after`, async () => {
-    const { call, next, start, piece, hear, look, sortIt, state } = rig();
+    const { call, next, start, piece, hear, look, sortIt, state, clock } = rig();
     const one = await start();
     await piece(one, 1);
     await hear("private words");
@@ -308,7 +308,10 @@ for (const [why, status, refusal] of [["guest", 409, thinkGuest], ["locked", 423
       assert.equal(JSON.stringify(during).includes("private"), false, "no guest reads what he was thinking");
       assert.equal((await call("GET", "/status")).json().thinking, undefined);
     }
+    clock.at += seenMs + 1;
+    await next();
     state.shut = null;
+    assert.equal((await look()).thinks, true, "he still counts as able to, so it can carry on at once");
     await hear("the second piece");
     assert.deepEqual((await look()).thought.pieces.map((each: { words: string }) => each.words), ["private words", "the second piece"]);
     assert.equal((await sortIt(one)).status, 202);

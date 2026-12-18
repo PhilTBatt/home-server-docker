@@ -72,6 +72,7 @@ import { cacheLine } from "./cache.js";
 import { cantDoFile, cantDoStore } from "./cant-do.js";
 import { askClaudeOnce } from "./ask-once.js";
 import { createThinking, thinkDesk } from "./think-aloud.js";
+import { photoLook, photoTaker } from "./photo-question.js";
 import { hubDesk, hubModeCheck, phoneVoice, watchPhone, whisperHears } from "./phone.js";
 import { askHubForSessions, watchSessions } from "./session-news.js";
 import { explainAction } from "./explain.js";
@@ -393,6 +394,12 @@ try {
     return yesListen?.take(event) === true;
   });
   const followSeconds = config.followUp;
+  const once = askClaudeOnce({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel], skipThinking: config.skipThinking === true });
+  const recordAside = async (line: object) => {
+    const text = `${JSON.stringify(line)}\n`;
+    if (config.log) await appendPrivate(answerLogFile, text);
+    spendWatch?.saw(text);
+  };
   const pageModeToken = config.hubToken;
   const modeMaker = pageMaker;
   pageMode = pageModeOn && follow !== undefined && wake !== undefined && modeMaker !== undefined && pageModeToken !== null ? createPageMode({ maker: modeMaker, read: draftFromHub(pageModeToken), replace: replaceOnHub(pageModeToken), listen: () => follow.ask(pageListenMs), glow: () => glowState({ wall: shown?.chat }, "listening", { held: true }), now: () => Date.now(), web: modeMaker.web, shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, note: noteLine }) : undefined;
@@ -511,8 +518,8 @@ try {
     lockdownYes: lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
     wall: quieting?.chat ?? shown?.chat,
     features: hubSwitches?.events,
-    phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake", true, true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, true, piece) } : undefined,
-    ...(config.phone && config.hubToken !== null ? { thinking: createThinking({ desk: thinkDesk(config.hubToken), ask: askClaudeOnce({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel], skipThinking: config.skipThinking === true }), model: chatModel, clock: () => new Date(), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); } }) } : {}),
+    phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake", true, true, true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, true, piece) } : undefined,
+    ...(config.phone && config.hubToken !== null ? { thinking: createThinking({ desk: thinkDesk(config.hubToken), ask: once, model: chatModel, clock: () => new Date(), record: recordAside }), photos: { take: photoTaker(config.hubToken), look: photoLook({ ask: once, persona, model: chatModel, clock: () => new Date(), record: recordAside }) } } : {}),
     newChat: async () => {
       const setup = await setUpNewChat(config.chats, config.engine);
       atTheHub = (await readHub(closing.signal)) ?? atTheHub;

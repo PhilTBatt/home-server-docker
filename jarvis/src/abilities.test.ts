@@ -14,7 +14,7 @@ test("he only says he can do what's switched on, here and at the hub", () => {
   assert.deepEqual(whatHeCanDo(off, null), whatHeCanDo(off, new Set()), "with the hub unread, nothing is guessed");
   const all = whatHeCanDo(on, everything);
   assert.ok(all.length > 35, String(all.length));
-  for (const [name, says] of [["spotify", "music on Spotify"], ["lists", "shopping and other lists"], ["findPhone", "ringing his phone when he's lost it"], ["talk", "listening to him think out loud on his phone for up to ten minutes and sorting it for him"]]) {
+  for (const [name, says] of [["spotify", "music on Spotify"], ["lists", "shopping and other lists"], ["findPhone", "ringing his phone when he's lost it"], ["talkPhoto", "looking at a photo he sends from his phone and answering about it"], ["talk", "listening to him think out loud on his phone for up to ten minutes and sorting it for him"]]) {
     assert.ok(all.includes(says), says);
     assert.ok(!whatHeCanDo(on, new Set(hubAbilityNames.filter((one) => one !== name))).includes(says), `without ${name}`);
   }

@@ -1901,6 +1901,42 @@ dialog::backdrop {
   overflow-wrap: anywhere;
 }
 
+.photo-in {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.photo-in[hidden] {
+  display: none;
+}
+
+.photo-in-top,
+.photo-in-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.photo-in-picture {
+  min-width: 0;
+  max-width: 70%;
+  max-height: 160px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+
+.talk-sheet .photo-in-form,
+.talk-sheet .photo-in-form input {
+  margin: 0;
+}
+
+.photo-in-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.photo-in-form .think-go,
 .talk-buttons .think-go {
   border-color: var(--mint);
 }
@@ -1910,13 +1946,18 @@ dialog::backdrop {
   flex-wrap: wrap;
 }
 
-.talk-sheet.thinks {
+.talk-sheet.thinks,
+.talk-sheet:has(.photo-in:not([hidden])) {
   max-height: 64vh;
 }
 
 .talk-sheet.thinks .talk-heard,
 .talk-sheet.thinks .talk-answer,
-.talk-sheet.thinks #talk-not-me {
+.talk-sheet.thinks .photo-in,
+.talk-sheet.thinks #talk-photo,
+.talk-sheet.thinks #talk-not-me,
+.talk-sheet:has(.photo-in:not([hidden])) #talk-think,
+.talk-sheet:has(.photo-in:not([hidden])) #talk-not-me {
   display: none;
 }
 

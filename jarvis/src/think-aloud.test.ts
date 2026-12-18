@@ -45,7 +45,7 @@ Covers: 45 seconds of Phil talking. Whisper turned it into words and Claude sort
 `);
   assert.equal(asked.length, 1);
   assert.equal(asked[0].system, thinkSystem);
-  assert.match(asked[0].question, /^Phil's dictation, 45 seconds of it:\n\n<said>\nright so the shed[\s\S]*ring the roofer\n<\/said>\n\nSort it/);
+  assert.match(String(asked[0].question), /^Phil's dictation, 45 seconds of it:\n\n<said>\nright so the shed[\s\S]*ring the roofer\n<\/said>\n\nSort it/);
   assert.deepEqual(lines, [{ v: 1, kind: "think-out-loud", at: at.toISOString(), seconds: 45, pieces: 2, lost: 0, answered: false, model: "claude-haiku-5-5", ms: 900, tries: 1, inputTokens: 1200, outputTokens: 200, costEstimateUsd: 0.0002, ended: "sorted", ideas: 1, decisions: 1, todos: 1, asked: true }]);
   assert.equal(/shed|roofer/i.test(JSON.stringify(lines)), false, "the log has counts, never his words");
   assert.deepEqual(spentIn(lines[0]), { at, usd: 0.0002 }, "and the spend watcher counts it");
@@ -59,7 +59,7 @@ test("his answer to the question goes back with everything he said, and he's nev
   assert.equal(sorted.question, null);
   assert.doesNotMatch(sorted.text, /Jarvis asked/);
   assert.match(sorted.headlines, /One piece was lost on the way/);
-  assert.match(asked[0].question, /You have already asked him your one question: You said you need to ring the roofer[\s\S]*<answer>\nby Friday\n\[a piece was lost here\]\n<\/answer>[\s\S]*set question to null/);
+  assert.match(String(asked[0].question), /You have already asked him your one question: You said you need to ring the roofer[\s\S]*<answer>\nby Friday\n\[a piece was lost here\]\n<\/answer>[\s\S]*set question to null/);
 });
 
 test("nothing is marked as decided unless he said it was: his own words are checked, and the rest become ideas", () => {

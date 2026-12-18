@@ -5,6 +5,7 @@ import type { Effort } from "./config.js";
 export const messagesUrl = "https://api.anthropic.com/v1/messages";
 
 export type TextBlock = { type: "text"; text: string };
+export type ImageBlock = { type: "image"; source: { type: "base64"; media_type: "image/jpeg"; data: string } };
 export type ToolUseBlock = { type: "tool_use"; id: string; name: string; input: unknown };
 export type ToolResultBlock = { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
 export type ThinkingBlock = { type: "thinking"; thinking: string; signature: string };
@@ -21,7 +22,7 @@ export type DirectRequest = {
   url?: string;
   model: string;
   system: string;
-  question: string | ToolResultBlock[];
+  question: string | ToolResultBlock[] | (ImageBlock | TextBlock)[];
   history?: Turn[];
   tools?: ToolDefinition[];
   maxTokens: number;

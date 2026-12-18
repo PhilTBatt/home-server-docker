@@ -144,3 +144,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-18 JARVIS_WALL_PINS: Keep this up now keeps exactly what's up: the folder, the station, the film, the marks on the map or the card. It used to slip back to something else after a while.
 - 2026-12-18: With lockdown switched on, locking down shuts whatever page the wall has open within a second, on every screen, and it opens up as fast when you undo it. Guest mode clears your own words off a second screen just as quickly.
 - 2026-12-18: Small things put right on the wall: the server card says which check is stuck, the connections page still shows when most of them fail at once, an emoji is never cut in half, and 2 hours ago means two whole hours.
+- 2026-12-18 JARVIS_PHONE: Take or pick a photo on the phone and ask me about it, out loud or typed. It goes to Claude, so it's off until you set TALK_PHOTO on the server, and I can only tell you what I see.
