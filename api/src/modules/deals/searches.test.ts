@@ -170,18 +170,18 @@ test("a search with every setting is read as given, with prices in pence", () =>
 });
 
 test("the limits default to 1000 eBay calls and 60 alerts a day, 5 alerts a check", () => {
-  assert.deepEqual(readSearches(listOf(smallest), sources).limits, { callsPerDay: 1000, alertsPerDay: 60, alertsPerCheck: 5 });
-  assert.deepEqual(defaultLimits, { callsPerDay: 1000, alertsPerDay: 60, alertsPerCheck: 5 });
+  assert.deepEqual(readSearches(listOf(smallest), sources).limits, { callsPerDay: 3000, alertsPerDay: 60, alertsPerCheck: 5 });
+  assert.deepEqual(defaultLimits, { callsPerDay: 3000, alertsPerDay: 60, alertsPerCheck: 5 });
 });
 
 test("each limit can be set on its own", () => {
   const list = readSearches(JSON.stringify({ limits: { alertsPerDay: 20 }, searches: [smallest] }), sources);
-  assert.deepEqual(list.limits, { callsPerDay: 1000, alertsPerDay: 20, alertsPerCheck: 5 });
+  assert.deepEqual(list.limits, { callsPerDay: 3000, alertsPerDay: 20, alertsPerCheck: 5 });
 });
 
 test("reading limits never changes the defaults for the next read", () => {
   readSearches(JSON.stringify({ limits: { callsPerDay: 5, alertsPerDay: 5, alertsPerCheck: 1 }, searches: [] }), sources);
-  assert.deepEqual(readSearches(listOf(), sources).limits, { callsPerDay: 1000, alertsPerDay: 60, alertsPerCheck: 5 });
+  assert.deepEqual(readSearches(listOf(), sources).limits, { callsPerDay: 3000, alertsPerDay: 60, alertsPerCheck: 5 });
 });
 
 test("limits outside their ranges are refused by name", () => {

@@ -1,5 +1,5 @@
 {
-  "limits": { "callsPerDay": 1000, "alertsPerDay": 60, "alertsPerCheck": 5 },
+  "limits": { "callsPerDay": 3000, "alertsPerDay": 60, "alertsPerCheck": 5 },
   "quiet": { "from": "23:00", "to": "07:00", "allow": "great" },
   "searches": [
     {

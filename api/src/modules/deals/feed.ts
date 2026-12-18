@@ -200,6 +200,7 @@ export function createFeedSource(options: FeedOptions = {}): Source {
 
   return {
     noCalls: true,
+    oneFeed: true,
     async search(search: Search): Promise<SearchResult> {
       if (failed !== null && now() - failed.at < keptFor) throw failure(failed.reason, failed.detail);
       if (kept === null || now() - kept.at >= keptFor) {

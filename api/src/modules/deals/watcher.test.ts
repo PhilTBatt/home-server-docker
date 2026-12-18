@@ -1097,7 +1097,7 @@ test("searches reports each search's settings and how its last check went", asyn
 
 test("the status starts empty and then counts the day's calls and alerts", async () => {
   const { world, watcher } = setup([optiplex], { limits: { callsPerDay: 500, alertsPerDay: 20 } });
-  assert.deepEqual(watcher.status(), { lastRun: null, callsToday: 0, callsPerDay: 1000, alertsToday: 0, alertsPerDay: 60, note: null, problems: [], quiet: null, digest: null });
+  assert.deepEqual(watcher.status(), { lastRun: null, callsToday: 0, callsPerDay: 3000, alertsToday: 0, alertsPerDay: 60, note: null, problems: [], quiet: null, digest: null });
   assert.deepEqual(watcher.problems(), []);
   assert.deepEqual(watcher.searches(), []);
   assert.deepEqual(watcher.matches(at(0)), []);
@@ -3548,4 +3548,57 @@ test("a held count in the file that isn't a whole number of alerts is read as no
   const memory = (held: unknown) => readMemory(JSON.stringify({ counters: {}, searches: { optiplex: { criteria: "0123456789abcdef", since: at(0).toISOString(), checked: at(0).toISOString(), wide: false, held } } }), false)?.searches.get("optiplex");
   assert.equal(memory(3)?.owed, 3);
   for (const held of [-1, 1.5, "3", null, 2_000_000, undefined]) assert.equal(memory(held)?.owed, undefined);
+});
+
+test("a HotUKDeals post that fits several searches buzzes once, from the first that fits", async () => {
+  const shared = { ...ram, id: "ram-any", name: "Any RAM" };
+  const world = { sent: [] as Notification[], found: [] as Listing[], feed: true };
+  const source: Source = { noCalls: true, oneFeed: true, search: async () => ({ listings: world.found, total: world.found.length, complete: true, calls: 0, skipped: 0 }) };
+  const { store } = fakeStore(false);
+  const watcher = createDealWatcher({ loadSearches: async () => listOf([ram, shared]), sources: { ebay: source }, store, notify: async (one) => void world.sent.push(one) });
+  await watcher.run(at(0));
+  world.sent.length = 0;
+  world.found = [listing(1, { listedAt: at(5).toISOString() })];
+  await watcher.run(at(30));
+  assert.deepEqual(titles(world.sent), ["Deal: DDR4 RAM"]);
+  await watcher.run(at(60));
+  world.found = [listing(1, { listedAt: at(5).toISOString() }), listing(2, { listedAt: at(70).toISOString() })];
+  await watcher.run(at(90));
+  assert.deepEqual(titles(world.sent), ["Deal: DDR4 RAM", "Deal: DDR4 RAM"], "a new post still buzzes, once");
+});
+
+test("a post one search had no alerts left for still buzzes from another, and eBay's searches are as they were", async () => {
+  const limited = { ...ram, alertsPerDay: 1 };
+  const shared = { ...ram, id: "ram-any", name: "Any RAM" };
+  for (const oneFeed of [true, false]) {
+    const sent: Notification[] = [];
+    let found: Listing[] = [];
+    const { store } = fakeStore(false);
+    const watcher = createDealWatcher({ loadSearches: async () => listOf([limited, shared]), sources: { ebay: { oneFeed, search: async () => ({ listings: found, total: found.length, complete: true, calls: 0, skipped: 0 }) } }, store, notify: async (one) => void sent.push(one) });
+    await watcher.run(at(0));
+    sent.length = 0;
+    found = [listing(1, { listedAt: at(5).toISOString() }), listing(2, { listedAt: at(6).toISOString() })];
+    await watcher.run(at(30));
+    assert.deepEqual(titles(sent), oneFeed ? ["Deal: DDR4 RAM", "Deal: Any RAM"] : ["Deal: DDR4 RAM", "Deal: Any RAM", "Deal: Any RAM"], String(oneFeed));
+  }
+});
+
+test("a HotUKDeals post that buzzed isn't buzzed again by another search after a restart, until it's two days old", async () => {
+  const often = { ...ram, everyMinutes: 10 };
+  const seldom = { ...ram, id: "ram-any", name: "Any RAM", everyMinutes: 120 };
+  const sent: Notification[] = [];
+  let found: Listing[] = [];
+  const { store, disk } = fakeStore(false);
+  const start = () => createDealWatcher({ loadSearches: async () => listOf([often, seldom]), sources: { ebay: { noCalls: true, oneFeed: true, search: async () => ({ listings: found, total: found.length, complete: true, calls: 0, skipped: 0 }) } }, store, notify: async (one) => void sent.push(one) });
+  const first = start();
+  await first.run(at(0));
+  sent.length = 0;
+  found = [listing(1, { id: "hukd-4000001", listedAt: at(5).toISOString() })];
+  await first.run(at(15));
+  assert.deepEqual(titles(sent), ["Deal: DDR4 RAM"]);
+  assert.match(disk.text ?? "", /"posts":\{"hukd-4000001":/);
+  await start().run(at(125));
+  assert.deepEqual(titles(sent), ["Deal: DDR4 RAM"]);
+  await start().run(at(3 * 24 * 60));
+  assert.doesNotMatch(disk.text ?? "", /"posts"/);
 });

@@ -184,7 +184,7 @@ export function partBody(inputs, adding) {
   const words = squeeze(inputs.words);
   if (words !== "" && (words.length > 100 || !wordsPattern.test(words))) return { problem: "Deal words can be letters, digits, spaces and . + / - only." };
   const most = inputs.most.trim() === "" ? null : Number(inputs.most);
-  if (most !== null && (!Number.isFinite(most) || most <= 0 || most > 100_000 || Math.round(most * 100) !== most * 100)) return { problem: "Top price must be an amount in pounds, like 2.50." };
+  if (most !== null && (!Number.isFinite(most) || most <= 0 || most > 100_000 || Math.abs(most * 100 - Math.round(most * 100)) >= 1e-6)) return { problem: "Top price must be an amount in pounds, like 2.50." };
   if (most !== null && words === "") return { problem: "A top price needs deal words too." };
   /** @type {Record<string, unknown>} */
   const body = { name, count, want, place: place === "" ? null : place, deal: words === "" ? null : { words, most } };

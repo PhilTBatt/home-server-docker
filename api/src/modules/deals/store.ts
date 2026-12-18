@@ -34,6 +34,7 @@ export type Memory = {
   callsToday: Map<string, number>;
   snoozed: Map<string, string | null>;
   digested: string | null;
+  posts: Map<string, number>;
 };
 
 export type Store = {
@@ -45,10 +46,12 @@ const maxFileLength = 48 * 1024 * 1024;
 export const maxSeenPerSearch = 2000;
 const searchIdPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const listingIdPattern = /^[A-Za-z0-9|:.-]{1,64}$/;
+const postIdPattern = /^hukd-[0-9]{1,12}$/;
+const mostPosts = 500;
 const dayPattern = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
 export function emptyMemory(): Memory {
-  return { searches: new Map(), counters: { day: "", calls: 0, alerts: 0, capNoted: false }, alertsToday: new Map(), callsToday: new Map(), snoozed: new Map(), digested: null };
+  return { searches: new Map(), counters: { day: "", calls: 0, alerts: 0, capNoted: false }, alertsToday: new Map(), callsToday: new Map(), snoozed: new Map(), digested: null, posts: new Map() };
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -112,6 +115,10 @@ export function readMemory(text: string, keepSeen: boolean): Memory | null {
     const until = value === null ? null : time(value);
     if (value === null || until !== null) memory.snoozed.set(id, until);
   }
+  for (const [id, value] of Object.entries(isObject(parsed.posts) ? parsed.posts : {}).slice(-mostPosts)) {
+    const at = time(value);
+    if (postIdPattern.test(id) && at !== null) memory.posts.set(id, Date.parse(at));
+  }
   for (const [id, value] of Object.entries(parsed.searches)) {
     if (memory.searches.size >= maxSearches) break;
     if (!searchIdPattern.test(id) || id.length > 40 || !isObject(value)) continue;
@@ -141,10 +148,13 @@ export function writeMemory(memory: Memory, keepSeen: boolean): string {
   if (memory.callsToday.size > 0) saved.callsToday = Object.fromEntries(memory.callsToday);
   if (memory.snoozed.size > 0) saved.snoozed = Object.fromEntries(memory.snoozed);
   if (memory.digested !== null) saved.digested = memory.digested;
+  const posts = [...memory.posts].filter(([id]) => postIdPattern.test(id)).slice(-mostPosts);
+  if (posts.length > 0) saved.posts = Object.fromEntries(posts.map(([id, at]) => [id, new Date(at).toISOString()]));
   return JSON.stringify(saved);
 }
 
 export function createStore(path: string, keepSeen: boolean): Store {
+  let written: string | null = null;
   return {
     async load() {
       let text: string;
@@ -165,9 +175,12 @@ export function createStore(path: string, keepSeen: boolean): Store {
     },
     async save(memory) {
       const temporary = `${path}.tmp`;
+      const text = writeMemory(memory, keepSeen);
+      if (text === written) return;
       try {
-        await writeFile(temporary, writeMemory(memory, keepSeen), { mode: 0o600 });
+        await writeFile(temporary, text, { mode: 0o600 });
         await rename(temporary, path);
+        written = text;
       } catch {
         throw new Error("Couldn't save the deal watcher's state");
       }

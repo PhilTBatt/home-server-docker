@@ -55,3 +55,9 @@ test("the form makes the body the API takes, and says plainly what's wrong other
     assert.ok("problem" in made && words.test(made.problem), JSON.stringify(change));
   }
 });
+
+test("a top price of 19.99 goes in, and one finer than a penny doesn't", () => {
+  const base = { name: "LED", code: "", count: "3", want: "10", place: "", words: "red led", most: "" };
+  for (const most of ["19.99", "0.07", "1.15", "4.35", "99999.99"]) assert.deepEqual(/** @type {any} */ (partBody({ ...base, most }, true)).body.deal, { words: "red led", most: Number(most) });
+  for (const most of ["19.999", "0.001"]) assert.match(/** @type {any} */ (partBody({ ...base, most }, true)).problem, /Top price/);
+});

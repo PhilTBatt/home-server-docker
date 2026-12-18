@@ -11,6 +11,7 @@ export function plainWords(text: string): string {
     .replace(/[\u0300-\u036F]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
+    .replace(/(?<![a-z0-9])1x ?(?=[0-9])/g, "1 x ")
     .replace(/([0-9])(gb|tb|mb|mhz|ghz|w)(?![a-z0-9])/g, "$1 $2")
     .trim();
   return ` ${words} `;
@@ -21,6 +22,12 @@ export function hasPhrase(title: string, phrase: string): boolean {
   const wanted = plainWords(phrase);
   if (wanted.trim() === "") return false;
   return plainWords(title).includes(startsWith ? wanted.trimEnd() : wanted);
+}
+
+const powerPart = /\bno(?:\s+|-)power(?:\s+|-)(?:cables?|cords?|leads?|adap(?:ter|tor)s?|bricks?|chargers?|plugs?|packs?|suppl(?:y|ies))\b/gi;
+
+export function avoidWord(title: string, phrases: string[]): string | undefined {
+  return phrases.find((phrase) => (phrase === "no power" ? hasPhrase(title.replace(powerPart, " , "), phrase) : hasPhrase(title, phrase)));
 }
 
 export function alwaysExcluded(must: string, exclude: string): boolean {
@@ -93,7 +100,7 @@ function* failingRules(search: Search, listing: Listing, now: Date): Generator<R
     if (hasPhrase(listing.title, phrase)) yield { rule: "words", setting: "exclude", text: `its title has "${phrase}", which the search leaves out` };
   }
   for (const name of search.avoid) {
-    const word = (avoidLists[name] ?? []).find((phrase) => hasPhrase(listing.title, phrase));
+    const word = avoidWord(listing.title, avoidLists[name] ?? []);
     if (word !== undefined) yield { rule: "avoid", setting: "avoid", text: `its title has "${word}", from the ${name} avoid list` };
   }
   if (search.titleChecks) {

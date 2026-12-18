@@ -20,7 +20,7 @@ const registeredSpeeds = ["2133p", "2400t", "2666v", "2933y", "3200aa"].flatMap(
 
 export const avoidLists: Record<string, string[]> = {
   "faulty": ["faulty", "spares", "repair", "repairs", "for parts", "not working", "untested", "broken", "no power", "bios lock*", "bios password", "password locked"],
-  "incomplete": ["no ram", "no memory", "no hdd", "no ssd", "no hard drive", "no storage", "no drive*", "no cpu", "no processor", "no psu", "barebone*", "bare bones"],
+  "incomplete": ["no ram", "no memory", "no hdd", "no ssd", "no hard drive", "no storage", "no drive*", "no cpu", "no processor", "no psu", "no power supply", "barebone*", "bare bones"],
   "parts only": ["motherboard", "mainboard", "mother board", "mobo", "system board", "board only", "caddy", "bezel", "heatsink", "fan only", "psu only", "power supply only", "front panel", "riser", "case only", "chassis only", "box only", "empty box"],
   "lots": ["job lot", "joblot", "bulk", "wholesale", "pallet"],
   "laptop ram": ["sodimm", "so dimm", "laptop ram", "laptop memory", "notebook ram", "notebook memory", "for laptop*", "for notebook*", "260 pin*", "260pin*", "262 pin*", "262pin*", "hyperx impact", "fury impact", "kingston impact", "m471*"],
@@ -101,7 +101,7 @@ export type SearchList = {
   digestHealth: boolean;
 };
 
-export const defaultLimits: Limits = { callsPerDay: 1000, alertsPerDay: 60, alertsPerCheck: 5 };
+export const defaultLimits: Limits = { callsPerDay: 3000, alertsPerDay: 60, alertsPerCheck: 5 };
 
 const maxFileLength = 256 * 1024;
 const latestDigest = 20 * 60 + 59;

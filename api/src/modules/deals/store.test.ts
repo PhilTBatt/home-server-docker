@@ -40,7 +40,7 @@ function sample(): Memory {
 }
 
 test("an empty memory has no searches and zeroed counters", () => {
-  assert.deepEqual(emptyMemory(), { searches: new Map(), counters: { day: "", calls: 0, alerts: 0, capNoted: false }, alertsToday: new Map(), callsToday: new Map(), snoozed: new Map(), digested: null });
+  assert.deepEqual(emptyMemory(), { searches: new Map(), counters: { day: "", calls: 0, alerts: 0, capNoted: false }, alertsToday: new Map(), callsToday: new Map(), snoozed: new Map(), digested: null, posts: new Map() });
   assert.notEqual(emptyMemory().searches, emptyMemory().searches);
 });
 
@@ -437,4 +437,42 @@ test("the day the digest last went is kept, and anything odd there is dropped", 
   for (const odd of ["20-11-2026", "yesterday", 20261120, null, "2026-11-20T08:00:00Z"]) {
     assert.equal(readMemory(JSON.stringify({ counters: { day: "2026-11-20", calls: 0, alerts: 0, capNoted: false }, searches: {}, digested: odd }), false)?.digested, null, JSON.stringify(odd));
   }
+});
+
+test("the state is written only when it has changed, again after a write that failed, and by a fresh start", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "deals-same-"));
+  try {
+    const path = join(dir, "deals", "state.json");
+    const store = createStore(path, false);
+    await assert.rejects(store.save(sample()), /Couldn't save/);
+    await mkdir(join(dir, "deals"));
+    await store.save(sample());
+    assert.equal(await readFile(path, "utf8"), writeMemory(sample(), false), "the same words, since the first try never got there");
+    await writeFile(path, "touched");
+    await store.save(sample());
+    assert.equal(await readFile(path, "utf8"), "touched", "nothing new to write");
+    const later = sample();
+    later.counters.calls += 1;
+    await store.save(later);
+    assert.equal(await readFile(path, "utf8"), writeMemory(later, false));
+    await writeFile(path, "touched");
+    await createStore(path, false).save(later);
+    assert.equal(await readFile(path, "utf8"), writeMemory(later, false));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the HotUKDeals posts that buzzed are kept by number alone, the newest 500, and nothing that could be an eBay listing", () => {
+  const memory = emptyMemory();
+  for (let i = 0; i < 510; i++) memory.posts.set(`hukd-${4_000_000 + i}`, Date.parse(t1) + i * 1000);
+  memory.posts.set("v1|110000000001|0", Date.parse(t1));
+  const text = writeMemory(memory, false);
+  assert.doesNotMatch(text, /v1\|/);
+  assert.equal(Object.keys((JSON.parse(text) as { posts: object }).posts).length, 500);
+  const read = readMemory(text, false);
+  assert.deepEqual([read?.posts.size, [...(read?.posts.entries() ?? [])].at(-1)], [500, ["hukd-4000509", Date.parse(t1) + 509_000]]);
+  const odd = JSON.stringify({ counters: {}, searches: {}, posts: { "hukd-1": t2, "hukd-x": t2, "110000000001": t2, "hukd-2": "soon", "hukd-3": 5 } });
+  assert.deepEqual([...(readMemory(odd, false)?.posts.keys() ?? [])], ["hukd-1"]);
+  assert.equal(readMemory(JSON.stringify({ counters: {}, searches: {}, posts: [] }), false)?.posts.size, 0);
 });

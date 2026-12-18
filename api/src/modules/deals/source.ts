@@ -119,6 +119,7 @@ export type Cuts = {
 
 export type Source = {
   noCalls?: boolean;
+  oneFeed?: boolean;
   search(search: Search, maxPages: number): Promise<SearchResult>;
   full?(ref: string): Promise<{ full: FullListing; calls: number }>;
   options?(groupId: string): Promise<{ options: ListingOption[]; calls: number }>;

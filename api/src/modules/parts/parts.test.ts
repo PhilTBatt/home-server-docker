@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
 import { loadSearches } from "../deals/searches.js";
-import { CodeTaken, createDrawer, mostParts, partsView, PartsFileBad, PartsFull, readFields, readPartsFile, type Part } from "./drawer.js";
+import { CodeTaken, createDrawer, mostParts, partsView, PartsFileBad, PartsFull, readDeal, readFields, readPartsFile, type Part } from "./drawer.js";
 import { dealSources, dealsHook, mostWanted, wantedEveryMinutes, wantedFile, wantedFileFits, wantedSearches, wantedText } from "./deals-hook.js";
 import { codeShape, countShape, noSuchPart, partRoutes, partsFileBad, partsFull, partsOff } from "./routes.js";
 
@@ -197,4 +197,9 @@ test("the hub's fixture in hub/parts-card.test.js is GET /parts's real output, p
     { id: "00000002", name: "ESP32 board", code: null, count: 2, want: null, place: null, deal: null, added: stamp, changed: stamp },
   ]);
   assert.equal(JSON.stringify(view), '{"parts":[{"id":"00000002","name":"ESP32 board","code":null,"count":2,"want":null,"place":null,"deal":null,"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":false},{"id":"00000001","name":"LED red 5mm","code":"5012345678900","count":3,"want":10,"place":"A3","deal":{"words":"red led 5mm","most":2.5},"added":"2026-11-30T12:00:00.000Z","changed":"2026-11-30T12:00:00.000Z","missing":true}],"kinds":2,"missing":1,"most":500}');
+});
+
+test("a part's top price takes any pounds and pence, 19.99 too, and nothing finer", () => {
+  for (let pence = 1; pence <= 10_000; pence++) assert.equal(readDeal({ words: "esp32", most: pence / 100 })?.most, pence / 100);
+  for (const bad of [19.999, 0.001, 2.505, 0, -1, 100_001, "19.99"]) assert.equal(readDeal({ words: "esp32", most: bad }), null, String(bad));
 });

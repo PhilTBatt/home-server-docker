@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
-import { alwaysExcluded, titleDoubt, ruleChecks, offEbaySign, cautions, chooseOption, guidePercent, hasPhrase, hiddenReasons, isAuctionOnly, isGreat, matches, plainWords, priorityFor, sizeInTitle, standing, totalPrice, underGuide, unitPrice, whyNot, withOption } from "./match.js";
+import { alwaysExcluded, avoidWord, cautions, chooseOption, guidePercent, hasPhrase, hiddenReasons, isAuctionOnly, isGreat, matches, offEbaySign, plainWords, priorityFor, ruleChecks, sizeInTitle, standing, titleDoubt, totalPrice, underGuide, unitPrice, whyNot, withOption } from "./match.js";
 import { plainText } from "./ebay.js";
-import { checkedGroups, groups, readSearches, type Search } from "./searches.js";
+import { avoidLists, checkedGroups, groups, readSearches, type Search } from "./searches.js";
 import type { Listing, ListingOption } from "./source.js";
 
 const now = new Date("2026-11-18T12:00:00.000Z");
@@ -1717,4 +1717,21 @@ test("the catalogue's new words keep out look-alikes in the RAM, SSD, hard drive
     ["b450-motherboard", "ASUS PRIME B450M-A II AM4 DDR4 mATX, won't take DDR3", 5000],
   ];
   for (const [id, title, price] of kept) assert.equal(reason(id, title, price), null, `${id}: ${title}`);
+});
+
+test("a size counts in a one-stick title, 1x16GB, and other kits are still only themselves", () => {
+  assert.ok(hasPhrase("Corsair 16GB (1x16GB) DDR4", "1x16gb"));
+  assert.ok(hasPhrase("Corsair Vengeance 1x16GB DDR4", "16gb"));
+  assert.ok(hasPhrase("Corsair Vengeance 1x 16 GB DDR4", "1x16gb"));
+  assert.ok(!hasPhrase("Corsair Vengeance 2x16GB DDR4", "16gb"), "two of them is a 32GB kit");
+  assert.ok(!hasPhrase("Corsair Vengeance 11x16GB DDR4", "16gb"));
+  assert.ok(hasPhrase("Samsung 1Rx8 PC4", "1rx8"));
+});
+
+test("no power is faulty, but no power cable only means the cable isn't in the box", () => {
+  const avoided = (title: string, name = "faulty") => avoidWord(title, avoidLists[name]);
+  for (const faulty of ["Dell OptiPlex 7070 no power", "Dell OptiPlex, NO POWER, as seen", "HP Z2 no power when plugged in", "Dell no power cable, no power either", "Dell OptiPlex 7070 NO POWER, charger included", "ThinkPad No Power / Charger included", "HP Mini NO POWER - charger included", "NUC (no power) adapter with it"]) assert.equal(avoided(faulty), "no power", faulty);
+  for (const fine of ["Dell OptiPlex 7070 (no power cable)", "Dell OptiPlex no power lead", "ThinkCentre Tiny, no power adapter", "HP Mini no power adaptors", "NUC no power brick", "Dell no power cord", "Dell NO-POWER-CABLE", "Dell no  power  lead"]) assert.equal(avoided(fine), undefined, fine);
+  assert.equal(avoided("Dell OptiPlex no power supply"), undefined);
+  assert.equal(avoided("Dell OptiPlex no power supply", "incomplete"), "no power supply");
 });

@@ -582,6 +582,10 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
     state.counters.calls += pendingCalls;
     pendingCalls = 0;
 
+    for (const [id, at] of [...state.posts]) {
+      if (time - at > forgetAfter) state.posts.delete(id);
+    }
+
     const listed = new Map(loaded.searches.map((search) => [search.id, search]));
     for (const id of [...state.searches.keys()]) {
       if (!listed.has(id)) state.searches.delete(id);
@@ -737,6 +741,7 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
       };
       const alerted = (listing: Listing, kind: AlertKind) => {
         noteOf(listing).alerted = { at: time, kind };
+        if (source.oneFeed === true) state.posts.set(listing.id, time);
       };
       if (remembered === undefined || remembered.criteria !== print || (!remembered.known && time - Date.parse(remembered.checked) > resumeWithin)) {
         starts.set(search.id, remembered === undefined ? "first" : remembered.criteria !== print ? "changed" : "again");
@@ -764,6 +769,12 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
       fresh = fresh.filter((listing) => !unread(listing));
       remembered.known = true;
       remembered.wide = !found.complete;
+
+      for (const listing of fresh.filter((one) => state.posts.has(one.id))) {
+        remembered.seen.set(listing.id, entryFor(listing, stamp));
+        noteOf(listing).alerted = { at: state.posts.get(listing.id) ?? time, kind: "new" };
+      }
+      fresh = fresh.filter((listing) => !remembered.seen.has(listing.id));
 
       const alerts: Alert[] = fresh.map((listing) => ({ listing, was: null }));
       for (const listing of matched) {

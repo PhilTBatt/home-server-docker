@@ -50,7 +50,7 @@ function wholeIn(value: unknown, least: number, most: number): number | null {
 }
 
 function readPounds(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= mostPounds && Math.round(value * 100) === value * 100 ? value : null;
+  return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= mostPounds && Math.abs(value * 100 - Math.round(value * 100)) < 1e-6 ? value : null;
 }
 
 export function readDeal(value: unknown): PartDeal | null {

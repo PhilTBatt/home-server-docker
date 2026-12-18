@@ -75,7 +75,7 @@ Copy `api/src/modules/deals/searches.example.json` to `deals/searches.json` and 
 
 ```
 {
-  "limits": { "callsPerDay": 1000, "alertsPerDay": 60, "alertsPerCheck": 5 },
+  "limits": { "callsPerDay": 3000, "alertsPerDay": 60, "alertsPerCheck": 5 },
   "searches": [
     {
       "id": "optiplex-7070-sff",
@@ -129,7 +129,7 @@ Every search needs `id`, `name`, `switch` and `query`. Everything else is option
 
 A mistyped setting name is refused, not ignored, so `"maxprice"` can't quietly remove a price limit. If the file has a problem, nothing is checked, and the problem (which search, which setting) shows in `/system/alerts`, and on the phone while `ALERTS=on`, until it's fixed.
 
-`limits` is optional: `callsPerDay` (default 1000, eBay's own default limit for this API is 5,000 a day), `alertsPerDay` (60) and `alertsPerCheck` (5).
+`limits` is optional: `callsPerDay` (default 3000, eBay's own default limit for this API is 5,000 a day; each restart of the API checks every search straight away, so leave room for a few of those), `alertsPerDay` (60) and `alertsPerCheck` (5).
 
 `postcode` is optional: your postcode for searches with `collectionMiles`. Its first half alone (`"AB1"`) is accepted too, but whether eBay works with only half wasn't tested, so check the first results. It's only ever sent to eBay inside those searches. Git ignores this file, so it stays on the server.
 
@@ -143,7 +143,7 @@ A mistyped setting name is refused, not ignored, so `"maxprice"` can't quietly r
 
 ## What's kept where
 - **In memory only:** the listings from each search's last check (and HotUKDeals' feed, kept for five minutes): title, prices, link, condition, the seller's rating and whether they're a business, the town and postcode district eBay shows, and eBay's short summary. They're gone on restart and never shown once they're more than six hours old. Up to three titles of the listings each rule hid, from the same check, also only in memory. A listing read in full (description, item specifics, returns) is kept for half an hour, also only in memory. With `readOptions`, the options eBay lists for a listing (their details, prices and stock) are kept for up to six hours, for at most 1,000 listings, also only in memory. What happened to each listing's alert (when it alerted, or when and why it was held or counted as seen without one) is kept for up to 2,000 listings per search (the ones with the latest news), as ids and times, also only in memory, so "Why didn't this alert?" can say.
-- **`deals/state.json`:** each search's fingerprint, when it started, was last checked and last had a match, today's counts (overall, and each search's alerts and calls), how many of each search's alerts are held, which searches are snoozed, and the day the digest last went. Nothing from eBay.
+- **`deals/state.json`:** each search's fingerprint, when it started, was last checked and last had a match, today's counts (overall, and each search's alerts and calls), how many of each search's alerts are held, the numbers of the HotUKDeals posts that buzzed in the last two days (at most 500), which searches are snoozed, and the day the digest last went. Nothing from eBay.
 - **With `DEALS_SEEN=disk` only:** the ids of the listings each search has seen (every match from its first check on, not only the ones alerted), with times, their price if the search uses `dropPercent`, and a mark once an auction's ending-soon alert has gone. Never titles, links or anything about the seller.
 - **`deals/guides.json`, with `DEALS_PAGE=on` only:** your own guide prices over time, up to 12 per search with the day each took effect. Nothing from eBay.
 - **Never, anywhere:** seller names or ids. The watcher reads a seller's feedback numbers for the `sellerMin…` checks and the alert, and nothing else about them.
@@ -333,7 +333,8 @@ HotUKDeals publishes a feed of every new deal at `https://www.hotukdeals.com/rss
 - keeps the deals whose titles have every word of its `query` and that pass its `exclude`, `mustInclude`, `avoid` and price rules (the price is the one the poster gave; deals with none are skipped);
 - can't use eBay's own settings, like `conditions`, `categoryId` or the seller ones;
 - links to the deal's page on HotUKDeals, and can't be read in full;
-- doesn't count towards the day's eBay calls, and keeps being checked after they run out.
+- doesn't count towards the day's eBay calls, and keeps being checked after they run out;
+- buzzes once for a post, from the first search it fits, however many of your HotUKDeals searches it fits, a restart in between or not.
 
 It's the newest 30 deals across the whole site, so a niche part will rarely turn up, and a deal posted between two reads can be missed on a busy day. The temperature (votes) is taken off the title. How the parser reads the feed was built from one copy of it, so look at the first alerts before trusting it.
 
