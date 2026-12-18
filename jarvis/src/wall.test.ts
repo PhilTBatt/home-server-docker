@@ -338,6 +338,29 @@ test("when the hub stops answering it's noted once, and again once it's back", a
   wall.close();
 });
 
+test("the hub's wall being switched off is never a complaint, nor is it coming on again, while a real failure still is", async () => {
+  const { wall, notes, fail } = recorder();
+  const tell = async (why: string | null, on: boolean) => {
+    fail(why === null ? null : new Error(why));
+    wall.muted(on);
+    await settled();
+  };
+  await tell(wallOffWhy, true);
+  await tell(wallOffWhy, false);
+  await tell(null, true);
+  await tell(wallOffWhy, false);
+  assert.deepEqual(notes, []);
+  await tell("fetch failed", true);
+  await tell("fetch failed", false);
+  assert.deepEqual(notes, [wallStoppedNote("fetch failed")]);
+  await tell(wallOffWhy, true);
+  assert.deepEqual(notes, [wallStoppedNote("fetch failed"), wallBackNote], "an answer that it's off is still an answer");
+  await tell(wallOffWhy, false);
+  await tell(null, true);
+  assert.equal(notes.length, 2);
+  wall.close();
+});
+
 test("the first report says whether the hub is showing him", async () => {
   const ok = recorder();
   assert.equal(await ok.wall.ready(), wallOnLine);

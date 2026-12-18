@@ -90,16 +90,19 @@ test("README's API test line sends every Jarvis file this test reads, so it pass
 
 const allOn = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true } satisfies Features;
 
-test("each group is on when any of its switches is, off when none is, untold until Jarvis tells the hub, and the ones with something built in are always on", () => {
+test("each group is on when any of its switches is, or for the ones with something built in that goes through the hub when its tools are, off when none is, untold until Jarvis tells the hub, and the ones with something built in that needs nothing are always on", () => {
   const untold = howPage(allOn, null).groups;
   assert.deepEqual(untold.map((group) => group.id), howGroups.map((group) => group.id));
   const always = howGroups.filter((group) => group.always === true).map((group) => group.id);
-  assert.deepEqual(always, ["knows", "answers", "brain"]);
+  assert.deepEqual(always, ["knows", "answers", "brain", "house"]);
   for (const group of untold) assert.equal(group.state, always.includes(group.id) ? "on" : "untold", group.id);
   const nothing = howPage(allOn, { switches: [["JARVIS_ENGINE", "off"]], ageMs: 0 }).groups;
   for (const group of nothing) assert.equal(group.state, always.includes(group.id) ? "on" : "off", group.id);
   const some = Object.fromEntries(howPage(allOn, { switches: [["JARVIS_HUB_TOOLS", "on"], ["JARVIS_DONE_SOUNDS", "on"], ["JARVIS_CACHE", "5m"], ["JARVIS_EARS", "off"]], ageMs: 0 }).groups.map((group) => [group.id, group.state]));
-  assert.deepEqual([some.voice, some.thinking, some.server, some.music, some.talking, some.trains], ["on", "on", "on", "on", "off", "off"]);
+  assert.deepEqual([some.voice, some.thinking, some.server, some.music, some.talking, some.games], ["on", "on", "on", "on", "off", "off"]);
+  assert.deepEqual(howGroups.filter((group) => group.hubTools === true).map((group) => [group.id, some[group.id]]), [["time", "on"], ["day", "on"], ["trains", "on"], ["wall", "on"]]);
+  const alone = Object.fromEntries(howPage(allOn, { switches: [["JARVIS_HUB_TOOLS", "off"], ["JARVIS_EARS", "wake"]], ageMs: 0 }).groups.map((group) => [group.id, group.state]));
+  assert.deepEqual([alone.time, alone.day, alone.trains, alone.wall, alone.house], ["off", "off", "off", "off", "on"], "nothing that goes through the hub without its tools");
   const first = howPage(allOn, null).groups[0];
   assert.deepEqual(Object.keys(first), ["id", "name", "says", "state"], "only the words and the state go to the wall, never the lists of names");
 });

@@ -88,7 +88,7 @@ test("until Jarvis tells the hub his switches, the page draws how he's built, da
   ]);
   assert.equal(spot(view, "unasked").note, "only reminders, train changes, the morning, a waiting session and opening pages");
   assert.deepEqual(view.pills, [{ text: "Now: Waiting", tone: "plain" }, { text: "Jarvis hasn't told the hub his switches", tone: "warn" }]);
-  assert.match(view.note, /^This is how he's built\. Which parts are on shows once Jarvis tells the hub his switches, with JARVIS_WALL on\. He never touches the mic: ears owns it\.$/);
+  assert.match(view.note, /^This is how he's built\. Which parts are on shows once Jarvis tells the hub his switches, with JARVIS_HUB_TOOLS on\. He never touches the mic: ears owns it\.$/);
   assert.equal(view.flow, "demo");
 });
 

@@ -386,7 +386,7 @@ check "the lab file itself is unchanged: its network still has no way out" "1" "
 
 settings="$real/lab/jarvis.env"
 check "Jarvis's lab settings hold no key or token" "0" "$(grep -cE '^(ANTHROPIC_API_KEY|API_TOKEN|JARVIS_WEB_TOKEN|EARS_TOKEN)=' "$settings")"
-check "and keep the web, hub actions, voice, ears, the wall, the phone and the projector off, with the log on" "JARVIS_LOG=on JARVIS_HUB_ACTIONS=off JARVIS_VOICE=off JARVIS_EARS=off JARVIS_WEB=off JARVIS_WALL=off JARVIS_PHONE=off JARVIS_PROJECTOR=off" "$(grep -E '^JARVIS_(LOG|HUB_ACTIONS|VOICE|EARS|WEB|WALL|PHONE|PROJECTOR)=' "$settings" | paste -sd ' ')"
+check "and keep the web, hub actions, voice, ears, the phone and the projector off, with the log on" "JARVIS_LOG=on JARVIS_HUB_ACTIONS=off JARVIS_VOICE=off JARVIS_EARS=off JARVIS_WEB=off JARVIS_PHONE=off JARVIS_PROJECTOR=off" "$(grep -E '^JARVIS_(LOG|HUB_ACTIONS|VOICE|EARS|WEB|PHONE|PROJECTOR)=' "$settings" | paste -sd ' ')"
 check "the lab's Anthropic key and the reports are git-ignored" "lab/anthropic.env lab/reports/" "$(grep -xE 'lab/anthropic.env|lab/reports/' "$real/.gitignore" | paste -sd ' ')"
 check "the lab's brain has the index Jarvis needs" "yes" "$([ -s "$real/lab/brain/index.md" ] && echo yes)"
 

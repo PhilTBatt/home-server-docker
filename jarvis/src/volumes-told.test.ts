@@ -9,18 +9,18 @@ import { noVolumes, tellVolumes, type Volumes } from "./volumes.js";
 import { tellHubVolumes, toldOf, volumesNotTakenWhy, volumesOwnTokenWhy, volumesToHub, watchedVolumes, type ToldVolumes } from "./volumes-told.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-const withWall = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token-secret", JARVIS_WALL: "on" };
+const withWall = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token-secret" };
 
 async function until(done: () => boolean, most = 2_000): Promise<void> {
   for (let waited = 0; !done() && waited < most; waited += 5) await new Promise((resolve) => setTimeout(resolve, 5));
 }
 
-test("JARVIS_VOLUMES_SHOWN is off unless on, needs the wall's news, and is one of the switches he tells the hub", () => {
+test("JARVIS_VOLUMES_SHOWN is off unless on, needs the hub's tools, and is one of the switches he tells the hub", () => {
   assert.equal("volumesShown" in readConfig(withWall), false);
   assert.equal("volumesShown" in readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "off" }), false);
   assert.equal(readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "on" }).volumesShown, true);
   assert.throws(() => readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "yes" }), /JARVIS_VOLUMES_SHOWN must be on or off/);
-  assert.throws(() => readConfig({ ...withWall, JARVIS_WALL: "off", JARVIS_VOLUMES_SHOWN: "on" }), /it sends his volumes to the hub .* so it needs JARVIS_WALL=on too/);
+  assert.throws(() => readConfig({ ...withWall, JARVIS_HUB_TOOLS: "off", JARVIS_VOLUMES_SHOWN: "on" }), /it sends his volumes to the hub .* so it needs JARVIS_HUB_TOOLS=on too/);
   assert.deepEqual([switchesOf(readConfig(withWall)).JARVIS_VOLUMES_SHOWN, switchesOf(readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "on" })).JARVIS_VOLUMES_SHOWN], ["off", "on"]);
   const off = { ...switchesOf(readConfig({ ...withWall, JARVIS_VOLUMES_SHOWN: "on" })), JARVIS_VOLUMES_SHOWN: "off" };
   assert.deepEqual(switchesOf(readConfig(withWall)), off, "the switch changes nothing else he tells the hub");

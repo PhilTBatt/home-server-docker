@@ -172,13 +172,13 @@ test("JARVIS_WALL_PINS is off unless on, needs the hub's tools, and its live fac
   assert.doesNotMatch(liveFacts(factsWiring({ ...config, ears: "off" as const }, { voice: "off", guest: false, hubOn: true, atHub: null }).input), /keep the trains up/, "he can't say them without ears");
 });
 
-test("JARVIS_PAGE_MOVES is off unless on, and needs the wall's page words", () => {
-  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_WALL_PAGES: "words" };
+test("JARVIS_PAGE_MOVES is off unless on, and needs the hub's tools", () => {
+  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k" };
   assert.equal("pageMoves" in readConfig({ ...base }), false);
   assert.equal("pageMoves" in readConfig({ ...base, JARVIS_PAGE_MOVES: "off" }), false);
   assert.equal(readConfig({ ...base, JARVIS_PAGE_MOVES: "on" }).pageMoves, true);
   assert.throws(() => readConfig({ ...base, JARVIS_PAGE_MOVES: "yes" }), /JARVIS_PAGE_MOVES must be on or off/);
-  assert.throws(() => readConfig({ ...base, JARVIS_WALL_PAGES: "off", JARVIS_PAGE_MOVES: "on" }), /JARVIS_PAGE_MOVES is on, but it moves pages on the wall/);
+  assert.throws(() => readConfig({ ...base, JARVIS_HUB_TOOLS: "off", JARVIS_PAGE_MOVES: "on" }), /JARVIS_PAGE_MOVES is on, but it moves pages on the wall/);
   const wiring = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
   assert.match(wiring, /\.\.\.\(config\.pageMoves === true \? \{ move: \(move: PageMove, signal: AbortSignal\) => movePage\(config\.hubToken, move, signal\) \} : \{\}\)/, "the move is only wired in with the switch on: off, the chat has nothing to call");
 });

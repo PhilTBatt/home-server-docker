@@ -332,7 +332,7 @@ export function howView(page, pose, mode) {
     ...(timed.pill === null ? [] : [timed.pill]),
   ].filter((pill) => pill.text !== "");
   const ears = "He never touches the mic: ears owns it.";
-  const note = page.told ? `Drawn from the switches Jarvis last told the hub, and what he's doing now. ${ears}` : `This is how he's built. Which parts are on shows once Jarvis tells the hub his switches, with JARVIS_WALL on. ${ears}`;
+  const note = page.told ? `Drawn from the switches Jarvis last told the hub, and what he's doing now. ${ears}` : `This is how he's built. Which parts are on shows once Jarvis tells the hub his switches, with JARVIS_HUB_TOOLS on. ${ears}`;
   const groups = (page.groups ?? []).map((group) => ({ id: group.id, name: group.name, says: group.says, state: group.state }));
   return { steps: stepViews, sats: satViews, groups, flow: live.flow, pills, note };
 }

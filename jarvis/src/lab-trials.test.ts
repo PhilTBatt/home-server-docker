@@ -82,9 +82,9 @@ test("a task file is read with its checks in lower case, and anything outside it
 
 test("a side is as-is, or one of the lab's switches with the value Jarvis really has for this run", () => {
   assert.equal(sideFrom(asIs, {}), asIs);
-  assert.equal(sideFrom("JARVIS_SESSION_NOTES=on", { JARVIS_SESSION_NOTES: "on" }), "JARVIS_SESSION_NOTES=on");
-  assert.throws(() => sideFrom("JARVIS_SESSION_NOTES=on", { JARVIS_SESSION_NOTES: "off" }), /isn't on in Jarvis's settings/);
-  assert.throws(() => sideFrom("JARVIS_SESSION_NOTES=On!", { JARVIS_SESSION_NOTES: "On!" }), /lowercase letters/);
+  assert.equal(sideFrom("JARVIS_DIGEST=on", { JARVIS_DIGEST: "on" }), "JARVIS_DIGEST=on");
+  assert.throws(() => sideFrom("JARVIS_DIGEST=on", { JARVIS_DIGEST: "off" }), /isn't on in Jarvis's settings/);
+  assert.throws(() => sideFrom("JARVIS_DIGEST=On!", { JARVIS_DIGEST: "On!" }), /lowercase letters/);
   for (const risky of ["JARVIS_WEB", "JARVIS_WEB_BY", "JARVIS_HUB_ACTIONS", "JARVIS_EARS", "JARVIS_VOICE", "JARVIS_PHONE", "JARVIS_LOG", "ANTHROPIC_API_KEY", "API_TOKEN"]) {
     assert.equal((labSwitches as readonly string[]).includes(risky), false, risky);
     assert.throws(() => sideFrom(`${risky}=on`, { [risky]: "on" }), /isn't a switch the lab's experiments may change/);
@@ -135,14 +135,14 @@ function summary(side: string, run: number, totalMs: number[]): RunSummary {
 }
 
 test("runs are compared side by side, with each side's spread, and lines that aren't run results are skipped", () => {
-  const lines = [summary("JARVIS_SESSION_NOTES=off", 1, [2000, 3000, 4000]), summary("JARVIS_SESSION_NOTES=on", 1, [1000, 1000, 1000]), summary("JARVIS_SESSION_NOTES=off", 2, [5000, 5000, 5000]), summary("JARVIS_SESSION_NOTES=on", 2, [1500, 1500, 1500])];
+  const lines = [summary("JARVIS_DIGEST=off", 1, [2000, 3000, 4000]), summary("JARVIS_DIGEST=on", 1, [1000, 1000, 1000]), summary("JARVIS_DIGEST=off", 2, [5000, 5000, 5000]), summary("JARVIS_DIGEST=on", 2, [1500, 1500, 1500])];
   const text = [...lines.map((line) => JSON.stringify(line)), "Jarvis said hello", JSON.stringify({ ...lines[0], side: "JARVIS_WEB=on; rm" }), JSON.stringify({ ...lines[0], costUsd: -1 })].join("\n");
   const read = readSummaries(text);
   assert.equal(read.runs.length, 4);
   assert.equal(read.skipped, 3);
-  const report = compareRuns("Experiment: JARVIS_SESSION_NOTES <b>", read.runs, read.skipped);
-  assert.match(report, /^# Experiment JARVIS_SESSION_NOTES b\n/);
-  assert.match(report, /\| \| JARVIS_SESSION_NOTES=off \| JARVIS_SESSION_NOTES=on \|/);
+  const report = compareRuns("Experiment: JARVIS_DIGEST <b>", read.runs, read.skipped);
+  assert.match(report, /^# Experiment JARVIS_DIGEST b\n/);
+  assert.match(report, /\| \| JARVIS_DIGEST=off \| JARVIS_DIGEST=on \|/);
   assert.match(report, /\| Runs \| 2 \| 2 \|/);
   assert.match(report, /\| Questions answered \| 6 of 6 \| 6 of 6 \|/);
   assert.match(report, /\| Checks passed \| 4 of 4 \| 4 of 4 \|/);

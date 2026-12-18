@@ -184,7 +184,7 @@ function blockOf(title, rows, span, blockRows, his) {
   const named = listed.slice(0, shown);
   const unnamed = lit.length - named.filter((row) => row.on).length;
   const more = fit.lines === 0 || rows.length === 0 ? "" : listed.length === 0 ? "all off" : unnamed > 0 && shown > 0 && tall(shown, true) <= fit.lines ? `+${unnamed} more on` : "";
-  return { his, title, count: rows.length === 0 ? "Not told yet" : `${lit.length} of ${rows.length} on`, span, small: fit.small, lines: fit.lines, dots: rows.map((row) => ({ on: row.on, flipped: row.flipped })), names: named.map((row) => ({ text: row.text, flipped: row.flipped })), more, note: rows.length === 0 ? "He sends his switches every 5 minutes while he runs with JARVIS_WALL on." : "" };
+  return { his, title, count: rows.length === 0 ? "Not told yet" : `${lit.length} of ${rows.length} on`, span, small: fit.small, lines: fit.lines, dots: rows.map((row) => ({ on: row.on, flipped: row.flipped })), names: named.map((row) => ({ text: row.text, flipped: row.flipped })), more, note: rows.length === 0 ? "He sends his switches every 5 minutes while he runs with JARVIS_HUB_TOOLS on." : "" };
 }
 
 /**
@@ -224,7 +224,7 @@ export function switchboardView(board, seen, now) {
     view: {
       panels: [
         { id: "hub", title: "The hub", count: countOf([...hub.rows, ...hand.rows]), rows: hubFit.rows, empty: "", more: hubFit.more },
-        { id: "jarvis", title: "Jarvis", count: jarvis.rows.length === 0 ? "" : countOf(jarvis.rows), rows: jarvisFit.rows, empty: jarvis.rows.length === 0 ? "Jarvis hasn't told the hub his switches. He does every 5 minutes while he runs with JARVIS_WALL on." : "", more: jarvisFit.more },
+        { id: "jarvis", title: "Jarvis", count: jarvis.rows.length === 0 ? "" : countOf(jarvis.rows), rows: jarvisFit.rows, empty: jarvis.rows.length === 0 ? "Jarvis hasn't told the hub his switches. He does every 5 minutes while he runs with JARVIS_HUB_TOOLS on." : "", more: jarvisFit.more },
       ],
       how: howWords(board.flipping, hand.rows.length),
       said: categories === undefined ? (hubFit.more === "" && jarvisFit.more === "" ? "Every switch, and whether it's on" : "As many switches as fit, and whether each is on") : categories === null ? "The list by category can't be drawn, so these are the main switches only" : `${every.filter((row) => row.on).length} of ${every.length} of the hub's switches on${jarvis.rows.length === 0 ? "" : ` · ${jarvis.rows.filter((row) => row.on).length} of ${jarvis.rows.length} of Jarvis's`}`,

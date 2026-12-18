@@ -16,7 +16,7 @@ import { switchesOf } from "./switches.js";
 import type { WakeEvent } from "./wake.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-const hubOn = { ...base, JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_REMINDERS: "on", API_TOKEN: "t" };
+const hubOn = { ...base, JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", API_TOKEN: "t" };
 
 test("set_later always needs Phil's yes, whatever the reminder and music settings, and is never one of the tools that need none", () => {
   assert.deepEqual(hubLaterTools, ["set_later"]);
@@ -51,14 +51,13 @@ test("the yes question gives Phil's words, when it'll run, and says so when ther
   assert.match(actionQuestion("set_later", { request: "x\u202ey", at: "2026-12-05T21:30:00Z", home: true }), /a time the hub won't accept, without asking you again unless it needs your yes then: \u201cx\ufffdy\u201d/);
 });
 
-test("JARVIS_LATER is off unless on, needs the reminders and the actions, and is in his switches right after JARVIS_REMINDERS", () => {
+test("JARVIS_LATER is off unless on, needs the actions, and is in his switches right after JARVIS_TRAIN_ALERTS", () => {
   assert.equal("later" in readConfig(hubOn), false);
   assert.equal(readConfig({ ...hubOn, JARVIS_LATER: "on" }).later, true);
   assert.throws(() => readConfig({ ...hubOn, JARVIS_LATER: "yes" }), /JARVIS_LATER must be on or off/);
-  assert.throws(() => readConfig({ ...hubOn, JARVIS_REMINDERS: "off", JARVIS_LATER: "on" }), /JARVIS_LATER is on/);
-  assert.throws(() => readConfig({ ...hubOn, JARVIS_HUB_ACTIONS: "off", JARVIS_LATER: "on" }), /JARVIS_LATER is on/);
+  assert.throws(() => readConfig({ ...hubOn, JARVIS_HUB_ACTIONS: "off", JARVIS_LATER: "on" }), { message: "JARVIS_LATER is on, but he sets what's for later with the hub's actions, so it needs JARVIS_HUB_ACTIONS=on too. Set that, or set JARVIS_LATER=off" });
   const keys = Object.keys(switchesOf(readConfig({ ...hubOn, JARVIS_LATER: "on" })));
-  assert.equal(keys[keys.indexOf("JARVIS_REMINDERS") + 1], "JARVIS_LATER");
+  assert.equal(keys[keys.indexOf("JARVIS_TRAIN_ALERTS") + 1], "JARVIS_LATER");
   assert.equal(switchesOf(readConfig(hubOn)).JARVIS_LATER, "off");
 });
 

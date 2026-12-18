@@ -60,7 +60,7 @@ test("the hub's panel has its switches then the two by hand, counted together, a
 
 test("before Jarvis has told the hub, his panel says why it's empty", () => {
   const jarvis = switchboardView(board(false, false), {}, 0).view.panels[1];
-  assert.deepEqual([jarvis.count, jarvis.rows, jarvis.empty], ["", [], "Jarvis hasn't told the hub his switches. He does every 5 minutes while he runs with JARVIS_WALL on."]);
+  assert.deepEqual([jarvis.count, jarvis.rows, jarvis.empty], ["", [], "Jarvis hasn't told the hub his switches. He does every 5 minutes while he runs with JARVIS_HUB_TOOLS on."]);
 });
 
 test("a switch that changed since the last read flips, for a few seconds, and one seen for the first time doesn't", () => {
@@ -227,7 +227,7 @@ test("with categories the page is a block for each and then Jarvis's: a dot for 
   const untold = switchboardView({ ...board(false, false), categories: [category("day", 1, 1)] }, {}, 0).view;
   assert.equal(untold.said, "1 of 1 of the hub's switches on");
   const his = (untold.blocks ?? [])[1];
-  assert.deepEqual([his.title, his.count, his.dots, his.names, his.more, his.note, his.span], ["Jarvis", "Not told yet", [], [], "", "He sends his switches every 5 minutes while he runs with JARVIS_WALL on.", 5]);
+  assert.deepEqual([his.title, his.count, his.dots, his.names, his.more, his.note, his.span], ["Jarvis", "Not told yet", [], [], "", "He sends his switches every 5 minutes while he runs with JARVIS_HUB_TOOLS on.", 5]);
 });
 
 test("in categories the words at the bottom say what a lit dot means and where the names are, and don't speak of marks that aren't drawn", () => {

@@ -9,11 +9,10 @@ import { mostLimitUsd, readLimit, type SpendLimits } from "./spend.js";
 export const brainDir = "/brain";
 
 export const engines = ["sdk", "api"] as const;
-export const wallPagesChoices = ["off", "words", "on"] as const;
 export const effortChoices = ["off", "low", "medium", "high"] as const;
 export type Effort = Exclude<(typeof effortChoices)[number], "off">;
 
-export type WallPages = (typeof wallPagesChoices)[number];
+export type WallPages = "off" | "on";
 
 export type Engine = (typeof engines)[number];
 
@@ -149,13 +148,13 @@ export type Config = {
   pageMoves?: true;
   lists?: true;
   pageReview?: true;
-  pageSets?: "words" | "on";
+  pageSets?: "on";
   lockdown?: true;
   privacy?: true;
   deckbuilder?: true;
 };
 
-export const builtInSettings = ["JARVIS_SPEECH_BUNDLE", "JARVIS_SPOKEN_STYLE", "JARVIS_SHORT_SPOKEN", "JARVIS_LIVE_FACTS", "JARVIS_INTRO", "JARVIS_CLOCK", "JARVIS_FILLER", "JARVIS_INSTANT_LINES", "JARVIS_VOLUMES", "JARVIS_SAID_ALOUD", "JARVIS_MISSED", "JARVIS_LOOKING_AT", "JARVIS_THAT", "JARVIS_ASK_FIRST", "JARVIS_CLOSE_LOOP", "JARVIS_SAY_AGAIN", "JARVIS_WHY", "JARVIS_JOURNAL", "JARVIS_CANT_DO", "JARVIS_WHATS_NEW", "JARVIS_PHRASES", "JARVIS_VOICE_MORE", "JARVIS_SNOOZE", "JARVIS_TURN_CHECK", "JARVIS_CAREFUL_HEARING", "JARVIS_NO_FOLLOW_AFTER_FULL", "JARVIS_SPOKEN_YES", "JARVIS_WAKE_WHY", "JARVIS_STAMPS", "JARVIS_PHONE_WORDS", "JARVIS_TAP_ANSWERS"] as const;
+export const builtInSettings = ["JARVIS_SPEECH_BUNDLE", "JARVIS_SPOKEN_STYLE", "JARVIS_SHORT_SPOKEN", "JARVIS_LIVE_FACTS", "JARVIS_INTRO", "JARVIS_CLOCK", "JARVIS_FILLER", "JARVIS_INSTANT_LINES", "JARVIS_VOLUMES", "JARVIS_SAID_ALOUD", "JARVIS_MISSED", "JARVIS_LOOKING_AT", "JARVIS_THAT", "JARVIS_ASK_FIRST", "JARVIS_CLOSE_LOOP", "JARVIS_SAY_AGAIN", "JARVIS_WHY", "JARVIS_JOURNAL", "JARVIS_CANT_DO", "JARVIS_WHATS_NEW", "JARVIS_PHRASES", "JARVIS_VOICE_MORE", "JARVIS_SNOOZE", "JARVIS_TURN_CHECK", "JARVIS_CAREFUL_HEARING", "JARVIS_NO_FOLLOW_AFTER_FULL", "JARVIS_SPOKEN_YES", "JARVIS_WAKE_WHY", "JARVIS_STAMPS", "JARVIS_PHONE_WORDS", "JARVIS_TAP_ANSWERS", "JARVIS_SESSION_NOTES", "JARVIS_BRAIN_QUESTIONS", "JARVIS_GUEST", "JARVIS_MODES", "JARVIS_REMINDERS", "JARVIS_BINS", "JARVIS_WALL", "JARVIS_WALL_PAGES", "JARVIS_PAGE_SETS", "JARVIS_WALL_BRAIN", "JARVIS_DAY_OFF", "JARVIS_ROUTINES", "JARVIS_PAGE_REVIEW", "JARVIS_WEB_LOG"] as const;
 
 export function builtInLine(env: Record<string, string | undefined>): string | null {
   const left = builtInSettings.filter((name) => (env[name]?.trim() ?? "") !== "");
@@ -263,8 +262,6 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const reminderYes = env.JARVIS_REMINDER_YES?.trim() || "off";
   if (reminderYes !== "off" && reminderYes !== "lures") throw new Error(`JARVIS_REMINDER_YES must be off or lures, not "${reminderYes}"`);
   if (reminderYes === "lures" && hubActions !== "on") throw new Error("JARVIS_REMINDER_YES is lures, but JARVIS_HUB_ACTIONS is off, and only the actions let him set reminders. Turn that on, or set JARVIS_REMINDER_YES=off");
-  const sessionNotes = env.JARVIS_SESSION_NOTES?.trim() || "off";
-  if (sessionNotes !== "on" && sessionNotes !== "off") throw new Error(`JARVIS_SESSION_NOTES must be on or off, not "${sessionNotes}"`);
   const voice = env.JARVIS_VOICE?.trim() || "off";
   if (!isVoiceMode(voice)) throw new Error(`JARVIS_VOICE must be off, kokoro or piper, not "${voice}"`);
   const kokoroVoice = env.JARVIS_KOKORO_VOICE?.trim() || defaultKokoroVoice;
@@ -300,23 +297,12 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const trainAlerts = env.JARVIS_TRAIN_ALERTS?.trim() || "off";
   if (trainAlerts !== "on" && trainAlerts !== "off") throw new Error(`JARVIS_TRAIN_ALERTS must be on or off, not "${trainAlerts}"`);
   if (trainAlerts === "on" && hubTools !== "on") throw new Error("JARVIS_TRAIN_ALERTS is on, but train changes come from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_TRAIN_ALERTS=off");
-  const brainQuestions = env.JARVIS_BRAIN_QUESTIONS?.trim() || "off";
-  if (brainQuestions !== "on" && brainQuestions !== "off") throw new Error(`JARVIS_BRAIN_QUESTIONS must be on or off, not "${brainQuestions}"`);
-  if (brainQuestions === "on" && hubTools !== "on") throw new Error("JARVIS_BRAIN_QUESTIONS is on, but your answers go to the brain's inbox through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_BRAIN_QUESTIONS=off");
   const log = env.JARVIS_LOG ?? "";
   if (log === "") throw new Error("Missing setting: JARVIS_LOG (on or off)");
   if (log !== "on" && log !== "off") throw new Error(`JARVIS_LOG must be on or off, not "${log}"`);
-  const guest = env.JARVIS_GUEST?.trim() || "off";
-  if (guest !== "on" && guest !== "off") throw new Error(`JARVIS_GUEST must be on or off, not "${guest}"`);
-  const modes = env.JARVIS_MODES?.trim() || "off";
-  if (modes !== "on" && modes !== "off") throw new Error(`JARVIS_MODES must be on or off, not "${modes}"`);
-  if (modes === "on" && hubTools !== "on") throw new Error("JARVIS_MODES is on, but modes live in the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_MODES=off");
-  const reminders = env.JARVIS_REMINDERS?.trim() || "off";
-  if (reminders !== "on" && reminders !== "off") throw new Error(`JARVIS_REMINDERS must be on or off, not "${reminders}"`);
-  if (reminders === "on" && hubTools !== "on") throw new Error("JARVIS_REMINDERS is on, but reminders live in the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_REMINDERS=off");
   const later = env.JARVIS_LATER?.trim() || "off";
   if (later !== "on" && later !== "off") throw new Error(`JARVIS_LATER must be on or off, not "${later}"`);
-  if (later === "on" && (reminders !== "on" || hubActions !== "on")) throw new Error("JARVIS_LATER is on, but he hears what's due through the hub's reminders and sets it with the hub's actions, so it needs JARVIS_REMINDERS=on and JARVIS_HUB_ACTIONS=on too. Set those, or set JARVIS_LATER=off");
+  if (later === "on" && hubActions !== "on") throw new Error("JARVIS_LATER is on, but he sets what's for later with the hub's actions, so it needs JARVIS_HUB_ACTIONS=on too. Set that, or set JARVIS_LATER=off");
   const morning = env.JARVIS_MORNING?.trim() || "off";
   if (morning !== "on" && morning !== "off") throw new Error(`JARVIS_MORNING must be on or off, not "${morning}"`);
   if (morning === "on" && hubTools !== "on") throw new Error("JARVIS_MORNING is on, but the morning lives in the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_MORNING=off");
@@ -350,41 +336,24 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const recapSunday = env.JARVIS_RECAP_SUNDAY?.trim() || "off";
   if (recapSunday !== "on" && recapSunday !== "off") throw new Error(`JARVIS_RECAP_SUNDAY must be on or off, not "${recapSunday}"`);
   if (recapSunday === "on" && hubTools !== "on") throw new Error("JARVIS_RECAP_SUNDAY is on, but the recap comes from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_RECAP_SUNDAY=off");
-  const bins = env.JARVIS_BINS?.trim() || "off";
-  if (bins !== "on" && bins !== "off") throw new Error(`JARVIS_BINS must be on or off, not "${bins}"`);
-  if (bins === "on" && hubTools !== "on") throw new Error("JARVIS_BINS is on, but the bin days come from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_BINS=off");
   const disruptions = env.JARVIS_DISRUPTIONS?.trim() || "off";
   if (disruptions !== "on" && disruptions !== "off") throw new Error(`JARVIS_DISRUPTIONS must be on or off, not "${disruptions}"`);
   if (disruptions === "on" && hubTools !== "on") throw new Error("JARVIS_DISRUPTIONS is on, but the heads-up comes from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_DISRUPTIONS=off");
   const otherVoices = env.JARVIS_OTHER_VOICES?.trim() || "answer";
   if (!otherVoicesModes.includes(otherVoices as OtherVoices)) throw new Error(`JARVIS_OTHER_VOICES must be answer, name or guest, not "${otherVoices}"`);
   if (otherVoices !== "answer" && voices !== "on") throw new Error(`JARVIS_OTHER_VOICES is ${otherVoices}, but that needs JARVIS_VOICES=on. Set that, or set JARVIS_OTHER_VOICES=answer`);
-  if (otherVoices === "guest" && guest !== "on") throw new Error("JARVIS_OTHER_VOICES is guest, but that needs JARVIS_GUEST=on. Set that, or set JARVIS_OTHER_VOICES to answer or name");
   const digest = env.JARVIS_DIGEST?.trim() || "off";
   if (digest !== "on" && digest !== "off") throw new Error(`JARVIS_DIGEST must be on or off, not "${digest}"`);
   const phone = env.JARVIS_PHONE?.trim() || "off";
   if (phone !== "on" && phone !== "off") throw new Error(`JARVIS_PHONE must be on or off, not "${phone}"`);
   if (phone === "on" && hubTools !== "on") throw new Error("JARVIS_PHONE is on, but recordings from the phone come through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PHONE=off");
   if (phone === "on" && ears === "off") throw new Error("JARVIS_PHONE is on, but recordings from the phone are turned into words by ears' Whisper, so it needs JARVIS_EARS=push or wake too. Set that, or set JARVIS_PHONE=off");
-  const wall = env.JARVIS_WALL?.trim() || "off";
-  if (wall !== "on" && wall !== "off") throw new Error(`JARVIS_WALL must be on or off, not "${wall}"`);
-  if (wall === "on" && hubTools !== "on") throw new Error("JARVIS_WALL is on, but the wall reads him from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_WALL=off");
   const projector = env.JARVIS_PROJECTOR?.trim() || "off";
   if (projector !== "on" && projector !== "off") throw new Error(`JARVIS_PROJECTOR must be on or off, not "${projector}"`);
   if (projector === "on" && hubTools !== "on") throw new Error("JARVIS_PROJECTOR is on, but the projector is switched through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PROJECTOR=off");
-  const wallPages = env.JARVIS_WALL_PAGES?.trim() || "off";
-  if (!(wallPagesChoices as readonly string[]).includes(wallPages)) throw new Error(`JARVIS_WALL_PAGES must be off, words or on, not "${wallPages}"`);
-  if (wallPages !== "off" && hubTools !== "on") throw new Error(`JARVIS_WALL_PAGES is ${wallPages}, but pages are opened through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_WALL_PAGES=off`);
-  const pageSets = env.JARVIS_PAGE_SETS?.trim() || "off";
-  if (!(wallPagesChoices as readonly string[]).includes(pageSets)) throw new Error(`JARVIS_PAGE_SETS must be off, words or on, not "${pageSets}"`);
-  if (pageSets === "words" && wallPages === "off") throw new Error("JARVIS_PAGE_SETS is words, but slideshows are pages on the wall, so it needs JARVIS_WALL_PAGES set to words or on too. Set that, or set JARVIS_PAGE_SETS=off");
-  if (pageSets === "on" && wallPages !== "on") throw new Error("JARVIS_PAGE_SETS is on, but his slideshow tools come with his wall page tool, so it needs JARVIS_WALL_PAGES=on too. Set that, or set JARVIS_PAGE_SETS to words or off");
-  const wallBrain = env.JARVIS_WALL_BRAIN?.trim() || "off";
-  if (wallBrain !== "on" && wallBrain !== "off") throw new Error(`JARVIS_WALL_BRAIN must be on or off, not "${wallBrain}"`);
-  if (wallBrain === "on" && wall !== "on") throw new Error("JARVIS_WALL_BRAIN is on, but the brain's summary goes to the hub with his other news for the wall, so it needs JARVIS_WALL=on too. Set that, or set JARVIS_WALL_BRAIN=off");
   const musicBars = env.JARVIS_MUSIC_BARS?.trim() || "off";
   if (musicBars !== "on" && musicBars !== "off") throw new Error(`JARVIS_MUSIC_BARS must be on or off, not "${musicBars}"`);
-  if (musicBars === "on" && (wall !== "on" || ears !== "wake")) throw new Error("JARVIS_MUSIC_BARS is on, but he passes the room's loudness from ears to the wall, so it needs JARVIS_WALL=on and JARVIS_EARS=wake too. Set those, or set JARVIS_MUSIC_BARS=off");
+  if (musicBars === "on" && (hubTools !== "on" || ears !== "wake")) throw new Error("JARVIS_MUSIC_BARS is on, but he passes the room's loudness from ears to the wall, so it needs JARVIS_HUB_TOOLS=on and JARVIS_EARS=wake too. Set those, or set JARVIS_MUSIC_BARS=off");
   const web = env.JARVIS_WEB?.trim() || "off";
   if (!isWebMode(web)) throw new Error(`JARVIS_WEB must be ${webModes.slice(0, -1).join(", ")} or ${webModes[webModes.length - 1]}, not "${web}"`);
   const webBy = env.JARVIS_WEB_BY?.trim() || "claude";
@@ -400,8 +369,6 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const better = env.JARVIS_BETTER?.trim() || "off";
   if (better !== "on" && better !== "off") throw new Error(`JARVIS_BETTER must be on or off, not "${better}"`);
   if (better === "on" && pages !== "on" && web !== "auto") throw new Error("JARVIS_BETTER is on, but it lets him ask for a better page or look-up on Opus, so it needs JARVIS_PAGES=on or JARVIS_WEB=auto too. Set one of those, or set JARVIS_BETTER=off");
-  const webLog = env.JARVIS_WEB_LOG?.trim() || "off";
-  if (webLog !== "on" && webLog !== "off") throw new Error(`JARVIS_WEB_LOG must be on or off, not "${webLog}"`);
   const effort = env.JARVIS_EFFORT?.trim() || "off";
   if (!(effortChoices as readonly string[]).includes(effort)) throw new Error(`JARVIS_EFFORT must be off, low, medium or high, not "${effort}"`);
   const skipThinking = env.JARVIS_SKIP_THINKING?.trim() || "off";
@@ -456,22 +423,16 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (daySummary === "on" && hubTools !== "on") throw new Error("JARVIS_DAY_SUMMARY is on, but your day comes from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_DAY_SUMMARY=off");
   const volumesShown = env.JARVIS_VOLUMES_SHOWN?.trim() || "off";
   if (volumesShown !== "on" && volumesShown !== "off") throw new Error(`JARVIS_VOLUMES_SHOWN must be on or off, not "${volumesShown}"`);
-  if (volumesShown === "on" && wall !== "on") throw new Error("JARVIS_VOLUMES_SHOWN is on, but it sends his volumes to the hub with his switches for the Settings page, so it needs JARVIS_WALL=on too. Set that, or set JARVIS_VOLUMES_SHOWN=off");
+  if (volumesShown === "on" && hubTools !== "on") throw new Error("JARVIS_VOLUMES_SHOWN is on, but it sends his volumes to the hub with his switches for the Settings page, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_VOLUMES_SHOWN=off");
   const privacy = env.JARVIS_PRIVACY?.trim() || "off";
   if (privacy !== "on" && privacy !== "off") throw new Error(`JARVIS_PRIVACY must be on or off, not "${privacy}"`);
   if (privacy === "on" && hubTools !== "on") throw new Error("JARVIS_PRIVACY is on, but his logs' sizes go to the hub with his token, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PRIVACY=off");
   const officeDays = env.JARVIS_OFFICE_DAYS?.trim() || "off";
   if (officeDays !== "on" && officeDays !== "off") throw new Error(`JARVIS_OFFICE_DAYS must be on or off, not "${officeDays}"`);
   if (officeDays === "on" && hubTools !== "on") throw new Error("JARVIS_OFFICE_DAYS is on, but office days live in the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_OFFICE_DAYS=off");
-  const dayOff = env.JARVIS_DAY_OFF?.trim() || "off";
-  if (dayOff !== "on" && dayOff !== "off") throw new Error(`JARVIS_DAY_OFF must be on or off, not "${dayOff}"`);
-  if (dayOff === "on" && hubTools !== "on") throw new Error("JARVIS_DAY_OFF is on, but a day off is kept by the hub's morning and office days, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_DAY_OFF=off");
   const freshText = env.JARVIS_FRESH_CHAT?.trim() || "off";
   const freshChat = freshText === "off" ? null : /^\d{1,4}$/.test(freshText) ? Number(freshText) : Number.NaN;
   if (freshChat !== null && !(freshChat >= freshLeast && freshChat <= freshMost)) throw new Error(`JARVIS_FRESH_CHAT must be off, or a whole number of minutes from ${freshLeast} to ${freshMost}, like 180, not "${freshText}"`);
-  const routines = env.JARVIS_ROUTINES?.trim() || "off";
-  if (routines !== "on" && routines !== "off") throw new Error(`JARVIS_ROUTINES must be on or off, not "${routines}"`);
-  if (routines === "on" && hubTools !== "on") throw new Error("JARVIS_ROUTINES is on, but routines are kept by the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_ROUTINES=off");
   const tvs = env.JARVIS_TVS?.trim() || "off";
   if (tvs !== "on" && tvs !== "off") throw new Error(`JARVIS_TVS must be on or off, not "${tvs}"`);
   if (tvs === "on" && hubTools !== "on") throw new Error("JARVIS_TVS is on, but the TVs are switched through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_TVS=off");
@@ -480,13 +441,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (wallPins === "on" && hubTools !== "on") throw new Error("JARVIS_WALL_PINS is on, but kept pages live in the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_WALL_PINS=off");
   const pageMoves = env.JARVIS_PAGE_MOVES?.trim() || "off";
   if (pageMoves !== "on" && pageMoves !== "off") throw new Error(`JARVIS_PAGE_MOVES must be on or off, not "${pageMoves}"`);
-  if (pageMoves === "on" && wallPages === "off") throw new Error("JARVIS_PAGE_MOVES is on, but it moves pages on the wall, so it needs JARVIS_WALL_PAGES set to words or on too. Set that, or set JARVIS_PAGE_MOVES=off");
+  if (pageMoves === "on" && hubTools !== "on") throw new Error("JARVIS_PAGE_MOVES is on, but it moves pages on the wall through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PAGE_MOVES=off");
   const lists = env.JARVIS_LISTS?.trim() || "off";
   if (lists !== "on" && lists !== "off") throw new Error(`JARVIS_LISTS must be on or off, not "${lists}"`);
   if (lists === "on" && hubTools !== "on") throw new Error("JARVIS_LISTS is on, but your lists are kept on the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_LISTS=off");
-  const pageReview = env.JARVIS_PAGE_REVIEW?.trim() || "off";
-  if (pageReview !== "on" && pageReview !== "off") throw new Error(`JARVIS_PAGE_REVIEW must be on or off, not "${pageReview}"`);
-  if (pageReview === "on" && hubTools !== "on") throw new Error("JARVIS_PAGE_REVIEW is on, but the page review is kept on the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PAGE_REVIEW=off");
   const lockdown = env.JARVIS_LOCKDOWN?.trim() || "off";
   if (lockdown !== "on" && lockdown !== "off") throw new Error(`JARVIS_LOCKDOWN must be on or off, not "${lockdown}"`);
   if (lockdown === "on" && hubTools !== "on") throw new Error("JARVIS_LOCKDOWN is on, but the lockdown lives in the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_LOCKDOWN=off");
@@ -495,5 +453,5 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const deckbuilder = env.JARVIS_DECKBUILDER?.trim() || "off";
   if (deckbuilder !== "on" && deckbuilder !== "off") throw new Error(`JARVIS_DECKBUILDER must be on or off, not "${deckbuilder}"`);
   if (deckbuilder === "on" && hubTools !== "on") throw new Error("JARVIS_DECKBUILDER is on, but the deckbuilder's runs are kept on the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_DECKBUILDER=off");
-  return { apiKey, engine, thinkingHistory, chats, lengthHints, lengthWarn, lengthCap, hubToken: hubTools === "on" ? token : null, hubActions: hubActions === "on", musicYes, ...(reminderYes === "lures" ? { reminderYes: true as const } : {}), sessionNotes: sessionNotes === "on", voice, kokoroVoice, kokoroSpeed, piperVoice, volume, speechStart, speechStop, persona: persona === "off" ? null : persona, ...(doneSounds === "on" ? { doneSounds: true as const } : {}), ears, earsToken: ears === "off" ? null : earsToken, followUp, ...(conversation === "on" ? { conversation: true as const } : {}), ...(interrupt === "on" ? { interrupt: true as const } : {}), trainAlerts: trainAlerts === "on", brainQuestions: brainQuestions === "on", digest: digest === "on", phone: phone === "on", wall: wall === "on", projector: projector === "on", wallPages: wallPages as WallPages, wallBrain: wallBrain === "on", guest: guest === "on", modes: modes === "on", reminders: reminders === "on", ...(later === "on" ? { later: true as const } : {}), morning: morning === "on", voices: voices === "on", sessions: sessions === "on", otherVoices: otherVoices as OtherVoices, web, webBy, ...(foundOnly === "on" ? { foundOnly: true as const } : {}), webToken: needsToken || pages === "on" || research ? webToken : null, webLog: webLog === "on", ...(webAfterOutside === "off" ? {} : { webAfterOutside: webAfterOutside as AfterOutside }), ...(effort === "off" ? {} : { effort: effort as Effort }), ...(skipThinking === "on" ? { skipThinking: true as const } : {}), ...(cache === "1h" ? { cache: "1h" as const } : {}), log: log === "on", spend, ...(speaksOn === "server" ? {} : { speaksOn }), ...(explain === "on" ? { explain: true } : {}), ...(timings === "on" ? { timings: true as const } : {}), ...(teach === "on" ? { teach: true as const } : {}), ...(patterns === "on" ? { patterns: true as const } : {}), ...(musicBars === "on" ? { musicBars: true as const } : {}), ...(dogLog === "on" ? { dogLog: true as const } : {}), ...(houseSounds === "off" ? {} : { houseSounds }), ...(officeDays === "on" ? { officeDays: true as const } : {}), ...(dayOff === "on" ? { dayOff: true as const } : {}), ...(routines === "on" ? { routines: true as const } : {}), ...(freshChat !== null ? { freshChat } : {}), ...(tvs === "on" ? { tvs: true as const } : {}), ...(wallPins === "on" ? { wallPins: true as const } : {}), ...(pageMoves === "on" ? { pageMoves: true as const } : {}), ...(lists === "on" ? { lists: true as const } : {}), ...(pageReview === "on" ? { pageReview: true as const } : {}), ...(pageSets === "off" ? {} : { pageSets: pageSets as "words" | "on" }), ...(deckbuilder === "on" ? { deckbuilder: true as const } : {}), ...(achievements === "on" ? { achievements: true as const } : {}), ...(lockdown === "on" ? { lockdown: true as const } : {}), ...(privacy === "on" ? { privacy: true as const } : {}), ...(places === "on" ? { places: true as const } : {}), ...(canvas === "on" ? { canvas: true as const } : {}), ...(pages === "on" ? { pages: true as const } : {}), ...(research ? { research: true as const } : {}), ...(pagesWeb === "on" ? { pagesWeb: true as const } : {}), ...(pageMode === "on" ? { pageMode: true as const } : {}), ...(pageLike === "on" ? { pageLike: true as const } : {}), ...(better === "on" ? { better: true as const } : {}), ...(recapSunday === "on" ? { recapSunday: true as const } : {}), ...(bins === "on" ? { bins: true as const } : {}), ...(disruptions === "on" ? { disruptions: true as const } : {}), ...(morningListen === null ? {} : { morningListen }), ...(volumesShown === "on" ? { volumesShown: true as const } : {}), ...(daySummary === "on" ? { daySummary: true as const } : {}), ...(makeIdeas === "on" ? { makeIdeas: true as const } : {}) };
+  return { apiKey, engine, thinkingHistory, chats, lengthHints, lengthWarn, lengthCap, hubToken: hubTools === "on" ? token : null, hubActions: hubActions === "on", musicYes, ...(reminderYes === "lures" ? { reminderYes: true as const } : {}), sessionNotes: true, voice, kokoroVoice, kokoroSpeed, piperVoice, volume, speechStart, speechStop, persona: persona === "off" ? null : persona, ...(doneSounds === "on" ? { doneSounds: true as const } : {}), ears, earsToken: ears === "off" ? null : earsToken, followUp, ...(conversation === "on" ? { conversation: true as const } : {}), ...(interrupt === "on" ? { interrupt: true as const } : {}), trainAlerts: trainAlerts === "on", brainQuestions: hubTools === "on", digest: digest === "on", phone: phone === "on", wall: hubTools === "on", projector: projector === "on", wallPages: hubTools === "on" ? "on" : "off", wallBrain: hubTools === "on", guest: true, modes: hubTools === "on", reminders: hubTools === "on", ...(later === "on" ? { later: true as const } : {}), morning: morning === "on", voices: voices === "on", sessions: sessions === "on", otherVoices: otherVoices as OtherVoices, web, webBy, ...(foundOnly === "on" ? { foundOnly: true as const } : {}), webToken: needsToken || pages === "on" || research ? webToken : null, webLog: log === "on", ...(webAfterOutside === "off" ? {} : { webAfterOutside: webAfterOutside as AfterOutside }), ...(effort === "off" ? {} : { effort: effort as Effort }), ...(skipThinking === "on" ? { skipThinking: true as const } : {}), ...(cache === "1h" ? { cache: "1h" as const } : {}), log: log === "on", spend, ...(speaksOn === "server" ? {} : { speaksOn }), ...(explain === "on" ? { explain: true } : {}), ...(timings === "on" ? { timings: true as const } : {}), ...(teach === "on" ? { teach: true as const } : {}), ...(patterns === "on" ? { patterns: true as const } : {}), ...(musicBars === "on" ? { musicBars: true as const } : {}), ...(dogLog === "on" ? { dogLog: true as const } : {}), ...(houseSounds === "off" ? {} : { houseSounds }), ...(officeDays === "on" ? { officeDays: true as const } : {}), ...(hubTools === "on" ? { dayOff: true as const, routines: true as const } : {}), ...(freshChat !== null ? { freshChat } : {}), ...(tvs === "on" ? { tvs: true as const } : {}), ...(wallPins === "on" ? { wallPins: true as const } : {}), ...(pageMoves === "on" ? { pageMoves: true as const } : {}), ...(lists === "on" ? { lists: true as const } : {}), ...(hubTools === "on" ? { pageReview: true as const, pageSets: "on" as const } : {}), ...(deckbuilder === "on" ? { deckbuilder: true as const } : {}), ...(achievements === "on" ? { achievements: true as const } : {}), ...(lockdown === "on" ? { lockdown: true as const } : {}), ...(privacy === "on" ? { privacy: true as const } : {}), ...(places === "on" ? { places: true as const } : {}), ...(canvas === "on" ? { canvas: true as const } : {}), ...(pages === "on" ? { pages: true as const } : {}), ...(research ? { research: true as const } : {}), ...(pagesWeb === "on" ? { pagesWeb: true as const } : {}), ...(pageMode === "on" ? { pageMode: true as const } : {}), ...(pageLike === "on" ? { pageLike: true as const } : {}), ...(better === "on" ? { better: true as const } : {}), ...(recapSunday === "on" ? { recapSunday: true as const } : {}), ...(hubTools === "on" ? { bins: true as const } : {}), ...(disruptions === "on" ? { disruptions: true as const } : {}), ...(morningListen === null ? {} : { morningListen }), ...(volumesShown === "on" ? { volumesShown: true as const } : {}), ...(daySummary === "on" ? { daySummary: true as const } : {}), ...(makeIdeas === "on" ? { makeIdeas: true as const } : {}) };
 }

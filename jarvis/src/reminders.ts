@@ -17,7 +17,6 @@ export const freshOnStartMs = 2 * 60_000;
 export const snoozeDefault = 10;
 export const snoozeMost = 240;
 
-export const remindersOffNote = "reminders: the hub's reminders are off, so set REMINDERS=on in api/.env and restart the hub, then start Jarvis again";
 export const remindersBackNote = "reminders: the hub is answering again";
 export const remindersOldHubNote = "reminders: this hub doesn't have them yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
 
@@ -56,6 +55,7 @@ export function watchReminders(deps: ReminderWatchDeps): ReminderNews {
   async function* events(): AsyncGenerator<ReminderEvent> {
     let after: number | null = null;
     let failing: string | null = null;
+    let off = false;
     while (!deps.signal.aborted) {
       let reply: DueReply | null = null;
       let why: string | null = null;
@@ -67,8 +67,11 @@ export function watchReminders(deps: ReminderWatchDeps): ReminderNews {
       }
       if (reply !== null) {
         const read = reply.status === 200 ? dueOf(reply.fields) : null;
-        if (reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error)) why = remindersOffNote;
-        else if (reply.status === 404) why = remindersOldHubNote;
+        off = reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error);
+        if (off) {
+          if (failing !== null) yield { kind: "reminders note", line: remindersBackNote };
+          failing = null;
+        } else if (reply.status === 404) why = remindersOldHubNote;
         else if (read === null) why = remindersUnreachableNote(reply.status === 200 ? "its answer couldn't be read" : errorOf(reply.fields, reply.status));
         else {
           if (failing !== null) yield { kind: "reminders note", line: remindersBackNote };
@@ -81,8 +84,8 @@ export function watchReminders(deps: ReminderWatchDeps): ReminderNews {
           }
         }
       }
-      if (why !== null && why !== failing) yield { kind: "reminders note", line: why };
-      if (why !== null) failing = why;
+      if (why !== null && why !== failing && !off) yield { kind: "reminders note", line: why };
+      if (why !== null && !off) failing = why;
       const nudgeMs = deps.nudgeMs ?? reminderNudgeMs;
       for (let waited = 0; waited < (deps.pollMs ?? reminderPollMs) && !deps.signal.aborted; waited += nudgeMs) {
         await wait(nudgeMs, deps.signal).catch(() => {});

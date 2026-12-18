@@ -39,7 +39,7 @@ export type WallDeps = { send: WallSend; now?: () => number; note?: (line: strin
 export type Counts = { needs: number; playing: number; speakingUntil: number; looking: number; thinking: number; listening: boolean; heardUntil: number; doneUntil: number; held?: HeldCounts };
 
 export const wallOnLine = "Wall: on, the hub is showing him";
-export const wallOffLine = "Wall: the hub's WALL switch is off, so set WALL=on in api/.env and rebuild the hub, and the wall will pick him up";
+export const wallOffLine = "Wall: off in the hub, so nothing shows him. He goes on it by himself once the hub has it on";
 
 export function wallProblemLine(why: string): string {
   return `Wall: couldn't tell the hub (${why}), so trying again every ${heartbeatMs / 1000} seconds`;
@@ -227,12 +227,14 @@ export function createWall(deps: WallDeps): Wall {
         dirty = false;
         try {
           await deps.send(report(), AbortSignal.any([closing.signal, AbortSignal.timeout(wallSendMs)]));
-          if (failing !== null) deps.note?.(wallBackNote);
+          if (failing !== null && failing !== wallOffWhy) deps.note?.(wallBackNote);
           failing = null;
         } catch (error) {
           if (closing.signal.aborted) return;
           const why = reasonOf(error);
-          if (failing === null) deps.note?.(wallStoppedNote(why));
+          const off = why === wallOffWhy;
+          const complained = failing !== null && failing !== wallOffWhy;
+          if (off === complained) deps.note?.(off ? wallBackNote : wallStoppedNote(why));
           failing = why;
           return;
         }
@@ -492,7 +494,7 @@ export function createWall(deps: WallDeps): Wall {
   };
 }
 
-export const wallOffWhy = "the hub's WALL switch is off";
+export const wallOffWhy = "the hub's wall is off";
 
 export function playOnWall<Parts extends { play: (sound: Uint8Array, signal: AbortSignal, text?: string) => Promise<void> }>(parts: Parts, wall: Wall | undefined, rate = 24_000, caption?: (piece: SpokenPiece) => (() => void) | void): Parts {
   if (wall === undefined) return parts;

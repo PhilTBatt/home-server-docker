@@ -50,14 +50,14 @@ test("the AI deal checks, the login guard and a login per device are shown, but 
 
 test("Jarvis's group is what he last told the hub, in his order, and never has a chore", () => {
   const told = createJarvisSwitches();
-  assert.deepEqual(told.tell({ switches: { JARVIS_HUB_TOOLS: "on", JARVIS_VOICE: "kokoro", JARVIS_GUEST: "off" } }, 1_000), { count: 3, on: 2, changed: true });
+  assert.deepEqual(told.tell({ switches: { JARVIS_HUB_TOOLS: "on", JARVIS_VOICE: "kokoro", JARVIS_LOCKDOWN: "off" } }, 1_000), { count: 3, on: 2, changed: true });
   const page = switchboardPage(allOn, byHand, told.view(4_000));
   assert.deepEqual(page.groups[2], {
     id: "jarvis",
     rows: [
       { key: "JARVIS_HUB_TOOLS", label: "reading the hub", on: true, value: "on", flip: null },
       { key: "JARVIS_VOICE", label: "his voice", on: true, value: "kokoro", flip: null },
-      { key: "JARVIS_GUEST", label: "guest mode", on: false, value: "off", flip: null },
+      { key: "JARVIS_LOCKDOWN", label: "lockdown by voice", on: false, value: "off", flip: null },
     ],
   });
   assert.equal(page.jarvisAgeMs, 3_000);

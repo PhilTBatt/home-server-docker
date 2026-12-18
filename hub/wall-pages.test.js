@@ -56,7 +56,7 @@ test("in guest mode the private pages aren't on the map, and the summary says ho
   const view = pageMapView(guest);
   assert.ok(!view.panels.some((panel) => panel.tiles.some((tile) => tile.id === "brain")));
   assert.equal(view.summary, "14 pages \u00b7 9 full pages \u00b7 1 private page not shown");
-  assert.match(view.note, /With JARVIS_WALL_PAGES set to words or on, Jarvis opens a page when you say its words and closes it at \u201cback\u201d; set to on, he can also open one himself\.$/);
+  assert.match(view.note, /With JARVIS_HUB_TOOLS on, Jarvis opens a page when you say its words and closes it at \u201cback\u201d, and he can open one himself\.$/);
 });
 
 test("every page on today's list has a group on the board", () => {

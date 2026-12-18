@@ -9,7 +9,6 @@ const all: FactsInput = { voice: "kokoro", ears: "wake", followUp: 6, hubTools: 
 test("his live facts tell him to show a station's board with show_station_board only while he may open pages and the hub lists the departures page", () => {
   const listed = ["server", departuresPageId];
   assert.match(stationBoardFact({ wallPages: "on", hubTools: true }, listed) ?? "", /show_station_board/);
-  assert.equal(stationBoardFact({ wallPages: "words", hubTools: true }, listed), null);
   assert.equal(stationBoardFact({ wallPages: "off", hubTools: true }, listed), null);
   assert.equal(stationBoardFact({ wallPages: "on", hubTools: false }, listed), null);
   assert.equal(stationBoardFact({ wallPages: "on", hubTools: true }, ["server"]), null, "with STATION_BOARDS off the hub doesn't list the page, so nothing is said");

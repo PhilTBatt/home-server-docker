@@ -62,13 +62,13 @@ test("his live fact names the tools, says his own places go by name only with th
   for (const fact of [withPlaces, without]) assert.match(fact, /Neither needs his yes/);
 });
 
-test("the fact is given only with JARVIS_WALL_PAGES=on and the tool handed to him, and never in a guest chat", () => {
+test("the fact is given only with the wall's pages and the tool handed to him, and never in a guest chat", () => {
   const config = { ears: "wake", followUp: 6, hubActions: true, hubToken: "a-token", trainAlerts: false, web: "off", brainQuestions: false, clock: true, modes: false, guest: true, reminders: false, morning: false, voices: false, otherVoices: "answer", musicYes: "changes", phone: false, wall: true, wallBrain: false, projector: false, wallPages: "on" } as unknown as FactsConfig;
   const atHub = { reminders: true, spotify: true, talk: true, wall: true, modes: true, trainAlerts: true, projector: true };
-  const facts = (more: { guest?: boolean; wallPages?: "on" | "words"; marks?: "places" | "public" }) => liveFacts(factsWiring({ ...config, wallPages: more.wallPages ?? "on" }, { voice: "off", guest: more.guest ?? false, hubOn: true, atHub, wallPageIds: ["server", "map"], ...(more.marks === undefined ? {} : { mapMarks: more.marks }) }).input);
+  const facts = (more: { guest?: boolean; wallPages?: "on" | "off"; marks?: "places" | "public" }) => liveFacts(factsWiring({ ...config, wallPages: more.wallPages ?? "on" }, { voice: "off", guest: more.guest ?? false, hubOn: true, atHub, wallPageIds: ["server", "map"], ...(more.marks === undefined ? {} : { mapMarks: more.marks }) }).input);
   assert.ok(facts({ marks: "places" }).includes(mapMarksFact("places")));
   assert.ok(facts({ marks: "public" }).includes(mapMarksFact("public")));
   assert.ok(!facts({}).includes("show_on_map"));
   assert.ok(!facts({ marks: "places", guest: true }).includes("show_on_map"));
-  assert.ok(!facts({ marks: "places", wallPages: "words" }).includes("show_on_map"));
+  assert.ok(!facts({ marks: "places", wallPages: "off" }).includes("show_on_map"));
 });

@@ -120,7 +120,7 @@ test("a guest chat never gets the tool, its server or its line, and he reads the
   assert.match(jarvisSource, /note: noteLine, \.\.\.\(pagesWeb \? \{ web: true as const \} : \{\}\) \}\)/, "the maker searches only with JARVIS_PAGES_WEB on");
 });
 
-test("with JARVIS_PAGES_WEB on, each page is recorded where and how look-ups are: in the look-up log with JARVIS_WEB_LOG, and its numbers in the answer log with JARVIS_LOG", () => {
+test("with JARVIS_PAGES_WEB on, each page is recorded where and how look-ups are: in the look-up log, and its numbers in the answer log, both with JARVIS_LOG", () => {
   assert.match(jarvisSource, /const lookUpLog =\s+\(webHelper === undefined && pageMaker\?\.web !== true\) \|\| !config\.webLog/);
   assert.match(jarvisSource, /const recordPage = async \(looked: LookedUp\) => \{\s+await lookUpLog\?\.\("page", "claude", looked\);\s+await logged\.log\?\.lookUp\(lookUpNumbers\("page", "claude", looked, false, config\.foundOnly === true\)\);\s+\};/);
   assert.match(jarvisSource, /const recordLookUp = async \(mode: LookUpMode, looked: LookedUp\) => \{\s+await lookUpLog\?\.\(mode, config\.webBy, looked, guest\);\s+await logged\.log\?\.lookUp\(lookUpNumbers\(mode, config\.webBy, looked, guest, config\.foundOnly === true\)\);/, "the look-ups' own record, which the pages' copies");

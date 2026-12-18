@@ -326,8 +326,9 @@ export function readWallPages(fields: Record<string, unknown>): WallPageWords[] 
   return pages;
 }
 
-export async function wallPageList(token: string, signal: AbortSignal, url = hubApiUrl): Promise<WallPageWords[] | null> {
+export async function wallPageList(token: string, signal: AbortSignal, url = hubApiUrl): Promise<WallPageWords[] | "off" | null> {
   const { status, fields } = await hubAsk("/wall/pages", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
+  if (status === 404 && typeof fields.error === "string" && /switched off/i.test(fields.error)) return "off";
   return status === 200 ? readWallPages(fields) : null;
 }
 
@@ -409,7 +410,7 @@ export const pageListFirstMs = 3_000;
 
 export type PageWordsHolder = { current(): readonly WallPageWords[] | null; first(signal: AbortSignal): Promise<void>; refresh(): void; stop(): void };
 
-export function keepPageWords(load: (signal: AbortSignal) => Promise<WallPageWords[] | null>, warn: (note: string) => void, timers: { set: typeof setTimeout; clear: typeof clearTimeout } = { set: setTimeout, clear: clearTimeout }): PageWordsHolder {
+export function keepPageWords(load: (signal: AbortSignal) => Promise<WallPageWords[] | "off" | null>, warn: (note: string) => void, timers: { set: typeof setTimeout; clear: typeof clearTimeout } = { set: setTimeout, clear: clearTimeout }): PageWordsHolder {
   let pages: readonly WallPageWords[] | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let warned = false;
@@ -421,14 +422,14 @@ export function keepPageWords(load: (signal: AbortSignal) => Promise<WallPageWor
   };
   const fetchNow = async () => {
     const got = await load(stopping.signal).catch(() => null);
-    if (got !== null) {
+    if (got !== null && got !== "off") {
       pages = got;
       warned = false;
       next(pageListEveryMs);
       return;
     }
-    if (!warned && pages === null) warn("couldn't read the wall's pages from the hub yet, so page words won't work until it can; trying again every minute");
-    warned = true;
+    if (got === null && !warned && pages === null) warn("couldn't read the wall's pages from the hub yet, so page words won't work until it can; trying again every minute");
+    warned = got === null;
     next(pages === null ? pageListRetryMs : pageListEveryMs);
   };
   const started = fetchNow();

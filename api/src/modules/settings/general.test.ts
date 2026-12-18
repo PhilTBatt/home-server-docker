@@ -376,7 +376,7 @@ test("for the first 6 minutes after the hub starts, what Jarvis hasn't sent yet 
   clock.at = started + jarvisFirstWaitMs + 1;
   assert.equal((await row(app, "voice"))?.value, volumesNever, "past the wait, volumes that never came are said to be not known");
   clock.at += 16 * 60_000;
-  assert.deepEqual([(await row(app, "jarvis-switches"))?.value, (await row(app, "jarvis-switches"))?.where, (await row(app, "voice"))?.value, "jarvisSoon" in (await page(app))], [before, "He does when he's running with JARVIS_WALL on.", before, false], "past the wait with nothing from him, the words are as before");
+  assert.deepEqual([(await row(app, "jarvis-switches"))?.value, (await row(app, "jarvis-switches"))?.where, (await row(app, "voice"))?.value, "jarvisSoon" in (await page(app))], [before, "He does when he's running with JARVIS_HUB_TOOLS on.", before, false], "past the wait with nothing from him, the words are as before");
   assert.deepEqual([jarvisSoon(undefined, 5), jarvisSoon(10, 9), jarvisSoon(10, 10), jarvisSoon(10, 10 + jarvisFirstWaitMs), jarvisSoon(10, 11 + jarvisFirstWaitMs)], [false, false, true, true, false]);
   const his = readFileSync(new URL("../../../../jarvis/src/switches.ts", import.meta.url), "utf8");
   assert.ok(his.includes(`export const switchesEveryMs = ${jarvisTellsEveryMs / 60_000} * 60_000;`), "Jarvis sends his switches as often as the hub's wait assumes");

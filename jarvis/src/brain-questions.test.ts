@@ -235,7 +235,7 @@ test("with no hub token, nothing is sent and it says how to turn brain questions
   const hub = await standInHub(201, { saved: "x.md" });
   assert.deepEqual(await fileBrainQuestions("x", null, signal, hub.url), { say: "I couldn't file your answers.", note: questionsOffNote, saved: false });
   assert.deepEqual(hub.asked, []);
-  assert.equal(questionsOffNote, "brain questions are off, so set JARVIS_BRAIN_QUESTIONS=on in jarvis/.env, with JARVIS_HUB_TOOLS=on, and start Jarvis again with bash host/jarvis.sh");
+  assert.equal(questionsOffNote, "brain questions go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env and start Jarvis again with bash host/jarvis.sh");
   assert.equal(questionsWord, "/questions");
 });
 

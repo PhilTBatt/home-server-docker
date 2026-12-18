@@ -545,7 +545,7 @@ test("Jarvis's switches not sent yet: just after the hub starts the page says th
   const none = { ...page(), jarvis: null };
   assert.equal(jarvisCountWords(page()), "1 on, 0 off, as he last told the hub a minute ago.");
   assert.equal(jarvisCountWords(none), jarvisNotToldSays);
-  assert.equal(jarvisNotToldSays, "Jarvis hasn't told the hub his switches yet. He does when he's running with JARVIS_WALL on.");
+  assert.equal(jarvisNotToldSays, "Jarvis hasn't told the hub his switches yet. He does when he's running with JARVIS_HUB_TOOLS on.");
   assert.equal(jarvisCountWords({ ...none, jarvisSoon: true }), jarvisSoonSays);
   assert.equal(jarvisSoonSays, "Waiting for Jarvis to send them: the hub has only just started, and he does every few minutes.");
   assert.equal(jarvisCountWords({ ...page(), jarvisSoon: true }), "1 on, 0 off, as he last told the hub a minute ago.", "what he's sent always wins");

@@ -244,22 +244,21 @@ test("with JARVIS_MORNING on and ears on, he's told his own code wakes him and h
   for (const said of ["I'm up", "five more minutes"]) assert.ok(facts(true).includes(said), said);
 });
 
-test("with JARVIS_WALL_PAGES, he's told his code opens pages when he says show me and closes them on back, and with on, about his own tool and the pages it opens", () => {
-  const facts = (wallPages: "off" | "words" | "on", options: { atHub?: typeof allAtHub; guest?: boolean; hubOn?: boolean; ears?: "wake" | "off"; ids?: string[] | null } = {}) => liveFacts(factsWiring({ ...wiringConfig, wallPages, ears: options.ears ?? "wake" }, { voice: "kokoro", guest: options.guest ?? false, hubOn: options.hubOn ?? true, atHub: options.atHub ?? allAtHub, wallPageIds: options.ids === undefined ? ["server", "train"] : options.ids }).input);
+test("with the wall's pages, he's told his code opens them when he says show me and closes them on back, and about his own tool and the pages it opens", () => {
+  const facts = (wallPages: "off" | "on", options: { atHub?: typeof allAtHub; guest?: boolean; hubOn?: boolean; ears?: "wake" | "off"; ids?: string[] | null } = {}) => liveFacts(factsWiring({ ...wiringConfig, wallPages, ears: options.ears ?? "wake" }, { voice: "kokoro", guest: options.guest ?? false, hubOn: options.hubOn ?? true, atHub: options.atHub ?? allAtHub, wallPageIds: options.ids === undefined ? ["server", "train"] : options.ids }).input);
   const words = "Your own code also puts one of the wall's pages on the screen in the room for two minutes when he says show me and its name";
   const tool = "You can put one of the wall's pages up yourself with open_wall_page";
   assert.ok(!facts("off").includes(words) && !facts("off").includes(tool));
-  assert.ok(facts("words").includes(words) && !facts("words").includes(tool));
   assert.ok(facts("on").includes(words) && facts("on").includes(`${tool}, by its short name: server, train.`));
   assert.ok(facts("on", { ids: null }).includes(`${tool}. It shows for two minutes`), "before the hub's list is read, the names are left out");
   assert.ok(!facts("on", { atHub: { ...allAtHub, wall: false } }).includes(words) && !facts("on", { atHub: { ...allAtHub, wall: false } }).includes(tool), "not while the hub's wall is off");
   assert.ok(facts("on", { guest: true, hubOn: false }).includes(words) && !facts("on", { guest: true, hubOn: false }).includes(tool), "a guest chat has the words, which the hub keeps to pages that aren't private, but not the tool");
   assert.ok(!facts("on", { ears: "off" }).includes(words) && facts("on", { ears: "off" }).includes(tool), "words need ears; the tool doesn't");
-  assert.ok(factsWiring({ ...wiringConfig, wall: false, wallPages: "words" }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub }).relevant.includes("wall"), "the hub's wall switch matters with only the pages on");
+  assert.ok(factsWiring({ ...wiringConfig, wall: false, wallPages: "on" }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub }).relevant.includes("wall"), "the hub's wall switch matters with only the pages on");
 });
 
 test("with the hub's built page listed, he's told about show_cards, that only Phil's words keep a page, and never the kept pages' short names", () => {
-  const facts = (ids: string[] | null, ears: "wake" | "off" = "wake", wallPages: "words" | "on" = "on", showCards = true) => liveFacts(factsWiring({ ...wiringConfig, wallPages, ears }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub, wallPageIds: ids, showCards }).input);
+  const facts = (ids: string[] | null, ears: "wake" | "off" = "wake", wallPages: "off" | "on" = "on", showCards = true) => liveFacts(factsWiring({ ...wiringConfig, wallPages, ears }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub, wallPageIds: ids, showCards }).input);
   const tool = "you can make a page with show_cards";
   assert.ok(facts(["server", "built", "kepta"]).includes(tool));
   assert.ok(facts(["server", "built", "kepta"]).includes("by its short name: server, built."), "kept pages' names mean nothing to him");
@@ -267,7 +266,7 @@ test("with the hub's built page listed, he's told about show_cards, that only Ph
   assert.ok(facts(["server", "built"], "off").includes("Only his spoken words keep one"));
   assert.ok(!facts(["server", "train"]).includes(tool), "not while the hub's built pages are off");
   assert.ok(!facts(null).includes(tool));
-  assert.ok(!facts(["server", "built"], "wake", "words").includes(tool), "only with JARVIS_WALL_PAGES=on");
+  assert.ok(!facts(["server", "built"], "wake", "off").includes(tool), "only with the wall's pages");
   assert.ok(!facts(["server", "built"], "wake", "on", false).includes(tool), "not when his MCP server wasn't given the tool, because the page wasn't listed as he started");
 });
 
@@ -279,14 +278,14 @@ test("he's told what his own code catches and about open_wall_page_for and wall_
   assert.ok(facts(true).includes("show me the weather for a minute") && facts(true).includes("gaming mode for two hours") && facts(true).includes("pause the music"));
   assert.ok(!facts(true, { musicYes: "all" }).includes("pause the music"), "with every music control needing a yes, the music words are Claude's");
   assert.ok(!facts(true, { modes: false }).includes("gaming mode for two hours"));
-  assert.ok(!facts(true, { wallPages: "words" }).includes(tool) && facts(true, { wallPages: "words" }).includes("show me the weather for a minute"), "the tools only with JARVIS_WALL_PAGES=on");
+  assert.ok(!facts(true, { wallPages: "off" }).includes(tool) && !facts(true, { wallPages: "off" }).includes("show me the weather for a minute"), "the tools and the words only with the wall's pages");
   assert.ok(!facts(true, {}, false, "off").includes(words) && facts(true, {}, false, "off").includes(tool), "words need ears; the tools don't");
   assert.ok(!facts(false).includes(words) && !facts(false).includes(tool), "nothing without the hub");
   assert.ok(!facts(true, {}, true).includes(words) && !facts(true, {}, true).includes(tool));
 });
 
 test("with the hub's project pages listed, he's told the words open them and how to open one himself, never their short names in the list", () => {
-  const facts = (ids: string[] | null, ears: "wake" | "off" = "wake", wallPages: "words" | "on" = "on") => liveFacts(factsWiring({ ...wiringConfig, wallPages, ears }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub, wallPageIds: ids }).input);
+  const facts = (ids: string[] | null, ears: "wake" | "off" = "wake", wallPages: "off" | "on" = "on") => liveFacts(factsWiring({ ...wiringConfig, wallPages, ears }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub, wallPageIds: ids }).input);
   const words = "Each of his projects also has its own page on the wall";
   const tool = "To put one project's own page up yourself, use open_wall_page with projecta";
   const both = facts(["server", "projects", "projecta", "projectb", "projectl"]);
@@ -294,7 +293,7 @@ test("with the hub's project pages listed, he's told the words open them and how
   assert.ok(both.includes("by its short name: server, projects."), "the project pages' short names aren't in the list");
   assert.ok(!facts(["server", "projects"]).includes(words) && !facts(["server", "projects"]).includes(tool), "not unless the hub lists them, as with WALL_PROJECTS_R9 off");
   assert.ok(!facts(["projecta"], "off").includes(words) && facts(["projecta"], "off").includes(tool), "words need ears; the tool doesn't");
-  assert.ok(facts(["projecta"], "wake", "words").includes(words) && !facts(["projecta"], "wake", "words").includes(tool), "the tool needs JARVIS_WALL_PAGES=on");
+  assert.ok(!facts(["projecta"], "wake", "off").includes(words) && !facts(["projecta"], "wake", "off").includes(tool), "both need the wall's pages");
   assert.ok(!facts(null).includes(words));
 });
 
@@ -453,7 +452,7 @@ test("planes add nothing to his live facts, so nothing asks the feed in the back
   assert.ok(!liveFacts(all).includes("adsb"));
 });
 
-test("bin days add nothing to his live facts; he reads them through the hub's get_bins tool, and says the evening line only through JARVIS_BINS", () => {
+test("bin days add nothing to his live facts; he reads them through the hub's get_bins tool, and his own code says the evening line", () => {
   assert.ok(!liveFacts({ ...typed, hubTools: true }).includes("bin"));
   assert.ok(!liveFacts(all).includes("get_bins"));
 });

@@ -48,11 +48,11 @@ export type FactsInput = {
   wall?: boolean;
   wallBrain?: boolean;
   projector?: boolean;
-  wallPages?: "off" | "words" | "on";
+  wallPages?: "off" | "on";
   wallPageIds?: readonly string[] | null;
   showCards?: boolean;
   mapMarks?: MapMarksFacts;
-  pageSets?: "words" | "on";
+  pageSets?: "on";
   voiceMore?: boolean;
   disruptions?: boolean;
   setPhrases?: readonly string[];

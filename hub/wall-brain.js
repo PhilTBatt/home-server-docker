@@ -158,7 +158,7 @@ export function brainView(page, now) {
     : [];
   const latest = page.latest.map((one) => ({ title: one.title, about: one.about ?? "", where: `${one.folder}/ · ${whenWords(one.changedAt, now)}` }));
   const extra = page.more > 0 ? ` ${plural(page.more, "smaller folder isn't", "smaller folders aren't")} drawn.` : "";
-  const note = told ? `Each folder turns slowly, a star for each note, brighter if it changed this week, joined where notes name each other. Drawn from the summary Jarvis builds when the brain changes; the notes themselves stay with him.${extra}` : "Jarvis gives the hub a summary of the brain when JARVIS_WALL_BRAIN is on. Until he has, there's nothing to draw.";
+  const note = told ? `Each folder turns slowly, a star for each note, brighter if it changed this week, joined where notes name each other. Drawn from the summary Jarvis builds when the brain changes; the notes themselves stay with him.${extra}` : "Jarvis gives the hub a summary of the brain while he runs with JARVIS_HUB_TOOLS on. Until he has, there's nothing to draw.";
   const empty = told ? (page.notes === 0 ? "The brain has no notes in its folders yet." : "") : "Waiting for Jarvis's summary of the brain.";
   return { clusters, links, rows, inbox: page.inbox.notes.map((one) => one.title), latest, comet: told && page.inbox.count > 0, empty, note };
 }

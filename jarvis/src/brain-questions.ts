@@ -152,7 +152,7 @@ export function questionsNoteText(asked: Asked[], at: Date): string {
   return `# Brain questions, ${londonStamp(at)}\n\nJarvis asked these when Phil asked him for brain questions. The questions, the files and what looked wrong come from the AI, which can be wrong. A typed answer is exactly as typed; a spoken one is as Whisper heard it, so a word may be wrong.\n\n${sections.join("\n\n")}\n`;
 }
 
-export const questionsOffNote = "brain questions are off, so set JARVIS_BRAIN_QUESTIONS=on in jarvis/.env, with JARVIS_HUB_TOOLS=on, and start Jarvis again with bash host/jarvis.sh";
+export const questionsOffNote = "brain questions go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env and start Jarvis again with bash host/jarvis.sh";
 export const notFiledSay = "I couldn't file your answers.";
 
 export async function fileBrainQuestions(text: string, token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<FiledReply> {

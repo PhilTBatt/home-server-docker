@@ -121,21 +121,6 @@ test("a control that fails, from the hub or the network, gives no show back so t
   assert.equal(unreached === "no show" ? unreached : unreached.say, "I couldn't reach the slideshow.");
 });
 
-test("JARVIS_PAGE_SETS is off by default, words needs the wall's page words, on needs JARVIS_WALL_PAGES=on, and it's told to the hub with his other switches", async () => {
-  const { readConfig } = await import("./config.js");
-  const { switchesOf } = await import("./switches.js");
-  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off", JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token" };
-  assert.equal("pageSets" in readConfig(base), false);
-  assert.equal("pageSets" in readConfig({ ...base, JARVIS_PAGE_SETS: "off" }), false);
-  assert.equal(readConfig({ ...base, JARVIS_WALL_PAGES: "words", JARVIS_PAGE_SETS: "words" }).pageSets, "words");
-  assert.equal(readConfig({ ...base, JARVIS_WALL_PAGES: "on", JARVIS_PAGE_SETS: "on" }).pageSets, "on");
-  assert.throws(() => readConfig({ ...base, JARVIS_PAGE_SETS: "words" }), /JARVIS_PAGE_SETS is words, but slideshows are pages on the wall/);
-  assert.throws(() => readConfig({ ...base, JARVIS_WALL_PAGES: "words", JARVIS_PAGE_SETS: "on" }), /JARVIS_PAGE_SETS is on, but his slideshow tools come with his wall page tool/);
-  assert.throws(() => readConfig({ ...base, JARVIS_WALL_PAGES: "on", JARVIS_PAGE_SETS: "yes" }), /JARVIS_PAGE_SETS must be off, words or on/);
-  assert.equal(switchesOf(readConfig(base)).JARVIS_PAGE_SETS, "off");
-  assert.equal(switchesOf(readConfig({ ...base, JARVIS_WALL_PAGES: "on", JARVIS_PAGE_SETS: "on" })).JARVIS_PAGE_SETS, "on");
-});
-
 test("the slideshow tools are his only with page sets on, never ask for a yes, and the sets read is one of his reads", async () => {
   const { actionsEnv, allowedHubTools, hubReadTools, hubServerFor, isHubAction } = await import("./hub-tools.js");
   const base = { ...hubServerFor("t"), wallPages: true };
@@ -149,12 +134,10 @@ test("the slideshow tools are his only with page sets on, never ask for a yes, a
   assert.ok(hubReadTools.includes("get_page_sets"));
 });
 
-test("live facts tell him about the set words with his voice on, and the tools only with them on", async () => {
+test("live facts tell him about the set words and the slideshow tools", async () => {
   const { liveFacts } = await import("./live-facts.js");
   const input = { voice: "kokoro" as const, ears: "wake" as const, followUp: null, hubTools: true, hubActions: false, codeWordsReachHub: true, trainAlerts: false, brainQuestions: false, clock: false, web: "off" as const, wallPages: "on" as const };
   assert.ok(!liveFacts(input).includes("slideshow"));
-  const words = liveFacts({ ...input, pageSets: "words" });
-  assert.ok(words.includes("runs a slideshow of the wall's pages") && !words.includes("start_slideshow"));
   const on = liveFacts({ ...input, pageSets: "on" });
-  assert.ok(on.includes("start_slideshow") && on.includes("control_slideshow") && on.includes("get_page_sets"));
+  assert.ok(on.includes("runs a slideshow of the wall's pages") && on.includes("start_slideshow") && on.includes("control_slideshow") && on.includes("get_page_sets"));
 });

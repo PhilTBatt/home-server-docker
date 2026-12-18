@@ -12,7 +12,6 @@ export type BinsWatchDeps = { ask: (signal: AbortSignal) => Promise<BinsReply>; 
 export const binsPollMs = 60_000;
 export const binsLineChars = 200;
 
-export const binsOffNote = "bin days: the hub's bin days are off, so set BINS=on in api/.env and restart the hub, then start Jarvis again";
 export const binsBackNote = "bin days: the hub is answering again";
 export const binsOldHubNote = "bin days: this hub doesn't have them yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
 export const guestBinsNote = "the bins line is waiting; it isn't said in guest mode";
@@ -59,6 +58,7 @@ export function watchBins(deps: BinsWatchDeps): BinsNews {
   const said = new Set<string>();
   async function* events(): AsyncGenerator<BinsEvent> {
     let failing: string | null = null;
+    let off = false;
     while (!deps.signal.aborted) {
       let why: string | null = null;
       let reply: BinsReply | null = null;
@@ -70,8 +70,11 @@ export function watchBins(deps: BinsWatchDeps): BinsNews {
       }
       if (reply !== null) {
         const read = reply.status === 200 ? binsEveningOf(reply.fields) : "unreadable";
-        if (reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error)) why = binsOffNote;
-        else if (reply.status === 404) why = binsOldHubNote;
+        off = reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error);
+        if (off) {
+          if (failing !== null) yield { kind: "bins note", line: binsBackNote };
+          failing = null;
+        } else if (reply.status === 404) why = binsOldHubNote;
         else if (read === "unreadable") why = binsUnreachableNote(reply.status === 200 ? "its answer couldn't be read" : errorOf(reply.fields, reply.status));
         else {
           if (failing !== null) yield { kind: "bins note", line: binsBackNote };
@@ -80,8 +83,8 @@ export function watchBins(deps: BinsWatchDeps): BinsNews {
           if (waiting !== null) yield { kind: "bins" };
         }
       }
-      if (why !== null && why !== failing) yield { kind: "bins note", line: why };
-      if (why !== null) failing = why;
+      if (why !== null && why !== failing && !off) yield { kind: "bins note", line: why };
+      if (why !== null && !off) failing = why;
       await wait(deps.pollMs ?? binsPollMs, deps.signal).catch(() => {});
     }
   }

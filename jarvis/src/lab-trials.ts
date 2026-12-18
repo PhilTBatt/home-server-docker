@@ -4,7 +4,7 @@ import type { Prices } from "./prices.js";
 import { seconds, summarise } from "./timing.js";
 
 export const labStandInName = "lab-standin.invalid";
-export const labSwitches = ["JARVIS_ENGINE", "JARVIS_THINKING_HISTORY", "JARVIS_LENGTH_HINTS", "JARVIS_HUB_TOOLS", "JARVIS_SESSION_NOTES", "JARVIS_DIGEST", "JARVIS_PERSONA"] as const;
+export const labSwitches = ["JARVIS_ENGINE", "JARVIS_THINKING_HISTORY", "JARVIS_LENGTH_HINTS", "JARVIS_HUB_TOOLS", "JARVIS_DIGEST", "JARVIS_PERSONA"] as const;
 export const asIs = "as-is";
 export const valuePattern = /^[a-z0-9.-]{1,20}$/;
 export const taskLimit = 20;

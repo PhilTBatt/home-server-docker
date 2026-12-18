@@ -640,7 +640,9 @@ test("Jarvis reads the page list from the hub with his token, and gets nothing f
   assert.deepEqual(await wallPageList(token, signal, hub.url), pages);
   assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.authorization]), [["GET", "/wall/pages", `Bearer ${token}`]]);
   const off = await standInHub(() => ({ status: 404, body: { error: "The wall is switched off" } }));
-  assert.equal(await wallPageList(token, signal, off.url), null);
+  assert.equal(await wallPageList(token, signal, off.url), "off");
+  const old = await standInHub(() => ({ status: 404, body: { error: "Not Found" } }));
+  assert.equal(await wallPageList(token, signal, old.url), null, "a hub too old for the route isn't taken for one with its wall off");
   const bad = await standInHub(() => ({ status: 200, body: { pages: [{ id: 3 }] } }));
   assert.equal(await wallPageList(token, signal, bad.url), null);
 });
@@ -695,7 +697,7 @@ test("the page list is read at start, again every minute until it's read, then e
     }) as unknown as typeof setTimeout,
     clear: ((one: { cleared: boolean }) => void (one.cleared = true)) as unknown as typeof clearTimeout,
   };
-  const answers: Array<WallPageWords[] | null | "throw"> = [null, "throw", pages, null];
+  const answers: Array<WallPageWords[] | "off" | null | "throw"> = ["off", "off", null, "throw", pages, "off", null];
   const warnings: string[] = [];
   const flush = () => new Promise((resolve) => setImmediate(resolve));
   const held = keepPageWords(
@@ -707,6 +709,13 @@ test("the page list is read at start, again every minute until it's read, then e
     (note) => warnings.push(note),
     timers,
   );
+  for (let off = 0; off < 2; off++) {
+    await flush();
+    assert.equal(held.current(), null);
+    assert.equal(pending.at(-1)?.ms, pageListRetryMs);
+    pending.at(-1)?.run();
+  }
+  assert.deepEqual(warnings, [], "the hub's wall only being switched off is never a complaint");
   await flush();
   assert.equal(held.current(), null);
   assert.equal(pending.at(-1)?.ms, pageListRetryMs);
@@ -717,6 +726,9 @@ test("the page list is read at start, again every minute until it's read, then e
   await flush();
   assert.deepEqual(held.current(), pages);
   assert.equal(pending.at(-1)?.ms, pageListEveryMs);
+  pending.at(-1)?.run();
+  await flush();
+  assert.deepEqual(held.current(), pages, "a wall switched off since keeps the last list");
   pending.at(-1)?.run();
   await flush();
   assert.deepEqual(held.current(), pages, "a failed refresh keeps the last list");

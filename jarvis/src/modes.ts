@@ -151,8 +151,8 @@ export async function* watchModes(deps: ModeWatchDeps): AsyncGenerator<ModeEvent
       }
     } catch (error) {
       if (deps.signal.aborted) return;
-      const why = error instanceof ModesOff ? error.message : modesUnreachableNote(reasonOf(error));
-      if (failing !== why) yield { kind: "mode note", line: error instanceof ModesOff ? `modes: ${why}` : why };
+      const why = error instanceof ModesOff ? null : modesUnreachableNote(reasonOf(error));
+      if (failing !== why) yield { kind: "mode note", line: why ?? modesBackNote };
       failing = why;
     }
     await wait(deps.pollMs ?? modePollMs, deps.signal).catch(() => {});

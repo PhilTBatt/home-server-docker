@@ -6,10 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { brainFingerprint, brainToHub, buildBrainMap, cleanText, findNotes, fitted, head, headerOf, isBrainPath, isRealDay, linksOf, mostLinks, mostNotes, mostSummaryBytes, mostTitle, readIndex, refsOf, tellBrain, titleOf, type BrainMap } from "./brain-map.js";
-import { readConfig } from "./config.js";
 import { wallOffWhy } from "./wall.js";
-
-const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
 
 async function fakeBrain(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "brain-map-"));
@@ -359,15 +356,6 @@ test("the summary goes to the hub with his token, as JSON, and its answers are r
     server.close();
   }
   assert.deepEqual(seen[0], { auth: "Bearer the-token", type: "application/json", body: JSON.stringify({ brain: summary }), url: "/wall/jarvis/brain" });
-});
-
-test("JARVIS_WALL_BRAIN is off by default, on or off, and needs the wall, which its summary goes with", () => {
-  assert.equal(readConfig(base).wallBrain, false);
-  const wall = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_WALL: "on" };
-  assert.equal(readConfig({ ...wall, JARVIS_WALL_BRAIN: " on " }).wallBrain, true);
-  assert.equal(readConfig({ ...wall, JARVIS_WALL_BRAIN: "off" }).wallBrain, false);
-  assert.throws(() => readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_WALL_BRAIN: "on" }), /JARVIS_WALL_BRAIN is on, but the brain's summary goes to the hub with his other news for the wall, so it needs JARVIS_WALL=on too/);
-  assert.throws(() => readConfig({ ...wall, JARVIS_WALL_BRAIN: "yes" }), /JARVIS_WALL_BRAIN must be on or off, not "yes"/);
 });
 
 test("an inbox that's a link elsewhere isn't read, and no more than a thousand notes are sent", async () => {

@@ -477,7 +477,7 @@ test("a restart or retry part-way through drops what was said before it, so the 
   }
 });
 
-test("phone questions ask the hub's mode each time, so with JARVIS_MODES off a guest mode at the hub still refuses them", { timeout: 5_000 }, async () => {
+test("phone questions ask the hub's mode each time, so in a chat without modes a guest mode at the hub still refuses them", { timeout: 5_000 }, async () => {
   let mode: Mode | "off" = "guest";
   let asks = 0;
   const chat = phoneChat({ modesOff: true, hubMode: async () => (asks++, mode) });
@@ -507,7 +507,7 @@ test("a phone question is refused when the hub's mode can't be checked, in case 
   await chat.end();
 });
 
-test("with JARVIS_MODES on, a guest mode Jarvis already follows refuses without asking the hub again", { timeout: 5_000 }, async () => {
+test("in a chat with modes, a guest mode Jarvis already follows refuses without asking the hub again", { timeout: 5_000 }, async () => {
   let asks = 0;
   const chat = phoneChat({ hubMode: async () => (asks++, "normal") });
   await chat.mode("guest");
@@ -652,7 +652,7 @@ test("with JARVIS_WALL_PINS on, keeping a page up from the phone is a code word 
   await refused.end();
 });
 
-test("with JARVIS_DAY_OFF on, a day off from the phone is asked about there first, then set and answered on the phone", { timeout: 5_000 }, async () => {
+test("with days off, a day off from the phone is asked about there first, then set and answered on the phone", { timeout: 5_000 }, async () => {
   const set: string[] = [];
   const chat = phoneChat({ words: true, clock: true, dayOff: set, heard: "I'm off tomorrow.", answers: ["yes"] });
   await chat.record();
@@ -663,7 +663,7 @@ test("with JARVIS_DAY_OFF on, a day off from the phone is asked about there firs
   await chat.end();
 });
 
-test("with JARVIS_PAGE_REVIEW on, a page review word from the phone's Talk says to use the Page review page, asks nothing and sorts nothing", { timeout: 5_000 }, async () => {
+test("with the page review, a page review word from the phone's Talk says to use the Page review page, asks nothing and sorts nothing", { timeout: 5_000 }, async () => {
   for (const heard of ["Bin this page.", "This one's finished.", "Review the pages."]) {
     const chat = phoneChat({ words: true, review: true, heard });
     await chat.record();
@@ -685,7 +685,7 @@ test("with JARVIS_PAGE_MODE on, starting page-making mode from the phone says it
   await chat.end();
 });
 
-test("with JARVIS_ROUTINES on, a routine's name from the phone says routines run in the room, voice ID on or off, and nothing reaches Claude", { timeout: 5_000 }, async () => {
+test("with routines, a routine's name from the phone says routines run in the room, voice ID on or off, and nothing reaches Claude", { timeout: 5_000 }, async () => {
   for (const voices of [false, true]) {
     const chat = phoneChat({ words: true, routines: true, voices, heard: "Heading out." });
     await chat.record();

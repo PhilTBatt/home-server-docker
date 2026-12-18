@@ -60,7 +60,9 @@ test("the list has what he can do with the settings that are on, never what only
   const without = phraseList(everything, Object.values(ownTools));
   assert.equal(without.length, all.length - Object.keys(ownTools).length);
   assert.deepEqual(phraseList({}), []);
-  assert.ok(!phraseList({ JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: "on" }).some((line) => line.includes("gaming")), "not with modes off");
+  const modes = (hubTools: string) => phraseList({ JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: hubTools }).some((line) => line.includes("gaming"));
+  assert.deepEqual([modes("on"), modes("off")], [true, false], "the modes come with the hub's tools, and not without them");
+  assert.ok(!phraseList({ JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: "on" }).some((line) => line.includes("the dogs were fed")), "not with the dog log off");
 });
 
 test("the list goes in his instructions, since the engine cuts a tool's description at 4,096 characters, and both stay small and name no settings", () => {

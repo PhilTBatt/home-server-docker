@@ -4,16 +4,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { codeWordIn } from "./code-words.js";
-import { readConfig } from "./config.js";
 import { allowedHubTools, hubServerFor } from "./hub-tools.js";
 import { reviewTokenNote, reviewTokenSay, pageReviewWords, reviewCantSortSay, reviewGuestSay, reviewHubOffNote, reviewNeverBinnedSay, reviewNoPageSay, reviewNoneLeftSay, reviewNotBinnedSay, reviewOffNote, reviewWholeOnly, reviewWordIn, reviewWords, titleIn, type ReviewWord } from "./page-review.js";
 import { phrases } from "./phrases.js";
-import { switchesOf } from "./switches.js";
 
 const reviewRefusal = /export const reviewFromPhone = \{ error: "([^"]+)" \}/.exec(readFileSync(new URL("../../api/src/modules/pagereview/routes.ts", import.meta.url), "utf8"))?.[1] ?? "not found";
 const signal = new AbortController().signal;
-const env = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-const withHub = { ...env, JARVIS_HUB_TOOLS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789" };
 
 async function standIn(answer: (path: string, body: Record<string, unknown>) => { status: number; body: unknown }) {
   const seen: { path: string; auth: string; body: Record<string, unknown> }[] = [];
@@ -56,17 +52,11 @@ test("a bare next is still the slideshow's, and none of the review's words is on
   for (const said of Object.values(reviewWords).flat()) assert.equal(codeWordIn(said, true, true, true, [], true, true, true), null, said);
 });
 
-test("JARVIS_PAGE_REVIEW is off unless on, needs JARVIS_HUB_TOOLS, is among his switches, and every word has an entry on the phrases list naming both switches and saying the phone doesn't do it", () => {
-  assert.ok(!("pageReview" in readConfig(env)));
-  assert.equal(readConfig({ ...withHub, JARVIS_PAGE_REVIEW: "on" }).pageReview, true);
-  assert.throws(() => readConfig({ ...env, JARVIS_PAGE_REVIEW: "on" }), /JARVIS_PAGE_REVIEW is on, but the page review is kept on the hub, so it needs JARVIS_HUB_TOOLS=on too/);
-  assert.throws(() => readConfig({ ...env, JARVIS_PAGE_REVIEW: "yes" }), /JARVIS_PAGE_REVIEW must be on or off/);
-  assert.equal(switchesOf(readConfig(env)).JARVIS_PAGE_REVIEW, "off");
-  assert.equal(switchesOf(readConfig({ ...withHub, JARVIS_PAGE_REVIEW: "on" })).JARVIS_PAGE_REVIEW, "on");
+test("every word has an entry on the phrases list naming what it needs and saying the phone doesn't do it", () => {
   const mine = phrases.filter((phrase) => phrase.matcher === "pageReview.wordIn");
   assert.deepEqual(mine.map((phrase) => phrase.kind).sort(), (Object.keys(reviewWords) as string[]).sort());
   for (const phrase of mine) {
-    assert.deepEqual([phrase.switches, phrase.hub, phrase.phone, phrase.typed], [["JARVIS_PAGE_REVIEW"], ["PAGE_REVIEW"], "says why", "to Claude"], phrase.id);
+    assert.deepEqual([phrase.switches, phrase.hub, phrase.phone, phrase.typed], [["JARVIS_HUB_TOOLS"], ["PAGE_REVIEW"], "says why", "to Claude"], phrase.id);
     for (const said of phrase.says) assert.equal(reviewWordIn(said), phrase.kind, said);
   }
 });

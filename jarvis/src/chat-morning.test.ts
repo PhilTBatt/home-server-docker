@@ -652,7 +652,7 @@ test("\"what can I say?\" said out loud is answered by his code, never Claude, a
   assert.equal(chat.asked.length, 0);
   await chat.mode({ mode: "guest", until: null, by: "phone" });
   await chat.say("What are your code words?");
-  assert.ok(chat.output().includes("guest chats are switched off for me"), chat.output());
+  assert.ok(chat.output().includes("this isn't a guest chat, so I won't answer until it's off."), chat.output());
   assert.equal(chat.asked.length, 0);
   await chat.end();
   const off = morningChat({});

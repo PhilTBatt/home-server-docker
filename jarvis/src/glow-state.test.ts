@@ -86,7 +86,7 @@ test("a state that isn't held goes by itself after a few seconds, and a held one
   }
 });
 
-test("with no wall (JARVIS_WALL off) glowState does nothing and never throws", () => {
+test("with no wall (JARVIS_HUB_TOOLS off) glowState does nothing and never throws", () => {
   for (const state of glowStates) glowState({}, state, { held: true })();
   glowState({ wall: {} }, "listening")();
 });

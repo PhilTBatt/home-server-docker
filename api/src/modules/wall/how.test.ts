@@ -12,18 +12,12 @@ const byId = (parts: Part[]) => Object.fromEntries(parts.map((part) => [part.id,
 const everything = {
   JARVIS_HUB_TOOLS: "on",
   JARVIS_HUB_ACTIONS: "off",
-  JARVIS_SESSION_NOTES: "on",
   JARVIS_VOICE: "kokoro",
   JARVIS_EARS: "wake",
   JARVIS_TRAIN_ALERTS: "on",
-  JARVIS_GUEST: "on",
-  JARVIS_MODES: "on",
-  JARVIS_REMINDERS: "on",
   JARVIS_MORNING: "on",
   JARVIS_PHONE: "on",
-  JARVIS_WALL: "on",
   JARVIS_PROJECTOR: "on",
-  JARVIS_WALL_PAGES: "on",
   JARVIS_WEB: "auto",
   JARVIS_SESSIONS: "on",
   JARVIS_ENGINE: "api",
@@ -48,11 +42,11 @@ test("with everything on in Jarvis and the hub, every part is on, with the choic
   assert.deepEqual([reach.tools.value, reach.lookups.value, reach.brain.value], ["off", "auto", null]);
 });
 
-test("until Jarvis has told the hub his switches, only Claude and the brain are known, and everything else says it wasn't told", () => {
+test("until Jarvis has told the hub his switches, only Claude, the brain and his notes are known, and everything else says it wasn't told", () => {
   const page = howPage(allOn, null);
   assert.deepEqual([page.told, page.ageMs], [false, null]);
   for (const part of [...page.steps, ...page.reach, ...page.words]) {
-    const always = part.id === "claude" || part.id === "brain";
+    const always = part.id === "claude" || part.id === "brain" || page.reach.some((one) => one === part && one.id === "notes");
     assert.deepEqual([part.id, part.state, part.value, part.blockedBy], [part.id, always ? "on" : "untold", null, []]);
   }
 });
@@ -63,7 +57,7 @@ test("with ears off he's typed to: the mic, the wake word, hearing you stop, Whi
   for (const id of ["mic", "wake", "stop", "whisper", "words"]) assert.equal(steps[id].state, "off", id);
   assert.equal(steps.mic.value, null);
   assert.deepEqual(byId(page.reach).phone, { id: "phone", state: "blocked", value: null, blockedBy: ["JARVIS_EARS"] });
-  for (const part of page.words) assert.deepEqual([part.id, part.state, part.blockedBy], part.id === "clock" ? ["clock", "off", []] : [part.id, "blocked", ["JARVIS_EARS"]]);
+  for (const part of page.words) assert.deepEqual([part.id, part.state, part.blockedBy], part.id === "clock" || part.id === "guest" ? [part.id, "off", []] : [part.id, "blocked", ["JARVIS_EARS"]]);
 });
 
 test("the talk button alone listens but has no wake word", () => {
@@ -120,29 +114,24 @@ test("a part Jarvis has on but whose hub switch is off is blocked, naming the hu
   );
 });
 
-test("without the hub's tools, everything that goes through the hub is blocked by JARVIS_HUB_TOOLS, first", () => {
+test("without the hub's tools, everything with its own switch that goes through the hub is blocked by JARVIS_HUB_TOOLS, first, and what's built in is off", () => {
   const page = howPage({ ...allOn, talk: false }, told({ ...everything, JARVIS_HUB_TOOLS: "off" }));
   const reach = byId(page.reach);
   assert.equal(reach.tools.state, "off");
   assert.deepEqual(reach.phone.blockedBy, ["JARVIS_HUB_TOOLS", "TALK"]);
-  for (const id of ["wall", "modes", "trains", "reminders", "morning", "sessions", "opens"]) assert.deepEqual(reach[id].blockedBy, ["JARVIS_HUB_TOOLS"], id);
+  for (const id of ["trains", "morning", "sessions"]) assert.deepEqual(reach[id].blockedBy, ["JARVIS_HUB_TOOLS"], id);
+  for (const id of ["wall", "modes", "reminders", "opens"]) assert.equal(reach[id].state, "off", id);
+  assert.equal(reach.notes.state, "on");
   const words = byId(page.words);
-  for (const id of ["notes", "phone", "trains", "server"]) assert.equal(words[id].state, "off", id);
-  assert.deepEqual(words.pages.blockedBy, ["JARVIS_HUB_TOOLS"]);
-  assert.equal(words.lookup.state, "on");
-});
-
-test("pages he opens only when asked aren't something he does unasked, but their words still work", () => {
-  const page = howPage(allOn, told({ ...everything, JARVIS_WALL_PAGES: "words" }));
-  assert.deepEqual([byId(page.reach).opens.state, byId(page.words).pages.state], ["off", "on"]);
-  assert.equal(byId(howPage(allOn, told(everything)).reach).opens.state, "on");
+  for (const id of ["notes", "phone", "trains", "server", "pages", "modes"]) assert.equal(words[id].state, "off", id);
+  assert.deepEqual([words.lookup.state, words.guest.state], ["on", "on"]);
 });
 
 test("a switch Jarvis didn't send counts as off, and a needed one he didn't send blocks", () => {
   const page = howPage(allOn, told({ JARVIS_PHONE: "on", JARVIS_HUB_TOOLS: "on" }));
   const reach = byId(page.reach);
   assert.deepEqual([reach.phone.state, reach.phone.blockedBy], ["blocked", ["JARVIS_EARS"]]);
-  assert.deepEqual([reach.wall.state, reach.notes.state, reach.tools.state, reach.tools.value], ["off", "off", "on", null]);
+  assert.deepEqual([reach.morning.state, reach.lookups.state, reach.tools.state, reach.tools.value], ["off", "off", "on", null]);
   assert.equal(byId(page.steps).claude.value, null, "an older Jarvis that doesn't send his engine leaves it unsaid");
 });
 

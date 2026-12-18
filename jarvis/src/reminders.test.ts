@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answeredSay, bareReminderWords, dueOf, hubReminders, reminderAnswerIn, reminderSkippedSay, reminderStoppedSay, sentAnswer, reminderSay, remindersBackNote, remindersOffNote, remindersOldHubNote, watchReminders, type DueReply } from "./reminders.js";
+import { remindersUnreachableNote, answeredSay, bareReminderWords, dueOf, hubReminders, reminderAnswerIn, reminderSkippedSay, reminderStoppedSay, sentAnswer, reminderSay, remindersBackNote, remindersOldHubNote, watchReminders, type DueReply } from "./reminders.js";
 
 const due = (id: string, text: string, extra: Record<string, unknown> = {}) => ({ id, text, at: "2026-11-27T10:00:00.000Z", late: false, urgent: false, ...extra });
 
@@ -44,9 +44,11 @@ test("watching asks after the last seq, skips what was due long before he starte
   assert.deepEqual(news.take().map((one) => one.id), ["next"]);
 });
 
-test("the hub being off, old or unreachable is noted once, and its coming back is noted", async () => {
+test("the hub being old or unreachable is noted once, and its coming back is noted, but its reminders only being switched off isn't", async () => {
   const stop = new AbortController();
-  const replies: Array<DueReply | Error> = [{ status: 404, fields: { error: "Reminders are switched off" } }, { status: 404, fields: { error: "Reminders are switched off" } }, { status: 404, fields: { error: "Not Found" } }, new Error("connect refused"), { status: 200, fields: { seq: 0, due: [] } }];
+  const off: DueReply = { status: 404, fields: { error: "Reminders are switched off" } };
+  const on: DueReply = { status: 200, fields: { seq: 0, due: [] } };
+  const replies: Array<DueReply | Error> = [off, off, on, off, { status: 404, fields: { error: "Not Found" } }, new Error("connect refused"), on, new Error("connect refused"), off, off];
   const news = watchReminders({
     ask: async () => {
       const next = replies.shift();
@@ -64,7 +66,7 @@ test("the hub being off, old or unreachable is noted once, and its coming back i
   });
   const lines: string[] = [];
   for await (const event of news.events) if (event.kind === "reminders note") lines.push(event.line);
-  assert.deepEqual(lines, [remindersOffNote, remindersOldHubNote, "reminders: couldn't ask the hub (connect refused), so trying again every 10 seconds", remindersBackNote]);
+  assert.deepEqual(lines, [remindersOldHubNote, "reminders: couldn't ask the hub (connect refused), so trying again every 10 seconds", remindersBackNote, "reminders: couldn't ask the hub (connect refused), so trying again every 10 seconds", remindersBackNote]);
 });
 
 test("what he says for one reminder or several ends each with a full stop, and says sorry for a late one", () => {
@@ -135,4 +137,14 @@ test("cancel on one that repeats is sent as done, so the hub keeps its next time
   assert.equal(answeredSay({ kind: "stop" }), "Cancelled.");
   assert.equal(answeredSay({ kind: "done" }, true), "Marked as done.");
   assert.deepEqual(dueOf({ seq: 1, due: [{ id: "a", text: "Bins", at: "2026-12-18T08:00:00.000Z", late: false, urgent: false, repeats: true }, { id: "b", text: "Post", at: "2026-12-18T08:00:00.000Z", late: false, urgent: false, repeats: "yes" }] })?.due.map((one) => one.repeats), [true, undefined]);
+});
+
+test("switched off at the hub, the hub starting again says nothing either; once it's on, a hub that can't be asked is said", async () => {
+  const control = new AbortController();
+  const off = { status: 404, fields: { error: "Reminders are switched off" } };
+  const replies = [off, new TypeError("fetch failed"), new TypeError("fetch failed"), off, { status: 200, fields: { seq: 1, due: [] } }, new TypeError("fetch failed")];
+  const seen: string[] = [];
+  const news = watchReminders({ ask: async () => { const next = replies.shift(); if (next === undefined) { control.abort(); throw new Error("done"); } if (next instanceof Error) throw next; return next; }, signal: control.signal, wait: async () => {} });
+  for await (const event of news.events) seen.push(event.kind === "reminders note" ? event.line : event.kind);
+  assert.deepEqual(seen, [remindersUnreachableNote("fetch failed")]);
 });

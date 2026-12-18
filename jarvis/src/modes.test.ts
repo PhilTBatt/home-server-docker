@@ -77,8 +77,8 @@ test("the hub client asks and sets the mode with the token, schedules bedtime as
   assert.deepEqual(asked[5].body, { mode: "normal", by: "voice" });
 });
 
-test("watching the hub's mode says each change once, notes a failure once and the hub coming back, and keeps going", async () => {
-  const replies: Array<ModeState | Error> = [{ mode: "normal", until: null, by: "start" }, { mode: "normal", until: null, by: "start" }, new Error("no answer"), new Error("no answer"), { mode: "bedtime", until: null, by: "phone" }, new ModesOff(modesOffNote)];
+test("watching the hub's mode says each change once, notes a failure once and the hub coming back, keeps going, and says nothing while modes are only switched off there", async () => {
+  const replies: Array<ModeState | Error> = [{ mode: "normal", until: null, by: "start" }, { mode: "normal", until: null, by: "start" }, new Error("no answer"), new Error("no answer"), { mode: "bedtime", until: null, by: "phone" }, new ModesOff(modesOffNote), new ModesOff(modesOffNote), { mode: "gaming", until: null, by: "phone" }, new Error("no answer"), new ModesOff(modesOffNote), new ModesOff(modesOffNote)];
   const stop = new AbortController();
   const hub: ModeHub = {
     get: async () => {
@@ -95,7 +95,7 @@ test("watching the hub's mode says each change once, notes a failure once and th
   };
   const seen: string[] = [];
   for await (const event of watchModes({ hub, signal: stop.signal, wait: async () => {} })) seen.push(event.kind === "mode" ? `mode ${event.state.mode}` : event.line);
-  assert.deepEqual(seen, ["mode normal", "modes: couldn't ask the hub (no answer), so trying again every 5 seconds and keeping the last mode", "modes: the hub is answering again", "mode bedtime", `modes: ${modesOffNote}`]);
+  assert.deepEqual(seen, ["mode normal", "modes: couldn't ask the hub (no answer), so trying again every 5 seconds and keeping the last mode", "modes: the hub is answering again", "mode bedtime", "mode gaming", "modes: couldn't ask the hub (no answer), so trying again every 5 seconds and keeping the last mode", "modes: the hub is answering again"]);
 });
 
 test("London times are read and written both sides of the clocks changing, and a day or time that doesn't exist is refused", () => {

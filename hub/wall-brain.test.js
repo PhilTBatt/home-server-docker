@@ -113,7 +113,7 @@ test("before Jarvis gives the summary, the page says what it's waiting for and d
   const view = brainView({ kind: "brain", told: false, ageMs: null, builtAt: null, notes: 0, lastChange: null, folders: [], more: 0, links: [], latest: [], inbox: { count: 0, notes: [] } }, now);
   assert.deepEqual([view.clusters, view.links, view.rows, view.latest, view.comet], [[], [], [], [], false]);
   assert.equal(view.empty, "Waiting for Jarvis's summary of the brain.");
-  assert.equal(view.note, "Jarvis gives the hub a summary of the brain when JARVIS_WALL_BRAIN is on. Until he has, there's nothing to draw.");
+  assert.equal(view.note, "Jarvis gives the hub a summary of the brain while he runs with JARVIS_HUB_TOOLS on. Until he has, there's nothing to draw.");
   const blank = brainView({ ...page(), notes: 0, folders: [], links: [], latest: [], lastChange: null, inbox: { count: 0, notes: [] } }, now);
   assert.deepEqual([blank.empty, blank.rows[1].value], ["The brain has no notes in its folders yet.", "none yet"]);
 });

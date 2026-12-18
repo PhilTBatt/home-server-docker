@@ -500,7 +500,7 @@ test("bedtime, gaming, coding and normal are set by voice or typed, bedtime at a
   await chat.end();
 });
 
-test("with modes on and JARVIS_GUEST off, the hub going into guest mode holds him: no answers, code words, brain questions or look-ups until it's out of guest", { timeout: 5_000 }, async () => {
+test("in a chat with modes but no guest chat to open, the hub going into guest mode holds him: no answers, code words, brain questions or look-ups until it's out of guest", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, guest: false });
   await chat.mode({ mode: "guest", until: null, by: "phone" });
   assert.ok(chat.output().includes(`(${guestHeldNote})`), chat.output());
@@ -1166,7 +1166,7 @@ test("ears's guest door opens in guest mode even with JARVIS_VOICES off, so gues
   await chat.end();
   const typed = modeChat({ guest: true });
   await typed.type("/guest");
-  assert.deepEqual(typed.guestsThrough, [false, true], "the same with JARVIS_MODES off");
+  assert.deepEqual(typed.guestsThrough, [false, true], "the same without the hub's modes");
   await typed.end();
   assert.deepEqual(typed.guestsThrough, [false, true, false]);
   const deaf = modeChat({ modes: true, ears: false });
@@ -1330,7 +1330,7 @@ test("with the wall's pages on and Jarvis allowed to open them himself, ringing 
   await chat.end();
   const words = modeChat({ modes: true, pages: true });
   await words.say("Find my phone.");
-  assert.deepEqual(words.phone, ["rang"], "with JARVIS_WALL_PAGES=words, only the page's own words open it");
+  assert.deepEqual(words.phone, ["rang"], "without his own page opening, only the page's own words open it");
   await words.end();
   const failed = modeChat({ modes: true, pages: true, himself: true, phoneFails: true });
   await failed.say("Find my phone.");
@@ -1458,7 +1458,7 @@ test("with JARVIS_DOG_LOG on, saying the dogs were fed or walked logs it through
   await off.end();
 });
 
-test("with JARVIS_ROUTINES on, saying a routine's name does each step in turn through his own code words, skips one that isn't, and never asks Claude", { timeout: 5_000 }, async () => {
+test("with routines, saying a routine's name does each step in turn through his own code words, skips one that isn't, and never asks Claude", { timeout: 5_000 }, async () => {
   const routine: Routine = { id: "0a1b2c3d", name: "Heading out", steps: ["I'm off tomorrow", "what's the meaning of life", "I'm working from home today"] };
   const chat = modeChat({ modes: true, office: true, dayOff: true, routines: [routine] });
   await chat.say("Jarvis, heading out.");
@@ -1531,7 +1531,7 @@ test("the build list's words are his own code's, before any list called build, a
   await chat.end();
 });
 
-test("with JARVIS_DAY_OFF on, saying I'm off tomorrow or cancel my day off goes through the hub, office words still win for working from home, typed or asked it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
+test("with days off, saying I'm off tomorrow or cancel my day off goes through the hub, office words still win for working from home, typed or asked it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, office: true, dayOff: true });
   await chat.say("Jarvis, I'm off tomorrow.");
   await chat.say("I'm off sick today");
@@ -2258,7 +2258,7 @@ test("with JARVIS_PAGE_MOVES on, a chat held because the hub is in guest mode mo
   await held.end();
 });
 
-test("with JARVIS_PAGE_REVIEW on, the page review words run in his own code before Claude is asked, a bare next stays the slideshow's, typed words go to Claude, and a guest hears only a refusal", { timeout: 5_000 }, async () => {
+test("with the page review, the page review words run in his own code before Claude is asked, a bare next stays the slideshow's, typed words go to Claude, and a guest hears only a refusal", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, review: true, pages: true, sets: { running: true } });
   await chat.say("Review the pages.");
   await chat.say("Jarvis, next page to review.");
