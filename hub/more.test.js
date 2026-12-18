@@ -146,8 +146,21 @@ test("Health shows what needs a look with what to try, and folds the fine and th
   assert.deepEqual(["doctor-fine", "doctor-off", "health-services"].map((id) => page.byId(id).hidden), [true, true, true], "no old list is left standing");
 });
 
+test("when the hub can't be reached the devices card says so above what it last read, and stops once it can", async () => {
+  const page = await openPage({ features: { devices: true }, replies: pageReplies() });
+  await page.open("house");
+  const look = () => [page.shown("home-devices-summary"), page.text("home-devices-summary"), page.byId("home-devices-app").querySelector(".dva-row") !== null];
+  assert.deepEqual(look(), [false, "", true]);
+  page.replies["/api/devices"] = offline;
+  await page.pass(61_000);
+  assert.deepEqual(look(), [true, "Couldn't reach the API.", true]);
+  page.replies["/api/devices"] = pageReplies()["/api/devices"];
+  await page.pass(61_000);
+  assert.deepEqual(look(), [false, "", true]);
+});
+
 test("a device's own page is a level of its own: back goes to the list, and so does leaving for another view or tab", async () => {
-  const page = await openPage({ features: { devices: true, devicesR9: true, houseMap: true }, replies: pageReplies() });
+  const page = await openPage({ features: { devices: true, houseMap: true }, replies: pageReplies() });
   await page.open("house");
   const row = () => page.byId("home-devices-app").querySelector(".dva-row");
   assert.ok(row());

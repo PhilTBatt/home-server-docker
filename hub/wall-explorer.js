@@ -6,8 +6,6 @@ export const explorerUses = ["cast", "speaker", "printer", "spotify", "media", "
 export const useWords = { cast: "Cast", speaker: "Speaker", printer: "Printer", spotify: "Spotify Connect", media: "Media", tv: "TV launcher", xbox: "Xbox", other: "Other" };
 export const lookStates = ["ok", "stale", "failed", "waiting"];
 export const mostHeard = 40;
-export const heardTilesShown = 12;
-export const servicesShown = 2;
 export const explorerNote = "Read-only: the hub only asks the questions devices on a home network answer anyway. It never logs in, sends commands or checks ports.";
 
 const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
@@ -23,9 +21,6 @@ const ssdpTypePattern = /^[A-Za-z0-9:._-]{1,100}$/;
  * @typedef {{ state: "ok" | "stale" | "failed" | "waiting", why: string | null, at: string | null, asked: number, heard: number, cut: boolean }} Look
  * @typedef {{ kind: "explorer", guest: boolean, everyMinutes: number, lastLooked: string | null, looks: { mdns: Look, ssdp: Look }, counts: { devices: number, services: number, couldUse: number }, devices: HeardDevice[], more: number }} ExplorerPage
  * @typedef {{ page: ExplorerPage, dropped: number }} ReadExplorer
- * @typedef {{ use: Use, word: string }} UseChip
- * @typedef {{ key: string, name: string, uses: UseChip[], note: string, lines: string[], address: string, more: string }} HeardTile
- * @typedef {{ found: string, foundLabel: string, sub: string, tiles: HeardTile[], more: string, looked: string, lookState: string, guest: string, empty: string, dropped: string }} ExplorerView
  */
 
 /**
@@ -149,47 +144,4 @@ function lookWords(look, name) {
 export function lookedWords(page, now) {
   const when = page.lastLooked === null ? "Not looked yet." : `Looked ${agoWords(now - Date.parse(page.lastLooked))}.`;
   return `${when} ${lookWords(page.looks.mdns, "mDNS")} \u00b7 ${lookWords(page.looks.ssdp, "SSDP")}. It asks once ${page.everyMinutes === 60 ? "an hour" : `every ${page.everyMinutes} minutes`}.`;
-}
-
-/**
- * @param {ExplorerPage} page
- * @returns {string}
- */
-function lookState(page) {
-  const states = [page.looks.mdns.state, page.looks.ssdp.state];
-  if (states.includes("failed")) return "failed";
-  if (states.includes("stale")) return "stale";
-  return states.every((state) => state === "waiting") ? "waiting" : "ok";
-}
-
-/**
- * @param {ExplorerPage} page
- * @param {{ now: number, guestNow?: boolean, dropped?: number }} options
- * @returns {ExplorerView}
- */
-export function explorerView(page, options) {
-  const guest = page.guest || options.guestNow === true;
-  const tiles = page.devices.slice(0, heardTilesShown).map((device, i) => ({
-    key: device.deviceId ?? `heard-${i}`,
-    name: device.name,
-    uses: device.uses.map((use) => ({ use, word: useWords[use] })),
-    note: device.note,
-    lines: device.services.slice(0, servicesShown).map(serviceLine),
-    address: guest || device.ip === null ? "" : device.ip,
-    more: device.services.length > servicesShown ? `and ${device.services.length - servicesShown} more` : "",
-  }));
-  const more = page.devices.length - tiles.length + page.more;
-  const dropped = options.dropped ?? 0;
-  return {
-    found: String(page.counts.devices),
-    foundLabel: page.counts.devices === 1 ? "device answered" : "devices answered",
-    sub: `${page.counts.couldUse} the hub could use \u00b7 ${page.counts.services} ${page.counts.services === 1 ? "service" : "services"}`,
-    tiles,
-    more: more > 0 ? `and ${more} more in the hub app` : "",
-    looked: lookedWords(page, options.now),
-    lookState: lookState(page),
-    guest: guest ? "Guest mode: names and uses only." : "",
-    empty: page.devices.length === 0 ? (page.lastLooked === null ? "Nothing heard yet: the explorer asks once an hour." : "Nothing answered the explorer's questions.") : "",
-    dropped: dropped > 0 ? `${dropped} ${dropped === 1 ? "device" : "devices"} left out: the hub sent something the wall didn't expect.` : "",
-  };
 }

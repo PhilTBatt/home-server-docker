@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { cornerView, friendStarsMost, friendsView, gamesR9On, gamingView, isWallFriends, longHours, playTimeR9View, sparkR9View, starAngles, starCentre } from "./wall-gaming.js";
+import { cornerView, friendStarsMost, friendsView, gamingView, isWallFriends, longHours, playTimeR9View, sparkR9View, starAngles, starCentre } from "./wall-gaming.js";
 
 const now = Date.parse("2026-11-30T21:00:00.000Z");
 /** @type {import("./wall-game.js").WallGame} */
@@ -14,11 +14,6 @@ const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("./wall-gaming.css", import.meta.url), "utf8");
 const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
 const tsx = readFileSync(new URL("./src/wall-gaming-view.tsx", import.meta.url), "utf8");
-
-test("the round 9 games look is wanted only when the picture says gamesR9 and preact, both true", () => {
-  assert.equal(gamesR9On({ gamesR9: true, preact: true }), true);
-  for (const picture of [null, {}, { gamesR9: true }, { preact: true }, { gamesR9: "true", preact: true }, { gamesR9: true, preact: 1 }, []]) assert.equal(gamesR9On(picture), false, JSON.stringify(picture));
-});
 
 test("friends from the picture are checked strictly: exact keys, platforms, states, names up to 40, games up to 80 or null, at most 6 stars", () => {
   assert.equal(isWallFriends(friends), true);
@@ -75,23 +70,20 @@ test("the spark's card says the game in its kicker, and in guest mode only that 
   assert.deepEqual(sparkR9View(spark, { guestNow: true }), { kicker: "Steam achievement", name: "Achievement unlocked", tone: "steam" });
 });
 
-test("the wall: the plain card, page and spark stay unless Preact has the round 9 look, and each Preact box is forgotten when it goes", () => {
+test("the wall: the card, the page and the spark are drawn only by Preact, and each box is forgotten when it goes", () => {
   const show = wall.slice(wall.indexOf("function showGame("), wall.indexOf("function showLookUp("));
-  assert.match(show, /const drawer = on \? gamingDrawer\(picture\) : null;/);
-  assert.match(show, /box\.hidden = !on \|\| drawer !== null;/);
+  assert.match(show, /const drawer = on \? gamingDrawer\(\) : null;/);
   assert.match(show, /document\.body\.classList\.toggle\("g9-on", drawer !== null\);/);
   const gaming = wall.slice(wall.indexOf("function showGaming("), wall.indexOf("function showGame("));
   assert.match(gaming, /loaded\.forgetGaming\(layer\)/);
   assert.match(gaming, /layer\.hidden = true;/);
   assert.match(gaming, /still: stillNow\(stillMotion\.matches, picture\)/);
   const page = wall.slice(wall.indexOf("function showPlaytime("), wall.indexOf("let achievements = sparkStart();"));
-  assert.match(page, /box\.hidden = !on \|\| drawer !== null;/);
-  assert.match(page, /r9\.hidden = !on \|\| drawer === null;/);
+  assert.match(page, /box\.hidden = drawer === null;/);
   assert.match(page, /loaded\.forgetPlayTime\(byId\("g9-pt-body"\)\)/);
-  assert.match(page, /const r9Key = `preact \$\{JSON\.stringify\(r9View\)\}`;/);
   const spark = wall.slice(wall.indexOf("function showSpark("), wall.indexOf("function gamingDrawer("));
   assert.match(spark, /loaded\.forgetSpark\(byId\("g9-sk-body"\)\)/);
-  assert.match(wall, /if \(!gamesR9On\(picture\)\) return null;/);
+  assert.match(spark, /held: drawer === null \|\| pages\.opened !== null/, "one that comes before the drawing's there waits for it");
 });
 
 test("while the dim wall shows, the hidden items and fireflies come off targets() and Jarvis stays in the middle", () => {

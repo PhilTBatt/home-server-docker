@@ -11,7 +11,6 @@ export const stillTickMs = 10_000;
 export const fadeLeastHere = 0.25;
 export const dwellMsHere = 2 * 60_000;
 export const longestLegMsHere = 45 * 60_000;
-export const radarWaiting = "Opening the rail radar. If it never comes, the Preact pages need building: bash host/hub-build.sh";
 
 /**
  * @typedef {import("./wall-geo.js").MapShape} MapShape

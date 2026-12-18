@@ -13,10 +13,8 @@ export const r9ProjectKeys = ["recent", "slot", "week", "weekMore"];
 export const r9OpenKeys = ["brain", "commits", "index", "run", "todos"];
 export const r9Most = { slots: 12, week: 30, recentDays: 28, commits: 10, message: 80, todos: 8, todo: 100, run: 60, notes: 2, note: 140, path: 80 };
 export const brainStates = ["off", "guest", "ok", "failed"];
-export const projectsNote = "Each project's last commit, the days with a commit this month, its open to-dos (its TODO.md, or else its open GitHub issues) and its tests when it runs GitHub Actions, read from GitHub every 30 minutes. The next step is the one you typed in the hub app.";
 export const sourceStates = ["ok", "reading", "failed", "off"];
 export const projectStates = ["ok", "reading", "failed"];
-export const fewCards = 6;
 export const readingWords = "Reading your projects from GitHub for the first time";
 export const noneWords = "No projects to show: give PROJECTS_GITHUB_TOKEN some repos, or list them in PROJECTS in api/.env";
 export const guestNote = "Guest mode: private projects show counts only, and next steps stay hidden.";
@@ -34,8 +32,6 @@ const dateWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", 
  * @typedef {{ projects: R9Project[], open: R9Open | null }} R9
  * @typedef {{ kind: "projects", source: ProjectsSource, at: string | null, guest: boolean, projects: PageProject[], r9?: R9 }} ProjectsPage
  * @typedef {{ tone: "good" | "bad" | "busy" | "none", words: string }} TestsView
- * @typedef {{ name: string, locked: boolean, last: string, message: string, days: string, daysLabel: string, commits: string, tests: TestsView, todosHead: string, todos: string[], todosMore: string, next: string, nextEmpty: boolean, stale: boolean }} CardView
- * @typedef {{ cards: CardView[], wide: boolean, many: boolean, problem: string, note: string, empty: boolean, emptyText: string }} ProjectsView
  */
 
 /**
@@ -210,38 +206,4 @@ export function todosHead(todos) {
   if (todos.count === 0) return todos.from === "file" ? "Nothing open in TODO.md" : "No open issues";
   const shown = `${todos.count.toLocaleString("en-GB")}${todos.more && todos.from === "issues" ? "+" : ""}`;
   return todos.from === "file" ? `${shown} open ${where}` : `${shown} ${where}`;
-}
-
-/**
- * @param {ProjectsPage} page
- * @param {number} now
- * @param {{ guestNow?: boolean }} [also]
- * @returns {ProjectsView}
- */
-export function projectsView(page, now, also = {}) {
-  const guest = page.guest || also.guestNow === true;
-  const cards = page.projects.map((one) => {
-    const hide = guest && one.private;
-    const project = guest ? { ...one, name: hide ? null : one.name, lastMessage: hide ? null : one.lastMessage, todos: hide && one.todos !== null ? { ...one.todos, items: [] } : one.todos, next: null } : one;
-    const shownTodos = project.todos?.items ?? [];
-    const left = project.todos === null ? 0 : project.todos.count - shownTodos.length;
-    return {
-      name: project.name ?? "A private project",
-      locked: project.private,
-      last: project.lastAt !== null ? `Last commit ${agoWords(project.lastAt, now)}` : project.state === "reading" ? "Not read from GitHub yet" : "No commits yet",
-      message: project.lastMessage ?? "",
-      days: project.days === null ? "\u2013" : `${project.days}`,
-      daysLabel: project.days === 1 ? "day this month" : "days this month",
-      commits: project.monthCommits === null ? "" : `${project.monthCommits.toLocaleString("en-GB")} commit${project.monthCommits === 1 ? "" : "s"}`,
-      tests: testsView(project),
-      todosHead: todosHead(project.todos),
-      todos: shownTodos,
-      todosMore: left > 0 && shownTodos.length > 0 ? `and ${left.toLocaleString("en-GB")} more` : "",
-      next: project.next ?? (guest ? "" : "No next step yet: type one in the hub app"),
-      nextEmpty: project.next === null,
-      stale: project.state === "failed",
-    };
-  });
-  const problem = page.source.state === "failed" ? `${page.source.why ?? "GitHub couldn\u2019t be read"}${page.at === null ? "" : ` \u00b7 last read ${agoWords(page.at, now)}`}` : "";
-  return { cards, wide: cards.length <= 3, many: cards.length > fewCards, problem, note: guest ? guestNote : projectsNote, empty: cards.length === 0, emptyText: page.source.state === "reading" ? readingWords : noneWords };
 }

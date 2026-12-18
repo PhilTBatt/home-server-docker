@@ -7,7 +7,6 @@ export const reachMostText = 600;
 export const reachRingPoints = 24;
 export const reachHaloFade = 0.5;
 export const reachBandTones = /** @type {const} */ (["mint", "accent", "yellow", "warm"]);
-export const reachWaiting = "Opening the hour map. If it never comes, the Preact pages need building: bash host/hub-build.sh";
 
 /**
  * @typedef {import("./wall-geo.js").MapShape} MapShape

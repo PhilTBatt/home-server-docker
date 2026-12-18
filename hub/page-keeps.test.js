@@ -155,40 +155,15 @@ test("a refresh that was already on its way leaves a device's half-typed name al
     await page.open(view);
     const late = await held(page, path);
     if (view !== "house/devices") await page.open("house/devices");
-    await page.click(page.byId("home-devices-list").querySelector("button"));
-    page.byId("home-devices-list").querySelector("input").value = "Telly in the";
+    await page.click(page.page.querySelector(".dva-row"));
+    await page.click(page.page.querySelector(".dva-wide"));
+    page.byId("dva-name").value = "Telly in the";
     await late(pageReplies()[path]);
-    assert.equal(page.byId("home-devices-list").querySelector("input")?.value, "Telly in the", path);
-    await page.click([...page.byId("home-devices-list").querySelectorAll("button")].find((one) => one.textContent === "Cancel"));
-    assert.equal(page.byId("home-devices-list").querySelector("input"), null);
+    assert.equal(page.byId("dva-name").value, "Telly in the", path);
+    await page.click([...page.byId("home-devices-app").querySelectorAll("button")].find((one) => one.textContent === "Cancel"));
+    assert.equal(page.byId("home-devices-app").querySelector("input"), null);
+    if (page.page.querySelector(".dva-row") === null) await page.click(page.byId("home-devices-app").querySelector(".dva-back"));
   }
-});
-
-test("with every device's own page, what's out there answering late leaves the name being typed on it alone", async () => {
-  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  await page.open("house/explorer");
-  const late = await held(page, "/api/explorer");
-  await page.open("house/devices");
-  await page.click(page.page.querySelector(".dva-row"));
-  await page.click(page.page.querySelector(".dva-wide"));
-  page.byId("dva-name").value = "Telly";
-  await late(pageReplies()["/api/explorer"]);
-  assert.equal(page.byId("dva-name").value, "Telly");
-});
-
-test("what's out there is read while a device's name is being typed, where the two are drawn apart", async () => {
-  const page = await openPage({ features: { devices: true, explorer: true }, replies: pageReplies() });
-  await page.open("house/devices");
-  await page.click(page.byId("home-devices-list").querySelector("button"));
-  page.byId("home-devices-list").querySelector("input").value = "Telly";
-  await page.open("house/explorer");
-  assert.equal(page.shown("home-explorer"), true);
-  await page.open("house/devices");
-  assert.equal(page.byId("home-devices-list").querySelector("input")?.value, "Telly");
-  await page.click("tab-button-more");
-  page.forget();
-  await page.pass(6 * 60_000, 30_000);
-  assert.ok(page.asked("/api/devices") >= 1, "once you've left the page the form's done with");
 });
 
 test("a refresh that was already on its way leaves a device you've picked up on the house map in your hand", async () => {

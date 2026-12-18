@@ -155,8 +155,8 @@ test("the map's page is a full page drawn only by its Preact file, let go as soo
   assert.match(wall, /^fullPages\.push\("geo-shown"\);$/m, "a full page, so nothing behind it is pointable");
   const body = wall.slice(wall.indexOf("function showGeo("), wall.indexOf("function showDevices("));
   assert.match(body, /open\?\.page\.id === "map" \? readGeoPage\(detailsShown\(detail, "map", Date\.now\(\)\)\) : null/);
-  assert.match(body, /const views = preactPages\.viewsFor\(state\.picture, "wall-geo-view"\);/);
-  assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(view\)\}`;/);
+  assert.match(body, /const views = preactPages\.viewsFor\("wall-geo-view"\);/);
+  assert.match(body, /if \(drawer === null\) return true;\n  const key = JSON\.stringify\(view\);/);
   assert.match(body, /if \(box\.dataset\.shown !== undefined && isGeoDrawer\(loaded\)\) loaded\.forgetGeo\(byId\("geo-body"\)\);\n    delete box\.dataset\.shown;\n    return false;/, "the map and its WebGL context go as soon as the page shuts");
   assert.match(wall, /\|\| roomShown \|\| geoShown \|\| builtShown/, "the main page's card stays shut under it");
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");

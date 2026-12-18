@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync, readFileSync } from "node:fs";
-import { agoWords, guestNote, isProjectsPage, most, pageKeys, projectKeys, projectsNote, projectsView, testKeys, todoKeys, todosHead, testsView } from "./wall-projects.js";
+import { agoWords, isProjectsPage, most, pageKeys, projectKeys, testKeys, todoKeys, todosHead, testsView } from "./wall-projects.js";
 import { pageGroups } from "./wall-pages.js";
 import { detailPages } from "./wall-cards.js";
 
@@ -70,46 +70,6 @@ test("bad input is refused: wrong kinds, keys, counts, words, and a guest page c
   for (const one of bad) assert.equal(isProjectsPage(one), false, JSON.stringify(one));
 });
 
-test("each card says its last commit, days this month, tests, to-dos and next step in plain words", () => {
-  const view = projectsView(fromTheApi(), now);
-  assert.equal(view.cards.length, 3);
-  assert.equal(view.wide, true);
-  const [cards, net, house] = view.cards;
-  assert.deepEqual([cards.name, cards.locked, cards.last, cards.message, cards.days, cards.daysLabel, cards.commits], ["card-game", false, "Last commit 2 hours ago", "Draw the cards in a fan", "9", "days this month", "31 commits"]);
-  assert.deepEqual(cards.tests, { tone: "good", words: "Tests passing" });
-  assert.deepEqual([cards.todosHead, cards.todos, cards.todosMore], ["4 open in TODO.md", ["Shuffle with a seed", "A discard pile", "Card art for the starter deck"], "and 1 more"]);
-  assert.deepEqual([cards.next, cards.nextEmpty], ["Make the discard pile work", false]);
-  assert.deepEqual([net.locked, net.last, net.tests, net.todosHead], [true, "Last commit 7 days ago", { tone: "none", words: "No GitHub Actions" }, "2 open issues"]);
-  assert.deepEqual([house.stale, house.tests.tone, house.next, house.nextEmpty], [true, "busy", "No next step yet: type one in the hub app", true]);
-  assert.match(view.problem, /^GitHub refused the read \(403\)/);
-  assert.equal(view.note, projectsNote);
-});
-
-test("guest mode shows private projects by counts only and no next steps", () => {
-  const view = projectsView(JSON.parse(pastedGuest), now);
-  assert.deepEqual(view.cards.map((card) => card.name), ["card-game", "A private project", "house-app"]);
-  assert.deepEqual(view.cards.map((card) => card.next), ["", "", ""]);
-  assert.deepEqual(view.cards[1].todos, []);
-  assert.equal(view.cards[1].message, "");
-  assert.equal(view.note, guestNote);
-});
-
-test("a page read before the wall turned to guest mode is blanked the same way at once", () => {
-  const late = projectsView(fromTheApi(), now, { guestNow: true });
-  const guest = projectsView(JSON.parse(pastedGuest), now);
-  assert.deepEqual(late.cards.map((card) => card.name), ["card-game", "A private project", "house-app"]);
-  assert.deepEqual(late.cards.map((card) => card.next), ["", "", ""]);
-  assert.deepEqual(late.cards.map((card) => card.nextEmpty), [true, true, true]);
-  assert.deepEqual(late.cards[1].todos, []);
-  assert.equal(late.cards[1].todosMore, "");
-  assert.equal(late.cards[1].message, "");
-  assert.equal(late.note, guestNote);
-  assert.deepEqual(late.cards[1], guest.cards[1]);
-  assert.deepEqual(late.cards[0].todos, guest.cards[0].todos);
-  assert.equal(projectsView(fromTheApi(), now, { guestNow: false }).cards[1].name, "small-net");
-  assert.match(readFileSync(`${hubFolder}/wall.js`, "utf8"), /projectsView\(page, Date\.now\(\), \{ guestNow: state\.picture\?\.mode === "guest" \}\)/);
-});
-
 test("times, tests and to-dos read naturally at the edges", () => {
   assert.equal(agoWords(null, now), "No commits yet");
   assert.equal(agoWords(new Date(now - 30_000).toISOString(), now), "just now");
@@ -123,21 +83,17 @@ test("times, tests and to-dos read naturally at the edges", () => {
   assert.equal(todosHead({ from: "issues", count: 50, more: true, items: [] }), "50+ open issues");
   assert.equal(todosHead({ from: "issues", count: 1, more: false, items: [] }), "1 open issue");
   assert.equal(todosHead({ from: "file", count: 0, more: false, items: [] }), "Nothing open in TODO.md");
-  assert.equal(projectsView({ ...fromTheApi(), projects: [] }, now).empty, true);
 });
 
 test("the page is wired in: listed for details, grouped on the map of maps, drawn in wall.html, with pj- classes only its own", () => {
   assert.ok(detailPages.includes("projects"));
   assert.ok(pageGroups.some((group) => group.ids.includes("projects")));
   const html = readFileSync(`${hubFolder}/wall.html`, "utf8");
-  for (const id of ["projects", "pj-by", "pj-problem", "pj-cards", "pj-note", "pj-left"]) assert.ok(html.includes(`id="${id}"`), id);
+  for (const id of ["projects", "pjr-orbit", "pjr-project", "pj-left"]) assert.ok(html.includes(`id="${id}"`), id);
   const js = readFileSync(`${hubFolder}/wall.js`, "utf8");
   assert.match(js, /stage\.classList\.toggle\("pj-shown", shown\)/);
   assert.match(js, /export const fullPages = \[[^\]]*"pj-shown"/);
-  const drawn = js.slice(js.indexOf("function projectCard"), js.indexOf("\nfunction ", js.indexOf("function showProjects")));
-  const classes = [...drawn.matchAll(/(?:made\("[a-z]+", |line\()[`"]([^`"$]*)/g)].flatMap((one) => one[1].split(" ").filter((word) => word !== ""));
-  assert.ok(classes.length > 15);
-  for (const one of classes) assert.match(one, /^pj-/, one);
+  const drawn = js.slice(js.indexOf("function projectsDrawn"), js.indexOf("\nfunction ", js.indexOf("function showProjects")));
   assert.doesNotMatch(drawn, /innerHTML|srcdoc/);
   const section = html.slice(html.indexOf('<section id="projects"'), html.indexOf("</section>", html.indexOf('<section id="projects"')));
   for (const name of section.match(/class="([^"]+)"/g) ?? []) for (const one of name.slice(7, -1).split(" ")) assert.match(one, /^pjr?-/, one);
@@ -148,27 +104,14 @@ test("the page is wired in: listed for details, grouped on the map of maps, draw
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.pj-page \{\s*animation: none;/);
 });
 
-test("up to 12 projects are taken and drawn four to a row, and not read yet is its own state, never a failure", () => {
+test("up to 12 projects are taken, and not read yet is its own state, never a failure", () => {
   const page = fromTheApi();
   const twelve = { ...page, projects: Array.from({ length: 12 }, () => page.projects[0]) };
   assert.equal(most.projects, 12);
   assert.ok(isProjectsPage(twelve));
   assert.ok(!isProjectsPage({ ...page, projects: Array.from({ length: 13 }, () => page.projects[0]) }));
-  assert.deepEqual([projectsView(twelve, now).many, projectsView(page, now).many, projectsView({ ...page, projects: twelve.projects.slice(0, 6) }, now).many], [true, false, false]);
   const reading = { ...page, source: { state: "reading", why: "The hub is reading the projects for the first time" }, at: null, projects: [{ ...page.projects[0], state: "reading", lastAt: null, lastMessage: null, days: null, monthCommits: null, todos: null, actions: null, tests: null }] };
   assert.ok(isProjectsPage(reading));
-  const view = projectsView(reading, now);
-  assert.deepEqual([view.problem, view.cards[0].stale, view.cards[0].last], ["", false, "Not read from GitHub yet"]);
-  assert.equal(projectsView({ ...reading, projects: [] }, now).emptyText, "Reading your projects from GitHub for the first time");
-  assert.match(projectsView({ ...page, projects: [], source: { state: "failed", why: "x" } }, now).emptyText, /PROJECTS_GITHUB_TOKEN/);
   assert.ok(!isProjectsPage({ ...page, source: { state: "maybe", why: null } }));
   assert.ok(!isProjectsPage({ ...page, projects: [{ ...page.projects[0], state: "off" }] }));
-});
-
-test("the many-cards look is in wall.css with the other pj- cards, and wall.js sets it and the empty words from the view", () => {
-  const css = readFileSync(`${hubFolder}/wall.css`, "utf8");
-  const wall = readFileSync(`${hubFolder}/wall.js`, "utf8");
-  assert.match(css, /\.pj-cards\.pj-many \{\n  grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
-  assert.match(wall, /cards\.classList\.toggle\("pj-many", view\.many\);/);
-  assert.match(wall, /line\("pj-empty", view\.emptyText\)/);
 });

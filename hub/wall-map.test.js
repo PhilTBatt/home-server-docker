@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isServerMap, mapView, stateWord } from "./wall-map.js";
+import { isServerMap, stateWord } from "./wall-map.js";
 
 /** @returns {import("./wall-map.js").ServerMap} */
 function map() {
@@ -46,25 +46,6 @@ test("the server map is checked before it's drawn, and anything odd in it means 
   for (const bad of odd) assert.equal(isServerMap(bad), false, JSON.stringify(bad).slice(0, 80));
 });
 
-test("each node is placed by its centre, its label to the side asked, and an unknown effect drawn plain", () => {
-  const view = mapView(map());
-  assert.deepEqual(view.nodes[0], { id: "caddy", left: 506.5, top: 370.5, size: 11, fx: "gate", group: "front", state: "ok", lx: -134, ly: -1.5, align: "right", note: "", delayMs: 0 });
-  assert.deepEqual([view.nodes[1].lx, view.nodes[1].align], [24, "left"]);
-  assert.deepEqual([view.nodes[2].lx, view.nodes[2].ly, view.nodes[2].align], [-57.5, -19, "center"]);
-  assert.deepEqual([view.nodes[3].ly, view.nodes[3].align], [17, "center"]);
-  assert.equal(view.nodes[4].fx, "plain");
-  assert.deepEqual(view.nodes.map((node) => node.delayMs), [0, 25, 50, 75, 100], "they come in one after another");
-});
-
-test("each link runs from one node to the other, dashed to the internet, with a packet where the map says, and a link to a missing node is left out", () => {
-  const view = mapView(map());
-  assert.equal(view.links.length, 2);
-  assert.deepEqual(view.links[0], { x: 512, y: 376, len: 170, deg: -41.2, dashed: false, packet: true, seconds: 2, offset: -0 });
-  assert.deepEqual([view.links[1].dashed, view.links[1].packet, view.links[1].seconds, view.links[1].offset], [true, false, 2.5, -0.6]);
-});
-
-test("the map says how many it watches, and names a node's state only when it needs one", () => {
-  assert.equal(mapView(map()).watched, "3 watched by the hub; the rest aren't checked");
-  assert.equal(mapView({ ...map(), watched: 1 }).watched, "1 watched by the hub; the rest aren't checked");
+test("a node's state is named only when it needs one", () => {
   assert.deepEqual(["ok", "warn", "problem", "off", "unchecked"].map(stateWord), ["", "needs a look", "problem", "off", ""]);
 });

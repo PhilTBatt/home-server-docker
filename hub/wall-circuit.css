@@ -240,8 +240,7 @@
   color: var(--soft);
 }
 
-.ccw-line,
-.ccw-note {
+.ccw-line {
   position: absolute;
   top: 18px;
   right: 24px;
@@ -257,18 +256,7 @@
   color: var(--soft);
 }
 
-.ccw-note {
-  top: 300px;
-  left: 0;
-  right: 0;
-  max-width: none;
-  text-align: center;
-  font-size: 30px;
-  color: var(--warm);
-}
-
-.ccw-line:empty,
-.ccw-note:empty {
+.ccw-line:empty {
   display: none;
 }
 

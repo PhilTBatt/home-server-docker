@@ -101,7 +101,7 @@ test("the page is a detail page in the Your day group, drawn only through Preact
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   assert.match(wall, /fullPages\.push\("sbd-shown"\);/, "a full page, so the remote's targets skip what's behind it");
   const body = wall.slice(wall.indexOf("function showDepartures("), wall.indexOf("function showLook("));
-  assert.match(body, /preactPages\.viewsFor\(state\.picture, "wall-departures-view"\)/);
+  assert.match(body, /preactPages\.viewsFor\("wall-departures-view"\)/);
   assert.match(body, /if \(box\.dataset\.shown !== undefined && isDeparturesDrawer\(loaded\)\) loaded\.forgetDepartures\(byId\("sbd-scene"\)\);/);
   assert.match(wall, /\|\| departuresShown \|\|/);
 });

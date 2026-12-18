@@ -312,8 +312,7 @@
 }
 
 .tln-empty,
-.tln-map-status,
-.tln-waiting {
+.tln-map-status {
   position: absolute;
   left: 160px;
   right: 160px;
@@ -335,16 +334,6 @@
 
 .tln-map-status {
   top: 260px;
-}
-
-.tln-waiting {
-  top: 330px;
-  font-size: 18px;
-  color: var(--muted);
-}
-
-.tln-waiting[hidden] {
-  display: none;
 }
 
 .tln-frame {

@@ -386,16 +386,6 @@
   color: var(--pz-mint);
 }
 
-.pz-empty {
-  position: absolute;
-  left: 32px;
-  right: 32px;
-  top: 300px;
-  text-align: center;
-  font-size: 18px;
-  color: var(--pz-dim);
-}
-
 .pz-time-left {
   position: absolute;
   left: 32px;

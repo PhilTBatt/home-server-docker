@@ -133,17 +133,16 @@ test("every class the page draws is prefixed and styled in wall-morning.css, whi
   assert.match(sheet, /\.mr-gap \{\n {2}flex: 0 0 232px;/);
 });
 
-test("wall.html links the sheet and gives Preact its own box, and wall.js draws it only with the morning's day and the views file, plain otherwise", () => {
+test("wall.html links the sheet and gives Preact its own box, and wall.js draws it only with the morning's day and the views file, with the glow and the clock on their own until then", () => {
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
   assert.match(html, /<link rel="stylesheet" href="wall-morning\.css">/);
   assert.match(html, /<div id="morning-glow" class="morning-glow" aria-hidden="true"><\/div>\n\s*<div id="mr-box" class="mr-box"><\/div>/);
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
-  const body = wall.slice(wall.indexOf("function showMorningR9("), wall.indexOf("function showHomeDay("));
+  const body = wall.slice(wall.indexOf("function showMorningR9("), wall.indexOf("function trainRowElement("));
   assert.match(body, /if \(picture\.morningDay === undefined\) return null;/);
-  assert.match(body, /const views = preactPages\.viewsFor\(picture, "wall-morning-view"\);\n {2}if \(!isMorningDrawer\(views\)\) return null;/);
+  assert.match(body, /const views = preactPages\.viewsFor\("wall-morning-view"\);\n {2}if \(!isMorningDrawer\(views\)\) return null;/);
   assert.match(body, /loaded\.forgetMorning\(into\);/);
   const show = wall.slice(wall.indexOf("function showMorning("), wall.indexOf("function showMorningR9("));
   assert.match(show, /if \(!r9\) forgetMorningR9\(\);/);
-  assert.match(show, /const key = JSON\.stringify\(\["plain", view\.chips, view\.steps\]\);/);
-  assert.match(show, /if \(r9\) \{\n {4}box\.dataset\.shown = "preact";\n {4}return;\n {2}\}/);
+  assert.ok(show.indexOf('setText(byId("morning-hours")') > show.indexOf("forgetMorningR9();") && show.includes("glow.style.opacity"), "the wall still wakes him with the glow and the time when there's no drawing");
 });

@@ -17,8 +17,8 @@ test("the card page is a full-wall page of its own, with its stylesheet, shown o
   assert.match(wall, /if \(open === null \|\| open\.page\.id !== "canvas"\) \{\n {4}Object\.assign\(canvasNow, \{ opened: null, card: null, cardState: null, got: "waiting" \}\);\n {4}stage\.classList\.remove\("cv-shown"\);\n {4}box\.hidden = true;/);
   assert.match(wall, /fetch\("\/api\/wall\/canvas", \{ cache: "no-store"/, "the card is read with the wall's own read, GET /wall/canvas");
   assert.match(wall, /fetch\("\/api\/canvas\/answer", \{ method: "POST", headers: \{ "content-type": "application\/json" \}, body: JSON\.stringify\(answer\)/);
-  assert.match(wall, /const views = preactPages\.viewsFor\(state\.picture, "wall-canvas-view"\);/);
-  assert.match(wall, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(view\)\}`;/, "the drawing path is in the redraw key");
+  assert.match(wall, /const views = preactPages\.viewsFor\("wall-canvas-view"\);/);
+  assert.match(wall, /if \(drawer === null\) return true;\n  const key = JSON\.stringify\(view\);/, "kept undrawn until the file is there, so it's drawn as soon as it is");
 });
 
 test("the remote's pointer reaches the card's buttons only while the page shows, and Enter taps the one it's on", () => {

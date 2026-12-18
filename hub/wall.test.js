@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { fixture } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
 import { replied } from "./page-rig.js";
+import { gettingNote, notBuiltNote } from "./wall-retry.js";
 import { openWall, wallItem } from "./wall-rig.js";
 
 /** @typedef {Awaited<ReturnType<typeof openWall>>} Wall */
@@ -13,7 +14,7 @@ const minute = 60 * second;
 
 /** @type {Record<string, { from: [string, string], shows: string }>} */
 const ownPages = {
-  server: { from: ["wall-map", "map"], shows: "mapped" },
+  server: { from: ["wall-city", "map"], shows: "mapped" },
   switches: { from: ["wall-switches", "board"], shows: "switched" },
   security: { from: ["wall-security", "page"], shows: "secured" },
   health: { from: ["wall-health", "page"], shows: "healthy" },
@@ -36,7 +37,7 @@ const ownPages = {
   devices: { from: ["home-devices", "page"], shows: "dv-shown" },
   explorer: { from: ["wall-devices-view", "explorerPage"], shows: "ex-shown" },
   playtime: { from: ["wall-playtime", "fromTheApi"], shows: "pt-shown" },
-  projects: { from: ["wall-projects", "fromTheApi"], shows: "pj-shown" },
+  projects: { from: ["wall-projects-r9", "fromTheApi"], shows: "pj-shown" },
   calendar: { from: ["wall-calendar", "fixture"], shows: "cal-shown" },
   mail: { from: ["wall-mail", "fixture"], shows: "gm-shown" },
   connections: { from: ["wall-connections", "fixture"], shows: "cn-shown" },
@@ -104,6 +105,11 @@ function cardNow(wall) {
 }
 
 /** @param {Wall} wall */
+function noteNow(wall) {
+  return wall.shown("wr-note") ? wall.text("wr-note") : "";
+}
+
+/** @param {Wall} wall */
 function fine(wall, words = "") {
   assert.deepEqual(wall.troubles, [], words);
 }
@@ -138,14 +144,12 @@ const switches = {
   "the modes' looks": { picture: { modeLooks: { held: 2, sessions: { working: 1, waiting: 1 } } }, looks: "ml-normal" },
   "the big timer": { picture: { bigTimer: true, timers: [timer] }, looks: "big-timer" },
   "low power": { picture: { lowPower: true }, looks: "low-power" },
-  "trying again when it can't draw": { picture: { retry: true } },
-  "the Preact pages": { picture: { preact: true, devicesR9: true } },
   "the shaped orbit": { picture: { shapedOrbit: true } },
   "his voice from the wall": { picture: { voice: true }, asks: "/api/wall/voice/next" },
   "the night sky": { picture: { sky: true } },
   "more than one surface": { picture: { surfaces: true } },
   casting: { picture: { cast: true, castTalk: true } },
-  games: { picture: { games: true, gamesR9: true }, asks: "/api/wall/pong" },
+  games: { picture: { games: true }, asks: "/api/wall/pong" },
   touching: { picture: { wand: true, touch: true, hands: true } },
   "the glow": { picture: { glow: "dim", glowStates: true }, asks: "/api/events/today" },
   "a train to catch": { picture: { phase: "morning", train: { leaves: "08:12", expected: "08:14", platform: "2", to: "Testing Town", cancelled: false, late: true, inMinutes: 9 } }, says: ["middle", /Your train.*08:12.*to Testing Town.*platform 2/] },
@@ -188,7 +192,7 @@ test("a running timer is big on the wall with its name and counts down by itself
 });
 
 test("the same wall starts on the phone for touching, on a cast screen, and where the Preact pages were never built", async () => {
-  const touch = await openWall({ search: "?touch=1", picture: { wand: true, touch: true, preact: true } });
+  const touch = await openWall({ search: "?touch=1", picture: { wand: true, touch: true } });
   await touch.pass(5 * second);
   assert.equal(touch.is("tw-touch"), true);
   await touch.key("f");
@@ -199,10 +203,10 @@ test("the same wall starts on the phone for touching, on a cast screen, and wher
   fine(cast);
   const plain = await openWall({ search: "?cast=1" });
   assert.equal(plain.shown("wcast"), false, "not with WALL_CAST off");
-  const bare = await openWall({ built: false, picture: { preact: true }, details: detailsFor(builtPages) });
+  const bare = await openWall({ built: false, details: detailsFor(builtPages) });
   await bare.see(() => bare.hub.open("growth", "The city"));
   await bare.pass(2 * second);
-  assert.deepEqual([pageNow(bare), cardNow(bare)], [[], "Reading the city"]);
+  assert.deepEqual([pageNow(bare), cardNow(bare), noteNow(bare)], [[], "Reading the city", gettingNote]);
   fine(bare);
 });
 
@@ -239,8 +243,8 @@ test("what was heard and what he says are captions with whose words they are, an
 });
 
 test("every page opens when the hub says so and goes when it says back, one after another, each drawn by its own page", async () => {
-  for (const [pages, picture] of /** @type {const} */ ([[ownPages, { preact: true, devicesR9: true }], [builtPages, { preact: true }]])) {
-    const wall = await openWall({ picture, details: detailsFor(pages) });
+  for (const pages of [ownPages, builtPages]) {
+    const wall = await openWall({ details: detailsFor(pages) });
     for (const [id, { shows }] of Object.entries(pages)) {
       await wall.see(() => wall.hub.open(id, id));
       await wall.pass(second);
@@ -254,6 +258,120 @@ test("every page opens when the hub says so and goes when it says back, one afte
     if (pages === builtPages) assert.ok(wall.drawn.filter((one) => one.name.startsWith("draw")).length >= Object.keys(pages).length, "the Preact pages were each given something to draw");
     fine(wall);
   }
+});
+
+/** @returns {{ build: Promise<void>, arrive: () => void }} */
+function slowBuild() {
+  /** @type {() => void} */
+  let arrive = () => {};
+  const build = /** @type {Promise<void>} */ (new Promise((resolve) => (arrive = resolve)));
+  return { build, arrive };
+}
+
+const drawnByPreact = ["server", "pages", "devices", "explorer", "playtime", "projects", "connections", "house", "diagnostics", "notebook", "circuit", ...Object.keys(builtPages)];
+
+/** @type {Record<string, { picture: Record<string, unknown>, draws: string, shows: (wall: Wall) => boolean }>} */
+const mainLooks = {
+  "the morning": { picture: { phase: "morning", morning: { phase: "sound", at: "08:05", snoozedUntil: null }, morningDay: { office: true, weather: null, reminders: [], calendar: null } }, draws: "drawMorning", shows: (wall) => wall.is("morning-r9") },
+  "leave now": { picture: { phase: "morning", leave: { ...fixture("wall-train-view", "leave"), due: "2026-12-14T08:25:00.000Z" } }, draws: "drawLeave", shows: (wall) => wall.is("ln-on") },
+  "a game": { picture: { mode: "gaming", game: { ...fixture("wall-gaming-view", "game"), since: "2026-12-14T07:00:00.000Z" } }, draws: "drawGaming", shows: (wall) => wall.is("g9-on") },
+};
+
+test("a page whose file is slow to load says it's on its way, then draws by itself, with nothing reopened or reloaded", async () => {
+  const details = detailsFor({ ...ownPages, ...builtPages });
+  for (const [id, shows, draws, behind] of /** @type {const} */ ([["devices", "dv-shown", "drawDevicesMap", []], ["house", "hm-shown", "drawHouseMap", ["hm-shown"]]])) {
+    const { build, arrive } = slowBuild();
+    const wall = await openWall({ build, details });
+    await wall.see(() => wall.hub.open(id, id, { shownMs: 10 * minute }));
+    await wall.pass(2 * second);
+    assert.deepEqual([noteNow(wall), pageNow(wall), cardNow(wall) === null, wall.drawn.length], [gettingNote, behind, behind.length > 0, 0], `${id}: a plain card holds its place, or its own title`);
+    arrive();
+    await wall.pass(second);
+    assert.deepEqual([noteNow(wall), pageNow(wall), cardNow(wall)], ["", [shows], null], id);
+    assert.equal(wall.drawn.filter((one) => one.name === draws).length, 1, id);
+    fine(wall, id);
+  }
+});
+
+test("every page Preact draws says it's on its way while its file is slow, whichever one it is", async () => {
+  const { build } = slowBuild();
+  const wall = await openWall({ build, details: detailsFor({ ...ownPages, ...builtPages }) });
+  for (const id of drawnByPreact) {
+    await wall.see(() => wall.hub.open(id, id));
+    await wall.pass(1.5 * second);
+    assert.deepEqual([noteNow(wall), wall.drawn.length], [gettingNote, 0], id);
+  }
+  fine(wall);
+});
+
+test("a server map with no facts for the city, or odd details for a page, leaves the plain card, with nothing to wait for", async () => {
+  const wall = await openWall({ details: { server: fixture("wall-map", "map")(), devices: { kind: "devices" }, projects: fixture("wall-projects", "fromTheApi")() } });
+  for (const id of ["server", "devices", "projects"]) {
+    await wall.see(() => wall.hub.open(id, id));
+    await wall.pass(2 * second);
+    assert.deepEqual([pageNow(wall), cardNow(wall) !== null, noteNow(wall)], [[], true, ""], id);
+  }
+  fine(wall);
+});
+
+test("the main wall's own looks say the same while their file is slow, with the clock and Jarvis still up, and draw by themselves", async () => {
+  for (const [name, { picture, draws, shows }] of Object.entries(mainLooks)) {
+    const { build, arrive } = slowBuild();
+    const wall = await openWall({ build, picture });
+    await wall.pass(2 * second);
+    assert.deepEqual([noteNow(wall), shows(wall), wall.text("clock"), wall.text("label")], [gettingNote, false, "08:05", "Waiting"], name);
+    arrive();
+    await wall.pass(second);
+    assert.deepEqual([noteNow(wall), shows(wall), wall.drawn.some((one) => one.name === draws)], ["", true, true], name);
+    fine(wall, name);
+  }
+});
+
+test("a quick load never flashes the words", async () => {
+  const wall = await openWall({ details: detailsFor(ownPages) });
+  for (const id of ["devices", "pages", "server"]) {
+    wall.hub.open(id, id);
+    for (let step = 0; step < 12; step++) {
+      await wall.pass(100);
+      assert.equal(noteNow(wall), "", id);
+    }
+    assert.ok(pageNow(wall).includes(ownPages[id].shows), id);
+  }
+  fine(wall);
+});
+
+test("with the pages never built the wall says what to run, on a page and on the main wall, and once it's been run they come up by themselves", async () => {
+  for (const [name, { picture, draws, shows }] of Object.entries(mainLooks)) {
+    const wall = await openWall({ built: false, picture });
+    await wall.pass(58 * second);
+    assert.deepEqual([noteNow(wall), shows(wall), wall.text("label")], [notBuiltNote, false, "Waiting"], name);
+    wall.built();
+    await wall.pass(62 * second);
+    assert.deepEqual([noteNow(wall), shows(wall), wall.drawn.some((one) => one.name === draws)], ["", true, true], name);
+    fine(wall, name);
+  }
+  const wall = await openWall({ built: false, details: detailsFor(ownPages) });
+  await wall.pass(58 * second);
+  assert.equal(noteNow(wall), "", "the ordinary wall needs nothing that isn't there");
+  await wall.see(() => wall.hub.open("devices", "Every device", { shownMs: 10 * minute }));
+  await wall.pass(58 * second);
+  assert.deepEqual([noteNow(wall), pageNow(wall), cardNow(wall) !== null], [notBuiltNote, [], true]);
+  wall.built();
+  await wall.pass(62 * second);
+  assert.deepEqual([noteNow(wall), pageNow(wall)], ["", ["dv-shown"]]);
+  fine(wall);
+});
+
+test("an achievement that comes before its drawing has loaded waits for it", async () => {
+  const { build, arrive } = slowBuild();
+  const wall = await openWall({ build, picture: { sparks: [] } });
+  wall.hub.picture = { ...wall.hub.picture, sparks: [{ seq: 5, platform: "steam", game: "Test Fortress", name: "First light" }] };
+  await wall.pass(40 * second);
+  assert.equal(wall.shown("g9-sk"), false);
+  arrive();
+  await wall.pass(second);
+  assert.deepEqual([wall.shown("g9-sk"), wall.drawn.filter((one) => one.name === "drawSpark").length], [true, 1]);
+  fine(wall);
 });
 
 /** @param {string | null} open */
@@ -271,17 +389,19 @@ function folders(open) {
 
 test("moving from one folder to another shows the new one as soon as the hub has it, keeps the old one up until then, and never goes back to it", async () => {
   const wall = await openWall({ details: { pages: folders("folderday") } });
+  const up = () => (pageNow(wall).includes("listed") ? JSON.stringify(wall.drawn.findLast((one) => one.name === "drawPageMap")?.given[1]) : "");
   await wall.see(() => wall.hub.open("pages", "The pages"));
-  assert.match(wall.text("pm-panels"), /The train page/);
+  await wall.pass(second);
+  assert.match(up(), /The train page/);
   /** @type {() => void} */
   let send = () => {};
   wall.hub.details.pages = () => new Promise((resolve) => (send = () => resolve(folders("folderserver"))));
   await wall.see(() => wall.hub.open("pages", "The pages"));
-  assert.match(wall.text("pm-panels"), /The train page/, "the old folder stays up while the new one is read, so it never flashes");
+  assert.match(up(), /The train page/, "the old folder stays up while the new one is read, so it never flashes");
   const asked = wall.asks.filter((ask) => ask.path === "/api/wall/pages/pages").length;
   await wall.see(() => send());
-  assert.match(wall.text("pm-panels"), /The server page/);
-  assert.doesNotMatch(wall.text("pm-panels"), /The train page/);
+  assert.match(up(), /The server page/);
+  assert.doesNotMatch(up(), /The train page/);
   wall.hub.details.pages = folders("folderserver");
   await wall.pass(5 * second);
   assert.equal(wall.asks.filter((ask) => ask.path === "/api/wall/pages/pages").length, asked, "and isn't read over and over");
@@ -307,7 +427,7 @@ test("a page goes back to the main page by itself after its two minutes even if 
 });
 
 test("a page's words are read again while it's up, so it doesn't go stale, and a card says plainly when the hub can't be read", async () => {
-  const wall = await openWall({ details: { server: fixture("wall-map", "map")() } });
+  const wall = await openWall({ details: { server: fixture("wall-city", "map")() } });
   const reads = () => wall.asks.filter((ask) => ask.path === "/api/wall/pages/server").length;
   await wall.see(() => wall.hub.open("server", "The server"));
   assert.equal(reads(), 1);
@@ -583,7 +703,7 @@ test("the wall stops asking while nobody's logged in, and a tab that's hidden an
 
 test("while a page covers the wall the remote's pointer reaches nothing behind it, whichever page it is, and reaches it again once it's gone", async () => {
   const list = { ...ownPages, ...builtPages };
-  const wall = await openWall({ picture: { remote: true, preact: true, devicesR9: true }, details: detailsFor(list) });
+  const wall = await openWall({ picture: { remote: true }, details: detailsFor(list) });
   const reaching = () => wall.byId("bubble").classList.contains("on");
   assert.equal(await walkTo(wall, "ArrowUp"), true);
   for (const id of Object.keys(list)) {
@@ -603,7 +723,7 @@ test("while a page covers the wall the remote's pointer reaches nothing behind i
 test("a card Claude puts up is drawn, goes when the wall goes back, and one that's private goes the moment guests are here", async () => {
   const card = { from: "claude-code", id: "test-card", title: "Test card", private: true, seconds: 120, ageMs: 0, body: { parts: [{ type: "text", text: "Milk and bread" }] } };
   let guests = false;
-  const wall = await openWall({ picture: { preact: true }, replies: { "/api/wall/canvas": () => ({ id: "canvas", at: "", details: guests ? null : card }) } });
+  const wall = await openWall({ replies: { "/api/wall/canvas": () => ({ id: "canvas", at: "", details: guests ? null : card }) } });
   const drawn = () => wall.drawn.filter((one) => one.name === "drawCanvas").length;
   await wall.see(() => wall.hub.open("canvas", "A card"));
   await wall.pass(second);

@@ -2,18 +2,14 @@
 
 export const retryDelaysMs = [2_000, 5_000, 15_000, 30_000];
 export const retryNote = "Couldn't load this page. It tries again next time it opens.";
+export const gettingAfterMs = 1_000;
+export const againEveryMs = 60_000;
+export const gettingNote = "Getting this page.";
+export const notBuiltNote = "This page couldn't be drawn. If it isn't built yet, run bash host/hub-build.sh on the server and it comes up by itself.";
 
 /**
  * @typedef {{ id: string | null, failures: number, nextAt: number, gaveUp: boolean }} DetailRetry
  */
-
-/**
- * @param {unknown} picture
- * @returns {boolean}
- */
-export function isRetryWall(picture) {
-  return typeof picture === "object" && picture !== null && !Array.isArray(picture) && /** @type {{ retry?: unknown }} */ (picture).retry === true;
-}
 
 /**
  * @param {number} failures

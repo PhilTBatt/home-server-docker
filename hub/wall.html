@@ -110,24 +110,9 @@
         <div id="music-next" class="music-next"></div>
       </section>
 
-      <section id="sk" class="sk-burst" aria-live="polite" hidden>
-        <div class="sk-rays" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-        <span id="sk-kicker" class="sk-kicker"></span>
-        <span id="sk-name" class="sk-name"></span>
-        <span id="sk-game" class="sk-game"></span>
-      </section>
-
       <section id="g9-sk" class="g9-burst" aria-live="polite" hidden><div id="g9-sk-body" class="g9-body"></div></section>
 
       <div id="g9" class="g9-layer" hidden></div>
-
-      <section id="gc" class="gc-card" aria-label="Playing now" hidden>
-        <div class="gc-head"><span class="gc-kicker">Playing now</span><span id="gc-platform" class="gc-platform"></span></div>
-        <span id="gc-name" class="gc-name"></span>
-        <div class="gc-time"><span id="gc-length" class="gc-length"></span><span id="gc-started" class="gc-started"></span></div>
-        <div class="gc-music"><span class="gc-music-kicker">Music</span><span id="gc-song" class="gc-song"></span></div>
-        <div id="gc-says" class="gc-says"></div>
-      </section>
 
       <section id="lu" class="lu" aria-label="Looking it up" aria-hidden="true">
         <div id="lu-steps" class="lu-steps"></div>
@@ -155,28 +140,13 @@
         <div id="mr-box" class="mr-box"></div>
         <div class="morning-top"><span class="morning-kicker">Good morning</span><span id="morning-wake" class="morning-wake"></span></div>
         <p class="morning-clock" aria-hidden="true"><span id="morning-hours"></span><span class="morning-colon">:</span><span id="morning-minutes"></span></p>
-        <div id="morning-chips" class="morning-chips"></div>
-        <ol id="morning-steps" class="morning-steps" aria-label="How it wakes you"></ol>
-        <section id="morning-train" class="morning-train" hidden><span class="morning-train-title">Your train</span><span id="morning-train-main" class="morning-train-main"></span><span id="morning-train-sub" class="morning-train-sub"></span></section>
-        <section id="morning-home" class="morning-home" aria-label="Your day at home" hidden>
-          <div class="morning-home-part"><span class="morning-home-title">Weather</span><span id="morning-home-weather" class="morning-home-weather"></span></div>
-          <div class="morning-home-part"><span class="morning-home-title">Today</span><ul id="morning-home-reminders" class="morning-home-reminders"></ul><span id="morning-home-quiet" class="morning-home-quiet"></span></div>
-          <div id="morning-home-calendar" class="morning-home-part morning-home-calendar" hidden><span class="morning-home-title">Calendar</span><ul id="morning-home-events" class="morning-home-reminders"></ul><span id="morning-home-calendar-note" class="morning-home-quiet"></span></div>
-        </section>
       </section>
 
       <section id="map" class="map" aria-label="The server map" hidden>
         <div id="map-zoom" class="tw-zoom">
-          <div id="map-halos" class="map-halos" aria-hidden="true"></div>
-          <div id="map-links" class="map-links" aria-hidden="true"></div>
-          <div class="map-host" aria-hidden="true"></div>
-          <div class="map-host-name"><span id="map-host-name" class="map-host-title"></span><span class="map-host-note">this server</span></div>
-          <div id="map-nodes" class="map-nodes"></div>
-        <div id="map-city" class="cy-box" hidden></div>
+          <div id="map-city" class="cy-box"></div>
         </div>
         <div class="map-top"><span id="map-by" class="map-by"></span><span class="map-title">The server</span></div>
-        <div id="map-chips" class="map-chips"></div>
-        <p id="map-watched" class="map-watched"></p>
         <span class="map-time" aria-hidden="true"><span id="map-left" class="map-left"></span></span>
       </section>
 
@@ -507,21 +477,18 @@
       <section id="room-page" class="rt-page" aria-label="Your room in 3D" hidden>
         <div class="rt-top"><span id="rt-by" class="rt-by"></span><span class="rt-title">Your room in 3D</span></div>
         <div id="rt-body" class="rt-body"></div>
-        <p id="rt-waiting" class="rt-waiting" hidden></p>
         <span class="rt-time" aria-hidden="true"><span id="rt-left" class="rt-left"></span></span>
       </section>
 
       <section id="geo-page" class="geo-page" aria-label="The map" hidden>
         <div class="geo-top"><span id="geo-by" class="geo-by"></span><span id="geo-title" class="geo-title">The map</span></div>
         <div id="geo-body" class="geo-body"></div>
-        <p id="geo-waiting" class="geo-waiting" hidden></p>
         <span class="geo-time" aria-hidden="true"><span id="geo-left" class="geo-left"></span></span>
       </section>
 
       <section id="tmr-page" class="tmr-page" aria-label="Trams on the map" hidden>
         <div class="tmr-top"><span id="tmr-by" class="tmr-by"></span><span class="tmr-title">Trams on the map</span></div>
         <div id="tmr-body" class="tmr-body"></div>
-        <p id="tmr-waiting" class="tmr-waiting" hidden></p>
         <span class="tmr-time" aria-hidden="true"><span id="tmr-left" class="tmr-left"></span></span>
       </section>
 
@@ -529,62 +496,35 @@
         <span class="rr-time" aria-hidden="true"><span id="rr-left" class="rr-left"></span></span>
         <div class="rr-top"><span id="rr-by" class="rr-by"></span><span class="rr-title">Rail radar</span></div>
         <div id="rr-body" class="rr-body"></div>
-        <p id="rr-waiting" class="rr-waiting" hidden></p>
       </section>
 
       <section id="rch-page" class="rch-page" aria-label="How far in an hour" hidden>
         <span class="rch-time" aria-hidden="true"><span id="rch-left" class="rch-left"></span></span>
         <div class="rch-top"><span id="rch-by" class="rch-by"></span><span class="rch-title">How far in an hour</span></div>
         <div id="rch-body" class="rch-body"></div>
-        <p id="rch-waiting" class="rch-waiting" hidden></p>
       </section>
 
       <section id="tln-page" class="tln-page" aria-label="Train lines" hidden>
         <span class="tln-time" aria-hidden="true"><span id="tln-left" class="tln-left"></span></span>
         <div class="tln-top"><span id="tln-by" class="tln-by"></span><span id="tln-title" class="tln-title">Train diagram</span></div>
         <div id="tln-body" class="tln-body"></div>
-        <p id="tln-waiting" class="tln-waiting" hidden></p>
       </section>
 
       <section id="house-page" class="hm-page" aria-label="The house map" hidden>
         <div class="hm-top"><span id="hm-by" class="hm-by"></span><span class="hm-title">The house map</span></div>
         <div id="hm-body" class="hm-body"></div>
-        <p id="hm-waiting" class="hm-waiting" hidden></p>
         <span class="hm-time" aria-hidden="true"><span id="hm-left" class="hm-left"></span></span>
       </section>
       <section id="explorer-page" class="ex-page" aria-label="What's out there?" hidden>
         <div class="ex-top"><span id="ex-by" class="ex-by"></span><span class="ex-title">What's out there?</span></div>
-        <div class="ex-head"><span id="ex-found" class="ex-found"></span><span id="ex-found-label" class="ex-found-label"></span><span id="ex-sub" class="ex-sub"></span></div>
-        <div id="ex-tiles" class="ex-tiles"></div>
-        <p id="ex-empty" class="ex-empty" hidden></p>
-        <p id="ex-looked" class="ex-looked"></p>
-        <p id="ex-more" class="ex-more"></p>
-        <span id="ex-guest" class="ex-guest"></span>
-        <p id="ex-note" class="ex-note"></p>
-        <div id="ex-sweep" class="ex-sweep" hidden></div>
+        <div id="ex-sweep" class="ex-sweep"></div>
         <span class="ex-time" aria-hidden="true"><span id="ex-left" class="ex-left"></span></span>
       </section>
 
       <section id="devices-page" class="dv-page" aria-label="Every device" hidden>
         <div class="dv-top"><span id="dv-by" class="dv-by"></span><span class="dv-title">Every device</span></div>
-        <div class="dv-head"><span id="dv-online" class="dv-online"></span><span id="dv-online-label" class="dv-online-label"></span><span id="dv-known" class="dv-known"></span><span id="dv-sub" class="dv-sub"></span></div>
-        <div id="dv-tiles" class="dv-tiles"></div>
-        <p id="dv-empty" class="dv-empty" hidden></p>
-        <p id="dv-scout" class="dv-scout"></p>
-        <p id="dv-more" class="dv-more"></p>
-        <span id="dv-guest" class="dv-guest"></span>
-        <p id="dv-note" class="dv-note"></p>
-        <div id="dv-map" class="dv-map" hidden></div>
+        <div id="dv-map" class="dv-map"></div>
         <span class="dv-time" aria-hidden="true"><span id="dv-left" class="dv-left"></span></span>
-      </section>
-
-      <section id="playtime" class="pt-page" aria-label="Play time" hidden>
-        <div class="pt-head"><span id="pt-by" class="pt-by"></span><span class="pt-title">&ldquo;Show me my play time&rdquo;</span></div>
-        <div class="pt-totals"><span class="pt-kicker">This week</span><span id="pt-total" class="pt-total"></span><span id="pt-last-total" class="pt-last-total"></span><span id="pt-playing" class="pt-playing"></span></div>
-        <div id="pt-rows" class="pt-rows"></div>
-        <section class="pt-weeks" aria-label="Eight weeks"><span class="pt-kicker">Eight weeks, Monday to Sunday</span><div id="pt-bars" class="pt-bars"></div></section>
-        <p id="pt-note" class="pt-note"></p>
-        <span class="pt-time" aria-hidden="true"><span id="pt-left" class="pt-left"></span></span>
       </section>
 
       <section id="g9-pt" class="g9-page" aria-label="Play time" hidden>
@@ -615,10 +555,6 @@
       </section>
 
       <section id="projects" class="pj-page" aria-label="Your projects" hidden>
-        <div class="pj-head"><span id="pj-by" class="pj-by"></span><span class="pj-title">Your projects</span></div>
-        <p id="pj-problem" class="pj-problem" hidden></p>
-        <div id="pj-cards" class="pj-cards"></div>
-        <p id="pj-note" class="pj-note"></p>
         <div id="pjr-orbit" class="pjr-box" hidden></div>
         <div id="pjr-project" class="pjr-box" hidden></div>
         <span class="pj-time" aria-hidden="true"><span id="pj-left" class="pj-left"></span></span>
@@ -654,7 +590,6 @@
         <div class="ccw-head"><span id="ccw-by" class="ccw-by"></span><span id="ccw-title" class="ccw-title"></span></div>
         <div id="ccw-body" class="ccw-body"></div>
         <p id="ccw-line" class="ccw-line"></p>
-        <p id="ccw-note" class="ccw-note"></p>
         <span class="ccw-time" aria-hidden="true"><span id="ccw-left" class="ccw-left"></span></span>
       </section>
 

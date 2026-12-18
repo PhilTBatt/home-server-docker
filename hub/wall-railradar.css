@@ -122,8 +122,7 @@ body.captioned .rr-veil {
 }
 
 .rr-map-status,
-.rr-empty,
-.rr-waiting {
+.rr-empty {
   position: absolute;
   left: 120px;
   right: 120px;
@@ -142,16 +141,6 @@ body.captioned .rr-veil {
   top: 120px;
   font-size: 18px;
   color: var(--muted);
-}
-
-.rr-waiting {
-  top: 330px;
-  font-size: 18px;
-  color: var(--muted);
-}
-
-.rr-waiting[hidden] {
-  display: none;
 }
 
 .rr-page .maplibregl-ctrl.maplibregl-ctrl-attrib {

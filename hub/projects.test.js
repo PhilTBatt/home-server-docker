@@ -40,9 +40,9 @@ test("bad answers are refused: extra or missing keys, hidden characters, too man
 test("a card says when he last worked on it, the days this month, the to-dos, the tests and his next step", () => {
   const answer = answerFrom(JSON.parse(answerText));
   assert.ok(answer !== null);
-  assert.deepEqual(cardView(answer.projects[0], now), { key: "example-user/card-game", name: "card-game", owner: "example-user", locked: false, last: "Last worked 2 hours ago", message: "Draw the cards in a fan", days: "9 days this month", todos: "2 to-dos in TODO.md", tests: { tone: "good", words: "Tests passing" }, next: "Make the discard pile work", nextEmpty: false, stale: "" });
+  assert.deepEqual(cardView(answer.projects[0], now), { key: "example-user/card-game", name: "card-game", owner: "example-user", locked: false, last: "Last worked 2 hours ago", message: "Draw the cards in a fan", days: "9 days this month", tests: { tone: "good", words: "Tests passing" }, next: "Make the discard pile work", nextEmpty: false, stale: "" });
   const second = cardView(answer.projects[1], now);
-  assert.deepEqual([second.locked, second.last, second.todos, second.tests.words, second.nextEmpty, second.stale], [true, "Last worked 7 days ago", "1 open issue", "No GitHub Actions", true, "GitHub refused the read (403): check the token's permissions"]);
+  assert.deepEqual([second.locked, second.last, second.tests.words, second.nextEmpty, second.stale], [true, "Last worked 7 days ago", "No GitHub Actions", true, "GitHub refused the read (403): check the token's permissions"]);
 });
 
 test("the timeline groups commits by London day, newest first", () => {
@@ -81,7 +81,7 @@ test("an idea goes to the inbox with the project named, and the next step is tid
   assert.equal(savedNextFrom({ next: 5 }), undefined);
 });
 
-test("with WALL_PROJECTS_R9 the cards get a 28-day strip, big counts and a summary, and Show on the wall names the project", () => {
+test("the cards have a 28-day strip, big counts and a summary, and Show on the wall names the project", () => {
   const answer = answerFrom(JSON.parse(answerText));
   assert.ok(answer !== null);
   const strip = activityStrip(answer.projects[0].commits, now);
@@ -98,17 +98,15 @@ test("with WALL_PROJECTS_R9 the cards get a 28-day strip, big counts and a summa
   assert.deepEqual(JSON.parse(wallBody(answer.projects[1])), { page: "projects", project: "example-user/small-net", by: "wand" });
 });
 
-test("the tab only draws the new parts with the hub's projectsR9 switch, and the wall buttons also need the wall", async () => {
+test("the wall buttons need the wall", async () => {
   const { readFileSync, existsSync } = await import("node:fs");
   const folder = existsSync("hub/projects-tab.js") ? "hub" : ".";
   const tab = readFileSync(`${folder}/projects-tab.js`, "utf8");
-  assert.match(tab, /const r9 = \(\) => options\.r9\?\.\(\) === true;/);
-  assert.match(tab, /const wallOn = \(\) => r9\(\) && options\.wall\?\.\(\) === true;/);
-  assert.match(tab, /if \(r9\(\)\) \{\n        const strip/);
+  assert.match(tab, /const wallOn = \(\) => options\.wall\?\.\(\) === true;/);
   assert.match(tab, /listWall\.hidden = !wallOn\(\);/);
   assert.match(tab, /pageWall\.hidden = !wallOn\(\);/);
   const app = readFileSync(`${folder}/app.js`, "utf8");
-  assert.match(app, /createProjectsTab\(\{ over: levels\.over, ideas: \(\) => knownFeatures\?\.memoryUpload === true, r9: \(\) => knownFeatures\?\.projectsR9 === true, wall: \(\) => knownFeatures\?\.wall === true \}\)/);
+  assert.match(app, /createProjectsTab\(\{ over: levels\.over, ideas: \(\) => knownFeatures\?\.memoryUpload === true, wall: \(\) => knownFeatures\?\.wall === true \}\)/);
   const html = readFileSync(`${folder}/index.html`, "utf8");
   assert.match(html, /<div id="projects-r9-head" class="projects-r9-head" hidden>/);
   assert.match(html, /<button id="project-wall" class="projects-wall" type="button" hidden>/);

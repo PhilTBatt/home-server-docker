@@ -44,16 +44,6 @@ export function longHours(minutes) {
 }
 
 /**
- * @param {unknown} picture
- * @returns {boolean}
- */
-export function gamesR9On(picture) {
-  if (typeof picture !== "object" || picture === null || Array.isArray(picture)) return false;
-  const one = /** @type {{ gamesR9?: unknown, preact?: unknown }} */ (picture);
-  return one.gamesR9 === true && one.preact === true;
-}
-
-/**
  * @param {unknown} value
  * @returns {value is WallFriendStar}
  */

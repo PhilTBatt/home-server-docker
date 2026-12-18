@@ -134,9 +134,9 @@ test("the page is a full page on the wall, under The server, out of the pointer'
 test("the wall draws the run through Preact only, asks for it only for that page, and takes it down when it closes", () => {
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   const body = wall.slice(wall.indexOf("function showDiagnostics("), wall.indexOf("function showMail("));
-  assert.match(body, /const views = preactPages\.viewsFor\(state\.picture, "wall-diagnostics-view"\);/);
-  assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(view\)\}`;/);
-  assert.match(body, /if \(drawer !== null\) drawer\.drawDiagnostics\(byId\("dg-body"\), view\);/);
+  assert.match(body, /const views = preactPages\.viewsFor\("wall-diagnostics-view"\);/);
+  assert.match(body, /if \(drawer === null\) return true;\n  const key = JSON\.stringify\(view\);/);
+  assert.match(body, /\n  drawer\.drawDiagnostics\(byId\("dg-body"\), view\);/);
   assert.ok(body.indexOf("loaded.forgetDiagnostics(") < body.indexOf('byId("dg-body").replaceChildren()'), "forgotten before the box is emptied");
   assert.ok(body.indexOf("viewsFor(") > body.indexOf("return false;"), "not asked for while the page is shut");
   assert.match(wall, /const diagnosticsShown = showDiagnostics\(open, now\);[\s\S]{0,400}?\n\s*if \([^)]*\bdiagnosticsShown \|\| /, "the orbit's card steps aside for it");

@@ -184,7 +184,7 @@ test("after the nudge the page counts to the last call, and a board it couldn't 
 test("the wall draws the leave page only with Preact loaded, hides what it covers, and takes it off the remote's pointer", () => {
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   const body = wall.slice(wall.indexOf("function showLeave("), wall.indexOf("function showTrains("));
-  assert.match(body, /const views = leaving\.wanted \? preactPages\.viewsFor\(picture, "wall-train-view"\) : null;/);
+  assert.match(body, /const views = leaving\.wanted \? preactPages\.viewsFor\("wall-train-view"\) : null;/);
   assert.match(body, /const on = leave !== null && leaving\.wanted && drawer !== null;/);
   assert.match(body, /document\.body\.classList\.toggle\("ln-on", on\);/);
   assert.ok(body.indexOf("loaded.forgetLeave(into)") > 0);
@@ -195,7 +195,7 @@ test("the wall draws the leave page only with Preact loaded, hides what it cover
   assert.match(wall, /if \(leaving\.on\) return leaveSpot;/);
   const trains = wall.slice(wall.indexOf("function showTrains("), wall.indexOf("function showPageMap("));
   assert.match(trains, /const details = isTrainMore\(got\) \? got : null;/);
-  assert.match(trains, /const views = details === null \? null : preactPages\.viewsFor\(state\.picture, "wall-train-view"\);/);
+  assert.match(trains, /const views = details === null \? null : preactPages\.viewsFor\("wall-train-view"\);/);
   assert.ok(trains.indexOf("loaded.forgetTrains(into)") > 0);
   assert.match(wall, /const trainsShown = showTrains\(open, now\);/);
   assert.match(wall, /if \(setsShown \|\| trainsShown \|\| memoryShown/);

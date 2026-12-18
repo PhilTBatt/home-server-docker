@@ -8,16 +8,6 @@
   display: none;
 }
 
-.map.cy-shown > .map-halos,
-.map.cy-shown > .map-links,
-.map.cy-shown > .map-host,
-.map.cy-shown > .map-host-name,
-.map.cy-shown > .map-nodes,
-.map.cy-shown > .map-chips,
-.map.cy-shown > .map-watched {
-  display: none;
-}
-
 .cy-scene {
   position: absolute;
   inset: 0;

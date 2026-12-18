@@ -1,6 +1,6 @@
 // @ts-check
 
-import { retryDelay, retryUrl } from "./wall-retry.js";
+import { againEveryMs, gettingAfterMs, retryDelay, retryUrl } from "./wall-retry.js";
 
 export const preactFolder = "./dist/";
 
@@ -43,21 +43,12 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawParty: (box: HTMLElement, view: import("./wall-party.js").PartyView) => void, forgetParty: (box: HTMLElement) => void }} PartyDrawer
  * @typedef {{ drawCanvas: (box: HTMLElement, view: import("./canvas-card.js").CardView, act: (tap: import("./canvas-card.js").Tap) => void) => void, forgetCanvas: (box: HTMLElement) => void }} CanvasDrawer
  * @typedef {{ drawDepartures: (box: HTMLElement, view: import("./wall-departures.js").DeparturesView) => void, forgetDepartures: (box: HTMLElement) => void }} DeparturesDrawer
- * @typedef {{ viewsFor: (picture: unknown, name: string) => unknown, loaded: (name: string) => unknown, watch: (opened: unknown) => void, gaveUp: () => boolean }} PreactPages
- * @typedef {{ retry: () => boolean, later: (run: () => void, ms: number) => void }} RetryOptions
+ * @typedef {{ viewsFor: (name: string) => unknown, loaded: (name: string) => unknown, watch: (opened: unknown) => void, waiting: (names?: string[]) => boolean, gaveUp: (names?: string[]) => boolean }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
  * @typedef {import("./wall-gaming.js").SparkR9View} SparkR9View
  * @typedef {{ drawGaming: (box: HTMLElement, view: GamingView) => void, forgetGaming: (box: HTMLElement) => void, drawPlayTime: (box: HTMLElement, view: PlayTimeR9View) => void, forgetPlayTime: (box: HTMLElement) => void, drawSpark: (box: HTMLElement, view: SparkR9View) => void, forgetSpark: (box: HTMLElement) => void }} GamingDrawer
  */
-
-/**
- * @param {unknown} picture
- * @returns {boolean}
- */
-export function isPreactWall(picture) {
-  return typeof picture === "object" && picture !== null && !Array.isArray(picture) && /** @type {{ preact?: unknown }} */ (picture).preact === true;
-}
 
 /**
  * @param {string} name
@@ -69,11 +60,12 @@ export function isViewsName(name) {
 
 /**
  * @param {(url: string) => Promise<unknown>} load
- * @param {RetryOptions} [retrying]
+ * @param {(run: () => void, ms: number) => void} [later]
+ * @param {() => number} [now]
  * @returns {PreactPages}
  */
-export function createPreactPages(load, retrying) {
-  /** @type {Map<string, { views: unknown, tries: number, failures: number, waiting: boolean, gaveUp: boolean, again: boolean }>} */
+export function createPreactPages(load, later = (run, ms) => void setTimeout(run, ms), now = Date.now) {
+  /** @type {Map<string, { views: unknown, tries: number, failures: number, waiting: boolean, gaveUp: boolean, again: boolean, since: number, failedAt: number }>} */
   const pages = new Map();
   /** @type {Set<string>} */
   const asked = new Set();
@@ -81,7 +73,7 @@ export function createPreactPages(load, retrying) {
   let lastOpened = null;
   /**
    * @param {string} name
-   * @param {{ views: unknown, tries: number, failures: number, waiting: boolean, gaveUp: boolean, again: boolean }} one
+   * @param {{ views: unknown, tries: number, failures: number, waiting: boolean, gaveUp: boolean, again: boolean, since: number, failedAt: number }} one
    */
   const attempt = (name, one) => {
     const url = retryUrl(`${preactFolder}${name}.js`, one.tries);
@@ -93,34 +85,32 @@ export function createPreactPages(load, retrying) {
         one.views = views;
         one.waiting = false;
         one.failures = 0;
+        one.gaveUp = false;
       },
       () => {
         one.waiting = false;
-        if (retrying === undefined || !retrying.retry()) return;
         one.failures += 1;
+        one.failedAt = now();
         const delay = retryDelay(one.failures);
         if (delay === null) {
           one.gaveUp = true;
           return;
         }
         one.waiting = true;
-        retrying.later(() => {
-          one.waiting = false;
-          if (retrying.retry()) attempt(name, one);
-        }, delay);
+        later(() => attempt(name, one), delay);
       },
     );
   };
   return {
-    viewsFor(picture, name) {
-      if (!isPreactWall(picture) || !isViewsName(name)) return null;
+    viewsFor(name) {
+      if (!isViewsName(name)) return null;
       asked.add(name);
       const known = pages.get(name);
       if (known !== undefined) {
-        if (known.again && !known.waiting && retrying !== undefined && retrying.retry()) attempt(name, known);
+        if (!known.waiting && (known.again || (known.gaveUp && now() - known.failedAt >= againEveryMs))) attempt(name, known);
         return known.views;
       }
-      const one = { views: /** @type {unknown} */ (null), tries: 0, failures: 0, waiting: false, gaveUp: false, again: false };
+      const one = { views: /** @type {unknown} */ (null), tries: 0, failures: 0, waiting: false, gaveUp: false, again: false, since: now(), failedAt: 0 };
       pages.set(name, one);
       attempt(name, one);
       return null;
@@ -140,8 +130,14 @@ export function createPreactPages(load, retrying) {
       lastOpened = opened;
       asked.clear();
     },
-    gaveUp() {
-      return [...asked].some((name) => pages.get(name)?.gaveUp === true);
+    waiting(names = [...asked]) {
+      return names.some((name) => {
+        const one = pages.get(name);
+        return one !== undefined && one.views === null && !one.gaveUp && now() - one.since >= gettingAfterMs;
+      });
+    },
+    gaveUp(names = [...asked]) {
+      return names.some((name) => pages.get(name)?.gaveUp === true);
     },
   };
 }

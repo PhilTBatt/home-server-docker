@@ -153,7 +153,7 @@ test("the page has its own section, classes that start cg-, takes the whole wall
   assert.ok(!/\.cg-/.test(others), "no other stylesheet uses the cg- prefix");
   assert.match(js, /fullPages\.push\("cg-shown"\)/);
   assert.match(js, /stage\.classList\.toggle\("cg-shown", shown\)/);
-  assert.match(js, /preactPages\.viewsFor\(state\.picture, "wall-growth-view"\)/);
+  assert.match(js, /preactPages\.viewsFor\("wall-growth-view"\)/);
   assert.match(js, /\|\| growthShown \|\| rememberShown\) \{/);
   assert.match(css, /\.cg-orb \{[^}]*animation: cg-glow/);
   assert.equal([...css.matchAll(/infinite/g)].length, 1, "one endless animation: Jarvis's light");

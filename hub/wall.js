@@ -1,10 +1,9 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
 import { calmPicture, flatTransform, overlayZoom, profileFor, screenClasses, screenIdFrom, screenKey, usesCorners } from "./wall-screen.js";
-import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, heldOpen, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, openKey, readCounts, readStarted, reopenedFor, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
-import { leaveChip, morningPage, morningTrainCard, morningView } from "./wall-morning.js";
-import { homeDayView } from "./wall-home-day.js";
-import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
+import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, heldOpen, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, openKey, readCounts, readStarted, reopenedFor, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainView, wordsRoom } from "./wall-cards.js";
+import { morningPage, morningView } from "./wall-morning.js";
+import { isServerMap } from "./wall-map.js";
 import { flipShownMs, isSwitchboard, switchboardView } from "./wall-switches.js";
 import { isSecurityPage, securityNote, securityView } from "./wall-security.js";
 import { healthNoteFor, healthView, isHealthPage } from "./wall-health.js";
@@ -30,18 +29,18 @@ import { readRoomWallPage, roomWallView } from "./room-twin.js";
 import { geoPageView, readGeoPage } from "./wall-geo.js";
 import { marksHead } from "./wall-geo-marks.js";
 import { readTramRadarPage, tramRadarView } from "./wall-tram-radar.js";
-import { radarWaiting, readRadarPage } from "./wall-railradar.js";
-import { reachKeyOf, reachWaiting, readReachPage } from "./wall-reach.js";
-import { diagramNote, diagramTitle, linesWaiting, mapTitle, readDiagramPage, readTrainMapPage } from "./wall-trainlines.js";
+import { readRadarPage } from "./wall-railradar.js";
+import { reachKeyOf, readReachPage } from "./wall-reach.js";
+import { diagramNote, diagramTitle, mapTitle, readDiagramPage, readTrainMapPage } from "./wall-trainlines.js";
 import { isTodayPage, todayView } from "./wall-today.js";
 import { isPhonePage, phoneView } from "./wall-phone.js";
 import { networkNote, networkView, readNetworkPage } from "./wall-network.js";
 import { mediaView, readMediaPage } from "./wall-media.js";
 import { githubView, readGithubPage } from "./wall-github.js";
-import { devicesNote, devicesView, readDevicesPage } from "./wall-devices.js";
-import { houseView, houseWaiting, readHouseMap } from "./wall-house.js";
-import { explorerNote, explorerView, readExplorerPage } from "./wall-explorer.js";
-import { devicesMapView, isDevicesR9 } from "./wall-devices-map.js";
+import { readDevicesPage } from "./wall-devices.js";
+import { houseView, readHouseMap } from "./wall-house.js";
+import { readExplorerPage } from "./wall-explorer.js";
+import { devicesMapView } from "./wall-devices-map.js";
 import { sweepView } from "./wall-explorer-sweep.js";
 import { busy, restingLine, restingNow, signKey, wakingMs } from "./wall-standby.js";
 import { lockdownHint, lockdownTitle, lockedDown, lockedTargets, restsLocked } from "./wall-lockdown.js";
@@ -63,7 +62,7 @@ import { backDome, backEveryMs, backShown, backWakes, compassMarks, isSkyPage, n
 import { applyLook, isModesPage, lookChanged, lookNote, lookedPicture, modeLook, modesView, restMinutes, restsNow } from "./wall-modes.js";
 import { isRememberPage, rememberView } from "./wall-remember.js";
 import { isLowPower, lowPowerClass, stillNow, topEvery } from "./wall-low-power.js";
-import { afterDetail, carriedOn, detailGaveUp, detailReopened, detailRetryDue, isPicture, isRetryWall, noDetailRetry, retryNote } from "./wall-retry.js";
+import { afterDetail, carriedOn, detailGaveUp, detailReopened, detailRetryDue, gettingNote, isPicture, noDetailRetry, notBuiltNote, retryNote } from "./wall-retry.js";
 import { createGlow, followGlow, glowLayerId, glowLevelOf, glowLimitMs, glowStateOf, glowStatesOf } from "./wall-glow.js";
 import { isWindowPage, windowNote, windowView } from "./wall-window.js";
 import { isMumPage, mumNote, mumView, tourLeft } from "./wall-mum.js";
@@ -73,13 +72,13 @@ import { departuresNote, departuresView, isDeparturesPage } from "./wall-departu
 import { isTrainRunPage, trainRunNote, trainRunView } from "./wall-trainrun.js";
 import { isMemoryPage, memoryView } from "./wall-memory.js";
 import { forgetsCode, isWifiPage, wifiView } from "./wall-wifi.js";
-import { gameCardShown, gameCardView, isWallGame } from "./wall-game.js";
-import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
+import { gameCardShown, isWallGame } from "./wall-game.js";
+import { isPlayTimePage } from "./wall-playtime.js";
 import { commuteShown, isCommutePage } from "./wall-commute.js";
 import { isMissionPage, missionView } from "./wall-mission.js";
-import { isWallSparks, sparkStart, sparkStep, sparkView, sparksArrived, sparksBlocked } from "./wall-achievements.js";
-import { gamesR9On, gamingView, playTimeR9View, sparkR9View } from "./wall-gaming.js";
-import { isProjectsPage, projectsView } from "./wall-projects.js";
+import { isWallSparks, sparkStart, sparkStep, sparksArrived, sparksBlocked } from "./wall-achievements.js";
+import { gamingView, playTimeR9View, sparkR9View } from "./wall-gaming.js";
+import { isProjectsPage } from "./wall-projects.js";
 import { isNotebookPage, notebookView } from "./wall-notebook.js";
 import { circuitHeldUntil, circuitView, heldAfterQuietMs, isCircuitPage } from "./wall-circuit.js";
 import { isPartyPage, partyView } from "./wall-party.js";
@@ -160,9 +159,6 @@ fullPages.push("cv-shown");
 fullPages.push("cp-shown");
 fullPages.push("wf-shown");
 export const keepOutMs = 1_000;
-export const roomWaiting = "Building the room in 3D. If it never comes, the Preact pages need building: bash host/hub-build.sh";
-export const tramRadarWaiting = "Opening the trams. If it never comes, the Preact pages need building: bash host/hub-build.sh";
-export const geoWaiting = "Opening the map. If it never comes, the Preact pages need building: bash host/hub-build.sh";
 
 /**
  * @param {string} id
@@ -280,11 +276,11 @@ async function readDetails(id, mode, want) {
     const got = response.ok ? { details: body?.details ?? null, at: typeof body?.at === "string" ? body.at : "" } : response.status === 403 || response.status === 404 ? null : undefined;
     Object.assign(detail, nextDetails(detail, id, got, Date.now()), { fetchedAt: Date.now(), madeIn: got === undefined ? detail.madeIn : mode });
     if (id === "circuit" && got !== undefined && got !== null && pages.opened?.page.id === "circuit") pages.opened = heldOpen(pages.opened, circuitHeldUntil(got.details, Date.now()), Date.now());
-    if (isRetryWall(state.picture)) retrying.detail = afterDetail(retrying.detail, id, got === undefined ? "failed" : got === null ? "refused" : "ok", Date.now());
+    retrying.detail = afterDetail(retrying.detail, id, got === undefined ? "failed" : got === null ? "refused" : "ok", Date.now());
   } catch {
     if (!readCounts(detail, read)) return;
     Object.assign(detail, nextDetails(detail, id, undefined, Date.now()), { fetchedAt: Date.now(), openFor });
-    if (isRetryWall(state.picture)) retrying.detail = afterDetail(retrying.detail, id, "failed", Date.now());
+    retrying.detail = afterDetail(retrying.detail, id, "failed", Date.now());
   } finally {
     if (readCounts(detail, read)) detail.asking = false;
   }
@@ -302,7 +298,7 @@ function followDetails(now) {
   const want = `${id}|${openKey(pages.opened)}`;
   if (detail.asking && detail.askingFor === want) return;
   if (reopenedFor(detail, id, pages.opened)) return void readDetails(id, mode, want);
-  if (!detailsDue(detail, id, now, mode) && !(isRetryWall(state.picture) && detailRetryDue(retrying.detail, id, now))) return;
+  if (!detailsDue(detail, id, now, mode) && !detailRetryDue(retrying.detail, id, now)) return;
   void readDetails(id, mode, want);
 }
 
@@ -316,14 +312,28 @@ function followRetry(now) {
 }
 
 /**
+ * @returns {string[]}
+ */
+function mainViews() {
+  const body = document.body.classList;
+  return [
+    ...(body.contains("morning-on") && !body.contains("morning-r9") ? ["wall-morning-view"] : []),
+    ...(leaving.wanted && !leaving.on ? ["wall-train-view"] : []),
+    ...(body.contains("game-on") && !body.contains("g9-on") ? ["wall-gaming-view"] : []),
+  ];
+}
+
+/**
  * @param {number} now
  */
 function showRetryNote(now) {
   const open = pages.opened;
-  const on = isRetryWall(state.picture) && open !== null && (preactPages.gaveUp() || (detailGaveUp(retrying.detail, open.page.id) && detailsShown(detail, open.page.id, now) === null));
+  const names = open === null ? mainViews() : undefined;
+  const failed = open !== null && detailGaveUp(retrying.detail, open.page.id) && detailsShown(detail, open.page.id, now) === null;
+  const words = preactPages.gaveUp(names) ? notBuiltNote : preactPages.waiting(names) ? gettingNote : failed ? retryNote : "";
   const note = byId("wr-note");
-  setText(note, on ? retryNote : "");
-  if (note.hidden === on) note.hidden = !on;
+  setText(note, words);
+  if (note.hidden !== (words === "")) note.hidden = words === "";
 }
 
 /**
@@ -334,7 +344,7 @@ function showMorning(picture, clockNow) {
   const box = byId("morning");
   const [hours, minutes] = clockNow.split(":");
   const snoozed = picture?.morning?.snoozedUntil ?? null;
-  const view = picture === null ? null : morningView(picture.morning ?? null, Number(hours) * 60 + Number(minutes) + new Date().getSeconds() / 60, snoozed === null ? "" : londonClock(new Date(snoozed)), picture.train, leaveChip(picture.timers, Date.now()));
+  const view = picture === null ? null : morningView(picture.morning ?? null, Number(hours) * 60 + Number(minutes) + new Date().getSeconds() / 60);
   document.body.classList.toggle("morning-on", view !== null);
   box.hidden = view === null;
   const page = view === null || picture === null ? null : showMorningR9(picture, hours ?? "", minutes ?? "", snoozed === null ? "" : londonClock(new Date(snoozed)));
@@ -350,56 +360,6 @@ function showMorning(picture, clockNow) {
   const glow = byId("morning-glow");
   glow.style.opacity = String(view.glow);
   glow.style.transform = `translateY(${Math.round((1 - view.glow) * 130)}px)`;
-  if (r9) {
-    box.dataset.shown = "preact";
-    return;
-  }
-  const key = JSON.stringify(["plain", view.chips, view.steps]);
-  if (box.dataset.shown !== key) {
-    box.dataset.shown = key;
-    byId("morning-chips").replaceChildren(
-      ...view.chips.map((chip) => {
-        const one = document.createElement("span");
-        one.className = `morning-chip ${chip.tone}`;
-        one.textContent = chip.text;
-        return one;
-      }),
-    );
-    byId("morning-steps").replaceChildren(
-      ...view.steps.map((step) => {
-        const one = document.createElement("li");
-        one.className = `morning-step ${step.state}`;
-        const dot = document.createElement("span");
-        dot.className = "morning-dot";
-        dot.setAttribute("aria-hidden", "true");
-        const time = document.createElement("span");
-        time.className = "morning-time";
-        time.textContent = step.time;
-        const what = document.createElement("span");
-        what.className = "morning-what";
-        what.textContent = step.what;
-        one.append(dot, time, what);
-        return one;
-      }),
-    );
-  }
-  const home = homeDayView(picture.homeDay);
-  box.classList.toggle("home", home !== null);
-  showHomeDay(home);
-  if (home !== null) {
-    byId("morning-train").hidden = true;
-    return;
-  }
-  const shownDetails = detailsShown(detail, "train", Date.now());
-  const details = isTrainDetails(shownDetails) ? shownDetails : null;
-  const row = details === null || picture.train === null ? undefined : details.rows.find((one) => one.leaves === picture.train?.leaves);
-  const trainCard = morningTrainCard(picture.train, row === undefined || details === null ? "" : trainRowView(row, details.via).second);
-  const trainBox = byId("morning-train");
-  trainBox.hidden = trainCard === null;
-  if (trainCard === null) return;
-  trainBox.classList.toggle("warm", trainCard.tone === "warm");
-  setText(byId("morning-train-main"), trainCard.main);
-  setText(byId("morning-train-sub"), trainCard.sub);
 }
 
 /**
@@ -411,7 +371,7 @@ function showMorning(picture, clockNow) {
  */
 function showMorningR9(picture, hours, minutes, snoozedClock) {
   if (picture.morningDay === undefined) return null;
-  const views = preactPages.viewsFor(picture, "wall-morning-view");
+  const views = preactPages.viewsFor("wall-morning-view");
   if (!isMorningDrawer(views)) return null;
   const shownDetails = detailsShown(detail, "train", Date.now());
   const page = morningPage({ morning: picture.morning ?? null, day: picture.morningDay, picturedDay: picture.day, mode: picture.mode, timers: picture.timers, train: picture.train, details: isTrainDetails(shownDetails) ? shownDetails : null, hours, minutes, snoozedClock, now: Date.now() });
@@ -431,50 +391,6 @@ function forgetMorningR9() {
   delete into.dataset.shown;
   const loaded = preactPages.loaded("wall-morning-view");
   if (isMorningDrawer(loaded)) loaded.forgetMorning(into);
-}
-
-/**
- * @param {import("./wall-home-day.js").HomeDayView | null} home
- */
-function showHomeDay(home) {
-  const panel = byId("morning-home");
-  panel.hidden = home === null;
-  if (home === null) return;
-  const key = JSON.stringify(home);
-  if (panel.dataset.shown === key) return;
-  panel.dataset.shown = key;
-  setText(byId("morning-home-weather"), home.weather);
-  setText(byId("morning-home-quiet"), home.quiet);
-  byId("morning-home-reminders").replaceChildren(
-    ...home.reminders.map((reminder) => {
-      const one = document.createElement("li");
-      one.className = "morning-home-reminder";
-      const at = document.createElement("span");
-      at.className = "morning-home-at";
-      at.textContent = reminder.at;
-      const what = document.createElement("span");
-      what.textContent = reminder.text;
-      one.append(at, what);
-      return one;
-    }),
-  );
-  const calendar = home.calendar;
-  byId("morning-home-calendar").hidden = calendar === null;
-  if (calendar === null) return;
-  byId("morning-home-events").replaceChildren(
-    ...calendar.lines.map((line) => {
-      const one = document.createElement("li");
-      one.className = `morning-home-reminder${line.now ? " morning-home-now" : ""}${line.tentative ? " morning-home-maybe" : ""}`;
-      const at = document.createElement("span");
-      at.className = "morning-home-at";
-      at.textContent = line.when;
-      const what = document.createElement("span");
-      what.textContent = line.title;
-      one.append(at, what);
-      return one;
-    }),
-  );
-  setText(byId("morning-home-calendar-note"), [calendar.problem, calendar.empty, calendar.more, calendar.tomorrow].filter((part) => part !== "").join(" \u00b7 "));
 }
 
 /**
@@ -989,36 +905,6 @@ function made(tag, className) {
 }
 
 /**
- * @param {string} fx
- * @returns {Element[]}
- */
-function effectOf(fx) {
-  const dots = (/** @type {number} */ count, /** @type {string} */ name) => {
-    const box = made("span", `map-fx fx-${name}`);
-    box.append(...Array.from({ length: count }, () => document.createElement("span")));
-    return box;
-  };
-  if (fx === "sound") return [made("span", "map-fx fx-sound"), made("span", "map-fx fx-sound-late")];
-  if (fx === "type") return [dots(3, "type")];
-  if (fx === "grid") return [dots(4, "grid")];
-  if (fx === "bars") return [dots(3, "bars")];
-  if (fx === "orbit") return [dots(1, "orbit")];
-  if (fx === "heart") {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", "map-fx fx-heart");
-    svg.setAttribute("width", "24");
-    svg.setAttribute("height", "13");
-    svg.setAttribute("viewBox", "0 0 30 16");
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-    line.setAttribute("points", "0,8 8,8 11,2 15,14 18,8 30,8");
-    svg.append(line);
-    return [svg];
-  }
-  if (fx === "plain" || fx === "external") return [];
-  return [made("span", `map-fx fx-${fx}`)];
-}
-
-/**
  * @param {import("./wall-cards.js").Opened | null} open
  * @param {number} now
  * @returns {boolean}
@@ -1026,79 +912,20 @@ function effectOf(fx) {
 function showMap(open, now) {
   const box = byId("map");
   const details = open?.page.id === "server" ? detailsShown(detail, "server", Date.now()) : null;
-  const mapped = open !== null && isServerMap(details);
+  const views = isCityMap(details) ? preactPages.viewsFor("wall-city-view") : null;
+  const drawer = isCityDrawer(views) ? views : null;
+  const mapped = open !== null && drawer !== null;
   stage.classList.toggle("mapped", mapped);
   box.hidden = !mapped;
-  if (!mapped || open === null || !isServerMap(details)) return false;
+  if (open === null || drawer === null || !isCityMap(details)) return false;
   setText(byId("map-by"), byLine(open.page.by) || "On the wall");
   byId("map-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const cityViews = isCityMap(details) ? preactPages.viewsFor(state.picture, "wall-city-view") : null;
-  const city = isCityDrawer(cityViews) && isCityMap(details) ? { drawer: cityViews, map: details } : null;
-  const speaking = city !== null && state.pose === "speaking";
-  const captioned = city !== null && document.body.classList.contains("captioned");
-  const key = `${city === null ? "plain" : `city ${speaking} ${captioned}`} ${JSON.stringify(details)}`;
+  const speaking = state.pose === "speaking";
+  const captioned = document.body.classList.contains("captioned");
+  const key = `${speaking} ${captioned} ${JSON.stringify(details)}`;
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  const cityBox = byId("map-city");
-  box.classList.toggle("cy-shown", city !== null);
-  cityBox.hidden = city === null;
-  if (city !== null) {
-    city.drawer.drawCity(cityBox, cityView(city.map, { speaking, captioned, standby: false }));
-    return true;
-  }
-  const cityLoaded = preactPages.loaded("wall-city-view");
-  if (isCityDrawer(cityLoaded)) cityLoaded.forgetCity(cityBox);
-  const view = mapView(details);
-  setText(byId("map-host-name"), view.host);
-  setText(byId("map-watched"), view.watched);
-  byId("map-halos").replaceChildren(
-    ...mapHalos.flatMap((halo) => {
-      const ring = made("span", `map-halo g-${halo.group}`);
-      Object.assign(ring.style, { left: `${halo.x}px`, top: `${halo.y}px`, width: `${halo.w}px`, height: `${halo.h}px` });
-      const label = made("span", `map-group g-${halo.group}`);
-      Object.assign(label.style, { left: `${halo.lx}px`, top: `${halo.ly}px` });
-      label.textContent = halo.label;
-      return [ring, label];
-    }),
-  );
-  byId("map-links").replaceChildren(
-    ...view.links.map((link) => {
-      const line = made("div", `map-link${link.dashed ? " map-dashed" : ""}`);
-      Object.assign(line.style, { left: `${link.x}px`, top: `${link.y}px`, width: `${link.len}px`, transform: `rotate(${link.deg}deg)` });
-      if (link.packet) {
-        const packet = made("span", "map-packet");
-        packet.style.setProperty("--len", `${link.len}px`);
-        packet.style.animationDuration = `${link.seconds}s`;
-        packet.style.animationDelay = `${link.offset}s`;
-        line.append(packet);
-      }
-      return line;
-    }),
-  );
-  byId("map-nodes").replaceChildren(
-    ...view.nodes.map((node) => {
-      const one = made("div", `map-node g-${node.group} s-${node.state}${node.fx === "external" ? " ext" : ""}`);
-      Object.assign(one.style, { left: `${node.left}px`, top: `${node.top}px`, width: `${node.size}px`, height: `${node.size}px`, animationDelay: `${node.delayMs}ms` });
-      const label = made("span", "map-label");
-      Object.assign(label.style, { left: `${node.lx}px`, top: `${node.ly}px`, textAlign: node.align });
-      const note = [stateWord(node.state), node.note].filter((part) => part !== "").join(", ");
-      label.append(node.id);
-      if (note !== "") {
-        const extra = made("span", "map-note");
-        extra.textContent = ` ${note}`;
-        label.append(extra);
-      }
-      one.append(...effectOf(node.fx), made("span", "map-dot"), label);
-      return one;
-    }),
-  );
-  byId("map-chips").replaceChildren(
-    ...view.chips.map((chip) => {
-      const one = made("span", `map-chip t-${chip.tone}`);
-      one.textContent = chip.text;
-      return one;
-    }),
-  );
+  drawer.drawCity(byId("map-city"), cityView(details, { speaking, captioned, standby: false }));
   return true;
 }
 
@@ -1108,7 +935,7 @@ function showMap(open, now) {
  */
 function showStandbyCity(picture, resting) {
   const box = byId("standby-city");
-  const views = picture?.cityStandby === true && resting ? preactPages.viewsFor(picture, "wall-city-view") : null;
+  const views = picture?.cityStandby === true && resting ? preactPages.viewsFor("wall-city-view") : null;
   const drawer = isCityDrawer(views) ? views : null;
   const key = drawer === null ? "" : "city";
   if (box.dataset.shown === key) return;
@@ -1937,7 +1764,7 @@ function showPhone(open, now) {
   return true;
 }
 
-const preactPages = createPreactPages((url) => import(url), { retry: () => isRetryWall(state.picture), later: (run, ms) => void setTimeout(run, ms) });
+const preactPages = createPreactPages((url) => import(url));
 
 /**
  * @param {WallPicture | null} picture
@@ -1951,7 +1778,7 @@ function showLeave(picture, now, lookingUp) {
   const got = picture === null ? null : /** @type {{ leave?: unknown }} */ (picture).leave;
   const leave = isWallLeave(got) ? got : null;
   leaving.wanted = leaveWanted({ leave, now, opened: pages.opened !== null, lookingUp, bedtime: picture?.phase === "bedtime", guest: picture?.mode === "guest" });
-  const views = leaving.wanted ? preactPages.viewsFor(picture, "wall-train-view") : null;
+  const views = leaving.wanted ? preactPages.viewsFor("wall-train-view") : null;
   const drawer = isTrainDrawer(views) ? views : null;
   const on = leave !== null && leaving.wanted && drawer !== null;
   document.body.classList.toggle("ln-on", on);
@@ -1985,7 +1812,7 @@ function showTrains(open, now) {
   const into = byId("tn-box");
   const got = open?.page.id === "train" ? detailsShown(detail, "train", Date.now()) : null;
   const details = isTrainMore(got) ? got : null;
-  const views = details === null ? null : preactPages.viewsFor(state.picture, "wall-train-view");
+  const views = details === null ? null : preactPages.viewsFor("wall-train-view");
   const drawer = isTrainDrawer(views) ? views : null;
   const shown = open !== null && details !== null && drawer !== null;
   stage.classList.toggle("tn-shown", shown);
@@ -2019,7 +1846,7 @@ function showTrains(open, now) {
 function showSets(open, now) {
   const box = byId("sets");
   const details = open?.page.id === "sets" ? detailsShown(detail, "sets", Date.now()) : null;
-  const views = open?.page.id === "sets" ? preactPages.viewsFor(state.picture, "wall-sets-view") : null;
+  const views = open?.page.id === "sets" ? preactPages.viewsFor("wall-sets-view") : null;
   const drawer = isSetsDrawer(views) ? views : null;
   const shown = open !== null && drawer !== null && isSetsPage(details);
   stage.classList.toggle("ps-shown", shown);
@@ -2050,7 +1877,7 @@ function showSets(open, now) {
 function showSetShow(now) {
   const box = byId("ps-show");
   const show = showOf(state.jarvis);
-  const views = show === null ? null : preactPages.viewsFor(state.picture, "wall-sets-view");
+  const views = show === null ? null : preactPages.viewsFor("wall-sets-view");
   const drawer = isSetsDrawer(views) ? views : null;
   const on = show !== null && show.held !== "stay" && drawer !== null && pages.opened !== null && pages.opened.page.id === show.page.id;
   stage.classList.toggle("ps-on", on);
@@ -2080,7 +1907,7 @@ function showSetShow(now) {
 function showGrowth(open, now) {
   const box = byId("growth");
   const details = open?.page.id === "growth" ? detailsShown(detail, "growth", Date.now()) : null;
-  const views = open !== null && isGrowthPage(details) ? preactPages.viewsFor(state.picture, "wall-growth-view") : null;
+  const views = open !== null && isGrowthPage(details) ? preactPages.viewsFor("wall-growth-view") : null;
   const drawer = isGrowthDrawer(views) ? views : null;
   const shown = open !== null && isGrowthPage(details) && drawer !== null;
   stage.classList.toggle("cg-shown", shown);
@@ -2108,7 +1935,7 @@ function showFootball(open, now) {
   const into = byId("fb-box");
   const got = open?.page.id === "football" ? detailsShown(detail, "football", Date.now()) : null;
   const page = isFootballPage(got) ? got : null;
-  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-football-view");
+  const views = page === null ? null : preactPages.viewsFor("wall-football-view");
   const drawer = isFootballDrawer(views) ? views : null;
   const on = open !== null && page !== null && drawer !== null;
   stage.classList.toggle("fb-shown", on);
@@ -2136,7 +1963,7 @@ function showFootball(open, now) {
  */
 function showRingTag(set) {
   const box = byId("so-tag");
-  const views = set === null ? null : preactPages.viewsFor(state.picture, "wall-orbit-view");
+  const views = set === null ? null : preactPages.viewsFor("wall-orbit-view");
   const drawer = isRingTagDrawer(views) ? views : null;
   const key = drawer === null || set === null ? "" : set;
   box.hidden = key === "";
@@ -2158,61 +1985,21 @@ function showRingTag(set) {
 function showPageMap(open, now) {
   const box = byId("pages");
   const details = open?.page.id === "pages" ? detailsShown(detail, "pages", Date.now()) : null;
-  const shown = open !== null && isPageMap(details);
+  const views = isPageMap(details) ? preactPages.viewsFor("wall-pages-view") : null;
+  const drawer = isPageMapDrawer(views) ? views : null;
+  const shown = open !== null && drawer !== null;
   stage.classList.toggle("listed", shown);
   box.hidden = !shown;
-  if (!shown || open === null || !isPageMap(details)) return false;
+  if (open === null || drawer === null || !isPageMap(details)) return false;
   setText(byId("pm-by"), byLine(open.page.by) || "On the wall");
   byId("pm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-pages-view");
-  const drawer = isPageMapDrawer(views) ? views : null;
-  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(details)}`;
+  const key = JSON.stringify(details);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
   const view = pageMapView(details);
   setText(byId("pm-summary"), view.summary);
   setText(byId("pm-note"), view.note);
-  if (drawer !== null) {
-    drawer.drawPageMap(byId("pm-panels"), view);
-    return true;
-  }
-  const loaded = preactPages.loaded("wall-pages-view");
-  if (isPageMapDrawer(loaded)) loaded.forgetPageMap(byId("pm-panels"));
-  let lit = 0;
-  byId("pm-panels").replaceChildren(
-    ...view.panels.map((panel) => {
-      const one = made("section", `pm-panel t-${panel.tone}${panel.wide ? " pm-wide" : ""}${panel.compact ? " pm-compact" : ""}`);
-      one.setAttribute("aria-label", panel.name);
-      Object.assign(one.style, { left: `${panel.x}px`, top: `${panel.y}px`, height: `${panel.height}px` });
-      const head = made("div", "pm-head");
-      const name = made("span", "pm-name");
-      name.textContent = panel.name;
-      const count = made("span", "pm-count");
-      count.textContent = panel.count;
-      head.append(name, count);
-      const grid = made("div", "pm-grid");
-      grid.append(
-        ...panel.tiles.map((tile) => {
-          const cell = made("div", `pm-tile k-${tile.kind}${tile.private ? " private" : ""}${tile.here ? " here" : ""}`);
-          cell.style.animationDelay = `${-(24 - lit++ * 0.8)}s`;
-          const top = made("div", "pm-tile-top");
-          const dot = made("span", `pm-dot k-${tile.private ? "private" : tile.kind}`);
-          dot.setAttribute("aria-hidden", "true");
-          const title = made("span", "pm-tile-name");
-          title.textContent = tile.title;
-          top.append(dot, title);
-          const say = made("span", "pm-say");
-          say.textContent = tile.say;
-          const status = made("span", "pm-status");
-          status.textContent = tile.status;
-          cell.append(top, say, status);
-          return cell;
-        }),
-      );
-      one.append(head, grid);
-      return one;
-    }),
-  );
+  drawer.drawPageMap(byId("pm-panels"), view);
   return true;
 }
 
@@ -2961,43 +2748,9 @@ function showWifi(open, now) {
 }
 
 /**
- * @param {import("./wall-projects.js").CardView} view
- * @returns {HTMLElement}
- */
-function projectCard(view) {
-  const one = made("section", `pj-card${view.stale ? " pj-stale" : ""}`);
-  one.setAttribute("aria-label", view.name);
-  const head = made("div", "pj-card-head");
-  head.append(line("pj-name", view.name));
-  if (view.locked) head.append(line("pj-lock", "Private"));
-  const last = made("div", "pj-last");
-  last.append(line("pj-last-when", view.last));
-  if (view.message !== "") last.append(line("pj-last-message", view.message));
-  const stats = made("div", "pj-stats");
-  const days = made("div", "pj-days");
-  days.append(line("pj-days-count", view.days), line("pj-days-label", view.daysLabel));
-  const side = made("div", "pj-side");
-  side.append(line(`pj-tests pj-tests-${view.tests.tone}`, view.tests.words));
-  if (view.commits !== "") side.append(line("pj-commits", view.commits));
-  stats.append(days, side);
-  const todos = made("div", "pj-todos");
-  todos.append(line("pj-todos-head", view.todosHead));
-  for (const todo of view.todos) todos.append(line("pj-todo", todo));
-  if (view.todosMore !== "") todos.append(line("pj-todo-more", view.todosMore));
-  one.append(head, last, stats, todos);
-  if (view.next !== "") {
-    const next = made("div", `pj-next${view.nextEmpty ? " pj-next-empty" : ""}`);
-    next.append(line("pj-next-label", "Next step"), line("pj-next-text", view.next));
-    one.append(next);
-  }
-  return one;
-}
-
-/**
- * @param {"plain" | "orbit" | "project"} path
+ * @param {"none" | "orbit" | "project"} path
  */
 function projectsDrawn(path) {
-  byId("projects").classList.toggle("pjr-on", path !== "plain");
   const orbitBox = byId("pjr-orbit");
   const projectBox = byId("pjr-project");
   orbitBox.hidden = path !== "orbit";
@@ -3017,46 +2770,30 @@ function showProjects(open, now) {
   const box = byId("projects");
   const got = open?.page.id === "projects" ? detailsShown(detail, "projects", Date.now()) : null;
   const page = isProjectsPage(got) ? got : null;
-  const shown = open !== null && page !== null;
+  const guestNow = state.picture?.mode === "guest";
+  const also = { guestNow, by: open === null ? "" : byLine(open.page.by) || "On the wall" };
+  const orbit = page === null ? null : orbitView(page, Date.now(), also);
+  const focus = page === null ? null : projectView(page, Date.now(), also);
+  const orbitViews = orbit === null ? null : preactPages.viewsFor("wall-projects-view");
+  const focusViews = focus === null ? null : preactPages.viewsFor("wall-project-view");
+  const path = focus !== null && isProjectDrawer(focusViews) ? "project" : orbit !== null && isProjectsDrawer(orbitViews) ? "orbit" : "none";
+  const shown = open !== null && path !== "none";
   stage.classList.toggle("pj-shown", shown);
   box.hidden = !shown;
-  if (open === null || page === null) {
+  if (open === null || path === "none") {
     if (box.dataset.shown !== undefined) {
       delete box.dataset.shown;
-      byId("pj-cards").replaceChildren();
-      projectsDrawn("plain");
+      projectsDrawn("none");
     }
     return false;
   }
-  setText(byId("pj-by"), byLine(open.page.by) || "On the wall");
   byId("pj-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const view = projectsView(page, Date.now(), { guestNow: state.picture?.mode === "guest" });
-  const guestNow = state.picture?.mode === "guest";
-  const also = { guestNow, by: byLine(open.page.by) || "On the wall" };
-  const orbit = orbitView(page, Date.now(), also);
-  const focus = projectView(page, Date.now(), also);
-  const orbitViews = orbit === null ? null : preactPages.viewsFor(state.picture, "wall-projects-view");
-  const focusViews = focus === null ? null : preactPages.viewsFor(state.picture, "wall-project-view");
-  const path = focus !== null && isProjectDrawer(focusViews) ? "project" : orbit !== null && isProjectsDrawer(orbitViews) ? "orbit" : "plain";
-  const key = `${path} ${JSON.stringify(path === "project" ? focus : path === "orbit" ? orbit : view)}`;
+  const key = `${path} ${JSON.stringify(path === "project" ? focus : orbit)}`;
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
   projectsDrawn(path);
-  if (path === "orbit" && orbit !== null && isProjectsDrawer(orbitViews)) {
-    orbitViews.drawProjects(byId("pjr-orbit"), orbit);
-    return true;
-  }
-  if (path === "project" && focus !== null && isProjectDrawer(focusViews)) {
-    focusViews.drawProject(byId("pjr-project"), focus);
-    return true;
-  }
-  const cards = byId("pj-cards");
-  cards.classList.toggle("pj-wide", view.wide);
-  cards.classList.toggle("pj-many", view.many);
-  cards.replaceChildren(...(view.empty ? [line("pj-empty", view.emptyText)] : view.cards.map(projectCard)));
-  setText(byId("pj-problem"), view.problem);
-  byId("pj-problem").hidden = view.problem === "";
-  setText(byId("pj-note"), view.note);
+  if (focus !== null && isProjectDrawer(focusViews)) focusViews.drawProject(byId("pjr-project"), focus);
+  else if (orbit !== null && isProjectsDrawer(orbitViews)) orbitViews.drawProjects(byId("pjr-orbit"), orbit);
   return true;
 }
 
@@ -3314,7 +3051,7 @@ function showLibrary(open, now) {
   const shown = open !== null && page !== null;
   stage.classList.toggle("lb-shown", shown);
   box.hidden = !shown;
-  const views = shown ? preactPages.viewsFor(state.picture, "wall-library-view") : preactPages.loaded("wall-library-view");
+  const views = shown ? preactPages.viewsFor("wall-library-view") : preactPages.loaded("wall-library-view");
   const drawer = isLibraryDrawer(views) ? views : null;
   if (open === null || page === null) {
     if (box.dataset.shown !== undefined) {
@@ -3327,15 +3064,16 @@ function showLibrary(open, now) {
   setText(byId("lb-by"), byLine(open.page.by) || "On the wall");
   byId("lb-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = libraryView(page);
-  const key = `${drawer === null ? "waiting" : "preact"} ${JSON.stringify(view)}`;
+  if (drawer === null) return true;
+  const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
   box.classList.toggle("lb-on-title", view.look === "title");
   setText(byId("lb-counts"), view.counts);
   setText(byId("lb-problem"), view.look === "shelves" ? view.problem : "");
   byId("lb-problem").hidden = view.look !== "shelves" || view.problem === "";
-  setText(byId("lb-note"), drawer === null ? "Opening the library\u2026" : view.note);
-  if (drawer !== null) drawer.drawLibrary(byId("lb-box"), view);
+  setText(byId("lb-note"), view.note);
+  drawer.drawLibrary(byId("lb-box"), view);
   return true;
 }
 
@@ -3347,7 +3085,7 @@ function showLibrary(open, now) {
 function showDealWatch(open, now) {
   const box = byId("dealwatch");
   const page = open?.page.id === "dealwatch" ? readDealWatchPage(detailsShown(detail, "dealwatch", Date.now())) : null;
-  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-dealwatch-view");
+  const views = page === null ? null : preactPages.viewsFor("wall-dealwatch-view");
   const drawer = isDealWatchDrawer(views) ? views : null;
   const shown = open !== null && page !== null && drawer !== null;
   stage.classList.toggle("dw-shown", shown);
@@ -3405,10 +3143,11 @@ function showConnections(open, now) {
   }
   setText(byId("cn-by"), byLine(open.page.by) || "On the wall");
   byId("cn-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-connections-view");
+  const views = preactPages.viewsFor("wall-connections-view");
   const drawer = isConnectionsDrawer(views) ? views : null;
   const view = connectionsView(page);
-  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (drawer === null) return true;
+  const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
   setText(byId("cn-summary"), view.summary);
@@ -3416,7 +3155,7 @@ function showConnections(open, now) {
   setText(byId("cn-guest"), view.guest);
   setText(byId("cn-note"), view.note);
   byId("cn-tiles").classList.toggle("cn-many", view.tiles.length > connectionsFitFive);
-  if (drawer !== null) drawer.drawConnections(byId("cn-tiles"), view);
+  drawer.drawConnections(byId("cn-tiles"), view);
   return true;
 }
 
@@ -3443,16 +3182,17 @@ function showDiagnostics(open, now) {
   }
   setText(byId("dg-by"), byLine(open.page.by) || "On the wall");
   byId("dg-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-diagnostics-view");
+  const views = preactPages.viewsFor("wall-diagnostics-view");
   const drawer = isDiagnosticsDrawer(views) ? views : null;
   const view = diagnosticsView(page);
-  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (drawer === null) return true;
+  const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
   box.classList.toggle("dg-live", view.running);
   setText(byId("dg-guest"), view.guest);
   setText(byId("dg-note"), view.note);
-  if (drawer !== null) drawer.drawDiagnostics(byId("dg-body"), view);
+  drawer.drawDiagnostics(byId("dg-body"), view);
   return true;
 }
 
@@ -3624,11 +3364,11 @@ function showClaudePage(open, now) {
     claudePageWords(notHereWords);
     return true;
   }
-  const views = preactPages.viewsFor(state.picture, "wall-claude-page-view");
+  const views = preactPages.viewsFor("wall-claude-page-view");
   const drawer = isClaudePageDrawer(views) ? views : null;
   if (drawer === null) {
     pageFrame?.close();
-    claudePageWords("Loading the page. Its frame is drawn by the hub's build: with WALL_PREACT=on, run bash host/hub-build.sh if it never comes.");
+    claudePageWords("");
     return true;
   }
   const frame = frameHere();
@@ -3793,18 +3533,15 @@ function showCanvas(open, now) {
     }
     return true;
   }
-  const views = preactPages.viewsFor(state.picture, "wall-canvas-view");
+  const views = preactPages.viewsFor("wall-canvas-view");
   const drawer = isCanvasDrawer(views) ? views : null;
   const view = canvasView(card, cardState, { startedAt: canvasNow.fetchedAt - card.ageMs, now: Date.now() }, wallSizes);
-  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (drawer === null) return true;
+  const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  if (drawer !== null) {
-    drawer.drawCanvas(holder, view, tapCanvas);
-    fitCanvas(holder, document.body.classList.contains("captioned"));
-    return true;
-  }
-  holder.replaceChildren(line("cv-empty", "Loading the card. It's drawn by the hub's build: with WALL_PREACT=on, run bash host/hub-build.sh if it never comes."));
+  drawer.drawCanvas(holder, view, tapCanvas);
+  fitCanvas(holder, document.body.classList.contains("captioned"));
   return true;
 }
 
@@ -3832,17 +3569,14 @@ function showParty(open, now) {
   }
   setText(byId("pz-by"), byLine(open.page.by) || "On the wall");
   byId("pz-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-party-view");
+  const views = preactPages.viewsFor("wall-party-view");
   const drawer = isPartyDrawer(views) ? views : null;
   const view = partyView(page, Date.now());
-  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (drawer === null) return true;
+  const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  if (drawer !== null) {
-    drawer.drawParty(scene, view);
-    return true;
-  }
-  scene.replaceChildren(line("pz-empty", "Loading party mode's page. It's drawn by the hub's build: with WALL_PREACT=on, run bash host/hub-build.sh if it never comes."));
+  drawer.drawParty(scene, view);
   return true;
 }
 
@@ -3870,19 +3604,16 @@ function showNotebook(open, now) {
   }
   setText(byId("nbw-by"), byLine(open.page.by) || "On the wall");
   byId("nbw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-notebook-view");
+  const views = preactPages.viewsFor("wall-notebook-view");
   const drawer = isNotebookDrawer(views) ? views : null;
   const view = notebookView(page, Date.now());
-  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (drawer === null) return true;
+  const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
   setText(byId("nbw-counts"), view.counts);
   setText(byId("nbw-note"), view.note);
-  if (drawer !== null) {
-    drawer.drawNotebook(cards, view);
-    return true;
-  }
-  cards.replaceChildren(line("nbw-empty", "Loading the lab notebook's page. It's drawn by the hub's build: with WALL_PREACT=on, run bash host/hub-build.sh if it never comes."));
+  drawer.drawNotebook(cards, view);
   return true;
 }
 
@@ -3910,22 +3641,18 @@ function showCircuit(open, now) {
   }
   setText(byId("ccw-by"), byLine(open.page.by) || "On the wall");
   byId("ccw-left").style.transform = `scaleX(${Math.min(1, pageLeftMs(open, now) / Math.min(pageLengthMs(open), heldAfterQuietMs))})`;
-  const views = preactPages.viewsFor(state.picture, "wall-circuit-view");
+  const views = preactPages.viewsFor("wall-circuit-view");
   const drawer = isCircuitDrawer(views) ? views : null;
   const still = stillNow(stillMotion.matches, state.picture);
-  const key = `${drawer === null ? "plain" : "preact"} ${still ? "still" : "moving"} ${detail.at}`;
+  if (drawer === null) return true;
+  const key = `${still ? "still" : "moving"} ${detail.at}`;
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
   const view = circuitView(page, { still });
   box.classList.toggle("ccw-quiet", view.state !== "shown");
   setText(byId("ccw-title"), view.title);
   setText(byId("ccw-line"), view.state === "shown" ? view.line : "");
-  setText(byId("ccw-note"), drawer === null ? view.note : "");
-  if (drawer !== null) {
-    drawer.drawCircuit(body, view);
-    return true;
-  }
-  body.replaceChildren(line("ccw-empty", "Loading your circuit's page. It's drawn by the hub's build: run bash host/hub-build.sh if it never comes."));
+  drawer.drawCircuit(body, view);
   return true;
 }
 
@@ -4545,7 +4272,7 @@ function showWindow(open, now) {
   const box = byId("window");
   const got = open?.page.id === "window" ? detailsShown(detail, "window", Date.now()) : null;
   const page = isWindowPage(got) ? got : null;
-  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-window-view");
+  const views = page === null ? null : preactPages.viewsFor("wall-window-view");
   const drawer = isWindowDrawer(views) ? views : null;
   const shown = open !== null && page !== null && drawer !== null;
   stage.classList.toggle("cw-shown", shown);
@@ -4591,7 +4318,7 @@ function showMum(open, now) {
   const got = open?.page.id === "mum" ? detailsShown(detail, "mum", Date.now()) : null;
   const page = isMumPage(got) ? got : null;
   const off = offPageNow(open);
-  const views = page === null && off === null ? null : preactPages.viewsFor(state.picture, "wall-mum-view");
+  const views = page === null && off === null ? null : preactPages.viewsFor("wall-mum-view");
   const drawer = isMumDrawer(views) ? views : null;
   const shown = open !== null && (page !== null || off !== null) && drawer !== null;
   stage.classList.toggle("sm-shown", shown);
@@ -4638,7 +4365,7 @@ function showGoodnight(open, now) {
   const box = byId("goodnight");
   const got = open?.page.id === "goodnight" ? detailsShown(detail, "goodnight", Date.now()) : null;
   const page = isGoodnightPage(got) ? got : null;
-  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-goodnight-view");
+  const views = page === null ? null : preactPages.viewsFor("wall-goodnight-view");
   const drawer = isGoodnightDrawer(views) ? views : null;
   const shown = open !== null && page !== null && drawer !== null;
   stage.classList.toggle("gn-shown", shown);
@@ -4668,7 +4395,7 @@ function showDepartures(open, now) {
   const box = byId("departures");
   const got = open?.page.id === "departures" ? detailsShown(detail, "departures", Date.now()) : null;
   const page = isDeparturesPage(got) ? got : null;
-  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-departures-view");
+  const views = page === null ? null : preactPages.viewsFor("wall-departures-view");
   const drawer = isDeparturesDrawer(views) ? views : null;
   const shown = open !== null && page !== null && drawer !== null;
   stage.classList.toggle("sbd-shown", shown);
@@ -4697,7 +4424,7 @@ function showTrainRun(open) {
   const box = byId("trainrun");
   const got = open?.page.id === "trainrun" ? detailsShown(detail, "trainrun", Date.now()) : null;
   const page = isTrainRunPage(got) ? got : null;
-  const views = page === null ? null : preactPages.viewsFor(state.picture, "wall-trainrun-view");
+  const views = page === null ? null : preactPages.viewsFor("wall-trainrun-view");
   const drawer = isTrainRunDrawer(views) ? views : null;
   const shown = open !== null && page !== null && drawer !== null;
   stage.classList.toggle("tx-shown", shown);
@@ -5142,76 +4869,27 @@ function showCommute(open, now) {
  * @returns {boolean}
  */
 function showPlaytime(open, now) {
-  const box = byId("playtime");
-  const r9 = byId("g9-pt");
+  const box = byId("g9-pt");
   const got = open?.page.id === "playtime" ? detailsShown(detail, "playtime", Date.now()) : null;
   const page = isPlayTimePage(got) ? got : null;
-  const on = open !== null && page !== null;
-  const drawer = gamingDrawer(on ? state.picture : null);
-  stage.classList.toggle("pt-shown", on);
-  box.hidden = !on || drawer !== null;
-  r9.hidden = !on || drawer === null;
-  if (drawer === null && r9.dataset.shown !== undefined) {
-    delete r9.dataset.shown;
-    const loaded = preactPages.loaded("wall-gaming-view");
-    if (isGamingDrawer(loaded)) loaded.forgetPlayTime(byId("g9-pt-body"));
-  }
-  if (open === null || page === null) {
+  const drawer = open === null || page === null ? null : gamingDrawer();
+  stage.classList.toggle("pt-shown", drawer !== null);
+  box.hidden = drawer === null;
+  if (open === null || page === null || drawer === null) {
     if (box.dataset.shown !== undefined) {
       delete box.dataset.shown;
-      byId("pt-rows").replaceChildren();
-      byId("pt-playing").textContent = "";
+      const loaded = preactPages.loaded("wall-gaming-view");
+      if (isGamingDrawer(loaded)) loaded.forgetPlayTime(byId("g9-pt-body"));
     }
     return false;
   }
-  if (drawer !== null) {
-    byId("g9-pt-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-    const r9View = playTimeR9View(page, byLine(open.page.by) || "On the wall");
-    const r9Key = `preact ${JSON.stringify(r9View)}`;
-    if (r9.dataset.shown !== r9Key) {
-      r9.dataset.shown = r9Key;
-      drawer.drawPlayTime(byId("g9-pt-body"), r9View);
-    }
-    return true;
-  }
-  setText(byId("pt-by"), byLine(open.page.by) || "On the wall");
-  byId("pt-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const view = playTimeShown(page);
+  byId("g9-pt-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = playTimeR9View(page, byLine(open.page.by) || "On the wall");
   const key = JSON.stringify(view);
-  if (box.dataset.shown === key) return true;
-  box.dataset.shown = key;
-  setText(byId("pt-total"), view.total);
-  setText(byId("pt-last-total"), view.lastTotal);
-  setText(byId("pt-playing"), view.playing);
-  byId("pt-rows").replaceChildren(
-    ...(view.empty ? [line("pt-empty", "Nothing played this week or last.")] : []),
-    ...view.rows.map((row) => {
-      const one = made("div", `pt-row pt-${row.tone}`);
-      const head = made("div", "pt-row-head");
-      head.append(line("pt-name", row.name), line("pt-platform", row.platform), line(row.nowPct === 0 ? "pt-now pt-zero" : "pt-now", row.now));
-      const track = made("div", "pt-track");
-      const last = made("span", "pt-bar-last");
-      last.style.width = `${row.lastPct}%`;
-      const now = made("span", "pt-bar-now");
-      now.style.width = `${row.nowPct}%`;
-      track.append(last, now);
-      one.append(head, track, line("pt-last", row.last));
-      return one;
-    }),
-    ...(view.more === "" ? [] : [line("pt-more", view.more)]),
-  );
-  byId("pt-bars").replaceChildren(
-    ...view.bars.map((bar) => {
-      const one = made("div", `pt-week${bar.now ? " pt-week-now" : ""}`);
-      const column = made("span", "pt-column");
-      const fill = made("span", "pt-fill");
-      fill.style.height = `${Math.max(bar.pct, bar.minutes === "" ? 0 : 4)}%`;
-      column.append(fill);
-      one.append(line("pt-week-minutes", bar.minutes), column, line("pt-week-label", bar.label));
-      return one;
-    }),
-  );
-  setText(byId("pt-note"), view.check);
+  if (box.dataset.shown !== key) {
+    box.dataset.shown = key;
+    drawer.drawPlayTime(byId("g9-pt-body"), view);
+  }
   return true;
 }
 
@@ -5295,55 +4973,31 @@ let achievements = sparkStart();
  * @param {number} now
  */
 function showSpark(picture, now) {
-  const box = byId("sk");
-  const step = sparkStep(achievements, { blocked: sparksBlocked({ phase: picture?.phase ?? null, mode: picture?.mode ?? null, resting: state.resting }), held: pages.opened !== null || document.body.classList.contains("morning-on") }, now);
+  const box = byId("g9-sk");
+  const drawer = gamingDrawer();
+  const step = sparkStep(achievements, { blocked: sparksBlocked({ phase: picture?.phase ?? null, mode: picture?.mode ?? null, resting: state.resting }), held: drawer === null || pages.opened !== null || document.body.classList.contains("morning-on") }, now);
   achievements = step.state;
-  const r9 = byId("g9-sk");
-  const drawer = gamingDrawer(picture);
-  if (step.started !== null) {
-    if (drawer !== null) {
-      drawer.drawSpark(byId("g9-sk-body"), sparkR9View(step.started, { guestNow: picture?.mode === "guest" }));
-      box.hidden = true;
-      box.classList.remove("sk-go");
-      r9.hidden = false;
-      r9.classList.remove("g9-go");
-      void r9.offsetWidth;
-      r9.classList.add("g9-go");
-      burst();
-      return;
-    }
-    r9.hidden = true;
-    r9.classList.remove("g9-go");
-    const view = sparkView(step.started, { guestNow: picture?.mode === "guest" });
-    box.dataset.platform = view.tone;
-    setText(byId("sk-kicker"), view.kicker);
-    setText(byId("sk-name"), view.name);
-    setText(byId("sk-game"), view.game);
+  if (step.started !== null && drawer !== null) {
+    drawer.drawSpark(byId("g9-sk-body"), sparkR9View(step.started, { guestNow: picture?.mode === "guest" }));
     box.hidden = false;
-    box.classList.remove("sk-go");
+    box.classList.remove("g9-go");
     void box.offsetWidth;
-    box.classList.add("sk-go");
+    box.classList.add("g9-go");
     burst();
   }
   if (achievements.showing === null && !box.hidden) {
     box.hidden = true;
-    box.classList.remove("sk-go");
-  }
-  if (achievements.showing === null && !r9.hidden) {
-    r9.hidden = true;
-    r9.classList.remove("g9-go");
+    box.classList.remove("g9-go");
     const loaded = preactPages.loaded("wall-gaming-view");
     if (isGamingDrawer(loaded)) loaded.forgetSpark(byId("g9-sk-body"));
   }
 }
 
 /**
- * @param {WallPicture | null} picture
  * @returns {import("./wall-preact.js").GamingDrawer | null}
  */
-function gamingDrawer(picture) {
-  if (!gamesR9On(picture)) return null;
-  const views = preactPages.viewsFor(picture, "wall-gaming-view");
+function gamingDrawer() {
+  const views = preactPages.viewsFor("wall-gaming-view");
   return isGamingDrawer(views) ? views : null;
 }
 
@@ -5366,7 +5020,7 @@ function showGaming(drawer, game, picture, now) {
   }
   layer.hidden = false;
   const view = gamingView(game, picture?.playing ?? null, picture?.friends, { now, still: stillNow(stillMotion.matches, picture) });
-  const key = `preact ${JSON.stringify(view)}`;
+  const key = JSON.stringify(view);
   if (layer.dataset.shown === key) return;
   layer.dataset.shown = key;
   drawer.drawGaming(layer, view);
@@ -5378,28 +5032,12 @@ function showGaming(drawer, game, picture, now) {
  * @param {boolean} lookingUp
  */
 function showGame(picture, now, lookingUp) {
-  const box = byId("gc");
   const game = isWallGame(picture?.game) ? picture.game : null;
   const on = gameCardShown({ game, mode: picture?.mode ?? null, opened: pages.opened !== null, resting: state.resting, bedtime: picture?.phase === "bedtime", morningOn: document.body.classList.contains("morning-on"), lookingUp, bigTimer: bigTimer.on });
-  const drawer = on ? gamingDrawer(picture) : null;
+  const drawer = on ? gamingDrawer() : null;
   document.body.classList.toggle("game-on", on);
   document.body.classList.toggle("g9-on", drawer !== null);
   showGaming(drawer, game, picture, now);
-  box.hidden = !on || drawer !== null;
-  if (!on || game === null || drawer !== null) return;
-  const view = gameCardView(game, picture?.playing ?? null, now);
-  box.dataset.platform = view.tone;
-  setText(byId("gc-platform"), view.platform);
-  setText(byId("gc-name"), view.name);
-  setText(byId("gc-length"), view.length);
-  setText(byId("gc-started"), view.started);
-  setText(byId("gc-song"), view.song === null ? "Nothing playing" : `${view.song.title} \u00b7 ${view.song.by}`);
-  const says = byId("gc-says");
-  const key = JSON.stringify(view.says);
-  if (says.dataset.said !== key) {
-    says.dataset.said = key;
-    says.replaceChildren(...view.says.map((words) => line("gc-say", words)));
-  }
 }
 
 /**
@@ -5844,7 +5482,6 @@ function lowPowerChanged() {
 
 document.addEventListener("visibilitychange", topTick);
 document.addEventListener("visibilitychange", () => {
-  if (!isDevicesR9(state.picture)) return;
   byId("devices-page").classList.toggle("dm-paused", document.hidden);
   byId("explorer-page").classList.toggle("es-paused", document.hidden);
 });
@@ -6230,7 +5867,7 @@ byId("fit-cancel").addEventListener("click", () => {
 window.addEventListener("resize", fitStage);
 if (touching) {
   document.body.classList.add("tw-touch");
-  touchControl = startTouch({ room: touchRoom, picture: () => state.picture, views: () => preactPages.viewsFor(state.picture, "wall-touch-view"), loaded: () => preactPages.loaded("wall-touch-view"), box: byId("tw-touch"), note: byId("tw-note"), felt: byId("tw-felt") });
+  touchControl = startTouch({ room: touchRoom, picture: () => state.picture, views: () => preactPages.viewsFor("wall-touch-view"), loaded: () => preactPages.loaded("wall-touch-view"), box: byId("tw-touch"), note: byId("tw-note"), felt: byId("tw-felt") });
 }
 watchZoom(stage);
 const handsControl = touching
@@ -6241,7 +5878,7 @@ const handsControl = touching
       items,
       card,
       picture: () => state.picture,
-      views: () => preactPages.viewsFor(state.picture, "wall-hands-view"),
+      views: () => preactPages.viewsFor("wall-hands-view"),
       loaded: () => preactPages.loaded("wall-hands-view"),
       still: () => stillNow(stillMotion.matches, state.picture),
       shown: () => !pointer.hidden,
@@ -6276,7 +5913,7 @@ const handsControl = touching
 if (server3dOn) {
   handsControl?.divert((signal, now) => {
     const map = pages.opened?.page.id === "server" ? detailsShown(detail, "server", now) : null;
-    const views = isServerMap(map) ? preactPages.viewsFor(state.picture, "wall-server3d-view") : null;
+    const views = isServerMap(map) ? preactPages.viewsFor("wall-server3d-view") : null;
     if (isServer3dDrawer(views) && isServerMap(map)) return views.drawServer3d(byId("s3-box"), map, signal, { now, still: () => stillNow(stillMotion.matches, state.picture), open: () => pages.opened?.page.id === "server" });
     const loaded = preactPages.loaded("wall-server3d-view");
     if (isServer3dDrawer(loaded)) loaded.forgetServer3d(byId("s3-box"));
@@ -6317,57 +5954,20 @@ if (new URLSearchParams(window.location.search).get("debug") === "1") {
 function showExplorer(open, now) {
   const box = byId("explorer-page");
   const read = open?.page.id === "explorer" ? readExplorerPage(detailsShown(detail, "explorer", Date.now())) : null;
-  const shown = open !== null && read !== null;
+  const views = read === null ? null : preactPages.viewsFor("wall-explorer-view");
+  const drawer = isSweepDrawer(views) ? views : null;
+  const shown = open !== null && read !== null && drawer !== null;
   stage.classList.toggle("ex-shown", shown);
   box.hidden = !shown;
-  if (open === null || read === null) return false;
+  if (open === null || read === null || drawer === null) return false;
   setText(byId("ex-by"), byLine(open.page.by) || "On the wall");
   byId("ex-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = isDevicesR9(state.picture) ? preactPages.viewsFor(state.picture, "wall-explorer-view") : null;
-  if (isSweepDrawer(views)) {
-    box.classList.toggle("es-paused", document.hidden);
-    const sweep = sweepView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped, still: stillNow(stillMotion.matches, state.picture) });
-    const drawn = `preact ${JSON.stringify(sweep)}`;
-    if (box.dataset.shown === drawn) return true;
-    box.dataset.shown = drawn;
-    box.classList.add("es-on");
-    byId("ex-sweep").hidden = false;
-    views.drawSweep(byId("ex-sweep"), sweep);
-    return true;
-  }
-  const loaded = preactPages.loaded("wall-explorer-view");
-  if (isSweepDrawer(loaded)) {
-    loaded.forgetSweep(byId("ex-sweep"));
-    box.classList.remove("es-on");
-    byId("ex-sweep").hidden = true;
-  }
-  const view = explorerView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped });
+  box.classList.toggle("es-paused", document.hidden);
+  const view = sweepView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped, still: stillNow(stillMotion.matches, state.picture) });
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  setText(byId("ex-found"), view.found);
-  setText(byId("ex-found-label"), view.foundLabel);
-  setText(byId("ex-sub"), view.sub);
-  setText(byId("ex-empty"), view.empty);
-  byId("ex-empty").hidden = view.empty === "";
-  setText(byId("ex-more"), view.more);
-  const looked = byId("ex-looked");
-  setText(looked, view.looked);
-  looked.className = `ex-looked ex-s-${view.lookState}`;
-  setText(byId("ex-guest"), [view.guest, view.dropped].filter((one) => one !== "").join(" "));
-  setText(byId("ex-note"), explorerNote);
-  byId("ex-tiles").replaceChildren(
-    ...view.tiles.map((tile) => {
-      const one = made("div", `ex-tile ex-u-${tile.uses[0].use}`);
-      const chips = made("span", "ex-chips");
-      chips.append(...tile.uses.map((chip) => line(`ex-chip ex-u-${chip.use}`, chip.word)));
-      one.append(chips, line("ex-name", tile.name), line("ex-use", tile.note));
-      for (const text of tile.lines) one.append(line("ex-line", text));
-      if (tile.more !== "") one.append(line("ex-line ex-dim", tile.more));
-      if (tile.address !== "") one.append(line("ex-addr", tile.address));
-      return one;
-    }),
-  );
+  drawer.drawSweep(byId("ex-sweep"), view);
   return true;
 }
 
@@ -6385,16 +5985,14 @@ function showHouse(open, now) {
   if (open === null || read === null) return false;
   setText(byId("hm-by"), byLine(open.page.by) || "On the wall");
   byId("hm-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-house-view");
+  const views = preactPages.viewsFor("wall-house-view");
   const drawer = isHouseMapDrawer(views) ? views : null;
   const view = houseView(read.page, { guestNow: state.picture?.mode === "guest", dropped: read.dropped });
-  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (drawer === null) return true;
+  const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  const waiting = byId("hm-waiting");
-  waiting.hidden = drawer !== null;
-  setText(waiting, drawer === null ? houseWaiting : "");
-  if (drawer !== null) drawer.drawHouseMap(byId("hm-body"), view);
+  drawer.drawHouseMap(byId("hm-body"), view);
   return true;
 }
 
@@ -6417,16 +6015,14 @@ function showRoom(open, now) {
   }
   setText(byId("rt-by"), byLine(open.page.by) || "On the wall");
   byId("rt-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-room-view");
+  const views = preactPages.viewsFor("wall-room-view");
   const drawer = isRoomDrawer(views) ? views : null;
   const view = roomWallView(read, { guestNow: state.picture?.mode === "guest" });
-  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (drawer === null) return true;
+  const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  const waiting = byId("rt-waiting");
-  waiting.hidden = drawer !== null;
-  setText(waiting, drawer === null ? roomWaiting : "");
-  if (drawer !== null) drawer.drawRoomTwin(byId("rt-body"), view);
+  drawer.drawRoomTwin(byId("rt-body"), view);
   return true;
 }
 
@@ -6449,15 +6045,13 @@ function showTramRadar(open, now) {
   }
   setText(byId("tmr-by"), byLine(open.page.by) || "On the wall");
   byId("tmr-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-tram-radar-view");
+  const views = preactPages.viewsFor("wall-tram-radar-view");
   const drawer = isTramRadarDrawer(views) ? views : null;
-  const key = `${drawer === null ? "plain" : "preact"} ${read.at} ${read.linesKey}`;
+  if (drawer === null) return true;
+  const key = `${read.at} ${read.linesKey}`;
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  const waiting = byId("tmr-waiting");
-  waiting.hidden = drawer !== null;
-  setText(waiting, drawer === null ? tramRadarWaiting : "");
-  if (drawer !== null) drawer.drawTramRadar(byId("tmr-body"), tramRadarView(read));
+  drawer.drawTramRadar(byId("tmr-body"), tramRadarView(read));
   return true;
 }
 
@@ -6480,15 +6074,13 @@ function showReach(open, now) {
   }
   setText(byId("rch-by"), byLine(open.page.by) || "On the wall");
   byId("rch-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-reach-view");
+  const views = preactPages.viewsFor("wall-reach-view");
   const drawer = isReachDrawer(views) ? views : null;
-  const key = `${drawer === null ? "plain" : "preact"} ${reachKeyOf(read)}`;
+  if (drawer === null) return true;
+  const key = reachKeyOf(read);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  const waiting = byId("rch-waiting");
-  waiting.hidden = drawer !== null;
-  setText(waiting, drawer === null ? reachWaiting : "");
-  if (drawer !== null) drawer.drawReach(byId("rch-body"), read);
+  drawer.drawReach(byId("rch-body"), read);
   return true;
 }
 
@@ -6515,18 +6107,16 @@ function showTrainLines(open, now) {
   setText(byId("tln-by"), open.page.by === "words" ? "You said" : byLine(open.page.by) || "On the wall");
   setText(byId("tln-title"), map !== null ? mapTitle : diagramTitle);
   byId("tln-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-trainlines-view");
+  const views = preactPages.viewsFor("wall-trainlines-view");
   const drawer = isTrainLinesDrawer(views) ? views : null;
   const at = map?.at ?? diagram?.at ?? 0;
-  const key = `${drawer === null ? "plain" : "preact"} ${id} ${at}`;
+  if (drawer === null) return true;
+  const key = `${id} ${at}`;
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  const waiting = byId("tln-waiting");
-  waiting.hidden = drawer !== null;
-  setText(waiting, drawer === null ? linesWaiting : "");
   box.setAttribute("aria-description", diagram !== null ? diagramNote : "");
-  if (drawer !== null && diagram !== null) drawer.drawTrainDiagram(byId("tln-body"), diagram);
-  if (drawer !== null && map !== null) drawer.drawTrainMap(byId("tln-body"), map);
+  if (diagram !== null) drawer.drawTrainDiagram(byId("tln-body"), diagram);
+  if (map !== null) drawer.drawTrainMap(byId("tln-body"), map);
   return true;
 }
 
@@ -6549,15 +6139,13 @@ function showRailRadar(open, now) {
   }
   setText(byId("rr-by"), byLine(open.page.by) || "On the wall");
   byId("rr-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-railradar-view");
+  const views = preactPages.viewsFor("wall-railradar-view");
   const drawer = isRailRadarDrawer(views) ? views : null;
-  const key = `${drawer === null ? "plain" : "preact"} ${read.at} ${read.state}`;
+  if (drawer === null) return true;
+  const key = `${read.at} ${read.state}`;
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  const waiting = byId("rr-waiting");
-  waiting.hidden = drawer !== null;
-  setText(waiting, drawer === null ? radarWaiting : "");
-  if (drawer !== null) drawer.drawRailRadar(byId("rr-body"), read);
+  drawer.drawRailRadar(byId("rr-body"), read);
   return true;
 }
 
@@ -6582,16 +6170,14 @@ function showGeo(open, now) {
   setText(byId("geo-by"), head?.by ?? (byLine(open.page.by) || "On the wall"));
   setText(byId("geo-title"), head?.title ?? "The map");
   byId("geo-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = preactPages.viewsFor(state.picture, "wall-geo-view");
+  const views = preactPages.viewsFor("wall-geo-view");
   const drawer = isGeoDrawer(views) ? views : null;
   const view = geoPageView(read);
-  const key = `${drawer === null ? "plain" : "preact"} ${JSON.stringify(view)}`;
+  if (drawer === null) return true;
+  const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  const waiting = byId("geo-waiting");
-  waiting.hidden = drawer !== null;
-  setText(waiting, drawer === null ? geoWaiting : "");
-  if (drawer !== null) drawer.drawGeo(byId("geo-body"), view);
+  drawer.drawGeo(byId("geo-body"), view);
   return true;
 }
 
@@ -6603,64 +6189,19 @@ function showGeo(open, now) {
 function showDevices(open, now) {
   const box = byId("devices-page");
   const read = open?.page.id === "devices" ? readDevicesPage(detailsShown(detail, "devices", Date.now())) : null;
-  const shown = open !== null && read !== null;
+  const views = read === null ? null : preactPages.viewsFor("wall-devices-view");
+  const drawer = isDevicesMapDrawer(views) ? views : null;
+  const shown = open !== null && read !== null && drawer !== null;
   stage.classList.toggle("dv-shown", shown);
   box.hidden = !shown;
-  if (open === null || read === null) return false;
+  if (open === null || read === null || drawer === null) return false;
   setText(byId("dv-by"), byLine(open.page.by) || "On the wall");
   byId("dv-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
-  const views = isDevicesR9(state.picture) ? preactPages.viewsFor(state.picture, "wall-devices-view") : null;
-  if (isDevicesMapDrawer(views)) {
-    box.classList.toggle("dm-paused", document.hidden);
-    const map = devicesMapView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped, still: stillNow(stillMotion.matches, state.picture) });
-    const drawn = `preact ${JSON.stringify(map)}`;
-    if (box.dataset.shown === drawn) return true;
-    box.dataset.shown = drawn;
-    box.classList.add("dm-on");
-    byId("dv-map").hidden = false;
-    views.drawDevicesMap(byId("dv-map"), map);
-    return true;
-  }
-  const loaded = preactPages.loaded("wall-devices-view");
-  if (isDevicesMapDrawer(loaded)) {
-    loaded.forgetDevicesMap(byId("dv-map"));
-    box.classList.remove("dm-on");
-    byId("dv-map").hidden = true;
-  }
-  const view = devicesView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped });
+  box.classList.toggle("dm-paused", document.hidden);
+  const view = devicesMapView(read.page, { now: Date.now(), guestNow: state.picture?.mode === "guest", dropped: read.dropped, still: stillNow(stillMotion.matches, state.picture) });
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
-  setText(byId("dv-online"), view.online);
-  setText(byId("dv-online-label"), view.onlineLabel);
-  setText(byId("dv-known"), view.known);
-  setText(byId("dv-sub"), view.sub);
-  setText(byId("dv-empty"), view.empty);
-  byId("dv-empty").hidden = view.empty === "";
-  setText(byId("dv-more"), view.more);
-  const scout = byId("dv-scout");
-  setText(scout, view.scout);
-  scout.className = `dv-scout dv-s-${view.scoutState}`;
-  setText(byId("dv-guest"), [view.guest, view.dropped].filter((one) => one !== "").join(" "));
-  setText(byId("dv-note"), devicesNote);
-  byId("dv-tiles").replaceChildren(
-    ...view.tiles.map((tile) => {
-      const one = made("div", `dv-tile dv-${tile.online}${tile.fresh ? " dv-fresh" : ""}`);
-      const kind = made("span", "dv-kind");
-      const dot = made("span", "dv-dot");
-      dot.setAttribute("aria-hidden", "true");
-      kind.append(dot, line("dv-kind-word", tile.kindWord));
-      one.append(kind, line("dv-name", tile.name));
-      if (tile.address !== "") one.append(line("dv-addr", tile.address));
-      if (tile.seen !== "") one.append(line("dv-line", tile.seen));
-      if (tile.hours !== null) {
-        const hours = made("div", "dv-hours");
-        hours.setAttribute("aria-hidden", "true");
-        hours.append(...tile.hours.map((was) => made("span", was ? "dv-hour dv-was" : "dv-hour")));
-        one.append(hours);
-      }
-      return one;
-    }),
-  );
+  drawer.drawDevicesMap(byId("dv-map"), view);
   return true;
 }

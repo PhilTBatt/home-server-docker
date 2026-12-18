@@ -3,12 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createPreactPages } from "./wall-preact.js";
-import { afterDetail, carriedOn, detailGaveUp, detailReopened, detailRetryDue, isPicture, isRetryWall, noDetailRetry, retryDelay, retryDelaysMs, retryNote, retryUrl, tellEveryMs, toldMost } from "./wall-retry.js";
+import { afterDetail, againEveryMs, carriedOn, detailGaveUp, detailReopened, detailRetryDue, gettingAfterMs, gettingNote, isPicture, noDetailRetry, notBuiltNote, retryDelay, retryDelaysMs, retryNote, retryUrl, tellEveryMs, toldMost } from "./wall-retry.js";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const drawer = { drawPageMap: () => {}, forgetPageMap: () => {} };
-const on = { preact: true, retry: true };
-const off = { preact: true };
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
 function loader() {
@@ -27,37 +25,35 @@ function loader() {
   };
 }
 
-/** @returns {{ timers: { run: () => void, ms: number }[], later: (run: () => void, ms: number) => void, next: () => number }} */
+/** @returns {{ at: number, timers: { run: () => void, ms: number }[], later: (run: () => void, ms: number) => void, next: () => number }} */
 function fakeClock() {
   /** @type {{ run: () => void, ms: number }[]} */
   const timers = [];
-  return {
+  const clock = {
+    at: 1_000_000,
     timers,
+    /** @type {(run: () => void, ms: number) => void} */
     later: (run, ms) => {
       timers.push({ run, ms });
     },
     next: () => {
       const one = timers.shift();
       assert.ok(one !== undefined, "a retry was waiting");
+      clock.at += one.ms;
       one.run();
       return one.ms;
     },
   };
+  return clock;
 }
 
 /**
- * @param {{ retry: boolean }} switched
  * @param {ReturnType<typeof loader>} one
  * @param {ReturnType<typeof fakeClock>} clock
  */
-function retryingPages(switched, one, clock) {
-  return createPreactPages(one.load, { retry: () => switched.retry, later: clock.later });
+function retryingPages(one, clock) {
+  return createPreactPages(one.load, clock.later, () => clock.at);
 }
-
-test("the wall retries only when the picture says retry true", () => {
-  assert.equal(isRetryWall({ retry: true }), true);
-  for (const picture of [null, undefined, [], {}, { retry: "true" }, { retry: 1 }, { retry: false }]) assert.equal(isRetryWall(picture), false, JSON.stringify(picture));
-});
 
 test("the waits grow and stop: 2, 5, 15 and 30 seconds, then none", () => {
   assert.deepEqual(retryDelaysMs, [2_000, 5_000, 15_000, 30_000]);
@@ -73,41 +69,72 @@ test("a retry asks for the same file with a new number on the end, so the browse
   assert.match(retryUrl("./dist/wall-pages-view.js", 3), /^\.\/dist\/[a-z-]+\.js\?r=\d+$/, "still the hub's own address, which the content security policy's script-src 'self' allows");
 });
 
-test("with retry on, a Preact page that fails is asked for again after each wait, a bounded number of times, then gives up", async () => {
+test("a Preact page that fails is asked for again after each wait, a bounded number of times, then gives up", async () => {
   const one = loader();
   const clock = fakeClock();
-  const pages = retryingPages({ retry: true }, one, clock);
-  assert.equal(pages.viewsFor(on, "wall-pages-view"), null);
+  const pages = retryingPages(one, clock);
+  assert.equal(pages.viewsFor("wall-pages-view"), null);
   /** @type {number[]} */
   const waits = [];
   for (let attempt = 0; attempt <= retryDelaysMs.length; attempt += 1) {
     one.fail();
     await settle();
     if (attempt === retryDelaysMs.length) break;
-    assert.equal(pages.viewsFor(on, "wall-pages-view"), null, "nothing yet while it waits");
+    assert.equal(pages.viewsFor("wall-pages-view"), null, "nothing yet while it waits");
     waits.push(clock.next());
   }
   assert.deepEqual(waits, retryDelaysMs);
   assert.deepEqual(one.asked, ["./dist/wall-pages-view.js", ...retryDelaysMs.map((_ms, index) => `./dist/wall-pages-view.js?r=${index + 1}`)]);
   assert.equal(clock.timers.length, 0, "no more waits once it gives up");
   pages.watch(null);
-  pages.viewsFor(on, "wall-pages-view");
-  assert.equal(pages.gaveUp(), true, "the note shows");
+  pages.viewsFor("wall-pages-view");
+  assert.deepEqual([pages.gaveUp(), pages.waiting()], [true, false], "the wall says it isn't built, not that it's coming");
   assert.equal(one.asked.length, retryDelaysMs.length + 1, "and nothing more is asked for");
+});
+
+test("a page the build wasn't there for is looked for again once a minute while it's wanted, and draws once the build is run, with nothing reopened or reloaded", async () => {
+  const one = loader();
+  const clock = fakeClock();
+  const pages = retryingPages(one, clock);
+  pages.viewsFor("wall-morning-view");
+  for (let attempt = 0; attempt <= retryDelaysMs.length; attempt += 1) {
+    one.fail();
+    await settle();
+    if (attempt < retryDelaysMs.length) clock.next();
+  }
+  const asked = one.asked.length;
+  clock.at += againEveryMs - 1;
+  pages.viewsFor("wall-morning-view");
+  assert.equal(one.asked.length, asked, "not before the minute's up");
+  clock.at += 1;
+  pages.viewsFor("wall-morning-view");
+  pages.viewsFor("wall-morning-view");
+  assert.equal(one.asked.length, asked + 1, "once, not on every draw");
+  assert.equal(one.asked.at(-1), `./dist/wall-morning-view.js?r=${asked}`);
+  one.fail();
+  await settle();
+  pages.viewsFor("wall-morning-view");
+  assert.deepEqual([one.asked.length, clock.timers.length, pages.gaveUp(["wall-morning-view"])], [asked + 1, 0, true], "still not there: it says so and waits another minute");
+  clock.at += againEveryMs;
+  pages.viewsFor("wall-morning-view");
+  one.answer(drawer);
+  await settle();
+  assert.equal(pages.viewsFor("wall-morning-view"), drawer);
+  assert.deepEqual([pages.gaveUp(["wall-morning-view"]), pages.waiting(["wall-morning-view"])], [false, false]);
 });
 
 test("a retry that works draws the Preact page and the note never shows", async () => {
   const one = loader();
   const clock = fakeClock();
-  const pages = retryingPages({ retry: true }, one, clock);
-  pages.viewsFor(on, "wall-pages-view");
+  const pages = retryingPages(one, clock);
+  pages.viewsFor("wall-pages-view");
   one.fail();
   await settle();
   assert.equal(clock.next(), retryDelaysMs[0]);
   one.answer(drawer);
   await settle();
   pages.watch(null);
-  assert.equal(pages.viewsFor(on, "wall-pages-view"), drawer);
+  assert.equal(pages.viewsFor("wall-pages-view"), drawer);
   assert.equal(pages.loaded("wall-pages-view"), drawer);
   assert.equal(pages.gaveUp(), false);
   assert.equal(clock.timers.length, 0);
@@ -116,26 +143,26 @@ test("a retry that works draws the Preact page and the note never shows", async 
 test("after giving up it tries again next time a page opens, with a fresh number and the same waits", async () => {
   const one = loader();
   const clock = fakeClock();
-  const pages = retryingPages({ retry: true }, one, clock);
+  const pages = retryingPages(one, clock);
   const first = { page: { id: "pages" } };
   pages.watch(first);
-  pages.viewsFor(on, "wall-pages-view");
+  pages.viewsFor("wall-pages-view");
   for (let attempt = 0; attempt <= retryDelaysMs.length; attempt += 1) {
     one.fail();
     await settle();
     if (attempt < retryDelaysMs.length) clock.next();
   }
   pages.watch(first);
-  pages.viewsFor(on, "wall-pages-view");
+  pages.viewsFor("wall-pages-view");
   assert.equal(pages.gaveUp(), true);
   const asked = one.asked.length;
   pages.watch(first);
-  pages.viewsFor(on, "wall-pages-view");
+  pages.viewsFor("wall-pages-view");
   assert.equal(one.asked.length, asked, "the same page staying open doesn't ask again");
   pages.watch(null);
   pages.watch({ page: { id: "pages" } });
   assert.equal(pages.gaveUp(), false, "the note goes while it tries again");
-  pages.viewsFor(on, "wall-pages-view");
+  pages.viewsFor("wall-pages-view");
   assert.equal(one.asked.length, asked + 1);
   assert.equal(one.asked.at(-1), `./dist/wall-pages-view.js?r=${asked}`, "a number never used before");
   one.fail();
@@ -146,47 +173,18 @@ test("after giving up it tries again next time a page opens, with a fresh number
 test("the note is only for a page asked for since the wall last looked, so one that failed elsewhere doesn't show it", async () => {
   const one = loader();
   const clock = fakeClock();
-  const pages = retryingPages({ retry: true }, one, clock);
-  pages.viewsFor(on, "wall-city-view");
+  const pages = retryingPages(one, clock);
+  pages.viewsFor("wall-city-view");
   for (let attempt = 0; attempt <= retryDelaysMs.length; attempt += 1) {
     one.fail();
     await settle();
     if (attempt < retryDelaysMs.length) clock.next();
   }
   pages.watch(null);
-  pages.viewsFor(on, "wall-pages-view");
+  pages.viewsFor("wall-pages-view");
   assert.equal(pages.gaveUp(), false);
-  pages.viewsFor(on, "wall-city-view");
+  pages.viewsFor("wall-city-view");
   assert.equal(pages.gaveUp(), true);
-});
-
-test("with retry off a failed page is never asked for again and no wait is set, exactly as before", async () => {
-  const one = loader();
-  const clock = fakeClock();
-  const switched = { retry: false };
-  const pages = retryingPages(switched, one, clock);
-  pages.watch({ page: { id: "pages" } });
-  assert.equal(pages.viewsFor(off, "wall-pages-view"), null);
-  one.fail();
-  await settle();
-  assert.equal(clock.timers.length, 0);
-  pages.watch({ page: { id: "pages" } });
-  assert.equal(pages.viewsFor(off, "wall-pages-view"), null);
-  assert.equal(pages.gaveUp(), false, "no note");
-  assert.deepEqual(one.asked, ["./dist/wall-pages-view.js"]);
-});
-
-test("retry switched off while it waits stops it there", async () => {
-  const one = loader();
-  const clock = fakeClock();
-  const switched = { retry: true };
-  const pages = retryingPages(switched, one, clock);
-  pages.viewsFor(on, "wall-pages-view");
-  one.fail();
-  await settle();
-  switched.retry = false;
-  clock.next();
-  assert.deepEqual(one.asked, ["./dist/wall-pages-view.js"]);
 });
 
 test("a card page's data that fails is read again after each wait, then given up, and a page opening again tries once more", () => {
@@ -226,16 +224,16 @@ test("a card page's data that came, or was refused (403, 404), isn't retried", (
   assert.equal(afterDetail(failed, "network", "failed", 0).failures, 1, "another page's failures are counted from the start");
 });
 
-test("the wall reads data again early and shows the note only with retry on, and the note is in the page", () => {
+test("the wall reads data again early, and one note says what it's waiting for: the page coming, the build missing, or the data that couldn't be read", () => {
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("./wall-retry.css", import.meta.url), "utf8");
   const follow = wall.slice(wall.indexOf("function followDetails("), wall.indexOf("function followRetry("));
-  assert.match(follow, /if \(!detailsDue\(detail, id, now, mode\) && !\(isRetryWall\(state\.picture\) && detailRetryDue\(retrying\.detail, id, now\)\)\) return;/);
+  assert.match(follow, /if \(!detailsDue\(detail, id, now, mode\) && !detailRetryDue\(retrying\.detail, id, now\)\) return;/);
   const read = wall.slice(wall.indexOf("async function readDetails("), wall.indexOf("function followDetails("));
-  assert.equal(read.match(/if \(isRetryWall\(state\.picture\)\) retrying\.detail = afterDetail\(/g)?.length, 2, "after a reply and after a failure, only with retry on");
+  assert.equal(read.match(/\n    retrying\.detail = afterDetail\(/g)?.length, 2, "after a reply and after a failure");
   const note = wall.slice(wall.indexOf("function showRetryNote("), wall.indexOf("function showMorning("));
-  assert.match(note, /const on = isRetryWall\(state\.picture\) && open !== null && /);
+  assert.match(note, /const words = preactPages\.gaveUp\(names\) \? notBuiltNote : preactPages\.waiting\(names\) \? gettingNote : failed \? retryNote : "";/);
   const render = wall.slice(wall.indexOf("export function render("));
   assert.ok(render.indexOf("followRetry(now);") < render.indexOf("showCard(now);") && render.indexOf("showCard(now);") < render.indexOf("showRetryNote(now);"), "it looks at what the pages asked for while drawing them");
   assert.match(html, /<p id="wr-note" class="wr-note" role="status" hidden><\/p>/);
@@ -243,7 +241,10 @@ test("the wall reads data again early and shows the note only with retry on, and
   assert.match(css, /^\.wr-note \{/);
   assert.doesNotMatch(css, /animation|transition|shadow/, "nothing for the projector's weak chip to animate");
   assert.equal(retryNote.startsWith("Couldn't load this page."), true);
-  assert.doesNotMatch(retryNote, /[{}<>]/);
+  for (const one of [retryNote, gettingNote, notBuiltNote]) assert.doesNotMatch(one, /[{}<>]|WALL_/);
+  assert.match(notBuiltNote, /bash host\/hub-build\.sh/);
+  assert.ok(gettingAfterMs < retryDelaysMs[0], "said before the first try again");
+  assert.equal(wall.includes("hub-build.sh"), false, "said in one place, not page by page");
 });
 
 test("a drawing that throws says why in the browser's console: the first time, when the reason changes, and once a minute after that, not on every draw", () => {

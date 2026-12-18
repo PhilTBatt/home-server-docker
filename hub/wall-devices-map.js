@@ -39,14 +39,6 @@ const trailingHex = /[0-9a-f]{6,}(?=[^\p{L}\p{N}]*$)/iu;
  */
 
 /**
- * @param {unknown} picture
- * @returns {boolean}
- */
-export function isDevicesR9(picture) {
-  return typeof picture === "object" && picture !== null && !Array.isArray(picture) && /** @type {{ devicesR9?: unknown }} */ (picture).devicesR9 === true;
-}
-
-/**
  * @param {string} name
  * @returns {string}
  */

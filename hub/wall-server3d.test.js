@@ -363,7 +363,7 @@ test("the hook is one switch and one call: the drawer only on the open server pa
   const hook = wall.slice(wall.indexOf("if (server3dOn) {"), wall.indexOf("buildRays();"));
   assert.match(hook, /^if \(server3dOn\) \{\n  handsControl\?\.divert\(\(signal, now\) => \{/);
   assert.match(hook, /const map = pages\.opened\?\.page\.id === "server" \? detailsShown\(detail, "server", now\) : null;/);
-  assert.match(hook, /const views = isServerMap\(map\) \? preactPages\.viewsFor\(state\.picture, "wall-server3d-view"\) : null;/);
+  assert.match(hook, /const views = isServerMap\(map\) \? preactPages\.viewsFor\("wall-server3d-view"\) : null;/);
   assert.match(hook, /if \(isServer3dDrawer\(loaded\)\) loaded\.forgetServer3d\(byId\("s3-box"\)\);\n    return false;/);
   assert.equal(wall.split("server3d").length - 1, wall.split("\n").filter((/** @type {string} */ line) => /server3d|Server3d/.test(line)).join("").split("server3d").length - 1);
   assert.equal(wall.split("\n").filter((/** @type {string} */ line) => /server3d|Server3d|s3-box/.test(line)).length, 7, "two imports and five lines of hook are all the wall knows of it");

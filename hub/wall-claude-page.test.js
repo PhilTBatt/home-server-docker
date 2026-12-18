@@ -17,7 +17,7 @@ test("a page from Claude is a full-wall page of its own, with its stylesheet, it
   assert.match(wall, /const claudePageShown = showClaudePage\(open, now\);/);
   assert.match(wall, /notebookShown \|\| partyShown \|\| canvasShown \|\| claudePageShown \|\|/);
   assert.match(wall, /fetch\("\/api\/wall\/claudepage", \{ cache: "no-store"/, "read with the wall's own read");
-  assert.match(wall, /const views = preactPages\.viewsFor\(state\.picture, "wall-claude-page-view"\);/);
+  assert.match(wall, /const views = preactPages\.viewsFor\("wall-claude-page-view"\);/);
   assert.match(wall, /drawer\.drawClaudePage\(byId\("cp-view"\), view, actOnClaudePage\);/);
   assert.match(wall, /holder: byId\("cp-box"\),/, "the frame lives in its own box, never inside what Preact draws");
   assert.match(wall, /if \(open === null \|\| open\.page\.id !== "claudepage"\) \{\n {4}pageFrame\?\.close\(\);/, "closed means removed, not hidden");

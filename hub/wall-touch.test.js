@@ -260,7 +260,7 @@ test("wall.html: the touch layer sits outside the stage, so the real wall never 
   const network = html.slice(html.indexOf('<div id="nw-zoom" class="tw-zoom">'), html.indexOf('<p id="nw-empty"'));
   for (const id of ['id="nw-lines"', 'class="nw-core"', 'id="nw-devices"']) assert.ok(network.includes(id), id);
   const map = html.slice(html.indexOf('<div id="map-zoom" class="tw-zoom">'), html.indexOf('<div class="map-top">'));
-  for (const id of ['id="map-halos"', 'id="map-links"', 'class="map-host"', 'class="map-host-name"', 'id="map-nodes"']) assert.ok(map.includes(id), id);
+  assert.ok(map.includes('id="map-city"'));
   assert.ok(!html.includes("style="));
 });
 

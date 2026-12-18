@@ -150,7 +150,7 @@ test("wall.html links the sheet and gives Preact its own box, and wall.js draws 
   assert.match(html, /<section id="football" class="fb-page" aria-label="Football" hidden>\n\s*<div class="fb-head">.*<\/div>\n\s*<div id="fb-box" class="fb-box"><\/div>\n\s*<span class="fb-time" aria-hidden="true"><span id="fb-left" class="fb-left"><\/span><\/span>\n\s*<\/section>/);
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   const body = wall.slice(wall.indexOf("function showFootball("), wall.indexOf("function showPageMap("));
-  assert.match(body, /const views = page === null \? null : preactPages\.viewsFor\(state\.picture, "wall-football-view"\);/);
+  assert.match(body, /const views = page === null \? null : preactPages\.viewsFor\("wall-football-view"\);/);
   assert.match(body, /const on = open !== null && page !== null && drawer !== null;/);
   assert.match(body, /loaded\.forgetFootball\(into\);/);
   assert.match(wall, /const footballShown = showFootball\(open, now\);/);

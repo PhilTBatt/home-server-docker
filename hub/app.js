@@ -53,7 +53,7 @@ import { showImageUpdates, updatesLine } from "./updates-card.js";
 import { showPrivacy } from "./privacy-card.js";
 import { readDevicesPage } from "./wall-devices.js";
 import { createHouseCard } from "./house-card.js";
-import { deviceLine, devicesSummary, kindChoices, mostNameLength, nameBody, houseLine } from "./home-devices.js";
+import { kindChoices, mostNameLength, nameBody, houseLine } from "./home-devices.js";
 import { deviceDetail, devicesAppView } from "./home-devices-app.js";
 import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-explorer.js";
 import { createProjectsTab } from "./projects-tab.js";
@@ -190,14 +190,12 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [leavePlan]
  * @property {boolean} [devices]
  * @property {boolean} [explorer]
- * @property {boolean} [devicesR9]
  * @property {boolean} [houseMap]
  * @property {boolean} [roomTwin]
  * @property {boolean} [playTime]
  * @property {boolean} [commute]
  * @property {boolean} [privacy]
  * @property {boolean} [projects]
- * @property {boolean} [projectsR9]
  * @property {boolean} [calendar]
  * @property {boolean} [mail]
  * @property {boolean} [library]
@@ -507,9 +505,7 @@ const devicesOthers = /** @type {HTMLButtonElement} */ (byId("devices-others"));
 const devicesStatus = byId("devices-status");
 const homeDevicesCard = byId("home-devices");
 const namingDevice = () => levels.now().page === "house" && homeDevicesCard.querySelector("form") !== null;
-const namingOverExplorer = () => knownFeatures?.devicesR9 === true && namingDevice();
 const homeDevicesSummary = byId("home-devices-summary");
-const homeDevicesList = byId("home-devices-list");
 const homeDevicesStatus = byId("home-devices-status");
 const homeExplorerCard = byId("home-explorer");
 const homeExplorerSummary = byId("home-explorer-summary");
@@ -729,7 +725,7 @@ onTileRead(homeTiles.draw);
 const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, leave: leaveFor, tiles: homeTiles.show });
 const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
 const dayMapCard = createDayMapCard(sheets);
-const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
+const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true });
 const libraryCard = createLibraryCard({ features: () => knownFeatures, over: levels.over });
 const notebookTab = createNotebookTab(sheets);
 /** @type {number | undefined} */ let refreshTimer;
@@ -1113,6 +1109,14 @@ function devicesNotLoaded(text) {
 }
 
 /**
+ * @param {string} text
+ */
+function homeDevicesWords(text) {
+  homeDevicesSummary.textContent = text;
+  homeDevicesSummary.hidden = text === "";
+}
+
+/**
  * @param {boolean} [timed]
  */
 async function loadHomeDevices(timed = false) {
@@ -1125,7 +1129,7 @@ async function loadHomeDevices(timed = false) {
     response = await fetch("/api/devices");
     reply = await response.json().catch(() => null);
   } catch {
-    homeDevicesSummary.textContent = "Couldn't reach the API.";
+    homeDevicesWords("Couldn't reach the API.");
     levels.says("house", null);
     return false;
   }
@@ -1137,83 +1141,14 @@ async function loadHomeDevices(timed = false) {
   homeDevicesCard.hidden = false;
   const read = response.ok ? readDevicesPage(reply) : null;
   if (read === null) {
-    homeDevicesList.replaceChildren();
-    homeDevicesSummary.textContent = response.ok ? "Couldn't read the API's reply." : `Couldn't load the devices: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`;
+    homeDevicesWords(response.ok ? "Couldn't read the API's reply." : `Couldn't load the devices: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
     levels.says("house", null);
     return false;
   }
   levels.says("house", houseLine(read.page).text);
-  const now = Date.now();
-  if (knownFeatures?.devicesR9 === true) {
-    devicesApp.page = read.page;
-    drawDevicesApp();
-    return;
-  }
-  homeDevicesSummary.textContent = devicesSummary(read.page, now);
-  homeDevicesList.replaceChildren(...(read.page.devices.length === 0 ? [listItem("No devices seen yet.")] : read.page.devices.map((device) => homeDeviceItem(device, now))));
-}
-
-/**
- * @param {import("./wall-devices.js").Device} device
- * @param {number} now
- * @returns {HTMLLIElement}
- */
-function homeDeviceItem(device, now) {
-  const item = document.createElement("li");
-  item.className = device.online === true ? "home-device here" : "home-device";
-  const words = document.createElement("div");
-  const name = document.createElement("strong");
-  name.textContent = device.named || device.name === "Unnamed device" ? device.name : `${device.name} (not named)`;
-  const kind = document.createElement("span");
-  kind.className = "small";
-  kind.textContent = ` ${kindChoices.find((choice) => choice.value === device.kind)?.label ?? "Device"}`;
-  const seen = document.createElement("p");
-  seen.className = "small";
-  seen.textContent = deviceLine(device, now);
-  words.append(name, kind, seen);
-  const rename = document.createElement("button");
-  rename.type = "button";
-  rename.textContent = device.named ? "Rename" : "Name it";
-  rename.addEventListener("click", () => item.replaceChildren(nameForm(device)));
-  item.append(words, rename);
-  return item;
-}
-
-/**
- * @param {import("./wall-devices.js").Device} device
- * @returns {HTMLFormElement}
- */
-function nameForm(device) {
-  const form = document.createElement("form");
-  form.className = "home-device-form";
-  const input = document.createElement("input");
-  input.maxLength = mostNameLength;
-  input.value = device.named ? device.name : "";
-  input.placeholder = "Name, like Xbox";
-  input.setAttribute("aria-label", "Name");
-  const kind = document.createElement("select");
-  kind.setAttribute("aria-label", "Kind");
-  kind.append(...kindChoices.map((choice) => {
-    const option = document.createElement("option");
-    option.value = choice.value;
-    option.textContent = choice.label;
-    option.selected = choice.value === device.kind;
-    return option;
-  }));
-  const save = document.createElement("button");
-  save.type = "submit";
-  save.textContent = "Save";
-  const cancel = document.createElement("button");
-  cancel.type = "button";
-  cancel.className = "plain";
-  cancel.textContent = "Cancel";
-  cancel.addEventListener("click", () => void loadHomeDevices());
-  form.append(input, kind, save, cancel);
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void saveDeviceName(device.id, input.value, kind.value, save);
-  });
-  return form;
+  homeDevicesWords("");
+  devicesApp.page = read.page;
+  drawDevicesApp();
 }
 
 /**
@@ -1305,8 +1240,6 @@ function devicesAppGo(screen) {
 function drawDevicesApp() {
   const page = devicesApp.page;
   if (page === null) return;
-  homeDevicesSummary.hidden = true;
-  homeDevicesList.hidden = true;
   homeDevicesApp.hidden = false;
   const now = Date.now();
   const screen = devicesApp.screen;
@@ -1591,7 +1524,7 @@ async function loadHomeExplorer() {
     homeExplorerSummary.textContent = "Couldn't reach the API.";
     return false;
   }
-  if (namingOverExplorer()) return null;
+  if (namingDevice()) return null;
   if (response.status === 404) {
     homeExplorerCard.hidden = true;
     return;
@@ -1604,10 +1537,8 @@ async function loadHomeExplorer() {
     return false;
   }
   const page = read.page;
-  if (knownFeatures?.devicesR9 === true) {
-    devicesApp.heard = page.devices;
-    if (devicesApp.page !== null) drawDevicesApp();
-  }
+  devicesApp.heard = page.devices;
+  if (devicesApp.page !== null) drawDevicesApp();
   const found = `${page.counts.devices} ${page.counts.devices === 1 ? "device" : "devices"} answered, ${page.counts.couldUse} the hub could use.`;
   homeExplorerSummary.textContent = `${found} ${lookedWords(page, Date.now())}${page.guest ? " Guest mode: no addresses." : ""}${page.more > 0 ? ` ${page.more} more not listed.` : ""}`;
   homeExplorerList.replaceChildren(...(page.devices.length === 0 ? [listItem("Nothing heard yet.")] : page.devices.map(homeExplorerItem)));
@@ -2889,7 +2820,7 @@ const cardLoads = {
   "lockdown-card": { every: 0, load: () => lockdown.load(), busy: () => lockdown.busy() },
   "devices": { every: statusEveryMs, load: () => loadDevices() },
   "home-devices": { every: statusEveryMs, load: () => loadHomeDevices(true), busy: namingDevice },
-  "home-explorer": { every: slowEveryMs, load: () => loadHomeExplorer(), busy: namingOverExplorer },
+  "home-explorer": { every: slowEveryMs, load: () => loadHomeExplorer(), busy: namingDevice },
   "house-map": { every: statusEveryMs, load: () => loadHouseMap(), busy: () => houseCard !== null && houseCard.busy() },
   "expiry": { every: slowEveryMs, load: () => loadExpiry() },
   "catch-up": { every: slowEveryMs, load: () => loadCatchUp() },

@@ -320,19 +320,6 @@
   color: var(--muted);
 }
 
-.hm-waiting {
-  position: absolute;
-  left: 32px;
-  top: 110px;
-  margin: 0;
-  font-size: 16px;
-  color: var(--soft);
-}
-
-.hm-waiting[hidden] {
-  display: none;
-}
-
 .hm-time {
   position: absolute;
   left: 32px;

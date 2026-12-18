@@ -1,6 +1,6 @@
 // @ts-check
 
-import { calendarSlotView, isCalendarSlot } from "./wall-calendar.js";
+import { isCalendarSlot } from "./wall-calendar.js";
 
 export const homeRemindersMost = 4;
 export const mostWeatherChars = 120;
@@ -9,7 +9,6 @@ export const mostReminderChars = 28;
 /**
  * @typedef {{ text: string, at: string }} HomeReminder
  * @typedef {{ weather: string | null, reminders: HomeReminder[], calendar?: import("./wall-calendar.js").CalendarSlot }} HomeDay
- * @typedef {{ weather: string, reminders: HomeReminder[], quiet: string, calendar: import("./wall-calendar.js").SlotView | null }} HomeDayView
  */
 
 /**
@@ -31,13 +30,4 @@ export function isHomeDay(value) {
   const fields = /** @type {Record<string, unknown>} */ (value);
   const weatherOk = fields.weather === null || (typeof fields.weather === "string" && fields.weather.length <= mostWeatherChars);
   return weatherOk && Array.isArray(fields.reminders) && fields.reminders.length <= homeRemindersMost && fields.reminders.every(isReminder) && (fields.calendar === undefined || isCalendarSlot(fields.calendar));
-}
-
-/**
- * @param {unknown} value
- * @returns {HomeDayView | null}
- */
-export function homeDayView(value) {
-  if (!isHomeDay(value)) return null;
-  return { weather: value.weather ?? "No forecast just now", reminders: value.reminders, quiet: value.reminders.length === 0 ? "Nothing to remember today" : "", calendar: value.calendar === undefined ? null : calendarSlotView(value.calendar) };
 }

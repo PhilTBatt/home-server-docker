@@ -35,14 +35,11 @@ test("the page shows this week's total, last week's, a bar per game with last we
   assert.equal(playTimeShown({ ...fromTheApi, week: { ...fromTheApi.week, games: [] } }).empty, true);
 });
 
-test("the page is in the map of maps, has details, its parts are on the wall with new pt- classes, and the app has its card", () => {
+test("the page is in the map of maps, has details, its box is on the wall, and the app has its card", () => {
   assert.ok(pageGroups.some((group) => group.ids.includes("playtime")));
   assert.ok(detailPages.includes("playtime"));
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
-  for (const id of ["playtime", "pt-by", "pt-total", "pt-last-total", "pt-playing", "pt-rows", "pt-bars", "pt-note", "pt-left"]) assert.ok(html.includes(`id="${id}"`), id);
-  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
-  const first = css.indexOf(".pt-page {");
-  assert.ok(first > 0 && css.indexOf(".pt-page {", first + 1) === -1);
+  for (const id of ["g9-pt", "g9-pt-body", "g9-pt-left"]) assert.ok(html.includes(`id="${id}"`), id);
   const app = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   for (const id of ["playtime-card", "playtime-total", "playtime-last", "playtime-list", "playtime-note"]) assert.ok(app.includes(`id="${id}"`), id);
 });

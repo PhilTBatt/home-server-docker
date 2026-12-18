@@ -114,7 +114,7 @@ test("the wall draws both looks only through Preact, takes everything they hide 
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
   assert.match(js, /^fullPages\.push\("ps-shown", "ps-on"\);$/m, "both looks count as full pages, so the main wall's items, fireflies and the weather along the top stop for them");
   assert.doesNotMatch(js, /stage\.classList\.contains\("ps-on"\)/, "fullPages already takes look B's hidden items and fireflies off targets()");
-  assert.match(js, /preactPages\.viewsFor\(state\.picture, "wall-sets-view"\)/);
+  assert.match(js, /preactPages\.viewsFor\("wall-sets-view"\)/);
   assert.match(js, /if \(stage\.classList\.contains\("ps-shown"\)\) return centre;/);
 
   assert.match(js, /const on = show !== null && show\.held !== "stay" && drawer !== null && pages\.opened !== null && pages\.opened\.page\.id === show\.page\.id;/, "look B only while the show's own page is open, and stay on this one shows it full size to read");

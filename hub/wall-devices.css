@@ -9,23 +9,6 @@
   display: none;
 }
 
-.dv-page.dm-on > .dv-head,
-.dv-page.dm-on > .dv-tiles,
-.dv-page.dm-on > .dv-empty,
-.dv-page.dm-on > .dv-scout,
-.dv-page.dm-on > .dv-more,
-.dv-page.dm-on > .dv-guest,
-.dv-page.dm-on > .dv-note,
-.ex-page.es-on > .ex-head,
-.ex-page.es-on > .ex-tiles,
-.ex-page.es-on > .ex-empty,
-.ex-page.es-on > .ex-looked,
-.ex-page.es-on > .ex-more,
-.ex-page.es-on > .ex-guest,
-.ex-page.es-on > .ex-note {
-  display: none;
-}
-
 .dv-page.dm-paused *,
 .ex-page.es-paused * {
   animation-play-state: paused !important;

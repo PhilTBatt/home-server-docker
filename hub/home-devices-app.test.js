@@ -81,11 +81,10 @@ test("since when: the start of the run of hours it's been here up to now", () =>
   assert.equal(onSince(hours([3]), 19), null);
 });
 
-test("the phone draws the new card only with devicesR9 on the features list, and keeps the old list otherwise", () => {
+test("the phone's card for every device has one look, on the Every device card", () => {
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
-  assert.match(app, /@property \{boolean\} \[devicesR9\]/);
-  assert.match(app, /  if \(knownFeatures\?\.devicesR9 === true\) \{\n    devicesApp\.page = read\.page;\n    drawDevicesApp\(\);\n    return;\n  \}\n  homeDevicesSummary\.textContent = devicesSummary\(read\.page, now\);/);
-  assert.match(app, /  if \(knownFeatures\?\.devicesR9 === true\) \{\n    devicesApp\.heard = page\.devices;/);
+  assert.match(app, /  devicesApp\.page = read\.page;\n  drawDevicesApp\(\);/);
+  assert.match(app, /  devicesApp\.heard = page\.devices;/);
   const index = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.match(index, /<div id="home-devices-app" class="dva" hidden><\/div>/);
   const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");

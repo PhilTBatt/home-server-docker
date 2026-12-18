@@ -34,7 +34,7 @@ const clockWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London",
  * @typedef {{ path: string, lines: BrainLine[], more: boolean }} BrainFile
  * @typedef {{ state: "ok", words: string[], files: BrainFile[], more: boolean, stopped: boolean }} BrainFind
  * @typedef {{ tone: "good" | "bad" | "busy" | "none", words: string }} TestsView
- * @typedef {{ key: string, name: string, owner: string, locked: boolean, last: string, message: string, days: string, todos: string, tests: TestsView, next: string, nextEmpty: boolean, stale: string }} CardView
+ * @typedef {{ key: string, name: string, owner: string, locked: boolean, last: string, message: string, days: string, tests: TestsView, next: string, nextEmpty: boolean, stale: string }} CardView
  * @typedef {{ day: string, commits: { sha: string, time: string, message: string }[] }} TimelineDay
  */
 
@@ -252,7 +252,6 @@ export function cardView(project, now) {
     last: project.lastCommit !== null ? `Last worked ${agoText(project.lastCommit.at, now)}` : project.source.state === "reading" ? "Not read from GitHub yet" : "No commits yet",
     message: project.lastCommit?.message ?? "",
     days,
-    todos: todosText(project.todos),
     tests: testsView(project.tests, project.actions),
     next: project.next?.text ?? "No next step yet: tap to add one",
     nextEmpty: project.next === null,

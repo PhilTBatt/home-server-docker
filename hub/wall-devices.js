@@ -5,8 +5,6 @@ export const kindWords = { phone: "Phone", computer: "Computer", tablet: "Tablet
 export const scoutStates = ["ok", "stale", "failed"];
 export const pingStates = ["off", "ok", "failed"];
 export const mostDevices = 60;
-export const tilesShown = 24;
-export const devicesNote = "The server's own neighbour table, read every 5 minutes. Names are yours, from the hub app.";
 
 const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 const instantPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -21,8 +19,6 @@ const macPattern = /^[0-9a-f]{2}(?::[0-9a-f]{2}){5}$/;
  * @typedef {{ known: number, online: number, newToday: number, named: number }} Counts
  * @typedef {{ kind: "devices", guest: boolean, scout: Scout, counts: Counts, devices: Device[] }} DevicesPage
  * @typedef {{ page: DevicesPage, dropped: number }} ReadPage
- * @typedef {{ key: string, name: string, kind: string, kindWord: string, online: "on" | "off" | "unknown", address: string, seen: string, hours: boolean[] | null, fresh: boolean }} TileView
- * @typedef {{ online: string, onlineLabel: string, known: string, sub: string, tiles: TileView[], more: string, scout: string, scoutState: string, guest: string, empty: string, dropped: string }} DevicesView
  */
 
 /**
@@ -126,17 +122,6 @@ export function agoWords(ms) {
 }
 
 /**
- * @param {Device} device
- * @param {number} now
- * @returns {string}
- */
-export function seenWords(device, now) {
-  if (device.online === true) return device.firstSeen !== null && now - Date.parse(device.firstSeen) < 24 * 3_600_000 ? `New, first seen ${agoWords(now - Date.parse(device.firstSeen))}` : "Here now";
-  if (device.lastSeen === null) return device.online === false ? "Not here" : "";
-  return `Last seen ${agoWords(now - Date.parse(device.lastSeen))}`;
-}
-
-/**
  * @param {Scout} scout
  * @param {number} now
  * @returns {string}
@@ -147,44 +132,4 @@ export function scoutWords(scout, now) {
   const first = scout.state === "stale" ? `${scout.why ?? "The scout hasn't looked for a while"}.` : `Looked${at}.`;
   const ping = scout.ping === "off" ? "Ping sweep off: quiet devices show as away." : scout.ping === "failed" ? `${scout.pingWhy ?? "The ping sweep failed"}.` : `${scout.answered ?? 0} answered the ping sweep.`;
   return `${first} ${ping}`;
-}
-
-/**
- * @param {DevicesPage} page
- * @param {{ now: number, guestNow?: boolean, dropped?: number }} options
- * @returns {DevicesView}
- */
-export function devicesView(page, options) {
-  const guest = page.guest || options.guestNow === true;
-  const shown = page.devices.slice(0, tilesShown);
-  const tiles = shown.map((device) => {
-    const kind = device.kind;
-    const fresh = !guest && device.online === true && device.firstSeen !== null && options.now - Date.parse(device.firstSeen) < 24 * 3_600_000;
-    return {
-      key: device.id,
-      name: device.name,
-      kind,
-      kindWord: kindWords[kind],
-      online: /** @type {"on" | "off" | "unknown"} */ (device.online === null ? "unknown" : device.online ? "on" : "off"),
-      address: guest || device.ip === null ? "" : device.ip,
-      seen: guest ? "" : seenWords(device, options.now),
-      hours: guest || device.today === null ? null : [...device.today].map((one) => one === "1"),
-      fresh,
-    };
-  });
-  const more = page.devices.length - shown.length + Math.max(0, page.counts.known - page.devices.length);
-  const dropped = options.dropped ?? 0;
-  return {
-    online: String(page.counts.online),
-    onlineLabel: page.scout.state === "ok" ? (page.counts.online === 1 ? "device here now" : "devices here now") : "here now: not known",
-    known: `${page.counts.known} known`,
-    sub: guest ? "" : [`${page.counts.named} named`, page.counts.newToday > 0 ? `${page.counts.newToday} new today` : ""].filter((one) => one !== "").join(" · "),
-    tiles,
-    more: more > 0 ? `and ${more} more in the hub app` : "",
-    scout: scoutWords(page.scout, options.now),
-    scoutState: page.scout.state,
-    guest: guest ? "Guest mode: names and who's here only." : "",
-    empty: page.devices.length === 0 ? (page.scout.state === "failed" ? "No devices yet: the scout hasn't looked." : "No devices seen yet.") : "",
-    dropped: dropped > 0 ? `${dropped} ${dropped === 1 ? "device" : "devices"} left out: the hub sent something the wall didn't expect.` : "",
-  };
 }

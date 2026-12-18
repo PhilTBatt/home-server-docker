@@ -92,8 +92,8 @@ test("titles and notes go in as text, never as markup, and photos only from the 
 test("the wall draws the notebook only through Preact, keyed by the drawing path, and takes it down when the page closes", () => {
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   const body = wall.slice(wall.indexOf("function showNotebook("), wall.indexOf("function showMail("));
-  assert.match(body, /const views = preactPages\.viewsFor\(state\.picture, "wall-notebook-view"\);/);
-  assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{JSON\.stringify\(view\)\}`;/);
+  assert.match(body, /const views = preactPages\.viewsFor\("wall-notebook-view"\);/);
+  assert.match(body, /if \(drawer === null\) return true;\n  const key = JSON\.stringify\(view\);/);
   assert.match(body, /loaded\.forgetNotebook\(cards\)/);
   assert.match(body, /stage\.classList\.toggle\("nbw-shown", shown\)/);
   assert.match(wall, /export const fullPages = \[[^\]]*"nbw-shown"/);

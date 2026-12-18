@@ -267,11 +267,12 @@ test("mode and lockdown keep up too, and a refresh never wipes a refusal's reaso
 test("a refresh leaves a device's half-typed name alone", async () => {
   const page = await openPage({ features: { devices: true }, replies: pageReplies() });
   await page.open("house");
-  await page.click(page.byId("home-devices-list").querySelector("button"));
-  const box = page.byId("home-devices-list").querySelector("input");
+  await page.click(page.page.querySelector(".dva-row"));
+  await page.click(page.page.querySelector(".dva-wide"));
+  const box = page.byId("dva-name");
   box.value = "Telly in the";
   await page.pass(3 * 60_000, 30_000);
-  assert.equal(page.byId("home-devices-list").querySelector("input")?.value, "Telly in the");
+  assert.equal(page.byId("dva-name").value, "Telly in the");
 });
 
 test("with everything on, every card is on some page to see, but the morning's, which waits for a morning", async () => {

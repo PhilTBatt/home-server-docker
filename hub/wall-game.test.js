@@ -1,7 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { gameCardShown, gameCardView, isWallGame, sessionLength } from "./wall-game.js";
 
 const fromTheApi = JSON.parse('{"platform":"steam","name":"Test Fortress","since":"2026-11-29T19:05:00.000Z"}');
@@ -36,13 +35,4 @@ test("the card shows only in gaming mode with a game, and steps aside for a page
   assert.equal(gameCardShown({ ...shownState, game: null }), false);
   for (const mode of ["normal", "bedtime", "away", "coding", "guest", null]) assert.equal(gameCardShown({ ...shownState, mode }), false, String(mode));
   for (const key of ["opened", "resting", "bedtime", "morningOn", "lookingUp", "bigTimer"]) assert.equal(gameCardShown({ ...shownState, [key]: true }), false, key);
-});
-
-test("the wall has the card's parts, each class prefixed gc- and new to wall.css", () => {
-  const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
-  for (const id of ["gc", "gc-platform", "gc-name", "gc-length", "gc-started", "gc-song", "gc-says"]) assert.ok(html.includes(`id="${id}"`), id);
-  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
-  const first = css.indexOf(".gc-card {");
-  assert.ok(first > 0 && css.indexOf(".gc-card {", first + 1) === -1, "defined once");
-  assert.ok(!/\.gc-[a-z-]+[^{]*\{[^}]*animation/.test(css), "the card has no animation for the projector's weak chip");
 });

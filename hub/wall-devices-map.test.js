@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { readDevicesPage } from "./wall-devices.js";
-import { daySpans, devicesMapView, guestName, hoursWords, isDevicesR9, mapCentre, mapKindOrder, mapShown, mostPackets, nowPercent, slotAt } from "./wall-devices-map.js";
+import { daySpans, devicesMapView, guestName, hoursWords, mapCentre, mapKindOrder, mapShown, mostPackets, nowPercent, slotAt } from "./wall-devices-map.js";
 
 const now = Date.parse("2026-11-30T19:40:00.000Z");
 const hours = (/** @type {number[]} */ lit) => Array.from({ length: 24 }, (_, hour) => (lit.includes(hour) ? "1" : "0")).join("");
@@ -31,11 +31,6 @@ function page() {
   ];
   return { kind: "devices", guest: false, scout: { state: "ok", why: null, at: "2026-11-30T19:38:00.000Z", ping: "ok", pingWhy: null, answered: 4, others: [] }, counts: { known: 6, online: 4, newToday: 1, named: 4 }, devices };
 }
-
-test("the new look is wanted only when the picture says devicesR9 true", () => {
-  assert.equal(isDevicesR9({ devicesR9: true, preact: true }), true);
-  for (const picture of [null, undefined, [], {}, { devicesR9: "true" }, { devicesR9: 1 }, { preact: true }]) assert.equal(isDevicesR9(picture), false, JSON.stringify(picture));
-});
 
 test("the fixture is a page the wall takes as it is", () => {
   const read = readDevicesPage(page());
@@ -163,29 +158,25 @@ test("the map's centre is the middle of the stage's map area", () => {
 
 const hubFolder = new URL(".", import.meta.url);
 
-test("the new pages' CSS is prefixed, at least 14px, linked from the wall, and the old pages' parts hide only while the new look draws", () => {
+test("the new pages' CSS is prefixed, at least 14px, linked from the wall, and held still while hidden", () => {
   const css = readFileSync(new URL("wall-devices.css", hubFolder), "utf8");
   const classes = [...css.matchAll(/\.([a-z][a-z0-9-]*)/g)].map((found) => found[1]);
-  const allowed = /^(dm|es)-|^(dv|ex)-(page|head|tiles|empty|scout|more|guest|note|looked)$|^dv-map$|^ex-sweep$/;
+  const allowed = /^(dm|es)-|^(dv|ex)-page$|^dv-map$|^ex-sweep$/;
   assert.deepEqual(classes.filter((name) => !allowed.test(name)), []);
   for (const found of css.matchAll(/font-size: (\d+)px/g)) assert.ok(Number(found[1]) >= 14, found[0]);
   const others = ["wall.css", "wall-low-power.css", "wall-pong.css", "wall-sky.css", "style.css"].map((name) => readFileSync(new URL(name, hubFolder), "utf8")).join("\n");
   assert.doesNotMatch(others, /\.(dm|es)-/);
   const html = readFileSync(new URL("wall.html", hubFolder), "utf8");
   assert.match(html, /<link rel="stylesheet" href="wall-devices.css">/);
-  assert.match(html, /<div id="dv-map" class="dv-map" hidden><\/div>/);
-  assert.match(html, /<div id="ex-sweep" class="ex-sweep" hidden><\/div>/);
-  assert.match(css, /\.dv-page\.dm-on > \.dv-tiles,/);
+  assert.match(html, /<div id="dv-map" class="dv-map"><\/div>/);
+  assert.match(html, /<div id="ex-sweep" class="ex-sweep"><\/div>/);
   assert.match(css, /\.dv-page\.dm-paused \*,\n\.ex-page\.es-paused \* \{\n  animation-play-state: paused !important;/);
 });
 
-test("the wall draws the new looks only with devicesR9 and the Preact views loaded, pauses them while hidden, and forgets them before the plain page draws", () => {
+test("the wall draws the house of devices and the sweep only through Preact, and pauses them while hidden", () => {
   const wall = readFileSync(new URL("wall.js", hubFolder), "utf8");
-  assert.match(wall, /const views = isDevicesR9\(state\.picture\) \? preactPages\.viewsFor\(state\.picture, "wall-devices-view"\) : null;\n  if \(isDevicesMapDrawer\(views\)\) \{/);
-  assert.match(wall, /const views = isDevicesR9\(state\.picture\) \? preactPages\.viewsFor\(state\.picture, "wall-explorer-view"\) : null;\n  if \(isSweepDrawer\(views\)\) \{/);
-  assert.match(wall, /loaded\.forgetDevicesMap\(byId\("dv-map"\)\);\n    box\.classList\.remove\("dm-on"\);/);
-  assert.match(wall, /loaded\.forgetSweep\(byId\("ex-sweep"\)\);\n    box\.classList\.remove\("es-on"\);/);
-  assert.match(wall, /still: stillNow\(stillMotion\.matches, state\.picture\) \}\);\n    const drawn = `preact \$\{JSON\.stringify\(map\)\}`;/);
-  assert.match(wall, /document\.addEventListener\("visibilitychange", \(\) => \{\n  if \(!isDevicesR9\(state\.picture\)\) return;\n  byId\("devices-page"\)\.classList\.toggle\("dm-paused", document\.hidden\);\n  byId\("explorer-page"\)\.classList\.toggle\("es-paused", document\.hidden\);/);
+  assert.match(wall, /const views = read === null \? null : preactPages\.viewsFor\("wall-devices-view"\);\n  const drawer = isDevicesMapDrawer\(views\) \? views : null;/);
+  assert.match(wall, /const views = read === null \? null : preactPages\.viewsFor\("wall-explorer-view"\);\n  const drawer = isSweepDrawer\(views\) \? views : null;/);
+  assert.match(wall, /document\.addEventListener\("visibilitychange", \(\) => \{\n  byId\("devices-page"\)\.classList\.toggle\("dm-paused", document\.hidden\);\n  byId\("explorer-page"\)\.classList\.toggle\("es-paused", document\.hidden\);/);
   assert.match(wall, /"dv-shown", "ex-shown"/, "both are full pages, so targets() leaves the main wall's items out while they show");
 });

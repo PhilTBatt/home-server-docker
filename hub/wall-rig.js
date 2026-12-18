@@ -10,14 +10,14 @@ const longPollMs = 20_000;
 const settleMs = 10;
 
 const drawers = [...new Set(readFileSync(new URL("./wall-preact.js", import.meta.url), "utf8").match(/\b(?:draw|forget)[A-Z]\w*/g))].sort();
-const standInPages = `data:text/javascript,${encodeURIComponent(drawers.map((name) => `export const ${name} = (...given) => void globalThis.wallDrawn?.push({ name: "${name}", given });`).join("\n"))}`;
-const preact = { built: true };
+const standInPages = `${drawers.map((name) => `export const ${name} = (...given) => void globalThis.wallDrawn?.push({ name: "${name}", given });`).join("\n")}`;
+const preact = { built: true, slow: false, loads: 0 };
 
 registerHooks({
   resolve(specifier, context, next) {
     if (!/(?:^|\/)dist\//.test(specifier)) return next(specifier, context);
     if (!preact.built) throw new Error("the Preact pages aren't built here");
-    return { url: standInPages, shortCircuit: true };
+    return { url: `data:text/javascript,${encodeURIComponent(preact.slow ? `await globalThis.wallBuild;\n${standInPages}\n//${++preact.loads}` : standInPages)}`, shortCircuit: true };
   },
 });
 
@@ -222,13 +222,13 @@ function pen() {
 }
 
 /**
- * @param {{ picture?: Record<string, unknown>, jarvis?: Record<string, unknown>, details?: Record<string, unknown>, replies?: Record<string, import("./page-rig.js").Reply>, search?: string, away?: boolean, locked?: boolean, refused?: boolean, stored?: Record<string, string>, built?: boolean }} [options]
+ * @param {{ picture?: Record<string, unknown>, jarvis?: Record<string, unknown>, details?: Record<string, unknown>, replies?: Record<string, import("./page-rig.js").Reply>, search?: string, away?: boolean, locked?: boolean, refused?: boolean, stored?: Record<string, string>, built?: boolean, build?: Promise<void> }} [options]
  */
 export async function openWall(options = {}) {
   const hub = new StandInHub(wallPicture(options.picture));
   Object.assign(hub, { away: options.away === true, locked: options.locked === true, refused: options.refused === true, details: { ...options.details } });
   Object.assign(hub.jarvis, options.jarvis);
-  preact.built = options.built !== false;
+  Object.assign(preact, { built: options.built !== false, slow: options.build !== undefined });
   /** @type {{ name: string, given: any[] }[]} */
   const drawn = [];
   /** @type {string[]} */
@@ -254,6 +254,7 @@ export async function openWall(options = {}) {
     features: {},
     around: {
       wallDrawn: drawn,
+      wallBuild: options.build,
       ...frames,
       innerWidth: 1280,
       innerHeight: 720,
@@ -281,6 +282,7 @@ export async function openWall(options = {}) {
     stored,
     troubles,
     drawn,
+    built: () => void (preact.built = true),
     is: (/** @type {string} */ name) => body().classList.contains(name),
     card: () => (opened.shown("card") ? opened.text("card") : null),
     async see(/** @type {() => void} */ change) {

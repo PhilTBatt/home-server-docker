@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync, readFileSync } from "node:fs";
-import { isProjectsPage, projectsView } from "./wall-projects.js";
+import { isProjectsPage } from "./wall-projects.js";
 import { activityOf, commitWhen, daysView, jarvisPoint, moonsAround, mostMoons, orbitView, projectView, slotPoints, weekWords } from "./wall-projects-r9.js";
 
 const hubFolder = existsSync("hub/wall.js") ? "hub" : ".";
@@ -25,11 +25,10 @@ function changed(change) {
   return page;
 }
 
-test("the API's real output with r9 is taken, in normal and guest mode, and the plain page still draws from it", () => {
+test("the API's real output with r9 is taken, in normal and guest mode", () => {
   assert.ok(isProjectsPage(fromTheApi()));
   assert.ok(isProjectsPage(JSON.parse(pastedGuest)));
   const page = fromTheApi();
-  assert.equal(projectsView(page, now).cards.length, 2, "without Preact the plain cards draw the same page");
   assert.ok(isProjectsPage({ ...page, r9: { ...page.r9, open: null } }));
 });
 
@@ -169,7 +168,7 @@ test("the pages' CSS is its own file, linked from wall.html, with prefixed class
   assert.match(html, /<div id="pjr-orbit" class="pjr-box" hidden><\/div>/);
   assert.match(html, /<div id="pjr-project" class="pjr-box" hidden><\/div>/);
   assert.doesNotMatch(wallCss, /\.pj[orp]-/, "no pjo-, pjp- or pjr- class anywhere else");
-  for (const name of new Set(css.replace(/url\([^)]*\)|"[^"]*"/g, "").match(/\.[a-z][a-z0-9-]*/g) ?? [])) assert.match(name, /^\.(?:pj[orp]-[a-z-]+|pj-(?:page|head|problem|cards|note)|t-(?:busy|month|quiet)|r-(?:good|bad|busy|none)|d-(?:on|more|off|unknown)|captioned)$/, name);
+  for (const name of new Set(css.replace(/url\([^)]*\)|"[^"]*"/g, "").match(/\.[a-z][a-z0-9-]*/g) ?? [])) assert.match(name, /^\.(?:pj[orp]-[a-z-]+|t-(?:busy|month|quiet)|r-(?:good|bad|busy|none)|d-(?:on|more|off|unknown)|captioned)$/, name);
   for (const size of css.match(/font-size:\s*[\d.]+px/g) ?? []) assert.ok(Number(/[\d.]+/.exec(size)?.[0]) >= 14, size);
   for (const frames of css.match(/@keyframes [a-z-]+/g) ?? []) assert.match(frames, /@keyframes pj[op]-/);
   assert.match(css, /\.pjr-box\[hidden\] \{\n  display: none;/, "a hidden box draws nothing, so nothing in it moves");
@@ -180,12 +179,13 @@ test("the pages' CSS is its own file, linked from wall.html, with prefixed class
   assert.match(lowPower, /body\.low-power \*,[\s\S]*animation: none !important/, "low power stops every animation, these included");
 });
 
-test("wall.js draws the projects page with Preact only when r9 is there and the views are loaded, and forgets them before the plain draw", () => {
+test("wall.js draws the projects page only once its Preact file is loaded, the map or one project, and forgets each before the other draws", () => {
   const wall = readFileSync(`${hubFolder}/wall.js`, "utf8");
   const show = /function showProjects\([\s\S]*?\n\}\n/.exec(wall)?.[0] ?? "";
-  assert.match(show, /preactPages\.viewsFor\(state\.picture, "wall-projects-view"\)/);
-  assert.match(show, /preactPages\.viewsFor\(state\.picture, "wall-project-view"\)/);
+  assert.match(show, /preactPages\.viewsFor\("wall-projects-view"\)/);
+  assert.match(show, /preactPages\.viewsFor\("wall-project-view"\)/);
   assert.match(show, /const key = `\$\{path\} /, "the drawing path is in the redraw key");
+  assert.match(show, /const shown = open !== null && path !== "none";/);
   const drawn = /function projectsDrawn\([\s\S]*?\n\}\n/.exec(wall)?.[0] ?? "";
   assert.match(drawn, /forgetProjects\(orbitBox\)/);
   assert.match(drawn, /forgetProject\(projectBox\)/);

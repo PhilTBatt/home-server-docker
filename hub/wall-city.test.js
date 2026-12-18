@@ -218,7 +218,7 @@ test("the city's CSS keeps text at 14px or more and its classes to the cy- prefi
   assert.match(lowPower, /body\.low-power \*,[\s\S]*animation: none !important;/, "low power stills everything, the city too");
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
   assert.match(html, /<link rel="stylesheet" href="wall-city.css">/);
-  assert.match(html, /<div id="map-city" class="cy-box" hidden><\/div>/);
+  assert.match(html, /<div id="map-city" class="cy-box"><\/div>/);
   assert.match(html, /<div id="standby-city" class="cy-box cy-standby" hidden><\/div>/);
 });
 

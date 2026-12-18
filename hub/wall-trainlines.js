@@ -15,7 +15,6 @@ export const optionTones = ["accent", "mint", "warm"];
 export const watchTones = ["accent", "mint", "blue", "warm"];
 export const plot = { left: 300, right: 1236, top: 158, bottom: 516, namesRight: 282, ticksY: 140 };
 export const diagramNote = "Stations down the side, time along the top: each line is a train, steeper is quicker. A change is where two lines meet at one station; the minutes are the time to change.";
-export const linesWaiting = "Opening the train lines. If it never comes, the Preact pages need building: bash host/hub-build.sh";
 export const askHint = "Ask Jarvis to show journeys or a train first, like “show me the 08:33 from” a station, then “show me the train diagram”";
 
 /**

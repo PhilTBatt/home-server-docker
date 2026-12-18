@@ -158,22 +158,6 @@ body.captioned .tmr-credit {
   opacity: 0;
 }
 
-.tmr-waiting {
-  position: absolute;
-  left: 120px;
-  right: 120px;
-  top: 330px;
-  margin: 0;
-  text-align: center;
-  font-size: 18px;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
-.tmr-waiting[hidden] {
-  display: none;
-}
-
 .tmr-page .maplibregl-ctrl.maplibregl-ctrl-attrib {
   margin: 8px !important;
   padding: 3px 10px;

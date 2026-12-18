@@ -193,8 +193,7 @@ body.captioned .rch-veil {
 }
 
 .rch-map-status,
-.rch-empty,
-.rch-waiting {
+.rch-empty {
   position: absolute;
   left: 360px;
   right: 40px;
@@ -216,16 +215,6 @@ body.captioned .rch-veil {
   background: rgba(0, 0, 0, 0.86);
   font-size: 18px;
   color: var(--soft);
-}
-
-.rch-waiting {
-  top: 330px;
-  font-size: 18px;
-  color: var(--muted);
-}
-
-.rch-waiting[hidden] {
-  display: none;
 }
 
 .rch-page .maplibregl-ctrl.maplibregl-ctrl-attrib {

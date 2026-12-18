@@ -128,8 +128,7 @@
   color: var(--yellow);
 }
 
-.rt-empty,
-.rt-waiting {
+.rt-empty {
   margin: 0;
   font-size: 18px;
   line-height: 1.45;
@@ -143,18 +142,6 @@
   place-items: center;
   padding: 40px;
   text-align: center;
-}
-
-.rt-waiting {
-  position: absolute;
-  left: 400px;
-  right: 32px;
-  top: 340px;
-  text-align: center;
-}
-
-.rt-waiting[hidden] {
-  display: none;
 }
 
 .rt-time {

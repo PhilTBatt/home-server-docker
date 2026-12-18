@@ -34,8 +34,8 @@ test("a class that sets its own display doesn't undo the hidden attribute: each 
   for (const cover of new Set(coveredElsewhere.values())) assert.match(rules.find((rule) => rule.selectors.includes(cover))?.body ?? "", /display:\s*none/, cover);
 });
 
-test("the two round buttons and the device list, which the page hides by script, really go when hidden", () => {
+test("the two round buttons, which the page hides by script, really go when hidden", () => {
   const rule = rules.find((one) => one.selectors.includes(".round[hidden]"));
-  assert.deepEqual(rule?.selectors, [".round[hidden]", ".home-devices[hidden]"]);
+  assert.deepEqual(rule?.selectors, [".round[hidden]"]);
   assert.match(rule?.body ?? "", /^\s*display:\s*none;\s*$/);
 });

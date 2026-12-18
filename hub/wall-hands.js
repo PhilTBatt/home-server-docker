@@ -34,7 +34,7 @@ import { stage, stageSpot } from "./wall-wand.js";
 
 export const handKinds = ["grab", "let-go", "stretch", "stretch-end", "spin", "rest", "press", "release", "pause", "resume"];
 export const modes = ["idle", "pinching", "holding-item", "holding-page", "spinning", "stretching"];
-export const pageSections = ["map", "switches", "security", "health", "code", "how", "brain", "timeline", "shared", "roadmap", "today", "phone", "network", "media", "weather", "built", "memory", "github", "pages", "sets", "wifi", "trainrun", "goodnight", "departures", "mum", "sky", "window", "remember", "room-page", "geo-page", "tmr-page", "rr-page", "rch-page", "tln-page", "house-page", "explorer-page", "devices-page", "playtime", "g9-pt", "football", "commute", "projects", "tn", "party", "claudepage", "notebook", "canvas", "calendar", "library", "wrapped", "mail", "growth", "dealwatch", "connections", "daymap", "diagnostics", "mission", "modes"];
+export const pageSections = ["map", "switches", "security", "health", "code", "how", "brain", "timeline", "shared", "roadmap", "today", "phone", "network", "media", "weather", "built", "memory", "github", "pages", "sets", "wifi", "trainrun", "goodnight", "departures", "mum", "sky", "window", "remember", "room-page", "geo-page", "tmr-page", "rr-page", "rch-page", "tln-page", "house-page", "explorer-page", "devices-page", "g9-pt", "football", "commute", "projects", "tn", "party", "claudepage", "notebook", "canvas", "calendar", "library", "wrapped", "mail", "growth", "dealwatch", "connections", "daymap", "diagnostics", "mission", "modes"];
 export const throwMost = 8;
 export const sentZoomLeast = 0.2;
 export const sentZoomMost = 5;

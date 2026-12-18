@@ -9,7 +9,6 @@ export const mostRooms = 16;
 export const mostPlaced = 120;
 export const mostWaiting = 40;
 export const waitingShown = 5;
-export const houseWaiting = "Drawing the house map. It needs the wall's Preact build: bash host/hub-build.sh on the server.";
 export const houseNote = "Home or away only: the map never says which room anyone is in. Rooms and places are yours, from the hub app.";
 
 const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;

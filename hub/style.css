@@ -923,8 +923,7 @@ details details {
   justify-content: center;
 }
 
-.round[hidden],
-.home-devices[hidden] {
+.round[hidden] {
   display: none;
 }
 
@@ -1581,63 +1580,6 @@ details details {
 
 .devices li button {
   flex-shrink: 0;
-}
-
-.home-devices {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.home-devices li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-}
-
-.home-devices li p {
-  margin: 2px 0 0;
-  overflow-wrap: anywhere;
-}
-
-.home-devices li.here strong {
-  color: var(--mint);
-}
-
-.home-devices li > button {
-  flex-shrink: 0;
-}
-
-.home-device-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  width: 100%;
-}
-
-.home-device-form input {
-  flex: 1 1 140px;
-  margin: 0;
-}
-
-.home-device-form select {
-  min-height: 44px;
-  padding: 0 0.6rem;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: inherit;
-  font: inherit;
-}
-
-.home-device-form select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .updates-list li > span {
@@ -2696,27 +2638,6 @@ dialog::backdrop {
   padding: 1px 8px;
 }
 
-.projects-tests {
-  font-size: 0.75rem;
-  font-weight: 600;
-  border-radius: 999px;
-  padding: 2px 9px;
-  background: var(--raised);
-  color: var(--muted);
-}
-
-.projects-tests-good {
-  color: var(--mint);
-}
-
-.projects-tests-bad {
-  color: var(--warm);
-}
-
-.projects-tests-busy {
-  color: var(--yellow);
-}
-
 .projects-card-last {
   font-size: 0.85rem;
   color: var(--muted);
@@ -2726,13 +2647,6 @@ dialog::backdrop {
   font-family: var(--mono);
   font-size: 0.8rem;
   overflow-wrap: anywhere;
-}
-
-.projects-card-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  font-size: 0.85rem;
 }
 
 .projects-card-next {
@@ -3365,9 +3279,9 @@ dialog::backdrop {
   color: var(--yellow);
 }
 
-.project-r9 > #project-todos-card,
-.project-r9 > #project-brain-card,
-.project-r9 > #project-idea-card {
+.project-page > #project-todos-card,
+.project-page > #project-brain-card,
+.project-page > #project-idea-card {
   order: 1;
 }
 

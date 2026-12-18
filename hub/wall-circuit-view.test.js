@@ -139,8 +139,6 @@ test("a stale frame dims the board and says so in one big line over its middle, 
   assert.equal(holder?.class, "ccw-board ccw-board-stale");
   assert.deepEqual(holder?.children?.[1], { tag: "p", class: "ccw-stale", text: "Last heard from the phone 7 s ago" });
   assert.equal(tree(CircuitBoard({ view: circuitView(page) }))[0].children?.[0]?.children?.length, 1);
-  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
-  assert.match(wall, /setText\(byId\("ccw-note"\), drawer === null \? view\.note : ""\);/);
 });
 
 test("on a half board the parts on flying leads go beside it, on the side their legs are, stacked without overlapping, so the board fills most of the screen", async () => {
@@ -240,8 +238,8 @@ test("names go in as text, and the view never writes markup, styles in markup or
 test("the wall draws the circuit only through Preact, redrawn once for each read of the page, and takes it down when the page closes", () => {
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   const body = wall.slice(wall.indexOf("function showCircuit("), wall.indexOf("function showMail("));
-  assert.match(body, /const views = preactPages\.viewsFor\(state\.picture, "wall-circuit-view"\);/);
-  assert.match(body, /const key = `\$\{drawer === null \? "plain" : "preact"\} \$\{still \? "still" : "moving"\} \$\{detail\.at\}`;/);
+  assert.match(body, /const views = preactPages\.viewsFor\("wall-circuit-view"\);/);
+  assert.match(body, /if \(drawer === null\) return true;\n  const key = `\$\{still \? "still" : "moving"\} \$\{detail\.at\}`;/);
   assert.match(body, /loaded\.forgetCircuit\(body\)/);
   assert.match(body, /stage\.classList\.toggle\("ccw-shown", shown\)/);
 });

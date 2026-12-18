@@ -105,22 +105,6 @@ body.captioned .geo-veil {
   color: var(--muted);
 }
 
-.geo-waiting {
-  position: absolute;
-  left: 120px;
-  right: 120px;
-  top: 330px;
-  margin: 0;
-  text-align: center;
-  font-size: 18px;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
-.geo-waiting[hidden] {
-  display: none;
-}
-
 .geo-page .maplibregl-ctrl.maplibregl-ctrl-attrib {
   margin: 8px !important;
   padding: 3px 10px;

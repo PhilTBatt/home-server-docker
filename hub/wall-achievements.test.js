@@ -59,19 +59,13 @@ test("in guest mode the burst is neutral: the platform and \"Achievement unlocke
   assert.deepEqual(sparkView(fromTheApi[0], { guestNow: true }), { kicker: "Xbox achievement", name: "Achievement unlocked", game: "", tone: "xbox" });
   assert.deepEqual(sparkView(fromTheApi[0], { guestNow: false }), sparkView(fromTheApi[0]));
   const js = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
-  assert.match(js, /sparkView\(step\.started, \{ guestNow: picture\?\.mode === "guest" \}\)/);
+  assert.match(js, /sparkR9View\(step\.started, \{ guestNow: picture\?\.mode === "guest" \}\)/);
 });
 
-test("the burst says the platform, the achievement and the game, with no sound, and its classes are new sk- ones that sit still with reduced motion", () => {
+test("the burst says the platform, the achievement and the game, with no sound", () => {
   assert.deepEqual(sparkView(fromTheApi[0]), { kicker: "Xbox achievement", name: "First lap", game: "Test Racer", tone: "xbox" });
   assert.equal(sparkView({ seq: 1, platform: "steam", game: "G", name: "N" }).kicker, "Steam achievement");
-  const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
-  for (const id of ["sk", "sk-kicker", "sk-name", "sk-game"]) assert.ok(html.includes(`id="${id}"`), id);
   const js = readFileSync(new URL("./wall-achievements.js", import.meta.url), "utf8") + readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   assert.ok(!/new Audio|AudioContext/.test(readFileSync(new URL("./wall-achievements.js", import.meta.url), "utf8")), "no sound");
   assert.ok(js.includes("showSpark("));
-  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
-  const first = css.indexOf(".sk-burst {");
-  assert.ok(first > 0 && css.indexOf(".sk-burst {", first + 1) === -1);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n  \.sk-burst\.sk-go \{\n    animation: none;/);
 });
