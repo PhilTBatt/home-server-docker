@@ -13,6 +13,7 @@ import { reviewWordIn, type ReviewWord } from "./page-review.js";
 import { lockAskSay, lockCancelledSay, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote } from "./lockdown.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
+import type { BuildWord } from "./build-list.js";
 import { guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modeSays, modesBackNote, modesOffNote, ModesOff, whenBackAsk, whenNotCaught, type Mode, type ModeEvent, type ModeHub, type ModeState } from "./modes.js";
@@ -135,7 +136,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean } = {}) {
+function modeChat(options: { buildList?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -218,6 +219,7 @@ function modeChat(options: { thisName?: boolean; cantDo?: CantDo[]; sets?: { run
     ...(options.that === true ? { that: { keep: (text: string) => void (kept = text), forget: () => void (kept = null), wordIn: thatWordIn, act: async (word: ThatWord) => (phone.push(`that ${word} ${kept ?? "nothing"}`), { say: "Sent." }) } } : {}),
     ...(options.lists === true ? { lists: { wordIn: listWordIn, act: async (word: ListWord) => (phone.push(`list ${word.kind} ${word.list}`), { say: word.kind === "read" ? "On the shopping list: milk." : "Added." }) } } : {}),
     ...(options.review === true ? { pageReview: { wordIn: reviewWordIn, act: async (word: ReviewWord) => (phone.push(`review ${word}`), { say: `Review: ${word}.` }) } } : {}),
+    ...(options.buildList === true ? { buildList: async (word: BuildWord) => (phone.push(`build ${word.kind}${word.kind === "add" ? ` ${word.words}` : ""}`), { say: "Build list." }) } : {}),
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
     ...(options.routines === undefined ? {} : { routines: { list: () => options.routines ?? [] } }),
     ...(options.pageMode === undefined ? {} : { pageMode: options.pageMode }),
@@ -1499,6 +1501,20 @@ test("a routine step his code turns down at the time (the pointing word with the
   assert.deepEqual(making.phone, [], "in page-making mode the name is a change to the page, like anything else");
   assert.deepEqual(heard, ["Heading out."]);
   await making.end();
+});
+
+test("the build list's words are his own code's, before any list called build, and a guest gets neither the list nor anything on it", async () => {
+  const chat = modeChat({ modes: true, buildList: true, lists: true, himself: true });
+  await chat.say("Add a light for the desk to the build list.");
+  await chat.say("Any patches waiting?");
+  await chat.say("Add milk to the shopping list.");
+  assert.deepEqual(chat.phone.filter((one) => /^(?:build|list) /.test(one)), ["build add a light for the desk", "build waiting", "list add shopping"]);
+  assert.deepEqual(chat.asked, []);
+  await chat.type("/guest");
+  await chat.say("What went in last?");
+  assert.ok(!chat.phone.includes("build went"));
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  await chat.end();
 });
 
 test("with JARVIS_DAY_OFF on, saying I'm off tomorrow or cancel my day off goes through the hub, office words still win for working from home, typed or asked it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {

@@ -46,9 +46,9 @@ test("WRAPPED is left out unless set to on, anything else is refused, and on it 
   assert.equal(readConfig(fewest).wrapped, undefined);
   assert.equal(readConfig({ ...fewest, WRAPPED: "off" }).wrapped, undefined);
   assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on" }).wrapped, { on: true });
-  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on" }).wall.privatePages, ["wrapped"]);
-  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on", WALL_PRIVATE_PAGES: "deals,wrapped" }).wall.privatePages, ["deals", "wrapped"]);
-  assert.deepEqual(readConfig(fewest).wall.privatePages, []);
+  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on" }).wall.privatePages, ["wrapped", "roadmap"]);
+  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on", WALL_PRIVATE_PAGES: "deals,wrapped" }).wall.privatePages, ["deals", "wrapped", "roadmap"]);
+  assert.deepEqual(readConfig(fewest).wall.privatePages, ["roadmap"]);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...fewest, WRAPPED: value }), { message: "Settings in api/.env with a value that isn't allowed: WRAPPED (off or on)" }, value);
 });
 

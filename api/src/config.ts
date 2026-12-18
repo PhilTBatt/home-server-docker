@@ -830,7 +830,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const projects: ProjectsSettings = { repos: projectsToken === "" ? [] : (projectRepos ?? []), token: projectsToken };
   const projectsBrainOn = readChoice("PROJECTS_BRAIN", ["off", "on"] as const, false) === "on" && projectsOn(projects);
   const roadmapOn = readChoice("ROADMAP", ["off", "on"] as const, false) === "on";
-  if (roadmapOn && !wall.privatePages.includes("roadmap")) wall.privatePages.push("roadmap");
+  if (!wall.privatePages.includes("roadmap")) wall.privatePages.push("roadmap");
   const googleCalendar = readChoice("GOOGLE_CALENDAR", ["off", "on"] as const, false) === "on";
   const gmailOn = readChoice("GMAIL", ["off", "on"] as const, false) === "on";
   const youtubeSubsOn = readChoice("LIBRARY_YOUTUBE_SUBS", ["off", "on"] as const, false) === "on";

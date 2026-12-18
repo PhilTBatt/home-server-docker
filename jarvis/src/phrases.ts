@@ -8,6 +8,7 @@ import { tvWordIn, type TvWord } from "./tv-words.js";
 import { findingsWords, researchWordIn, type ResearchWord } from "./research-words.js";
 import { louderWords, quieterWords, quietOffWords, quietOnWords, tellWords, volumeWordIn, type VolumeWord } from "./volumes.js";
 import { away, awake, back, bedtime, coding, gaming, guestOff, guestOn, modeWordIn, normal, type Mode, type ModeWord } from "./modes.js";
+import { buildNextWords, buildWordIn, offWords, waitingWords, wentWords } from "./build-list.js";
 import { goingIn, officeWordIn, stayingHome } from "./office-days.js";
 import { dayOffUndoWords, dayOffWordIn, dayOffWords, notGoingIn, workAnswerIn } from "./day-off.js";
 import { alarmAnswerIn, alarmOffIn } from "./morning.js";
@@ -93,6 +94,7 @@ export const matchers = {
   ringStopIn: { run: (said) => yes("stop ring", ringStopIn(said)), kinds: { "stop ring": true } },
   spokenModeWord: { run: (said) => modesTried.map((mode) => modeWordIn(said, mode, true)).find((word) => word !== null) ?? null, kinds: { "set mode": true, "guest on": true, "guest off": true, away: true, "bedtime at": true, "mode for": true, "mode until": true } satisfies Record<ModeWord["kind"], boolean> },
   officeWordIn: { run: (said) => { const word = officeWordIn(said); return word === null ? null : { kind: word.office ? "office" : "home", when: word.when }; }, kinds: { office: true, home: true } },
+  buildWordIn: { run: (said) => buildWordIn(said), kinds: { waiting: true, went: true, next: true, add: true, off: true } satisfies Record<NonNullable<ReturnType<typeof buildWordIn>>["kind"], boolean> },
   dayOffWordIn: { run: (said) => { const word = dayOffWordIn(said); return word === null ? null : { kind: word.off ? "off" : "back", when: word.when }; }, kinds: { off: true, back: true } },
   volumeWordIn: { run: (said) => volumeWordIn(said), kinds: { step: true, set: true, quiet: true, tell: true } satisfies Record<VolumeWord["kind"], boolean> },
   screenWordIn: { run: (said) => screenWordIn(said), kinds: { see: true, not: true } satisfies Record<ScreenWord["kind"], boolean> },
@@ -166,6 +168,11 @@ export const phrases: readonly Phrase[] = [
   { id: "mode-until", matcher: "spokenModeWord", kind: "mode until", does: "switch mode until a time, then back", says: ["gaming mode until 9", "coding mode until half past ten"], parts: "[gaming, coding or bedtime] mode until [a time of day]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_MODES"], hub: ["MODES", "REMINDERS"] },
   { id: "office-in", matcher: "officeWordIn", kind: "office", does: "make today or tomorrow an office day", says: goingIn.map((words) => `${words} tomorrow`), parts: "I'm going in [today or tomorrow]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_OFFICE_DAYS"], hub: ["OFFICE_DAYS"] },
   { id: "office-home", matcher: "officeWordIn", kind: "home", does: "make today or tomorrow a home day", says: stayingHome.map((words) => `${words} today`), parts: "I'm working from home [today or tomorrow]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_OFFICE_DAYS"], hub: ["OFFICE_DAYS"] },
+  { id: "patches-waiting", matcher: "buildWordIn", kind: "waiting", does: "say which batches of patches are waiting to go in, as of the last time the patch script ran", says: waitingWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "patches-went", matcher: "buildWordIn", kind: "went", does: "say which patches went in last", says: wentWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "build-next", matcher: "buildWordIn", kind: "next", does: "say what's next on the build list and what you've asked for", says: buildNextWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "build-add", matcher: "buildWordIn", kind: "add", does: "put something on the build list for a chat to pick up", says: ["add a light for the desk to the build list", "put bin day on the wall on the build list"], parts: "add [anything] to the build list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "build-off", matcher: "buildWordIn", kind: "off", does: "take the last thing you asked for off the build list", says: offWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "day-off", matcher: "dayOffWordIn", kind: "off", does: "make today or tomorrow a day off: no morning alarm, train alerts or office nudges", says: [...dayOffWords.map((words) => `${words} tomorrow`), "make today a non-work day", "make tomorrow a day off", "i've got the day off today"], parts: "I'm off [today or tomorrow], or make [today or tomorrow] a day off", phone: "asks first", typed: "to Claude", switches: ["JARVIS_DAY_OFF"], hub: ["MORNING", "OFFICE_DAYS"] },
   { id: "work-off", matcher: "dayAnswerOf", kind: "off", does: "make the day he asked about a day off", says: ["day off", "a day off", "off sick"], phone: "asks first", typed: "to Claude", when: "within 2 minutes of him asking whether it's a day off or working from home", switches: ["JARVIS_DAY_OFF"], hub: ["MORNING", "OFFICE_DAYS"] },
   { id: "work-home", matcher: "dayAnswerOf", kind: "home", does: "make the day he asked about a home day, leaving the morning alarm on", says: ["working from home", "from home", "wfh"], phone: "asks first", typed: "to Claude", when: "within 2 minutes of him asking whether it's a day off or working from home", switches: ["JARVIS_DAY_OFF"], hub: ["OFFICE_DAYS"] },

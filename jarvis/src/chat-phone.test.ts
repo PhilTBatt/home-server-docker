@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { BuildWord } from "./build-list.js";
 import { closedMessage, type AgentSession, type AnswerListener } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import { confirmNotes, runChat, shortSpokenLine, type ChatDeps, type NewChat } from "./chat.js";
@@ -108,7 +109,7 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy } = {}) {
+function phoneChat(options: { spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[] } = {}) {
   const wakeEvents = channel<WakeEvent>();
   const records: Outcome[] = [];
   const lines = channel<string>();
@@ -137,6 +138,7 @@ function phoneChat(options: { spokenYes?: string[]; review?: boolean; heard?: st
     record: async (outcome) => void records.push(outcome),
     ...(options.guestChat === true ? { guest: { open: async () => guestChat() } } : {}),
     ...(options.words === true ? { phoneWords: true as const } : {}),
+    ...(options.built === undefined ? {} : { buildList: async (word: BuildWord) => (options.built?.push(word.kind), { say: "Build list." }) }),
     ...(options.phrases === undefined ? {} : { phrases: () => options.phrases ?? "" }),
     ...(options.journal === true ? { journal: true as const } : {}),
     ...(options.stop === true ? { stopWords: true as const } : {}),
@@ -551,6 +553,15 @@ test("\"what can I say?\" from the phone is a code word there too, asked about f
   assert.deepEqual(chat.calls.find((call) => call[0] === "reply"), ["reply", recording.id, "You can say things like \"never mind\". The full list of 1 is on your phone.", true]);
   assert.deepEqual(chat.asked, [], "nothing to Claude");
   assert.deepEqual(chat.spoken, [], "nothing in the room");
+  await chat.end();
+});
+
+test("the build list's words from the phone are asked about there first, then run and answered there", { timeout: 5_000 }, async () => {
+  const built: string[] = [];
+  const chat = phoneChat({ words: true, built, heard: "Add a light for the desk to the build list.", answers: ["yes"] });
+  await chat.record();
+  assert.deepEqual(chat.calls.filter((call) => call[0] === "ask").map((call) => call[2]), ['Heard "Add a light for the desk to the build list.": put "a light for the desk" on the build list?']);
+  assert.deepEqual([built, chat.calls.find((call) => call[0] === "reply")?.[2], chat.asked], [["add"], "Build list.", []]);
   await chat.end();
 });
 

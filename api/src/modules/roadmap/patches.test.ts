@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, readlink, stat, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { buildApp } from "../../app.js";
+import { readConfig } from "../../config.js";
+import { askedWords, createPatches, noPatches, patchesCaps, readAsked, readRuns, readWaiting, waitingWhys } from "./patches.js";
+import { askedFull, askedNone, askedNotSaved, askedShape, roadmapGuest } from "./routes.js";
+
+const tip = (letter: string) => letter.repeat(40);
+const ran = (over: Record<string, unknown>) => JSON.stringify({ at: "2026-12-18T14:00:00Z", did: "apply", result: "ok", first: 516, last: 518, tip: tip("a"), ...over });
+
+test("what's waiting is read from the list the patch script left, and anything odd in it is left out", () => {
+  const good = { at: "2026-12-18T14:00:00Z", next: 519, waiting: [{ name: "heating", patches: 2, why: "clashes" }, { name: "lights", patches: 1, why: "ready" }] };
+  assert.deepEqual(readWaiting(JSON.stringify(good)), { seenAt: good.at, next: 519, waiting: good.waiting });
+  const odd = { ...good, next: "519", waiting: [{ name: "Not A Name", patches: 2, why: "ready" }, { name: "ok", patches: 0, why: "ready" }, { name: "ok", patches: 1, why: "because I said so" }, null, { name: "fine", patches: 1, why: "fails a test" }] };
+  assert.deepEqual(readWaiting(JSON.stringify(odd)), { seenAt: good.at, next: null, waiting: [{ name: "fine", patches: 1, why: "fails a test" }] });
+  for (const text of ["", "{", "[]", "{}", JSON.stringify({ ...good, at: "yesterday" }), JSON.stringify({ ...good, waiting: {} })]) assert.deepEqual(readWaiting(text), { seenAt: null, next: null, waiting: [] }, text);
+  assert.equal(readWaiting(JSON.stringify({ ...good, waiting: Array.from({ length: 50 }, (_one, at) => ({ name: `b${at}`, patches: 1, why: "ready" })) })).waiting.length, patchesCaps.waiting);
+});
+
+test("what went in comes from the script's log, newest first with each batch's name, without a run that was undone or put back", () => {
+  const numbers = "one-patch\tpatch\t506\nhighs\tbatch\t506\nrest\tbatch\t516\n";
+  const log = [ran({ first: 506, last: 515, tip: tip("b"), at: "2026-12-18T13:30:00Z" }), ran({}), ran({ first: 519, last: 519, tip: tip("c") }), JSON.stringify({ at: "2026-12-18T15:00:00Z", did: "undo", result: "ok", tip: tip("c") }), JSON.stringify({ at: "2026-12-18T15:01:00Z", did: "note", words: "fine" })].join("\n");
+  assert.deepEqual(readRuns(log, numbers), {
+    went: [
+      { name: "rest", first: 516, last: 518, at: "2026-12-18T14:00:00Z" },
+      { name: "highs", first: 506, last: 515, at: "2026-12-18T13:30:00Z" },
+    ],
+    trouble: null,
+  });
+  assert.deepEqual(readRuns(`${ran({})}\n${ran({ result: "tests failed", first: undefined, last: undefined, at: "2026-12-18T16:00:00Z" })}`, "").trouble, { result: "tests failed", at: "2026-12-18T16:00:00Z" }, "the last run stopping is said");
+  assert.equal(readRuns(`${ran({ result: "put back" })}\n${ran({})}`, "").trouble, null, "until one goes in");
+  assert.deepEqual(readRuns(ran({ result: "put back" }), "").went, []);
+  assert.equal(readRuns(ran({ result: "jarvis" }), "").went.length, 1, "in, though Jarvis didn't restart");
+  assert.deepEqual(readRuns(`not json\n${ran({ result: "made up" })}\n${ran({ first: "516" })}\n${ran({ tip: "x" })}\n${ran({ at: "then" })}`, "x\tbatch\tnine"), { went: [], trouble: null });
+  assert.equal(readRuns(Array.from({ length: 30 }, (_one, at) => ran({ first: at + 1, last: at + 1 })).join("\n"), "").went.length, patchesCaps.inShown);
+});
+
+test("what was asked for is one plain line each with its day, cleaned on the way in and on the way out", () => {
+  assert.deepEqual(readAsked("2026-12-18 a light for the desk\nnot a line\n2026-12-19 \u200b\n2026-12-19 bin\u202e day\n"), [
+    { on: "2026-12-18", words: "a light for the desk" },
+    { on: "2026-12-19", words: "bin day" },
+  ]);
+  assert.equal(askedWords("  a  light\nfor the desk "), "a light for the desk");
+  for (const bad of ["", " \u200b ", 5, null, "x".repeat(patchesCaps.askedWords + 1), "y".repeat(5000)]) assert.equal(askedWords(bad), null);
+  assert.equal(askedWords("x".repeat(patchesCaps.askedWords))?.length, patchesCaps.askedWords);
+});
+
+test("asking keeps it in a file only he can read, once, up to the most, and the last can be taken back", async () => {
+  const dir = join(await mkdtemp(join(tmpdir(), "patches-")), "patches");
+  const patches = createPatches({ dir });
+  const now = new Date("2026-12-18T23:30:00Z");
+  assert.deepEqual(await patches.view(), noPatches, "no folder yet is nothing waiting, not a failure");
+  assert.deepEqual(await patches.ask("A light for the desk", now), { added: true, asked: { on: "2026-12-18", words: "A light for the desk" } });
+  assert.deepEqual(await patches.ask("a light for the DESK", now), { added: false, why: "already" });
+  await Promise.all([patches.ask("second", now), patches.ask("third", now)]);
+  assert.equal(await readFile(join(dir, "asked.txt"), "utf8"), "2026-12-18 A light for the desk\n2026-12-18 second\n2026-12-18 third\n", "two at once both land");
+  assert.equal((await stat(join(dir, "asked.txt"))).mode & 0o777, 0o600);
+  assert.deepEqual(await patches.unask(), { on: "2026-12-18", words: "third" });
+  assert.deepEqual((await patches.view()).asked.map((one) => one.words), ["A light for the desk", "second"]);
+  for (let at = 2; at < patchesCaps.asked; at++) await patches.ask(`thing ${at}`, now);
+  assert.deepEqual(await patches.ask("one too many", now), { added: false, why: "full" });
+  await writeFile(join(dir, "waiting.json"), JSON.stringify({ at: "2026-12-18T14:00:00Z", next: 9, waiting: [] }));
+  const real = join(await mkdtemp(join(tmpdir(), "patches-")), "log.jsonl");
+  await writeFile(real, '{"at":"2026-12-18T14:10:00Z","did":"apply","result":"tests failed"}\n');
+  await symlink(real, join(dir, "log.jsonl"));
+  assert.deepEqual([(await patches.view()).next, (await patches.view()).trouble], [9, null], "a link in the folder isn't followed");
+});
+
+test("a file that can't be read is never written over, so what was asked for isn't lost", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "patches-"));
+  const file = join(dir, "asked.txt");
+  await symlink(file, file);
+  const saved: string[] = [];
+  await assert.rejects(createPatches({ dir, save: async (path) => void saved.push(path) }).ask("new", new Date()));
+  assert.deepEqual(saved, []);
+  assert.equal(await readlink(file), file);
+});
+
+const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "MORNING", "SWITCHES", "EVENTS"];
+const wallToken = "test-wall-token-0123456789abcdef0123";
+const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef01", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble" };
+const jarvis = { authorization: `Bearer ${env.JARVIS_API_TOKEN}` };
+const tools = { authorization: `Bearer ${env.API_TOKEN}` };
+
+test("Jarvis can add to the build list and take the last thing back; the wall can't, a guest can't, and nothing here can apply or undo a batch", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "patches-"));
+  const mode = { now: "normal" };
+  const modes = { view: () => ({ mode: mode.now }), set: () => ({}), load: async () => {} } as never;
+  const app = await buildApp({ logger: false, config: readConfig({ ...env, MODES: "on" }), modes, patches: createPatches({ dir }) });
+  const ask = (payload: unknown, headers: Record<string, string> = jarvis) => app.inject({ method: "POST", url: "/roadmap/asked", headers, payload: payload as object });
+  const first = await ask({ words: "a light for the desk" });
+  assert.deepEqual([first.statusCode, first.json().added, first.json().asked.words], [201, true, "a light for the desk"]);
+  assert.deepEqual([(await ask({ words: "A light for the desk" }, tools)).statusCode, (await ask({ words: "A light for the desk" })).json()], [200, { added: false }]);
+  for (const bad of [{}, { words: "" }, { words: 5 }, { words: "x", more: 1 }, [], { words: "x".repeat(200) }]) {
+    const refused = await ask(bad);
+    assert.deepEqual([refused.statusCode, refused.json()], [400, askedShape], JSON.stringify(bad));
+  }
+  const list = await app.inject({ method: "GET", url: "/roadmap", headers: jarvis });
+  assert.deepEqual(list.json().patches.asked.map((one: { words: string }) => one.words), ["a light for the desk"]);
+  assert.equal((await app.inject({ method: "POST", url: "/roadmap/asked", cookies: { wall_token: wallToken }, payload: { words: "x" } })).statusCode, 401);
+  assert.equal((await app.inject({ method: "POST", url: "/roadmap/asked", payload: { words: "x" } })).statusCode, 401);
+  mode.now = "guest";
+  for (const refused of [await ask({ words: "guest" }), await app.inject({ method: "DELETE", url: "/roadmap/asked/last", headers: jarvis }), await app.inject({ method: "GET", url: "/roadmap", headers: jarvis })]) assert.deepEqual([refused.statusCode, refused.json()], [403, roadmapGuest]);
+  mode.now = "normal";
+  const gone = await app.inject({ method: "DELETE", url: "/roadmap/asked/last", headers: jarvis });
+  assert.deepEqual([gone.statusCode, gone.json().removed.words], [200, "a light for the desk"]);
+  const none = await app.inject({ method: "DELETE", url: "/roadmap/asked/last", headers: jarvis });
+  assert.deepEqual([none.statusCode, none.json()], [404, askedNone]);
+  for (const url of ["/roadmap/apply", "/roadmap/undo", "/patches", "/patches/apply"]) assert.equal((await app.inject({ method: "POST", url, headers: tools, payload: {} })).statusCode, 404, url);
+});
+
+test("a full list and a failed save are said", async () => {
+  const full = await buildApp({ logger: false, config: readConfig(env), patches: { view: async () => noPatches, ask: async () => ({ added: false, why: "full" }), unask: async () => Promise.reject(new Error("disk")) } });
+  const said = await full.inject({ method: "POST", url: "/roadmap/asked", headers: jarvis, payload: { words: "x" } });
+  assert.deepEqual([said.statusCode, said.json()], [409, askedFull]);
+  assert.deepEqual((await full.inject({ method: "DELETE", url: "/roadmap/asked/last", headers: jarvis })).json(), askedNotSaved);
+  const broken = createPatches({ dir: await mkdtemp(join(tmpdir(), "patches-")), save: async () => Promise.reject(new Error("disk")) });
+  const app = await buildApp({ logger: false, config: readConfig(env), patches: broken });
+  const failed = await app.inject({ method: "POST", url: "/roadmap/asked", headers: jarvis, payload: { words: "x" } });
+  assert.deepEqual([failed.statusCode, failed.json()], [500, askedNotSaved]);
+});
+
+test("the script's words for why a batch waits are the ones the hub reads", async () => {
+  const script = await readFile(join(import.meta.dirname, "..", "..", "..", "..", "host", "patches.sh"), "utf8");
+  for (const why of waitingWhys) assert.ok(script.includes(`"${why}"`), why);
+});

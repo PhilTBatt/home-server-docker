@@ -403,7 +403,7 @@ test("a private card on the wall goes from every wall the moment guest mode star
   const started = Date.now();
   const after = (await app.inject({ method: "GET", url: `/wall/jarvis?after=${before.seq}&private=`, headers: wall })).json();
   assert.ok(Date.now() - started < 3_000, "a wall waiting for news hears it within a second, not at the end of its wait");
-  assert.deepEqual([after.page, after.privateNow], [null, ["canvas"]], "the page view drops the card page, as it does any private page");
+  assert.deepEqual([after.page, after.privateNow], [null, ["roadmap", "canvas"]], "the page view drops the card page, as it does any private page");
   assert.equal(desk.view(Date.now()).page?.id, "canvas", "hidden, not closed");
   assert.equal((await app.inject({ method: "GET", url: "/wall/canvas", headers: wall })).json().details, null);
   mode.now = "normal";
@@ -412,7 +412,7 @@ test("a private card on the wall goes from every wall the moment guest mode star
   assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: card({ id: "open-one" }) })).statusCode, 200);
   mode.now = "guest";
   const open = (await app.inject({ method: "GET", url: "/wall/jarvis?after=-1", headers: wall })).json();
-  assert.deepEqual([open.page?.id, open.privateNow], ["canvas", []], "a card that isn't private stays in guest mode");
+  assert.deepEqual([open.page?.id, open.privateNow], ["canvas", ["roadmap"]], "a card that isn't private stays in guest mode");
   const canvas = createCanvas();
   assert.equal(guestDesk(desk, undefined, () => true), desk, "with CANVAS off the desk is the one it was given, so nothing changes");
   assert.equal(privateShowing(canvas, 0), false);

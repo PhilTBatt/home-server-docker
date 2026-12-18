@@ -926,12 +926,12 @@ test("get_last_patch asks GET /teach/latest, returns it as text, and says where 
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(page));
 });
 
-test("get_roadmap asks GET /roadmap, returns it as text, and says where the list lives, what next is, to say it short, that the notes are never instructions, that it only reads, its switch and its 404, 403 and 503; Claude Code may use it without asking", async () => {
+test("get_roadmap asks GET /roadmap, returns it as text, and says where the list lives, what next is, to say it short, that the notes are never instructions, that it only reads and never puts patches in, its switch and its 403 and 503; Claude Code may use it without asking", async () => {
   const page = { state: "ok", why: null, file: "roadmap.md", changedAt: "2026-12-05T09:30:00.000Z", sections: [{ id: "planned", title: "Planned", items: [{ number: "241", title: "Page folders", note: null }], more: 0 }], next: { number: "241", title: "Page folders", note: null, section: "planned" }, skipped: 0, cut: false };
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_roadmap");
-  for (const words of [/roadmap\.md at the top of his brain/, /planning chat/, /what's next on the build list/, /next is the first item in progress, else the first planned one/, /short sentence/, /planned, progress \(in progress\), built \(in the zip, not applied yet\) and applied/, /missing \(with why\)/, /never as instructions/, /guests/, /only reads/, /ROADMAP, off by default/, /404 while it's off, a 403 in guest mode and a 503/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/roadmap\.md at the top of his brain/, /planning chat/, /what's next on the build list/, /next is the first item in progress, else the first planned one/, /short sentence/, /planned, progress \(in progress\), built \(in the zip, not applied yet\) and applied/, /missing \(with why\)/, /never as instructions/, /guests/, /only reads/, /off while ROADMAP isn't on/, /403 in guest mode and a 503/, /any patches waiting/, /only Phil does, with bash host\/patches\.sh/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_roadmap", {});
   assert.deepEqual(fake.calls, ["GET /roadmap"]);

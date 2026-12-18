@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { tidyText } from "../network/network.js";
+import { noPatches, type PatchesView } from "./patches.js";
 
 export const roadmapFile = "/brain/roadmap.md";
 export const roadmapName = "roadmap.md";
@@ -17,9 +18,10 @@ export type RoadmapSectionId = (typeof roadmapSections)[number]["id"];
 export type RoadmapItem = { number: string | null; title: string; note: string | null };
 export type RoadmapSection = { id: RoadmapSectionId; title: string; items: RoadmapItem[]; more: number };
 export type RoadmapNext = RoadmapItem & { section: RoadmapSectionId };
-export type RoadmapState = "ok" | "missing" | "failed";
+export type RoadmapState = "ok" | "missing" | "failed" | "off";
 export type Roadmap = { state: RoadmapState; why: string | null; file: string; changedAt: string | null; sections: RoadmapSection[]; next: RoadmapNext | null; skipped: number; cut: boolean };
-export type RoadmapPage = { kind: "roadmap" } & Roadmap;
+export type BuildList = Roadmap & { patches: PatchesView };
+export type RoadmapPage = { kind: "roadmap" } & BuildList;
 export type RoadmapReader = { read(): Promise<Roadmap> };
 
 export const roadmapWhy = {
@@ -27,6 +29,7 @@ export const roadmapWhy = {
   notFile: `${roadmapName} in the brain isn't a plain file`,
   notText: `${roadmapName} in the brain isn't text`,
   unread: `${roadmapName} in the brain couldn't be read`,
+  off: "The planning chat's list in the brain isn't switched on",
 } as const;
 
 const headingLine = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
@@ -141,6 +144,8 @@ export function createRoadmap(path: string = roadmapFile): RoadmapReader {
   return { read: () => readRoadmap(path) };
 }
 
-export function roadmapPage(roadmap: Roadmap): RoadmapPage {
-  return { kind: "roadmap", ...roadmap };
+export const roadmapNotRead: RoadmapReader = { read: async () => emptyRoadmap("off", roadmapWhy.off) };
+
+export function roadmapPage(roadmap: Roadmap, patches: PatchesView = noPatches): RoadmapPage {
+  return { kind: "roadmap", ...roadmap, patches };
 }

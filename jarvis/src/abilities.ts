@@ -42,6 +42,7 @@ const abilities: readonly Ability[] = [
   { says: "what the hub knows about him", hub: ["privacy"] },
   { says: "a look back over his day or week", hub: ["recap"] },
   { says: "running the server's own jobs, like its tests", hub: ["chores"], needs: (config) => config.hubActions },
+  { says: "which patches are waiting and what went in last, and putting things on his build list" },
   { says: "teaching him the last patch", needs: (config) => config.teach === true },
   { says: "saving a note to his brain", hub: ["memoryUpload"] },
   { says: "explaining or changing the circuit open on his phone", needs: (config) => config.hubActions },

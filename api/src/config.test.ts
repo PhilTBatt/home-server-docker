@@ -72,7 +72,7 @@ test("reads every setting into its own field", () => {
     modes: { bedtimeFrom: null, bedtimeUntil: null },
     phone: { ring: "once", seconds: 30 },
     spotify: { clientId: "0123456789abcdef0123456789abcdef", redirectUri: "https://hub.home/spotify.html" },
-    wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false },
+    wall: { token: "test-wall-token-0123456789abcdef0123", speaking: "wobble", privatePages: ["roadmap"], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false },
     login: { guard: false, sessions: false },
     projector: { host: "192.168.1.23", power: "wake-sleep" },
     morning: { at: 405, days: ["mon", "tue", "wed", "thu", "fri"] },
@@ -904,14 +904,14 @@ test("SESSIONS must be written out, as exactly on or off, and needs no other set
 
 test("the wall's token and speaking style are only needed while WALL is on", () => {
   const off = readConfig({ ...complete, WALL: "off", WALL_TOKEN: undefined, WALL_SPEAKING: undefined });
-  assert.deepEqual(off.wall, { token: "", speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false });
+  assert.deepEqual(off.wall, { token: "", speaking: "wobble", privatePages: ["roadmap"], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false });
   assert.equal(off.features.wall, false);
   assert.throws(() => readConfig({ ...complete, WALL_TOKEN: undefined }), { message: "Missing settings in api/.env: WALL_TOKEN" });
   assert.throws(() => readConfig({ ...complete, WALL_SPEAKING: "" }), { message: "Missing settings in api/.env: WALL_SPEAKING" });
 });
 
 test("the wall can speak with the string instead of the wobble", () => {
-  assert.deepEqual(readConfig({ ...complete, WALL_SPEAKING: "string" }).wall, { token: "test-wall-token-0123456789abcdef0123", speaking: "string", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false });
+  assert.deepEqual(readConfig({ ...complete, WALL_SPEAKING: "string" }).wall, { token: "test-wall-token-0123456789abcdef0123", speaking: "string", privatePages: ["roadmap"], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false });
 });
 
 test("the wall's speaking style is one of the two by name", () => {
@@ -1027,15 +1027,15 @@ test("EVENTS must be written out, as exactly on or off, and needs no other setti
 });
 
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
-  assert.deepEqual(readConfig(complete).wall.privatePages, []);
-  assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder"]);
+  assert.deepEqual(readConfig(complete).wall.privatePages, ["roadmap"]);
+  assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder", "roadmap"]);
   assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), (error: Error) => error.message.includes(`Settings in api/.env with a value that isn't allowed: WALL_PRIVATE_PAGES (the wall's pages to hide in guest mode, by name, with commas between: ${pageIds.join(", ")})`) && pageIds.includes("server") && pageIds.includes("trainmap"));
 });
 
 test("PLAY_TIME on makes the play time page private in guest mode, listed or not, and once only", () => {
   assert.ok(!readConfig(complete).wall.privatePages.includes("playtime"));
-  assert.deepEqual(readConfig({ ...complete, PLAY_TIME: "on" }).wall.privatePages, ["playtime"]);
-  assert.deepEqual(readConfig({ ...complete, PLAY_TIME: "on", WALL_PRIVATE_PAGES: "deals,playtime" }).wall.privatePages, ["deals", "playtime"]);
+  assert.deepEqual(readConfig({ ...complete, PLAY_TIME: "on" }).wall.privatePages, ["playtime", "roadmap"]);
+  assert.deepEqual(readConfig({ ...complete, PLAY_TIME: "on", WALL_PRIVATE_PAGES: "deals,playtime" }).wall.privatePages, ["deals", "playtime", "roadmap"]);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {
@@ -1534,8 +1534,8 @@ test("MISSION is left out unless set to on, needs nothing more, makes mission co
   for (const value of ["yes", "On", "1", "true"]) assert.throws(() => readConfig({ ...complete, MISSION: value }), { message: "Settings in api/.env with a value that isn't allowed: MISSION (off or on)" });
   assert.deepEqual(Object.keys(readConfig({ ...complete, MISSION: "on" }).features), Object.keys(readConfig(complete).features));
   assert.ok(!readConfig(complete).wall.privatePages.includes("mission"));
-  assert.deepEqual(readConfig({ ...complete, MISSION: "on" }).wall.privatePages, ["mission"], "and mission control is private in guest mode");
-  assert.deepEqual(readConfig({ ...complete, MISSION: "on", WALL_PRIVATE_PAGES: "deals,mission" }).wall.privatePages, ["deals", "mission"]);
+  assert.deepEqual(readConfig({ ...complete, MISSION: "on" }).wall.privatePages, ["roadmap", "mission"], "and mission control is private in guest mode");
+  assert.deepEqual(readConfig({ ...complete, MISSION: "on", WALL_PRIVATE_PAGES: "deals,mission" }).wall.privatePages, ["deals", "mission", "roadmap"]);
 });
 
 test("DIARY is left out unless set to on, needs EVENTS=on, and is refused in the usual words otherwise", () => {
@@ -1868,8 +1868,8 @@ test("GMAIL is off unless on, then needs the same Desktop client, asks gmail.met
   assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/gmail.metadata"], calendar: false, gmail: true, youtube: false });
   const both = readConfig({ ...complete, GMAIL: "on", GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
   assert.deepEqual(both.google?.scopes, ["https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/gmail.metadata"]);
-  assert.deepEqual(both.wall.privatePages, ["mail"]);
-  assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, WALL_PRIVATE_PAGES: "deals,mail" }).wall.privatePages, ["deals", "mail"]);
+  assert.deepEqual(both.wall.privatePages, ["roadmap", "mail"]);
+  assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, WALL_PRIVATE_PAGES: "deals,mail" }).wall.privatePages, ["deals", "mail", "roadmap"]);
   assert.throws(() => readConfig({ ...complete, GMAIL: "on" }), /Missing settings in api\/\.env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET/);
   assert.throws(() => readConfig({ ...complete, GMAIL: "yes" }), /GMAIL \(off or on\)/);
 });

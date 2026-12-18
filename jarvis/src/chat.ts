@@ -50,6 +50,7 @@ import { moreNewsIn, moreWithinMs, newsSay, toSay, whatsNewIn, whatsNewReply, ty
 import { phrasesIn } from "./phrase-words.js";
 import { applyWord, levelFor, noVolumes, tellVolumes, volumeWordIn, type VolumeStore, type VolumeWord, type Volumes } from "./volumes.js";
 import { alarmAnswerIn, alarmAnswers, alarmAskSay, alarmLeftSay, alarmOffIn, alarmWakingSay, louderBy, morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase, morningAnswerOf, morningStopSay, type MorningWord } from "./morning.js";
+import { buildDoes, buildWordIn, type BuildWord } from "./build-list.js";
 import { officeWordIn, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
 import { lockAskSay, lockCancelledSay, lockdownAskMs, lockdownHearingMs, lockdownWordIn, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote, lockYesIn, type LockdownWord } from "./lockdown.js";
@@ -364,6 +365,7 @@ export type ChatDeps = {
   projectorWords?: boolean;
   dogWords?: boolean;
   officeDays?: (word: OfficeWord, signal: AbortSignal) => Promise<CodeWordReply>;
+  buildList?: (word: BuildWord, signal: AbortSignal) => Promise<CodeWordReply>;
   lockdown?: (word: LockdownWord, signal: AbortSignal) => Promise<CodeWordReply>;
   lockdownYes?: { needed(signal: AbortSignal): Promise<boolean>; ms?: number };
   tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
@@ -1804,6 +1806,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.officeDays(officeWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
+  const buildWord = state.questions === null && deps.buildList !== undefined ? buildWordIn(sent.heard.text) : null;
+  if (buildWord !== null && deps.buildList !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.buildList(buildWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
   const dayAnswer = state.questions === null && (deps.voices === undefined || voice === undefined || voice.owner) ? dayAnswerOf(deps, state, sent.heard.text) : null;
   state.dayAsk = null;
   if (dayAnswer === "leave") {
@@ -3055,6 +3065,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   const mode = spokenModeWord(deps, state, text);
   if (mode !== null) return modeDoes(mode);
   if (deps.officeDays !== undefined && officeWordIn(text) !== null) return { does: "change your office days" };
+  const buildWord = deps.buildList === undefined ? null : buildWordIn(text);
+  if (buildWord !== null) return { does: buildDoes(buildWord) };
   const dayAnswer = dayAnswerOf(deps, state, text);
   if (dayAnswer !== null) return { does: dayAnswer === "leave" ? "leave tomorrow's morning alarm on" : dayOffDoes(dayAnswer) };
   if (deps.dayOff !== undefined && notGoingIn(text) !== null) return { does: notGoingDoes(), asks: true };

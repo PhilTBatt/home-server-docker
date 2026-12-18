@@ -7,7 +7,8 @@ import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { hiddenNow, openOnlyPages, wallPages } from "../wall/pages.js";
 import { createRoadmap, emptyRoadmap, readItem, readRoadmap, readRoadmapText, roadmapCaps, roadmapFile, roadmapName, roadmapPage, roadmapSections, roadmapWhy } from "./roadmap.js";
-import { roadmapFailed, roadmapGuest, roadmapOff } from "./routes.js";
+import { createPatches, noPatches } from "./patches.js";
+import { roadmapFailed, roadmapGuest } from "./routes.js";
 
 const sample = `# Build list
 
@@ -44,8 +45,8 @@ test("the sample reads as four sections in order, each item its number, title an
 });
 
 test("hub/wall-roadmap.test.js's fixtures are the page's real output, pasted", () => {
-  assert.equal(JSON.stringify(roadmapPage({ state: "ok", why: null, file: roadmapName, changedAt: "2026-12-05T09:30:00.000Z", ...readRoadmapText(sample), cut: false })), '{"kind":"roadmap","state":"ok","why":null,"file":"roadmap.md","changedAt":"2026-12-05T09:30:00.000Z","sections":[{"id":"planned","title":"Planned","items":[{"number":"241","title":"Page folders","note":"next up"},{"number":"242","title":"The circuit kit","note":null},{"number":null,"title":"Whisper hint words","note":null}],"more":0},{"id":"progress","title":"In progress","items":[{"number":"240","title":"Tap to answer","note":"on the phone first"}],"more":0},{"id":"built","title":"Built","items":[{"number":"239","title":"Snooze anything","note":"in the zip"}],"more":0},{"id":"applied","title":"Applied","items":[{"number":"238","title":"Cheaper rebases","note":null},{"number":"237","title":"The hub test command sends the backup script","note":null}],"more":0}],"next":{"number":"240","title":"Tap to answer","note":"on the phone first","section":"progress"},"skipped":0,"cut":false}');
-  assert.equal(JSON.stringify(roadmapPage(emptyRoadmap("missing", roadmapWhy.missing))), '{"kind":"roadmap","state":"missing","why":"There\'s no roadmap.md at the top of the brain yet","file":"roadmap.md","changedAt":null,"sections":[{"id":"planned","title":"Planned","items":[],"more":0},{"id":"progress","title":"In progress","items":[],"more":0},{"id":"built","title":"Built","items":[],"more":0},{"id":"applied","title":"Applied","items":[],"more":0}],"next":null,"skipped":0,"cut":false}');
+  assert.equal(JSON.stringify(roadmapPage({ state: "ok", why: null, file: roadmapName, changedAt: "2026-12-05T09:30:00.000Z", ...readRoadmapText(sample), cut: false })), '{"kind":"roadmap","state":"ok","why":null,"file":"roadmap.md","changedAt":"2026-12-05T09:30:00.000Z","sections":[{"id":"planned","title":"Planned","items":[{"number":"241","title":"Page folders","note":"next up"},{"number":"242","title":"The circuit kit","note":null},{"number":null,"title":"Whisper hint words","note":null}],"more":0},{"id":"progress","title":"In progress","items":[{"number":"240","title":"Tap to answer","note":"on the phone first"}],"more":0},{"id":"built","title":"Built","items":[{"number":"239","title":"Snooze anything","note":"in the zip"}],"more":0},{"id":"applied","title":"Applied","items":[{"number":"238","title":"Cheaper rebases","note":null},{"number":"237","title":"The hub test command sends the backup script","note":null}],"more":0}],"next":{"number":"240","title":"Tap to answer","note":"on the phone first","section":"progress"},"skipped":0,"cut":false,"patches":{"seenAt":null,"next":null,"waiting":[],"went":[],"trouble":null,"asked":[]}}');
+  assert.equal(JSON.stringify(roadmapPage(emptyRoadmap("missing", roadmapWhy.missing))), '{"kind":"roadmap","state":"missing","why":"There\'s no roadmap.md at the top of the brain yet","file":"roadmap.md","changedAt":null,"sections":[{"id":"planned","title":"Planned","items":[],"more":0},{"id":"progress","title":"In progress","items":[],"more":0},{"id":"built","title":"Built","items":[],"more":0},{"id":"applied","title":"Applied","items":[],"more":0}],"next":null,"skipped":0,"cut":false,"patches":{"seenAt":null,"next":null,"waiting":[],"went":[],"trouble":null,"asked":[]}}');
 });
 
 test("it's forgiving: any heading level, any case, a count after the name, | or · between parts, checkboxes, *, 238: and markdown marks all read", () => {
@@ -122,16 +123,18 @@ function fakeModes() {
   return { now, modes: { view: () => ({ mode: now.mode }), set: () => ({}), load: async () => {} } as never };
 }
 
-test("ROADMAP is off unless set: GET /roadmap is a 404 that says so, the page isn't listed and can't be opened, and the config has no roadmap", async () => {
+const nowhere = createPatches({ dir: "/nowhere/patches" });
+
+test("ROADMAP is off unless set: the brain's file is never read, and the build list still says what's waiting and what went in", async () => {
   const config = readConfig(env);
   assert.equal(config.roadmap, undefined);
-  assert.ok(!config.wall.privatePages.includes("roadmap"));
+  assert.ok(config.wall.privatePages.includes("roadmap"), "always private, since what's asked for is his own words");
   assert.ok(openOnlyPages.includes("roadmap"));
-  const app = await buildApp({ logger: false, config, roadmap: { read: async () => assert.fail("never read while off") } });
+  const app = await buildApp({ logger: false, config, patches: nowhere, roadmap: { read: async () => assert.fail("never read while off") } });
   const off = await app.inject({ method: "GET", url: "/roadmap", headers: bearer });
-  assert.deepEqual([off.statusCode, off.json()], [404, roadmapOff]);
-  assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: bearer })).json().pages.some((page: { id: string }) => page.id === "roadmap"));
-  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "roadmap", by: "words" } })).statusCode, 404);
+  assert.deepEqual([off.statusCode, off.json()], [200, { ...emptyRoadmap("off", roadmapWhy.off), patches: noPatches }]);
+  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: bearer })).json().pages.some((page: { id: string }) => page.id === "roadmap"));
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "roadmap", by: "words" } })).statusCode, 200);
   assert.throws(() => readConfig({ ...env, ROADMAP: "yes" }), /ROADMAP/);
 });
 
@@ -143,7 +146,7 @@ test("with ROADMAP on, the hub's token reads the list, the wall reads its page o
   const file = join(dir, roadmapName);
   await writeFile(file, sample);
   const { modes } = fakeModes();
-  const app = await buildApp({ logger: false, config, modes, roadmap: createRoadmap(file) });
+  const app = await buildApp({ logger: false, config, modes, roadmap: createRoadmap(file), patches: nowhere });
   const read = await app.inject({ method: "GET", url: "/roadmap", headers: bearer });
   assert.deepEqual([read.statusCode, read.headers["cache-control"], read.json().next.title], [200, "no-store", "Tap to answer"]);
   assert.equal((await app.inject({ method: "GET", url: "/roadmap", ...wall })).statusCode, 401);

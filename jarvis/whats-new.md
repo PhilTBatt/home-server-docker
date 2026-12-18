@@ -114,3 +114,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-18: Batches of patches go in with one command now, bash host/patches.sh apply, in whatever order they arrived, and bash host/patches.sh undo takes the last one out. Only you can run it.
 - 2026-12-18: If two batches of patches clash as you put them in, Claude Code tries to fit them together in a copy, on your plan, and shows you what it changed before anything goes live. It only does it when you run it yourself.
 - 2026-12-18: One command checks that everything I can show lines up: that every page can be opened and goes back where you came from, that every wall page has words, and that nothing is on in the hub and off in me.
+- 2026-12-18 JARVIS_HUB_TOOLS: Ask me if any patches are waiting, what went in last, or what's next on the build list. Say add something to the build list and I keep it there for the next chat that builds.

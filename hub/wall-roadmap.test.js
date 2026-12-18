@@ -5,8 +5,8 @@ import { detailPages } from "./wall-cards.js";
 import { pageGroups } from "./wall-pages.js";
 import { isRoadmapPage, roadmapItemsShown, roadmapView } from "./wall-roadmap.js";
 
-const pasted = {"kind":"roadmap","state":"ok","why":null,"file":"roadmap.md","changedAt":"2026-12-05T09:30:00.000Z","sections":[{"id":"planned","title":"Planned","items":[{"number":"241","title":"Page folders","note":"next up"},{"number":"242","title":"The circuit kit","note":null},{"number":null,"title":"Whisper hint words","note":null}],"more":0},{"id":"progress","title":"In progress","items":[{"number":"240","title":"Tap to answer","note":"on the phone first"}],"more":0},{"id":"built","title":"Built","items":[{"number":"239","title":"Snooze anything","note":"in the zip"}],"more":0},{"id":"applied","title":"Applied","items":[{"number":"238","title":"Cheaper rebases","note":null},{"number":"237","title":"The hub test command sends the backup script","note":null}],"more":0}],"next":{"number":"240","title":"Tap to answer","note":"on the phone first","section":"progress"},"skipped":0,"cut":false};
-const missing = {"kind":"roadmap","state":"missing","why":"There's no roadmap.md at the top of the brain yet","file":"roadmap.md","changedAt":null,"sections":[{"id":"planned","title":"Planned","items":[],"more":0},{"id":"progress","title":"In progress","items":[],"more":0},{"id":"built","title":"Built","items":[],"more":0},{"id":"applied","title":"Applied","items":[],"more":0}],"next":null,"skipped":0,"cut":false};
+const pasted = {"kind":"roadmap","state":"ok","why":null,"file":"roadmap.md","changedAt":"2026-12-05T09:30:00.000Z","sections":[{"id":"planned","title":"Planned","items":[{"number":"241","title":"Page folders","note":"next up"},{"number":"242","title":"The circuit kit","note":null},{"number":null,"title":"Whisper hint words","note":null}],"more":0},{"id":"progress","title":"In progress","items":[{"number":"240","title":"Tap to answer","note":"on the phone first"}],"more":0},{"id":"built","title":"Built","items":[{"number":"239","title":"Snooze anything","note":"in the zip"}],"more":0},{"id":"applied","title":"Applied","items":[{"number":"238","title":"Cheaper rebases","note":null},{"number":"237","title":"The hub test command sends the backup script","note":null}],"more":0}],"next":{"number":"240","title":"Tap to answer","note":"on the phone first","section":"progress"},"skipped":0,"cut":false,"patches":{"seenAt":null,"next":null,"waiting":[],"went":[],"trouble":null,"asked":[]}};
+const missing = {"kind":"roadmap","state":"missing","why":"There's no roadmap.md at the top of the brain yet","file":"roadmap.md","changedAt":null,"sections":[{"id":"planned","title":"Planned","items":[],"more":0},{"id":"progress","title":"In progress","items":[],"more":0},{"id":"built","title":"Built","items":[],"more":0},{"id":"applied","title":"Applied","items":[],"more":0}],"next":null,"skipped":0,"cut":false,"patches":{"seenAt":null,"next":null,"waiting":[],"went":[],"trouble":null,"asked":[]}};
 
 test("the API's real roadmap page, pasted from roadmapPage(), is taken as it is, and so are a missing and a failed one", () => {
   assert.equal(isRoadmapPage(pasted), true);
@@ -43,29 +43,47 @@ test("the wall refuses a page with a key too many or too few, odd sections, mark
   for (const [i, page] of bad.entries()) assert.equal(isRoadmapPage(page), false, `case ${i}`);
 });
 
-test("the view leads with what's next, then four columns with counts, up to the shown items each and the rest counted", () => {
-  const view = roadmapView(pasted);
-  assert.equal(view.headline, "Next: 240 \u00b7 Tap to answer");
-  assert.equal(view.sub, "In progress \u00b7 on the phone first");
-  assert.equal(view.tone, "ok");
-  assert.deepEqual(view.columns.map((column) => [column.id, column.title, column.count, column.items.length, column.more, column.empty]), [["planned", "Planned", "3", 3, "", false], ["progress", "In progress", "1", 1, "", false], ["built", "Built", "1", 1, "", false], ["applied", "Applied", "2", 2, "", false]]);
-  assert.deepEqual(view.columns[0].items[2], { number: "", title: "Whisper hint words", note: "" });
-  assert.match(view.note, /^From roadmap\.md in the brain, kept by the planning chat \u00b7 changed 5 Dec$/);
-  const many = { ...pasted, sections: pasted.sections.map((section, at) => (at === 3 ? { ...section, items: Array.from({ length: 12 }, (_, i) => ({ number: String(i + 1), title: `Item ${i + 1}`, note: null })), more: 3 } : section)) };
-  assert.deepEqual([roadmapView(many).columns[3].count, roadmapView(many).columns[3].items.length, roadmapView(many).columns[3].more], ["15", roadmapItemsShown, `and ${15 - roadmapItemsShown} more`]);
-  const planOnly = roadmapView({ ...pasted, next: { ...pasted.sections[0].items[2], section: "planned" }, skipped: 2, cut: true });
-  assert.deepEqual([planOnly.headline, planOnly.sub], ["Next: Whisper hint words", "First on the plan"]);
-  assert.match(planOnly.note, /2 lines not read \u00b7 only the start of a long file$/);
-  assert.deepEqual([roadmapView({ ...pasted, next: null }).headline, roadmapView({ ...pasted, next: null }).tone], ["Nothing planned right now", "quiet"]);
+const busy = { ...pasted, patches: { seenAt: "2026-12-18T14:00:00Z", next: 519, waiting: [{ name: "heating-first", patches: 2, why: "clashes" }, { name: "lights", patches: 1, why: "ready" }], went: [{ name: "review-highs", first: 506, last: 515, at: "2026-12-18T13:30:00Z" }, { name: null, first: 505, last: 505, at: "2026-12-18T01:22:00Z" }], trouble: null, asked: [{ on: "2026-12-17", words: "a light for the desk" }, { on: "2026-12-18", words: "bin day on the wall" }] } };
+
+test("the view leads with what's waiting to go in and whether it needs a chat, then what's asked for, the plan and what went in", () => {
+  assert.ok(isRoadmapPage(busy));
+  const view = roadmapView(busy);
+  assert.deepEqual([view.headline, view.sub, view.tone], ["2 batches waiting to go in", "One needs a chat \u00b7 Last in: 506 to 515, 18 Dec \u00b7 In progress: 240 \u00b7 Tap to answer", "warn"]);
+  assert.deepEqual(view.columns.map((column) => [column.id, column.title, column.count]), [["waiting", "Waiting to go in", "2"], ["asked", "Asked for", "2"], ["planned", "Planned", "3"], ["progress", "In progress", "1"], ["built", "Built", "1"], ["went", "Went in", "2"]]);
+  assert.deepEqual(view.columns[0].items, [{ number: "2", title: "Heating first", note: "clashes, needs a chat" }, { number: "1", title: "Lights", note: "ready to go in" }]);
+  assert.deepEqual(view.columns[1].items[0], { number: "", title: "bin day on the wall", note: "18 Dec" }, "the newest first");
+  assert.deepEqual(view.columns[5].items, [{ number: "506 to 515", title: "Review highs", note: "18 Dec" }, { number: "505", title: "A batch", note: "18 Dec" }]);
+  const one = roadmapView({ ...busy, next: null, patches: { ...busy.patches, waiting: [busy.patches.waiting[1]] } });
+  assert.deepEqual([one.headline, one.sub, one.tone], ["One batch waiting to go in", "Last in: 506 to 515, 18 Dec", "ok"]);
 });
 
-test("a missing list says how to start one and a failed one says why, both with empty columns", () => {
-  const none = roadmapView(missing);
-  assert.deepEqual([none.headline, none.tone], ["No build list yet", "quiet"]);
-  assert.match(none.sub, /roadmap\.md/);
-  assert.ok(none.columns.every((column) => column.empty && column.items.length === 0));
-  const failed = roadmapView({ ...missing, state: "failed", why: "roadmap.md in the brain isn't text" });
-  assert.deepEqual([failed.headline, failed.sub, failed.tone], ["Couldn't read the build list", "roadmap.md in the brain isn't text", "warn"]);
+test("with nothing waiting it's the plan's next, and with no plan either it says what went in last, or why the last run stopped", () => {
+  const quiet = { ...busy, patches: { ...busy.patches, waiting: [] } };
+  assert.deepEqual([roadmapView(quiet).headline, roadmapView(quiet).sub], ["Next: 240 \u00b7 Tap to answer", "In progress \u00b7 on the phone first \u00b7 Last in: 506 to 515, 18 Dec"]);
+  assert.match(roadmapView(quiet).note, /^From what the patch script did on the server \u00b7 the plan changed 5 Dec$/);
+  assert.match(roadmapView({ ...quiet, skipped: 2, cut: true }).note, /2 lines not read \u00b7 only the start of a long file$/);
+  const off = { ...missing, state: "off", why: "The planning chat's list in the brain isn't switched on", patches: quiet.patches };
+  assert.ok(isRoadmapPage(off));
+  const view = roadmapView(off);
+  assert.deepEqual([view.headline, view.sub, view.tone, view.note], ["Nothing waiting to go in", "Last in: 506 to 515, 18 Dec", "quiet", "From what the patch script did on the server"]);
+  assert.deepEqual(view.columns.map((column) => column.id), ["waiting", "asked", "went"], "no empty plan columns while the plan isn't read");
+  const stopped = roadmapView({ ...off, patches: { ...quiet.patches, trouble: { result: "tests failed", at: "2026-12-18T15:00:00Z" } } });
+  assert.deepEqual([stopped.sub, stopped.tone], ["The last run stopped: a test failed \u00b7 Last in: 506 to 515, 18 Dec", "warn"]);
+  const many = roadmapView({ ...busy, patches: { ...busy.patches, asked: Array.from({ length: 12 }, (_, at) => ({ on: "2026-12-18", words: `thing ${at}` })) } });
+  assert.deepEqual([many.columns[1].count, many.columns[1].items.length, many.columns[1].more], ["12", roadmapItemsShown, `and ${12 - roadmapItemsShown} more`]);
+});
+
+test("a plan that's missing or can't be read says so underneath, and everything else still shows", () => {
+  for (const [state, why] of [["missing", missing.why], ["failed", "roadmap.md in the brain isn't text"]]) {
+    const view = roadmapView({ ...missing, state, why, patches: busy.patches });
+    assert.equal(view.headline, "2 batches waiting to go in");
+    assert.equal(view.note, `From what the patch script did on the server \u00b7 ${why}`);
+  }
+});
+
+test("what the script left is refused when it isn't in the shape the hub sends", () => {
+  const bad = [null, {}, { ...busy.patches, more: 1 }, { ...busy.patches, seenAt: "then" }, { ...busy.patches, next: -1 }, { ...busy.patches, waiting: [{ name: "x", patches: 1, why: "because" }] }, { ...busy.patches, waiting: [{ name: "<b>", patches: 1, why: "ready" }] }, { ...busy.patches, went: [{ name: "x", first: 1, last: 2, at: "no" }] }, { ...busy.patches, trouble: { result: "ok", at: "2026-12-18T15:00:00Z" } }, { ...busy.patches, asked: [{ on: "today", words: "x" }] }, { ...busy.patches, asked: [{ on: "2026-12-18", words: "<i>" }] }, { ...busy.patches, waiting: [{ name: "x", patches: 1, why: "constructor" }] }];
+  for (const patches of bad) assert.equal(isRoadmapPage({ ...busy, patches }), false, JSON.stringify(patches));
 });
 
 const hubFolder = existsSync("hub/wall.js") ? "hub" : ".";

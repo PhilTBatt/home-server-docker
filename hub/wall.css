@@ -11885,7 +11885,8 @@ body.big-timer .jarvis .moons {
   top: 186px;
   bottom: 56px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   column-gap: 20px;
 }
 
@@ -11911,8 +11912,16 @@ body.big-timer .jarvis .moons {
   --rm-tone: var(--blue);
 }
 
-.rm-column.rm-c-applied {
+.rm-column.rm-c-went {
   --rm-tone: var(--mint);
+}
+
+.rm-column.rm-c-waiting {
+  --rm-tone: var(--warm);
+}
+
+.rm-column.rm-c-asked {
+  --rm-tone: var(--soft);
 }
 
 .rm-column.rm-none {

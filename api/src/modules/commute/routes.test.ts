@@ -33,8 +33,8 @@ test("COMMUTE_STATS is left out unless on, needs TRAIN_ALERTS, and anything else
 
 test("COMMUTE_STATS on makes the commute page private in guest mode, listed or not, and once only", () => {
   assert.ok(!readConfig(fewest).wall.privatePages.includes("commute"));
-  assert.deepEqual(readConfig({ ...fewest, COMMUTE_STATS: "on" }).wall.privatePages, ["commute"]);
-  assert.deepEqual(readConfig({ ...fewest, COMMUTE_STATS: "on", WALL_PRIVATE_PAGES: "deals,commute" }).wall.privatePages, ["deals", "commute"]);
+  assert.deepEqual(readConfig({ ...fewest, COMMUTE_STATS: "on" }).wall.privatePages, ["commute", "roadmap"]);
+  assert.deepEqual(readConfig({ ...fewest, COMMUTE_STATS: "on", WALL_PRIVATE_PAGES: "deals,commute" }).wall.privatePages, ["deals", "commute", "roadmap"]);
 });
 
 test("with COMMUTE_STATS off GET /commute is a 404 that says how, the page isn't listed and the features list doesn't say commute", async () => {
