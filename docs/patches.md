@@ -51,7 +51,8 @@ Record claude-fits-a-clash. Once nothing more goes on by itself, and only then, 
 - **What it's told:** `host/patches-fix.md`, the files that clash, and the patch, as data.
 - **What counts:** only a try that changed the files it was given and no others, left no conflict marked, added no test command to README, and wrote nothing that's in a settings file. Anything else is thrown away, and the next try is told why.
 - **Never given to it:** a clash in `host/`, a compose file, a Dockerfile, a package file, `.claude/`, `CLAUDE.md` or anything else that runs outside the containers or decides what runs.
-- **A failing test** gets the same treatment when a batch had to be built on top: it's given the files those batches changed and what the test printed, and what it changes goes in as a patch of its own, "Claude Code fits the new patches to what went in before them".
+- **Stopping it:** Ctrl+C stops the script at once, with nothing changed. It gets at most 9 tries in one run, however many clashes there are.
+- **A failing test** gets the same treatment when a batch had to be built on top: it's given the files those batches changed and what the test printed, and what it changes goes in as a patch of its own, "Claude Code fits the new patches to what went in before them". Then everything that changed is tested once more, and a test it changed is pointed out.
 - **Before the question** it names the files it changed, says what it did, and gives the `git show` command to read it. Read it: the tests only catch what they cover.
 
 All of it happens in a throwaway copy (a git worktree in `patches/`). Then, still in the copy, the settings files are checked (`host/settings-check.sh`), and the test suites for the folders that changed are run with README's own commands, with the changed `host/` scripts' tests. If anything fails, nothing on the server has changed.
@@ -68,13 +69,24 @@ If the rebuild fails or the hub doesn't come back, it takes the patches out agai
 - `bash host/patches.sh undo`: takes the last batch back out with `git revert`, rebuilds and restarts. It says which patches changed saved data.
 - `bash host/patches.sh note "words"`: your remark on the last batch.
 - `bash host/patches.sh stats`: how many runs, how many went in first time, how long they took, what stopped the others, and your notes.
-- `bash host/patches.sh fit`: the first part of the fit check: a line two batches both added, a name left where a number should be, a patch or record number used twice, and the settings files' lines.
+- `bash host/patches.sh fit`: whether everything lines up (below).
+- `bash host/patches.sh asked`: what you've asked Jarvis to put on the build list, to paste into a chat. `asked done` clears it once a chat has it, keeping the last lot in `asked-done.txt`.
+
+### The fit check
+Git can merge two batches cleanly and they can still be wrong together: patch 505 existed only because newer pages opened behind the rebuilt app. `fit` looks for that kind of thing with ordinary code (`host/fit.mjs`, in a throwaway container with no network, given only files git tracks and your switches as names with on, off or set).
+
+- **Wrong** (it exits 1): a page of the phone's that nothing opens, has no picture, isn't in `index.html`, or that the hub doesn't know can be opened; a side page that nothing opens, or that doesn't go back to the page its door is on; a wall page in no folder or two, that no words open, that shares its words with another, or that nothing draws; a setting README never mentions; a doc that names a file that isn't there; a line two batches both added; a name left where a number should be; a patch or record number used twice; a settings line the hub or Jarvis can't read.
+- **Worth a look** (it still passes): an empty section in a wall folder, and something on in the hub and off in Jarvis, or the other way round.
+
+`apply` runs it on the copy too, with your switches left out, and compares it with how things are now: only what a batch makes wrong stops it, and it stops it like a failing test does.
+
+What it can't see: how a page looks, whether something opens out of view, what Back does with a sheet open. Run on the repo as it was before 505, it finds the eight side pages that went back to Home instead of the page they were opened from, and none of the other three things 505 fixed, which only show when the page is used.
 
 A batch that was put back or undone counts as waiting again, not as in: its reversed commits don't count, its old numbers are never used again, and trying it again gives it new ones. Two zips with the same batch name: the older is used and the newer is named and left alone. `list` won't run while an `apply` is going.
 
 It refuses to start with uncommitted changes, while another run is going, or with under 1 GB of disk or 300 MB of memory free. Killed part way, the next run says where it got to: before the repo moved, it tidies up and starts again; after, it carries on from the rebuild.
 
-`api/data/patches/log.jsonl` gets a line for each run: when, the numbers, how long, what stopped it, whether it was built on top. Numbers, times and fixed words only, never a subject or a name.
+`api/data/patches/log.jsonl` gets a line for each run: when, the numbers, how long, what stopped it, whether it was built on top. Numbers, times and fixed words only, never a subject or a name. `waiting.json` beside it is rewritten at the end of every `list` and `apply`: each batch still waiting, by name, with how many patches and why in fixed words. Jarvis and the wall's build list page read both, and can do nothing else with them.
 
 ## From the laptop
 ```powershell
@@ -88,11 +100,10 @@ ssh -t phil@192.168.0.200 "cd docker && bash host/patches.sh list && bash host/p
 `ssh -t` gives the script a terminal, so it can ask its one question.
 
 ## How it was checked
-- `bash host/patches.test.sh` makes throwaway repos, a pretend GitHub and a pretend chat's clone, and puts the script through each case: a batch from an old commit, the same batch twice, batches in the wrong order with and without `needs`, a patch that doesn't give the tested tree, a bad settings line, a failing test, a hub that doesn't come back, killed before and after the repo moved, hand-made changes, a full disk, low memory, a second run, and zips that try to leave their folder, bring a script, aren't zips or claim their own number. Each guard was taken out once to see a test fail.
+- `bash host/patches.test.sh` makes throwaway repos, a pretend GitHub and a pretend chat's clone, and puts the script through each case: a batch from an old commit, the same batch twice, batches in the wrong order with and without `needs`, a patch that doesn't give the tested tree, a bad settings line, a failing test, a hub that doesn't come back, killed before and after the repo moved, hand-made changes, a full disk, low memory, a page a batch leaves with nothing to open it, a second run, and zips that try to leave their folder, bring a script, aren't zips or claim their own number. Each guard was taken out once to see a test fail.
 - The same file has a stand-in for Claude Code, which fits a clash, changes nothing, leaves a marker, changes or adds another file, swaps one for a link, deletes one, writes a setting's value, changes a test command, or stops part way. The real one hasn't been run through it.
 - **December's history, replayed (18 Dec).** The repo was put back to patch 382, and the four batches that followed (the circuit studio, hand control, research, and the Jarvis round as it was redone on 504: 30 patches) were handed over in the wrong order, the Jarvis round first, with no `needs` at all. All 30 went in by themselves in one run, and the files at the end were identical to what was done by hand (`git diff` against the real commit after 390 was empty). The circuit studio fitted as it was; research and hand control were built on top in the other order from the real one and still gave the same files; the Jarvis round then fitted as it was. What it doesn't show: the Jarvis round as first built on 382 is gone, so the real clash couldn't be replayed. Trying the redone one straight onto 382 clashes in its first patch (`CLAUDE.md`, which that patch splits up and the other batches edit), and that kind still goes back to a chat.
 - One mistake made while replaying is worth keeping: the first try merged every file line by line, because a `merge=union` line had been appended to a `.gitattributes` with no line break at its end, which put it on the `*` line. Everything "went in", with the same line three times in two test files and no clash reported. That is exactly what `merge=union` does to a line two batches both changed, and why README isn't given it.
 
 ## What isn't built yet
-- The rest of the fit check: pages that can be reached, phrases and tools that line up, and the look of a new page beside its neighbours.
-- Jarvis saying what's waiting, and the build list page reading the log.
+- The look of a new page beside its neighbours: a chat checks that in a browser, and the `hub-patches` skill says so.

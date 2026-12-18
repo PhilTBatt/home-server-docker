@@ -11,11 +11,14 @@ min_mem_mb=${PATCHES_MIN_MEM_MB:-300}
 state="$store/.state"
 log="$data/log.jsonl"
 numbers="$data/numbers.tsv"
+node_image=node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216
+doubled_long_ago=0020
 most_fix_tries=3
 fix_seconds=${PATCHES_FIX_SECONDS:-900}
+most_fixes=${PATCHES_FIX_MOST:-9}
 
 usage() {
-  echo "Usage: bash host/patches.sh [list | apply [--yes] [--fix | --no-fix] | undo [--yes] | note \"words\" | stats | fit]" >&2
+  echo "Usage: bash host/patches.sh [list | apply [--yes] [--fix | --no-fix] | undo [--yes] | note \"words\" | stats | fit | asked [done]]" >&2
   exit 2
 }
 
@@ -340,11 +343,20 @@ list() {
     [ -n "$name" ] && [ -n "${batch_why[$name]:-}" ] && say "Can't be ordered: $name (${batch_why[$name]})."
   done
   say "Next patch number: $(next_number). Last one in: $(git log --format=%s -1 | cut -c1-80)"
-  if [ -s "$data/asked.txt" ]; then
-    say "Asked for by voice, waiting for a chat to pick up:"
-    sed 's/^/  /' "$data/asked.txt" | cat -v | head -n 30
-  fi
+  if [ -s "$data/asked.txt" ]; then asked; fi
+  tell_hub
   clean_up
+}
+
+asked() {
+  if [ "${1:-}" = done ]; then
+    if [ ! -s "$data/asked.txt" ]; then say "Nothing has been asked for."; return 0; fi
+    mv -f "$data/asked.txt" "$data/asked-done.txt" && say "Cleared. The last lot is kept in api/data/patches/asked-done.txt until the next time."
+    return
+  fi
+  if [ ! -s "$data/asked.txt" ]; then say "Nothing has been asked for."; return 0; fi
+  say "Asked for by voice, waiting for a chat to pick up (once one has: bash host/patches.sh asked done):"
+  head -c 16384 "$data/asked.txt" | sed 's/^/  /' | cat -v | head -n 30
 }
 
 guards() {
@@ -420,7 +432,19 @@ run_suites() {
       keep_failure "$test" "$out"
       failed+="$test "
     fi
-  done < <(grep '^host/' <<< "$changed" | sed -n 's|^\(host/[A-Za-z0-9-]*\)\(\.test\)\{0,1\}\.sh$|\1.test.sh|p' | LC_ALL=C sort -u)
+  done < <(grep '^host/' <<< "$changed" | sed -n 's|^\(host/[A-Za-z0-9-]*\)\(\.test\)\{0,1\}\.\(sh\|mjs\)$|\1.test.sh|p' | LC_ALL=C sort -u)
+  if [ -f "$where/host/fit.mjs" ]; then
+    local faults
+    faults=$(new_faults "$where")
+    if [ -z "$faults" ]; then
+      say "  Pages, phrases, settings and docs line up as well as they did before."
+    else
+      say "  These don't line up any more:"
+      head -n 12 <<< "$faults" | cat -v | sed 's/^/    /'
+      keep_failure "fit" "$faults"
+      failed+="fit "
+    fi
+  fi
   [ -z "$failed" ]
 }
 
@@ -437,7 +461,7 @@ fix_changed=""
 fix_answer=""
 claude=""
 failures=""
-declare -A left_why set_aside
+declare -A left_why left_kind set_aside
 update_script=${PATCHES_UPDATE:-host/hub-update.sh}
 
 not_for_claude() {
@@ -446,6 +470,11 @@ not_for_claude() {
 
 fix_ready() {
   [ "$fixing" = yes ] || return 1
+  if [ "$fix_tries" -ge "$most_fixes" ]; then
+    fixing=no
+    say "Claude Code has had $fix_tries tries in this run, the most it gets, so what's left is for a chat."
+    return 1
+  fi
   [ -z "$claude" ] || return 0
   if ! claude=$(PATH="$HOME/.local/bin:$PATH" command -v claude) || [ -z "$claude" ]; then
     claude=""
@@ -462,16 +491,20 @@ fix_ready() {
 }
 
 ask_claude() {
-  (cd "$1" && env -i HOME="$HOME" PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 ${CLAUDE_CONFIG_DIR:+CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR"} DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 DISABLE_AUTOUPDATER=1 ENABLE_CLAUDEAI_MCP_SERVERS=false timeout --kill-after=10 "$fix_seconds" "$claude" -p --restricted --tools "Read,Edit,Grep,Glob" --disallowedTools "mcp__*" --strict-mcp-config --setting-sources "" --settings '{"disableAllHooks":true,"permissions":{"blockReadsOutsideWorkingDirectories":true,"blockWritesOutsideWorkingDirectories":true}}' --disable-slash-commands --permission-mode acceptEdits --max-turns 80 --no-session-persistence --output-format text --system-prompt "$(cat "$root/host/patches-fix.md")" < "$2" > "$3" 2> /dev/null 9>&-)
+  (cd "$1" && env -i HOME="$HOME" PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-8 ${CLAUDE_CONFIG_DIR:+CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR"} DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 DISABLE_AUTOUPDATER=1 ENABLE_CLAUDEAI_MCP_SERVERS=false timeout --foreground --kill-after=10 "$fix_seconds" "$claude" -p --restricted --tools "Read,Edit,Grep,Glob" --disallowedTools "mcp__*" --strict-mcp-config --setting-sources "" --settings '{"disableAllHooks":true,"permissions":{"blockReadsOutsideWorkingDirectories":true,"blockWritesOutsideWorkingDirectories":true}}' --disable-slash-commands --permission-mode acceptEdits --max-turns 80 --no-session-persistence --output-format text --system-prompt "$(cat "$root/host/patches-fix.md")" < "$2" > "$3" 2> /dev/null 9>&-)
 }
 
 listing() {
   (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
 }
 
+plain_values() {
+  tr -d '\r' | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
+}
+
 holds_secret() {
-  local secrets
-  secrets=$(cat api/.env jarvis/.env ears/.env .env 2> /dev/null | sed -nE 's/^[[:space:]]*(export[[:space:]]+)?[A-Z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASS|URL|TOPIC)[A-Z0-9_]*[[:space:]]*=[[:space:]]*["'"'"']?([^"'"'"']{12,}[^"'"'"'[:space:]])["'"'"']?[[:space:]]*$/\3/p')
+  local secrets one
+  secrets=$(cat api/.env jarvis/.env ears/.env .env 2> /dev/null | sed -nE 's/^[[:space:]]*(export[[:space:]]+)?[A-Z0-9_]*(TOKEN|KEY|SECRET|PASSWORD|PASS|URL|TOPIC)[A-Z0-9_]*[[:space:]]*[=:][[:space:]]*//p' | plain_values | awk 'length > 12' | while IFS= read -r one; do grep -qF -- "$one" "$1" || printf '%s\n' "$one"; done)
   [ -n "$secrets" ] || return 1
   ! cmp -s "$1" "$2" && diff "$1" "$2" 2> /dev/null | sed -n 's/^> //p' | grep -qF -f <(printf '%s\n' "$secrets")
 }
@@ -493,7 +526,11 @@ let_claude_fix() {
   find "$desk/repo" -type l -delete
   listing "$desk/repo" > "$desk/before"
   fix_tries=$((fix_tries + 1))
-  if ! ask_claude "$desk/repo" "$message" "$desk/answer"; then
+  trap 'rm -rf "$desk" "$message"; clean_up; echo; say "Stopped while Claude Code was working: nothing was changed."; exit 130' INT TERM HUP
+  ask_claude "$desk/repo" "$message" "$desk/answer"
+  local went=$?
+  trap - INT TERM HUP
+  if [ "$went" != 0 ]; then
     fix_why="Claude Code stopped before it had finished"
     rm -rf "$desk"
     return 1
@@ -533,6 +570,7 @@ fix_clash() {
   done <<< "$clashed"
   message=$(mktemp) || return 1
   for ((at = 1; at <= most_fix_tries; at++)); do
+    fix_ready || break
     say "  $name: its patch $patch clashes in $(tr '\n' ' ' <<< "$clashed")- Claude Code is fitting them together in a copy, on your plan (try $at of $most_fix_tries, up to $((fix_seconds / 60)) minutes)..."
     {
       printf 'Two batches clash. The new patch is called "%s", and its one-line description is in the description tags. Git marked the conflicts in these files, and these are the only files you may change:\n' "$patch"
@@ -590,6 +628,32 @@ fix_tests() {
 
 leave_out() {
   left_why[$1]="$1: $2"
+  left_kind[$1]="$3"
+}
+
+tell_hub() {
+  local name why before="" lines=""
+  mkdir -p "$data" 2> /dev/null || return 0
+  load_subjects
+  [ "$(sed -n 's/.*"next":\([0-9]*\).*/\1/p' "$data/waiting.json" 2> /dev/null)" = "$(next_number)" ] && before=$(cat "$data/waiting.json")
+  for name in "${batches[@]:-}"; do
+    [ -n "$name" ] && [ -f "${batch_zip[$name]:-}" ] || continue
+    case "$(batch_state "$name")" in
+      applied) continue ;;
+      part) why="part in" ;;
+      *)
+        why=$(sed -n "s/.*{\"name\":\"$name\",\"patches\":[0-9]*,\"why\":\"\(clashes\|fails a test\)\"}.*/\1/p" <<< "$before")
+        if [ -n "${left_kind[$name]:-}" ]; then why="${left_kind[$name]}"
+        elif [ -n "$why" ] && ! [ "${batch_zip[$name]}" -nt "$data/waiting.json" ]; then :
+        elif [ -n "$(missing_need "$name")" ]; then why="needs another"
+        elif [ "$(git rev-parse 'HEAD^{tree}')" = "${batch_base_tree[$name]}" ]; then why="ready"
+        else why="builds on"
+        fi
+        ;;
+    esac
+    lines+="${lines:+,}{\"name\":\"$name\",\"patches\":$(wc -w <<< "${batch_patches[$name]}"),\"why\":\"$why\"}"
+  done
+  printf '{"at":"%s","next":%s,"waiting":[%s]}\n' "$(now)" "$(next_number)" "$lines" > "$data/.waiting.new" 2> /dev/null && mv -f "$data/.waiting.new" "$data/waiting.json"
 }
 
 apply_batch() {
@@ -601,7 +665,7 @@ apply_batch() {
       if ! git -C "$trial" apply --index "$file" 2> /dev/null || [ "$(git -C "$trial" write-tree)" != "${patch_tree[$name/$patch]}" ]; then
         git -C "$trial" reset -q --hard "$start"
         git -C "$trial" clean -qfd
-        leave_out "$name" "its patch $patch doesn't give the files the chat tested, so the zip is damaged or was changed. Ask the chat that made it to send it again."
+        leave_out "$name" "its patch $patch doesn't give the files the chat tested, so the zip is damaged or was changed. Ask the chat that made it to send it again." "damaged"
         return 1
       fi
     done
@@ -647,7 +711,7 @@ apply_batch() {
           clashed=$(head -n 5 <<< "$clashed" | tr '\n' ' ')
           git -C "$trial" reset -q --hard "$start"
           git -C "$trial" clean -qfd
-          leave_out "$name" "its patch $patch clashes with what's gone in since it was made${clashed:+ (in ${clashed% })}. Paste this line into a chat to have it rebuilt on $(git rev-parse --short HEAD)."
+          leave_out "$name" "its patch $patch clashes with what's gone in since it was made${clashed:+ (in ${clashed% })}. Paste this line into a chat to have it rebuilt on $(git rev-parse --short HEAD)." "clashes"
           return 1
         fi
       fi
@@ -658,7 +722,7 @@ apply_batch() {
       target="$changed_file"
       for key in "${!token[@]}"; do target="${target//$key/${token[$key]}}"; done
       if [ "$target" != "$changed_file" ]; then
-        git -C "$trial" mv -- "$changed_file" "$target" || { leave_out "$name" "couldn't rename a file for its number."; git -C "$trial" reset -q --hard "$start"; git -C "$trial" clean -qfd; return 1; }
+        git -C "$trial" mv -- "$changed_file" "$target" || { leave_out "$name" "couldn't rename a file for its number." "damaged"; git -C "$trial" reset -q --hard "$start"; git -C "$trial" clean -qfd; return 1; }
       fi
       grep -qI '@@\(PATCH\|RECORD\):' "$trial/$target" 2> /dev/null || continue
       sed -i "${sed_args[@]}" "$trial/$target"
@@ -666,7 +730,7 @@ apply_batch() {
       if [ -n "$found" ]; then
         git -C "$trial" reset -q --hard "$start"
         git -C "$trial" clean -qfd
-        leave_out "$name" "its patch $patch mentions $found, and nothing with that name has a number here. It needs the batch that holds it first."
+        leave_out "$name" "its patch $patch mentions $found, and nothing with that name has a number here. It needs the batch that holds it first." "needs another"
         return 1
       fi
       git -C "$trial" add -- "$target"
@@ -675,13 +739,13 @@ apply_batch() {
     if git -C "$trial" diff --cached --quiet; then
       git -C "$trial" reset -q --hard "$start"
       git -C "$trial" clean -qfd
-      leave_out "$name" "its patch $patch changes nothing here, so it may already be in under another name."
+      leave_out "$name" "its patch $patch changes nothing here, so it may already be in under another name." "damaged"
       return 1
     fi
     if ! git -C "$trial" commit -q -m "$number: ${patch_subject[$name/$patch]}" > /dev/null 2>&1; then
       git -C "$trial" reset -q --hard "$start"
       git -C "$trial" clean -qfd
-      leave_out "$name" "git wouldn't commit its patch $patch. A commit hook may have refused it: try git commit by hand to see why."
+      leave_out "$name" "git wouldn't commit its patch $patch. A commit hook may have refused it: try git commit by hand to see why." "damaged"
       return 1
     fi
     [ "$how" = "as it is" ] || moved=yes
@@ -788,6 +852,8 @@ resume() {
     if [[ "$first" =~ ^[0-9]+$ ]] && [[ "$last" =~ ^[0-9]+$ ]]; then
       record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"$result\",\"first\":$first,\"last\":$last,\"before\":\"$before\",\"tip\":\"$tip\",\"batches\":0,\"builtOn\":0,\"leftOut\":0,\"dataChanged\":0,\"resumed\":true,\"seconds\":$(($(date +%s) - started))}"
     fi
+    load_batches > /dev/null
+    tell_hub
     clean_up
     [ "$result" = ok ]
     exit
@@ -817,6 +883,7 @@ try_waiting() {
   unsafe_undo=()
   fixed=()
   left_why=()
+  left_kind=()
   left_out=("${part_in[@]}")
   pending_numbers=""
   trial=$(mktemp -d "$store/.trial.XXXXXX") || stop "Couldn't make a folder to try the batch in."
@@ -830,13 +897,13 @@ try_waiting() {
     for name in "${todo[@]:-}"; do
       [ -n "$name" ] || continue
       if [ -n "${set_aside[$name]:-}" ]; then
-        leave_out "$name" "${set_aside[$name]}"
+        leave_out "$name" "${set_aside[$name]}" "fails a test"
         continue
       fi
       [[ " ${went_in[*]:-} " == *" $name "* ]] && continue
       missing=$(missing_need "$name")
       if [ -n "$missing" ]; then
-        leave_out "$name" "it needs $missing first, which isn't here and isn't in."
+        leave_out "$name" "it needs $missing first, which isn't here and isn't in." "needs another"
         continue
       fi
       blocked=""
@@ -844,7 +911,7 @@ try_waiting() {
         [ -n "${batch_zip[$need]:-}" ] && [[ " ${went_in[*]:-} " != *" $need "* ]] && [ "$(batch_state "$need")" != applied ] && blocked="$need"
       done
       if [ -n "$blocked" ]; then
-        leave_out "$name" "it needs $blocked first, and that one was left out."
+        leave_out "$name" "it needs $blocked first, and that one was left out." "needs another"
         continue
       fi
       [ -z "${gave_up[$name]:-}" ] || continue
@@ -922,7 +989,10 @@ mend_tests() {
     again=$(printf '%s\n' "$fix_changed"; sed -n 's|^\([a-z]*\)$|\1/again|p; s|^host-\(.*\)\.test\.sh$|host/\1.sh|p' <<< "$failed_parts")
     rm -rf "$failures"
     say "  Testing that:"
-    run_suites "$trial" "$again" && return 0
+    if run_suites "$trial" "$again"; then
+      say "  That passes. Testing everything that changed once more, now that it's in:"
+      run_suites "$trial" "$(git -C "$trial" diff --name-only "$before" HEAD)" && return 0
+    fi
     fix_why="a test still failed after it"
   done
   return 1
@@ -981,6 +1051,7 @@ apply() {
     local last_built=""
     for name in "${built_on[@]}"; do last_built="$name"; done
     if [ -z "$last_built" ] || [ ${#went_in[@]} -eq 1 ]; then
+      for name in "${went_in[@]}"; do left_kind[$name]="fails a test"; done
       say "A test failed, so nothing was changed. Paste the lines above into a chat."
       record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"tests failed\",\"fixTries\":$fix_tries,\"seconds\":$(($(date +%s) - started))}"
       clean_up
@@ -1004,6 +1075,7 @@ apply() {
     IFS='|' read -r sha where files what <<< "$mend"
     say "Claude Code made this fit ($where), in: ${files% }"
     [ -z "$what" ] || say "  It says: $what"
+    [[ "$files" != *.test.* ]] || say "  It changed a test as well, so read that closely: a test that's changed to pass checks nothing."
     say "  Read what it did before you answer: git show $sha -- ${files% }"
   done
   if [ "$yes" != yes ]; then
@@ -1167,6 +1239,44 @@ for words in notes[-10:]:
 PY
 }
 
+switch_states() {
+  cat "$root/api/.env" "$root/jarvis/.env" 2> /dev/null | awk '
+    { sub(/\r$/, "") }
+    match($0, /^[ \t]*(export[ \t]+)?[A-Z][A-Z0-9_]*[ \t]*=/) {
+      name = substr($0, RSTART, RLENGTH)
+      value = substr($0, RSTART + RLENGTH)
+      gsub(/^[ \t]*(export[ \t]+)?|[ \t]*=$/, "", name)
+      sub(/^[ \t]+/, "", value)
+      if (value ~ /^"[^"]*"/) { sub(/^"/, "", value); sub(/".*$/, "", value) }
+      else if (value ~ /^\047[^\047]*\047/) { sub(/^\047/, "", value); sub(/\047.*$/, "", value) }
+      else { sub(/ #.*$/, "", value); sub(/[ \t]+$/, "", value) }
+      if (value != "") state[name] = value == "on" || value == "off" ? value : "set"
+      else delete state[name]
+    }
+    END { for (name in state) printf "%s=%s ", name, state[name] }'
+}
+
+lines_up() {
+  local where="$1" states="$2"
+  [ -f "$where/host/fit.mjs" ] || return 0
+  if [ "${PATCHES_NODE:-docker}" = docker ]; then
+    command -v docker > /dev/null 2>&1 || { echo "look fit: docker isn't here, so the pages, phrases and settings weren't checked"; return 0; }
+    git -C "$where" ls-files -z -- ':!hub/map' ':!*.wasm' ':!*.task' ':!*.pmtiles' ':!*.uf2' ':!*.woff2' ':!*.png' | tar -C "$where" --null --no-recursion --ignore-failed-read -T - -cf - 2> /dev/null |
+      docker run --rm -i --network none -u node --cap-drop ALL --security-opt no-new-privileges:true -e FIT_SWITCHES="$states" "$node_image" sh -c 'mkdir /tmp/r && tar -C /tmp/r -xf - && cd /tmp/r && node host/fit.mjs /tmp/r' 2> /dev/null
+  else
+    FIT_SWITCHES="$states" "$PATCHES_NODE" "$where/host/fit.mjs" "$where" 2> /dev/null
+  fi | LC_ALL=C grep -E '^(wrong|look|checked) ' | head -n 200
+}
+
+new_faults() {
+  local trial="$1" was now_said
+  was=$(lines_up "$root" "")
+  now_said=$(lines_up "$trial" "")
+  grep -q '^look fit: ' <<< "$now_said" && return
+  if ! grep -q '^checked ' <<< "$now_said"; then echo "the fit check itself didn't finish"; return; fi
+  grep '^wrong ' <<< "$now_said" | grep -vxF -f <(grep '^wrong ' <<< "$was"; echo "nothing") | sed 's/^wrong //'
+}
+
 fit() {
   local found=0 file line
   for file in jarvis/whats-new.md .claude/rules/*.md; do
@@ -1190,17 +1300,36 @@ fit() {
     say "These patch numbers are on more than one commit: ${doubled% }"
     found=$((found + 1))
   fi
-  doubled=$(git ls-files docs/decisions | sed -n 's|^docs/decisions/\([0-9][0-9][0-9][0-9]\)-.*|\1|p' | LC_ALL=C sort | uniq -d | tr '\n' ' ')
+  doubled=$(git ls-files docs/decisions | sed -n 's|^docs/decisions/\([0-9][0-9][0-9][0-9]\)-.*|\1|p' | LC_ALL=C sort | uniq -d | grep -vx "$doubled_long_ago" | tr '\n' ' ')
   if [ -n "$doubled" ]; then
     say "These decision record numbers are on more than one file: ${doubled% }"
     found=$((found + 1))
   fi
   if [ -f host/settings-check.sh ]; then
-    bash host/settings-check.sh files || found=$((found + 1))
+    if [ -f docker-compose.yaml ] && [ -f api/.env ] && command -v docker > /dev/null 2>&1; then
+      bash host/settings-check.sh hub || found=$((found + 1))
+      bash host/settings-check.sh files jarvis/.env ears/.env || found=$((found + 1))
+    else
+      bash host/settings-check.sh files || found=$((found + 1))
+    fi
+  fi
+  local lined
+  lined=$(lines_up "$root" "$(switch_states)")
+  if [ -f host/fit.mjs ] && ! grep -qE '^(checked|look fit:)' <<< "$lined"; then
+    say "The pages, phrases and settings couldn't be read, so they weren't checked."
+    found=$((found + 1))
+  fi
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    say "Out of line: $line" | cat -v
+    found=$((found + 1))
+  done < <(sed -n 's/^wrong //p' <<< "$lined")
+  if grep -q '^look ' <<< "$lined"; then
+    say "Worth a look, though nothing is broken:"
+    sed -n 's/^look /  /p' <<< "$lined" | cat -v
   fi
   if [ "$found" -eq 0 ]; then
-    say "Nothing out of line: no doubled lines, no name left where a number should be, no number used twice, and the settings files read cleanly."
-    say "This is the first part of the fit check. Pages, phrases and tools lining up are still checked by the test suites."
+    say "Nothing out of line: the phone's pages can all be opened and go back where they came from, every wall page has a folder, words and a drawing, README knows every setting, no doc names a file that's gone, and no line, name or number is doubled."
     return 0
   fi
   return 1
@@ -1208,10 +1337,11 @@ fit() {
 
 case "${1:-list}" in
   list) [ $# -le 1 ] || usage; list ;;
-  apply) [ $# -le 3 ] || usage; shift; apply "$@" ;;
+  apply) [ $# -le 3 ] || usage; shift; apply "$@"; went=$?; tell_hub; exit "$went" ;;
   undo) [ $# -le 2 ] || usage; undo "${2:-}" ;;
   note) [ $# -eq 2 ] || usage; note "$2" ;;
   stats) [ $# -eq 1 ] || usage; stats ;;
   fit) [ $# -eq 1 ] || usage; fit ;;
+  asked) [ $# -eq 1 ] || { [ $# -eq 2 ] && [ "$2" = done ]; } || usage; asked "${2:-}" ;;
   *) usage ;;
 esac

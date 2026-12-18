@@ -547,6 +547,28 @@ check_has "stats sums the runs" "Runs: 1. Went in first time: 1. Taken back out:
 check_has "with the notes" "Note: went in first time, took a while" "$output"
 check_has "and December to compare with" "December before this script, for comparison: four batches redone by hand and two outages in under three weeks." "$output"
 
+home="$work/home"
+mkdir -p "$home/.local/bin"
+cat > "$home/.local/bin/claude" << 'FAKE'
+#!/bin/bash
+if [ "$1" = --help ]; then [ -e "$HOME/old" ] || echo "  --restricted  Restricted mode"; exit 0; fi
+message=$(cat)
+count=$(($(cat "$HOME/count" 2> /dev/null || echo 0) + 1))
+echo "$count" > "$HOME/count"
+printf '%s\n' "$@" > "$HOME/args"
+printf '%s\n' "$message" > "$HOME/message-$count"
+env | LC_ALL=C sort > "$HOME/env"
+find . -name .git -o -name '.env*' -o -name .mcp.json > "$HOME/saw"
+pwd > "$HOME/where"
+[ -e /proc/$$/fd/9 ] && touch "$HOME/had-the-lock"
+. "$HOME/does"
+FAKE
+chmod +x "$home/.local/bin/claude"
+
+fix_run() {
+  (cd "$server" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 bash host/patches.sh "$@" 2>&1)
+}
+
 fresh
 echo "- first line" >> "$server/jarvis/whats-new.md"
 git -C "$server" commit -q -am "42: a doubled line"
@@ -563,7 +585,63 @@ check_has "a record number used twice" "These decision record numbers are on mor
 fresh
 output=$(run fit)
 check "and passes when they do" "0" "$?"
-check_has "saying it's only the first part" "This is the first part of the fit check." "$output"
+check_has "saying what it looked at" "Nothing out of line: the phone's pages can all be opened" "$output"
+
+cat > "$work/bin/fake-node" << 'FAKE'
+#!/bin/bash
+echo "fit $2 with: $FIT_SWITCHES" >> "$CALLS.fit"
+[ -e "$2/host/broken-fit" ] && exit 1
+cat "$2/host/fit-says.txt" 2> /dev/null
+echo "checked some"
+FAKE
+chmod +x "$work/bin/fake-node"
+fit_run() {
+  PATCHES_NODE="$work/bin/fake-node" fix_run "$@"
+}
+with_fit() {
+  fresh
+  rm -f "$work/calls.fit" "$home/count"
+  echo "made up" > "$server/host/fit.mjs"
+  printf '%s\n' "$@" > "$server/host/fit-says.txt"
+  git -C "$server" add -A
+  git -C "$server" commit -q --amend --no-edit
+  git -C "$server" push -q --force origin main 2> /dev/null
+}
+
+with_fit "wrong phone: an old fault" "look wall: an empty section"
+printf 'API_TOKEN=not-a-real-token\nMORNING=on\nCANVAS = off # for now\nexport BINS="on" # yes\nMORNING=off\nEMPTY=\nWALL_SPEAKING=wobble\n' > "$server/api/.env"
+printf 'JARVIS_BINS=on\n' > "$server/jarvis/.env"
+output=$(fit_run fit)
+check "what the pages' check finds wrong fails the fit check" "1" "$?"
+check_has "and is said" "Out of line: phone: an old fault" "$output"
+check_has "what's only worth a look is kept apart" "Worth a look, though nothing is broken:
+  wall: an empty section" "$output"
+check "it's told which switches are on and off, by name, the last line of each counting, and never any other value" "API_TOKEN=set BINS=on CANVAS=off JARVIS_BINS=on MORNING=off WALL_SPEAKING=set" "$(sed -n 's/.*with: //p' "$work/calls.fit" | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort | paste -sd' ')"
+touch "$server/host/broken-fit"
+output=$(fit_run fit)
+check_has "a check that doesn't finish is said, never taken as fine" "The pages, phrases and settings couldn't be read, so they weren't checked." "$output"
+rm -f "$server/host/broken-fit" "$server/jarvis/.env"
+
+with_fit "wrong phone: an old fault"
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+end_batch
+deliver lights
+output=$(fit_run apply --yes)
+check "a batch goes in when it leaves things as they were, old faults included" "0|41: the start|42: the lights dim" "$?|$(subjects)"
+check_has "saying so" "Pages, phrases, settings and docs line up as well as they did before." "$output"
+check_lacks "and no switch of his is sent with the copy" "with: A" "$(cat "$work/calls.fit")"
+
+with_fit "wrong phone: an old fault"
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two >> api/code.txt; echo "wrong phone: nothing opens lights.html" >> host/fit-says.txt' no host
+end_batch
+deliver lights
+output=$(fit_run apply --yes)
+check "one that leaves a page nothing opens stops before anything changes" "1|41: the start|" "$?|$(subjects)|$(cat "$work/calls")"
+check_has "naming only what's new" "These don't line up any more:
+    phone: nothing opens lights.html" "$output"
+check_lacks "not what was already wrong" "    phone: an old fault" "$output"
 
 fresh
 begin_batch sneaky
@@ -619,28 +697,6 @@ run note "a note" > /dev/null
 run stats > /dev/null
 run undo --yes > /dev/null
 check "a Python file planted in the repo's top folder is never loaded by the script's own Python" "no" "$([ -e "$work/planted-ran" ] && echo yes || echo no)"
-
-home="$work/home"
-mkdir -p "$home/.local/bin"
-cat > "$home/.local/bin/claude" << 'FAKE'
-#!/bin/bash
-if [ "$1" = --help ]; then [ -e "$HOME/old" ] || echo "  --restricted  Restricted mode"; exit 0; fi
-message=$(cat)
-count=$(($(cat "$HOME/count" 2> /dev/null || echo 0) + 1))
-echo "$count" > "$HOME/count"
-printf '%s\n' "$@" > "$HOME/args"
-printf '%s\n' "$message" > "$HOME/message-$count"
-env | LC_ALL=C sort > "$HOME/env"
-find . -name .git -o -name '.env*' -o -name .mcp.json > "$HOME/saw"
-pwd > "$HOME/where"
-[ -e /proc/$$/fd/9 ] && touch "$HOME/had-the-lock"
-. "$HOME/does"
-FAKE
-chmod +x "$home/.local/bin/claude"
-
-fix_run() {
-  (cd "$server" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 bash host/patches.sh "$@" 2>&1)
-}
 
 two_that_clash() {
   fresh
@@ -720,6 +776,16 @@ refused_fix "a new file" 'echo both > api/code.txt; echo sly > api/new.txt' "it 
 refused_fix "a link in place of the file" 'rm api/code.txt; ln -s /etc/passwd api/code.txt' "it changed something it wasn't asked to"
 refused_fix "the file taken away" 'rm api/code.txt' "api/code.txt was taken away or is far too big now."
 refused_fix "something from a settings file" 'echo "both not-a-real-token" > api/code.txt' "something from a settings file turned up in api/code.txt."
+two_that_clash
+printf 'API_TOKEN="made-up-token-one" # changed in May\nSEERR_URL=http://a-name-in-the-file:5055 # the same\n' > "$server/api/.env"
+echo 'echo "both made-up-token-one" > api/code.txt; echo Both.' > "$home/does"
+output=$(fix_run apply --yes --fix)
+check_has "with a note after it or in quotes, the same" "That try was thrown away: something from a settings file turned up in api/code.txt." "$output"
+two_that_clash 'echo "two http://a-name-in-the-file:5055" > api/code.txt'
+printf 'SEERR_URL=http://a-name-in-the-file:5055 # the same\n' > "$server/api/.env"
+echo 'printf "two http://a-name-in-the-file:5055\nthree\n" > api/code.txt; echo Both.' > "$home/does"
+output=$(fix_run apply --yes --fix)
+check "but an address the file already had is no secret, so the try counts" "0|41: the start|42: the lights dim|43: the heating warms" "$?|$(subjects)"
 check_lacks "and the value itself is never printed" "not-a-real-token" "$output"
 refused_fix "a run that fails" 'echo both > api/code.txt; exit 1' "Claude Code stopped before it had finished."
 check "nothing is left of any of it in git's worktrees" "1" "$(git -C "$server" worktree list | wc -l)"
@@ -771,6 +837,34 @@ check_has "and that it passed afterwards" "  Testing that:
   api: tests 3, none failed." "$output"
 check_has "Claude gets what the test printed" "the lights and the heating agree" "$(cat "$home/message-1")"
 check_lacks "and isn't offered README" "- README.md" "$(cat "$home/message-1")"
+
+check_has "then everything that changed is tested once more, since a suite that passed before may read what was mended" "  That passes. Testing everything that changed once more, now that it's in:
+  Testing api...
+  api: tests 3, none failed.
+  Testing jarvis..." "$output"
+check_lacks "and a mend that changed no test says nothing about one" "It changed a test as well" "$output"
+
+two_that_clash 'echo two >> api/code.txt; echo check > api/lights.test.ts' "$breaks"
+echo 'printf "ℹ tests 3\nℹ pass 3\nℹ fail 0\n" > api/result.txt; echo easier > api/lights.test.ts; echo They agree now.' > "$home/does"
+output=$(fix_run apply --yes --fix)
+check_has "a mend that changed a test is pointed out" "It changed a test as well, so read that closely: a test that's changed to pass checks nothing." "$output"
+
+two_that_clash
+echo 'touch "$HOME/working"; sleep 60; echo late' > "$home/does"
+rm -f "$home/working"
+env --default-signal=INT setsid bash -c 'cd "$1" && HOME="$2" PATH="$3:$PATH" CALLS="$4" WORK="$5" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 exec bash host/patches.sh apply --yes --fix' _ "$server" "$home" "$work/bin" "$work/calls" "$work" > "$work/stopped.out" 2>&1 &
+stopping=$!
+for _ in $(seq 300); do [ -e "$home/working" ] && break; sleep 0.1; done
+began=$(date +%s)
+kill -INT -- "-$stopping"
+wait "$stopping"
+check "Ctrl+C while Claude Code is working stops the script at once, with nothing changed and its copy gone" "130|yes|41: the start|gone|no" "$?|$([ $(($(date +%s) - began)) -lt 20 ] && echo yes || echo no)|$(subjects)|$([ -e "$(cat "$home/where")" ] && echo there || echo gone)|$(ls -d "$server"/patches/.trial.* > /dev/null 2>&1 && echo yes || echo no)"
+check_has "and says so" "Stopped while Claude Code was working: nothing was changed." "$(cat "$work/stopped.out")"
+
+two_that_clash
+echo 'echo done' > "$home/does"
+output=$(PATCHES_FIX_MOST=2 fix_run apply --yes --fix)
+check "there's a most it gets in one run" "2" "$(cat "$home/count")"
 
 two_that_clash 'echo two >> api/code.txt' "$breaks"
 echo 'echo "four" >> jarvis/code.txt; echo Tried.' > "$home/does"
@@ -865,6 +959,45 @@ for how in --fix --no-fix; do
 done
 check "README's own test commands still end the way the script cuts them" "5" "$(sed -n '/^### Running the tests on the server/,$p' "$here/../README.md" | grep '^git ls-files -z ' | grep -cE " 2>&1 \| grep -E \"\^ℹ \([a-z|]+\)\"'$")"
 rm -f "$work/bin/docker"
+
+waiting_now() {
+  sed -E 's/"at":"[^"]*"/"at":"then"/' "$server/api/data/patches/waiting.json"
+}
+two_that_clash
+run list > /dev/null
+check "list leaves the hub a note of what's waiting, by batch name and fixed words only, so Jarvis can say it" '{"at":"then","next":42,"waiting":[{"name":"lights","patches":1,"why":"ready"},{"name":"heating","patches":1,"why":"ready"}]}' "$(waiting_now)"
+run apply --yes > /dev/null
+check "and apply leaves it as it ended: the one that clashed, and why" '{"at":"then","next":43,"waiting":[{"name":"heating","patches":1,"why":"clashes"}]}' "$(waiting_now)"
+run list > /dev/null
+check "a look at the list afterwards still says why, as nothing has gone in since" '{"at":"then","next":43,"waiting":[{"name":"heating","patches":1,"why":"clashes"}]}' "$(waiting_now)"
+touch -d '+2 seconds' "$server/patches/heating.zip"
+run list > /dev/null
+check "until the zip is a new one" '{"at":"then","next":43,"waiting":[{"name":"heating","patches":1,"why":"builds on"}]}' "$(waiting_now)"
+two_that_clash 'echo two >> api/code.txt' "$breaks"
+run apply --yes > /dev/null
+check "a batch left out for a test says that" '{"at":"then","next":43,"waiting":[{"name":"heating","patches":1,"why":"fails a test"}]}' "$(waiting_now)"
+fresh
+begin_batch base-work
+add_patch one "the first thing" 'echo two >> api/code.txt'
+end_batch
+begin_batch more-work
+add_patch two-more "the second thing" 'echo three >> jarvis/code.txt' no jarvis
+end_batch base-work
+deliver more-work
+run list > /dev/null
+check "one that needs another says that" '{"at":"then","next":42,"waiting":[{"name":"more-work","patches":1,"why":"needs another"}]}' "$(waiting_now)"
+rm "$server/patches/more-work.zip"
+deliver base-work
+PATCHES_STOP_AFTER=merge run apply --yes > /dev/null
+run apply --yes > /dev/null
+check "a run picked up part way leaves it right too" '{"at":"then","next":43,"waiting":[]}' "$(waiting_now)"
+printf '2026-12-18 a light for the desk\n2026-12-18 odd \033[31mwords\n' > "$server/api/data/patches/asked.txt"
+output=$(run list)
+check_has "list prints what was asked for by voice, to paste into a chat" "  2026-12-18 a light for the desk" "$output"
+check_has "with nothing in it obeyed by the terminal" '^[[31mwords' "$output"
+run asked done > /dev/null
+check "and once a chat has it, it's cleared, with the last lot kept" "no|2" "$([ -e "$server/api/data/patches/asked.txt" ] && echo yes || echo no)|$(wc -l < "$server/api/data/patches/asked-done.txt")"
+check "asking for nothing says so" "0|Nothing has been asked for." "$?|$(run asked)"
 
 output=$(run apply --sideways)
 check "an option it doesn't know is a usage line" "2" "$?"
