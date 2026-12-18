@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Tests } from "./code.js";
+import { cutWhole } from "../../unseen.js";
 
 export const decisionsDir = "/decisions";
 export const mostRecords = 2000;
@@ -35,7 +36,7 @@ export const milestones: readonly Milestone[] = [
 
 function clean(text: string, most: number): string {
   const flat = text.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, " ").replace(/[`*_]+/g, "").replace(/\s+/g, " ").trim();
-  return flat.length > most ? `${flat.slice(0, most - 1).trimEnd()}…` : flat;
+  return flat.length > most ? `${cutWhole(flat, most - 1).trimEnd()}…` : flat;
 }
 
 export function readRecord(file: string, text: string): DecisionRecord | null {

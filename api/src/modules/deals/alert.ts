@@ -3,6 +3,7 @@ import type { Notification } from "../notify/notifier.js";
 import { cautions, guidePercent, isAuctionOnly, priceKnown, priorityFor, totalPrice, underGuide, unitPrice, type Standing } from "./match.js";
 import type { Search } from "./searches.js";
 import type { Listing } from "./source.js";
+import { cutWhole } from "../../unseen.js";
 
 export type Started = {
   name: string;
@@ -182,7 +183,7 @@ export type DigestEntry = {
 };
 
 function shortTitle(title: string): string {
-  return title.length <= digestTitleLength ? title : `${title.slice(0, digestTitleLength - 1).trimEnd()}\u2026`;
+  return title.length <= digestTitleLength ? title : `${cutWhole(title, digestTitleLength - 1).trimEnd()}\u2026`;
 }
 
 export type DigestHealth = {

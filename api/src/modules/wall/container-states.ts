@@ -1,5 +1,6 @@
 import type { BeszelContainer, BeszelRead } from "../beszel/types.js";
 import { serverNodes, type MapState } from "./server-map.js";
+import { cutWhole } from "../../unseen.js";
 
 export type ContainerTile = { state: MapState; line: string };
 
@@ -22,7 +23,7 @@ export function matchesContainer(nodeId: string, name: string): boolean {
 }
 
 function cut(text: string, most: number): string {
-  return text.length > most ? `${text.slice(0, most - 1)}\u2026` : text;
+  return text.length > most ? `${cutWhole(text, most - 1)}\u2026` : text;
 }
 
 function memoryWords(mb: number): string {

@@ -77,6 +77,17 @@ test("GET /party gives the night, the games and the music: what's playing, the n
   assert.deepEqual(calls.sort(), ["playing", "queue"]);
 });
 
+test("a song with a very long list of artists is cut to what the wall's party page takes, between names or letters and never through an emoji", async () => {
+  const long = { ...item(trackA, `${"n".repeat(199)}\u{1F389}${"n".repeat(40)}`), by: Array.from({ length: 30 }, (_unused, i) => `Paper Satellite ${i}`) };
+  const { client } = fakeSpotify({ playing: async () => ({ active: true, playing: true, item: long, progressMs: 0, device: null, shuffle: null, repeat: null, context: null }) as Playing, queue: async () => ({ current: long, next: [long] }) });
+  const music = await partyMusic(client);
+  assert.equal(music?.playing?.song, "n".repeat(199));
+  for (const song of [music?.playing, music?.next[0]]) {
+    assert.ok(song !== null && song !== undefined && song.by.length <= 200 && song.by.length > 150);
+    assert.match(song.by, /^Paper Satellite 0, .*[^, ]$/);
+  }
+});
+
 test("music is null with Spotify off and says Spotify's problem in plain words when it fails", async () => {
   assert.equal(await partyMusic(undefined), null);
   const { client } = fakeSpotify({ playing: async () => Promise.reject(new SpotifyProblem(401, "Spotify isn't signed in")) });

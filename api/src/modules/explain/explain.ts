@@ -5,6 +5,7 @@ import { switchKeys, type Features } from "../../config.js";
 import { createChores, idPattern, pickUpMs, type ChoreLog, type ChoreResult } from "../chores/chores.js";
 import type { DoctorReport } from "../system/doctor.js";
 import type { HealthPage } from "../wall/health.js";
+import { cutWhole } from "../../unseen.js";
 
 export const explainJob = "explain";
 export const mostFacts = 200;
@@ -80,7 +81,7 @@ export function explanationText(lines: string[]): string | null {
   const text = lines.join(" ").replace(/[\ufffd"]/g, "").replace(/\s+/g, " ").trim();
   if (!/[a-z0-9]/i.test(text)) return null;
   if (text.length <= mostExplanation) return text;
-  const cut = text.slice(0, mostExplanation - 1);
+  const cut = cutWhole(text, mostExplanation - 1);
   const space = cut.lastIndexOf(" ");
   return `${space > mostExplanation / 2 ? cut.slice(0, space) : cut}…`;
 }

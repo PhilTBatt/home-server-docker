@@ -73,6 +73,18 @@ test("a kept page opens by its title's words", () => {
   for (const title of ["Tomorrow", "Get me ready for tomorrow", "x".repeat(40)]) for (const say of sayOf(title)) assert.match(say, /^[a-z][a-z' ]{2,60}[a-z]$/, "Jarvis's code takes these words");
 });
 
+test("a full-length title whose &s are read as and still gives words short enough for the map of pages, cut between words", () => {
+  for (const title of ["Trains & weather & bins & mail & reminder", "Alpha & bravo & charlie & delta & echo &", "a & b & c & d & e & f & g & h & i & j"]) {
+    const asked = title.slice(0, 40);
+    assert.equal(tidyTitle(asked), asked.trim());
+    const [say] = sayOf(asked);
+    assert.ok(say !== undefined && say.length <= 60, `${say?.length}: ${say}`);
+    assert.match(say, /^show me the [a-z' ]+ page$/);
+    assert.doesNotMatch(say, / and page$/);
+  }
+  assert.deepEqual(sayOf("Trains & weather & bins & mail & reminder"), ["show me the trains and weather and bins and mail page"]);
+});
+
 test("keeping saves the page shown, mode 600, written whole, at most twelve, and the same title replaces its page", async () => {
   const dir = await folder();
   const file = join(dir, "wall", "built-pages.json");

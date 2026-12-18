@@ -20,6 +20,7 @@ import { calendarSlot, type CalendarSlot } from "./calendar.js";
 import type { ForecastRead } from "../forecast/types.js";
 import { morningDayOf, morningShown, type MorningDay } from "./morning-day.js";
 import type { GlowLevel } from "./glow.js";
+import { cutWhole } from "../../unseen.js";
 
 export const pictureKeptMs = 20_000;
 export const wallDoctorMs = 5 * 60_000;
@@ -107,7 +108,7 @@ const weekdays: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "
 
 function cut(text: string, most: number): string {
   const flat = text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
-  return flat.length > most ? `${flat.slice(0, most - 1).trimEnd()}…` : flat;
+  return flat.length > most ? `${cutWhole(flat, most - 1).trimEnd()}…` : flat;
 }
 
 function within<Value>(read: () => Promise<Value>, ms = sourceMs): Promise<Value> {

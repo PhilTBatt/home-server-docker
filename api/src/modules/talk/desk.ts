@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Pointing } from "./pointing.js";
+import { cutWhole } from "../../unseen.js";
 
 export const talkRate = 16_000;
 export const mostTalkSeconds = 30;
@@ -101,12 +102,14 @@ export function readAnswers(value: unknown): string[] | null {
 }
 
 export function tidyText(text: string, most: number): string {
-  return text
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]+/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, most);
+  return cutWhole(
+    text
+      .replace(/\r\n?/g, "\n")
+      .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+    most,
+  );
 }
 
 export const notMeOff = "Jarvis isn't taking that just now: it's for the wake word, so it needs JARVIS_EARS=wake in jarvis/.env, and Jarvis running";

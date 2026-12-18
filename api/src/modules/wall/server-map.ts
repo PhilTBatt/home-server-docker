@@ -2,6 +2,7 @@ import type { BeszelRead } from "../beszel/types.js";
 import { hubHostnameDefault } from "../network/hostname.js";
 import type { DoctorReport } from "../system/doctor.js";
 import { containerTiles, joinState, matchesContainer } from "./container-states.js";
+import { cutWhole } from "../../unseen.js";
 
 export const mapEffects = ["plain", "gate", "spokes", "grid", "radar", "wobble", "sound", "listen", "type", "screen", "star", "fall", "scan", "orbit", "heart", "bars", "external"] as const;
 export const mapGroups = ["front", "network", "media", "jarvis", "watching", "outside"] as const;
@@ -66,7 +67,7 @@ const mostChip = 90;
 
 function chipText(text: string): string {
   const flat = text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
-  return flat.length > mostChip ? `${flat.slice(0, mostChip - 1)}…` : flat;
+  return flat.length > mostChip ? `${cutWhole(flat, mostChip - 1)}…` : flat;
 }
 
 function toneOf(state: string): MapChip["tone"] {

@@ -30,8 +30,11 @@ export function expiryOf(connection: Connection, expiries: readonly ExpiryStatus
   return { daysLeft: found.daysLeft, overdue: found.overdue, near: found.overdue || found.daysLeft <= expiryNearDays };
 }
 
+const mostNamed = 3;
+
 function namesOf(rows: readonly ConnectionRow[]): string {
-  const names = rows.map((row) => row.name);
+  const all = rows.map((row) => row.name);
+  const names = all.length > mostNamed + 1 ? [...all.slice(0, mostNamed), `${all.length - mostNamed} more`] : all;
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }

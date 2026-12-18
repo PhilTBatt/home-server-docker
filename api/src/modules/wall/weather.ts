@@ -1,6 +1,7 @@
 import { londonNow } from "../trains/alerts.js";
 import { credits } from "../forecast/forecast.js";
 import type { ForecastDay, ForecastHour, ForecastRead, ForecastSourceName, Sky, SourceForecast } from "../forecast/types.js";
+import { cutWhole } from "../../unseen.js";
 
 export const weatherSkies: readonly Sky[] = ["clear", "partly", "cloudy", "fog", "drizzle", "rain", "heavy-rain", "showers", "sleet", "hail", "snow", "thunder", "unknown"];
 export const weatherHoursShown = 12;
@@ -56,7 +57,7 @@ function dayOf(value: unknown): boolean | null {
 }
 
 function cut(text: string, most: number): string {
-  return text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}\u2026`;
+  return text.length <= most ? text : `${cutWhole(text, most - 1).trimEnd()}\u2026`;
 }
 
 function clock(at: string | null): string | null {

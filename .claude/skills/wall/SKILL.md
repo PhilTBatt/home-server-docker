@@ -10,6 +10,7 @@ There are three ways to put something on the wall. Pick in this order.
 ## 1. Does the hub already have a page for it?
 The hub has its own live pages: the server, trains, weather, media and downloads, music, reminders, the calendar, mail, deals, the network, the sky, projects and more. Its own cards can also be laid out together with `show_cards` (train, weather, reminder, morning, music, deals, server, backup, alerts, notes). They're live and drawn by the hub, so whenever one shows what he asked for, it's better than a card you fill in by hand.
 - If Phil asks to see one of those things ("show me the trains", "put the downloads on the TV"), open the hub's page with `open_wall_page` (its names are in the tool's error if you're unsure), or use `show_cards` for two to six of the hub's cards together.
+- **Claude Code has neither `open_wall_page` nor `show_cards`: they're Jarvis's.** If they aren't among your tools, don't hunt for them, and don't build a card that copies a page the hub already has. Use `pin_wall_page` with the page's name, `how: "for"` and 2 minutes if you have it; otherwise give Phil the words to say to Jarvis ("show me the trains") or point him at Wall in the phone app. A mix of the hub's cards is also his to ask Jarvis for.
 - Make your own card when no hub page shows what he asked for, or when he asks for something particular: a card, a pick of the data, a comparison, a chart he described or a time range a page doesn't cover, a list from a note, or a file or picture he named.
 
 ## 2. A card, built from parts

@@ -1,4 +1,5 @@
 import { notebookKinds, type NotebookEntry, type NotebookKind } from "../notebook/book.js";
+import { cutWhole } from "../../unseen.js";
 
 export const wallNotebookMost = 8;
 export const wallNotesMost = 140;
@@ -9,7 +10,7 @@ export type NotebookPage = { kind: "notebook"; guest: boolean; count: number; ph
 export function cutNotes(notes: string, most = wallNotesMost): string {
   const one = notes.replace(/\s+/g, " ").trim();
   if (one.length <= most) return one;
-  const cut = one.slice(0, most - 1);
+  const cut = cutWhole(one, most - 1);
   const space = cut.lastIndexOf(" ");
   return `${(space > most / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }

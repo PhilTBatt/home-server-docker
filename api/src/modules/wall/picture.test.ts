@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Reminder } from "../reminders/reminders.js";
 import type { DoctorReport } from "../system/doctor.js";
-import { alertsItem, backupItem, buildPicture, dealsItem, deviceWord, musicNextMost, keptPicture, minutesUntil, mostTimers, partOfDay, phaseOf, reminderItem, serverItem, timersOf, trainItem, trainOf, type WallPicture, type WallSources } from "./picture.js";
+import { catchUpDoctorMs } from "../catchup/catchup.js";
+import { alertsItem, backupItem, buildPicture, dealsItem, deviceWord, musicNextMost, keptPicture, minutesUntil, mostTimers, partOfDay, phaseOf, reminderItem, serverItem, sourceMs, timersOf, trainItem, trainOf, type WallItem, type WallPicture, type WallSources } from "./picture.js";
 
 const morning = new Date("2026-11-30T07:02:00Z");
 const alerts = { days: ["mon", "wed"], start: 420, end: 510, reminder: 405 };
@@ -192,6 +193,14 @@ test("a kept picture is made once for a while, and again after", async () => {
   assert.equal(made, 2);
 });
 
+test("a card's words are cut by whole characters, so an emoji at the edge is there or gone and never half", () => {
+  for (let before = 0; before < 110; before++) {
+    const note = alertsItem([{ message: `${"a".repeat(before)}\u{1F389}${"b".repeat(120)}` } as never]).note;
+    assert.equal(note, note.toWellFormed(), `${before}`);
+    assert.ok(note.endsWith("…"));
+  }
+});
+
 test("a kept picture is dropped the moment the mode changes, so a second screen never gets the words from before guest mode", async () => {
   const mode = { now: "normal" as string | null };
   const picture = keptPicture(async () => ({ mode: mode.now }) as unknown as WallPicture, 20_000, () => 0, () => mode.now);
@@ -374,6 +383,22 @@ test("the backup's last night is the London day before, on the 25-hour day and a
   assert.equal(note("2026-10-24T03:00:00Z", "2026-10-25T23:30:00Z"), "last night");
   assert.equal(note("2027-03-28T03:00:00Z", "2027-03-28T23:30:00Z"), "last night");
   assert.equal(note("2027-03-27T04:00:00Z", "2027-03-28T23:30:00Z"), "Saturday");
+});
+
+test("in the whole app the server card's checks are given less time than the card has, so one that hangs is named on it instead of the card saying couldn't check", async (t) => {
+  const { buildApp } = await import("../../app.js");
+  const { readConfig } = await import("../../config.js");
+  const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "REMINDERS", "MODES"];
+  const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off", ...Object.fromEntries(offs.map((name) => [name, "off"])) };
+  const app = await buildApp({ logger: false, config: readConfig(env), doctor: { downloads: async () => [], library: async () => ({ films: 1, shows: 1 }) as never } });
+  const waits: unknown[] = [];
+  const real = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", ((run: () => void, ms?: number, ...rest: unknown[]) => (waits.push(ms), real(run, ms, ...rest))) as typeof setTimeout);
+  const card = (await app.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${env.WALL_TOKEN}` } })).json().items.find((item: WallItem) => item.key === "server");
+  assert.match(card.value, /^\d+\/\d+$/);
+  assert.ok(waits.filter((ms) => ms === catchUpDoctorMs).length >= 2, `downloads and the library: ${waits}`);
+  assert.ok(catchUpDoctorMs < sourceMs);
+  await app.close();
 });
 
 test("in the whole app the kept picture follows the mode, so a screen that asks just after guest mode starts gets guest mode's picture", async () => {

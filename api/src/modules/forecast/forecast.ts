@@ -7,6 +7,7 @@ import { fetchOpenMeteo, oneDecimal, openMeteoBase, openMeteoWhy } from "./openm
 import { sourcesOf, type ForecastSettings } from "./settings.js";
 import { skyWords } from "./sky.js";
 import type { Fetched, Forecast, ForecastCompare, ForecastDay, ForecastHour, ForecastRead, ForecastSourceName, LeadGap, SourceForecast } from "./types.js";
+import { cutWhole } from "../../unseen.js";
 
 export type ForecastFacts = Record<string, number | string>;
 export type ForecastOptions = {
@@ -101,7 +102,7 @@ export function summaryOf(view: SourceForecast): string | null {
   if (parts.length === 0) return null;
   let line = parts.join("; ");
   line = line.charAt(0).toUpperCase() + line.slice(1);
-  return line.length <= mostSummary ? line : `${line.slice(0, mostSummary - 1).trimEnd()}\u2026`;
+  return line.length <= mostSummary ? line : `${cutWhole(line, mostSummary - 1).trimEnd()}\u2026`;
 }
 
 export function chosenOf(names: ForecastSourceName[], views: SourceForecast[]): ForecastSourceName {

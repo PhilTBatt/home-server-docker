@@ -53,8 +53,11 @@ export function titleWords(title: string): string {
     .trim();
 }
 
+const mostSayWords = 60 - "show me the  page".length;
+
 export function sayOf(title: string): string[] {
-  const words = titleWords(title);
+  const whole = titleWords(title);
+  const words = whole.length <= mostSayWords ? whole : whole.slice(0, whole.lastIndexOf(" ", mostSayWords)).replace(/(?: and)+$/, "");
   const say = `show me the ${words} page`;
   return words.length >= 2 && /^[a-z][a-z' ]{2,60}[a-z]$/.test(say) ? [say] : [];
 }

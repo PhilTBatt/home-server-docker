@@ -79,6 +79,7 @@ test("an empty page says why", () => {
 });
 
 test("times read in plain words", () => {
+  assert.deepEqual([agoWords(100 * 60_000), agoWords(119 * 60_000), agoWords(120 * 60_000), agoWords(47 * 3_600_000), agoWords(48 * 3_600_000)], ["1 h ago", "1 h ago", "2 h ago", "yesterday", "2 days ago"], "rounded down, so it never says longer than it was");
   assert.deepEqual([agoWords(10_000), agoWords(5 * 60_000), agoWords(3 * 3_600_000), agoWords(30 * 3_600_000), agoWords(4 * 86_400_000)], ["just now", "5 min ago", "3 h ago", "yesterday", "4 days ago"]);
   assert.equal(seenWords({ ...fixture.devices[0], online: true, firstSeen: "2026-11-01T00:00:00.000Z" }, now), "Here now");
   assert.equal(seenWords({ ...fixture.devices[0], online: false, lastSeen: null }, now), "Not here");

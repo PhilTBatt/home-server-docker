@@ -20,6 +20,15 @@ function page() {
   };
 }
 
+test("the newest record's long title is cut by whole characters, never through an emoji", () => {
+  for (const start of ["", "a"]) {
+    const made = page();
+    const note = timelineView({ ...made, now: { number: "0098", title: `${start}${"\u{1F389}".repeat(80)}`, date: null } }).marks.find((mark) => mark.kind === "now")?.note ?? "";
+    assert.equal(note, note.toWellFormed());
+    assert.ok(note.endsWith("\u2026") && [...note].length <= 64);
+  }
+});
+
 test("the timeline page is checked before it's drawn", () => {
   assert.equal(isTimelinePage(page()), true);
   const good = page();

@@ -3,6 +3,7 @@ import type { BackupState } from "../system/backup.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 import type { UpdatesRead } from "../updates/types.js";
 import { backupItem } from "./picture.js";
+import { cutWhole } from "../../unseen.js";
 
 export const lanPorts = [53, 80, 443, 6881, 8096];
 export const serverOnlyPorts = [8090];
@@ -66,7 +67,7 @@ function countWords(count: number): string {
 
 function tidy(text: string, most: number): string {
   const flat = text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]+/g, " ").replace(/\s+/g, " ").trim();
-  return flat.length > most ? `${flat.slice(0, most - 1)}\u2026` : flat;
+  return flat.length > most ? `${cutWhole(flat, most - 1)}\u2026` : flat;
 }
 
 export function updatesCard(updates: UpdatesRead | null, now: Date): SecurityCard {

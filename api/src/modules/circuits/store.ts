@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { readName } from "../parts/drawer.js";
 import { applyOps, readCircuit, type Circuit, type Op } from "./model.js";
+import { cutWhole } from "../../unseen.js";
 
 export type By = "phone" | "jarvis" | "claude";
 export type Saved = { id: string; name: string; rev: number; changed: string; by: By; circuit: Circuit };
@@ -85,11 +86,11 @@ export function circuitsView(state: CircuitsState): CircuitsView {
 }
 
 export function copyName(name: string, taken: readonly string[]): string {
-  const base = `Copy of ${name}`.slice(0, 40).trimEnd();
+  const base = cutWhole(`Copy of ${name}`, 40).trimEnd();
   if (!taken.includes(base)) return base;
   for (let n = 2; ; n += 1) {
     const end = ` ${n}`;
-    const next = `${base.slice(0, 40 - end.length).trimEnd()}${end}`;
+    const next = `${cutWhole(base, 40 - end.length).trimEnd()}${end}`;
     if (!taken.includes(next)) return next;
   }
 }

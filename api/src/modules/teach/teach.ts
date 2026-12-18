@@ -5,6 +5,7 @@ import { recordsIn } from "../catchup/github.js";
 import type { Mode } from "../modes/modes.js";
 import { heatDays } from "../wall/code.js";
 import { decisionsDir, readRecord, recordName } from "../wall/timeline.js";
+import { cutWhole } from "../../unseen.js";
 
 export const teachDays = heatDays;
 export const cardHours = 24;
@@ -43,12 +44,12 @@ export function isPatchCommit(commit: Numbered): boolean {
 
 function flat(text: string, most: number): string {
   const line = text.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, " ").replace(/\s+/g, " ").trim();
-  return line.length > most ? `${line.slice(0, most - 1).trimEnd()}\u2026` : line;
+  return line.length > most ? `${cutWhole(line, most - 1).trimEnd()}\u2026` : line;
 }
 
 export function recordText(text: string): string {
   const kept = text.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, " ").trim();
-  return kept.length > mostRecordChars ? `${kept.slice(0, mostRecordChars - 1).trimEnd()}\u2026` : kept;
+  return kept.length > mostRecordChars ? `${cutWhole(kept, mostRecordChars - 1).trimEnd()}\u2026` : kept;
 }
 
 export function lastPatchOf(report: RepoReport): Omit<LastPatch, "record"> | null {

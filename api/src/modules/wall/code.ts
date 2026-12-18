@@ -2,6 +2,7 @@ import type { RepoReport } from "../catchup/catchup.js";
 import type { ChoreResult } from "../chores/chores.js";
 import { londonNow } from "../trains/alerts.js";
 import type { NightlyView } from "../chores/nightly.js";
+import { cutWhole } from "../../unseen.js";
 
 export const codeSuites = [
   { id: "api", name: "The API" },
@@ -24,7 +25,7 @@ export type CodePage = { kind: "code"; tests: Tests; commits: Commits; nightly?:
 
 function cut(text: string, most: number): string {
   const flat = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]+/g, " ").replace(/\s+/g, " ").trim();
-  return flat.length > most ? `${flat.slice(0, most - 1)}…` : flat;
+  return flat.length > most ? `${cutWhole(flat, most - 1)}…` : flat;
 }
 
 export function readSuites(output: string[]): Suite[] {

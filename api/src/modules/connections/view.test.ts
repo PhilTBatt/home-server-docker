@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readConfig, type Config } from "../../config.js";
 import type { ExpiryStatus } from "../expiry/checker.js";
-import type { Connection } from "./list.js";
+import { connectionList, type Connection } from "./list.js";
 import { createConnectionStatus } from "./status.js";
 import { connectionsView, expiryNearDays, expiryOf, summaryOf } from "./view.js";
 
@@ -44,6 +44,17 @@ test("the summary in plain words, for none on, one, all working and several fail
   assert.equal(summaryOf([row("A", "ok"), row("B", "off")]), "The one connection that's on is working.");
   assert.equal(summaryOf([row("A", "ok"), row("B", "waiting")]), "All 2 connections that are on are working.");
   assert.equal(summaryOf([row("A", "failing", true), row("B", "failing", true), row("C", "failing", true), row("D", "ok", true), row("E", "ok", true)]), "3 of 5 connections that are on aren't working: A, B and C. D and E need a look: a limit nearly used or a key near expiry.");
+});
+
+test("with most of them failing at once the summary names a few and counts the rest, so it always fits the wall's page", () => {
+  const rows = (state: "failing" | "ok") => connectionList.map((one) => ({ id: one.id, name: one.name, switches: [], on: true, state, lastOkAt: null, lastFailedAt: null, lastFailure: null, status: null, calls: 0, failed: 0, limit: null, expiry: null, needsLook: true }));
+  const half = Math.floor(connectionList.length / 2);
+  const all = summaryOf(rows("failing"));
+  const [a, b, c] = connectionList;
+  assert.equal(all, `${connectionList.length} of ${connectionList.length} connections that are on aren't working: ${a.name}, ${b.name}, ${c.name} and ${connectionList.length - 3} more.`);
+  for (const text of [all, summaryOf(rows("ok")), summaryOf([...rows("failing").slice(0, half), ...rows("ok").slice(half)])]) assert.ok([...text].length <= 300, `${[...text].length}: the wall draws a blank page for anything longer`);
+  assert.match(summaryOf(rows("failing").slice(0, 4)), /: [^:]+, [^:]+, [^:]+ and [^:]+\.$/, "four are still all named");
+  assert.ok(summaryOf(rows("failing").slice(0, 4)).endsWith(`and ${connectionList[3].name}.`));
 });
 
 test("a key's expiry comes from the expiry list by the connection's words, the soonest one, with days left only, near within 30 days", () => {

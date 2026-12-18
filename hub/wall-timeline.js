@@ -84,7 +84,8 @@ export function dayOf(day) {
  * @returns {string}
  */
 function cut(text, most) {
-  return text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text;
+  const points = [...text];
+  return points.length > most ? `${points.slice(0, most - 1).join("").trimEnd()}…` : text;
 }
 
 /**

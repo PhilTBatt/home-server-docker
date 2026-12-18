@@ -1,4 +1,4 @@
-import { unseenCharacters } from "../../unseen.js";
+import { cutUnits, unseenCharacters } from "../../unseen.js";
 import { askJson as askSourceJson, isObject, SourceFailed } from "./ask.js";
 import type { Ask, Download, Request } from "./types.js";
 
@@ -39,12 +39,6 @@ export const qbitStates: Record<string, Download["state"]> = {
   error: "error",
   missingFiles: "error",
 };
-
-export function cutUnits(text: string, most: number): string {
-  if (text.length <= most) return text;
-  const last = text.charCodeAt(most - 1);
-  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? most - 1 : most);
-}
 
 export function tidy(value: unknown, most: number): string | null {
   if (typeof value !== "string") return null;

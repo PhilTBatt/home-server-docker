@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { browserTalkSound, cantAnswerHere, freshTalk, gaveUp, holdArmMs, holdSlidePx, micFailed, micRefused, micWords, noAnswer, notChecked, notReached, notSent, readTalkView, saidUpTo, sentencesOf, startCastTalk, talkAddress, talkGiveUpMs, talkKeptMs, talkLeastMs, talkMarginMs, talkMostMs, talkOffered, talkOver, talkPollMs, talkRate, talkReadMs, talkStep } from "./wall-cast-talk.js";
+import { browserTalkSound, cantAnswerHere, freshTalk, gaveUp, holdArmMs, holdSlidePx, micFailed, micRefused, micWords, noAnswer, notChecked, notReached, notSent, readTalkView, saidUpTo, sentencesOf, startCastTalk, talkAddress, talkGiveUpMs, talkKeptMs, talkLeastMs, talkLookMs, talkMarginMs, talkMostMs, talkOffered, talkOver, talkPollMs, talkRate, talkReadMs, talkStep } from "./wall-cast-talk.js";
 import { captionFor, poseFor } from "./wall-logic.js";
 
 const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
@@ -33,7 +33,7 @@ function view(more) {
 }
 
 /**
- * @param {{ on?: boolean, offered?: boolean, record?: () => Promise<import("./wall-cast-talk.js").Recording>, samples?: number, play?: () => Promise<void>, post?: () => Response, views?: import("./wall-cast-talk.js").TalkView[], lookFails?: boolean, look?: () => Response }} [options]
+ * @param {{ on?: boolean, offered?: boolean, record?: () => Promise<import("./wall-cast-talk.js").Recording>, samples?: number, play?: () => Promise<void>, post?: () => Response, views?: import("./wall-cast-talk.js").TalkView[], lookFails?: boolean, look?: () => Response | Promise<Response> }} [options]
  */
 function rig(options = {}) {
   let now = 1_000_000;
@@ -214,7 +214,7 @@ test("the Start tap wakes the sound and asks for the microphone only where hold 
 test("a hold records after the least hold, and letting go sends it as the phone's talk button does", async () => {
   const { talk, did, posts, hold, pass } = rig({ views: [view({})] });
   await hold(0);
-  assert.deepEqual(did, ["hush", "record", "buzz"]);
+  assert.deepEqual(did, ["record", "hush", "buzz"]);
   assert.equal(talk.shown().hold, "recording");
   await pass(1_500);
   talk.up();
@@ -236,7 +236,7 @@ test("a finger that slides away, a second finger, or the page losing focus drops
     leave(talk);
     talk.up();
     await pass(60_000);
-    assert.deepEqual(did, ["hush", "record", "buzz", "drop"]);
+    assert.deepEqual(did, ["record", "hush", "buzz", "drop"]);
     assert.deepEqual(asks, []);
     assert.equal(talk.shown().hold, null);
     assert.equal(talk.shown().asking, "idle");
@@ -434,6 +434,44 @@ test("a new hold hushes the last answer and stops following it", async () => {
   const looks = asks.length;
   await pass(talkPollMs * 5);
   assert.equal(asks.length, looks, "the old question isn't polled while he's recording a new one");
+});
+
+test("a hold let go as the microphone opens leaves the question before it alone: he's still followed, and never left thinking", async () => {
+  let told = view({ state: "taken" });
+  /** @type {() => void} */
+  let open = () => {};
+  let slow = false;
+  const one = { stop: () => new Int16Array(16_000), drop: () => {} };
+  const { talk, did, hold, pass } = rig({ look: () => json(200, told), record: () => (slow ? new Promise((resolve) => (open = () => resolve(one))) : Promise.resolve(one)) });
+  await hold(2_000);
+  talk.up();
+  await pass(talkPollMs * 2);
+  assert.equal(talk.shown().asking, "waiting");
+  const hushed = did.filter((line) => line === "hush").length;
+  slow = true;
+  await hold(100);
+  assert.equal(talk.shown().hold, "opening");
+  talk.up();
+  open();
+  await pass(talkPollMs);
+  assert.equal(did.filter((line) => line === "hush").length, hushed, "his voice isn't cut off by a hold that came to nothing");
+  told = view({ state: "answered", text: "Nine degrees." });
+  await pass(talkPollMs * 3);
+  assert.deepEqual([talk.shown().hold, talk.shown().asking, talk.shown().said], [null, "answered", "Nine degrees."]);
+});
+
+test("a look that hangs is given up on after 10 seconds and tried again, so he isn't left thinking", async () => {
+  let looks = 0;
+  const { talk, hold, pass, asks } = rig({ look: () => (++looks === 1 ? new Promise(() => {}) : json(200, view({ state: "answered", text: "Nine degrees." }))) });
+  await hold(2_000);
+  talk.up();
+  await pass(talkLookMs - 1);
+  assert.deepEqual([looks, talk.shown().asking], [1, "waiting"]);
+  const signal = asks.at(-1)?.init?.signal;
+  assert.equal(signal?.aborted, false);
+  await pass(10_000);
+  assert.equal(signal?.aborted, true, "and the hung one is stopped");
+  assert.deepEqual([looks, talk.shown().asking, talk.shown().said], [2, "answered", "Nine degrees."]);
 });
 
 test("the wall page wires it only through the cast page's own switches, and draws nothing new", () => {

@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import { cutWhole } from "../../unseen.js";
 import { SpotifyProblem } from "../spotify/auth.js";
 import type { Item, SpotifyClient } from "../spotify/client.js";
 import { mostFoodMinutes, mostGuests, mostPlayers, mostSongs, NoParty, PartyFileBad, PartyFull, readGameName, readPlayer, readRules, sameName, withoutNames, type Party, type PartyView, type PlayBy } from "./party.js";
@@ -42,8 +43,10 @@ export type PartySong = { song: string; by: string };
 export type PartyMusic = { playing: (PartySong & { playing: boolean; progressMs: number | null; durationMs: number | null }) | null; next: PartySong[]; problem: string | null };
 export type PartyPage = PartyView & { music: PartyMusic | null };
 
+const mostSongText = 200;
+
 function songOf(item: Item): PartySong {
-  return { song: item.name, by: item.by.join(", ") };
+  return { song: cutWhole(item.name, mostSongText), by: cutWhole(item.by.join(", "), mostSongText).replace(/[, ]+$/, "") };
 }
 
 export async function partyMusic(client: SpotifyClient | undefined): Promise<PartyMusic | null> {

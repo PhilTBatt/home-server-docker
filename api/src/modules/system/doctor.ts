@@ -4,6 +4,7 @@ import { formatLondonTime } from "../notify/daily.js";
 import type { Problem, Status } from "./alerts.js";
 import { backupGraceMs, type BackupState } from "./backup.js";
 import type { WatcherView } from "../watchers/watchers.js";
+import { cutWhole } from "../../unseen.js";
 
 export type CheckState = "ok" | "warn" | "problem" | "off";
 
@@ -89,7 +90,7 @@ function reasonOf(error: unknown): string {
   const text = (error instanceof Error ? error.message : "").replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
   if (text === "") return "no reason given";
   if (text.length <= reasonMost) return text;
-  const cut = text.slice(0, reasonMost - 1);
+  const cut = cutWhole(text, reasonMost - 1);
   const space = cut.lastIndexOf(" ");
   return `${(space > reasonMost / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:(]+$/, "")}\u2026`;
 }

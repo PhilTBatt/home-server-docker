@@ -69,7 +69,7 @@ function agoOf(ms: number): string {
   if (seconds < 90) return seconds < 5 ? "just now" : `${seconds} seconds ago`;
   const minutes = Math.round(seconds / 60);
   if (minutes < 90) return `${minutes} minutes ago`;
-  const hours = Math.round(minutes / 60);
+  const hours = Math.floor(minutes / 60);
   return `${hours} hour${hours === 1 ? "" : "s"} ago`;
 }
 

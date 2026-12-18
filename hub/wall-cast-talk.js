@@ -23,6 +23,7 @@ export const talkMostMs = 30_000;
 export const talkMarginMs = 250;
 export const talkPollMs = 700;
 export const talkGiveUpMs = 7 * 60_000;
+export const talkLookMs = 10_000;
 export const talkKeptMs = 12_000;
 export const talkReadMs = 4_000;
 export const talkAddress = "/api/talk";
@@ -150,6 +151,19 @@ export function startCastTalk(deps) {
    * @returns {Promise<void>}
    */
   const wait = (ms) => new Promise((resolve) => void deps.later(resolve, ms));
+  /**
+   * @template T
+   * @param {(signal: AbortSignal) => Promise<T>} look
+   * @returns {Promise<T>}
+   */
+  const inTime = (look) => new Promise((resolve, reject) => {
+    const stop = new AbortController();
+    const done = deps.later(() => {
+      stop.abort();
+      reject(new Error("the look took too long"));
+    }, talkLookMs);
+    look(stop.signal).then(resolve, reject).finally(done);
+  });
   const endHold = () => {
     stopTimer();
     stopTimer = () => {};
@@ -220,9 +234,12 @@ export function startCastTalk(deps) {
       let view = null;
       let gone = false;
       try {
-        const response = await deps.ask(`${talkAddress}/${encodeURIComponent(id)}`, { cache: "no-store" });
-        gone = response.status === 404;
-        view = response.ok ? readTalkView(await response.json()) : null;
+        const looked = await inTime(async (signal) => {
+          const response = await deps.ask(`${talkAddress}/${encodeURIComponent(id)}`, { cache: "no-store", signal });
+          return { gone: response.status === 404, view: response.ok ? readTalkView(await response.json()) : null };
+        });
+        gone = looked.gone;
+        view = looked.view;
       } catch {}
       if (asked !== ask) return;
       if (view === null) {
@@ -285,8 +302,6 @@ export function startCastTalk(deps) {
    */
   const arm = async (mine) => {
     if (attempt !== mine || shown.hold !== "arming") return;
-    asked++;
-    deps.sound.hush();
     set({ hold: "opening" });
     /** @type {Recording} */
     let one;
@@ -300,6 +315,8 @@ export function startCastTalk(deps) {
       return fail(micWords(error));
     }
     if (attempt !== mine) return one.drop();
+    asked++;
+    deps.sound.hush();
     recording = one;
     startedAt = deps.now();
     stopTimer = deps.later(() => void finish(mine), talkMostMs - talkMarginMs);

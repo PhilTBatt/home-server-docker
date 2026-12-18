@@ -551,7 +551,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(officeRoutes, { prefix: "/office-days", office: officeDays, trainDays: options.config.features.trainAlerts ? options.config.trainAlerts.days : undefined });
   const shown: WallSources = {
     mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view() : undefined,
-    doctor: kept(() => runDoctor(features, doctor, doctorReads(undefined, moreProblems), new Date()), wallDoctorMs),
+    doctor: kept(() => runDoctor(features, { ...doctor, waitMs: catchUpDoctorMs }, doctorReads(undefined, moreProblems), new Date()), wallDoctorMs),
     problems: () => doctorReads(undefined, moreProblems).problems(),
     backup: () => doctorReads().backup(),
     trains: features.trains ? kept(() => doctor.trains(), wallTrainsMs) : undefined,

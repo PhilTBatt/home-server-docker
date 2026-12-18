@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { firstLine } from "./modules/catchup/github.js";
 import { shortName } from "./modules/daymap/daymap.js";
@@ -16,9 +17,15 @@ import { tidyText as networkText } from "./modules/network/network.js";
 import { searchTitle } from "./modules/search/search.js";
 import { text as railText } from "./modules/trains/board.js";
 import { sharedWords } from "./modules/shared/shared.js";
+import { tidyText as talkText } from "./modules/talk/desk.js";
+import { recordText } from "./modules/teach/teach.js";
+import { explanationText } from "./modules/explain/explain.js";
+import { copyName } from "./modules/circuits/store.js";
+import { notebookNote } from "./modules/notebook/brain.js";
+import { cutNotes } from "./modules/wall/notebook.js";
 import { plainStop } from "./modules/trams/gtfs.js";
 import { cellPattern, linePattern, paraPattern } from "./modules/canvas/format.js";
-import { lineBreaks, unseenCharacters } from "./unseen.js";
+import { cutWhole, lineBreaks, unseenCharacters } from "./unseen.js";
 
 const strip = (text: string) => text.replace(unseenCharacters, "");
 const tag = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
@@ -104,4 +111,42 @@ test("every reader of outside text that reaches Jarvis's tools strips hidden pay
     assert.match(out, /^Quiz ?night$/, name);
     assert.equal(new RegExp(unseenCharacters.source, "u").test(out), false, name);
   }
+});
+
+test("text is cut to a length by whole characters: an emoji, a flag, a family or a letter with its accent is kept whole or left out", () => {
+  const family = "\u{1f468}\u200d\u{1f469}\u200d\u{1f467}";
+  for (const whole of ["\u{1F389}", "\u{1f1ec}\u{1f1e7}", "\u{1f44d}\u{1f3fd}", family, "e\u0301"]) {
+    const text = `ab${whole}cd`;
+    assert.equal(cutWhole(text, 2), "ab");
+    for (let most = 2; most < 2 + whole.length; most++) assert.equal(cutWhole(text, most), "ab", `${JSON.stringify(whole)} at ${most}`);
+    assert.equal(cutWhole(text, 2 + whole.length), `ab${whole}`);
+    assert.equal(cutWhole(text, text.length), text);
+  }
+  assert.equal(cutWhole("abc", 0), "");
+  assert.equal(cutWhole(`a${"\u0301".repeat(50)}`, 10).length, 10, "one letter piled with more accents than fit is cut anyway");
+  assert.equal(cutWhole(`\u{1F389}${"\u0301".repeat(50)}`, 1), "", "but never through the middle of a pair");
+});
+
+test("what the hub saves or shows is never left ending in half an emoji, wherever the cut falls", () => {
+  const cuts: Record<string, (text: string) => string | null> = {
+    talk: (text) => talkText(text, 300),
+    record: recordText,
+    explanation: (text) => explanationText([`a ${text}`]),
+    "copied circuit": (text) => copyName(text, []),
+    notebook: (text) => notebookNote({ id: "1", at: "2026-12-18T10:00:00.000Z", kind: "note", title: text, notes: "n", photos: [], tags: [] } as never).title,
+    "wall notes": (text) => cutNotes(text, 90),
+  };
+  for (const [name, cut] of Object.entries(cuts)) {
+    for (const start of ["", "a"]) {
+      const shown = cut(`${start}${"\u{1F389}".repeat(20_000)}`) ?? "";
+      assert.ok(shown.length < 40_000, `${name} cuts it`);
+      assert.equal(shown, shown.toWellFormed(), name);
+    }
+  }
+});
+
+test("no module cuts words with a raw slice before its dots", () => {
+  const folder = new URL("../src/modules/", import.meta.url);
+  const raw = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts")).flatMap((file) => (/\$\{[a-z]+\.slice\(0, [A-Za-z]+ - 1\)(?:\.trimEnd\(\))?\}(?:\u2026|\\u2026)/.test(readFileSync(new URL(file, folder), "utf8")) ? [file] : []));
+  assert.deepEqual(raw, []);
 });

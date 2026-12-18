@@ -1,3 +1,5 @@
+import { cutWhole } from "../../unseen.js";
+
 export const mostTrainRows = 6;
 export const mostNameChars = 40;
 
@@ -20,7 +22,7 @@ function name(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const text = value.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
   if (text === "") return null;
-  return text.length > mostNameChars ? `${text.slice(0, mostNameChars - 1)}…` : text;
+  return text.length > mostNameChars ? `${cutWhole(text, mostNameChars - 1)}…` : text;
 }
 
 function clock(value: unknown): string | null {

@@ -132,6 +132,15 @@ test("on a busy day only the newest get words, no two labels on one side overlap
   assert.equal(apart.drops.filter((drop) => drop.label !== null).length, 2, "the same words far apart are both shown");
 });
 
+test("a long label is cut by whole characters, so an emoji at its end is there or gone, never half", () => {
+  for (const start of ["", "a"]) {
+    const { drops } = todayView(page({ events: [{ seq: 1, kind: "phone.rang", title: `${start}${"\u{1F389}".repeat(60)}`, time: "09:00", minute: 540 }] }));
+    const title = drops[0].label?.title ?? "";
+    assert.equal(title, title.toWellFormed());
+    assert.ok(title.endsWith("\u2026") && [...title].length <= 48);
+  }
+});
+
 test("every label keeps clear of the river along its whole width, and of the hours below", () => {
   for (const events of [page().events, Array.from({ length: 120 }, (_, i) => ({ seq: i + 1, kind: "mode.switched", title: `Mode ${i}`, time: "12:00", minute: i * 11 }))]) {
     const view = todayView(page({ events }));

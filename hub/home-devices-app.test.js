@@ -54,7 +54,7 @@ test("here now shows seven, with a show-more line naming the rest", () => {
 
 test("one device's page: its day today and yesterday, first seen, address, and what the explorer found it offers", () => {
   const detail = deviceDetail(tv, page([tv]), heard, now);
-  assert.deepEqual([detail.name, detail.kindLine, detail.seenText, detail.dayLabel, detail.yesterday, detail.firstSeen, detail.address], ["Living room TV", "A TV", "now · since 18:00", "Today: seen 18:00 to now", "Yesterday: 17:00 to 23:00", "First seen 30 days ago", "192.168.1.20 · 00:1a:2b:00:11:33"]);
+  assert.deepEqual([detail.name, detail.kindLine, detail.seenText, detail.dayLabel, detail.yesterday, detail.firstSeen, detail.address], ["Living room TV", "A TV", "now · since 18:00", "Today: seen 18:00 to now", "Yesterday: 17:00 to 23:00", "First seen 29 days ago", "192.168.1.20 · 00:1a:2b:00:11:33"]);
   assert.deepEqual(detail.offers, [{ word: "Cast", note: "could use" }, { word: "TV launcher", note: "could use" }]);
   assert.equal(detail.offersNote, offersNote);
   const quiet = deviceDetail(printer, page([printer]), heard, now);

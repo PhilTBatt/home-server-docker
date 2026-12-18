@@ -52,7 +52,7 @@ test("the wakes kept are the last few, and looking back skips the question being
 test("what set you off gives the time in London, how long ago, how, and only numbers; what he heard is cleaned and cut, and nothing heard is said as that", () => {
   const at = new Date("2026-07-01T20:05:00Z").getTime();
   assert.equal(wakeWhatSay({ ...woke("wake", 1, at), score: 0.4 }, { runMs: 415.6, speechMs: 600, score: null }, at + 3_000), "I last woke at 21:05, just now, on the wake word. The noise check heard 416 milliseconds of speech in one run before it. The voice score was 0.40.");
-  assert.equal(wakeWhatSay(woke("button", 1, at), null, at + 100 * 60_000), "I last listened at 21:05, 2 hours ago, from the talk button. I've no noise-check figure or voice score for it.");
+  assert.equal(wakeWhatSay(woke("button", 1, at), null, at + 100 * 60_000), "I last listened at 21:05, 1 hour ago, from the talk button. I've no noise-check figure or voice score for it.");
   assert.equal(wakeWhatSay(woke("push", 1, at), null, at + 61 * 60_000), "I last listened at 21:05, 61 minutes ago, when you typed /talk. I've no noise-check figure or voice score for it.");
   assert.equal(wakeWhatSay(woke("wake", 1, at, "the bins go out on Tuesday"), { runMs: 0, speechMs: 0, score: -0.126 }, at + 45_000), "I last woke at 21:05, 45 seconds ago, on the wake word. The noise check heard 0 milliseconds of speech in one run before it. The voice score was -0.13.");
   assert.equal(wakeHeardSay(woke("wake", 1, at, ' The "bins"\n go\u0007 out. ')), "What I heard then was: \"The 'bins' go out.\"");
