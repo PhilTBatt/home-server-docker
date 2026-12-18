@@ -80,7 +80,7 @@ test("losing the connection to the walk says by how much, gives the next best, a
   const lost = step(boards([first("08:33", "08:42", { arrivesExpected: "08:43" })]), kept);
   assert.deepEqual(lost.lines, ["The 08:33 is now expected in at 08:43, leaving 2 minutes for the 08:45, under your 3 minutes. Next best: the 09:00, platform 16, 17 minutes to change, in at 09:52."]);
   assert.equal(lost.cancelled, true);
-  assert.deepEqual(lost.next.links.get("08:33"), { connection: "09:00", arriving: "09:52", platform: "16", tights: ["08:45"] });
+  assert.deepEqual(lost.next.links.get("08:33"), { connection: "09:00", arriving: "09:52", platform: "16", tights: ["08:45"], late: 0 });
   const after = step(boards([first("08:33", "08:42", { arrivesExpected: "08:47" })]), kept);
   assert.deepEqual(after.lines, ["The 08:33 is now expected in at 08:47, after the 08:45 leaves. Next best: the 09:00, platform 16, 13 minutes to change, in at 09:52."]);
 });

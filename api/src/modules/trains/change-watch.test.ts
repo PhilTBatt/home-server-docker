@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Notification } from "../notify/notifier.js";
 import type { AlertSettings } from "./alerts.js";
+import { connectionText, journeyChanges, journeyKept } from "./journey-alerts.js";
 import { changeWatch, chooseWatch, usualOf, createChangeWatch, createOnBoard, followBoarded, pickBoarded, readLeaves, tapKeptMs, type Boarded, type WatchKept } from "./change-watch.js";
 import { journeysFrom, type FirstLeg, type JourneyBoards, type SecondLeg } from "./journeys.js";
 
@@ -78,7 +79,7 @@ test("the watch keeps telling the other trains' changes, follows his own, and a 
   let step = watch.changes(boards([first("08:13", "08:22"), first("08:33", "08:42")]), kept, at("08:10"));
   assert.deepEqual([step.lines, step.next.boarded], [[], null]);
   step = watch.changes(boards([first("08:13", "08:22"), first("08:33", "08:42")]), step.next, at("08:14"));
-  assert.deepEqual(step.next.boarded, { first: "08:13", key: "08:13", connection: "08:30", platform: "16" });
+  assert.deepEqual(step.next.boarded, { first: "08:13", key: "08:13", connection: "08:30", platform: "16", late: 0 });
   kept = step.next;
   step = watch.changes(boards([first("08:13", "08:22"), first("08:33", "08:42", { cancelled: true })], [second("08:30", "09:20", { platform: "1" }), ...usual().slice(1)]), kept, at("08:16"));
   assert.deepEqual([step.lines, step.cancelled], [["The 08:30 connection now leaves from platform 1, not 16.", "The 08:33 is cancelled."], true]);
@@ -110,7 +111,7 @@ test("the whole watch: the reminder, then his connection followed past the windo
   assert.equal(await check(on("08:14")), "checked");
   seen = boards([], [second("08:30", "09:20", { expected: "09:25", platform: "3" }), second("09:30", "10:20")]);
   assert.equal(await check(on("08:41")), "changed");
-  assert.equal(sent.at(-1)?.message, "The 08:30 connection now leaves from platform 3, not 16.");
+  assert.equal(sent.at(-1)?.message, "The 08:30 connection now leaves from platform 3, not 16.\nThe 08:30 connection is now expected 09:25, 55 minutes late.");
   assert.equal(await check(on("08:44")), "checked");
   assert.equal(await check(on("09:20")), "checked");
   assert.equal(await check(on("09:26")), "finished");
@@ -156,4 +157,59 @@ test("the usual train can be a setting or asked each time, so the change watch f
   assert.equal(usualOf(follow), "07:45");
   const inside = journeysFrom(boards([first("07:45", "07:54"), first("08:03", "08:12")]), 3, at("07:30"), 10).journeys;
   assert.equal(pickBoarded(inside, at("08:05"), null, usualOf(follow))?.leaves, "07:45", "with no tap he's taken to be on the chosen train");
+});
+
+test("on board, his connection running late is said once, again only when it gets five minutes worse, and with the next option when that gets in sooner", () => {
+  const boarded: Boarded = { first: "08:13", key: "08:13", connection: "08:30", platform: "16", late: 0 };
+  const late = (expected: string, arrivesExpected: string, others: SecondLeg[] = [second("09:30", "10:20")]) => boards([first("08:13", "08:22")], [second("08:30", "09:20", { expected, arrivesExpected }), ...others]);
+  const told = followBoarded(late("08:40", "09:30"), boarded, at("08:15"), 3);
+  assert.deepEqual([told.lines, told.cancelled, told.boarded.late, told.done], [["The 08:30 connection is now expected 08:40, 10 minutes late. It's now due in at 09:30."], false, 10, false]);
+  const again = followBoarded(late("08:42", "09:32"), told.boarded, at("08:17"), 3);
+  assert.deepEqual([again.lines, again.boarded.late], [[], 10], "two minutes more isn't said again");
+  const worse = followBoarded(late("08:46", "09:36"), again.boarded, at("08:19"), 3);
+  assert.deepEqual(worse.lines, ["The 08:30 connection is now expected 08:46, 16 minutes late. It's now due in at 09:36."]);
+  const sooner = followBoarded(late("08:40", "09:30", [second("08:35", "09:24", { platform: "4" })]), boarded, at("08:15"), 3);
+  assert.deepEqual(sooner.lines, ["The 08:30 connection is now expected 08:40, 10 minutes late. It's now due in at 09:30. Next option: the 08:35, platform 4, 13 minutes to change, in at 09:24."]);
+  const small = followBoarded(late("08:33", "09:23"), boarded, at("08:15"), 3);
+  assert.deepEqual(small.lines, [], "under five minutes is left unsaid");
+  const noField = followBoarded(late("08:40", "09:30"), { first: "08:13", key: "08:13", connection: "08:30", platform: "16" }, at("08:15"), 3);
+  assert.deepEqual([noField.lines, noField.boarded.late], [[], 10], "a watch kept from before this takes today's lateness as told, so it doesn't repeat an old line");
+});
+
+test("before he's on a train, the connection he was told running late with nothing sooner is one line, however many first trains share it", () => {
+  const firsts = [first("08:13", "08:22"), first("08:20", "08:27")];
+  const before = boards(firsts, [second("08:30", "09:20"), second("09:30", "10:20")]);
+  const window = { start: 8 * 60, end: 8 * 60 + 40 };
+  const kept = journeyKept(journeysFrom(before, 3, at("08:00"), 10), window);
+  assert.equal(kept.links.get("08:13")?.late, 0);
+  const lateBoards = boards(firsts, [second("08:30", "09:20", { expected: "08:40", arrivesExpected: "09:30" }), second("09:30", "10:20")]);
+  const changed = journeyChanges(lateBoards, kept, at("08:05"), 3, window);
+  assert.deepEqual([changed.lines, changed.cancelled], [["The 08:30 connection is now expected 08:40, 10 minutes late. It's now due in at 09:30."], false]);
+  assert.deepEqual([changed.next.links.get("08:13")?.late, changed.next.links.get("08:20")?.late], [10, 10]);
+  assert.deepEqual(journeyChanges(lateBoards, changed.next, at("08:07"), 3, window).lines, [], "said once");
+  const back = journeyChanges(before, changed.next, at("08:09"), 3, window);
+  assert.deepEqual(back.lines, ["The 08:30 connection is back on time."]);
+});
+
+test("a connection's line says when it's expected, if that isn't when it's due", () => {
+  const connection = { leaves: "08:30", expected: "On time", platform: "16", destination: "Epsilon", arrives: "09:20", arrivesExpected: "On time", change: 8, bus: false, reason: null };
+  assert.equal(connectionText(connection), "the 08:30, platform 16, 8 minutes to change, in at 09:20");
+  assert.equal(connectionText({ ...connection, expected: "08:41", arrivesExpected: "09:31" }), "the 08:30 (expected 08:41), platform 16, 8 minutes to change, in at 09:31");
+  assert.equal(connectionText({ ...connection, expected: "08:30" }), "the 08:30, platform 16, 8 minutes to change, in at 09:20");
+  assert.equal(connectionText({ ...connection, expected: "Delayed" }), "the 08:30 (delayed), platform 16, 8 minutes to change, in at 09:20");
+});
+
+test("moving to another connection starts its lateness afresh, so the old one's isn't said about the new one, and what the switch already said isn't said twice", () => {
+  const boarded: Boarded = { first: "08:13", key: "08:13", connection: "08:30", platform: "16", late: 12 };
+  const cancelled = boards([first("08:13", "08:22")], [second("08:30", "09:20", { cancelled: true }), second("09:30", "10:20")]);
+  const moved = followBoarded(cancelled, boarded, at("08:15"), 3);
+  assert.deepEqual([moved.boarded.connection, moved.boarded.late], ["09:30", 0]);
+  assert.deepEqual(followBoarded(cancelled, moved.boarded, at("08:17"), 3).lines, [], "an on-time connection isn't called back on time");
+  const toLate = boards([first("08:13", "08:22")], [second("08:30", "09:20", { cancelled: true }), second("09:30", "10:20", { expected: "09:40", arrivesExpected: "10:30" })]);
+  const switched = followBoarded(toLate, { ...boarded, late: 0 }, at("08:15"), 3);
+  assert.ok(switched.lines[0].includes("the 09:30 (expected 09:40)"), switched.lines[0]);
+  assert.equal(switched.boarded.late, 10);
+  assert.deepEqual(followBoarded(toLate, switched.boarded, at("08:17"), 3).lines, [], "the switch said when it's expected, so it isn't sent again as a late line");
+  const none = followBoarded(boards([first("08:13", "08:22")], [second("08:30", "09:20", { cancelled: true })]), boarded, at("08:15"), 3);
+  assert.deepEqual([none.boarded.connection, "late" in none.boarded], [null, false]);
 });

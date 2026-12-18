@@ -4,7 +4,7 @@ import { alertRows, boardReach, changesFor, clockText, createAlerts, inWindow, l
 import { boardMs, type Departure, type TrainSettings } from "./board.js";
 import { bestOf, connectionOf, expectedOffset, fetchJourneyBoards, journeysFrom, offset, optionsFor, type Connection, type Journey, type JourneyBoards, type Journeys } from "./journeys.js";
 
-export type Link = { connection: string | null; arriving: string | null; platform: string | null; tights: string[] };
+export type Link = { connection: string | null; arriving: string | null; platform: string | null; tights: string[]; late?: number | null };
 
 export type JourneyKept = { first: Map<string, Told>; links: Map<string, Link> };
 
@@ -25,8 +25,30 @@ function intoText(journey: Journey): string {
   return journey.arrivesExpected === "On time" ? journey.arrives : `${journey.arrives} (${journey.arrivesExpected.toLowerCase()})`;
 }
 
+function connectionDeparture(connection: Pick<Connection, "leaves" | "expected" | "reason">): Departure {
+  return { due: connection.leaves, expected: connection.expected, platform: null, cancelled: false, reason: connection.reason, destination: null };
+}
+
+export function connectionLate(connection: Pick<Connection, "leaves" | "expected" | "reason">): number | null {
+  const late = lateBy(connectionDeparture(connection));
+  return late === undefined ? 0 : late;
+}
+
+export function expectedText(connection: Pick<Connection, "leaves" | "expected">): string {
+  return /^\d\d:\d\d$/.test(connection.expected) && connection.expected !== connection.leaves ? ` (expected ${connection.expected})` : connection.expected.toLowerCase() === "delayed" ? " (delayed)" : "";
+}
+
 export function connectionText(connection: Connection): string {
-  return `the ${connection.leaves}${connection.bus ? " (a bus)" : ""}${connection.platform === null ? "" : `, platform ${connection.platform}`}, ${minutes(connection.change)} to change, in at ${arrivalText(connection)}`;
+  return `the ${connection.leaves}${expectedText(connection)}${connection.bus ? " (a bus)" : ""}${connection.platform === null ? "" : `, platform ${connection.platform}`}, ${minutes(connection.change)} to change, in at ${arrivalText(connection)}`;
+}
+
+export function connectionChange(connection: Pick<Connection, "leaves" | "expected" | "reason" | "arrives" | "arrivesExpected">, told: number | null): { lines: string[]; late: number | null } {
+  const departure = connectionDeparture(connection);
+  const key = trainKeys([departure])[0];
+  const changed = changesFor([departure], new Map([[key, { cancelled: false, late: told, platform: null }]]));
+  const start = `The ${connection.leaves} `;
+  const lines = changed.lines.map((line) => `${line.startsWith(start) ? `${start}connection ${line.slice(start.length)}` : line}${/^\d\d:\d\d$/.test(connection.arrivesExpected) ? ` It's now due in at ${connection.arrivesExpected}.` : ""}`);
+  return { lines, late: changed.next.get(key)?.late ?? told };
 }
 
 export function describeJourney(journey: Journey, walk: number): string {
@@ -53,7 +75,7 @@ export function journeyReminder(seen: Journeys, settings: Pick<AlertSettings, "s
 
 function linkOf(journey: Journey, tights: string[] = []): Link {
   const best = journey.best;
-  return { connection: best?.leaves ?? null, arriving: best === null ? null : arrivalText(best), platform: best?.platform ?? null, tights: journey.tight === null || tights.includes(journey.tight.leaves) ? tights : [...tights, journey.tight.leaves] };
+  return { connection: best?.leaves ?? null, arriving: best === null ? null : arrivalText(best), platform: best?.platform ?? null, tights: journey.tight === null || tights.includes(journey.tight.leaves) ? tights : [...tights, journey.tight.leaves], late: best === null ? 0 : connectionLate(best) };
 }
 
 export function journeyKept(seen: Journeys, settings: Pick<AlertSettings, "start" | "end">): JourneyKept {
@@ -98,7 +120,9 @@ export function journeyChanges(boards: JourneyBoards, kept: JourneyKept, now: nu
     if (current.leaves === before.connection) {
       if (before.platform !== null && current.platform !== null && before.platform !== current.platform) lines.push(`The ${current.leaves} connection now leaves from platform ${current.platform}, not ${before.platform}.`);
       if (journey.tight !== null && !before.tights.includes(journey.tight.leaves)) lines.push(`The ${journey.tight.leaves} connection is now possible from the ${journey.leaves}, but tight: ${minutes(journey.tight.change)} to change, under your ${minutes(walk)}, in at ${arrivalText(journey.tight)}.`);
-      links.set(key, { ...linkOf(journey, before.tights), platform: current.platform ?? before.platform });
+      const lateness = connectionChange(current, before.late === undefined ? 0 : before.late);
+      lines.push(...lateness.lines);
+      links.set(key, { ...linkOf(journey, before.tights), platform: current.platform ?? before.platform, late: lateness.late });
       continue;
     }
     const options = optionsFor(journey, boards.departures.legs, now);
@@ -120,7 +144,7 @@ export function journeyChanges(boards: JourneyBoards, kept: JourneyKept, now: nu
     urgent = true;
     links.set(key, linkOf(journey, before.tights));
   }
-  return { lines, cancelled: urgent, next: { first: base.next, links } };
+  return { lines: [...new Set(lines)], cancelled: urgent, next: { first: base.next, links } };
 }
 
 export function journeyWatch(settings: AlertSettings, boards: () => Promise<JourneyBoards>, walk: number): Watch<JourneyBoards, JourneyKept> {

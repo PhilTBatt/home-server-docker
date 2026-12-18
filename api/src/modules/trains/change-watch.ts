@@ -1,5 +1,5 @@
 import { alertRows, clockMinutes, createAlerts, inWindow, londonNow, trainKeys, withReason, type AlertHooks, type AlertSettings, type Watch } from "./alerts.js";
-import { connectionText, firstOf, journeyChanges, journeyWatch, type JourneyKept } from "./journey-alerts.js";
+import { connectionChange, connectionLate, connectionText, firstOf, journeyChanges, journeyWatch, type JourneyKept } from "./journey-alerts.js";
 import { bestOf, connectionOf, expectedOffset, journeysFrom, offset, optionsFor, type Journey, type JourneyBoards, type SecondLeg } from "./journeys.js";
 import { pickUsual } from "./leave.js";
 
@@ -7,7 +7,7 @@ export type Tap = { at: number; minutes: number; leaves: string | null };
 
 export type OnBoard = { tap(at: Date, leaves?: string | null): void; peek(now: Date): Tap | null; clear(tap: Tap): void };
 
-export type Boarded = { first: string; key: string; connection: string | null; platform: string | null };
+export type Boarded = { first: string; key: string; connection: string | null; platform: string | null; late?: number | null };
 
 export type WatchKept = JourneyKept & { boarded: Boarded | null; done: boolean };
 
@@ -79,13 +79,18 @@ function nextText(boards: JourneyBoards, journey: Journey | null, failed: string
   return { text: `Next option: the ${leg.leaves}${leg.bus ? " (a bus)" : ""}${leg.platform === null ? "" : `, platform ${leg.platform}`}, leaving in ${minutes(leaving)}, in at ${/^\d\d:\d\d$/.test(leg.arrivesExpected) ? leg.arrivesExpected : leg.arrives}.`, leg };
 }
 
+function movedTo(boarded: Boarded, leg: Pick<SecondLeg, "leaves" | "expected" | "platform" | "reason"> | null): Boarded {
+  const { late: _told, ...rest } = boarded;
+  return leg === null ? { ...rest, connection: null, platform: null } : { ...rest, connection: leg.leaves, platform: leg.platform, late: connectionLate(leg) };
+}
+
 export function followBoarded(boards: JourneyBoards, boarded: Boarded, now: number, walk: number): { lines: string[]; cancelled: boolean; boarded: Boarded; done: boolean } {
   const seen = journeysFrom(boards, walk, now, alertRows);
   const journey = seen.journeys.find((one) => one.leaves === boarded.first) ?? null;
   if (boarded.connection === null) {
     if (journey === null || journey.best === null) return { lines: [], cancelled: false, boarded, done: false };
     const found = journey.best;
-    return { lines: [`The ${boarded.first} now connects with ${connectionText(found)}.`], cancelled: false, boarded: { ...boarded, connection: found.leaves, platform: found.platform }, done: false };
+    return { lines: [`The ${boarded.first} now connects with ${connectionText(found)}.`], cancelled: false, boarded: movedTo(boarded, found), done: false };
   }
   const name = boarded.connection;
   const leg = boards.departures.legs.find((one) => one.leaves === name) ?? null;
@@ -93,11 +98,11 @@ export function followBoarded(boards: JourneyBoards, boarded: Boarded, now: numb
     const due = offset(now, name);
     if (due === null || due <= 0) return { lines: [], cancelled: false, boarded, done: true };
     const next = nextText(boards, journey, name, now, walk);
-    return { lines: [`The ${name} connection has gone from the board. ${next.text}`], cancelled: true, boarded: { ...boarded, connection: next.leg?.leaves ?? null, platform: next.leg?.platform ?? null }, done: false };
+    return { lines: [`The ${name} connection has gone from the board. ${next.text}`], cancelled: true, boarded: movedTo(boarded, next.leg), done: false };
   }
   if (leg.cancelled) {
     const next = nextText(boards, journey, name, now, walk);
-    return { lines: [`${withReason(`The ${name} connection is cancelled.`, leg.reason)} ${next.text}`], cancelled: true, boarded: { ...boarded, connection: next.leg?.leaves ?? null, platform: next.leg?.platform ?? null }, done: false };
+    return { lines: [`${withReason(`The ${name} connection is cancelled.`, leg.reason)} ${next.text}`], cancelled: true, boarded: movedTo(boarded, next.leg), done: false };
   }
   const leaving = leavingOf(leg, now);
   if (leaving !== null && leaving < 0) return { lines: [], cancelled: false, boarded, done: true };
@@ -108,10 +113,17 @@ export function followBoarded(boards: JourneyBoards, boarded: Boarded, now: numb
     const into = /^\d\d:\d\d$/.test(journey?.arrivesExpected ?? "") ? journey?.arrivesExpected : journey?.arrives;
     const why = gap >= 1 ? `The ${boarded.first} is now expected in at ${into}, leaving ${minutes(gap)} for the ${name}, under your ${minutes(walk)}.` : `The ${boarded.first} is now expected in at ${into}, after the ${name} leaves.`;
     const next = nextText(boards, journey, name, now, walk);
-    return { lines: [`${why} ${next.text}`], cancelled: true, boarded: { ...boarded, connection: next.leg?.leaves ?? null, platform: next.leg?.platform ?? null }, done: false };
+    return { lines: [`${why} ${next.text}`], cancelled: true, boarded: movedTo(boarded, next.leg), done: false };
   }
   if (boarded.platform !== null && leg.platform !== null && boarded.platform !== leg.platform) lines.push(`The ${name} connection now leaves from platform ${leg.platform}, not ${boarded.platform}.`);
-  return { lines, cancelled: false, boarded: { ...boarded, platform: leg.platform ?? boarded.platform }, done: false };
+  const lateness = connectionChange(leg, boarded.late === undefined ? connectionLate(leg) : boarded.late);
+  if (lateness.lines.length > 0) {
+    const next = nextText(boards, journey, name, now, walk);
+    const mine = expectedOffset(now, leg.arrives, leg.arrivesExpected) ?? offset(now, leg.arrives);
+    const other = next.leg === null ? null : (expectedOffset(now, next.leg.arrives, next.leg.arrivesExpected) ?? offset(now, next.leg.arrives));
+    lines.push(other !== null && mine !== null && other < mine ? `${lateness.lines[0]} ${next.text}` : lateness.lines[0]);
+  }
+  return { lines, cancelled: false, boarded: { ...boarded, platform: leg.platform ?? boarded.platform, late: lateness.late }, done: false };
 }
 
 export type UsualTrain = string | (() => string | undefined);
@@ -131,7 +143,7 @@ export function changeWatch(settings: AlertSettings, boards: () => Promise<Journ
     const link = kept.links.get(key);
     const connection = link?.connection ?? chosen.best?.leaves ?? null;
     const platform = link?.connection === connection && link !== undefined ? link.platform : (chosen.best?.platform ?? null);
-    return { first: chosen.leaves, key, connection, platform };
+    return { first: chosen.leaves, key, connection, platform, ...(link !== undefined && link.connection === connection && link.late !== undefined ? { late: link.late } : {}) };
   };
   let following = false;
   return {

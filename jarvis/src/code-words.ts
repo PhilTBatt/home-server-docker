@@ -508,7 +508,7 @@ function journeyLine(journey: TrainJourney, seen: TrainJourneys): string {
   if (journey.cancelled) return `${name} is cancelled`;
   const start = isOnTime(journey.expected) ? `${name} is on time` : /^\d{1,2}:\d{2}$/.test(journey.expected) ? `${name} is expected at ${journey.expected}` : journey.expected.toLowerCase() === "delayed" ? `${name} is delayed, with no time yet` : `${name} shows ${journey.expected}`;
   const platform = (connection: TrainConnection) => (connection.platform === null ? "" : `, platform ${connection.platform}`);
-  const said = (connection: TrainConnection, where: string) => `${minutesSaid(connection.change)}${where} for the ${connection.leaves}${connection.bus ? " bus" : ""}${platform(connection)}, into ${seen.to} at ${arrivalSaid(connection)}`;
+  const said = (connection: TrainConnection, where: string) => `${minutesSaid(connection.change)}${where} for the ${connection.leaves}${connection.bus ? " bus" : ""}${/^\d\d:\d\d$/.test(connection.expected) && connection.expected !== connection.leaves ? `, expected ${connection.expected}` : ""}${platform(connection)}, into ${seen.to} at ${arrivalSaid(connection)}`;
   const known = /^\d{1,2}:\d{2}$/.test(journey.arrivesExpected) || isOnTime(journey.arrivesExpected);
   const change = journey.tight !== null ? `, with only ${minutesSaid(journey.tight.change)} at ${seen.via} for the ${journey.tight.leaves}${journey.best === null ? "" : `, else ${said(journey.best, "")}`}` : journey.best !== null ? `, with ${said(journey.best, ` at ${seen.via}`)}` : known ? ", with no connection on the board yet" : "";
   const fallback = journey.fallback === null ? "" : `, then the ${journey.fallback.leaves}, in at ${arrivalSaid(journey.fallback)}`;

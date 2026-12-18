@@ -277,6 +277,13 @@ test("journeys are said as the next three, each with its connection, any tight o
   assert.deepEqual(spokenJourneys({ ...journeys, messages: [], journeys: [] }), { say: "There are no trains from Alpha to Gamma on the board right now." });
 });
 
+test("a connection that's running late is said with when it's expected, and one that's on time isn't", () => {
+  const late = { ...journeys.journeys[0], best: connection("08:45", 3, "09:36", { expected: "08:53", arrivesExpected: "09:44" }), fallback: null };
+  assert.deepEqual(spokenJourneys({ ...journeys, messages: [], journeys: [late] }), { say: "From Alpha: the 08:33 is on time, with 3 minutes at Gamma for the 08:45, expected 08:53, platform 16, into Beta at 09:44." });
+  const same = { ...late, best: connection("08:45", 3, "09:36", { expected: "08:45" }) };
+  assert.deepEqual(spokenJourneys({ ...journeys, messages: [], journeys: [same] }), { say: "From Alpha: the 08:33 is on time, with 3 minutes at Gamma for the 08:45, platform 16, into Beta at 09:36." });
+});
+
 test("with trams on, each journey says its tram after the train, a tight one says only, and a journey with no tram yet says nothing more", async () => {
   const first = { ...journeys.journeys[0], tram: { leaves: "09:44", inMinutes: 70, destination: "Example Quay", platform: null, catch: 8, tight: false } };
   const tight = { ...journeys.journeys[0], leaves: "09:30", tram: { leaves: "09:40", platform: "B", catch: 4, tight: true } };
