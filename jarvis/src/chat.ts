@@ -72,6 +72,7 @@ import { glowState } from "./glow-state.js";
 import type { SpokenPiece, WallChat } from "./wall.js";
 import { noShowSay, type PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
+import { hearPiece, thinkFailedSay, thinkNotKeptSay, thinkQuestionLead, thinkWords, type ThinkAsk, type Thinking, type ThinkWork } from "./think-aloud.js";
 import { listDoes, type ListsWords } from "./lists.js";
 import { reviewPhoneSay, type PageReviewWords } from "./page-review.js";
 import { notMeAlreadySay, notMeDroppedSay, notMeFailedSay, notMeFollowNothingSay, notMeFollowSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, ownWake, phoneNotMeNote, sawWake, wakeBefore, wakeHeardSay, wakeNothingSay, wakeUnjudgedSay, wakeWhatSay, wakeWordBefore, wakeWordIn, type WakeWhy, type WakeWord, type Woke, type WokeBy } from "./wake-why.js";
@@ -81,6 +82,7 @@ import { lookingIn, lookingQuestion, wallLookingNote, type Looking } from "./loo
 import { phoneRoutineSay, routineIn, routineNote, type Routine, type RoutineList } from "./routines.js";
 
 export const chatModel = "claude-haiku-5-5";
+export const roomCheckMs = 250;
 export const questionTimeoutMs = 120_000;
 export const confirmMs = 60_000;
 export const confirmPrompt = "  Your answer: ";
@@ -339,6 +341,7 @@ export type ChatDeps = {
   journalStore?: JournalStore;
   changesTold?: (changes: () => ChangeView[]) => void;
   putBack?: (steps: readonly HubStep[], signal: AbortSignal) => Promise<string | null>;
+  thinking?: Thinking;
   why?: true;
   volumes?: { usual: number; store: VolumeStore; set(level: number, answers: boolean): Promise<void> };
   said?: (line: string, outside?: boolean) => void;
@@ -2983,13 +2986,13 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   if (signal.aborted) return "go";
   if (state.guest || state.mode === "guest" || (hubMode !== null && "mode" in hubMode && hubMode.mode === "guest")) {
     deps.write(`  (${phoneGuestNote})\n`);
-    await tellPhone(deps, () => phone.desk.reply(request.id, phoneGuestSay, false, signal));
+    if (request.think?.kind !== "piece") await tellPhone(deps, () => phone.desk.reply(request.id, phoneGuestSay, false, signal));
     deps.prompt();
     return "go";
   }
   if (hubMode !== null && "error" in hubMode) {
     deps.write(`  (${printable(phoneModeUnknownNote(hubMode.error))})\n`);
-    await tellPhone(deps, () => phone.desk.reply(request.id, phoneModeUnknownSay, false, signal));
+    if (request.think?.kind !== "piece") await tellPhone(deps, () => phone.desk.reply(request.id, phoneModeUnknownSay, false, signal));
     deps.prompt();
     return "go";
   }
@@ -3002,6 +3005,7 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
     return "go";
   }
   if (request.back !== undefined) return onPhoneBack(deps, state, phone, request.id, request.back, signal);
+  if (request.think !== undefined) return onThinking(deps, state, phone, request.id, request.audio, request.think, signal);
   let text: string;
   try {
     text = (request.typed ?? (await phone.hear(request.audio, signal))).replace(/\s+/g, " ").trim();
@@ -3027,6 +3031,52 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   const word = deps.phoneWords === true || own ? phoneWordOf(deps, state, text) : null;
   if (word !== null) return onPhoneWord(deps, state, phone, request.id, text, word, signal, own);
   return askFromPhone(deps, state, phone, request.id, withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, await lookingOr(deps, state, missedOr(deps, state, text))))), request.pointing)), text, signal);
+}
+
+function onThinking(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, audio: Uint8Array, think: ThinkWork, signal: AbortSignal): "go" {
+  const thinking = deps.thinking;
+  const note = (line: string) => {
+    deps.interrupt?.();
+    deps.write(`  (${printable(line)})\n`);
+    deps.prompt();
+  };
+  deps.prompt();
+  if (thinking === undefined) void tellPhone(deps, () => phone.desk.failed(id, thinkFailedSay, signal));
+  else if (think.kind === "piece") void hearPiece({ id, audio, hear: phone.hear, desk: thinking.desk, note, signal });
+  else void sortThinking(deps, state, phone, id, thinking, think.ask, note, signal);
+  return "go";
+}
+
+async function sortThinking(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, thinking: Thinking, ask: ThinkAsk, note: (line: string) => void, signal: AbortSignal): Promise<void> {
+  note(`sorting ${thinkWords(ask)} from your phone`);
+  await tellPhone(deps, () => phone.desk.heard(id, thinkWords(ask), signal));
+  let say = ask.headlines ?? "";
+  if (ask.kind === "sort") {
+    const sorted = await thinking.sort(ask, signal);
+    if (signal.aborted) return;
+    if ("problem" in sorted) {
+      note(`it couldn't be sorted: ${sorted.why}`);
+      await tellPhone(deps, () => phone.desk.failed(id, sorted.problem, signal));
+      return;
+    }
+    const kept = await thinking.desk.sorted(ask.session, ask.version, sorted, signal).then(() => null, reasonOf);
+    if (kept !== null) {
+      note(`the hub wouldn't take what was sorted: ${kept}`);
+      await tellPhone(deps, () => phone.desk.failed(id, thinkNotKeptSay, signal));
+      return;
+    }
+    say = sorted.question === null ? sorted.headlines : `${thinkQuestionLead} ${sorted.question}`;
+  }
+  if (state.guest || state.mode === "guest") {
+    await tellPhone(deps, () => phone.desk.reply(id, phoneGuestSay, false, signal));
+    return;
+  }
+  const voice = phone.voice;
+  const roomFirst = voice === null ? null : async (...said: Parameters<typeof voice>) => {
+    while (!quiet(state) && !signal.aborted) await pause(roomCheckMs, signal);
+    return voice(...said);
+  };
+  await replyOnPhone(deps, state, { ...phone, voice: roomFirst }, id, say, signal);
 }
 
 async function askFromPhone(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, question: string, asked: string, signal: AbortSignal, own: string | null = asked): Promise<"go" | "stop"> {

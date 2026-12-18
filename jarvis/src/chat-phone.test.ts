@@ -10,6 +10,7 @@ import { backGoneSay, confirmNotes, runChat, shortSpokenLine, type ChatDeps, typ
 import { actionQuestion } from "./hub-tools.js";
 import type { Mode, ModeEvent, ModeHub } from "./modes.js";
 import type { Outcome } from "./answer-log.js";
+import { thinkFailedSay, thinkNotKeptSay, type ThinkAsk, type Thinking, type ThinkSorted } from "./think-aloud.js";
 import { morningUpSay, type MorningAnswer, type MorningEvent } from "./morning.js";
 import { phoneStopSay } from "./interrupt.js";
 import { pageModeEndIn, pageModeStartIn, phonePageModeSay } from "./page-mode.js";
@@ -112,7 +113,7 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { journalStore?: JournalStore; told?: ChangeView[][]; putBacks?: { steps: string[]; problem?: string | null }; volumes?: Volumes[]; spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[]; hisWords?: (string | null)[] } = {}) {
+function phoneChat(options: { thinking?: Thinking; hearing?: () => Promise<string>; journalStore?: JournalStore; told?: ChangeView[][]; putBacks?: { steps: string[]; problem?: string | null }; volumes?: Volumes[]; spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[]; hisWords?: (string | null)[] } = {}) {
   const wakeEvents = channel<WakeEvent>();
   const records: Outcome[] = [];
   const lines = channel<string>();
@@ -142,6 +143,7 @@ function phoneChat(options: { journalStore?: JournalStore; told?: ChangeView[][]
     ...(options.guestChat === true ? { guest: { open: async () => guestChat() } } : {}),
     ...(options.words === true ? { phoneWords: true as const } : {}),
     ...(options.hisWords === undefined ? {} : { philSaid: (text: string | null) => void options.hisWords?.push(text) }),
+    ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
     ...(options.built === undefined ? {} : { buildList: async (word: BuildWord) => (options.built?.push(word.kind), { say: "Build list." }) }),
     ...(options.phrases === undefined ? {} : { phrases: () => options.phrases ?? "" }),
     ...(options.journal === true ? { journal: true as const } : {}),
@@ -175,6 +177,7 @@ function phoneChat(options: { journalStore?: JournalStore; told?: ChangeView[][]
       desk,
       hear: async (audio) => {
         hears.push(audio.length);
+        if (options.hearing !== undefined) return options.hearing();
         if (options.heard instanceof Error) throw options.heard;
         return options.heard ?? "  what's   on today ";
       },
@@ -216,6 +219,10 @@ function phoneChat(options: { journalStore?: JournalStore; told?: ChangeView[][]
     },
     async note(line: string) {
       phoneEvents.push({ kind: "phone note", line });
+      await settled();
+    },
+    async wakeOnly(id: number) {
+      wakeEvents.push({ kind: "wake", id });
       await settled();
     },
     async hey(id: number, text: string) {
@@ -917,4 +924,99 @@ test("a mark from the hub without the wake word marks nothing, and in guest mode
   assert.deepEqual(guest.calls.at(-1), ["reply", markRequest.id, phoneGuestSay, false]);
   assert.deepEqual(marks, []);
   await guest.end();
+});
+
+const thinkAsk: ThinkAsk = { session: "00000000000000e1", version: 1, kind: "sort", seconds: 380, pieces: ["the shed", null], question: null, answer: [], headlines: null, canSend: true };
+const quietWhy: WakeWhy = { facts: async () => null, mark: async () => "marked" };
+const thinkPiece = (id: string): PhoneRequest => ({ id, audio: new Uint8Array(640_000), think: { kind: "piece" } });
+const thinkSort = (more: Partial<ThinkAsk> = {}): PhoneRequest => ({ id: "00000000000000f1", audio: new Uint8Array(0), think: { kind: "ask", ask: { ...thinkAsk, ...more } } });
+const sortedInto = (question: string | null): ThinkSorted => ({ question, headlines: "From 6 minutes: 1 idea.", title: "The shed", text: "# The shed" });
+
+function thinker(options: { sorted?: ThinkSorted | { problem: string; why: string }; refuse?: string } = {}) {
+  const told: string[] = [];
+  const thinking: Thinking = {
+    desk: {
+      heard: async (id, text) => void told.push(`heard ${id} ${text}`),
+      unheard: async (id) => void told.push(`unheard ${id}`),
+      sorted: async (session, version, sorted) => (options.refuse === undefined ? void told.push(`sorted ${session} ${version} ${sorted.headlines}`) : Promise.reject(new Error(options.refuse))),
+    },
+    sort: async (ask) => (told.push(`asked Claude about ${ask.seconds} seconds`), options.sorted ?? sortedInto(null)),
+  };
+  return { thinking, told };
+}
+
+test("a piece of thinking out loud is heard beside everything else, so Hey Jarvis is answered while Whisper has it, and Claude never sees it", async () => {
+  const { thinking, told } = thinker();
+  let heard: (text: string) => void = () => {};
+  const chat = phoneChat({ thinking, wakeWhy: quietWhy, hearing: () => new Promise((resolve) => (heard = resolve)) });
+  await chat.record(thinkPiece("00000000000000e2"));
+  assert.deepEqual(chat.hears, [640_000]);
+  await chat.hey(7, "tell me about otters");
+  assert.deepEqual(chat.asked.map((one) => one.split("\n")[0]), ["normal: tell me about otters"], "the room was answered first");
+  assert.deepEqual(told, []);
+  heard("I keep thinking about the shed");
+  await settled();
+  assert.deepEqual(told, ["heard 00000000000000e2 I keep thinking about the shed"]);
+  assert.equal(chat.asked.length, 1);
+  assert.doesNotMatch(chat.output(), /the shed/, "nor does his window");
+  await chat.end();
+});
+
+test("while the room is being listened to, a piece waits its turn at Whisper", async () => {
+  const { thinking, told } = thinker();
+  const chat = phoneChat({ thinking, wakeWhy: quietWhy, heard: "a piece" });
+  await chat.wakeOnly(9);
+  await chat.record(thinkPiece("00000000000000e3"));
+  assert.deepEqual([chat.hears, told], [[], []], "the room is first");
+  await chat.end();
+});
+
+test("sorting goes to a question of its own with no tools, his question comes back with his voice, and the hub is given it before the phone is told", async () => {
+  const { thinking, told } = thinker({ sorted: sortedInto("Who, and by when?") });
+  const chat = phoneChat({ thinking });
+  await chat.record(thinkSort());
+  assert.deepEqual(told, ["asked Claude about 380 seconds", "sorted 00000000000000e1 1 From 6 minutes: 1 idea."]);
+  assert.deepEqual(chat.calls.slice(0, 2), [["heard", "00000000000000f1", "6 minutes of thinking out loud, 1 piece lost"], ["reply", "00000000000000f1", "One bit first. Who, and by when?", true]]);
+  assert.deepEqual(chat.voiced, ["One bit first. Who, and by when?"]);
+  assert.deepEqual([chat.asked, chat.hears], [[], []], "his usual chat never sees any of it");
+  await chat.record(thinkSort({ kind: "read", version: 2, headlines: "From 6 minutes: 1 idea." }));
+  assert.equal(told.length, 2, "reading it back asks Claude nothing");
+  assert.equal(chat.voiced.at(-1), "From 6 minutes: 1 idea.");
+  await chat.end();
+});
+
+test("a sorting that fails, or that the hub won't take, tells the phone his words are still there", async () => {
+  const broken = phoneChat({ thinking: thinker({ sorted: { problem: thinkFailedSay, why: "The API replied 529" } }).thinking });
+  await broken.record(thinkSort());
+  assert.deepEqual(broken.calls.at(-1), ["failed", "00000000000000f1", thinkFailedSay]);
+  assert.match(broken.output(), /couldn't be sorted: The API replied 529/);
+  await broken.end();
+  const refused = phoneChat({ thinking: thinker({ refuse: "the hub said: The hub's in guest mode" }).thinking });
+  await refused.record(thinkSort());
+  assert.deepEqual(refused.calls.at(-1), ["failed", "00000000000000f1", thinkNotKeptSay]);
+  assert.deepEqual(refused.voiced, []);
+  await refused.end();
+  const older = phoneChat({});
+  await older.record(thinkSort());
+  assert.deepEqual(older.calls, [["failed", "00000000000000f1", thinkFailedSay]]);
+  await older.end();
+});
+
+test("in guest mode, or when the mode can't be read, a piece isn't heard at all and nothing's sorted", async () => {
+  for (const hubMode of [async () => "guest" as const, async () => Promise.reject(new Error("fetch failed"))]) {
+    const { thinking, told } = thinker();
+    const chat = phoneChat({ thinking, hubMode });
+    await chat.record(thinkPiece("00000000000000e4"));
+    assert.deepEqual([chat.hears, chat.calls, told], [[], [], []]);
+    await chat.record(thinkSort());
+    assert.deepEqual([told, chat.calls.length, chat.calls[0][0]], [[], 1, "reply"]);
+    await chat.end();
+  }
+  const { thinking, told } = thinker();
+  const halfway = phoneChat({ thinking });
+  await halfway.mode("guest");
+  await halfway.record(thinkSort({ kind: "read", headlines: "From 6 minutes: 1 idea." }));
+  assert.doesNotMatch(JSON.stringify(halfway.calls), /1 idea/);
+  assert.deepEqual(told, []);
+  await halfway.end();
 });

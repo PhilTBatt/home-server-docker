@@ -51,7 +51,7 @@ export function spentIn(line: unknown): { at: Date; usd: number } | null {
   if (typeof fields.at !== "string") return null;
   const at = new Date(fields.at);
   if (Number.isNaN(at.getTime())) return null;
-  const usd = !("kind" in fields) ? money(fields.costUsd) : fields.kind === "look-up" && fields.by === "api" ? money(fields.costEstimateUsd) : fields.kind === "wiring-check" ? money(fields.costEstimateUsd) : null;
+  const usd = !("kind" in fields) ? money(fields.costUsd) : fields.kind === "look-up" && fields.by === "api" ? money(fields.costEstimateUsd) : fields.kind === "wiring-check" || fields.kind === "think-out-loud" ? money(fields.costEstimateUsd) : null;
   return usd === null || usd === 0 ? null : { at, usd };
 }
 

@@ -1817,7 +1817,88 @@ dialog::backdrop {
   gap: 8px;
 }
 
+.think {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.think[hidden],
+.think-pieces[hidden] {
+  display: none;
+}
+
+.think-time {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.think-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.think-piece {
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+  border: 1.5px solid var(--line);
+}
+
+.think-piece.sending {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+
+.think-piece.landed,
+.think-piece.waiting,
+.think-piece.taken {
+  border-color: var(--accent);
+}
+
+.think-piece.heard {
+  border-color: var(--mint);
+  background: var(--mint);
+}
+
+.think-piece.lost {
+  border-color: var(--warm);
+  background: var(--warm);
+}
+
+.think-words {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.think-note {
+  color: var(--yellow);
+  overflow-wrap: anywhere;
+}
+
+.talk-buttons .think-go {
+  border-color: var(--mint);
+}
+
+.think-buttons {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+
+.talk-sheet.thinks {
+  max-height: 64vh;
+}
+
+.talk-sheet.thinks .talk-heard,
+.talk-sheet.thinks .talk-answer,
+.talk-sheet.thinks #talk-not-me {
+  display: none;
+}
+
 .talk-buttons {
+  flex-wrap: wrap;
   position: sticky;
   bottom: -14px;
   margin: 0 -14px -14px;

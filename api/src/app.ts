@@ -226,6 +226,8 @@ import { projectBrain } from "./modules/projects/brain-routes.js";
 import { changesStore, createChanges } from "./modules/changes/changes.js";
 import { changesRoutes } from "./modules/changes/routes.js";
 import { createTalkDesk } from "./modules/talk/desk.js";
+import { createThinking } from "./modules/talk/thinking.js";
+import { thinkingStore } from "./modules/talk/privacy.js";
 import { createPatches, noPatches, type Patches } from "./modules/roadmap/patches.js";
 import { createRoadmap, roadmapNotRead, roadmapPage, type RoadmapReader } from "./modules/roadmap/roadmap.js";
 import { sharedPage } from "./modules/shared/page.js";
@@ -534,7 +536,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const spotifyParts = options.config.features.spotify ? (options.spotify ?? spotifyFor(options.config.spotify, (line) => app.log.info(line))) : undefined;
   app.register(spotify, { prefix: "/spotify", features: options.config.features, spotify: spotifyParts, guest: () => guestNow(), sessionOf: signInSession });
   const talkDesk = createTalkDesk();
-  app.register(talk, { prefix: "/talk", features: options.config.features, wand: options.config.features.wall && options.config.wall.wand, desk: talkDesk });
+  const thinking = createThinking();
+  app.register(talk, { prefix: "/talk", features: options.config.features, wand: options.config.features.wall && options.config.wall.wand, desk: talkDesk, thinking, shut: () => (lockdownStore?.locked() === true ? "locked" : guestNow() ? "guest" : null), ...(options.config.features.memoryUpload ? { saveNote: (note: { title: string; text: string }) => saveNote(options.notebookInbox ?? inboxPath, note, new Date()) } : {}) });
   const jarvisChanges = createChanges();
   app.register(changesRoutes, { prefix: "/changes", changes: jarvisChanges, desk: options.config.features.talk ? talkDesk : undefined, guestNow: () => guestNow() });
   const officeDays = options.config.officeDays === undefined ? undefined : options.office;
@@ -1041,6 +1044,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     if (trainExplorer !== undefined && !trainExplorer.client.standIn) privacyStores.add(platformStore(trainExplorer.platforms));
     if (options.config.remindersLater?.on === true && features.reminders && options.reminders !== undefined) privacyStores.add(laterStore(options.reminders));
     if (features.talk) privacyStores.add(changesStore(jarvisChanges));
+    if (features.talk) privacyStores.add(thinkingStore(thinking));
   }
   app.register(privacy, { prefix: "/privacy", stores: privacyStores, forget: options.config.privacy?.forget === true, jarvis: privacyDesk, guest: () => guestNow() });
   return app;

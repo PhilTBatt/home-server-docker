@@ -1,4 +1,5 @@
 // @ts-check
+import { createThinkAloud, thinkPanel } from "./think-aloud.js";
 import { lookAgainMs, onArrival, playWords, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
 import { answerButtons, readTapAnswers, tapBody, tapPollMs } from "./tap-answers.js";
 import { answerBody, refusedNote, statusWith } from "./talk-yes.js";
@@ -670,6 +671,7 @@ const talkPlay = /** @type {HTMLButtonElement} */ (byId("talk-play"));
 const talkNotMe = /** @type {HTMLButtonElement} */ (byId("talk-not-me"));
 const talkClose = byId("talk-close");
 const talkTaps = byId("talk-taps");
+const talkThink = /** @type {HTMLButtonElement} */ (byId("talk-think"));
 /** @type {{ on: boolean, key: string | null, timer: number | undefined, run: number }} */
 const tapping = { on: false, key: null, timer: undefined, run: 0 };
 const talkRate = 16_000;
@@ -1958,6 +1960,7 @@ function guestsChanged() {
   for (const card of [...loadedAt.keys()]) if (card !== "mode" && card !== "nfc-card") loadedAt.delete(card);
   dayMapCard.again();
   findBox.again();
+  think.guests(modeSeen === "guest");
   refreshHome();
 }
 
@@ -3955,6 +3958,9 @@ async function loadTalkStatus() {
   talkButton.classList.toggle("asleep", !running);
   talkButton.setAttribute("aria-label", running ? "Hold to talk to Jarvis" : "Hold to talk to Jarvis, who isn't running right now");
   talkNotMe.hidden = !(running && isObject(got.reply) && got.reply.notMe === true);
+  thinks = running && isObject(got.reply) && got.reply.thinks === true;
+  showThinkButton();
+  if (!("text" in got) && isObject(got.reply) && got.reply.thinking === true) think.found();
   if (running && isObject(got.reply) && got.reply.taps === true) startTaps();
 }
 
@@ -4134,6 +4140,70 @@ function wakeSound() {
   talking.context.resume().catch(() => {});
 }
 
+let thinks = false;
+
+function showThinkButton() {
+  talkThink.hidden = !thinks || !["off", "sent", "gone"].includes(think.stage());
+}
+
+/**
+ * @param {(sound: Float32Array) => void} onSound
+ * @param {() => void} onEnded
+ * @returns {Promise<import("./think-aloud.js").Microphone>}
+ */
+async function thinkMicrophone(onSound, onEnded) {
+  if (!window.isSecureContext || navigator.mediaDevices?.getUserMedia === undefined || typeof AudioWorkletNode === "undefined") throw new Error("Talking needs the secure address: open https://hub.home on this phone.");
+  wakeSound();
+  const context = /** @type {AudioContext} */ (talking.context);
+  if (!talking.worklet) {
+    await context.audioWorklet.addModule("talk-worklet.js");
+    talking.worklet = true;
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).catch((error) => {
+    throw new Error(error instanceof Error && error.name === "NotAllowedError" ? "The microphone isn't allowed: allow it for hub.home in the browser's site settings." : `Couldn't start the microphone: ${error instanceof Error ? error.message : String(error)}.`);
+  });
+  const source = context.createMediaStreamSource(stream);
+  const node = new AudioWorkletNode(context, "talk-recorder");
+  const mute = context.createGain();
+  mute.gain.value = 0;
+  node.port.onmessage = (event) => onSound(event.data);
+  source.connect(node);
+  node.connect(mute);
+  mute.connect(context.destination);
+  for (const track of stream.getTracks()) track.addEventListener("ended", onEnded);
+  talkButton.classList.add("recording");
+  navigator.vibrate?.(15);
+  return {
+    rate: context.sampleRate,
+    stop() {
+      node.port.onmessage = null;
+      source.disconnect();
+      node.disconnect();
+      mute.disconnect();
+      for (const track of stream.getTracks()) track.stop();
+      talkButton.classList.remove("recording");
+    },
+    wake: wakeSound,
+  };
+}
+
+const drawThink = thinkPanel(document, { box: byId("think"), time: byId("think-time"), line: byId("think-line"), pieces: byId("think-pieces"), counts: byId("think-counts"), words: byId("think-words"), note: byId("think-note"), safe: byId("think-safe"), buttons: byId("think-buttons") }, (act) => think.act(act));
+const think = createThinkAloud({
+  draw(view, full, open) {
+    drawThink(view);
+    talkSheet.classList.toggle("thinks", full);
+    if (open) talkSheet.hidden = false;
+    showThinkButton();
+  },
+  follow: (id, words) => followTalk(id, words),
+  clear: clearTalk,
+  say: (words) => void (talkStatus.textContent = words),
+  microphone: thinkMicrophone,
+  keepAwake: async () => navigator.wakeLock?.request("screen") ?? null,
+  now: () => Date.now(),
+  hidden: () => document.hidden,
+});
+
 /**
  * @param {string | null} [pointing]
  */
@@ -4304,6 +4374,7 @@ async function pollTalk() {
   talking.misses = 0;
   const view = got.reply;
   showTalkView(view);
+  think.told(view);
   if ((view.state === "answered" || view.state === "failed") && talking.settled !== id) {
     talking.settled = id;
     setTimeout(readChangesAgain, changesSettleMs);
@@ -4436,24 +4507,32 @@ async function answerTalk(yes) {
   }
 }
 
+function holdTalk() {
+  if (!think.hold()) startTalking(null);
+}
+
+function letTalkGo() {
+  if (!think.letGo()) finishTalking();
+}
+
 talkButton.addEventListener("pointerdown", (event) => {
   event.preventDefault();
   talkButton.setPointerCapture(event.pointerId);
-  startTalking(null);
+  holdTalk();
 });
-talkButton.addEventListener("pointerup", finishTalking);
-talkButton.addEventListener("pointercancel", finishTalking);
-talkButton.addEventListener("lostpointercapture", finishTalking);
+talkButton.addEventListener("pointerup", letTalkGo);
+talkButton.addEventListener("pointercancel", letTalkGo);
+talkButton.addEventListener("lostpointercapture", letTalkGo);
 talkButton.addEventListener("contextmenu", (event) => event.preventDefault());
 talkButton.addEventListener("keydown", (event) => {
   if (event.key !== " " && event.key !== "Enter") return;
   event.preventDefault();
-  if (!event.repeat) startTalking(null);
+  if (!event.repeat) holdTalk();
 });
 talkButton.addEventListener("keyup", (event) => {
   if (event.key !== " " && event.key !== "Enter") return;
   event.preventDefault();
-  finishTalking();
+  letTalkGo();
 });
 const tagSaidMs = 2 * 60_000;
 const nfcTags = nfcCard({
@@ -4529,7 +4608,9 @@ talkPlay.addEventListener("click", async () => {
   playAll();
 });
 talkNotMe.addEventListener("click", sendNotMe);
+talkThink.addEventListener("click", () => think.start());
 talkClose.addEventListener("click", () => {
+  think.close();
   clearTalk();
   talkSheet.hidden = true;
 });
@@ -4562,6 +4643,7 @@ modePill.addEventListener("click", () => {
 playingPause.addEventListener("click", () => controlPlaying("pause", playingPause));
 playingNext.addEventListener("click", () => controlPlaying("next", playingNext));
 document.addEventListener("visibilitychange", refreshHome);
+document.addEventListener("visibilitychange", () => think.seen());
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) void opens.flush();
 });
@@ -5006,7 +5088,7 @@ function centreWand() {
 }
 
 async function startWandAsk() {
-  if (wand.asking) return;
+  if (wand.asking || !think.aside()) return;
   wand.asking = true;
   wandAsk.classList.add("recording");
   const pointing = pointingHeader(wand.state?.pointing ?? null);

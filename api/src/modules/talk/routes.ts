@@ -2,6 +2,8 @@ import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { Features } from "../../config.js";
 import { fromJarvis } from "../../caller.js";
 import { pointingFromHeader, pointingHeader, pointingToHeader } from "./pointing.js";
+import { thinkHeader, thinkRoutes, type Shut } from "./think-routes.js";
+import { createThinking, type Thinking } from "./thinking.js";
 import { createTalkDesk, idPattern, isWav, mostAnswerChars, mostAnswers, mostQuestionChars, mostTalkBytes, mostVoiceBytes, mostVoicePieces, readAnswers, type Changed, type TalkDesk } from "./desk.js";
 
 export const nextWaitMs = 20_000;
@@ -61,12 +63,17 @@ export function tapsAsked(query: unknown): boolean {
 
 const badPart = { error: `part must be a whole number from 0 to ${mostVoicePieces - 1}, the piece's place in the answer` };
 
-export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk?: TalkDesk; now?: () => number; waitMs?: number }> = async (app, options) => {
+export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk?: TalkDesk; thinking?: Thinking; shut?: () => Shut | null; saveNote?: (note: { title: string; text: string }) => Promise<string>; now?: () => number; waitMs?: number }> = async (app, options) => {
   const desk = options.desk ?? createTalkDesk();
+  const thinking = options.thinking ?? createThinking();
+  const shut = options.shut ?? (() => null);
   const now = options.now ?? (() => Date.now());
   const waitMs = options.waitMs ?? nextWaitMs;
   const closing = new AbortController();
-  const sweeping = setInterval(() => desk.sweep(now()), sweepMs);
+  const sweeping = setInterval(() => {
+    desk.sweep(now());
+    thinking.sweep(now());
+  }, sweepMs);
   sweeping.unref();
   app.addHook("onClose", async () => {
     clearInterval(sweeping);
@@ -82,7 +89,7 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
 
   app.get("/status", quiet, async () => {
     desk.sweep(now());
-    return { jarvis: desk.jarvisSeen(now()), ...(desk.answersNow(now()).taps ? { taps: true } : {}), ...(desk.marksNow(now()) ? { notMe: true } : {}) };
+    return { jarvis: desk.jarvisSeen(now()), ...(desk.answersNow(now()).taps ? { taps: true } : {}), ...(desk.marksNow(now()) ? { notMe: true } : {}), ...(desk.thinksNow(now()) ? { thinks: true } : {}), ...(shut() !== "guest" && thinking.now(now()) !== null ? { thinking: true } : {}) };
   });
 
   app.post("/", { bodyLimit: mostTalkBytes + 1024 }, async (request, reply) => {
@@ -131,21 +138,38 @@ export const talk: FastifyPluginAsync<{ features: Features; wand?: boolean; desk
     return reply.code(202).send(added);
   });
 
+  thinkRoutes(app, { desk, thinking, now, shut, ...(options.saveNote === undefined ? {} : { save: options.saveNote }) });
+
+  const work = (taps: boolean, marks: boolean, backs: boolean, thinks: boolean) => {
+    const taken = desk.take(now(), taps, marks, backs, thinks && shut() === null);
+    return taken ?? (thinks && shut() === null ? thinking.take(now()) : null);
+  };
+
   app.get("/next", quiet, async (request, reply) => {
     if (!fromJarvis(request.caller)) return reply.code(403).send(jarvisTakes);
     const taps = tapsAsked(request.query);
     const marks = marksAsked(request.query);
     const backs = typeof request.query === "object" && request.query !== null && (request.query as Record<string, unknown>).backs === "1";
-    let taken = desk.take(now(), taps, marks, backs);
+    const thinks = typeof request.query === "object" && request.query !== null && (request.query as Record<string, unknown>).thinks === "1";
+    let taken = work(taps, marks, backs, thinks);
     if (taken === null) {
       const gone = new AbortController();
       reply.raw.once("close", () => gone.abort());
       await desk.waitForWork(waitMs, AbortSignal.any([gone.signal, closing.signal]));
       if (gone.signal.aborted || closing.signal.aborted) return reply.code(204).send();
-      taken = desk.take(now(), taps, marks, backs);
+      taken = work(taps, marks, backs, thinks);
     }
     if (taken === null) return reply.code(204).send();
     app.log.info({ talk: { id: taken.id } }, "Jarvis took a recording from the phone");
+    if ("n" in taken) return reply.code(200).header("talk-id", taken.id).header(thinkHeader, "piece").header("cache-control", "no-store").type("application/octet-stream").send(taken.audio);
+    if ("think" in taken) {
+      const ask = thinking.askFor(taken.think, options.saveNote !== undefined, now());
+      if (ask === null) {
+        desk.fail(taken.id, "That was thrown away before Jarvis got to it.", now());
+        return reply.code(204).send();
+      }
+      return reply.code(200).header("talk-id", taken.id).header(thinkHeader, ask.kind).header("cache-control", "no-store").send(ask);
+    }
     if ("mark" in taken) return reply.code(200).header("talk-id", taken.id).header(markHeader, "not-me").header("cache-control", "no-store").type("text/plain; charset=utf-8").send("");
     if ("back" in taken) return reply.code(200).header("talk-id", taken.id).header(backHeader, taken.back).header("cache-control", "no-store").type("text/plain; charset=utf-8").send("");
     if ("typed" in taken) return reply.code(200).header("talk-id", taken.id).header("cache-control", "no-store").type("text/plain; charset=utf-8").send(taken.typed);

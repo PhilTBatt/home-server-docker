@@ -154,6 +154,26 @@ test("what the search box found goes too when guest mode comes on from another p
   assert.match(page.text("find-status"), /hidden while the hub's in guest mode/);
 });
 
+test("what he was thinking out loud goes from the sheet with the cards, and comes back with them", async () => {
+  const thought = { id: "00000000000000a1", startedAt: "2026-12-18T09:00:00.000Z", until: "2026-12-18T10:00:00.000Z", seconds: 60, live: false, next: 2, waiting: 0, pieces: [], version: 1, sorted: { question: null, headlines: "Paint the shed blue" } };
+  const look = { thinks: true, canSend: true, shut: null, held: true, thought, sorting: false };
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/talk/status": { jarvis: true, thinks: true, thinking: true }, "/api/talk/think": look } });
+  assert.equal(page.text("think-words"), "Paint the shed blue");
+  const give = holding(page, "/api/talk/think");
+  page.replies["/api/mode"] = mode("guest");
+  page.forget();
+  await page.click("mode-pill");
+  await page.click(page.byId("mode-buttons").children[1]);
+  assert.deepEqual([page.text("think-words"), page.asked("/api/talk/think")], ["", 1], "before the hub has answered");
+  await give(0, { ...look, shut: "guest", thought: null });
+  assert.match(page.text("think-line"), /guest mode/);
+  page.replies["/api/talk/think"] = look;
+  page.replies["/api/mode"] = mode("home");
+  await page.click("mode-pill");
+  await page.click(page.byId("mode-buttons").children[0]);
+  assert.equal(page.text("think-words"), "Paint the shed blue");
+});
+
 test("coming out of guest mode brings everything back at once", async () => {
   const good = pageReplies();
   const page = await openPage({ features: featuresOf("all"), replies: { ...good, ...guestReplies() } });

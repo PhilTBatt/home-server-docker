@@ -1285,6 +1285,15 @@
 
       <div class="bottom">
         <section id="talk-sheet" class="talk-sheet" aria-label="Talking to Jarvis" hidden>
+          <div id="think" class="think" aria-label="Thinking out loud" hidden>
+            <p id="think-time" class="think-time"></p>
+            <p id="think-line" aria-live="polite"></p>
+            <div id="think-pieces" class="think-pieces" aria-hidden="true" hidden></div>
+            <p id="think-counts" class="small"></p>
+            <p id="think-words" class="think-words"></p>
+            <p id="think-note" class="think-note" aria-live="polite"></p>
+            <p id="think-safe" class="small"></p>
+          </div>
           <p id="talk-status" class="small" aria-live="polite"></p>
           <p id="talk-heard" class="talk-heard" hidden></p>
           <p id="talk-answer" class="talk-answer" aria-live="polite" hidden></p>
@@ -1297,6 +1306,8 @@
             </div>
           </div>
           <div class="talk-choices talk-buttons">
+            <div id="think-buttons" class="talk-choices think-buttons" hidden></div>
+            <button id="talk-think" type="button" hidden>Think out loud</button>
             <button id="talk-not-me" type="button" hidden>That wasn't me</button>
             <button id="talk-play" type="button" hidden>Play again</button>
             <button id="talk-close" class="plain" type="button">Close</button>

@@ -4,6 +4,7 @@ import { createSentences } from "./sentences.js";
 import type { SpeechEngine } from "./speech.js";
 import { ModesOff, hubModes, type Mode } from "./modes.js";
 import { pause } from "./wake.js";
+import { readThinkAsk, thinkHeader, type ThinkWork } from "./think-aloud.js";
 import { connectWyoming, transcribe, type WyomingConnection } from "./wyoming-client.js";
 
 export const phoneRate = 16_000;
@@ -126,7 +127,7 @@ export function phoneAskingNote(question: string): string {
   return fitsPhone(question) ? `${phoneQuestion(question)} Answer yes or no on your phone` : phoneTooLongNote(phoneQuestion(question).length);
 }
 
-export type PhoneRequest = { id: string; audio: Uint8Array; pointing?: PhonePointing; typed?: string; mark?: true; back?: string };
+export type PhoneRequest = { id: string; audio: Uint8Array; pointing?: PhonePointing; typed?: string; mark?: true; back?: string; think?: ThinkWork };
 export type PhoneEvent = { kind: "phone" } | { kind: "phone note"; line: string };
 export type PhoneNews = { events: AsyncIterable<PhoneEvent>; take(): PhoneRequest | null };
 export type NextReply = { status: number; request: PhoneRequest | null; fields: Record<string, unknown> };
@@ -170,7 +171,7 @@ export const markHeader = "talk-mark";
 export const backHeader = "talk-back";
 const backPattern = /^[0-9a-f]{8}$/;
 
-export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = false, backs = false): PhoneDesk {
+export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = false, backs = false, thinks = false): PhoneDesk {
   const auth = { Authorization: `Bearer ${token}` };
   const sent = async (path: string, body: unknown, signal: AbortSignal): Promise<Record<string, unknown>> => {
     const { status, fields } = await hubAsk(path, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
@@ -179,7 +180,7 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = fa
   };
   return {
     async next(signal) {
-      const asks = [...(taps ? ["taps=1"] : []), ...(marks ? ["marks=1"] : []), ...(backs ? ["backs=1"] : [])];
+      const asks = [...(taps ? ["taps=1"] : []), ...(marks ? ["marks=1"] : []), ...(backs ? ["backs=1"] : []), ...(thinks ? ["thinks=1"] : [])];
       const response = await fetch(`${url}/talk/next${asks.length === 0 ? "" : `?${asks.join("&")}`}`, { headers: auth, redirect: "error", signal: limited(signal, nextMs) });
       if (response.status === 200 && backs && response.headers.get(backHeader) !== null) {
         const id = response.headers.get("talk-id") ?? "";
@@ -187,6 +188,13 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = fa
         await response.body?.cancel().catch(() => {});
         if (!idPattern.test(id) || !backPattern.test(back)) return { status: 200, request: null, fields: { error: "what to put back couldn't be read" } };
         return { status: 200, request: { id, audio: new Uint8Array(0), back }, fields: {} };
+      }
+      const think = thinks && response.status === 200 ? response.headers.get(thinkHeader) : null;
+      if (think !== null && think !== "piece") {
+        const id = response.headers.get("talk-id") ?? "";
+        const ask = readThinkAsk(await response.json().catch(() => null));
+        if (!idPattern.test(id) || ask === null) return { status: 200, request: null, fields: { error: "what to sort couldn't be read" } };
+        return { status: 200, request: { id, audio: new Uint8Array(0), think: { kind: "ask", ask } }, fields: {} };
       }
       if (response.status === 200 && response.headers.get(markHeader) !== null) {
         const id = response.headers.get("talk-id") ?? "";
@@ -205,7 +213,7 @@ export function hubDesk(token: string, url = hubApiUrl, taps = false, marks = fa
         const audio = new Uint8Array(await response.arrayBuffer());
         if (!idPattern.test(id) || audio.length === 0 || audio.length % 2 !== 0) return { status: 200, request: null, fields: { error: "its recording couldn't be read" } };
         const pointing = pointedFromHeader(response.headers.get(pointingHeader));
-        return { status: 200, request: { id, audio, ...(pointing === null ? {} : { pointing }) }, fields: {} };
+        return { status: 200, request: { id, audio, ...(pointing === null ? {} : { pointing }), ...(think === null ? {} : { think: { kind: "piece" as const } }) }, fields: {} };
       }
       const parsed: unknown = await response.json().catch(() => null);
       return { status: response.status, request: null, fields: typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {} };

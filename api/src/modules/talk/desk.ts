@@ -32,7 +32,7 @@ export type Changed = "done" | "unknown" | "wrong state" | "too big" | "too long
 
 export type Answers = { taps: boolean; key: string | null; answers: string[] };
 
-export type Taken = { id: string; audio: Buffer; pointing: Pointing | null } | { id: string; typed: string; pointing: null } | { id: string; mark: true; pointing: null } | { id: string; back: string; pointing: null };
+export type Taken = { id: string; audio: Buffer; pointing: Pointing | null } | { id: string; typed: string; pointing: null } | { id: string; mark: true; pointing: null } | { id: string; back: string; pointing: null } | { id: string; think: string; pointing: null };
 
 type Entry = {
   id: string;
@@ -53,14 +53,19 @@ type Entry = {
   addedAt: number;
   mark?: true;
   back?: string;
+  think?: string;
 };
 
 export type TalkDesk = {
   jarvisSeen(at: number): boolean;
   add(audio: Buffer, at: number, pointing?: Pointing | null): Added;
-  take(at: number, taps?: boolean, marks?: boolean, backs?: boolean): Taken | null;
+  take(at: number, taps?: boolean, marks?: boolean, backs?: boolean, thinks?: boolean): Taken | null;
   notMe(at: number): Added;
   putBack(change: string, at: number): Added;
+  think(thought: string, at: number): Added;
+  thinksNow(at: number): boolean;
+  sorting(thought: string, at: number): boolean;
+  wake(): void;
   marksNow(at: number): boolean;
   waitForWork(ms: number, signal: AbortSignal): Promise<void>;
   sweep(at: number): void;
@@ -107,6 +112,8 @@ export function tidyText(text: string, most: number): string {
 export const notMeOff = "Jarvis isn't taking that just now: it's for the wake word, so it needs JARVIS_EARS=wake in jarvis/.env, and Jarvis running";
 export const notRunning = "Jarvis isn't running on the server";
 export const backsOff = "This Jarvis is older than the hub and can't put things back from the phone: restart him with home-hub-jarvis restart";
+export const thinksOff = "This Jarvis is older than the hub and can't hear you think out loud: restart him with home-hub-jarvis restart";
+export const thinkWaiting = "Jarvis is already sorting that";
 export const backWaiting = "That's already waiting for Jarvis";
 export const notMeWaiting = "That's already waiting for Jarvis";
 
@@ -121,6 +128,7 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
   let tapsSeen = -Infinity;
   let marksSeen = -Infinity;
   let backsSeen = -Infinity;
+  let thinksSeen = -Infinity;
   let offered: { key: string; answers: string[]; at: number } | null = null;
 
   function sweep(at: number): void {
@@ -168,6 +176,10 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
     return entries.get(id) ?? null;
   }
 
+  function sortingNow(thought: string): boolean {
+    return [...entries.values()].some((entry) => entry.think === thought && !["answered", "failed"].includes(entry.state));
+  }
+
   function change(id: string, at: number, from: TalkState[], apply: (entry: Entry) => void): Changed {
     const entry = found(id, at);
     if (entry === null) return "unknown";
@@ -192,12 +204,13 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
       for (const wake of [...waiters]) wake();
       return { id };
     },
-    take(at, taps = false, marks = false, backs = false) {
+    take(at, taps = false, marks = false, backs = false, thinks = false) {
       sweep(at);
       lastSeen = at;
       if (taps) tapsSeen = at;
       if (marks) marksSeen = at;
       if (backs) backsSeen = at;
+      if (thinks) thinksSeen = at;
       for (const entry of entries.values()) {
         if (entry.state !== "waiting") continue;
         if (entry.mark === true) {
@@ -209,6 +222,11 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
           if (!backs) continue;
           entry.state = "taken";
           return { id: entry.id, back: entry.back, pointing: null };
+        }
+        if (entry.think !== undefined) {
+          if (!thinks) continue;
+          entry.state = "taken";
+          return { id: entry.id, think: entry.think, pointing: null };
         }
         if (entry.typed !== null && taps) {
           const typed = entry.typed;
@@ -365,6 +383,27 @@ export function createTalkDesk(makeId: () => string = () => randomBytes(8).toStr
       if (full !== null) return full;
       const id = makeId();
       entries.set(id, { id, state: "waiting", audio: null, typed: null, pointing: null, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at, back: change });
+      for (const wake of [...waiters]) wake();
+      return { id };
+    },
+    thinksNow(at) {
+      return at - thinksSeen <= seenMs;
+    },
+    sorting(thought, at) {
+      sweep(at);
+      return sortingNow(thought);
+    },
+    wake() {
+      for (const wake of [...waiters]) wake();
+    },
+    think(thought, at) {
+      sweep(at);
+      if (at - thinksSeen > seenMs) return { refused: at - lastSeen > seenMs ? notRunning : thinksOff, status: at - lastSeen > seenMs ? 503 : 409 };
+      if (sortingNow(thought)) return { refused: thinkWaiting, status: 409 };
+      const full = room(at);
+      if (full !== null) return full;
+      const id = makeId();
+      entries.set(id, { id, state: "waiting", audio: null, typed: null, pointing: null, heard: null, text: null, question: null, askedAt: null, asks: 0, answer: null, voiceComing: false, voices: [], voiceBytes: 0, voiceDone: false, addedAt: at, think: thought });
       for (const wake of [...waiters]) wake();
       return { id };
     },
