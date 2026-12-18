@@ -22,6 +22,7 @@ test("the start of a word is enough, every word has to be there, and everyday wo
   assert.ok(names("train").includes("Now"));
   assert.ok(names("undo").includes("Inbox"));
   assert.ok(names("backup").includes("Health"));
+  for (const word of ["pico", "electronics", "wiring"]) assert.deepEqual(names(word), ["Circuit studio"], word);
   assert.deepEqual(names("boards zebra"), []);
   assert.deepEqual(names("   "), []);
   assert.ok(names("e").length <= 6);

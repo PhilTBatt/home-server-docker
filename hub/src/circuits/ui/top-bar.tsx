@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
-import { useBack } from "./back.js";
+import { stepsToApp, useBack } from "./back.js";
 import { BackIcon, BoardsIcon, CameraIcon, CloseIcon, DownIcon, JoinedIcon, LessonIcon, ListIcon, MoreIcon, RedoIcon, UndoIcon } from "./icons.js";
 
 export type SaveStatus = { kind: "saved" | "saving" | "waiting" | "new" | "failing" | "login"; words: string };
@@ -34,6 +34,13 @@ export function menuMove(count: number, at: number, key: string): number | null 
   return null;
 }
 
+function goBack(event: MouseEvent): void {
+  const steps = stepsToApp(history.state);
+  if (steps === null || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  history.go(steps);
+}
+
 export function TopBar(props: TopBarProps) {
   const more = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -65,7 +72,7 @@ export function TopBar(props: TopBarProps) {
   const short = props.status.kind === "failing" ? "Not saved" : props.status.kind === "login" ? "Not logged in" : props.status.words;
   return (
     <header class="cs-top">
-      <a class="cs-round cs-back" href="/#circuits" aria-label="Back to the hub">
+      <a class="cs-round cs-back" href="/#more" aria-label="Back to the hub" onClick={goBack}>
         <BackIcon />
       </a>
       <button type="button" class="cs-name" aria-label={`${props.name}: ${short}. Saved circuits`} onClick={props.onName}>

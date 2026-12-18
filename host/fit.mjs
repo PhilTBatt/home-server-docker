@@ -42,7 +42,8 @@ async function phone() {
     const inside = pages.find((one) => one.id === page.place);
     if (!places.has(page.place) && !(inside?.inside ?? []).includes(page.id)) wrong.push(`phone: nothing opens the page ${page.name}`);
     if (!iconNames.includes(page.icon)) wrong.push(`phone: the page ${page.name} has no picture called ${page.icon}`);
-    if (!html.includes(`id="page-${page.id}"`)) wrong.push(`phone: the page ${page.name} is on the map but not in index.html`);
+    if (page.file !== undefined && !existsSync(join(root, "hub", page.file))) wrong.push(`phone: the page ${page.name} opens ${page.file}, which isn't there`);
+    if (page.file === undefined && !html.includes(`id="page-${page.id}"`)) wrong.push(`phone: the page ${page.name} is on the map but not in index.html`);
   }
   const missing = openIds.filter((id) => !ids.openIds.has(id));
   if (missing.length > 0) wrong.push(`phone: the hub's list of what can be opened hasn't got ${missing.slice(0, 5).join(", ")}`);
@@ -52,14 +53,15 @@ async function phone() {
   for (const name of filesIn("hub", /\.html$/)) {
     if (name === "index.html" || name === "wall.html") continue;
     const own = name.replace(".html", ".js");
+    const door = pages.find((page) => page.file === name);
     const elsewhere = scripts.some((script) => script !== own && linksTo(read(`hub/${script}`)).has(name)) || read("hub/manifest.webmanifest").includes(name) || filesIn("hub/src", /\.tsx$/).some((file) => read(`hub/src/${file}`).includes(name));
-    if (!doors.has(name)) {
+    if (door === undefined && !doors.has(name)) {
       if (!elsewhere) wrong.push(`phone: nothing opens ${name}`);
       continue;
     }
     const at = html.indexOf(`href="${name}`);
     const before = at < 0 ? "" : html.slice(0, at);
-    const on = [...before.matchAll(/id="page-([a-z-]+)"/g)].map((one) => one[1]).filter((id) => pages.some((page) => page.id === id)).at(-1);
+    const on = door?.tab ?? [...before.matchAll(/id="page-([a-z-]+)"/g)].map((one) => one[1]).filter((id) => pages.some((page) => page.id === id)).at(-1);
     if (on === undefined) continue;
     const text = read(`hub/${name}`) + (name === "circuits.html" ? studio : "");
     const back = [...text.matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => routeFrom(one[1] ?? "").page);

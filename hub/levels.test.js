@@ -332,3 +332,41 @@ test("a card that waits for its first answer shows its line when there isn't one
   await off.pass(31 * 60_000, 60_000);
   assert.equal(off.shown("calendar-card"), false);
 });
+
+test("the Circuit studio's tile opens the studio straight away, with More under it, and its own page in the app is gone", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.click("tab-button-more");
+  page.view.scrollTo(0, 320);
+  await page.click(page.page.querySelector('#page-more [data-page="circuits"]'));
+  assert.deepEqual(page.view.left, [{ to: "circuits.html?from=app", instead: false, back: "/#more" }]);
+  assert.deepEqual([where(page), page.view.scrolled, page.view.location.hash], ["more", 320, "#more"], "More is as it was when you come back");
+  await page.click(page.page.querySelector('[data-page="deals"]'));
+  assert.deepEqual([where(page), page.view.left.length], ["deals", 1], "and it still works");
+});
+
+test("an old link to the studio's page in the app opens the studio, with the app under it and never that link", async () => {
+  const studio = "circuits.html?from=app";
+  const opening = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#circuits" });
+  assert.deepEqual([opening.view.left, where(opening)], [[{ to: studio, instead: false, back: "/#more" }], "more"]);
+  const open = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await open.open("travel");
+  await open.click("board-names").catch(() => undefined);
+  open.view.location.hash = "#circuits";
+  await open.settle();
+  assert.deepEqual(open.view.left, [{ to: studio, instead: true, back: "/#travel" }], "it takes the link's place, so back goes to where you were");
+  const kept = await openPage({ features: featuresOf("all"), replies: pageReplies(), history: [{ state: { level: 0 }, hash: "#more" }, { state: { level: 1 }, hash: "#circuits" }] });
+  assert.deepEqual([kept.view.left, where(kept)], [[{ to: studio, instead: true, back: "/#more" }], "more"]);
+  const forward = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash: "#more" });
+  forward.view.history.entries.push({ state: { level: 1 }, hash: "#circuits" });
+  forward.view.history.go(1);
+  await forward.pass(5);
+  assert.deepEqual([forward.view.left, where(forward)], [[{ to: studio, instead: true, back: "/#more" }], "more"], "nor is there a blank page where it was");
+});
+
+test("an old link to the studio waits for the login", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/health": () => replied(401, {}), "/api/auth/login": { ok: true } }, hash: "#circuits" });
+  assert.deepEqual([page.view.left, page.shown("login-form")], [[], true]);
+  page.byId("login-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual(page.view.left.map((one) => one.to), ["circuits.html?from=app"]);
+});

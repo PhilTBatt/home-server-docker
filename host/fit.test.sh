@@ -95,6 +95,15 @@ change api/src/modules/opens/ids.ts '"countdowns", "lists"' '"lists"'
 check_has "a page the hub doesn't know can be opened" "wrong phone: the hub's list of what can be opened hasn't got lists/countdowns" "$(fit)"
 restore api/src/modules/opens/ids.ts
 
+change hub/sections.js 'file: "circuits.html"' 'file: "circuit.html"'
+output=$(fit)
+check_has "a tile that opens a file that isn't there" "wrong phone: the page Circuit studio opens circuit.html, which isn't there" "$output"
+restore hub/sections.js
+
+change hub/src/circuits/ui/top-bar.tsx 'href="/#more"' 'href="/#circuits"'
+check_has "a file a tile opens, whose way back only opens it again" "wrong phone: circuits.html is opened from more and goes back to circuits" "$(fit)"
+restore hub/src/circuits/ui/top-bar.tsx
+
 change hub/index.html 'id="page-bins"' 'id="page-dustbins"'
 check_has "a page on the map and not in the app" "wrong phone: the page Bins is on the map but not in index.html" "$(fit)"
 restore hub/index.html

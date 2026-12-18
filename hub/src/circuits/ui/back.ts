@@ -6,7 +6,18 @@ type View = {
   setTimeout: (work: () => void, ms: number) => unknown;
 };
 
+type Arrived = { location: Pick<Location, "pathname" | "search" | "hash">; history: Pick<History, "state" | "replaceState"> };
+
 const isOver = (state: unknown): boolean => typeof state === "object" && state !== null && (state as { over?: unknown }).over === true;
+const isInApp = (state: unknown): boolean => typeof state === "object" && state !== null && (state as { app?: unknown }).app === true;
+
+export function arrive(view: Arrived): void {
+  if (new URLSearchParams(view.location.search).get("from") === "app") view.history.replaceState({ app: true }, "", `${view.location.pathname}${view.location.hash}`);
+}
+
+export function stepsToApp(state: unknown): number | null {
+  return !isInApp(state) ? null : isOver(state) ? -2 : -1;
+}
 
 export function createBack(view: View) {
   const layers: { close: () => void }[] = [];
@@ -20,7 +31,7 @@ export function createBack(view: View) {
       view.history.back();
     } else {
       step = true;
-      view.history.pushState({ over: true }, "");
+      view.history.pushState(isInApp(view.history.state) ? { over: true, app: true } : { over: true }, "");
     }
   };
   const later = () => {

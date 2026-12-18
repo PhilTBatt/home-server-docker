@@ -5,7 +5,7 @@
  * @typedef {"home" | "media" | "wall" | "more"} TabId
  * @typedef {{ id: string, name: string, cards: string[] }} View
  * @typedef {"tab" | "home" | "things" | "server" | "settings" | "security"} Place
- * @typedef {{ id: string, tab: TabId, place: Place, name: string, about: string, icon: string, tone: string, views: View[], inside?: string[] }} Page
+ * @typedef {{ id: string, tab: TabId, place: Place, name: string, about: string, icon: string, tone: string, views: View[], inside?: string[], file?: string }} Page
  * @typedef {{ page: string, view: string | null }} Route
  * @typedef {"" | "tall" | "wide"} Shape
  * @typedef {{ id: string, name: string, cards: string[], page: string, view: string | null, tone: string, shape: Shape }} Tile
@@ -50,7 +50,6 @@ export const cardRules = {
   "lpl-card": (on) => on.leavePlan === true,
   "canvas-card": (on) => on.canvas === true,
   "parts-card": (on) => on.parts === true,
-  "circuits-card": always,
   "spotify-card": (on) => on.spotify === true,
   "downloads-card": always,
   "lib-card": (on) => on.library === true,
@@ -102,7 +101,7 @@ export const pages = [
   { id: "projects", tab: "more", place: "things", name: "Projects", about: "What you're building", icon: "folder", tone: "accent", views: [{ id: "list", name: "Projects", cards: ["projects-card"] }, { id: "cards", name: "Card game data", cards: ["deckbuilder-card"] }, { id: "catch-up", name: "Where was I?", cards: ["catch-up"] }] },
   { id: "notebook", tab: "more", place: "things", name: "Lab notebook", about: "Boards, prints and tests", icon: "flask", tone: "mint", views: [{ id: "all", name: "Lab notebook", cards: ["notebook-card"] }] },
   { id: "parts", tab: "more", place: "things", name: "Parts drawer", about: "What you've got in", icon: "chip", tone: "blue", views: [{ id: "all", name: "Parts drawer", cards: ["parts-card"] }] },
-  { id: "circuits", tab: "more", place: "things", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [{ id: "all", name: "Circuit studio", cards: ["circuits-card"] }] },
+  { id: "circuits", tab: "more", place: "things", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [], file: "circuits.html" },
   { id: "health", tab: "more", place: "server", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card"] }] },
   { id: "house", tab: "more", place: "server", name: "Around the house", about: "What's on the network", icon: "network", tone: "mint", views: [{ id: "devices", name: "Devices", cards: ["home-devices"] }, { id: "explorer", name: "Out there", cards: ["home-explorer"] }, { id: "map", name: "House map", cards: ["house-map"] }, { id: "room", name: "3D room", cards: ["room-twin-card"] }] },
   { id: "security", tab: "more", place: "server", name: "Security", about: "Lockdown, and who's logged in", icon: "shield", tone: "blue", inside: ["privacy"], views: [{ id: "all", name: "Security", cards: ["lockdown-card", "devices", "expiry"] }] },
@@ -194,7 +193,7 @@ export function sectionsOn(on, gone) {
  * @returns {boolean}
  */
 export function pageOn(page, on, gone) {
-  return isTab(page.id) || viewsOn(page, on, gone).length > 0 || (page.inside ?? []).some((id) => {
+  return isTab(page.id) || page.file !== undefined || viewsOn(page, on, gone).length > 0 || (page.inside ?? []).some((id) => {
     const inner = pageOf(id);
     return inner !== null && pageOn(inner, on, gone);
   });

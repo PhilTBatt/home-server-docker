@@ -40,7 +40,7 @@ const extraWords = /** @type {Readonly<Record<string, string>>} */ ({
   "lists/lists": "shopping",
   "lists/watching": "watchers tell me when",
   "projects/cards": "deckbuilder",
-  "circuits/all": "pico electronics wiring",
+  circuits: "pico electronics wiring",
   "settings/all": "switches on off volume office days log out",
 });
 
@@ -82,7 +82,7 @@ export function pagesFound(typed, on, gone) {
     if (!pageOn(page, on, gone)) continue;
     const views = viewsOn(page, on, gone);
     const only = views.length === 1 && page.views.length === 1;
-    const whole = points(page.name, only ? `${page.about} ${extraWords[`${page.id}/${page.views[0].id}`] ?? ""}` : page.about, words);
+    const whole = points(page.name, only || page.file !== undefined ? `${page.about} ${extraWords[only ? `${page.id}/${page.views[0].id}` : page.id] ?? ""}` : page.about, words);
     if (whole > 0) scored.push({ found: { name: page.name, under: page.about === "" ? "Tab" : page.about, route: { page: page.id, view: null }, link: null }, points: whole + 1 });
     if (only) continue;
     for (const view of views) {

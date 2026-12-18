@@ -24,9 +24,10 @@ test("every card on the map is in the page, once, inside the page the map puts i
 });
 
 test("every page on the map is in index.html with its name at the top, and a section has a back button where a tab has none", () => {
-  assert.deepEqual(page.querySelectorAll("#dashboard > .tab").map((one) => one.id), pages.map((one) => `page-${one.id}`));
+  const inApp = pages.filter((one) => one.file === undefined);
+  assert.deepEqual(page.querySelectorAll("#dashboard > .tab").map((one) => one.id), inApp.map((one) => `page-${one.id}`));
   assert.deepEqual(pages.filter((one) => isTab(one.id)).map((one) => one.id), tabIds);
-  for (const one of pages) {
+  for (const one of inApp) {
     const found = page.getElementById(`page-${one.id}`);
     if (one.id !== "home") assert.equal(found?.querySelector("h1")?.textContent, one.name, one.id);
     assert.equal(found?.querySelectorAll(".page-back").length, isTab(one.id) ? 0 : 1, one.id);
@@ -37,7 +38,7 @@ test("every page on the map is in index.html with its name at the top, and a sec
 
 test("a section is there only while one of its cards is on, and a tab always is", () => {
   assert.deepEqual(sectionsOn({}).map((one) => one.id), ["circuits", "health", "security", "settings"]);
-  for (const one of pages.filter((each) => !isTab(each.id))) {
+  for (const one of pages.filter((each) => !isTab(each.id) && each.file === undefined)) {
     const cards = [one, ...(one.inside ?? []).map((id) => pageOf(id))].flatMap((each) => each?.views.flatMap((view) => view.cards) ?? []);
     assert.ok(sectionsOn(all).includes(one), one.id);
     assert.equal(sectionsOn(all, new Set(cards)).includes(one), false, `${one.id} goes when all its cards have`);
@@ -58,7 +59,7 @@ test("a hash is read as a page and a view the map has, the old tabs' hashes land
 });
 
 test("a route settles on a view that's on: its own, else its page's first, else its section's tab, and its hash reads back as itself", () => {
-  for (const one of pages) {
+  for (const one of pages.filter((each) => each.file === undefined)) {
     for (const view of one.views) {
       const route = settled({ page: one.id, view: view.id }, all);
       assert.deepEqual(route, { page: one.id, view: view.id });
@@ -74,7 +75,7 @@ test("a route settles on a view that's on: its own, else its page's first, else 
 test("a page that opens on its own goes back to the page of the app its door is on", () => {
   const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
   const doors = new Map(page.querySelectorAll("a").map((one) => [(one.getAttribute("href") ?? "").replace(/^\//, ""), one]));
-  const backs = { "circuits.html": "./src/circuits/ui/top-bar.tsx", "hands.html": "./hands.html", "wall.html?touch=1": "./wall.html", "page-review.html": "./page-review.html", "room.html": "./room.html", "switches.html": "./switches.html", "settings.html": "./settings.html", "google.html": "./google.html", "spotify.html": "./spotify.html" };
+  const backs = { "hands.html": "./hands.html", "wall.html?touch=1": "./wall.html", "page-review.html": "./page-review.html", "room.html": "./room.html", "switches.html": "./switches.html", "settings.html": "./settings.html", "google.html": "./google.html", "spotify.html": "./spotify.html" };
   assert.deepEqual([...doors.keys()].filter((href) => /^[a-z-]+\.html/.test(href)).sort(), Object.keys(backs).sort(), "a new one goes in this list, with the file that holds its link back");
   for (const [name, file] of Object.entries(backs)) {
     const links = [...read(file).matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1] ?? "");
@@ -83,5 +84,20 @@ test("a page that opens on its own goes back to the page of the app its door is 
     assert.notEqual(route.page, "home", name);
     assert.ok(doors.get(name)?.closest(route.view === null ? `#page-${route.page}` : `#view-${route.page}-${route.view}`) != null, `${name} goes back to ${links[0]}`);
   }
-  assert.deepEqual([...read("./src/circuits/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#circuits"], "the studio's Log in link comes back to its door too");
+});
+
+test("a page whose tile opens a file has no page of its own in the app, and that file goes back to the tab its tile is on", () => {
+  const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
+  const backs = { "circuits.html": "./src/circuits/ui/top-bar.tsx" };
+  const away = pages.filter((one) => one.file !== undefined);
+  assert.deepEqual(away.map((one) => one.file), Object.keys(backs), "a new one goes in this list, with the file that holds its link back");
+  for (const one of away) {
+    assert.ok(read(`./${one.file}`).includes("<main"), one.id);
+    assert.equal(page.getElementById(`page-${one.id}`), null);
+    assert.deepEqual([one.views, page.querySelectorAll("a").filter((link) => (link.getAttribute("href") ?? "").includes(String(one.file)))], [[], []], "its tile is the only way in");
+    assert.deepEqual([settled({ page: one.id, view: null }, {}), hashOf({ page: one.id, view: null }, all)], [{ page: one.id, view: null }, `#${one.id}`]);
+    const back = [...read(Object.entries(backs).find(([file]) => file === one.file)?.[1] ?? "").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((link) => routeFrom(link[1] ?? ""));
+    assert.deepEqual(back, [{ page: one.tab, view: null }], "a link to its own page would open it again");
+  }
+  assert.deepEqual([...read("./src/circuits/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#circuits"], "the studio's Log in link comes straight back once you're in");
 });

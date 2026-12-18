@@ -5,7 +5,7 @@ import test from "node:test";
 import { build } from "esbuild";
 
 const built = await build({ entryPoints: [new URL("./src/circuits/ui/back.ts", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: new URL(".", import.meta.url).pathname });
-const { createBack } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+const { arrive, createBack, stepsToApp } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 
 /**
  * @param {unknown[]} [states]
@@ -58,7 +58,7 @@ function studio(states = [null]) {
     };
     return () => shut(name);
   };
-  return { layer, settle, turn: () => waiting.shift()?.(), up, back: () => (go(-1), settle()), forward: () => (go(1), settle()), steps: () => [at, entries.length], left: () => left };
+  return { layer, settle, turn: () => waiting.shift()?.(), up, back: () => (go(-1), settle()), forward: () => (go(1), settle()), steps: () => [at, entries.length], state: () => entries[at], left: () => left };
 }
 
 test("Back closes what's open over the board, and only then leaves the studio", () => {
@@ -143,4 +143,32 @@ test("every sheet in the studio and its menu close on Back", () => {
   assert.match(read("sheet.tsx"), /useBack\(true, onClose\);/);
   assert.match(read("top-bar.tsx"), /useBack\(props\.menuOpen, \(\) => props\.onMenu\(false\)\);/);
   for (const name of ["photo-check.tsx", "circuits-sheet.tsx", "needs-sheet.tsx", "lesson-strip.tsx", "studio.tsx", "code-panel.tsx", "scope-panel.tsx", "board3d-panel.tsx", "diagram-view.tsx"]) assert.doesNotMatch(read(name), /role="dialog"|<dialog/, `${name}: a window over the board is a Sheet`);
+});
+
+test("opened from the app, the arrow goes back to it, over any step the studio added; opened any other way it follows its link", () => {
+  /** @param {string} search @param {unknown} state */
+  const opened = (search, state = null) => {
+    const view = { location: { pathname: "/circuits.html", search, hash: "#lessons" }, history: { state, replaceState: (/** @type {unknown} */ next, /** @type {string} */ _title, /** @type {string} */ address) => ((view.history.state = next), put.push(address)) } };
+    /** @type {string[]} */
+    const put = [];
+    arrive(view);
+    return { state: view.history.state, put };
+  };
+  const from = opened("?from=app");
+  assert.deepEqual(from, { state: { app: true }, put: ["/circuits.html#lessons"] }, "the mark is kept with the step, not in the address");
+  assert.equal(stepsToApp(from.state), -1);
+  assert.deepEqual([opened("", { app: true }), opened(""), opened("?from=elsewhere")], [{ state: { app: true }, put: [] }, { state: null, put: [] }, { state: null, put: [] }], "a reload keeps it");
+  for (const state of [null, undefined, "app", {}, { app: 1 }, { over: true }]) assert.equal(stepsToApp(state), null);
+  const page = studio([from.state]);
+  page.layer("menu");
+  page.settle();
+  assert.deepEqual([page.state(), stepsToApp(page.state())], [{ over: true, app: true }, -2]);
+  const alone = studio();
+  alone.layer("menu");
+  alone.settle();
+  assert.deepEqual([alone.state(), stepsToApp(alone.state())], [{ over: true }, null]);
+  const bar = readFileSync(new URL("./src/circuits/ui/top-bar.tsx", import.meta.url), "utf8");
+  assert.match(bar, /href="\/#more" aria-label="Back to the hub" onClick=\{goBack\}/);
+  assert.match(bar, /if \(steps === null \|\| event\.ctrlKey \|\| event\.metaKey \|\| event\.shiftKey\) return;\s*event\.preventDefault\(\);\s*history\.go\(steps\);/);
+  assert.match(readFileSync(new URL("./src/circuits.tsx", import.meta.url), "utf8"), /arrive\(window\);\s*if \(app !== null\)/);
 });

@@ -19,7 +19,7 @@ The studio is on his phone: a breadboard, parts, a Pico running real MicroPython
 
 ## 1. Read it first
 Call `get_circuit` before answering anything about the circuit, and again before every change: the ids, the free holes and the rev may have moved since.
-- `open` is null: say no circuit is open, and ask him to open one in the circuit studio on his phone (More, then Open the circuit studio). Stop.
+- `open` is null: say no circuit is open, and ask him to open one in the circuit studio on his phone (More, then Circuit studio). Stop.
 - `change_circuit` isn't among your tools: the hub's MCP server was most likely started read-only (`bash host/hub-mcp.sh read-only`). Give the edits as a plain list for him to make on the phone, and don't say they were made.
 - A Pico in `parts` comes with `pins`: each pin's number, name (`GP15`, `GND`, `3V3(OUT)`) and hole. Go by those holes, never by memory.
 

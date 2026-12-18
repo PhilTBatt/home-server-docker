@@ -718,7 +718,7 @@ const opens = createOpens({
 const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => openTile(tile.id, { page: tile.page, view: tile.view }));
 letSheetsMove();
 onTileRead(homeTiles.draw);
-const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, tiles: homeTiles.show });
+const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, leave: leaveFor, tiles: homeTiles.show });
 const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
 const dayMapCard = createDayMapCard(sheets);
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, r9: () => knownFeatures?.projectsR9 === true, wall: () => knownFeatures?.wall === true });
@@ -2646,6 +2646,18 @@ function pageShown(route, move) {
   if (route.page === "media" && route.view === "watch" && libraryCard.arrived()) loadedAt.delete("lib-card");
   wandTab(route.page === "wall" && route.view === "wand");
   refreshHome();
+}
+
+/**
+ * @param {string} page
+ * @param {string} file
+ * @param {boolean} instead
+ */
+function leaveFor(page, file, instead) {
+  opens.count(page);
+  const address = `${file}?from=app`;
+  if (instead) location.replace(address);
+  else location.assign(address);
 }
 
 /**

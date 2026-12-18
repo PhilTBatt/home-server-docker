@@ -13,7 +13,7 @@ import { cardOn, hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, t
 const slowBackMs = 600;
 
 /**
- * @param {{ flags: () => Flags | null, shown: (route: Route, move: Move) => void, linked: (hash: string) => void, tiles: (tiles: import("./sections.js").Tile[]) => void }} deps
+ * @param {{ flags: () => Flags | null, shown: (route: Route, move: Move) => void, linked: (hash: string) => void, leave: (page: string, file: string, instead: boolean) => void, tiles: (tiles: import("./sections.js").Tile[]) => void }} deps
  */
 export function createLevels(deps) {
   /** @type {Set<string>} */
@@ -147,7 +147,7 @@ export function createLevels(deps) {
   };
 
   const draw = () => {
-    for (const page of pages) byId(`page-${page.id}`).hidden = page.id !== now.page;
+    for (const page of pages) if (page.file === undefined) byId(`page-${page.id}`).hidden = page.id !== now.page;
     const page = pageOf(now.page);
     if (page !== null) drawViews(page);
     const tab = page?.tab ?? "home";
@@ -234,12 +234,26 @@ export function createLevels(deps) {
   };
 
   /**
+   * @param {Route} route
+   * @param {boolean} instead
+   * @returns {boolean}
+   */
+  const leaves = (route, instead) => {
+    const file = pageOf(route.page)?.file;
+    if (file === undefined) return false;
+    leaveOvers();
+    next(() => deps.leave(route.page, file, instead));
+    return true;
+  };
+
+  /**
    * @param {Route} asked
    * @param {string} [tile]
    */
   const down = (asked, tile) => {
     const route = settle(asked);
     if (isTab(route.page)) return toTab(route.page);
+    if (leaves(route, false)) return;
     if (tile === undefined) tapped.delete(route.page);
     else tapped.set(route.page, tile);
     leaveOvers();
@@ -283,8 +297,9 @@ export function createLevels(deps) {
     const at = typeof state?.level === "number" ? state.level : null;
     if (at === null) deps.linked(location.hash);
     const route = settle(routeFrom(location.hash));
+    if (at === null || pageOf(route.page)?.file !== undefined) closeOvers(0);
+    if (leaves(route, true)) return;
     if (at === null) {
-      closeOvers(0);
       put(route, level + 1);
       show(route, "tab");
       return;
@@ -308,7 +323,9 @@ export function createLevels(deps) {
     up,
     refresh,
     start() {
-      const route = settle(routeFrom(location.hash));
+      const asked = settle(routeFrom(location.hash));
+      const page = pageOf(asked.page);
+      const route = page?.file === undefined ? asked : { page: page.tab, view: null };
       const state = /** @type {{ level?: unknown, over?: unknown } | null} */ (history.state);
       const at = typeof state?.level === "number" ? state.level : 0;
       if (state?.over === true && at > 0) {
@@ -324,6 +341,7 @@ export function createLevels(deps) {
       opened = false;
       show(route, "tab");
       opened = true;
+      leaves(asked, at > 0);
     },
     /**
      * @param {() => void} close

@@ -106,6 +106,9 @@ class PageWindow extends PageTarget {
     /** @type {string[]} */
     this.confirmed = [];
     this.confirms = true;
+    /** @type {{ to: string, instead: boolean, back: string | null }[]} */
+    this.left = [];
+    const under = (/** @type {number} */ at) => (view.history.entries[at] === undefined ? null : `/${view.history.entries[at].hash}`);
     this.location = {
       kept: hash,
       pathname: "/",
@@ -125,6 +128,10 @@ class PageWindow extends PageTarget {
         view.dispatchEvent(pageEvent("popstate", { state: null }));
         view.dispatchEvent(pageEvent("hashchange"));
       },
+      /** @param {string} to */
+      assign: (to) => void view.left.push({ to, instead: false, back: under(view.history.at) }),
+      /** @param {string} to */
+      replace: (to) => void view.left.push({ to, instead: true, back: under(view.history.at - 1) }),
     };
     this.history = new PageHistory(this);
   }
