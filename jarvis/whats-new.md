@@ -112,3 +112,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-18: My can't-do list leaves out recordings that were probably the TV, and tells you how many it left out.
 - 2026-12-18: My settings are checked before I'm restarted, and the hub's before it's rebuilt. A wrong line is named and what's running is left alone. Run bash host/settings-check.sh to check them yourself.
 - 2026-12-18: Batches of patches go in with one command now, bash host/patches.sh apply, in whatever order they arrived, and bash host/patches.sh undo takes the last one out. Only you can run it.
+- 2026-12-18: If two batches of patches clash as you put them in, Claude Code tries to fit them together in a copy, on your plan, and shows you what it changed before anything goes live. It only does it when you run it yourself.

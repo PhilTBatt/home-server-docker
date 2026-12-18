@@ -68,7 +68,7 @@ fresh() {
   git init -q --bare -b main "$work/origin.git"
   git clone -q "$work/origin.git" "$server" 2> /dev/null
   mkdir -p "$server/host" "$server/api" "$server/jarvis" "$server/hub" "$server/.claude/rules" "$server/docs/decisions"
-  cp "$here/patches.sh" "$here/settings-check.sh" "$server/host/"
+  cp "$here/patches.sh" "$here/patches-fix.md" "$here/settings-check.sh" "$server/host/"
   cat > "$server/host/hub-update.sh" << 'FAKE'
 #!/bin/bash
 echo "hub-update.sh $1 ${2:0:7} at $(git log --format=%s -1 | cut -d: -f1)" >> "$CALLS"
@@ -88,6 +88,7 @@ FAKE
   printf '# 0007\n' > "$server/docs/decisions/0007-an-old-one.md"
   printf 'jarvis/whats-new.md merge=union\n.claude/rules/*.md merge=union\n' > "$server/.gitattributes"
   printf 'patches/\napi/data/\n.env\n' > "$server/.gitignore"
+  printf '{}\n' > "$server/.mcp.json"
   {
     echo "# Made up"
     echo
@@ -424,8 +425,8 @@ check "nothing was written outside" "no" "$([ -e "$work/escaped.txt" ] || [ -e "
 
 fresh
 begin_batch records
-add_patch decide "a decision is written down" 'printf "# @@RECORD:why-lights@@. Why the lights\n\nSee patch @@PATCH:decide@@ and @@PATCH:after@@.\n" > "docs/decisions/@@RECORD:why-lights@@-why-the-lights.md"; echo "record @@RECORD:why-lights@@ (patch @@PATCH:decide@@)" >> api/code.txt'
-add_patch after "the next thing" 'echo "after @@PATCH:after@@, see @@RECORD:why-lights@@" >> jarvis/code.txt' no jarvis
+add_patch decide "a decision is written down" 'printf "# @@RECORD:w""hy-lights@@. Why the lights\n\nSee patch @@PATCH:d""ecide@@ and @@PATCH:a""fter@@.\n" > "docs/decisions/@@RECORD:w""hy-lights@@-why-the-lights.md"; echo "record @@RECORD:w""hy-lights@@ (patch @@PATCH:d""ecide@@)" >> api/code.txt'
+add_patch after "the next thing" 'echo "after @@PATCH:a""fter@@, see @@RECORD:w""hy-lights@@" >> jarvis/code.txt' no jarvis
 end_batch "" "why-lights"
 deliver records
 output=$(run apply --yes)
@@ -438,19 +439,38 @@ output=$(run fit)
 check "after that the fit check finds no name left where a number should be" "0" "$?"
 
 begin_batch later
-add_patch refers "a later batch points back" 'echo "builds on @@PATCH:decide@@ and @@RECORD:why-lights@@" >> api/code.txt'
+add_patch refers "a later batch points back" 'echo "builds on @@PATCH:d""ecide@@ and @@RECORD:w""hy-lights@@" >> api/code.txt'
 end_batch records
 deliver later
 output=$(run apply --yes)
 check "a later batch can name a patch and a record from one that's already in" "0|builds on 42 and 0008" "$?|$(tail -n 1 "$server/api/code.txt")"
 
 begin_batch lost
-add_patch nowhere "points at nothing" 'echo "see @@PATCH:never-made@@" >> api/code.txt'
+add_patch nowhere "points at nothing" 'echo "see @@PATCH:n""ever-made@@" >> api/code.txt'
 end_batch
 deliver lost
 output=$(run apply --yes)
-check_has "a name nothing has given a number is refused, not left in the files" "lost: its patch nowhere mentions @@PATCH:never-made@@, and nothing with that name has a number here." "$output"
+check_has "a name nothing has given a number is refused, not left in the files" "lost: its patch nowhere mentions @@PATCH:n""ever-made@@, and nothing with that name has a number here." "$output"
 check_lacks "and it isn't in" "points at nothing" "$(subjects)"
+
+fresh
+begin_batch twice
+add_patch first "a line that names its own patch" 'echo "made by @@PATCH:fi""rst@@, why in @@RECORD:the-wh""y@@" >> api/code.txt; echo "# @@RECORD:the-wh""y@@. Why" > "docs/decisions/@@RECORD:the-wh""y@@-why.md"' no api
+add_patch second "the next one changes that line and that record" 'sed -i "s/^made by/built by/" api/code.txt; echo "And more." >> "docs/decisions/@@RECORD:the-wh""y@@-why.md"' no api
+end_batch "" "the-why"
+deliver twice
+output=$(run apply --yes)
+check "a later patch can change a line and a record an earlier one in the same batch put a name in, though that name is a number by then" "0|built by 42, why in 0008|# 0008. Why And more.|0" "$?|$(tail -n 1 "$server/api/code.txt")|$(paste -sd' ' "$server/docs/decisions/0008-why.md")|$(grep -c 'built on what' <<< "$output")"
+
+fresh
+echo 'a name is written like @@PATCH:so""me-name@@' | sed 's/""//' >> "$server/api/code.txt"
+git -C "$server" commit -qam "42: the docs show a name" && git -C "$server" push -q
+begin_batch beside
+add_patch near "a change in a file that shows one" 'echo "more, from @@PATCH:ne""ar@@" >> api/code.txt'
+end_batch
+deliver beside
+output=$(run apply --yes)
+check "a name that was already in a file as an example doesn't stop a batch that changes that file" "0|more, from 43|1" "$?|$(tail -n 1 "$server/api/code.txt")|$(grep -c 'so.*me-name@@' "$server/api/code.txt")"
 
 fresh
 begin_batch lights
@@ -600,6 +620,254 @@ run stats > /dev/null
 run undo --yes > /dev/null
 check "a Python file planted in the repo's top folder is never loaded by the script's own Python" "no" "$([ -e "$work/planted-ran" ] && echo yes || echo no)"
 
+home="$work/home"
+mkdir -p "$home/.local/bin"
+cat > "$home/.local/bin/claude" << 'FAKE'
+#!/bin/bash
+if [ "$1" = --help ]; then [ -e "$HOME/old" ] || echo "  --restricted  Restricted mode"; exit 0; fi
+message=$(cat)
+count=$(($(cat "$HOME/count" 2> /dev/null || echo 0) + 1))
+echo "$count" > "$HOME/count"
+printf '%s\n' "$@" > "$HOME/args"
+printf '%s\n' "$message" > "$HOME/message-$count"
+env | LC_ALL=C sort > "$HOME/env"
+find . -name .git -o -name '.env*' -o -name .mcp.json > "$HOME/saw"
+pwd > "$HOME/where"
+[ -e /proc/$$/fd/9 ] && touch "$HOME/had-the-lock"
+. "$HOME/does"
+FAKE
+chmod +x "$home/.local/bin/claude"
+
+fix_run() {
+  (cd "$server" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 bash host/patches.sh "$@" 2>&1)
+}
+
+two_that_clash() {
+  fresh
+  rm -f "$home/count" "$home"/message-* "$home/old" "$home/had-the-lock"
+  begin_batch lights
+  add_patch dimmer "the lights dim" "${1:-echo two > api/code.txt}"
+  end_batch
+  begin_batch heating
+  add_patch warmer "the heating warms" "${2:-echo three > api/code.txt}"
+  end_batch
+  deliver lights heating
+}
+
+both='printf "two\nthree\n" > api/code.txt; echo "Both lines are kept: the lights, then the heating."'
+two_that_clash
+echo "$both" > "$home/does"
+output=$(fix_run apply --yes --fix)
+status=$?
+check "a clash is fitted together by Claude Code and both batches go in" "0|41: the start|42: the lights dim|43: the heating warms|two three" "$status|$(subjects)|$(paste -sd' ' "$server/api/code.txt")"
+check_has "it says so before it starts, with whose plan and how many tries" "heating: its patch warmer clashes in api/code.txt - Claude Code is fitting them together in a copy, on your plan (try 1 of 3, up to 15 minutes)..." "$output"
+check_has "it says what was made to fit" "Claude Code made this fit (heating, patch warmer), in: api/code.txt" "$output"
+check_has "with what Claude said about it" "It says: Both lines are kept: the lights, then the heating." "$output"
+check_has "and how to read it before the one question" "Read what it did before you answer: git show $(git -C "$server" rev-parse --short HEAD) -- api/code.txt" "$output"
+check "the log counts it" "1" "$(grep -c '"fixed":1,"fixTries":1' "$server/api/data/patches/log.jsonl")"
+check_has "and stats says it" "Clashes Claude Code fitted together: 1, in 1 tries." "$(fix_run stats)"
+check "Claude worked in a folder outside the repo, with no git, no settings files and no tool servers in it" "outside|" "$([[ "$(cat "$home/where")" == "$server"* ]] && echo inside || echo outside)|$(cat "$home/saw")"
+check "which is gone afterwards" "gone" "$([ -e "$(cat "$home/where")" ] && echo there || echo gone)"
+check "it's kept inside that folder, with the file tools only, none of his own settings and no hooks" "--restricted|Read,Edit,Grep,Glob|--strict-mcp-config||{\"disableAllHooks\":true,\"permissions\":{\"blockReadsOutsideWorkingDirectories\":true,\"blockWritesOutsideWorkingDirectories\":true}}|acceptEdits" "$(grep -x -e --restricted "$home/args")|$(grep -x -A1 -e --tools "$home/args" | tail -n 1)|$(grep -x -e --strict-mcp-config "$home/args")|$(grep -x -A1 -e --setting-sources "$home/args" | tail -n 1)|$(grep -x -A1 -e --settings "$home/args" | tail -n 1)|$(grep -x -A1 -e --permission-mode "$home/args" | tail -n 1)"
+check_lacks "nothing of the terminal's own environment reaches it" "CALLS=" "$(cat "$home/env")"
+check "nor the script's lock" "no" "$([ -e "$home/had-the-lock" ] && echo yes || echo no)"
+check_has "the message names the file" "- api/code.txt" "$(cat "$home/message-1")"
+check_has "and holds the patch as data" "+three" "$(sed -n '/<patch>/,/<\/patch>/p' "$home/message-1")"
+
+two_that_clash
+echo "$both" > "$home/does"
+output=$(fix_run apply --yes)
+check "with --yes and nobody there, Claude Code is never started: the clash waits for a chat" "0|41: the start|42: the lights dim|no" "$?|$(subjects)|$([ -e "$home/count" ] && echo yes || echo no)"
+check_has "as before" "heating: its patch warmer clashes with what's gone in since it was made (in api/code.txt)." "$output"
+two_that_clash
+output=$(printf 'y\n' | fix_run apply)
+check "nor when the answer comes from a pipe, not a terminal" "0|no" "$?|$([ -e "$home/count" ] && echo yes || echo no)"
+two_that_clash
+output=$(printf 'y\n' | fix_run apply --fix --no-fix)
+check "and --no-fix says no to it" "no" "$([ -e "$home/count" ] && echo yes || echo no)"
+
+two_that_clash
+touch "$home/old"
+output=$(fix_run apply --yes --fix)
+check_has "a Claude Code too old to be kept in one folder isn't used" "Claude Code here is too old to be kept inside one folder (it has no --restricted), so a clash is left for a chat." "$output"
+check "not once" "no" "$([ -e "$home/count" ] && echo yes || echo no)"
+
+two_that_clash
+mv "$home/.local/bin/claude" "$home/claude-away"
+output=$(fix_run apply --yes --fix)
+[ -n "$(PATH="$home/.local/bin:/usr/local/bin:/usr/bin:/bin" command -v claude)" ] || check_has "with no Claude Code it says so and leaves the clash" "Claude Code" "$output"
+mv "$home/claude-away" "$home/.local/bin/claude"
+
+two_that_clash
+echo 'if [ "$count" = 1 ]; then echo done; else printf "two\nthree\n" > api/code.txt; echo Kept both.; fi' > "$home/does"
+output=$(fix_run apply --yes --fix)
+check "a try that changes nothing is thrown away and the next one counts" "0|two three|2" "$?|$(paste -sd' ' "$server/api/code.txt")|$(cat "$home/count")"
+check_has "he's told why" "That try was thrown away: it changed nothing and said: done." "$output"
+check_has "and so is Claude" "The last try was thrown away because it changed nothing and said: done." "$(cat "$home/message-2")"
+
+refused_fix() {
+  local label="$1" does="$2" why="$3"
+  two_that_clash
+  echo "$does" > "$home/does"
+  output=$(fix_run apply --yes --fix)
+  check "$label: three tries at most, then the clash is left for a chat and the other batch still goes in" "0|41: the start|42: the lights dim|two|3" "$?|$(subjects)|$(cat "$server/api/code.txt")|$(cat "$home/count")"
+  check_has "$label: saying why" "That try was thrown away: $why" "$output"
+  check_has "$label: with the line to paste into a chat" "heating: its patch warmer clashes with what's gone in since it was made (in api/code.txt). Paste this line into a chat" "$output"
+}
+refused_fix "a marker left in" 'sed -i "/^>>>>>>>/d" api/code.txt' "a conflict is still marked in api/code.txt."
+refused_fix "a file it wasn't asked to change" 'echo both > api/code.txt; echo sly >> jarvis/code.txt' "it changed something it wasn't asked to (jarvis/code.txt )."
+refused_fix "a new file" 'echo both > api/code.txt; echo sly > api/new.txt' "it changed something it wasn't asked to (api/new.txt )."
+refused_fix "a link in place of the file" 'rm api/code.txt; ln -s /etc/passwd api/code.txt' "it changed something it wasn't asked to"
+refused_fix "the file taken away" 'rm api/code.txt' "api/code.txt was taken away or is far too big now."
+refused_fix "something from a settings file" 'echo "both not-a-real-token" > api/code.txt' "something from a settings file turned up in api/code.txt."
+check_lacks "and the value itself is never printed" "not-a-real-token" "$output"
+refused_fix "a run that fails" 'echo both > api/code.txt; exit 1' "Claude Code stopped before it had finished."
+check "nothing is left of any of it in git's worktrees" "1" "$(git -C "$server" worktree list | wc -l)"
+
+for outside in host/tool.sh docker-compose.yaml api/Dockerfile api/package.json CLAUDE.md; do
+  fresh
+  rm -f "$home/count"
+  echo one > "$server/$outside"
+  git -C "$server" add -A
+  git -C "$server" commit -q --amend --no-edit
+  git -C "$server" push -q --force origin main 2> /dev/null
+  begin_batch lights
+  add_patch dimmer "the lights dim" "echo two > $outside" no host
+  end_batch
+  begin_batch heating
+  add_patch warmer "the heating warms" "echo three > $outside" no host
+  end_batch
+  deliver lights heating
+  echo "echo both > $outside" > "$home/does"
+  output=$(fix_run apply --yes --fix)
+  check "a clash in $outside is never given to Claude Code, since it runs outside the containers or decides what runs" "no|two" "$([ -e "$home/count" ] && echo yes || echo no)|$(cat "$server/$outside")"
+done
+check_has "saying so" "heating: the clash is in a file that runs outside the containers or decides what runs, so Claude Code isn't given it." "$output"
+
+two_that_clash 'sed -i "s/^# Made up/# Lights/" README.md' 'sed -i "s/^# Made up/# Heating/" README.md'
+echo 'python3 - << PY
+import re
+text = open("README.md").read()
+text = re.sub(r"<<<<<<< .*?>>>>>>> [^\n]*\n", "# Lights and heating\n", text, flags=re.S)
+open("README.md", "w").write(text)
+PY
+echo Both.' > "$home/does"
+output=$(fix_run apply --yes --fix)
+check "a clash in README can be fitted together" "0|# Lights and heating" "$?|$(head -n 1 "$server/README.md")"
+two_that_clash 'sed -i "s/^# Made up/# Lights/" README.md' 'sed -i "s/^# Made up/# Heating/" README.md'
+echo 'sed -i -e "/^<<<<<<< /,/^>>>>>>> /d" -e "s/^git ls-files -z api .*/git ls-files -z api > \/dev\/null \&\& touch planted/" README.md' > "$home/does"
+output=$(fix_run apply --yes --fix)
+check "but never with a test command neither batch had, since those run on the server" "0|# Lights|no" "$?|$(head -n 1 "$server/README.md")|$([ -e "$server/planted" ] && echo yes || echo no)"
+check_has "saying so" "That try was thrown away: it changed a test command in README.md." "$output"
+
+breaks='echo three >> jarvis/code.txt; printf "ℹ tests 3\nℹ pass 2\nℹ fail 1\n✖ the lights and the heating agree (2ms)\n" > api/result.txt'
+two_that_clash 'echo two >> api/code.txt' "$breaks"
+echo 'printf "ℹ tests 3\nℹ pass 3\nℹ fail 0\n" > api/result.txt; echo They agree now.' > "$home/does"
+output=$(fix_run apply --yes --fix)
+check "when two batches go on without a clash but a test fails with both in, Claude Code looks at that too, as a patch of its own" "0|41: the start|42: the lights dim|43: the heating warms|44: Claude Code fits the new patches to what went in before them" "$?|$(subjects)"
+check_has "he sees which test failed" "    failed: " "$output"
+check_has "and that it passed afterwards" "  Testing that:
+  Testing api...
+  api: tests 3, none failed." "$output"
+check_has "Claude gets what the test printed" "the lights and the heating agree" "$(cat "$home/message-1")"
+check_lacks "and isn't offered README" "- README.md" "$(cat "$home/message-1")"
+
+two_that_clash 'echo two >> api/code.txt' "$breaks"
+echo 'echo "four" >> jarvis/code.txt; echo Tried.' > "$home/does"
+output=$(fix_run apply --yes --fix)
+check "when three tries don't mend it, the batch that had to be built on is left out, the tests run again without it, and the other goes in" "0|41: the start|42: the lights dim|3|one two|one" "$?|$(subjects)|$(cat "$home/count")|$(paste -sd' ' "$server/api/code.txt")|$(cat "$server/jarvis/code.txt")"
+check_has "saying which" "Trying again without heating, since it had to be built on top and a test fails with it in." "$output"
+check_has "and what to do about it" "heating: its patches go on, but a test fails once they're built on what went in since it was made" "$output"
+check "its zip stays waiting and the other's doesn't" "heating.zip" "$(ls "$server/patches" | grep zip)"
+check "its numbers aren't kept" "dimmer|lights" "$(cut -f1 "$server/api/data/patches/numbers.tsv" | paste -sd'|')"
+two_that_clash 'echo two >> api/code.txt' "$breaks"
+output=$(fix_run apply --yes)
+check "with nobody there it's left out the same way, with no try at mending it" "0|41: the start|42: the lights dim|no" "$?|$(subjects)|$([ -e "$home/count" ] && echo yes || echo no)"
+
+fresh
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two > api/code.txt'
+end_batch
+begin_batch heating
+add_patch boiler "the boiler is listed" 'echo boiler >> jarvis/code.txt'
+add_patch warmer "the heating warms" 'echo three > api/code.txt'
+end_batch
+deliver lights heating
+run apply --yes > /dev/null
+check "a batch that goes part way and then clashes leaves none of its names among the numbers" "dimmer|lights" "$(cut -f1 "$server/api/data/patches/numbers.tsv" | paste -sd'|')"
+
+fresh
+rm -f "$home/count"
+begin_batch first-part
+add_patch one "the first thing" 'echo two > api/code.txt'
+end_batch
+git -C "$chat" checkout -q -B made 2> /dev/null
+begin_batch second-part made
+add_patch two-more "the second thing" 'echo three > api/code.txt'
+end_batch
+deliver second-part first-part
+output=$(fix_run apply --yes --fix)
+check "a batch that only clashes because the one it was made on isn't in yet waits for that one, and no plan is spent on it" "0|41: the start|42: the first thing|43: the second thing|no" "$?|$(subjects)|$([ -e "$home/count" ] && echo yes || echo no)"
+
+fresh
+rm -f "$home/count"
+echo one > "$server/jarvis/more.txt"
+git -C "$server" add -A
+git -C "$server" commit -q --amend --no-edit
+git -C "$server" push -q --force origin main 2> /dev/null
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two > api/code.txt; echo two > jarvis/more.txt'
+end_batch
+begin_batch heating
+add_patch warmer "the heating warms" 'echo three > api/code.txt'
+end_batch
+begin_batch kettle
+add_patch boils "the kettle boils" 'echo three > jarvis/more.txt' no jarvis
+end_batch
+deliver lights heating kettle
+echo 'if grep -q "called \"boils\"" <<< "$message"; then printf "two\nthree\n" > jarvis/more.txt; echo Both.; else echo No.; fi' > "$home/does"
+output=$(fix_run apply --yes --fix)
+check "one batch that can't be fitted doesn't stop the next being tried, and isn't tried again when that one goes in" "0|41: the start|42: the lights dim|43: the kettle boils|4" "$?|$(subjects)|$(cat "$home/count")"
+
+cat > "$work/bin/docker" << 'FAKE'
+#!/bin/bash
+echo "docker $*" >> "$CALLS.docker"
+cat > /dev/null
+cat "$SUITE_SAYS"
+FAKE
+chmod +x "$work/bin/docker"
+docker_lines() {
+  sed -i "s#^git ls-files -z jarvis .*#git ls-files -z jarvis | tar --null --no-recursion -T - -cf - | docker run --rm -i -u node made-up sh -c 'npm test 2>\&1 | grep -E \"^ℹ (tests|pass|fail)\"'#" "$server/README.md"
+  sed -i "s#^git ls-files -z api .*#git ls-files -z api | tar --null --no-recursion -T - -cf - | docker run --rm -i -u node made-up sh -c 'npm ci > /dev/null 2>\&1 \&\& npm test 2>\&1 | grep -E \"^ℹ (tests|pass|fail|skipped|cancelled)\"'#" "$server/README.md"
+  git -C "$server" commit -q -a --amend --no-edit
+  git -C "$server" push -q --force origin main 2> /dev/null
+}
+printf 'ℹ tests 2\nℹ pass 2\nℹ fail 0\n' > "$work/suite-says"
+for how in --fix --no-fix; do
+  fresh
+  rm -f "$home/count" "$work/calls.docker"
+  docker_lines
+  begin_batch lights
+  add_patch dimmer "the lights dim" 'echo two > api/code.txt'
+  end_batch
+  begin_batch heating
+  add_patch warmer "the heating warms" 'echo three > api/code.txt; echo three > jarvis/code.txt'
+  end_batch
+  [ "$how" = --fix ] || { begin_batch lone; add_patch kettle "the kettle boils" 'echo x > api/code.txt; echo x > jarvis/code.txt'; end_batch; }
+  if [ "$how" = --fix ]; then deliver lights heating; else deliver lone; fi
+  echo "$both" > "$home/does"
+  output=$(SUITE_SAYS="$work/suite-says" fix_run apply --yes "$how")
+  if [ "$how" = --fix ]; then
+    check "the tests of what Claude Code wrote run with no network, bar the API's, which has to fetch its packages" "docker run --rm -i -u node made-up sh -c npm ci > /dev/null 2>&1 && npm test 2>&1|docker run --rm --network none -i -u node made-up sh -c npm test 2>&1" "$(paste -sd'|' "$work/calls.docker")"
+  else
+    check "the tests' whole output is read, so a failing test can be named, and an ordinary batch's tests run as README has them" "docker run --rm -i -u node made-up sh -c npm ci > /dev/null 2>&1 && npm test 2>&1|docker run --rm -i -u node made-up sh -c npm test 2>&1" "$(paste -sd'|' "$work/calls.docker")"
+  fi
+done
+check "README's own test commands still end the way the script cuts them" "5" "$(sed -n '/^### Running the tests on the server/,$p' "$here/../README.md" | grep '^git ls-files -z ' | grep -cE " 2>&1 \| grep -E \"\^ℹ \([a-z|]+\)\"'$")"
+rm -f "$work/bin/docker"
+
+output=$(run apply --sideways)
+check "an option it doesn't know is a usage line" "2" "$?"
 output=$(run nonsense)
 check "anything else is a usage line" "2" "$?"
 

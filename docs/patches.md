@@ -28,19 +28,31 @@ A zip in `~/docker/patches/` (git ignores the folder). It holds `batch.json` and
 ## Numbers are given as a batch goes in
 A patch has a name, not a number. When it goes in, its commit's subject becomes `NNN: subject`, with the next number after the highest in git's history. Wherever a patch's files need a number they don't have yet, they write a name:
 
-- `@@PATCH:cancel-that@@` becomes that patch's number.
-- `@@RECORD:why-the-lights@@` becomes the next decision record number, four digits, in a file's text and in its name (`docs/decisions/@@RECORD:why-the-lights@@-why-the-lights.md`).
+- `@@PATCH:<name>@@`, with a patch's name in it, becomes that patch's number.
+- `@@RECORD:<name>@@` becomes the next decision record number, four digits, in a file's text and in its name (`docs/decisions/@@RECORD:<name>@@-why-the-lights.md`).
 
-A name can point at a patch or record in the same batch or in one that's already in (`api/data/patches/numbers.tsv` keeps them). A name nothing has given a number leaves the batch out. So two chats never claim the same range, and nothing is renumbered by hand.
+A name can point at a patch or record in the same batch or in one that's already in (`api/data/patches/numbers.tsv` keeps them). A later patch in the batch can change a line an earlier one put a name in: its own names are filled in before it's applied. A name nothing has given a number leaves the batch out. A name that was in a file already is taken for an example and left alone. So two chats never claim the same range, and nothing is renumbered by hand.
 
 ## Building on by itself
 For each waiting batch, in the order `needs` gives and then the order the zips arrived:
 
 1. **It fits as it is.** The repo's tree is the one the batch was made on. Each patch is applied and its tree compared with the one the chat tested; a difference means the zip is damaged or was changed, and the batch is left out.
 2. **Something else went in first.** Git replays each patch with a three-way merge. `jarvis/whats-new.md` and `.claude/rules/*.md` keep both sides' added lines (`merge=union` in `.gitattributes`), because nearly every patch adds a line to them. README is left out of that on purpose: its lines are whole paragraphs that patches edit in place, and keeping both sides of an edited paragraph would leave two versions of it without saying so.
-3. **A real clash.** The batch is left out, the ones that don't need it carry on, and it prints a line to paste into a chat.
+3. **A real clash, or a test that fails once it's built on top.** Claude Code fits them together, in a copy, when you ran `apply` yourself (below). Three tries at most.
+4. **Still not right.** The batch is left out, the ones that don't need it carry on, and it prints a line to paste into a chat. A batch that went on but fails a test is left out the same way, and the tests run again without it.
 
 A batch that clashed is tried again whenever another one goes in during the same run, so a batch made on top of another needs no `needs` line to end up after it: it fails the first time round, the other goes in, and it then fits as it is.
+
+### When Claude Code fits a clash together
+Record claude-fits-a-clash. Once nothing more goes on by itself, and only then, each batch that still clashes is given to Claude Code (`claude -p`, on your plan).
+
+- **When:** from your own terminal only. With `--yes`, or an answer from a pipe, it's never started; `--fix` asks for it anyway and `--no-fix` turns it off. If Claude Code isn't installed, or is too old to have `--restricted`, the clash is left for a chat and it says so.
+- **Where:** a plain copy of the files in the temporary folder, with no git, no settings files, no tool servers and no links, gone afterwards. It can read, search and edit there, and nothing else: no commands, no web, nothing outside the folder.
+- **What it's told:** `host/patches-fix.md`, the files that clash, and the patch, as data.
+- **What counts:** only a try that changed the files it was given and no others, left no conflict marked, added no test command to README, and wrote nothing that's in a settings file. Anything else is thrown away, and the next try is told why.
+- **Never given to it:** a clash in `host/`, a compose file, a Dockerfile, a package file, `.claude/`, `CLAUDE.md` or anything else that runs outside the containers or decides what runs.
+- **A failing test** gets the same treatment when a batch had to be built on top: it's given the files those batches changed and what the test printed, and what it changes goes in as a patch of its own, "Claude Code fits the new patches to what went in before them".
+- **Before the question** it names the files it changed, says what it did, and gives the `git show` command to read it. Read it: the tests only catch what they cover.
 
 All of it happens in a throwaway copy (a git worktree in `patches/`). Then, still in the copy, the settings files are checked (`host/settings-check.sh`), and the test suites for the folders that changed are run with README's own commands, with the changed `host/` scripts' tests. If anything fails, nothing on the server has changed.
 
@@ -52,7 +64,7 @@ If the rebuild fails or the hub doesn't come back, it takes the patches out agai
 
 ## The commands
 - `bash host/patches.sh` or `list`: what's waiting, in what order, what's already in and as which numbers, what can't go in yet, and anything added to the build list by voice.
-- `bash host/patches.sh apply`: as above. `--yes` skips the one question, for a run with no terminal.
+- `bash host/patches.sh apply`: as above. `--yes` skips the one question, for a run with no terminal, and leaves clashes for a chat. `--fix` has Claude Code fit them together even then; `--no-fix` never does.
 - `bash host/patches.sh undo`: takes the last batch back out with `git revert`, rebuilds and restarts. It says which patches changed saved data.
 - `bash host/patches.sh note "words"`: your remark on the last batch.
 - `bash host/patches.sh stats`: how many runs, how many went in first time, how long they took, what stopped the others, and your notes.
@@ -77,10 +89,10 @@ ssh -t phil@192.168.0.200 "cd docker && bash host/patches.sh list && bash host/p
 
 ## How it was checked
 - `bash host/patches.test.sh` makes throwaway repos, a pretend GitHub and a pretend chat's clone, and puts the script through each case: a batch from an old commit, the same batch twice, batches in the wrong order with and without `needs`, a patch that doesn't give the tested tree, a bad settings line, a failing test, a hub that doesn't come back, killed before and after the repo moved, hand-made changes, a full disk, low memory, a second run, and zips that try to leave their folder, bring a script, aren't zips or claim their own number. Each guard was taken out once to see a test fail.
+- The same file has a stand-in for Claude Code, which fits a clash, changes nothing, leaves a marker, changes or adds another file, swaps one for a link, deletes one, writes a setting's value, changes a test command, or stops part way. The real one hasn't been run through it.
 - **December's history, replayed (18 Dec).** The repo was put back to patch 382, and the four batches that followed (the circuit studio, hand control, research, and the Jarvis round as it was redone on 504: 30 patches) were handed over in the wrong order, the Jarvis round first, with no `needs` at all. All 30 went in by themselves in one run, and the files at the end were identical to what was done by hand (`git diff` against the real commit after 390 was empty). The circuit studio fitted as it was; research and hand control were built on top in the other order from the real one and still gave the same files; the Jarvis round then fitted as it was. What it doesn't show: the Jarvis round as first built on 382 is gone, so the real clash couldn't be replayed. Trying the redone one straight onto 382 clashes in its first patch (`CLAUDE.md`, which that patch splits up and the other batches edit), and that kind still goes back to a chat.
 - One mistake made while replaying is worth keeping: the first try merged every file line by line, because a `merge=union` line had been appended to a `.gitattributes` with no line break at its end, which put it on the `*` line. Everything "went in", with the same line three times in two test files and no clash reported. That is exactly what `merge=union` does to a line two batches both changed, and why README isn't given it.
 
 ## What isn't built yet
-- Claude Code fixing a clash on the server by itself. A clash is still handed to a chat.
 - The rest of the fit check: pages that can be reached, phrases and tools that line up, and the look of a new page beside its neighbours.
 - Jarvis saying what's waiting, and the build list page reading the log.
