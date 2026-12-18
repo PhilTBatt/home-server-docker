@@ -190,6 +190,8 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     exit 1
   fi
   container=${container%%$'\n'*}
+  running=0
+  [ -n "$(docker compose ps --status running --quiet ears 2> /dev/null)" ] && running=1
   log_number=0
   [[ "$container" =~ ^[0-9a-f]{6,64}$ ]] && log_number=$((16#${container:0:12}))
   now=$(date +%s)
@@ -229,7 +231,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     fi
   done
   wake_awk() {
-  awk -v mode="$1" -v saved="$counts" -v logNumber="$log_number" -v fromDay="$from_day" -v hours="$hours" -v span="$span" -v files="$files in jarvis/.env." -v now="$now" '
+  awk -v mode="$1" -v saved="$counts" -v logNumber="$log_number" -v fromDay="$from_day" -v hours="$hours" -v span="$span" -v files="$files in jarvis/.env." -v now="$now" -v running="$running" '
     function dayOf(seconds,   z, era, doe, yoe, doy, mp, d, m) {
       z = int(seconds / 86400) + 719468
       era = int(z / 146097); doe = z - era * 146097
@@ -289,6 +291,16 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       for (k in since) { spent[k] += edge - since[k]; since[k] = edge }
       emit(day)
       clear()
+    }
+    function reach(time,   k, open) {
+      while (dayEnd && time >= dayEnd) {
+        roll(dayEnd)
+        open = 0
+        for (k in since) open = 1
+        if (!open) dayEnd = 0
+        else { day = dayOf(dayEnd); dayEnd += 86400 }
+      }
+      if (!dayEnd) { day = dayOf(time); dayEnd = time - time % 86400 + 86400 }
     }
     function voice(who, value) {
       if (!(who in named)) { named[who] = 0; names[++namecount] = who }
@@ -358,11 +370,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     }
     /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9][.0-9]*(Z|[+-][0-9][0-9]:[0-9][0-9]) / {
       at = epoch(substr($0, 1, index($0, " ") - 1))
-      if (mode == "rows") {
-        today = dayOf(at)
-        if (day && today > day) roll(at - at % 86400)
-        if (today > day) day = today
-      }
+      if (mode == "rows") reach(at)
       if (!stamped) firstAt = at
       stamped = 1
       $0 = substr($0, index($0, " ") + 1); sub(/^ +/, "")
@@ -377,7 +385,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
     /^Cut-ins are checked too: / { sCut = 1 }
     /^Muted(\.|: )/ { end("failed"); begin("muted") }
     /^Unmuted\.$/ { end("muted"); end("failed") }
-    /^The microphone failed: / { begin("failed") }
+    /^(The microphone failed: |Recording failed (after|to start))/ { begin("failed") }
     /^The wake word isn.t working: / { if (!("down" in since) && /: it stopped taking the sound it was sent\.$/) starved++; begin("down") }
     /^The wake word is working again\.$/ { end("down"); back++ }
     /^Recording started by the wake word\.$/ { kind = "wake"; started[kind]++ }
@@ -581,6 +589,10 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       return top + 0
     }
     END {
+      if (running && stamped) {
+        at = now > at ? now : at
+        if (mode == "rows") reach(at)
+      }
       if (mode == "rows") {
         for (k in since) spent[k] += at - since[k]
         emit(day)
@@ -588,7 +600,7 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
       }
       for (k in since) {
         still[k] = 1
-        if (stamped) spent[k] += now - since[k]
+        if (stamped) spent[k] += at - since[k]
       }
       for (i = 1; i <= 4; i++) for (j = 1; j <= 3; j++) loaded[(i - 1) * 3 + j] = measured[kinds[i]]
       load()
@@ -704,7 +716,10 @@ if [ "$1" = wake-report ] || [ "$1" = wake-save ]; then
           if (below("real run", run) == 0 && below("false run", run) > most) { best = run; most = below("false run", run) }
         }
         print "- What EARS_NOISE_RUN would have done to them: " table "."
-        if (held["real run"] < 20 || held["false run"] < 3) printf "- Suggested EARS_NOISE_RUN: not enough yet. It needs at least 20 wake words that led to words and 3 false wakes, and has %d and %d.\n", held["real run"], held["false run"]
+        runSet = sRun + 0
+        if (starts == 0 && match(files, /EARS_NOISE_RUN=[0-9]+/)) runSet = substr(files, RSTART + 15, RLENGTH - 15) + 0
+        if (runSet && (best <= runSet || held["real run"] < 20 || held["false run"] < 3)) printf "- Suggested: keep EARS_NOISE_RUN=%d, as it is now. %d wake words here were ignored as noises, and these figures don\047t show another number doing better.\n", runSet, held["wake noise run"]
+        else if (held["real run"] < 20 || held["false run"] < 3) printf "- Suggested EARS_NOISE_RUN: not enough yet. It needs at least 20 wake words that led to words and 3 false wakes, and has %d and %d.\n", held["real run"], held["false run"]
         else if (best == 0) print "- Suggested: leave EARS_NOISE_RUN off. None of 300 to 600 would have ignored a false wake here without losing a real one."
         else printf "- Suggested: EARS_NOISE_RUN=%d, the lowest that ignores %d of the %d false wakes here and loses no real one.\n", best, most, held["false run"]
       }
@@ -769,7 +784,7 @@ if [ "$1" = mic-test ]; then
   fi
   card=$(mic_card) || exit 1
   read -r number group <<< "$card"
-  mic_channel "$number" || exit 1
+  mic_channel "$number" || [ -n "$every" ] || exit 1
   if [ -n "$every" ]; then
     count=$(card_channels "$number") || exit 1
     echo "Getting ears's image ready..."
@@ -1137,9 +1152,16 @@ locked_down() {
   return 0
 }
 
+unsure=""
 if [ "$1" = mute ]; then
   says=muted
 else
+  if ! running=$(docker compose ps --status running --quiet ears 2> /dev/null); then
+    unsure=1
+  elif [ -z "$running" ]; then
+    echo "Ears isn't running, so there's nothing to unmute, and nothing was changed. Start it with bash host/ears.sh start, then unmute it. If it won't stay up, docker compose logs --tail 20 ears says why." >&2
+    exit 1
+  fi
   if locked_down; then
     echo "The hub is locked down, or couldn't say it isn't, so the room mic stays muted. Undo the lockdown from your phone first." >&2
     exit 1
@@ -1170,4 +1192,6 @@ if [ "$1" = mute ]; then
   echo "Muted. Ears ends any recording within about a second, and records nothing until it's unmuted."
 else
   echo "Unmuted. Ears notices within a second. If ears restarts, it comes back muted and needs this again."
+  [ -n "$unsure" ] && echo "Docker couldn't say whether ears is running, though. If he doesn't hear you, docker compose ps ears shows it." >&2
+  exit 0
 fi

@@ -354,6 +354,7 @@ services:
   ears:
     build: ./ears
     container_name: ears
+    restart: unless-stopped
     profiles:
       - ears
     env_file:
@@ -388,6 +389,7 @@ services:
   whisper:
     image: rhasspy/wyoming-whisper:3.8.1@sha256:ba6fcb6056ebe237d15a325381763a80af2fc8fcedaa04f6a714a7375eb20d80
     container_name: whisper
+    restart: unless-stopped
     profiles:
       - ears
     user: "10300:10300"
@@ -429,6 +431,7 @@ services:
   openwakeword:
     image: rhasspy/wyoming-openwakeword:2.1.0@sha256:52cb1168731a1849fc28cf339c935fde58746bbabc94226668a40ef6ddf5d42b
     container_name: openwakeword
+    restart: unless-stopped
     profiles:
       - wake
     user: "10400:10400"

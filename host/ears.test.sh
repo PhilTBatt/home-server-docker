@@ -166,7 +166,7 @@ check "ears is on its own network and no other" "    networks:
       - ears" "$(grep -A2 '^    networks:$' <<< "$ears" | grep -e 'networks:' -e '^      - ')"
 check "ears only starts when it's named" "    profiles:
       - ears" "$(grep -A1 '^    profiles:$' <<< "$ears")"
-check "ears never restarts by itself" "0" "$(grep -c 'restart:' <<< "$ears")"
+check "ears comes back by itself after it dies or Docker restarts, muted as after any start, and stays down once it's stopped" "    restart: unless-stopped" "$(grep 'restart:' <<< "$ears")"
 check "ears has a memory limit" "1" "$(grep -c '^    mem_limit: [0-9]*m$' <<< "$ears")"
 check "its healthcheck asks its own health with its own helper, which reads the token itself, so it's never on a command line, and prints only the state's word, so Docker never keeps the text" '    healthcheck:
       test: ["CMD", "node", "/app/dist/ask.js", "health"]
@@ -256,7 +256,8 @@ check "its model and that file are mounted read-only, and Docker won't make them
 check "and it has no other" "2" "$(grep -c -e 'source:' -e '^      - [./~][^ ]*:' <<< "$whisper")"
 check "its /tmp, where it writes each recording while it works, is in memory, never on disk" "    tmpfs:
       - /tmp" "$(grep -A1 '^    tmpfs:$' <<< "$whisper")"
-check "it publishes no port, gets no devices and no extra rights" "0" "$(grep -c -e 'ports:' -e 'expose:' -e 'network_mode' -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'pid:' -e 'ipc:' -e 'security_opt' -e 'extra_hosts' -e 'restart:' <<< "$whisper")"
+check "it publishes no port, gets no devices and no extra rights" "0" "$(grep -c -e 'ports:' -e 'expose:' -e 'network_mode' -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'pid:' -e 'ipc:' -e 'security_opt' -e 'extra_hosts' <<< "$whisper")"
+check "it comes back by itself, as ears does" "    restart: unless-stopped" "$(grep 'restart:' <<< "$whisper")"
 check "it has a 1 GiB memory limit, twice what it was measured using" "    mem_limit: 1g" "$(grep '^    mem_limit:' <<< "$whisper")"
 check "its swap limit is a setting, WHISPER_MEMSWAP_LIMIT, read right after it" '    mem_limit: 1g
     memswap_limit: ${WHISPER_MEMSWAP_LIMIT:-2g}' "$(grep -A1 '^    mem_limit:' <<< "$whisper")"
@@ -287,7 +288,8 @@ check "its one file is its health check, mounted read-only, and Docker won't mak
 check "and it has no other" "1" "$(grep -c -e 'source:' -e '^      - [./~][^ ]*:' <<< "$wake")"
 check "its /tmp is in memory" "    tmpfs:
       - /tmp" "$(grep -A1 '^    tmpfs:$' <<< "$wake")"
-check "it publishes no port, gets no devices and no extra rights, and never restarts by itself" "0" "$(grep -c -e 'ports:' -e 'expose:' -e 'network_mode' -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'pid:' -e 'ipc:' -e 'security_opt' -e 'extra_hosts' -e 'restart:' -e 'environment:' -e 'env_file:' <<< "$wake")"
+check "it comes back by itself, as ears does" "    restart: unless-stopped" "$(grep 'restart:' <<< "$wake")"
+check "it publishes no port, gets no devices and no extra rights" "0" "$(grep -c -e 'ports:' -e 'expose:' -e 'network_mode' -e 'devices:' -e 'privileged' -e 'cap_add' -e 'docker.sock' -e 'group_add' -e 'pid:' -e 'ipc:' -e 'security_opt' -e 'extra_hosts' -e 'environment:' -e 'env_file:' <<< "$wake")"
 check "it has a 256 MB memory limit" "    mem_limit: 256m" "$(grep '^    mem_limit:' <<< "$wake")"
 check "it's on the ears network and no other" "    networks:
       - ears" "$(grep -A2 '^    networks:$' <<< "$wake" | grep -e 'networks:' -e '^      - ')"
@@ -325,7 +327,7 @@ cat > "$work/bin/docker" <<'FAKE'
 #!/bin/bash
 echo "docker $* | MIC_CARD_NUMBER=${MIC_CARD_NUMBER:-} AUDIO_GROUP_ID=${AUDIO_GROUP_ID:-}${MIC_CARD_CHANNELS+ MIC_CARD_CHANNELS=$MIC_CARD_CHANNELS}" >> "$DOCKER_LOG"
 if [ -n "${WAKE_THRESHOLD+set}" ]; then echo "WAKE_THRESHOLD=$WAKE_THRESHOLD for: docker $*" >> "$DOCKER_LOG.wake"; fi
-if [ "$1 $2" = "compose ps" ] && [ -n "${FAKE_EARS_ID:-}" ]; then echo "$FAKE_EARS_ID"; fi
+if [ "$1 $2" = "compose ps" ] && [ -n "${FAKE_EARS_ID:-}" ] && ! { [ "$3 $4" = "--status running" ] && [ -n "${FAKE_EARS_STOPPED:-}" ]; }; then echo "$FAKE_EARS_ID"; fi
 if [ "$1 $2" = "compose logs" ] && [ -n "${FAKE_EARS_LOG:-}" ]; then cat "$FAKE_EARS_LOG"; exit "${FAKE_LOGS_EXIT:-0}"; fi
 if [ "$1 $2" = "compose exec" ] && [ -n "${FAKE_TALK+set}" ]; then [ -n "$FAKE_TALK" ] && echo "$FAKE_TALK"; exit "${FAKE_TALK_EXIT:-0}"; fi
 exit "${DOCKER_EXIT:-0}"
@@ -700,7 +702,7 @@ unset_settings="- Settings in the files now, each used from that program's next 
 no_start="- Ears's last start isn't in this part of the log, so what it's using now can only be read from the files."
 expected_report="$unset_settings
 - Ears started 1 times in this log. The last time: the wake word on; interrupting off, so nothing you say reaches Jarvis while he thinks or speaks; the noise check off.
-- When ears couldn't hear: muted 2 times, counting each start; the microphone failed 0 times; the wake-word server stopped 0 times, 0 of them because it stopped taking the sound it was sent, and came back 0 times."'
+- When ears couldn't hear: muted 2 times, counting each start; the microphone failed 1 times, and still failed at the end of the log; the wake-word server stopped 0 times, 0 of them because it stopped taking the sound it was sent, and came back 0 times."'
 - "Hey Jarvis" heard: 8. Ignored: 3 as too late to trust (or with no usable time), 1 that came after ears stopped listening, 1 as a noise with no speech in it, like a cough.
 - Wake recordings: 7, and 1 that failed to start. A chat took 6, and no chat took 1 in time. Of them: no speech in time, so not sent to Whisper (a false wake, or nothing said after it), 1; cancelled, muted or failed, 3; turned into text, 1; not turned into text after all, 1.
 - Follow-up windows: 4. Of them: no speech in time, 1; cancelled, muted or failed, 1; turned into text, 1; not turned into text after all, 1.
@@ -715,12 +717,13 @@ fresh
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report)
 check "wake-report counts what ears's log says about the wake word, its recordings and follow-ups, in the whole log" "0|In ears's whole log, which goes back to when its container was last made:
 $expected_report" "$?|$output"
-check "it only asks Docker whether ears has a container and for its log, plain" "docker compose ps -a --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
+check "it only asks Docker whether ears has a container, whether it's running, and for its log, plain" "docker compose ps -a --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
+docker compose ps --status running --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
 docker compose logs -t --no-log-prefix ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$(cat "$DOCKER_LOG")"
 check "and writes no switch" "no folder" "$([ -e "$work/repo/ears/switch" ] && echo folder || echo "no folder")"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report 6)
 check "given hours, it reads only that far back" "0|In the last 6 hours of ears's log:" "$?|$(head -1 <<< "$output")"
-check "with --since" "docker compose logs -t --no-log-prefix --since 6h ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$(sed -n 2p "$DOCKER_LOG")"
+check "with --since" "docker compose logs -t --no-log-prefix --since 6h ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$(sed -n 3p "$DOCKER_LOG")"
 for hours in 0 721 06 1.5 -3 six 1000 "6h" "" " 6"; do
   output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report "$hours")
   check "hours that aren't a whole number from 1 to 720 are refused before Docker: '$hours'" "1|The hours must be a whole number from 1 to 720, like 6, not \"$hours\".|" "$?|$output|$(cat "$DOCKER_LOG")"
@@ -1074,6 +1077,24 @@ for counts in "18 448:real 224:false 288:false 416:false|19 and 3" "19 448:real 
   runs_log "${args[@]}" > "$work/runs-log.txt"
   check "with under 20 real or under 3 false wake words, it says there isn't enough yet: ${counts#*|}" "- Suggested EARS_NOISE_RUN: not enough yet. It needs at least 20 wake words that led to words and 3 false wakes, and has ${counts#*|}." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/runs-log.txt" with_fakes wake-report | grep -i '^- Suggested.*EARS_NOISE_RUN')"
 done
+run_on="Ears is ready and muted, with the pretend microphone. Unmute it with bash host/ears.sh unmute.
+The noise check is on: when the wake word is heard, the speech detector checks the 1.5 seconds before it for speech, and a wake word with no unbroken run of 400 ms of speech in its last second, like a cough, is ignored."
+ignored_run="Checked the wake word: 320 ms of speech in the 1.5 seconds before it, 320 ms in one run in its last second, so it counts as a noise."
+keep="- Suggested: keep EARS_NOISE_RUN=400, as it is now. 1 wake words here were ignored as noises, and these figures don't show another number doing better."
+for case in "20 700:false 700:false 700:false|none of the false wakes left would be ignored by any of them" "20 448:false 448:false 700:false 448:real|a higher one would lose a real wake word" "2 700:false|there's too little to change it on" "0 700:false|there's nothing real yet"; do
+  read -r -a args <<< "${case%|*}"
+  { echo "$run_on"; echo "$ignored_run"; runs_log "${args[@]}"; } > "$work/runs-log.txt"
+  check "with EARS_NOISE_RUN on and working, it says to keep it, never to leave it off: ${case#*|}" "$keep" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/runs-log.txt" with_fakes wake-report | grep -i '^- Suggested.*EARS_NOISE_RUN')"
+done
+{ echo "$run_on"; echo "$ignored_run"; runs_log 20 448:false 448:false 700:false; } > "$work/runs-log.txt"
+check "and a higher one that would do better is still suggested" "- Suggested: EARS_NOISE_RUN=500, the lowest that ignores 2 of the 3 false wakes here and loses no real one." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/runs-log.txt" with_fakes wake-report | grep -i '^- Suggested.*EARS_NOISE_RUN')"
+mkdir -p "$work/repo/ears"
+echo "EARS_NOISE_RUN=400" > "$work/repo/ears/.env"
+{ echo "$ignored_run"; runs_log 20 700:false 700:false 700:false; } > "$work/runs-log.txt"
+check "a part of the log without ears's start goes by the setting in the file" "$keep" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/runs-log.txt" with_fakes wake-report 6 | grep -i '^- Suggested.*EARS_NOISE_RUN')"
+{ sed 's/ no unbroken run of 400 ms of speech in its last second/ under 300 ms of it/' <<< "$run_on"; runs_log 20 700:false 700:false 700:false; } > "$work/runs-log.txt"
+check "and with it only in the file, ears's own last start counts, so it isn't called on before it is" "- Suggested: leave EARS_NOISE_RUN off. None of 300 to 600 would have ignored a false wake here without losing a real one." "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/runs-log.txt" with_fakes wake-report | grep -i '^- Suggested.*EARS_NOISE_RUN')"
+rm -rf "$work/repo/ears"
 check "a log with no checked wake words suggests nothing for it" "0" "$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes wake-report | grep -c 'EARS_NOISE_RUN would\|Suggested.*EARS_NOISE_RUN')"
 output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/deaf-log.txt" with_fakes wake-report)
 check "with Whisper given up on, it suggests no limit from those figures" "- Suggested EARS_WHISPER_LIMIT: none from these figures, since Whisper was given up on 1 times. If there's a line for it, raise it or delete it." "$(grep '^- Suggested.*EARS_WHISPER_LIMIT' <<< "$output")"
@@ -1095,6 +1116,7 @@ output=$(FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$report_log" with_fakes stop)
 check "stop prints the wake report first, on the terminal only, writing no file, then stops" "0|Ears's wake report up to now, since its log can start again from empty when it's next started:
 In ears's whole log, which goes back to when its container was last made:
 $expected_report|docker compose ps -a --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
+docker compose ps --status running --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
 docker compose logs -t --no-log-prefix ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
 docker compose stop ears whisper openwakeword | MIC_CARD_NUMBER= AUDIO_GROUP_ID=|host" "$?|$output|$(cat "$DOCKER_LOG")|$(ls -A "$work/repo")"
 check "the report reads ears's start and its times it couldn't hear word for word: its start" "1|1" "$(grep -cF 'log(`Ears is ready and muted, with ${service.microphone}.' "$here/../ears/src/main.ts")|$(grep -cF 'if (config.wake) log(`The wake word is on: ' "$here/../ears/src/main.ts")"
@@ -1146,10 +1168,12 @@ days_counts="20261208 11256099 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
 20261209 11256099 3 0.5
 20261209 11256099 25 1100 14500"
 saved="$work/repo/ears/report/counts"
+export FAKE_EARS_STOPPED=1
 now=$(/usr/bin/date -d 2026-12-09T02:00:00Z +%s)
 fresh
 output=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/days-log.txt" with_fakes wake-save)
 check "wake-save saves the report's numbers for each day of ears's whole log, stopping nothing, and says where" "0|Saved the wake report's counts up to now in ears/report/counts: 2 days, numbers only.|docker compose ps -a --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
+docker compose ps --status running --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
 docker compose logs -t --no-log-prefix ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$?|$output|$(cat "$DOCKER_LOG")"
 check "a line of counts and a line for each list of measurements, by day and by the log's number, a recording over midnight counted on the day it ended and time muted split at midnight" "$days_counts" "$(cat "$saved")"
 check "numbers only: no words, and no voiceprint's name" "0" "$(grep -c '[^-0-9. ]' "$saved")"
@@ -1202,6 +1226,7 @@ check "and that report saved the new log's counts beside the old log's" "2|3" "$
 output=$(FAKE_NOW=$now FAKE_EARS_ID=def456 FAKE_EARS_LOG="$work/next-log.txt" with_fakes wake-report 3)
 check "with hours, only the saved days that reach into them are counted in, whole days at a time, and the line says so" "- Counted in below, from ears/report/counts: the counts of 1 earlier log, saved on 1 day back to 2026-12-09. Saved days are counted whole, so some of what's below can be older than the last 3 hours. What ears last started with, and what was still so at the end, are this log's own.|- \"Hey Jarvis\" heard: 2. Ignored: 0 as too late to trust (or with no usable time), 0 that came after ears stopped listening, 0 as a noise with no speech in it, like a cough." "$(sed -n 2p <<< "$output")|$(grep '^- "Hey Jarvis" heard' <<< "$output")"
 check "and the whole log is read as well, to save from" "docker compose ps -a --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
+docker compose ps --status running --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
 docker compose logs -t --no-log-prefix --since 3h ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
 docker compose logs -t --no-log-prefix ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$(cat "$DOCKER_LOG")"
 before=$(cat "$saved")
@@ -1234,6 +1259,7 @@ fresh
 fake_model
 output=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/days-log.txt" with_fakes start)
 check "start saves the counts before it starts ears, since that can make its container again, and says nothing about it" "0|Starting ears and Whisper...|$asked
+docker compose ps --status running --quiet ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
 docker compose logs -t --no-log-prefix ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=
 docker compose up -d --build --wait ears | MIC_CARD_NUMBER= AUDIO_GROUP_ID=|$days_counts" "$?|$output|$(cat "$DOCKER_LOG")|$(cat "$saved")"
 fresh
@@ -1244,6 +1270,42 @@ Starting ears and Whisper...|1" "$?|$output|$(grep -c 'up -d --build --wait ears
 fresh
 output=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/days-log.txt" with_fakes stop)
 check "stop's report saves them before it stops" "0|$days_counts|docker compose stop ears whisper openwakeword | MIC_CARD_NUMBER= AUDIO_GROUP_ID=" "$?|$(cat "$saved")|$(tail -1 "$DOCKER_LOG")"
+
+unset FAKE_EARS_STOPPED
+fresh
+mkdir -p "$work/repo/ears/switch"
+echo muted > "$switch"
+output=$(with_fakes unmute)
+check "with ears not running, unmute says so and how to start it, and changes nothing" "1|Ears isn't running, so there's nothing to unmute, and nothing was changed. Start it with bash host/ears.sh start, then unmute it. If it won't stay up, docker compose logs --tail 20 ears says why.|muted" "$?|$output|$(cat "$switch")"
+output=$(FAKE_EARS_ID=abc123 with_fakes unmute)
+check "with ears running, it unmutes" "0|Unmuted. Ears notices within a second. If ears restarts, it comes back muted and needs this again.|1" "$?|$output|$(grep -c '^unmuted' "$switch")"
+echo muted > "$switch"
+output=$(DOCKER_EXIT=1 with_fakes unmute)
+check "if Docker can't be asked, it still unmutes, and says it couldn't check" "0|Unmuted. Ears notices within a second. If ears restarts, it comes back muted and needs this again.
+Docker couldn't say whether ears is running, though. If he doesn't hear you, docker compose ps ears shows it.|1" "$?|$output|$(grep -c '^unmuted' "$switch")"
+check "a mute never asks Docker first, so nothing can hold it up" "0|" "$(with_fakes mute > /dev/null; echo $?)|$(cat "$DOCKER_LOG")"
+printf '%s\n' "2026-12-06T20:00:00.000000000Z Ears is ready and muted, with sound card 1's microphone (Capture set to 100%)." "2026-12-06T21:00:00.000000000Z Unmuted." "2026-12-06T22:00:00.000000000Z Muted." > "$work/quiet-log.txt"
+muted_rows() { awk '$3 == 0 { print $1, $(NF - 10), $(NF - 9) }' "$saved" | tr '\n' ';'; }
+fresh
+now=$(/usr/bin/date -d 2026-12-06T23:30:00Z +%s)
+FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/quiet-log.txt" with_fakes wake-save > /dev/null
+check "a save while ears is running counts the time muted since its log's last line, up to now" "20261206 2 9000;" "$(muted_rows)"
+now=$(/usr/bin/date -d 2026-12-08T06:00:00Z +%s)
+output=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/quiet-log.txt" with_fakes wake-report)
+check "over midnights, each day gets its own hours" "20261206 2 10800;20261207 0 86400;20261208 0 21600;" "$(muted_rows)"
+check "and the report says the same in all" "muted 2 times, counting each start, for 33.0 hours in all, and still muted at the end of the log" "$(grep -o 'muted 2 times[^;]*' <<< "$output")"
+echo "2026-12-08T08:00:00.000000000Z Unmuted." >> "$work/quiet-log.txt"
+now=$(/usr/bin/date -d 2026-12-10T06:00:00Z +%s)
+FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/quiet-log.txt" with_fakes wake-save > /dev/null
+check "and a later save of the same log counts none of it twice, nor days with nothing in them" "20261206 2 10800;20261207 0 86400;20261208 0 28800;" "$(muted_rows | cut -d ';' -f 1-3 );$(muted_rows | cut -d ';' -f 4- | sed -E 's/[0-9]+ 0 0;//g')"
+head -3 "$work/quiet-log.txt" > "$work/quiet-stopped.txt"
+fresh
+output=$(FAKE_EARS_STOPPED=1 FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/quiet-stopped.txt" with_fakes wake-report)
+check "with ears stopped, nothing after its log's last line counts as muted, in the report or the save" "muted 2 times, counting each start, for 60 minutes in all, and still muted at the end of the log|20261206 2 3600;" "$(grep -o 'muted 2 times[^;]*' <<< "$output")|$(muted_rows)"
+printf '%s\n' "2026-12-06T20:00:00.000000000Z Unmuted." "2026-12-06T21:00:00.000000000Z Recording started by the wake word." "2026-12-06T21:00:03.000000000Z Recording failed after 3 seconds: the microphone stopped (arecord exited with code 1)." "2026-12-06T21:30:00.000000000Z Unmuted." "2026-12-06T22:00:00.000000000Z Recording failed to start: the recorder couldn't start: spawn arecord ENOENT." "2026-12-06T22:10:00.000000000Z Unmuted." > "$work/failed-log.txt"
+output=$(FAKE_EARS_STOPPED=1 FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/failed-log.txt" with_fakes wake-report)
+check "a microphone that fails while it's recording, or as a recording starts, is counted as failed until it's unmuted" "the microphone failed 2 times, for 40 minutes in all" "$(grep -o 'the microphone failed [^;]*' <<< "$output")"
+check "the report reads those lines as ears writes them, word for word" "1|1" "$(grep -cF 'return `Recording ${stopped.failed ? "failed" : "stopped"} after ${secondsText(stopped.ms)}: ${stopped.reason}.`;' "$here/../ears/src/ears.ts")|$(grep -cF 'deps.log(`Recording failed to start: ${reason}.`);' "$here/../ears/src/ears.ts")"
 
 check "the report reads Whisper's timed runs word for word too: a run that made text and one that didn't" "1|1" "$(grep -cF '`Whisper run: text in ${ms} ms, ${gap}.`' "$here/../ears/src/whisper.ts")|$(grep -cF '`Whisper run: no text after ${ms} ms, ${gap}.`' "$here/../ears/src/whisper.ts")"
 check "the gap before each" "1" "$(grep -cF 'return gapMs === null ? "the first since ears started" : `${Math.round(gapMs / 1000)} seconds after the one before ended`;' "$here/../ears/src/whisper.ts")"
@@ -1937,6 +1999,17 @@ check "mic-test channels takes a wait, and passes the channel ears takes now so 
 mic_setup
 usb_array
 usb_env ""
+for channel in 6 one; do
+  mic_setup
+  usb_array
+  usb_env "EARS_MIC_CHANNEL=$channel"
+  mic_test mic-test channels
+  check "mic-test channels still shows every channel when EARS_MIC_CHANNEL is one the card hasn't got, since that's how to find the right one: $channel" "0|1|0" "$mic_status|$(grep -c '^recorder:.*EARS_MIC_TEST_CHANNELS' "$MIC_LOG")|$(grep -c -- '-e EARS_MIC_CHANNEL ' "$MIC_LOG")"
+  check_has "saying what's wrong with the setting first: $channel" "EARS_MIC_CHANNEL is $channel in ears/.env, but" "$mic_output"
+done
+mic_setup
+usb_array
+usb_env "EARS_MIC_CHANNEL=1"
 mic_test mic-test channels 61
 check "mic-test channels with a wait over a minute is refused before Docker" "1|" "$mic_status|$(cat "$MIC_LOG")"
 check_has "saying what the wait must be" "The wait is 61, but it must be a whole number of seconds from 0 to 60" "$mic_output"
@@ -2123,6 +2196,7 @@ LOG
 night_line="- Night rule: 7 wake recordings ended in the night's hours. Went on as the owner's voice, 2 (scores 0.63 to 0.71, median 0.67). Ignored, 4: not the owner's voice, 2 (scores 0.08 to 0.40, median 0.24); too little speech to judge, 1; couldn't be checked, 1. Let through because guests were on: 1."
 night_scores="- Voice scores to choose EARS_VOICE_ID_THRESHOLD from, 4 of them, each a recording's best score against the voiceprints (against yours alone when it's the only one), lowest first in steps of 0.05: 0.05 to 0.09, 1; 0.10 to 0.14, 0; 0.15 to 0.19, 0; 0.20 to 0.24, 0; 0.25 to 0.29, 0; 0.30 to 0.34, 0; 0.35 to 0.39, 0; 0.40 to 0.44, 1; 0.45 to 0.49, 0; 0.50 to 0.54, 0; 0.55 to 0.59, 0; 0.60 to 0.64, 1; 0.65 to 0.69, 0; 0.70 to 0.74, 1."
 now=$(/usr/bin/date -d 2026-12-09T02:00:00Z +%s)
+export FAKE_EARS_STOPPED=1
 night_saved="$work/repo/ears/report/counts"
 fresh
 own=$(FAKE_NOW=$now FAKE_EARS_ID=abc123 FAKE_EARS_LOG="$work/night-days-log.txt" with_fakes wake-report)
