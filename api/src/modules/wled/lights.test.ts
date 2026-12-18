@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createEventFeed, type EventStore, type HubEvent } from "../events/feed.js";
 import { modeNames } from "../modes/modes.js";
 import { createJarvisDesk } from "../wall/jarvis.js";
-import { blinkEffect, createLights, flashBody, flashColours, lightsDesk, lightsSink, lookBody, looks, partyBody, partyBri, rainbowEffect, restMs, solidEffect, statePath, type Later, type WledBody } from "./lights.js";
+import { blinkEffect, createLights, flashBody, flashColours, lightsDesk, lightsSink, lookBody, looks, partyBody, partyBri, rainbowEffect, restMs, solidEffect, statePath, backMostTries, backRetryMs, type Later, type WledBody } from "./lights.js";
 import { readWledUrl } from "./settings.js";
 
 type Got = { method: string; path: string; type: string; body: WledBody };
@@ -365,4 +365,56 @@ test("stopped lights send nothing more", async () => {
   } finally {
     wled.server.close();
   }
+});
+
+test("a strip that misses the end of a flash is told again until it hears, so it never stays blinking", async () => {
+  const clock = manualLater();
+  const heard: WledBody[] = [];
+  let down = false;
+  const lights = createLights({ url: "http://192.168.50.40", later: clock.later, fetcher: (async (_url: unknown, init?: RequestInit) => {
+    if (down) throw new Error("no answer");
+    heard.push(JSON.parse(String(init?.body)) as WledBody);
+    return new Response(null, { status: 200 });
+  }) as typeof fetch });
+  lights.mode("coding");
+  await lights.settled();
+  lights.flash("timer", false);
+  await lights.settled();
+  down = true;
+  clock.fire();
+  await lights.settled();
+  assert.deepEqual(clock.waiting.map((one) => one.ms), [backRetryMs]);
+  clock.fire();
+  await lights.settled();
+  assert.deepEqual(clock.waiting.map((one) => one.ms), [backRetryMs * 2], "a longer wait each time");
+  down = false;
+  clock.fire();
+  await lights.settled();
+  assert.deepEqual([heard.at(-1), clock.waiting.length], [lookBody("coding", 0), 0]);
+});
+
+test("it stops telling the strip after a few tries, and at once when something newer is sent", async () => {
+  const clock = manualLater();
+  const tries = { count: 0 };
+  const lights = createLights({ url: "http://192.168.50.40", later: clock.later, now: () => 0, fetcher: (async () => {
+    tries.count++;
+    throw new Error("no answer");
+  }) as typeof fetch });
+  lights.flash("timer", false);
+  await lights.settled();
+  for (let i = 0; i < 20; i++) {
+    clock.fire();
+    await lights.settled();
+  }
+  assert.equal(tries.count, 2 + backMostTries, "the flash, its end, and the tries after it");
+  const newer = createLights({ url: "http://192.168.50.40", later: clock.later, now: () => 0, fetcher: (async () => {
+    throw new Error("no answer");
+  }) as typeof fetch });
+  newer.flash("timer", false);
+  await newer.settled();
+  clock.fire();
+  await newer.settled();
+  newer.mode("away");
+  await newer.settled();
+  assert.deepEqual(clock.waiting.map((one) => one.live), [false]);
 });

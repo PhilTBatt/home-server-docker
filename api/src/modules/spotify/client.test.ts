@@ -314,3 +314,21 @@ test("recently played (DAY_MAP_MUSIC) asks one page of 50 after a time and keeps
   assert.equal(seen[0].url.href, `${apiBase}/me/player/recently-played?limit=50&after=${Date.parse("2026-11-30T00:00:00.000Z")}`);
   assert.ok(!lines.join("\n").includes("A Song"));
 });
+
+test("told to wait, the hub doesn't ask Spotify again until the wait is over, whatever it's asked for", async () => {
+  let at = 0;
+  let tooMany = true;
+  const spotify = standInSpotify(() => (tooMany ? { status: 429, body: { reason: "QUOTA_EXCEEDED" }, headers: { "retry-after": "17" } } : { status: 204, body: null }));
+  const client = createSpotifyClient({ auth: fakeAuth().auth, fetcher: spotify.fetcher, now: () => at, log: () => undefined });
+  const quota = "Spotify says the app's quota is used up for now";
+  await assert.rejects(client.playing(), problem(429, quota, 17));
+  assert.equal(spotify.seen.length, 1);
+  at = 16_500;
+  await assert.rejects(client.playing(), problem(429, quota, 1));
+  await assert.rejects(client.devices(), problem(429, quota, 1));
+  assert.equal(spotify.seen.length, 1, "nothing was sent");
+  at = 17_000;
+  tooMany = false;
+  assert.equal((await client.playing()).active, false);
+  assert.equal(spotify.seen.length, 2);
+});

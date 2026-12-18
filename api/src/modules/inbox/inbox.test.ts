@@ -7,7 +7,7 @@ import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import type { Notification } from "../notify/notifier.js";
 import { createModes } from "../modes/modes.js";
-import { createInbox, inboxKeptDays, inboxMost, inboxText, inboxTextMost, inboxTotalMost, readInboxFile } from "./inbox.js";
+import { createInbox, inboxKeptDays, inboxMost, inboxText, inboxTextMost, inboxTotalMost, readInboxFile, inboxTitle } from "./inbox.js";
 import { inboxBuzz, inboxGuest, inboxOff, inboxReaders, inboxSenders, inboxShape, readInboxAsk } from "./routes.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic" };
@@ -198,4 +198,21 @@ test("an inbox file that's damaged or can't be read is kept as .bad, and clearin
   await mkdir(other);
   assert.deepEqual((await createInbox({ file: other }).view(new Date())).items, []);
   assert.ok((await stat(`${other}.bad`)).isDirectory());
+});
+
+test("every hidden letter is taken out of what's sent to the phone, line by line, and only the three flags made of them stay", () => {
+  const tagged = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
+  const flag = (letters: string) => `\u{1F3F4}${tagged(letters)}\u{E007F}`;
+  for (const hidden of [tagged("ignore this"), "\u{E0001}", "\u{E0100}", "\uFE0F", "\u2066", "\u2800", "\u3164", "\u00AD", "\u{1D173}"]) {
+    assert.equal(inboxText(`a${hidden}b\nc${hidden}d`), "ab\ncd", JSON.stringify(hidden));
+    assert.equal(inboxTitle(`a${hidden}b`), "a b", JSON.stringify(hidden));
+  }
+  for (const home of [flag("gbeng"), flag("gbsct"), flag("gbwls")]) assert.deepEqual([inboxText(`up ${home} we go`), inboxTitle(home)], [`up ${home} we go`, home]);
+  for (const other of ["ignore", "gbengx", "gb", "usca"]) assert.equal(inboxText(`x${flag(other)}`), "x\u{1F3F4}", other);
+  assert.equal(inboxText("one\r\n\ttwo\n\n\nthree"), "one\n two\n\nthree");
+});
+
+test("things already in the inbox from before the longer list are cleaned as they're read, and none are lost", () => {
+  const item = { id: "0a1b2c3d", from: "claude", title: "T\u{E0061}", text: "a\u{E0061}b", at: "2026-12-05T10:00:00.000Z" };
+  assert.deepEqual(readInboxFile(JSON.stringify({ items: [item] })), [{ ...item, title: "T", text: "ab" }]);
 });

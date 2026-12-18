@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import Fastify from "fastify";
-import { finishedDownloads, jellyfinMs, libraryCounts, media } from "./routes.js";
+import { finishedDownloads, jellyfinMs, libraryCounts, media, qbitMs } from "./routes.js";
 
 const hash = "0123456789abcdef0123456789abcdef01234567";
 
@@ -261,4 +261,22 @@ test("a torrent's name is written by strangers: hidden characters go and it's cu
   assert.equal(odd.statusCode, 500);
   assert.equal(asked?.redirect, "error");
   assert.ok(asked?.signal instanceof AbortSignal, "every read has a time limit");
+});
+
+test("pausing a download and scanning the library give up after a time, like the reads beside them", async () => {
+  const limits: number[] = [];
+  const real = AbortSignal.timeout.bind(AbortSignal);
+  mock.method(AbortSignal, "timeout", (ms: number) => (limits.push(ms), real(20)));
+  mock.method(globalThis, "fetch", (_url: unknown, options?: RequestInit) => new Promise((_resolve, reject) => {
+    const kept = setTimeout(() => reject(new Error("never given up")), 2_000);
+    options?.signal?.addEventListener("abort", () => {
+      clearTimeout(kept);
+      reject(new Error("given up"));
+    });
+  }));
+  for (const url of [`/media/downloads/${hash}/stop`, "/media/library/scan"]) {
+    const reply = await buildApp().inject({ method: "POST", url });
+    assert.deepEqual([reply.statusCode, reply.json().message], [500, "given up"], url);
+  }
+  assert.deepEqual(limits, [qbitMs, jellyfinMs]);
 });

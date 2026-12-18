@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featureLabels, readConfig, switchKeys, type Features } from "../../config.js";
 import { switchOfJob } from "../chores/chores.js";
@@ -101,7 +102,9 @@ test("only JARVIS_ names with a lower-case word each are taken, and a refusal ke
   assert.deepEqual(told.view(5)?.switches, [["JARVIS_WALL", "on"]]);
   assert.equal(readJarvisSwitches({ switches: Object.fromEntries(Object.entries(many).slice(0, mostJarvisSwitches)) })?.length, mostJarvisSwitches);
   assert.deepEqual(readJarvisSwitches({ switches: {} }), []);
-  assert.equal(mostJarvisSwitches, 110, "Jarvis sends 100 and 101 with JARVIS_SPEAKS_ON, so 110 leaves room for more");
+  const listed = new Set(readFileSync(new URL("../../../../jarvis/src/switches.ts", import.meta.url), "utf8").match(/^\s+JARVIS_[A-Z_]+(?=:)/gm)?.map((one) => one.trim()));
+  assert.ok(listed.size > 50, `${listed.size} switches found in Jarvis's own list`);
+  assert.ok(listed.size + 20 <= mostJarvisSwitches, `Jarvis sends up to ${listed.size} switches, so ${mostJarvisSwitches} leaves too little room`);
 });
 
 test("without the settings list the page is the three groups it always was, with no categories, and the list only adds them", () => {

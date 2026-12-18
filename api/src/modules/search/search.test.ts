@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { buildApp } from "../../app.js";
+import { createReminders } from "../reminders/reminders.js";
 import { readConfig, switchKeys } from "../../config.js";
 import { hubSettings } from "../settings/registry.js";
 import { mostResults, mostSettings, queryWords, search, searchEverything, searchGuest, searchOff, searchSources, searchTitle, searchWrong, settingItems, type Found, type SearchReaders } from "./search.js";
@@ -110,4 +111,19 @@ test("the phone page's features say search only with SEARCH on, so MCP_HIDE_OFF 
     assert.equal(reply.search === true, has);
     assert.equal("search" in reply, has);
   }
+});
+
+test("a snoozed reminder is found with the time it's snoozed to, not with none", async () => {
+  const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", LOGIN_GUARD: "off", SEARCH: "on", REMINDERS: "on", NTFY_TOPIC: "test-topic" };
+  for (const key of Object.values(switchKeys)) env[key] ??= "off";
+  const reminders = createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {}, makeId: () => "0000000a" });
+  const set = new Date("2026-12-05T09:00:00.000Z");
+  await reminders.load(set);
+  await reminders.add({ text: "Ring the tram office", at: new Date("2026-12-05T10:00:00.000Z"), repeat: null, urgent: false, kind: "reminder", mode: null }, set);
+  await reminders.tick(new Date("2026-12-05T10:00:00.000Z"));
+  await reminders.snooze("0000000a", 30, new Date("2026-12-05T10:05:00.000Z"));
+  const app = await buildApp({ logger: false, config: readConfig(env), reminders });
+  const found = (await app.inject({ method: "GET", url: "/search?q=tram", headers: { authorization: `Bearer ${env.API_TOKEN}` } })).json();
+  await app.close();
+  assert.deepEqual(found.results.map((one: { title: string; when: string | null }) => [one.title, one.when]), [["Ring the tram office", "2026-12-05T10:35:00.000Z"]]);
 });

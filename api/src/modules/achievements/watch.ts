@@ -20,7 +20,7 @@ export function createAchievements(options: AchievementOptions): Achievements {
   const from = new Date(now()).toISOString();
   const seen = new Set<string>();
   let kept: Spark[] = [];
-  let seq = 0;
+  let seq = Math.floor(now() / 1000);
   let timer: ReturnType<typeof setInterval> | null = null;
 
   const remember = (all: readonly GameAchievement[]) => {

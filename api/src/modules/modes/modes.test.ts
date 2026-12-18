@@ -508,3 +508,10 @@ test("a mode file that's damaged or can't be read is moved aside, never written 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("with the internet hanging, alerts still held from bedtime don't hold the hub shut as it starts", { timeout: 10_000 }, async () => {
+  const start: Saved = { mode: "bedtime", since: "2026-11-27T23:00:00.000Z", until: "2026-11-28T07:00:00.000Z", by: "voice", held: 2, bedtimeDay: null };
+  const modes = createModes({ store: { load: async () => start, save: async () => {} }, settings: { bedtimeFrom: null, bedtimeUntil: null }, topic: "t", send: () => new Promise(() => {}), firstLookMs: 20 });
+  const started = await Promise.race([modes.load(at("2026-11-28T08:00:00.000Z")).then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), 3_000))]);
+  assert.deepEqual([started, modes.view().mode], [true, "normal"]);
+});

@@ -350,14 +350,17 @@ export function createForecast(settings: ForecastSettings, options: ForecastOpti
 
   const refresh = (): Promise<void> => begin(() => round());
 
+  const waitFor = (name: ForecastSourceName): number => {
+    const ago = now() - (last[name] ?? 0);
+    return ago >= 0 && ago < everyMs ? everyMs - ago : 0;
+  };
+
+  const dueRound = () => round(new Set(names.filter((name) => waitFor(name) > 0)));
+
   const firstRound = async () => {
     const kept = await lastStore.load().catch((): LastFetched => ({}));
     for (const name of names) if (last[name] === undefined && kept[name] !== undefined) last[name] = kept[name];
-    const at = now();
-    await round(new Set(names.filter((name) => {
-      const when = kept[name];
-      return when !== undefined && at - when >= 0 && at - when < everyMs;
-    })));
+    await dueRound();
   };
 
   return {
@@ -374,10 +377,27 @@ export function createForecast(settings: ForecastSettings, options: ForecastOpti
       return compareOf(lines.flatMap((text) => readLine(text) ?? []), now());
     },
     start() {
-      void begin(firstRound);
-      const timer = setInterval(() => void refresh(), everyMs);
+      let stopped = false;
+      let timer = setInterval(() => void refresh(), everyMs);
       timer.unref();
-      return () => clearInterval(timer);
+      let first: ReturnType<typeof setTimeout> | undefined;
+      void begin(firstRound).then(() => {
+        const waits = names.filter((name) => (slots.get(name) as Slot).kept === null).map(waitFor);
+        const wait = Math.max(0, ...waits);
+        if (stopped || wait === 0) return;
+        clearInterval(timer);
+        first = setTimeout(() => {
+          void begin(dueRound);
+          timer = setInterval(() => void refresh(), everyMs);
+          timer.unref();
+        }, wait + 1_000);
+        first.unref();
+      });
+      return () => {
+        stopped = true;
+        clearInterval(timer);
+        clearTimeout(first);
+      };
     },
   };
 }

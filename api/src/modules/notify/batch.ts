@@ -1,5 +1,6 @@
 import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { firstLookMs, lookFor } from "../../first-look.js";
 import { tidyText } from "../network/network.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 import { appLinks } from "./app-links.js";
@@ -191,7 +192,7 @@ export function createBatcher(options: { store: BatchStore; settings: BatchSetti
         if (loaded.dropped > 0) log?.warn?.({ dropped: loaded.dropped }, "some saved held phone alerts couldn't be read and were dropped");
       }
       log?.info?.({ held: count(), minutes: settings.minutes, nextAt: nextAt(now) }, "held phone alerts at start");
-      await this.tick(now);
+      await lookFor(this.tick(now), firstLookMs, () => log?.warn?.({}, "the held phone alerts' first look went wrong"));
     },
     take(to, notification, now) {
       if (!settings.on || to !== topic || goesStraight(notification)) return false;

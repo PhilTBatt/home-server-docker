@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { unseenCharacters } from "../../unseen.js";
 import { saveAtomically } from "../auth/sessions.js";
 
 export type InboxFrom = "jarvis" | "claude";
@@ -26,7 +27,14 @@ export const inboxIdPattern = /^[0-9a-f]{8}$/;
 
 const dayMs = 86_400_000;
 const atPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
-const unseen = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u2028-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB]/g;
+const homeFlags = /(\u{1F3F4}\u{E0067}\u{E0062}(?:\u{E0065}\u{E006E}\u{E0067}|\u{E0073}\u{E0063}\u{E0074}|\u{E0077}\u{E006C}\u{E0073})\u{E007F})/u;
+
+function withoutUnseen(line: string, instead: string): string {
+  return line
+    .split(homeFlags)
+    .map((part, at) => (at % 2 === 1 ? part : part.replace(unseenCharacters, instead)))
+    .join("");
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -45,7 +53,7 @@ function withoutSpacesBeforeBreaks(text: string): string {
 
 export function inboxText(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const text = withoutSpacesBeforeBreaks(value.replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(unseen, "")).replace(/\n{3,}/g, "\n\n").trim();
+  const text = withoutSpacesBeforeBreaks(value.replace(/\r\n?/g, "\n").replace(/\t/g, " ").split("\n").map((line) => withoutUnseen(line, "")).join("\n")).replace(/\n{3,}/g, "\n\n").trim();
   const length = [...text].length;
   return length < 1 || length > inboxTextMost ? null : text;
 }
@@ -53,7 +61,7 @@ export function inboxText(value: unknown): string | null {
 export function inboxTitle(value: unknown): string | null | undefined {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string") return undefined;
-  const title = value.replace(unseen, " ").replace(/\s+/g, " ").trim();
+  const title = withoutUnseen(value, " ").replace(/\s+/g, " ").trim();
   const length = [...title].length;
   return length < 1 || length > inboxTitleMost ? undefined : title;
 }
@@ -64,7 +72,7 @@ export function readInboxItem(value: unknown): InboxItem | null {
   if (typeof value.at !== "string" || !atPattern.test(value.at) || !Number.isFinite(Date.parse(value.at))) return null;
   const text = inboxText(value.text);
   const title = inboxTitle(value.title);
-  if (text === null || text !== value.text || title === undefined || title !== value.title) return null;
+  if (text === null || title === undefined) return null;
   return { id: value.id, from: value.from, title, text, at: value.at };
 }
 

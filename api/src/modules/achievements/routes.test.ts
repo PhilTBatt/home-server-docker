@@ -49,15 +49,18 @@ test("with ACHIEVEMENTS and Steam on, the hub's token reads the news after a seq
   assert.equal(reply.statusCode, 200);
   assert.equal(reply.headers["cache-control"], "no-store");
   const body = reply.json();
-  assert.deepEqual([body.seq, body.quiet, body.news.map((one: { name: string }) => one.name)], [1, false, ["Won one"]]);
+  assert.deepEqual([body.seq, body.quiet, body.news.map((one: { name: string }) => one.name)], [body.news[0].seq, false, ["Won one"]]);
   assert.deepEqual(Object.keys(body.news[0]), ["seq", "platform", "game", "name", "unlockedAt", "seenAt"]);
-  assert.deepEqual((await app.inject({ method: "GET", url: "/achievements?after=1", headers: hub })).json().news, []);
+  assert.deepEqual((await app.inject({ method: "GET", url: `/achievements?after=${body.seq}`, headers: hub })).json().news, []);
   for (const after of ["-1", "x", "1.5", "1234567890123"]) assert.deepEqual([(await app.inject({ method: "GET", url: `/achievements?after=${after}`, headers: hub })).statusCode], [400], after);
   assert.deepEqual((await app.inject({ method: "GET", url: "/achievements?after=x", headers: hub })).json(), afterWrong);
   for (const auth of [{ headers: { authorization: `Bearer ${fewest.WALL_TOKEN}` } }, wall, {}]) assert.equal((await app.inject({ method: "GET", url: "/achievements", ...auth })).statusCode, 401);
   const picture = (await app.inject({ method: "GET", url: "/wall", ...wall })).json();
-  assert.deepEqual(picture.sparks, [{ seq: 1, platform: "steam", game: "Test Fortress", name: "Won one" }]);
-  for (const mode of ["bedtime", "away"] as const) assert.deepEqual((await (await appWith({ ...steamOn, ACHIEVEMENTS: "on" }, mode)).inject({ method: "GET", url: "/wall", ...wall })).json().sparks, [{ seq: 1, platform: "steam", game: "Test Fortress", name: "Won one" }], mode);
+  assert.deepEqual(picture.sparks, [{ seq: body.seq, platform: "steam", game: "Test Fortress", name: "Won one" }]);
+  for (const mode of ["bedtime", "away"] as const) {
+    const { sparks } = (await (await appWith({ ...steamOn, ACHIEVEMENTS: "on" }, mode)).inject({ method: "GET", url: "/wall", ...wall })).json() as { sparks: { name: string }[] };
+    assert.deepEqual(sparks.map((one) => one.name), ["Won one"], mode);
+  }
   const guest = await appWith({ ...steamOn, ACHIEVEMENTS: "on" }, "guest");
   assert.equal((await guest.inject({ method: "GET", url: "/achievements", headers: hub })).json().quiet, true, "in guest mode Jarvis is told to keep it to himself");
   assert.equal((await guest.inject({ method: "GET", url: "/wall", ...wall })).json().sparks.length, 1, "the wall still sparks in guest mode: Phil named bedtime and standby only");

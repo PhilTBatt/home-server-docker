@@ -3796,7 +3796,9 @@ test("with REACH_MAP off /reach is a 404 and the page isn't listed; on with the 
   const read = await on.inject({ method: "GET", url: "/reach", headers: goodHeader });
   assert.deepEqual([read.statusCode, read.json().standIn, read.json().state, read.json().from], [200, true, "ready", "home"]);
   assert.ok(read.json().stations.length > 0);
-  assert.doesNotMatch(read.body, /55\.\d|"origin"|"lon"|"lat"/, "no position in the reply");
+  const untimed = read.body.replace(/"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"/g, '"a time"');
+  assert.equal(untimed.includes(read.json().at), false, "a time's own 55th second isn't a position");
+  assert.doesNotMatch(untimed, /55\.\d|"origin"|"lon"|"lat"/, "no position in the reply");
   assert.equal((await on.inject({ method: "GET", url: "/wall/pages/reach", ...wall })).statusCode, 404, "open-only: not while it's shut");
   assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "reach", by: "words" } })).statusCode, 200);
   const details = (await on.inject({ method: "GET", url: "/wall/pages/reach", ...wall })).json().details;

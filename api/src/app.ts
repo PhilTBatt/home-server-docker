@@ -952,7 +952,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
           keys: generalKeys,
         });
   const searchReaders: SearchReaders = {
-    ...(features.reminders && options.reminders !== undefined ? { reminders: async () => (options.reminders as Reminders).list().map((one) => ({ id: one.id, title: one.text, when: one.at, words: "" })) } : {}),
+    ...(features.reminders && options.reminders !== undefined ? { reminders: async () => (options.reminders as Reminders).list().map((one) => ({ id: one.id, title: one.text, when: one.snoozedTo ?? one.at, words: "" })) } : {}),
     ...(deliveriesReader === undefined ? {} : { deliveries: async () => (await deliveriesReader.view(false)).deliveries.map((one) => ({ id: one.id, title: one.said, when: one.day ?? one.at, words: [one.shop, one.item, one.ref].filter((part) => part !== null).join(" ") })) }),
     ...(countdownStore === undefined ? {} : { countdowns: async (at: Date) => (await countdownStore.view(at)).countdowns.map((one) => ({ id: one.id, title: one.name, when: one.date, words: "" })) }),
     ...(phrasesStore === undefined ? {} : { phrases: async (at: Date) => phrasesStore.view(at).phrases.map((one) => ({ id: one.id, title: one.does, when: null, words: one.says.join(" ") })) }),

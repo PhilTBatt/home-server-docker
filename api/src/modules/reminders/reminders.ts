@@ -1,3 +1,4 @@
+import { firstLookMs, lookFor } from "../../first-look.js";
 import { unseenCharacters } from "../../unseen.js";
 import { randomBytes } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
@@ -225,7 +226,7 @@ function nextFire(reminder: Reminder): number | null {
   return times.length === 0 ? null : Math.min(...times);
 }
 
-export function createReminders(options: { store: ReminderStore; send: (notification: Notification) => Promise<void>; clear?: (sequence: string) => Promise<void>; modes?: Modes; makeId?: () => string; log?: ReminderLog; events?: EventSink; snoozeEvents?: boolean; later?: boolean }): Reminders {
+export function createReminders(options: { store: ReminderStore; send: (notification: Notification) => Promise<void>; clear?: (sequence: string) => Promise<void>; modes?: Modes; makeId?: () => string; log?: ReminderLog; events?: EventSink; snoozeEvents?: boolean; later?: boolean; firstLookMs?: number }): Reminders {
   const { log } = options;
   const makeId = options.makeId ?? newId;
   let reminders: Reminder[] = [];
@@ -453,7 +454,7 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       }
       const missed = reminders.filter((one) => (nextFire(one) ?? Infinity) <= now.getTime()).length;
       log?.info?.({ reminders: reminders.length, repeating: reminders.filter((one) => one.repeat !== null).length, modeSwitches: reminders.filter((one) => one.kind === "mode").length, office: reminders.filter((one) => one.kind === "office").length, home: reminders.filter((one) => one.kind === "home").length, later: reminders.filter((one) => one.kind === "ask").length, missed, seq, saved: kept === "missing" ? "none" : kept === null ? "unreadable" : "read" }, "reminders at start");
-      await this.tick(now);
+      await lookFor(this.tick(now), options.firstLookMs ?? firstLookMs, () => log?.warn?.({}, "the reminders' first look went wrong"));
     },
     async add(asked, now) {
       if (reminders.length >= mostReminders) return { refused: `${mostReminders} reminders are already set, the most at once: cancel one first` };

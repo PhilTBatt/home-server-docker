@@ -151,6 +151,7 @@ export const media: FastifyPluginAsync<Pick<Config, "qbitApiKey" | "jellyfinApiK
         method: "POST",
         headers: { Authorization: qbitAuth },
         body: new URLSearchParams({ hashes: hash }),
+        signal: AbortSignal.timeout(qbitMs),
       });
       if (!response.ok) {
         throw new Error(`qBittorrent replied ${response.status}`);
@@ -167,6 +168,7 @@ export const media: FastifyPluginAsync<Pick<Config, "qbitApiKey" | "jellyfinApiK
     const response = await fetch("http://jellyfin:8096/Library/Refresh", {
       method: "POST",
       headers: { Authorization: jellyfinAuth },
+      signal: AbortSignal.timeout(jellyfinMs),
     });
     if (!response.ok) {
       throw new Error(`Jellyfin replied ${response.status}`);

@@ -228,11 +228,14 @@ export function createSpotifyClient(options: ClientOptions): SpotifyClient {
   const log = options.log ?? (() => undefined);
   const ms = options.ms ?? apiMs;
   let me: { signedInAt: string | null; id: string } | null = null;
+  let held = { until: 0, message: "" };
 
   async function call(label: string, method: "GET" | "PUT" | "POST", path: string, query: Record<string, string> = {}, body?: Record<string, unknown>): Promise<unknown> {
     const search = new URLSearchParams(query).toString();
     const url = `${apiBase}${path}${search === "" ? "" : `?${search}`}`;
     for (let attempt = 1; ; attempt++) {
+      const left = held.until - now();
+      if (left > 0) throw new SpotifyProblem(429, held.message, Math.ceil(left / 1000));
       const token = await options.auth.accessToken();
       const started = now();
       const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
@@ -249,7 +252,9 @@ export function createSpotifyClient(options: ClientOptions): SpotifyClient {
         continue;
       }
       if (answer.status >= 200 && answer.status < 300) return answer.status === 204 ? null : answer.body;
-      throw refusal(answer);
+      const refused = refusal(answer);
+      if (answer.status === 429 && answer.waitSeconds !== null) held = { until: now() + answer.waitSeconds * 1000, message: refused.message };
+      throw refused;
     }
   }
 

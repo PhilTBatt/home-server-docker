@@ -843,3 +843,25 @@ test("a reminders file that can't be read at all is moved aside like a damaged o
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("with the internet hanging, overdue reminders don't hold the hub shut: the start carries on, nothing is lost, and each still goes", { timeout: 10_000 }, async () => {
+  const start: Kept = { seq: 0, due: [], reminders: ["0000000a", "0000000b"].map((id) => ({ id, text: `Overdue ${id}`, kind: "reminder", mode: null, first: "2026-11-27T11:00:00.000Z", at: "2026-11-27T11:00:00.000Z", repeat: null, urgent: false, snoozedTo: null, firedAt: null, createdAt: "2026-11-27T10:00:00.000Z" })) };
+  const sent: string[] = [];
+  let free: () => void = () => {};
+  const hanging = new Promise<void>((resolve) => (free = resolve));
+  const reminders = createReminders({ store: { load: async () => start, save: async () => {} }, firstLookMs: 20, send: async (one) => {
+    await hanging;
+    sent.push(one.message);
+  } });
+  const now = at("2026-11-27T12:00:00.000Z");
+  const started = await Promise.race([reminders.load(now).then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), 3_000))]);
+  assert.equal(started, true, "the hub is open though nothing has gone yet");
+  assert.deepEqual([sent, reminders.list().map((one) => one.id).sort()], [[], ["0000000a", "0000000b"]]);
+  const added = await reminders.add(ask(), now);
+  assert.ok("added" in added, "one can be set while they wait");
+  await reminders.tick(now);
+  free();
+  while (sent.length < 2) await new Promise((resolve) => setTimeout(resolve, 1));
+  assert.deepEqual(sent.map((one) => one.slice(0, 16)).sort(), ["Overdue 0000000a", "Overdue 0000000b"]);
+  assert.equal(reminders.list().length, 3);
+});

@@ -8,6 +8,7 @@ import { createAchievements, mostPerTick, sparkShownMs, type AchievementFacts } 
 
 const start = Date.parse("2026-12-02T19:00:00.000Z");
 const steamGame = (latest: { apiname: string; name: string; unlockedAt: string | null }[]) => steamOf(null, [{ appid: 440, name: "Test Fortress", unlocked: latest.length, total: 20, at: "2026-12-02T19:00:00.000Z", latest }]);
+const from = start / 1000;
 const old = { apiname: "OLD", name: "Old one", unlockedAt: "2026-11-01T20:00:00.000Z" };
 
 test("an achievement unlocked after the watch began, and not seen before, is news once: in the feed by platform and count, for Jarvis by seq, and as a spark for the wall", () => {
@@ -18,18 +19,18 @@ test("an achievement unlocked after the watch began, and not seen before, is new
   const logs: AchievementFacts[] = [];
   const watch = createAchievements({ readers: { steam: () => steam, xbox: () => xbox }, feed: { post: (kind, facts) => (posts.push({ kind, facts }), null) }, now: () => clock, log: (facts) => logs.push(facts) });
   watch.tick();
-  assert.deepEqual(watch.news(0), { seq: 0, quiet: false, news: [] }, "what was there when the watch began is never news");
+  assert.deepEqual(watch.news(0), { seq: from, quiet: false, news: [] }, "what was there when the watch began is never news");
   clock += 60_000;
   steam = steamGame([{ apiname: "WIN", name: "Secret Win", unlockedAt: "2026-12-02T19:00:30.000Z" }, old]);
   xbox = xboxOf(null, [{ gameId: "1111111111", game: "Test Racer", id: "7", name: "First lap", unlockedAt: "2026-12-02T19:00:40.000Z", gamerscore: 10 }]);
   watch.tick();
   watch.tick();
   const news = watch.news(0);
-  assert.deepEqual(news.news.map((one) => [one.seq, one.platform, one.game, one.name]), [[1, "steam", "Test Fortress", "Secret Win"], [2, "xbox", "Test Racer", "First lap"]]);
-  assert.equal(news.seq, 2);
-  assert.deepEqual(watch.news(1).news.map((one) => one.seq), [2], "Jarvis asks after the last seq he had");
+  assert.deepEqual(news.news.map((one) => [one.seq, one.platform, one.game, one.name]), [[from + 1, "steam", "Test Fortress", "Secret Win"], [from + 2, "xbox", "Test Racer", "First lap"]]);
+  assert.equal(news.seq, from + 2);
+  assert.deepEqual(watch.news(from + 1).news.map((one) => one.seq), [from + 2], "Jarvis asks after the last seq he had");
   assert.deepEqual(posts, [{ kind: "game.achievement", facts: { platform: "steam", count: 1 } }, { kind: "game.achievement", facts: { platform: "xbox", count: 1 } }], "the feed gets the platform and a count, never a name");
-  assert.deepEqual(watch.sparks(), [{ seq: 1, platform: "steam", game: "Test Fortress", name: "Secret Win" }, { seq: 2, platform: "xbox", game: "Test Racer", name: "First lap" }]);
+  assert.deepEqual(watch.sparks(), [{ seq: from + 1, platform: "steam", game: "Test Fortress", name: "Secret Win" }, { seq: from + 2, platform: "xbox", game: "Test Racer", name: "First lap" }]);
   clock += sparkShownMs;
   assert.deepEqual(watch.sparks(), [], "a spark is only for the wall for 10 minutes");
   assert.ok(!JSON.stringify(logs).includes("Secret"), "logs are counts only");
@@ -58,7 +59,26 @@ test("a game's list arriving late with older unlocks isn't news, a burst is spre
   assert.deepEqual(posts, [{ platform: "steam", count: 5 }, { platform: "steam", count: 3 }], "the feed counts every one");
   quiet = true;
   assert.equal(watch.news(0).quiet, true);
-  const broken = createAchievements({ readers: { steam: () => { throw new Error("broken"); } }, quiet: () => { throw new Error("no"); } });
+  const broken = createAchievements({ now: () => clock, readers: { steam: () => { throw new Error("broken"); } }, quiet: () => { throw new Error("no"); } });
   broken.tick();
-  assert.deepEqual(broken.news(0), { seq: 0, quiet: false, news: [] });
+  assert.deepEqual(broken.news(0), { seq: clock / 1000, quiet: false, news: [] });
+});
+
+test("after a restart the numbers carry on past the old ones, so a new unlock is still news to Jarvis and the wall", () => {
+  let clock = start;
+  let steam: SteamRead = steamGame([old]);
+  const win = (at: number) => ({ apiname: `W${at}`, name: `Win ${at}`, unlockedAt: new Date(at + 10_000).toISOString() });
+  const first = createAchievements({ readers: { steam: () => steam }, now: () => clock });
+  first.tick();
+  steam = steamGame([win(clock), old]);
+  clock += 60_000;
+  first.tick();
+  const heard = first.news(0).seq;
+  const second = createAchievements({ readers: { steam: () => steam }, now: () => clock });
+  second.tick();
+  assert.ok(second.news(heard).seq >= heard);
+  steam = steamGame([win(clock), win(start), old]);
+  clock += 60_000;
+  second.tick();
+  assert.deepEqual(second.news(heard).news.map((one) => one.name), [`Win ${start + 60_000}`]);
 });

@@ -1,4 +1,5 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
+import { firstLookMs, lookFor } from "../../first-look.js";
 import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import type { EventSink } from "../events/feed.js";
@@ -141,7 +142,7 @@ export function heldNotification(held: Held[], more: number, lost: number): Noti
   return { title, message: lines.join("\n\n"), tags: "zzz", click: appLinks.home };
 }
 
-export function createModes(options: { store: ModeStore; settings: ModeSettings; send: (topic: string, notification: Notification) => Promise<void>; topic: string; log?: ModeLog; events?: EventSink }): Modes {
+export function createModes(options: { store: ModeStore; settings: ModeSettings; send: (topic: string, notification: Notification) => Promise<void>; topic: string; log?: ModeLog; events?: EventSink; firstLookMs?: number }): Modes {
   const { settings, log, events } = options;
   let state: ModeState = { mode: "normal", since: new Date(0).toISOString(), until: null, by: "start" };
   let bedtimeDay: string | null = null;
@@ -153,6 +154,7 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
   let flushing = false;
 
   const heldCount = () => held.length + more;
+  const firstLook = (look: Promise<void>) => lookFor(look, options.firstLookMs ?? firstLookMs, () => log?.warn?.({}, "the mode's first look went wrong"));
 
   function save(): Promise<void> {
     const snapshot: Saved = { ...state, held: heldCount() + lost, bedtimeDay };
@@ -221,7 +223,7 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
         state = { mode: "normal", since: now.toISOString(), until: null, by: "start" };
         log?.info?.({ mode: state.mode, saved: saved === "missing" ? "none" : "unreadable" }, "mode at start");
         await save();
-        await this.tick(now);
+        await firstLook(this.tick(now));
         return;
       }
       state = { mode: saved.mode, since: saved.since, until: saved.until, by: saved.by };
@@ -229,7 +231,7 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
       lost = saved.held;
       log?.info?.({ mode: state.mode, since: state.since, until: state.until, by: state.by, lost }, "mode at start, as saved");
       if (lost > 0) log?.warn?.({ lost }, "phone alerts held during bedtime were lost when the API restarted");
-      await this.tick(now);
+      await firstLook(this.tick(now));
     },
     view() {
       return { ...state, held: heldCount() };

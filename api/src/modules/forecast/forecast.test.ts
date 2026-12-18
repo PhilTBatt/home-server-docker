@@ -314,3 +314,27 @@ test("on start, a missing or unreadable last.json means every source is asked", 
     assert.equal(om.asked.length, 1, String(text));
   }
 });
+
+test("after a restart the weather comes back when a source's 15 minutes run out, not a whole 15 minutes later", async (t) => {
+  const folder = join(await mkdtemp(join(tmpdir(), "forecast-")), "forecast");
+  await mkdir(folder, { recursive: true });
+  const at = dayStart + 12 * hour + 5 * 60_000;
+  await writeFile(join(folder, lastFile), JSON.stringify({ openmeteo: new Date(at - 13 * 60_000).toISOString() }));
+  const { forecast, state, om } = await world(t, "openmeteo", folder);
+  mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  t.after(() => mock.timers.reset());
+  const stop = forecast.start();
+  await forecast.refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  const pass = async (ms: number) => {
+    state.at += ms;
+    mock.timers.tick(ms);
+    for (let i = 0; i < 50 && om.asked.length === 0; i++) await new Promise((resolve) => setImmediate(resolve));
+  };
+  await pass(2 * 60_000);
+  assert.deepEqual([om.asked.length, forecast.read().sources[0].state], [0, "waiting"]);
+  state.at -= 5;
+  await pass(1_000);
+  assert.equal(om.asked.length, 1, "a timer that's a few milliseconds early still finds it due");
+  stop();
+});

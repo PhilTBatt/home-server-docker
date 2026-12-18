@@ -25,6 +25,8 @@ export const statePath = "/json/state";
 export const waitMs = 3000;
 export const flashMs = 4000;
 export const restMs = 15_000;
+export const backRetryMs = 5_000;
+export const backMostTries = 6;
 export const fadeTenths = 20;
 export const blinkEffect = 1;
 export const solidEffect = 0;
@@ -87,19 +89,31 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
   let pending: { step: Step; body: WledBody } | null = null;
   let running: Promise<void> | null = null;
   let cancelBack: (() => void) | null = null;
+  let cancelRetry: (() => void) | null = null;
+  let backTries = 0;
   let lastFlash: number | null = null;
   let stopped = false;
   let partying = false;
 
-  async function post(step: Step, body: WledBody): Promise<void> {
+  async function post(step: Step, body: WledBody): Promise<boolean> {
     try {
       const response = await fetcher(address, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(wait) });
       await response.body?.cancel().catch(() => undefined);
       if (response.ok) log?.info?.({ wled: { step, status: response.status } }, "lights sent");
       else log?.warn?.({ wled: { step, status: response.status } }, "the lights refused a change");
+      return response.ok;
     } catch {
       log?.warn?.({ wled: { step, status: 0 } }, "the lights couldn't be reached");
+      return false;
     }
+  }
+
+  function backAgain(): void {
+    if (stopped || pending !== null || backTries >= backMostTries) return;
+    cancelRetry = later(() => {
+      cancelRetry = null;
+      send("back", restBody(0), backTries + 1);
+    }, backRetryMs * 2 ** backTries);
   }
 
   function drain(): Promise<void> {
@@ -108,15 +122,18 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
       while (pending !== null && !stopped) {
         const next = pending;
         pending = null;
-        await post(next.step, next.body);
+        if (!(await post(next.step, next.body)) && next.step === "back") backAgain();
       }
       running = null;
     })();
     return running;
   }
 
-  function send(step: Step, body: WledBody): void {
+  function send(step: Step, body: WledBody, tries = 0): void {
     if (stopped) return;
+    cancelRetry?.();
+    cancelRetry = null;
+    backTries = tries;
     pending = { step, body };
     void drain();
   }
@@ -174,6 +191,8 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
     stop() {
       stopped = true;
       endFlash();
+      cancelRetry?.();
+      cancelRetry = null;
     },
   };
 }
