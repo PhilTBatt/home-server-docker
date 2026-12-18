@@ -6,10 +6,11 @@ import { test } from "node:test";
 import { codeWordIn } from "./code-words.js";
 import { readConfig } from "./config.js";
 import { allowedHubTools, hubServerFor } from "./hub-tools.js";
-import { pageReviewWords, reviewCantSortSay, reviewGuestSay, reviewHubOffNote, reviewNeverBinnedSay, reviewNoPageSay, reviewNoneLeftSay, reviewNotBinnedSay, reviewOffNote, reviewWholeOnly, reviewWordIn, reviewWords, titleIn, type ReviewWord } from "./page-review.js";
+import { reviewTokenNote, reviewTokenSay, pageReviewWords, reviewCantSortSay, reviewGuestSay, reviewHubOffNote, reviewNeverBinnedSay, reviewNoPageSay, reviewNoneLeftSay, reviewNotBinnedSay, reviewOffNote, reviewWholeOnly, reviewWordIn, reviewWords, titleIn, type ReviewWord } from "./page-review.js";
 import { phrases } from "./phrases.js";
 import { switchesOf } from "./switches.js";
 
+const reviewRefusal = /export const reviewFromPhone = \{ error: "([^"]+)" \}/.exec(readFileSync(new URL("../../api/src/modules/pagereview/routes.ts", import.meta.url), "utf8"))?.[1] ?? "not found";
 const signal = new AbortController().signal;
 const env = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
 const withHub = { ...env, JARVIS_HUB_TOOLS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789" };
@@ -121,6 +122,10 @@ test("the hub's refusals are said plainly, a title that isn't plain words is nev
   which = "odd";
   const odd = await words.act("bin", signal);
   assert.deepEqual([odd.say, odd.note], ["I couldn't bin that page.", "the hub's reply had no page title"]);
+  replies.token = { status: 403, body: { error: reviewRefusal } };
+  which = "token";
+  const token = await words.act("bin", signal);
+  assert.deepEqual([token.say, token.note], [reviewTokenSay, reviewTokenNote]);
   which = "other";
   assert.match((await words.act("bin", signal)).note ?? "", /^the hub said: Pages are sorted from the phone/);
   await hub.close();

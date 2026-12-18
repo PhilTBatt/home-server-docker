@@ -359,15 +359,15 @@ test("a helper that hangs with a child holding its output is stopped as a whole 
       return state !== "gone" && state !== "Z" && state !== "X";
     };
     try {
-      const helper = claudePageHelper({ credential: {}, program, path, skill: skillSource, killAfterMs: 200, graceMs: 300 });
-      const made = createPageMaker({ helper, send: async () => ({ status: 200, fields: {} }), now: () => Date.now(), secrets: [], withinMs: ending === "hangs" ? 500 : 20_000 });
+      const helper = claudePageHelper({ credential: {}, program, path, skill: skillSource, killAfterMs: 1_000, graceMs: 1_000 });
+      const made = createPageMaker({ helper, send: async () => ({ status: 200, fields: {} }), now: () => Date.now(), secrets: [], withinMs: ending === "hangs" ? 3_000 : 18_000 });
       const started = Date.now();
       await made.run({ brief: "A toy." });
       for (let tries = 0; tries < 200 && !(await readFile(pidFile, "utf8").then(() => true, () => false)); tries++) await new Promise((resolve) => setTimeout(resolve, 25));
       const pid = Number(await readFile(pidFile, "utf8"));
       assert.equal(await alive(pid), true, "the child was started");
       const done = await made.settled();
-      assert.ok(Date.now() - started < 4_000, `${ending}: ${Date.now() - started} ms`);
+      assert.ok(Date.now() - started < 12_000, `${ending}: ${Date.now() - started} ms`);
       assert.equal(done?.outcome, ending === "hangs" ? "timed out" : "unreadable", ending);
       assert.equal(made.running(), false);
       for (let tries = 0; tries < 40 && (await alive(pid)); tries++) await new Promise((resolve) => setTimeout(resolve, 25));

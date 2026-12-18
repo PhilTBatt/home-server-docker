@@ -6,7 +6,7 @@ import { deliveriesReadTools } from "./deliveries.js";
 import { countdownActionTools, countdownCancelText, countdownNoYesTools, countdownReadTools } from "./countdown-tools.js";
 import { trainShareReadTools } from "./train-share-tools.js";
 import { phoneInboxActionTools, sendToPhoneText } from "./phone-inbox-tools.js";
-import { clearListText, removeFromListText, listActionTools, listNoYesTools, listReadTools } from "./list-tools.js";
+import { listedAsk, clearListText, removeFromListText, listActionTools, listNoYesTools, listReadTools, type ListedAsk } from "./list-tools.js";
 import { changeCircuitText, circuitNoYesTools, circuitReadTools, type CircuitGate } from "./circuit-tools.js";
 import { trainReadTools, trainWallTools } from "./train-tools.js";
 import { trainWatchActionTools, trainWatchText } from "./train-watch-tools.js";
@@ -90,7 +90,7 @@ export function lureText(text: string): string {
 
 export function looksLikeAddress(text: string): boolean {
   const plain = lureText(text);
-  return /https?:|www\./i.test(plain) || /(?<![\p{N}.])\p{N}{1,3}(?:\.\p{N}{1,3}){3}(?![\p{N}])/u.test(plain) || /[\p{L}\p{N}-]\.(?:xn--[\p{L}\p{N}-]+|\p{L}{2,})(?:[/:?#]|(?![\p{L}\p{N}-]))/u.test(plain);
+  return /https?:|www\./i.test(plain) || /(?<![\p{N}.])\p{N}{1,3}(?:\.\p{N}{1,3}){3}(?![\p{N}])/u.test(plain) || /[\p{L}\p{N}-]\.(?:xn--[\p{L}\p{N}-]+|\p{L}{2,})(?![\p{L}\p{N}])/u.test(plain);
 }
 
 export function reminderLure(input: unknown): string[] {
@@ -374,7 +374,8 @@ export function reminderText(input: unknown): string {
   const fields = fieldsOf(input);
   const text = typeof fields.text === "string" ? `\u201c${[...fields.text.replace(/\s+/g, " ").trim()].slice(0, 200).join("").replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}\u201d` : "with no words";
   const why = reminderLure(input);
-  return `set a reminder that will reach your phone as ${text}${why.length === 0 ? "" : `. Asking because ${why.join(", and ")}`}`;
+  const when = fields.wait === "office" ? " for your next office day" : fields.wait === "home" ? " for when you get home" : typeof fields.at === "string" && Number.isFinite(Date.parse(fields.at)) ? ` for ${laterClock(new Date(Date.parse(fields.at)))}` : "";
+  return `set a reminder${when} that will reach your phone as ${text}${why.length === 0 ? "" : `. Asking because ${why.join(", and ")}`}`;
 }
 
 export function routineText(input: unknown): string {
@@ -407,6 +408,18 @@ export function lookUpAfterOutsideText(input: unknown): string {
   const question = typeof input === "object" && input !== null ? (input as { question?: unknown }).question : null;
   const shown = typeof question === "string" ? `\u201c${question.replace(/\s+/g, " ").trim().slice(0, questionCap).replace(new RegExp(hiddenCharacters.source, "gu"), "\ufffd")}\u201d` : "with no question";
   return `look this up on the web${fieldsOf(input).quality === "better" ? ", a better look-up on Opus that can take up to a minute and a half" : ""}, after reading something from outside the house in this chat: ${shown}. Those words leave the server`;
+}
+
+export type ListedLookup = (asked: ListedAsk, signal: AbortSignal) => Promise<string>;
+
+export async function lookUpListed(asked: ListedAsk, token: string, signal: AbortSignal, url = hubApiUrl): Promise<string> {
+  const response = await fetch(`${url}/lists`, { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal });
+  const lists = fieldsOf(await response.json().catch(() => null)).lists;
+  if (!response.ok || !Array.isArray(lists)) throw new Error(`The hub replied ${response.status}`);
+  const items = lists.map(fieldsOf).find((one) => one.name === asked.list)?.items;
+  const text = (Array.isArray(items) ? items : []).map(fieldsOf).find((one) => one.id === asked.id)?.text;
+  if (typeof text !== "string" || text.trim() === "") throw new Error("That isn't on the list");
+  return text;
 }
 
 export type PlayAsk = { itemId: string; sessionId: string; fromStart: boolean };
@@ -500,7 +513,13 @@ async function withLimit<T>(ask: (signal: AbortSignal) => Promise<T>, signal: Ab
     .finally(() => clearTimeout(timer));
 }
 
-export async function describeAction(name: string, input: unknown, lookup: Lookup, signal?: AbortSignal, ms = lookupMs, findMedia?: MediaLookup, findPlay?: PlayLookup, findPinned?: PinnedLookup): Promise<string> {
+export async function describeAction(name: string, input: unknown, lookup: Lookup, signal?: AbortSignal, ms = lookupMs, findMedia?: MediaLookup, findPlay?: PlayLookup, findPinned?: PinnedLookup, findListed?: ListedLookup): Promise<string> {
+  if (name === "remove_from_list") {
+    const asked = listedAsk(input);
+    if (asked === null || findListed === undefined) return actionQuestion(name, input);
+    const found = await withLimit((stop) => findListed(asked, stop), signal, ms);
+    return `Jarvis wants to ${removeFromListText(input, found === undefined ? null : shownName(found))}. ${typeYes}`;
+  }
   if (name === "update_container") {
     const service = fieldsOf(input).service;
     if (typeof service !== "string" || !imageServices.includes(service) || findPinned === undefined) return actionQuestion(name, input);
@@ -542,7 +561,7 @@ export async function describeAction(name: string, input: unknown, lookup: Looku
 }
 
 export function describeWithHub(token: string): (tool: string, input: unknown, signal: AbortSignal) => Promise<string> {
-  return (tool, input, signal) => describeAction(tool, input, (hash, lookupSignal) => lookUpDownload(hash, token, lookupSignal), signal, lookupMs, (kind, mediaId, lookupSignal) => lookUpMedia(kind, mediaId, token, lookupSignal), (asked, lookupSignal) => lookUpPlay(asked, token, lookupSignal), (service, lookupSignal) => lookUpPinned(service, token, lookupSignal));
+  return (tool, input, signal) => describeAction(tool, input, (hash, lookupSignal) => lookUpDownload(hash, token, lookupSignal), signal, lookupMs, (kind, mediaId, lookupSignal) => lookUpMedia(kind, mediaId, token, lookupSignal), (asked, lookupSignal) => lookUpPlay(asked, token, lookupSignal), (service, lookupSignal) => lookUpPinned(service, token, lookupSignal), (asked, lookupSignal) => lookUpListed(asked, token, lookupSignal));
 }
 
 export function withHubToken(env: Record<string, string | undefined>, hub: HubServer | undefined): Record<string, string | undefined> {

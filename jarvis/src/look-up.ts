@@ -88,7 +88,7 @@ export function plainAnswer(text: string): string {
   const plain = withoutSources
     .replace(/!?\[([^\]]*)(\](\((?:[^()]|\([^()]*\))*\))?)?/g, (all: string, words: string, _close?: string, link?: string) => (link === undefined ? all : words))
     .replace(/<?\bhttps?:\/\/[^\s<>)\]]+>?/gi, "")
-    .replace(/^\s{0,3}(?:#{1,6}|[-*+]|\d+[.)])\s+/gm, "")
+    .replace(/^\s{0,3}(?:#{1,6}|[-*+]|(\d+)[.)])\s+/gm, (all: string, number: string | undefined, offset: number, whole: string) => (number !== undefined && (number.length > 2 || (number !== "1" && whole.slice(0, offset).trim() === "")) ? all : ""))
     .replace(/[*_`~]+/g, "")
     .replace(/\(\s*\)/g, "")
     .replace(/(?<!\s)\s+([.,;:!?])/g, "$1");

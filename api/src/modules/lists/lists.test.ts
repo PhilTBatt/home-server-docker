@@ -9,7 +9,7 @@ import { readConfig } from "../../config.js";
 import { quietLogger, type QuietLogger } from "../../request-logs.js";
 import { createModes } from "../modes/modes.js";
 import { hubSettings } from "../settings/registry.js";
-import { listsCallers, listsFull, listsGuest, listsNoList, listsNoSuch, listsNotRead, listsNotSaved, listsOff, listsShape, listsTooMany } from "./routes.js";
+import { listsCallers, listsFull, listsGuest, listsNoList, listsNoSuch, listsNotRead, listsNotSaved, listsOff, listsShape, listsTooMany, shoppingNames } from "./routes.js";
 import { createLists, listDefault, listItemsMost, listName, listNameMost, listsCouldNotRead, listsFileMostBytes, listsMost, listText, listTextMost, readListsFile, type Lists } from "./lists.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic" };
@@ -250,4 +250,21 @@ test("the lists are on what the hub knows about me with a count, and forgetting 
   assert.equal(await lists.forget(), 0);
   assert.deepEqual(written, ['{"lists":[]}\n']);
   assert.equal((await lists.add("shopping", "after", at)).result, "added");
+});
+
+test("groceries and food are the shopping list, as they are by voice, so no list is started that he can't reach; one kept from before can still be emptied", async () => {
+  const { app } = await appWith({ LISTS: "on" });
+  for (const name of shoppingNames) {
+    const added = await app.inject({ method: "POST", url: `/lists/${encodeURIComponent(name)}/items`, headers: jarvis, payload: { text: `from ${name}` } });
+    assert.deepEqual([added.statusCode, added.json().list], [201, "shopping"], name);
+    assert.deepEqual((await app.inject({ method: "DELETE", url: `/lists/${encodeURIComponent(name)}/items/${added.json().item.id}`, headers: jarvis })).json(), { removed: true }, name);
+  }
+  const kept = createLists({ file: join(await folder(), "lists.json"), makeId: ids() });
+  await kept.add("groceries", "tea", at);
+  const old = (await appWith({ LISTS: "on" }, kept)).app;
+  assert.deepEqual((await old.inject({ method: "DELETE", url: "/lists/groceries/items/00000001", cookies: phone })).json(), { removed: true });
+  await kept.add("food", "jam", at);
+  assert.deepEqual((await old.inject({ method: "DELETE", url: "/lists/food", cookies: phone })).json(), { cleared: 1 });
+  await kept.add("shopping", "eggs", at);
+  assert.deepEqual((await old.inject({ method: "DELETE", url: "/lists/food", headers: jarvis })).json(), { cleared: 1 }, "with no such list kept, food is the shopping list");
 });

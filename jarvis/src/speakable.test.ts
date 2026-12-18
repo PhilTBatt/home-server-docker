@@ -277,3 +277,11 @@ test("code spans are found as the filter takes them out, and a mark that opens n
   assert.equal(looseMarkIn("Use \\` here.", []), null);
   assert.equal(looseMarkIn("Wait ``for it", []), 5);
 });
+
+test("a platform's letter is said as a letter, and a number with a letter anywhere else is left alone", () => {
+  assert.equal(speakable("It's on platform 16B."), "It's on platform 16 B.");
+  assert.equal(speakable("Platform 3a, then change to platform 12c", { skipCode: true }), "Platform 3 A, then change to platform 12 C");
+  assert.equal(speakable("Platforms 5a and 5b are closed"), "Platforms 5 A and 5 B are closed");
+  assert.equal(speakable("Platforms 1, 2b or 12"), "Platforms 1, 2 B or 12");
+  for (const same of ["The project cost \u00a32M", "It's on platform 16", "A 16B model", "Platform 1st", "The platform has 2M users", "Flat 4b"]) assert.equal(speakable(same), same);
+});

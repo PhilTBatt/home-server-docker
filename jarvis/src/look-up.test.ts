@@ -106,6 +106,10 @@ test("the timer is cleared and the cut-in listener removed once a look-up is ove
 test("an answer is made plain enough to read out: links become their words, addresses and markup go, and a sources list is dropped", () => {
   assert.equal(plainAnswer("The latest is **26.13.0**, per [nodejs.org](https://nodejs.org/en/blog (x)).\n\nSources:\n- [Node](https://nodejs.org)\n- [EOL](https://endoflife.date/nodejs)"), "The latest is 26.13.0, per nodejs.org.");
   assert.equal(plainAnswer("# Result\n- First point\n- Second `point`\n1. Third"), "Result First point Second point Third");
+  assert.equal(plainAnswer("1966. England won."), "1966. England won.", "a year that starts the answer isn't a list's number");
+  assert.equal(plainAnswer("\n12. That's how many."), "12. That's how many.");
+  assert.equal(plainAnswer("1. First\n2. Second\n10) Tenth"), "First Second Tenth");
+  assert.equal(plainAnswer("They won twice.\n1966. At home."), "They won twice. 1966. At home.");
   assert.equal(plainAnswer("See https://example.org/a?b=c and <https://example.com> for more ."), "See and for more.");
   assert.equal(plainAnswer("Plain already."), "Plain already.");
   assert.equal(plainAnswer("It was 3 * 4 = 12_000 ~ish"), "It was 3 4 = 12000 ish");

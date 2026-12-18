@@ -147,3 +147,21 @@ test("with LOCKDOWN_CONFIRM on, a refused lock hides the question and shows the 
   assert.equal(shown.text.textContent, "Couldn't lock it down: It broke.");
   assert.deepEqual([shown.lock.hidden, shown.ask.hidden, shown.lock.disabled], [false, true, false]);
 });
+
+test("a lockdown that couldn't be sent, or got an odd answer, says so, gives the button back and keeps its words over the next read", async () => {
+  const shown = parts();
+  const api = fakeFetch({ "/api/lockdown": [{ status: 200, body: open }, { status: 200, body: { done: true } }, { status: 200, body: open }] });
+  let down = false;
+  const fetcher = /** @type {typeof fetch} */ (async (path, init) => (down && init?.method === "POST" ? Promise.reject(new TypeError("Failed to fetch")) : api.fetcher(path, init)));
+  const card = lockdownCard(/** @type {never} */ (shown), { fetch: fetcher, clock });
+  await card.load();
+  await card.lock();
+  assert.equal(shown.text.textContent, "Couldn't lock it down: the API replied 200.");
+  assert.deepEqual([shown.lock.hidden, shown.lock.disabled, shown.card.classList.on], [false, false, false]);
+  down = true;
+  await card.lock();
+  assert.equal(shown.text.textContent, "Couldn't reach the API to lock it down.");
+  assert.deepEqual([shown.lock.hidden, shown.lock.disabled, shown.card.classList.on, card.busy()], [false, false, false, false], "he can press it again");
+  await card.load();
+  assert.equal(shown.text.textContent, "Couldn't reach the API to lock it down.", "the next read doesn't wipe it");
+});

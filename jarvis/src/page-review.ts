@@ -45,6 +45,9 @@ export function reviewWordIn(said: string): ReviewWord | null {
   return last === null || /\?\s*$/.test(last) ? null : wordAlone(last, false);
 }
 
+export const reviewTokenSay = "The hub can't tell me from Claude Code, so it won't let me sort pages yet.";
+export const reviewTokenNote = "Jarvis needs his own token for this: set JARVIS_API_TOKEN in api/.env, as \"Jarvis's own token\" in README.md says, then rebuild the hub and restart him";
+
 export function titleIn(fields: Record<string, unknown>): string | null {
   const title = fields.title;
   return typeof title === "string" && /^[A-Za-z0-9 ,.'?&-]{1,60}$/.test(title) ? title : null;
@@ -61,6 +64,7 @@ export function pageReviewWords(options: { token: string | null; url?: string })
         const { status, fields } = word === "start" || word === "next" ? await post(options.token, "/page-review/show", { step: "next unsorted" }, signal) : word === "unbin" ? await post(options.token, "/page-review/unbin", {}, signal) : await post(options.token, "/page-review/pile", { pile: piles[word] }, signal);
         if (status === 404 && fields.error === hubReviewOff) return { say: failed[word], note: reviewOffNote };
         if (status === 403 && typeof fields.error === "string" && fields.error.includes("guest mode")) return { say: reviewGuestSay };
+        if (status === 403 && typeof fields.error === "string" && fields.error.includes("JARVIS_API_TOKEN")) return { say: reviewTokenSay, note: reviewTokenNote };
         if (status === 409 && fields.why === "none unsorted") return { say: reviewNoneLeftSay };
         if (status === 409 && fields.why === "no page") return { say: reviewNoPageSay };
         if (status === 409 && fields.why === "can't sort") return { say: reviewCantSortSay };

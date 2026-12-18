@@ -1678,12 +1678,13 @@ test("with look-ups off, a real watch asks about a page with the web once a mess
   assert.equal(await outside.page("After the chat."), pageAfterOutsideOnce, "nobody is asked once the message has ended");
 });
 
-test("the rule to say what changed and how to undo it goes after the spoken style and before his notes", () => {
+test("the rule to say what changed, in a few words, and stop goes after the spoken style and before his notes", () => {
   const plain = systemFor("Base.", { persona: null, facts: null, spoken: true, notes: [], clock: false });
   assert.ok(!plain.includes(closeLoopRule));
   const looped = systemFor("Base.", { persona: null, facts: null, spoken: true, notes: [], clock: false, closeLoop: true });
   assert.equal(looped, `${plain}\n\n${closeLoopRule}`);
-  for (const words of [/what actually changed/, /how to put it back if one of your tools can/, /don't offer/, /when it last worked/, /try again in a minute/, /Never say something worked unless the tool's answer shows it did/]) assert.match(closeLoopRule, words);
+  for (const words of [/in a few words what actually changed, from the tool's answer/, /then stop/, /Don't add how to undo it/, /can't be put back/, /when it last worked/, /try again only when that might help/, /Never say something worked unless the tool's answer shows it did/]) assert.match(closeLoopRule, words);
+  assert.doesNotMatch(closeLoopRule, /cancel it to undo/, "his manner is to say what's done and stop");
 });
 
 test("the rule to ask one short question instead of guessing goes after the close-the-loop rule and before his notes, and never in a guest chat", () => {

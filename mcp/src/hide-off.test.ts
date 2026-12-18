@@ -180,3 +180,8 @@ test("search_hub and the routine tools are hidden while SEARCH or ROUTINES is of
   for (const tool of ["search_hub", "get_routines", "save_routine", "remove_routine"]) assert.ok(hidden.has(tool), tool);
   assert.equal(toolsHiddenBy(new Set()).has("search_hub"), false);
 });
+
+test("each of these tools goes with the switch its route is behind, so none is offered for something that's off", () => {
+  const goes: Record<string, string[]> = { findPhone: ["stop_phone_ring"], calendar: ["get_calendar"], mail: ["get_mail"], forecastHere: ["get_forecast_here"], location: ["get_places"], dayMap: ["get_day_map"], tvs: ["get_tvs"], canvas: ["show_on_wall", "get_wall_answers"], canvasPages: ["show_page_on_wall", "save_research_report"], libraryWall: ["show_library_title"], stationBoardsWall: ["show_station_board"], trainExplorer: ["get_train_run", "show_train_run"], trainJourneys: ["get_journeys", "show_journeys"], trainDiagram: ["show_train_lines"], leavePlan: ["get_leave_plan", "set_leave_plan", "clear_leave_plan"], phoneInbox: ["send_to_phone"], phrases: ["get_phrases"], privacy: ["get_personal_data"] };
+  for (const [feature, tools] of Object.entries(goes)) assert.deepEqual([...toolsHiddenBy(new Set([feature as keyof typeof goes & never]))].sort(), [...tools].sort(), feature);
+});

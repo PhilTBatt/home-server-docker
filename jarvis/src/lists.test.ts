@@ -8,7 +8,7 @@ import { readConfig } from "./config.js";
 import { actionQuestion, allowedHubTools, hubActionTools, hubNoYesTools, hubReadTools, hubServerFor, isHubAction, needsHubYes } from "./hub-tools.js";
 import { changingTools, oneWayTools } from "./journal.js";
 import { clearListText, removeFromListText, listActionTools, listNoYesTools, listReadTools } from "./list-tools.js";
-import { listClearAgainMs, listDoes, listHeld, listInstructionStarts, listNotHeldNote, listNotHeldSay, listSpokenMost, listsGuestSay, listsHubOffNote, listsOffNote, listsWords, listWordIn, matchHeld, readHeld, spokenList, type ListWord } from "./lists.js";
+import { sameAsDefault, listClearAgainMs, listDoes, listHeld, listInstructionStarts, listNotHeldNote, listNotHeldSay, listSpokenMost, listsGuestSay, listsHubOffNote, listsOffNote, listsWords, listWordIn, matchHeld, readHeld, spokenList, type ListWord } from "./lists.js";
 import { modeWordIn } from "./modes.js";
 import { switchesOf } from "./switches.js";
 import { thatWordIn } from "./that.js";
@@ -290,4 +290,21 @@ test("Claude reads the lists and adds one thing with no yes, taking one thing of
 test("the read-out is said as outside text, so what he's said aloud marks a list's words as data for Claude, and a refusal or any other reply is his own", () => {
   const chat = readFileSync(new URL("../src/chat.ts", import.meta.url), "utf8");
   assert.match(chat, /await sayLine\(deps, state, listReply, !refused && listWord\.kind === "read" \? "outside" : "own"\);/);
+});
+
+test("accents and decimals survive being said: the letters are kept plain, a decimal stays one number, and both are found again", () => {
+  assert.deepEqual(listWordIn("Add cr\u00e8me fra\u00eeche to the shopping list."), { kind: "add", list: "shopping", items: ["creme fraiche"] });
+  assert.deepEqual(listWordIn("Add cre\u0300me bru\u0302le\u0301e and \u0153ufs to the list"), { kind: "add", list: "shopping", items: ["creme brulee", "oeufs"] });
+  assert.deepEqual(listWordIn("Add 1.5 litres of milk and 2 onions to the shopping list."), { kind: "add", list: "shopping", items: ["1.5 litres of milk", "2 onions"] });
+  assert.deepEqual(listWordIn("Take 1.5 litres of milk off the shopping list."), { kind: "remove", list: "shopping", item: "1.5 litres of milk" });
+  assert.deepEqual(listWordIn("Take the cr\u00e8me fra\u00eeche off the shopping list"), { kind: "remove", list: "shopping", item: "creme fraiche" });
+  const held = [{ id: "a", text: "Cr\u00e8me fra\u00eeche" }, { id: "b", text: "1.5 litres of milk" }];
+  assert.equal(matchHeld(held, "creme fraiche"), held[0]);
+  assert.equal(matchHeld(held, "1.5 litres of milk"), held[1]);
+});
+
+test("the names that mean the shopping list by voice are the ones the hub turns into it, so Claude can't start a list he can't reach", () => {
+  const routes = readFileSync(new URL("../../api/src/modules/lists/routes.ts", import.meta.url), "utf8");
+  const names = JSON.parse(/export const shoppingNames = (\[[^\]]+\]);/.exec(routes)?.[1] ?? "[]") as string[];
+  assert.deepEqual(["shopping", ...names].sort(), [...sameAsDefault].sort());
 });

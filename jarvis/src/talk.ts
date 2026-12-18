@@ -38,7 +38,7 @@ export function earsLine(answer: EarsAnswer, wake = false): string {
 function whyNoText(answer: EarsAnswer): string {
   const last = answer.last;
   if (last !== null && last.textProblem !== null) return last.textProblem;
-  if (answer.state === "muted") return "ears was muted, so the recording was dropped";
+  if (answer.state === "muted") return mutedMidWhy;
   if (answer.state === "failed") return `ears failed (${answer.reason ?? "no reason given"})`;
   if (answer.state === "working") return "Whisper was still working on it after 70 seconds";
   if (answer.state === "recording") return "ears was still ending the recording after 70 seconds";
@@ -47,6 +47,7 @@ function whyNoText(answer: EarsAnswer): string {
   return `it wasn't turned into text: ${last.reason}`;
 }
 
+export const mutedMidWhy = "ears was muted, so the recording was dropped";
 export const movedOnWhy = "ears moved on to a newer recording, so this one's text is gone";
 
 function named(path: string, id: number | null | undefined): string {
@@ -60,7 +61,7 @@ export function ranFullLength(reason: string | null | undefined): boolean {
 export function heardFrom(answer: EarsAnswer, textMs: number, wake: HeardBy = false, id: number | null = null): Sent {
   if (answer.status !== 200) return { ok: false, why: refusal(answer) };
   const known = id !== null && answer.lastId !== undefined;
-  if (known && answer.lastId !== id) return { ok: false, why: movedOnWhy };
+  if (known && answer.lastId !== id) return { ok: false, why: answer.state === "muted" ? mutedMidWhy : movedOnWhy };
   const text = answer.last?.text ?? null;
   if (answer.state === "working" || (answer.state === "recording" && !known) || text === null || text.trim() === "") return { ok: false, why: whyNoText(answer) };
   return { ok: true, heard: { text: text.trim(), recordedMs: Math.round((answer.last?.seconds ?? 0) * 1000), textMs, ...(wake === true ? { wake: true as const } : wake === "follow" ? { follow: true as const } : wake === "button" ? { button: true as const } : {}), ...(wake !== false && answer.last?.ender !== undefined ? { ender: answer.last.ender } : {}), ...(wake !== false && answer.last?.pauseMs !== undefined ? { pauseMs: answer.last.pauseMs } : {}), ...(answer.last?.voice === undefined ? {} : { voice: answer.last.voice }), ...(ranFullLength(answer.last?.reason) ? { full: true as const } : {}) } };

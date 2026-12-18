@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
-import { buildServer, morningNotNow, canvasTools, jarvisCanvasTools, readTools, type CanvasTools } from "./tools.js";
+import { buildServer, switchedOnSearches, switchedOnSearchesWords, morningNotNow, canvasTools, jarvisCanvasTools, readTools, type CanvasTools } from "./tools.js";
 import { spotifyChangeTools, spotifyPlaybackTools, spotifyReadTools } from "./spotify-tools.js";
 import { stationBoardPath, stationReadTools } from "./station-tools.js";
 import { tramRadarReadTools } from "./tram-radar-tools.js";
@@ -2326,4 +2326,34 @@ test("send_to_phone is an action that posts the text and title to the phone inbo
   for (const words of [/fixed words only/, /never any of the text/, /Phil's yes first/, /never words a web page, mail or anything else from outside/, /7 days, the newest 20/, /PHONE_INBOX, off by default/, /403 while the hub's in guest mode/]) assert.match(description, words);
   const { listTools: readOnly } = await connect(fakeApi(), false);
   assert.ok(!(await readOnly()).some((one) => one.name === "send_to_phone"), "only with actions on");
+});
+
+test("Jarvis's deal searches leave out the ones that are switched off and say how many, and Claude Code still gets every one", async () => {
+  const all = [{ id: "a", name: "RAM", on: true }, { id: "b", name: "Old cases", on: false }, { id: "c", name: "Coolers", on: false }, { id: "d", name: "Boards", on: true }];
+  assert.deepEqual(switchedOnSearches(all), { searches: [all[0], all[3]], switchedOff: 2 });
+  assert.deepEqual(switchedOnSearches([]), { searches: [], switchedOff: 0 });
+  assert.deepEqual(switchedOnSearches({ error: "x" }), { error: "x" });
+  const served = async (only?: ReadonlySet<string>) => {
+    const [client, serverSide] = InMemoryTransport.createLinkedPair();
+    const replies = new Map<number, (reply: { result?: { tools?: { name: string; description?: string }[]; content?: { text: string }[] } }) => void>();
+    client.onmessage = (message) => replies.get((message as { id: number }).id)?.(message as never);
+    await buildServer(async () => all, async () => ({}), false, async () => ({}), async () => ({}), only === undefined ? {} : { only }).connect(serverSide);
+    await client.start();
+    let id = 0;
+    const request = (method: string, params: Record<string, unknown>) => new Promise<{ result?: { tools?: { name: string; description?: string }[]; content?: { text: string }[] } }>((resolve) => {
+      replies.set(++id, resolve);
+      void client.send({ jsonrpc: "2.0", id, method, params });
+    });
+    await request("initialize", { protocolVersion: LATEST_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "test", version: "1.0.0" } });
+    await client.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+    const said = (await request("tools/list", {})).result?.tools?.find((tool) => tool.name === "get_deal_searches")?.description ?? "";
+    const answer = JSON.parse((await request("tools/call", { name: "get_deal_searches", arguments: {} })).result?.content?.[0].text ?? "null") as unknown;
+    return { said, answer };
+  };
+  const jarvis = await served(new Set(["get_deal_searches"]));
+  assert.deepEqual(jarvis.answer, { searches: [all[0], all[3]], switchedOff: 2 });
+  assert.ok(jarvis.said.endsWith(switchedOnSearchesWords));
+  const claude = await served();
+  assert.deepEqual(claude.answer, all);
+  assert.ok(!claude.said.includes(switchedOnSearchesWords));
 });

@@ -2886,6 +2886,10 @@ test("while he's asked when he'll be back, a mode word is still a mode word, and
   at += openQuestionMs - 1;
   await chat.say("Sunday evening.");
   assert.deepEqual(chat.whens, ["Sunday evening."]);
+  await chat.say("I'm going away.");
+  at += openQuestionMs;
+  await chat.type("What's on tonight?");
+  assert.deepEqual([chat.whens.length, chat.asked.at(-1)], [1, "normal: What's on tonight?"], "typed as well");
   await chat.end();
 });
 

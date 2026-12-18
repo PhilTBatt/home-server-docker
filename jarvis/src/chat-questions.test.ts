@@ -4,7 +4,7 @@ import { closedMessage, type AgentSession, type AnswerListener } from "./agent.j
 import type { Outcome } from "./answer-log.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import { beginLine, endLine, questionsOffNote, type BrainQuestions, type FiledReply } from "./brain-questions.js";
-import { cappedSay, openQuestionMs, openQuestionOverNote, capNote, capReachedNote, costLine, fileItNotes, followLimitNote, fileItReply, heardPrefix, keptHereNote, lookingNote, lookUpInQuestionsNote, noQuestionsReply, nothingFiledReply, questionNote, questionsCommandNote, questionsOpenNote, runChat, skippedNote, stoppedMessage, talkCommandNote, tooLongNote, unreadableSay, type ChatDeps } from "./chat.js";
+import { cappedSay, openQuestionMs, openQuestionOverNote, unansweredSay, capNote, capReachedNote, costLine, fileItNotes, followLimitNote, fileItReply, heardPrefix, keptHereNote, lookingNote, lookUpInQuestionsNote, noQuestionsReply, nothingFiledReply, questionNote, questionsCommandNote, questionsOpenNote, runChat, skippedNote, stoppedMessage, talkCommandNote, tooLongNote, unreadableSay, type ChatDeps } from "./chat.js";
 import { questionWords, stopMyselfReply, stoppedReply } from "./code-words.js";
 import type { EarsAnswer } from "./ears-client.js";
 import type { SpeechReport } from "./speech-queue.js";
@@ -783,6 +783,20 @@ test("questions left unanswered for five minutes are closed when he's next spoke
   await settled();
   assert.equal(chat.events.at(-1)?.split("\n")[0], "ask What's the weather?");
   assert.deepEqual(chat.spoken.slice(spoken), ["Dry."], "nothing about filing is said over it");
+  chat.lines.close();
+  await chat.running;
+});
+
+test("brain questions asked for out loud that Claude can't look for are answered with a line, and typed ones stay silent", { timeout: 5_000 }, async () => {
+  const chat = questionsChat(async () => Promise.reject(new Error("The API stopped with an error: overloaded")));
+  chat.lines.push("/questions");
+  await settled();
+  assert.deepEqual(chat.spoken, []);
+  chat.wake.push({ kind: "wake", id: 4 });
+  await settled();
+  chat.wake.push({ kind: "done", id: 4, answer: earsDone("Brain questions."), textMs: 900 });
+  await settled();
+  assert.deepEqual(chat.spoken, [unansweredSay]);
   chat.lines.close();
   await chat.running;
 });

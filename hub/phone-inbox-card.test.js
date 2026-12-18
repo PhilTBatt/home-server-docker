@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { emptyWords, inboxLine, isInboxList } from "./phone-inbox-card.js";
+import { showInbox, emptyWords, inboxLine, isInboxList } from "./phone-inbox-card.js";
 import { wiringProblems } from "./card-wiring.js";
 
 const fromTheApi = { most: 20, keptDays: 7, items: [{ id: "0a1b2c3d", from: "jarvis", title: null, text: "The next train is at 08:12.\n\nThen 08:42.", at: "2026-12-05T10:00:00.000Z" }] };
@@ -39,4 +39,43 @@ test("the words go in only as text, clearing asks first, and the card is wired i
   assert.deepEqual(wiringProblems("inbox-card", "phoneInbox", "loadPhoneInbox"), []);
   const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
   assert.match(style, /\.read-words \{[^}]*white-space: pre-wrap;/);
+});
+
+test("clearing the inbox says whether it worked, why not, or that the API couldn't be reached, and a read straight after doesn't wipe that", async () => {
+  const element = () => ({ hidden: false, textContent: "", press: () => {}, replaceChildren() {}, append() {}, addEventListener(/** @type {string} */ _name, /** @type {() => void} */ run) { this.press = run; } });
+  /** @type {Record<string, ReturnType<typeof element>>} */
+  const page = {};
+  const was = { document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch };
+  let sure = true;
+  /** @type {(() => Promise<Response>)[]} */
+  const clears = [async () => new Response(JSON.stringify({ error: "The phone inbox couldn't be saved" }), { status: 500 }), async () => Promise.reject(new TypeError("Failed to fetch")), async () => new Response("<html>", { status: 502 }), async () => new Response('{"cleared":1}')];
+  /** @type {string[]} */
+  const calls = [];
+  Object.assign(globalThis, {
+    document: { getElementById: (/** @type {string} */ id) => (page[id] ??= element()), createElement: element },
+    window: { confirm: () => sure },
+    fetch: async (/** @type {string} */ path, /** @type {RequestInit | undefined} */ init) => {
+      calls.push(`${init?.method ?? "GET"} ${path}`);
+      return init?.method === "DELETE" ? /** @type {() => Promise<Response>} */ (clears.shift())() : new Response(JSON.stringify(fromTheApi));
+    },
+  });
+  try {
+    showInbox(true, /** @type {never} */ ({}), () => {});
+    const press = async () => {
+      page["inbox-clear"].press();
+      for (let round = 0; round < 10; round++) await new Promise((resolve) => setImmediate(resolve));
+      return page["inbox-status"]?.textContent;
+    };
+    sure = false;
+    await press();
+    assert.deepEqual(calls, [], "no to the question sends nothing");
+    sure = true;
+    assert.equal(await press(), "Couldn't clear it: The phone inbox couldn't be saved.");
+    assert.deepEqual(calls.splice(0), ["DELETE /api/inbox", "GET /api/inbox"], "and what's really there is read again");
+    assert.equal(await press(), "Couldn't reach the API.");
+    assert.equal(await press(), "Couldn't clear it: the API replied 502.");
+    assert.equal(await press(), "Cleared.");
+  } finally {
+    Object.assign(globalThis, was);
+  }
 });

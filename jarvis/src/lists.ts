@@ -17,7 +17,7 @@ export const listsGuestSay = "The hub's in guest mode, so the lists stay as they
 export const listsPronounItems = ["that", "this", "it", "them", "those", "these", "one", "something", "that one", "this one", "a song", "this song", "that song"];
 const hubListsOff = "Lists are switched off: set LISTS to on in api/.env";
 const notLists = ["play", "queue", "watch", "block", "guest wifi", "wifi", "build", "deals", "can't do", "cant do"];
-const sameAsDefault = ["shopping", "grocery", "groceries", "food shopping", "food"];
+export const sameAsDefault = ["shopping", "grocery", "groceries", "food shopping", "food"];
 export const listInstructionStarts = ["add", "put", "stick", "pop", "take", "remove", "cross", "tick", "strike", "scratch", "delete", "clear", "empty", "wipe", "read", "tell", "remind", "set", "turn", "switch", "play", "show", "open", "start", "stop"];
 export const listNotHeldNote = "by voice only the shopping list and lists that already have something on them are used";
 
@@ -49,7 +49,7 @@ function itemsOf(said: string, words: string): string[] | null {
   if (parts.length === 0 || parts.length > listItemsAtOnce) return null;
   if (parts.some((part) => listsPronounItems.includes(part) || [...part].length > listItemMost)) return null;
   if (parts.slice(1).some((part) => listInstructionStarts.includes(part.split(" ")[0]))) return null;
-  return [...new Set(parts)];
+  return [...new Set(parts.map(withPoints))];
 }
 
 function wordAlone(said: string): ListWord | null {
@@ -74,12 +74,21 @@ function wordAlone(said: string): ListWord | null {
   if (remove !== null) {
     const list = listOf(remove[2], remove[3]);
     const item = remove[1].replace(/^(?:the|some) (?=\S)/, "").trim();
-    return list === null || item === "" || listsPronounItems.includes(item) || [...item].length > listItemMost ? null : { kind: "remove", list, item };
+    return list === null || item === "" || listsPronounItems.includes(item) || [...item].length > listItemMost ? null : { kind: "remove", list, item: withPoints(item) };
   }
   return null;
 }
 
-export function listWordIn(said: string): ListWord | null {
+function folded(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}+/gu, "").replace(/[\u0152\u0153]/g, "oe").replace(/[\u00c6\u00e6]/g, "ae").replace(/(\d)\.(?=\d)/g, "$1 point ");
+}
+
+function withPoints(text: string): string {
+  return text.replace(/(\d) point (?=\d)/g, "$1.");
+}
+
+export function listWordIn(asked: string): ListWord | null {
+  const said = folded(asked);
   const whole = wordAlone(said);
   if (whole !== null) return whole;
   const last = lastSentenceOf(said);
@@ -95,7 +104,7 @@ export function listDoes(word: ListWord): { does: string } | { not: string } {
 }
 
 function plain(text: string): string {
-  return text.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/ {2,}/g, " ").trim();
+  return folded(text).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/ {2,}/g, " ").trim();
 }
 
 function speakable(text: string): string {

@@ -140,6 +140,8 @@ test("Claude's send_to_phone is a hub action that asks Phil's yes every time, sh
   assert.ok(!allowedHubTools(hubServerFor("t", false)).includes("send_to_phone"));
   assert.ok(allowedHubTools(hubServerFor("t", true)).includes("send_to_phone"));
   assert.equal(actionQuestion("send_to_phone", { text: "Trains at\n08:12" }), "Jarvis wants to send this to your phone's inbox (15 characters): “Trains at 08:12”. Type yes to let him, or anything else to stop it");
+  assert.equal(sendToPhoneText({ text: "Trains at 08:12", title: "The\n trains\u200b" }), "send this to your phone's inbox, titled “The trains\ufffd” (15 characters): “Trains at 08:12”");
+  assert.ok(sendToPhoneText({ text: "x", title: "t".repeat(90) }).includes(`titled “${"t".repeat(60)}” (`));
   assert.match(sendToPhoneText({ text: "x".repeat(500) }), /\(500 characters\): “x{199}…”$/);
   assert.equal(sendToPhoneText({}), "send something to your phone's inbox with details the hub won't accept");
   assert.ok(!sendToPhoneText({ text: "a\u202Eb" }).includes("\u202E"));

@@ -12,11 +12,21 @@ export const listsTooMany = { error: `There are already ${listsMost} lists, so c
 export const listsNotSaved = { error: "The lists couldn't be saved" };
 export const listsNotRead = { error: "The lists couldn't be read just now, so nothing was changed" };
 
+export const shoppingNames = ["grocery", "groceries", "food shopping", "food"];
+
 export type ListsOptions = { lists?: Lists; guest: () => boolean; now?: () => Date };
 
 export const listsRoutes: FastifyPluginAsync<ListsOptions> = async (app, options) => {
   const now = options.now ?? (() => new Date());
   const allowed = (caller: string) => caller === "login" || caller === "hub" || caller === "jarvis";
+  const asked = (value: unknown) => {
+    const name = listName(value);
+    return name !== null && shoppingNames.includes(name) ? "shopping" : name;
+  };
+  const heldAs = async (lists: Lists, value: unknown) => {
+    const name = listName(value);
+    return name === null || asked(value) === name || (await lists.view()).lists.some((one) => one.name === name) ? name : asked(value);
+  };
   const refuseGuest = (what: string) => {
     app.log.info({ lists: { refused: "guest", what } }, "the lists weren't changed");
     return listsGuest;
@@ -37,7 +47,7 @@ export const listsRoutes: FastifyPluginAsync<ListsOptions> = async (app, options
     if (options.lists === undefined) return reply.code(404).send(listsOff);
     if (!allowed(request.caller)) return reply.code(403).send(listsCallers);
     if (options.guest()) return reply.code(403).send(refuseGuest("add"));
-    const name = listName(request.params.name);
+    const name = asked(request.params.name);
     if (name === null) return reply.code(404).send(listsNoList);
     const body = request.body;
     const text = typeof body === "object" && body !== null && !Array.isArray(body) && Object.keys(body).join(",") === "text" ? listText((body as { text: unknown }).text) : null;
@@ -57,7 +67,7 @@ export const listsRoutes: FastifyPluginAsync<ListsOptions> = async (app, options
     if (options.lists === undefined) return reply.code(404).send(listsOff);
     if (!allowed(request.caller)) return reply.code(403).send(listsCallers);
     if (options.guest()) return reply.code(403).send(refuseGuest("remove"));
-    const name = listName(request.params.name);
+    const name = await heldAs(options.lists, request.params.name).catch(() => listName(request.params.name));
     if (name === null) return reply.code(404).send(listsNoList);
     if (!listIdPattern.test(request.params.id)) return reply.code(404).send(listsNoSuch);
     try {
@@ -71,7 +81,7 @@ export const listsRoutes: FastifyPluginAsync<ListsOptions> = async (app, options
     if (options.lists === undefined) return reply.code(404).send(listsOff);
     if (!allowed(request.caller)) return reply.code(403).send(listsCallers);
     if (options.guest()) return reply.code(403).send(refuseGuest("clear"));
-    const name = listName(request.params.name);
+    const name = await heldAs(options.lists, request.params.name).catch(() => listName(request.params.name));
     if (name === null) return reply.code(404).send(listsNoList);
     try {
       return { cleared: await options.lists.clear(name) };

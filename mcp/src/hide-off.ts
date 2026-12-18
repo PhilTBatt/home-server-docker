@@ -1,9 +1,9 @@
 import type { ApiGet } from "./api.js";
 
-export const switchboardFeatures = ["expiryAlerts", "watchers", "modes", "reminders", "chores", "sessions", "events", "catchUp", "spotify", "morning", "deals", "trainAlerts", "wall"] as const;
+export const switchboardFeatures = ["expiryAlerts", "watchers", "modes", "reminders", "chores", "sessions", "events", "catchUp", "spotify", "morning", "deals", "trainAlerts", "wall", "findPhone"] as const;
 export type SwitchboardFeature = (typeof switchboardFeatures)[number];
 
-export const listedWhileOn = ["countdowns", "dogLog", "parts", "deckbuilder", "deck", "explain", "devices", "explorer", "houseMap", "roomTwin", "football", "playTime", "projects", "deliveries", "library", "libraryPlay", "libraryYoutube", "connections", "goodnight", "recap", "wrapped", "diagnostics", "labNotebook", "bins", "stationBoards", "trainExplorer", "trainJourneys", "disruptions", "trainShare", "railRadar", "reach", "party", "imageUpdates", "houseSounds", "commute", "search", "routines", "lists", "pageReview"] as const;
+export const listedWhileOn = ["countdowns", "dogLog", "parts", "deckbuilder", "deck", "explain", "devices", "explorer", "houseMap", "roomTwin", "football", "playTime", "projects", "deliveries", "library", "libraryPlay", "libraryYoutube", "connections", "goodnight", "recap", "wrapped", "diagnostics", "labNotebook", "bins", "stationBoards", "trainExplorer", "trainJourneys", "disruptions", "trainShare", "railRadar", "reach", "party", "imageUpdates", "houseSounds", "commute", "search", "routines", "lists", "pageReview", "calendar", "mail", "forecastHere", "location", "dayMap", "tvs", "canvas", "canvasPages", "libraryWall", "stationBoardsWall", "trainDiagram", "leavePlan", "phoneInbox", "phrases", "privacy"] as const;
 export type ListedWhileOn = (typeof listedWhileOn)[number];
 
 export type ToolFeature = SwitchboardFeature | ListedWhileOn;
@@ -126,6 +126,28 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   get_image_updates: "imageUpdates",
   update_container: "imageUpdates",
   get_house_sounds: "houseSounds",
+  stop_phone_ring: "findPhone",
+  get_calendar: "calendar",
+  get_mail: "mail",
+  get_forecast_here: "forecastHere",
+  get_places: "location",
+  get_day_map: "dayMap",
+  get_tvs: "tvs",
+  show_on_wall: "canvas",
+  get_wall_answers: "canvas",
+  show_page_on_wall: "canvasPages",
+  save_research_report: "canvasPages",
+  show_library_title: "libraryWall",
+  show_station_board: "stationBoardsWall",
+  show_train_run: "trainExplorer",
+  show_journeys: "trainJourneys",
+  show_train_lines: "trainDiagram",
+  get_leave_plan: "leavePlan",
+  set_leave_plan: "leavePlan",
+  clear_leave_plan: "leavePlan",
+  send_to_phone: "phoneInbox",
+  get_phrases: "phrases",
+  get_personal_data: "privacy",
 };
 
 export const featuresPath = "/system/features";

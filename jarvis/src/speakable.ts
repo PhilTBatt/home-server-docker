@@ -17,6 +17,12 @@ export function looseMarkIn(text: string, spans: [number, number][]): number | n
   return null;
 }
 
+const platforms = /\bplatforms? \d{1,2}[a-z]?(?:(?:, ?| and | or | to |, and |, or )\d{1,2}[a-z]?)*\b/gi;
+
+function platformsSaid(text: string): string {
+  return text.replace(platforms, (all) => all.replace(/(\d)([a-z])\b/gi, (_all, number: string, letter: string) => `${number} ${letter.toUpperCase()}`));
+}
+
 function isPath(word: string): boolean {
   const core = word.replace(edgeMarks, "");
   if (core.includes("\\")) return true;
@@ -63,8 +69,8 @@ export function speakable(piece: string, options: { skipCode?: boolean } = {}): 
     .replace(/\s+/g, " ")
     .replace(/ ([.,;:!?]+)(?= |$)/g, "$1")
     .replace(/^[\s,;:]+|[\s,]+$/g, "");
-  if (source === piece) return /[\p{L}\p{N}]/u.test(text) ? text : "";
-  const said = text
+  if (source === piece) return /[\p{L}\p{N}]/u.test(text) ? platformsSaid(text) : "";
+  const said = platformsSaid(text)
     .replace(/([,;:])(?:\s*[,;:])+(?=\s|$)/g, "$1")
     .replace(/[,;:]+(?=[.!?]|$)/g, "")
     .replace(/(?<!\.)\.\.(?=\s|$)/g, ".");

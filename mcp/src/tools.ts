@@ -1024,6 +1024,14 @@ function hiddenOff(server: McpServer, hidden: ReadonlySet<string>): void {
   server.registerTool = shown as unknown as typeof server.registerTool;
 }
 
+export const switchedOnSearchesWords = "You get only the searches that are switched on, under searches; switchedOff says how many more there are that aren't, so say that number if Phil asks about one that isn't here.";
+
+export function switchedOnSearches(answer: unknown): unknown {
+  if (!Array.isArray(answer)) return answer;
+  const searches = answer.filter((one) => (one as { on?: unknown } | null)?.on !== false);
+  return { searches, switchedOff: answer.length - searches.length };
+}
+
 export const loadLater = { "anthropic/alwaysLoad": false } as const;
 
 function firstTools(server: McpServer, first: ReadonlySet<string>): void {
@@ -1042,7 +1050,8 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   if (hidden !== undefined) hiddenOff(server, hidden);
   if (lockdown !== undefined) gatedTools(server, lockdown);
   for (const tool of readTools) {
-    server.registerTool(tool.name, { description: tool.description }, async () => asText(await get(tool.path)));
+    const forJarvis = only !== undefined && tool.name === "get_deal_searches";
+    server.registerTool(tool.name, { description: forJarvis ? `${tool.description} ${switchedOnSearchesWords}` : tool.description }, async () => asText(forJarvis ? switchedOnSearches(await get(tool.path)) : await get(tool.path)));
   }
   if (hearingFolder !== undefined) {
     server.registerTool(hearingTool.name, { description: hearingTool.description }, async () => {

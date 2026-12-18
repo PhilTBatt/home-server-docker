@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
-import { deskOnly, switchesOnByHand, reminderLure, reminderText, lookUpAfterOutsideText, hubMorningTools, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPinned, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { lookUpListed, deskOnly, switchesOnByHand, reminderLure, reminderText, lookUpAfterOutsideText, hubMorningTools, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPinned, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
 import { phoneQuestion } from "./phone.js";
 import { trainReadTools, trainWallTools } from "./train-tools.js";
 import { railRadarReadTools } from "./rail-radar-tools.js";
@@ -802,6 +802,8 @@ test("a reminder looks like a lure when its words hold a web address, or it's ur
     "Sign in again at 203.0.113.7/login",
     "Router update at 192.168.0.1:8080",
     "see http://accounts-check",
+    "Sign in at evil.example-login",
+    "Go to evil.example_now",
     "accounts-check\u3002example/login",
     "accounts-check\uff0eexample/login",
     "accounts-check\uff61example/login",
@@ -926,4 +928,28 @@ test("with JARVIS_MORNING on, the hub's MCP server is told to give end_morning a
     assert.equal(needsHubYes(woken, tool), false, tool);
     assert.ok(!hubNoYesTools.includes(tool), "not tied to JARVIS_HUB_ACTIONS");
   }
+});
+
+test("the yes question for a reminder says when it would go off, in London's time", () => {
+  const lure = "x.example";
+  assert.match(reminderText({ text: lure, at: "2026-12-18T18:00:00Z" }), /^set a reminder for 18:00 on Fri 18 Dec that will reach your phone as \u201cx\.example\u201d/);
+  assert.match(reminderText({ text: lure, at: "2026-07-01T18:00:00Z" }), /^set a reminder for 19:00 on Wed 1 Jul that/);
+  assert.match(reminderText({ text: lure, wait: "office" }), /^set a reminder for your next office day that/);
+  assert.match(reminderText({ text: lure, wait: "home" }), /^set a reminder for when you get home that/);
+  assert.match(reminderText({ text: lure, at: "soon" }), /^set a reminder that/);
+});
+
+test("taking something off a list is asked by its words, looked up on the hub, or by its id when they can't be read", async () => {
+  const hub = await fakeHub(() => ({ status: 200, body: JSON.stringify({ lists: [{ name: "shopping", items: [{ id: "0a1b2c3d", text: "Milk" }] }, { name: "diy", items: [{ id: "0a1b2c3e", text: 'Two "inch"\u202e screws' }] }] }) }));
+  try {
+    const find = (asked: { id: string; list: string }, stop: AbortSignal) => lookUpListed(asked, "hub-token", stop, hub.url);
+    const ask = (input: unknown) => describeAction("remove_from_list", input, async () => null, undefined, lookupMs, undefined, undefined, undefined, find);
+    assert.equal(await ask({ id: "0a1b2c3d" }), `Jarvis wants to take \u201cMilk\u201d off your shopping list. ${typeYes}`);
+    assert.equal(await ask({ id: "0a1b2c3e", list: "diy" }), `Jarvis wants to take \u201cTwo 'inch' screws\u201d off your diy list. ${typeYes}`);
+    assert.equal(await ask({ id: "0a1b2c3e" }), `Jarvis wants to take the thing 0a1b2c3e off your shopping list (couldn't look up what it is). ${typeYes}`, "it isn't on that list");
+    assert.equal(await ask({ id: "../x" }), actionQuestion("remove_from_list", { id: "../x" }));
+  } finally {
+    await hub.close();
+  }
+  assert.match(await describeAction("remove_from_list", { id: "0a1b2c3d" }, async () => null, undefined, 20, undefined, undefined, undefined, () => new Promise(() => {})), /couldn't look up what it is/);
 });
