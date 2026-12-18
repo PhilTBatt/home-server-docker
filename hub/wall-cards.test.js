@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { detailEvery, detailPages, detailKeptMs, detailsDue, detailsShown, guestUnseen, isTrainDetails, minutesLate, nextDetails, trainRowView, trainView, bubbleAround, bubbleFor, byLine, cardFor, cornerStep, framesASecond, fromHub, isPageView, itemBox, movePointer, nextCorner, openHere, pageLeftMs, pageLengthMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stageSize, stillOpen, trailOf, wordsRoom, wordsWidth } from "./wall-cards.js";
+import { openKey, readCounts, readStarted, reopenedFor, detailEvery, detailPages, detailKeptMs, detailsDue, detailsShown, guestUnseen, isTrainDetails, minutesLate, nextDetails, trainRowView, trainView, bubbleAround, bubbleFor, byLine, cardFor, cornerStep, framesASecond, fromHub, isPageView, itemBox, movePointer, nextCorner, openHere, pageLeftMs, pageLengthMs, pageShownMs, pointerIdleMs, pointerShown, privateOf, stageSize, stillOpen, trailOf, wordsRoom, wordsWidth } from "./wall-cards.js";
 
 /** @type {import("./wall-cards.js").OpenPage} */
 const page = { id: "server", title: "The server", by: "words", ageMs: 0 };
@@ -349,4 +349,39 @@ test("every page the wall reads details for is on the hub's list of pages, and e
   assert.equal(new Set(detailPages).size, detailPages.length);
   assert.deepEqual(detailPages.filter((id) => !ids.includes(id)), []);
   assert.deepEqual(openOnly.filter((id) => !cardOnly.includes(id) && !detailPages.includes(id)), []);
+});
+
+test("the same page opened again is due at once, whatever its timer says, and a page that hasn't moved waits for its timer", () => {
+  const first = { page: { id: "map", title: "Folders", by: /** @type {"wand"} */ ("wand"), ageMs: 0 }, seenAt: 1_000, here: false };
+  const second = { ...first, seenAt: 9_000 };
+  const held = { id: "map", openFor: openKey(first), fetchedAt: 8_500, mode: null, details: {} };
+  assert.equal(detailsDue(held, "map", 9_100, null), false, "by the timer alone it would wait");
+  assert.equal(reopenedFor(held, "map", first), false);
+  assert.equal(reopenedFor(held, "map", second), true, "another folder is another open");
+  assert.equal(reopenedFor(held, "map", { ...first, page: { ...first.page, shownMs: 600_000 } }), false, "holding a page up longer isn't a new open");
+  assert.equal(reopenedFor(held, "map", null), false, "the morning's trains have no open page");
+  assert.equal(reopenedFor({ ...held, id: "train" }, "map", second), false, "another page's details are due by id already");
+  assert.equal(openKey(null), "");
+  assert.notEqual(openKey(first), openKey(second));
+});
+
+test("an answer asked for before the page moved is dropped, and only the newest read counts", () => {
+  const held = { reads: 0, asking: false, askingFor: "" };
+  Object.assign(held, readStarted(held, "map|map@1000"));
+  const old = held.reads;
+  assert.deepEqual(held, { reads: 1, asking: true, askingFor: "map|map@1000" });
+  Object.assign(held, readStarted(held, "map|map@9000"));
+  assert.equal(readCounts(held, old), false, "the first read's answer is ignored");
+  assert.equal(readCounts(held, held.reads), true);
+});
+
+test("the wall asks again at once for a page opened again, without waiting for a read in flight, and drops that read's answer", () => {
+  const js = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const follow = js.slice(js.indexOf("function followDetails("), js.indexOf("function followRetry("));
+  assert.match(follow, /if \(detail\.asking && detail\.askingFor === want\) return;\n  if \(reopenedFor\(detail, id, pages\.opened\)\) return void readDetails\(id, mode, want\);/);
+  assert.ok(!/\|\| detail\.asking\) return;/.test(follow), "a read for another page no longer holds this one up");
+  const read = js.slice(js.indexOf("async function readDetails("), js.indexOf("function followDetails("));
+  assert.equal(read.match(/if \(!readCounts\(detail, read\)\) return;/g)?.length, 3, "after the reply, after its body and after a failure");
+  assert.match(read, /finally \{\n    if \(readCounts\(detail, read\)\) detail\.asking = false;/);
+  assert.ok(!read.includes("details: null"), "the old drawing stays until the new one comes");
 });

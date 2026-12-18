@@ -309,6 +309,42 @@ export function detailsDue(held, id, now, mode) {
 }
 
 /**
+ * @param {Opened | null} opened
+ * @returns {string}
+ */
+export function openKey(opened) {
+  return opened === null ? "" : `${opened.page.id}@${opened.seenAt}`;
+}
+
+/**
+ * @param {{ id: string | null, openFor: string }} held
+ * @param {string} id
+ * @param {Opened | null} opened
+ * @returns {boolean}
+ */
+export function reopenedFor(held, id, opened) {
+  return opened !== null && held.id === id && held.openFor !== openKey(opened);
+}
+
+/**
+ * @param {{ reads: number }} held
+ * @param {string} want
+ * @returns {{ reads: number, asking: true, askingFor: string }}
+ */
+export function readStarted(held, want) {
+  return { reads: held.reads + 1, asking: true, askingFor: want };
+}
+
+/**
+ * @param {{ reads: number }} held
+ * @param {number} read
+ * @returns {boolean}
+ */
+export function readCounts(held, read) {
+  return held.reads === read;
+}
+
+/**
  * @param {HeldDetails} held
  * @param {string} id
  * @param {{ details: unknown, at: string } | null | undefined} got

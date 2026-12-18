@@ -1,7 +1,7 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
 import { calmPicture, flatTransform, overlayZoom, profileFor, screenClasses, screenIdFrom, screenKey, usesCorners } from "./wall-screen.js";
-import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, heldOpen, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
+import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, heldOpen, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, openKey, readCounts, readStarted, reopenedFor, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainRowView, trainView, wordsRoom } from "./wall-cards.js";
 import { leaveChip, morningPage, morningTrainCard, morningView } from "./wall-morning.js";
 import { homeDayView } from "./wall-home-day.js";
 import { isServerMap, mapHalos, mapView, stateWord } from "./wall-map.js";
@@ -253,32 +253,39 @@ let touchControl = null;
 /** @type {{ seq: number, seen: string[], first: boolean, failures: number, sent: string, asking: AbortController | null, spin: number, spinning: import("./wall-wand.js").Spinning | null, frame: number, orbitAway: string | null, orbitAccent: string, orbitRing: WallPicture | null, ringSet: import("./wall-orbit.js").RingSet | null, hold: { at: number, kind: string, key: string, box: import("./wall-cards.js").Box } | null, fling: import("./wall-wand.js").Fling | null, dropTimer: ReturnType<typeof setTimeout> | null, landTimer: ReturnType<typeof setTimeout> | null, trailTimer: ReturnType<typeof setTimeout> | null, idleTimer: ReturnType<typeof setTimeout> | null, holdTimer: ReturnType<typeof setTimeout> | null }} */
 const wand = { seq: -1, seen: [], first: true, failures: 0, sent: "", asking: null, spin: 0, spinning: null, frame: 0, orbitAway: null, orbitAccent: "", orbitRing: null, ringSet: null, hold: null, fling: null, dropTimer: null, landTimer: null, trailTimer: null, idleTimer: null, holdTimer: null };
 
-/** @type {import("./wall-cards.js").HeldDetails & { fetchedAt: number, asking: boolean, shown: string, mode: string | null, madeIn: string | null }} */
-const detail = { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity, asking: false, shown: "", mode: null, madeIn: null };
+/** @type {import("./wall-cards.js").HeldDetails & { fetchedAt: number, asking: boolean, shown: string, mode: string | null, madeIn: string | null, openFor: string, askingFor: string, reads: number }} */
+const detail = { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity, asking: false, shown: "", mode: null, madeIn: null, openFor: "", askingFor: "", reads: 0 };
 const retrying = { detail: noDetailRetry, opened: /** @type {import("./wall-cards.js").Opened | null} */ (null) };
 
 /**
  * @param {string} id
  * @param {string | null} mode
+ * @param {string} want
  */
-async function readDetails(id, mode) {
-  detail.asking = true;
+async function readDetails(id, mode, want) {
+  Object.assign(detail, readStarted(detail, want));
+  const read = detail.reads;
+  const openFor = openKey(pages.opened);
   detail.mode = mode;
   try {
     const response = await fetch(`/api/wall/pages/${id}`, { cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
+    if (!readCounts(detail, read)) return;
     if (refused(response)) return;
     const body = response.ok ? await response.json() : null;
+    if (!readCounts(detail, read)) return;
+    detail.openFor = openFor;
     const got = response.ok ? { details: body?.details ?? null, at: typeof body?.at === "string" ? body.at : "" } : response.status === 403 || response.status === 404 ? null : undefined;
     Object.assign(detail, nextDetails(detail, id, got, Date.now()), { fetchedAt: Date.now(), madeIn: got === undefined ? detail.madeIn : mode });
     if (id === "circuit" && got !== undefined && got !== null && pages.opened?.page.id === "circuit") pages.opened = heldOpen(pages.opened, circuitHeldUntil(got.details, Date.now()), Date.now());
     if (isRetryWall(state.picture)) retrying.detail = afterDetail(retrying.detail, id, got === undefined ? "failed" : got === null ? "refused" : "ok", Date.now());
   } catch {
-    Object.assign(detail, nextDetails(detail, id, undefined, Date.now()), { fetchedAt: Date.now() });
+    if (!readCounts(detail, read)) return;
+    Object.assign(detail, nextDetails(detail, id, undefined, Date.now()), { fetchedAt: Date.now(), openFor });
     if (isRetryWall(state.picture)) retrying.detail = afterDetail(retrying.detail, id, "failed", Date.now());
   } finally {
-    detail.asking = false;
+    if (readCounts(detail, read)) detail.asking = false;
   }
-  render();
+  if (readCounts(detail, read)) render();
 }
 
 /**
@@ -288,9 +295,12 @@ function followDetails(now) {
   const mode = state.picture?.mode ?? null;
   Object.assign(detail, guestUnseen(detail, mode));
   const id = pages.opened?.page.id ?? (leaving.wanted || (document.body.classList.contains("morning-on") && state.picture?.homeDay === undefined) ? "train" : null);
-  if (id === null || !detailPages.includes(id) || detail.asking) return;
+  if (id === null || !detailPages.includes(id)) return;
+  const want = `${id}|${openKey(pages.opened)}`;
+  if (detail.asking && detail.askingFor === want) return;
+  if (reopenedFor(detail, id, pages.opened)) return void readDetails(id, mode, want);
   if (!detailsDue(detail, id, now, mode) && !(isRetryWall(state.picture) && detailRetryDue(retrying.detail, id, now))) return;
-  void readDetails(id, mode);
+  void readDetails(id, mode, want);
 }
 
 /**
