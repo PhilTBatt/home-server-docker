@@ -38,7 +38,7 @@ async function build(options: { on?: boolean; brain?: boolean | "fails"; guest?:
 
 const jpeg = { "content-type": "image/jpeg" };
 
-test("switched off, every route is a 404 saying how to switch it on, and nothing is written", async () => {
+test("without a notebook every route is a 404 that says so, and nothing is written", async () => {
   const { app, dir } = await build({ on: false });
   const asks = [
     app.inject({ method: "GET", url: "/notebook" }),

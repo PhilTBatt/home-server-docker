@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Bins, BinsCard } from "./collections.js";
 
-export const binsOff = { error: "Bin days are switched off: set BINS to on in api/.env" };
+export const binsOff = { error: "Bin days are switched off: they need BINS_HOUSE, BINS_STREET and BINS_POSTCODE in api/.env" };
 export const keyWrong = { error: "Send the key the evening line gave, as { key }" };
 export const notDue = { error: "That evening line isn't due now, or was already said" };
 

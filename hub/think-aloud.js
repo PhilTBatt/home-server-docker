@@ -154,7 +154,7 @@ export const answerWords = "Tap Answer it, or hold the talk button while you ans
 export const offlineNote = "The signal's gone: still trying to send the last piece.";
 export const sleepWords = "This browser can't keep the screen on, so keep it awake yourself.";
 export const shutWords = { guest: "The hub's in guest mode, so Jarvis isn't listening. What he heard is hidden and kept for an hour.", locked: "The hub is locked down, so nothing more goes to Claude. What Jarvis heard is kept for an hour." };
-export const cantSendWords = "It can't be sent to the brain: MEMORY_UPLOAD is off in api/.env.";
+export const cantSendWords = "It can't be sent to the brain from here.";
 
 /**
  * @param {Shown} shown

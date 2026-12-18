@@ -132,9 +132,9 @@ test("what's waiting comes from the hub's own reads: inbox notes, things expirin
   assert.equal(report.summary, "No repos are listed in CATCH_UP_REPOS. Waiting: 3 notes in the brain inbox, 3 things expiring within 7 days or overdue, 2 watchers still waiting and 1 problem in the alerts. Server: 1 problem: Disk.");
 });
 
-test("a part whose feature is off says which setting, and one that fails or is slow says why, never failing the whole answer", async () => {
-  const off = await createCatchUp({ repos: [], token: "", hub: hub({ inbox: undefined, expiries: undefined, watchers: undefined }) }).read(7, now);
-  assert.deepEqual(off.waiting, { inbox: { off: "MEMORY_INBOX" }, expiring: { off: "EXPIRY_ALERTS" }, watchers: { off: "WATCHERS" }, problems: { messages: [] } });
+test("a part that waits for a setting says which, and one that fails or is slow says why, never failing the whole answer", async () => {
+  const off = await createCatchUp({ repos: [], token: "", hub: hub({ expiries: undefined, watchers: undefined }) }).read(7, now);
+  assert.deepEqual(off.waiting, { inbox: { notes: 0 }, expiring: { off: "NTFY_TOPIC" }, watchers: { off: "NTFY_TOPIC" }, problems: { messages: [] } });
   const failing = await createCatchUp({
     repos: [],
     token: "",
@@ -256,7 +256,7 @@ test("the summary says in plain words how many commits, where the latest was, an
   assert.equal(summaryOf(report({ days: 1, repos: [quiet("alpha/one")] })), "No commits in the last day. Server: Fine.");
   assert.equal(summaryOf(report({ repos: [quiet("alpha/one"), { repo: "beta/two", failed: "x" }] })), "No commits in the last 7 days in the repos that could be read. Couldn't read beta/two. Server: Fine.");
   assert.equal(summaryOf(report({ repos: [{ repo: "beta/two", failed: "x" }] })), "Couldn't read beta/two. Server: Fine.");
-  assert.equal(summaryOf(report({ waiting: { inbox: { notes: 1 }, expiring: { off: "EXPIRY_ALERTS" }, watchers: { failed: "x" }, problems: { messages: [] } } })), "No repos are listed in CATCH_UP_REPOS. Waiting: 1 note in the brain inbox. Server: Fine.");
+  assert.equal(summaryOf(report({ waiting: { inbox: { notes: 1 }, expiring: { off: "NTFY_TOPIC" }, watchers: { failed: "x" }, problems: { messages: [] } } })), "No repos are listed in CATCH_UP_REPOS. Waiting: 1 note in the brain inbox. Server: Fine.");
 });
 
 test("commits alone asks GitHub once per repo and keeps the answer, without asking the hub for anything else", async () => {

@@ -167,7 +167,7 @@ function watched(replies: (StartReply | Error)[]) {
 }
 
 test("the hub is asked what's due, the list is kept fresh, and each trouble is said once until it answers again", async () => {
-  const { news, freshened } = watched([new Error("ECONNREFUSED"), new Error("ECONNREFUSED"), { status: 200, fields: {} }, { status: 404, fields: { error: "Routines are switched off: set ROUTINES to on in api/.env" } }, { status: 404, fields: { error: "Not Found" } }, { status: 403, fields: { error: "guest" } }, { status: 200, fields: { due } }, { status: 200, fields: { due: null } }]);
+  const { news, freshened } = watched([new Error("ECONNREFUSED"), new Error("ECONNREFUSED"), { status: 200, fields: {} }, { status: 404, fields: { error: "Routines are switched off" } }, { status: 404, fields: { error: "Not Found" } }, { status: 403, fields: { error: "guest" } }, { status: 200, fields: { due } }, { status: 200, fields: { due: null } }]);
   const events: StartEvent[] = [];
   for await (const event of news.events) events.push(event);
   assert.deepEqual(events, [

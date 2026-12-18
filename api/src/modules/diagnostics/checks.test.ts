@@ -47,8 +47,8 @@ function connections(rows: ConnectionRow[]): ConnectionsView {
   return { since: now.toISOString(), at: now.toISOString(), allWorking: count("failing") === 0, summary: "", counts: { on: rows.filter((one) => one.on).length, ok: count("ok"), failing: count("failing"), waiting: count("waiting"), off: count("off"), needsLook: rows.filter((one) => one.needsLook).length }, unlisted: 0, expiryList: "ok", connections: rows };
 }
 
-test("connections: off while CONNECTIONS is off, a problem while one is failing, a warning while one needs a look, never naming an off one", () => {
-  assert.deepEqual(connectionsResult(null), { state: "off", detail: "Switched off (CONNECTIONS)", needs: [] });
+test("connections: off in a hub without the page, a problem while one is failing, a warning while one needs a look, never naming an off one", () => {
+  assert.deepEqual(connectionsResult(null), { state: "off", detail: "Switched off", needs: [] });
   assert.deepEqual(connectionsResult(connections([row("a", "ok"), row("b", "failing", true), row("c", "waiting", true), row("d", "off", true)])), { state: "problem", detail: "1 of 3 working, 1 not asked yet", needs: ["B isn't working", "C needs a look: a limit nearly used or a key near expiry"] });
   assert.deepEqual(connectionsResult(connections([row("a", "ok", true)])), { state: "warn", detail: "1 of 1 working", needs: ["A needs a look: a limit nearly used or a key near expiry"] });
   assert.deepEqual(connectionsResult(connections([row("a", "ok")])), { state: "ok", detail: "1 of 1 working", needs: [] });

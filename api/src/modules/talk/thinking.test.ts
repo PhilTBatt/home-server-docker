@@ -321,7 +321,7 @@ for (const [why, status, refusal] of [["guest", 409, thinkGuest], ["locked", 423
   });
 }
 
-test("with note uploads off it's still sorted and read back, and sending says which setting is off", async () => {
+test("with note uploads off it's still sorted and read back, and sending says so", async () => {
   const { call, next, start, piece, hear, look, sortIt } = rig({ save: null });
   const one = await start();
   await piece(one, 1);

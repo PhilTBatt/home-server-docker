@@ -2,8 +2,8 @@ import type { FastifyPluginAsync } from "fastify";
 import type { ForecastHere } from "./here.js";
 import type { Forecast } from "./types.js";
 
-export const forecastOff = { error: "The forecast is switched off: set FORECAST to on in api/.env" };
-export const hereOff = { error: "The forecast where you are is switched off: set FORECAST_HERE to on in api/.env, with FORECAST and LOCATION on" };
+export const forecastOff = { error: "The forecast is switched off: it needs FORECAST_LATITUDE and FORECAST_LONGITUDE" };
+export const hereOff = { error: "The forecast where you are is switched off: set FORECAST_HERE to on in api/.env, with LOCATION on and FORECAST_LATITUDE and FORECAST_LONGITUDE set" };
 export const compareOff = { error: "The comparison needs both sources: set FORECAST_SOURCE to both in api/.env" };
 
 export const forecast: FastifyPluginAsync<{ forecast?: Forecast; compare: boolean; here?: ForecastHere }> = async (app, options) => {

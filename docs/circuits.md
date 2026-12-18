@@ -364,7 +364,7 @@ Phil photographs the real breadboard and Claude, through Jarvis, says where it d
 
 ## The circuit on the wall
 
-- "Show me my circuit" opens the wall page `circuit` (`api/src/modules/wall/pages.ts`; folder Your day, section Me). It has no switch of its own; like the wall's other Preact pages it exists only with `WALL_PREACT=on`, and it needs the hub's build.
+- "Show me my circuit" opens the wall page `circuit` (`api/src/modules/wall/pages.ts`; folder Your day, section Me). It has no switch of its own; like the wall's other Preact pages it needs the hub's build.
 - `GET /wall/pages/circuit` is built by `api/src/modules/wall/circuit.ts` `circuitPage(open, frame, guest, heard)`: `{ kind, guest, name, circuit, frame, running, heard }`. `circuit.code` is always `""`: the code never goes to the wall. `heard` is how many milliseconds ago the phone's frame came. In guest mode, and with nothing open, everything but `kind` and `guest` is null or false.
 - The wall checks the page's shape exactly (`hub/wall-circuit.js` `isCircuitPage`: exact keys, ids by pattern, states and fault kinds from fixed lists, `code` empty), then `hub/src/wall-circuit-view.tsx` runs the model's `readCircuit` on the circuit before drawing. A circuit the model refuses is one plain line.
 - It is the studio's `BoardView` read-only, with `decorationsOf` (LED glow, strip colours, burnt, warnings) and `CurrentDots`. The wall's stage is scaled by a transform, so the view sizes the board in real screen pixels and scales it back; the board stays sharp at 1080p.

@@ -15,14 +15,14 @@ async function serve(on: boolean) {
   return app;
 }
 
-test("with WALL_SKY off both routes are 404s that say how to switch it on", async () => {
+test("without the wall and the coordinates both routes are 404s that say what they need", async () => {
   const app = await serve(false);
   for (const url of ["/sky", "/wall/sky"]) {
     const reply = await app.inject({ method: "GET", url });
     assert.equal(reply.statusCode, 404);
     assert.deepEqual(reply.json(), skyOff);
   }
-  assert.match(skyOff.error, /WALL_SKY/);
+  assert.match(skyOff.error, /switched off: it needs WALL_TOKEN, FORECAST_LATITUDE and FORECAST_LONGITUDE/);
 });
 
 test("GET /sky gives the summary without stars or lines, and GET /wall/sky the whole page, neither kept by a browser", async () => {

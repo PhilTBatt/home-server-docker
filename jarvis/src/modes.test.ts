@@ -50,7 +50,7 @@ test("the hub client asks and sets the mode with the token, schedules bedtime as
     [200, { mode: "away", since: "x", until: "2026-11-29T18:00:00.000Z", by: "voice", held: 0 }],
     [201, { id: "abc" }],
     [404, { error: "Modes are switched off" }],
-    [404, { error: "Reminders are switched off" }],
+    [404, { error: "Reminders are switched off: they need NTFY_TOPIC in api/.env" }],
     [409, { error: "Guest mode can only be turned off from the phone page or by typing" }],
   ];
   const realFetch = globalThis.fetch;

@@ -3,7 +3,7 @@ import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { inboxText, inboxTextMost, inboxTitle, inboxTitleMost, type Inbox, type InboxAsk, type InboxFrom } from "./inbox.js";
 
-export const inboxOff = { error: "The phone inbox is switched off: set PHONE_INBOX to on in api/.env" };
+export const inboxOff = { error: "The phone inbox is switched off" };
 export const inboxShape = { error: `Send { text, title }: text 1 to ${inboxTextMost} characters, title left out or 1 to ${inboxTitleMost} characters, once hidden characters are taken out` };
 export const inboxSenders = { error: "Things go in the phone inbox from Jarvis or Claude Code with a token; the phone and the wall only read and clear it" };
 export const inboxReaders = { error: "The phone inbox is read and cleared from the phone, never with Jarvis's token or the wall's" };

@@ -32,14 +32,14 @@ test("GET /house-map gives the page, as a guest in guest mode, never cached", as
   assert.deepEqual(asked, [["page", false], ["page", true]]);
 });
 
-test("every house map route is a 404 that says how to switch it on while HOUSE_MAP is off", async () => {
+test("every house map route is a 404 that says it needs DEVICES while that's off", async () => {
   const app = Fastify();
   app.register(houseMapRoutes, { prefix: "/house-map", guest: () => false });
   for (const [method, url] of [["GET", "/house-map"], ["PUT", "/house-map/rooms"], ["PUT", "/house-map/devices/0123456789ab"], ["DELETE", "/house-map/devices/0123456789ab"]] as const) {
     const reply = await app.inject({ method, url, payload: method === "PUT" ? {} : undefined });
     assert.deepEqual([reply.statusCode, reply.json()], [404, houseMapOff], `${method} ${url}`);
   }
-  assert.match(houseMapOff.error, /HOUSE_MAP \(and DEVICES\) to on/);
+  assert.match(houseMapOff.error, /switched off: it needs DEVICES=on in api\/\.env$/);
 });
 
 test("PUT /house-map/rooms, PUT and DELETE /house-map/devices/<id> pass the body on and answer in fixed words", async () => {

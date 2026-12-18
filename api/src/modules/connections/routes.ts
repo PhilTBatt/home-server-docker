@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { ConnectionsView } from "./view.js";
 
-export const connectionsOff = { error: "The connections page is switched off: set CONNECTIONS to on in api/.env" };
+export const connectionsOff = { error: "The connections page is switched off" };
 
 export const connections: FastifyPluginAsync<{ read?: () => Promise<ConnectionsView> }> = async (app, options) => {
   app.get("/", async (_request, reply) => {

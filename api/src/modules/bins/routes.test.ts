@@ -22,7 +22,7 @@ function fakeBins(): { bins: Bins; seen: (string | boolean | null)[] } {
   return { bins, seen };
 }
 
-test("with BINS off every route is a 404 that says how to turn it on", async () => {
+test("without the house, street and postcode every route is a 404 that says it needs them", async () => {
   const app = Fastify();
   app.register(binsRoutes, { prefix: "/bins" });
   for (const [method, url] of [["GET", "/bins"], ["GET", "/bins/evening"], ["POST", "/bins/evening/said"]] as const) {

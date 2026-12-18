@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { PlayTime } from "./watch.js";
 
-export const playTimeOff = { error: "Play time is switched off: set PLAY_TIME to on in api/.env, with STEAM or XBOX on" };
+export const playTimeOff = { error: "Play time is switched off: it needs STEAM=on or XBOX=on in api/.env" };
 
 export const playTime: FastifyPluginAsync<{ playTime?: PlayTime }> = async (app, options) => {
   app.get("/", async (_request, reply) => {

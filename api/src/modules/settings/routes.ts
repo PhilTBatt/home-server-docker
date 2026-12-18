@@ -10,9 +10,9 @@ import { settingsPage } from "./page.js";
 import { withWaiting } from "./waiting.js";
 import type { Seen } from "./registry.js";
 
-export const settingsOff = { error: "The settings page is switched off: set SETTINGS to on in api/.env" };
+export const settingsOff = { error: "The Switches page is switched off" };
 export const settingsReaders = { error: "The settings are read from the phone or with the hub's or Jarvis's token, never the wall's" };
-export const generalOff = { error: "The Settings page is switched off: set SETTINGS_GENERAL to on in api/.env" };
+export const generalOff = { error: "The Settings page is switched off" };
 export const generalReaders = { error: "The Settings page is read from the phone or with the hub's token, never Jarvis's or the wall's" };
 export const settingsGuest = { error: "The hub's in guest mode, so its settings aren't shown until that's off" };
 

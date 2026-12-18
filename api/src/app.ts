@@ -501,7 +501,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       server: () => runDoctor(features, { ...doctor, waitMs: catchUpDoctorMs }, doctorReads(undefined, moreProblems), new Date()),
       problems: () => doctorReads(undefined, moreProblems).problems(),
       backup: () => doctorReads().backup(),
-      inbox: features.memoryInbox ? doctor.inbox : undefined,
+      inbox: doctor.inbox,
       expiries: doctor.expiries,
       watchers: features.watchers ? doctor.watchers : undefined,
     },

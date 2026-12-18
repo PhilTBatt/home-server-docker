@@ -759,7 +759,7 @@ test("the expiry list is a route of the hub's, given only the checker it was han
   assert.deepEqual([given.statusCode, given.json().items.map((item: { name: string }) => item.name)], [200, ["Alpha"]]);
   const off = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, expiryAlerts: false } }, expiryChecker: checker });
   const refused = await off.inject({ method: "GET", url: "/expiry", headers: goodHeader });
-  assert.deepEqual([refused.statusCode, refused.json()], [404, { error: "Expiry alerts are switched off" }]);
+  assert.deepEqual([refused.statusCode, refused.json()], [404, { error: "Expiry alerts are switched off: they need NTFY_TOPIC in api/.env" }]);
   assert.equal(reads(), 1);
 });
 
@@ -852,7 +852,7 @@ test("watchers are a route of the hub's, given only the watchers it was handed a
   const off = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, watchers: false } }, watchers: watching });
   for (const [method, url] of [["GET", "/watchers"], ["POST", "/watchers"], ["DELETE", "/watchers/0123abcd"]] as const) {
     const refused = await off.inject({ method, url, headers: goodHeader, ...(method === "POST" ? { payload: { kind: "disk-free-below", percent: 20 } } : {}) });
-    assert.deepEqual([refused.statusCode, refused.json()], [404, { error: "Watchers are switched off" }], `${method} ${url}`);
+    assert.deepEqual([refused.statusCode, refused.json()], [404, { error: "Watchers are switched off: they need NTFY_TOPIC in api/.env" }], `${method} ${url}`);
   }
   assert.equal(watching.list().length, 1);
 });
@@ -917,7 +917,7 @@ test("the doctor and catch-up asked together, as the phone page does, ask qBitto
   assert.deepEqual([count("http://qbittorrent"), count("http://jellyfin"), count("https://api1.raildata.org.uk/test-board")], [1, 1, 2], "a second look within 10 seconds reuses what answered, and asks the board again because it refused");
 });
 
-test("catch-up is a 404 with its switch off, and its parts are off with their own switches off, even when handed what they'd read", async () => {
+test("catch-up is a 404 when the hub has none, its expiries and watchers say the setting they wait for even when handed what they'd read, and it always counts the brain's inbox", async () => {
   mock.method(globalThis, "fetch", async () => Response.json([]));
   const { checker } = fakeExpiryChecker();
   const watching = quietWatchers();
@@ -926,7 +926,7 @@ test("catch-up is a 404 with its switch off, and its parts are off with their ow
   assert.deepEqual([refused.statusCode, refused.json()], [404, { error: "Catch-up is switched off" }]);
   const partsOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, memoryInbox: false, expiryAlerts: false, watchers: false } }, expiryChecker: checker, watchers: watching, doctor: { inbox: async () => 2 } });
   const report = (await partsOff.inject({ method: "GET", url: "/catch-up", headers: goodHeader })).json();
-  assert.deepEqual([report.waiting.inbox, report.waiting.expiring, report.waiting.watchers], [{ off: "MEMORY_INBOX" }, { off: "EXPIRY_ALERTS" }, { off: "WATCHERS" }]);
+  assert.deepEqual([report.waiting.inbox, report.waiting.expiring, report.waiting.watchers], [{ notes: 2 }, { off: "NTFY_TOPIC" }, { off: "NTFY_TOPIC" }]);
   assert.deepEqual([report.repos, report.commitsAskedAt], [[], null]);
 });
 
@@ -986,7 +986,7 @@ test("reminders are a route of the hub's, behind the token, given only the remin
   assert.equal(posted.statusCode, 200);
   assert.equal(handed.list().length, 1);
   const off = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, reminders: false } }, reminders: handed });
-  assert.deepEqual((await off.inject({ method: "GET", url: "/reminders", headers: goodHeader })).json(), { error: "Reminders are switched off" });
+  assert.deepEqual((await off.inject({ method: "GET", url: "/reminders", headers: goodHeader })).json(), { error: "Reminders are switched off: they need NTFY_TOPIC in api/.env" });
   const none = await buildRealApp({ logger: false, config });
   assert.equal((await none.inject({ method: "GET", url: "/reminders/due", headers: goodHeader })).statusCode, 404);
 });
@@ -2133,11 +2133,11 @@ test("logins per device on: when a session's last-seen is written, its cookie is
   assert.equal((await app.inject({ method: "GET", url: "/health", cookies: { hub_session: value } })).statusCode, 200);
 });
 
-test("with FORECAST off, GET /forecast and GET /forecast/compare are 404s saying how to switch it on", async () => {
+test("without the forecast's coordinates, GET /forecast and GET /forecast/compare are 404s saying it needs them", async () => {
   const app = await buildRealApp({ logger: false, config });
   for (const url of ["/forecast", "/forecast/compare"]) {
     const reply = await app.inject({ method: "GET", url, headers: goodHeader });
-    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The forecast is switched off: set FORECAST to on in api/.env" }], url);
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The forecast is switched off: it needs FORECAST_LATITUDE and FORECAST_LONGITUDE" }], url);
   }
 });
 
@@ -2345,11 +2345,11 @@ test("with PLANES off GET /planes is a 404 and the window's planes stay null; on
   assert.equal(asked, 2);
 });
 
-test("with BINS off GET /bins is a 404 and the wall's picture has no bin card; on, the hub's token reads it, the wall's can't, the picture gets the evening card and the phone is told it's on", async () => {
+test("without the house, street and postcode GET /bins is a 404 that says it needs them and the wall's picture has no bin card; on, the hub's token reads it, the wall's can't, the picture gets the evening card and the phone is told it's on", async () => {
   const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
   const wall = { cookies: { wall_token: wallToken } };
   const off = await buildRealApp({ logger: false, config, wallSources: sources });
-  assert.deepEqual([(await off.inject({ method: "GET", url: "/bins", headers: goodHeader })).statusCode, (await off.inject({ method: "GET", url: "/bins/evening", headers: goodHeader })).json()], [404, { error: "Bin days are switched off: set BINS to on in api/.env" }]);
+  assert.deepEqual([(await off.inject({ method: "GET", url: "/bins", headers: goodHeader })).statusCode, (await off.inject({ method: "GET", url: "/bins/evening", headers: goodHeader })).json()], [404, { error: "Bin days are switched off: they need BINS_HOUSE, BINS_STREET and BINS_POSTCODE in api/.env" }]);
   assert.ok(!("bins" in (await off.inject({ method: "GET", url: "/wall", ...wall })).json()));
   const card = { key: "2026-12-08", title: "Bins out tonight", bins: ["Black bin"], line: "The black bin goes out tonight for tomorrow's collection.", note: null };
   const bins = { refresh: async () => false, view: async () => ({ at: "t", updated: "u", stale: false, next: [], tomorrow: ["black bin"], note: null, credit: "c", tried: null, failed: null }), card: async () => card, evening: async () => ({ due: null, said: null, waiting: "before" as const }), said: async () => false };
@@ -3004,11 +3004,11 @@ test("with DOG_LOG on, the features list says so, and the wall's token can neith
   assert.equal((await app.inject({ method: "POST", url: "/dogs", headers: goodHeader, payload: { what: "bathed", by: "phone" } })).statusCode, 400);
 });
 
-test("with LAB_NOTEBOOK off, every /notebook route is a 404 saying how to switch it on, the features list is as it was and the wall has no notebook page", async () => {
+test("without a lab notebook, every /notebook route is a 404 that says so, the features list is as it was and the wall has no notebook page", async () => {
   const app = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, preact: true } } });
   for (const [method, url] of [["GET", "/notebook"], ["POST", "/notebook"], ["POST", "/notebook/search"], ["GET", "/notebook/photos/0123456789abcdef"], ["POST", "/notebook/0123456789ab/brain"], ["DELETE", "/notebook/0123456789ab"]] as const) {
     const reply = await app.inject({ method, url, headers: goodHeader, payload: method === "POST" ? {} : undefined });
-    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The lab notebook is switched off: set LAB_NOTEBOOK to on in api/.env" }], `${method} ${url}`);
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The lab notebook is switched off" }], `${method} ${url}`);
   }
   assert.equal("labNotebook" in (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
   assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "notebook"));
@@ -3058,7 +3058,7 @@ test("with LAB_NOTEBOOK on, the hub's token logs and reads, the wall's token onl
     for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }]) assert.equal((await plain.inject({ method: "GET", url: `/notebook/photos/${photo}`, ...auth })).statusCode, 401, "without WALL_PREACT the wall's token reads no photo");
     assert.equal((await plain.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "notebook", by: "words" } })).statusCode, 404, "the page is Preact only, so it needs WALL_PREACT=on");
     const noUpload = await buildRealApp({ logger: false, config: { ...config, labNotebook: { on: true }, features: { ...config.features, memoryUpload: false } }, modes, notebook, notebookInbox: inbox });
-    assert.deepEqual((await noUpload.inject({ method: "POST", url: "/notebook/ffffffffffff/brain", headers: goodHeader })).json(), { error: "Sending to the brain's inbox is switched off: set MEMORY_UPLOAD to on in api/.env" });
+    assert.deepEqual((await noUpload.inject({ method: "POST", url: "/notebook/ffffffffffff/brain", headers: goodHeader })).json(), { error: "Sending to the brain's inbox is switched off" });
   } finally {
     await rm(dir, { recursive: true, force: true });
     await rm(inbox, { recursive: true, force: true });
@@ -3144,11 +3144,11 @@ test("PARTY_LIGHTS hands the party's start and end to the lights, and with it of
   }
 });
 
-test("with PARTS off, /parts is a 404 saying how to switch it on and the features list is as it was", async () => {
+test("without the parts drawer, /parts is a 404 that says so and the features list is as it was", async () => {
   const app = await buildRealApp({ logger: false, config });
   for (const [method, url] of [["GET", "/parts"], ["POST", "/parts"], ["POST", "/parts/lookup"]] as const) {
     const reply = await app.inject({ method, url, headers: goodHeader, payload: method === "POST" ? { name: "LED" } : undefined });
-    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The parts drawer is switched off: set PARTS to on in api/.env" }]);
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The parts drawer is switched off" }]);
   }
   assert.equal("parts" in (await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json(), false);
 });
@@ -3676,7 +3676,7 @@ test("with STATION_BOARDS off /stations is a 404 and the departures page isn't l
   const preactOn = { ...config, wall: { ...config.wall, preact: true as const } };
   const wall = { cookies: { wall_token: wallToken } };
   const off = await buildRealApp({ logger: false, config: preactOn });
-  assert.deepEqual([(await off.inject({ method: "GET", url: "/stations/board?station=GGG", headers: goodHeader })).statusCode, (await off.inject({ method: "GET", url: "/stations", headers: goodHeader })).json()], [404, { error: "Station boards are switched off: set STATION_BOARDS to on in api/.env" }]);
+  assert.deepEqual([(await off.inject({ method: "GET", url: "/stations/board?station=GGG", headers: goodHeader })).statusCode, (await off.inject({ method: "GET", url: "/stations", headers: goodHeader })).json()], [404, { error: "Station boards are switched off: they need RAIL_DATA_KEY and TRAINS_BOARD_URL in api/.env" }]);
   assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "departures"));
   const offFeatures = (await off.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json();
   assert.ok(!("stationBoards" in offFeatures) && !("stationBoardsWall" in offFeatures));

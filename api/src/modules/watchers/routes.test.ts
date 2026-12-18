@@ -92,7 +92,7 @@ test("with the switch off, or no watchers handed over, every route says so and n
   for (const app of [buildApp({ ...allOn, watchers: false }, watching), buildApp(allOn)]) {
     for (const [method, url] of [["GET", "/watchers"], ["POST", "/watchers"], ["DELETE", "/watchers/0a1b2c3d"]] as const) {
       const reply = await app.inject({ method, url, ...(method === "POST" ? { payload: { kind: "disk-free-below", percent: 20 } } : {}) });
-      assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Watchers are switched off" }], `${method} ${url}`);
+      assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Watchers are switched off: they need NTFY_TOPIC in api/.env" }], `${method} ${url}`);
     }
   }
   assert.deepEqual(watching.list().map((watcher) => watcher.what), ["free disk space to fall below 10%"]);

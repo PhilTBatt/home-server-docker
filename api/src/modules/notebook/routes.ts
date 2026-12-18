@@ -3,7 +3,7 @@ import { isEntryId, isNotebookKind, isPhotoId, mostQuery, NotebookFileBad, Noteb
 import { notebookNote } from "./brain.js";
 import { mostPhotoBytes } from "./jpeg.js";
 
-export const notebookOff = { error: "The lab notebook is switched off: set LAB_NOTEBOOK to on in api/.env" };
+export const notebookOff = { error: "The lab notebook is switched off" };
 export const entryShape = { error: `Send { kind: ${notebookKinds.join(", ")}, title: 1 to 80 characters on one line, notes: up to 4000 characters of plain text }` };
 export const searchShape = { error: `Send { query: up to ${mostQuery} characters with at least one letter or digit, kind: optional, one of ${notebookKinds.join(", ")} }` };
 export const kindWrong = { error: `kind must be one of ${notebookKinds.join(", ")}` };
@@ -16,7 +16,7 @@ export const notebookFileBad = { error: "The lab notebook's file can't be read, 
 export const notebookNotSaved = { error: "The lab notebook couldn't be saved" };
 export const photosPrivate = { error: "Lab notebook photos are private, so they aren't shown while the hub is in guest mode" };
 export const notebookPrivate = { error: "The lab notebook is private, so it isn't read or searched while the hub is in guest mode" };
-export const brainOff = { error: "Sending to the brain's inbox is switched off: set MEMORY_UPLOAD to on in api/.env" };
+export const brainOff = { error: "Sending to the brain's inbox is switched off" };
 export const alreadySent = { error: "That entry is already in the brain's inbox" };
 export const brainNotSaved = { error: "The note couldn't be saved to the brain's inbox" };
 export const shownMost = 100;

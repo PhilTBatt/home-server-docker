@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { builtInHub, builtInLine, featureNeeds, there } from "./built-in.js";
+import { buildApp } from "./app.js";
+import { binsNeeds, builtInHub, builtInLine, featureNeeds, forecastNeeds, leaveNudgeNeeds, stationBoardNeeds, there } from "./built-in.js";
 import { checkSettings, hubSettingsFine } from "./check-settings.js";
 import { featureLabels, readConfig, switchKeys, waitsFor, type Config, type Features } from "./config.js";
 import { notSwitches } from "./modules/settings/check.js";
@@ -55,6 +56,52 @@ test("nothing in the hub reads one of them past the list: not through env, and n
   assert.deepEqual(['if (env.TRAINS === "off")', 'env["WALL"]', 'value("BINS")', 'readChoice("WALL_SKY", ["off", "on"])', 'onOff(env, "SEARCH")', 'env.TRAINS_FROM', 'value("WALL_TOKEN")'].map((line) => (line.match(looks) ?? []).length), [1, 1, 1, 1, 1, 0, 0]);
   const found = sources(src).filter((file) => !file.endsWith(join("src", "built-in.ts"))).flatMap((file) => [...readFileSync(file, "utf8").matchAll(looks)].map(([look]) => `${file.slice(src.length + 1)}: ${look}`));
   assert.deepEqual(found, []);
+});
+
+const leftForTheWall = [
+  "api/src/modules/canvas/page-routes.ts", "api/src/modules/canvas/report.ts", "api/src/modules/canvas/routes.ts", "api/src/modules/journeys/routes.ts", "api/src/modules/library/routes.ts", "api/src/modules/pagereview/routes.ts",
+  "api/src/modules/stations/routes.ts", "api/src/modules/trainexplorer/routes.ts", "api/src/modules/trainlines/routes.ts", "api/src/modules/wall/built-routes.ts", "api/src/modules/wall/growth-routes.ts", "api/src/modules/wall/jarvis-volumes.ts",
+  "api/src/modules/wall/pin-routes.ts", "api/src/modules/wall/routes.ts", "api/src/modules/wall/voice-routes.ts", "api/src/modules/wand/wand.ts",
+  "get_sky", "get_wall_pin", "pace_slideshow", "save_research_report", "get_station_board", "show_station_board", "show_train_lines", "get_page_sets", "get_city_growth", "get_page_review", "open_wall_page", "show_library_title", "show_cards", "start_slideshow", "control_slideshow", "open_wall_page_for", "wall_back", "show_page_on_wall",
+];
+const leftForJarvis = ["api/src/modules/settings/general.ts"];
+
+function named(text: string): string[] {
+  return [...new Set(text.match(new RegExp(`(?<![A-Z0-9_-])(?:${builtInHub.join("|")})(?![A-Z0-9_])`, "g")) ?? [])];
+}
+
+function toolsIn(text: string): [string, string][] {
+  const [before, ...parts] = text.split(/(?:name: |registerTool\(\s*)"([a-z0-9_]+)"/);
+  return [["", before], ...parts.flatMap((part, at): [string, string][] => (at % 2 === 0 ? [[part, parts[at + 1]]] : []))];
+}
+
+test("no message, refusal or tool description tells him to turn on a switch that's gone: the hub's code and its tools' never name one", () => {
+  assert.deepEqual(['"Bin days are switched off: set BINS to on"', "(WATCHERS)", "needs WALL=on and WALL_PREACT=on", "WALL_TOKEN, BINS_HOUSE, M-SEARCH and JARVIS_MODES"].map(named), [["BINS"], ["WATCHERS"], ["WALL", "WALL_PREACT"], []]);
+  assert.deepEqual(toolsIn('one name: "get_a", says server.registerTool(\n  "set_b", two'), [["", "one "], ["get_a", ", says server."], ["set_b", ", two"]]);
+  const repo = join(src, "..", "..");
+  const tools = sources(join(repo, "mcp", "src"));
+  assert.ok(tools.some((file) => file.endsWith(join("src", "tools.ts"))), "the tools' descriptions are there to read");
+  const told = [
+    ...sources(src).filter((file) => !file.endsWith(join("src", "built-in.ts"))).map((file): [string, string] => [file.slice(repo.length + 1), readFileSync(file, "utf8")]),
+    ...tools.flatMap((file) => toolsIn(readFileSync(file, "utf8")).map(([name, text]): [string, string] => [name === "" ? file.slice(repo.length + 1) : name, text])),
+  ];
+  const others = new Set([...leftForTheWall, ...leftForJarvis]);
+  assert.deepEqual(told.filter(([where]) => !others.has(where)).flatMap(([where, text]) => named(text).map((name) => `${where}: ${name}`)), []);
+});
+
+test("a part that's off says it's switched off, as Jarvis listens for, and names every setting it's really waiting for", async () => {
+  const app = await buildApp({ logger: false, config: readConfig(fewest) });
+  const waits: [string, readonly string[]][] = [
+    ["/reminders", featureNeeds.reminders], ["/watchers", featureNeeds.watchers], ["/expiry", featureNeeds.expiryAlerts], ["/forecast", forecastNeeds], ["/sky", ["WALL_TOKEN", ...forecastNeeds]], ["/bins", binsNeeds],
+    ["/stations", stationBoardNeeds], ["/trains/leave", ["TRAIN_ALERTS=on", ...leaveNudgeNeeds]], ["/commute", ["TRAIN_ALERTS=on"]], ["/playtime", ["STEAM=on", "XBOX=on"]], ["/house-map", ["DEVICES=on"]],
+  ];
+  for (const [url, needs] of waits) {
+    const reply = await app.inject({ url, headers: { authorization: `Bearer ${fewest.API_TOKEN}` } });
+    assert.equal(reply.statusCode, 404, url);
+    assert.match(reply.json().error, / (?:is|are) switched off: (?:it|they) needs? /, url);
+    assert.deepEqual(needs.filter((name) => !reply.json().error.includes(name)), [], `${url}: ${reply.json().error}`);
+  }
+  await app.close();
 });
 
 test("each of the hub's 23 parts that's built in is on exactly when what it needs is set, and says which setting it waits for", () => {

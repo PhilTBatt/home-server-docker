@@ -71,7 +71,7 @@ test("the hub gives the settings' names to the search, and never what they're se
   assert.deepEqual(on.bins.results.filter((one: Found) => !one.id.startsWith("general:")), [{ source: "settings", id: "PLANES", title: hubSettings.find((one) => one.key === "PLANES")?.name, when: null }]);
 });
 
-test("GET /search answers with no-store, is a 404 while SEARCH is off, a 403 in guest mode and a 400 for a bad query", async () => {
+test("GET /search answers with no-store, is a 404 in a hub without it, a 403 in guest mode and a 400 for a bad query", async () => {
   const build = (on: boolean, guest: boolean) => {
     const app = Fastify();
     app.register(search, { prefix: "/search", on, readers, guest: () => guest, now: () => at });
@@ -106,7 +106,7 @@ test("the phone page's features say search, whatever a line left for SEARCH says
 });
 
 test("a snoozed reminder is found with the time it's snoozed to, not with none", async () => {
-  const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", LOGIN_GUARD: "off", SEARCH: "on", REMINDERS: "on", NTFY_TOPIC: "test-topic" };
+  const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", LOGIN_GUARD: "off", NTFY_TOPIC: "test-topic" };
   for (const key of Object.values(switchKeys)) env[key] ??= "off";
   const reminders = createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {}, makeId: () => "0000000a" });
   const set = new Date("2026-12-05T09:00:00.000Z");
@@ -117,5 +117,5 @@ test("a snoozed reminder is found with the time it's snoozed to, not with none",
   const app = await buildApp({ logger: false, config: readConfig(env), reminders });
   const found = (await app.inject({ method: "GET", url: "/search?q=tram", headers: { authorization: `Bearer ${env.API_TOKEN}` } })).json();
   await app.close();
-  assert.deepEqual(found.results.map((one: { title: string; when: string | null }) => [one.title, one.when]), [["Ring the tram office", "2026-12-05T10:35:00.000Z"]]);
+  assert.deepEqual(found.results.filter((one: { source: string }) => one.source === "reminders").map((one: { title: string; when: string | null }) => [one.title, one.when]), [["Ring the tram office", "2026-12-05T10:35:00.000Z"]]);
 });

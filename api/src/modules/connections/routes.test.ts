@@ -20,11 +20,11 @@ test("GET /connections gives the view as it is, kept from the browser's cache", 
   assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, view, "no-store"]);
 });
 
-test("GET /connections is a 404 saying how to switch it on while CONNECTIONS is off", async () => {
+test("GET /connections is a 404 that says so in a hub without the page", async () => {
   const app = Fastify();
   app.register(connections, { prefix: "/connections" });
   const reply = await app.inject({ method: "GET", url: "/connections" });
-  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The connections page is switched off: set CONNECTIONS to on in api/.env" }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The connections page is switched off" }]);
   assert.deepEqual(connectionsOff, reply.json());
 });
 

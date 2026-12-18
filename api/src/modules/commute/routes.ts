@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { readMonth, type Commute } from "./log.js";
 
-export const commuteOff = { error: "Commute stats are switched off: set COMMUTE_STATS to on in api/.env, with TRAIN_ALERTS on" };
+export const commuteOff = { error: "Commute stats are switched off: they need TRAIN_ALERTS=on in api/.env" };
 export const monthShape = { error: "month must be a year and month, like 2026-12" };
 
 export const commuteRoutes: FastifyPluginAsync<{ commute?: Commute; now?: () => Date }> = async (app, options) => {

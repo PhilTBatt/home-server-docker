@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Teach } from "./teach.js";
 
-export const teachOff = { error: "Teach me is switched off: set TEACH to on in api/.env, with CATCH_UP=on and TEACH_REPO" };
+export const teachOff = { error: "Teach me is switched off: set TEACH to on in api/.env, with TEACH_REPO" };
 
 export const teachRoutes: FastifyPluginAsync<{ teach?: Teach; now?: () => Date }> = async (app, options) => {
   app.get("/latest", async (_request, reply) => {

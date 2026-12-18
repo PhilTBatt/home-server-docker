@@ -15,5 +15,5 @@ test("GET /trains/leave gives the nudge's view of today, and is a 404 while it's
   const off = Fastify();
   off.register(leaveRoute, { prefix: "/trains/leave" });
   const gone = await off.inject({ method: "GET", url: "/trains/leave" });
-  assert.deepEqual([gone.statusCode, gone.json()], [404, { error: "The leave-now nudge is switched off" }]);
+  assert.deepEqual([gone.statusCode, gone.json()], [404, { error: "The leave-now nudge is switched off: it needs TRAIN_ALERTS=on, LEAVE_TRAIN and LEAVE_WALK_MINUTES in api/.env" }]);
 });

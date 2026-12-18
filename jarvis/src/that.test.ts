@@ -62,7 +62,7 @@ test("send that to my phone posts his whole answer, not the spoken headline, to 
   assert.deepEqual(await that.act("phone", signal), { say: thatPhoneSay, note: "in the phone inbox as 0a1b2c3d" });
   assert.deepEqual(hub.seen[0], { path: "POST /inbox", auth: "Bearer jarvis-token", body: { text: answer } });
   status = 404;
-  body = { error: "The phone inbox is switched off: set PHONE_INBOX to on in api/.env" };
+  body = { error: "The phone inbox is switched off" };
   assert.deepEqual(await that.act("phone", signal), { say: "I couldn't send that to your phone.", note: thatInboxOffNote });
   status = 403;
   body = { error: "The hub's in guest mode, so nothing goes in the phone inbox until it's off" };

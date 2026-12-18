@@ -70,7 +70,7 @@ async function savedOr(reply: FastifyReply, change: () => Promise<unknown>): Pro
 }
 
 export const reminders: FastifyPluginAsync<{ features: Features; reminders?: Reminders; now?: () => Date }> = async (app, options) => {
-  const switchedOff = { error: "Reminders are switched off" };
+  const switchedOff = { error: "Reminders are switched off: they need NTFY_TOPIC in api/.env" };
   const now = options.now ?? (() => new Date());
   const badId = { error: "id must be a reminder's id from GET /reminders" };
   const missing = { error: "No reminder with that id" };

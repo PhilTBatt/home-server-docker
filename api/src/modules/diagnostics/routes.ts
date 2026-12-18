@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Diagnostics } from "./run.js";
 
-export const diagnosticsOff = { error: "Diagnostics are switched off: set DIAGNOSTICS to on in api/.env" };
+export const diagnosticsOff = { error: "Diagnostics are switched off" };
 
 export const diagnosticsRoutes: FastifyPluginAsync<{ diagnostics?: Diagnostics }> = async (app, options) => {
   app.get("/", async (_request, reply) => {

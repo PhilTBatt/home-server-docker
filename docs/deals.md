@@ -127,7 +127,7 @@ Every search needs `id`, `name`, `switch` and `query`. Everything else is option
 | `alertsPerDay` | This search's own daily limit on notifications, on top of the overall one. The rest wait until tomorrow. |
 | `endingSoonMinutes` | For auctions: one more alert when an auction you've already been told about is this close to ending, 5 to 720 and at least `everyMinutes`. |
 
-A mistyped setting name is refused, not ignored, so `"maxprice"` can't quietly remove a price limit. If the file has a problem, nothing is checked, and the problem (which search, which setting) shows in `/system/alerts`, and on the phone while `ALERTS=on`, until it's fixed.
+A mistyped setting name is refused, not ignored, so `"maxprice"` can't quietly remove a price limit. If the file has a problem, nothing is checked, and the problem (which search, which setting) shows in `/system/alerts`, and on the phone, until it's fixed.
 
 `limits` is optional: `callsPerDay` (default 3000, eBay's own default limit for this API is 5,000 a day; each restart of the API checks every search straight away, so leave room for a few of those), `alertsPerDay` (60) and `alertsPerCheck` (5).
 
@@ -276,7 +276,7 @@ The Deals section shows, from the last six hours of checks:
 Sections you open stay open when the page reloads the deals (after Check now, Snooze or Wake), until the page itself is reloaded.
 
 ## The watcher's page
-With `DEALS_PAGE=on` (record 0155) the watcher has a page of its own, in three places: the wall's "The deal watcher" (say "show me the deal watcher" or "show me my deals"; it needs `WALL_PREACT=on` and the Preact build too), the phone's "Worth it?" card under the Deals section, and `GET /deals/page` (Claude's and Jarvis's `get_deal_page`). Each switched-on search gets one row:
+With `DEALS_PAGE=on` (record 0155) the watcher has a page of its own, in three places: the wall's "The deal watcher" (say "show me the deal watcher" or "show me my deals"; it needs the Preact build too), the phone's "Worth it?" card under the Deals section, and `GET /deals/page` (Claude's and Jarvis's `get_deal_page`). Each switched-on search gets one row:
 - **Best now**: the cheapest current match whose price is known, with postage. An auction's bid and a listing whose option isn't known are never the best price; a search with only those says "Check options".
 - **Normal**: the search's `guidePrice`, your own number.
 - **Worth it?**: great (at least `greatPercent` under, 20% unless set), under (at or under normal), over, no normal price, or nothing now. It's the same comparison the alerts, Best now and the digest make (record 0021).
@@ -366,7 +366,7 @@ GitHub can stop most of this happening: turn on secret scanning and push protect
 Requests for one listing in full are left out of the API's request log, so item numbers don't reach Docker's log files. Other deal requests are logged like any other, and their addresses hold nothing from eBay.
 
 ## When something's wrong
-Problems go through the same alerts as everything else on the server (`/system/alerts`, the daily summary, and the phone while `ALERTS=on`):
+Problems go through the same alerts as everything else on the server (`/system/alerts`, the daily summary, and the phone):
 - The search list has a problem.
 - eBay refused the keys, or says they can't search (straight away, and that source is left alone for an hour).
 - eBay refused one search, for example a category number it doesn't know (straight away; editing the search tries it again at the next check).

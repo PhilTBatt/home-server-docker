@@ -73,7 +73,7 @@ test("with the switch off, or no reminders handed to it, every route says so", a
   for (const built of [await buildApp({ features: { ...allOn, reminders: false } }), await buildApp({ withReminders: false })]) {
     for (const [method, url] of [["GET", "/reminders"], ["POST", "/reminders"], ["GET", "/reminders/due?after=0"], ["DELETE", "/reminders/0000000a"], ["POST", "/reminders/0000000a/snooze"], ["POST", "/reminders/0000000a/done"]] as const) {
       const reply = await built.app.inject({ method, url, payload: method === "POST" ? { ...body, minutes: 5 } : undefined });
-      assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Reminders are switched off" }], `${method} ${url}`);
+      assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Reminders are switched off: they need NTFY_TOPIC in api/.env" }], `${method} ${url}`);
     }
   }
 });

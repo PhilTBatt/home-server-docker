@@ -46,7 +46,7 @@ test("watching asks after the last seq, skips what was due long before he starte
 
 test("the hub being old or unreachable is noted once, and its coming back is noted, but its reminders only being switched off isn't", async () => {
   const stop = new AbortController();
-  const off: DueReply = { status: 404, fields: { error: "Reminders are switched off" } };
+  const off: DueReply = { status: 404, fields: { error: "Reminders are switched off: they need NTFY_TOPIC in api/.env" } };
   const on: DueReply = { status: 200, fields: { seq: 0, due: [] } };
   const replies: Array<DueReply | Error> = [off, off, on, off, { status: 404, fields: { error: "Not Found" } }, new Error("connect refused"), on, new Error("connect refused"), off, off];
   const news = watchReminders({

@@ -15,7 +15,7 @@ export type Spot = { x: number; y: number };
 export type HouseMapFile = { rooms: Room[]; placed: Record<string, Spot> };
 
 export const emptyHouseMap: HouseMapFile = { rooms: [], placed: {} };
-export const houseMapOff = { error: "The house map is switched off: set HOUSE_MAP (and DEVICES) to on in api/.env" };
+export const houseMapOff = { error: "The house map is switched off: it needs DEVICES=on in api/.env" };
 export const roomsHelp = `Send { rooms }: up to ${mostRooms} rooms, each { name, x, y, width, height } in whole squares of the ${gridWidth} by ${gridHeight} grid, at least ${smallestRoom} by ${smallestRoom}, inside the grid, not overlapping, with a name of up to ${mostRoomNameLength} characters used once`;
 export const spotHelp = `Send { x, y }: whole squares of the ${gridWidth} by ${gridHeight} grid, from 0`;
 

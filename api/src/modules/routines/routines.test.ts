@@ -53,7 +53,7 @@ test("the file is read once, kept as JSON with mode 600's atomic save, and a bad
   for (const text of ['{"routines":[{"id":"bad","name":"x y","steps":["ok go"],"createdAt":"2026-12-08T12:00:00.000Z"}]}', '{"routines":{}}', `{"routines":[${Array(21).fill('{"id":"0a1b2c3d","name":"x y","steps":["ok go"],"createdAt":"2026-12-08T12:00:00.000Z"}').join(",")}]}`]) assert.equal(readRoutineFile(text), null, text.slice(0, 60));
 });
 
-test("the routes list, save and remove routines with no-store, and are a 404 while ROUTINES is off and a 403 in guest mode", async () => {
+test("the routes list, save and remove routines with no-store, and are a 404 in a hub without them and a 403 in guest mode", async () => {
   const build = (store: Routines | undefined, guest = false) => {
     const app = Fastify();
     app.register(routineRoutes, { prefix: "/routines", routines: store, guest: () => guest, now: () => at });

@@ -211,7 +211,7 @@ test("with the switch off every route is a 404 saying which switch", async () =>
   for (const [method, url] of [["GET", "/stations"], ["GET", "/stations/board?station=GGG"], ["POST", "/stations/show"]] as const) {
     const reply = await app.inject({ method, url, ...(method === "POST" ? { payload: { station: "GGG" } } : {}) });
     assert.equal(reply.statusCode, 404);
-    assert.match(reply.json().error, /STATION_BOARDS/);
+    assert.match(reply.json().error, /switched off: they need RAIL_DATA_KEY and TRAINS_BOARD_URL/);
   }
 });
 

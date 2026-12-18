@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Sky } from "./sky.js";
 
-export const skyOff = { error: "The night sky is switched off: set WALL_SKY to on, with WALL on and FORECAST_LATITUDE and FORECAST_LONGITUDE set, in api/.env" };
+export const skyOff = { error: "The night sky is switched off: it needs WALL_TOKEN, FORECAST_LATITUDE and FORECAST_LONGITUDE in api/.env" };
 
 const quiet = { logLevel: "warn" as const };
 

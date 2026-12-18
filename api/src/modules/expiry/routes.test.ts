@@ -42,7 +42,7 @@ test("with the switch off, or no checker, it says so and the list isn't read", a
   const { checker } = checkerOf(async () => (reads++, []));
   for (const app of [buildApp({ ...allOn, expiryAlerts: false }, checker), buildApp(allOn)]) {
     const reply = await app.inject({ method: "GET", url: "/expiry" });
-    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Expiry alerts are switched off" }]);
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Expiry alerts are switched off: they need NTFY_TOPIC in api/.env" }]);
   }
   assert.equal(reads, 0);
 });

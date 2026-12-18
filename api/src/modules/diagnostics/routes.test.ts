@@ -23,11 +23,11 @@ test("GET /diagnostics waits for a whole run and gives it, kept from the browser
   assert.deepEqual([view.running, view.state, view.steps.map((step) => step.state)], [false, "ok", ["ok"]]);
 });
 
-test("GET /diagnostics is a 404 saying how to switch it on while DIAGNOSTICS is off", async () => {
+test("GET /diagnostics is a 404 that says so in a hub without it", async () => {
   const app = Fastify();
   app.register(diagnosticsRoutes, { prefix: "/diagnostics" });
   const reply = await app.inject({ method: "GET", url: "/diagnostics" });
-  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Diagnostics are switched off: set DIAGNOSTICS to on in api/.env" }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Diagnostics are switched off" }]);
   assert.deepEqual(diagnosticsOff, reply.json());
 });
 

@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { CountdownFileBad, countdownName, idPattern, nameMost, realDate, type CountdownAsk, type Countdowns } from "./countdowns.js";
 
-export const countdownsOff = { error: "Countdowns are switched off: set COUNTDOWNS to on in api/.env" };
+export const countdownsOff = { error: "Countdowns are switched off" };
 export const countdownShape = { error: `Send { name, date: YYYY-MM-DD } or { name, day: 1 to 31, month: 1 to 12 or left out }, name 1 to ${nameMost} characters` };
 export const countdownBadName = { error: `name must be 1 to ${nameMost} characters once hidden characters are taken out` };
 export const countdownNotSaved = { error: "The countdowns couldn't be saved" };

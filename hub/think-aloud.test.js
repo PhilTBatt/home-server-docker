@@ -671,6 +671,7 @@ test("with note uploads off there's no Send it, and it says why", () => {
   const shown = { stage: /** @type {const} */ ("ready"), parked: false, ms: 0, answerMs: 0, pieces: [], question: null, headlines: "One idea.", canSend: false, elsewhere: false, jarvis: true, shut: null, note: "", awake: true, dropping: false, busy: false, until: "10:00" };
   const view = thinkView(shown);
   assert.deepEqual([view?.words, view?.note, view?.buttons.map((one) => one.label)], ["One idea.", cantSendWords, ["Throw it away"]]);
+  assert.equal(cantSendWords, "It can't be sent to the brain from here.");
   assert.equal(thinkView({ ...shown, stage: "off" }), null);
   assert.equal(clockWords(605_000), "10:05");
   assert.equal(countWords([{ n: 1, state: "lost", words: "" }, { n: 2, state: "lost", words: "" }, { n: 3, state: "heard", words: "x" }]), "1 of 3 pieces heard. Pieces 1 and 2 were lost.");

@@ -7,7 +7,7 @@ import { idPattern, mostWatchers, type Watchers } from "./watchers.js";
 export const bodyLimit = 1024;
 
 export const watchers: FastifyPluginAsync<{ features: Features; watchers?: Watchers; now?: () => Date; act?: boolean }> = async (app, options) => {
-  const switchedOff = { error: "Watchers are switched off" };
+  const switchedOff = { error: "Watchers are switched off: they need NTFY_TOPIC in api/.env" };
 
   app.get("/", async (_request, reply) => {
     if (!options.features.watchers || options.watchers === undefined) return reply.code(404).send(switchedOff);

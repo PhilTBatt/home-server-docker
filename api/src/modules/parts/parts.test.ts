@@ -141,7 +141,7 @@ async function server(drawer?: ReturnType<typeof createDrawer>) {
   return app;
 }
 
-test("switched off, every route is a 404 that says how to switch it on", async () => {
+test("without a drawer every route is a 404 that says so", async () => {
   const app = await server();
   for (const [method, url] of [["GET", "/parts"], ["POST", "/parts"], ["POST", "/parts/lookup"], ["PATCH", "/parts/00000001"], ["POST", "/parts/00000001/count"], ["DELETE", "/parts/00000001"]] as const) {
     const reply = await app.inject({ method, url, payload: method === "GET" || method === "DELETE" ? undefined : { name: "LED" } });

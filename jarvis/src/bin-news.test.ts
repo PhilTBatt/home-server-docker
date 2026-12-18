@@ -42,7 +42,7 @@ async function collect(replies: Array<BinsReply | Error>, count: number, tell: (
 }
 
 test("it says when the hub hasn't got bin days or can't be asked, once each, and when the hub's back, but nothing at all while they're only switched off there", async () => {
-  const off = { status: 404, fields: { error: "Bin days are switched off: set BINS to on in api/.env" } };
+  const off = { status: 404, fields: { error: "Bin days are switched off: they need BINS_HOUSE, BINS_STREET and BINS_POSTCODE in api/.env" } };
   const { seen } = await collect([off, off, { status: 200, fields: { due: null } }, off, { status: 404, fields: { error: "Not Found" } }, new Error("fetch failed"), new Error("fetch failed"), { status: 200, fields: { due: null } }], 3);
   assert.deepEqual(seen, [{ kind: "bins note", line: binsOldHubNote }, { kind: "bins note", line: binsUnreachableNote("fetch failed") }, { kind: "bins note", line: binsBackNote }]);
   assert.deepEqual((await collect([new Error("fetch failed"), off, off, { status: 200, fields: due }], 3)).seen, [{ kind: "bins note", line: binsUnreachableNote("fetch failed") }, { kind: "bins note", line: binsBackNote }, { kind: "bins" }], "an answer that they're off is still an answer, and a line due once they're on is offered as usual");

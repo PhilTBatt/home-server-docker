@@ -10,7 +10,7 @@ export type HubSources = {
   server: () => Promise<Pick<DoctorReport, "state" | "summary">>;
   problems: () => Promise<Problem[]>;
   backup: () => Promise<BackupState>;
-  inbox?: () => Promise<number>;
+  inbox: () => Promise<number>;
   expiries?: (now: Date) => Promise<ExpiryStatus[]>;
   watchers?: () => WatcherView[];
 };
@@ -42,7 +42,7 @@ export type CatchUpReport = {
   summary: string;
   repos: RepoReport[];
   waiting: {
-    inbox: Part<{ notes: number }>;
+    inbox: Got<{ notes: number }>;
     expiring: Part<{ within: number; items: ExpiryStatus[] }>;
     watchers: Part<{ watching: string[] }>;
     problems: Got<{ messages: string[] }>;
@@ -189,9 +189,9 @@ export function createCatchUp(options: CatchUpOptions): CatchUp {
       const watchers = hub.watchers;
       const [repos, inbox, expiring, watching, problems, backup, server] = await Promise.all([
         Promise.all(github.map((entry) => entry.answer.then(withoutRecords))),
-        part(hub.inbox, "MEMORY_INBOX", (notes) => ({ notes }), waitMs),
-        part(expiries === undefined ? undefined : () => expiries(now), "EXPIRY_ALERTS", (items) => ({ within: expirySoonDays, items: items.filter((item) => item.daysLeft <= expirySoonDays) }), waitMs),
-        part(watchers === undefined ? undefined : async () => watchers(), "WATCHERS", (list) => ({ watching: list.map((watcher) => watcher.what) }), waitMs),
+        read(hub.inbox, (notes) => ({ notes }), waitMs),
+        part(expiries === undefined ? undefined : () => expiries(now), "NTFY_TOPIC", (items) => ({ within: expirySoonDays, items: items.filter((item) => item.daysLeft <= expirySoonDays) }), waitMs),
+        part(watchers === undefined ? undefined : async () => watchers(), "NTFY_TOPIC", (list) => ({ watching: list.map((watcher) => watcher.what) }), waitMs),
         read(hub.problems, (list) => ({ messages: list.map((problem) => problem.message) }), waitMs),
         read(hub.backup, (state) => state, waitMs),
         read(hub.server, (report) => ({ state: report.state, summary: report.summary }), waitMs),

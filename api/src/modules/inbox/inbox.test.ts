@@ -163,7 +163,7 @@ test("the inbox is listed on what the hub knows about me, with its size and age,
 
 test("words for the phone say who may send and read", () => {
   assert.match(inboxSenders.error, /Jarvis or Claude Code/);
-  assert.match(inboxOff.error, /PHONE_INBOX/);
+  assert.equal(inboxOff.error, "The phone inbox is switched off");
 });
 
 test("words full of spaces are tidied in a moment: 32 KB of them, the most a request can hold, doesn't hold the API up", () => {

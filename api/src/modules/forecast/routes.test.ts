@@ -29,12 +29,12 @@ test("GET /forecast/compare is a 404 unless both sources are on, and says it sho
   assert.ok(!("readingNote" in reply.json()));
 });
 
-test("both routes are 404s saying how to switch the forecast on while FORECAST is off", async () => {
+test("both routes are 404s saying the forecast needs its coordinates while they aren't set", async () => {
   const app = Fastify();
   app.register(forecast, { prefix: "/forecast", compare: true });
   for (const url of ["/forecast", "/forecast/compare"]) {
     const reply = await app.inject({ method: "GET", url });
-    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The forecast is switched off: set FORECAST to on in api/.env" }]);
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The forecast is switched off: it needs FORECAST_LATITUDE and FORECAST_LONGITUDE" }]);
   }
   assert.ok(forecastOff.error.length <= 80 && compareOff.error.length <= 80);
 });

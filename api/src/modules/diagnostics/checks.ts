@@ -43,7 +43,7 @@ export function doctorResult(report: DoctorReport): DiagnosticResult {
 }
 
 export function connectionsResult(view: ConnectionsView | null): DiagnosticResult {
-  if (view === null) return { state: "off", detail: "Switched off (CONNECTIONS)", needs: [] };
+  if (view === null) return { state: "off", detail: "Switched off", needs: [] };
   const { counts } = view;
   if (counts.on === 0) return { state: "ok", detail: "None switched on", needs: [] };
   if (counts.ok === 0 && counts.failing === 0 && counts.needsLook === 0) return { state: "warn", detail: `None of ${counts.on} asked since the API started`, needs: ["Connections: none has been used since the API started, so there's nothing to check yet"] };

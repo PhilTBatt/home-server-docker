@@ -25,7 +25,7 @@ test("without them, every /countdowns route is a 404, the phone isn't told and t
   const app = await buildApp({ logger: false, config: { ...readConfig(fewest), countdowns: undefined }, countdowns: await store() });
   for (const [method, url] of [["GET", "/countdowns"], ["POST", "/countdowns"], ["DELETE", "/countdowns/00000001"]] as const) {
     const reply = await app.inject({ method, url, headers: hub, payload: method === "POST" ? { name: "Christmas", day: 25, month: 12 } : undefined });
-    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Countdowns are switched off: set COUNTDOWNS to on in api/.env" }], `${method} ${url}`);
+    assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "Countdowns are switched off" }], `${method} ${url}`);
   }
   assert.equal("countdowns" in (await app.inject({ method: "GET", url: "/system/features", headers: hub })).json(), false);
   assert.equal("countdowns" in (await app.inject({ method: "GET", url: "/wall", headers: wall })).json(), false);

@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { phrasesBodyLimit, phrasesShape, readPhrases, type Phrases } from "./phrases.js";
 
-export const phrasesOff = { error: "The list of what you can say to Jarvis is switched off: set PHRASES to on in api/.env" };
+export const phrasesOff = { error: "The list of what you can say to Jarvis is switched off" };
 
 export const phrasesRoutes: FastifyPluginAsync<{ phrases?: Phrases; now?: () => Date }> = async (app, options) => {
   const now = options.now ?? (() => new Date());

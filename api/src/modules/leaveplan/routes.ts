@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { failure } from "../trainexplorer/routes.js";
 import { PlanError, type LeaveDay, type LeavePlanner } from "./plan.js";
 
-export const leavePlanOff = { error: "When to leave is switched off: set LEAVE_PLANNER to on in api/.env (it needs LEAVE_NUDGE, TRAIN_JOURNEYS and TRAM_TIMETABLE on too)" };
+export const leavePlanOff = { error: "When to leave is switched off: set LEAVE_PLANNER to on in api/.env (it needs TRAIN_ALERTS, TRAIN_JOURNEYS and TRAM_TIMETABLE on too, and LEAVE_TRAIN and LEAVE_WALK_MINUTES)" };
 export const leavePlanBodyMostBytes = 512;
 export const setFields = ["place", "arrive", "day", "by"] as const;
 const noStore = { "cache-control": "no-store" };

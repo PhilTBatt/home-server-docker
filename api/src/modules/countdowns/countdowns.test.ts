@@ -200,7 +200,7 @@ async function routesWith(countdowns: Parameters<typeof countdownRoutes>[1]["cou
   return app;
 }
 
-test("switched off, every route is a 404 saying how to switch it on", async () => {
+test("without countdowns every route is a 404 that says so", async () => {
   const app = await routesWith(undefined);
   for (const [method, url] of [["GET", "/countdowns"], ["POST", "/countdowns"], ["DELETE", "/countdowns/00000001"]] as const) {
     const reply = await app.inject({ method, url, payload: method === "POST" ? { name: "x", day: 1 } : undefined });

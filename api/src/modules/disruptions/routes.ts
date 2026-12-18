@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Disruptions } from "./disruptions.js";
 
-export const disruptionsOff = { error: "Disruption warnings are switched off: set DISRUPTIONS to on in api/.env (it needs TRAINS=on too)" };
+export const disruptionsOff = { error: "Disruption warnings are switched off: set DISRUPTIONS to on in api/.env (it needs RAIL_DATA_KEY too)" };
 const noStore = { "cache-control": "no-store" };
 
 export type DisruptionRouteOptions = { disruptions?: Disruptions; now?: () => Date };

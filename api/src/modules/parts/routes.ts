@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { CodeTaken, mostChange, mostParts, PartsFileBad, PartsFull, readCode, readFields, shownPart, type Drawer, type Part } from "./drawer.js";
 
-export const partsOff = { error: "The parts drawer is switched off: set PARTS to on in api/.env" };
+export const partsOff = { error: "The parts drawer is switched off" };
 export const noSuchPart = { error: "There's no part with that id" };
 export const notSaved = { error: "The parts drawer couldn't be saved" };
 export const partsFileBad = { error: "The parts drawer's file can't be read, so nothing changes until /data/parts.json is fixed or removed" };

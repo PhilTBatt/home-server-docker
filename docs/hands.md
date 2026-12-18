@@ -2,7 +2,7 @@
 
 Point, pinch, grab and throw things on the wall with a bare hand. This page explains what's built well enough to explain it to someone else and to change it, then how to try it all with nothing bought, and how to plug a real sensor in. Numbers say where they come from: most are from a simulator or from drawn hands, because no real sensor, real room or real hand has been in front of this yet.
 
-Everything here is behind one switch, `HANDS=on` in the top-level `.env`. It needs `WALL=on` and `WAND=on` too.
+Everything here is behind one switch, `HANDS=on` in the top-level `.env`. It needs `WALL_TOKEN` and `WAND=on` too.
 
 **Reading order.** [The whole thing on one screen](#the-whole-thing-on-one-screen) is the map. [What happens when you pinch to open the Server](#what-happens-when-you-pinch-to-open-the-server) follows one tap through every piece with real names and numbers. [The ideas behind it](#the-ideas-behind-it) explains the computer-vision and signal ideas in a few lines each. After that come the reference sections: [each piece in detail](#each-piece-in-detail), [how well it does](#how-well-it-does) (with [what to expect in a room](#in-a-room-drawn-hands-in-drawn-rooms) and [on the TV box](#on-the-tv-box)), [trying it](#try-it-with-nothing-bought), [adding a sensor](#add-a-sensor-in-an-afternoon), [what a sensor needs](#what-a-sensor-needs-to-deliver), [security](#the-security-side), [what was and wasn't measured](#what-was-measured-and-what-couldnt-be) and [the choices still open](#choices-still-open).
 

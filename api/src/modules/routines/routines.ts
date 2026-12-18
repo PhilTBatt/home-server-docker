@@ -37,7 +37,7 @@ export const stepMost = 100;
 export const routineFileMostBytes = 64 * 1024;
 export const idPattern = /^[0-9a-f]{8}$/;
 
-export const routinesOff = { error: "Routines are switched off: set ROUTINES to on in api/.env" };
+export const routinesOff = { error: "Routines are switched off" };
 export const routinesGuest = { error: "Routines can't be seen or changed in guest mode" };
 export const routineShape = { error: `Send { name, steps }: name ${nameLeast} to ${nameMost} characters, and 1 to ${mostSteps} steps of ${stepLeast} to ${stepMost} characters, each a short thing you'd say to Jarvis` };
 export const routineNotSaved = { error: "The routines couldn't be saved" };
