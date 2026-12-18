@@ -10,8 +10,12 @@ test("the API's GET /trains/leave reply is accepted, and odd ones are refused", 
 });
 
 test("the card says when to leave, then that it's time, and that he's on his way; nothing on other days or once the train's gone", () => {
-  assert.equal(leaveLine(real), "Leave at 07:05 for the 07:14, expected 07:17");
-  assert.equal(leaveLine({ ...real, expected: "07:29", train: "07:29", usualCancelled: true, leaveAt: "07:13" }), "The 07:14 is cancelled. Leave at 07:13 for the 07:29");
+  const early = new Date("2026-12-01T07:04:59.000Z");
+  assert.equal(leaveLine(real, early), "Leave at 07:05 for the 07:14, expected 07:17");
+  assert.equal(leaveLine({ ...real, lastCall: "07:09" }, new Date("2026-12-01T07:05:00.000Z")), "Time to go for the 07:14, expected 07:17, last call 07:09", "the time has come, whether or not the phone could be told");
+  assert.equal(leaveLine(real, new Date("2026-07-01T06:04:00.000Z")), "Leave at 07:05 for the 07:14, expected 07:17", "London's clock, in summer too");
+  assert.equal(leaveLine(real, new Date("2026-07-01T06:05:00.000Z")), "Time to go for the 07:14, expected 07:17");
+  assert.equal(leaveLine({ ...real, expected: "07:29", train: "07:29", usualCancelled: true, leaveAt: "07:13" }, early), "The 07:14 is cancelled. Leave at 07:13 for the 07:29");
   assert.equal(leaveLine({ ...real, state: "sent", expected: "07:14", lastCall: "07:02" }), "Time to go for the 07:14, last call 07:02");
   assert.equal(leaveLine({ ...real, state: "stopped", stoppedBy: "tap" }), "On your way");
   assert.equal(leaveLine({ ...real, state: "stopped", stoppedBy: "home" }), "On your way: your phone left the Wi-Fi");

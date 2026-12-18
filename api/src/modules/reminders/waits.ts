@@ -1,5 +1,5 @@
 import type { OfficeDays } from "../office/days.js";
-import { londonNow, type AlertSettings } from "../trains/alerts.js";
+import { clockMinutes, londonNow, type AlertSettings } from "../trains/alerts.js";
 import type { LeaveNudge } from "../trains/leave.js";
 
 export type OfficeMoment = "home day" | "waiting" | "now";
@@ -8,9 +8,10 @@ export type ReminderWatch = { officeMoment?: (now: Date) => OfficeMoment; arriva
 export function officeMomentFor(parts: { officeToday: (now: Date) => boolean; leave?: Pick<LeaveNudge, "view">; start: number }): (now: Date) => OfficeMoment {
   return (now) => {
     if (!parts.officeToday(now)) return "home day";
-    const state = parts.leave?.view(now).state;
-    if (state !== undefined && state !== "off today") return state === "waiting" ? "waiting" : "now";
-    return londonNow(now).minutes >= parts.start ? "now" : "waiting";
+    const { minutes } = londonNow(now);
+    const view = parts.leave?.view(now);
+    if (view !== undefined && view.state !== "off today") return view.state === "waiting" && minutes <= (clockMinutes(view.leaveAt ?? "") ?? minutes) ? "waiting" : "now";
+    return minutes >= parts.start ? "now" : "waiting";
   };
 }
 

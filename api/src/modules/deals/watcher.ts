@@ -2,7 +2,7 @@ import type { EventSink } from "../events/feed.js";
 import { londonTime } from "../notify/daily.js";
 import type { Notification } from "../notify/notifier.js";
 import type { Problem } from "../system/alerts.js";
-import { capNotification, dealNotification, digestNotification, endingNotification, guideIsStale, moreNotification, watchingNotification, type Started } from "./alert.js";
+import { capNotification, dealNotification, digestNotification, endingNotification, guideIsStale, heldNotification, moreNotification, watchingNotification, type Started } from "./alert.js";
 import { alwaysExcluded, cautions, chooseOption, hasPhrase, isAuctionOnly, isGreat, priceKnown, priorityFor, readsOptions, ruleChecks, standing, totalPrice, underGuide, unitPrice, whyNot, withOption, type UnitPrice } from "./match.js";
 import { avoidLists, defaultLimits, fingerprint, type Limits, type Quiet, type Search, type SearchList } from "./searches.js";
 import { SourceError, type Categories, type CategoryDetails, type Cuts, type DetailNames, type FullListing, type Listing, type ListingOption, type Source } from "./source.js";
@@ -608,6 +608,8 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
       if (listed.get(id)?.on === false) {
         remembered.known = false;
         remembered.seen.clear();
+        delete remembered.held;
+        delete remembered.owed;
       }
     }
     for (const known of [results, failures, lastChecked]) {
@@ -740,7 +742,7 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
         starts.set(search.id, remembered === undefined ? "first" : remembered.criteria !== print ? "changed" : "again");
         const seen = new Map(matched.map((listing) => [listing.id, entryFor(listing, stamp)]));
         const lastMatch = matched.length > 0 ? stamp : remembered?.criteria === print ? remembered.matched : undefined;
-        state.searches.set(search.id, { criteria: print, since: stamp, checked: stamp, wide: !found.complete, known: true, seen, ...(lastMatch === undefined ? {} : { matched: lastMatch }) });
+        state.searches.set(search.id, { criteria: print, since: stamp, checked: stamp, wide: !found.complete, known: true, seen, ...(lastMatch === undefined ? {} : { matched: lastMatch }), ...(remembered?.criteria === print && remembered.owed !== undefined ? { owed: remembered.owed } : {}) });
         started.push({ name: search.name, count: matched.length, cheapest: matched.length > 0 ? totalPrice(matched[0]) : null });
         continue;
       }
@@ -837,6 +839,10 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
       }
       if (used > 0) state.alertsToday.set(search.id, (state.alertsToday.get(search.id) ?? 0) + used);
 
+      const stillHeld = (listing: Listing) => alertNotes.get(search.id)?.get(listing.id)?.held?.at === time;
+      const foundAgain = (alert: Alert) => alert.was === null && alert.listing.listedAt !== null && Date.parse(alert.listing.listedAt) > Date.parse(remembered.checked);
+      remembered.held = alerts.filter((alert) => stillHeld(alert.listing) && !foundAgain(alert)).length + ending.filter(stillHeld).length;
+
       if (found.complete) {
         for (const [id, seen] of remembered.seen) {
           if (time - Date.parse(seen.last) > forgetAfter) remembered.seen.delete(id);
@@ -866,6 +872,8 @@ export function createDealWatcher(options: WatcherOptions): DealWatcher {
         summary.unsent = true;
       });
     }
+    const owing = [...state.searches.values()].filter((search) => search.owed !== undefined);
+    if (owing.length > 0 && !inQuiet(loaded.quiet, now) && (await send(heldNotification(owing.reduce((total, search) => total + (search.owed ?? 0), 0), sandbox)))) for (const search of owing) delete search.owed;
     const minutes = londonMinutes(now);
     if (loaded.digest !== null && state.digested !== today && minutes >= loaded.digest && minutes < loaded.digest + digestWindowMinutes && !inQuiet(loaded.quiet, now)) {
       const entries = loaded.searches.flatMap((search) => {

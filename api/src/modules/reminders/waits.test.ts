@@ -148,10 +148,12 @@ test("POST /reminders takes kind office or home with no time, and refuses a time
 });
 
 test("the office moment follows the leave nudge, or the alerts' start with the nudge off or not running that day", () => {
-  const nudge = (state: LeaveState) => ({ view: () => ({ state }) as unknown as ReturnType<import("../trains/leave.js").LeaveNudge["view"]> });
+  const nudge = (state: LeaveState, leaveAt: string | null = "06:40") => ({ view: () => ({ state, leaveAt }) as unknown as ReturnType<import("../trains/leave.js").LeaveNudge["view"]> });
   const office = { officeToday: () => true, start: 7 * 60 };
   const tue = at("2026-12-01T06:30:00.000Z");
   assert.equal(officeMomentFor({ ...office, leave: nudge("waiting") })(tue), "waiting");
+  assert.deepEqual(["06:40:59", "06:41:00"].map((time) => officeMomentFor({ ...office, leave: nudge("waiting") })(at(`2026-12-01T${time}.000Z`))), ["waiting", "now"], "once it's past leaving time, though the nudge couldn't be sent");
+  assert.equal(officeMomentFor({ ...office, leave: nudge("waiting", null) })(at("2026-12-01T09:00:00.000Z")), "waiting");
   for (const state of ["sent", "stopped", "done"] as const) assert.equal(officeMomentFor({ ...office, leave: nudge(state) })(tue), "now", state);
   assert.equal(officeMomentFor({ ...office, leave: nudge("off today") })(tue), "waiting");
   assert.equal(officeMomentFor({ ...office, leave: nudge("off today") })(at("2026-12-01T07:00:00.000Z")), "now");

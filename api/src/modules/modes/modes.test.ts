@@ -463,3 +463,16 @@ test("each switch to another mode posts an event saying where it went, where fro
     ["mode.switched", { to: "normal", from: "away", by: "schedule" }, "2026-11-30T10:00:30.000Z"],
   ]);
 });
+
+test("alerts lost in one restart are still counted after a second one", async () => {
+  const start: Saved = { mode: "bedtime", since: "2026-11-27T23:00:00.000Z", until: "2026-11-28T07:00:00.000Z", by: "voice", held: 2, bedtimeDay: null };
+  const first = setUp({ start });
+  await first.modes.load(at("2026-11-28T03:00:00.000Z"));
+  first.modes.take("test-topic", alert, at("2026-11-28T03:30:00.000Z"));
+  await first.modes.set({ mode: "bedtime", until: null, by: "voice" }, at("2026-11-28T03:31:00.000Z"));
+  const saved = first.saves.at(-1);
+  assert.equal(saved?.held, 3);
+  const second = setUp({ start: { ...start, held: saved?.held ?? 0 } });
+  await second.modes.load(at("2026-11-28T08:00:00.000Z"));
+  assert.match(second.sent[0].notification.message, /^3 more were held before the API restarted/);
+});

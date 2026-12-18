@@ -7,8 +7,8 @@ import type { NetworkPage } from "../network/network.js";
 import type { Notification } from "../notify/notifier.js";
 import { createDevices, devicesPage, floodAlert, newDeviceAlert, scoutView, unnamed, type DevicesFacts, type DevicesPage } from "./devices.js";
 import { readScoutText, scoutWhys } from "./scout.js";
-import { deviceKinds, mostShown, mostTracked } from "./settings.js";
-import { mergeSeen, emptyState } from "./track.js";
+import { deviceKinds, mostNewPerLook, mostShown, mostTracked } from "./settings.js";
+import { mergeSeen, emptyState, readState } from "./track.js";
 
 const dirs: string[] = [];
 after(async () => {
@@ -379,4 +379,93 @@ test("a device Phil named is kept through a flood that fills the list, and still
   await look(scoutPath, clock, "2026-11-29T15:00:00Z", [phone, box], tracker);
   const page = await tracker.page(false);
   assert.deepEqual(page.devices.filter((device) => device.ip === box.ip).map((device) => [device.id, device.name, device.named]), [[id, "Xbox", true]]);
+});
+
+async function shaky(seen: { ip: string; mac: string; state: string }[]) {
+  const dir = await folder();
+  const clock = { now: Date.parse("2026-11-29T12:00:30.000Z") };
+  const sent: Notification[] = [];
+  const logs: [DevicesFacts, string][] = [];
+  const line = { down: true };
+  const scoutPath = join(dir, "scout.json");
+  const file = join(dir, "devices.json");
+  const makeId = counter();
+  const start = () =>
+    createDevices({
+      scoutPath,
+      file,
+      namesFile: join(dir, "names.json"),
+      now: () => clock.now,
+      makeId,
+      send: async (one) => {
+        if (line.down) throw new Error("ntfy replied 503");
+        sent.push(one);
+      },
+      log: (facts, words) => void logs.push([facts, words]),
+    });
+  let minute = 0;
+  const look = async (tracker: ReturnType<typeof createDevices>, devices: { ip: string; mac: string; state: string }[]) => {
+    const at = Date.parse("2026-11-29T12:00:00.000Z") + minute++ * 60_000;
+    clock.now = at + 30_000;
+    await writeFile(scoutPath, scoutFile(new Date(at).toISOString(), devices));
+    await tracker.check();
+  };
+  const first = start();
+  await look(first, seen);
+  return { start, first, look, sent, logs, line, file };
+}
+
+test("a new-device alert that couldn't be sent is kept, and goes at the next look, after a restart too, counting any that came since", async () => {
+  const { start, first, look, sent, logs, line, file } = await shaky([phone]);
+  await look(first, [phone, box]);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(readState(await readFile(file, "utf8"))?.unsent, { added: 1, flood: false });
+  assert.equal(logs.filter(([facts]) => facts.event === "not sent").length, 1);
+  const again = start();
+  await look(again, [phone, box]);
+  assert.deepEqual(readState(await readFile(file, "utf8"))?.unsent, { added: 1, flood: false }, "still owed");
+  line.down = false;
+  await look(again, [phone, box, { ...telly, state: "reachable" }]);
+  assert.deepEqual(sent, [newDeviceAlert(2)]);
+  assert.equal(readState(await readFile(file, "utf8"))?.unsent, undefined);
+  await look(again, [phone, box]);
+  assert.equal(sent.length, 1, "once");
+});
+
+test("a possible-flood alert that couldn't be sent is tried again too, and then not repeated", async () => {
+  const { start, first, look, sent, line, file } = await shaky([phone]);
+  const crowd = Array.from({ length: mostNewPerLook + 5 }, (_, i) => ({ ip: `192.168.50.${100 + i}`, mac: `00:1a:2b:11:22:${(16 + i).toString(16)}`, state: "reachable" }));
+  await look(first, [phone, ...crowd]);
+  assert.deepEqual(readState(await readFile(file, "utf8"))?.unsent, { added: 0, flood: true });
+  line.down = false;
+  const again = start();
+  await look(again, [phone]);
+  await look(again, [phone]);
+  assert.deepEqual(sent, [floodAlert()]);
+});
+
+test("a devices file whose unsent count isn't one is read without it", () => {
+  const good = { scoutAt: null, looked: true, devices: [] };
+  for (const unsent of [null, 3, { added: -1, flood: false }, { added: 1.5, flood: false }, { added: mostTracked + 1, flood: false }, { added: 1 }, { added: 0, flood: false }, { added: "2", flood: false }]) assert.deepEqual(readState(JSON.stringify({ ...good, unsent })), good);
+  assert.deepEqual(readState(JSON.stringify({ ...good, unsent: { added: 2, flood: false } })), { ...good, unsent: { added: 2, flood: false } });
+});
+
+test("a device joining is said once, when it joins, not each time its alert is tried again", async () => {
+  const dir = await folder();
+  let minute = 0;
+  let joined = 0;
+  const at = () => Date.parse("2026-11-29T12:00:00.000Z") + minute * 60_000;
+  const scoutPath = join(dir, "scout.json");
+  const tracker = createDevices({ scoutPath, file: join(dir, "devices.json"), namesFile: join(dir, "names.json"), now: () => at() + 30_000, makeId: counter(), joined: () => void joined++, send: async () => Promise.reject(new Error("ntfy replied 503")) });
+  const look = async (seen: { ip: string; mac: string; state: string }[]) => {
+    minute++;
+    await writeFile(scoutPath, scoutFile(new Date(at()).toISOString(), seen));
+    await tracker.check();
+  };
+  await look([phone]);
+  assert.equal(joined, 0, "never at the first look");
+  await look([phone, box]);
+  await look([phone, box]);
+  await look([phone, box]);
+  assert.equal(joined, 1);
 });

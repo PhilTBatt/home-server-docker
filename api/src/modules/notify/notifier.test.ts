@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, mock, test } from "node:test";
 import type { Problem } from "../system/alerts.js";
 import { createBatcher, goesStraight, type BatchStore } from "./batch.js";
-import { batchWith, clearOnNtfy, createNotifier, holdWith, notificationFor, postToNtfy, safeLink, sendPastBatch, sendToNtfy, viewAction, type Notification } from "./notifier.js";
+import { batchWith, clearOnNtfy, createCodesStore, createNotifier, holdWith, notificationFor, postToNtfy, safeLink, sendPastBatch, sendToNtfy, settleMs, viewAction, type CodesStore, type Notification } from "./notifier.js";
 
 const diskLow: Problem = { code: "disk-low", message: "Disk is low: 22 of 230 GB free." };
 const memoryLow: Problem = { code: "memory-low", message: "Memory is low: 700 of 8000 MB available." };
@@ -481,4 +484,105 @@ test("a view button goes to ntfy as one action that clears the notification, onl
   assert.equal(headers.get("actions"), "view, On my way, https://hub.test/#on-my-way, clear=true");
   for (const view of [{ label: "On my way", url: "http://hub.test/" }, { label: "On my way", url: "https://hub.test/a,b" }, { label: "Go; now", url: "https://hub.test/" }, { label: "", url: "https://hub.test/" }]) assert.equal(viewAction(view), null, JSON.stringify(view));
   assert.equal(viewAction(undefined), null);
+});
+
+
+function fakeCodes(start: string[] | null = null) {
+  const disk = { codes: start, saves: 0, fail: false };
+  const store: CodesStore = {
+    load: async () => disk.codes,
+    save: async (codes) => {
+      if (disk.fail) throw new Error("disk full");
+      disk.saves++;
+      disk.codes = codes;
+    },
+  };
+  return { disk, store };
+}
+
+const dealsSource: Problem = { code: "deals-source", message: "The deal watcher can't check its searches: eBay is down." };
+
+test("a problem the phone was told about isn't said again after a restart, and its all clear still comes", async () => {
+  const fetchMock = fakeNtfy();
+  const { disk, store } = fakeCodes();
+  assert.equal(await createNotifier("my-topic", async () => [diskLow], { store })(), true);
+  assert.deepEqual(disk.codes, ["disk-low"]);
+  assert.equal(await createNotifier("my-topic", async () => [diskLow], { store })(), false, "said once already");
+  assert.equal(await createNotifier("my-topic", async () => [], { store })(), true);
+  assert.deepEqual(fetchMock.mock.calls.map((call) => call.arguments[1]?.body), [diskLow.message, "No problems on the server."]);
+  assert.deepEqual(disk.codes, []);
+});
+
+test("what was told is saved only once it has gone, and a save that fails is tried again at the next check", async () => {
+  let status = 500;
+  mock.method(globalThis, "fetch", async () => new Response(null, { status }));
+  const { disk, store } = fakeCodes();
+  const said: string[] = [];
+  const check = createNotifier("my-topic", async () => [diskLow], { store, warn: (line) => void said.push(line) });
+  await assert.rejects(check(), /ntfy replied 500/);
+  assert.equal(disk.saves, 0);
+  status = 200;
+  disk.fail = true;
+  assert.equal(await check(), true, "the alert still goes");
+  assert.equal(await check(), false);
+  assert.equal(said.length, 1, "one line in the log");
+  disk.fail = false;
+  assert.equal(await check(), false);
+  assert.deepEqual(disk.codes, ["disk-low"]);
+});
+
+test("an alert held for bedtime isn't saved as told until it has really gone, so a restart in the night doesn't lose it", async () => {
+  const fetchMock = fakeNtfy();
+  const { disk, store } = fakeCodes();
+  let holding = 1;
+  holdWith(() => true);
+  const check = createNotifier("my-topic", async () => [diskLow], { store, stillHeld: () => holding > 0 });
+  assert.equal(await check(), true);
+  assert.equal(await check(), false);
+  assert.deepEqual([disk.codes, fetchMock.mock.callCount()], [null, 0]);
+  holding = 0;
+  assert.equal(await check(), false);
+  assert.deepEqual(disk.codes, ["disk-low"]);
+});
+
+test("after a restart, a problem the API has to find again itself isn't called clear until it's had time to", async () => {
+  const fetchMock = fakeNtfy();
+  const clock = { now: 1_000_000 };
+  const readings: Problem[][] = [[], [memoryLow], [memoryLow], [memoryLow]];
+  const { disk, store } = fakeCodes(["deals-source"]);
+  const check = createNotifier("my-topic", async () => readings.shift() ?? [], { store, now: () => clock.now });
+  assert.equal(await check(), false, "nothing to say yet: the deal watcher has only just started");
+  assert.equal(await check(), true, "something new still goes at once");
+  assert.deepEqual(disk.codes, ["memory-low", "deals-source"]);
+  assert.equal(await check(), false);
+  clock.now += settleMs;
+  assert.equal(await check(), true);
+  assert.deepEqual([disk.codes, fetchMock.mock.calls.map((call) => call.arguments[1]?.body)], [["memory-low"], [memoryLow.message, memoryLow.message]]);
+  const both = fakeCodes(["disk-low", "deals-source"]);
+  const part = createNotifier("my-topic", async () => [], { store: both.store, now: () => clock.now });
+  assert.equal(await part(), false, "the disk is fine, but it can't say all clear yet");
+  clock.now += settleMs;
+  assert.equal(await part(), true);
+  assert.deepEqual(both.disk.codes, []);
+  const back = fakeCodes(["deals-source"]);
+  const found: Problem[][] = [[], [dealsSource], []];
+  const again = createNotifier("my-topic", async () => found.shift() ?? [], { store: back.store, now: () => clock.now });
+  assert.deepEqual([await again(), await again(), await again()], [false, false, true], "found again, so he isn't told twice, and once it goes that's said at once");
+});
+
+test("the told problems' file keeps short codes only, readable by the API alone, and anything else in it is read as nothing", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "codes-"));
+  try {
+    const path = join(dir, "alert-codes.json");
+    const store = createCodesStore(path);
+    assert.equal(await store.load(), null);
+    await store.save(["disk-low", "deals-limit"]);
+    assert.deepEqual([await store.load(), (await stat(path)).mode & 0o777], [["disk-low", "deals-limit"], 0o600]);
+    for (const bad of ["{not json", "{}", '["Disk is low: 22 GB"]', "[3]", JSON.stringify(Array(41).fill("disk-low"))]) {
+      await writeFile(path, bad);
+      assert.equal(await store.load(), null, bad.slice(0, 20));
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

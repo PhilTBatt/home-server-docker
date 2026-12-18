@@ -293,3 +293,129 @@ test("in away or guest mode the nudge skips (no buzz, no last call, no countdown
     assert.deepEqual(sent.map((one) => one.title), ["Time to go", "Last call"], String(awake));
   }
 });
+
+function shakyNudge(more: { spare?: number } = {}) {
+  const sent: Notification[] = [];
+  const said: string[] = [];
+  const kept: unknown[] = [];
+  const phone = { down: true, tries: 0 };
+  const nudge = createLeaveNudge({ ...settings, spare: more.spare ?? settings.spare }, {
+    days: ["tue", "thu"],
+    send: async (notification) => {
+      phone.tries++;
+      if (phone.down) throw new Error("ntfy replied 503");
+      sent.push(notification);
+    },
+    warn: (line) => void said.push(line),
+    store: { load: async () => null, save: async (one) => void kept.push(one) },
+  });
+  return { nudge, sent, said, kept, phone };
+}
+
+test("Time to go that can't reach the phone is tried again at each look, and only counts as sent once it has gone", async () => {
+  const { nudge, sent, said, kept, phone } = shakyNudge();
+  nudge.see([train("07:14")], on("06:57"));
+  assert.equal(await nudge.tick(on("06:58")), "waiting", "nothing has reached him yet");
+  assert.equal(await nudge.tick(new Date("2026-12-01T06:58:30Z")), "waiting");
+  assert.deepEqual([phone.tries, said.length, (kept as { sent: boolean }[]).some((one) => one.sent)], [2, 1, false], "one line in the log, and nothing kept as sent for a restart to trust");
+  assert.match(said[0], /couldn't reach the phone.*ntfy replied 503/);
+  phone.down = false;
+  assert.equal(await nudge.tick(on("06:59")), "sent");
+  assert.deepEqual(sent.map((one) => one.title), ["Time to go"]);
+  await nudge.tick(on("07:02"));
+  assert.deepEqual(sent.map((one) => one.title), ["Time to go", "Last call"]);
+});
+
+test("once it's the last call, a Time to go that never went is sent as the last call, once", async () => {
+  const { nudge, sent, phone } = shakyNudge();
+  nudge.see([train("07:14")], on("06:57"));
+  for (const at of ["06:58", "06:59", "07:00", "07:01"]) await nudge.tick(on(at));
+  phone.down = false;
+  assert.equal(await nudge.tick(on("07:02")), "sent");
+  await nudge.tick(on("07:03"));
+  assert.deepEqual(sent.map((one) => one.title), ["Last call"]);
+});
+
+test("it keeps trying for five minutes past the time and no longer, with no spare minutes too, and never says it was sent", async () => {
+  const { nudge, sent, phone } = shakyNudge({ spare: 0 });
+  nudge.see([train("07:14")], on("07:01"));
+  for (const at of ["07:02", "07:03", "07:04", "07:05", "07:06"]) assert.equal(await nudge.tick(on(at)), "waiting");
+  const again = shakyNudge({ spare: 0 });
+  again.nudge.see([train("07:14")], on("07:01"));
+  await again.nudge.tick(on("07:02"));
+  again.phone.down = false;
+  assert.equal(await again.nudge.tick(on("07:07")), "sent", "the fifth minute still counts");
+  assert.equal(again.sent.length, 1);
+  phone.down = false;
+  assert.equal(await nudge.tick(on("07:08")), "waiting");
+  assert.equal(phone.tries, 5);
+  assert.equal(await nudge.tick(on("07:15")), "done");
+  assert.equal(sent.length, 0);
+});
+
+test("a last call that can't reach the phone is tried again too, and stops after five minutes", async () => {
+  const { nudge, sent, phone } = shakyNudge();
+  phone.down = false;
+  nudge.see([train("07:14")], on("06:57"));
+  await nudge.tick(on("06:58"));
+  phone.down = true;
+  await nudge.tick(on("07:02"));
+  phone.down = false;
+  await nudge.tick(on("07:04"));
+  await nudge.tick(on("07:05"));
+  assert.deepEqual(sent.map((one) => one.title), ["Time to go", "Last call"]);
+  const late = shakyNudge();
+  late.phone.down = false;
+  late.nudge.see([train("07:14")], on("06:57"));
+  await late.nudge.tick(on("06:58"));
+  late.phone.down = true;
+  await late.nudge.tick(on("07:02"));
+  late.phone.down = false;
+  await late.nudge.tick(on("07:08"));
+  assert.deepEqual(late.sent.map((one) => one.title), ["Time to go"]);
+});
+
+test("a hub that starts too late to make the train still says nothing, and one who has left while it was trying isn't buzzed", async () => {
+  const late = shakyNudge();
+  late.phone.down = false;
+  late.nudge.see([train("07:14")], on("07:03"));
+  assert.equal(await late.nudge.tick(on("07:04")), "sent");
+  assert.equal(late.phone.tries, 0);
+  const { nudge, sent, phone } = shakyNudge();
+  let left = 3;
+  nudge.watchHome(() => left);
+  nudge.see([train("07:14")], on("06:57"));
+  await nudge.tick(on("06:58"));
+  left = 4;
+  phone.down = false;
+  assert.equal(await nudge.tick(on("06:59")), "stopped");
+  assert.equal(sent.length, 0);
+});
+
+test("while Time to go can't reach the phone, the wall's countdown still moves on to the last call", async () => {
+  const { nudge } = shakyNudge();
+  nudge.see([train("07:14")], on("06:57"));
+  assert.equal(nudge.timer(on("06:57"), false)?.text, "Leave for the 07:14");
+  await nudge.tick(on("06:58"));
+  assert.deepEqual([nudge.view(on("06:59")).state, nudge.timer(on("06:59"), false)?.text, nudge.timer(on("06:59"), false)?.due], ["waiting", "Last call, the 07:14", "2026-12-01T07:02:00.000Z"]);
+  assert.equal(nudge.timer(on("07:03"), false), null);
+});
+
+test("it keeps trying until five minutes past the last call, however many spare minutes there are", async () => {
+  for (const [spare, back, title] of [[5, "07:03", "Last call"], [10, "07:03", "Last call"], [10, "07:07", "Last call"]] as const) {
+    const { nudge, sent, phone } = shakyNudge({ spare });
+    nudge.see([train("07:14")], on("06:50"));
+    const at = Date.parse("2026-12-01T06:50:00Z");
+    for (let minute = 0; at + minute * 60_000 < on(back).getTime(); minute++) await nudge.tick(new Date(at + minute * 60_000));
+    assert.equal(sent.length, 0);
+    phone.down = false;
+    await nudge.tick(on(back));
+    assert.deepEqual(sent.map((one) => one.title), [title], `${spare} spare, back at ${back}`);
+  }
+  const late = shakyNudge({ spare: 10 });
+  late.nudge.see([train("07:14")], on("06:50"));
+  await late.nudge.tick(on("06:52"));
+  late.phone.down = false;
+  await late.nudge.tick(on("07:08"));
+  assert.equal(late.sent.length, 0);
+});

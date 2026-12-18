@@ -13,6 +13,10 @@ type Reconnect = {
   message: string;
 };
 
+export function reconnectTimes(text: string): string[] {
+  return text.split("\n").flatMap((line) => (line === "" ? [] : [line.slice(0, line.indexOf(" "))]));
+}
+
 export function parseReconnects(text: string) {
   const reconnects: Reconnect[] = text
     .split("\n")
@@ -44,13 +48,13 @@ export async function readStatus(): Promise<Status> {
   };
 }
 
-export async function currentProblems(backupDir?: string, more: Problem[] = []) {
+export async function currentProblems(backupDir?: string, more: Problem[] = [], readLog: () => Promise<string> = readReconnectLog) {
   const status = await readStatus();
-  const reconnects = parseReconnects(await readReconnectLog());
+  const reconnects = reconnectTimes(await readLog());
   const backup = await readBackupState(backupDir).catch(() => null);
   const problems = findProblems(
     status,
-    reconnects.recent.map((r) => r.time),
+    reconnects,
     backup?.lastRun ?? null,
     new Date(),
   );

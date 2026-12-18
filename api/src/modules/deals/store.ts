@@ -16,6 +16,8 @@ export type SearchMemory = {
   known: boolean;
   seen: Map<string, Seen>;
   matched?: string;
+  held?: number;
+  owed?: number;
 };
 
 export type Counters = {
@@ -118,7 +120,8 @@ export function readMemory(text: string, keepSeen: boolean): Memory | null {
     if (typeof value.criteria !== "string" || !/^[0-9a-f]{16}$/.test(value.criteria) || since === null || checked === null) continue;
     const known = keepSeen && isObject(value.seen);
     const matched = time(value.matched);
-    memory.searches.set(id, { criteria: value.criteria, since, checked, wide: value.wide === true, known, seen: known ? readSeen(value.seen) : new Map(), ...(matched === null ? {} : { matched }) });
+    const owed = known ? 0 : count(value.held, 1_000_000);
+    memory.searches.set(id, { criteria: value.criteria, since, checked, wide: value.wide === true, known, seen: known ? readSeen(value.seen) : new Map(), ...(matched === null ? {} : { matched }), ...(owed === 0 ? {} : { owed }) });
   }
   return memory;
 }
@@ -129,6 +132,8 @@ export function writeMemory(memory: Memory, keepSeen: boolean): string {
     const saved: Record<string, unknown> = { criteria: search.criteria, since: search.since, checked: search.checked, wide: search.wide };
     if (search.matched !== undefined) saved.matched = search.matched;
     if (keepSeen && search.known) saved.seen = Object.fromEntries(search.seen);
+    const held = (keepSeen ? 0 : (search.held ?? 0)) + (search.owed ?? 0);
+    if (held > 0) saved.held = held;
     searches[id] = saved;
   }
   const saved: Record<string, unknown> = { counters: memory.counters, searches };

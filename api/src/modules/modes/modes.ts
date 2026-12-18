@@ -150,7 +150,7 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
   const heldCount = () => held.length + more;
 
   function save(): Promise<void> {
-    const snapshot: Saved = { ...state, held: heldCount(), bedtimeDay };
+    const snapshot: Saved = { ...state, held: heldCount() + lost, bedtimeDay };
     saving = saving
       .then(() => options.store.save(snapshot))
       .catch(() => {

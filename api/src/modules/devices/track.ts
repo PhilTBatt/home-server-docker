@@ -4,7 +4,8 @@ import { privateIpv4, validMac, type ScoutEntry } from "./scout.js";
 import { isDeviceId, isDeviceKind, keptDays, mostNameLength, mostNewPerLook, mostTracked, type DeviceKind } from "./settings.js";
 
 export type Tracked = { id: string; mac: string; ip: string; firstSeen: string; lastSeen: string; days: Record<string, number> };
-export type TrackState = { scoutAt: string | null; looked: boolean; devices: Tracked[] };
+export type Unsent = { added: number; flood: boolean };
+export type TrackState = { scoutAt: string | null; looked: boolean; devices: Tracked[]; unsent?: Unsent };
 export type Named = { name: string; kind: DeviceKind };
 export type Names = Record<string, Named>;
 
@@ -56,6 +57,12 @@ export function mergeSeen(state: TrackState, seen: ScoutEntry[], scoutAt: string
   return { state: { scoutAt, looked: true, devices: devices.slice(0, mostTracked) }, added: state.looked ? added : 0, heldBack };
 }
 
+function readUnsent(value: unknown): Unsent | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { added, flood } = value as Record<string, unknown>;
+  return typeof added === "number" && Number.isInteger(added) && added >= 0 && added <= mostTracked && typeof flood === "boolean" && (added > 0 || flood) ? { added, flood } : null;
+}
+
 export function readState(text: string): TrackState | null {
   let body: unknown;
   try {
@@ -80,7 +87,8 @@ export function readState(text: string): TrackState | null {
     }
     kept.push({ id: device.id, mac: device.mac, ip: device.ip, firstSeen: device.firstSeen, lastSeen: device.lastSeen, days });
   }
-  return { scoutAt: scoutAt as string | null, looked, devices: kept };
+  const unsent = readUnsent((body as Record<string, unknown>).unsent);
+  return { scoutAt: scoutAt as string | null, looked, devices: kept, ...(unsent === null ? {} : { unsent }) };
 }
 
 const hex = "[\\p{Nd}a-f]";

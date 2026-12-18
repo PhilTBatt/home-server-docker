@@ -7,8 +7,8 @@ import { londonTime } from "../notify/daily.js";
 import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { randomMac, readScout, seenNow, type ScoutRead } from "./scout.js";
-import { defaultDevicesFile, defaultNamesFile, defaultScoutPath, isDeviceKind, mostAlertsCounted, mostNewPerLook, mostShown, scoutFreshMs, shownDays, type DeviceKind } from "./settings.js";
-import { dayBefore, emptyState, hoursText, mergeSeen, readNames, readState, tidyDeviceName, withoutAddresses, type Names, type TrackState, type Tracked } from "./track.js";
+import { defaultDevicesFile, defaultNamesFile, defaultScoutPath, isDeviceKind, mostAlertsCounted, mostNewPerLook, mostShown, mostTracked, scoutFreshMs, shownDays, type DeviceKind } from "./settings.js";
+import { dayBefore, emptyState, hoursText, mergeSeen, readNames, readState, tidyDeviceName, withoutAddresses, type Names, type TrackState, type Tracked, type Unsent } from "./track.js";
 
 export type DeviceDay = { date: string; hours: string };
 export type DeviceView = {
@@ -51,6 +51,7 @@ export type DevicesOptions = {
   now?: () => number;
   makeId?: () => string;
   send?: (notification: Notification) => Promise<void>;
+  joined?: () => void;
   save?: (file: string, text: string) => Promise<void>;
   log?: (facts: DevicesFacts, line: string) => void;
 };
@@ -209,26 +210,42 @@ export function createDevices(options: DevicesOptions = {}): Devices {
       if (read.state !== "ok" || read.at === before.scoutAt || read.neigh === null || !read.neigh.ok) return;
       if (now() - Date.parse(read.at) > scoutFreshMs) return;
       const merged = mergeSeen(before, seenNow(read), read.at, makeId, new Set(Object.keys(held.names)));
-      state = merged.state;
-      try {
-        await save(file, `${JSON.stringify(state)}\n`);
-      } catch {
-        log({ event: "not saved" }, "the devices file couldn't be saved");
-      }
-      log({ event: "looked", known: state.devices.length, seen: seenNow(read).length, added: merged.added, heldBack: merged.heldBack, dropped: read.neigh.dropped }, "looked at the scout's file");
       const day = londonTime(new Date(read.at)).day;
       if (today === null || today.day !== day) today = { day, added: 0, flood: false };
       today.added += merged.added;
-      if (merged.heldBack > 0 || today.added > mostNewPerLook) {
-        if (today.flood) return;
+      const flooding = merged.heldBack > 0 || today.added > mostNewPerLook;
+      const waiting = before.unsent ?? { added: 0, flood: false };
+      let unsent: Unsent = { added: flooding ? 0 : Math.min(waiting.added + merged.added, mostTracked), flood: waiting.flood || (flooding && !today.flood) };
+      const keep = async () => {
+        state = { ...merged.state, ...(options.send === undefined || (unsent.added === 0 && !unsent.flood) ? {} : { unsent }) };
+        try {
+          await save(file, `${JSON.stringify(state)}\n`);
+        } catch {
+          log({ event: "not saved" }, "the devices file couldn't be saved");
+        }
+      };
+      await keep();
+      log({ event: "looked", known: merged.state.devices.length, seen: seenNow(read).length, added: merged.added, heldBack: merged.heldBack, dropped: read.neigh.dropped }, "looked at the scout's file");
+      if (merged.added > 0) options.joined?.();
+      if (flooding && !today.flood) {
         today.flood = true;
         log({ event: "flood", addedToday: today.added, heldBack: merged.heldBack }, `more than ${mostNewPerLook} new devices today, so one possible-flood alert and no more new-device alerts today`);
-        if (options.send !== undefined) await options.send(floodAlert()).catch(() => log({ event: "not sent" }, "the possible-flood alert couldn't be sent"));
-        return;
       }
-      if (merged.added > 0 && options.send !== undefined) {
-        await options.send(newDeviceAlert(merged.added)).catch(() => log({ event: "not sent" }, "the new device alert couldn't be sent"));
+      if (options.send === undefined || (unsent.added === 0 && !unsent.flood)) return;
+      const due = unsent;
+      if (due.flood) {
+        await options.send(floodAlert()).then(
+          () => void (unsent = { ...unsent, flood: false }),
+          () => log({ event: "not sent" }, "the possible-flood alert couldn't be sent, so it's tried again at the next look"),
+        );
       }
+      if (due.added > 0) {
+        await options.send(newDeviceAlert(due.added)).then(
+          () => void (unsent = { ...unsent, added: 0 }),
+          () => log({ event: "not sent" }, "the new device alert couldn't be sent, so it's tried again at the next look"),
+        );
+      }
+      if (unsent !== due) await keep();
     });
 
   return {

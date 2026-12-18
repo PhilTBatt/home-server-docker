@@ -3479,3 +3479,73 @@ test("a held alert isn't said to be tried again once the listing was counted as 
     `It was counted as seen at 2026-11-18 13:30, not alerted: the search had paused (the API restarted or the search was switched off), and it was listed before the last check that sent all its new-listing and price-drop alerts, at 2026-11-18 12:00. ${sinceStart("2026-11-18 12:00")}`,
   );
 });
+
+test("in memory-only mode, alerts a restart would lose are counted in the file, and one message says so once quiet hours end", async () => {
+  const { world, watcher, restart } = richSetup([{ ...optiplex, dropPercent: 10 }, ram], { quiet: { from: "12:10", to: "13:30" }, keepSeen: false });
+  world.found.set("optiplex", [listing(1)]);
+  await watcher.run(at(0));
+  world.found.set("optiplex", [listing(1, { price: 5000 }), listing(2), listing(3, { listedAt: null }), listing(4, { listedAt: at(20).toISOString() })]);
+  world.found.set("ram", [listing(9)]);
+  await watcher.run(at(30));
+  assert.equal(world.sent.length, 1);
+  const saved = JSON.parse(world.disk.text ?? "") as { searches: Record<string, Record<string, unknown>> };
+  assert.deepEqual([saved.searches.optiplex.held, saved.searches.ram.held], [3, 1], "the one listed since the last check comes back by itself, so it isn't counted");
+  assert.deepEqual(Object.keys(saved.searches.optiplex).sort(), ["checked", "criteria", "held", "matched", "since", "wide"], "only a number, nothing from eBay");
+  await restart().run(at(45));
+  assert.equal(world.sent.length, 1, "still quiet");
+  const last = restart();
+  await last.run(at(90));
+  assert.deepEqual(world.sent.slice(1).map((sent) => [sent.title, sent.message.split("\n")[0]]), [
+    ["Deal: OptiPlex", "Dell OptiPlex 7070 SFF number 4"],
+    ["Deal watcher: alerts held", "4 deal alerts were held, and the hub restarted before they could be sent. Anything still for sale is on the Deals page."],
+  ]);
+  assert.doesNotMatch(world.disk.text ?? "", /"held"/);
+  await last.run(at(120));
+  assert.equal(world.sent.length, 3, "once");
+});
+
+test("the message about held alerts is kept until it goes, in its own words for one, and an ending-soon alert that was held counts too", async () => {
+  const { world, watcher, restart } = richSetup([{ ...optiplex, buying: ["auction"], endingSoonMinutes: 60 }], { quiet: { from: "12:10", to: "13:00" }, keepSeen: false });
+  const auction = (endsIn: number) => [listing(1, { buying: ["AUCTION"], bids: 1, endsAt: at(endsIn).toISOString() })];
+  world.found.set("optiplex", auction(85));
+  await watcher.run(at(0));
+  await watcher.run(at(30));
+  assert.equal((JSON.parse(world.disk.text ?? "") as { searches: { optiplex: { held?: number } } }).searches.optiplex.held, 1);
+  world.failSend = true;
+  const again = restart();
+  await again.run(at(60));
+  assert.equal(world.sent.length, 1);
+  world.failSend = false;
+  await again.run(at(65));
+  assert.deepEqual(world.sent.slice(1).map((sent) => sent.message), ["1 deal alert was held, and the hub restarted before it could be sent. Anything still for sale is on the Deals page."]);
+});
+
+test("nothing is said about held alerts when they went after all, when the search is switched off, or when seen listings are kept on disk", async () => {
+  const went = richSetup([optiplex], { quiet: { from: "12:10", to: "13:00" }, keepSeen: false });
+  await went.watcher.run(at(0));
+  went.world.found.set("optiplex", [listing(2)]);
+  await went.watcher.run(at(30));
+  await went.watcher.run(at(60));
+  await went.restart().run(at(90));
+  assert.deepEqual(titles(went.world.sent.slice(1)), ["Deal: OptiPlex"]);
+  const off = richSetup([optiplex], { quiet: { from: "12:10", to: "13:00" }, keepSeen: false });
+  await off.watcher.run(at(0));
+  off.world.found.set("optiplex", [listing(2)]);
+  await off.watcher.run(at(30));
+  off.world.list = readSearches(JSON.stringify({ searches: [{ ...optiplex, switch: "off" }] }), ["ebay"]);
+  await off.restart().run(at(60));
+  assert.equal(off.world.sent.length, 1);
+  const disk = richSetup([optiplex], { quiet: { from: "12:10", to: "13:00" } });
+  await disk.watcher.run(at(0));
+  disk.world.found.set("optiplex", [listing(2)]);
+  await disk.watcher.run(at(30));
+  assert.doesNotMatch(disk.world.disk.text ?? "", /"held"/);
+  await disk.restart().run(at(60));
+  assert.deepEqual(titles(disk.world.sent.slice(1)), ["Deal: OptiPlex"]);
+});
+
+test("a held count in the file that isn't a whole number of alerts is read as none", () => {
+  const memory = (held: unknown) => readMemory(JSON.stringify({ counters: {}, searches: { optiplex: { criteria: "0123456789abcdef", since: at(0).toISOString(), checked: at(0).toISOString(), wide: false, held } } }), false)?.searches.get("optiplex");
+  assert.equal(memory(3)?.owed, 3);
+  for (const held of [-1, 1.5, "3", null, 2_000_000, undefined]) assert.equal(memory(held)?.owed, undefined);
+});

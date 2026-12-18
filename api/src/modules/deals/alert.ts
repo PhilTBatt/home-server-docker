@@ -155,6 +155,15 @@ export function watchingNotification(started: Started[], sandbox: boolean): Noti
   return { title: sandbox ? "Deal watcher: now watching (sandbox)" : "Deal watcher: now watching", message: lines.join("\n"), tags: "eyes", click: appLinks.dealSearches };
 }
 
+export function heldNotification(count: number, sandbox: boolean): Notification {
+  return {
+    title: sandbox ? "Deal watcher: alerts held (sandbox)" : "Deal watcher: alerts held",
+    message: `${count} deal alert${count === 1 ? " was" : "s were"} held, and the hub restarted before ${count === 1 ? "it" : "they"} could be sent. Anything still for sale is on the Deals page.`,
+    tags: "zzz",
+    click: appLinks.deals,
+  };
+}
+
 export function capNotification(alertsPerDay: number): Notification {
   return {
     title: "Deal watcher: alerts paused",

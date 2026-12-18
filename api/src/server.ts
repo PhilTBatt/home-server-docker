@@ -11,7 +11,7 @@ import { createPlayTime } from "./modules/playtime/watch.js";
 import { createAchievements, quietModes } from "./modules/achievements/watch.js";
 import { createProjects } from "./modules/projects/read.js";
 import { projectsOn } from "./modules/projects/settings.js";
-import { batchWith, createNotifier, holdWith, sendPastBatch } from "./modules/notify/notifier.js";
+import { batchWith, createCodesStore, createNotifier, holdWith, sendPastBatch } from "./modules/notify/notifier.js";
 import { batchTickMs, createBatcher, createBatchStore, heldPath } from "./modules/notify/batch.js";
 import { currentProblems, readStatus } from "./modules/system/routes.js";
 import { sendHeartbeat } from "./modules/notify/heartbeat.js";
@@ -245,7 +245,7 @@ const drill = config.drill.on ? createDrill({ log: (facts) => app.log.info({ dri
 const forecast = config.forecast.on ? createForecast(config.forecast, { log: (facts) => app.log.info({ forecast: facts }, "read the forecast") }) : undefined;
 
 const github = config.github.on ? createGithub(config.github, { log: (facts) => app.log.info({ github: facts }, "read github") }) : undefined;
-const devices = config.devices.on ? createDevices({ send: config.ntfyTopic === "" ? undefined : (notification) => (suggester?.newDevice(modes?.view().mode === "away"), sendToNtfy(config.ntfyTopic, notification)), log: (facts, line) => app.log.info({ devices: facts }, line) }) : undefined;
+const devices = config.devices.on ? createDevices({ send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), joined: () => suggester?.newDevice(modes?.view().mode === "away"), log: (facts, line) => app.log.info({ devices: facts }, line) }) : undefined;
 
 const steam = config.steam?.on === true ? createSteam(config.steam, { log: (facts) => app.log.info({ steam: facts }, "read steam") }) : undefined;
 
@@ -445,7 +445,7 @@ if (beszel !== undefined && config.memoryWatch?.on === true) {
 
 const allProblems = () => currentProblems(undefined, [...(dealWatcher?.problems() ?? []), ...(expiryChecker?.problems() ?? []), ...(drill?.problems() ?? [])]);
 await drill?.read();
-const checkAndNotify = createNotifier(config.ntfyTopic, allProblems);
+const checkAndNotify = createNotifier(config.ntfyTopic, allProblems, { store: createCodesStore(join(dataDir, "alert-codes.json")), stillHeld: () => (modes?.view().held ?? 0) > 0, warn: (message) => app.log.warn(message) });
 if (config.backupExpected !== undefined) {
   const log = (facts: Record<string, number | string>, line: string) => app.log.warn({ backupWatch: facts }, line);
   startBackupWatch({ watch: createBackupWatch({ staleDays: config.backupExpected.staleDays, send: (notification) => sendToNtfy(config.ntfyTopic, notification), log }), read: () => readBackupState(), drill: async () => (drill === undefined ? null : drillAlertOf(await drill.read())), log });

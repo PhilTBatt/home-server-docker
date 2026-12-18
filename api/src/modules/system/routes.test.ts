@@ -279,3 +279,10 @@ test("doctor says it isn't set up when it's given nothing to look at", async () 
   const response = await doctorApp(allOn).inject({ method: "GET", url: "/system/doctor" });
   assert.deepEqual([response.statusCode, response.json()], [404, { error: "The server doctor isn't set up" }]);
 });
+
+test("the Wi-Fi alert counts every drop of the day, past the newest 20", async () => {
+  const line = (hoursAgo: number) => `${new Date(Date.now() - hoursAgo * 3_600_000).toISOString()} Hub not answering, reconnecting wlan0`;
+  const log = [...Array.from({ length: 4 }, () => line(30)), ...Array.from({ length: 26 }, (_, i) => line(20 - i / 2))].join("\n") + "\n";
+  const problem = (await currentProblems(noBackups, [], async () => log)).find((one) => one.code === "wifi-reconnects");
+  assert.equal(problem?.message, "Wi-Fi reconnected 26 times in the last 24 hours.");
+});

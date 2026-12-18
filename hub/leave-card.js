@@ -5,6 +5,7 @@
  */
 
 export const onMyWayHash = "#on-my-way";
+const londonClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const states = ["off today", "waiting", "sent", "stopped", "done"];
 
 /**
@@ -37,14 +38,15 @@ export function isLeaveView(reply) {
 
 /**
  * @param {LeaveView} view
+ * @param {Date} [now]
  * @returns {string | null}
  */
-export function leaveLine(view) {
+export function leaveLine(view, now = new Date()) {
   if (view.state === "stopped") return view.stoppedBy === "home" ? "On your way: your phone left the Wi-Fi" : "On your way";
   if ((view.state !== "waiting" && view.state !== "sent") || view.train === null || view.leaveAt === null) return null;
   const instead = view.usualCancelled && view.train !== view.usual ? `The ${view.usual} is cancelled. ` : "";
   const late = view.expected !== null && view.expected !== view.train ? `, expected ${view.expected}` : "";
-  if (view.state === "waiting") return `${instead}Leave at ${view.leaveAt} for the ${view.train}${late}`;
+  if (view.state === "waiting" && londonClock.format(now) < view.leaveAt) return `${instead}Leave at ${view.leaveAt} for the ${view.train}${late}`;
   return `${instead}Time to go for the ${view.train}${late}${view.lastCall === null ? "" : `, last call ${view.lastCall}`}`;
 }
 

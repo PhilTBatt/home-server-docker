@@ -38,6 +38,7 @@ export const liveForMs = 15 * 60_000;
 export const askEveryMs = 2 * 60_000;
 export const askAheadMinutes = 30;
 export const countdownMinutes = 60;
+export const keepTryingMinutes = 5;
 
 export function trainsOfBoard(board: Board): LeaveTrain[] {
   return board.departures.map(({ due, expected, platform, cancelled }) => ({ due, expected, platform, cancelled }));
@@ -158,6 +159,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
   let homeMark: number | null = null;
   let held: LeaveTrain | null = null;
   let departures: (() => number) | null = null;
+  let unsent: "leave" | "last" | null = null;
   let running = false;
   let keptText = "";
   const usualTrain = () => chosenTrains.get(day) ?? settings.train;
@@ -187,6 +189,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
       stoppedBy = null;
       homeMark = null;
       held = null;
+      unsent = null;
     }
     return time;
   };
@@ -242,24 +245,41 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
       return "done";
     }
     const usual = { due: planned.due, cancelled: chosen.usualCancelled };
-    if (!sent && time.minutes >= plan.leaveAt) {
-      sent = true;
-      held = chosen.train;
-      if (time.minutes <= plan.departs - settings.walk) {
-        await hooks.send(leaveNotification("leave", chosen.train, usual, chosen.live, day, settings.link));
-        homeMark = departures?.() ?? null;
-      } else lastSent = true;
-      return stateOf(now, time.weekday);
-    }
-    if (sent && homeMark !== null && departures !== null && departures() > homeMark) {
+    if (homeMark !== null && departures !== null && departures() > homeMark) {
       stoppedBy = "home";
       return "stopped";
     }
+    const inTime = time.minutes <= plan.departs - settings.walk;
+    if (!sent && time.minutes >= plan.leaveAt) {
+      if (inTime || (unsent !== null && time.minutes <= Math.max(plan.leaveAt, plan.lastCall ?? 0) + keepTryingMinutes)) {
+        const last = plan.lastCall !== null && time.minutes >= plan.lastCall;
+        homeMark ??= departures?.() ?? null;
+        if (!(await buzz("leave", leaveNotification(last ? "last" : "leave", chosen.train, usual, chosen.live, day, settings.link)))) return stateOf(now, time.weekday);
+        lastSent = last;
+      } else if (unsent !== null) return stateOf(now, time.weekday);
+      else lastSent = true;
+      sent = true;
+      held = chosen.train;
+      return stateOf(now, time.weekday);
+    }
     if (sent && !lastSent && plan.lastCall !== null && time.minutes >= plan.lastCall) {
+      const trying = unsent === "last" && time.minutes <= plan.lastCall + keepTryingMinutes;
+      if ((inTime || trying) && !(await buzz("last", leaveNotification("last", chosen.train, usual, chosen.live, day, settings.link)))) return stateOf(now, time.weekday);
       lastSent = true;
-      if (time.minutes <= plan.departs - settings.walk) await hooks.send(leaveNotification("last", chosen.train, usual, chosen.live, day, settings.link));
     }
     return stateOf(now, time.weekday);
+  };
+
+  const buzz = async (kind: "leave" | "last", notification: Notification): Promise<boolean> => {
+    try {
+      await hooks.send(notification);
+      unsent = null;
+      return true;
+    } catch (error) {
+      if (unsent === null) hooks.warn?.(`the leave nudge couldn't reach the phone, so it tries again at each look: ${error instanceof Error ? error.message : "no reason given"}`);
+      unsent = kind;
+      return false;
+    }
   };
 
   const canChoose = (chosenDay: string, now: Date): ChooseAnswer => {
@@ -357,13 +377,14 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
       const chosen = target(now);
       if (chosen.train === null) return null;
       const plan = leavePlan(chosen.train, settings);
-      const at = !sent ? plan.leaveAt : lastSent ? null : plan.lastCall;
+      const before = !sent && time.minutes < plan.leaveAt;
+      const at = before ? plan.leaveAt : lastSent ? null : plan.lastCall;
       if (at === null || at - time.minutes > countdownMinutes) return null;
       const base = minuteStart(now) - time.minutes * 60_000;
       const due = new Date(base + at * 60_000);
       if (due.getTime() <= now.getTime()) return null;
       const from = new Date(base + (leavePlan(plannedTrain(), settings).leaveAt - countdownMinutes) * 60_000);
-      return { text: `${!sent ? "Leave for" : "Last call,"} the ${chosen.train.due}`, due: due.toISOString(), from: from.toISOString(), ...(oneOff ? { timer: true as const } : {}) };
+      return { text: `${before ? "Leave for" : "Last call,"} the ${chosen.train.due}`, due: due.toISOString(), from: from.toISOString(), ...(oneOff ? { timer: true as const } : {}) };
     },
   };
 }
