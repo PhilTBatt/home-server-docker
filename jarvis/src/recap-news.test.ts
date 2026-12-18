@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readConfig } from "./config.js";
-import { switchesOf } from "./switches.js";
-import { recapBackNote, recapOffNote, recapOldHubNote, recapSay, recapUnreachableNote, sundayRecapOf, watchSundayRecap, type RecapEvent, type RecapReply } from "./recap-news.js";
+import { recapBackNote, recapOldHubNote, recapSay, recapUnreachableNote, sundayRecapOf, watchSundayRecap, type RecapEvent, type RecapReply } from "./recap-news.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-api03-test", JARVIS_LOG: "off" };
 const due = { due: { key: "2026-11-29", kind: "week", sentences: ["This week you were out on 4 of 7 days.", "You made 13 commits.", "That's your week."] }, said: null, waiting: null };
@@ -37,9 +35,9 @@ async function collect(replies: Array<RecapReply | Error>, count: number, tell: 
   return { seen, news };
 }
 
-test("it says when the hub has it off, hasn't got it, or can't be asked, once each, and when the hub's back", async () => {
-  const { seen } = await collect([{ status: 404, fields: { error: "The Sunday recap is switched off" } }, { status: 404, fields: { error: "Not Found" } }, new Error("fetch failed"), new Error("fetch failed"), { status: 200, fields: { due: null } }], 4);
-  assert.deepEqual(seen, [{ kind: "recap note", line: recapOffNote }, { kind: "recap note", line: recapOldHubNote }, { kind: "recap note", line: recapUnreachableNote("fetch failed") }, { kind: "recap note", line: recapBackNote }]);
+test("it says when the hub hasn't got it or can't be asked, once each, and when the hub's back, but nothing while it's only switched off there", async () => {
+  const { seen } = await collect([{ status: 404, fields: { error: "The Sunday recap is switched off" } }, { status: 404, fields: { error: "Not Found" } }, new Error("fetch failed"), new Error("fetch failed"), { status: 200, fields: { due: null } }], 3);
+  assert.deepEqual(seen, [{ kind: "recap note", line: recapOldHubNote }, { kind: "recap note", line: recapUnreachableNote("fetch failed") }, { kind: "recap note", line: recapBackNote }]);
 });
 
 test("a due recap is offered each poll until it's said; take says whether it's the first offer; once said it's never offered again", async () => {
@@ -61,27 +59,41 @@ test("a hub that won't take the said is an error to show, except a 409 (already 
   await fine.news.said("2026-11-29");
 });
 
-test("JARVIS_RECAP_SUNDAY is off unless on, needs the hub's tools, and is shown with the switches", () => {
-  const withTools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
-  assert.equal(readConfig(base).recapSunday, undefined);
-  assert.equal(readConfig({ ...withTools, JARVIS_RECAP_SUNDAY: "off" }).recapSunday, undefined);
-  assert.equal(readConfig({ ...withTools, JARVIS_RECAP_SUNDAY: "on" }).recapSunday, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_RECAP_SUNDAY: "on" }), { message: "JARVIS_RECAP_SUNDAY is on, but the recap comes from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_RECAP_SUNDAY=off" });
-  assert.throws(() => readConfig({ ...withTools, JARVIS_RECAP_SUNDAY: "yes" }), { message: 'JARVIS_RECAP_SUNDAY must be on or off, not "yes"' });
-  assert.equal(switchesOf(readConfig({ ...withTools, JARVIS_RECAP_SUNDAY: "on" })).JARVIS_RECAP_SUNDAY, "on");
-  assert.equal(switchesOf(readConfig(base)).JARVIS_RECAP_SUNDAY, "off");
-});
-
 test("after it's said, the hub still saying it's due (a said the hub didn't take) never offers it again", async () => {
   const control = new AbortController();
   const replies: RecapReply[] = [{ status: 200, fields: due }, { status: 200, fields: due }, { status: 404, fields: { error: "The Sunday recap is switched off" } }];
   let asked = 0;
-  const news = watchSundayRecap({ ask: async () => replies[Math.min(asked++, replies.length - 1)], tell: async () => ({ status: 500, fields: {} }), signal: control.signal, wait: async () => {} });
+  const news = watchSundayRecap({ ask: async () => replies[Math.min(asked++, replies.length - 1)], tell: async () => ({ status: 500, fields: {} }), signal: control.signal, wait: () => new Promise((resolve) => setImmediate(resolve)) });
   const events = news.events[Symbol.asyncIterator]();
   assert.deepEqual((await events.next()).value, { kind: "recap" });
   assert.equal(news.take()?.recap.key, "2026-11-29");
   await news.said("2026-11-29").catch(() => {});
-  assert.deepEqual((await events.next()).value, { kind: "recap note", line: recapOffNote });
+  const after = events.next();
+  for (let turn = 0; asked < 4 && turn < 1_000; turn++) await new Promise((resolve) => setImmediate(resolve));
   assert.equal(news.take(), null);
   control.abort();
+  assert.deepEqual(await after, { done: true, value: undefined }, "and nothing is printed once it's switched off");
+});
+
+test("switched off at the hub while one waits, it's dropped and he keeps asking; on again, a due one is offered", async () => {
+  const control = new AbortController();
+  const replies = [{ status: 200, fields: due }, { status: 404, fields: { error: "The Sunday recap is switched off" } }, { status: 200, fields: due }];
+  let asked = 0;
+  const held: (string | null)[] = [];
+  const news = watchSundayRecap({ ask: async () => (held.push(news.take() === null ? null : "waiting"), replies[Math.min(asked++, replies.length - 1)]), tell: async () => ({ status: 200, fields: {} }), signal: control.signal, wait: async () => {} });
+  const events = news.events[Symbol.asyncIterator]();
+  assert.deepEqual((await events.next()).value, { kind: "recap" });
+  assert.deepEqual((await events.next()).value, { kind: "recap" });
+  assert.deepEqual(held, [null, "waiting", null]);
+  control.abort();
+});
+
+test("switched off at the hub, the hub starting again says nothing either; once it's on, a hub that can't be asked is said", async () => {
+  const control = new AbortController();
+  const off = { status: 404, fields: { error: "The Sunday recap is switched off" } };
+  const replies = [off, new TypeError("fetch failed"), new TypeError("fetch failed"), off, { status: 200, fields: { due: null } }, new TypeError("fetch failed")];
+  const seen: string[] = [];
+  const news = watchSundayRecap({ ask: async () => { const next = replies.shift(); if (next === undefined) { control.abort(); throw new Error("done"); } if (next instanceof Error) throw next; return next; }, tell: async () => ({ status: 200, fields: {} }), signal: control.signal, wait: async () => {} });
+  for await (const event of news.events) seen.push(event.kind === "recap note" ? event.line : event.kind);
+  assert.deepEqual(seen, [recapUnreachableNote("fetch failed")]);
 });

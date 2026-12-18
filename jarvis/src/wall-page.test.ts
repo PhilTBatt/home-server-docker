@@ -339,8 +339,8 @@ test("a lockdown he makes himself, the yes to LOCKDOWN_CONFIRM's question includ
     return { status: 200, fields: { locked, confirm: true } };
   };
   assert.match(readFileSync(new URL("../src/chat.ts", import.meta.url), "utf8"), /lockYesIn\(sent\.heard\.text\) \? await deps\.lockdown\("lock", /, "the yes locks through the same lockdown as the word");
-  assert.match(jarvisSource, /lockdown: lockdownWatch === undefined \|\| config\.hubToken === null \? undefined : onLockdownWord\(hubLockdownAsk\(config\.hubToken\), lockdownWatch\),/, "which is given the watch");
-  assert.match(jarvisSource, /shut: config\.lockdown === true \? \(\) => lockdownWatch\?\.shut\(\) \?\? true : undefined/, "that his page maker reads");
+  assert.match(jarvisSource, /lockdown: his\.lockdown !== true \|\| lockdownWatch === undefined \|\| config\.hubToken === null \? undefined : onLockdownWord\(hubLockdownAsk\(config\.hubToken\), lockdownWatch\),/, "which is given the watch");
+  assert.match(jarvisSource, /pageMaker = .*shut: \(\) => lockdownWatch\?\.shut\(\) \?\? true/, "that his page maker reads");
   const closing = new AbortController();
   const watch = watchLockdown({ ask, signal: closing.signal, pollMs: 600_000 });
   let stopped = false;

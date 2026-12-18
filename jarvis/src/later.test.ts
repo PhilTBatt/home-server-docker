@@ -12,7 +12,6 @@ import { isLater, laterDroppedNote, laterNote, laterQuestion, laterRunModes, lat
 import { factsWiring, laterFact, liveFacts } from "./live-facts.js";
 import type { Mode, ModeEvent } from "./modes.js";
 import { dueOf, type DueReminder, type ReminderEvent } from "./reminders.js";
-import { switchesOf } from "./switches.js";
 import type { WakeEvent } from "./wake.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
@@ -37,7 +36,7 @@ test("the hook asks before set_later and refuses it without a yes", async () => 
   assert.deepEqual(asked, ["set_later"]);
 });
 
-test("set_later reaches Jarvis's MCP server only with JARVIS_LATER and the actions on", () => {
+test("set_later reaches Jarvis's MCP server only with the hub's REMINDERS_LATER and the actions on", () => {
   assert.ok(!allowedHubTools(hubServerFor("t", true)).includes("set_later"), "off by default");
   assert.ok(!allowedHubTools({ ...hubServerFor("t", false), later: true }).includes("set_later"), "never read-only");
   assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), later: true }), [...hubReadTools, ...hubNoYesTools, ...hubActionTools, "set_later"]);
@@ -51,18 +50,8 @@ test("the yes question gives Phil's words, when it'll run, and says so when ther
   assert.match(actionQuestion("set_later", { request: "x\u202ey", at: "2026-12-05T21:30:00Z", home: true }), /a time the hub won't accept, without asking you again unless it needs your yes then: \u201cx\ufffdy\u201d/);
 });
 
-test("JARVIS_LATER is off unless on, needs the actions, and is in his switches right after JARVIS_TRAIN_ALERTS", () => {
-  assert.equal("later" in readConfig(hubOn), false);
-  assert.equal(readConfig({ ...hubOn, JARVIS_LATER: "on" }).later, true);
-  assert.throws(() => readConfig({ ...hubOn, JARVIS_LATER: "yes" }), /JARVIS_LATER must be on or off/);
-  assert.throws(() => readConfig({ ...hubOn, JARVIS_HUB_ACTIONS: "off", JARVIS_LATER: "on" }), { message: "JARVIS_LATER is on, but he sets what's for later with the hub's actions, so it needs JARVIS_HUB_ACTIONS=on too. Set that, or set JARVIS_LATER=off" });
-  const keys = Object.keys(switchesOf(readConfig({ ...hubOn, JARVIS_LATER: "on" })));
-  assert.equal(keys[keys.indexOf("JARVIS_TRAIN_ALERTS") + 1], "JARVIS_LATER");
-  assert.equal(switchesOf(readConfig(hubOn)).JARVIS_LATER, "off");
-});
-
 test("Claude is told to use set_later only for Phil's own request, and only with it on and outside guest mode", () => {
-  const config = readConfig({ ...hubOn, JARVIS_LATER: "on" });
+  const config = { ...readConfig(hubOn), later: true as const };
   assert.equal(factsWiring(config, { voice: "off", guest: false, hubOn: true, atHub: null }).input.later, true);
   assert.equal(factsWiring(config, { voice: "off", guest: true, hubOn: false, atHub: null }).input.later, undefined);
   assert.equal(factsWiring(readConfig(hubOn), { voice: "off", guest: false, hubOn: true, atHub: null }).input.later, undefined);
@@ -82,7 +71,7 @@ test("the due feed marks something to do later with when Phil asked, and refuses
 
 const due = (overrides: Partial<LaterDue> = {}): LaterDue => ({ id: "0000000a", text: "Stop the music", at: "2026-12-05T21:30:00.000Z", late: false, urgent: false, later: { askedAt: "2026-12-05T21:00:00.000Z", home: false }, ...overrides });
 
-test("it runs only with JARVIS_LATER on, never in guest mode, not in bedtime, and not when it's been waiting over 10 minutes", () => {
+test("it runs only with the hub's REMINDERS_LATER on, never in guest mode, not in bedtime, and not when it's been waiting over 10 minutes", () => {
   const now = new Date("2026-12-05T21:31:00.000Z");
   for (const mode of laterRunModes) assert.equal(laterVerdict(due(), { on: true, guest: false, mode, now }), "run", mode);
   assert.equal(laterVerdict(due(), { on: false, guest: false, mode: "normal", now }), "off");
@@ -214,7 +203,7 @@ test("when one comes due, Jarvis asks Claude with the earlier-request question, 
   await chat.end();
 });
 
-test("with JARVIS_LATER off, in bedtime or in guest mode, it isn't done and nothing reaches Claude", async () => {
+test("with the hub's REMINDERS_LATER off, in bedtime or in guest mode, it isn't done and nothing reaches Claude", async () => {
   const off = laterChat({ later: false });
   await off.remind(due());
   assert.deepEqual(off.asked, []);

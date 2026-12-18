@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { askHubForChanges, changesOf, trainAlertsOffNote, trainsOldHubNote, trainLineChars, trainLinesKept, trainNudgeMs, trainPollMs, trainSay, trainsBackNote, trainsUnreachableNote, watchTrainChanges, type ChangesReply, type TrainEvent } from "./train-news.js";
+import { askHubForChanges, changesOf, trainsOldHubNote, trainLineChars, trainLinesKept, trainNudgeMs, trainPollMs, trainSay, trainsBackNote, trainsUnreachableNote, watchTrainChanges, type ChangesReply, type TrainEvent } from "./train-news.js";
 
 const ok = (latest: number, lines: string[][] = [], run = "run-1"): ChangesReply => ({ status: 200, fields: { run, latest, changes: lines.map((group, index) => ({ id: latest - lines.length + index + 1, at: "2026-11-23T06:47:00.000Z", lines: group })) } });
 
@@ -69,17 +69,20 @@ test("after the hub starts again it asks with the old run, which gets all the ne
   assert.deepEqual(run.asked, ["", "?after=40&run=run-1", "?after=1&run=run-2", "?after=1&run=run-2"]);
 });
 
-test("with the hub's train alerts off, it says so once and stops asking", async () => {
-  const run = scripted([{ status: 404, fields: { error: "Train alerts are switched off" } }, ok(3)]);
-  assert.deepEqual(await rest(run.reader), [{ kind: "trains note", line: trainAlertsOffNote }]);
-  assert.deepEqual(run.asked, [""]);
-  assert.equal(trainAlertsOffNote, "train changes: the hub's train alerts are off, so set TRAIN_ALERTS=on and its settings in api/.env and restart the hub, then start Jarvis again");
+test("with the hub's train alerts off he says nothing and keeps asking, drops what was waiting, and on again starts afresh from the first answer", async () => {
+  const off = { status: 404, fields: { error: "Train alerts are switched off" } };
+  const run = scripted([ok(3), ok(4, [["The 07:14 is cancelled."]]), off, new TypeError("fetch failed"), off, ok(9, [["The 08:14 is cancelled."]], "run-2"), ok(10, [["The 08:44 is cancelled."]], "run-2")]);
+  const got = await rest(run.reader);
+  assert.deepEqual(run.asked, ["", "?after=3&run=run-1", "?after=4&run=run-1", "", "", "", "?after=9&run=run-2", "?after=10&run=run-2"]);
+  assert.ok(got.length > 0 && got.every((event) => event.kind === "trains"), "a switch that's off prints nothing, even while the hub starts again");
+  assert.deepEqual(run.news.take(), ["The 08:44 is cancelled."]);
 });
 
-test("a hub too old to know the route says how to update it, and stops asking", async () => {
-  const run = scripted([{ status: 404, fields: { message: "Route GET:/trains/changes not found", error: "Not Found", statusCode: 404 } }, ok(3)]);
-  assert.deepEqual(await rest(run.reader), [{ kind: "trains note", line: trainsOldHubNote }]);
-  assert.deepEqual(run.asked, [""]);
+test("a hub too old to know the route says how to update it once, and is asked again all the same", async () => {
+  const old = { status: 404, fields: { message: "Route GET:/trains/changes not found", error: "Not Found", statusCode: 404 } };
+  const run = scripted([old, old, ok(3)]);
+  assert.deepEqual((await rest(run.reader)).slice(0, 2), [{ kind: "trains note", line: trainsOldHubNote }, { kind: "trains note", line: trainsBackNote }]);
+  assert.equal(run.asked[2], "");
 });
 
 test("a hub it can't ask is noted once, kept trying every 30 seconds, and noted again when it answers", async () => {

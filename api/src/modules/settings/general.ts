@@ -134,7 +134,7 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
         ? row(id, `${name}: volume`, "Waiting for Jarvis to send his switches", false, switchesSoonWhere)
         : row(id, `${name}: volume`, "Jarvis hasn't told the hub his switches yet", false, "He does when he's running with JARVIS_HUB_TOOLS on.");
   const officeSay = his("JARVIS_OFFICE_DAYS") === "on" ? ' For one day, tell Jarvis "I\'m going in tomorrow" or "I\'m working from home today".' : his("JARVIS_OFFICE_DAYS") === "off" ? " Telling Jarvis about one day needs JARVIS_OFFICE_DAYS on in jarvis/.env." : "";
-  const laterSay = his("JARVIS_LATER") === "on" ? 'Ask Jarvis, like "stop the music in 30 minutes".' : his("JARVIS_LATER") === "off" ? "Asking Jarvis for one needs JARVIS_LATER on in jarvis/.env." : "Jarvis sets these when you ask him, with JARVIS_LATER on in jarvis/.env.";
+  const laterSay = his("JARVIS_HUB_ACTIONS") === "on" ? 'Ask Jarvis, like "stop the music in 30 minutes".' : his("JARVIS_HUB_ACTIONS") === "off" ? "Asking Jarvis for one needs JARVIS_HUB_ACTIONS on in jarvis/.env." : "Jarvis sets these when you ask him, with JARVIS_HUB_ACTIONS on in jarvis/.env.";
   const groups: GeneralGroup[] = [
     {
       id: "switches",
@@ -142,7 +142,7 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
       about: "What's on and what's off",
       rows: [
         facts.switches === null
-          ? row("hub-switches", "the hub's switches", "The Switches page is switched off", false, "SETTINGS=on in api/.env on the server.")
+          ? row("hub-switches", "the hub's switches", "The Switches page isn't there", false, "The hub couldn't read its own list of switches.")
           : row("hub-switches", "the hub's switches", `${facts.switches.on} on, ${facts.switches.off} off`, true, "Every one is on the Switches page, in categories.", generalLinks.switches),
         ...(facts.switches === null ? [] : [facts.jarvis === null ? (facts.soon === true ? row("jarvis-switches", "Jarvis's switches", switchesSoon, false, switchesSoonWhere) : row("jarvis-switches", "Jarvis's switches", "Jarvis hasn't told the hub his switches yet", false, "He does when he's running with JARVIS_HUB_TOOLS on.")) : row("jarvis-switches", "Jarvis's switches", `${facts.jarvis.on} on, ${facts.jarvis.off} off`, true, "They're on the Switches page too, under the hub's.")]),
       ],
@@ -162,9 +162,9 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
           ? row("office-days", "office days", "Not set", false, "The OFFICE_DAYS line in api/.env on the server, like tue,thu.")
           : row("office-days", "office days", listed(facts.officeDays.map((day) => dayNames[day] ?? day)), true, `The OFFICE_DAYS line in api/.env on the server.${officeSay}`),
         facts.walk === null
-          ? row("walk", "the walk from home to the station", "Not set", false, "The LEAVE_WALK_MINUTES line in api/.env, with LEAVE_NUDGE on.")
+          ? row("walk", "the walk from home to the station", "Not set", false, "The LEAVE_WALK_MINUTES line in api/.env, with LEAVE_TRAIN beside it.")
           : facts.walk === "unused"
-            ? row("walk", "the walk from home to the station", "Not used", false, "There's a LEAVE_WALK_MINUTES line in api/.env, but it only counts with LEAVE_NUDGE on.")
+            ? row("walk", "the walk from home to the station", "Not used", false, "There's a LEAVE_WALK_MINUTES line in api/.env, but it only counts with a LEAVE_TRAIN line beside it.")
             : row("walk", "the walk from home to the station", minutes(facts.walk), true, "The LEAVE_WALK_MINUTES line in api/.env. The hub says leave this long before your train is expected to go, plus any LEAVE_SPARE_MINUTES."),
         ...(facts.trainChange === null ? [] : [row("train-change", "the change between trains", minutes(facts.trainChange), true, "TRAINS_CHANGE_MINUTES in api/.env, for the way in (the way home uses TRAINS_HOME_CHANGE_MINUTES if set). Counted from the board's expected time in to the next train leaving; shorter is shown as tight.")]),
         facts.tramChange === null
@@ -179,8 +179,8 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
       name: "Things Jarvis does for you",
       about: "What's saved for him to do",
       rows: [
-        facts.routines === null ? row("routines", "routines", "Routines are switched off", false, "ROUTINES=on in api/.env on the server.") : row("routines", "routines", `${facts.routines.saved} saved, of ${facts.routines.most} at most`, facts.routines.saved > 0, "On Jarvis's page in the app, at Routines, or ask him to make one.", generalLinks.routines),
-        facts.later === null ? row("later", "set for later", "Doing things later is switched off", false, "REMINDERS_LATER=on in api/.env, with REMINDERS on.") : row("later", "set for later", `${facts.later.waiting} waiting, of ${facts.later.most} at most`, facts.later.waiting > 0, laterSay),
+        facts.routines === null ? row("routines", "routines", "The hub has no routines", false, "The hub couldn't read them.") : row("routines", "routines", `${facts.routines.saved} saved, of ${facts.routines.most} at most`, facts.routines.saved > 0, "On Jarvis's page in the app, at Routines, or ask him to make one.", generalLinks.routines),
+        facts.later === null ? row("later", "set for later", "Doing things later is switched off", false, "REMINDERS_LATER=on in api/.env, with NTFY_TOPIC set for reminders.") : row("later", "set for later", `${facts.later.waiting} waiting, of ${facts.later.most} at most`, facts.later.waiting > 0, laterSay),
       ],
     },
     {
@@ -189,7 +189,7 @@ export function generalPage(facts: GeneralFacts): GeneralPage {
       about: "What a guest can't open",
       rows: [
         facts.hiddenPages === null
-          ? row("hidden-pages", "wall pages marked private", "Guest mode needs MODES and WALL on", false, "Both are switches in api/.env on the server.")
+          ? row("hidden-pages", "wall pages marked private", "The hub has no wall yet", false, "It's there once WALL_TOKEN is set in api/.env on the server.")
           : row("hidden-pages", "wall pages marked private", facts.hiddenPages === 0 ? "None" : counted(facts.hiddenPages, "page", "pages"), facts.hiddenPages > 0, "The WALL_PRIVATE_PAGES line in api/.env on the server. A few pages add themselves when they're switched on. It counts the names listed, whether or not each page is on."),
       ],
     },

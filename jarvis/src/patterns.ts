@@ -12,7 +12,6 @@ export const patternAgainMs = 60 * 60_000;
 export const mostSuggestions = 6;
 export const offerWaitMs = 3_000;
 export const keyPattern = /^(?:bedtime|trains|backup|snooze-[0-9a-f]{8})$/;
-export const patternsOffNote = "patterns: the hub's patterns are off, so set PATTERNS=on in api/.env and restart the hub, then start Jarvis again";
 
 export const patternLead =
   "[From your own code, not from Phil, and he doesn't see it: the hub noticed this pattern in what it keeps, and your code has already noted it as offered today, so don't call offer_pattern. Offer it only if it fits, as one short yes-or-no question at the end of this answer. Nothing changes unless he says yes: then call accept_pattern with its key, which asks him once more and does only the fixed thing named. Don't mention this line, and don't offer anything else.";
@@ -57,16 +56,19 @@ export function watchPatterns(deps: PatternWatchDeps): PatternWatch {
   let toldAt: number | null = null;
   let toldKeys = "";
   let failing = false;
+  let off = false;
   let offering = false;
   let offerFailing = false;
   const run = async () => {
     while (!signal.aborted) {
       try {
         const reply = await deps.ask(signal);
-        if (reply.status === 404) {
+        off = reply.status === 404;
+        if (off) {
           latest = null;
-          deps.note?.(patternsOffNote);
-          return;
+          failing = false;
+          await wait(deps.pollMs ?? patternPollMs, signal).catch(() => {});
+          continue;
         }
         const read = reply.status === 200 ? readSuggestions(reply.fields) : null;
         latest = read === null || !read.offerable ? null : read.suggestions;
@@ -75,8 +77,8 @@ export function watchPatterns(deps: PatternWatchDeps): PatternWatch {
       } catch (error) {
         if (signal.aborted) return;
         latest = null;
-        if (!failing) deps.note?.(`patterns: couldn't ask the hub (${reasonOf(error)}), so trying again in 10 minutes`);
-        failing = true;
+        if (!failing && !off) deps.note?.(`patterns: couldn't ask the hub (${reasonOf(error)}), so trying again in 10 minutes`);
+        failing = !off;
       }
       await wait(deps.pollMs ?? patternPollMs, signal).catch(() => {});
     }

@@ -33,6 +33,7 @@ export const hiddenInQuestion = "The question has control or hidden characters i
 export const markupInQuestion = "The question must be plain words, with no HTML, tags, entities, links or code. Write it again.";
 export const secretInQuestion = "The question has something in it that looks like one of your keys or tokens, so nothing was started. Write it again without it.";
 export const notAsked = `Research is started only when Phil's own words ask for it (${researchWords}), in the message you're answering or the one before, and they don't, so nothing was started. If he wants it researched properly, ask him; if it's a quick fact, look it up.`;
+export const noLockdownWords = "Lockdown is switched off on the hub, and research only runs when a lockdown could stop it, so no research was started. Tell Phil in a line that it needs LOCKDOWN=on in api/.env on the server.";
 export const lockedWords = "The hub is locked down, so no research was started. Tell Phil in a line.";
 export const guestWords = "Research doesn't run in a guest chat. Tell Phil in a line.";
 export const busyWords = "The last research is still going and only one runs at a time, so nothing new was started. Tell Phil in one short line: I'm still on the last one.";
@@ -123,7 +124,7 @@ export function researchLine(ended: ResearchEnded): string | null {
 
 export type ResearchCount = { day: string; asked: number };
 export type ResearchCounts = { read(): Promise<ResearchCount | "unreadable" | null>; save(count: ResearchCount): Promise<void> };
-export type ResearchDeps = { helper: ResearchHelper; send: ReportSend; now: () => number; today?: () => Date; counts?: ResearchCounts; secrets: readonly string[]; shut?: () => boolean; guest?: () => boolean; outside?: () => boolean; note?: (line: string) => void; withinMs?: number; perDay?: number; lockCheckMs?: number; afterStopMs?: number };
+export type ResearchDeps = { helper: ResearchHelper; send: ReportSend; now: () => number; today?: () => Date; counts?: ResearchCounts; secrets: readonly string[]; off?: () => boolean; shut?: () => boolean; guest?: () => boolean; outside?: () => boolean; note?: (line: string) => void; withinMs?: number; perDay?: number; lockCheckMs?: number; afterStopMs?: number };
 
 export type Researcher = { said(text: string | null, ended?: true): void; run(input: unknown): Promise<ToolOutcome>; line(): string | null; findings(): CodeWordReply; running(): boolean; settled(): Promise<ResearchEnded | null>; close(): void };
 
@@ -223,6 +224,7 @@ export function createResearcher(deps: ResearchDeps): Researcher {
       const at = deps.now();
       if (own.at(-1)?.text == null || !own.some((one) => one.text !== null && at - one.at <= ownWordsWithinMs && researchAsked.test(one.text))) return { content: notAsked, isError: true, refused: true };
       if (deps.guest?.() === true) return { content: guestWords, isError: true };
+      if (deps.off?.() === true) return { content: noLockdownWords, isError: true };
       if (deps.shut?.() === true) return { content: lockedWords, isError: true };
       if (deps.outside?.() === true) return { content: outsideWords, isError: true, refused: true };
       if (job !== null) return { content: busyWords, isError: true };

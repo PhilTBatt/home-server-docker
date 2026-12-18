@@ -125,10 +125,10 @@ test("the slideshow tools are his only with page sets on, never ask for a yes, a
   const { actionsEnv, allowedHubTools, hubReadTools, hubServerFor, isHubAction } = await import("./hub-tools.js");
   const base = { ...hubServerFor("t"), wallPages: true };
   assert.ok(!allowedHubTools(base).includes("start_slideshow"));
-  assert.deepEqual(actionsEnv(base), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" });
+  assert.deepEqual(actionsEnv(base), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_WALL_PAGES: "on" });
   const on = { ...base, pageSets: true };
   assert.ok(allowedHubTools(on).includes("start_slideshow") && allowedHubTools(on).includes("control_slideshow"));
-  assert.deepEqual(actionsEnv(on), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_PAGE_SETS: "on" });
+  assert.deepEqual(actionsEnv(on), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_WALL_PAGES: "on", MCP_PAGE_SETS: "on" });
   assert.ok(!allowedHubTools({ ...hubServerFor("t"), pageSets: true }).includes("start_slideshow"), "only with his wall pages");
   assert.ok(!isHubAction("start_slideshow") && !isHubAction("control_slideshow"));
   assert.ok(hubReadTools.includes("get_page_sets"));

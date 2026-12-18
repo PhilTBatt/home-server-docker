@@ -5,7 +5,7 @@ The hub keeps the runs of my deckbuilder game, a card table I can tweak from the
 ## Settings (`api/.env`)
 - `DECKBUILDER`: `off` unless set, or `on`. It isn't a switch chore.
 - `DECKBUILDER_TOKEN`: the game's own token, needed with `DECKBUILDER=on`: 32 to 200 printable characters, different from `API_TOKEN`, `WALL_TOKEN` and, with `LOCATION=on`, `LOCATION_TOKEN` (`openssl rand -hex 24` makes one). It opens two routes only, and only over https: `POST /deckbuilder/runs` and `GET /deckbuilder/cards`. It's a secret: never print it.
-- `JARVIS_DECKBUILDER` in `jarvis/.env`: `off` unless set, or `on` (needs `JARVIS_HUB_TOOLS=on`), so Jarvis can answer "How are the Earth cards doing?". He only reads.
+- Jarvis follows `DECKBUILDER` (with `JARVIS_HUB_TOOLS=on`), so he can answer "How are the Earth cards doing?". He only reads.
 
 ## Files (`api/data/deckbuilder/`, mounted at `/data/deckbuilder`)
 - `runs.jsonl`: one run a line, as the game sent it plus `receivedAt`. The newest 1,000 are kept (the file is trimmed once it's 50 over). Lines that aren't runs are left out and counted (`skipped`); if the file can't be read at all, new runs are refused (409) until it's fixed or moved.

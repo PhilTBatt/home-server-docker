@@ -30,8 +30,8 @@ import { controlSlideshow, startSlideshow } from "./show-words.js";
 import { builtListed, closeWallPage, projectorCodeWords, findPhone, keepPageWords, movePage, openWallPage, pageListFirstMs, phoneFound, saveVoiceNote, serverCheck, trainTimes, wallBack, wallPageList, type PageMove } from "./code-words.js";
 import { fillerFor } from "./filler.js";
 import { setUpChats, setUpNewChat, type ChatSetup } from "./chat-store.js";
-import { apiChatSystem, guestChatSystem, apiMaxTokens, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor, withToolSearch } from "./chat.js";
-import { brainDir, builtInLine, readConfig, withoutValue, type VoiceMode } from "./config.js";
+import { apiChatSystem, guestChatSystem, apiMaxTokens, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor, withToolSearch, type HubParts } from "./chat.js";
+import { brainDir, builtInLine, readConfig, spendLimitNotes, withoutValue, type VoiceMode } from "./config.js";
 import { earsCaller, earsQuickMs, guestDoor, wakeDoor } from "./ears-client.js";
 import { dogCodeWords } from "./dog-log.js";
 import { startHubTools, withHubTools, type HubTools } from "./hub-client.js";
@@ -112,7 +112,8 @@ import { createPhraseTool, phraseToolDescription, withPhraseTool } from "./phras
 import { phraseServer } from "./phrase-tool-sdk.js";
 import { changesThings, isSetPhrase, phraseList, wayOf } from "./phrase-ways.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
-import { factsTold, featuresFirstMs, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
+import { factsTold, featuresFirstMs, featuresLine, hubFeaturesReader, keptFeatures, watchHubFeatures } from "./hub-features.js";
+import { canFollow, followedLine, hubWith, offeredBy, withHub } from "./twins.js";
 import { hubSwitchedOn, whatHeCanDo } from "./abilities.js";
 import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type TimingsWatch } from "./answer-timings.js";
 import { privacyToHub, watchPrivacy, type PrivacyWatch } from "./privacy.js";
@@ -172,16 +173,20 @@ try {
     process.stdout.write(`  (${printable(line)})\n`);
     heard.prompt();
   };
+  const hubSwitches = config.hubToken === null ? undefined : watchHubFeatures({ read: hubFeaturesReader(config.hubToken), signal: closing.signal, kept: keptFeatures() });
+  await hubSwitches?.first(starting.signal);
+  const follows = canFollow(config);
+  const followed = () => withHub(config, hubSwitches?.latest() ?? null);
+  const atStart = followed();
   wall = config.wall && config.hubToken !== null ? createWall({ send: hubWall(config.hubToken), now, note: noteLine }) : undefined;
   const tapsWall = wall;
-  tapAnswers = config.phone && config.hubToken !== null ? createTapAnswers({ hub: hubAnswers(config.hubToken), wall: tapsWall === undefined ? undefined : (list) => tapsWall.answers(list), note: noteLine }) : undefined;
-  changesTeller = config.phone && config.hubToken !== null ? tellChanges({ send: changesToHub(config.hubToken), note: noteLine }) : undefined;
+  tapAnswers = follows.includes("talk") && config.hubToken !== null ? createTapAnswers({ hub: hubAnswers(config.hubToken), wall: tapsWall === undefined ? undefined : (list) => tapsWall.answers(list), note: noteLine }) : undefined;
+  changesTeller = follows.includes("talk") && config.hubToken !== null ? tellChanges({ send: changesToHub(config.hubToken), note: noteLine }) : undefined;
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
   volumesTeller = config.volumesShown === true && config.wall && config.hubToken !== null ? tellHubVolumes({ send: volumesToHub(config.hubToken), usual: config.volume, note: noteLine }) : undefined;
   const volumesSeen = volumesTeller;
   answersTeller = config.wall && config.log && config.hubToken !== null ? tellHubAnswers({ count: () => countAnswers(answerLogFile, new Date()), send: answersToHub(config.hubToken) }) : undefined;
-  const phrasesShown = config.hubToken === null ? [] : phrasesNow(switchesOf(config));
-  phrasesTeller = config.hubToken !== null ? tellPhrases({ send: phrasesToHub(config.hubToken), shown: phrasesShown, note: noteLine }) : undefined;
+  phrasesTeller = config.hubToken !== null ? tellPhrases({ send: phrasesToHub(config.hubToken), shown: phrasesNow(offeredBy(atStart)), note: noteLine }) : undefined;
   barsRelay = config.musicBars === true && config.hubToken !== null && config.earsToken !== null ? relayBars({ read: earsLevel(config.earsToken), send: levelToHub(config.hubToken) }) : undefined;
   const soundNews = config.houseSounds === "say" ? houseSoundNews(closing.signal) : undefined;
   soundsRelay = config.houseSounds !== undefined && config.hubToken !== null && config.earsToken !== null ? relaySounds({ read: earsSounds(config.earsToken), send: soundToHub(config.hubToken), kept: soundNews === undefined ? undefined : (label) => soundNews.add(label), note: soundNews === undefined ? noteLine : (line) => soundNews.note(line) }) : undefined;
@@ -189,20 +194,19 @@ try {
   let chatReady = false;
   brainTeller = config.wallBrain && reporter !== undefined && config.hubToken !== null ? tellBrain({ dir: brainDir, send: brainToHub(config.hubToken), quiet: () => chatReady && reporter.quiet(), note: noteLine }) : undefined;
   const shown = wall;
-  const spendBook = config.spend === null || config.hubToken === null ? undefined : createSpendBook();
+  const spendBook = follows.includes("spend") ? createSpendBook() : undefined;
   if (spendBook !== undefined) await rebuildFrom(answerLogFile, spendBook, new Date());
-  spendWatch = spendBook === undefined || config.spend === null || config.hubToken === null ? undefined : watchSpend({ book: spendBook, limits: config.spend, send: spendToHub(config.hubToken), warned: warnedFile(), note: noteLine });
+  spendWatch = spendBook === undefined || config.hubToken === null ? undefined : watchSpend({ book: spendBook, limits: config.spendLimits ?? { day: null, month: null }, send: spendToHub(config.hubToken), warned: warnedFile(), note: noteLine });
   if (config.hubToken !== null) void watchWiring({ desk: wiringDesk(config.hubToken), look: wiringLook({ apiKey: config.apiKey, prices: pricesPerMTok[wiringModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal });
-  const timingsBook = config.timings === true && config.hubToken !== null ? createTimingsBook() : undefined;
+  const timingsBook = follows.includes("timings") ? createTimingsBook() : undefined;
   if (timingsBook !== undefined) await rebuildTimings(answerLogFile, timingsBook);
   timingsWatch = timingsBook === undefined || config.hubToken === null ? undefined : watchTimings({ book: timingsBook, send: timingsToHub(config.hubToken), note: noteLine });
-  privacyWatch = config.privacy === true && config.hubToken !== null ? watchPrivacy({ files: { answers: answerLogFile, "look-ups": lookUpLogFile, "cant-do": cantDoFile }, send: privacyToHub(config.hubToken), note: noteLine }) : undefined;
-  patternWatch = config.patterns === true && config.hubToken !== null ? watchPatterns({ ask: askHubForPatterns(config.hubToken), offer: offerHubPattern(config.hubToken), signal: closing.signal, note: noteLine }) : undefined;
+  privacyWatch = config.hubToken !== null ? watchPrivacy({ files: { answers: answerLogFile, "look-ups": lookUpLogFile, "cant-do": cantDoFile }, send: privacyToHub(config.hubToken), note: noteLine }) : undefined;
+  patternWatch = follows.includes("patterns") && config.hubToken !== null ? watchPatterns({ ask: askHubForPatterns(config.hubToken), offer: offerHubPattern(config.hubToken), signal: closing.signal, note: noteLine }) : undefined;
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);
   const circuitGate = config.hubToken !== null && config.hubActions ? createCircuitGate() : undefined;
-  const hubFirst = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.lockdown === true ? { lockdown: true } : {}), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(config.morning ? { morning: true } : {}), ...(config.later === true ? { later: true } : {}), ...(circuitGate === undefined ? {} : { circuitGate }) };
-  const hubBase = hubFirst === undefined || config.deckbuilder !== true ? hubFirst : { ...hubFirst, deckbuilder: true };
+  const hubBase = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(circuitGate === undefined ? {} : { circuitGate }) };
   const pageToken = config.hubToken;
   const pageWords = config.wallPages === "off" || pageToken === null ? undefined : keepPageWords((signal) => wallPageList(pageToken, signal), warn);
   closing.signal.addEventListener("abort", () => pageWords?.stop(), { once: true });
@@ -213,7 +217,7 @@ try {
   const placed = paged === undefined || config.places !== true ? paged : { ...paged, places: true };
   const hub = placed === undefined || config.canvas !== true ? placed : { ...placed, canvas: true };
   const hubNotes: string[] = [];
-  hubTools = hub !== undefined && config.engine === "api" ? await startHubTools(hub, (note) => hubNotes.push(note)) : undefined;
+  hubTools = hub !== undefined && config.engine === "api" ? await startHubTools(hubWith(hub, atStart), (note) => hubNotes.push(note)) : undefined;
   const notes = config.sessionNotes ? await readSessionNotes() : null;
   const persona = config.persona === null ? null : await readPersona(config.persona);
   const intro = await readIntro();
@@ -222,13 +226,13 @@ try {
   const pagesWhy = config.pages === true ? await pagesProblem(pagesWeb) : null;
   const pagesOn = config.pages === true && pagesWhy === null;
   const wallRules = config.canvas === true ? rulesFor(await readWallRules(), pagesOn, pagesOn && better) : null;
-  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), ...(better ? { better: betterPages({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }) } : {}), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, ...(config.pageLike === true ? { like: createPageLike(likeFromHub(config.hubToken), noteLine) } : {}), guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
+  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), ...(better ? { better: betterPages({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }) } : {}), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: () => lockdownWatch?.shut() ?? true, ...(config.pageLike === true ? { like: createPageLike(likeFromHub(config.hubToken), noteLine) } : {}), guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
   const researchWhy = config.research === true ? await researchProblem() : null;
-  researcher = config.research === true && researchWhy === null && config.hubToken !== null && config.webToken !== null ? createResearcher({ counts: researchCountsIn(), helper: claudeResearchHelper({ credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) }), send: reportToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: () => lockdownWatch?.shut() ?? true, guest: () => guestNow, outside: () => researchOutsideNow(), note: noteLine }) : undefined;
+  researcher = config.research === true && researchWhy === null && config.hubToken !== null && config.webToken !== null ? createResearcher({ counts: researchCountsIn(), helper: claudeResearchHelper({ credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) }), send: reportToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], off: () => lockdownWatch?.off() ?? false, shut: () => lockdownWatch?.shut() ?? true, guest: () => guestNow, outside: () => researchOutsideNow(), note: noteLine }) : undefined;
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
   const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) });
-  const guarded = (helper: Helper) => lookingOnWall(config.lockdown === true ? lockedHelper(helper, () => lockdownWatch?.shut() ?? true) : helper, shown);
+  const guarded = (helper: Helper) => lookingOnWall(config.hubToken !== null ? lockedHelper(helper, () => lockdownWatch?.shut() ?? true) : helper, shown);
   const webHelper = anyHelper === undefined ? undefined : guarded(anyHelper);
   const betterHelper = !better || config.web !== "auto" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: betterLookUpModels.api, now, prices: pricesPerMTok[betterLookUpModels.api] }) : config.webToken === null ? undefined : claudeHelper({ model: betterLookUpModels.claude, credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) });
   const betterLookUps = betterHelper === undefined || webHelper === undefined ? undefined : { helper: guarded(betterHelper), models: { quick: chatModel, better: betterLookUpModels[config.webBy] } };
@@ -245,8 +249,6 @@ try {
   const guestSetup: ChatSetup = { chats: "fresh", history: [], earlierQuestions: null, problem: null, failureHint: null };
   const modes = config.modes && config.hubToken !== null ? modeHub(config.hubToken) : undefined;
   const routineList = config.routines === true && config.hubToken !== null ? createRoutineList(config.hubToken, { signal: closing.signal }) : undefined;
-  const hubSwitches = config.hubToken === null ? undefined : watchHubFeatures({ read: hubFeaturesReader(config.hubToken), signal: closing.signal });
-  await hubSwitches?.first(starting.signal);
   const readHub = async (signal: AbortSignal) => (config.hubToken === null ? null : await hubSwitchedOn(config.hubToken, AbortSignal.any([signal, AbortSignal.timeout(featuresFirstMs)])));
   let atTheHub = await readHub(starting.signal);
   const open = (setup: ChatSetup, guest = false) => {
@@ -254,15 +256,34 @@ try {
     const spoken = voice !== "off";
     const hubOn = guest ? false : config.engine === "api" ? hubTools !== undefined : hub !== undefined;
     const atHub = hubSwitches?.latest() ?? null;
-    const setPhrases = guest || hub === undefined || !config.hubActions ? undefined : phraseList(switchesOf(config), allowedHubTools(hub));
+    const his = followed();
+    const hubNow = hub === undefined ? undefined : hubWith(hub, his);
+    const phrasesShown = config.hubToken === null ? [] : phrasesNow(offeredBy(his));
+    phrasesTeller?.now(phrasesShown);
+    const parts: HubParts = {
+      codeWords: guest ? undefined : { note: (text, signal) => saveVoiceNote(text, config.hubToken, signal), phone: (signal) => findPhone(config.hubToken, signal), found: (signal) => phoneFound(config.hubToken, signal), trains: (signal) => trainTimes(config.hubToken, signal), server: (signal) => serverCheck(config.hubToken, signal), ...(config.explain === true ? { explain: explainAction(config.hubToken) } : {}), ...(projectorWiring.action === undefined ? {} : { projector: projectorWiring.action }), ...dogCodeWords(his.dogLog === true, config.hubToken) },
+      wallWords: pageWords === undefined ? undefined : { page: (id, signal) => openWallPage(config.hubToken, id, signal), back: (signal) => wallBack(config.hubToken, signal), close: (id, signal) => closeWallPage(config.hubToken, id, signal), ...(his.pageMoves === true ? { move: (move: PageMove, signal: AbortSignal) => movePage(config.hubToken, move, signal) } : {}), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepShowingPage(config.hubToken, pageWords.current(), signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), ...(config.pageSets === undefined ? {} : { show: (word, signal) => startSlideshow(config.hubToken, word, signal), control: (what, signal) => controlSlideshow(config.hubToken, what, signal) }), himself: true },
+      dogWords: his.dogLog === true,
+      later: his.later === true,
+      phoneWords: his.phone ? true as const : undefined,
+      tapAnswers: his.phone ? tapAnswers : undefined,
+      phrases: phrasesTeller === undefined ? undefined : () => phrasesSay(phrasesShown, phrasesTeller?.told() === true),
+      pins: his.wallPins === true ? pinned : undefined,
+      lists: his.lists === true ? listWords : undefined,
+      lockdown: his.lockdown !== true || lockdownWatch === undefined || config.hubToken === null ? undefined : onLockdownWord(hubLockdownAsk(config.hubToken), lockdownWatch),
+      lockdownYes: his.lockdown !== true || lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
+      thinking: his.phone ? thinking : undefined,
+      photos: his.phone ? photos : undefined,
+    };
+    const setPhrases = guest || hubNow === undefined || !config.hubActions ? undefined : phraseList(offeredBy(his), allowedHubTools(hubNow));
     const phraseTool = setPhrases === undefined ? undefined : createPhraseTool(phraseToolDescription, wayOf, changesThings);
-    const wired = factsWiring(config, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined, ...(setPhrases === undefined ? {} : { setPhrases }), abilities: whatHeCanDo(config, atTheHub) });
+    const wired = factsWiring(his, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined, ...(setPhrases === undefined ? {} : { setPhrases }), abilities: whatHeCanDo(his, atTheHub), follows });
     const facts = liveFacts(wired.input);
     const relevant = wired.relevant;
     const told = factsTold(atHub);
     const factsChange = hubSwitches === undefined ? undefined : () => told.line(hubSwitches.latest(), relevant);
     const digest = config.digest ? digestFor({ guest }) : null;
-    const instructions = (base: string) => withMakeIdeas(withDigest(systemFor(guest ? guestChatSystem : base, { persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: true, wallRules: guest ? null : wallRules, closeLoop: !guest, askFirst: !guest, tapAnswers: tapAnswers !== undefined && !guest }), digest), makeIdeasIn(config, guest));
+    const instructions = (base: string) => withMakeIdeas(withDigest(systemFor(guest ? guestChatSystem : base, { persona, intro, facts, spoken, notes: guest ? [] : (notes ?? []), clock: true, wallRules: guest ? null : wallRules, closeLoop: !guest, askFirst: !guest, tapAnswers: his.phone && tapAnswers !== undefined && !guest }), digest), makeIdeasIn(config, guest));
     const logged: { log?: AnswerLog } = {};
     const recordLookUp = async (mode: LookUpMode, looked: LookedUp) => {
       await lookUpLog?.(mode, config.webBy, looked, guest);
@@ -297,7 +318,7 @@ try {
             history: setup.history,
             save: setup.save,
           })
-        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(withToolSearch(chatSystem, hub !== undefined)), cwd: guest && guestDir !== null ? guestDir : brainDir, now, ...(config.cache === undefined ? {} : { cache: config.cache }), savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hub, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage, pageGate), research: guest || researcher === undefined ? undefined : researchServer(researcher), words: phraseTool === undefined ? undefined : phraseServer(phraseTool), ...(guest ? { brain: false } : {}), ...(config.effort === undefined ? {} : { effort: config.effort }), ...(config.skipThinking === true ? { skipThinking: true } : {}) });
+        : startAgentSession((prompt, options) => query({ prompt, options }), { model: chatModel, system: instructions(withToolSearch(chatSystem, hub !== undefined)), cwd: guest && guestDir !== null ? guestDir : brainDir, now, ...(config.cache === undefined ? {} : { cache: config.cache }), savedChats: guest ? undefined : setup.savedChats, hub: guest ? undefined : hubNow, web: lookUpTool === undefined ? undefined : lookUpServer(lookUpTool), pages: guest || pageMaker === undefined ? undefined : pageServer(pageMaker, recordPage, pageGate), research: guest || researcher === undefined ? undefined : researchServer(researcher), words: phraseTool === undefined ? undefined : phraseServer(phraseTool), ...(guest ? { brain: false } : {}), ...(config.effort === undefined ? {} : { effort: config.effort }), ...(config.skipThinking === true ? { skipThinking: true } : {}) });
     session = chat;
     const log = config.log
       ? startAnswerLog(
@@ -347,6 +368,7 @@ try {
             lookUpTool?.said(text);
             researcher?.said(text, ended);
           },
+      ...parts,
     };
   };
   const chats = await setUpChats(config.chats, config.engine);
@@ -356,17 +378,21 @@ try {
   process.stdout.write(`${settingsLine(config)}\n`);
   const builtIn = builtInLine(process.env);
   if (builtIn !== null) process.stdout.write(`${builtIn}\n`);
+  const followsHub = followedLine(process.env);
+  if (followsHub !== null) process.stdout.write(`${followsHub}\n`);
   for (const note of hubNotes) warn(note);
+  for (const note of spendLimitNotes(config)) warn(note);
   if (notes !== null) process.stdout.write(`${notesLine(notes)}\n`);
   if (config.persona !== null) process.stdout.write(`${personaLine(config.persona, persona)}\n`);
   process.stdout.write(`${introLine(intro)}\n`);
   if (config.canvas === true) process.stdout.write(`${wallRulesLine(wallRules)}\n`);
   if (config.pages === true) process.stdout.write(`${pagesLine(pagesWhy, pagesWeb, config.foundOnly === true, better)}\n`);
   if (config.research === true) process.stdout.write(`${researchStartLine(researchWhy, config.foundOnly === true)}\n`);
+  if (researcher !== undefined && atStart.lockdown !== true) warn("research: lockdown is off on the hub, so he won't start any until LOCKDOWN=on is in api/.env");
   if (config.digest) process.stdout.write(`${digestLine(digestFor({ guest: false }))}\n`);
   if (shown !== undefined) process.stdout.write(`${printable(await shown.ready())}\n`);
   const earsCall = config.earsToken === null ? null : earsCaller(config.earsToken);
-  lockdownWatch = config.lockdown === true && config.hubToken !== null ? watchLockdown({ ask: hubLockdownAsk(config.hubToken), signal: closing.signal, mute: earsCall === null ? undefined : earsMuter(earsCall), note: noteLine }) : undefined;
+  lockdownWatch = config.hubToken !== null ? watchLockdown({ ask: hubLockdownAsk(config.hubToken), signal: closing.signal, mute: earsCall === null ? undefined : earsMuter(earsCall), note: noteLine }) : undefined;
   const hold = earsCall === null || config.voice === "off" ? undefined : startWakeHold(earsCall);
   wakeHold = hold;
   const starts = voiceFor(config, starting.signal, (line) => process.stdout.write(`${line}\n`));
@@ -390,7 +416,7 @@ try {
   const follow = config.ears === "wake" ? createFollowAsk() : undefined;
   const yesCall = earsCall;
   const yesListen = follow === undefined || yesCall === null ? undefined : createYesListen({ follow, ...(hold === undefined ? {} : { lend: () => hold.lend() }), cancel: (id) => void yesCall("POST", `/recording/cancel?id=${id}`, earsQuickMs).catch(() => {}) });
-  const wake = earsCall === null || config.ears !== "wake" ? undefined : eager(watchWake({ call: earsCall, signal: AbortSignal.any([closing.signal, watching.signal]), busy: () => !chatReady, follow, judge: turnCheck({ apiKey: config.apiKey, model: chatModel }), speaking: () => hold?.active() ?? false, timed: config.timings === true }), (event) => {
+  const wake = earsCall === null || config.ears !== "wake" ? undefined : eager(watchWake({ call: earsCall, signal: AbortSignal.any([closing.signal, watching.signal]), busy: () => !chatReady, follow, judge: turnCheck({ apiKey: config.apiKey, model: chatModel }), speaking: () => hold?.active() ?? false, timed: follows.includes("timings") }), (event) => {
     cutIn(event);
     if (event.kind === "status") shown?.muted(mutedFrom(event.line));
     return yesListen?.take(event) === true;
@@ -404,12 +430,16 @@ try {
   };
   const pageModeToken = config.hubToken;
   const modeMaker = pageMaker;
-  pageMode = pageModeOn && follow !== undefined && wake !== undefined && modeMaker !== undefined && pageModeToken !== null ? createPageMode({ maker: modeMaker, read: draftFromHub(pageModeToken), replace: replaceOnHub(pageModeToken), listen: () => follow.ask(pageListenMs), glow: () => glowState({ wall: shown?.chat }, "listening", { held: true }), now: () => Date.now(), web: modeMaker.web, shut: config.lockdown === true ? () => lockdownWatch?.shut() ?? true : undefined, note: noteLine }) : undefined;
-  if (hubSwitches !== undefined) process.stdout.write(`${featuresLine(hubSwitches.latest())}\n`);
+  pageMode = pageModeOn && follow !== undefined && wake !== undefined && modeMaker !== undefined && pageModeToken !== null ? createPageMode({ maker: modeMaker, read: draftFromHub(pageModeToken), replace: replaceOnHub(pageModeToken), listen: () => follow.ask(pageListenMs), glow: () => glowState({ wall: shown?.chat }, "listening", { held: true }), now: () => Date.now(), web: modeMaker.web, shut: () => lockdownWatch?.shut() ?? true, note: noteLine }) : undefined;
+  if (hubSwitches !== undefined) process.stdout.write(`${featuresLine(hubSwitches.latest(), hubSwitches.answered())}\n`);
+  const listWords = listsWords({ token: config.hubToken });
+  const pinned = config.hubToken === null ? undefined : pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined);
+  const thinking = !follows.includes("talk") || config.hubToken === null ? undefined : createThinking({ desk: thinkDesk(config.hubToken), ask: once, model: chatModel, clock: () => new Date(), record: recordAside });
+  const photos = !follows.includes("talk") || config.hubToken === null ? undefined : { take: photoTaker(config.hubToken), look: photoLook({ ask: once, persona, model: chatModel, clock: () => new Date(), record: recordAside }) };
   const first = open(chats);
   process.stdout.write(`${chatsLine(chats.chats, chats.earlierQuestions)}\n`);
   if (config.log) process.stdout.write(`${loggingNote}\n`);
-  if (spendWatch !== undefined && config.spend !== null) process.stdout.write(`${spendLine(spendWatch.totals(), config.spend)}\n`);
+  if (spendWatch !== undefined && atStart.spend !== null) process.stdout.write(`${spendLine(spendWatch.totals(), atStart.spend)}\n`);
   if (webHelper !== undefined) process.stdout.write(`${lookUpsLine(config.webBy, config.webBy === "api" ? null : (await findProgram()) === null ? noProgram : existsSync(guardFile) ? null : noGuard, betterLookUps?.models)}\n`);
   if (lookUpLog !== undefined) process.stdout.write(`${lookUpLoggingNote}\n`);
   await runChat({
@@ -447,15 +477,12 @@ try {
     conversation: config.conversation === true && wake !== undefined && follow !== undefined ? conversation() : undefined,
     spokenYes: yesListen === undefined || wake === undefined ? undefined : { listen: (withinMs, signal) => yesListen.listen(withinMs, signal), busy: () => yesListen.busy() },
     pageMode,
-    codeWords: { note: (text, signal) => saveVoiceNote(text, config.hubToken, signal), phone: (signal) => findPhone(config.hubToken, signal), found: (signal) => phoneFound(config.hubToken, signal), trains: (signal) => trainTimes(config.hubToken, signal), server: (signal) => serverCheck(config.hubToken, signal), ...(config.explain === true ? { explain: explainAction(config.hubToken) } : {}), ...(projectorWiring.action === undefined ? {} : { projector: projectorWiring.action }), ...dogCodeWords(config.dogLog === true, config.hubToken) },
-    wallWords: pageWords === undefined ? undefined : { page: (id, signal) => openWallPage(config.hubToken, id, signal), back: (signal) => wallBack(config.hubToken, signal), close: (id, signal) => closeWallPage(config.hubToken, id, signal), ...(config.pageMoves === true ? { move: (move: PageMove, signal: AbortSignal) => movePage(config.hubToken, move, signal) } : {}), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepShowingPage(config.hubToken, pageWords.current(), signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), ...(config.pageSets === undefined ? {} : { show: (word, signal) => startSlideshow(config.hubToken, word, signal), control: (what, signal) => controlSlideshow(config.hubToken, what, signal) }), himself: true },
     projectorWords: projectorWiring.projectorWords,
-    dogWords: config.dogLog === true,
     voiceMore: config.hubToken !== null ? { options: () => ({ pages: pageWords?.current() ?? null, music: config.hubActions && config.musicYes !== "all" }), actions: voiceMoreActions(config.hubToken, config.hubActions && config.musicYes !== "all") } : undefined,
     pageWords: pageWords === undefined ? undefined : () => pageWords.current(),
     questions: config.brainQuestions && config.hubToken !== null ? { exists: brainFileExists(), file: (text, signal) => fileBrainQuestions(text, config.hubToken, signal) } : undefined,
     teach: config.teach === true && config.hubToken !== null ? { latest: (signal) => latestPatch(config.hubToken, signal), file: (text, signal) => fileLesson(text, config.hubToken, signal) } : undefined,
-    trains: config.trainAlerts && config.hubToken !== null ? watchTrainChanges({ ask: askHubForChanges(config.hubToken), signal: closing.signal }) : undefined,
+    trains: config.hubToken !== null ? watchTrainChanges({ ask: askHubForChanges(config.hubToken), signal: closing.signal }) : undefined,
     ...(config.interrupt === true ? { stopWords: true as const } : {}),
     ...(config.hubToken !== null && config.hubActions ? { ringTool: true as const } : {}),
     interrupt: () => {
@@ -469,28 +496,24 @@ try {
     when: config.modes ? whenCheck({ apiKey: config.apiKey, model: chatModel }) : undefined,
     voices: config.voices ? { other: config.otherVoices } : undefined,
     earsGuests: guestDoor(config.ears, earsCall),
-    sessions: config.sessions && config.hubToken !== null ? watchSessions({ ask: askHubForSessions(config.hubToken), signal: closing.signal }) : undefined,
-    achievements: config.achievements === true && config.hubToken !== null ? watchAchievements({ ask: askHubForAchievements(config.hubToken), signal: closing.signal }) : undefined,
+    sessions: config.hubToken !== null ? watchSessions({ ask: askHubForSessions(config.hubToken), signal: closing.signal }) : undefined,
+    achievements: config.hubToken !== null ? watchAchievements({ ask: askHubForAchievements(config.hubToken), signal: closing.signal }) : undefined,
     tour: pageWords !== undefined && config.hubToken !== null ? createTourVoice({ ask: askHubForTour(config.hubToken), signal: closing.signal }) : undefined,
-    recap: config.recapSunday === true && config.hubToken !== null ? watchSundayRecap({ ask: askHubForSundayRecap(config.hubToken, config.places === true), tell: tellHubRecapSaid(config.hubToken), signal: closing.signal }) : undefined,
+    recap: config.hubToken !== null ? watchSundayRecap({ ask: askHubForSundayRecap(config.hubToken, config.places === true), tell: tellHubRecapSaid(config.hubToken), signal: closing.signal }) : undefined,
     bins: config.bins === true && config.hubToken !== null ? watchBins({ ask: askHubForBins(config.hubToken), tell: tellHubBinsSaid(config.hubToken), signal: closing.signal }) : undefined,
-    disruptions: config.disruptions === true && config.hubToken !== null ? watchDisruptions({ ask: askHubForDisruption(config.hubToken), tell: tellHubDisruptionSaid(config.hubToken), signal: closing.signal }) : undefined,
+    disruptions: config.hubToken !== null ? watchDisruptions({ ask: askHubForDisruption(config.hubToken), tell: tellHubDisruptionSaid(config.hubToken), signal: closing.signal }) : undefined,
     houseSounds: soundNews,
     reminders: config.reminders && config.hubToken !== null ? { news: watchReminders({ ask: askHubForDue(config.hubToken), signal: closing.signal }), hub: hubReminders(config.hubToken) } : undefined,
-    later: config.later === true && config.hubActions,
     snooze: createSnoozes({ signal: closing.signal }),
     aloud: true,
     ...(config.morningListen === undefined ? {} : { morningListen: config.morningListen }),
-    ...(config.phone ? { phoneWords: true as const } : {}),
-    tapAnswers,
     missed: { hubTools: config.hubToken !== null },
     ...(config.daySummary === true && config.hubToken !== null ? { day: { gather: dayGatherer(config.hubToken) } } : {}),
     cantDo: cantDoStore(),
     sayAgain: true,
     journal: true,
     why: true,
-    whatsNew: await loadWhatsNew({ switches: switchesOf(config) }),
-    ...(phrasesTeller === undefined ? {} : { phrases: () => phrasesSay(phrasesShown, phrasesTeller?.told() === true) }),
+    whatsNew: await loadWhatsNew({ switches: offeredBy(atStart) }),
     volumes: {
       usual: config.volume,
       store: volumesSeen === undefined ? fileVolumes() : watchedVolumes(fileVolumes(), (volumes) => volumesSeen.now(volumes)),
@@ -499,7 +522,7 @@ try {
         if (soundCard !== null) await setVolume(soundCard, level);
       },
     },
-    morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on), usual: () => levels.answers }), config.officeDays === true ? config.hubToken : null) : undefined,
+    morning: config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on), usual: () => levels.answers }), config.officeDays === true ? config.hubToken : null) : undefined,
     ...(config.hubToken === null ? {} : { journalStore: fileJournal(), changesTold: (changes) => changesTeller?.tell(changes), putBack: putBackThrough(config.hubToken) }),
     buildList: config.hubToken === null ? undefined : (word, signal) => onBuildWord(config.hubToken, word, signal),
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
@@ -513,19 +536,22 @@ try {
     ...(config.freshChat !== undefined ? { freshChat: { afterMs: config.freshChat * 60_000, longAt: config.lengthWarn } } : {}),
     tvs: config.tvs === true && config.hubToken !== null ? (word, signal) => tvAction(config.hubToken, word, signal) : undefined,
     research: researcher === undefined ? undefined : { wordIn: researchWordIn, act: async () => (researcher as Researcher).findings() },
-    pins: config.wallPins === true && config.hubToken !== null ? pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined) : undefined,
     that: config.hubToken !== null ? thatTracker({ token: config.hubToken, canvas: config.canvas === true }) : undefined,
-    lists: config.lists === true ? listsWords({ token: config.hubToken }) : undefined,
     pageReview: config.pageReview === true ? pageReviewWords({ token: config.hubToken }) : undefined,
-    lockdown: lockdownWatch === undefined || config.hubToken === null ? undefined : onLockdownWord(hubLockdownAsk(config.hubToken), lockdownWatch),
-    lockdownYes: lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
     wall: quieting?.chat ?? shown?.chat,
     features: hubSwitches?.events,
-    phone: config.phone && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake", true, true, true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, true, piece) } : undefined,
-    ...(config.phone && config.hubToken !== null ? { thinking: createThinking({ desk: thinkDesk(config.hubToken), ask: once, model: chatModel, clock: () => new Date(), record: recordAside }), photos: { take: photoTaker(config.hubToken), look: photoLook({ ask: once, persona, model: chatModel, clock: () => new Date(), record: recordAside }) } } : {}),
+    phone: follows.includes("talk") && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake", true, true, true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, true, piece) } : undefined,
     newChat: async () => {
       const setup = await setUpNewChat(config.chats, config.engine);
-      atTheHub = (await readHub(closing.signal)) ?? atTheHub;
+      const [hubNow] = await Promise.all([readHub(closing.signal), hubSwitches?.again(closing.signal)]);
+      atTheHub = hubNow ?? atTheHub;
+      if (hub !== undefined && config.engine === "api") {
+        const fresh = await startHubTools(hubWith(hub, followed()), warn);
+        if (fresh !== undefined) {
+          await hubTools?.close().catch(() => {});
+          hubTools = fresh;
+        }
+      }
       const notes = [setup.problem, setup.movedTo === undefined ? null : `The old chat is in jarvis/data/chats/${setup.movedTo}, if you want it back`].flatMap((note) => (note === null ? [] : [`  (${printable(note)})`]));
       return { ...open(setup), notes: [...notes, chatsLine(setup.chats, setup.earlierQuestions)] };
     },

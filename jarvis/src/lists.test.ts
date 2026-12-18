@@ -4,13 +4,11 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { codeWordIn } from "./code-words.js";
-import { readConfig } from "./config.js";
 import { actionQuestion, allowedHubTools, hubActionTools, hubNoYesTools, hubReadTools, hubServerFor, isHubAction, needsHubYes } from "./hub-tools.js";
 import { changingTools, oneWayTools } from "./journal.js";
 import { clearListText, removeFromListText, listActionTools, listNoYesTools, listReadTools } from "./list-tools.js";
 import { sameAsDefault, listClearAgainMs, listDoes, listHeld, listInstructionStarts, listNotHeldNote, listNotHeldSay, listSpokenMost, listsGuestSay, listsHubOffNote, listsOffNote, listsWords, listWordIn, matchHeld, readHeld, spokenList, type ListWord } from "./lists.js";
 import { modeWordIn } from "./modes.js";
-import { switchesOf } from "./switches.js";
 import { thatWordIn } from "./that.js";
 
 const signal = new AbortController().signal;
@@ -245,18 +243,6 @@ test("with the hub's lists off, guest mode on, no token or no hub, he says so in
     assert.match(gone.note ?? "", /^couldn't reach the hub: /);
     assert.doesNotMatch(JSON.stringify(gone), /secretword/);
   }
-});
-
-test("JARVIS_LISTS is off unless set, needs the hub's tools, and shows in his switches", () => {
-  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-  assert.equal(readConfig(base).lists, undefined);
-  assert.equal(readConfig({ ...base, JARVIS_LISTS: "off" }).lists, undefined);
-  assert.throws(() => readConfig({ ...base, JARVIS_LISTS: "yes" }), { message: 'JARVIS_LISTS must be on or off, not "yes"' });
-  assert.throws(() => readConfig({ ...base, JARVIS_LISTS: "on" }), /JARVIS_LISTS is on, but your lists are kept on the hub, so it needs JARVIS_HUB_TOOLS=on too/);
-  const on = readConfig({ ...base, JARVIS_LISTS: "on", JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k" });
-  assert.equal(on.lists, true);
-  assert.equal(switchesOf(on).JARVIS_LISTS, "on");
-  assert.equal(switchesOf(readConfig(base)).JARVIS_LISTS, "off");
 });
 
 test("Claude reads the lists and adds one thing with no yes, taking one thing off asks his yes every time like cancelling a reminder or a countdown, and clearing a whole list asks too and can't be undone", () => {

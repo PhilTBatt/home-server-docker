@@ -5,16 +5,15 @@ import { researchProblem } from "./research-claude.js";
 import { researchSetting } from "./research-config.js";
 import { researchStartLine } from "./research.js";
 
-const ready = { webToken: "plan-token", hubTools: true, lockdown: true };
+const ready = { webToken: "plan-token", hubTools: true };
 
-test("JARVIS_RESEARCH is off unless on, and on needs the plan token, his hub token and the lockdown watch, saying which is missing", () => {
+test("JARVIS_RESEARCH is off unless on, and on needs the plan token and his hub token, saying which is missing", () => {
   assert.equal(researchSetting(undefined, ready), false);
-  assert.equal(researchSetting("off", { webToken: null, hubTools: false, lockdown: false }), false, "off needs nothing");
+  assert.equal(researchSetting("off", { webToken: null, hubTools: false }), false, "off needs nothing");
   assert.equal(researchSetting("on", ready), true);
   for (const value of ["yes", "On", "1"]) assert.throws(() => researchSetting(value, ready), /JARVIS_RESEARCH must be on or off/, value);
   assert.throws(() => researchSetting("on", { ...ready, webToken: null }), /Missing setting: JARVIS_WEB_TOKEN/);
   assert.throws(() => researchSetting("on", { ...ready, hubTools: false }), /needs JARVIS_HUB_TOOLS=on too/);
-  assert.throws(() => researchSetting("on", { ...ready, lockdown: false }), /a lockdown must stop it, so it needs JARVIS_LOCKDOWN=on too/);
 });
 
 test("at start he says research is on and its limits, or on but not working and why", async () => {

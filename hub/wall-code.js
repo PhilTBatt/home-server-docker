@@ -147,7 +147,7 @@ export function codeView(page, now) {
   let latest = [];
   let latestEmpty = "";
   if ("none" in page.commits) {
-    heatEmpty = page.commits.none === "catch-up-off" ? "Commits come from catch-up's repos on GitHub, and catch-up is off (CATCH_UP)." : "Catch-up has no repos to read (CATCH_UP_REPOS).";
+    heatEmpty = page.commits.none === "catch-up-off" ? "Commits come from catch-up's repos on GitHub, and catch-up is off." : "Catch-up has no repos to read (CATCH_UP_REPOS).";
     latestEmpty = heatEmpty;
   } else {
     const commits = page.commits;

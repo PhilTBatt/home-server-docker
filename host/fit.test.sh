@@ -145,14 +145,16 @@ restore api/src/modules/wall/pages.ts
 
 change api/src/modules/settings/registry.ts 'export const jarvisNames: Readonly<Record<string, string>> = {' 'export const jarvisNames: Readonly<Record<string, string>> = { JARVIS_WRAPPED: "made up, for this test",'
 change README.md '`WRAPPED`' '`WRAPPED` and `JARVIS_WRAPPED`'
-output=$(fit "WRAPPED=on")
-check_has "something on in the hub and off in Jarvis is worth a look" "look settings: WRAPPED is on in the hub and JARVIS_WRAPPED is off, so Jarvis does nothing with it" "$output"
-check "but isn't wrong" "" "$(grep '^wrong ' <<< "$output")"
-check_has "and the other way round" "look settings: JARVIS_WRAPPED is on and WRAPPED is off in the hub, so Jarvis has nothing to ask it for" "$(fit "JARVIS_WRAPPED=on")"
-check "with both on there's nothing to say" "" "$(fit "WRAPPED=on JARVIS_WRAPPED=on" | grep WRAPPED)"
-check "and with no switches given, as for a batch being tried, nothing is guessed" "" "$(fit | grep WRAPPED)"
-check "a value that isn't on, off or set is never taken in" "" "$(fit "WRAPPED=on JARVIS_WRAPPED=a-secret" | grep secret)"
+check_has "a setting of Jarvis's that's one of the hub's over again is wrong, whatever either is set to" "wrong settings: JARVIS_WRAPPED is the hub's WRAPPED over again, and Jarvis follows the hub's own switches now (jarvis/src/twins.ts)" "$(fit)"
 restore api/src/modules/settings/registry.ts README.md
+
+output=$(fit "CANVAS=on")
+check_has "one he keeps a switch of his own for, on in the hub and off in Jarvis, is worth a look" "look settings: CANVAS is on in the hub and JARVIS_CANVAS is off, so Jarvis does nothing with it" "$output"
+check "but isn't wrong" "" "$(grep '^wrong ' <<< "$output")"
+check_has "and the other way round" "look settings: JARVIS_CANVAS is on and CANVAS is off in the hub, so Jarvis has nothing to ask it for" "$(fit "JARVIS_CANVAS=on")"
+check "with both on there's nothing to say" "" "$(fit "CANVAS=on JARVIS_CANVAS=on" | grep CANVAS)"
+check "and with no switches given, as for a batch being tried, nothing is guessed" "" "$(fit | grep CANVAS)"
+check "a value that isn't on, off or set is never taken in" "" "$(fit "CANVAS=on JARVIS_CANVAS=a-secret" | grep secret)"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

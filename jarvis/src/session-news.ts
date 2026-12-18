@@ -14,7 +14,6 @@ export const sessionPollMs = 10_000;
 export const sessionNudgeMs = 2_000;
 export const sessionChangesKept = 10;
 
-export const sessionsOffNote = "sessions: the hub's session manager is off, so set SESSIONS=on in api/.env and restart the hub, then start Jarvis again";
 export const sessionsBackNote = "sessions: the hub is answering again";
 export const sessionsOldHubNote = "sessions: this hub doesn't have them yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
 
@@ -47,6 +46,7 @@ export function watchSessions(deps: SessionWatchDeps): SessionNews {
   async function* events(): AsyncGenerator<SessionEvent> {
     let after: number | null = null;
     let failing: string | null = null;
+    let off = false;
     while (!deps.signal.aborted) {
       let reply: ChangesReply | null = null;
       let why: string | null = null;
@@ -58,8 +58,13 @@ export function watchSessions(deps: SessionWatchDeps): SessionNews {
       }
       if (reply !== null) {
         const read = reply.status === 200 ? changesOf(reply.fields) : null;
-        if (reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error)) why = sessionsOffNote;
-        else if (reply.status === 404) why = sessionsOldHubNote;
+        off = reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error);
+        if (off) {
+          if (failing !== null) yield { kind: "sessions note", line: sessionsBackNote };
+          failing = null;
+          after = null;
+          waiting = [];
+        } else if (reply.status === 404) why = sessionsOldHubNote;
         else if (read === null) why = sessionsUnreachableNote(reply.status === 200 ? "its answer couldn't be read" : errorOf(reply.fields, reply.status));
         else {
           if (failing !== null) yield { kind: "sessions note", line: sessionsBackNote };
@@ -72,8 +77,8 @@ export function watchSessions(deps: SessionWatchDeps): SessionNews {
           }
         }
       }
-      if (why !== null && why !== failing) yield { kind: "sessions note", line: why };
-      if (why !== null) failing = why;
+      if (why !== null && why !== failing && !off) yield { kind: "sessions note", line: why };
+      if (why !== null && !off) failing = why;
       const nudgeMs = deps.nudgeMs ?? sessionNudgeMs;
       for (let waited = 0; waited < (deps.pollMs ?? sessionPollMs) && !deps.signal.aborted; waited += nudgeMs) {
         await wait(nudgeMs, deps.signal).catch(() => {});

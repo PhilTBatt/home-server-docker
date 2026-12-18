@@ -26,7 +26,6 @@ export const louderBy = 10;
 export const quietest = 10;
 export const wakingPhases: readonly MorningPhase[] = ["early", "brightening", "sound", "speaking", "snoozed"];
 
-export const morningOffNote = "the morning: the hub's morning is off, so set MORNING=on and MORNING_AT in api/.env and restart the hub, then start Jarvis again";
 export const morningOldHubNote = "the morning: this hub doesn't have it yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
 export const morningBackNote = "the morning: the hub is answering again";
 export const morningUpSay = "Good morning.";
@@ -56,14 +55,22 @@ export function watchMorning(deps: MorningWatchDeps): MorningNews {
   const wait = deps.wait ?? pause;
   async function* events(): AsyncGenerator<MorningEvent> {
     let failing: string | null = null;
+    let off = false;
     let last = "";
+    let told: MorningView | null = null;
     while (!deps.signal.aborted) {
       let why: string | null = null;
       try {
         const reply = await deps.ask(deps.signal);
         const view = reply.status === 200 ? readMorning(reply.fields) : null;
-        if (reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error)) why = morningOffNote;
-        else if (reply.status === 404) why = morningOldHubNote;
+        off = reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error);
+        if (off) {
+          if (failing !== null) yield { kind: "morning note", line: morningBackNote };
+          failing = null;
+          last = "";
+          if (told !== null) yield { kind: "morning", view: { ...told, phase: "none", speakSlot: null } };
+          told = null;
+        } else if (reply.status === 404) why = morningOldHubNote;
         else if (view === null) why = morningUnreachableNote(reply.status === 200 ? "its answer couldn't be read" : errorOf(reply.fields, reply.status));
         else {
           if (failing !== null) yield { kind: "morning note", line: morningBackNote };
@@ -71,6 +78,7 @@ export function watchMorning(deps: MorningWatchDeps): MorningNews {
           const key = `${view.day} ${view.phase} ${view.speakSlot ?? ""}`;
           if (key !== last) {
             last = key;
+            told = view;
             yield { kind: "morning", view };
           }
         }
@@ -78,8 +86,8 @@ export function watchMorning(deps: MorningWatchDeps): MorningNews {
         if (deps.signal.aborted) return;
         why = morningUnreachableNote(reasonOf(error));
       }
-      if (why !== null && why !== failing) yield { kind: "morning note", line: why };
-      if (why !== null) failing = why;
+      if (why !== null && why !== failing && !off) yield { kind: "morning note", line: why };
+      if (why !== null && !off) failing = why;
       await wait(deps.pollMs ?? morningPollMs, deps.signal).catch(() => {});
     }
   }

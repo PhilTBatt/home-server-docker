@@ -66,7 +66,7 @@ test("the hub client asks and sets the mode with the token, schedules bedtime as
     assert.deepEqual(await hub.set("away", new Date("2026-11-29T18:00:00Z"), "voice", signal), { mode: "away", until: "2026-11-29T18:00:00.000Z", by: "voice" });
     await hub.schedule("bedtime", new Date("2026-11-28T00:30:00Z"), signal);
     await assert.rejects(hub.get(signal), (error: Error) => error instanceof ModesOff && error.message === modesOffNote);
-    await assert.rejects(hub.schedule("bedtime", new Date("2026-11-28T00:30:00Z"), signal), (error: Error) => error instanceof ModesOff && error.message.includes("REMINDERS=on"));
+    await assert.rejects(hub.schedule("bedtime", new Date("2026-11-28T00:30:00Z"), signal), (error: Error) => error instanceof ModesOff && error.message.includes("until it has NTFY_TOPIC in api/.env"));
     await assert.rejects(hub.set("normal", null, "voice", signal), { message: "the hub said: Guest mode can only be turned off from the phone page or by typing" });
   } finally {
     globalThis.fetch = realFetch;

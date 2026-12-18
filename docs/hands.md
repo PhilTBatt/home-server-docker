@@ -145,7 +145,7 @@ The same login and origin checks, then: `WAND` on (otherwise 404), the body unde
 
 ### 8. The wall opens the Server
 
-The poll returns `{"seq": 4182, "at": "...", "x": 0.31, "y": -0.2, "active": true, "gestures": [{"seq": 4182, "kind": "tap"}]}`. `freshGestures()` drops any it has seen; `actOn()` sees a tap while the pointer is showing and calls `openReached()`, which finds the Server item in `pages.reached` and calls `openHere()` (which refuses a page that's private in guest mode). `render()` shows the Server page, which then fetches its own details from the hub. From the tap's request leaving the page to the page opening took 26 ms (46 ms with `WALL_PREACT` on).
+The poll returns `{"seq": 4182, "at": "...", "x": 0.31, "y": -0.2, "active": true, "gestures": [{"seq": 4182, "kind": "tap"}]}`. `freshGestures()` drops any it has seen; `actOn()` sees a tap while the pointer is showing and calls `openReached()`, which finds the Server item in `pages.reached` and calls `openHere()` (which refuses a page that's private in guest mode). `render()` shows the Server page, which then fetches its own details from the hub. From the tap's request leaving the page to the page opening took 26 ms (46 ms with the pages built from `hub/src`).
 
 ### The whole tap, added up
 

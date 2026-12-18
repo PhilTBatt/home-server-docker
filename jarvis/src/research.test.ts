@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { ResearchHelper, ResearchRun } from "./research-claude.js";
 import { noResearchNumbers } from "./research-claude.js";
 import type { Report } from "./research-form.js";
-import { busyWords, capWords, countUnreadableWords, createResearcher, endedNote, researchCountsIn, guestWords, hiddenInQuestion, idOf, lockedFindings, lockedWords, markupInQuestion, noFindings, noQuestion, notAsked, olderFindings, outsideWords, withheldFindings, questionTooLong, researchAsked, researchLine, researchPerDay, researchToolDefinition, researchToolName, researchWithinMs, secretInQuestion, startedWords, withResearchLine, withResearchTool, type ReportSend } from "./research.js";
+import { busyWords, capWords, countUnreadableWords, createResearcher, endedNote, researchCountsIn, guestWords, hiddenInQuestion, idOf, lockedFindings, lockedWords, markupInQuestion, noFindings, noLockdownWords, noQuestion, notAsked, olderFindings, outsideWords, withheldFindings, questionTooLong, researchAsked, researchLine, researchPerDay, researchToolDefinition, researchToolName, researchWithinMs, secretInQuestion, startedWords, withResearchLine, withResearchTool, type ReportSend } from "./research.js";
 
 const secret = "sk-ant-oat01-FAKE-0000000000000000000000";
 
@@ -31,7 +31,7 @@ function ran(answer: string | null, more: Partial<ResearchRun> = {}): ResearchRu
   return { answer, note: null, failed: null, numbers: { ...noResearchNumbers, searches: 6, opened: 2 }, opened, ...more };
 }
 
-function rig(helper: ResearchHelper, more: { shut?: () => boolean; guest?: () => boolean; outside?: () => boolean; withinMs?: number; status?: number; perDay?: number; counts?: ReturnType<typeof researchCountsIn>; today?: () => Date } = {}) {
+function rig(helper: ResearchHelper, more: { off?: () => boolean; shut?: () => boolean; guest?: () => boolean; outside?: () => boolean; withinMs?: number; status?: number; perDay?: number; counts?: ReturnType<typeof researchCountsIn>; today?: () => Date } = {}) {
   const sent: { id: string; report: Report }[] = [];
   const notes: string[] = [];
   let clock = Date.parse("2026-12-16T21:00:00.000Z");
@@ -195,7 +195,7 @@ test("one at a time, at most five a London day, and none in lockdown, a guest ch
   assert.equal((await researcher.run({ question: "Next day" })).content, startedWords, "a new London day");
   release();
   await researcher.settled();
-  for (const [more, words] of [[{ shut: () => true }, lockedWords], [{ guest: () => true }, guestWords], [{ outside: () => true }, outsideWords]] as const) {
+  for (const [more, words] of [[{ off: () => true, shut: () => false }, noLockdownWords], [{ off: () => false, shut: () => true }, lockedWords], [{ guest: () => true }, guestWords], [{ outside: () => true }, outsideWords]] as const) {
     const one = rig(answering(JSON.stringify(report())), more);
     one.researcher.said(asking);
     assert.equal((await one.researcher.run({ question: "Best TV" })).content, words);

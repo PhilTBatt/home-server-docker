@@ -152,7 +152,7 @@ test("a note goes to the hub's brain inbox with the token, and the reply names t
 
 test("a note that can't be saved says so with why, and an empty one or one with no hub asks nothing", async () => {
   const off = await standInHub(() => ({ status: 404, body: { error: "Note uploads are switched off" } }));
-  assert.deepEqual(await saveVoiceNote("x", token, signal, new Date(), off.url), { say: "I couldn't save that note.", note: "note uploads are off in the hub, so set MEMORY_UPLOAD=on in api/.env and restart the hub" });
+  assert.deepEqual(await saveVoiceNote("x", token, signal, new Date(), off.url), { say: "I couldn't save that note.", note: "this hub is older than Jarvis and has note uploads switched off, so rebuild it with docker compose up --build --wait api" });
   const refused = await standInHub(() => ({ status: 400, body: { error: "Notes must be\nplain text" } }));
   assert.deepEqual(await saveVoiceNote("x", token, signal, new Date(), refused.url), { say: "I couldn't save that note.", note: "the hub said: Notes must be plain text" });
   const odd = await standInHub(() => ({ status: 201, body: { saved: 7 } }));
@@ -172,7 +172,7 @@ test("finding the phone asks the hub, and says what came of it", async () => {
   assert.deepEqual(await findPhone(token, signal, hub.url), { say: "I've sent your phone a notification.", rang: true });
   assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.authorization]), [["POST", "/phone/find", `Bearer ${token}`]]);
   const off = await standInHub(() => ({ status: 404, body: { error: "Finding the phone is switched off" } }));
-  assert.deepEqual(await findPhone(token, signal, off.url), { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub, so set FIND_PHONE=on in api/.env and restart the hub" });
+  assert.deepEqual(await findPhone(token, signal, off.url), { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub until it has NTFY_TOPIC in api/.env, so set that and restart the hub" });
   const soon = await standInHub(() => ({ status: 429, body: { error: "It was sent less than 10 seconds ago" } }));
   assert.deepEqual(await findPhone(token, signal, soon.url), { say: "I sent your phone one a moment ago, so I didn't send another." });
   const old = await standInHub(() => ({ status: 404, body: { message: "Route POST:/phone/find not found", error: "Not Found", statusCode: 404 } }));
@@ -313,7 +313,7 @@ test("train times are asked of the hub with the token, and a hub that's off, fai
   assert.deepEqual(await trainTimes(token, signal, hub.url), { say: "Trains from Alpha to Beta: the 08:14 is on time, platform 16." });
   assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.authorization]), [["GET", "/trains", `Bearer ${token}`]]);
   const off = await standInHub(() => ({ status: 404, body: { error: "Train times are switched off" } }));
-  assert.deepEqual(await trainTimes(token, signal, off.url), { say: "I couldn't get the train times.", note: "train times are off in the hub, so set TRAINS=on and its settings in api/.env and restart the hub" });
+  assert.deepEqual(await trainTimes(token, signal, off.url), { say: "I couldn't get the train times.", note: "train times are off in the hub until it has RAIL_DATA_KEY and the rest of the train settings in api/.env, so set those and restart the hub" });
   const failing = await standInHub(() => ({ status: 502, body: { error: "Couldn't get the train times: the board refused the key (401)" } }));
   assert.deepEqual(await trainTimes(token, signal, failing.url), { say: "I couldn't get the train times.", note: "the hub said: Couldn't get the train times: the board refused the key (401)" });
   const old = await standInHub(() => ({ status: 404, body: { message: "Route GET:/trains not found", error: "Not Found", statusCode: 404 } }));
@@ -519,7 +519,7 @@ test("found it asks the hub's POST /phone/found with the token, and says what ca
   const quiet = await standInHub(() => ({ status: 200, body: { stopped: false } }));
   assert.deepEqual(await phoneFound(token, signal, quiet.url), { say: "Good. It wasn't ringing.", stopped: false });
   const off = await standInHub(() => ({ status: 404, body: { error: "Finding the phone is switched off" } }));
-  assert.deepEqual(await phoneFound(token, signal, off.url), { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub, so set FIND_PHONE=on in api/.env and restart the hub" });
+  assert.deepEqual(await phoneFound(token, signal, off.url), { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub until it has NTFY_TOPIC in api/.env, so set that and restart the hub" });
   const old = await standInHub(() => ({ status: 404, body: { error: "Not Found" } }));
   assert.deepEqual(await phoneFound(token, signal, old.url), { say: "I couldn't reach the hub to stop it.", note: "the hub said: Not Found" });
   assert.deepEqual(await phoneFound(null, signal, hub.url), { say: "I couldn't reach the hub to stop it.", note: hubOffNote });
@@ -654,7 +654,7 @@ test("opening a page asks the hub as words, and says what came of it", async () 
   const guarded = await standInHub(() => ({ status: 403, body: { error: "That page is private, so it isn't shown while the hub is in guest mode" } }));
   assert.deepEqual(await openWallPage(token, "deals", signal, guarded.url), { say: pagePrivateSay });
   const off = await standInHub(() => ({ status: 404, body: { error: "The wall is switched off" } }));
-  assert.deepEqual(await openWallPage(token, "server", signal, off.url), { say: "I couldn't put that on the wall.", note: "the wall is off in the hub, so set WALL=on in api/.env and rebuild the hub" });
+  assert.deepEqual(await openWallPage(token, "server", signal, off.url), { say: "I couldn't put that on the wall.", note: "the wall is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub" });
   const wrong = await standInHub(() => ({ status: 400, body: { error: "page must be one of the wall's pages: server" } }));
   assert.deepEqual(await openWallPage(token, "brain", signal, wrong.url), { say: "I couldn't put that on the wall.", note: "the hub said: page must be one of the wall's pages: server" });
   assert.deepEqual(await openWallPage(null, "server", signal, hub.url), { say: "I couldn't put that on the wall.", note: hubOffNote });
@@ -670,7 +670,7 @@ test("back asks the hub to go back to the main page, whether or not the hub had 
     assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.body]), [["POST", "/wall/page/back", JSON.stringify({ by: "words" })]]);
   }
   const off = await standInHub(() => ({ status: 404, body: { error: "The wall is switched off" } }));
-  assert.deepEqual(await wallBack(token, signal, off.url), { say: "I couldn't reach the wall.", note: "the wall is off in the hub, so set WALL=on in api/.env and rebuild the hub" });
+  assert.deepEqual(await wallBack(token, signal, off.url), { say: "I couldn't reach the wall.", note: "the wall is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub" });
   assert.deepEqual(await wallBack(null, signal, off.url), { say: "I couldn't reach the wall.", note: hubOffNote });
 });
 
@@ -919,7 +919,7 @@ test("a move asks the hub's one route and says the page's title, or plainly why 
   const off = await standInHub(() => ({ status: 404, body: { error: "The trackpad is switched off: set WALL_TRACKPAD to on in api/.env" } }));
   assert.deepEqual(await movePage(token, "up", signal, off.url), { say: "I couldn't move the wall.", note: "moving the wall's pages is off in the hub, so set WALL_TRACKPAD=on in api/.env and rebuild the hub" });
   const wallOff = await standInHub(() => ({ status: 404, body: { error: "The wall is switched off" } }));
-  assert.deepEqual(await movePage(token, "up", signal, wallOff.url), { say: "I couldn't move the wall.", note: "the wall is off in the hub, so set WALL=on in api/.env and rebuild the hub" });
+  assert.deepEqual(await movePage(token, "up", signal, wallOff.url), { say: "I couldn't move the wall.", note: "the wall is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub" });
   assert.deepEqual(await movePage(null, "up", signal, hub.url), { say: "I couldn't move the wall.", note: hubOffNote });
   const gone = await movePage(token, "up", signal, "http://127.0.0.1:9");
   assert.match(gone.note ?? "", /^couldn't reach the hub: /);

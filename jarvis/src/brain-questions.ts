@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { brainDir } from "./config.js";
-import { errorOf, fillersAfter, fillersBefore, hubAsk, londonStamp, neverMindWords, reasonOf, type CodeWordReply } from "./code-words.js";
+import { errorOf, fillersAfter, fillersBefore, hubAsk, londonStamp, neverMindWords, reasonOf, uploadsOffNote, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import type { Lesson } from "./teach.js";
 
@@ -160,7 +160,7 @@ export async function fileBrainQuestions(text: string, token: string | null, sig
   try {
     const { status, fields } = await hubAsk("/memory/inbox", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ title: questionsTitle, text }) }, signal, url);
     if (status === 201 && typeof fields.saved === "string") return { say: "I've filed that in the brain's inbox.", note: `saved in the brain's inbox as ${fields.saved.replace(/[^\w.-]/g, "")}`, saved: true };
-    if (status === 404 && fields.error === "Note uploads are switched off") return { say: notFiledSay, note: "note uploads are off in the hub, so set MEMORY_UPLOAD=on in api/.env and restart the hub", saved: false };
+    if (status === 404 && fields.error === "Note uploads are switched off") return { say: notFiledSay, note: uploadsOffNote, saved: false };
     return { say: notFiledSay, note: `the hub said: ${errorOf(fields, status)}`, saved: false };
   } catch (error) {
     return { say: notFiledSay, note: `couldn't reach the hub: ${reasonOf(error)}`, saved: false };

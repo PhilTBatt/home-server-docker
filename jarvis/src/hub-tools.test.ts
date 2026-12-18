@@ -19,14 +19,14 @@ test("the hub's MCP server is the built one mounted from mcp/, run with this Nod
 });
 
 test("the MCP server's actions are on only when asked for, and it's told nothing else", () => {
-  assert.deepEqual(actionsEnv(hubServerFor("hub-token")), { MCP_ACTIONS: "off" });
-  assert.deepEqual(actionsEnv({ command: "node", args: [], token: "hub-token" }), { MCP_ACTIONS: "off" });
-  assert.deepEqual(actionsEnv(hubServerFor("hub-token", true)), { MCP_ACTIONS: "on" });
+  assert.deepEqual(actionsEnv(hubServerFor("hub-token")), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" });
+  assert.deepEqual(actionsEnv({ command: "node", args: [], token: "hub-token" }), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" });
+  assert.deepEqual(actionsEnv(hubServerFor("hub-token", true)), { MCP_ACTIONS: "on", MCP_HIDE_OFF: "on" });
 });
 
 test("an MCP server started by Jarvis himself gets the token and the actions setting", () => {
-  assert.deepEqual(hubServerEnv(hubServerFor("hub-token")), { API_TOKEN: "hub-token", MCP_ACTIONS: "off" });
-  assert.deepEqual(hubServerEnv(hubServerFor("hub-token", true)), { API_TOKEN: "hub-token", MCP_ACTIONS: "on" });
+  assert.deepEqual(hubServerEnv(hubServerFor("hub-token")), { API_TOKEN: "hub-token", MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" });
+  assert.deepEqual(hubServerEnv(hubServerFor("hub-token", true)), { API_TOKEN: "hub-token", MCP_ACTIONS: "on", MCP_HIDE_OFF: "on" });
 });
 
 test("Jarvis knows the hub's read tools and actions by name, Spotify's among them, and accepts the actions only when they're on", () => {
@@ -525,11 +525,11 @@ test("with the wall's pages on, the hub's MCP server is told to give open_wall_p
   for (const tool of [...trainWallTools, ...trainLinesWallTools]) assert.ok(hubWallTools.includes(tool), tool);
   for (const tool of hubWallTools) assert.match(tool, /^(?:open|show)_[a-z_]+$/, "a wall tool only opens or shows something");
   assert.deepEqual(hubBuiltTools, ["show_cards"]);
-  assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" });
-  assert.deepEqual(actionsEnv(built), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "on" });
-  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), wallPages: false, builtPages: true }), { MCP_ACTIONS: "off" }, "built pages mean nothing without the wall's pages");
-  assert.deepEqual(hubServerEnv({ ...hubServerFor("t", true), wallPages: true }), { API_TOKEN: "t", MCP_ACTIONS: "on", MCP_WALL_PAGES: "on" });
-  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), wallPages: false }), { MCP_ACTIONS: "off" }, "off, the server isn't told at all, so it uses its own default, off");
+  assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_WALL_PAGES: "on" });
+  assert.deepEqual(actionsEnv(built), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_WALL_PAGES: "on", MCP_BUILT_PAGES: "on" });
+  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), wallPages: false, builtPages: true }), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" }, "built pages mean nothing without the wall's pages");
+  assert.deepEqual(hubServerEnv({ ...hubServerFor("t", true), wallPages: true }), { API_TOKEN: "t", MCP_ACTIONS: "on", MCP_HIDE_OFF: "on", MCP_WALL_PAGES: "on" });
+  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), wallPages: false }), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" }, "off, the server isn't told at all, so it uses its own default, off");
   assert.deepEqual(allowedHubTools(paged), [...hubReadTools, ...hubWallTools]);
   assert.deepEqual(allowedHubTools(built), [...hubReadTools, ...hubWallTools, "show_cards"]);
   assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), wallPages: true, builtPages: true }), [...hubReadTools, ...hubWallTools, "show_cards", ...hubNoYesTools, ...hubActionTools]);
@@ -543,9 +543,9 @@ test("with voice more on, open_wall_page_for and wall_back come only with the wa
   const paged = { ...hubServerFor("t"), wallPages: true };
   const more = { ...paged, voiceMore: true };
   assert.deepEqual(hubVoiceMoreTools, ["open_wall_page_for", "wall_back"]);
-  assert.deepEqual(actionsEnv(more), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_VOICE_MORE: "on" });
-  assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" }, "off, the server isn't told");
-  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), voiceMore: true }), { MCP_ACTIONS: "off" }, "nothing without the wall's pages");
+  assert.deepEqual(actionsEnv(more), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_WALL_PAGES: "on", MCP_VOICE_MORE: "on" });
+  assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_WALL_PAGES: "on" }, "off, the server isn't told");
+  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), voiceMore: true }), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" }, "nothing without the wall's pages");
   assert.deepEqual(allowedHubTools(more), [...hubReadTools, ...hubWallTools, "open_wall_page_for", "wall_back"]);
   assert.deepEqual(allowedHubTools({ ...hubServerFor("t"), voiceMore: true }), hubReadTools);
   assert.deepEqual(allowedHubTools(paged), [...hubReadTools, ...hubWallTools]);
@@ -725,8 +725,8 @@ test("telling a Jellyfin app to play always needs Phil's yes, whatever JARVIS_MU
 
 test("with JARVIS_PLACES on, the hub's MCP server is told to give get_places, a read that needs no yes; off, the server isn't told and the tool isn't allowed", () => {
   const placed = { ...hubServerFor("t"), places: true };
-  assert.deepEqual(actionsEnv(placed), { MCP_ACTIONS: "off", MCP_PLACES: "on" });
-  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off" });
+  assert.deepEqual(actionsEnv(placed), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_PLACES: "on" });
+  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" });
   assert.deepEqual(allowedHubTools(placed), [...hubReadTools, "get_places", "get_day_map"]);
   assert.deepEqual(allowedHubTools({ ...hubServerFor("t", true), places: true }), [...hubReadTools, "get_places", "get_day_map", ...hubNoYesTools, ...hubActionTools]);
   for (const tool of ["get_places", "get_day_map"]) {
@@ -740,8 +740,8 @@ test("get_wrapped is a read with the others, needing no yes; its places come onl
   assert.ok(hubReadTools.includes("get_wrapped"));
   assert.equal(isHubAction("get_wrapped"), false);
   assert.equal(needsHubYes(hubServerFor("t", true), "get_wrapped"), false);
-  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off" });
-  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), places: true }), { MCP_ACTIONS: "off", MCP_PLACES: "on" });
+  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" });
+  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), places: true }), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_PLACES: "on" });
 });
 
 test("saving a draft room layout is an action that needs a yes every time, asked with its name tidied, never in the read-only list", () => {
@@ -853,7 +853,7 @@ test("the yes question for a reminder shows its words as they'd reach the phone,
 test("Jarvis gives the hub's server settings JARVIS_REMINDER_YES, which both engines read", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
-  assert.match(source, /const hubFirst = config\.hubToken === null \? undefined : \{ \.\.\.hubServerFor\([^)]*\), \.\.\.\(config\.lockdown === true \? \{ lockdown: true \} : \{\}\), \.\.\.\(config\.reminderYes === true \? \{ reminderYes: true \} : \{\}\)(, \.\.\.\([^;]*\))? \};/);
+  assert.match(source, /const hubBase = config\.hubToken === null \? undefined : \{ \.\.\.hubServerFor\([^)]*\), \.\.\.\(config\.reminderYes === true \? \{ reminderYes: true \} : \{\}\)(, \.\.\.\([^;]*\))? \};/);
 });
 
 test("the train explorer's tools come from their own list: get_train_run is a read tool Jarvis may use with nothing asked, and show_train_run only with the wall's pages, never an action", () => {
@@ -916,11 +916,11 @@ test("stop_phone_ring needs no yes, since it only stops a ring, and is his only 
   assert.ok(!allowedHubTools({ ...hubServerFor("t"), wallPages: true, morning: true, places: true }).includes("stop_phone_ring"));
 });
 
-test("with JARVIS_MORNING on, the hub's MCP server is told to give end_morning and snooze_morning, which need no yes and don't wait for the hub actions switch; off, neither is told or allowed", () => {
+test("with the hub's MORNING on, the hub's MCP server is told to give end_morning and snooze_morning, which need no yes and don't wait for the hub actions switch; off, neither is told or allowed", () => {
   const woken = { ...hubServerFor("t"), morning: true };
   assert.deepEqual(hubMorningTools, ["end_morning", "snooze_morning"]);
-  assert.deepEqual(actionsEnv(woken), { MCP_ACTIONS: "off", MCP_MORNING: "on" });
-  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off" });
+  assert.deepEqual(actionsEnv(woken), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_MORNING: "on" });
+  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" });
   assert.deepEqual(allowedHubTools(woken), [...hubReadTools, ...hubMorningTools]);
   assert.ok(!allowedHubTools(hubServerFor("t", true)).includes("end_morning"));
   for (const tool of hubMorningTools) {

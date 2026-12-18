@@ -205,6 +205,13 @@ export const stopMyselfReply: CodeWordReply = { say: "Say just stop listening, a
 export const stoppedReply: CodeWordReply = { say: "I've stopped listening.", note: "ears muted itself, so unmute it on the server with bash host/ears.sh unmute" };
 export const earsStoppedWhy = "you said stop listening, so ears muted itself. Unmute it on the server with bash host/ears.sh unmute";
 
+export function olderHubNote(what: string): string {
+  return `this hub is older than Jarvis and has ${what} switched off, so rebuild it with docker compose up --build --wait api`;
+}
+
+export const uploadsOffNote = olderHubNote("note uploads");
+export const wallOffNote = "the wall is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub";
+const ringOffNote = "finding your phone is off in the hub until it has NTFY_TOPIC in api/.env, so set that and restart the hub";
 export const hubOffNote = "notes, finding your phone, train times and the server check go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env and start Jarvis again with bash host/jarvis.sh";
 export const noteTitle = "voice note";
 export const codeWordMs = 12_000;
@@ -270,7 +277,7 @@ export async function saveVoiceNote(said: string, token: string | null, signal: 
   try {
     const { status, fields } = await hubPost("/memory/inbox", { title: noteTitle, text: voiceNoteText(said, at) }, token, signal, url);
     if (status === 201 && typeof fields.saved === "string") return { say: "Noted.", note: `saved in the brain's inbox as ${fields.saved.replace(/[^\w.-]/g, "")}` };
-    if (status === 404 && fields.error === "Note uploads are switched off") return { say: "I couldn't save that note.", note: "note uploads are off in the hub, so set MEMORY_UPLOAD=on in api/.env and restart the hub" };
+    if (status === 404 && fields.error === "Note uploads are switched off") return { say: "I couldn't save that note.", note: uploadsOffNote };
     return { say: "I couldn't save that note.", note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
     return { say: "I couldn't save that note.", note: `couldn't reach the hub: ${reasonOf(error)}` };
@@ -285,7 +292,7 @@ export async function findPhone(token: string | null, signal: AbortSignal, url =
     if (status === 200) return { say: "I've sent your phone a notification.", rang: true };
     if (status === 429 && typeof fields.error === "string" && fields.error.startsWith("It's already ringing")) return { say: "It's already ringing. Say found it when you have it.", rang: true, ringSeconds: longestRingSeconds };
     if (status === 429) return { say: "I sent your phone one a moment ago, so I didn't send another." };
-    if (status === 404 && fields.error === "Finding the phone is switched off") return { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub, so set FIND_PHONE=on in api/.env and restart the hub" };
+    if (status === 404 && fields.error === "Finding the phone is switched off") return { say: "I couldn't reach your phone.", note: ringOffNote };
     return { say: "I couldn't reach your phone.", note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
     return { say: "I couldn't reach your phone.", note: `couldn't reach the hub: ${reasonOf(error)}` };
@@ -338,7 +345,6 @@ export const pagePrivateSay = "That page is private while guests are here.";
 export const backSay = "Back to the main page.";
 const pageFailed = "I couldn't put that on the wall.";
 const backFailed = "I couldn't reach the wall.";
-const wallOffNote = "the wall is off in the hub, so set WALL=on in api/.env and rebuild the hub";
 
 export function pagePutUp(id: string, lastsMs = pageUndoMs): { what: string; undo: HubUndo } {
   return { what: "put a page up on the wall", undo: { kind: "hub", steps: [{ method: "POST", path: "/wall/page/back", body: { by: "words", only: id } }], say: backSay, lastsMs } };
@@ -465,7 +471,7 @@ export async function phoneFound(token: string | null, signal: AbortSignal, url 
     const { status, fields } = await hubPost("/phone/found", {}, token, signal, url);
     if (status === 200 && fields.stopped === true) return fields.cleared === true ? { say: "Good, I've stopped it ringing.", stopped: true } : { say: "Good. I've stopped sending, but I couldn't clear it from your phone.", note: "the hub couldn't clear the notification on ntfy, so dismiss it on the phone", stopped: true };
     if (status === 200) return { say: "Good. It wasn't ringing.", stopped: false };
-    if (status === 404 && fields.error === "Finding the phone is switched off") return { say: "I couldn't reach your phone.", note: "finding your phone is off in the hub, so set FIND_PHONE=on in api/.env and restart the hub" };
+    if (status === 404 && fields.error === "Finding the phone is switched off") return { say: "I couldn't reach your phone.", note: ringOffNote };
     return { say: "I couldn't reach the hub to stop it.", note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
     return { say: "I couldn't reach the hub to stop it.", note: `couldn't reach the hub: ${reasonOf(error)}` };
@@ -593,7 +599,7 @@ export async function trainTimes(token: string | null, signal: AbortSignal, url 
   if (token === null) return { say: "I couldn't get the train times.", note: hubOffNote };
   try {
     const { status, fields } = await hubAsk("/trains", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
-    if (status === 404 && fields.error === "Train times are switched off") return { say: "I couldn't get the train times.", note: "train times are off in the hub, so set TRAINS=on and its settings in api/.env and restart the hub" };
+    if (status === 404 && fields.error === "Train times are switched off") return { say: "I couldn't get the train times.", note: "train times are off in the hub until it has RAIL_DATA_KEY and the rest of the train settings in api/.env, so set those and restart the hub" };
     if (status !== 200) return { say: "I couldn't get the train times.", note: `the hub said: ${errorOf(fields, status)}` };
     const journeys = journeysOf(fields);
     if (journeys !== null) return spokenJourneys(journeys, most);

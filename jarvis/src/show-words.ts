@@ -48,7 +48,7 @@ export function showControlIn(request: string, question: boolean): ShowWord | nu
   return null;
 }
 
-export const setsOffNote = "page sets are off in the hub, so set WALL_PAGE_SETS=on (with WALL_PREACT=on) in api/.env and rebuild the hub";
+export const setsOffNote = "slideshows need the wall, which is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub";
 const showFailed = "I couldn't start the slideshow.";
 const controlFailed = "I couldn't reach the slideshow.";
 export const nothingToShowSay = "None of those pages can go on the wall right now.";

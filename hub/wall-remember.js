@@ -166,7 +166,7 @@ export function whenFor(item, day, now) {
  * @returns {string}
  */
 export function notesLineFor(notes) {
-  if (notes.state === "off") return "Notes as fireflies need WALL_NOTES and MEMORY_INBOX on";
+  if (notes.state === "off") return "The hub can\u2019t reach the brain\u2019s inbox";
   if (notes.state === "failed") return "The brain\u2019s inbox couldn\u2019t be read just now";
   if (notes.count === 0) return "No notes waiting for the brain";
   return `${notes.count.toLocaleString("en-GB")} waiting in the brain\u2019s inbox`;

@@ -59,7 +59,6 @@ test("nothing in the hub reads one of them past the list: not through env, and n
   assert.deepEqual(found, []);
 });
 
-const leftForJarvis = ["api/src/modules/settings/general.ts"];
 
 function named(text: string): string[] {
   return [...new Set(text.match(new RegExp(`(?<![A-Z0-9_-])(?:${builtInHub.join("|")})(?![A-Z0-9_])`, "g")) ?? [])];
@@ -80,8 +79,7 @@ test("no message, refusal or tool description tells him to turn on a switch that
     ...sources(src).filter((file) => !file.endsWith(join("src", "built-in.ts"))).map((file): [string, string] => [file.slice(repo.length + 1), readFileSync(file, "utf8")]),
     ...tools.flatMap((file) => toolsIn(readFileSync(file, "utf8")).map(([name, text]): [string, string] => [name === "" ? file.slice(repo.length + 1) : name, text])),
   ];
-  const others = new Set(leftForJarvis);
-  assert.deepEqual(told.filter(([where]) => !others.has(where)).flatMap(([where, text]) => named(text).map((name) => `${where}: ${name}`)), []);
+  assert.deepEqual(told.flatMap(([where, text]) => named(text).map((name) => `${where}: ${name}`)), []);
 });
 
 test("a part that's off says it's switched off, as Jarvis listens for, and names every setting it's really waiting for", async () => {

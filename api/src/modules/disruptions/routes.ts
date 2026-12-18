@@ -16,7 +16,7 @@ export const disruptionRoutes: FastifyPluginAsync<DisruptionRouteOptions> = asyn
     return reply.headers(noStore).send(await options.disruptions.check(day, now()));
   });
 
-  app.get("/heads-up", async (_request, reply) => {
+  app.get("/heads-up", { logLevel: "warn" }, async (_request, reply) => {
     if (options.disruptions === undefined) return reply.code(404).send(disruptionsOff);
     return reply.headers(noStore).send({ due: options.disruptions.headsUp(now()) });
   });

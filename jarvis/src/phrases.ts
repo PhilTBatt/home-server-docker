@@ -35,6 +35,7 @@ import { ringStopIn, stopWordIn, stopWords } from "./interrupt.js";
 import { conversationEndWords, conversationStartWords, conversationWordIn, type ConversationWord } from "./conversation.js";
 import { pageModeCancelWords, pageModeDoneWords, pageModeEndIn, pageModeStartIn, pageModeStartWords, type PageModeWord } from "./page-mode.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { followedNames } from "./twins.js";
 
 export type PhoneWay = "asks first" | "says why" | "as a question" | "to Claude";
 export type TypedWay = "his code" | "to Claude";
@@ -141,14 +142,14 @@ const show = (what: ShowControl, says: readonly string[], does: string): Phrase 
 const mode = (id: string, mode: string, says: readonly string[], when?: string): Phrase => ({ id, matcher: "spokenModeWord", kind: "set mode", is: { mode }, does: `switch the hub to ${mode} mode`, says, phone: "asks first", typed: "to Claude", ...(when === undefined ? {} : { when }), switches: ["JARVIS_HUB_TOOLS"], hub: ["MODES"] });
 
 export const phrases: readonly Phrase[] = [
-  { id: "lockdown", matcher: "lockdownWordIn", kind: "lock", does: "lock the hub down", says: lockWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_LOCKDOWN"], hub: ["LOCKDOWN"] },
-  { id: "lockdown-undo", matcher: "lockdownWordIn", kind: "undo", does: "tell you only your phone can undo a lockdown", says: lockUndoWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_LOCKDOWN"], hub: ["LOCKDOWN"] },
-  { id: "lockdown-yes", matcher: "lockYesIn", kind: "yes", does: "lock down after he asks first", says: lockYesWords, phone: "to Claude", typed: "to Claude", when: "within 20 seconds of him asking \"Lock everything down?\"", switches: ["JARVIS_LOCKDOWN"], hub: ["LOCKDOWN", "LOCKDOWN_CONFIRM"] },
+  { id: "lockdown", matcher: "lockdownWordIn", kind: "lock", does: "lock the hub down", says: lockWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["LOCKDOWN"] },
+  { id: "lockdown-undo", matcher: "lockdownWordIn", kind: "undo", does: "tell you only your phone can undo a lockdown", says: lockUndoWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["LOCKDOWN"] },
+  { id: "lockdown-yes", matcher: "lockYesIn", kind: "yes", does: "lock down after he asks first", says: lockYesWords, phone: "to Claude", typed: "to Claude", when: "within 20 seconds of him asking \"Lock everything down?\"", switches: ["JARVIS_HUB_TOOLS"], hub: ["LOCKDOWN", "LOCKDOWN_CONFIRM"] },
   { id: "routine", matcher: "routineOf", kind: "routine", does: "run one of your routines: each of its steps in turn, as if you'd said it, skipping any that isn't one of his code words", says: routineExamples.map((one) => one.name), parts: "[a routine's name]", phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["ROUTINES"] },
   { id: "two-at-once", matcher: "chainOf", kind: "chain", does: "do two or three short things in turn", says: ["show me the weather and then the trains", "projector on and show me the server", "gaming mode then show me the weather for a minute"], parts: "[one thing] and [another], or [one] then [another], up to three", phone: "to Claude", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
-  { id: "morning-up", matcher: "answerToMorning", kind: "up", does: "end the morning for good, for when you're up, never for stopping the noise", says: upWords, phone: "asks first", typed: "to Claude", when: "while the morning is waking you", switches: ["JARVIS_MORNING"], hub: ["MORNING"] },
-  { id: "morning-snooze", matcher: "answerToMorning", kind: "snooze", does: "quieten the morning for five minutes", says: snoozeWords, phone: "asks first", typed: "to Claude", when: "while the morning is waking you", switches: ["JARVIS_MORNING"], hub: ["MORNING"] },
-  { id: "morning-stop", matcher: "answerToMorning", kind: "stop", does: "quieten the morning for five minutes", says: morningStopWords, phone: "asks first", typed: "to Claude", when: "while the morning is talking or snoozed", switches: ["JARVIS_MORNING"], hub: ["MORNING"] },
+  { id: "morning-up", matcher: "answerToMorning", kind: "up", does: "end the morning for good, for when you're up, never for stopping the noise", says: upWords, phone: "asks first", typed: "to Claude", when: "while the morning is waking you", switches: ["JARVIS_HUB_TOOLS"], hub: ["MORNING"] },
+  { id: "morning-snooze", matcher: "answerToMorning", kind: "snooze", does: "quieten the morning for five minutes", says: snoozeWords, phone: "asks first", typed: "to Claude", when: "while the morning is waking you", switches: ["JARVIS_HUB_TOOLS"], hub: ["MORNING"] },
+  { id: "morning-stop", matcher: "answerToMorning", kind: "stop", does: "quieten the morning for five minutes", says: morningStopWords, phone: "asks first", typed: "to Claude", when: "while the morning is talking or snoozed", switches: ["JARVIS_HUB_TOOLS"], hub: ["MORNING"] },
   { id: "reminder-snooze", matcher: "answerToReminder", kind: "snooze", does: "snooze the reminder he just said", says: ["snooze", "snooze it for 10 minutes", "remind me again in half an hour", "remind me again in an hour"], parts: "snooze it, or remind me again in [any time up to 4 hours]", phone: "asks first", typed: "his code", when: "within 5 minutes of a reminder", switches: ["JARVIS_HUB_TOOLS"], hub: ["REMINDERS"] },
   { id: "reminder-done", matcher: "answerToReminder", kind: "done", does: "mark the reminder he just said done", says: ["done", "i've done it", "it's done", "got it"], phone: "asks first", typed: "his code", when: "within 5 minutes of a reminder", switches: ["JARVIS_HUB_TOOLS"], hub: ["REMINDERS"] },
   { id: "reminder-cancel", matcher: "answerToReminder", kind: "cancel", does: "cancel the reminder he just said, just this time if it repeats", says: ["cancel it", "cancel that reminder", "forget it"], phone: "asks first", typed: "his code", when: "within 5 minutes of a reminder; cancel it and forget it only until he asks for something else", switches: ["JARVIS_HUB_TOOLS"], hub: ["REMINDERS"] },
@@ -212,15 +213,15 @@ export const phrases: readonly Phrase[] = [
   { id: "tv-power", matcher: "tvWordIn", kind: "power", does: "switch a TV on or off", says: ["turn on the bedroom tv", "switch the spare room tv off", "put the bedroom tv to sleep"], parts: "turn the [TV's name] TV on or off", phone: "asks first", typed: "to Claude", switches: ["JARVIS_TVS"], hub: ["PROJECTOR", "PROJECTOR_TVS"] },
   { id: "tv-open", matcher: "tvWordIn", kind: "open", does: "open the hub's wall on a TV", says: ["open the hub on the bedroom tv", "put the wall on the projector"], parts: "open the hub on [the projector or a TV's name]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_TVS"], hub: ["PROJECTOR", "PROJECTOR_OPEN_HUB"] },
   { id: "research-findings", matcher: "research.wordIn", kind: "findings", does: "tell you what the research he's doing found, or that it's still going", says: findingsWords.slice(0, 3), phone: "asks first", typed: "to Claude", switches: ["JARVIS_RESEARCH"] },
-  { id: "keep-up", matcher: "pins.wordIn", kind: "keep", does: "keep the page up instead of going back after two minutes", says: ["keep this up", "pin it", "don't go back", "keep the weather up"], parts: "keep [this, or a page's name] up", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
-  { id: "keep-up-for", matcher: "pins.wordIn", kind: "for", does: "keep a page up for a while", says: ["keep this up for an hour", "keep the weather up for 20 minutes"], parts: "keep [this, or a page's name] up for [a minute to 12 hours]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
-  { id: "keep-up-until", matcher: "pins.wordIn", kind: "until", does: "keep a page up until a time", says: ["keep this up until 9", "keep the weather up until half past ten"], parts: "keep [this, or a page's name] up until [a time of day]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
-  { id: "keep-trains-up", matcher: "pins.wordIn", kind: "leave", does: "keep the trains up until it's time to leave", says: ["keep the trains up until i leave", "show me the trains till i have to go"], parts: "keep the trains up until I leave", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
-  { id: "let-go", matcher: "pins.wordIn", kind: "let go", does: "stop keeping a page up", says: letGoWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS"] },
-  { id: "loop", matcher: "pins.wordIn", kind: "loop", does: "loop the slideshow", says: loopWords, parts: "loop it, or loop [some pages]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS", "WALL_PAGE_SETS"] },
-  { id: "faster", matcher: "pins.wordIn", kind: "speed", is: { change: "faster" }, does: "make the slideshow go faster", says: fasterWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS", "WALL_PAGE_SETS"] },
-  { id: "slower", matcher: "pins.wordIn", kind: "speed", is: { change: "slower" }, does: "make the slideshow go slower", says: slowerWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS", "WALL_PAGE_SETS"] },
-  { id: "show-every", matcher: "pins.wordIn", kind: "speed", does: "change pages every so often", says: ["every 30 seconds", "change pages every 2 minutes"], parts: "every [any time]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_WALL_PINS"], hub: ["WALL_PINS", "WALL_PAGE_SETS"] },
+  { id: "keep-up", matcher: "pins.wordIn", kind: "keep", does: "keep the page up instead of going back after two minutes", says: ["keep this up", "pin it", "don't go back", "keep the weather up"], parts: "keep [this, or a page's name] up", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS"] },
+  { id: "keep-up-for", matcher: "pins.wordIn", kind: "for", does: "keep a page up for a while", says: ["keep this up for an hour", "keep the weather up for 20 minutes"], parts: "keep [this, or a page's name] up for [a minute to 12 hours]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS"] },
+  { id: "keep-up-until", matcher: "pins.wordIn", kind: "until", does: "keep a page up until a time", says: ["keep this up until 9", "keep the weather up until half past ten"], parts: "keep [this, or a page's name] up until [a time of day]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS"] },
+  { id: "keep-trains-up", matcher: "pins.wordIn", kind: "leave", does: "keep the trains up until it's time to leave", says: ["keep the trains up until i leave", "show me the trains till i have to go"], parts: "keep the trains up until I leave", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS"] },
+  { id: "let-go", matcher: "pins.wordIn", kind: "let go", does: "stop keeping a page up", says: letGoWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS"] },
+  { id: "loop", matcher: "pins.wordIn", kind: "loop", does: "loop the slideshow", says: loopWords, parts: "loop it, or loop [some pages]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS", "WALL_PAGE_SETS"] },
+  { id: "faster", matcher: "pins.wordIn", kind: "speed", is: { change: "faster" }, does: "make the slideshow go faster", says: fasterWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS", "WALL_PAGE_SETS"] },
+  { id: "slower", matcher: "pins.wordIn", kind: "speed", is: { change: "slower" }, does: "make the slideshow go slower", says: slowerWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS", "WALL_PAGE_SETS"] },
+  { id: "show-every", matcher: "pins.wordIn", kind: "speed", does: "change pages every so often", says: ["every 30 seconds", "change pages every 2 minutes"], parts: "every [any time]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS", "WALL_PAGE_SETS"] },
   { id: "note", matcher: "codeWordIn", kind: "note", does: "save a note in the brain's inbox", says: ["note this buy milk", "make a note of this the boiler code is on the fridge", "take a note call the garage"], parts: "note this [anything]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["MEMORY_UPLOAD"] },
   { id: "find-phone", matcher: "codeWordIn", kind: "phone", does: "ring your phone", says: phoneWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["FIND_PHONE"] },
   { id: "projector-on", matcher: "codeWordIn", kind: "projector", is: { on: true }, does: "turn the projector on", says: projectorOnWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_PROJECTOR"], hub: ["PROJECTOR"] },
@@ -233,17 +234,17 @@ export const phrases: readonly Phrase[] = [
   { id: "keep-page", matcher: "codeWordIn", kind: "keep page", does: "keep the page he made", says: keepWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_BUILT_PAGES"] },
   { id: "forget-page", matcher: "codeWordIn", kind: "forget page", does: "forget a page he kept", says: ["forget the tomorrow page"], parts: "forget the [kept page's name] page", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_BUILT_PAGES"] },
   { id: "back", matcher: "codeWordIn", kind: "back", does: "close the page on the wall", says: backWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
-  { id: "up-a-level", matcher: "codeWordIn", kind: "page move", is: { move: "up" }, does: "go up a level on the wall: from a page to its folder, from a folder to every page", says: upLevelWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_PAGE_MOVES"], hub: ["WALL", "WALL_TRACKPAD"] },
+  { id: "up-a-level", matcher: "codeWordIn", kind: "page move", is: { move: "up" }, does: "go up a level on the wall: from a page to its folder, from a folder to every page", says: upLevelWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL", "WALL_TRACKPAD"] },
   { id: "open-that", matcher: "codeWordIn", kind: "pointed", does: "open what the phone's wand points at", says: pointedWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
   { id: "not-now", matcher: "snoozeWordOf", kind: "not now", does: "say what he just said by himself again in 30 minutes", says: ["not now", "tell me later", "remind me later"], when: "within 5 minutes of something he said by himself", phone: "asks first", typed: "to Claude", switches: [] },
   { id: "again-in", matcher: "snoozeWordOf", kind: "again in", does: "say what he just said by himself again later", says: ["again in an hour", "say that again in 20 minutes", "tell me in half an hour"], parts: "again in [up to 4 hours]", when: "within 5 minutes of something he said by himself", phone: "asks first", typed: "to Claude", switches: [] },
   { id: "that-wall", matcher: "that.wordIn", kind: "wall", does: "put his last answer on the wall as a card", says: ["put that on the wall", "show that on the wall"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_CANVAS"], hub: ["CANVAS"] },
   { id: "that-phone", matcher: "that.wordIn", kind: "phone", does: "send his last answer to the phone's inbox", says: ["send that to my phone", "send it to my phone"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["PHONE_INBOX"] },
   { id: "that-brain", matcher: "that.wordIn", kind: "brain", does: "save his last answer to the brain's inbox", says: ["save that to the brain", "save that in the brain"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["MEMORY_UPLOAD"] },
-  { id: "list-add", matcher: "lists.wordIn", kind: "add", does: "add things to your shopping list, or to another list you already have (a new one is started by asking Claude); and always splits, so salt and vinegar crisps is two things", says: ["add milk to the shopping list", "put milk on my list", "add milk and eggs to the shopping list", "add paint to the diy list"], parts: "add [a thing, or up to five with and between] to the [shopping] list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
-  { id: "list-read", matcher: "lists.wordIn", kind: "read", does: "read out what's on a list: the first six, then how many more", says: ["what's on the shopping list?", "read me the shopping list", "what's on my list?"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
-  { id: "list-remove", matcher: "lists.wordIn", kind: "remove", does: "take one thing off a list", says: ["take milk off the shopping list", "cross milk off my list", "remove milk from the shopping list"], parts: "take [a thing] off the [shopping] list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
-  { id: "list-clear", matcher: "lists.wordIn", kind: "clear", does: "empty a list, once you've said it twice within 30 seconds", says: ["clear the shopping list", "empty the shopping list"], phone: "says why", typed: "to Claude", switches: ["JARVIS_LISTS"], hub: ["LISTS"] },
+  { id: "list-add", matcher: "lists.wordIn", kind: "add", does: "add things to your shopping list, or to another list you already have (a new one is started by asking Claude); and always splits, so salt and vinegar crisps is two things", says: ["add milk to the shopping list", "put milk on my list", "add milk and eggs to the shopping list", "add paint to the diy list"], parts: "add [a thing, or up to five with and between] to the [shopping] list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["LISTS"] },
+  { id: "list-read", matcher: "lists.wordIn", kind: "read", does: "read out what's on a list: the first six, then how many more", says: ["what's on the shopping list?", "read me the shopping list", "what's on my list?"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["LISTS"] },
+  { id: "list-remove", matcher: "lists.wordIn", kind: "remove", does: "take one thing off a list", says: ["take milk off the shopping list", "cross milk off my list", "remove milk from the shopping list"], parts: "take [a thing] off the [shopping] list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["LISTS"] },
+  { id: "list-clear", matcher: "lists.wordIn", kind: "clear", does: "empty a list, once you've said it twice within 30 seconds", says: ["clear the shopping list", "empty the shopping list"], phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["LISTS"] },
   { id: "review-start", matcher: "pageReview.wordIn", kind: "start", does: "start the page review: put the next page you haven't sorted up on the wall", says: reviewWords.start, phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["PAGE_REVIEW"] },
   { id: "review-next", matcher: "pageReview.wordIn", kind: "next", does: "put the next page you haven't sorted up on the wall", says: reviewWords.next, phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["PAGE_REVIEW"] },
   { id: "review-finished", matcher: "pageReview.wordIn", kind: "finished", does: "sort the page that's on the wall as finished", says: reviewWords.finished, phone: "says why", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["PAGE_REVIEW"] },
@@ -262,10 +263,10 @@ export const phrases: readonly Phrase[] = [
   { id: "time", matcher: "codeWordIn", kind: "time", does: "say the time", says: timeWords, phone: "asks first", typed: "to Claude", switches: [] },
   { id: "date", matcher: "codeWordIn", kind: "date", does: "say the date", says: dateWords, phone: "asks first", typed: "to Claude", switches: [] },
   { id: "look-up", matcher: "codeWordIn", kind: "look up", does: "look it up on the web", says: ["look up how tall giraffes are", "search the web for the best pizza dough", "google when the clocks change"], parts: "look up [any question]", phone: "to Claude", typed: "to Claude", switches: ["JARVIS_WEB"] },
-  { id: "dogs-fed", matcher: "codeWordIn", kind: "dogs", is: { what: "fed", asked: false }, does: "log that the dogs were fed", says: ["i've fed the dogs", "the dogs have been fed", "the dogs have had their dinner"], parts: "I've fed the dogs", phone: "asks first", typed: "to Claude", switches: ["JARVIS_DOG_LOG"], hub: ["DOG_LOG"] },
-  { id: "dogs-walked", matcher: "codeWordIn", kind: "dogs", is: { what: "walked", asked: false }, does: "log that the dogs were walked", says: ["i've walked the dogs", "we took the dogs out", "the dogs have been walked"], parts: "I've walked the dogs", phone: "asks first", typed: "to Claude", switches: ["JARVIS_DOG_LOG"], hub: ["DOG_LOG"] },
-  { id: "dogs-fed-asked", matcher: "codeWordIn", kind: "dogs", is: { what: "fed", asked: true }, does: "say when the dogs were fed", says: ["has anyone fed the dogs?", "when were the dogs last fed?", "have the dogs been fed today?"], parts: "has anyone fed the dogs?", phone: "asks first", typed: "to Claude", switches: ["JARVIS_DOG_LOG"], hub: ["DOG_LOG"] },
-  { id: "dogs-walked-asked", matcher: "codeWordIn", kind: "dogs", is: { what: "walked", asked: true }, does: "say when the dogs were walked", says: ["have the dogs been walked?", "has anyone taken the dogs out today?", "when were the dogs last walked?"], parts: "have the dogs been walked?", phone: "asks first", typed: "to Claude", switches: ["JARVIS_DOG_LOG"], hub: ["DOG_LOG"] },
+  { id: "dogs-fed", matcher: "codeWordIn", kind: "dogs", is: { what: "fed", asked: false }, does: "log that the dogs were fed", says: ["i've fed the dogs", "the dogs have been fed", "the dogs have had their dinner"], parts: "I've fed the dogs", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["DOG_LOG"] },
+  { id: "dogs-walked", matcher: "codeWordIn", kind: "dogs", is: { what: "walked", asked: false }, does: "log that the dogs were walked", says: ["i've walked the dogs", "we took the dogs out", "the dogs have been walked"], parts: "I've walked the dogs", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["DOG_LOG"] },
+  { id: "dogs-fed-asked", matcher: "codeWordIn", kind: "dogs", is: { what: "fed", asked: true }, does: "say when the dogs were fed", says: ["has anyone fed the dogs?", "when were the dogs last fed?", "have the dogs been fed today?"], parts: "has anyone fed the dogs?", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["DOG_LOG"] },
+  { id: "dogs-walked-asked", matcher: "codeWordIn", kind: "dogs", is: { what: "walked", asked: true }, does: "say when the dogs were walked", says: ["have the dogs been walked?", "has anyone taken the dogs out today?", "when were the dogs last walked?"], parts: "have the dogs been walked?", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["DOG_LOG"] },
   { id: "slideshow", matcher: "codeWordIn", kind: "slideshow", does: "start a slideshow of pages on the wall", says: ["show me the data pages", "show me the visual pages every 30 seconds", "show me what's on"], parts: "show me the [visual, data or other set] pages, every [any time], shuffled", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PAGE_SETS"] },
   show("next", nextWords, "go to the next page"),
   show("back", previousWords, "go back a page"),
@@ -294,11 +295,12 @@ function isOn(switches: Readonly<Record<string, string>>, name: string): boolean
 
 export function phrasesNow(switches: Readonly<Record<string, string>>, list: readonly Phrase[] = phrases): PhraseView[] {
   const room = isOn(switches, "JARVIS_EARS");
-  const phone = isOn(switches, "JARVIS_PHONE");
+  const phone = isOn(switches, "TALK");
   return list
-    .filter((phrase) => phrase.switches.every((name) => (name === "JARVIS_EARS" ? switches[name] === "wake" : isOn(switches, name))))
+    .filter((phrase) => phrase.switches.every((name) => (name === "JARVIS_EARS" ? switches[name] === "wake" : isOn(switches, name))) && (phrase.hub ?? []).every((name) => !followedNames.includes(name) || isOn(switches, name)))
     .map((phrase): PhraseView => {
-      return { id: phrase.id, does: phrase.does, says: [...phrase.says], parts: phrase.parts ?? null, room, phone: phone ? phrase.phone : null, typed: phrase.typed, when: (phrase.id === "show-next" || phrase.id === "show-back") && isOn(switches, "JARVIS_PAGE_MOVES") ? null : (phrase.when ?? null), switches: [], hub: [...(phrase.hub ?? [])] };
+      const anyTime = (phrase.id === "show-next" || phrase.id === "show-back") && isOn(switches, "WALL_TRACKPAD");
+      return { id: phrase.id, does: phrase.does, says: phrase.says.filter((words) => !anyTime || /\bpage\b/.test(words)), parts: phrase.parts ?? null, room, phone: phone ? phrase.phone : null, typed: phrase.typed, when: anyTime ? null : (phrase.when ?? null), switches: [], hub: [...(phrase.hub ?? [])] };
     })
     .filter((view) => view.room || (view.phone !== null && view.phone !== "to Claude") || view.typed === "his code");
 }
@@ -315,10 +317,10 @@ export function phrasesSay(shown: readonly PhraseView[], told: boolean): string 
 
 export const phrasesEveryMs = 5 * 60_000;
 export const phrasesTimeoutMs = 5_000;
-export const phrasesOffWhy = "the hub has PHRASES off";
+export const phrasesOffWhy = "this hub is older than Jarvis and has the list switched off";
 
 export type PhrasesSend = (shown: readonly PhraseView[], signal: AbortSignal) => Promise<void>;
-export type PhrasesTeller = { told(): boolean; close(): void };
+export type PhrasesTeller = { told(): boolean; now(shown: readonly PhraseView[]): void; close(): void };
 
 export function phrasesToHub(token: string, url = hubApiUrl): PhrasesSend {
   return async (shown, signal) => {
@@ -334,13 +336,16 @@ export function phrasesToHub(token: string, url = hubApiUrl): PhrasesSend {
 export function tellPhrases(options: { send: PhrasesSend; shown: readonly PhraseView[]; note: (line: string) => void; everyMs?: number; timeoutMs?: number }): PhrasesTeller {
   const closing = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let shown = options.shown;
   let told = false;
   let failing: string | null = null;
   const once = async () => {
+    clearTimeout(timer);
+    const sending = shown;
     try {
-      await options.send(options.shown, AbortSignal.any([closing.signal, AbortSignal.timeout(options.timeoutMs ?? phrasesTimeoutMs)]));
+      await options.send(sending, AbortSignal.any([closing.signal, AbortSignal.timeout(options.timeoutMs ?? phrasesTimeoutMs)]));
       if (failing !== null) options.note("told the hub the list of what you can say");
-      told = true;
+      told = sending === shown;
       failing = null;
     } catch (error) {
       if (closing.signal.aborted) return;
@@ -350,11 +355,17 @@ export function tellPhrases(options: { send: PhrasesSend; shown: readonly Phrase
       told = false;
       failing = why;
     }
-    if (!closing.signal.aborted) timer = setTimeout(() => void once(), options.everyMs ?? phrasesEveryMs);
+    if (!closing.signal.aborted && sending === shown) timer = setTimeout(() => void once(), options.everyMs ?? phrasesEveryMs);
   };
   void once();
   return {
     told: () => told,
+    now(list) {
+      if (closing.signal.aborted || JSON.stringify(list) === JSON.stringify(shown)) return;
+      shown = list;
+      told = false;
+      void once();
+    },
     close() {
       closing.abort();
       if (timer !== undefined) clearTimeout(timer);

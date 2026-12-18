@@ -12,7 +12,7 @@ export const keptNoWordsSay = "That page's title has no words to open it by, so 
 export const keptTakenSay = "Another kept page has that name, so forget that one first.";
 const keepFailed = "I couldn't keep that page.";
 const forgetFailed = "I couldn't forget that page.";
-const builtOffNote = "pages Jarvis builds are off in the hub, so set WALL_BUILT_PAGES=on in api/.env and restart the hub";
+const builtOffNote = "the pages Jarvis builds go on the wall, which is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub";
 
 async function post(path: string, body: unknown, token: string, signal: AbortSignal, url: string): Promise<{ status: number; fields: Record<string, unknown> }> {
   return hubAsk(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);

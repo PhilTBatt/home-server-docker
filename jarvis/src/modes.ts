@@ -1,4 +1,4 @@
-import { errorOf, hubAsk, lastSentenceOf, nightEndsHour, reasonOf, requestIn } from "./code-words.js";
+import { errorOf, hubAsk, lastSentenceOf, nightEndsHour, olderHubNote, reasonOf, requestIn } from "./code-words.js";
 import { firstTextOf, messagesUrl } from "./direct.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { pause } from "./wake.js";
@@ -96,8 +96,8 @@ export class ModesOff extends Error {}
 
 export const modeUnsavedNote = "the hub couldn't save the mode, so a restart of the API would forget it";
 export const modeUnsavedSay = "The hub couldn't save that, so a restart would forget it.";
-export const modesOffNote = "modes are off in the hub, so set MODES=on in api/.env and restart the hub";
-export const remindersOffForModesNote = "a timed mode switch needs the hub's reminders, so set REMINDERS=on in api/.env and restart the hub";
+export const modesOffNote = olderHubNote("modes");
+export const remindersOffForModesNote = "a timed mode switch needs the hub's reminders, which are off until it has NTFY_TOPIC in api/.env, so set that and restart the hub";
 
 function stateOrThrow(status: number, fields: Record<string, unknown>, off: string): ModeState {
   if (status === 404 && typeof fields.error === "string" && /switched off/i.test(fields.error)) throw new ModesOff(off);

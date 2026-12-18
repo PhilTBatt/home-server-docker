@@ -55,7 +55,7 @@ export function hubLockdownAsk(token: string, url = hubApiUrl): LockdownAsk {
   return (path, init, signal) => hubAsk(path, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${token}` } }, signal, url);
 }
 
-export type LockdownWatch = { shut(): boolean; locked(): boolean | null; saw(locked: boolean): void; line(): string | null; close(): void };
+export type LockdownWatch = { shut(): boolean; off(): boolean; locked(): boolean | null; saw(locked: boolean): void; line(): string | null; close(): void };
 
 export function watchLockdown(deps: { ask: LockdownAsk; signal: AbortSignal; mute?: () => Promise<void>; note?: (line: string) => void; pollMs?: number; wait?: (ms: number, signal: AbortSignal) => Promise<void> }): LockdownWatch {
   const stop = new AbortController();
@@ -76,8 +76,8 @@ export function watchLockdown(deps: { ask: LockdownAsk; signal: AbortSignal; mut
         const { status, fields } = await deps.ask("/lockdown", {}, signal);
         if (status === 404) {
           latest = false;
-          if (!off) deps.note?.(lockdownOffNote);
           off = true;
+          failing = false;
         } else if (status === 200 && typeof fields.locked === "boolean") {
           if (fields.locked !== latest) deps.note?.(fields.locked ? "lockdown: the hub is locked down" : "lockdown: the hub is open again");
           latest = fields.locked;
@@ -87,8 +87,9 @@ export function watchLockdown(deps: { ask: LockdownAsk; signal: AbortSignal; mut
         if (latest) await muteNow();
       } catch (error) {
         if (signal.aborted) return;
-        if (!failing) deps.note?.(`lockdown: couldn't ask the hub (${reasonOf(error)}), so keeping the last answer and trying again`);
-        failing = true;
+        const hushed = off && !(error instanceof Error && error.name === "Error");
+        if (!failing && !hushed) deps.note?.(`lockdown: couldn't ask the hub (${reasonOf(error)}), so keeping the last answer and trying again`);
+        failing = !hushed;
         if (latest === true) await muteNow();
       }
       await wait(deps.pollMs ?? lockdownPollMs, signal).catch(() => {});
@@ -97,6 +98,7 @@ export function watchLockdown(deps: { ask: LockdownAsk; signal: AbortSignal; mut
   void run();
   return {
     shut: () => latest !== false,
+    off: () => off,
     locked: () => latest,
     saw(locked) {
       latest = locked;

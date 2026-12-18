@@ -24,9 +24,9 @@ test("the map's tools come only with the wall's pages and the hub's map marks, t
   const paged = { ...hubServerFor("t"), wallPages: true };
   const marked = { ...paged, mapMarks: true };
   assert.deepEqual(hubMapTools, ["show_on_map", "clear_map"]);
-  assert.deepEqual(actionsEnv(marked), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on", MCP_MAP_MARKS: "on" });
-  assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_WALL_PAGES: "on" });
-  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), mapMarks: true }), { MCP_ACTIONS: "off" }, "nothing without the wall's pages");
+  assert.deepEqual(actionsEnv(marked), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_WALL_PAGES: "on", MCP_MAP_MARKS: "on" });
+  assert.deepEqual(actionsEnv(paged), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_WALL_PAGES: "on" });
+  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), mapMarks: true }), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" }, "nothing without the wall's pages");
   assert.deepEqual(allowedHubTools(marked), [...hubReadTools, ...hubWallTools, "show_on_map", "clear_map"]);
   assert.deepEqual(allowedHubTools({ ...hubServerFor("t"), mapMarks: true }), hubReadTools);
   assert.deepEqual(hubWallToolsFor({ wallPages: true, mapMarks: false }), hubWallTools);

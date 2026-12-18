@@ -3,20 +3,11 @@ import { test } from "node:test";
 import { appendFile, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readConfig } from "./config.js";
 import { forgetLog, logSize, privacyOffWhy, privacyToHub, watchPrivacy, type PrivacyLog, type PrivacyReport } from "./privacy.js";
-
-const base = { ANTHROPIC_API_KEY: "sk-ant-test", JARVIS_LOG: "off" };
 
 async function folder() {
   return mkdtemp(join(tmpdir(), "j129-"));
 }
-
-test("JARVIS_PRIVACY is off unless on, needs the hub's tools, and anything else is refused", () => {
-  assert.equal(readConfig(base).privacy, undefined);
-  assert.throws(() => readConfig({ ...base, JARVIS_PRIVACY: "on" }), /JARVIS_PRIVACY is on, but .* needs JARVIS_HUB_TOOLS=on/);
-  assert.throws(() => readConfig({ ...base, JARVIS_PRIVACY: "yes" }), /JARVIS_PRIVACY must be on or off/);
-});
 
 test("a log's size is its lines, bytes and the first line's time; a missing log is null; forgetting empties it and a missing one is fine", async () => {
   const dir = await folder();
@@ -78,10 +69,12 @@ test("a forget that fails isn't reported as done, so the hub asks again; a hub t
   assert.deepEqual(sent.map((one) => one.forgot), [[]]);
   assert.deepEqual(notes, ["couldn't forget his look-up log; the hub asks again"]);
   const offNotes: string[] = [];
-  const off = watchPrivacy({ files: { answers: "/a", "look-ups": "/b" }, size: async () => null, send: async () => Promise.reject(new Error(privacyOffWhy)), note: (line) => void offNotes.push(line), everyMs: 60_000 });
+  let tries = 0;
+  const off = watchPrivacy({ files: { answers: "/a", "look-ups": "/b" }, size: async () => null, send: async () => Promise.reject(tries++ % 2 === 0 ? new Error(privacyOffWhy) : new TypeError("fetch failed")), note: (line) => void offNotes.push(line), everyMs: 5 });
+  for (let turn = 0; tries < 4 && turn < 400; turn++) await new Promise((resolve) => setTimeout(resolve, 5));
   await off.told();
   off.close();
-  assert.deepEqual(offNotes, [`couldn't tell the hub how big his logs are: ${privacyOffWhy}; trying again every 1 minutes`]);
+  assert.deepEqual(offNotes, [], "the hub's PRIVACY being off is nothing to say, nor is the hub starting again while it is");
 });
 
 test("the hub's reply is read strictly: only the two logs, and anything else is an error", async () => {

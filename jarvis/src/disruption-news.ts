@@ -13,7 +13,6 @@ export const disruptionPollMs = 60_000;
 export const disruptionSentenceChars = 200;
 export const mostDisruptionSentences = 3;
 
-export const disruptionOffNote = "disruption heads-up: the hub's disruption warnings are off, so set DISRUPTIONS=on in api/.env and restart the hub, then start Jarvis again";
 export const disruptionBackNote = "disruption heads-up: the hub is answering again";
 export const disruptionOldHubNote = "disruption heads-up: this hub doesn't have it yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
 export const guestDisruptionNote = "a disruption heads-up is waiting; it isn't said in guest mode";
@@ -61,6 +60,7 @@ export function watchDisruptions(deps: DisruptionWatchDeps): DisruptionNews {
   const said = new Set<string>();
   async function* events(): AsyncGenerator<DisruptionEvent> {
     let failing: string | null = null;
+    let off = false;
     while (!deps.signal.aborted) {
       let why: string | null = null;
       let reply: DisruptionReply | null = null;
@@ -72,8 +72,12 @@ export function watchDisruptions(deps: DisruptionWatchDeps): DisruptionNews {
       }
       if (reply !== null) {
         const read = reply.status === 200 ? headsUpOf(reply.fields) : "unreadable";
-        if (reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error)) why = disruptionOffNote;
-        else if (reply.status === 404) why = disruptionOldHubNote;
+        off = reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error);
+        if (off) {
+          if (failing !== null) yield { kind: "disruption note", line: disruptionBackNote };
+          failing = null;
+          waiting = null;
+        } else if (reply.status === 404) why = disruptionOldHubNote;
         else if (read === "unreadable") why = disruptionUnreachableNote(reply.status === 200 ? "its answer couldn't be read" : errorOf(reply.fields, reply.status));
         else {
           if (failing !== null) yield { kind: "disruption note", line: disruptionBackNote };
@@ -82,8 +86,8 @@ export function watchDisruptions(deps: DisruptionWatchDeps): DisruptionNews {
           if (waiting !== null) yield { kind: "disruption" };
         }
       }
-      if (why !== null && why !== failing) yield { kind: "disruption note", line: why };
-      if (why !== null) failing = why;
+      if (why !== null && why !== failing && !off) yield { kind: "disruption note", line: why };
+      if (why !== null && !off) failing = why;
       await wait(deps.pollMs ?? disruptionPollMs, deps.signal).catch(() => {});
     }
   }

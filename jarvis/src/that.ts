@@ -1,4 +1,4 @@
-import { errorOf, hubAsk, lastSentenceOf, londonStamp, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
+import { errorOf, hubAsk, lastSentenceOf, londonStamp, olderHubNote, reasonOf, requestIn, uploadsOffNote, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 
 export type ThatWord = "wall" | "phone" | "brain";
@@ -26,9 +26,9 @@ export const thatWallCutSay = "It's on the wall, cut short to fit.";
 export const thatBrainSay = "Saved to the brain.";
 export const thatGuestSay = "The hub's in guest mode, so nothing goes to your phone.";
 export const thatCanvasOffSay = "I can't put cards on the wall.";
-export const thatCanvasOffNote = "cards on the wall are off for me, so set JARVIS_CANVAS=on in jarvis/.env (with CANVAS=on, WALL=on and WALL_PREACT=on in api/.env)";
-export const thatInboxOffNote = "the phone inbox is off in the hub, so set PHONE_INBOX=on in api/.env and restart the hub";
-export const thatUploadOffNote = "note uploads are off in the hub, so set MEMORY_UPLOAD=on in api/.env and restart the hub";
+export const thatCanvasOffNote = "cards on the wall are off for me, so set JARVIS_CANVAS=on in jarvis/.env (with CANVAS=on and WALL_TOKEN in api/.env)";
+export const thatInboxOffNote = olderHubNote("the phone inbox");
+export const thatUploadOffNote = uploadsOffNote;
 export const thatBrainTitle = "jarvis answer";
 const failed: Record<ThatWord, string> = { wall: "I couldn't put that on the wall.", phone: "I couldn't send that to your phone.", brain: "I couldn't save that to the brain." };
 

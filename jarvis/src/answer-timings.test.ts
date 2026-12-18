@@ -6,9 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createTimingsBook, rebuildTimings, timedAnswersKept, timingStages, timingsOffWhy, timingsToHub, watchTimings, type TimedAnswer } from "./answer-timings.js";
-import { readConfig } from "./config.js";
 import type { EarsAnswer, EarsCall } from "./ears-client.js";
-import { switchesOf } from "./switches.js";
 import { watchWake } from "./wake.js";
 
 const key = "sk-ant-test-key";
@@ -17,17 +15,6 @@ const at = "2026-11-29T12:00:00.000Z";
 const answerLine = (question: number, more: Record<string, unknown> = {}) => JSON.stringify({ v: 1, at, chat: "c", question, ok: true, error: null, firstWordsMs: 1500, totalMs: 4000, costUsd: 0.01, heard: { recordedMs: 2400, textMs: 600, wake: true, wakeMs: 120 }, ...more });
 const speechLine = (question: number, more: Record<string, unknown> = {}) => JSON.stringify({ v: 1, kind: "speech", at, chat: "c", question, firstSentenceMs: 1800, firstSoundMadeMs: 2200, firstSoundMs: 2250, longestSilenceMs: 100, spoken: 3, failed: 0, left: 0, stopped: false, gaveUp: false, tooLong: false, ...more });
 const full: TimedAnswer = { at, wake: 120, recording: 2400, whisper: 600, claude: 1500, sentence: 300, kokoro: 400, playback: 50 };
-
-test("JARVIS_TIMINGS is left out unless set to on, needs the answer log and the hub's tools, and is told to the hub as a switch", () => {
-  assert.equal("timings" in readConfig({ ANTHROPIC_API_KEY: key, JARVIS_LOG: "off" }), false);
-  assert.equal("timings" in readConfig({ ...base, JARVIS_TIMINGS: " off " }), false);
-  assert.equal(readConfig({ ...base, JARVIS_TIMINGS: "on" }).timings, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_TIMINGS: "yes" }), { message: 'JARVIS_TIMINGS must be on or off, not "yes"' });
-  assert.throws(() => readConfig({ ...base, JARVIS_LOG: "off", JARVIS_TIMINGS: "on" }), /needs JARVIS_LOG=on too/);
-  assert.throws(() => readConfig({ ...base, JARVIS_HUB_TOOLS: "off", JARVIS_TIMINGS: "on" }), /needs JARVIS_HUB_TOOLS=on too/);
-  assert.equal(switchesOf(readConfig(base)).JARVIS_TIMINGS, "off");
-  assert.equal(switchesOf(readConfig({ ...base, JARVIS_TIMINGS: "on" })).JARVIS_TIMINGS, "on");
-});
 
 test("the stages, in order, are the wake word, the recording, Whisper, Claude's first words, the first whole sentence, Kokoro and playback", () => {
   assert.deepEqual(timingStages, ["wake", "recording", "whisper", "claude", "sentence", "kokoro", "playback"]);
@@ -115,10 +102,12 @@ test("the hub is told with his token, the answers alone as JSON, never following
 test("the watch tells the hub on start, after each line that changes the book, notes a failure once and its recovery, and stops when closed", async () => {
   const sent: TimedAnswer[][] = [];
   const notes: string[] = [];
-  let failing = false;
+  let failing: string | null = null;
+  let down = false;
   const book = createTimingsBook();
   const watch = watchTimings({ book, send: async (answers) => {
-    if (failing) throw new Error(timingsOffWhy);
+    if (down) throw new TypeError("fetch failed");
+    if (failing !== null) throw new Error(failing);
     sent.push(answers);
   }, note: (line) => notes.push(line), everyMs: 60_000 });
   await watch.told();
@@ -129,17 +118,28 @@ test("the watch tells the hub on start, after each line that changes the book, n
   watch.saw(JSON.stringify({ v: 1, kind: "rating", at, chat: "c", question: 1, rating: "good" }));
   await watch.told();
   assert.equal(sent.length, 2, "a rating changes no timing");
-  failing = true;
+  failing = "the hub answered 500";
   watch.saw(speechLine(1));
   await watch.told();
   watch.saw(answerLine(2));
   await watch.told();
-  assert.deepEqual(notes, [`couldn't tell the hub his answer timings: ${timingsOffWhy}; trying again every 1 minutes`]);
-  failing = false;
+  assert.deepEqual(notes, ["couldn't tell the hub his answer timings: the hub answered 500; trying again every 1 minutes"]);
+  failing = null;
   watch.saw(answerLine(3));
   await watch.told();
   assert.deepEqual(notes.slice(1), ["told the hub his answer timings again"]);
-  assert.deepEqual((sent as TimedAnswer[][])[(sent as TimedAnswer[][]).length - 1].map((one) => one.claude), [1500, 1500, 1500]);
+  failing = timingsOffWhy;
+  watch.saw(answerLine(4));
+  await watch.told();
+  down = true;
+  watch.saw(speechLine(4));
+  await watch.told();
+  down = false;
+  failing = null;
+  watch.saw(answerLine(5));
+  await watch.told();
+  assert.equal(notes.length, 2, "the hub's switch being off is nothing to say, nor is the hub starting again, nor it coming back on");
+  assert.deepEqual((sent as TimedAnswer[][])[(sent as TimedAnswer[][]).length - 1].map((one) => one.claude), [1500, 1500, 1500, 1500, 1500]);
   assert.ok(!JSON.stringify(sent).includes("chat"), "no chat id or question number goes to the hub");
   watch.close();
 });

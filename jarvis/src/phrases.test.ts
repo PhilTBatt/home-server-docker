@@ -5,6 +5,7 @@ import { codeWordIn, type CodeWord } from "./code-words.js";
 import { modeWordIn } from "./modes.js";
 import { codeWordDoes, modeDoes } from "./phone-words.js";
 import { examplePages, matchers, phrases, phrasesNow, phrasesSay, phrasesFailedSay, spokenSamples, tellPhrases, type MatcherName, type Phrase, type PhraseView } from "./phrases.js";
+import { followedNames } from "./twins.js";
 
 const chat = readFileSync(new URL("../src/chat.ts", import.meta.url), "utf8");
 const config = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
@@ -97,7 +98,7 @@ test("ids are short and unique, every switch is one Jarvis reads, and every hub 
 
 test("with everything on, the list fits what the hub takes", () => {
   const most = (name: string) => Number(new RegExp(`export const ${name} = (\\d+);`).exec(hubPhrases)?.[1]);
-  const all = Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], found[1] === "JARVIS_EARS" ? "wake" : "on"]));
+  const all = Object.fromEntries([...[...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => found[1]), ...followedNames].map((name) => [name, name === "JARVIS_EARS" ? "wake" : "on"]));
   const shown = phrasesNow(all);
   assert.equal(shown.length, phrases.length);
   assert.ok(shown.length <= most("mostPhrases"));
@@ -121,16 +122,16 @@ test("only entries whose switches are on are listed, with the room only with ear
   const typedOnly = phrasesNow({});
   assert.ok(typedOnly.some((view) => view.id === "what-did-i-miss") && !typedOnly.some((view) => view.id === "time"), "without ears or the phone, only what his code takes typed");
   assert.ok(typedOnly.every((view) => !view.room && view.phone === null && view.typed === "his code"));
-  const phone = phrasesNow({ JARVIS_EARS: "push", JARVIS_PHONE: "on", JARVIS_HUB_TOOLS: "on", JARVIS_WEB: "ask" });
+  const phone = phrasesNow({ JARVIS_EARS: "push", TALK: "on", JARVIS_HUB_TOOLS: "on", JARVIS_WEB: "ask" });
   assert.equal(phone.find((view) => view.id === "trains")?.phone, "asks first");
   assert.equal(phone.find((view) => view.id === "find-phone")?.phone, "says why");
   assert.equal(phone.find((view) => view.id === "look-up")?.phone, "to Claude");
-  assert.equal(phrasesNow({ JARVIS_EARS: "push", JARVIS_HUB_TOOLS: "on" }).find((view) => view.id === "trains")?.phone, null, "code words from the phone need JARVIS_PHONE");
+  assert.equal(phrasesNow({ JARVIS_EARS: "push", JARVIS_HUB_TOOLS: "on" }).find((view) => view.id === "trains")?.phone, null, "code words from the phone need the hub's TALK");
   assert.equal(phrasesNow({ JARVIS_EARS: "wake", JARVIS_WEB: "off" }).some((view) => view.id === "look-up"), false, "a setting of off is off");
 });
 
 test("the spoken answer gives three of the shown ones, the samples first, and says where the full list is", () => {
-  const all = phrasesNow(Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], found[1] === "JARVIS_EARS" ? "wake" : "on"])));
+  const all = phrasesNow(Object.fromEntries([...[...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => found[1]), ...followedNames].map((name) => [name, name === "JARVIS_EARS" ? "wake" : "on"])));
   const said = phrasesSay(all, true);
   const first = (id: string) => phrases.find((phrase) => phrase.id === id)?.says[0];
   assert.equal(said, `You can say things like "${first(spokenSamples[0])}", "${first(spokenSamples[1])}" or "${first(spokenSamples[2])}". The full list of ${all.length} is on your phone.`);
@@ -171,12 +172,18 @@ test("each move the phone's trackpad and the hub can make is tied to a phrase in
   assert.ok(says("show-next").includes("next page") && says("show-back").includes("previous page") && says("up-a-level").includes("up a level") && says("back").includes("back"), "and the words a person would say for each swipe are in it");
 });
 
-test("with JARVIS_PAGE_MOVES on the list stops saying next and previous only work during a slideshow, and with it off the list is as it was", () => {
-  const all = Object.fromEntries([...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => [found[1], found[1] === "JARVIS_EARS" ? "wake" : "on"]));
+test("with the hub's WALL_TRACKPAD on the list stops saying next and previous only work during a slideshow, and with it off the list is as it was", () => {
+  const all = Object.fromEntries([...[...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => found[1]), ...followedNames].map((name) => [name, name === "JARVIS_EARS" ? "wake" : "on"]));
   const when = (switches: Record<string, string>, id: string) => phrasesNow(switches).find((one) => one.id === id)?.when;
   assert.deepEqual([when(all, "show-next"), when(all, "show-back"), when(all, "show-pause")], [null, null, "while a slideshow is on the wall"]);
-  const off = { ...all, JARVIS_PAGE_MOVES: "off" };
+  const off = { ...all, WALL_TRACKPAD: "off" };
   assert.deepEqual([when(off, "show-next"), when(off, "show-back")], ["while a slideshow is on the wall", "while a slideshow is on the wall"]);
+  const says = (switches: Record<string, string>, id: string) => phrasesNow(switches).find((one) => one.id === id)?.says ?? [];
+  for (const id of ["show-next", "show-back"]) {
+    assert.deepEqual(says(all, id).filter((words) => codeWordIn(words, true, true, true, [], false, true, true)?.kind !== "show control" || !/page/.test(words)), [], `${id}: with no slideshow on, only the words with page in them move the wall, so only those are listed as working any time`);
+    assert.ok(says(off, id).length > says(all, id).length);
+  }
+  assert.deepEqual([says(all, "show-next")[0], says(all, "show-back")[0], says(off, "show-next")[0]], ["next page", "previous page", "next"]);
   assert.equal(phrasesNow(off).some((one) => one.id === "up-a-level"), false);
   assert.equal(phrasesNow(all).some((one) => one.id === "up-a-level"), true);
 });

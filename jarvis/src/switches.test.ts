@@ -32,12 +32,10 @@ test("a setting with choices sends its choice, and anything that's a name, a num
     JARVIS_PERSONA: "butler",
     JARVIS_WEB: "ask",
     JARVIS_WEB_BY: "api",
-    JARVIS_SPEND: "on",
     JARVIS_SPEND_DAY: "5",
     JARVIS_SPEND_MONTH: "75.5",
   });
   const switches = switchesOf(config);
-  assert.equal(switches.JARVIS_SPEND, "on");
   assert.ok(!JSON.stringify(switches).includes("75.5"));
   assert.deepEqual(
     [switches.JARVIS_HUB_TOOLS, switches.JARVIS_VOICE, switches.JARVIS_EARS, switches.JARVIS_FOLLOW_UP, switches.JARVIS_PERSONA, switches.JARVIS_WEB, switches.JARVIS_LOG],
@@ -64,7 +62,7 @@ test("the hub is told with his token, as JSON, and its answers are read in plain
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const send = switchesToHub("the-token", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
-  const switches = { JARVIS_PHONE: "on", JARVIS_VOICE: "piper" };
+  const switches = { JARVIS_DIGEST: "on", JARVIS_VOICE: "piper" };
   try {
     await send(switches, new AbortController().signal);
     await assert.rejects(send(switches, new AbortController().signal), { message: wallOffWhy });
@@ -87,7 +85,7 @@ test("he tells the hub at once and then every few minutes, says once when it fai
       const why = answers.shift() ?? null;
       if (why !== null) throw new Error(why);
     },
-    switches: { JARVIS_PHONE: "on" },
+    switches: { JARVIS_DIGEST: "on" },
     note: (line) => notes.push(line),
     everyMs: 10,
   });
@@ -97,7 +95,7 @@ test("he tells the hub at once and then every few minutes, says once when it fai
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.ok(count >= 7, String(count));
   assert.equal(told.length, count, "nothing more once closed");
-  assert.deepEqual(told[0], { JARVIS_PHONE: "on" });
+  assert.deepEqual(told[0], { JARVIS_DIGEST: "on" });
   assert.deepEqual(notes, ["couldn't tell the hub his switches for the switches page: the hub answered 500; trying again every minute", "told the hub his switches again, for the switches page"], "the wall being off is said by the wall itself, not again here");
 });
 

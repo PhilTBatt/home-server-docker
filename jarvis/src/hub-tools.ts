@@ -52,7 +52,7 @@ export function hubServerFor(token: string, actions = false, file = hubServerFil
 }
 
 export function actionsEnv(server: HubServer): Record<string, string> {
-  return { MCP_ACTIONS: server.actions === true ? "on" : "off", ...(server.lockdown === true ? { MCP_LOCKDOWN: "on" } : {}), ...(server.wallPages === true ? { MCP_WALL_PAGES: "on", ...(server.builtPages === true ? { MCP_BUILT_PAGES: "on" } : {}), ...(server.pageSets === true ? { MCP_PAGE_SETS: "on" } : {}), ...(server.voiceMore === true ? { MCP_VOICE_MORE: "on" } : {}), ...(server.mapMarks === true ? { MCP_MAP_MARKS: "on" } : {}) } : {}), ...(server.places === true ? { MCP_PLACES: "on" } : {}), ...(server.canvas === true ? { MCP_CANVAS: "jarvis" } : {}), ...(server.morning === true ? { MCP_MORNING: "on" } : {}) };
+  return { MCP_ACTIONS: server.actions === true ? "on" : "off", MCP_HIDE_OFF: "on", ...(server.lockdown === true ? { MCP_LOCKDOWN: "on" } : {}), ...(server.wallPages === true ? { MCP_WALL_PAGES: "on", ...(server.builtPages === true ? { MCP_BUILT_PAGES: "on" } : {}), ...(server.pageSets === true ? { MCP_PAGE_SETS: "on" } : {}), ...(server.voiceMore === true ? { MCP_VOICE_MORE: "on" } : {}), ...(server.mapMarks === true ? { MCP_MAP_MARKS: "on" } : {}) } : {}), ...(server.places === true ? { MCP_PLACES: "on" } : {}), ...(server.canvas === true ? { MCP_CANVAS: "jarvis" } : {}), ...(server.morning === true ? { MCP_MORNING: "on" } : {}) };
 }
 
 export function hubServerEnv(server: HubServer): Record<string, string> {

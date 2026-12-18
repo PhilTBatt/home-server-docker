@@ -907,7 +907,7 @@ test("get_spend asks GET /spend, returns it as text, and says where the totals c
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_spend");
-  for (const words of [/answer log/, /London time/, /leave out/, /console is the real bill/, /80% and at 100%/, /never stops answering/, /toldAt/, /more than 15 minutes ago/, /null until/, /only reads/, /SPEND, off by default/, /JARVIS_SPEND/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/answer log/, /London time/, /leave out/, /console is the real bill/, /80% and at 100%/, /never stops answering/, /toldAt/, /more than 15 minutes ago/, /null until/, /only reads/, /SPEND, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_spend", {});
   assert.deepEqual(fake.calls, ["GET /spend"]);
@@ -1272,7 +1272,7 @@ test("get_timings asks GET /timings, returns it as text, and says what each stag
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_timings");
-  for (const words of [/last 20 answers/, /wake \(/, /recording \(/, /whisper \(/, /claude \(/, /sentence \(/, /kokoro \(/, /playback \(/, /typed question/, /Numbers only/, /never words/, /phone are left out/, /more than 15 minutes ago/, /only reads/, /TIMINGS on the hub and JARVIS_TIMINGS/, /404 while TIMINGS is off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/last 20 answers/, /wake \(/, /recording \(/, /whisper \(/, /claude \(/, /sentence \(/, /kokoro \(/, /playback \(/, /typed question/, /Numbers only/, /never words/, /phone are left out/, /more than 15 minutes ago/, /only reads/, /Its switch on the hub is TIMINGS, off by default/, /404 while TIMINGS is off/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_timings", {});
   assert.deepEqual(fake.calls, ["GET /timings"]);
@@ -1294,7 +1294,7 @@ test("get_phrases asks GET /phrases, returns it as text, and says what each part
 test("get_patterns says what it counts from, that it keeps no words, the one-a-day, mode and week rules, that it only reads, its switches and its 404", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const tool = (await listTools()).find((one) => one.name === "get_patterns");
-  for (const words of [/snoozed 3 or more times/, /5 of the last 7 nights/, /last 4 train days/, /last 2 days/, /never words/, /bedtime or guest mode/, /at most one a day/, /last 7 days/, /only reads/, /PATTERNS, off by default/, /JARVIS_PATTERNS/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/snoozed 3 or more times/, /5 of the last 7 nights/, /last 4 train days/, /last 2 days/, /never words/, /bedtime or guest mode/, /at most one a day/, /last 7 days/, /only reads/, /PATTERNS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
 });
 

@@ -50,6 +50,7 @@ fresh() {
   echo 'const names = ["MCP_HEARING", "CANVAS", "MORNING", "API_TOKEN"];' > "$work/repo/api/src/modules/settings/check.ts"
   echo 'export const builtInHub = ["COUNTDOWNS", "WALL_SKY"] as const;' > "$work/repo/api/src/built-in.ts"
   echo 'const names = ["JARVIS_INTERRUPT", "JARVIS_RESEARCH", "ANTHROPIC_API_KEY"];' > "$work/repo/jarvis/src/config.ts"
+  echo 'const twins = [{ hub: "LISTS", was: "JARVIS_LISTS" }];' > "$work/repo/jarvis/src/twins.ts"
   printf '#!/bin/bash\necho "jarvis.sh $*" >> "$DOCKER_LOG"\n[ -z "${JARVIS_CHECK_FAILS:-}" ]\n' > "$work/repo/host/jarvis.sh"
   printf 'API_TOKEN=not-a-real-token\nMORNING=on\n' > "$work/repo/api/.env"
   printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_INTERRUPT=on\n' > "$work/repo/jarvis/.env"
@@ -70,6 +71,10 @@ printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_INTERRUPT=onJARVIS_RESEARCH=on\
 output=$(run)
 check "two settings stuck on one line fail it, as on 18 December" "1" "$?"
 check "both are named, with the file and the line, and nothing else" "jarvis/.env, line 2: JARVIS_INTERRUPT and JARVIS_RESEARCH are stuck together on one line. Put JARVIS_RESEARCH on a line of its own." "$output"
+
+fresh
+printf 'ANTHROPIC_API_KEY=not-a-real-key\nJARVIS_LISTS=onJARVIS_RESEARCH=on\n' > "$work/repo/jarvis/.env"
+check "a line he follows the hub for now is still known, so one stuck to it is caught" "jarvis/.env, line 2: JARVIS_LISTS and JARVIS_RESEARCH are stuck together on one line. Put JARVIS_RESEARCH on a line of its own." "$(run)"
 
 fresh
 printf 'API_TOKEN=not-a-real-token\nMCP_HEARING=onCANVAS=on\n' > "$work/repo/api/.env"

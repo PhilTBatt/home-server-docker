@@ -5,22 +5,24 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { readConfig } from "./config.js";
+import { readConfig, spendLimitNotes } from "./config.js";
 import { afterWarning, createSpendBook, londonDate, readLimit, reached, rebuildFrom, spendLine, spendOffWhy, spendTimeoutMs, spendToHub, spentIn, spentInText, warnedFile, warningDue, watchSpend, weekFrom, type SpendBody, type Warned, type WarnedStore } from "./spend.js";
 
 const key = "sk-ant-test-key";
 const base = { ANTHROPIC_API_KEY: key, JARVIS_LOG: "on", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
 const none: Warned = { day: null, month: null };
 
-test("JARVIS_SPEND is off unless set to on, needs the answer log and the hub's tools, and takes optional dollar limits", () => {
+test("his limits are optional, in dollars, and read whenever his answer log and the hub's tools are on; a line for JARVIS_SPEND itself does nothing", () => {
   assert.equal(readConfig({ ANTHROPIC_API_KEY: key, JARVIS_LOG: "off" }).spend, null);
-  assert.equal(readConfig({ ...base, JARVIS_SPEND: " off ", JARVIS_SPEND_DAY: "nonsense" }).spend, null);
-  assert.deepEqual(readConfig({ ...base, JARVIS_SPEND: "on" }).spend, { day: null, month: null });
-  assert.deepEqual(readConfig({ ...base, JARVIS_SPEND: "on", JARVIS_SPEND_DAY: " 5 ", JARVIS_SPEND_MONTH: "62.50" }).spend, { day: 5, month: 62.5 });
-  assert.throws(() => readConfig({ ...base, JARVIS_SPEND: "yes" }), { message: 'JARVIS_SPEND must be on or off, not "yes"' });
-  assert.throws(() => readConfig({ ...base, JARVIS_LOG: "off", JARVIS_SPEND: "on" }), /needs JARVIS_LOG=on too/);
-  assert.throws(() => readConfig({ ...base, JARVIS_HUB_TOOLS: "off", JARVIS_SPEND: "on" }), /needs JARVIS_HUB_TOOLS=on too/);
-  for (const bad of ["0", "-1", "5.555", "1e3", "$5", "100001", "five"]) assert.throws(() => readConfig({ ...base, JARVIS_SPEND: "on", JARVIS_SPEND_DAY: bad }), { message: `JARVIS_SPEND_DAY must be a number of US dollars above 0 and at most 100000, with at most two decimal places, like 5 or 2.50, not "${bad}"` });
+  assert.equal("spendLimits" in readConfig({ ...base, JARVIS_SPEND: "yes" }), false);
+  assert.deepEqual(readConfig({ ...base, JARVIS_SPEND_DAY: " 5 ", JARVIS_SPEND_MONTH: "62.50" }).spendLimits, { day: 5, month: 62.5 });
+  for (const without of [{ JARVIS_LOG: "off" }, { JARVIS_HUB_TOOLS: "off" }]) assert.equal("spendLimits" in readConfig({ ...base, ...without, JARVIS_SPEND_DAY: "nonsense" }), false, "not read where he can't use it");
+  for (const bad of ["0", "-1", "5.555", "1e3", "$5", "100001", "five"]) {
+    const config = readConfig({ ...base, JARVIS_SPEND_DAY: bad, JARVIS_SPEND_MONTH: "60" });
+    assert.deepEqual(config.spendLimits, { day: null, month: 60 }, "one he can't read is no limit, and never stops him starting");
+    assert.deepEqual(spendLimitNotes(config), ["JARVIS_SPEND_DAY can't be read, so there's no limit for it: it must be a number of US dollars above 0 and at most 100000, with at most two decimal places, like 5 or 2.50"], "said by name, never with what it was set to");
+  }
+  assert.deepEqual(spendLimitNotes(readConfig({ ...base, JARVIS_SPEND_DAY: "5" })), []);
   assert.equal(readLimit("100000"), 100000);
 });
 
@@ -240,4 +242,26 @@ test("his start line gives the totals, the limits and that a limit never stops a
   const totals = { day: { date: "2026-11-29", usd: 0.4 }, week: { from: "2026-11-23", usd: 1.234 }, month: { month: "2026-11", usd: 12 } };
   assert.equal(spendLine(totals, { day: 5, month: 60 }), "Spend: $0.40 today, $1.23 this week, $12.00 this month (London time, from the answer log); warning your phone at 80% and 100% of $5.00 a day and $60.00 a month, never stopping an answer");
   assert.equal(spendLine(totals, { day: null, month: null }), "Spend: $0.40 today, $1.23 this week, $12.00 this month (London time, from the answer log); no limits set");
+});
+
+test("with the hub's SPEND off he adds up and says nothing, and tells the hub as soon as it's on", async () => {
+  const notes: string[] = [];
+  let off = true;
+  let down = false;
+  let sent = 0;
+  const watch = watchSpend({ book: createSpendBook(), limits: { day: null, month: null }, send: async () => { if (down) throw new TypeError("fetch failed"); if (off) throw new Error(spendOffWhy); sent++; }, warned: memoryWarned(none), note: (line) => notes.push(line), everyMs: 5 });
+  try {
+    await watch.told();
+    assert.deepEqual([sent, notes], [0, []]);
+    down = true;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.deepEqual(notes, [], "nor is the hub starting again said while it's off");
+    down = false;
+    off = false;
+    for (let turn = 0; sent === 0 && turn < 400; turn++) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.ok(sent > 0);
+    assert.deepEqual(notes, []);
+  } finally {
+    watch.close();
+  }
 });

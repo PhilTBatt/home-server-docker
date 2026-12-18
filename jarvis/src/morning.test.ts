@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import { test } from "node:test";
-import { alarmAnswerIn, alarmOffIn, morningWiring, morningAnswerOf, firstTrain, hubMorning, morningAnswerIn, morningBackNote, morningHint, morningLevel, morningOffNote, morningOldHubNote, morningSay, morningSound, morningUnreachableNote, readMorning, soundLevel, watchMorning, type MorningEvent, type MorningReply } from "./morning.js";
+import { alarmAnswerIn, alarmOffIn, morningWiring, morningAnswerOf, firstTrain, hubMorning, morningAnswerIn, morningBackNote, morningHint, morningLevel, morningOldHubNote, morningSay, morningSound, morningUnreachableNote, readMorning, soundLevel, watchMorning, wakingPhases, type MorningEvent, type MorningReply } from "./morning.js";
 
 const view = { phase: "speaking", day: "2026-11-30", at: "06:45", speakSlot: 2, upAt: null, by: null, snoozedUntil: null };
 
@@ -53,7 +53,7 @@ test("the soft sound is three rising notes, about two seconds long", () => {
   assert.equal(sound.length, Math.round(16_000 * (320 + 160 + 320 + 160 + 560) / 1000) * 2);
 });
 
-test("watching the morning tells the chat each new phase or slot once, and says when the hub can't be asked or has it off", async () => {
+test("watching the morning tells the chat each new phase or slot once, and says when the hub can't be asked, but not when it's only switched off there", async () => {
   const replies: Array<MorningReply | Error> = [
     { status: 200, fields: { ...view, phase: "before", speakSlot: null } },
     { status: 200, fields: { ...view, phase: "before", speakSlot: null } },
@@ -76,10 +76,22 @@ test("watching the morning tells the chat each new phase or slot once, and says 
     { kind: "morning note", line: morningUnreachableNote("fetch failed") },
     { kind: "morning note", line: morningBackNote },
     { kind: "morning", view: { phase: "speaking", day: "2026-11-30", at: "06:45", speakSlot: 1 } },
-    { kind: "morning note", line: morningOffNote },
+    { kind: "morning", view: { phase: "none", day: "2026-11-30", at: "06:45", speakSlot: null } },
     { kind: "morning note", line: morningOldHubNote },
     { kind: "morning note", line: morningUnreachableNote("its answer couldn't be read") },
   ]);
+});
+
+test("with the morning switched off at the hub while he's waking you, he's told at once there's none, so nothing waits on it; on again, the phase is told again, with nothing said about the switch", async () => {
+  const speaking = { status: 200, fields: { ...view, speakSlot: 0 } };
+  const off = { status: 404, fields: { error: "The morning is switched off" } };
+  const replies = [speaking, off, off, speaking];
+  const stop = new AbortController();
+  const news = watchMorning({ ask: async () => replies.shift() ?? (stop.abort(), speaking), signal: stop.signal, wait: async () => {} });
+  const seen: MorningEvent[] = [];
+  for await (const event of news.events) seen.push(event);
+  assert.deepEqual(seen.map((event) => (event.kind === "morning" ? [event.view.phase, event.view.day, event.view.speakSlot] : event.line)), [["speaking", "2026-11-30", 0], ["none", "2026-11-30", null], ["speaking", "2026-11-30", 0]]);
+  assert.ok(!wakingPhases.includes("none"), "so a routine, good morning and the alarm words are as on any other day");
 });
 
 test("I'm up and five more minutes go to the hub with his token, by voice, and a refusal is an error that says why", async () => {
@@ -134,4 +146,14 @@ test("turn off the morning alarm is one of his own words, never a question, and 
   for (const said of ["Yes.", "Yeah", "Tomorrow's", "Yes, tomorrow"]) assert.equal(alarmAnswerIn(said), "yes", said);
   for (const said of ["No.", "Leave it", "Never mind"]) assert.equal(alarmAnswerIn(said), "no", said);
   for (const said of ["Maybe", "What time is it?", "Yes but only this once"]) assert.equal(alarmAnswerIn(said), null, said);
+});
+
+test("with the morning off at the hub, the hub starting again says nothing either", async () => {
+  const off = { status: 404, fields: { error: "The morning is switched off" } };
+  const replies = [off, new TypeError("fetch failed"), off];
+  const stop = new AbortController();
+  const news = watchMorning({ ask: async () => { const next = replies.shift(); if (next === undefined) { stop.abort(); throw new Error("done"); } if (next instanceof Error) throw next; return next; }, signal: stop.signal, wait: async () => {} });
+  const seen: MorningEvent[] = [];
+  for await (const event of news.events) seen.push(event);
+  assert.deepEqual(seen, []);
 });

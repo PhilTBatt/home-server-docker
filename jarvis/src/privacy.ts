@@ -116,11 +116,12 @@ export function watchPrivacy(options: { files: PrivacyFiles; send: PrivacySend; 
     } catch (error) {
       if (closing.signal.aborted) return false;
       const why = error instanceof Error && error.name !== "TimeoutError" ? error.message : "the hub didn't answer in time";
-      if (why !== failing) options.note(`couldn't tell the hub how big his logs are: ${why}; trying again every ${Math.max(1, Math.round((options.everyMs ?? privacyEveryMs) / 60_000))} minutes`);
+      if (failing === privacyOffWhy && !(error instanceof Error && error.name === "Error")) return false;
+      if (why !== failing && why !== privacyOffWhy) options.note(`couldn't tell the hub how big his logs are: ${why}; trying again every ${Math.max(1, Math.round((options.everyMs ?? privacyEveryMs) / 60_000))} minutes`);
       failing = why;
       return false;
     }
-    if (failing !== null) options.note("told the hub how big his logs are again");
+    if (failing !== null && failing !== privacyOffWhy) options.note("told the hub how big his logs are again");
     failing = null;
     forgot = [];
     for (const log of asked) {

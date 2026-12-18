@@ -8,7 +8,7 @@ export type GroupPart = { id: string; name: string; says: string; state: "on" | 
 export type HowPage = { kind: "how"; told: boolean; ageMs: number | null; steps: Part[]; reach: Part[]; words: Part[]; groups: GroupPart[]; timings?: TimingsSummary | null };
 export type HowGroup = { id: string; name: string; says: string; always?: true; hubTools?: true; switches: readonly string[]; tools: readonly string[] };
 
-type Rule = { id: string; when?: [string, readonly string[]]; value?: [string, readonly string[]]; needs?: string[]; hub?: (keyof Features)[] };
+type Rule = { id: string; when?: [string, readonly string[]]; value?: [string, readonly string[]]; needs?: string[]; hub?: (keyof Features)[]; follows?: keyof Features };
 
 const listening = ["push", "wake"] as const;
 const voices = ["kokoro", "piper"] as const;
@@ -33,12 +33,12 @@ export const reachRules: readonly Rule[] = [
   { id: "notes" },
   { id: "lookups", when: ["JARVIS_WEB", ["ask", "auto"]], value: ["JARVIS_WEB", ["ask", "auto"]] },
   { id: "wall", when: ["JARVIS_HUB_TOOLS", onOnly], hub: ["wall"] },
-  { id: "phone", when: ["JARVIS_PHONE", onOnly], needs: ["JARVIS_HUB_TOOLS", "JARVIS_EARS"], hub: ["talk"] },
+  { id: "phone", when: ["JARVIS_HUB_TOOLS", onOnly], needs: ["JARVIS_EARS"], follows: "talk" },
   { id: "modes", when: ["JARVIS_HUB_TOOLS", onOnly], hub: ["modes"] },
-  { id: "trains", when: ["JARVIS_TRAIN_ALERTS", onOnly], needs: ["JARVIS_HUB_TOOLS"], hub: ["trainAlerts"] },
+  { id: "trains", when: ["JARVIS_HUB_TOOLS", onOnly], follows: "trainAlerts" },
   { id: "reminders", when: ["JARVIS_HUB_TOOLS", onOnly], hub: ["reminders"] },
-  { id: "morning", when: ["JARVIS_MORNING", onOnly], needs: ["JARVIS_HUB_TOOLS"], hub: ["morning"] },
-  { id: "sessions", when: ["JARVIS_SESSIONS", onOnly], needs: ["JARVIS_HUB_TOOLS"], hub: ["sessions"] },
+  { id: "morning", when: ["JARVIS_HUB_TOOLS", onOnly], follows: "morning" },
+  { id: "sessions", when: ["JARVIS_HUB_TOOLS", onOnly], follows: "sessions" },
   { id: "opens", when: ["JARVIS_HUB_TOOLS", onOnly], hub: ["wall"] },
 ];
 
@@ -124,7 +124,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "Reminders and later",
     says: "Reminders, countdowns, lists, routines, do it later (always asks first), snooze anything he said, and habits he spots",
     hubTools: true,
-    switches: ["JARVIS_REMINDER_YES", "JARVIS_LATER", "JARVIS_PATTERNS", "JARVIS_LISTS"],
+    switches: ["JARVIS_REMINDER_YES"],
     tools: ["get_reminders", "set_reminder", "snooze_reminder", "cancel_reminder", "get_countdowns", "set_countdown", "cancel_countdown", "get_routines", "save_routine", "remove_routine", "set_later", "get_patterns", "offer_pattern", "accept_pattern", "get_lists", "add_to_list", "remove_from_list", "clear_list"],
   },
   {
@@ -132,7 +132,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "Mornings and the day",
     says: "The morning wake-up, how's my day, the calendar, mail, deliveries, weather and sky, bins, the Sunday recap and goodnight",
     hubTools: true,
-    switches: ["JARVIS_MORNING", "JARVIS_MORNING_LISTEN", "JARVIS_DAY_SUMMARY", "JARVIS_RECAP_SUNDAY"],
+    switches: ["JARVIS_MORNING_LISTEN", "JARVIS_DAY_SUMMARY"],
     tools: ["end_morning", "snooze_morning", "get_calendar", "get_mail", "get_deliveries", "get_events", "get_catch_up", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_sky", "get_planes", "get_bins", "get_recap", "get_wrapped", "get_goodnight", "get_football"],
   },
   {
@@ -140,7 +140,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "Trains and getting about",
     says: "Train changes, journeys, runs, lines, the radar, disruptions, watching a train, trams, office days, days off and leaving",
     hubTools: true,
-    switches: ["JARVIS_TRAIN_ALERTS", "JARVIS_DISRUPTIONS", "JARVIS_OFFICE_DAYS"],
+    switches: ["JARVIS_OFFICE_DAYS"],
     tools: ["get_train_run", "get_journeys", "get_disruptions", "get_train_share_link", "get_rail_radar", "get_rail_stations", "get_train_lines", "get_station_board", "show_train_run", "show_journeys", "show_train_lines", "show_station_board", "watch_train", "get_trams", "get_tram_radar", "get_commute", "get_office_days", "get_leave_nudge", "get_leave_plan", "set_leave_plan", "clear_leave_plan"],
   },
   {
@@ -155,7 +155,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "The wall",
     says: "What he's doing, live; pages by voice or for a while, slideshows, cards, keeping pages up, music bars, what's showing",
     hubTools: true,
-    switches: ["JARVIS_PAGE_MOVES", "JARVIS_WALL_PINS", "JARVIS_MUSIC_BARS"],
+    switches: ["JARVIS_MUSIC_BARS"],
     tools: ["open_wall_page", "open_wall_page_for", "wall_back", "show_cards", "start_slideshow", "control_slideshow", "get_page_sets", "get_wall_pin"],
   },
   {
@@ -169,7 +169,7 @@ export const howGroups: readonly HowGroup[] = [
     id: "phone",
     name: "Your phone",
     says: "Hold to talk, code words after a yes, tap to answer, and “that”: his last answer to the phone, wall or brain",
-    switches: ["JARVIS_PHONE"],
+    switches: [],
     tools: ["send_to_phone", "stop_phone_ring"],
   },
   {
@@ -177,7 +177,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "The house",
     says: "Modes, guest mode, lockdown, the projector and TVs, sounds the house hears, the dog log and devices",
     always: true,
-    switches: ["JARVIS_LOCKDOWN", "JARVIS_PROJECTOR", "JARVIS_TVS", "JARVIS_HOUSE_SOUNDS", "JARVIS_DOG_LOG"],
+    switches: ["JARVIS_PROJECTOR", "JARVIS_TVS", "JARVIS_HOUSE_SOUNDS"],
     tools: ["get_mode", "get_lockdown", "get_tvs", "get_house_sounds", "get_dog_log", "get_devices"],
   },
   {
@@ -191,21 +191,22 @@ export const howGroups: readonly HowGroup[] = [
     id: "games",
     name: "Games and deals",
     says: "Achievements, the deckbuilder, Steam and Xbox, play time, friends online, the city game, and deals he's watching",
-    switches: ["JARVIS_ACHIEVEMENTS", "JARVIS_DECKBUILDER"],
+    switches: [],
     tools: ["get_deckbuilder", "get_deckbuilder_run", "get_deck", "get_steam", "get_xbox", "get_play_time", "get_friends_online", "get_city_growth", "get_deal_status", "get_deal_searches", "get_deal_page", "get_deal_matches", "get_deal_listing", "get_deal_hidden"],
   },
   {
     id: "build",
     name: "Claude Code",
     says: "Waiting sessions, what's new, explaining and teaching a patch, the roadmap, projects, GitHub and what you can say",
-    switches: ["JARVIS_SESSIONS", "JARVIS_EXPLAIN", "JARVIS_TEACH"],
+    hubTools: true,
+    switches: ["JARVIS_EXPLAIN", "JARVIS_TEACH"],
     tools: ["get_sessions", "get_explanation", "get_last_patch", "get_roadmap", "get_projects", "get_github", "get_lab_notebook", "get_mission", "get_phrases", "search_hub"],
   },
   {
     id: "logs",
     name: "His logs and costs",
     says: "His answer and look-up logs, what he spends, his timings, and what the hub knows about you, each one forgettable",
-    switches: ["JARVIS_LOG", "JARVIS_SPEND", "JARVIS_TIMINGS", "JARVIS_PRIVACY"],
+    switches: ["JARVIS_LOG"],
     tools: ["get_spend", "get_timings", "get_personal_data"],
   },
 ];
@@ -217,6 +218,7 @@ function partOf(rule: Rule, switches: Map<string, string> | null, features: Feat
   if (switches === null) return { id: rule.id, state: "untold", value: null, blockedBy: [] };
   const own = switches.get(rule.when[0]);
   if (own === undefined || !rule.when[1].includes(own)) return { id: rule.id, state: "off", value, blockedBy: [] };
+  if (rule.follows !== undefined && features[rule.follows] !== true) return { id: rule.id, state: "off", value, blockedBy: [] };
   const hubOff = (rule.hub ?? []).filter((name) => features[name] !== true);
   const blockedBy = [
     ...(rule.needs ?? []).filter((key) => {

@@ -1,5 +1,5 @@
 import type { Asked, BrainQuestion, FiledReply } from "./brain-questions.js";
-import { errorOf, hubAsk, lastSentenceOf, londonStamp, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
+import { errorOf, hubAsk, lastSentenceOf, londonStamp, reasonOf, requestIn, uploadsOffNote, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 
 export type PatchCommit = { sha: string; at: string; message: string };
@@ -79,7 +79,7 @@ export async function latestPatch(token: string | null, signal: AbortSignal, url
   if (token === null) return { say: noPatchSay, note: teachOffNote };
   try {
     const { status, fields } = await hubAsk("/teach/latest", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
-    if (status === 404) return { say: noPatchSay, note: "teaching is off in the hub, so set TEACH=on and TEACH_REPO in api/.env, with CATCH_UP=on, and restart the hub" };
+    if (status === 404) return { say: noPatchSay, note: "teaching is off in the hub, so set TEACH=on and TEACH_REPO in api/.env and restart the hub" };
     if (status !== 200) return { say: noPatchSay, note: `the hub said: ${errorOf(fields, status)}` };
     if (fields.patch === null) return { say: "I can't see a new patch yet.", note: typeof fields.why === "string" ? line(fields.why, 200) : "the hub found no patch" };
     const patch = readPatch(fields.patch);
@@ -175,7 +175,7 @@ export async function fileLesson(text: string, token: string | null, signal: Abo
   try {
     const { status, fields } = await hubAsk("/memory/inbox", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ title: lessonTitle, text }) }, signal, url);
     if (status === 201 && typeof fields.saved === "string") return { say: "I've filed your answers in the brain's inbox.", note: `saved in the brain's inbox as ${fields.saved.replace(/[^\w.-]/g, "")}`, saved: true };
-    if (status === 404 && fields.error === "Note uploads are switched off") return { say: notFiledSay, note: "note uploads are off in the hub, so set MEMORY_UPLOAD=on in api/.env and restart the hub", saved: false };
+    if (status === 404 && fields.error === "Note uploads are switched off") return { say: notFiledSay, note: uploadsOffNote, saved: false };
     return { say: notFiledSay, note: `the hub said: ${errorOf(fields, status)}`, saved: false };
   } catch (error) {
     return { say: notFiledSay, note: `couldn't reach the hub: ${reasonOf(error)}`, saved: false };

@@ -3,7 +3,7 @@ import type { ApiGet } from "./api.js";
 export const switchboardFeatures = ["expiryAlerts", "watchers", "modes", "reminders", "chores", "sessions", "events", "catchUp", "spotify", "morning", "deals", "trainAlerts", "wall", "findPhone"] as const;
 export type SwitchboardFeature = (typeof switchboardFeatures)[number];
 
-export const listedWhileOn = ["countdowns", "dogLog", "parts", "deckbuilder", "deck", "explain", "devices", "explorer", "houseMap", "roomTwin", "football", "playTime", "projects", "deliveries", "library", "libraryPlay", "libraryYoutube", "connections", "goodnight", "recap", "wrapped", "diagnostics", "labNotebook", "bins", "stationBoards", "trainExplorer", "trainJourneys", "disruptions", "trainShare", "railRadar", "reach", "party", "imageUpdates", "houseSounds", "commute", "search", "routines", "lists", "pageReview", "calendar", "mail", "forecastHere", "location", "dayMap", "tvs", "canvas", "canvasPages", "libraryWall", "stationBoardsWall", "trainDiagram", "leavePlan", "phoneInbox", "phrases", "privacy"] as const;
+export const listedWhileOn = ["countdowns", "dogLog", "parts", "deckbuilder", "deck", "explain", "devices", "explorer", "houseMap", "roomTwin", "football", "playTime", "projects", "deliveries", "library", "libraryPlay", "libraryYoutube", "connections", "goodnight", "recap", "wrapped", "diagnostics", "labNotebook", "bins", "stationBoards", "trainExplorer", "trainJourneys", "disruptions", "trainShare", "railRadar", "reach", "party", "imageUpdates", "houseSounds", "commute", "search", "routines", "lists", "pageReview", "calendar", "mail", "forecastHere", "location", "dayMap", "tvs", "canvas", "canvasPages", "libraryWall", "stationBoardsWall", "trainDiagram", "leavePlan", "phoneInbox", "phrases", "privacy", "remindersLater", "timings", "spend", "patterns", "teach"] as const;
 export type ListedWhileOn = (typeof listedWhileOn)[number];
 
 export type ToolFeature = SwitchboardFeature | ListedWhileOn;
@@ -21,7 +21,7 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   save_routine: "routines",
   remove_routine: "routines",
   set_reminder: "reminders",
-  set_later: "reminders",
+  set_later: "remindersLater",
   cancel_reminder: "reminders",
   snooze_reminder: "reminders",
   get_chore: "chores",
@@ -30,7 +30,7 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   get_sessions: "sessions",
   get_events: "events",
   get_catch_up: "catchUp",
-  get_last_patch: "catchUp",
+  get_last_patch: "teach",
   end_morning: "morning",
   snooze_morning: "morning",
   get_deal_status: "deals",
@@ -148,10 +148,15 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   send_to_phone: "phoneInbox",
   get_phrases: "phrases",
   get_personal_data: "privacy",
+  get_timings: "timings",
+  get_spend: "spend",
+  get_patterns: "patterns",
+  offer_pattern: "patterns",
+  accept_pattern: "patterns",
 };
 
 export const featuresPath = "/system/features";
-export const featuresWaitMs = 5_000;
+export const featuresWaitMs = 2_000;
 export const unreachableLine = "hide-off: couldn't read the API's switches, so every tool is offered";
 
 export function hiddenLine(count: number): string {

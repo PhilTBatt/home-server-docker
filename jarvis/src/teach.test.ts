@@ -85,7 +85,7 @@ test("fileLesson posts one note titled patch lesson to the brain's inbox and say
     assert.deepEqual(await fileLesson("# note", "t0k", signal, hub.url), { say: "I've filed your answers in the brain's inbox.", note: "saved in the brain's inbox as 2026-11-29-patch-lesson.md", saved: true });
     assert.deepEqual(hub.seen[0], { method: "POST", url: "/memory/inbox", auth: "Bearer t0k", body: JSON.stringify({ title: lessonTitle, text: "# note" }) });
     reply = { status: 404, body: { error: "Note uploads are switched off" } };
-    assert.match((await fileLesson("# note", "t0k", signal, hub.url)).note ?? "", /MEMORY_UPLOAD=on/);
+    assert.match((await fileLesson("# note", "t0k", signal, hub.url)).note ?? "", /older than Jarvis and has note uploads switched off/);
   } finally {
     await hub.close();
   }

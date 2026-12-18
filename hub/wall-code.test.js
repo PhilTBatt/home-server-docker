@@ -93,7 +93,7 @@ test("commits that were more than GitHub gave, a repo that didn't answer, or cat
   assert.equal(reached.cells[1].title, `${base.commits.days[1].day}: at least 1`);
   assert.equal(reached.heatTitle, "Commits, four weeks · dashed: past GitHub's latest");
   const off = codeView({ ...base, commits: { none: "catch-up-off" } }, now);
-  assert.match(off.heatEmpty, /catch-up is off \(CATCH_UP\)/);
+  assert.match(off.heatEmpty, /catch-up is off\./);
   assert.deepEqual([off.cells, off.latest], [[], []]);
   assert.match(codeView({ ...base, commits: { none: "no-repos" } }, now).heatEmpty, /CATCH_UP_REPOS/);
   assert.equal(codeView({ ...base, commits: { ...base.commits, latest: [] } }, now).latestEmpty, "No commits in the last four weeks.");

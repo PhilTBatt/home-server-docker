@@ -109,11 +109,12 @@ export function watchTimings(options: { book: TimingsBook; send: TimingsSend; no
     } catch (error) {
       if (closing.signal.aborted) return;
       const why = error instanceof Error && error.name !== "TimeoutError" ? error.message : "the hub didn't answer in time";
-      if (why !== failing) options.note(`couldn't tell the hub his answer timings: ${why}; trying again every ${Math.max(1, Math.round(everyMs / 60_000))} minutes`);
+      if (failing === timingsOffWhy && !(error instanceof Error && error.name === "Error")) return;
+      if (why !== failing && why !== timingsOffWhy) options.note(`couldn't tell the hub his answer timings: ${why}; trying again every ${Math.max(1, Math.round(everyMs / 60_000))} minutes`);
       failing = why;
       return;
     }
-    if (failing !== null) options.note("told the hub his answer timings again");
+    if (failing !== null && failing !== timingsOffWhy) options.note("told the hub his answer timings again");
     failing = null;
   };
 

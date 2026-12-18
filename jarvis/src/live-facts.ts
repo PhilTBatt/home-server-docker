@@ -145,7 +145,7 @@ export function withLiveFacts(system: string, facts: string | null): string {
 
 export type FactsConfig = Pick<Config, "ears" | "followUp" | "interrupt" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "modes" | "guest" | "reminders" | "later" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "officeDays" | "tvs" | "pageSets" | "wallPins" | "disruptions">;
 
-export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts; setPhrases?: readonly string[]; abilities?: readonly string[] }): { input: FactsInput; relevant: HubFeature[] } {
+export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts; setPhrases?: readonly string[]; abilities?: readonly string[]; follows?: readonly HubFeature[] }): { input: FactsInput; relevant: HubFeature[] } {
   const { guest, hubOn, atHub } = chat;
   const input: FactsInput = {
     voice: chat.voice,
@@ -190,6 +190,6 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     ...(!guest && chat.setPhrases !== undefined ? { setPhrases: chat.setPhrases } : {}),
     ...(!guest && hubOn && chat.abilities !== undefined ? { abilities: chat.abilities } : {}),
   };
-  const relevant = relevantFeatures({ guest, reminders: config.reminders, hubActions: hubOn && config.hubActions, musicChanges: config.musicYes === "changes", phone: config.phone, wall: config.wall || config.wallPages !== "off", modes: config.modes, trainAlerts: config.trainAlerts, projector: config.projector });
+  const relevant = relevantFeatures({ guest, reminders: config.reminders, hubActions: hubOn && config.hubActions, musicChanges: config.musicYes === "changes", wall: config.wall || config.wallPages !== "off", modes: config.modes, projector: config.projector, ...(chat.follows === undefined ? {} : { follows: chat.follows }) });
   return { input, relevant };
 }

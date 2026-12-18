@@ -25,7 +25,6 @@ export const mostVoicePieces = 240;
 export const phoneRestLine = "That's as much as I'll read out. The rest is on your screen.";
 export const idPattern = /^[0-9a-f]{16}$/;
 
-export const phoneOffNote = "phone: the hub's TALK switch is off, so set TALK=on in api/.env and rebuild the hub, then start Jarvis again";
 export const phoneOldHubNote = "phone: this hub can't take recordings yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
 export const phoneBackNote = "phone: the hub is answering again";
 export const phoneGuestNote = "a question came from your phone, but the hub is in guest mode, so Jarvis said no";
@@ -313,6 +312,7 @@ export function watchPhone(deps: PhoneWatchDeps): PhoneNews {
   let waiting: PhoneRequest | null = null;
   async function* events(): AsyncGenerator<PhoneEvent> {
     let failing: string | null = null;
+    let off = false;
     while (!deps.signal.aborted) {
       if (waiting !== null) {
         await wait(deps.nudgeMs ?? nudgeMs, deps.signal).catch(() => {});
@@ -337,15 +337,21 @@ export function watchPhone(deps: PhoneWatchDeps): PhoneNews {
           if (left > 0) await wait(left, deps.signal).catch(() => {});
           continue;
         }
-        if (reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error)) why = phoneOffNote;
-        else if (reply.status === 404) why = phoneOldHubNote;
+        off = reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error);
+        if (off) {
+          if (failing !== null) yield { kind: "phone note", line: phoneBackNote };
+          failing = null;
+          await wait(deps.retryMs ?? retryMs, deps.signal).catch(() => {});
+          continue;
+        }
+        if (reply.status === 404) why = phoneOldHubNote;
         else why = phoneUnreachableNote(errorOf(reply.fields, reply.status));
       } catch (error) {
         if (deps.signal.aborted) return;
         why = phoneUnreachableNote(reasonOf(error));
       }
-      if (why !== failing) yield { kind: "phone note", line: why };
-      failing = why;
+      if (why !== failing && !off) yield { kind: "phone note", line: why };
+      if (!off) failing = why;
       await wait(deps.retryMs ?? retryMs, deps.signal).catch(() => {});
     }
   }

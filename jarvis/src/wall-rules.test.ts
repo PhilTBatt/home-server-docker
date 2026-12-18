@@ -34,22 +34,22 @@ test("the two card tools are his only with JARVIS_CANVAS on, need no yes, and hi
   }
   const off = agentOptions({ ...settings, hub });
   assert.ok(!off.allowedTools?.some((tool) => hubCanvasTools.some((name) => tool.endsWith(name))));
-  assert.deepEqual(off.mcpServers?.hub, { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_TOOLS: allowedHubTools(hub).join(","), MCP_LOAD_FIRST: firstHubTools(hub).join(",") }, alwaysLoad: true }, "off, his server is started exactly as before, told only his own tools");
+  assert.deepEqual(off.mcpServers?.hub, { type: "stdio", command: "/usr/local/bin/node", args: ["/mcp/dist/server.js"], env: { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_TOOLS: allowedHubTools(hub).join(","), MCP_LOAD_FIRST: firstHubTools(hub).join(",") }, alwaysLoad: true }, "off, his server is started exactly as before, told only his own tools");
   assert.ok(!allowedHubTools(hub).some((tool) => hubCanvasTools.includes(tool)), "so off, his server doesn't offer the card tools either");
   const on = agentOptions({ ...settings, hub: { ...hub, canvas: true } });
   assert.deepEqual(on.allowedTools?.filter((tool) => hubCanvasTools.some((name) => tool === `mcp__hub__${name}`)), ["mcp__hub__show_on_wall", "mcp__hub__get_wall_answers"]);
   assert.equal((on.allowedTools?.length ?? 0) - (off.allowedTools?.length ?? 0), 2);
-  assert.deepEqual(on.mcpServers?.hub, { ...off.mcpServers?.hub, env: { MCP_ACTIONS: "off", MCP_CANVAS: "jarvis", MCP_TOOLS: allowedHubTools({ ...hub, canvas: true }).join(","), MCP_LOAD_FIRST: firstHubTools({ ...hub, canvas: true }).join(",") } }, "on, his server is told to give its shorter words and to offer the two card tools");
+  assert.deepEqual(on.mcpServers?.hub, { ...off.mcpServers?.hub, env: { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_CANVAS: "jarvis", MCP_TOOLS: allowedHubTools({ ...hub, canvas: true }).join(","), MCP_LOAD_FIRST: firstHubTools({ ...hub, canvas: true }).join(",") } }, "on, his server is told to give its shorter words and to offer the two card tools");
   assert.deepEqual(allowedHubTools({ ...hub, canvas: true }).filter((tool) => !allowedHubTools(hub).includes(tool)), hubCanvasTools);
-  assert.deepEqual(actionsEnv({ ...hub, canvas: true }), { MCP_ACTIONS: "off", MCP_CANVAS: "jarvis" });
-  assert.deepEqual(actionsEnv(hub), { MCP_ACTIONS: "off" });
+  assert.deepEqual(actionsEnv({ ...hub, canvas: true }), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_CANVAS: "jarvis" });
+  assert.deepEqual(actionsEnv(hub), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" });
   assert.equal("hooks" in on, false, "no yes is asked for a card");
   for (const actions of [false, true]) {
     assert.ok(allowedHubTools({ ...hub, actions, canvas: true }).includes("show_on_wall"), `the plain API engine too, actions ${actions}`);
     assert.ok(!allowedHubTools({ ...hub, actions }).includes("show_on_wall"), `off, actions ${actions}`);
   }
-  assert.deepEqual(hubToolNames({ MCP_ACTIONS: "off", MCP_CANVAS: "jarvis" }).slice(-2), hubCanvasTools, "the lab's stand-in hub offers them as his copy would");
-  assert.ok(!hubToolNames({ MCP_ACTIONS: "off", MCP_CANVAS: "on" }).includes("show_on_wall"), "and only to Jarvis's copy");
+  assert.deepEqual(hubToolNames({ MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_CANVAS: "jarvis" }).slice(-2), hubCanvasTools, "the lab's stand-in hub offers them as his copy would");
+  assert.ok(!hubToolNames({ MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_CANVAS: "on" }).includes("show_on_wall"), "and only to Jarvis's copy");
 });
 
 test("a guest chat is started with no hub, so it never gets the card tools", () => {

@@ -1,4 +1,4 @@
-import { errorOf, hubAsk, lastSentenceOf, londonStamp, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
+import { errorOf, hubAsk, lastSentenceOf, londonStamp, olderHubNote, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { inTheNight } from "./modes.js";
 import { dayNamed, saidDay } from "./office-days.js";
@@ -176,7 +176,7 @@ export function createStartWords(token: string, list: RoutineList & { refresh():
   };
 }
 
-export const startsOffNote = "routines: the hub's routines are off, so none start themselves: set ROUTINES=on in api/.env and restart the hub";
+export const startsOffNote = `routines: ${olderHubNote("them")}, and until then none start themselves`;
 export const startsOldHubNote = "routines: this hub can't say which are due yet, so rebuild it with docker compose up --build --wait api";
 export const startsBackNote = "routines: the hub is answering again";
 

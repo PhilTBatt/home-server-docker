@@ -10,7 +10,7 @@ export type ToldVolumes = { voice: number; alarm: number; reminders: number; qui
 export type VolumesSend = (told: ToldVolumes, signal: AbortSignal) => Promise<void>;
 export type VolumesTeller = { now(volumes: Volumes): void; close(): void };
 
-export const volumesNotTakenWhy = "the hub isn't taking them, which needs WALL and SETTINGS_GENERAL on in api/.env and an API as new as Jarvis";
+export const volumesNotTakenWhy = "the hub isn't taking them, which needs the wall (WALL_TOKEN in api/.env) and an API as new as Jarvis";
 export const volumesOwnTokenWhy = "the hub only takes them from his own token, so set JARVIS_API_TOKEN in api/.env and start him with bash host/jarvis.sh";
 
 export function toldOf(volumes: Volumes, usual: number): ToldVolumes {

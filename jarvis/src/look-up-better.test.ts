@@ -273,7 +273,7 @@ test("when Jarvis starts a better look-up he says it takes a bit longer and his 
 });
 
 test("Jarvis builds the better look-up helper only with the switch on and look-ups on auto, wrapped as the quick one is, gives it only to chats that aren't a guest's, and names both models in his start-up line", () => {
-  assert.match(jarvisSource, /const guarded = \(helper: Helper\) => lookingOnWall\(config\.lockdown === true \? lockedHelper\(helper, \(\) => lockdownWatch\?\.shut\(\) \?\? true\) : helper, shown\);/);
+  assert.match(jarvisSource, /const guarded = \(helper: Helper\) => lookingOnWall\(config\.hubToken !== null \? lockedHelper\(helper, \(\) => lockdownWatch\?\.shut\(\) \?\? true\) : helper, shown\);/);
   assert.match(jarvisSource, /const webHelper = anyHelper === undefined \? undefined : guarded\(anyHelper\);/);
   assert.match(jarvisSource, /const betterHelper = !better \|\| config\.web !== "auto" \? undefined : config\.webBy === "api" \? apiHelper\(\{ apiKey: config\.apiKey, model: betterLookUpModels\.api, now, prices: pricesPerMTok\[betterLookUpModels\.api\] \}\) : config\.webToken === null \? undefined : claudeHelper\(\{ model: betterLookUpModels\.claude, credential: \{ \[planToken\]: config\.webToken \}, \.\.\.\(config\.foundOnly === true \? \{ onlyResults: true \} : \{\}\) \}\);/);
   assert.match(jarvisSource, /const betterLookUps = betterHelper === undefined \|\| webHelper === undefined \? undefined : \{ helper: guarded\(betterHelper\), models: \{ quick: chatModel, better: betterLookUpModels\[config\.webBy\] \} \};/);
@@ -293,7 +293,7 @@ test("his live facts tell him when to choose a better look-up only with the swit
   const wiringConfig = { ears: "wake", followUp: 6, hubActions: true, hubToken: "t", trainAlerts: true, web: "auto", brainQuestions: true, clock: false, modes: false, guest: false, reminders: false, morning: false, voices: false, otherVoices: "answer", musicYes: "always", phone: false, wall: false, wallBrain: false, projector: false, wallPages: "off" } as unknown as Parameters<typeof factsWiring>[0];
   assert.equal(factsWiring(wiringConfig, { voice: "kokoro", guest: false, hubOn: true, atHub: null, betterLookUps: true }).input.betterLookUps, true);
   assert.equal("betterLookUps" in factsWiring(wiringConfig, { voice: "kokoro", guest: true, hubOn: false, atHub: null, betterLookUps: true }).input, false);
-  const wiring = /factsWiring\(config, \{[^\n]*\}\);/.exec(jarvisSource)?.[0] ?? "";
+  const wiring = /factsWiring\(his, \{[^\n]*\}\);/.exec(jarvisSource)?.[0] ?? "";
   assert.ok(wiring.includes(" betterLookUps: betterLookUps !== undefined,") || wiring.includes(" betterLookUps: betterLookUps !== undefined }"), wiring);
 });
 

@@ -74,7 +74,7 @@ test("a switch that changed since the last read flips, for a few seconds, and on
 });
 
 test("the words at the bottom say how a switch is flipped, or why nothing is flipped for you", () => {
-  assert.match(howWords("on"), /^With JARVIS_HUB_ACTIONS on, say “switch on reminders” and Jarvis asks for your yes first/);
+  assert.match(howWords("on"), /^With JARVIS_HUB_ACTIONS on, say “switch on deals” and Jarvis asks for your yes first/);
   assert.match(howWords("on"), /putting it back if the hub doesn't come back/);
   assert.match(howWords("chores-off"), /^Dev chores are off \(CHORES\), so nothing here is flipped for you/);
   assert.match(howWords("off"), /^Switch flipping is off \(SWITCHES\), so nothing here is flipped for you/);
@@ -237,7 +237,7 @@ test("in categories the words at the bottom say what a lit dot means and where t
     assert.match(words, /Jarvis's own switches change in jarvis\/\.env\.$/);
     assert.equal(/by hand/.test(words), false);
   }
-  assert.match(howWordsByCategory("on", 23), /say “switch on reminders” and Jarvis asks for your yes first, for the 23 main switches\./);
+  assert.match(howWordsByCategory("on", 23), /say “switch on deals” and Jarvis asks for your yes first, for the 23 main switches\./);
   assert.match(howWordsByCategory("chores-off", 23), /Dev chores are off \(CHORES\), so nothing is flipped for you/);
   assert.match(howWordsByCategory("off", 23), /Switch flipping is off \(SWITCHES\), so nothing is flipped for you/);
   assert.equal(switchboardView({ ...board(), flipping: "off", categories: [category("day", 1, 1)] }, {}, 0).view.how, howWordsByCategory("off", 2));

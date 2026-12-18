@@ -46,13 +46,13 @@ test("with nothing set every row says so and where to set it, and nothing links 
   assert.ok(rows.every((row) => row.set === false && row.link === null && row.where.length > 10 && row.where.length <= 200 && row.value.length <= 80 && row.name.length <= 60));
   assert.equal(new Set(rows.map((row) => row.id)).size, rows.length);
   const value = (id: string) => rows.find((row) => row.id === id)?.value;
-  assert.deepEqual([value("hub-switches"), value("jarvis-switches"), value("voice"), value("office-days"), value("walk"), value("tram-change"), value("routines"), value("later"), value("hidden-pages"), value("knows"), value("key-rail")], ["The Switches page is switched off", undefined, "Jarvis hasn't told the hub his switches yet", "Not set", "Not set", "Not used", "Routines are switched off", "Doing things later is switched off", "Guest mode needs MODES and WALL on", "Switched off", "Not set"]);
+  assert.deepEqual([value("hub-switches"), value("jarvis-switches"), value("voice"), value("office-days"), value("walk"), value("tram-change"), value("routines"), value("later"), value("hidden-pages"), value("knows"), value("key-rail")], ["The Switches page isn't there", undefined, "Jarvis hasn't told the hub his switches yet", "Not set", "Not set", "Not used", "The hub has no routines", "Doing things later is switched off", "The hub has no wall yet", "Switched off", "Not set"]);
   assert.equal(rows.find((row) => row.id === "tram-change")?.value, "Not used");
   assert.equal(rows.filter((row) => /volume/.test(`${row.name} ${row.value} ${row.where}`)).length >= 3, true, "searching volume finds the three rows even before Jarvis has said anything");
 });
 
 test("with things set the rows give the values in plain words, counts and never names, and say where each is changed", () => {
-  const page = generalPage({ switches: { on: 62, off: 140 }, jarvis: { on: 30, off: 66 }, his: { JARVIS_OFFICE_DAYS: "on", JARVIS_LATER: "on" }, volumes: null, officeDays: ["tue", "thu", "sat"], walk: 12, trainChange: 3, tramChange: { minutes: 1, given: true }, routines: { saved: 3, most: 20 }, later: { waiting: 0, most: 10 }, hiddenPages: 4, privacy: true, keys: { rail: "set", ebay: "part" } });
+  const page = generalPage({ switches: { on: 62, off: 140 }, jarvis: { on: 30, off: 66 }, his: { JARVIS_OFFICE_DAYS: "on", JARVIS_HUB_ACTIONS: "on" }, volumes: null, officeDays: ["tue", "thu", "sat"], walk: 12, trainChange: 3, tramChange: { minutes: 1, given: true }, routines: { saved: 3, most: 20 }, later: { waiting: 0, most: 10 }, hiddenPages: 4, privacy: true, keys: { rail: "set", ebay: "part" } });
   const rows = page.groups.flatMap((group) => group.rows);
   const row = (id: string) => rows.find((one) => one.id === id);
   assert.deepEqual([row("hub-switches")?.value, row("hub-switches")?.link, row("jarvis-switches")?.value], ["62 on, 140 off", generalLinks.switches, "30 on, 66 off"]);
@@ -65,10 +65,10 @@ test("with things set the rows give the values in plain words, counts and never 
   assert.equal(generalPage({ ...nothing, his: {} }).groups[1].rows[0].value, "Kept by Jarvis, who doesn't tell the hub");
   const where = (facts: GeneralFacts, id: string) => generalPage(facts).groups.flatMap((group) => group.rows).find((one) => one.id === id)?.where;
   const days = { ...nothing, officeDays: ["tue"], later: { waiting: 1, most: 10 } };
-  assert.equal(where({ ...days, his: { JARVIS_OFFICE_DAYS: "on", JARVIS_LATER: "on" } }, "office-days"), 'The OFFICE_DAYS line in api/.env on the server. For one day, tell Jarvis "I\'m going in tomorrow" or "I\'m working from home today".');
+  assert.equal(where({ ...days, his: { JARVIS_OFFICE_DAYS: "on", JARVIS_HUB_ACTIONS: "on" } }, "office-days"), 'The OFFICE_DAYS line in api/.env on the server. For one day, tell Jarvis "I\'m going in tomorrow" or "I\'m working from home today".');
   assert.equal(where({ ...days, his: {} }, "office-days"), "The OFFICE_DAYS line in api/.env on the server. Telling Jarvis about one day needs JARVIS_OFFICE_DAYS on in jarvis/.env.", "words Jarvis wouldn't take aren't taught while his switch for them is off");
   assert.equal(where(days, "office-days"), "The OFFICE_DAYS line in api/.env on the server.", "and while the hub doesn't know his switches it teaches none");
-  assert.deepEqual([where({ ...days, his: { JARVIS_LATER: "on" } }, "later"), where({ ...days, his: {} }, "later"), where(days, "later")], ['Ask Jarvis, like "stop the music in 30 minutes".', "Asking Jarvis for one needs JARVIS_LATER on in jarvis/.env.", "Jarvis sets these when you ask him, with JARVIS_LATER on in jarvis/.env."]);
+  assert.deepEqual([where({ ...days, his: { JARVIS_HUB_ACTIONS: "on" } }, "later"), where({ ...days, his: {} }, "later"), where(days, "later")], ['Ask Jarvis, like "stop the music in 30 minutes".', "Asking Jarvis for one needs JARVIS_HUB_ACTIONS on in jarvis/.env.", "Jarvis sets these when you ask him, with JARVIS_HUB_ACTIONS on in jarvis/.env."]);
   const tram = (tramChange: GeneralFacts["tramChange"]) => generalPage({ ...nothing, tramChange }).groups[2].rows[2];
   assert.deepEqual([tram({ minutes: 8, given: false }).value, tram({ minutes: 8, given: false }).set, tram({ minutes: 6, given: true }).value, tram({ minutes: 6, given: true }).set], ["8 minutes (not set)", false, "6 minutes", true], "the hub's usual number is never passed off as one you set");
   assert.deepEqual([generalPage({ ...nothing, officeDays: ["mon"] }).groups[2].rows[0].value, generalPage({ ...nothing, hiddenPages: 0 }).groups[4].rows[0].value, generalPage({ ...nothing, hiddenPages: 1 }).groups[4].rows[0].value], ["Mon", "None", "1 page"]);
@@ -150,7 +150,7 @@ test("the facts are gathered from the real hub: later counts only what's waiting
   const app = await buildApp({ logger: false, config: { ...read, features: { ...read.features, modes: false } }, reminders });
   const rows = (await app.inject({ url: "/settings/general", headers: hub })).json().groups.flatMap((group: { rows: { id: string; value: string }[] }) => group.rows);
   const value = (id: string) => rows.find((row: { id: string }) => row.id === id)?.value;
-  assert.deepEqual([value("later"), value("hidden-pages"), value("tram-change")], ["2 waiting, of 10 at most", "Guest mode needs MODES and WALL on", "Not used"]);
+  assert.deepEqual([value("later"), value("hidden-pages"), value("tram-change")], ["2 waiting, of 10 at most", "The hub has no wall yet", "Not used"]);
   await app.close();
   const tram = async (more: Record<string, string>) => {
     const one = await buildApp({ logger: false, config: readConfig({ ...fewest, TRAM_TIMETABLE: "on", ...more }) });
@@ -287,7 +287,7 @@ test("Your day has the three walks, each with a plain name, minutes or not set, 
   assert.deepEqual(day({}).slice(1), [["walk", "the walk from home to the station", "Not set", false], ["tram-change", "from the train to the tram", "Not used", false]], "with no change station there's no row for changing trains at all");
   assert.deepEqual(day({ walk: "unused", trainChange: 1, tramChange: { minutes: 8, given: false } }).slice(1), [["walk", "the walk from home to the station", "Not used", false], ["train-change", "the change between trains", "1 minute", true], ["tram-change", "from the train to the tram", "8 minutes (not set)", false]]);
   const where = (facts: Partial<GeneralFacts>, id: string) => generalPage({ ...nothing, ...facts }).groups[2].rows.find((row) => row.id === id)?.where;
-  assert.deepEqual([where({}, "walk"), where({ walk: "unused" }, "walk"), where({ walk: 12 }, "walk")], ["The LEAVE_WALK_MINUTES line in api/.env, with LEAVE_NUDGE on.", "There's a LEAVE_WALK_MINUTES line in api/.env, but it only counts with LEAVE_NUDGE on.", "The LEAVE_WALK_MINUTES line in api/.env. The hub says leave this long before your train is expected to go, plus any LEAVE_SPARE_MINUTES."]);
+  assert.deepEqual([where({}, "walk"), where({ walk: "unused" }, "walk"), where({ walk: 12 }, "walk")], ["The LEAVE_WALK_MINUTES line in api/.env, with LEAVE_TRAIN beside it.", "There's a LEAVE_WALK_MINUTES line in api/.env, but it only counts with a LEAVE_TRAIN line beside it.", "The LEAVE_WALK_MINUTES line in api/.env. The hub says leave this long before your train is expected to go, plus any LEAVE_SPARE_MINUTES."]);
   assert.equal(where({ trainChange: 3 }, "train-change"), "TRAINS_CHANGE_MINUTES in api/.env, for the way in (the way home uses TRAINS_HOME_CHANGE_MINUTES if set). Counted from the board's expected time in to the next train leaving; shorter is shown as tight.");
   assert.deepEqual([where({ tramChange: { minutes: 6, given: true } }, "tram-change"), where({ tramChange: { minutes: 8, given: false } }, "tram-change"), where({}, "tram-change")], ["The TRAMS_CHANGE_MINUTES line in api/.env. Counted from when the board expects the train in, not from when you're off it, so allow for a slow arrival as well as the walk.", "No TRAMS_CHANGE_MINUTES line in api/.env, so the hub uses its usual number. It counts from when the board expects the train in, so a line of yours should cover a slow arrival and the walk.", "The TRAMS_CHANGE_MINUTES line in api/.env, once TRAMS or TRAM_TIMETABLE is on with your stops."]);
   const walks: GeneralFacts["walk"][] = [null, "unused", 1, 60];

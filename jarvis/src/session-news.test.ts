@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changesOf, sessionSay, sessionsBackNote, sessionsOffNote, watchSessions, type ChangesReply } from "./session-news.js";
+import { sessionsUnreachableNote, changesOf, sessionSay, sessionsBackNote, watchSessions, type ChangesReply } from "./session-news.js";
 
 const change = (name: string, state: string, was: string | null = "working") => ({ name, state, was, at: "2026-11-27T10:00:00.000Z" });
 
@@ -39,12 +39,22 @@ test("watching skips what had already happened when he started, keeps waiting an
     seen.push(event.kind === "sessions" ? "sessions" : event.line);
     if (event.kind === "sessions" && taken.length === 0) taken = news.take().map((one) => `${one.name} ${one.state}`);
   }
-  assert.deepEqual(asked, [0, 4, 6, 6, 6]);
+  assert.deepEqual(asked, [0, 4, 6, 0, 6]);
   assert.deepEqual(taken, ["brain waiting"]);
-  assert.deepEqual(seen.filter((line) => line !== "sessions"), [sessionsOffNote, sessionsBackNote]);
+  assert.deepEqual(seen.filter((line) => line !== "sessions"), []);
 });
 
 test("what he says names each session once, by its latest change", () => {
   assert.equal(sessionSay([change("docker", "waiting") as never, change("brain", "stopped") as never, change("docker", "stopped") as never]), "The docker session has stopped. The brain session has stopped.");
   assert.equal(sessionSay([change("docker", "waiting") as never]), "The docker session is waiting on you.");
+});
+
+test("switched off at the hub, the hub starting again says nothing either; once it's on, a hub that can't be asked is said", async () => {
+  const control = new AbortController();
+  const off = { status: 404, fields: { error: "Sessions are switched off" } };
+  const replies = [off, new TypeError("fetch failed"), new TypeError("fetch failed"), off, { status: 200, fields: { seq: 1, changes: [] } }, new TypeError("fetch failed")];
+  const seen: string[] = [];
+  const news = watchSessions({ ask: async () => { const next = replies.shift(); if (next === undefined) { control.abort(); throw new Error("done"); } if (next instanceof Error) throw next; return next; }, signal: control.signal, wait: async () => {} });
+  for await (const event of news.events) seen.push(event.kind === "sessions note" ? event.line : event.kind);
+  assert.deepEqual(seen, [sessionsUnreachableNote("fetch failed")]);
 });

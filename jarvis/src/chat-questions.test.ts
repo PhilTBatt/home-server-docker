@@ -425,12 +425,12 @@ test("past the length cap, brain questions and a lesson asked for out loud say s
 });
 
 test("when the hub won't take the note, he says why and shows what would have been filed, so nothing is lost", { timeout: 5_000 }, async () => {
-  const chat = questionsChat(replying(block(...gapLines)), {}, { say: "I couldn't file your answers.", note: "note uploads are off in the hub, so set MEMORY_UPLOAD=on in api/.env and restart the hub", saved: false });
+  const chat = questionsChat(replying(block(...gapLines)), {}, { say: "I couldn't file your answers.", note: "this hub is older than Jarvis and has note uploads switched off, so rebuild it with docker compose up --build --wait api", saved: false });
   chat.lines.push("/questions");
   await settled();
   chat.lines.push("The one on the ring road.");
   await settled();
-  assert.ok(chat.output().includes(`Jarvis: I couldn't file your answers.\n  (note uploads are off in the hub, so set MEMORY_UPLOAD=on in api/.env and restart the hub)\n  (${keptHereNote})\n\n${chat.notes[0]}\nYou: `), chat.output());
+  assert.ok(chat.output().includes(`Jarvis: I couldn't file your answers.\n  (this hub is older than Jarvis and has note uploads switched off, so rebuild it with docker compose up --build --wait api)\n  (${keptHereNote})\n\n${chat.notes[0]}\nYou: `), chat.output());
   assert.ok(!chat.spoken.some((text) => text.includes("ring road")), "the note is shown, never spoken");
   chat.lines.close();
   await chat.running;

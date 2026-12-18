@@ -12,7 +12,6 @@ export const trainNudgeMs = 2_000;
 export const trainLinesKept = 20;
 export const trainLineChars = 300;
 
-export const trainAlertsOffNote = "train changes: the hub's train alerts are off, so set TRAIN_ALERTS=on and its settings in api/.env and restart the hub, then start Jarvis again";
 export const trainsBackNote = "train changes: the hub is answering again";
 export const trainsOldHubNote = "train changes: this hub doesn't have them yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
 
@@ -55,7 +54,8 @@ export function watchTrainChanges(deps: TrainWatchDeps): TrainNews {
   async function* events(): AsyncGenerator<TrainEvent> {
     let run: string | null = null;
     let after: number | null = null;
-    let failing = false;
+    let failing: "too old" | "unreachable" | null = null;
+    let off = false;
     while (!deps.signal.aborted) {
       let reply: ChangesReply;
       try {
@@ -64,22 +64,23 @@ export function watchTrainChanges(deps: TrainWatchDeps): TrainNews {
         if (deps.signal.aborted) return;
         reply = { status: 0, fields: { error: reasonOf(error) } };
       }
-      if (reply.status === 404) {
-        yield { kind: "trains note", line: reply.fields.error === "Train alerts are switched off" ? trainAlertsOffNote : trainsOldHubNote };
-        return;
-      }
       const got = reply.status === 200 ? changesOf(reply.fields) : null;
-      if (got === null) {
-        if (!failing) {
-          failing = true;
-          const why = reply.status === 0 ? String(reply.fields.error) : reply.status === 200 ? "its reply wasn't a list of train changes" : errorOf(reply.fields, reply.status);
-          yield { kind: "trains note", line: trainsUnreachableNote(why) };
-        }
+      if (reply.status !== 0) off = reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error);
+      if (off && reply.status !== 0) {
+        if (failing !== null) yield { kind: "trains note", line: trainsBackNote };
+        failing = null;
+        after = null;
+        run = null;
+        waiting = [];
+      } else if (got === null && off) {
+        waiting = [];
+      } else if (got === null) {
+        const now = reply.status === 404 ? "too old" : "unreachable";
+        if (now !== failing) yield { kind: "trains note", line: now === "too old" ? trainsOldHubNote : trainsUnreachableNote(reply.status === 0 ? String(reply.fields.error) : reply.status === 200 ? "its reply wasn't a list of train changes" : errorOf(reply.fields, reply.status)) };
+        failing = now;
       } else {
-        if (failing) {
-          failing = false;
-          yield { kind: "trains note", line: trainsBackNote };
-        }
+        if (failing !== null) yield { kind: "trains note", line: trainsBackNote };
+        failing = null;
         if (after !== null) waiting = [...waiting, ...got.lines].slice(-trainLinesKept);
         after = got.latest;
         run = got.run;

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { ApiGet } from "./api.js";
 import { readConfig } from "./config.js";
-import { featuresPath, hiddenLine, hiddenTools, listedWhileOn, offFeatures, switchboardFeatures, toolFeatures, toolsHiddenBy, unreachableLine } from "./hide-off.js";
+import { featuresPath, featuresWaitMs, hiddenLine, hiddenTools, listedWhileOn, offFeatures, switchboardFeatures, toolFeatures, toolsHiddenBy, unreachableLine } from "./hide-off.js";
 import { buildServer, type ServerOptions } from "./tools.js";
 
 type Tool = { name: string; description?: string; inputSchema?: unknown; annotations?: unknown };
@@ -87,6 +87,16 @@ test("switching one feature off hides only its own tools", () => {
   assert.deepEqual([...toolsHiddenBy(offFeatures({ ...answer(true), countdowns: undefined }) ?? new Set())].sort(), Object.keys(toolFeatures).filter((name) => toolFeatures[name] === "countdowns").sort());
 });
 
+test("what Jarvis follows the hub for is hidden by its own switch: doing things later, the timings, his spend, the patterns and the last patch", () => {
+  const without = (feature: string) => [...toolsHiddenBy(offFeatures({ ...answer(true), [feature]: undefined }) ?? new Set())].sort();
+  assert.deepEqual(without("remindersLater"), ["set_later"]);
+  assert.deepEqual(without("timings"), ["get_timings"]);
+  assert.deepEqual(without("spend"), ["get_spend"]);
+  assert.deepEqual(without("patterns"), ["accept_pattern", "get_patterns", "offer_pattern"]);
+  assert.deepEqual(without("teach"), ["get_last_patch"]);
+  assert.deepEqual(without("privacy"), ["get_personal_data"]);
+});
+
 test("hiding only removes tools: every tool still offered is exactly as it was, so no tool's yes changes", async () => {
   for (const options of [claudeCode, jarvisSide]) {
     const all = await served(options);
@@ -139,6 +149,8 @@ test("asking the API: one GET /system/features, and when it can't be read every 
     assert.deepEqual(said, [unreachableLine]);
   }
   assert.match(hiddenLine(12), /^[a-z -:]+ 12 [a-z -]+$/);
+  assert.ok(featuresWaitMs <= 2_000, "Jarvis's engine gives the server 5 seconds to be ready, so a slow hub must never use most of them");
+  assert.match(readFileSync(new URL("../src/server.ts", import.meta.url), "utf8"), /hiddenTools\(createApiGet\(config\.apiToken, featuresWaitMs\),/);
 });
 
 test("every mapped tool is one the MCP server has, and each maps to a feature the hub lists", async () => {

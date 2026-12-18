@@ -1363,11 +1363,11 @@ test("the wall's token reads how Jarvis works, from the switches he last told th
   const app = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, talk: false } } });
   const before = (await app.inject({ method: "GET", url: "/wall/pages/how", cookies: { wall_token: wallToken } })).json().details;
   assert.deepEqual([before.kind, before.told, before.steps.find((part: { id: string }) => part.id === "mic").state], ["how", false, "untold"]);
-  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: goodHeader, payload: { switches: { JARVIS_WALL: "on", JARVIS_HUB_TOOLS: "on", JARVIS_EARS: "wake", JARVIS_PHONE: "on", JARVIS_ENGINE: "sdk" } } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: goodHeader, payload: { switches: { JARVIS_WALL: "on", JARVIS_HUB_TOOLS: "on", JARVIS_EARS: "wake", JARVIS_ENGINE: "sdk" } } })).statusCode, 200);
   const after = (await app.inject({ method: "GET", url: "/wall/pages/how", cookies: { wall_token: wallToken } })).json().details;
   assert.equal(after.told, true);
   assert.deepEqual(after.steps.find((part: { id: string }) => part.id === "claude"), { id: "claude", state: "on", value: "sdk", blockedBy: [] });
-  assert.deepEqual(after.reach.find((part: { id: string }) => part.id === "phone"), { id: "phone", state: "blocked", value: null, blockedBy: ["TALK"] });
+  assert.deepEqual(after.reach.find((part: { id: string }) => part.id === "phone"), { id: "phone", state: "off", value: null, blockedBy: [] });
 });
 
 test("the wall's token reads the code page, saying what's off, and with chores on the latest run-tests result's counts", async () => {

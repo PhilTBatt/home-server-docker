@@ -138,7 +138,7 @@ export function panelFit(rows) {
  * @returns {string}
  */
 export function howWords(flipping, hand = 0) {
-  if (flipping === "on") return `With JARVIS_HUB_ACTIONS on, say “switch on reminders” and Jarvis asks for your yes first; then the server flips it in api/.env and restarts the hub, putting it back if the hub doesn't come back. Jarvis's own switches change in jarvis/.env${byHandWords(hand)}.`;
+  if (flipping === "on") return `With JARVIS_HUB_ACTIONS on, say “switch on deals” and Jarvis asks for your yes first; then the server flips it in api/.env and restarts the hub, putting it back if the hub doesn't come back. Jarvis's own switches change in jarvis/.env${byHandWords(hand)}.`;
   if (flipping === "chores-off") return "Dev chores are off (CHORES), so nothing here is flipped for you: change a switch in api/.env and restart the API. Jarvis's own switches change in jarvis/.env.";
   return "Switch flipping is off (SWITCHES), so nothing here is flipped for you: change a switch in api/.env and restart the API. Jarvis's own switches change in jarvis/.env.";
 }
@@ -153,7 +153,7 @@ export const phoneApplySays = "Or change most of them on the phone's Switches pa
  */
 export function howWordsByCategory(flipping, main, phone = false) {
   const lit = "A lit dot is a switch that's on, or set to a choice, in api/.env, as the hub read it when it started. Only switches that are on are named here; every switch's name is on the phone's Switches page.";
-  if (flipping === "on") return `${lit} With JARVIS_HUB_ACTIONS on, say “switch on reminders” and Jarvis asks for your yes first, for the ${main} main switches.${phone ? ` ${phoneApplySays}` : ""} Jarvis's own switches change in jarvis/.env.`;
+  if (flipping === "on") return `${lit} With JARVIS_HUB_ACTIONS on, say “switch on deals” and Jarvis asks for your yes first, for the ${main} main switches.${phone ? ` ${phoneApplySays}` : ""} Jarvis's own switches change in jarvis/.env.`;
   return `${lit} ${flipping === "chores-off" ? "Dev chores are off (CHORES)" : "Switch flipping is off (SWITCHES)"}, so nothing is flipped for you: change a switch in api/.env and restart the API. Jarvis's own switches change in jarvis/.env.`;
 }
 

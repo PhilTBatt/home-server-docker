@@ -635,7 +635,7 @@ test("a code word that makes no sense from the phone says why there, asks nothin
   await chat.end();
 });
 
-test("with JARVIS_WALL_PINS on, keeping a page up from the phone is a code word there too, asked about first, then run and answered on the phone", { timeout: 5_000 }, async () => {
+test("with the hub's WALL_PINS on, keeping a page up from the phone is a code word there too, asked about first, then run and answered on the phone", { timeout: 5_000 }, async () => {
   const acted: string[] = [];
   const chat = phoneChat({ words: true, pins: acted, heard: "Keep the weather up for 20 minutes.", answers: ["yes"] });
   await chat.record();
@@ -891,7 +891,7 @@ test("his volumes go back from the phone, a hub that refuses leaves the change o
   await chat.end();
 });
 
-test("with JARVIS_PAGE_MOVES on, up a level from the phone is asked about first, then done and answered on the phone, and a no moves nothing", { timeout: 5_000 }, async () => {
+test("with the hub's WALL_TRACKPAD on, up a level from the phone is asked about first, then done and answered on the phone, and a no moves nothing", { timeout: 5_000 }, async () => {
   const moved: string[] = [];
   const chat = phoneChat({ words: true, moves: moved, heard: "Up a level.", answers: ["yes"] });
   await chat.record();

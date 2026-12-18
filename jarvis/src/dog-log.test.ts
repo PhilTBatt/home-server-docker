@@ -3,7 +3,6 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { codeWordIn, hubOffNote } from "./code-words.js";
-import { readConfig } from "./config.js";
 import { askDogs, dogCodeWords, dogLogOffNote, logDogs, readDogView, spokenDogs, type DogView } from "./dog-log.js";
 import { dogWordFor } from "./dog-words.js";
 
@@ -109,13 +108,7 @@ test("asking reads GET /dogs and answers from it, and a bad reply or a switched-
   }
 });
 
-test("the code words are wired only while JARVIS_DOG_LOG is on, which needs the hub's tools", () => {
+test("the code words are wired only while the hub's DOG_LOG is on", () => {
   assert.deepEqual(dogCodeWords(false, "t0k"), {});
   assert.equal(typeof dogCodeWords(true, "t0k").dogs, "function");
-  const base = { ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" };
-  assert.ok(!("dogLog" in readConfig(base)));
-  assert.ok(!("dogLog" in readConfig({ ...base, JARVIS_DOG_LOG: "off" })));
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t0k", JARVIS_DOG_LOG: "on" }).dogLog, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_DOG_LOG: "on" }), /needs JARVIS_HUB_TOOLS=on too/);
-  assert.throws(() => readConfig({ ...base, JARVIS_DOG_LOG: "yes" }), /JARVIS_DOG_LOG must be on or off, not "yes"/);
 });

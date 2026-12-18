@@ -50,14 +50,14 @@ test("the AI deal checks, the login guard and a login per device are shown, but 
 
 test("Jarvis's group is what he last told the hub, in his order, and never has a chore", () => {
   const told = createJarvisSwitches();
-  assert.deepEqual(told.tell({ switches: { JARVIS_HUB_TOOLS: "on", JARVIS_VOICE: "kokoro", JARVIS_LOCKDOWN: "off" } }, 1_000), { count: 3, on: 2, changed: true });
+  assert.deepEqual(told.tell({ switches: { JARVIS_HUB_TOOLS: "on", JARVIS_VOICE: "kokoro", JARVIS_TVS: "off" } }, 1_000), { count: 3, on: 2, changed: true });
   const page = switchboardPage(allOn, byHand, told.view(4_000));
   assert.deepEqual(page.groups[2], {
     id: "jarvis",
     rows: [
       { key: "JARVIS_HUB_TOOLS", label: "reading the hub", on: true, value: "on", flip: null },
       { key: "JARVIS_VOICE", label: "his voice", on: true, value: "kokoro", flip: null },
-      { key: "JARVIS_LOCKDOWN", label: "lockdown by voice", on: false, value: "off", flip: null },
+      { key: "JARVIS_TVS", label: "the TVs by voice", on: false, value: "off", flip: null },
     ],
   });
   assert.equal(page.jarvisAgeMs, 3_000);
@@ -103,7 +103,7 @@ test("only JARVIS_ names with a lower-case word each are taken, and a refusal ke
   assert.equal(readJarvisSwitches({ switches: Object.fromEntries(Object.entries(many).slice(0, mostJarvisSwitches)) })?.length, mostJarvisSwitches);
   assert.deepEqual(readJarvisSwitches({ switches: {} }), []);
   const listed = new Set(readFileSync(new URL("../../../../jarvis/src/switches.ts", import.meta.url), "utf8").match(/^\s+JARVIS_[A-Z_]+(?=:)/gm)?.map((one) => one.trim()));
-  assert.ok(listed.size > 50, `${listed.size} switches found in Jarvis's own list`);
+  assert.ok(listed.size > 30, `${listed.size} switches found in Jarvis's own list`);
   assert.ok(listed.size + 20 <= mostJarvisSwitches, `Jarvis sends up to ${listed.size} switches, so ${mostJarvisSwitches} leaves too little room`);
 });
 

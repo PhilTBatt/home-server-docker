@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readConfig } from "./config.js";
-import { switchesOf } from "./switches.js";
 import { factsWiring, liveFacts } from "./live-facts.js";
 import { modes, speaksUnprompted } from "./modes.js";
-import { disruptionBackNote, disruptionFact, disruptionOffNote, disruptionOldHubNote, disruptionSay, disruptionUnreachableNote, headsUpOf, watchDisruptions, type DisruptionEvent, type DisruptionReply } from "./disruption-news.js";
+import { disruptionBackNote, disruptionFact, disruptionOldHubNote, disruptionSay, disruptionUnreachableNote, headsUpOf, watchDisruptions, type DisruptionEvent, type DisruptionReply } from "./disruption-news.js";
 
 const base = { ANTHROPIC_API_KEY: "sk-ant-api03-test", JARVIS_LOG: "off" };
 const due = { due: { key: "2026-12-08-evening", sentences: ["Heads up: there's disruption on your journey tomorrow.", "The details are on your phone."] } };
@@ -41,9 +40,9 @@ async function collect(replies: Array<DisruptionReply | Error>, count: number, t
   return { seen, news };
 }
 
-test("it says when the hub has it off, hasn't got it, or can't be asked, once each, and when the hub's back", async () => {
-  const { seen } = await collect([{ status: 404, fields: { error: "Disruption warnings are switched off" } }, { status: 404, fields: { error: "Not Found" } }, new Error("fetch failed"), new Error("fetch failed"), { status: 200, fields: { due: null } }], 4);
-  assert.deepEqual(seen, [{ kind: "disruption note", line: disruptionOffNote }, { kind: "disruption note", line: disruptionOldHubNote }, { kind: "disruption note", line: disruptionUnreachableNote("fetch failed") }, { kind: "disruption note", line: disruptionBackNote }]);
+test("it says when the hub hasn't got it or can't be asked, once each, and when the hub's back, but nothing while it's only switched off there", async () => {
+  const { seen } = await collect([{ status: 404, fields: { error: "Disruption warnings are switched off" } }, { status: 404, fields: { error: "Not Found" } }, new Error("fetch failed"), new Error("fetch failed"), { status: 200, fields: { due: null } }], 3);
+  assert.deepEqual(seen, [{ kind: "disruption note", line: disruptionOldHubNote }, { kind: "disruption note", line: disruptionUnreachableNote("fetch failed") }, { kind: "disruption note", line: disruptionBackNote }]);
 });
 
 test("a due heads-up is offered each poll until it's said; take says whether it's the first offer; once said it's never offered again", async () => {
@@ -65,39 +64,53 @@ test("a hub that won't take the said is an error to show, except a 409 (already 
   await fine.news.said("2026-12-08-evening");
 });
 
-test("JARVIS_DISRUPTIONS is off unless on, needs the hub's tools, and is shown with the switches", () => {
-  const withTools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
-  assert.equal(readConfig(base).disruptions, undefined);
-  assert.equal(readConfig({ ...withTools, JARVIS_DISRUPTIONS: "off" }).disruptions, undefined);
-  assert.equal(readConfig({ ...withTools, JARVIS_DISRUPTIONS: "on" }).disruptions, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_DISRUPTIONS: "on" }), { message: "JARVIS_DISRUPTIONS is on, but the heads-up comes from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_DISRUPTIONS=off" });
-  assert.throws(() => readConfig({ ...withTools, JARVIS_DISRUPTIONS: "yes" }), { message: 'JARVIS_DISRUPTIONS must be on or off, not "yes"' });
-  assert.equal(switchesOf(readConfig({ ...withTools, JARVIS_DISRUPTIONS: "on" })).JARVIS_DISRUPTIONS, "on");
-  assert.equal(switchesOf(readConfig(base)).JARVIS_DISRUPTIONS, "off");
-});
-
 test("after it's said, the hub still saying it's due (a said the hub didn't take) never offers it again", async () => {
   const control = new AbortController();
   const replies: DisruptionReply[] = [{ status: 200, fields: due }, { status: 200, fields: due }, { status: 404, fields: { error: "Disruption warnings are switched off" } }];
   let asked = 0;
-  const news = watchDisruptions({ ask: async () => replies[Math.min(asked++, replies.length - 1)], tell: async () => ({ status: 500, fields: {} }), signal: control.signal, wait: async () => {} });
+  const news = watchDisruptions({ ask: async () => replies[Math.min(asked++, replies.length - 1)], tell: async () => ({ status: 500, fields: {} }), signal: control.signal, wait: () => new Promise((resolve) => setImmediate(resolve)) });
   const events = news.events[Symbol.asyncIterator]();
   assert.deepEqual((await events.next()).value, { kind: "disruption" });
   assert.equal(news.take()?.headsUp.key, "2026-12-08-evening");
   await news.said("2026-12-08-evening").catch(() => {});
-  assert.deepEqual((await events.next()).value, { kind: "disruption note", line: disruptionOffNote });
+  const after = events.next();
+  for (let turn = 0; asked < 4 && turn < 1_000; turn++) await new Promise((resolve) => setImmediate(resolve));
   assert.equal(news.take(), null);
   control.abort();
+  assert.deepEqual(await after, { done: true, value: undefined }, "and nothing is printed once it's switched off");
 });
 
-test("the live fact is there only with JARVIS_DISRUPTIONS on and the hub's tools, never in a guest chat", () => {
+test("the live fact is there only with the hub's DISRUPTIONS on and the hub's tools, never in a guest chat", () => {
   const withTools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
-  const facts = (env: Record<string, string>, guest: boolean) => liveFacts(factsWiring(readConfig(env), { voice: "off", guest, hubOn: true, atHub: null }).input);
-  assert.ok(facts({ ...withTools, JARVIS_DISRUPTIONS: "on" }, false).includes(disruptionFact));
-  assert.ok(!facts(withTools, false).includes(disruptionFact));
-  assert.ok(!facts({ ...withTools, JARVIS_DISRUPTIONS: "on" }, true).includes(disruptionFact));
+  const facts = (env: Record<string, string>, guest: boolean, on = true) => liveFacts(factsWiring({ ...readConfig(env), ...(on ? { disruptions: true as const } : {}) }, { voice: "off", guest, hubOn: true, atHub: null }).input);
+  assert.ok(facts(withTools, false).includes(disruptionFact));
+  assert.ok(!facts(withTools, false, false).includes(disruptionFact));
+  assert.ok(!facts(withTools, true).includes(disruptionFact));
 });
 
 test("a heads-up is said unasked only in normal and coding mode, never in gaming, bedtime, away or guest", () => {
   assert.deepEqual(modes.map((mode) => [mode, speaksUnprompted(mode, "disruption")]), [["normal", true], ["guest", false], ["bedtime", false], ["gaming", false], ["coding", true], ["away", false]]);
+});
+
+test("switched off at the hub while one waits, it's dropped and he keeps asking; on again, a due one is offered", async () => {
+  const control = new AbortController();
+  const replies = [{ status: 200, fields: due }, { status: 404, fields: { error: "Disruption warnings are switched off" } }, { status: 200, fields: due }];
+  let asked = 0;
+  const held: (string | null)[] = [];
+  const news = watchDisruptions({ ask: async () => (held.push(news.take() === null ? null : "waiting"), replies[Math.min(asked++, replies.length - 1)]), tell: async () => ({ status: 200, fields: {} }), signal: control.signal, wait: async () => {} });
+  const events = news.events[Symbol.asyncIterator]();
+  assert.deepEqual((await events.next()).value, { kind: "disruption" });
+  assert.deepEqual((await events.next()).value, { kind: "disruption" });
+  assert.deepEqual(held, [null, "waiting", null]);
+  control.abort();
+});
+
+test("switched off at the hub, the hub starting again says nothing either; once it's on, a hub that can't be asked is said", async () => {
+  const control = new AbortController();
+  const off = { status: 404, fields: { error: "Disruption warnings are switched off" } };
+  const replies = [off, new TypeError("fetch failed"), new TypeError("fetch failed"), off, { status: 200, fields: { due: null } }, new TypeError("fetch failed")];
+  const seen: string[] = [];
+  const news = watchDisruptions({ ask: async () => { const next = replies.shift(); if (next === undefined) { control.abort(); throw new Error("done"); } if (next instanceof Error) throw next; return next; }, tell: async () => ({ status: 200, fields: {} }), signal: control.signal, wait: async () => {} });
+  for await (const event of news.events) seen.push(event.kind === "disruption note" ? event.line : event.kind);
+  assert.deepEqual(seen, [disruptionUnreachableNote("fetch failed")]);
 });

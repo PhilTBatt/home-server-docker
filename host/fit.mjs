@@ -21,6 +21,7 @@ registerHooks({
   },
 });
 
+const keptTwins = ["CANVAS", "EXPLAIN", "HOUSE_SOUNDS", "MUSIC_BARS", "PROJECTOR", "TEACH"];
 const wrong = [];
 const look = [];
 const read = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : "");
@@ -98,8 +99,10 @@ async function settings() {
   for (const key of keys) if (!spoken(key)) wrong.push(`settings: README never mentions ${key}`);
   for (const { key } of hubSettings) {
     const twin = `JARVIS_${key}`;
-    if (jarvisNames[twin] !== undefined && state(key) === "on" && state(twin) === "off") look.push(`settings: ${key} is on in the hub and ${twin} is off, so Jarvis does nothing with it`);
-    if (jarvisNames[twin] !== undefined && state(twin) === "on" && state(key) === "off") look.push(`settings: ${twin} is on and ${key} is off in the hub, so Jarvis has nothing to ask it for`);
+    if (jarvisNames[twin] === undefined) continue;
+    if (!keptTwins.includes(key)) wrong.push(`settings: ${twin} is the hub's ${key} over again, and Jarvis follows the hub's own switches now (jarvis/src/twins.ts)`);
+    else if (state(key) === "on" && state(twin) === "off") look.push(`settings: ${key} is on in the hub and ${twin} is off, so Jarvis does nothing with it`);
+    else if (state(twin) === "on" && state(key) === "off") look.push(`settings: ${twin} is on and ${key} is off in the hub, so Jarvis has nothing to ask it for`);
   }
 }
 

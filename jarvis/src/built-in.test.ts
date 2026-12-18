@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { whatHeCanDo } from "./abilities.js";
 import { chatSystem, guestChatSystem, systemFor } from "./chat.js";
@@ -8,7 +8,7 @@ import { allowedHubTools, hubServerEnv, hubServerFile, hubServerFor } from "./hu
 import { factsWiring, liveFacts } from "./live-facts.js";
 import { phraseList } from "./phrase-ways.js";
 import { phrases, phrasesNow } from "./phrases.js";
-import { switchesOf } from "./switches.js";
+import { hubWith, offeredBy, twins, withHub } from "./twins.js";
 
 const source = (file: string): string => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
 const jarvis = source("jarvis.ts");
@@ -17,7 +17,7 @@ test("what's built in is there in every chat he starts, waiting on no setting", 
   for (const always of [
     "    aloud: true,\n",
     "    missed: { hubTools: config.hubToken !== null },\n",
-    "    cantDo: cantDoStore(),\n    sayAgain: true,\n    journal: true,\n    why: true,\n    whatsNew: await loadWhatsNew({ switches: switchesOf(config) }),\n",
+    "    cantDo: cantDoStore(),\n    sayAgain: true,\n    journal: true,\n    why: true,\n    whatsNew: await loadWhatsNew({ switches: offeredBy(atStart) }),\n",
     "    volumes: {\n      usual: config.volume,\n",
     "    carefulHearing: true,\n",
     "    snooze: createSnoozes({ signal: closing.signal }),\n",
@@ -38,8 +38,8 @@ test("what's built in but needs the hub, the phone or the wake word follows that
     "looking: config.hubToken !== null ?",
     "that: config.hubToken !== null ?",
     "config.hubToken !== null ? tellPhrases",
-    "...(config.phone ? { phoneWords: true as const } : {}),",
-    "config.phone && config.hubToken !== null ? createTapAnswers",
+    "phoneWords: his.phone ? true as const : undefined,",
+    'follows.includes("talk") && config.hubToken !== null ? createTapAnswers',
     '...(config.ears === "wake" ? { wakeWhy: wakeDoor(config.ears, config.earsToken) } : {}),',
     'const follow = config.ears === "wake" ? createFollowAsk() : undefined;',
     "const yesListen = follow === undefined || yesCall === null ? undefined : createYesListen(",
@@ -48,15 +48,17 @@ test("what's built in but needs the hub, the phone or the wake word follows that
 
 const key = "sk-ant-test-key";
 const least = { ANTHROPIC_API_KEY: key, JARVIS_LOG: "on" };
-const his = { ...least, API_TOKEN: "a-token", EARS_TOKEN: "w".repeat(64), JARVIS_WEB_TOKEN: "fake-plan-token", JARVIS_EARS: "wake", JARVIS_FOLLOW_UP: "5", JARVIS_INTERRUPT: "on", JARVIS_VOICE: "kokoro", JARVIS_ENGINE: "sdk", JARVIS_FRESH_CHAT: "180", JARVIS_PERSONA: "butler", JARVIS_WEB: "auto", JARVIS_WEB_AFTER_OUTSIDE: "ask", JARVIS_RESEARCH: "on", JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_REMINDER_YES: "lures", JARVIS_LATER: "on", JARVIS_MORNING: "on", JARVIS_MORNING_LISTEN: "15", JARVIS_TRAIN_ALERTS: "on", JARVIS_PHONE: "on", JARVIS_LOCKDOWN: "on" };
+const his = { ...least, API_TOKEN: "a-token", EARS_TOKEN: "w".repeat(64), JARVIS_WEB_TOKEN: "fake-plan-token", JARVIS_EARS: "wake", JARVIS_FOLLOW_UP: "5", JARVIS_INTERRUPT: "on", JARVIS_VOICE: "kokoro", JARVIS_ENGINE: "sdk", JARVIS_FRESH_CHAT: "180", JARVIS_PERSONA: "butler", JARVIS_WEB: "auto", JARVIS_WEB_AFTER_OUTSIDE: "ask", JARVIS_RESEARCH: "on", JARVIS_HUB_TOOLS: "on", JARVIS_HUB_ACTIONS: "on", JARVIS_REMINDER_YES: "lures", JARVIS_MORNING_LISTEN: "15" };
 const asHeHadThem = { sessionNotes: true, brainQuestions: true, guest: true, modes: true, reminders: true, bins: true, wall: true, wallPages: "on", pageSets: "on", wallBrain: true, dayOff: true, routines: true, pageReview: true, webLog: true } as const;
 const wentByOne = ["routine", "brain-questions", "guest-on", "guest-off", "away", "away-until", "bedtime-at", "mode-for", "mode-until", "bedtime", "gaming", "coding", "normal", "reminder-snooze", "reminder-done", "reminder-cancel", "reminder-stop", "day-off", "work-off", "work-home", "alarm-off", "alarm-yes", "alarm-no", "not-going", "day-off-undo", "slideshow", "show-next", "show-back", "show-pause", "show-stay", "show-go-on", "show-stop", "page", "page-for", "keep-page", "forget-page", "back", "open-that", "review-start", "review-next", "review-finished", "review-needs-work", "review-bin", "review-unbin"];
 
-function toldWith(config: Config, guest: boolean): { instructions: string; tools: string[]; env: Record<string, string> } {
-  const hub = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.lockdown === true ? { lockdown: true } : {}), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(config.morning ? { morning: true } : {}), ...(config.later === true ? { later: true } : {}), ...(config.wallPages === "on" ? { wallPages: true, builtPages: true, ...(config.pageSets === "on" ? { pageSets: true } : {}), voiceMore: true } : {}) };
+const atHub = { reminders: true, spotify: true, talk: true, wall: true, modes: true, trainAlerts: true, projector: false, morning: true as const, remindersLater: true as const, lockdown: true as const };
+
+function toldWith(given: Config, guest: boolean): { instructions: string; tools: string[]; env: Record<string, string> } {
+  const config = withHub(given, atHub);
+  const hub = config.hubToken === null ? undefined : hubWith({ ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(config.wallPages === "on" ? { wallPages: true, builtPages: true, ...(config.pageSets === "on" ? { pageSets: true } : {}), voiceMore: true } : {}) }, config);
   const tools = hub === undefined || guest ? [] : allowedHubTools(hub);
-  const atHub = { reminders: true, spotify: true, talk: true, wall: true, modes: true, trainAlerts: true, projector: false };
-  const wired = factsWiring(config, { voice: "kokoro", guest, hubOn: hub !== undefined && !guest, atHub, wallPageIds: ["server", "train", "weather", "built", "projecta"], showCards: true, ...(hub === undefined || guest || !config.hubActions ? {} : { setPhrases: phraseList(switchesOf(config), tools) }), abilities: whatHeCanDo(config, new Set(["reminders", "bins", "wall", "modes", "routines", "spotify"])) });
+  const wired = factsWiring(config, { voice: "kokoro", guest, hubOn: hub !== undefined && !guest, atHub, wallPageIds: ["server", "train", "weather", "built", "projecta"], showCards: true, ...(hub === undefined || guest || !config.hubActions ? {} : { setPhrases: phraseList(offeredBy(config), tools) }), abilities: whatHeCanDo(config, new Set(["reminders", "bins", "wall", "modes", "routines", "spotify"])) });
   const notes = guest || !config.sessionNotes ? [] : [{ name: "docker" as const, place: "~/docker", text: "Working on the switches", lines: 1, cut: false }];
   return { instructions: `${systemFor(guest ? guestChatSystem : chatSystem, { persona: "Dry.", intro: "I'm Jarvis.", facts: liveFacts(wired.input), spoken: true, notes, clock: true, closeLoop: !guest, askFirst: !guest })}\n${wired.relevant.join()}`, tools, env: hub === undefined ? {} : hubServerEnv(hub) };
 }
@@ -78,7 +80,7 @@ test("with his settings, what Jarvis is told and every tool he has are the same 
 });
 
 test("every phrase that went by one of them is on his list, and with the hub's tools off none is but guest mode's", () => {
-  const listed = (config: Config) => phrasesNow(switchesOf(config)).map((view) => view.id);
+  const listed = (config: Config) => phrasesNow(offeredBy(withHub(config, atHub))).map((view) => view.id);
   assert.deepEqual(wentByOne.filter((id) => !listed(readConfig(his)).includes(id)), []);
   assert.deepEqual(wentByOne.filter((id) => listed(readConfig({ ...least, JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64) })).includes(id)), ["guest-on", "guest-off"]);
 });
@@ -94,15 +96,30 @@ test("without the hub's tools, what goes through the hub is plainly not there, a
   for (const wired of ["brainQuestions && config.hubToken !== null", "reminders && config.hubToken !== null", "modes && config.hubToken !== null", "wall && config.hubToken !== null", "bins === true && config.hubToken !== null", "dayOff === true && config.hubToken !== null", "routines === true && config.hubToken !== null"]) assert.ok(jarvis.includes(`config.${wired}`), wired);
 });
 
-test("a switch that needed one of them needs the hub's tools or actions now, and says so", () => {
-  for (const [name, needs] of [["JARVIS_MUSIC_BARS", "JARVIS_HUB_TOOLS=on and JARVIS_EARS=wake"], ["JARVIS_VOLUMES_SHOWN", "JARVIS_HUB_TOOLS=on"], ["JARVIS_PAGE_MOVES", "JARVIS_HUB_TOOLS=on"], ["JARVIS_LATER", "JARVIS_HUB_ACTIONS=on"]] as const) {
+test("a switch that needed one of them needs the hub's tools now, and says so", () => {
+  for (const [name, needs] of [["JARVIS_MUSIC_BARS", "JARVIS_HUB_TOOLS=on and JARVIS_EARS=wake"], ["JARVIS_VOLUMES_SHOWN", "JARVIS_HUB_TOOLS=on"]] as const) {
     assert.throws(() => readConfig({ ...least, JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), [name]: "on" }), new RegExp(`${name} is on, .* so it needs ${needs} too`), name);
     assert.doesNotThrow(() => readConfig({ ...his, [name]: "on" }), name);
   }
 });
 
-test("no phrase and no line of what's new waits on a setting that's built in, or it would never be listed or said", () => {
-  const gone: readonly string[] = builtInSettings;
+test("no phrase and no line of what's new waits on a setting that's built in or follows the hub, or it would never be listed or said", () => {
+  const gone: readonly string[] = [...builtInSettings, ...twins.map((twin) => twin.was)];
   assert.deepEqual(phrases.filter((phrase) => phrase.switches.some((name) => gone.includes(name))).map((phrase) => phrase.id), []);
-  assert.deepEqual(readFileSync(new URL("../whats-new.md", import.meta.url), "utf8").split("\n").map((line) => /^- \S+ (JARVIS_[A-Z_]+):/.exec(line)?.[1] ?? "").filter((name) => gone.includes(name)), []);
+  const known = Object.keys(offeredBy(readConfig(his)));
+  const waits = readFileSync(new URL("../whats-new.md", import.meta.url), "utf8").split("\n").map((line) => /^- \d\S+ ([A-Z][A-Z0-9_]+):/.exec(line)?.[1]).filter((name) => name !== undefined);
+  assert.ok(waits.length > 40);
+  assert.deepEqual(waits.filter((name) => !known.includes(name)), [], "each line's switch is one of his, or one of the hub's that he follows");
+});
+
+test("he never tells Phil to set one of the hub's switches that's built in: he says what it waits for, or that the hub is older than him", () => {
+  const list = /export const builtInHub = \[([^\]]*)\]/.exec(readFileSync(new URL("../../api/src/built-in.ts", import.meta.url), "utf8"))?.[1] ?? "";
+  const names = [...list.matchAll(/"([A-Z0-9_]+)"/g)].map((found) => found[1]);
+  assert.ok(names.length >= 60 && names.includes("WALL") && names.includes("MEMORY_UPLOAD"));
+  const named = new RegExp(`\\b(?:${names.join("|")})\\b`);
+  const said = (text: string): string[] => [...text.replace(/ hub: \[[^\]]*\]/g, "").matchAll(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g)].map((found) => found[0]).filter((one) => named.test(one));
+  assert.deepEqual(said('note: "set WALL=on", hub: ["WALL"], other: `needs MODES on`, fine: "JARVIS_WALL and WALL_TOKEN"'), ['"set WALL=on"', "`needs MODES on`"], "the check itself sees one");
+  const files = readdirSync(new URL("../src/", import.meta.url)).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"));
+  assert.ok(files.length > 100);
+  assert.deepEqual(files.flatMap((file) => said(source(file)).map((one) => `${file}: ${one.slice(0, 160)}`)), []);
 });

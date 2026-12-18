@@ -201,7 +201,7 @@ test("a timed page asks the hub as words with its seconds, and says how long it'
   const guarded = await standInHub(() => ({ status: 403, body: { error: "private" } }));
   assert.deepEqual(await openPageFor(token, "deals", 60, signal, guarded.url), { say: pagePrivateSay });
   const off = await standInHub(() => ({ status: 404, body: { error: "The wall is switched off" } }));
-  assert.equal((await openPageFor(token, "weather", 60, signal, off.url)).note, "the wall is off in the hub, so set WALL=on in api/.env and rebuild the hub");
+  assert.equal((await openPageFor(token, "weather", 60, signal, off.url)).note, "the wall is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub");
   assert.deepEqual(await openPageFor(null, "weather", 60, signal, hub.url), { say: "I couldn't put that on the wall.", note: hubOffNote });
   assert.deepEqual([secondsSaid(120), secondsSaid(90), secondsSaid(10)], ["2 minutes", "a minute and a half", "10 seconds"]);
 });

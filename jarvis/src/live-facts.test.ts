@@ -217,10 +217,10 @@ test("the hub's own switches turn off what they cover, and unknown counts as on"
 });
 
 test("only the switches a chat uses count as a change worth telling him", () => {
-  const { relevant } = factsWiring({ ...wiringConfig, hubActions: false, phone: false, trainAlerts: false }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub });
+  const { relevant } = factsWiring({ ...wiringConfig, hubActions: false, phone: false, trainAlerts: false }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub, follows: [] });
   assert.deepEqual(relevant, ["reminders", "wall", "modes"]);
-  assert.deepEqual(factsWiring({ ...wiringConfig, musicYes: "changes" }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub }).relevant, ["reminders", "spotify", "talk", "wall", "modes", "trainAlerts"]);
-  assert.deepEqual(factsWiring(wiringConfig, { voice: "kokoro", guest: false, hubOn: false, atHub: allAtHub }).relevant, ["reminders", "talk", "wall", "modes", "trainAlerts"], "no hub actions, so Spotify's switch doesn't matter");
+  assert.deepEqual(factsWiring({ ...wiringConfig, musicYes: "changes" }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub, follows: ["talk", "trainAlerts"] }).relevant, ["reminders", "spotify", "talk", "wall", "modes", "trainAlerts"]);
+  assert.deepEqual(factsWiring(wiringConfig, { voice: "kokoro", guest: false, hubOn: false, atHub: allAtHub, follows: ["talk", "trainAlerts"] }).relevant, ["reminders", "talk", "wall", "modes", "trainAlerts"], "no hub actions, so Spotify's switch doesn't matter");
 });
 
 test("with JARVIS_PROJECTOR on, he's told his own code switches the projector, and never when the hub's switch is off, in guest mode or without ears", () => {
@@ -234,7 +234,7 @@ test("with JARVIS_PROJECTOR on, he's told his own code switches the projector, a
   assert.ok(factsWiring({ ...wiringConfig, projector: true }, { voice: "kokoro", guest: false, hubOn: true, atHub: allAtHub }).relevant.includes("projector"));
 });
 
-test("with JARVIS_MORNING on and ears on, he's told his own code wakes him and handles I'm up and five more minutes, and never in a guest chat", () => {
+test("with the hub's MORNING on and ears on, he's told his own code wakes him and handles I'm up and five more minutes, and never in a guest chat", () => {
   const facts = (morning: boolean, guest = false, ears: "wake" | "off" = "wake") => liveFacts(factsWiring({ ...wiringConfig, morning, ears }, { voice: "kokoro", guest, hubOn: !guest, atHub: allAtHub }).input);
   const line = "On his wake-up mornings your own code wakes him";
   assert.ok(facts(true).includes(line));
@@ -509,7 +509,7 @@ test("with JARVIS_PAGES_WEB on too, his facts say make_wall_page doesn't count a
   const wired = (guest: boolean, pagesWeb?: boolean) => factsWiring({ ...wiringConfig, web: "auto", webAfterOutside: "ask" }, { voice: "kokoro", guest, hubOn: true, atHub: null, ...(pagesWeb === undefined ? {} : { pagesWeb }) }).input;
   assert.equal(wired(false, true).pagesWeb, true);
   for (const input of [wired(true, true), wired(false, false), wired(false)]) assert.equal("pagesWeb" in input, false);
-  const wiring = /factsWiring\(config, \{[^\n]*\}\);/.exec(readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8"))?.[0] ?? "";
+  const wiring = /factsWiring\(his, \{[^\n]*\}\);/.exec(readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8"))?.[0] ?? "";
   assert.ok(wiring.includes(" pagesWeb: pageMaker?.web === true,") || wiring.includes(" pagesWeb: pageMaker?.web === true }"), "from the page maker his code made, so only when the tool is really his");
 });
 
@@ -565,10 +565,10 @@ test("with the shared phrase tool, the facts say to do it with the tool and neve
 
 test("a guest's chat never hears of the phrase tool, and Jarvis only makes one with the hub's actions on", () => {
   const config = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
-  assert.match(config, /const setPhrases = guest \|\| hub === undefined \|\| !config\.hubActions \? undefined : phraseList\(/);
+  assert.match(config, /const setPhrases = guest \|\| hubNow === undefined \|\| !config\.hubActions \? undefined : phraseList\(/);
   assert.match(config, /const phraseTool = setPhrases === undefined \? undefined : createPhraseTool\(/);
   assert.match(config, /words: phraseTool === undefined \? undefined : phraseServer\(phraseTool\),/);
-  assert.match(config, /\.\.\.\(setPhrases === undefined \? \{\} : \{ setPhrases \}\), abilities: whatHeCanDo\(config, atTheHub\) \}\)/);
+  assert.match(config, /\.\.\.\(setPhrases === undefined \? \{\} : \{ setPhrases \}\), abilities: whatHeCanDo\(his, atTheHub\), follows \}\)/);
 });
 
 test("what he can do is in the facts when it's known, in plain words, and never for a guest", () => {

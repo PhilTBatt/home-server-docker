@@ -443,6 +443,17 @@ test("the heads-up sentences and phone message use fixed words and name the way 
   assert.equal(note.message, "Engineering works: Line closed\nNo trams timetabled: No trams\nAnd 1 more: ask the hub for the rest.\nWay round: the 08:04, direct, in at 08:51. Details on the hub.");
 });
 
+test("Jarvis asking for the heads-up every minute isn't logged, on or off", async () => {
+  const logged: string[] = [];
+  const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void logged.push(line) } } });
+  app.register(disruptionRoutes, { prefix: "/disruptions" });
+  assert.equal((await app.inject({ url: "/disruptions/heads-up" })).statusCode, 404);
+  assert.deepEqual(logged, []);
+  assert.equal((await app.inject({ url: "/disruptions" })).statusCode, 404);
+  assert.ok(logged.length > 0, "another read of it still is");
+  await app.close();
+});
+
 test("the routes are 404s while off, check the day, and take only the waiting heads-up's key", async () => {
   const off = Fastify();
   await off.register(disruptionRoutes, { prefix: "/disruptions" });

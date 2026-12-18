@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadWhatsNew, moreNewsIn, mostSaid, newsSay, nothingNewSay, readNewThings, readSeen, toldLine, toSay, whatsNewFile, whatsNewIn, whatsNewReply } from "./whats-new.js";
+import { readConfig } from "./config.js";
+import { offeredBy } from "./twins.js";
 
 const text = ["# What's new", "", "Some words about the file.", "- 2026-12-01: I can do a thing.", "- 2026-12-02 JARVIS_B: I can do B!", "- 2026-12-03 JARVIS_A: I can do A.", "- not a line", "-2026-12-04: nor this"].join("\n");
 
@@ -22,9 +24,9 @@ test("Jarvis's own file: every line parses, names a switch he has, and says it i
   const things = readNewThings(own, new Proxy({}, { get: () => "on" }));
   assert.ok(lines.length >= 3);
   assert.equal(things.length, lines.length, "every line parses");
-  const config = await readFile(new URL("../src/config.ts", import.meta.url), "utf8");
+  const known = Object.keys(offeredBy(readConfig({ ANTHROPIC_API_KEY: "sk-ant-test-key", JARVIS_LOG: "off" })));
   for (const thing of things) {
-    if (thing.needs !== null) assert.ok(config.includes(`env.${thing.needs}`), thing.needs);
+    if (thing.needs !== null) assert.ok(known.includes(thing.needs), thing.needs);
     assert.ok(!/[A-Z]{2,}_[A-Z]|`|\.env|\.(?:sh|ts|js|md|yaml)\b|\bbash\b|\w\/\w|=\w/.test(thing.text), `a setting, file or command name: ${thing.text}`);
     assert.ok(thing.text.length <= 240, `too long to say: ${thing.text}`);
   }

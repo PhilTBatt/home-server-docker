@@ -14,7 +14,6 @@ export const achievementNudgeMs = 2_000;
 export const achievementsKept = 10;
 export const achievementNameChars = 80;
 
-export const achievementsOffNote = "achievements: the hub's achievements are off, so set ACHIEVEMENTS=on (with STEAM or XBOX) in api/.env and restart the hub, then start Jarvis again";
 export const achievementsBackNote = "achievements: the hub is answering again";
 export const achievementsOldHubNote = "achievements: this hub doesn't have them yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
 
@@ -53,6 +52,7 @@ export function watchAchievements(deps: AchievementWatchDeps): AchievementNews {
   async function* events(): AsyncGenerator<AchievementEvent> {
     let after: number | null = null;
     let failing: string | null = null;
+    let off = false;
     while (!deps.signal.aborted) {
       let reply: AchievementReply | null = null;
       let why: string | null = null;
@@ -64,8 +64,13 @@ export function watchAchievements(deps: AchievementWatchDeps): AchievementNews {
       }
       if (reply !== null) {
         const read = reply.status === 200 ? achievementsOf(reply.fields) : null;
-        if (reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error)) why = achievementsOffNote;
-        else if (reply.status === 404) why = achievementsOldHubNote;
+        off = reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error);
+        if (off) {
+          if (failing !== null) yield { kind: "achievements note", line: achievementsBackNote };
+          failing = null;
+          after = null;
+          waiting = [];
+        } else if (reply.status === 404) why = achievementsOldHubNote;
         else if (read === null) why = achievementsUnreachableNote(reply.status === 200 ? "its answer couldn't be read" : errorOf(reply.fields, reply.status));
         else {
           if (failing !== null) yield { kind: "achievements note", line: achievementsBackNote };
@@ -79,8 +84,8 @@ export function watchAchievements(deps: AchievementWatchDeps): AchievementNews {
           }
         }
       }
-      if (why !== null && why !== failing) yield { kind: "achievements note", line: why };
-      if (why !== null) failing = why;
+      if (why !== null && why !== failing && !off) yield { kind: "achievements note", line: why };
+      if (why !== null && !off) failing = why;
       const nudgeMs = deps.nudgeMs ?? achievementNudgeMs;
       for (let waited = 0; waited < (deps.pollMs ?? achievementPollMs) && !deps.signal.aborted; waited += nudgeMs) {
         await wait(nudgeMs, deps.signal).catch(() => {});

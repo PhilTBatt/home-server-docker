@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { createServer as createSocketServer, type AddressInfo, type Socket } from "node:net";
 import { test } from "node:test";
 import { mostPhoneQuestion, typeYes } from "./hub-tools.js";
-import { carryOnIn, DeskRefused, mostCutEnd, mostPhoneChars, mostVoicePieces, phoneCutEnd, phoneCutPattern, phoneRestLine, withPhoneCut, phoneAnswer, phoneCutLine, phoneCutNote, pointedFromHeader, pointingHeader, pointingLine, readPointed, tidyPointedTitle, withPointing, askOnPhone, fitsPhone, phoneAskingNote, phoneTooLongNote, hubModeCheck, phoneQuestion, withPhoneTag, hubDesk, mostVoiceSeconds, phoneBackNote, phoneOffNote, phoneOldHubNote, phoneUnreachableNote, phoneVoice, wavOf, watchPhone, whisperHears, type NextReply, type PhoneDesk, type PhoneEvent } from "./phone.js";
+import { carryOnIn, DeskRefused, mostCutEnd, mostPhoneChars, mostVoicePieces, phoneCutEnd, phoneCutPattern, phoneRestLine, withPhoneCut, phoneAnswer, phoneCutLine, phoneCutNote, pointedFromHeader, pointingHeader, pointingLine, readPointed, tidyPointedTitle, withPointing, askOnPhone, fitsPhone, phoneAskingNote, phoneTooLongNote, hubModeCheck, phoneQuestion, withPhoneTag, hubDesk, mostVoiceSeconds, phoneBackNote, phoneOldHubNote, phoneUnreachableNote, phoneVoice, wavOf, watchPhone, whisperHears, type NextReply, type PhoneDesk, type PhoneEvent } from "./phone.js";
 import type { SpeechEngine } from "./speech.js";
 import { createEventReader, encodeEvent, type WyomingEvent } from "./wyoming.js";
 
@@ -139,9 +139,10 @@ test("watching the phone passes on a recording, then nudges every 2 seconds unti
   assert.equal(news.peek?.(), null);
 });
 
-test("watching the phone says once when the hub has TALK off, is too old, or can't be reached, waits 10 seconds between tries, and says when it's back", { timeout: 5_000 }, async (t) => {
+test("watching the phone says nothing while the hub has TALK off, even when it's starting again, says once when it's too old or can't be reached, waits 10 seconds between tries, and says when it's back", { timeout: 5_000 }, async (t) => {
   const { desk } = scripted([
     { status: 404, request: null, fields: { error: "Talking to Jarvis from the phone is switched off" } },
+    new TypeError("fetch failed"),
     { status: 404, request: null, fields: { error: "Talking to Jarvis from the phone is switched off" } },
     { status: 404, request: null, fields: { error: "Not Found" } },
     new Error("fetch failed"),
@@ -154,16 +155,15 @@ test("watching the phone says once when the hub has TALK off, is too old, or can
   const control = new AbortController();
   t.after(() => control.abort());
   const news = watchPhone({ desk, signal: control.signal, wait: async (ms) => void waits.push(ms), now: () => (clock += 2_000) });
-  const got = await firstEvents(news.events, 6);
+  const got = await firstEvents(news.events, 5);
   assert.deepEqual(got, [
-    { kind: "phone note", line: phoneOffNote },
     { kind: "phone note", line: phoneOldHubNote },
     { kind: "phone note", line: phoneUnreachableNote("fetch failed") },
     { kind: "phone note", line: phoneUnreachableNote("the hub replied 500") },
     { kind: "phone note", line: phoneBackNote },
     { kind: "phone" },
   ]);
-  assert.deepEqual(waits, [10_000, 10_000, 10_000, 10_000, 10_000]);
+  assert.deepEqual(waits, [10_000, 10_000, 10_000, 10_000, 10_000, 10_000]);
 });
 
 test("a hub that answers 204 at once is asked again no more than once a second", { timeout: 5_000 }, async (t) => {

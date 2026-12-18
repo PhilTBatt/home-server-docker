@@ -372,7 +372,7 @@ export function touchView(given) {
  */
 export function noteWords(note) {
   if (note === "login") return "Log in on the hub app first, then open Touch the wall again.";
-  if (note === "off") return "Touch the wall is switched off: WALL_TOUCH in the hub's settings.";
+  if (note === "off") return "Touch the wall is switched off: it comes with WAND in the hub's settings.";
   if (note === "failed") return "The hub didn't take that touch. Trying again with the next one.";
   return "";
 }

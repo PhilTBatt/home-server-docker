@@ -1,5 +1,5 @@
 import { musicUndoMs, type Did } from "./undo.js";
-import { pagePutUp, backWords, errorOf, hubAsk, hubOffNote, pagePrivateSay, reasonOf, requestIn, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
+import { backWords, errorOf, hubAsk, hubOffNote, pagePrivateSay, pagePutUp, reasonOf, requestIn, wallOffNote, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 
 export const pageShortestSeconds = 10;
@@ -165,7 +165,6 @@ const musicFailed = "I couldn't change the music.";
 const pageFailed = "I couldn't put that on the wall.";
 const musicSaid: Readonly<Record<MusicMove, string>> = { pause: "Paused.", play: "Playing.", next: "Next one.", previous: "Back one." };
 const spotifyOffNote = "Spotify is off in the hub, so set SPOTIFY=on and its settings in api/.env and restart the hub";
-const wallOffNote = "the wall is off in the hub, so set WALL=on in api/.env and rebuild the hub";
 
 async function hubPost(path: string, body: unknown, token: string, signal: AbortSignal, url: string): Promise<{ status: number; fields: Record<string, unknown> }> {
   return hubAsk(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);

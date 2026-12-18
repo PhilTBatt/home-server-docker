@@ -168,7 +168,7 @@ test("notes are the fireflies' own: one light for each of up to six, saying only
   assert.deepEqual(view.flies.map((fly) => fly.delay), [-0, -1.3, -2.6, -3.9, -5.2, -6.5]);
   assert.equal(view.notesLine, "9 waiting in the brain\u2019s inbox");
   for (const fly of flyHomes) assert.ok(fly.x >= 0 && fly.x + 200 <= 416 && fly.y - 21 >= 40 && fly.y + 18 + 10 <= 448 - 40, "each light and its words sit inside the panel as they drift, clear of its title and count");
-  assert.equal(notesLineFor({ state: "off", count: 0, days: [] }), "Notes as fireflies need WALL_NOTES and MEMORY_INBOX on");
+  assert.equal(notesLineFor({ state: "off", count: 0, days: [] }), "The hub can\u2019t reach the brain\u2019s inbox");
   assert.equal(notesLineFor({ state: "failed", count: 0, days: [] }), "The brain\u2019s inbox couldn\u2019t be read just now");
   assert.equal(notesLineFor({ state: "ok", count: 0, days: [] }), "No notes waiting for the brain");
   const off = rememberView(/** @type {any} */ (changed((page) => (page.notes = { state: "off", count: 0, days: [] }))), now);

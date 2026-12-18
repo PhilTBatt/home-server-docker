@@ -14,12 +14,8 @@ const everything = {
   JARVIS_HUB_ACTIONS: "off",
   JARVIS_VOICE: "kokoro",
   JARVIS_EARS: "wake",
-  JARVIS_TRAIN_ALERTS: "on",
-  JARVIS_MORNING: "on",
-  JARVIS_PHONE: "on",
   JARVIS_PROJECTOR: "on",
   JARVIS_WEB: "auto",
-  JARVIS_SESSIONS: "on",
   JARVIS_ENGINE: "api",
 };
 
@@ -80,7 +76,7 @@ test("the speakers say where he speaks: JARVIS_SPEAKS_ON's wall or both, and not
   assert.equal(byId(howPage(allOn, told({ ...everything, JARVIS_VOICE: "off", JARVIS_SPEAKS_ON: "wall" })).steps).speakers.state, "off");
 });
 
-test("a part Jarvis has on but whose hub switch is off is blocked, naming the hub's switch, or the setting it waits for when it's built in", () => {
+test("a part Jarvis has on but whose hub switch is off is blocked, naming the hub's switch, or the setting it waits for when it's built in; one that follows the hub's switch is just off with it", () => {
   const hubOff = { ...allOn, wall: false, talk: false, modes: false, trainAlerts: false, reminders: false, morning: false, projector: false, sessions: false, memoryUpload: false, findPhone: false, trains: false };
   const page = howPage(hubOff, told(everything));
   const reach = byId(page.reach);
@@ -88,12 +84,12 @@ test("a part Jarvis has on but whose hub switch is off is blocked, naming the hu
     ["wall", "phone", "modes", "trains", "reminders", "morning", "sessions", "opens"].map((id) => [id, reach[id].state, reach[id].blockedBy]),
     [
       ["wall", "blocked", ["WALL_TOKEN"]],
-      ["phone", "blocked", ["TALK"]],
+      ["phone", "off", []],
       ["modes", "blocked", []],
-      ["trains", "blocked", ["TRAIN_ALERTS"]],
+      ["trains", "off", []],
       ["reminders", "blocked", ["NTFY_TOPIC"]],
-      ["morning", "blocked", ["MORNING"]],
-      ["sessions", "blocked", ["SESSIONS"]],
+      ["morning", "off", []],
+      ["sessions", "off", []],
       ["opens", "blocked", ["WALL_TOKEN"]],
     ],
   );
@@ -114,21 +110,19 @@ test("a part Jarvis has on but whose hub switch is off is blocked, naming the hu
   );
 });
 
-test("without the hub's tools, everything with its own switch that goes through the hub is blocked by JARVIS_HUB_TOOLS, first, and what's built in is off", () => {
-  const page = howPage({ ...allOn, talk: false }, told({ ...everything, JARVIS_HUB_TOOLS: "off" }));
+test("without the hub's tools, what has its own switch is blocked by JARVIS_HUB_TOOLS, and what's built in or follows the hub is off", () => {
+  const page = howPage(allOn, told({ ...everything, JARVIS_HUB_TOOLS: "off" }));
   const reach = byId(page.reach);
   assert.equal(reach.tools.state, "off");
-  assert.deepEqual(reach.phone.blockedBy, ["JARVIS_HUB_TOOLS", "TALK"]);
-  for (const id of ["trains", "morning", "sessions"]) assert.deepEqual(reach[id].blockedBy, ["JARVIS_HUB_TOOLS"], id);
-  for (const id of ["wall", "modes", "reminders", "opens"]) assert.equal(reach[id].state, "off", id);
+  for (const id of ["phone", "trains", "morning", "sessions", "wall", "modes", "reminders", "opens"]) assert.equal(reach[id].state, "off", id);
   assert.equal(reach.notes.state, "on");
   const words = byId(page.words);
   for (const id of ["notes", "phone", "trains", "server", "pages", "modes"]) assert.equal(words[id].state, "off", id);
-  assert.deepEqual([words.lookup.state, words.guest.state], ["on", "on"]);
+  assert.deepEqual([words.lookup.state, words.guest.state, words.projector.blockedBy], ["on", "on", ["JARVIS_HUB_TOOLS"]]);
 });
 
-test("a switch Jarvis didn't send counts as off, and a needed one he didn't send blocks", () => {
-  const page = howPage(allOn, told({ JARVIS_PHONE: "on", JARVIS_HUB_TOOLS: "on" }));
+test("a switch Jarvis didn't send counts as off, as does what follows a hub switch that's off, and a needed one he didn't send blocks", () => {
+  const page = howPage({ ...allOn, morning: false }, told({ JARVIS_HUB_TOOLS: "on" }));
   const reach = byId(page.reach);
   assert.deepEqual([reach.phone.state, reach.phone.blockedBy], ["blocked", ["JARVIS_EARS"]]);
   assert.deepEqual([reach.morning.state, reach.lookups.state, reach.tools.state, reach.tools.value], ["off", "off", "on", null]);

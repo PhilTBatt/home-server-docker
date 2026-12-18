@@ -96,7 +96,7 @@ function print_timings(    n, s, i, during, total, all, label) {
   if (state == "no-hub") { print "== Jarvis's stage timings: not read (no api/.env with API_TOKEN beside the kit; run it from ~/docker on the server)"; return }
   if (state == "off") { print "== Jarvis's stage timings: not read (TIMINGS is off in api/.env)"; return }
   if (state != "read") { print "== Jarvis's stage timings: not read (the hub didn't answer)"; return }
-  if (answers == 0) { print "== Jarvis's stage timings: the hub has none yet (JARVIS_TIMINGS=on in jarvis/.env, and he tells it within 5 minutes)"; return }
+  if (answers == 0) { print "== Jarvis's stage timings: the hub has none yet (he tells it within 5 minutes of an answer, with JARVIS_LOG=on in jarvis/.env)"; return }
   during = 0
   for (i = 1; i <= answers; i++) if (since != "" && at[i] >= since) during++
   printf "== Jarvis's stage timings (ms), his last %d %s, %d during this run\n", answers, answers == 1 ? "answer" : "answers", during

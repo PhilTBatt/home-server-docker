@@ -419,22 +419,6 @@ test("JARVIS_FOLLOW_UP is off unless it's a whole number of seconds from 2 to 15
   }
 });
 
-test("JARVIS_TRAIN_ALERTS is off unless it's set to on, which needs the hub's tools, since the changes come from the hub", () => {
-  const withTools = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
-  assert.equal(readConfig(base).trainAlerts, false);
-  for (const value of ["", "  ", "off", " off "]) assert.equal(readConfig({ ...withTools, JARVIS_TRAIN_ALERTS: value }).trainAlerts, false, JSON.stringify(value));
-  assert.equal(readConfig({ ...withTools, JARVIS_TRAIN_ALERTS: " on " }).trainAlerts, true);
-  assert.equal(readConfig({ ...base, JARVIS_TRAIN_ALERTS: "off" }).trainAlerts, false);
-  assert.throws(() => readConfig({ ...base, JARVIS_TRAIN_ALERTS: "on" }), { message: "JARVIS_TRAIN_ALERTS is on, but train changes come from the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_TRAIN_ALERTS=off" });
-  for (const value of ["yes", "ON", "true", "1"]) assert.throws(() => readConfig({ ...withTools, JARVIS_TRAIN_ALERTS: value }), { message: `JARVIS_TRAIN_ALERTS must be on or off, not "${value}"` });
-});
-
-test("JARVIS_TRAIN_ALERTS is checked after JARVIS_FOLLOW_UP and before JARVIS_LOG", () => {
-  assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_FOLLOW_UP: "word", JARVIS_TRAIN_ALERTS: "word" }), { message: 'JARVIS_FOLLOW_UP must be off or a whole number of seconds from 2 to 15, like 5, not "word"' });
-  assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_TRAIN_ALERTS: "word" }), { message: 'JARVIS_TRAIN_ALERTS must be on or off, not "word"' });
-  assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t", JARVIS_TRAIN_ALERTS: "on" }), { message: "Missing setting: JARVIS_LOG (on or off)" });
-});
-
 test("JARVIS_FOLLOW_UP is checked after JARVIS_EARS and before JARVIS_LOG", () => {
   assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_EARS: "word", JARVIS_FOLLOW_UP: "word" }), { message: 'JARVIS_EARS must be off, push or wake, not "word"' });
   assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_EARS: "wake", JARVIS_FOLLOW_UP: "word" }), { message: "JARVIS_EARS is wake, but there's no EARS_TOKEN. Start Jarvis with bash host/jarvis.sh, which passes it in from ears/.env" });
@@ -449,23 +433,6 @@ test("JARVIS_EARS is checked after JARVIS_PERSONA and before JARVIS_LOG", () => 
   assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_EARS: "wake", EARS_TOKEN: "e" }), { message: "Missing setting: JARVIS_LOG (on or off)" });
 });
 
-test("JARVIS_MORNING is off unless set to on, anything else stops Jarvis, and it needs the hub's tools", () => {
-  for (const value of [undefined, "", "off", " off "]) assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_MORNING: value }).morning, false, JSON.stringify(value));
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_MORNING: " on " }).morning, true);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_MORNING: value }), { message: `JARVIS_MORNING must be on or off, not "${value}"` });
-  assert.throws(() => readConfig({ ...base, JARVIS_MORNING: "on" }), { message: "JARVIS_MORNING is on, but the morning lives in the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_MORNING=off" });
-});
-
-test("JARVIS_PHONE is off unless set to on, anything else stops Jarvis, and it needs the hub's tools and ears", () => {
-  const ready = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_EARS: "push", EARS_TOKEN: "e".repeat(64) };
-  for (const value of [undefined, "", "off", " off "]) assert.equal(readConfig({ ...ready, JARVIS_PHONE: value }).phone, false, JSON.stringify(value));
-  assert.equal(readConfig({ ...ready, JARVIS_PHONE: " on " }).phone, true);
-  assert.equal(readConfig({ ...ready, JARVIS_EARS: "wake", JARVIS_PHONE: "on" }).phone, true);
-  for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...ready, JARVIS_PHONE: value }), { message: `JARVIS_PHONE must be on or off, not "${value}"` });
-  assert.throws(() => readConfig({ ...ready, JARVIS_HUB_TOOLS: "off", JARVIS_PHONE: "on" }), { message: "JARVIS_PHONE is on, but recordings from the phone come through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_PHONE=off" });
-  assert.throws(() => readConfig({ ...ready, JARVIS_EARS: "off", JARVIS_PHONE: "on" }), { message: "JARVIS_PHONE is on, but recordings from the phone are turned into words by ears' Whisper, so it needs JARVIS_EARS=push or wake too. Set that, or set JARVIS_PHONE=off" });
-});
-
 test("JARVIS_VOICES needs ears, JARVIS_OTHER_VOICES is answer, name or guest, and the last two need voices on", () => {
   const ears = { ...base, JARVIS_EARS: "wake", EARS_TOKEN: "an-ears-token" };
   assert.equal(readConfig({ ...ears, JARVIS_VOICES: "on" }).voices, true);
@@ -476,13 +443,6 @@ test("JARVIS_VOICES needs ears, JARVIS_OTHER_VOICES is answer, name or guest, an
   assert.throws(() => readConfig({ ...ears, JARVIS_VOICES: "yes" }), { message: 'JARVIS_VOICES must be on or off, not "yes"' });
   assert.throws(() => readConfig({ ...ears, JARVIS_VOICES: "on", JARVIS_OTHER_VOICES: "ignore" }), { message: 'JARVIS_OTHER_VOICES must be answer, name or guest, not "ignore"' });
   assert.throws(() => readConfig({ ...ears, JARVIS_OTHER_VOICES: "name" }), { message: "JARVIS_OTHER_VOICES is name, but that needs JARVIS_VOICES=on. Set that, or set JARVIS_OTHER_VOICES=answer" });
-});
-
-test("JARVIS_SESSIONS is off unless set to on, anything else stops Jarvis, and it needs the hub's tools", () => {
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_SESSIONS: " on " }).sessions, true);
-  assert.equal(readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token" }).sessions, false);
-  assert.throws(() => readConfig({ ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_SESSIONS: "yes" }), { message: 'JARVIS_SESSIONS must be on or off, not "yes"' });
-  assert.throws(() => readConfig({ ...base, JARVIS_SESSIONS: "on" }), { message: "JARVIS_SESSIONS is on, but the session manager is the hub's, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_SESSIONS=off" });
 });
 
 test("JARVIS_WEB is off unless it's set to ask or auto, and anything else stops Jarvis saying what it must be", () => {
@@ -605,14 +565,13 @@ test("JARVIS_WEB_FOUND_ONLY is off unless on, which needs the Claude Code helper
   }
 });
 
-test("JARVIS_MORNING_LISTEN is off unless it's 2 to 20 whole seconds, and needs the morning and follow-ups", () => {
-  const ready = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_MORNING: "on", JARVIS_EARS: "wake", EARS_TOKEN: "an-ears-token", JARVIS_FOLLOW_UP: "6" };
+test("JARVIS_MORNING_LISTEN is off unless it's 2 to 20 whole seconds, and needs follow-ups", () => {
+  const ready = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "a-token", JARVIS_EARS: "wake", EARS_TOKEN: "an-ears-token", JARVIS_FOLLOW_UP: "6" };
   for (const value of [undefined, "", "off"]) assert.equal(readConfig({ ...ready, JARVIS_MORNING_LISTEN: value }).morningListen, undefined, JSON.stringify(value));
   assert.equal(readConfig({ ...ready, JARVIS_MORNING_LISTEN: " 15 " }).morningListen, 15);
   assert.equal(readConfig({ ...ready, JARVIS_MORNING_LISTEN: "20" }).morningListen, 20);
   for (const value of ["1", "21", "7.5", "ten"]) assert.throws(() => readConfig({ ...ready, JARVIS_MORNING_LISTEN: value }), /JARVIS_MORNING_LISTEN must be off or a whole number of seconds from 2 to 20/, value);
-  assert.throws(() => readConfig({ ...ready, JARVIS_MORNING: "off", JARVIS_MORNING_LISTEN: "15" }), /needs JARVIS_MORNING=on and JARVIS_FOLLOW_UP set/);
-  assert.throws(() => readConfig({ ...ready, JARVIS_FOLLOW_UP: "off", JARVIS_MORNING_LISTEN: "15" }), /needs JARVIS_MORNING=on and JARVIS_FOLLOW_UP set/);
+  assert.throws(() => readConfig({ ...ready, JARVIS_FOLLOW_UP: "off", JARVIS_MORNING_LISTEN: "15" }), /needs JARVIS_FOLLOW_UP set/);
 });
 
 test("JARVIS_DAY_SUMMARY is off unless set to on, needs the hub's tools, and anything else stops Jarvis", () => {
@@ -623,7 +582,7 @@ test("JARVIS_DAY_SUMMARY is off unless set to on, needs the hub's tools, and any
 });
 
 test("a setting that's built in now is gone: a line for it left in .env changes nothing, whatever it says, and he says which can go", () => {
-  const whole = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), JARVIS_FOLLOW_UP: "6", JARVIS_PHONE: "on", JARVIS_VOICE: "kokoro" };
+  const whole = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t", JARVIS_EARS: "wake", EARS_TOKEN: "w".repeat(64), JARVIS_FOLLOW_UP: "6", JARVIS_VOICE: "kokoro" };
   assert.equal(builtInSettings.length, 45);
   const source = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
   const told = switchesOf(readConfig(whole));
@@ -634,7 +593,7 @@ test("a setting that's built in now is gone: a line for it left in .env changes 
   }
   for (const env of [whole, base]) assert.deepEqual(readConfig({ ...env, ...Object.fromEntries(builtInSettings.map((name) => [name, "nonsense"])) }), readConfig(env), "nor do all of them together, with the hub's tools or without");
   assert.equal(builtInLine(whole), null);
-  assert.equal(builtInLine({ ...whole, JARVIS_GUEST: "maybe later" }), "Built in now, so this line in jarvis/.env does nothing and can go: JARVIS_GUEST", "it's named, and what it says is never repeated");
+  assert.equal(builtInLine({ ...whole, JARVIS_GUEST: "maybe later" }), "Built in now, so this line in jarvis/.env does nothing. It can go once you're sure you won't undo this: JARVIS_GUEST", "it's named, and what it says is never repeated");
   assert.equal(builtInLine({ ...whole, JARVIS_FILLER: "" }), null, "an empty line says nothing");
-  assert.equal(builtInLine({ ...whole, JARVIS_WHY: "on", JARVIS_FILLER: "off" }), "Built in now, so these lines in jarvis/.env do nothing and can go: JARVIS_FILLER, JARVIS_WHY");
+  assert.equal(builtInLine({ ...whole, JARVIS_WHY: "on", JARVIS_FILLER: "off" }), "Built in now, so these lines in jarvis/.env do nothing. They can go once you're sure you won't undo this: JARVIS_FILLER, JARVIS_WHY");
 });

@@ -24,7 +24,7 @@ export function laterVerdict(due: LaterDue, input: { on: boolean; guest: boolean
 }
 
 export function laterDroppedNote(verdict: Exclude<LaterVerdict, "run">, mode: Mode): string {
-  if (verdict === "off") return "something Phil asked for earlier came due, but JARVIS_LATER is off, so it wasn't done";
+  if (verdict === "off") return "something Phil asked for earlier came due, but doing things later is off, so it wasn't done";
   if (verdict === "guest") return "something Phil asked for earlier came due, but it's never done in guest mode, so it wasn't done";
   if (verdict === "stale") return `something Phil asked for earlier came due over ${laterWaitMs / 60_000} minutes ago while I was busy, so it wasn't done`;
   return `something Phil asked for earlier came due, but it isn't done in ${mode} mode, so it wasn't done`;

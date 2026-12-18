@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readConfig } from "./config.js";
 import { actionsEnv, hubReadTools, hubServerFor } from "./hub-tools.js";
 import type { EarsAnswer, EarsCall } from "./ears-client.js";
 import { noNumbers, type Helped } from "./look-up.js";
@@ -78,16 +77,28 @@ test("the watch reads the hub, mutes ears while locked, keeps the last answer wh
   tick();
 });
 
-test("lockdown off at the hub (404) leaves look-ups open and says so once", async () => {
+test("lockdown off at the hub (404) leaves look-ups open with nothing said, and he knows it's off; on again, he knows that too", async () => {
   const stop = new AbortController();
   const notes: string[] = [];
   let tick: () => void = () => {};
-  const watch = watchLockdown({ ask: standIn(() => ({ status: 404, fields: {} })).ask, signal: stop.signal, note: (line) => void notes.push(line), wait: () => new Promise((resolve) => (tick = () => resolve())) });
+  let reply: { status: number; fields: Record<string, unknown> } | Error = { status: 404, fields: {} };
+  const watch = watchLockdown({ ask: standIn(() => reply).ask, signal: stop.signal, note: (line) => void notes.push(line), wait: () => new Promise((resolve) => (tick = () => resolve())) });
   await new Promise((resolve) => setImmediate(resolve));
   tick();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(watch.shut(), false);
-  assert.deepEqual(notes, [lockdownOffNote]);
+  assert.deepEqual([watch.shut(), watch.off()], [false, true]);
+  reply = new TypeError("fetch failed");
+  tick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual([watch.shut(), watch.off(), notes], [false, true, []], "nor is the hub starting again said while it's off");
+  reply = { status: 500, fields: {} };
+  tick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(notes.length, 1, "but a hub that answers and can't say is");
+  reply = { status: 200, fields: { locked: false } };
+  tick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual([watch.shut(), watch.off()], [false, false]);
   stop.abort();
   tick();
 });
@@ -116,25 +127,16 @@ test("ears is muted with POST /mute, and a refusal is an error", async () => {
 
 test("the live fact says it's locked, only the phone undoes it and he can't, and joins other lines", async () => {
   for (const words of [/locked down/, /look-ups are off/, /mic is muted/, /Only Phil's phone can undo it/, /you can't/]) assert.match(lockdownLine, words);
-  const watch = { shut: () => true, locked: () => true, saw: () => {}, line: () => lockdownLine, close: () => {} };
+  const watch = { shut: () => true, off: () => false, locked: () => true, saw: () => {}, line: () => lockdownLine, close: () => {} };
   assert.equal(await withLockdownLine(() => "first", watch)?.(), `first\n\n${lockdownLine}`);
   assert.equal(await withLockdownLine(undefined, { ...watch, line: () => null })?.(), null);
   const first = () => "x";
   assert.equal(withLockdownLine(first, undefined), first);
 });
 
-test("JARVIS_LOCKDOWN is off unless on, needs the hub's tools, and anything else is refused", () => {
-  const base = { ANTHROPIC_API_KEY: "sk-ant-test-0123456789", JARVIS_LOG: "off" };
-  assert.equal("lockdown" in readConfig(base), false);
-  assert.equal("lockdown" in readConfig({ ...base, JARVIS_LOCKDOWN: "off" }), false);
-  assert.equal(readConfig({ ...base, JARVIS_LOCKDOWN: "on", JARVIS_HUB_TOOLS: "on", API_TOKEN: "test-token" }).lockdown, true);
-  assert.throws(() => readConfig({ ...base, JARVIS_LOCKDOWN: "on" }), /needs JARVIS_HUB_TOOLS=on too/);
-  assert.throws(() => readConfig({ ...base, JARVIS_LOCKDOWN: "yes" }), /JARVIS_LOCKDOWN must be on or off/);
-});
-
-test("with JARVIS_LOCKDOWN on, his MCP server is started with MCP_LOCKDOWN=on, so it refuses his hub tools while locked; get_lockdown is one of his read tools", () => {
-  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), lockdown: true }), { MCP_ACTIONS: "off", MCP_LOCKDOWN: "on" });
-  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off" });
+test("his MCP server is started with MCP_LOCKDOWN=on, so it refuses his hub tools while locked; get_lockdown is one of his read tools", () => {
+  assert.deepEqual(actionsEnv({ ...hubServerFor("t"), lockdown: true }), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on", MCP_LOCKDOWN: "on" });
+  assert.deepEqual(actionsEnv(hubServerFor("t")), { MCP_ACTIONS: "off", MCP_HIDE_OFF: "on" });
   assert.ok(hubReadTools.includes("get_lockdown"));
 });
 

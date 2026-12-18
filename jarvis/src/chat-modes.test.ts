@@ -1433,7 +1433,7 @@ test("with the wall's pages on, saying open that asks the wand what's pointed at
   await off.end();
 });
 
-test("with JARVIS_DOG_LOG on, saying the dogs were fed or walked logs it through the hub, asking says the log, typed it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
+test("with the hub's DOG_LOG on, saying the dogs were fed or walked logs it through the hub, asking says the log, typed it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, dogs: true });
   await chat.say("Jarvis, I've fed the dogs.");
   await chat.say("I've just walked the dogs, thanks.");
@@ -1825,7 +1825,7 @@ test("with LOCKDOWN_CONFIRM on, no answer within the time cancels it and says so
   await quiet.end();
 });
 
-test("with JARVIS_LOCKDOWN on, saying lockdown locks the hub without a yes, even in a guest chat; undo is only ever refused, and typed or asked it goes to Claude", { timeout: 5_000 }, async () => {
+test("with the hub's LOCKDOWN on, saying lockdown locks the hub without a yes, even in a guest chat; undo is only ever refused, and typed or asked it goes to Claude", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, lockdown: true });
   await chat.say("Jarvis, lockdown.");
   await chat.say("Hang on. Lock it down now.");
@@ -1851,7 +1851,7 @@ test("with JARVIS_LOCKDOWN on, saying lockdown locks the hub without a yes, even
   await off.end();
 });
 
-test("with JARVIS_WALL_PINS on, keep this up, the trains till I leave, let it go and loop it go through the hub before any other words, typed or asked go to Claude, and a guest can't", { timeout: 5_000 }, async () => {
+test("with the hub's WALL_PINS on, keep this up, the trains till I leave, let it go and loop it go through the hub before any other words, typed or asked go to Claude, and a guest can't", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, pins: true, pages: true, sets: { running: true } });
   await chat.say("Jarvis, keep this up.");
   await chat.say("Keep the weather up for 10 minutes.");
@@ -1910,7 +1910,7 @@ test("put that on the wall, send that to my phone and save that to the brain act
   await off.end();
 });
 
-test("with JARVIS_LISTS on, the list words run in his own code before Claude is asked, a reminder stays Claude's, typed words go to Claude, and a guest hears only a refusal", { timeout: 5_000 }, async () => {
+test("with the hub's LISTS on, the list words run in his own code before Claude is asked, a reminder stays Claude's, typed words go to Claude, and a guest hears only a refusal", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, that: true, lists: true, pages: true });
   await chat.say("Add milk to the shopping list.");
   await chat.say("Jarvis, what's on the shopping list?");
@@ -2201,7 +2201,7 @@ test("with it on, a typed line isn't something heard: you misheard me after one 
   await chat.end();
 });
 
-test("with JARVIS_PAGE_MOVES off, next page with no slideshow still goes to Claude, previous page still closes the page, and up a level is just words for Claude", { timeout: 5_000 }, async () => {
+test("with the hub's WALL_TRACKPAD off, next page with no slideshow still goes to Claude, previous page still closes the page, and up a level is just words for Claude", { timeout: 5_000 }, async () => {
   const chat = modeChat({ modes: true, pages: true, sets: { running: false } });
   await chat.say("Next page.");
   assert.ok(String(chat.asked.at(-1)).endsWith("Next page."), "Claude's, as before");
@@ -2212,7 +2212,7 @@ test("with JARVIS_PAGE_MOVES off, next page with no slideshow still goes to Clau
   assert.ok(!chat.phone.some((one) => one.startsWith("move ")));
 });
 
-test("with JARVIS_PAGE_MOVES on, next page and previous page move the wall when no slideshow runs, up a level goes up, a running slideshow keeps its own controls, and a guest moves nothing", { timeout: 5_000 }, async () => {
+test("with the hub's WALL_TRACKPAD on, next page and previous page move the wall when no slideshow runs, up a level goes up, a running slideshow keeps its own controls, and a guest moves nothing", { timeout: 5_000 }, async () => {
   const sets = { running: false };
   const chat = modeChat({ modes: true, pages: true, sets, moves: true });
   await chat.say("Next page.");
@@ -2247,7 +2247,7 @@ test("with JARVIS_PAGE_MOVES on, next page and previous page move the wall when 
   assert.equal(chat.phone.slice(before).filter((one) => one.startsWith("move ")).length, 0);
 });
 
-test("with JARVIS_PAGE_MOVES on, a chat held because the hub is in guest mode moves nothing either", { timeout: 5_000 }, async () => {
+test("with the hub's WALL_TRACKPAD on, a chat held because the hub is in guest mode moves nothing either", { timeout: 5_000 }, async () => {
   const held = modeChat({ modes: true, guest: false, pages: true, sets: { running: false }, moves: true });
   await held.mode({ mode: "guest", until: null, by: "phone" });
   await held.say("Up a level.");

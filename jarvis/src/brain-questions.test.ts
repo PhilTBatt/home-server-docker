@@ -220,7 +220,7 @@ test("filing sends one note to the hub's inbox route with its token, titled brai
 
 test("when the hub refuses, it says why in plain words, and with uploads off, which setting to change", async () => {
   const off = await standInHub(404, { error: "Note uploads are switched off" });
-  assert.deepEqual(await fileBrainQuestions("x", token, signal, off.url), { say: "I couldn't file your answers.", note: "note uploads are off in the hub, so set MEMORY_UPLOAD=on in api/.env and restart the hub", saved: false });
+  assert.deepEqual(await fileBrainQuestions("x", token, signal, off.url), { say: "I couldn't file your answers.", note: "this hub is older than Jarvis and has note uploads switched off, so rebuild it with docker compose up --build --wait api", saved: false });
   const bad = await standInHub(400, { error: "body/text must NOT have more than 20000 characters" });
   assert.deepEqual(await fileBrainQuestions("x", token, signal, bad.url), { say: "I couldn't file your answers.", note: "the hub said: body/text must NOT have more than 20000 characters", saved: false });
   const odd = await standInHub(201, { waiting: 2 });

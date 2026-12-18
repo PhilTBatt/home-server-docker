@@ -28,3 +28,9 @@ test("the value comes off the end of every kind of refusal, and a refusal with n
   assert.equal(withoutValue("Missing setting: JARVIS_LOG (on or off)"), "Missing setting: JARVIS_LOG (on or off)");
   assert.equal(withoutValue("No brain at /brain. Mount ~/hub-memory there, read-only."), "No brain at /brain. Mount ~/hub-memory there, read-only.");
 });
+
+test("a spend limit he can't read doesn't stop him: the check says which, by name, and never what it holds", () => {
+  const found = checkSettings({ ...base, JARVIS_LOG: "on", JARVIS_HUB_TOOLS: "on", API_TOKEN: "not-a-real-token", JARVIS_SPEND_MONTH: "60ANTHROPIC_API_KEY=sk-not-a-real-key" });
+  assert.equal(found.ok, true);
+  assert.deepEqual(found.line.split("\n"), [jarvisSettingsFine, "JARVIS_SPEND_MONTH can't be read, so there's no limit for it: it must be a number of US dollars above 0 and at most 100000, with at most two decimal places, like 5 or 2.50."]);
+});

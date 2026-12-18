@@ -13,7 +13,6 @@ export const recapPollMs = 60_000;
 export const recapSentenceChars = 400;
 export const recapOpening = "Here's your week.";
 
-export const recapOffNote = "sunday recap: the hub's Sunday recap is off, so set RECAP=on and RECAP_SUNDAY=on in api/.env and restart the hub, then start Jarvis again";
 export const recapBackNote = "sunday recap: the hub is answering again";
 export const recapOldHubNote = "sunday recap: this hub doesn't have it yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
 export const guestRecapNote = "the Sunday recap is waiting; it isn't said in guest mode";
@@ -60,6 +59,7 @@ export function watchSundayRecap(deps: RecapWatchDeps): RecapNews {
   const said = new Set<string>();
   async function* events(): AsyncGenerator<RecapEvent> {
     let failing: string | null = null;
+    let off = false;
     while (!deps.signal.aborted) {
       let why: string | null = null;
       let reply: RecapReply | null = null;
@@ -71,8 +71,12 @@ export function watchSundayRecap(deps: RecapWatchDeps): RecapNews {
       }
       if (reply !== null) {
         const read = reply.status === 200 ? sundayRecapOf(reply.fields) : "unreadable";
-        if (reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error)) why = recapOffNote;
-        else if (reply.status === 404) why = recapOldHubNote;
+        off = reply.status === 404 && typeof reply.fields.error === "string" && /switched off/i.test(reply.fields.error);
+        if (off) {
+          if (failing !== null) yield { kind: "recap note", line: recapBackNote };
+          failing = null;
+          waiting = null;
+        } else if (reply.status === 404) why = recapOldHubNote;
         else if (read === "unreadable") why = recapUnreachableNote(reply.status === 200 ? "its answer couldn't be read" : errorOf(reply.fields, reply.status));
         else {
           if (failing !== null) yield { kind: "recap note", line: recapBackNote };
@@ -81,8 +85,8 @@ export function watchSundayRecap(deps: RecapWatchDeps): RecapNews {
           if (waiting !== null) yield { kind: "recap" };
         }
       }
-      if (why !== null && why !== failing) yield { kind: "recap note", line: why };
-      if (why !== null) failing = why;
+      if (why !== null && why !== failing && !off) yield { kind: "recap note", line: why };
+      if (why !== null && !off) failing = why;
       await wait(deps.pollMs ?? recapPollMs, deps.signal).catch(() => {});
     }
   }

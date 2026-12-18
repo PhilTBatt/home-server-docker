@@ -89,7 +89,7 @@ export const noShowSay = "No slideshow's running.";
 const pinFailed = "I couldn't keep that up.";
 const letGoFailed = "I couldn't reach the wall.";
 const showFailed = "I couldn't change the slideshow.";
-const setsOffNote = "slideshows need page sets, so set WALL_PAGE_SETS=on (with WALL_PREACT=on) in api/.env and rebuild the hub";
+const setsOffNote = "slideshows need the wall, which is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub";
 
 function minutesSaid(minutes: number): string {
   if (minutes === 1) return "a minute";
