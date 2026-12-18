@@ -1,11 +1,22 @@
 import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { officeOffNote, officeSay } from "./office-days.js";
 
 export type DayOffWhen = "today" | "tomorrow";
-export type DayOffWord = { when: DayOffWhen | null; off: boolean };
+export type DayOffWord = { when: DayOffWhen | null; off: boolean; home?: true; alarm?: true };
 export type DayOffAct = (word: DayOffWord, signal: AbortSignal) => Promise<CodeWordReply>;
 
 export const dayOffWords = ["i'm off", "im off", "i am off", "i'm having a day off", "i am having a day off", "i'm taking a day off", "i am taking a day off", "day off", "i've got a day off", "i have a day off", "i'm off sick", "im off sick", "i am off sick", "i'm ill", "i am ill", "i'm sick", "i am sick", "i'm not working", "i am not working"];
+export const dayOffMoreWords = ["i'm off work", "i am off work", "i'm not at work", "i am not at work", "i'm not in work", "i am not in work", "i've got the day off", "i have the day off", "i'm taking the day off", "i am taking the day off", "i'm having the day off", "i am having the day off", "it's my day off", "it is my day off", "no work for me"];
+export const notGoingWords = ["i'm not going into work", "im not going into work", "i am not going into work", "i'm not going in to work", "i am not going in to work", "i'm not going to work", "i am not going to work", "i'm not coming into work", "i am not coming into work", "i won't be going into work", "i will not be going into work", "i'm not going into work after all", "i'm not going to make it into work", "i'm not heading into work", "i am not heading into work"];
+export const workAnswers = ["day off", "working from home"] as const;
+export const workAskMs = 2 * 60_000;
+export const alarmNothingSay = "The morning's switched off in the hub, so there's no alarm to turn off.";
+export function alarmOffSay(when: DayOffWhen, changed: boolean): string {
+  const name = when === "today" ? "Today" : "Tomorrow";
+  return changed ? `${name}'s morning alarm is off. Say cancel my day off to put it back.` : `${name}'s morning alarm was already off.`;
+}
+export const homeNothingSay = "Office days aren't on in the hub, so there's no office day to turn into a home day.";
 export const dayOffUndoWords = ["cancel my day off", "cancel the day off", "i'm not off after all", "i am not off after all", "i'm working after all", "i am working after all"];
 
 export const dayOffFailedSay = "I couldn't set your day off.";
@@ -14,12 +25,17 @@ export const noDayOffSay = "You haven't got a day off set.";
 export const dayOffOfficeFailedSay = "But I couldn't change your office days, so train alerts and office nudges may still come.";
 export const dayOffOfficeBackFailedSay = "But I couldn't put your office day back.";
 
+const offDay = "(?:a |an )?(?:non[- ]?work(?:ing)? day|day off|off day|day off work)";
+const madeOff = new RegExp(`^(?:make|call|set|mark) (today|tomorrow) (?:as |into )?${offDay}$|^(today|tomorrow)(?:'s| is) ${offDay}$|^(?:make|call|set|mark) it ${offDay} (today|tomorrow)$`);
+
 function wordIn(said: string): DayOffWord | null {
   const request = requestIn(said);
+  const made = madeOff.exec(request);
+  if (made !== null) return { when: (made[1] ?? made[2] ?? made[3]) as DayOffWhen, off: true };
   const timed = /^(.+) (today|tomorrow)$/.exec(request);
   if (timed !== null) {
     const when = timed[2] as DayOffWhen;
-    if (dayOffWords.includes(timed[1])) return { when, off: true };
+    if (dayOffWords.includes(timed[1]) || dayOffMoreWords.includes(timed[1])) return { when, off: true };
     if (dayOffUndoWords.includes(timed[1])) return { when, off: false };
     return null;
   }
@@ -34,7 +50,46 @@ export function dayOffWordIn(said: string): DayOffWord | null {
   return last === null || /\?\s*$/.test(last) ? null : wordIn(last);
 }
 
+export type NotGoing = { when: DayOffWhen | null };
+
+function notGoingAlone(said: string): NotGoing | null {
+  const request = requestIn(said);
+  const timed = /^(.+) (today|tomorrow)$/.exec(request);
+  if (timed !== null) return notGoingWords.includes(timed[1]) ? { when: timed[2] as DayOffWhen } : null;
+  return notGoingWords.includes(request) ? { when: null } : null;
+}
+
+export function notGoingIn(said: string): NotGoing | null {
+  if (/\?\s*$/.test(said)) return null;
+  const whole = notGoingAlone(said);
+  if (whole !== null) return whole;
+  const last = lastSentenceOf(said);
+  return last === null || /\?\s*$/.test(last) ? null : notGoingAlone(last);
+}
+
+export function whenUnsaid(now: Date): DayOffWhen {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hourCycle: "h23" }).format(now));
+  return hour < 12 ? "today" : "tomorrow";
+}
+
+export function workAskSay(when: DayOffWhen): string {
+  return `Is ${when} a day off, or are you working from home?`;
+}
+
+export function workAnswerIn(said: string): "off" | "home" | null {
+  const request = requestIn(said).replace(/^(?:it's |its |it is |i'm |im |i am |just )/, "").replace(/^(?:a |an |the )/, "");
+  if (/^(?:day off|off|off work|off sick|ill|sick|not working|non[- ]?work(?:ing)? day|taking (?:a|the) day off)$/.test(request)) return "off";
+  if (/^(?:working from home|work from home|from home|at home|home|wfh|staying home|home day)$/.test(request)) return "home";
+  return null;
+}
+
+export function notGoingDoes(): string {
+  return "ask whether you mean a day off or working from home";
+}
+
 export function dayOffDoes(word: DayOffWord): string {
+  if (word.alarm === true) return `turn off ${word.when ?? "tomorrow"}'s morning alarm`;
+  if (word.home === true) return `make ${word.when ?? "today"} a home day: no train alerts or office nudges, and the morning alarm stays`;
   if (word.off) return `make ${word.when ?? "today"} a day off: no morning alarm, train alerts or office nudges`;
   return word.when === null ? "call off your day off" : `call off ${word.when}'s day off`;
 }
@@ -69,6 +124,20 @@ export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk):
   };
   return async (word, signal) => {
     try {
+      if (word.alarm === true) {
+        const day = word.when ?? "tomorrow";
+        const set = await post("/morning/off", { when: day, off: true }, signal);
+        if (set.status === 404 && set.fields.error === "The morning is switched off") return { say: alarmNothingSay, note: "set MORNING=on with MORNING_AT in api/.env for there to be an alarm" };
+        if (set.status !== 200 || typeof set.fields.changed !== "boolean") return { say: dayOffFailedSay, note: `the hub's morning said: ${errorOf(set.fields, set.status)}` };
+        return { say: alarmOffSay(day, set.fields.changed) };
+      }
+      if (word.home === true) {
+        const day = word.when ?? "today";
+        const set = await post("/office-days/one-off", { when: day, office: false }, signal);
+        if (set.status === 404 && set.fields.error === "Office days are switched off") return { say: homeNothingSay, note: officeOffNote };
+        if (set.status !== 200 || typeof set.fields.changed !== "boolean") return { say: dayOffFailedSay, note: `the hub's office days said: ${errorOf(set.fields, set.status)}` };
+        return { say: officeSay({ when: day, office: false }, set.fields.changed) };
+      }
       let when = word.when;
       if (when === null) {
         const now = await offNow(signal);

@@ -100,13 +100,30 @@ export function hubMorning(token: string, url = hubApiUrl): MorningHub {
 
 export const upWords = ["i'm up", "im up", "i am up", "i'm awake", "im awake", "i am awake", "i'm getting up", "im getting up", "i am getting up", "getting up", "i'm up now", "i'm awake now", "good morning", "morning"];
 export const stopWords = ["stop", "stop it", "stop that", "stop the alarm", "stop the alarm please", "turn the alarm off", "turn off the alarm", "alarm off", "be quiet", "quiet", "shush", "shh", "shut up", "enough", "that's enough", "stop talking", "stop saying that", "leave me alone"];
+export const alarmOffWords = ["turn off the morning alarm", "turn the morning alarm off", "switch off the morning alarm", "switch the morning alarm off", "stop the morning alarm", "cancel the morning alarm", "morning alarm off", "turn off my alarm", "turn my alarm off", "switch off my alarm", "switch my alarm off", "turn off my morning alarm", "turn my morning alarm off", "cancel my alarm", "cancel my morning alarm"];
+export const alarmAskSay = "The alarm isn't going. Do you mean tomorrow's?";
+export const alarmWakingSay = "I can't turn it off while it's still waking you. Say I'm up when you are.";
+export const alarmLeftSay = "All right, I've left tomorrow's alarm on.";
+export const alarmAnswers = ["yes", "no"] as const;
 export const snoozeWords = ["five more minutes", "5 more minutes", "five more mins", "5 more mins", "five minutes more", "give me five more minutes", "give me five minutes", "just five more minutes", "snooze", "snooze it"];
 
 export function morningAnswerIn(said: string): MorningWord | null {
   const words = requestIn(said).replace(/^(?:ok|okay|alright|all right|yes|yeah) /, "");
   if (upWords.includes(words)) return "up";
   if (snoozeWords.includes(words)) return "snooze";
-  if (stopWords.includes(words)) return "stop";
+  if (stopWords.includes(words) || alarmOffWords.includes(words)) return "stop";
+  return null;
+}
+
+export function alarmOffIn(said: string): boolean {
+  if (/\?\s*$/.test(said)) return false;
+  return alarmOffWords.includes(requestIn(said).replace(/^(?:ok|okay|alright|all right|yes|yeah) /, ""));
+}
+
+export function alarmAnswerIn(said: string): "yes" | "no" | null {
+  const words = requestIn(said);
+  if (/^(?:yes|yeah|yep|yes i do|i do|yes tomorrow|tomorrow|tomorrow's|yes tomorrow's|that's right|correct)$/.test(words)) return "yes";
+  if (/^(?:no|nope|no i don't|i don't|no leave it|leave it|never mind|not tomorrow|no thanks|no thank you)$/.test(words)) return "no";
   return null;
 }
 

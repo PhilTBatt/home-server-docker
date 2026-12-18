@@ -3,7 +3,7 @@ import { mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cantDoEntry, cantDoIn, cantDoSay, cantDoStore, cantDoWordIn, nothingCantDoSay, readCantDo, textChars } from "./cant-do.js";
+import { cantDoEntry, cantDoIn, cantDoSay, cantDoStore, cantDoWordIn, nothingCantDoSay, readCantDo, textChars, improveQuestion } from "./cant-do.js";
 
 const now = new Date("2026-12-03T08:00:00Z");
 
@@ -48,4 +48,16 @@ test("the file is appended to, private, and emptied on clear", async () => {
   assert.equal((await stat(join(dir, "cant-do.jsonl"))).mode & 0o777, 0o600);
   await store.clear();
   assert.deepEqual(await store.all(), []);
+});
+
+test("ones he doubted are counted, never listed or sent to Claude, and an entry for one never holds words", () => {
+  const now = new Date("2026-12-18T09:00:00Z");
+  const doubted = cantDoEntry("doubted", "the news at ten", "I can't do that.", now);
+  assert.deepEqual(doubted, { at: now.toISOString(), kind: "doubted", asked: "", said: null });
+  assert.equal(cantDoSay([doubted], now), "Nothing on the can't-do list this week. I left out 1 more that I doubted was you: a recording that ran its full length, or a voice I didn't take for yours.");
+  const real = cantDoEntry("cant", "Dim the lights", "I can't dim them.", now);
+  assert.ok(!cantDoSay([real], now).includes("left out"));
+  const question = improveQuestion("How could you improve?", [doubted, real, doubted], now);
+  assert.ok(question.includes("Dim the lights") && !question.includes("doubted") && question.split("\n- ").length === 2, question);
+  assert.deepEqual(readCantDo(`${JSON.stringify(doubted)}\n`), [doubted], "it's read back from the file");
 });

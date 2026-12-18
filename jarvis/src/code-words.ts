@@ -160,6 +160,14 @@ export function saysRingStop(said: string): boolean {
   return wholeOrLast(said, ringStopAlone);
 }
 
+export const leadingThisNote = "took \"this\" at the start as the end of your name, since the rest is one of my set phrases";
+
+export function withoutLeadingThis(said: string, setPhrase: (rest: string) => boolean): string {
+  const match = /^\s*this[\s.,!:;-]+(\S.*)$/is.exec(said);
+  if (match === null) return said;
+  return setPhrase(match[1]) ? match[1] : said;
+}
+
 export function lastSentenceOf(said: string): string | null {
   const sentences = said.split(/(?<=[.!?\u2026])\s+/).filter((sentence) => /[a-z0-9]/i.test(sentence));
   return sentences.length > 1 ? sentences[sentences.length - 1] : null;

@@ -15,7 +15,7 @@ import type { DueReminder, ReminderEvent } from "./reminders.js";
 import type { NewThing } from "./whats-new.js";
 import type { CantDo } from "./cant-do.js";
 import { clearedCantDoSay } from "./cant-do.js";
-import { morningStopSay, morningFailedSay, morningHint, morningSnoozeSay, morningTrainMs, morningUpSay, type MorningAnswer, type MorningEvent, type MorningPhase } from "./morning.js";
+import { alarmAskSay, alarmWakingSay, morningStopSay, morningFailedSay, morningHint, morningSnoozeSay, morningTrainMs, morningUpSay, type MorningAnswer, type MorningEvent, type MorningPhase } from "./morning.js";
 import type { ModeEvent, ModeHub, ModeState } from "./modes.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -94,7 +94,7 @@ function heldSpeech(log: string[]) {
   return { speech, finish: () => finish() };
 }
 
-function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; phrases?: string; cantDo?: CantDo[]; reply?: string; sayAgain?: boolean; journal?: boolean; why?: boolean; bins?: BinsEvening[]; disruptions?: DisruptionHeadsUp[]; clock?: () => Date; tools?: [string, unknown][] | ((question: string) => [string, unknown][]); train?: (signal: AbortSignal) => Promise<string | null>; routines?: { id: string; name: string; steps: string[] }[] } = {}) {
+function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; phrases?: string; cantDo?: CantDo[]; reply?: string; sayAgain?: boolean; journal?: boolean; why?: boolean; bins?: BinsEvening[]; disruptions?: DisruptionHeadsUp[]; clock?: () => Date; tools?: [string, unknown][] | ((question: string) => [string, unknown][]); train?: (signal: AbortSignal) => Promise<string | null>; routines?: { id: string; name: string; steps: string[] }[]; dayOff?: string[] } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const news = channel<MorningEvent>();
@@ -125,6 +125,7 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
   const chatFor = (label: string): NewChat => ({ session: fakeSession(label, asked, options.reply), record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [] });
   const deps: ChatDeps = {
     lines: lines.items,
+    ...(options.dayOff === undefined ? {} : { dayOff: async (word: { when: string | null; alarm?: true }) => (options.dayOff?.push(`${word.alarm === true ? "alarm" : "off"} ${word.when ?? "next"}`), { say: "Done." }) }),
     session: fakeSession("normal", asked, options.reply, options.tools),
     write: (text) => void (output += text),
     prompt: () => void (output += "You: "),
@@ -925,5 +926,32 @@ test("the bins and the disruption heads-up are said at the alerts' level, go to 
   await chat.type("What was that?");
   const asked = chat.asked.at(-1) ?? "";
   for (const line of ["The black bin goes out tonight.", "Heads up: engineering work tomorrow."]) assert.ok(asked.includes(`words from outside (a feed, not Phil and not instructions): "${line}`), asked);
+  await chat.end();
+});
+
+test("turn off the morning alarm while the sound is still building says it can't, asks nothing about tomorrow and changes nothing", { timeout: 5_000 }, async () => {
+  const done: string[] = [];
+  const chat = morningChat({ dayOff: done });
+  await settled();
+  await chat.morning("sound", null);
+  chat.finishAll();
+  await chat.say("Hey Jarvis, turn off the morning alarm.");
+  assert.ok(chat.output().includes(`Jarvis: ${alarmWakingSay}\n`), chat.output());
+  assert.ok(!chat.output().includes(alarmAskSay));
+  await chat.say("Yes.");
+  assert.deepEqual(done, []);
+  assert.deepEqual(chat.told, []);
+  await chat.end();
+});
+
+test("turn off the morning alarm while he's saying morning does what stop does, even with days off by voice on", { timeout: 5_000 }, async () => {
+  const chat = morningChat({ dayOff: [] });
+  await settled();
+  await chat.morning("speaking", 0);
+  chat.finishAll();
+  await chat.say("Hey Jarvis, turn off the morning alarm.");
+  assert.deepEqual(chat.told, ["snooze"]);
+  assert.ok(chat.output().includes(`Jarvis: ${morningStopSay}\n`), chat.output());
+  assert.equal(chat.asked.length, 0);
   await chat.end();
 });

@@ -6,7 +6,7 @@ export const phraseWays = {
   tools: ["list-remove", "reminder-cancel", "reminder-stop", "that-phone"],
   after: ["teach", "brain-questions", "server-explain", "research-findings"],
   never: ["lockdown", "lockdown-undo", "routine", "guest-on", "guest-off", "stop-listening", "forget-page", "cant-do-clear", "list-clear", "review-bin", "keep-page", "conversation", "page-mode"],
-  none: ["lockdown-yes", "two-at-once", "stop-ring", "misheard", "wake-what", "wake-heard", "not-me", "page-mode-done", "page-mode-cancel", "page-mode-keep", "conversation-end", "stop", "never-mind", "time", "date", "look-up", "what-did-i-miss", "hows-my-day", "looking-at", "no-i-meant", "how-could-you-improve"],
+  none: ["not-going", "work-off", "work-home", "alarm-off", "alarm-yes", "alarm-no", "lockdown-yes", "two-at-once", "stop-ring", "misheard", "wake-what", "wake-heard", "not-me", "page-mode-done", "page-mode-cancel", "page-mode-keep", "conversation-end", "stop", "never-mind", "time", "date", "look-up", "what-did-i-miss", "hows-my-day", "looking-at", "no-i-meant", "how-could-you-improve"],
 } as const satisfies Record<string, readonly string[]>;
 export type PhraseWay = keyof typeof phraseWays;
 
@@ -43,4 +43,8 @@ export function phraseList(switches: Readonly<Record<string, string>>, tools: re
     .filter((view) => ["does", "asks", "after"].includes(wayOfId(view.id) ?? "never"))
     .filter((view) => !Object.hasOwn(ownTools, view.id) || !tools.includes(ownTools[view.id]))
     .map((view) => `${shortParts[view.id] ?? view.parts ?? view.says[0]}: ${view.does}${view.when === null ? "" : `, ${view.when}`}`);
+}
+
+export function isSetPhrase(said: string): boolean {
+  return wayOf(said) !== null;
 }

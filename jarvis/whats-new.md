@@ -106,3 +106,7 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-18 JARVIS_REMINDERS: Cancel it after a reminder that repeats skips just that one, and stop reminding me ends it for good. Once you've asked me something else, cancel that is about the something else, not the reminder.
 - 2026-12-18 JARVIS_HUB_TOOLS: Send that to my phone after I've looked something up, or read you a list, sends that, not an older answer.
 - 2026-12-18 JARVIS_TRAIN_ALERTS: If the second train of your journey runs late, your phone hears about it now, once, and when I read out a connection I say when it's expected if that isn't when it's due.
+- 2026-12-18 JARVIS_DAY_OFF: Say I'm not going into work and I ask whether that's a day off or working from home, then do it. Make today a non-work day works too.
+- 2026-12-18 JARVIS_DAY_OFF: Say turn off the morning alarm. While I'm waking you it quietens me for five minutes; any other time I ask if you mean tomorrow's.
+- 2026-12-18: If I hear this in front of one of my set phrases, I take it as the end of my name and do the phrase.
+- 2026-12-18: My can't-do list leaves out recordings that were probably the TV, and tells you how many it left out.

@@ -19,6 +19,11 @@ import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modeSays, modesBackNo
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
 import type { TrainEvent } from "./train-news.js";
+import { workAskMs, workAskSay } from "./day-off.js";
+import { isSetPhrase } from "./phrase-ways.js";
+import { cantDoSay, type CantDo } from "./cant-do.js";
+import { leadingThisNote } from "./code-words.js";
+import { alarmAskSay, alarmLeftSay } from "./morning.js";
 import { guestRemindersNote, reminderSay, reminderSkippedSay, reminderStoppedSay, type DueReminder, type ReminderAnswer, type ReminderEvent } from "./reminders.js";
 import { trainSay } from "./train-news.js";
 import type { WakeEvent } from "./wake.js";
@@ -68,7 +73,7 @@ function fakeSession(label: string, asked: string[]): AgentSession & { closed: (
         listener.tool?.("mcp__hub__stop_phone_ring", {});
         listener.toolDone?.("mcp__hub__stop_phone_ring", !/and fail/i.test(question));
       }
-      const text = /ladies and gentlemen/i.test(question) ? "[not for me]" : /change the heating/i.test(question) ? "Someone set it to 21. Was that you?" : `${label} answer.`;
+      const text = /pod bay doors/i.test(question) ? "I can't do that from here." : /ladies and gentlemen/i.test(question) ? "[not for me]" : /change the heating/i.test(question) ? "Someone set it to 21. Was that you?" : `${label} answer.`;
       if (/started again/i.test(question)) {
         listener.text?.("Sure, ");
         listener.restart?.();
@@ -130,7 +135,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }) 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean } = {}) {
+function modeChat(options: { thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -208,6 +213,8 @@ function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built
     dogWords: options.dogs === true,
     ...(options.tvs === true ? { tvs: async (word: { kind: string; id: string }) => (phone.push(`tv ${word.kind} ${word.id}`), { say: "Done." }) } : {}),
     ...(options.pins === true ? { pins: { wordIn: (said: string) => pinWordIn(said, [{ id: "weather", title: "The weather", say: ["show me the weather"], private: false }], true), act: async (word: PinWord) => (phone.push(`pin ${JSON.stringify(word)}`), { say: "Kept." }) } } : {}),
+    ...(options.thisName === true ? { setPhrase: isSetPhrase } : {}),
+    ...(options.cantDo === undefined ? {} : { cantDo: { add: async (entry: CantDo) => void options.cantDo?.push(entry), all: async () => [...(options.cantDo ?? [])], clear: async () => void options.cantDo?.splice(0) } }),
     ...(options.that === true ? { that: { keep: (text: string) => void (kept = text), forget: () => void (kept = null), wordIn: thatWordIn, act: async (word: ThatWord) => (phone.push(`that ${word} ${kept ?? "nothing"}`), { say: "Sent." }) } } : {}),
     ...(options.lists === true ? { lists: { wordIn: listWordIn, act: async (word: ListWord) => (phone.push(`list ${word.kind} ${word.list}`), { say: word.kind === "read" ? "On the shopping list: milk." : "Added." }) } } : {}),
     ...(options.review === true ? { pageReview: { wordIn: reviewWordIn, act: async (word: ReviewWord) => (phone.push(`review ${word}`), { say: `Review: ${word}.` }) } } : {}),
@@ -218,7 +225,7 @@ function modeChat(options: { sets?: { running: boolean }; moves?: boolean; built
     ...(options.wakeWhy === undefined ? {} : { wakeWhy: options.wakeWhy }),
     ...(options.aloud === true ? { aloud: true as const } : {}),
     ...(options.fresh === undefined ? {} : { freshChat: options.fresh }),
-    ...(options.dayOff === true ? { dayOff: async (word: { when: string | null; off: boolean }) => (phone.push(`${word.off ? "off" : "back"} ${word.when ?? "next"}`), { say: word.off ? "Got it, a day off." : "Okay, not a day off." }) } : {}),
+    ...(options.dayOff === true ? { dayOff: async (word: { when: string | null; off: boolean; home?: true; alarm?: true }) => (phone.push(`${word.alarm === true ? "alarm" : word.home === true ? "home" : word.off ? "off" : "back"} ${word.when ?? "next"}`), { say: word.off ? "Got it, a day off." : "Okay, not a day off." }) } : {}),
     ...(options.lockdown === true ? { lockdown: async (word: "lock" | "undo") => (phone.push(`lockdown ${word}`), { say: word === "lock" ? "Locked down. Only your phone can undo it." : "I can't undo a lockdown. Only your phone can, with a yes." }) } : {}),
     ...(options.lockYes === undefined ? {} : { lockdownYes: { needed: async () => (phone.push("lockdown asked?"), options.lockYes?.needed === true), ...(options.lockYes.ms === undefined ? {} : { ms: options.lockYes.ms }) } }),
     ...(options.pages === undefined || options.pages === false ? {} : { pageWords: () => [{ id: "server", title: "The server", say: ["show me the server"], private: options.pages === "private" }, ...(options.built === true ? [{ id: "built", title: "The page Jarvis made", say: ["show me the page you made"], private: false }, { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false }] : [])] }),
@@ -2508,5 +2515,97 @@ test("a new chat lets go of that, so the last chat's answer can't be sent from t
   await chat.type("new");
   await chat.say("Send that to my phone.");
   assert.equal(chat.phone.at(-1), "that phone nothing");
+  await chat.end();
+});
+
+test("not going into work asks whether it's a day off or working from home, with the day worked out, and does the one he picks", { timeout: 5_000 }, async () => {
+  const time = movingClock("2026-12-14T07:40:00Z");
+  const chat = modeChat({ modes: true, dayOff: true, clock: time.clock });
+  await chat.say("I'm not going into work.");
+  assert.equal(chat.spoken.at(-1), workAskSay("today"));
+  assert.deepEqual(chat.phone, [], "nothing changes until he says which");
+  assert.equal(chat.asked.length, 0);
+  await chat.say("Day off.");
+  assert.deepEqual(chat.phone, ["off today"]);
+  await chat.say("Day off.");
+  assert.equal(chat.asked.length, 1, "the answer counts once, then it's ordinary words");
+  time.forward(6 * 3_600_000);
+  await chat.say("Jarvis, I'm not going into work.");
+  assert.equal(chat.spoken.at(-1), workAskSay("tomorrow"), "after midday, no day said means tomorrow");
+  await chat.say("Working from home.");
+  assert.deepEqual(chat.phone, ["off today", "home tomorrow"]);
+  await chat.say("I'm not going into work today.");
+  assert.equal(chat.spoken.at(-1), workAskSay("today"), "a day he says is the day");
+  await chat.say("What's the weather like?");
+  await chat.say("Day off.");
+  assert.equal(chat.phone.length, 2, "anything else lets the question go");
+  assert.equal(chat.asked.length, 3);
+  await chat.say("I'm not going into work tomorrow.");
+  time.forward(workAskMs + 1_000);
+  await chat.say("From home.");
+  assert.equal(chat.phone.length, 2, "after two minutes the question's gone");
+  await chat.say("Make today a non-work day.");
+  assert.deepEqual(chat.phone.at(-1), "off today", "said outright, it isn't asked about");
+  await chat.end();
+});
+
+test("in guest mode not going into work asks nothing and changes nothing", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, dayOff: true });
+  await chat.type("/guest");
+  await chat.say("I'm not going into work.");
+  await chat.say("Day off.");
+  assert.deepEqual(chat.phone.filter((one) => one.startsWith("off") || one.startsWith("home")), []);
+  assert.ok(!chat.spoken.includes(workAskSay("today")) && !chat.spoken.includes(workAskSay("tomorrow")));
+  await chat.end();
+});
+
+test("turn off the morning alarm outside the morning asks whether he means tomorrow's, and yes turns off only the alarm while no leaves it", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, dayOff: true });
+  await chat.say("Turn off the morning alarm.");
+  assert.equal(chat.spoken.at(-1), alarmAskSay);
+  assert.deepEqual(chat.phone, []);
+  await chat.say("Yes.");
+  assert.deepEqual(chat.phone, ["alarm tomorrow"]);
+  await chat.say("Jarvis, cancel my alarm.");
+  await chat.say("No.");
+  assert.equal(chat.spoken.at(-1), alarmLeftSay);
+  assert.deepEqual(chat.phone, ["alarm tomorrow"]);
+  await chat.say("Jarvis, cancel my alarm.");
+  await chat.say("What time is it?");
+  await chat.say("Yes.");
+  assert.deepEqual(chat.phone, ["alarm tomorrow"], "one of his own code words in between lets the question go too");
+  await chat.say("Turn my alarm off.");
+  await chat.say("What's the weather?");
+  await chat.say("Yes.");
+  assert.deepEqual(chat.phone, ["alarm tomorrow"], "anything else lets the question go");
+  assert.equal(chat.asked.length, 3);
+  await chat.end();
+});
+
+test("heard with this in front, a set phrase still works and says why, and ordinary words starting with this go to Claude untouched", { timeout: 5_000 }, async () => {
+  const chat = modeChat({ modes: true, thisName: true });
+  await chat.say("This. Bedtime mode.");
+  assert.equal(chat.asked.length, 0, "it's his own code word, not a question for Claude");
+  assert.ok(chat.output().includes(`(${leadingThisNote})`), chat.output());
+  await chat.say("This is a lovely evening.");
+  assert.ok(chat.asked.at(-1)?.endsWith(": This is a lovely evening."), String(chat.asked.at(-1)));
+  assert.equal(chat.asked.length, 1);
+  await chat.end();
+});
+
+test("a recording that ran its full length, or a voice that wasn't taken for his, is counted on the can't-do list without its words", { timeout: 5_000 }, async () => {
+  const kept: CantDo[] = [];
+  const chat = modeChat({ modes: true, cantDo: kept });
+  await chat.say("Open the pod bay doors.");
+  assert.deepEqual(kept.map((entry) => [entry.kind, entry.asked]), [["cant", "Open the pod bay doors."]]);
+  await chat.sayFull("And tonight on channel four, a man tries to open the pod bay doors for half an hour.");
+  await chat.say("They never did open the pod bay doors.", { who: null, owner: false, score: 0.21 });
+  assert.deepEqual(kept.map((entry) => [entry.kind, entry.asked, entry.said]), [["cant", "Open the pod bay doors.", "I can't do that from here."], ["doubted", "", null], ["doubted", "", null]], "the TV's words aren't kept, only that there were two");
+  await chat.say("Open the pod bay doors.", { who: "Phil", owner: true, score: 0.82 });
+  assert.equal(kept.length, 4);
+  assert.equal(kept[3].kind, "cant", "his own voice still counts");
+  const said = cantDoSay(kept, new Date(kept[0].at));
+  assert.ok(said.startsWith("This week, 2 things I couldn't do: \"Open the pod bay doors.\", twice."), said);
+  assert.ok(said.endsWith(" I left out 2 more that I doubted were you: a recording that ran its full length, or a voice I didn't take for yours."), said);
   await chat.end();
 });

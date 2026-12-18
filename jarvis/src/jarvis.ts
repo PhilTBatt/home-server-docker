@@ -102,7 +102,7 @@ import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./
 import { phrasesNow, phrasesSay, phrasesToHub, tellPhrases, type PhrasesTeller } from "./phrases.js";
 import { createPhraseTool, phraseToolDescription, withPhraseTool } from "./phrase-tool.js";
 import { phraseServer } from "./phrase-tool-sdk.js";
-import { changesThings, phraseList, wayOf } from "./phrase-ways.js";
+import { changesThings, isSetPhrase, phraseList, wayOf } from "./phrase-ways.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresFirstMs, featuresLine, hubFeaturesReader, watchHubFeatures } from "./hub-features.js";
 import { hubSwitchedOn, whatHeCanDo } from "./abilities.js";
@@ -481,6 +481,7 @@ try {
     morning: config.morning && config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on), usual: () => levels.answers }), config.officeDays === true ? config.hubToken : null) : undefined,
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
+    setPhrase: isSetPhrase,
     looking: config.hubToken !== null ? createLooking(config.hubToken) : undefined,
     routines: config.routines === true && config.hubToken !== null ? createRoutineList(config.hubToken, { signal: closing.signal }) : undefined,
     carefulHearing: true,

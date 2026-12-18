@@ -4,7 +4,7 @@ import { speechNotes, type AnswerSpeech } from "./answer-speech.js";
 import { answerMost, findInstruction, isEnd, isSkip, isYes, questionsNoteText, questionsOffNote, questionsWord, readQuestions, type BrainQuestions, type QuestionsRun } from "./brain-questions.js";
 import { explaining, type ExplainAction } from "./explain.js";
 import type { DogThing } from "./dog-words.js";
-import { clockReply, codeWordIn, onlyAddressed, requestIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, pageShownSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type PageMove, type WallPageWords } from "./code-words.js";
+import { clockReply, codeWordIn, leadingThisNote, withoutLeadingThis, onlyAddressed, requestIn, phoneFoundIn, earsStoppedWhy, hubOffNote, londonStamp, pagePrivateSay, pageShownSay, reasonOf, stopMyselfReply, stoppedReply, timeLine, withTimeLine, type CodeWord, type CodeWordReply, type PageMove, type WallPageWords } from "./code-words.js";
 import type { ShowControl } from "./show-words.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { createEvents, merged } from "./events.js";
@@ -49,7 +49,7 @@ import { claudeEntry, correctionIn, correctionQuestion, entry, isChangingTool, t
 import { moreNewsIn, moreWithinMs, newsSay, toSay, whatsNewIn, whatsNewReply, type WhatsNew } from "./whats-new.js";
 import { phrasesIn } from "./phrase-words.js";
 import { applyWord, levelFor, noVolumes, tellVolumes, volumeWordIn, type VolumeStore, type VolumeWord, type Volumes } from "./volumes.js";
-import { louderBy, morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase, morningAnswerOf, morningStopSay, type MorningWord } from "./morning.js";
+import { alarmAnswerIn, alarmAnswers, alarmAskSay, alarmLeftSay, alarmOffIn, alarmWakingSay, louderBy, morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase, morningAnswerOf, morningStopSay, type MorningWord } from "./morning.js";
 import { officeWordIn, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
 import { lockAskSay, lockCancelledSay, lockdownAskMs, lockdownHearingMs, lockdownWordIn, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote, lockYesIn, type LockdownWord } from "./lockdown.js";
@@ -74,7 +74,7 @@ import { listDoes, type ListsWords } from "./lists.js";
 import { reviewPhoneSay, type PageReviewWords } from "./page-review.js";
 import { notMeAlreadySay, notMeDroppedSay, notMeFailedSay, notMeFollowNothingSay, notMeFollowSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, ownWake, phoneNotMeNote, sawWake, wakeBefore, wakeHeardSay, wakeNothingSay, wakeUnjudgedSay, wakeWhatSay, wakeWordBefore, wakeWordIn, type WakeWhy, type WakeWord, type Woke, type WokeBy } from "./wake-why.js";
 import { phonePageModeSay, type PageMode, type PageModeReply } from "./page-mode.js";
-import { dayOffDoes, dayOffWordIn, type DayOffAct } from "./day-off.js";
+import { dayOffDoes, dayOffWordIn, notGoingDoes, notGoingIn, whenUnsaid, workAnswerIn, workAnswers, workAskMs, workAskSay, type DayOffAct, type DayOffWhen, type DayOffWord } from "./day-off.js";
 import { lookingIn, lookingQuestion, wallLookingNote, type Looking } from "./looking.js";
 import { phoneRoutineSay, routineIn, routineNote, type Routine, type RoutineList } from "./routines.js";
 
@@ -370,6 +370,7 @@ export type ChatDeps = {
   pins?: PinWords;
   research?: { wordIn(text: string): ResearchWord | null; act(word: ResearchWord, signal: AbortSignal): Promise<CodeWordReply> };
   dayOff?: DayOffAct;
+  setPhrase?: (said: string) => boolean;
   looking?: Looking;
   routines?: RoutineList;
   that?: That;
@@ -419,7 +420,7 @@ export function looksLikeCommand(message: string): boolean {
   return /^\/[A-Za-z][\w-]*(\s|$)/.test(message);
 }
 
-type ChatState = { lastRequestTokens: number | null; othersWords: boolean; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; switching: "guest" | "normal" | null; lastReminder: { id: string; at: number; repeats: boolean; since: boolean } | null; replay: Sent | null; rangAt: number | null; ringUntil: number | null; heardFull: boolean; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number; lastSaid: string | null; lastSaidOutside: boolean; journal: Done[]; lastAskChanges: Done[]; undoing: boolean; asks: number; lastWhy: { said: string; why: string; ask: number } | null; volumes: Volumes; said: (Aloud & { ms: number })[]; spokeAt: { at: string; ms: number } | null; aloudCovered: boolean; madeUp: boolean; outsideComing: boolean; routineStep: { toClaude: boolean } | null; misheard: boolean; lastHeard: "none" | "mine" | "claude"; lastTalkAt: number | null; wakes: Woke[]; screenUntil: number | null; nextPhrase: string | null; nextSaid: string | null; newsOffered: number | null };
+type ChatState = { lastRequestTokens: number | null; othersWords: boolean; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; switching: "guest" | "normal" | null; lastReminder: { id: string; at: number; repeats: boolean; since: boolean } | null; replay: Sent | null; rangAt: number | null; ringUntil: number | null; heardFull: boolean; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number; lastSaid: string | null; lastSaidOutside: boolean; journal: Done[]; lastAskChanges: Done[]; undoing: boolean; asks: number; lastWhy: { said: string; why: string; ask: number } | null; volumes: Volumes; said: (Aloud & { ms: number })[]; spokeAt: { at: string; ms: number } | null; aloudCovered: boolean; madeUp: boolean; outsideComing: boolean; routineStep: { toClaude: boolean } | null; misheard: boolean; lastHeard: "none" | "mine" | "claude"; lastTalkAt: number | null; wakes: Woke[]; screenUntil: number | null; nextPhrase: string | null; nextSaid: string | null; newsOffered: number | null; dayAsk: { kind: "work" | "alarm"; when: DayOffWhen; at: number; heard: number } | null; heardCount: number };
 
 function sounds(state: ChatState, speech: AnswerSpeech | null): void {
   if (speech === null || state.sounding.has(speech)) return;
@@ -870,7 +871,9 @@ async function usePhrase(deps: ChatDeps, state: ChatState, from: { heard?: Heard
 async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: Heard, covered = false, madeUp = false, own: string | null = null): Promise<"answered" | "stopped" | "failed" | "silent"> {
   const misheard = state.misheard;
   state.misheard = false;
-  const keepCant = !madeUp && (deps.voices === undefined || heard === undefined || heard.voice?.owner === true);
+  const doubted = heard !== undefined && (heard.full === true || (heard.voice !== undefined && !heard.voice.owner));
+  const keepCant = !madeUp && !doubted && (deps.voices === undefined || heard === undefined || heard.voice?.owner === true);
+  const countCant = !madeUp && doubted;
   const spoken = { ...(heard === undefined ? {} : { heard }), ...(deps.fromPhone === true ? { phone: true as const } : {}) };
   let streamed = false;
   let said = "";
@@ -1022,6 +1025,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     const reason = printable(error instanceof Error ? error.message : String(error));
     deps.answered?.({ error: reason });
     if (reason !== closedMessage && keepCant) await noteCantDo(deps, state, "failed", message, reason);
+    else if (reason !== closedMessage && countCant) await noteCantDo(deps, state, "doubted", "", null);
     if (reason === closedMessage) {
       show(`${newLine()}  (stopped)\n`);
       return "stopped";
@@ -1074,7 +1078,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     if (!state.guest && !heldForGuest(state)) deps.that?.keep(streamed ? said : answer.text);
   }
   const cant = cantDoIn(streamed ? said : answer.text);
-  if (cant !== null && keepCant) await noteCantDo(deps, state, "cant", message, cant);
+  if (cant !== null) await noteCantDo(deps, state, keepCant ? "cant" : countCant ? "doubted" : null, message, cant);
   const refused = answer.stats?.refusedTools ?? [];
   if (refused.length > 0) show(`${newLine()}  (${printable(refusedNote(refused))})\n`);
   show(`${newLine()}  ${timingLine(answer)}\n`);
@@ -1462,6 +1466,12 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
     return "go";
   }
   state.relistens = 0;
+  state.heardCount++;
+  const unnamed = deps.setPhrase !== undefined && state.questions === null && state.lockdownAsked === null ? withoutLeadingThis(sent.heard.text, deps.setPhrase) : sent.heard.text;
+  if (unnamed !== sent.heard.text) {
+    deps.write(`  (${leadingThisNote})\n`);
+    sent = { ...sent, heard: { ...sent.heard, text: unnamed } };
+  }
   const afterLookUp = sent.heard.follow === true ? state.followLookUp : null;
   state.followLookUp = null;
   if (deps.carefulHearing === true && state.questions === null && state.lockdownAsked === null) {
@@ -1794,7 +1804,38 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.officeDays(officeWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
-  const dayOffWord = state.questions === null && deps.dayOff !== undefined ? dayOffWordIn(sent.heard.text) : null;
+  const dayAnswer = state.questions === null && (deps.voices === undefined || voice === undefined || voice.owner) ? dayAnswerOf(deps, state, sent.heard.text) : null;
+  state.dayAsk = null;
+  if (dayAnswer === "leave") {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, { say: alarmLeftSay });
+    return "go";
+  }
+  const notGoing = dayAnswer === null && state.questions === null && deps.dayOff !== undefined ? notGoingIn(sent.heard.text) : null;
+  const alarmOff = dayAnswer === null && notGoing === null && state.questions === null && deps.dayOff !== undefined && alarmOffIn(sent.heard.text);
+  if ((notGoing !== null || alarmOff) && deps.dayOff !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    if (state.guest || heldForGuest(state)) {
+      await sayLine(deps, state, { say: state.guest ? notInGuestSay : guestHeldSay });
+      return "go";
+    }
+    if (notGoing === null && state.morning !== null && wakingPhases.includes(state.morning.phase)) {
+      await sayLine(deps, state, { say: alarmWakingSay });
+      return "go";
+    }
+    const now = deps.clock?.() ?? new Date();
+    const when = notGoing === null ? "tomorrow" : (notGoing.when ?? whenUnsaid(now));
+    await sayLine(deps, state, { say: notGoing === null ? alarmAskSay : workAskSay(when) });
+    state.dayAsk = { kind: notGoing === null ? "alarm" : "work", when, at: now.getTime(), heard: state.heardCount };
+    deps.tapAnswers?.offer(notGoing === null ? alarmAnswers : workAnswers, "code");
+    if (voiced(sent.heard)) openFollow(deps, state);
+    return "go";
+  }
+  const dayOffWord = dayAnswer ?? (state.questions === null && deps.dayOff !== undefined ? dayOffWordIn(sent.heard.text) : null);
   if (dayOffWord !== null && deps.dayOff !== undefined) {
     counted(sent.heard, state);
     state.turn++;
@@ -2690,6 +2731,19 @@ async function onBackTime(deps: ChatDeps, state: ChatState, said: string, how: "
   if (await setMode(deps, state, "away", at, how === "spoken" ? "voice" : "typed")) await sayLine(deps, state, { say: awaySay(at, now) });
 }
 
+function dayAnswerOf(deps: ChatDeps, state: ChatState, said: string): DayOffWord | "leave" | null {
+  const ask = state.dayAsk;
+  if (deps.dayOff === undefined || ask === null || state.guest || heldForGuest(state)) return null;
+  if ((deps.clock?.() ?? new Date()).getTime() - ask.at > workAskMs || state.heardCount - ask.heard > 1) return null;
+  if (ask.kind === "alarm") {
+    const answer = alarmAnswerIn(said);
+    return answer === null ? null : answer === "yes" ? { when: ask.when, off: true, alarm: true } : "leave";
+  }
+  const answer = workAnswerIn(said);
+  if (answer === null) return null;
+  return answer === "home" ? { when: ask.when, off: true, home: true } : { when: ask.when, off: true };
+}
+
 function answerToReminder(deps: ChatDeps, state: ChatState, said: string, mark = true): ReminderAnswer | null {
   const last = state.lastReminder;
   if (deps.reminders === undefined || last === null || state.guest) return null;
@@ -3001,6 +3055,10 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   const mode = spokenModeWord(deps, state, text);
   if (mode !== null) return modeDoes(mode);
   if (deps.officeDays !== undefined && officeWordIn(text) !== null) return { does: "change your office days" };
+  const dayAnswer = dayAnswerOf(deps, state, text);
+  if (dayAnswer !== null) return { does: dayAnswer === "leave" ? "leave tomorrow's morning alarm on" : dayOffDoes(dayAnswer) };
+  if (deps.dayOff !== undefined && notGoingIn(text) !== null) return { does: notGoingDoes(), asks: true };
+  if (deps.dayOff !== undefined && alarmOffIn(text)) return state.morning !== null && wakingPhases.includes(state.morning.phase) ? { not: alarmWakingSay } : { does: "ask whether you mean tomorrow's alarm", asks: true };
   const dayOff = deps.dayOff === undefined ? null : dayOffWordIn(text);
   if (dayOff !== null) return { does: dayOffDoes(dayOff) };
   const screen = screenWordIn(text);
@@ -3047,7 +3105,7 @@ async function onPhoneWord(deps: ChatDeps, state: ChatState, phone: NonNullable<
     return "go";
   }
   deps.write(`  (${printable(tapped ? tappedAnswerNote(word.does) : phoneWordNote(word.does))})\n`);
-  const answer = tapped ? "yes" : await askOnPhone(phone, id, phoneWordQuestion(text, word.does), signal).catch(() => null);
+  const answer = tapped || word.asks === true ? "yes" : await askOnPhone(phone, id, phoneWordQuestion(text, word.does), signal).catch(() => null);
   if (signal.aborted) return "go";
   if (answer === null || answer.trim().toLowerCase() !== "yes") {
     deps.write(`  (${phoneWordNoNote})\n`);
@@ -3380,8 +3438,8 @@ function capitalised(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-async function noteCantDo(deps: ChatDeps, state: ChatState, kind: CantDoKind, asked: string, said: string | null): Promise<void> {
-  if (deps.cantDo === undefined || state.guest || state.mode === "guest") return;
+async function noteCantDo(deps: ChatDeps, state: ChatState, kind: CantDoKind | null, asked: string, said: string | null): Promise<void> {
+  if (kind === null || deps.cantDo === undefined || state.guest || state.mode === "guest") return;
   await deps.cantDo.add(cantDoEntry(kind, asked, said, deps.clock?.() ?? new Date())).catch((error: unknown) => deps.write(`  (${printable(cantDoUnsavedNote(reasonOf(error)))})\n`));
 }
 
@@ -3790,7 +3848,7 @@ async function finishQuestions(deps: ChatDeps, state: ChatState): Promise<void> 
 
 export async function runChat(deps: ChatDeps): Promise<void> {
   let current = deps;
-  const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, othersWords: false, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, switching: null, lastReminder: null, replay: null, rangAt: null, ringUntil: null, heardFull: false, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null, followSeconds: null, relistens: 0, lastSaid: null, lastSaidOutside: false, journal: [], lastAskChanges: [], undoing: false, asks: 0, lastWhy: null, volumes: noVolumes, said: [], spokeAt: null, aloudCovered: false, madeUp: false, outsideComing: false, routineStep: null, misheard: false, lastHeard: "none", wakes: [], lastTalkAt: null, screenUntil: null, nextPhrase: null, nextSaid: null, newsOffered: null };
+  const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, othersWords: false, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, switching: null, lastReminder: null, replay: null, rangAt: null, ringUntil: null, heardFull: false, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null, followSeconds: null, relistens: 0, lastSaid: null, lastSaidOutside: false, journal: [], lastAskChanges: [], undoing: false, asks: 0, lastWhy: null, volumes: noVolumes, said: [], spokeAt: null, aloudCovered: false, madeUp: false, outsideComing: false, routineStep: null, misheard: false, lastHeard: "none", wakes: [], lastTalkAt: null, screenUntil: null, nextPhrase: null, nextSaid: null, newsOffered: null, dayAsk: null, heardCount: 0 };
   const base = deps;
   current.write(`${greeting}\n`);
   if (deps.volumes !== undefined) {

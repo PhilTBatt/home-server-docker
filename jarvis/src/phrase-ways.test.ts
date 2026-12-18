@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { withoutLeadingThis } from "./code-words.js";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { phrasesListed } from "./live-facts.js";
 import { phraseToolDescription } from "./phrase-tool.js";
-import { changesThings, freeAfterOutside, ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.js";
+import { isSetPhrase, changesThings, freeAfterOutside, ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.js";
 import { phrases } from "./phrases.js";
 
 const config = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
@@ -68,4 +69,11 @@ test("the list goes in his instructions, since the engine cuts a tool's descript
   assert.ok(phraseToolDescription.length < 4_096, String(phraseToolDescription.length));
   for (const line of phraseList(everything)) assert.ok(!phraseToolDescription.includes(line) && list.includes(`\n- ${line}`), line);
   assert.ok(!/JARVIS_|WALL_/.test(list + phraseToolDescription), "no setting names in them");
+});
+
+test("a leading this is taken as the end of his name only when the rest is one of his set phrases, and nothing else changes", () => {
+  assert.equal(withoutLeadingThis("this can you find my phone please", isSetPhrase), "can you find my phone please");
+  assert.equal(withoutLeadingThis("This. Stop ringing my phone.", isSetPhrase), "Stop ringing my phone.");
+  assert.equal(withoutLeadingThis("This, bedtime mode", isSetPhrase), "bedtime mode");
+  for (const said of ["This is the best one yet.", "This weekend, what's the weather?", "this", "This.", "Find my phone this minute", "Is this the right train?", "This time tomorrow, where will I be?"]) assert.equal(withoutLeadingThis(said, isSetPhrase), said, said);
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createDayOff, dayOffDoes, dayOffFailedSay, dayOffNothingSay, dayOffOfficeBackFailedSay, dayOffOfficeFailedSay, dayOffSay, dayOffUndoWords, dayOffWordIn, dayOffWords, noDayOffSay } from "./day-off.js";
+import { createDayOff, alarmNothingSay, alarmOffSay, homeNothingSay, notGoingIn, whenUnsaid, workAnswerIn, workAskSay, dayOffDoes, dayOffFailedSay, dayOffNothingSay, dayOffOfficeBackFailedSay, dayOffOfficeFailedSay, dayOffSay, dayOffUndoWords, dayOffWordIn, dayOffWords, noDayOffSay } from "./day-off.js";
 
 type Call = { path: string; method: string; body: unknown };
 
@@ -118,4 +118,57 @@ test("when the morning changed but the office days then fail, he says what was d
   assert.deepEqual(await again({ when: "today", off: false }, signal), { say: `Okay, today isn't a day off any more. The morning's back on. ${dayOffOfficeBackFailedSay}`, note: "the hub's office days said: It broke" });
   const unchanged = fakeHub({ officeToday: true, changed: false, fail: "/office-days/one-off" });
   assert.deepEqual(await createDayOff("token-1", "http://hub", unchanged.ask)({ when: "today", off: true }, signal), { say: dayOffFailedSay, note: "the hub's office days said: It broke" });
+});
+
+test("the other ways of saying a day off are caught with their day, and never as a question", () => {
+  for (const said of ["Make today a non-work day.", "Jarvis, make today a non work day please", "Make today a day off", "Today's a day off.", "Today is a non-working day", "Set today as a day off", "Make it a day off today"]) assert.deepEqual(dayOffWordIn(said), { when: "today", off: true }, said);
+  for (const said of ["Make tomorrow a day off.", "I've got the day off tomorrow", "I'm off work tomorrow", "It's my day off tomorrow", "I'm not at work tomorrow"]) assert.deepEqual(dayOffWordIn(said), { when: "tomorrow", off: true }, said);
+  for (const said of ["Is today a day off?", "Make today a good day", "Make today a day off for the dog", "I've got the day off", "Today's a day"]) assert.equal(dayOffWordIn(said), null, said);
+});
+
+test("not going into work is its own phrase, with a day or without, and isn't the home-day words or a question", () => {
+  for (const said of ["I'm not going into work.", "Jarvis, I'm not going into work", "I am not going to work", "I won't be going into work", "Right. I'm not going in to work."]) assert.deepEqual(notGoingIn(said), { when: null }, said);
+  assert.deepEqual(notGoingIn("I'm not going into work today."), { when: "today" });
+  assert.deepEqual(notGoingIn("I'm not going into work tomorrow"), { when: "tomorrow" });
+  for (const said of ["Am I not going into work?", "I'm not going in tomorrow", "I'm not going into work on Friday", "I'm not going into the garden", "I'm going into work"]) assert.equal(notGoingIn(said), null, said);
+});
+
+test("with no day said it's today before midday in London and tomorrow from midday, summer and winter", () => {
+  assert.equal(whenUnsaid(new Date("2026-12-14T07:30:00Z")), "today");
+  assert.equal(whenUnsaid(new Date("2026-12-14T11:59:00Z")), "today");
+  assert.equal(whenUnsaid(new Date("2026-12-14T12:00:00Z")), "tomorrow");
+  assert.equal(whenUnsaid(new Date("2026-12-14T23:30:00Z")), "tomorrow");
+  assert.equal(whenUnsaid(new Date("2026-12-14T00:30:00Z")), "today");
+  assert.equal(whenUnsaid(new Date("2026-07-14T10:59:00Z")), "today", "11:59 in London");
+  assert.equal(whenUnsaid(new Date("2026-07-14T11:00:00Z")), "tomorrow", "midday in London");
+  assert.equal(workAskSay("today"), "Is today a day off, or are you working from home?");
+});
+
+test("the answer to which one is read from a few short words, and nothing else counts", () => {
+  for (const said of ["Day off.", "A day off", "It's a day off", "Off", "I'm off sick", "Not working"]) assert.equal(workAnswerIn(said), "off", said);
+  for (const said of ["Working from home.", "From home", "Home", "WFH", "I'm working from home", "Just working from home"]) assert.equal(workAnswerIn(said), "home", said);
+  for (const said of ["What's the weather?", "Yes", "Neither", "Day", "Home time", "Turn the lights off"]) assert.equal(workAnswerIn(said), null, said);
+});
+
+test("working from home changes only the office day, leaving the morning alone, and says so when office days are off", async () => {
+  const hub = fakeHub();
+  assert.deepEqual(await createDayOff("token-1", "http://hub", hub.ask)({ when: "today", off: true, home: true }, signal), { say: "Got it, today is a home day. No trains." });
+  assert.deepEqual(hub.calls, [{ path: "/office-days/one-off", method: "POST", body: { when: "today", office: false } }]);
+  assert.deepEqual(hub.offs, [], "the morning alarm isn't touched");
+  const off = fakeHub({ office: false });
+  assert.equal((await createDayOff("token-1", "http://hub", off.ask)({ when: "tomorrow", off: true, home: true }, signal)).say, homeNothingSay);
+  const broken = fakeHub({ fail: "/office-days/one-off" });
+  assert.equal((await createDayOff("token-1", "http://hub", broken.ask)({ when: "today", off: true, home: true }, signal)).say, dayOffFailedSay);
+  assert.equal(dayOffDoes({ when: "tomorrow", off: true, home: true }), "make tomorrow a home day: no train alerts or office nudges, and the morning alarm stays");
+});
+
+test("turning off just the alarm asks only the morning, never the office days, and says when the morning's off or it was off already", async () => {
+  const hub = fakeHub();
+  assert.deepEqual(await createDayOff("token-1", "http://hub", hub.ask)({ when: "tomorrow", off: true, alarm: true }, signal), { say: alarmOffSay("tomorrow", true) });
+  assert.deepEqual(hub.calls, [{ path: "/morning/off", method: "POST", body: { when: "tomorrow", off: true } }]);
+  const already = fakeHub({ changed: false });
+  assert.equal((await createDayOff("token-1", "http://hub", already.ask)({ when: "tomorrow", off: true, alarm: true }, signal)).say, "Tomorrow's morning alarm was already off.");
+  const off = fakeHub({ morning: false });
+  assert.equal((await createDayOff("token-1", "http://hub", off.ask)({ when: "tomorrow", off: true, alarm: true }, signal)).say, alarmNothingSay);
+  assert.equal(dayOffDoes({ when: "tomorrow", off: true, alarm: true }), "turn off tomorrow's morning alarm");
 });

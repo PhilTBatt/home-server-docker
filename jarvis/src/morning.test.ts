@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import { test } from "node:test";
-import { morningWiring, morningAnswerOf, firstTrain, hubMorning, morningAnswerIn, morningBackNote, morningHint, morningLevel, morningOffNote, morningOldHubNote, morningSay, morningSound, morningUnreachableNote, readMorning, soundLevel, watchMorning, type MorningEvent, type MorningReply } from "./morning.js";
+import { alarmAnswerIn, alarmOffIn, morningWiring, morningAnswerOf, firstTrain, hubMorning, morningAnswerIn, morningBackNote, morningHint, morningLevel, morningOffNote, morningOldHubNote, morningSay, morningSound, morningUnreachableNote, readMorning, soundLevel, watchMorning, type MorningEvent, type MorningReply } from "./morning.js";
 
 const view = { phase: "speaking", day: "2026-11-30", at: "06:45", speakSlot: 2, upAt: null, by: null, snoozedUntil: null };
 
@@ -123,4 +123,15 @@ test("after a morning line his level goes back to his voice's level as it is now
   const plain = morningWiring({ token: "t", signal: new AbortController().signal, speaker: null, volume: 80, setVolume: async (level) => void set.push(level) });
   await plain.loud(null);
   assert.equal(set.at(-1), 80);
+});
+
+test("turn off the morning alarm is one of his own words, never a question, and its yes and no are short", () => {
+  for (const said of ["Turn off the morning alarm.", "Jarvis, turn the morning alarm off please", "Cancel my alarm", "Okay, turn off my alarm"]) {
+    assert.equal(alarmOffIn(said), true, said);
+    assert.equal(morningAnswerIn(said), "stop", `${said} is stop while the morning's talking`);
+  }
+  for (const said of ["Can you turn off the morning alarm?", "Turn off the alarm", "Turn off the lights", "Set my alarm"]) assert.equal(alarmOffIn(said), false, said);
+  for (const said of ["Yes.", "Yeah", "Tomorrow's", "Yes, tomorrow"]) assert.equal(alarmAnswerIn(said), "yes", said);
+  for (const said of ["No.", "Leave it", "Never mind"]) assert.equal(alarmAnswerIn(said), "no", said);
+  for (const said of ["Maybe", "What time is it?", "Yes but only this once"]) assert.equal(alarmAnswerIn(said), null, said);
 });

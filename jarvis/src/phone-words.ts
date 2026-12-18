@@ -7,7 +7,7 @@ import type { MorningWord } from "./morning.js";
 import type { ThatWord } from "./that.js";
 import type { PinWord } from "./pin-words.js";
 
-export type PhoneWord = { does: string } | { not: string };
+export type PhoneWord = { does: string; asks?: true } | { not: string };
 
 export const phoneFindSay = "That's the phone you're holding: find my phone works from the room, or ring it from another device.";
 export const phoneQuestionsSay = "Brain questions are a spoken back-and-forth, so start them in the room.";
