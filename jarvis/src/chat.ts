@@ -1953,7 +1953,10 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     counted(sent.heard, state);
     state.turn++;
     await hush(deps, state);
-    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.pins.act(pinWord, deps.closing ?? new AbortController().signal));
+    const refused = state.guest || heldForGuest(state);
+    const told = refused ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.pins.act(pinWord, deps.closing ?? new AbortController().signal);
+    if (!refused && ["keep", "for", "until", "leave"].includes(pinWord.kind)) deps.tour?.stop();
+    await sayLine(deps, state, told);
     return "go";
   }
   const thatWord = state.questions === null && deps.that !== undefined ? deps.that.wordIn(sent.heard.text) : null;

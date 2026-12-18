@@ -362,6 +362,50 @@ test("a hub that hangs instead of answering is given up on and tried again, and 
   fine(wall);
 });
 
+test("locked down, the wall shuts its page and rests with nothing on it but the clock at once, not at its next picture, and opens up again as fast", async () => {
+  const wall = await openWall({ picture: { remote: true }, details: detailsFor({ mail: ownPages.mail }) });
+  await wall.see(() => wall.hub.open("mail", "Your mail"));
+  assert.deepEqual(pageNow(wall), ["gm-shown"]);
+  await wall.see(() => wall.hub.lock(true));
+  assert.deepEqual([wall.is("ld-on"), wall.is("resting"), pageNow(wall), wall.text("ld-title")], [true, true, [], "Locked down"]);
+  assert.deepEqual(orbit(wall), [], "the next picture was asked for straight away");
+  assert.equal(await walkTo(wall, "ArrowUp"), false, "the remote's pointer reaches nothing");
+  await wall.key("Enter");
+  assert.equal(cardNow(wall), null);
+  await wall.pass(3 * minute, second);
+  assert.equal(wall.is("ld-on"), true);
+  await wall.see(() => wall.hub.lock(false));
+  assert.deepEqual([wall.is("ld-on"), wall.is("resting"), wall.text("ld-title"), pageNow(wall)], [false, false, "", []]);
+  assert.ok(orbit(wall).includes("Deals"));
+  await wall.pass(10 * second);
+  assert.deepEqual(orbit(wall), ["Deals", "Server"]);
+  fine(wall);
+});
+
+test("a picture that was asked for before a lockdown was undone, or before guests came, is followed by another straight away", async () => {
+  const wall = await openWall();
+  const reply = /** @type {(ask: import("./page-rig.js").Ask) => Promise<unknown>} */ (wall.replies["/api/wall"]);
+  wall.replies["/api/wall"] = async (/** @type {import("./page-rig.js").Ask} */ ask) => {
+    const kept = await reply(ask);
+    await new Promise((resolve) => setTimeout(resolve, 3 * second));
+    return kept;
+  };
+  await wall.see(() => wall.hub.lock(true));
+  await wall.see(() => wall.hub.lock(false));
+  await wall.pass(12 * second);
+  assert.equal(wall.is("ld-on"), false, "not locked for another half a minute");
+  wall.forget();
+  while (wall.asked("/api/wall") === 0) await wall.pass(second);
+  await wall.see(() => {
+    wall.hub.picture = { ...wall.hub.picture, mode: "guest", day: "Guests are here" };
+    wall.hub.privateNow = ["mail"];
+    wall.hub.moved();
+  });
+  await wall.pass(8 * second);
+  assert.equal(wall.text("day"), "Guests are here");
+  fine(wall);
+});
+
 test("with only the picture to go by the wall locks too, and shuts a page that was opened on the wall itself", async () => {
   const wall = await openWall({ picture: { remote: true } });
   await walkTo(wall, "ArrowUp");
@@ -371,6 +415,36 @@ test("with only the picture to go by the wall locks too, and shuts a page that w
   wall.hub.locked = true;
   await wall.pass(40 * second);
   assert.deepEqual([wall.is("ld-on"), cardNow(wall)], [true, null]);
+  fine(wall);
+});
+
+test("locked down while the picture can't be read, the wall still locks and the remote reaches none of what it had, and a wall that starts locked says so", async () => {
+  const wall = await openWall({ picture: { remote: true }, details: detailsFor({ mail: ownPages.mail }) });
+  await wall.see(() => wall.hub.open("mail", "Your mail"));
+  wall.replies["/api/wall"] = () => replied(502, { error: "no picture" });
+  await wall.see(() => wall.hub.lock(true));
+  assert.deepEqual([wall.is("ld-on"), pageNow(wall), orbit(wall)], [true, [], ["Deals", "Server"]]);
+  assert.equal(await walkTo(wall, "ArrowUp"), false);
+  await wall.pass(minute);
+  assert.equal(wall.is("ld-on"), true);
+  const from = await openWall({ locked: true });
+  assert.deepEqual([from.is("ld-on"), from.text("ld-title"), orbit(from)], [true, "Locked down", []]);
+  assert.ok(from.asked("/api/wall") <= 2, "and doesn't ask for picture after picture");
+  fine(wall);
+  fine(from);
+});
+
+test("guest mode takes a private page and what's private off the orbit at once, asks for guest mode's picture, and shows guests on Jarvis", async () => {
+  const wall = await openWall({ details: detailsFor({ mail: ownPages.mail }) });
+  await wall.see(() => wall.hub.open("mail", "Your mail"));
+  assert.deepEqual(pageNow(wall), ["gm-shown"]);
+  await wall.see(() => {
+    wall.hub.picture = { ...wall.hub.picture, mode: "guest", items: [wallItem()] };
+    Object.assign(wall.hub, { privateNow: ["mail", "deals"], page: null });
+    wall.hub.moved();
+  });
+  assert.deepEqual([pageNow(wall), orbit(wall), wall.text("label")], [[], ["Server"], "Guest mode"], "within the same look, not up to half a minute later");
+  assert.doesNotMatch(wall.text("stage"), /Reading mail/);
   fine(wall);
 });
 

@@ -134,3 +134,5 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-18: In the circuit studio the clock no longer sits on top of Reset when your phone is sideways with the scope open.
 - 2026-12-18 HOUSE_MAP: On the phone's house map, a device near the bottom edge has its name over it now, so the edge doesn't cut it off.
 - 2026-12-18: When the hub's been away for a bit, the wall is back within seconds of it. It used to say it couldn't connect for up to 20 seconds more.
+- 2026-12-18 JARVIS_WALL_PINS: Keep this up now keeps exactly what's up: the folder, the station, the film, the marks on the map or the card. It used to slip back to something else after a while.
+- 2026-12-18: With lockdown switched on, locking down shuts whatever page the wall has open within a second, on every screen, and it opens up as fast when you undo it. Guest mode clears your own words off a second screen just as quickly.

@@ -99,7 +99,15 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const gone = (id: string) => hidden(id) || binned(id);
   const privateIds = desk.hides === undefined ? options.settings.privatePages : [...new Set([...options.settings.privatePages, ...cardOnlyPages])];
   const show = options.show;
+  const lockedNow = () => options.locked?.() === true;
+  let wasLocked = lockedNow();
   const deskNow = () => {
+    if (lockedNow() !== wasLocked) {
+      wasLocked = !wasLocked;
+      show?.takenOver(now());
+      desk.closePage(now());
+      app.log.info({ page: { closed: true, why: wasLocked ? "locked down" : "lockdown undone" } }, "the wall's page was closed: lockdown changed");
+    }
     show?.tick(gone, now());
     options.pins?.tick(now());
     return desk.view(now());
@@ -108,6 +116,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const shownView = () => {
     const view = deskNow();
     const privateNow = privateIds.filter(hidden);
+    if (wasLocked) return withShow({ ...view, page: null, privateNow, lockdown: true as const });
     if (view.page === null || hidden(view.page.id)) return withShow({ ...view, page: null, privateNow });
     const id = view.page.id;
     return withShow({ ...view, page: { ...view.page, title: wallPages.find((one) => one.id === id)?.title ?? id }, privateNow });

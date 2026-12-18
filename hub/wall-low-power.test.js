@@ -24,7 +24,7 @@ test("anything but lowPower exactly true is refused, so a bad picture leaves the
 test("low power reads the weather along the top every 15 minutes, never faster than before, and leaves the picture's 30 seconds alone, since timers, modes and standby come with it", () => {
   assert.equal("pictureEvery" in lowPowerModule, false);
   assert.equal("lowPictureEveryMs" in lowPowerModule, false);
-  assert.match(js, /await pause\(state\.pictureFailures > 0 \? retryMs \* 2 : pictureEveryMs, signal\);/);
+  assert.match(js, /await wakeablePause\(pictureWait, state\.pictureFailures > 0 \? retryMs \* 2 : lockedDown\(state\.picture\) !== lockedDown\(state\.jarvis\) \? retryMs : pictureEveryMs, signal\);/);
   assert.match(js, /export const pictureEveryMs = 30_000;/);
   assert.equal(topEvery(fixture, 5 * 60_000), lowTopEveryMs);
   assert.equal(lowTopEveryMs, 15 * 60_000);

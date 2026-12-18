@@ -1,3 +1,5 @@
+import { pageShownMs } from "./pages.js";
+
 export const markBys = ["jarvis", "claude"] as const;
 export const markKinds = ["pin", "label", "route", "area"] as const;
 export const markTones = ["accent", "mint", "warm", "blue", "yellow", "soft"] as const;
@@ -249,6 +251,7 @@ export async function resolveMarks(ask: MarksAsk, resolvers: Resolvers, guest: b
 export type MapMarks = {
   put(by: MarkBy, title: string | null, marks: DrawnMark[], at: number, seconds: number): number;
   clear(): boolean;
+  hold(at: number): ((next: number) => void) | null;
   details(at: number, guest: boolean): MarksDetails | null;
   state(at: number): MarksState;
 };
@@ -256,6 +259,7 @@ export type MapMarks = {
 export function createMapMarks(): MapMarks {
   let showing: MarksShowing | null = null;
   let seq = 0;
+  let cleared = 0;
   const live = (at: number): MarksShowing | null => {
     if (showing !== null && at >= showing.until) showing = null;
     return showing;
@@ -269,7 +273,17 @@ export function createMapMarks(): MapMarks {
     clear() {
       const had = showing !== null;
       showing = null;
+      cleared += 1;
       return had;
+    },
+    hold(at) {
+      let held = live(at);
+      if (held === null) return null;
+      const before = cleared;
+      return (next) => {
+        held = live(next) ?? held;
+        if (held !== null && cleared === before) showing = { ...held, until: next + pageShownMs };
+      };
     },
     details(at, guest) {
       const now = live(at);

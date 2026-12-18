@@ -48,6 +48,7 @@ export type Library = {
   stream: (itemId: string, range: string | null, signal: AbortSignal) => Promise<Stream>;
   show: (itemId: string) => void;
   shown: () => string | null;
+  hold: () => (() => void) | null;
   posters: PosterCache;
 };
 
@@ -90,6 +91,11 @@ export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {})
   const subscribedThrew: SubscriptionsRead = { source: { state: "failed", why: "the YouTube subscriptions couldn't be read" }, at: null, accounts: [], channels: [] };
   const searches = { day: "", used: 0 };
   let shownTitle: { id: string; at: number } | null = null;
+  const titleNow = () => {
+    const at = now();
+    if (shownTitle !== null && (at < shownTitle.at || at - shownTitle.at >= shownKeptMs)) shownTitle = null;
+    return shownTitle;
+  };
   let notAdmin: Promise<void> | null = null;
   const checked = (): Promise<void> => {
     if (notAdmin === null) {
@@ -310,14 +316,14 @@ export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {})
     show: (itemId) => {
       shownTitle = { id: itemId, at: now() };
     },
-    shown: () => {
-      if (shownTitle === null) return null;
-      const at = now();
-      if (at < shownTitle.at || at - shownTitle.at >= shownKeptMs) {
-        shownTitle = null;
-        return null;
-      }
-      return shownTitle.id;
+    shown: () => titleNow()?.id ?? null,
+    hold: () => {
+      let held = titleNow();
+      if (held === null) return null;
+      return () => {
+        held = titleNow() ?? held;
+        if (held !== null) shownTitle = { id: held.id, at: now() };
+      };
     },
   };
 }

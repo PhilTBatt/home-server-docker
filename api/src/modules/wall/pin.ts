@@ -20,9 +20,10 @@ export type PinEnd = "time" | "let go" | "back" | "taken over" | "bedtime" | "gu
 export type LeaveSource = "nudge" | "fallback";
 export type PinView = { id: string; how: PinHow; by: PinBy; ageMs: number; leftMs: number | null; leave?: LeaveSource };
 export type LeaveNow = { state: string; expected: string | null };
-export type PinDeps = { desk: JarvisDesk; mode?: () => string | null; leave?: (at: Date) => LeaveNow; show?: SlideShow; hidden?: (id: string) => boolean; log?: (facts: object, line: string) => void };
+export type HoldOpen = (id: string, at: number) => ((at: number) => void) | null;
+export type PinDeps = { desk: JarvisDesk; hold?: HoldOpen; mode?: () => string | null; leave?: (at: Date) => LeaveNow; show?: SlideShow; hidden?: (id: string) => boolean; log?: (facts: object, line: string) => void };
 
-type Held = { id: string; how: PinHow; by: PinBy; at: number; forMs: number; opens: number; backs: number; mode: string | null; leave: LeaveSource | null };
+type Held = { id: string; how: PinHow; by: PinBy; at: number; forMs: number; opens: number; backs: number; mode: string | null; leave: LeaveSource | null; again: ((at: number) => void) | null };
 
 export type Pins = {
   pin(ask: PinAsk, at: number): { pinned: PinView } | { refused: "nothing open" };
@@ -146,6 +147,7 @@ export function createPins(deps: PinDeps): Pins {
       const leave = deps.leave?.(new Date(at));
       if (leave === undefined || !leaveWaiting.includes(leave.state)) return end("left", at, true);
     }
+    one.again?.(at);
   };
 
   return {
@@ -157,9 +159,11 @@ export function createPins(deps: PinDeps): Pins {
       const length = ask.how === "keep" ? { forMs: pinLongestMs, leave: null } : ask.how === "for" ? { forMs: (ask.minutes ?? 1) * 60_000, leave: null } : leaveLength(deps.leave?.(new Date(at)), new Date(at));
       if (held !== null) end("taken over", at, false);
       deps.show?.takenOver(at);
+      const again = deps.hold?.(id, at) ?? null;
       desk.openPage(id, deskBy(ask.by), at, length.forMs);
+      again?.(at);
       const seen = desk.view(at);
-      held = { id, how: ask.how, by: ask.by, at, forMs: length.forMs, opens: seen.opens, backs: seen.backs, mode: modeNow(), leave: length.leave };
+      held = { id, how: ask.how, by: ask.by, at, forMs: length.forMs, opens: seen.opens, backs: seen.backs, mode: modeNow(), leave: length.leave, again };
       ended = null;
       log({ pin: { pinned: id, how: ask.how, by: ask.by, minutes: Math.round(length.forMs / 60_000), named: ask.page !== null, ...(length.leave === null ? {} : { leave: length.leave }) } }, "a page was kept up on the wall");
       return { pinned: viewOf(held, at) };
@@ -172,6 +176,7 @@ export function createPins(deps: PinDeps): Pins {
       held = null;
       ended = "let go";
       desk.openPage(one.id, deskBy(by), at, pageShownMs);
+      one.again?.(at);
       log({ pin: { ended: "let go", page: one.id, how: one.how, by, heldMs: Math.max(0, at - one.at) } }, "a kept page was let go and gets the usual two minutes");
       return view;
     },

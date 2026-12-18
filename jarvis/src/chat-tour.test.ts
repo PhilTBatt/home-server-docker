@@ -6,6 +6,7 @@ import { runChat, type ChatDeps, type NewChat } from "./chat.js";
 import { pageHellos, pagePutUp, type WallPageWords } from "./code-words.js";
 import { stoppedNote } from "./interrupt.js";
 import type { ModeEvent, ModeHub } from "./modes.js";
+import { pinWordIn } from "./pin-words.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { TourEvent } from "./tour-voice.js";
 import type { WakeEvent } from "./wake.js";
@@ -111,6 +112,7 @@ function tourChat(options: { fails?: true; sets?: true; replaced?: true } = {}) 
         return told;
       },
     },
+    pins: { wordIn: (said) => pinWordIn(said, pages, false), act: async (word) => (did.push(`pin ${word.kind}`), { say: "Done." }) },
     modes: { hub, events: modeEvents.items },
     newChat: async () => fresh(),
     guest: { open: async () => fresh() },
@@ -239,4 +241,22 @@ test("stop with another page up in the tour's place leaves that page alone and o
     assert.ok(chat.written.includes(`  (${stoppedNote})\n`));
     await chat.end();
   }
+});
+
+test("keeping a page up starts it again on the wall, so it ends the spoken tour; letting go and a word a guest is refused don't", { timeout: 5_000 }, async () => {
+  for (const [said, kind] of [["Keep this up.", "keep"], ["Keep this up for 20 minutes.", "for"], ["Keep the weather up until 11 tonight.", "until"], ["Keep the trains up till I leave.", "leave"]]) {
+    const chat = tourChat();
+    await chat.hear("Show off.");
+    await chat.hear("Let it go.");
+    assert.deepEqual(chat.did, ["page showoff", "tour on", "pin let go"], "nothing was kept, so the tour carries on");
+    await chat.hear(said);
+    assert.deepEqual(chat.did.slice(3), [`pin ${kind}`, "tour off"], said);
+    await chat.end();
+  }
+  const guests = tourChat();
+  await guests.guest();
+  await guests.hear("Show off.");
+  await guests.hear("Keep this up.");
+  assert.deepEqual(guests.did, ["page showoff", "tour on"]);
+  await guests.end();
 });

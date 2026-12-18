@@ -5,6 +5,7 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import type { Features, WallSettings } from "../../config.js";
+import { createSlideShow } from "./sets.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
 import { castTalkFor, noPageDetails, noSuchCode, noSuchPage, notForJarvis, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, readPageDetails, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, notebookPhotoRead, weatherTopOff, jarvisTells } from "./routes.js";
@@ -352,6 +353,34 @@ async function pagesApp(options: { privatePages?: string[]; mode?: string | null
   app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages: options.privatePages ?? [] }, desk, now: () => clock.at, waitMs: 40, mode: () => mode.now, pageDetails: options.pageDetails ?? openOnlyDetails });
   return { app, clock, desk, mode };
 }
+
+test("a look that's waiting answers when lockdown starts and when it's undone, each time with no page, and the undo doesn't bring one back", async () => {
+  const lock = { on: false };
+  const logs: string[] = [];
+  const desk = createJarvisDesk();
+  const show = createSlideShow(desk);
+  const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void logs.push(line) } } });
+  await app.register(cookie);
+  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages: [] }, desk, waitMs: 5_000, locked: () => lock.on, show, pageDetails: openOnlyDetails });
+  const read = async (after: number) => (await app.inject({ method: "GET", url: `/wall/jarvis?after=${after}` })).json();
+  show.start({ sets: [], pages: ["server", "sky"], gapSeconds: 20, order: "in order", count: null, minutes: 60, by: "words" }, () => true, Date.now());
+  const before = await read(-1);
+  assert.equal(before.page.id, "server");
+  const started = performance.now();
+  const waiting = read(before.seq);
+  lock.on = true;
+  const locked = await waiting;
+  assert.ok(performance.now() - started < 4_000, "before the look's own time was up");
+  assert.deepEqual([locked.lockdown, locked.page, locked.show], [true, null, null]);
+  assert.equal((await read(-1)).seq, locked.seq, "closed once, not at every look");
+  desk.openPage("server", "words", Date.now());
+  const undoing = read((await read(-1)).seq);
+  lock.on = false;
+  const undone = await undoing;
+  assert.deepEqual(["lockdown" in undone, undone.page], [false, null]);
+  assert.deepEqual(logs.flatMap((line) => (JSON.parse(line).page?.closed === true ? [JSON.parse(line).page.why] : [])), ["locked down", "lockdown undone"]);
+  await app.close();
+});
 
 test("the hub lists the wall's pages with the words that open them, which are private, and how long one shows", async () => {
   const { app } = await pagesApp({ privatePages: ["deals"] });

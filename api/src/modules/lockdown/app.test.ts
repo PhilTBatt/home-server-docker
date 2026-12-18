@@ -237,6 +237,24 @@ test("while locked the wall's token reads only GET /wall and GET /wall/jarvis, w
   assert.notEqual((await app.inject({ method: "GET", url: "/wall/weather", headers: bearer })).statusCode, 423);
 });
 
+test("locking down sends the wall back to its main page at once and says so in the answer it's waiting on, not at its next picture", async () => {
+  const { lockdown } = await madeLockdown();
+  const app = await built({ LOCKDOWN: "on" }, { lockdown });
+  const wall = { authorization: `Bearer ${wallToken}` };
+  const read = async (after: number) => (await app.inject({ method: "GET", url: `/wall/jarvis?after=${after}`, headers: wall })).json();
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "today", by: "words" } })).statusCode, 200);
+  const before = await read(-1);
+  assert.equal(before.page.id, "today");
+  assert.equal("lockdown" in before, false);
+  const waiting = read(before.seq);
+  await lockdown.lock("voice", new Date());
+  const locked = await waiting;
+  assert.deepEqual([locked.lockdown, locked.page, locked.backs], [true, null, before.backs + 1], "well inside the 20 seconds a look waits for");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "today", by: "words" } })).statusCode, 200);
+  assert.equal((await read(-1)).page, null, "a page opened meanwhile isn't named either");
+  await app.close();
+});
+
 test("while locked the wall's picture is blank apart from the clock and says locked down; open again, it's as before", async () => {
   const { lockdown } = await madeLockdown();
   const app = await built({ LOCKDOWN: "on" }, { lockdown });

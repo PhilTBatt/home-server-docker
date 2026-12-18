@@ -104,6 +104,25 @@ test("a title put on the wall is shown for two minutes, then the wall goes back 
   assert.equal((await libraryWallPage(library, false)).look, "shelves");
 });
 
+test("a title that's held with its page stays past its two minutes, the newest one put up is the one held, and it goes once nothing holds it", async (t) => {
+  const { library, clock } = await libraryWith(t);
+  assert.equal(library.hold(), null, "nothing up, nothing to hold");
+  library.show(seriesId);
+  const again = library.hold();
+  assert.ok(again !== null);
+  clock.at += shownKeptMs * 10;
+  again();
+  assert.equal(library.shown(), seriesId);
+  library.show("another");
+  again();
+  clock.at += shownKeptMs - 1;
+  again();
+  clock.at += shownKeptMs - 1;
+  assert.equal(library.shown(), "another");
+  clock.at += 1;
+  assert.equal(library.shown(), null);
+});
+
 test("a Range header passes on only in its plain bytes form", () => {
   assert.equal(readRange("bytes=0-"), "bytes=0-");
   assert.equal(readRange("bytes=100-200"), "bytes=100-200");

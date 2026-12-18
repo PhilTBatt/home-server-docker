@@ -192,6 +192,17 @@ test("a kept picture is made once for a while, and again after", async () => {
   assert.equal(made, 2);
 });
 
+test("a kept picture is dropped the moment the mode changes, so a second screen never gets the words from before guest mode", async () => {
+  const mode = { now: "normal" as string | null };
+  const picture = keptPicture(async () => ({ mode: mode.now }) as unknown as WallPicture, 20_000, () => 0, () => mode.now);
+  assert.equal((await picture()).mode, "normal");
+  mode.now = "guest";
+  assert.equal((await picture()).mode, "guest");
+  assert.equal(await picture(), await picture(), "and the new one is kept as usual");
+  mode.now = "normal";
+  assert.equal((await picture()).mode, "normal");
+});
+
 test("a picture that failed isn't kept", async () => {
   let made = 0;
   const picture = keptPicture(async () => {
@@ -363,4 +374,19 @@ test("the backup's last night is the London day before, on the 25-hour day and a
   assert.equal(note("2026-10-24T03:00:00Z", "2026-10-25T23:30:00Z"), "last night");
   assert.equal(note("2027-03-28T03:00:00Z", "2027-03-28T23:30:00Z"), "last night");
   assert.equal(note("2027-03-27T04:00:00Z", "2027-03-28T23:30:00Z"), "Saturday");
+});
+
+test("in the whole app the kept picture follows the mode, so a screen that asks just after guest mode starts gets guest mode's picture", async () => {
+  const { buildApp } = await import("../../app.js");
+  const { readConfig } = await import("../../config.js");
+  const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "REMINDERS"];
+  const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off", MODES: "on", ...Object.fromEntries(offs.map((name) => [name, "off"])) };
+  const mode = { now: "normal" };
+  const modes = { view: () => ({ mode: mode.now, since: "2026-12-18T08:00:00.000Z", until: null, by: "phone", held: 0 }) } as unknown as import("../modes/modes.js").Modes;
+  const app = await buildApp({ logger: false, config: readConfig(env), modes });
+  const read = async () => (await app.inject({ method: "GET", url: "/wall", headers: { authorization: `Bearer ${env.WALL_TOKEN}` } })).json().mode;
+  assert.equal(await read(), "normal");
+  mode.now = "guest";
+  assert.equal(await read(), "guest");
+  await app.close();
 });

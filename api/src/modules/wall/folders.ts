@@ -4,7 +4,7 @@ import type { MapTile, PageMap } from "./page-map.js";
 export type Home = { folder: string; section: string };
 export type FolderTile = { id: string; title: string; say: string | null; count: number; sections: { name: string; say: string | null; count: number }[] };
 export type FolderMap = Omit<PageMap, "pages"> & { pages: (MapTile & { section: string })[]; folders: FolderTile[]; open: string | null };
-export type FolderPick = { open(folder: string, opens: number): void; shut(): void; opened(opens: number): string | null };
+export type FolderPick = { open(folder: string, opens: number): void; shut(): void; opened(opens: number): string | null; hold(opens: () => number): (() => void) | null };
 
 export const folderIds: readonly string[] = wallFolders.map((folder) => folder.id);
 export const guessedHome: Home = { folder: "folderhouse", section: "Extras" };
@@ -70,6 +70,7 @@ export function firstSectionOf(folder: string): string {
 
 export function createFolderPick(): FolderPick {
   let picked: { folder: string; opens: number } | null = null;
+  const opened = (opens: number) => (picked !== null && picked.opens === opens ? picked.folder : null);
   return {
     open(folder, opens) {
       picked = { folder, opens };
@@ -77,8 +78,10 @@ export function createFolderPick(): FolderPick {
     shut() {
       picked = null;
     },
-    opened(opens) {
-      return picked !== null && picked.opens === opens ? picked.folder : null;
+    opened,
+    hold(opens) {
+      const folder = opened(opens());
+      return folder === null ? null : () => void (picked = { folder, opens: opens() });
     },
   };
 }

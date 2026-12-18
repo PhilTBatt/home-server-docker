@@ -257,6 +257,7 @@ const wand = { seq: -1, seen: [], first: true, failures: 0, sent: "", asking: nu
 
 /** @type {import("./wall-cards.js").HeldDetails & { fetchedAt: number, asking: boolean, shown: string, mode: string | null, madeIn: string | null, openFor: string, askingFor: string, reads: number }} */
 const detail = { id: null, details: null, at: "", goodAt: -Infinity, fetchedAt: -Infinity, asking: false, shown: "", mode: null, madeIn: null, openFor: "", askingFor: "", reads: 0 };
+const pictureWait = { wake: new AbortController(), again: false };
 const retrying = { detail: noDetailRetry, opened: /** @type {import("./wall-cards.js").Opened | null} */ (null) };
 
 /**
@@ -2715,7 +2716,7 @@ function targets() {
   list.push(...tapTargets(stage.classList.contains("cv-shown") && !byId("canvas").hidden, shrunkUnderCaption(document.body.classList.contains("captioned"), fitClasses.find((fit) => byId("cv-box").classList.contains(fit)) ?? ""), [...byId("cv-box").querySelectorAll("[data-cv-tap]")].flatMap((element) => (element instanceof HTMLElement ? [{ key: element.dataset.cvTap ?? "", box: boxInStage(element) }] : []))));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
   list.push(...claudePageTargets());
-  return lockedTargets(list, state.picture);
+  return lockedTargets(list, state.picture, state.jarvis);
 }
 
 /**
@@ -4956,7 +4957,8 @@ function showBinsCard(card, on) {
 export function render() {
   const picture = state.picture;
   const now = Date.now();
-  pages.opened = lockedDown(picture) ? null : stillOpen(pages.opened, now);
+  const locked = lockedDown(picture, state.jarvis);
+  pages.opened = locked ? null : stillOpen(pages.opened, now);
   const accent = modeColour(picture?.mode ?? null);
   document.documentElement.style.setProperty("--accent", accent);
   for (const phase of ["morning", "daytime", "bedtime"]) document.body.classList.toggle(`phase-${phase}`, (picture?.phase ?? "daytime") === phase);
@@ -4978,10 +4980,10 @@ export function render() {
   showLook(look, picture, now);
   showSkyBack(look);
   const restLook = wakeLook(look, state.arrivedAt, now);
-  const resting = restsLocked(restsNow(restingNow({ minutes: restMinutes(picture?.standby ?? null, restLook), lastSignAt: state.signAt, now, signs }), restLook, document.body.classList.contains("captioned")), picture);
-  document.body.classList.toggle("ld-on", lockedDown(picture));
-  setText(byId("ld-title"), lockedDown(picture) ? lockdownTitle : "");
-  setText(byId("ld-hint"), lockedDown(picture) ? lockdownHint : "");
+  const resting = restsLocked(restsNow(restingNow({ minutes: restMinutes(picture?.standby ?? null, restLook), lastSignAt: state.signAt, now, signs }), restLook, document.body.classList.contains("captioned")), picture, state.jarvis);
+  document.body.classList.toggle("ld-on", locked);
+  setText(byId("ld-title"), locked ? lockdownTitle : "");
+  setText(byId("ld-hint"), locked ? lockdownHint : "");
   if (state.resting && !resting) state.wokeAt = now;
   state.resting = resting;
   document.body.classList.toggle("resting", resting);
@@ -5449,6 +5451,7 @@ function refused(response) {
  */
 async function followPicture(signal) {
   while (!signal.aborted) {
+    pictureWait.again = false;
     try {
       const response = await fetch("/api/wall", { cache: "no-store", signal: limited(signal, pictureLimitMs) });
       if (refused(response)) return;
@@ -5485,8 +5488,13 @@ async function followPicture(signal) {
       state.pictureFailures++;
     }
     carriedOn(render);
-    await pause(state.pictureFailures > 0 ? retryMs * 2 : pictureEveryMs, signal);
+    if (!pictureWait.again) await wakeablePause(pictureWait, state.pictureFailures > 0 ? retryMs * 2 : lockedDown(state.picture) !== lockedDown(state.jarvis) ? retryMs : pictureEveryMs, signal);
   }
+}
+
+function lookAgain() {
+  pictureWait.again = true;
+  pictureWait.wake.abort();
 }
 
 /**
@@ -5503,7 +5511,9 @@ async function followJarvis(signal) {
       told.jarvis = jarvis;
       told.at = Date.now();
       showTold();
+      const privateBefore = pages.privateNow.join(",");
       takePages(jarvis);
+      if (lockedDown(jarvis) !== lockedDown(state.picture) || pages.privateNow.join(",") !== privateBefore) lookAgain();
       state.seq = jarvis.seq;
       state.jarvisFailures = 0;
       carriedOn(render);
@@ -5775,8 +5785,17 @@ function showSkyBack(look) {
  * @param {AbortSignal} signal
  */
 async function skyPause(ms, signal) {
+  await wakeablePause(nightBack, ms, signal);
+}
+
+/**
+ * @param {{ wake: AbortController }} waiting
+ * @param {number} ms
+ * @param {AbortSignal} signal
+ */
+async function wakeablePause(waiting, ms, signal) {
   const wake = new AbortController();
-  nightBack.wake = wake;
+  waiting.wake = wake;
   const stop = () => wake.abort();
   signal.addEventListener("abort", stop, { once: true });
   await pause(ms, wake.signal);

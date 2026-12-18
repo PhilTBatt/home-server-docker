@@ -26,6 +26,7 @@ function standLibrary(parts: Partial<Library> = {}) {
     stream: async (id, range) => (asked.push({ what: "stream", with: [id, range] }), { status: 206, type: "video/mp4", length: "3", range: "bytes 0-2/10", body: new Response("abc").body as ReadableStream<Uint8Array>, direct: true }),
     show: (id) => void asked.push({ what: "show", with: id }),
     shown: () => null,
+    hold: () => null,
     posters: createPosterCache(() => null),
     ...parts,
   };

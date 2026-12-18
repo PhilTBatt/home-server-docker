@@ -41,7 +41,7 @@ export type ReachMap = {
 };
 export type ReachRead = { at: number; state: ReachState; why: string | null; from: ReachFrom; day: string; time: string; map: ReachMap | null; reads: number | null; left: { minute: number; hour: number; day: number }; standIn: boolean };
 export type ReachFacts = Record<string, number | string | boolean>;
-export type Reach = { settings: ReachSettings; standIn: boolean; credit: string; read(from?: ReachFrom, mark?: boolean, waitMs?: number): Promise<ReachRead>; shownFrom(): ReachFrom };
+export type Reach = { settings: ReachSettings; standIn: boolean; credit: string; read(from?: ReachFrom, mark?: boolean, waitMs?: number): Promise<ReachRead>; shownFrom(): ReachFrom; hold(): (() => void) | null };
 export type ReachOptions = {
   now?: () => number;
   wait?: (ms: number) => Promise<void>;
@@ -92,6 +92,7 @@ export function createReach(client: RttClient, settings: ReachSettings, options:
   const kept = new Map<ReachFrom, Kept>();
   const running = new Map<ReachFrom, { key: string; job: Promise<Kept>; progress: { reads: number } }>();
   let shown: { from: ReachFrom; at: number } | null = null;
+  const shownNow = () => (shown !== null && now() - shown.at < shownForMs ? shown : null);
 
   const compute = async (from: ReachFrom, key: string, moment: { day: string; leaves: number }, progress: (reads: number) => void): Promise<Kept> => {
     const started = now();
@@ -160,7 +161,15 @@ export function createReach(client: RttClient, settings: ReachSettings, options:
     standIn,
     credit: client.credit,
     shownFrom() {
-      return shown !== null && now() - shown.at < shownForMs ? shown.from : settings.from;
+      return shownNow()?.from ?? settings.from;
+    },
+    hold() {
+      let held = shownNow();
+      if (held === null) return null;
+      return () => {
+        held = shownNow() ?? held;
+        if (held !== null) shown = { from: held.from, at: now() };
+      };
     },
     async read(asked, mark = true, waitMs = answerMs) {
       const from = asked ?? settings.from;

@@ -323,12 +323,13 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
   };
 }
 
-export function keptPicture(make: () => Promise<WallPicture>, keepMs = pictureKeptMs, clock: () => number = () => performance.now()): () => Promise<WallPicture> {
-  let last: { at: number; picture: Promise<WallPicture> } | null = null;
+export function keptPicture(make: () => Promise<WallPicture>, keepMs = pictureKeptMs, clock: () => number = () => performance.now(), mode: () => string | null = () => null): () => Promise<WallPicture> {
+  let last: { at: number; mode: string | null; picture: Promise<WallPicture> } | null = null;
   return () => {
     const at = clock();
-    if (last !== null && at - last.at < keepMs) return last.picture;
-    const made = { at, picture: make() };
+    const now = mode();
+    if (last !== null && last.mode === now && at - last.at < keepMs) return last.picture;
+    const made = { at, mode: now, picture: make() };
     made.picture.catch(() => {
       if (last === made) last = null;
     });

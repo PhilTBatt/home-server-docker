@@ -1,6 +1,7 @@
 import type { CardBody, Envelope, Part } from "./checks.js";
 import { senders, type Sender } from "./format.js";
 import { addressed, phoneAddress, wallAddress, withoutData, type Picture } from "./pictures.js";
+import { pageShownMs } from "../wall/pages.js";
 
 export const mostCards = 6;
 export const mostPerMinute = 10;
@@ -29,6 +30,7 @@ export type Canvas = {
   show(from: Sender, id: string, now: number): void;
   hide(): void;
   showing(now: number): Showing | null;
+  hold(now: number, open: (at: number) => boolean): ((at: number) => void) | null;
   find(from: Sender, id: string, now: number): { card: Card; at: number } | null;
   wallCard(now: number, guest: boolean): ShownCard | null;
   phoneCards(now: number, guest: boolean): ShownCard[];
@@ -88,15 +90,18 @@ export function createCanvas(options: { versionsFrom?: number } = {}): Canvas {
   const answered = new Map<Sender, KeptAnswer[]>(senders.map((from) => [from, []]));
   const seqs = new Map<Sender, number>(senders.map((from) => [from, 0]));
   let showingNow: Showing | null = null;
+  let holding: { from: Sender; id: string; open: (at: number) => boolean } | null = null;
   let puts = options.versionsFrom ?? versionStart(Date.now());
 
+  const showingAt = (now: number): Showing | null => (showingNow !== null && now - showingNow.at < showingNow.ms ? showingNow : null);
+  const isHeld = (kept: Kept, now: number): boolean => holding !== null && holding.from === kept.card.from && holding.id === kept.card.id && holding.open(now);
   const listOf = (from: Sender, now: number): Kept[] => {
-    const fresh = (cards.get(from) ?? []).filter((kept) => now - kept.at < phoneKeptMs);
+    const on = showingAt(now);
+    const fresh = (cards.get(from) ?? []).filter((kept) => now - kept.at < phoneKeptMs || (on !== null && on.from === from && on.id === kept.card.id) || isHeld(kept, now));
     cards.set(from, fresh);
     return fresh;
   };
   const found = (from: Sender, id: string, now: number): Kept | null => listOf(from, now).find((kept) => kept.card.id === id) ?? null;
-  const showingAt = (now: number): Showing | null => (showingNow !== null && now - showingNow.at < showingNow.ms ? showingNow : null);
 
   return {
     turn(from, now) {
@@ -112,7 +117,7 @@ export function createCanvas(options: { versionsFrom?: number } = {}): Canvas {
       const before = listOf(card.from, now);
       const others = before.filter((kept) => kept.card.id !== card.id);
       const next = [{ card: pictures.length === 0 ? card : { ...card, body: withoutData(card.body) }, at: now, pictures, version: ++puts }, ...others];
-      const kept = next.slice(0, mostCards);
+      const kept = next.filter((one, place) => place < mostCards || isHeld(one, now));
       cards.set(card.from, kept);
       if (showingNow !== null && showingNow.from === card.from && !kept.some((one) => one.card.id === showingNow?.id)) showingNow = null;
       return { replaced: others.length !== before.length, dropped: next.length - kept.length };
@@ -126,6 +131,15 @@ export function createCanvas(options: { versionsFrom?: number } = {}): Canvas {
     },
     showing(now) {
       return showingAt(now);
+    },
+    hold(now, open) {
+      let held = showingAt(now);
+      if (held === null) return null;
+      holding = { from: held.from, id: held.id, open };
+      return (at) => {
+        held = showingAt(at) ?? held;
+        if (held !== null) showingNow = { ...held, ms: Math.max(0, at - held.at) + pageShownMs };
+      };
     },
     find(from, id, now) {
       const kept = found(from, id, now);
@@ -141,7 +155,7 @@ export function createCanvas(options: { versionsFrom?: number } = {}): Canvas {
     phoneCards(now, guest) {
       return senders
         .flatMap((from) => listOf(from, now))
-        .filter((kept) => kept.card.showOn.includes("phone") && !(guest && kept.card.private))
+        .filter((kept) => now - kept.at < phoneKeptMs && kept.card.showOn.includes("phone") && !(guest && kept.card.private))
         .sort((one, other) => other.at - one.at)
         .map((kept) => shown(kept, now, "phone"));
     },

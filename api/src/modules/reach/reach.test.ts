@@ -180,6 +180,12 @@ test("on the stand-in, home's map is worked out once and kept for the day: stati
   assert.equal(work.state, "ready");
   assert.notDeepEqual(work.map?.origin, map.origin);
   assert.equal(reach.shownFrom(), "work", "the page shows the last asked for a while");
+  const held = reach.hold();
+  time.move(16 * 60_000);
+  assert.equal(reach.shownFrom(), "home");
+  assert.equal(reach.hold(), null, "nothing asked for lately, nothing to hold");
+  held?.();
+  assert.equal(reach.shownFrom(), "work", "held with its page, it's still the one");
   time.move(16 * 60_000);
   assert.equal(reach.shownFrom(), "home");
   time.move(3 * 3_600_000);

@@ -17,6 +17,7 @@ export type StationBoards = {
   read: (crs: string) => Promise<BoardRead>;
   show: (crs: string) => void;
   shown: (guest: boolean) => string | null;
+  hold: () => (() => void) | null;
   home: () => string | null;
 };
 
@@ -107,6 +108,12 @@ export function createStationBoards(settings: StationBoardSettings, deps: { fetc
     }
   }
 
+  const shownNow = () => {
+    const at = clock();
+    if (shownStation !== null && (at < shownStation.at || at - shownStation.at >= shownKeptMs)) shownStation = null;
+    return shownStation;
+  };
+
   return {
     names: () => settings.names.map((one) => ({ ...one })),
     resolve: (asked) => resolveStation(asked, settings.names),
@@ -130,11 +137,14 @@ export function createStationBoards(settings: StationBoardSettings, deps: { fetc
     show: (crs) => {
       if (crsPattern.test(crs)) shownStation = { crs, at: clock() };
     },
-    shown: (guest) => {
-      const at = clock();
-      if (shownStation !== null && (at < shownStation.at || at - shownStation.at >= shownKeptMs)) shownStation = null;
-      if (shownStation !== null) return shownStation.crs;
-      return guest || settings.home === "" ? null : settings.home;
+    shown: (guest) => shownNow()?.crs ?? (guest || settings.home === "" ? null : settings.home),
+    hold: () => {
+      let held = shownNow();
+      if (held === null) return null;
+      return () => {
+        held = shownNow() ?? held;
+        if (held !== null) shownStation = { crs: held.crs, at: clock() };
+      };
     },
     home: () => (settings.home === "" ? null : settings.home),
   };

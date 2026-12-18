@@ -5,6 +5,7 @@ import { saveAtomically } from "../auth/sessions.js";
 import { refusals } from "./box.js";
 import type { Envelope, PageBody } from "./checks.js";
 import { isFolderId } from "../wall/folders.js";
+import { pageShownMs } from "../wall/pages.js";
 import { idPattern, limits, linePattern, pageMessages, pageTypes, screens, senders, sourceUrlPattern, type Sender } from "./format.js";
 import { reportPage, reportShapeProblem, type Report } from "./report.js";
 
@@ -44,6 +45,7 @@ export type ClaudePages = {
   show(state: PageState, from: Sender, id: string, now: number): Stored | null;
   hide(): void;
   showing(now: number): (Stored & { shownAt: number; ms: number }) | null;
+  hold(now: number): ((at: number) => void) | null;
   counts(): { drafts: number; kept: number };
 };
 
@@ -361,6 +363,14 @@ export function createClaudePages(options: { folder?: string; log?: PagesLog; sa
       showingNow = null;
     },
     showing: (now) => showingAt(now),
+    hold(now) {
+      if (showingAt(now) === null) return null;
+      let held = showingNow;
+      return (at) => {
+        if (showingAt(at) !== null) held = showingNow;
+        if (held !== null) showingNow = { ...held, ms: Math.max(0, at - held.at) + pageShownMs };
+      };
+    },
     counts() {
       return { drafts: all().filter((one) => one.state === "draft").length, kept: all().filter((one) => one.state === "kept").length };
     },
