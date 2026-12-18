@@ -948,6 +948,25 @@ details details {
   border-radius: 999px;
 }
 
+@media (max-width: 345px) {
+  .quick {
+    gap: 6px;
+  }
+
+  .mode-pill {
+    padding: 0 10px;
+  }
+
+  .mode-pill::after {
+    display: none;
+  }
+
+  .segments .segment {
+    padding: 0 2px;
+    font-size: 0.82rem;
+  }
+}
+
 .mode-pill.look {
   border-color: var(--warm);
   color: var(--warm);
@@ -1619,6 +1638,10 @@ details details {
 .home-device-form select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.updates-list li > span {
+  overflow-wrap: break-word;
 }
 
 .updates-list a {
@@ -3954,6 +3977,11 @@ dialog::backdrop {
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
+}
+
+.hc-label.hc-up {
+  top: auto;
+  bottom: 11px;
 }
 
 .hc-label.hc-start {

@@ -132,3 +132,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-18 JARVIS_PHONE: You can think out loud at me for up to ten minutes on the phone. I sort it into ideas, decisions and to-dos, ask about one bit you skipped, and send it to the brain when you say so.
 - 2026-12-18 WALL_SHOW_MUM: Say show off, or show them what you can do, when people are round, and I put on a two-minute show: my memory as a galaxy, the night sky and the city, then the city growing from the first day with your commits, patches and tests counting up, then what I've done for you lately and a live departures board. I talk them through it, and stop ends it. Nothing private is in it, only numbers.
 - 2026-12-18: In the circuit studio the clock no longer sits on top of Reset when your phone is sideways with the scope open.
+- 2026-12-18 HOUSE_MAP: On the phone's house map, a device near the bottom edge has its name over it now, so the edge doesn't cut it off.

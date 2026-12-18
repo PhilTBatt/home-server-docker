@@ -1,7 +1,7 @@
 // @ts-check
 
 import { kindWords } from "./wall-devices.js";
-import { labelSide, readHouseMap } from "./wall-house.js";
+import { gridHeight, labelSide, readHouseMap } from "./wall-house.js";
 import { boxOf, cellAt, devicesHelp, houseSummary, mostRoomName, nearestCell, rectFrom, roomProblem, roomsBody, roomsHelp, spotOf, withRoom, withoutRoom } from "./house-edit.js";
 
 /**
@@ -12,6 +12,7 @@ import { boxOf, cellAt, devicesHelp, houseSummary, mostRoomName, nearestCell, re
  */
 
 export const phoneLabelEdge = 8;
+export const phoneLabelRows = 5;
 
 /**
  * @param {string} id
@@ -121,7 +122,7 @@ export function createHouseCard() {
         one.dataset.id = device.id;
         Object.assign(one.style, spotOf(device));
         const side = labelSide(device.x, phoneLabelEdge);
-        one.append(made("span", "hc-pip"), made("span", `hc-label${side === "middle" ? "" : ` hc-${side}`}`, device.name));
+        one.append(made("span", "hc-pip"), made("span", `hc-label${side === "middle" ? "" : ` hc-${side}`}${device.y >= gridHeight - phoneLabelRows ? " hc-up" : ""}`, device.name));
         return one;
       }),
     );
