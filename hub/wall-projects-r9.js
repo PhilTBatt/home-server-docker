@@ -167,7 +167,7 @@ export function commitWhen(at, now) {
   const when = new Date(at);
   const key = dayKey.format(when);
   if (key === dayKey.format(new Date(now))) return `Today ${clockWords.format(when)}`;
-  if (key === dayKey.format(new Date(now - 86_400_000))) return `Yest. ${clockWords.format(when)}`;
+  if (key === new Date(Date.parse(`${dayKey.format(new Date(now))}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10)) return `Yest. ${clockWords.format(when)}`;
   return dayWords.format(when);
 }
 

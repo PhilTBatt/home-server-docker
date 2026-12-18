@@ -1,4 +1,5 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
+import { dayBefore } from "../events/feed.js";
 import { codeSuites, readSuites } from "../wall/code.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 import type { Notification } from "../notify/notifier.js";
@@ -181,7 +182,7 @@ export function createNightly(options: { settings: NightlySettings; chores: Chor
 
   const expectedDay = (now: Date): string => {
     const london = londonNow(now);
-    return london.minutes >= settings.at ? london.day : londonNow(new Date(now.getTime() - 24 * 60 * 60 * 1000)).day;
+    return london.minutes >= settings.at ? london.day : dayBefore(london.day);
   };
 
   return {

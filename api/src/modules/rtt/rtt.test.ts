@@ -461,3 +461,18 @@ test("a kept page reads once, gives the kept value until it's due again, keeps t
   assert.equal(await paced.read("p", parts, good, parts), "whole");
   assert.equal(made, 2);
 });
+
+test("what RTT last said is left is forgotten once its own span has passed, so the explorer isn't stuck at the reserve", () => {
+  let at = 0;
+  const budget = createBudget(() => at, { minute: 100, hour: 100, day: 100 });
+  budget.noteHeaders(new Headers({ "x-ratelimit-remaining-minute": "4", "x-ratelimit-remaining-hour": "20", "x-ratelimit-remaining-day": "300", "x-ratelimit-remaining-week": "900" }));
+  assert.equal(budget.take("page").ok, false);
+  at = 3_599_999;
+  assert.deepEqual([budget.take("page").ok, budget.view().told], [false, { minute: null, hour: 20, day: 300, week: 900 }]);
+  at = 3_600_000;
+  assert.deepEqual([budget.take("page").ok, budget.view().told], [true, { minute: null, hour: null, day: 300, week: 900 }]);
+  at = 24 * 3_600_000;
+  assert.deepEqual(budget.view().told, { minute: null, hour: null, day: null, week: 900 });
+  at = 7 * 24 * 3_600_000;
+  assert.deepEqual(budget.view().told, { minute: null, hour: null, day: null, week: null });
+});

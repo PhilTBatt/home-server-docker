@@ -155,3 +155,10 @@ test("what he says about times and modes reads naturally", () => {
   assert.equal(awaySay(new Date("2026-11-30T18:00:00Z"), now), "Away until Monday 30 November at 18:00. I'll stay quiet and send everything to your phone.");
   assert.equal(modeSays.bedtime, "Bedtime mode. I'll stay quiet.");
 });
+
+test("tomorrow is the next London day when the clocks change", () => {
+  const changed = new Date("2026-10-24T23:30:00Z");
+  assert.equal(whenSaid(new Date("2026-10-26T09:00:00Z"), changed), "tomorrow at 09:00");
+  assert.equal(whenSaid(new Date("2027-03-29T08:00:00Z"), new Date("2027-03-27T23:30:00Z")), "Monday 29 March at 09:00");
+  assert.equal(whenSaid(new Date("2027-03-28T08:00:00Z"), new Date("2027-03-27T23:30:00Z")), "tomorrow at 09:00");
+});

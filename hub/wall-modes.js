@@ -169,7 +169,7 @@ export function whenWords(at, now) {
   const time = new Date(Date.parse(at));
   const clock = clockWords.format(time);
   if (londonDay.format(time) === londonDay.format(new Date(now))) return clock;
-  if (londonDay.format(time) === londonDay.format(new Date(now + 86_400_000))) return `tomorrow ${clock}`;
+  if (londonDay.format(time) === new Date(Date.parse(`${londonDay.format(new Date(now))}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) return `tomorrow ${clock}`;
   return `${dayWords.format(time)} ${clock}`;
 }
 

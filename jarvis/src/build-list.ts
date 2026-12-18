@@ -70,7 +70,7 @@ export function whenSaid(at: string, now: Date): string {
   const then = new Date(at);
   if (!Number.isFinite(then.getTime())) return "";
   if (dayKey.format(then) === dayKey.format(now)) return "today";
-  if (dayKey.format(then) === dayKey.format(new Date(now.getTime() - 86_400_000))) return "yesterday";
+  if (dayKey.format(then) === new Date(Date.parse(`${dayKey.format(now)}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10)) return "yesterday";
   return now.getTime() - then.getTime() < 6 * 86_400_000 ? `on ${dayName.format(then)}` : `on ${dayDate.format(then)}`;
 }
 

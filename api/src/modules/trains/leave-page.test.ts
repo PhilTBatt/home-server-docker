@@ -69,3 +69,11 @@ test("withLeavePage adds leave only with a nudge and settings, and leaves the pi
   const made = await withLeavePage(Promise.resolve(picture), nudge, settings, () => on("06:50"));
   assert.equal("leave" in made && made.leave.train, "07:14");
 });
+
+test("a train picked for the day is the plan the page shows, not the usual one", async () => {
+  const nudge = nudgeWith();
+  assert.deepEqual(await nudge.choose("2026-12-01", "07:29", on("06:30")), { ok: true });
+  nudge.see([train("07:14"), train("07:29", { expected: "07:33" })], on("06:50"));
+  const leave = wallLeave(nudge, settings, on("06:55"));
+  assert.deepEqual([leave?.usual, leave?.train, leave?.plannedLeaveAt, leave?.leaveAt], ["07:29", "07:29", "07:13", "07:17"]);
+});

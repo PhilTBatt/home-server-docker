@@ -2,6 +2,7 @@ import { tidyText } from "../network/network.js";
 import type { BrainFind } from "../projects/brain.js";
 import { projectKey } from "../projects/settings.js";
 import { projectsCaps, type ProjectCommit, type ProjectRead, type ProjectsPage } from "../projects/types.js";
+import { dayAfter } from "../rtt/clock.js";
 import type { WallPage } from "./pages.js";
 
 export const projectSlots = 9;
@@ -83,8 +84,8 @@ export function weekOf(commits: readonly ProjectCommit[], now: Date): { week: nu
 }
 
 export function recentDays(commits: readonly ProjectCommit[], now: Date): (number | null)[] {
-  const days: string[] = [];
-  for (let back = r9Caps.recentDays - 1; back >= 0; back--) days.push(dayKey.format(new Date(now.getTime() - back * 86_400_000)));
+  const today = dayKey.format(now);
+  const days = Array.from({ length: r9Caps.recentDays }, (_, at) => dayAfter(today, at + 1 - r9Caps.recentDays));
   const counts = new Map<string, number>();
   for (const commit of commits) {
     const key = dayKey.format(new Date(commit.at));

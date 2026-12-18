@@ -740,7 +740,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     return connectionsView(connectionStatus, options.config, Array.isArray(expiries) ? expiries : null, expiries === null ? "off" : expiries === "failed" ? "failed" : "ok", now.getTime());
   };
   app.register(connectionsRoutes, { prefix: "/connections", read: connectionsRead });
-  const goodnightRead = options.config.goodnight?.on === true ? (now: Date) => goodnightPage({ calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2), office: officeDays === undefined ? undefined : (at) => officeDays.view(at), reminders: features.reminders && options.reminders !== undefined ? () => (options.reminders as Reminders).list() : undefined, leave: options.config.leave, commute: commuteLog === undefined ? undefined : (at) => commuteLog.view(at), bedtimeUntil: features.modes ? options.config.modes.bedtimeUntil : undefined }, guestNow(), now) : undefined;
+  const goodnightRead = options.config.goodnight?.on === true ? (now: Date) => goodnightPage({ calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2), office: officeDays === undefined ? undefined : (at) => officeDays.view(at), reminders: features.reminders && options.reminders !== undefined ? () => (options.reminders as Reminders).list() : undefined, leave: options.config.leave, chosen: leaveNudge?.chosen, commute: commuteLog === undefined ? undefined : (at) => commuteLog.view(at), bedtimeUntil: features.modes ? options.config.modes.bedtimeUntil : undefined }, guestNow(), now) : undefined;
   app.register(goodnightRoutes, { prefix: "/goodnight", read: goodnightRead });
   const securityRead = async () => {
     const now = new Date();

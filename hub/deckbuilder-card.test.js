@@ -74,3 +74,9 @@ test("cards past the first 20 the table doesn't have are counted in one line", (
   assert.equal(unknownNote(view({ ...all, unknownMore: 1 })), "And 1 more card the card table doesn't have.");
   assert.equal(unknownNote(view({ ...all, unknownMore: 12 })), "And 12 more cards the card table doesn't have.");
 });
+
+test("a run the London day before is yesterday's when the clocks change", () => {
+  const [, older] = view(all).recent;
+  assert.equal(runLine({ ...older, endedAt: "2026-10-24T12:00:00.000Z" }, new Date("2026-10-25T23:30:00.000Z")).when, "yesterday 13:00");
+  assert.equal(runLine({ ...older, endedAt: "2027-03-28T12:00:00.000Z" }, new Date("2027-03-28T23:30:00.000Z")).when, "yesterday 13:00");
+});

@@ -1,6 +1,7 @@
 export const rttPublished = { minute: 10, hour: 100, day: 1_000 } as const;
 export const hubLimits = { minute: 8, hour: 80, day: 800 } as const;
 export const windowMs = { minute: 60_000, hour: 3_600_000, day: 86_400_000 } as const;
+export const toldForMs = { ...windowMs, week: 7 * 86_400_000 } as const;
 export const emptyHoldMs = { minute: 60_000, hour: 15 * 60_000, day: 60 * 60_000, week: 60 * 60_000 } as const;
 export const defaultRetryMs = 60 * 60_000;
 export const mostRetryMs = 86_400_000;
@@ -33,7 +34,14 @@ export function toldOf(headers: Headers): Told {
 export function createBudget(now: () => number = Date.now, limits: Record<Span, number> = hubLimits): Budget {
   const stamps: number[] = [];
   let holdUntil = 0;
-  let told: Told = { minute: null, hour: null, day: null, week: null };
+  const heard: Record<keyof Told, { count: number; at: number } | null> = { minute: null, hour: null, day: null, week: null };
+  const toldNow = (at: number): Told => {
+    const one = (span: keyof Told) => {
+      const last = heard[span];
+      return last === null || at - last.at >= toldForMs[span] ? null : last.count;
+    };
+    return { minute: one("minute"), hour: one("hour"), day: one("day"), week: one("week") };
+  };
   const extras: (() => number)[] = [];
   const reserveNow = () => pageReserve + extras.reduce((sum, extra) => sum + Math.max(0, extra()), 0);
   const trim = (at: number) => {
@@ -55,7 +63,8 @@ export function createBudget(now: () => number = Date.now, limits: Record<Span, 
         const inHour = stamps.filter((stamp) => stamp > at - windowMs.hour);
         const room = limits.hour - spare;
         if (inHour.length >= room) return { ok: false, until: inHour[Math.max(0, inHour.length - Math.max(1, room))] + windowMs.hour, span: "reserve" };
-        if (told.hour !== null && told.hour <= spare) return { ok: false, until: at + windowMs.minute, span: "reserve" };
+        const toldHour = toldNow(at).hour;
+        if (toldHour !== null && toldHour <= spare) return { ok: false, until: at + windowMs.minute, span: "reserve" };
       }
       stamps.push(at);
       return { ok: true };
@@ -63,8 +72,12 @@ export function createBudget(now: () => number = Date.now, limits: Record<Span, 
     noteHeaders(headers) {
       const at = now();
       const fresh = toldOf(headers);
-      told = { minute: fresh.minute ?? told.minute, hour: fresh.hour ?? told.hour, day: fresh.day ?? told.day, week: fresh.week ?? told.week };
-      for (const span of ["minute", "hour", "day", "week"] as const) if (fresh[span] === 0) holdUntil = Math.max(holdUntil, at + emptyHoldMs[span]);
+      for (const span of ["minute", "hour", "day", "week"] as const) {
+        const count = fresh[span];
+        if (count === null) continue;
+        heard[span] = { count, at };
+        if (count === 0) holdUntil = Math.max(holdUntil, at + emptyHoldMs[span]);
+      }
     },
     hold(untilMs) {
       holdUntil = Math.max(holdUntil, untilMs);
@@ -72,7 +85,7 @@ export function createBudget(now: () => number = Date.now, limits: Record<Span, 
     view() {
       const at = now();
       trim(at);
-      return { left: left(at), told, holdUntil: at < holdUntil ? new Date(holdUntil).toISOString() : null };
+      return { left: left(at), told: toldNow(at), holdUntil: at < holdUntil ? new Date(holdUntil).toISOString() : null };
     },
     reserve: reserveNow,
     addReserve(extra) {

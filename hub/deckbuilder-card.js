@@ -238,7 +238,7 @@ function london(at) {
 export function runLine(run, now) {
   const at = london(new Date(run.endedAt));
   const today = london(now).day;
-  const when = at.day === today ? at.time : at.day === london(new Date(now.getTime() - 86_400_000)).day ? `yesterday ${at.time}` : `${at.weekday} ${at.day.slice(8)}/${at.day.slice(5, 7)}`;
+  const when = at.day === today ? at.time : at.day === new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10) ? `yesterday ${at.time}` : `${at.weekday} ${at.day.slice(8)}/${at.day.slice(5, 7)}`;
   const reached = run.act === null ? `floor ${run.floor}` : `act ${run.act}, floor ${run.floor}`;
   const end = run.won ? "" : `, ended by ${run.endedBy}`;
   return { what: `${run.won ? "Won" : "Lost"}: ${reached}${end}, ${run.cards} card${run.cards === 1 ? "" : "s"}`, when };

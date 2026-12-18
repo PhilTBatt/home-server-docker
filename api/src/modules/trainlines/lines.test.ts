@@ -378,3 +378,12 @@ test("the diagram's run reads stop at the shared reserve, which watched trains r
   budget.addReserve(() => 75);
   assert.equal(canRead(client), false);
 });
+
+test("a train over midnight keeps its minutes on the night the clocks change", () => {
+  const over = (from: string) => ({ day: from, stops: [{ name: "A", code: "TQA", arrive: null, depart: { booked: "23:50", expected: null, actual: false, late: null }, asked: "from" }, { name: "B", code: "TQB", arrive: { booked: "04:10", expected: null, actual: false, late: null }, depart: null, asked: null }], train: { headcode: null, late: null, cancelled: false } }) as unknown as Parameters<typeof trainParts>[0];
+  const minutes = (from: string) => {
+    const { stops } = trainParts(over(from)).rides[0];
+    return ((stops[1].arriveMs ?? 0) - (stops[0].departMs ?? 0)) / 60_000;
+  };
+  assert.deepEqual([minutes("2026-10-24"), minutes("2027-03-27"), minutes("2026-11-24")], [320, 200, 260]);
+});

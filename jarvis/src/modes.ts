@@ -232,8 +232,7 @@ export function whenCheck(options: WhenCheckOptions): WhenCheck {
 
 export function whenSaid(at: Date, now: Date): string {
   const clock = londonClock(at);
-  const today = londonClock(now).day;
-  const tomorrow = londonClock(new Date(now.getTime() + 86_400_000)).day;
+  const [today, tomorrow] = daysFrom(now, 2);
   const day = clock.day === today ? "today" : clock.day === tomorrow ? "tomorrow" : `${clock.weekday} ${Number(clock.day.slice(8))} ${new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", month: "long" }).format(at)}`;
   return `${day} at ${clock.time}`;
 }

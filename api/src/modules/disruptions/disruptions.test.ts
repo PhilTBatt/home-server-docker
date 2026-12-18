@@ -276,7 +276,7 @@ test("the evening before an office day it warns once on the phone, with fixed wo
   const watch = createDisruptions(made);
   assert.equal(await watch.tick(at("2026-12-07T19:05:00Z")), "evening");
   assert.equal(made.sent.length, 1);
-  assert.equal(made.sent[0].title, "Disruption tomorrow");
+  assert.equal(made.sent[0].title, "Train disruption now, check tomorrow");
   assert.equal(made.sent[0].urgent, undefined);
   assert.equal(made.sent[0].sequence, "disruption-20261208-evening");
   assert.match(made.sent[0].message, /Board message: Engineering works/);
@@ -363,7 +363,7 @@ test("Jarvis's heads-up waits for the warning, says only the hub's own words, is
   const due = watch.headsUp(at("2026-12-07T19:06:00Z"));
   assert.equal(due?.key, "2026-12-08-evening");
   assert.equal(due?.sentences.join(" ").includes("Testford"), false);
-  assert.match(due?.sentences[0] ?? "", /^Heads up: there's disruption on your journey tomorrow\.$/);
+  assert.match(due?.sentences[0] ?? "", /^Heads up: the departure board has train disruption now, so check again before you go tomorrow\.$/);
   for (const held of ["guest", "bedtime", "away"]) {
     mode = held;
     assert.equal(watch.headsUp(at("2026-12-07T19:06:00Z")), null);
@@ -496,4 +496,16 @@ test("the phone alert through ntfy.sh names the way round's times only, never th
   assert.ok(!note.message.includes("Pretend Bridge") && !note.title.includes("Pretend Bridge"), note.message);
   assert.match(note.message, /Way round: the 08:04, one change, in at 08:51\. Details on the hub\./);
   assert.equal(alertWay(null), null);
+});
+
+test("news that's only on tonight's board is said as now, to check again tomorrow; the feed's is tomorrow's", async () => {
+  const made = deps({ board: async () => boardWithMessage });
+  const view = await createDisruptions(made).check("tomorrow", at("2026-12-07T19:05:00Z"));
+  assert.deepEqual([...new Set(view.items.map((item) => item.source))], ["board"]);
+  assert.equal(notificationOf(view, "evening").title, "Train disruption now, check tomorrow");
+  assert.equal(headsUpSentences(view, "evening")[0], "Heads up: the departure board has train disruption now, so check again before you go tomorrow.");
+  const planned = { ...view, items: [...view.items, { ...view.items[0], id: "f1", source: "feed" as const, kind: "planned" as const }] };
+  assert.equal(notificationOf(planned, "evening").title, "Disruption tomorrow");
+  assert.equal(headsUpSentences(planned, "evening")[0], "Heads up: there's planned engineering work and disruption on your journey tomorrow.");
+  assert.equal(notificationOf(view, "morning").title, "Disruption this morning");
 });

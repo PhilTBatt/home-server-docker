@@ -112,12 +112,16 @@ export function wayText(option: JourneysView["options"][number] | undefined): { 
   return { text: `Way round: the ${option.departs}${via === null ? ", direct" : `, changing at ${via}`}, in at ${option.arrives}.`, via };
 }
 
+export function onlyNow(view: DisruptionView, slot: Slot): boolean {
+  return slot === "evening" && view.items.every((item) => item.source === "board");
+}
+
 export function headsUpSentences(view: DisruptionView, slot: Slot): string[] {
   const trains = view.items.filter((item) => item.mode === "train");
   const trams = view.items.filter((item) => item.mode === "tram");
   const when = slot === "evening" ? "tomorrow" : "this morning";
   const kinds = [trains.some((item) => item.kind === "planned") ? "planned engineering work" : null, trains.some((item) => item.kind !== "planned") ? "disruption" : null, trams.length > 0 ? "a change to your trams" : null].filter((one) => one !== null);
-  const first = `Heads up: there's ${kinds.join(" and ")} on your journey ${when}.`;
+  const first = onlyNow(view, slot) ? "Heads up: the departure board has train disruption now, so check again before you go tomorrow." : `Heads up: there's ${kinds.join(" and ")} on your journey ${when}.`;
   const way = view.way === null ? null : view.way.state === "found" || view.way.state === "bus" ? view.way.text : view.way.state === "none" ? "I couldn't find a way round by train." : null;
   return [first, ...(way === null ? [] : [way]), "The details are on your phone."];
 }
@@ -135,7 +139,7 @@ export function notificationOf(view: DisruptionView, slot: Slot): Notification {
   const wayLine = alertWay(view.way);
   const way = wayLine === null ? [] : [wayLine];
   return {
-    title: slot === "evening" ? "Disruption tomorrow" : "Disruption this morning",
+    title: onlyNow(view, slot) ? "Train disruption now, check tomorrow" : slot === "evening" ? "Disruption tomorrow" : "Disruption this morning",
     message: [...lines, ...(more > 0 ? [`And ${more} more: ask the hub for the rest.`] : []), ...way].join("\n"),
     tags: "warning",
     priority: 3,

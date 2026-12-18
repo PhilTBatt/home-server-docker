@@ -136,3 +136,11 @@ test("the tab says the projects are being read for the first time, not that none
   const tab = readFileSync(new URL("./projects-tab.js", import.meta.url), "utf8");
   assert.match(tab, /answer\.source\.state === "reading" \? "Reading the projects from GitHub for the first time\."/);
 });
+
+test("yesterday's commits and the strip's days hold when the clocks change", () => {
+  const commits = [{ sha: "abcdef0", at: "2026-10-24T12:00:00.000Z", message: "autumn" }];
+  const late = Date.parse("2026-10-25T23:30:00.000Z");
+  assert.equal(timeline(commits, late)[0].day, "Yesterday");
+  assert.deepEqual(activityStrip(commits, late).slice(-3), ["off", "on", "off"]);
+  assert.deepEqual(activityStrip([{ ...commits[0], at: "2027-03-28T12:00:00.000Z" }], Date.parse("2027-03-28T23:30:00.000Z")).slice(-3), ["off", "on", "off"]);
+});

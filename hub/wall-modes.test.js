@@ -245,3 +245,8 @@ test("the modes page is listed on the map of maps, reads its details, and every 
   assert.match(css, /\.stage\.moded > \.jarvis/);
   assert.ok(!/\.caption|#caption/.test(css.slice(css.indexOf(".ml-note {"), css.indexOf(".mo-page {"))), "no mode's look touches Jarvis's caption");
 });
+
+test("tomorrow is the next London day when the clocks change", () => {
+  assert.equal(whenWords("2026-10-26T09:00:00.000Z", Date.parse("2026-10-24T23:30:00.000Z")), "tomorrow 09:00");
+  assert.equal(whenWords("2027-03-28T08:00:00.000Z", Date.parse("2027-03-27T23:30:00.000Z")), "tomorrow 09:00");
+});

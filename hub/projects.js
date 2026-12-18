@@ -267,7 +267,7 @@ export function cardView(project, now) {
  */
 export function timeline(commits, now) {
   const today = dayKey.format(new Date(now));
-  const yesterday = dayKey.format(new Date(now - 86_400_000));
+  const yesterday = new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   /** @type {TimelineDay[]} */
   const days = [];
   /** @type {string | null} */
@@ -323,8 +323,9 @@ export function nextToSend(text) {
  * @returns {("on" | "off" | "unknown")[]}
  */
 export function activityStrip(commits, now) {
+  const noon = Date.parse(`${dayKey.format(new Date(now))}T12:00:00Z`);
   const days = [];
-  for (let back = stripDays - 1; back >= 0; back--) days.push(dayKey.format(new Date(now - back * 86_400_000)));
+  for (let back = stripDays - 1; back >= 0; back--) days.push(new Date(noon - back * 86_400_000).toISOString().slice(0, 10));
   const worked = new Set(commits.map((commit) => dayKey.format(new Date(commit.at))));
   const oldest = commits.reduce((low, commit) => {
     const key = dayKey.format(new Date(commit.at));

@@ -204,3 +204,8 @@ test("the map has a place for each of up to 12 projects, the first 9 where they 
   assert.deepEqual([orbit?.problem, orbit?.planets[0].broken, orbit?.planets[0].lines.at(-1)], ["", false, { text: "Not read yet", warm: false }]);
   assert.equal(orbitView({ ...reading, projects: [], r9: { projects: [], open: null } }, now)?.emptyText, "Reading your projects from GitHub for the first time");
 });
+
+test("yesterday is the London day before when the clocks change", () => {
+  assert.equal(commitWhen("2026-10-24T12:00:00.000Z", Date.parse("2026-10-25T23:30:00.000Z")), "Yest. 13:00");
+  assert.equal(commitWhen("2027-03-28T12:00:00.000Z", Date.parse("2027-03-28T23:30:00.000Z")), "Yest. 13:00");
+});

@@ -169,3 +169,15 @@ test("the evening journey's reminder is titled Evening trains", () => {
   const seen = journeysFrom(boards([first("08:13", "08:22")]), 3, 7 * 60 + 45, 10);
   assert.equal(journeyReminder(seen, { ...settings, title: "Evening trains" }, 7 * 60 + 45).title, "Evening trains");
 });
+
+test("a cancelled connection is said even when the next best gets in no later", () => {
+  const before = [second("08:45", "09:36"), second("08:50", "09:40"), second("09:12", "10:29")];
+  const kept = keptFor(boards([first("08:33", "08:42")], before));
+  const seen = boards([first("08:33", "08:42")], [second("08:45", "09:36", { cancelled: true, reason: "This train has been cancelled because of a fault" }), second("08:50", "09:34"), second("09:12", "10:29")]);
+  const change = step(seen, kept);
+  assert.deepEqual(change.lines, ["The 08:45 connection is cancelled. This train has been cancelled because of a fault. Next best: the 08:50, platform 16, 8 minutes to change, in at 09:34."]);
+  assert.equal(change.cancelled, true);
+  assert.deepEqual(step(seen, change.next).lines, [], "once");
+  const tight = step(boards([first("08:33", "08:42")], [second("08:45", "09:36", { cancelled: true }), second("08:46", "09:30")]), keptFor(boards([first("08:33", "08:42")], [second("08:45", "09:36")])));
+  assert.deepEqual(tight.lines, ["The 08:45 connection is cancelled. Next best: the 08:46, platform 16, 4 minutes to change, in at 09:30."]);
+});

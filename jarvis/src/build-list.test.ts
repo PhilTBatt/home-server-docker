@@ -93,3 +93,8 @@ test("the phone's question says exactly what would go on the list, since a mishe
   assert.equal(buildDoes({ kind: "add", words: "a light for the desk" }), 'put "a light for the desk" on the build list');
   for (const kind of ["waiting", "went", "next", "off"] as const) assert.ok(buildDoes({ kind }).length > 10);
 });
+
+test("yesterday is the London day before when the clocks change", () => {
+  assert.equal(whenSaid("2026-10-24T12:00:00Z", new Date("2026-10-25T23:30:00Z")), "yesterday");
+  assert.equal(whenSaid("2027-03-28T12:00:00Z", new Date("2027-03-28T23:30:00Z")), "yesterday");
+});

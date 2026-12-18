@@ -1,5 +1,6 @@
 import type { WallSettings } from "../../config.js";
 import type { PictureScreen } from "../screens/screens.js";
+import { dayBefore } from "../events/feed.js";
 import type { Mode, ModeView } from "../modes/modes.js";
 import type { MorningPhase, MorningView } from "../morning/morning.js";
 import type { Reminder } from "../reminders/reminders.js";
@@ -156,7 +157,7 @@ export function backupItem(state: BackupState, now: Date, staleDays?: number): W
   if (clock === null) return { key: "backup", label: "Backup", value: "?", note: "couldn't read its time", colour: "grey", needs: false };
   const today = londonNow(now).day;
   const then = londonNow(new Date(Date.parse(last.time)));
-  const yesterday = londonNow(new Date(now.getTime() - 24 * 60 * 60 * 1000)).day;
+  const yesterday = dayBefore(today);
   const note = then.day === today ? "today" : then.day === yesterday ? "last night" : weekdays[then.weekday] ?? then.day;
   if (staleDays !== undefined && backupMissing(state, staleDays, now) !== null) return { key: "backup", label: "Backup", value: clock, note: cut(`${note}, none since`, mostNoteChars), colour: "yellow", needs: false };
   return { key: "backup", label: "Backup", value: clock, note, colour: "blue", needs: false };

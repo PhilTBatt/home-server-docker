@@ -235,3 +235,9 @@ test("at most two brain notes go to the wall", () => {
   assert.equal(r9Caps.notes, 2);
   assert.deepEqual(projectsR9([base], "example-user/card-game", false, three, now).open?.brain.notes.map((note) => note.path), ["areas/one.md", "areas/two.md"]);
 });
+
+test("each of the last 28 days is there once when the clocks change", () => {
+  const one = (at: string) => c("1000001", at, "x");
+  assert.deepEqual(recentDays([one("2026-10-24T12:00:00.000Z"), one("2026-10-25T12:00:00.000Z")], new Date("2026-10-25T23:30:00.000Z")).slice(-3), [0, 1, 1]);
+  assert.deepEqual(recentDays([one("2027-03-28T12:00:00.000Z")], new Date("2027-03-28T23:30:00.000Z")).slice(-3), [0, 1, 0]);
+});

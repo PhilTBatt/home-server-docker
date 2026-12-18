@@ -3,6 +3,7 @@ import type { CommuteView } from "../commute/log.js";
 import type { CommuteJourney } from "../commute/record.js";
 import type { OfficeView } from "../office/days.js";
 import type { Reminder } from "../reminders/reminders.js";
+import type { LeaveChosen } from "../trains/leave.js";
 import type { LeaveSettings } from "../trains/leave-settings.js";
 
 export const todayMost = 4;
@@ -34,6 +35,7 @@ export type GoodnightSources = {
   office?: (now: Date) => OfficeView;
   reminders?: () => Reminder[];
   leave?: LeaveSettings;
+  chosen?: (now: Date) => LeaveChosen[];
   commute?: (now: Date) => Promise<CommuteView>;
   bedtimeUntil?: number | null;
 };
@@ -184,14 +186,16 @@ export async function goodnightPage(sources: GoodnightSources, guest: boolean, n
     }
   }
   const pastMidnight = today !== londonDay(now);
+  const picked = guest ? [] : (sources.chosen?.(now) ?? []);
+  const pickedFor = (day: string) => picked.find((one) => one.day === day)?.train;
   const officeToday = officeView === null || pastMidnight ? null : officeView.today.office;
   const officeTomorrow = officeView === null ? null : pastMidnight ? officeView.today.office : officeView.tomorrow.office;
   if (sources.leave !== undefined && officeToday === true && !todayItems.some((item) => item.kind === "train" && !item.title.endsWith("home"))) {
-    const time = sources.leave.train;
-    todayItems.push({ time, title: `${time} train`, note: "Your usual train", kind: "train", done: pastMidnight || minutesOf(time) <= minutesOfNow(now), minutes: minutesOf(time), day: today, end: null });
+    const time = pickedFor(today) ?? sources.leave.train;
+    todayItems.push({ time, title: `${time} train`, note: pickedFor(today) === undefined ? "Your usual train" : "The train you picked", kind: "train", done: pastMidnight || minutesOf(time) <= minutesOfNow(now), minutes: minutesOf(time), day: today, end: null });
   }
   if (sources.leave !== undefined && officeTomorrow === true) {
-    const train = sources.leave.train;
+    const train = pickedFor(tomorrow) ?? sources.leave.train;
     const leaveAt = minutesOf(train) - sources.leave.walk - sources.leave.spare;
     const time = clockFromMinutes(leaveAt);
     tomorrowItems.push({ time, title: `Leave by ${time}`, note: `For the ${train} train`, kind: "leave", done: false, minutes: leaveAt, day: tomorrow, end: null });

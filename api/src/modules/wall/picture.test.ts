@@ -357,3 +357,10 @@ test("in guest mode the picture carries no reminder text: the orbit's reminder n
   assert.deepEqual(normal.timers.map((timer) => timer.text), ["Call the bank", "Pasta", "Stretch"]);
   assert.equal(normal.items.find((one) => one.key === "reminder")?.note, "Call the bank");
 });
+
+test("the backup's last night is the London day before, on the 25-hour day and after the 23-hour one", () => {
+  const note = (time: string, now: string) => backupItem({ lastRun: { time, problem: null }, lastSuccess: null }, new Date(now)).note;
+  assert.equal(note("2026-10-24T03:00:00Z", "2026-10-25T23:30:00Z"), "last night");
+  assert.equal(note("2027-03-28T03:00:00Z", "2027-03-28T23:30:00Z"), "last night");
+  assert.equal(note("2027-03-27T04:00:00Z", "2027-03-28T23:30:00Z"), "Saturday");
+});

@@ -17,7 +17,7 @@ export function wallLeave(nudge: LeaveNudge, settings: Pick<LeaveSettings, "trai
   if (timer === null) return null;
   const view = nudge.view(now);
   if ((view.state !== "waiting" && view.state !== "sent") || view.train === null || view.expected === null || view.leaveAt === null) return null;
-  const usual = clockMinutes(settings.train);
+  const usual = clockMinutes(view.usual);
   if (usual === null) return null;
   return {
     kind: timer.text.startsWith("Last call") ? "last" : "leave",

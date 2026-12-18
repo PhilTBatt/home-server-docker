@@ -130,7 +130,7 @@ export function journeyChanges(boards: JourneyBoards, kept: JourneyKept, now: nu
     const oldLeg = boards.departures.legs.find((leg) => leg.leaves === before.connection) ?? null;
     const oldArriving = old?.arriving ?? (before.arriving === null ? null : offset(now, before.arriving));
     const currentArriving = expectedOffset(now, current.arrives, current.arrivesExpected) ?? offset(now, current.arrives);
-    if (oldArriving !== null && currentArriving !== null && currentArriving <= oldArriving) {
+    if (oldLeg?.cancelled !== true && oldArriving !== null && currentArriving !== null && currentArriving <= oldArriving) {
       const strict = bestOf(options.filter((option) => option.change >= 1), walk + 1);
       if (strict === null || strict.leg.leaves === before.connection || strict.arriving > oldArriving) continue;
       const better = connectionOf(strict);

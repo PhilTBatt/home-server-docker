@@ -244,3 +244,11 @@ test("GET /chores/nightly answers the view, never cached, and is a 404 saying ho
   const none = await off.inject({ method: "GET", url: "/chores/nightly" });
   assert.deepEqual([none.statusCode, none.json()], [404, nightlyOff]);
 });
+
+test("just after midnight last night's tests are still the fresh ones, the night after the clocks change too", async () => {
+  const run = (day: string): NightlyRun => ({ day, id: "0123456789abcdef", state: "passed", askedAt: null, endedAt: null, failed: [], timedOut: false, missed: null, sent: true }) as unknown as NightlyRun;
+  for (const [day, now] of [["2027-03-28", "2027-03-28T23:30:00.000Z"], ["2026-10-25", "2026-10-26T00:30:00.000Z"], ["2026-11-29", "2026-11-30T00:30:00.000Z"]]) {
+    const { nightly } = await setUp({ store: memoryStore(run(day)) });
+    assert.deepEqual([nightly.view(new Date(now)).day, nightly.view(new Date(now)).fresh], [day, true], now);
+  }
+});

@@ -169,3 +169,13 @@ test("after midnight and before four, goodnight still means the day just gone an
   const morning = await goodnightPage({}, false, new Date("2026-11-25T04:00:00.000Z"));
   assert.equal(morning.today.date, "2026-11-25");
 });
+
+test("goodnight goes by the train picked for the day, today's and tomorrow's, and by the usual one when none is", async () => {
+  const days = () => office(true, true);
+  const chosen = () => [{ day: "2026-11-24", train: "07:29" }, { day: "2026-11-25", train: "08:04" }];
+  const page = await goodnightPage({ office: days, leave, chosen }, false, now);
+  assert.deepEqual(page.today.items.filter((item) => item.kind === "train").map((item) => [item.title, item.note]), [["07:29 train", "The train you picked"]]);
+  assert.deepEqual(page.tomorrow.items.filter((item) => item.kind === "leave").map((item) => [item.title, item.note]), [["Leave by 07:49", "For the 08:04 train"]]);
+  const usual = await goodnightPage({ office: days, leave, chosen: () => [] }, false, now);
+  assert.deepEqual([usual.today.items[0].note, usual.tomorrow.items[0].title], ["Your usual train", "Leave by 06:59"]);
+});

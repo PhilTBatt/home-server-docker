@@ -1,5 +1,5 @@
 import type { RttClient } from "../rtt/client.js";
-import { londonClockOf, londonDayOf, londonLocalMs, minutesOfClock } from "../rtt/clock.js";
+import { dayAfter, londonClockOf, londonDayOf, londonLocalMs, minutesOfClock } from "../rtt/clock.js";
 import { leftOf, type RunView, type TrainExplorer } from "../trainexplorer/explorer.js";
 import { mostWhy, pageRereadMs } from "../trainexplorer/page.js";
 import { createKeptPage } from "../rtt/kept-page.js";
@@ -190,7 +190,7 @@ function clockMs(day: string, text: string | null, after: number | null): number
   const minutes = minutesOfClock(text);
   if (minutes === null) return null;
   let ms = londonLocalMs(day, minutes);
-  while (after !== null && ms < after - 6 * 3_600_000) ms += 86_400_000;
+  for (let days = 1; after !== null && ms < after - 6 * 3_600_000; days++) ms = londonLocalMs(dayAfter(day, days), minutes);
   return ms;
 }
 
