@@ -5,7 +5,7 @@ import { ExplorerError, type TrainExplorer } from "./explorer.js";
 import { readAsk, stationTextPattern } from "./run.js";
 
 export const explorerOff = { error: "The train explorer is switched off: set TRAIN_EXPLORER to on in api/.env" };
-export const explorerWallOff = { error: "The train explorer's wall page needs WALL=on and WALL_PREACT=on as well as TRAIN_EXPLORER=on" };
+export const explorerWallOff = { error: "The train explorer's wall page needs WALL_TOKEN in api/.env, as well as TRAIN_EXPLORER=on" };
 export const explorerPrivate = { error: "The train explorer's page is private in guest mode, so it can't be put on the wall now" };
 export const showBodyMostBytes = 1024;
 export const shownSeconds = 120;

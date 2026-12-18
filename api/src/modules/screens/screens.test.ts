@@ -95,7 +95,7 @@ test("the picture carries screens only when given, and nothing else changes; the
   const on = await buildPicture(sources, { speaking: "wobble", trainAlerts: null, screens: pictureScreens(settings) }, at);
   assert.deepEqual(on.screens, settings.list);
   assert.deepEqual({ ...on, screens: undefined }, { ...off, screens: undefined });
-  assert.deepEqual(Object.keys(on), ["at", "clock", "day", "phase", "mode", "modeUntil", "speaking", "remote", "wand", "weatherTop", "standby", "notes", "music", "items", "train", "timers", "playing", "morning", "screens"]);
+  assert.deepEqual(Object.keys(on), ["at", "clock", "day", "phase", "mode", "modeUntil", "speaking", "remote", "wand", "weatherTop", "standby", "notes", "music", "items", "train", "timers", "playing", "morning", "retry", "preact", "devicesR9", "gamesR9", "screens"]);
 });
 
 const wallToken = "test-wall-token-0123456789abcdef0123";

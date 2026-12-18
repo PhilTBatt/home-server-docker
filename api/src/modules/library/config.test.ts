@@ -86,9 +86,9 @@ test("with LIBRARY_YOUTUBE_SUBS on the app hands the Google sign-in's subscripti
 
 test("the library's page is on the wall with the wall and the library, whatever a line left for WALL_LIBRARY says", () => {
   for (const left of ["on", "off", "yes"]) {
-    assert.equal(readConfig({ ...base, WALL_LIBRARY: left }).wall.library, undefined);
-    assert.equal(readConfig({ ...on, WALL_TOKEN: "", WALL_LIBRARY: left }).wall.library, undefined);
-    assert.equal(readConfig({ ...on, WALL_LIBRARY: left }).wall.library, true);
+    assert.equal(featuresShown(readConfig({ ...base, WALL_LIBRARY: left }), false).libraryWall, undefined);
+    assert.equal(featuresShown(readConfig({ ...on, WALL_TOKEN: "", WALL_LIBRARY: left }), false).libraryWall, undefined);
+    assert.equal(featuresShown(readConfig({ ...on, WALL_LIBRARY: left }), false).libraryWall, true);
   }
 });
 
@@ -108,17 +108,19 @@ function fakeLibrary(): Library {
 test("the app serves the library to the hub's token, lets the wall's token read posters only, and gives the wall's page only where the wall has it", async () => {
   const library = fakeLibrary();
   const read = readConfig(on);
-  const plain = await buildApp({ logger: false, config: { ...read, wall: { ...read.wall, library: undefined } }, library });
+  const plain = await buildApp({ logger: false, config: readConfig({ ...on, WALL_TOKEN: "" }), library });
   const hub = { authorization: `Bearer ${apiToken}` };
   const wall = { authorization: `Bearer ${wallToken}` };
   assert.equal((await plain.inject({ method: "GET", url: "/library", headers: hub })).statusCode, 200);
   assert.equal((await plain.inject({ method: "GET", url: "/library", headers: wall })).statusCode, 401);
-  assert.equal((await plain.inject({ method: "GET", url: `/library/poster/jellyfin-item-${user}`, headers: wall })).statusCode, 200);
-  assert.equal((await plain.inject({ method: "GET", url: `/library/stream/${user}`, headers: wall })).statusCode, 401);
+  assert.equal((await plain.inject({ method: "GET", url: `/library/poster/jellyfin-item-${user}`, headers: wall })).statusCode, 401);
   assert.equal((await plain.inject({ method: "POST", url: "/library/show", headers: hub, payload: { itemId: user } })).statusCode, 404);
   assert.equal((await plain.inject({ method: "GET", url: "/wall/pages/library", headers: hub })).statusCode, 404);
   await plain.close();
   const walled = await buildApp({ logger: false, config: read, library });
+  assert.equal((await walled.inject({ method: "GET", url: "/library", headers: wall })).statusCode, 401);
+  assert.equal((await walled.inject({ method: "GET", url: `/library/poster/jellyfin-item-${user}`, headers: wall })).statusCode, 200);
+  assert.equal((await walled.inject({ method: "GET", url: `/library/stream/${user}`, headers: wall })).statusCode, 401);
   assert.equal((await walled.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "library", by: "words" } })).statusCode, 200);
   const details = await walled.inject({ method: "GET", url: "/wall/pages/library", headers: wall });
   assert.deepEqual([details.statusCode, details.json().details.look, details.json().details.shelves.counts], [200, "shelves", { films: 3, shows: 1 }]);

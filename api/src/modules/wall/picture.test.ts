@@ -163,7 +163,18 @@ test("the picture puts every part on in a fixed order, with the phase, the mode 
     timers: [{ text: "Stretch", due: "2026-11-30T07:22:00Z", from: "2026-11-30T06:52:00Z" }],
     playing: { title: "A Song", by: "One, Two" },
     morning: null,
+    retry: true,
+    preact: true,
+    devicesR9: true,
+    gamesR9: true,
   } satisfies WallPicture);
+});
+
+test("a wall page left open from before these were built in still reads retry, preact, devicesR9 and gamesR9 from the picture, always true, so it never drops to its old plain look", async () => {
+  for (const sources of [everything, { problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }) }] as WallSources[]) {
+    const { retry, preact, devicesR9, gamesR9 } = await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, morning);
+    assert.deepEqual([retry, preact, devicesR9, gamesR9], [true, true, true, true]);
+  }
 });
 
 test("parts that are switched off are left out, and music only shows while it plays", async () => {

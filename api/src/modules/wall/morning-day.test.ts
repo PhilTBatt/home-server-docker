@@ -15,7 +15,7 @@ const wallToken = "test-wall-token-0123456789abcdef0123";
 const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off" };
 const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
 const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
-const both: PictureSettings = { speaking: "wobble", trainAlerts: null, preact: true, morningR9: true };
+const plain: PictureSettings = { speaking: "wobble", trainAlerts: null };
 
 function hour(index: number, fields: Partial<ForecastHour> = {}): ForecastHour {
   return { at: new Date(Date.parse("2026-11-30T07:00:00.000Z") + index * 3_600_000).toISOString(), temp: 5.4, feels: 3.2, rainChance: 70 - index * 10, rainMm: 0.6, sky: "rain", windMph: 11.6, gustMph: 24.4, day: null, ...fields };
@@ -60,32 +60,27 @@ function sources(office: boolean, phase: MorningPhase, asked: Asked, guest = fal
   };
 }
 
-test("the morning's day comes only with both switches on and only while the morning page shows, and nothing extra is asked otherwise", async () => {
+test("the morning's day comes only while the morning page shows, and nothing extra is asked otherwise", async () => {
   assert.deepEqual(morningShownPhases, ["brightening", "sound", "speaking", "snoozed"]);
-  for (const settings of [{ speaking: "wobble", trainAlerts: null }, { speaking: "wobble", trainAlerts: null, preact: true }, { speaking: "wobble", trainAlerts: null, morningR9: true }] as PictureSettings[]) {
-    const asked = { calendar: 0, mail: 0, forecast: 0 };
-    const picture = await buildPicture(sources(false, "speaking", asked), settings, at);
-    assert.equal("morningDay" in picture, false);
-    assert.deepEqual([asked.mail, asked.forecast], [0, 0]);
-  }
   for (const phase of ["none", "skipped", "before", "early", "up", "over"] as MorningPhase[]) {
     const asked = { calendar: 0, mail: 0, forecast: 0 };
-    const picture = await buildPicture(sources(true, phase, asked), both, at);
+    const picture = await buildPicture(sources(true, phase, asked), plain, at);
     assert.equal("morningDay" in picture, false, phase);
     assert.deepEqual(asked, { calendar: 0, mail: 0, forecast: 0 }, phase);
     assert.equal(morningShown(phase), false);
   }
   assert.equal(morningShown(null), false);
-  const asked = { calendar: 0, mail: 0, forecast: 0 };
-  const plain = await buildPicture(sources(false, "speaking", asked), { speaking: "wobble", trainAlerts: null, preact: true }, at);
-  const on = await buildPicture(sources(false, "speaking", asked), both, at);
-  assert.deepEqual({ ...on, morningDay: undefined }, { ...plain, morningDay: undefined }, "nothing else in the picture changes");
+  for (const phase of morningShownPhases) {
+    const asked = { calendar: 0, mail: 0, forecast: 0 };
+    assert.equal("morningDay" in (await buildPicture(sources(true, phase, asked), plain, at)), true, phase);
+    assert.deepEqual(asked, { calendar: 1, mail: 0, forecast: 1 }, phase);
+  }
 });
 
 test("on an office day and a home day alike: weather, today's reminders and the calendar, and never any mail", async () => {
   for (const office of [true, false]) {
     const asked = { calendar: 0, mail: 0, forecast: 0 };
-    const picture = await buildPicture(sources(office, "speaking", asked), both, at);
+    const picture = await buildPicture(sources(office, "speaking", asked), plain, at);
     assert.deepEqual([asked.calendar, asked.forecast], [1, 1]);
     const day = picture.morningDay;
     assert.deepEqual(Object.keys(day ?? {}), ["office", "weather", "reminders", "calendar"]);
@@ -99,7 +94,7 @@ test("on an office day and a home day alike: weather, today's reminders and the 
 
 test("in guest mode the morning carries no reminder text, and the calendar keeps only times", async () => {
   const asked = { calendar: 0, mail: 0, forecast: 0 };
-  const picture = await buildPicture(sources(false, "speaking", asked, true), both, at);
+  const picture = await buildPicture(sources(false, "speaking", asked, true), plain, at);
   assert.equal(picture.morningDay?.reminders, null);
   assert.equal(picture.morningDay?.calendar?.guest, true);
   assert.ok(picture.morningDay?.calendar?.events.every((one) => one.title === null));
@@ -111,7 +106,7 @@ test("in guest mode the morning carries no reminder text, and the calendar keeps
 test("with Gmail on, the morning board never asks Gmail and the picture has no mail in it", async () => {
   const id = "123456789012-abcdefghij0123456789klmnopqrstuv.apps.googleusercontent.com";
   const asked = { calendar: 0, mail: 0, forecast: 0 };
-  const config = readConfig({ ...base, MORNING: "on", MORNING_AT: "06:45", GMAIL: "on", GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: "GOCSPX-madeUpSecretForTests01", WALL_PREACT: "on", WALL_MORNING_R9: "on" });
+  const config = readConfig({ ...base, MORNING: "on", MORNING_AT: "06:45", GMAIL: "on", GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: "GOCSPX-madeUpSecretForTests01" });
   const google = { auth: {} as never, calendar: { read: async () => (asked.calendar++, calendarRead) }, mail: { read: async () => (asked.mail++, mailRead) } };
   const app = await buildApp({ logger: false, config, google, wallSources: { morning: () => morningAt("speaking"), officeDay: () => false } });
   const answer = await app.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } });
@@ -128,21 +123,20 @@ test("with Gmail on, the morning board never asks Gmail and the picture has no m
 test("a missing or broken source leaves its module empty instead of failing the picture", async () => {
   const asked = { calendar: 0, mail: 0, forecast: 0 };
   const bare: WallSources = { problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), morning: () => morningAt("speaking") };
-  const picture = await buildPicture(bare, both, at);
+  const picture = await buildPicture(bare, plain, at);
   assert.deepEqual(picture.morningDay, { office: true, weather: null, reminders: null, calendar: null });
-  const broken = await buildPicture({ ...sources(true, "speaking", asked), forecast: () => { throw new Error("no"); }, calendar: async () => Promise.reject(new Error("no")) }, both, at);
+  const broken = await buildPicture({ ...sources(true, "speaking", asked), forecast: () => { throw new Error("no"); }, calendar: async () => Promise.reject(new Error("no")) }, plain, at);
   assert.equal(broken.morningDay?.weather, null);
   assert.equal(broken.morningDay?.calendar, null);
   assert.equal(morningWeather(forecastRead({ state: "failed", why: "down", now: null, hours: [] }), at)?.state, "failed");
   assert.deepEqual(morningDayOf({ office: false, guest: false, reminders: [], forecast: undefined, calendar: undefined }, at), { office: false, weather: null, reminders: [], calendar: null });
 });
 
-test("GET /wall never carries the morning's day while MORNING is off, whatever the two switches say", async () => {
-  const app = await buildApp({ logger: false, config: readConfig({ ...base, WALL_PREACT: "on", WALL_MORNING_R9: "on" }) });
+test("GET /wall never carries the morning's day while MORNING is off", async () => {
+  const app = await buildApp({ logger: false, config: readConfig(base) });
   const answer = await app.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } });
   await app.close();
   assert.equal(answer.statusCode, 200);
   const picture = answer.json() as Record<string, unknown>;
-  assert.equal(picture.preact, true);
   assert.equal("morningDay" in picture, false);
 });

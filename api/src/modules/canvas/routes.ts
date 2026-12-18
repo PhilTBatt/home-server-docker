@@ -27,7 +27,7 @@ export const answerReaders = { error: "Answers are read by the card's sender, wi
 export const noSuchCard = { error: "That card isn't on the phone any more, or never was" };
 export const notOnWall = { error: "That card isn't showing on the wall just now" };
 export const afterWrong = { error: "after must be 0 or a whole number, the seq of the last answer read" };
-export const wallCardsOff = { error: "Cards on the wall need WALL=on and WALL_PREACT=on in api/.env, as well as CANVAS" };
+export const wallCardsOff = { error: "Cards on the wall need WALL_TOKEN in api/.env, as well as CANVAS" };
 export const canvasWallReads: ReadonlySet<string> = new Set(["GET /wall/canvas", "POST /canvas/answer"]);
 export const picturesSwitchedOff = { error: "Pictures on cards are switched off: set CANVAS_PICTURES to on in api/.env" };
 export const jarvisNoPictures = { error: "Jarvis doesn't send pictures: leave out image parts and a step's image" };

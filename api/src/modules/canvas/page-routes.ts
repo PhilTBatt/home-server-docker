@@ -20,7 +20,7 @@ export const pageServeRoute = "GET /p/:key";
 export const claudePageWallReach: ReadonlySet<string> = new Set(["GET /wall/claudepage", "POST /canvas/pages/keep"]);
 export const pageBodyBytes = 6 * limits.pageBytes + 65_536;
 
-export const claudePagesOff = { error: "Pages from Claude are switched off: set CANVAS_PAGES to on in api/.env, with CANVAS, WALL and WALL_PREACT" };
+export const claudePagesOff = { error: "Pages from Claude are switched off: set CANVAS_PAGES to on in api/.env, with CANVAS on and WALL_TOKEN set" };
 export const pagesFromClaudeCode = { error: "Pages are written by Claude Code with the hub's token: Jarvis asks Claude Code for one" };
 export const pagePrivateInGuest = { error: "That page is private, so it isn't shown or changed while the hub is in guest mode" };
 export const jarvisPageLocked = { error: "The hub is locked down, so it takes no page from Jarvis until Phil undoes it from his phone" };
@@ -38,7 +38,7 @@ export const pageForPhoneOnly = { error: "That page was sent for the phone only,
 export const pageNotListed = { error: "That page isn't in the drafts or kept pages, or is private while the hub is in guest mode" };
 export const pageTakesNoMessage = { error: "That page doesn't send that message: it isn't in its messages" };
 export const tooManyPages = { error: `At most ${mostPerMinute} cards and pages a minute from each sender: wait a minute and send it again` };
-export const foldersOff = { error: "Folders are switched off: set WALL_FOLDERS=on, with WALL=on, in api/.env" };
+export const foldersOff = { error: "Folders are switched off: they need WALL_TOKEN in api/.env" };
 export const noSuchKeptPage = { error: "No kept page has that from and id" };
 export const onlyJarvisReplaces = { error: "Only Jarvis replaces a draft, with his own token, while CANVAS_JARVIS_PAGES is on: it's how page-making mode changes the page he's making" };
 export const pageIdIsAReport = { error: "That id is already a research report's from the same sender, and a page never replaces a report: send it with another id" };

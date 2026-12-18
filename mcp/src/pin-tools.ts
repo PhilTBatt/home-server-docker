@@ -8,7 +8,7 @@ export const pinActionTools = ["pin_wall_page", "let_go_wall_page", "pace_slides
 
 export const getWallPinTool = {
   name: "get_wall_pin",
-  description: "Which page Phil is keeping up on the wall, if any. pin is null when none is, or the page's short name (id), how it's kept (keep: until he says back, opens another page, the mode changes to bedtime or guest, or 12 hours pass; for: a number of minutes; leave: the trains page until he leaves for his train, following the leave-now nudge, or for leaveFallbackMinutes when there's no nudge to follow, which leave says: nudge or fallback), who asked (words, jarvis or claude), ageMs since it was kept and leftMs (null for keep). lastEnd says how the last one ended (time, let go, back, taken over, bedtime, guest, left, or binned when page review binned the page). Every other page still goes back to the main page after two minutes. It only reads. Its switch on the hub is WALL_PINS, off by default (it needs WALL); it fails with a 404 while it's off.",
+  description: "Which page Phil is keeping up on the wall, if any. pin is null when none is, or the page's short name (id), how it's kept (keep: until he says back, opens another page, the mode changes to bedtime or guest, or 12 hours pass; for: a number of minutes; leave: the trains page until he leaves for his train, following the leave-now nudge, or for leaveFallbackMinutes when there's no nudge to follow, which leave says: nudge or fallback), who asked (words, jarvis or claude), ageMs since it was kept and leftMs (null for keep). lastEnd says how the last one ended (time, let go, back, taken over, bedtime, guest, left, or binned when page review binned the page). Every other page still goes back to the main page after two minutes. It only reads. Its switch on the hub is WALL_PINS, off by default (it needs WALL_TOKEN set); it fails with a 404 while it's off.",
   path: "/wall/pin",
 };
 
@@ -39,7 +39,7 @@ export const letGoWallPageTool = {
 
 export const paceSlideshowTool = {
   name: "pace_slideshow",
-  description: "Changes the wall's running slideshow: its speed (seconds between pages, 5 to 600) and whether it loops round the pages until stopped (up to 12 hours; stopped at bedtime or when guests come) instead of ending after one round. Start one with start_slideshow first. It changes nothing else. Fails with a 409 when no show is running, and a 404 while WALL_PINS or page sets (WALL_PAGE_SETS) are off.",
+  description: "Changes the wall's running slideshow: its speed (seconds between pages, 5 to 600) and whether it loops round the pages until stopped (up to 12 hours; stopped at bedtime or when guests come) instead of ending after one round. Start one with start_slideshow first. It changes nothing else. Fails with a 409 when no show is running, and a 404 while WALL_PINS is off.",
 };
 
 export function registerPinRead(server: McpServer, get: ApiGet): void {

@@ -4,13 +4,13 @@ import { projectsOn } from "../projects/settings.js";
 const shownSources = {
   devices: (config: Config) => config.devices.on,
   explorer: (config: Config) => config.explorer.on && config.devices.on,
-  devicesR9: (config: Config) => config.wall.devicesR9 === true && config.devices.on,
+  devicesR9: (config: Config) => config.features.wall && config.devices.on,
   football: (config: Config) => config.football?.on === true,
   houseMap: (config: Config) => config.houseMap?.on === true && config.devices.on,
   roomTwin: (config: Config) => config.roomTwin?.on === true,
   playTime: (config: Config) => config.playTime?.on === true && (config.steam?.on === true || config.xbox?.on === true),
   projects: (config: Config) => projectsOn(config.projects),
-  projectsR9: (config: Config) => projectsOn(config.projects) && config.wall.projectsR9 === true,
+  projectsR9: (config: Config) => projectsOn(config.projects) && config.features.wall,
   calendar: (config: Config) => config.google?.calendar === true,
   mail: (config: Config) => config.google?.gmail === true,
   deliveries: (config: Config) => config.deliveries?.on === true,
@@ -18,7 +18,7 @@ const shownSources = {
   libraryPlay: (config: Config) => config.library?.play === true,
   libraryPhone: (config: Config) => config.library?.phone === true,
   libraryYoutube: (config: Config) => config.library !== undefined && config.library.youtube !== null,
-  libraryWall: (config: Config) => config.library !== undefined && config.features.wall && config.wall.preact === true && config.wall.library === true,
+  libraryWall: (config: Config) => config.library !== undefined && config.features.wall,
   dealsPage: (config: Config) => config.features.deals && config.deals.page === true,
   connections: (config: Config) => config.connections?.on === true,
   goodnight: (config: Config) => config.goodnight?.on === true,
@@ -35,7 +35,7 @@ const shownSources = {
   canvas: (config: Config) => config.canvas?.on === true,
   canvasPages: (config: Config) => config.canvas?.pages === true,
   stationBoards: (config: Config) => config.stationBoards !== undefined,
-  stationBoardsWall: (config: Config) => config.stationBoards !== undefined && config.features.wall && config.wall.preact === true,
+  stationBoardsWall: (config: Config) => config.stationBoards !== undefined && config.features.wall,
   bins: (config: Config) => config.bins !== undefined,
   countdowns: (config: Config) => config.countdowns?.on === true,
   phoneInbox: (config: Config) => config.phoneInbox?.on === true,
@@ -68,7 +68,7 @@ const shownSources = {
   recapSunday: (config: Config) => config.recap?.sunday === true,
   patterns: (config: Config) => config.patterns?.on === true && config.features.events,
   teach: (config: Config) => config.teach !== undefined && config.features.catchUp,
-  trainDiagram: (config: Config) => config.trainLines?.diagram === true && config.features.wall && config.wall.preact === true,
+  trainDiagram: (config: Config) => config.trainLines?.diagram === true && config.features.wall,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; cast?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

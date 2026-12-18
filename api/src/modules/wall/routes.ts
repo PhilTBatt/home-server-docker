@@ -27,8 +27,8 @@ export const wallCookieDays = 365;
 export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand", "GET /events/today", "GET /events/feed", "GET /media/poster/:id", "GET /library/poster/:id", "GET /wall/weather", "GET /wall/voice/next", "GET /wall/voice/clip", "GET /wall/loudness", "GET /wall/sky"]);
 export const notebookPhotoRead = "GET /notebook/photos/:photo";
 
-export function castTalkFor(settings: Pick<WallSettings, "cast" | "castTalk">, features: Pick<Features, "wall" | "talk">, caller: Caller): boolean {
-  return settings.castTalk === true && settings.cast === true && features.wall && features.talk && (caller === "login" || caller === "hub");
+export function castTalkFor(settings: Pick<WallSettings, "castTalk">, features: Pick<Features, "wall" | "talk">, caller: Caller): boolean {
+  return settings.castTalk === true && features.wall && features.talk && (caller === "login" || caller === "hub");
 }
 export const switchedOff = { error: "The wall is switched off" };
 export const notOpenNow = { error: "That page only gives its details while it's open on the wall" };
@@ -52,16 +52,16 @@ export const pageByWrong = { error: `by must be ${pageBys.join(", ")}` };
 export const pageSecondsWrong = { error: `seconds must be a whole number from ${pageShortestSeconds} to ${pageLongestSeconds}` };
 export const privateInGuest = { error: "That page is private, so it isn't shown while the hub is in guest mode" };
 export const noPageDetails = { error: "That page has nothing more than its card on the wall yet, or what it shows is switched off" };
-export const answeredOff = { error: "How many questions Jarvis answered isn't taken while the show-off tour is off: set WALL_SHOW_MUM to on in api/.env" };
+export const answeredOff = { error: "How many questions Jarvis answered isn't taken while the show-off tour is off: it needs WALL_TOKEN in api/.env" };
 export const pageSwitchedOff = { error: "That page is switched off, so it isn't opened on the wall" };
 export const pageBinned = { error: "That page is binned in page review, so it isn't opened on the wall. Un-bin it from the phone's page review." };
 export const pageByCardOnly = { error: "That page opens only when Claude Code or Jarvis sends a card, never by its name" };
 export const pageDetailsFailed = { error: "The hub couldn't read that page's details just now" };
-export const setsOff = { error: "Page sets are switched off: set WALL_PAGE_SETS=on, with WALL_PREACT=on, in api/.env" };
+export const setsOff = { error: "Page sets are switched off: they need WALL_TOKEN in api/.env" };
 export const noShowRunning = { error: "No slideshow is running" };
 export const showControlWrong = { error: `do must be ${showControls.join(", ")}, and by ${showBys.join(", ")}` };
 export const notAProject = { error: "That isn't one of the projects in PROJECTS, so it has no page" };
-export const weatherTopOff = { error: "The weather along the top is switched off: set WALL_WEATHER_TOP to calm or on, with FORECAST on, in api/.env" };
+export const weatherTopOff = { error: "The weather along the top is switched off: set WALL_WEATHER_TOP to calm or on, with FORECAST_LATITUDE and FORECAST_LONGITUDE set, in api/.env" };
 
 export type PageDetailsAsk = { caller: string | undefined; hidden: (id: string) => boolean; desk: JarvisDesk; now: () => number; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; warn: (facts: object, line: string) => void };
 
@@ -402,12 +402,11 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const view = desk.view(at);
     const open = view.page === null || view.page.ageMs >= shownMsOf(view.page) || hidden(view.page.id) ? null : view.page.id;
     const level = { open, folder: open === "pages" ? (options.folders?.opened(view.opens) ?? null) : null };
-    const foldersOn = options.folders !== undefined;
     const canShow = (id: string) => !notSwiped.includes(id) && !cardOnlyPages.includes(id) && !switchedOffPage(id) && !gone(id);
-    const target = asked.move === "up" ? upTarget(level, foldersOn) : sideTarget(level, asked.move, canShow);
+    const target = asked.move === "up" ? upTarget(level) : sideTarget(level, asked.move, canShow);
     if (target === "nothing") return reply.code(409).send(nothingOpen);
     if (target === "top") return reply.code(409).send(atTheTop);
-    if (target === null) return reply.code(409).send(nothingBesideAt(level, foldersOn));
+    if (target === null) return reply.code(409).send(nothingBesideAt(level));
     const answer = await openAsked({ page: target, by: asked.by });
     if (!("open" in answer.body)) return reply.code(answer.code).send(answer.body);
     app.log.info({ move: { do: asked.move, by: asked.by, phrase, open: answer.body.open } }, "the wall's page was moved");

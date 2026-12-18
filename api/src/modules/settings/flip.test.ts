@@ -51,7 +51,7 @@ test("every one of the hub's switches has a rule for the phone, so a new one can
   assert.deepEqual(Object.keys(flipRules).sort(), Object.keys(switchKeys).sort());
   assert.deepEqual(Object.entries(flipRules).filter(([, rule]) => rule.way === "never").map(([feature]) => feature).sort(), ["chores", "switches"], "the two the hub couldn't switch back on");
   assert.deepEqual(Object.entries(flipRules).filter(([, rule]) => rule.way === "off-only").map(([feature]) => feature).sort(), ["projector", "sessions", "talk"], "the three that open a door are only ever closed from the phone");
-  assert.deepEqual(Object.entries(flipRules).filter(([, rule]) => rule.offWarning !== undefined).map(([feature]) => feature).sort(), ["morning"]);
+  assert.deepEqual(Object.entries(flipRules).filter(([, rule]) => rule.offWarning !== undefined).map(([feature]) => feature).sort(), ["morning", "trainAlerts"]);
   for (const rule of Object.values(flipRules)) assert.ok(rule.offWarning === undefined || (rule.offWarning.length <= 160 && !/[<>]/.test(rule.offWarning)));
   assert.deepEqual(tapFor("trainAlerts", true), { allowed: true, warning: null });
   assert.deepEqual(tapFor("morning", true), { allowed: true, warning: null }, "the warning is only for switching it off");

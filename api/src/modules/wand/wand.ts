@@ -51,7 +51,7 @@ export const moveWrong = "A move must be exactly { seq, x, y }: seq a whole numb
 export const gestureWrong = `A gesture must be { seq, kind } with kind ${gestureKinds.join(", ")}; page only with flick-up, turns only with twist`;
 export const flickNeedsPage = "A flick-up needs page, one of the wall's pages";
 export const twistNeedsTurns = "A twist needs turns, a number from -1 to 1 (of a whole turn)";
-export const touchWrong = `With WALL_TOUCH on, a gesture can also be { seq, kind: "swipe", way } with way ${swipeWays.join(" or ")}, or { seq, kind: "pinch", zoom, x, y } with zoom from 1 to ${mostZoom} and x and y from -1 to 1`;
+export const touchWrong = `With WAND on, a gesture can also be { seq, kind: "swipe", way } with way ${swipeWays.join(" or ")}, or { seq, kind: "pinch", zoom, x, y } with zoom from 1 to ${mostZoom} and x and y from -1 to 1`;
 export const handsWrong = `With HANDS on, a gesture can also be { seq, kind } with kind grab, press, release, stretch-end, rest, pause or resume, { seq, kind: "let-go", vx, vy } with vx and vy from -${mostThrow} to ${mostThrow}, { seq, kind: "stretch", zoom, turn, x, y } with zoom from ${leastStretch} to ${mostStretch}, turn from -${mostStretchTurn} to ${mostStretchTurn} and x and y from -1 to 1, or { seq, kind: "spin", speed } with speed from -${mostSpin} to ${mostSpin}`;
 
 function objectOf(body: unknown): Record<string, unknown> | null {

@@ -23,6 +23,7 @@ export const reviewNoPageSay = "No page is up, so I don't know which one you mea
 export const reviewCantSortSay = "That page is one of Claude's cards, so it can't be sorted.";
 export const reviewNotBinnedSay = "No binned page is up. Bring one back from Page review on your phone.";
 export const reviewNeverBinnedSay = "The map of maps can't be binned.";
+const hubReviewOff = "Page review is switched off";
 const failed: Readonly<Record<ReviewWord, string>> = { start: "I couldn't start the page review.", next: "I couldn't show the next page.", finished: "I couldn't sort that page.", "needs work": "I couldn't sort that page.", bin: "I couldn't bin that page.", unbin: "I couldn't bring that page back." };
 const piles: Readonly<Record<"finished" | "needs work" | "bin", string>> = { finished: "finished", "needs work": "needs work", bin: "binned" };
 
@@ -61,7 +62,7 @@ export function pageReviewWords(options: { token: string | null; url?: string })
       if (options.token === null) return { say: failed[word], note: reviewHubOffNote };
       try {
         const { status, fields } = word === "start" || word === "next" ? await post(options.token, "/page-review/show", { step: "next unsorted" }, signal) : word === "unbin" ? await post(options.token, "/page-review/unbin", {}, signal) : await post(options.token, "/page-review/pile", { pile: piles[word] }, signal);
-        if (status === 404 && typeof fields.error === "string" && fields.error.startsWith("Page review is switched off")) return { say: failed[word], note: reviewOffNote };
+        if (status === 404 && typeof fields.error === "string" && fields.error.startsWith(hubReviewOff)) return { say: failed[word], note: reviewOffNote };
         if (status === 403 && typeof fields.error === "string" && fields.error.includes("guest mode")) return { say: reviewGuestSay };
         if (status === 403 && typeof fields.error === "string" && fields.error.includes("JARVIS_API_TOKEN")) return { say: reviewTokenSay, note: reviewTokenNote };
         if (status === 409 && fields.why === "none unsorted") return { say: reviewNoneLeftSay };

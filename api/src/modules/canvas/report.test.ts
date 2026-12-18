@@ -24,7 +24,7 @@ const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMOR
 const wallToken = "test-wall-token-0123456789abcdef0123";
 const jarvisToken = "test-jarvis-token-0123456789abcdef0123";
 const env: Record<string, string> = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(switches.map((name) => [name, "off"])), WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", JARVIS_API_TOKEN: jarvisToken };
-const on = { CANVAS: "on", WALL_PREACT: "on", CANVAS_PAGES: "on" };
+const on = { CANVAS: "on", CANVAS_PAGES: "on" };
 const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const jarvis = { authorization: `Bearer ${jarvisToken}` };
 const wall = { authorization: `Bearer ${wallToken}` };
@@ -174,7 +174,7 @@ test("a page can't be sent as a report: POST /canvas refuses type report, so onl
 });
 
 test("only Claude Code and Jarvis send reports; with pages off the route says how to switch them on; in guest mode none is taken", async () => {
-  const off = await built({ CANVAS: "on", WALL_PREACT: "on" });
+  const off = await built({ CANVAS: "on" });
   const refused = await off.app.inject({ method: "POST", url: "/canvas/report", headers: hub, payload: { id: "x", report: report() } });
   assert.deepEqual([refused.statusCode, refused.json()], [404, reportsOff]);
   await off.app.close();

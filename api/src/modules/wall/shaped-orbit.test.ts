@@ -12,13 +12,13 @@ const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", 
 const base: Record<string, string> = { ...env, ...Object.fromEntries(offs.map((name) => [name, "off"])) };
 
 test("with the shaped orbit on the picture says shapedOrbit true, and without it the key isn't there, so the picture is as before", async () => {
-  const off = await buildPicture(sources, { speaking: "wobble", preact: true, trainAlerts: null }, at);
+  const off = await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, at);
   assert.equal("shapedOrbit" in off, false);
-  assert.equal("shapedOrbit" in (await buildPicture(sources, { speaking: "wobble", preact: true, shapedOrbit: false, trainAlerts: null }, at)), false);
-  const on = await buildPicture(sources, { speaking: "wobble", preact: true, shapedOrbit: true, trainAlerts: null }, at);
+  assert.equal("shapedOrbit" in (await buildPicture(sources, { speaking: "wobble", shapedOrbit: false, trainAlerts: null }, at)), false);
+  const on = await buildPicture(sources, { speaking: "wobble", shapedOrbit: true, trainAlerts: null }, at);
   assert.equal(on.shapedOrbit, true);
   assert.deepEqual({ ...on, shapedOrbit: undefined }, { ...off, shapedOrbit: undefined }, "nothing else changes");
-  assert.deepEqual(Object.keys(on), ["at", "clock", "day", "phase", "mode", "modeUntil", "speaking", "remote", "wand", "weatherTop", "standby", "notes", "music", "items", "train", "timers", "playing", "morning", "preact", "shapedOrbit"]);
+  assert.deepEqual(Object.keys(on), ["at", "clock", "day", "phase", "mode", "modeUntil", "speaking", "remote", "wand", "weatherTop", "standby", "notes", "music", "items", "train", "timers", "playing", "morning", "retry", "preact", "devicesR9", "gamesR9", "shapedOrbit"]);
 });
 
 test("GET /wall carries shapedOrbit as true, whatever a line left in api/.env says", async () => {

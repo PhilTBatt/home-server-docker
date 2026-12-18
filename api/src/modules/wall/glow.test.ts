@@ -39,7 +39,7 @@ test("the picture carries glow only when it's set, and nothing else changes", as
     const { glow, ...rest } = on;
     assert.equal(glow, level);
     assert.deepEqual(rest, off, "nothing else changes");
-    assert.deepEqual(Object.keys(on), ["at", "clock", "day", "phase", "mode", "modeUntil", "speaking", "remote", "wand", "weatherTop", "standby", "notes", "music", "items", "train", "timers", "playing", "morning", "glow"], "the keys the hub's fixture in hub/wall-glow.test.js has");
+    assert.deepEqual(Object.keys(on), ["at", "clock", "day", "phase", "mode", "modeUntil", "speaking", "remote", "wand", "weatherTop", "standby", "notes", "music", "items", "train", "timers", "playing", "morning", "retry", "preact", "devicesR9", "gamesR9", "glow"], "the keys the hub's fixture in hub/wall-glow.test.js has");
   }
 });
 

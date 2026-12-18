@@ -181,5 +181,5 @@ test("the key counts each source seen today, in the order they first came", () =
 
 test("the note says what the river is, and what's left out", () => {
   assert.equal(todayView(page()).note, "Everything the hub\u2019s events feed has kept today, newest at the right, coloured by where it came from.");
-  assert.equal(todayView(page({ reach: "room", more: 3 })).note, "Everything the hub\u2019s events feed has kept today, newest at the right, coloured by where it came from. Guest mode is on, or MODES is off, so only what anyone in the room may see is here. The latest 5 are drawn, and 3 earlier ones aren\u2019t.");
+  assert.equal(todayView(page({ reach: "room", more: 3 })).note, "Everything the hub\u2019s events feed has kept today, newest at the right, coloured by where it came from. Guest mode is on, so only what anyone in the room may see is here. The latest 5 are drawn, and 3 earlier ones aren\u2019t.");
 });

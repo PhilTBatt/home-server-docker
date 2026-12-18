@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { GrowthPage } from "./growth.js";
 
-export const growthOff = { error: "How the city was built is switched off: set WALL_CITY_GROWTH to on, with WALL and WALL_PREACT on, in api/.env" };
+export const growthOff = { error: "How the city was built is switched off: it needs WALL_TOKEN in api/.env" };
 
 export const growthRoutes: FastifyPluginAsync<{ growth?: () => Promise<GrowthPage> }> = async (app, options) => {
   app.get("/", async (_request, reply) => {

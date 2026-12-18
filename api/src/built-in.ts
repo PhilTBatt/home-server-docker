@@ -32,11 +32,16 @@ export const binsNeeds = ["BINS_HOUSE", "BINS_STREET", "BINS_POSTCODE"] as const
 export const stationBoardNeeds = ["RAIL_DATA_KEY", "TRAINS_BOARD_URL"] as const;
 export const leaveNudgeNeeds = ["LEAVE_TRAIN", "LEAVE_WALK_MINUTES"] as const;
 
+export function notThere(env: Readonly<Record<string, string | undefined>>): string[] {
+  const needed = [...Object.values(featureNeeds).flat(), ...forecastNeeds, ...binsNeeds, ...leaveNudgeNeeds];
+  return [...new Set(needed)].filter((name) => !there(env, name));
+}
+
 export function there(env: Readonly<Record<string, string | undefined>>, ...names: readonly string[]): boolean {
   return names.every((name) => (env[name] ?? "") !== "");
 }
 
 export function builtInLine(env: Readonly<Record<string, string | undefined>>): string | null {
   const left = builtInHub.filter((name) => (env[name]?.trim() ?? "") !== "");
-  return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in api/.env does nothing and" : "these lines in api/.env do nothing and"} can go: ${left.join(", ")}`;
+  return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in api/.env does nothing. It" : "these lines in api/.env do nothing. They"} can go once you're sure you won't undo this: ${left.join(", ")}`;
 }

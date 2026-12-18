@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { clipMs, createWallVoice, listenedMs, mostClipBytes, mostClipMs, takenWaitMs, voiceWaitMs, type WallVoice } from "./voice.js";
 
-export const voiceOff = { error: "Jarvis's voice on the wall is switched off: set WALL_VOICE=on, with WALL=on, in api/.env" };
+export const voiceOff = { error: "Jarvis's voice on the wall is switched off: set WALL_VOICE=on, with WALL_TOKEN set, in api/.env" };
 export const voiceInGuest = { error: "The hub is in guest mode, so Jarvis speaks on the server, not the wall" };
 export const noWallListening = { error: "No wall is listening for his voice just now, so Jarvis speaks on the server" };
 export const noWallTook = { error: `No wall is listening: none took his voice within ${takenWaitMs / 1000} seconds, so Jarvis speaks on the server` };

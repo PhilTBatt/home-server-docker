@@ -3,7 +3,7 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import { createStationBoards, mostAsksAnHour, mostStationsKept, readStationBoard, resolveStation, shownKeptMs, stationBoardRows, stationBoardUrl, stationKeptMs, type StationBoards } from "./board.js";
 import { departuresPage, departuresRows, departuresWallPage } from "./page.js";
-import { readStationShow, stationRoutes, type StationShowBy } from "./routes.js";
+import { readStationShow, stationRoutes, stationWallOff, type StationShowBy } from "./routes.js";
 import { readStationBoards, readStationNames, type StationBoardSettings } from "./settings.js";
 
 const settings: StationBoardSettings = { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [{ name: "Alpha", crs: "AAA" }, { name: "Beta Town", crs: "BBB" }], home: "HOM" };
@@ -260,7 +260,7 @@ test("POST /stations/show reads the board first, then opens the departures page 
   const noWall = await appWith(boards);
   const off = await noWall.inject({ method: "POST", url: "/stations/show", payload: { station: "GGG" } });
   assert.equal(off.statusCode, 404);
-  assert.match(off.json().error, /WALL_PREACT/);
+  assert.deepEqual(off.json(), stationWallOff);
   const failing = await appWith(createStationBoards(settings, { fetcher: fetcherOf({}, [], 500) }), (by) => (opened.push(by), "opened"));
   assert.equal((await failing.inject({ method: "POST", url: "/stations/show", payload: { station: "GGG" } })).statusCode, 502);
   assert.equal(opened.length, 2, "a board that can't be read isn't put up");

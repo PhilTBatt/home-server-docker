@@ -136,8 +136,8 @@ output=$(run hub)
 check "for the hub it then asks the new image to read the settings with the hub's own code" "0|docker compose run --rm --no-deps -T api node dist/check-settings.js" "$?|$(cat "$work/docker.log")"
 
 fresh
-output=$(DOCKER_PRINTS="The hub's settings are fine.\\nBuilt in now, so this line in api/.env does nothing and can go: WALL_SKY\\n" run hub)
-check "and what it says is shown whole: that they're fine, and any lines that do nothing now" "0|The hub's settings are fine.|Built in now, so this line in api/.env does nothing and can go: WALL_SKY|" "$?|$(tr '\n' '|' <<< "$output")"
+output=$(DOCKER_PRINTS="The hub's settings are fine.\\nBuilt in now, so this line in api/.env does nothing. It can go once you're sure you won't undo this: WALL_SKY\\n" run hub)
+check "and what it says is shown whole: that they're fine, and any lines that do nothing now" "0|The hub's settings are fine.|Built in now, so this line in api/.env does nothing. It can go once you're sure you won't undo this: WALL_SKY|" "$?|$(tr '\n' '|' <<< "$output")"
 
 fresh
 output=$(DOCKER_FAIL=check-settings.js run hub)

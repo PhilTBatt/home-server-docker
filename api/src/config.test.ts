@@ -46,7 +46,7 @@ const complete = {
 const allOff = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", PROJECTOR: "off", MORNING: "off", SWITCHES: "off" };
 const silent = { NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined };
 const bareWall = { token: "", speaking: "wobble", privatePages: ["commute", "roadmap"], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
-const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, modeLooks: true, bigTimer: true, remember: true, retry: true, looking: true, preact: true, pageSets: true, folders: true, morningR9: true, leaveR9: true, devicesR9: true, projectsR9: true, city: true, cityGrowth: true, shapedOrbit: true, gamesR9: true, cast: true, showMum: { stops: defaultStops } };
+const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, showMum: { stops: defaultStops } };
 const dealSettings = { seen: "memory", ebayEnvironment: "production", ebayClientId: "test-ebay-id", ebayClientSecret: "test-ebay-secret", ai: false };
 
 const withoutPage = (config: object): object => ({ ...config, settings: undefined });

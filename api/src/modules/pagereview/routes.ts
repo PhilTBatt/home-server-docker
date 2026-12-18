@@ -6,7 +6,7 @@ export const reviewSteps = ["next", "back", "next unsorted"] as const;
 export type ReviewStep = (typeof reviewSteps)[number];
 export const reviewShownSeconds = pageLongestSeconds;
 
-export const pageReviewOff = { error: "Page review is switched off: set PAGE_REVIEW to on, with WALL on, in api/.env" };
+export const pageReviewOff = { error: "Page review is switched off: it needs WALL_TOKEN in api/.env" };
 export const reviewReaders = { error: "The page review is read from the phone or with the hub's token, never Jarvis's or the wall's" };
 export const reviewFromPhone = { error: "Pages are shown and sorted in the page review from the phone's own login, or by Jarvis's own code words with his own token (JARVIS_API_TOKEN in api/.env), never with the hub's token: Claude Code only reads it" };
 export const reviewGuest = { error: "The hub's in guest mode, so the page review waits until that's off" };

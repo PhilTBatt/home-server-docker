@@ -10,7 +10,7 @@ export const libraryOff = { error: "The library is switched off: set LIBRARY to 
 export const playOff = { error: "Playing from the hub is switched off: set LIBRARY_PLAY (with LIBRARY) to on in api/.env" };
 export const phoneOff = { error: "Playing on the phone is switched off: set LIBRARY_PHONE (with LIBRARY) to on in api/.env" };
 export const youtubeOff = { error: "YouTube is switched off: set LIBRARY_YOUTUBE (with LIBRARY, and YOUTUBE_API_KEY and LIBRARY_YOUTUBE_CHANNELS, or LIBRARY_YOUTUBE_SUBS) to on in api/.env" };
-export const wallOff = { error: "The library's wall page is switched off: set WALL_LIBRARY (with WALL, WALL_PREACT and LIBRARY) to on in api/.env" };
+export const wallOff = { error: "The library's wall page is switched off: it needs WALL_TOKEN in api/.env, with LIBRARY on" };
 export const noPoster = { error: "No such poster" };
 export const noItem = { error: "Ask for a Jellyfin item by its 32-character id, as the library gives it" };
 export const badQuery = { error: "Send ?q= with what to look for, 1 to 100 characters" };

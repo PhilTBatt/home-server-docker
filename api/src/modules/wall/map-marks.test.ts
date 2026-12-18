@@ -16,7 +16,7 @@ const hubToken = "test-token-0123456789abcdef0123456789";
 const hubHeader = { authorization: `Bearer ${hubToken}` };
 const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
 const base: Record<string, string> = { API_TOKEN: hubToken, QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: wallToken, WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off", ...Object.fromEntries(offs.map((name) => [name, "off"])) };
-const mapOn = { ...base, WALL_PREACT: "on", WALL_MAP: "on" };
+const mapOn = { ...base, WALL_MAP: "on" };
 const marksOn = { ...mapOn, WALL_MAP_MARKS: "on" };
 const locationToken = "location-token-0123456789abcdef0123";
 const ownPlaces: OwnPlace[] = [
@@ -61,7 +61,7 @@ test("WALL_MAP_MARKS is left out unless set to on, takes only off or on, and on 
   assert.equal("mapMarks" in readConfig({ ...mapOn, WALL_MAP_MARKS: "off" }).wall, false);
   assert.equal(readConfig(marksOn).wall.mapMarks, true);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...marksOn, WALL_MAP_MARKS: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_MAP_MARKS (off or on)" }, value);
-  assert.throws(() => readConfig({ ...base, WALL_PREACT: "on", WALL_MAP_MARKS: "on" }), { message: /WALL_MAP_MARKS \(on needs WALL_MAP=on too\)/ });
+  assert.throws(() => readConfig({ ...base, WALL_MAP_MARKS: "on" }), { message: /WALL_MAP_MARKS \(on needs WALL_MAP=on too\)/ });
 });
 
 test("a good ask is read exactly as sent: every kind, every field, coordinates and names untouched", () => {

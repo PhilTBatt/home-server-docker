@@ -70,7 +70,7 @@ test("keeping and forgetting post to the hub with its token and say plainly what
     { status: 409, body: { error: "No page Jarvis made is on the wall just now, so there's nothing to keep" } },
     { status: 409, body: { error: "Twelve pages are kept already: forget one first" } },
     { status: 403, body: { error: "private" } },
-    { status: 404, body: { error: "Pages Jarvis builds are switched off: set WALL_BUILT_PAGES to on, with WALL on, in api/.env" } },
+    { status: 404, body: { error: "Pages Jarvis builds are switched off: they need WALL_TOKEN in api/.env" } },
     { status: 200, body: { forgot: "kepta", title: "Tomorrow", count: 0 } },
     { status: 404, body: { error: "No kept page has that name" } },
   ];

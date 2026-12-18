@@ -11,7 +11,7 @@ export type JarvisVolumes = {
 };
 
 export const jarvisVolumesShape = 'Send {"volumes": {"voice": 60, "alarm": 30, "reminders": 60, "quiet": false, "defaults": ["alarm"]}} and nothing else: three whole numbers from 0 to 100, quiet as true or false, and which of the three are still his defaults';
-export const volumesNotTaken = { error: "Jarvis's volumes aren't taken while the Settings page is switched off: set SETTINGS_GENERAL to on in api/.env" };
+export const volumesNotTaken = { error: "Jarvis's volumes aren't taken while the Settings page is switched off" };
 export const volumesCallers = { error: "Only Jarvis's own token tells the hub his volumes: set JARVIS_API_TOKEN in api/.env and start him with bash host/jarvis.sh" };
 
 const volumeKeys = [...volumeNames, "quiet", "defaults"];

@@ -8,6 +8,7 @@ import { checkSettings, hubSettingsFine } from "./check-settings.js";
 import { featureLabels, readConfig, switchKeys, waitsFor, type Config, type Features } from "./config.js";
 import { notSwitches } from "./modules/settings/check.js";
 import { hubSettings } from "./modules/settings/registry.js";
+import { featuresShown } from "./modules/system/shown.js";
 
 const src = join(import.meta.dirname, "..", "src");
 
@@ -58,12 +59,6 @@ test("nothing in the hub reads one of them past the list: not through env, and n
   assert.deepEqual(found, []);
 });
 
-const leftForTheWall = [
-  "api/src/modules/canvas/page-routes.ts", "api/src/modules/canvas/report.ts", "api/src/modules/canvas/routes.ts", "api/src/modules/journeys/routes.ts", "api/src/modules/library/routes.ts", "api/src/modules/pagereview/routes.ts",
-  "api/src/modules/stations/routes.ts", "api/src/modules/trainexplorer/routes.ts", "api/src/modules/trainlines/routes.ts", "api/src/modules/wall/built-routes.ts", "api/src/modules/wall/growth-routes.ts", "api/src/modules/wall/jarvis-volumes.ts",
-  "api/src/modules/wall/pin-routes.ts", "api/src/modules/wall/routes.ts", "api/src/modules/wall/voice-routes.ts", "api/src/modules/wand/wand.ts",
-  "get_sky", "get_wall_pin", "pace_slideshow", "save_research_report", "get_station_board", "show_station_board", "show_train_lines", "get_page_sets", "get_city_growth", "get_page_review", "open_wall_page", "show_library_title", "show_cards", "start_slideshow", "control_slideshow", "open_wall_page_for", "wall_back", "show_page_on_wall",
-];
 const leftForJarvis = ["api/src/modules/settings/general.ts"];
 
 function named(text: string): string[] {
@@ -85,7 +80,7 @@ test("no message, refusal or tool description tells him to turn on a switch that
     ...sources(src).filter((file) => !file.endsWith(join("src", "built-in.ts"))).map((file): [string, string] => [file.slice(repo.length + 1), readFileSync(file, "utf8")]),
     ...tools.flatMap((file) => toolsIn(readFileSync(file, "utf8")).map(([name, text]): [string, string] => [name === "" ? file.slice(repo.length + 1) : name, text])),
   ];
-  const others = new Set([...leftForTheWall, ...leftForJarvis]);
+  const others = new Set(leftForJarvis);
   assert.deepEqual(told.filter(([where]) => !others.has(where)).flatMap(([where, text]) => named(text).map((name) => `${where}: ${name}`)), []);
 });
 
@@ -132,10 +127,10 @@ test("the rest of what's built in is there with what it needs, and plainly off w
     ["the leave buzz", (config) => config.leave?.nudge === true, { ...rail, ...alerts, LEAVE_TRAIN: "07:14", LEAVE_WALK_MINUTES: "12" }],
     ["play time", (config) => config.playTime?.on === true, steam],
     ["the house map", (config) => config.houseMap?.on === true, { DEVICES: "on" }],
-    ["the library on the wall", (config) => config.wall.library === true, { ...library, ...wall }],
+    ["the library on the wall", (config) => featuresShown(config, false).libraryWall === true, { ...library, ...wall }],
     ["touching the wall", (config) => config.wall.touch === true, { WAND: "on", ...wall }],
     ["sorting the wall's pages", (config) => config.pageReview?.on === true, wall],
-    ["the wall's newer pages", (config) => config.wall.preact === true && config.wall.folders === true && config.wall.pageSets === true && config.wall.city === true && config.wall.cast === true && config.wall.remote && config.wall.notes && config.wall.music && config.wall.lookUps && config.wall.weather && config.wall.builtPages && config.wall.showMum !== undefined, wall],
+    ["the wall's newer pages", (config) => config.wall.folders === true && config.wall.pageSets === true && config.wall.city === true && config.wall.cast === true && config.wall.remote && config.wall.notes && config.wall.music && config.wall.lookUps && config.wall.weather && config.wall.builtPages && config.wall.showMum !== undefined, wall],
   ];
   for (const [what, on, needs] of parts) {
     assert.equal(on(readConfig(fewest)), false, `${what} with nothing set`);
@@ -174,9 +169,9 @@ test("a switch that's still one says which setting it needs when what it needs i
 test("at the start the hub names the lines that do nothing, once, without what they say, and the check before a restart does too", () => {
   assert.equal(builtInLine(whole), null);
   assert.equal(builtInLine({ ...whole, WALL: "", BINS: "  " }), null, "an empty line says nothing");
-  assert.equal(builtInLine({ ...whole, WALL: "on" }), "Built in now, so this line in api/.env does nothing and can go: WALL");
-  assert.equal(builtInLine({ ...whole, WALL: "on", BINS: "a-secret", REMINDERS: "off" }), "Built in now, so these lines in api/.env do nothing and can go: REMINDERS, WALL, BINS");
-  assert.deepEqual(checkSettings({ ...whole, WALL: "off" }), { ok: true, line: `${hubSettingsFine}\nBuilt in now, so this line in api/.env does nothing and can go: WALL` });
+  assert.equal(builtInLine({ ...whole, WALL: "on" }), "Built in now, so this line in api/.env does nothing. It can go once you're sure you won't undo this: WALL");
+  assert.equal(builtInLine({ ...whole, WALL: "on", BINS: "a-secret", REMINDERS: "off" }), "Built in now, so these lines in api/.env do nothing. They can go once you're sure you won't undo this: REMINDERS, WALL, BINS");
+  assert.deepEqual(checkSettings({ ...whole, WALL: "off" }), { ok: true, line: `${hubSettingsFine}\nBuilt in now, so this line in api/.env does nothing. It can go once you're sure you won't undo this: WALL` });
   assert.match(checkSettings({ ...whole, WALL: "off", WALL_TOKEN: "short" }).line, /^The hub wouldn't start with these settings\. .*WALL_TOKEN/);
   assert.match(readFileSync(join(src, "server.ts"), "utf8"), /\nconst builtIn = builtInLine\(process\.env\);\nif \(builtIn !== null\) app\.log\.info\(builtIn\);\n/);
 });

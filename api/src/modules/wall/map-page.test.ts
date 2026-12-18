@@ -27,7 +27,7 @@ test("the map is one wall page whose details are given only while it's open, and
 });
 
 test("with WALL_MAP off the map isn't a wall page and opening it is refused; on, it's listed, opens, and the wall reads its details", async () => {
-  const off = await buildApp({ logger: false, config: readConfig({ ...base, WALL_PREACT: "on" }) });
+  const off = await buildApp({ logger: false, config: readConfig(base) });
   assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: hubHeader })).json().pages.some((page: { id: string }) => page.id === "map"));
   assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: hubHeader, payload: { page: "map", by: "words" } })).statusCode, 404);
   await off.close();

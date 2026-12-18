@@ -81,7 +81,7 @@ test("the words post only a step, a pile with nothing else, or an un-bin, with h
 
 test("the hub's refusals are said plainly, a title that isn't plain words is never spoken, and nothing is asked without the hub's token", { timeout: 10_000 }, async (t) => {
   const replies: Record<string, { status: number; body: unknown }> = {
-    off: { status: 404, body: { error: "Page review is switched off: set PAGE_REVIEW to on, with WALL on, in api/.env" } },
+    off: { status: 404, body: { error: "Page review is switched off: it needs WALL_TOKEN in api/.env" } },
     guest: { status: 403, body: { error: "The hub's in guest mode, so the page review waits until that's off" } },
     none: { status: 409, body: { error: "x", why: "none unsorted" } },
     nopage: { status: 409, body: { error: "x", why: "no page" } },

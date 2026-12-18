@@ -3,7 +3,7 @@ import { pageBinned } from "../wall/routes.js";
 import { mostAskedChars, type StationAsk, type StationBoards } from "./board.js";
 
 export const stationBoardsOff = { error: "Station boards are switched off: they need RAIL_DATA_KEY and TRAINS_BOARD_URL in api/.env" };
-export const stationWallOff = { error: "The wall's departures page needs WALL=on and WALL_PREACT=on" };
+export const stationWallOff = { error: "The wall's departures page needs WALL_TOKEN in api/.env" };
 export const stationPrivateNow = { error: "The departures page is private while guests are here" };
 export const badStationShow = { error: "Send { station, by }: station a three-letter station code or one of the names in STATION_BOARD_NAMES, by jarvis or words" };
 

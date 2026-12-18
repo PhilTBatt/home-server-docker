@@ -91,12 +91,12 @@ test("the page opens with its own words, which start like the wall's other page 
   assert.ok(!(page?.say ?? []).some((words) => wallPages.find((one) => one.id === "timeline")?.say.includes(words)));
 });
 
-test("GET /city/growth is a 404 that says how to switch it on while it's off, and the page, not kept by a browser, while it's on", async () => {
+test("GET /city/growth is a 404 that says what it's waiting for with no wall, and the page, not kept by a browser, while it's on", async () => {
   const off = Fastify();
   off.register(growthRoutes, { prefix: "/city/growth" });
   const refused = await off.inject({ method: "GET", url: "/city/growth" });
   assert.deepEqual([refused.statusCode, refused.json()], [404, growthOff]);
-  assert.match(growthOff.error, /WALL_CITY_GROWTH/);
+  assert.match(growthOff.error, /it needs WALL_TOKEN in api\/\.env$/);
   const on = Fastify();
   on.register(growthRoutes, { prefix: "/city/growth", growth: async () => growthPage(records, at) });
   const answer = await on.inject({ method: "GET", url: "/city/growth" });

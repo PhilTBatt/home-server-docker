@@ -6,6 +6,7 @@ import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import type { Features, WallSettings } from "../../config.js";
 import { createSlideShow } from "./sets.js";
+import { createFolderPick, homeOf } from "./folders.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
 import { castTalkFor, noPageDetails, noSuchCode, noSuchPage, notForJarvis, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, readPageDetails, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, notebookPhotoRead, weatherTopOff, jarvisTells } from "./routes.js";
@@ -335,7 +336,7 @@ test("a screen paired from the phone posts an event, and a wrong code posts none
   assert.deepEqual(posted, [["screen.paired", undefined]]);
 });
 
-test("the wall's token may read the wall, one page's details, today's events, the events feed, the wand, the media page's posters, the weather along the top and the newest clip of his voice and the music bars' loudness and the night sky, and the lab notebook's photos only as its own read (with LAB_NOTEBOOK and WALL_PREACT), and nothing else", () => {
+test("the wall's token may read the wall, one page's details, today's events, the events feed, the wand, the media page's posters, the weather along the top and the newest clip of his voice and the music bars' loudness and the night sky, and the lab notebook's photos only as its own read (while the notebook is there), and nothing else", () => {
   assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /library/poster/:id", "GET /media/poster/:id", "GET /wall", "GET /wall/jarvis", "GET /wall/loudness", "GET /wall/pages/:id", "GET /wall/sky", "GET /wall/voice/clip", "GET /wall/voice/next", "GET /wall/wand", "GET /wall/weather"]);
   assert.equal(notebookPhotoRead, "GET /notebook/photos/:photo");
   for (const route of [notebookPhotoRead, "GET /notebook", "POST /notebook/search", "POST /notebook", "DELETE /notebook/:id", "POST /notebook/:id/brain", "GET /media", "POST /media/search", "POST /media/request", "GET /media/downloads", "POST /media/library/scan"]) assert.ok(!wallReads.has(route), route);
@@ -771,7 +772,7 @@ test("moving the wall's page logs the move, who it's by, its phrase and the page
   const show = { control: () => (running ? stepped : null), tick: () => undefined, takenOver: () => undefined, view: () => null, lastEnd: () => null } as unknown as SlideShow;
   const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void logs.push(line) } } });
   app.decorateRequest("caller", "hub");
-  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, trackpad: true }, desk: createJarvisDesk(), now: () => 1_000_000, waitMs: 40, pageDetails: openOnlyDetails, show });
+  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, trackpad: true }, desk: createJarvisDesk(), now: () => 1_000_000, waitMs: 40, pageDetails: openOnlyDetails, show, folders: createFolderPick() });
   const move = async (what: string) => (await app.inject({ method: "POST", url: "/wall/page/move", payload: { move: what, by: "wand" } })).json();
   const next = await move("next");
   const up = await move("up");
@@ -779,14 +780,14 @@ test("moving the wall's page logs the move, who it's by, its phrase and the page
   const step = await move("next");
   running = false;
   const closed = await move("close");
-  assert.deepEqual([typeof next.open, up.open, step.show.page.title, closed.back], ["string", "pages", planted, true], "a page was opened, then the level above it, a slideshow was stepped and the wall was sent back");
+  assert.deepEqual([typeof next.open, up.open, step.show.page.title, closed.back], ["string", homeOf(next.open)?.folder, planted, true], "a page was opened, then its folder, a slideshow was stepped and the wall was sent back");
   const titles = [next.title, up.title, planted];
   for (const title of titles) assert.ok(typeof title === "string" && title.length > 3 && title !== next.open && title !== up.open, `${title} is a title, not a short name`);
   const all = logs.join("\n");
   for (const title of titles) assert.ok(!all.includes(title), `${title} is in the log`);
   assert.deepEqual(logs.map((line) => JSON.parse(line)).filter((line) => line.move !== undefined).map((line) => [line.msg, line.move]), [
     ["the wall's page was moved", { do: "next", by: "wand", phrase: "show-next", open: next.open }],
-    ["the wall's page was moved", { do: "up", by: "wand", phrase: "up-a-level", open: "pages" }],
+    ["the wall's page was moved", { do: "up", by: "wand", phrase: "up-a-level", open: up.open }],
     ["the wall's page was moved", { do: "next", by: "wand", phrase: "show-next", show: true }],
     ["the wall's page was moved", { do: "close", by: "wand", phrase: "back" }],
   ]);
@@ -825,14 +826,13 @@ test("only Jarvis, or the hub's token he uses without his own, tells the wall wh
   await app.close();
 });
 
-test("castTalkFor offers hold to talk only with WALL_CAST_TALK, WALL_CAST, WALL and TALK all on, and only to the phone's login or the hub's token", () => {
-  const on = { cast: true as const, castTalk: true as const };
+test("castTalkFor offers hold to talk only with WALL_CAST_TALK and TALK on and the wall there, and only to the phone's login or the hub's token", () => {
+  const on = { castTalk: true as const };
   const features = { wall: true, talk: true };
   assert.equal(castTalkFor(on, features, "login"), true);
   assert.equal(castTalkFor(on, features, "hub"), true);
   for (const caller of ["wall", "jarvis", "deckbuilder", "location", "none"] as const) assert.equal(castTalkFor(on, features, caller), false, caller);
-  assert.equal(castTalkFor({ cast: true }, features, "login"), false, "off by default");
-  assert.equal(castTalkFor({ castTalk: true }, features, "login"), false, "needs WALL_CAST");
+  assert.equal(castTalkFor({}, features, "login"), false, "off by default");
   assert.equal(castTalkFor(on, { wall: true, talk: false }, "login"), false, "needs TALK");
-  assert.equal(castTalkFor(on, { wall: false, talk: true }, "login"), false, "needs WALL");
+  assert.equal(castTalkFor(on, { wall: false, talk: true }, "login"), false, "needs the wall");
 });

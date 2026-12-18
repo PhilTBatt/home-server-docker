@@ -58,10 +58,10 @@ test("the city's facts are memory and CPU per container from Beszel, summed over
 });
 
 test("the picture says cityStandby only when asked, and nothing else changes", async () => {
-  const off = await buildPicture(sources, { speaking: "wobble", preact: true, trainAlerts: null }, at);
+  const off = await buildPicture(sources, { speaking: "wobble", trainAlerts: null }, at);
   assert.equal("cityStandby" in off, false);
-  assert.equal("cityStandby" in (await buildPicture(sources, { speaking: "wobble", preact: true, cityStandby: false, trainAlerts: null }, at)), false);
-  const on = await buildPicture(sources, { speaking: "wobble", preact: true, cityStandby: true, trainAlerts: null }, at);
+  assert.equal("cityStandby" in (await buildPicture(sources, { speaking: "wobble", cityStandby: false, trainAlerts: null }, at)), false);
+  const on = await buildPicture(sources, { speaking: "wobble", cityStandby: true, trainAlerts: null }, at);
   assert.equal(on.cityStandby, true);
   assert.deepEqual({ ...on, cityStandby: undefined }, { ...off, cityStandby: undefined });
 });
@@ -75,8 +75,8 @@ test("GET /wall and the server page carry the city only with its switches on", a
     return wall.json() as Record<string, unknown>;
   };
   assert.equal("cityStandby" in (await read({})), false);
-  assert.equal("cityStandby" in (await read({ WALL_PREACT: "on", WALL_CITY: "on", WALL_STANDBY: "20" })), false);
-  assert.equal((await read({ WALL_PREACT: "on", WALL_CITY: "on", WALL_STANDBY: "20", WALL_CITY_STANDBY: "on" })).cityStandby, true);
+  assert.equal("cityStandby" in (await read({ WALL_STANDBY: "20" })), false);
+  assert.equal((await read({ WALL_STANDBY: "20", WALL_CITY_STANDBY: "on" })).cityStandby, true);
 });
 
 test("GET /wall/pages/server gives the city's facts, and leaves them out of a wall without one", async () => {

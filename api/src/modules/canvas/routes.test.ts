@@ -242,15 +242,12 @@ test("a wall card opens the card page for its seconds, the wall reads it only wh
 });
 
 test("cards for the wall need the wall, phone cards don't, and the refusal says which switch", async () => {
-  const settingsList: Record<string, string>[] = [{ CANVAS: "on", WALL_TOKEN: "" }];
-  for (const settings of settingsList) {
-    const app = await built(settings);
-    const reply = await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: card() });
-    assert.deepEqual([reply.statusCode, reply.json()], [400, wallCardsOff], JSON.stringify(settings));
-    assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: card({ showOn: ["phone"] }) })).statusCode, 200);
-    assert.equal((await app.inject({ method: "GET", url: "/canvas", headers: hub })).json().cards.length, 1);
-    assert.deepEqual((await app.inject({ method: "GET", url: "/wall/canvas", headers: hub })).json(), wallCardsOff);
-  }
+  const app = await built({ CANVAS: "on", WALL_TOKEN: "" });
+  const reply = await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: card() });
+  assert.deepEqual([reply.statusCode, reply.json()], [400, wallCardsOff]);
+  assert.equal((await app.inject({ method: "POST", url: "/canvas", headers: hub, payload: card({ showOn: ["phone"] }) })).statusCode, 200);
+  assert.equal((await app.inject({ method: "GET", url: "/canvas", headers: hub })).json().cards.length, 1);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/canvas", headers: hub })).json(), wallCardsOff);
 });
 
 test("in guest mode a private card is refused and one that isn't is shown; the phone and wall leave out private ones; a private card page keeps the wall shut", async () => {

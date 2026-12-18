@@ -161,6 +161,14 @@ test("a tool whose description names a mapped feature's switch has a mapping, so
   assert.deepEqual(unmapped, [], `add these to toolFeatures in mcp/src/hide-off.ts: ${unmapped.join(", ")}`);
 });
 
+test("no tool's words name one of the wall's switches that's gone, since each is just there with WALL_TOKEN set", async () => {
+  const builtIn = readFileSync(new URL("../../api/src/built-in.ts", import.meta.url), "utf8");
+  const gone = [...(/builtInHub = \[([^\]]*)\]/.exec(builtIn)?.[1] ?? "").matchAll(/"([A-Z0-9_]+)"/g)].map((match) => match[1]).filter((name) => name.startsWith("WALL") || ["PAGE_REVIEW", "STATION_BOARDS"].includes(name));
+  assert.ok(gone.includes("WALL") && gone.includes("WALL_PREACT") && gone.length > 25);
+  const named = new RegExp(`\\b(?:${gone.join("|")})\\b`, "g");
+  for (const options of [claudeCode, jarvisSide]) for (const tool of (await served(options)).tools) assert.deepEqual((tool.description ?? "").match(named), null, tool.name);
+});
+
 test("the features named here are ones GET /system/features really lists: the main switches always, the others only while on", () => {
   const config = readFileSync(new URL("../../api/src/config.ts", import.meta.url), "utf8");
   const shown = readFileSync(new URL("../../api/src/modules/system/shown.ts", import.meta.url), "utf8");

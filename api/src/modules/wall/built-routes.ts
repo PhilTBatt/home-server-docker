@@ -5,7 +5,7 @@ import type { JarvisDesk } from "./jarvis.js";
 import { isPageBy, pageShownMs, shownMsOf } from "./pages.js";
 import { pageBinned, switchedOff } from "./routes.js";
 
-export const builtOff = { error: "Pages Jarvis builds are switched off: set WALL_BUILT_PAGES to on, with WALL on, in api/.env" };
+export const builtOff = { error: "Pages Jarvis builds are switched off: they need WALL_TOKEN in api/.env" };
 export const builtPrivate = { error: "Pages Jarvis builds are private, so they aren't shown or changed while the hub is in guest mode" };
 export const nothingToKeep = { error: "No page Jarvis made is on the wall just now, so there's nothing to keep" };
 export const tooManyKept = { error: "Twelve pages are kept already: forget one first" };

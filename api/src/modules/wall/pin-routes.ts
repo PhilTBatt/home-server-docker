@@ -2,14 +2,14 @@ import type { FastifyPluginAsync } from "fastify";
 import { hiddenNow, openOnlyPages, pageShownMs } from "./pages.js";
 import { leaveFallbackMinutes, pinBys, pinLongestMinutes, readPaceAsk, readPinAsk, readPinBy, type Pins } from "./pin.js";
 
-export const pinsOff = { error: "Keeping pages up is switched off: set WALL_PINS=on, with WALL=on, in api/.env" };
+export const pinsOff = { error: "Keeping pages up is switched off: set WALL_PINS=on, with WALL_TOKEN set, in api/.env" };
 export const nothingOpen = { error: "Nothing's open on the wall to keep up: name a page, or open one first" };
 export const noPin = { error: "No page is being kept up" };
 export const pinByWrong = { error: `by must be ${pinBys.join(", ")}` };
 export const pinPrivate = { error: "That page is private, so it isn't shown while the hub is in guest mode" };
 export const pinSwitchedOff = { error: "That page is switched off, so it isn't opened on the wall" };
 export const pinBinned = { error: "That page is binned in page review, so it isn't kept up on the wall. Un-bin it from the phone's page review." };
-export const paceNeedsSets = { error: "Speed and loop are for slideshows, and page sets are switched off: set WALL_PAGE_SETS=on, with WALL_PREACT=on, in api/.env" };
+export const paceNeedsSets = { error: "Speed and loop are for slideshows, and page sets are switched off: they need WALL_TOKEN in api/.env" };
 export const paceNoShow = { error: "No slideshow is running" };
 
 const bodyLimit = 2 * 1024;

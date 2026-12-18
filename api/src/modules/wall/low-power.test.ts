@@ -25,7 +25,7 @@ test("with low power on the picture says lowPower true, and without it the key i
   const on = await buildPicture(sources, { speaking: "wobble", lowPower: true, trainAlerts: null }, at);
   assert.equal(on.lowPower, true);
   assert.deepEqual({ ...on, lowPower: undefined }, { ...off, lowPower: undefined }, "nothing else changes");
-  assert.deepEqual(Object.keys(on), ["at", "clock", "day", "phase", "mode", "modeUntil", "speaking", "remote", "wand", "weatherTop", "standby", "notes", "music", "items", "train", "timers", "playing", "morning", "lowPower"], "the keys the hub's fixture in hub/wall-low-power.test.js has");
+  assert.deepEqual(Object.keys(on), ["at", "clock", "day", "phase", "mode", "modeUntil", "speaking", "remote", "wand", "weatherTop", "standby", "notes", "music", "items", "train", "timers", "playing", "morning", "retry", "preact", "devicesR9", "gamesR9", "lowPower"], "the keys the hub's fixture in hub/wall-low-power.test.js has");
 });
 
 test("GET /wall carries lowPower: true only with WALL_LOW_POWER=on, as a boolean", async () => {

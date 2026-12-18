@@ -187,7 +187,7 @@ export function todayView(page) {
   if (last !== undefined) pills.push({ text: `Latest at ${last.time}`, tone: "plain" });
   if (page.reach === "room") pills.push({ text: "Only what anyone may see", tone: "warn" });
   const parts = ["Everything the hub\u2019s events feed has kept today, newest at the right, coloured by where it came from."];
-  if (page.reach === "room") parts.push("Guest mode is on, or MODES is off, so only what anyone in the room may see is here.");
+  if (page.reach === "room") parts.push("Guest mode is on, so only what anyone in the room may see is here.");
   if (page.more > 0) parts.push(`The latest ${counted(page.events.length, "is", "are")} drawn, and ${counted(page.more, "earlier one isn\u2019t", "earlier ones aren\u2019t")}.`);
   if (labelled < page.events.length) parts.push("Each dot is one event; the newest have their words, and a run of the same one has them once.");
   return { drops, river: points.join(" "), flowPath: `M${points.join(" L")}`, ticks, sources: [...counts.values()], pills, empty: page.events.length === 0, note: parts.join(" ") };

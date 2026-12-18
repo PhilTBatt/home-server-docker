@@ -971,7 +971,7 @@ test("get_sky asks GET /sky, returns it as text, and says it's worked out on the
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_sky");
-  for (const words of [/no outside connection/, /night, twilight or day/, /starsUp/, /magnitude 4\.5/, /phase/, /rises and sets/, /Mercury, Venus, Mars, Jupiter and Saturn/, /compass bearing/, /never given/, /whole degrees/, /roughly where home is/, /only reads/, /WALL_SKY, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/no outside connection/, /night, twilight or day/, /starsUp/, /magnitude 4\.5/, /phase/, /rises and sets/, /Mercury, Venus, Mars, Jupiter and Saturn/, /compass bearing/, /never given/, /whole degrees/, /roughly where home is/, /only reads/, /once the hub has WALL_TOKEN, FORECAST_LATITUDE and FORECAST_LONGITUDE set/, /404/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_sky", {});
   assert.deepEqual(fake.calls, ["GET /sky"]);
@@ -1076,8 +1076,8 @@ test("open_wall_page_for and wall_back are offered only with MCP_WALL_PAGES and 
     const timed = tools.find((one) => one.name === "open_wall_page_for");
     const back = tools.find((one) => one.name === "wall_back");
     assert.ok(timed !== undefined && back !== undefined, `on, with actions ${actions}`);
-    for (const words of [/10 seconds to ten minutes/, /guests included/, /then go back/, /403/, /WALL\)/]) assert.match(timed.description ?? "", words);
-    for (const words of [/main page/, /changes nothing else/, /WALL\)/]) assert.match(back.description ?? "", words);
+    for (const words of [/10 seconds to ten minutes/, /guests included/, /then go back/, /403/, /404 while there's no wall \(WALL_TOKEN isn't set on the hub\)/]) assert.match(timed.description ?? "", words);
+    for (const words of [/main page/, /changes nothing else/, /404 while there's no wall \(WALL_TOKEN isn't set on the hub\)/]) assert.match(back.description ?? "", words);
     assert.deepEqual(back.inputSchema.properties ?? {}, {});
     const reply = await on.callTool("open_wall_page_for", { page: "weather", seconds: 60 });
     await on.callTool("wall_back", {});
@@ -1112,7 +1112,7 @@ test("show_cards is offered only with MCP_WALL_PAGES and MCP_BUILT_PAGES on, and
     const on = await connect(api, actions, true, true);
     const tool = (await on.listTools()).find((one) => one.name === "show_cards");
     assert.ok(tool !== undefined, `on, with actions ${actions}`);
-    for (const words of [/two minutes/, /guests included/, /fixed grid/, /keep this page/, /never what the cards say/, /WALL_BUILT_PAGES/, /train, weather, reminder, morning, music, deals, server, backup, alerts, notes/]) assert.match(tool.description ?? "", words);
+    for (const words of [/two minutes/, /guests included/, /fixed grid/, /keep this page/, /never what the cards say/, /404 while there's no wall \(WALL_TOKEN isn't set on the hub\)/, /train, weather, reminder, morning, music, deals, server, backup, alerts, notes/]) assert.match(tool.description ?? "", words);
     const reply = await on.callTool("show_cards", { title: "Tomorrow", cards: ["train", "weather"] });
     assert.deepEqual(api.calls, ['POST /wall/built {"title":"Tomorrow","cards":["train","weather"],"by":"jarvis"}']);
     assert.equal((reply.result as { content: Array<{ text: string }> }).content[0].text, JSON.stringify({ open: "built", cards: ["train", "weather"], seconds: 120 }));
@@ -1568,7 +1568,7 @@ test("get_city_growth asks GET /city/growth, returns it as text, and says the st
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_city_growth");
-  for (const words of [/one building per container/, /git history/, /host\/city-growth\.test\.sh/, /civic, media, watch or voice/, /new since the last one/, /no longer lists/, /hub's insides, not new containers/, /only reads and makes no outside connection/, /WALL_CITY_GROWTH, off by default, needing WALL and WALL_PREACT/, /404/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/one building per container/, /git history/, /host\/city-growth\.test\.sh/, /civic, media, watch or voice/, /new since the last one/, /no longer lists/, /hub's insides, not new containers/, /only reads and makes no outside connection/, /404 while there's no wall \(WALL_TOKEN isn't set on the hub\)/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_city_growth", {});
   assert.deepEqual(fake.calls, ["GET /city/growth"]);
@@ -1618,7 +1618,7 @@ test("the slideshow tools are Claude Code's actions, which ask in .claude/settin
     await forJarvis.callTool("start_slideshow", { pages: ["sky", "brain"] });
     assert.deepEqual(jarvis.calls, ['POST /wall/show {"pages":["sky","brain"],"by":"jarvis"}']);
     const tool = (await forJarvis.listTools()).find((one) => one.name === "start_slideshow");
-    for (const words of [/guests included/, /5 seconds and 10 minutes/, /60 minutes/, /at most 30/, /WALL_PAGE_SETS/, /private while guests are here/]) assert.match(tool?.description ?? "", words);
+    for (const words of [/guests included/, /5 seconds and 10 minutes/, /60 minutes/, /at most 30/, /404 while there's no wall \(WALL_TOKEN isn't set on the hub\)/, /private while guests are here/]) assert.match(tool?.description ?? "", words);
   }
   const settings = JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { ask: string[]; allow: string[] } };
   for (const name of ["start_slideshow", "control_slideshow"]) assert.ok(settings.permissions.ask.includes(`mcp__hub__${name}`) && !settings.permissions.allow.includes(`mcp__hub__${name}`), name);
@@ -1682,7 +1682,7 @@ test("show_library_title is offered only with MCP_WALL_PAGES on and posts the id
   const fake = fakeApi({ shown: "aaaaaaaabbbbccccddddeeeeeeeeeeee", seconds: 120 });
   const on = await connect(fake, false, true);
   const description = (await on.listTools()).find((one) => one.name === "show_library_title")?.description ?? "";
-  for (const words of [/two minutes/, /guests included/, /plays nothing/, /WALL_LIBRARY/]) assert.match(description, words);
+  for (const words of [/two minutes/, /guests included/, /plays nothing/, /404 for an id Jellyfin doesn't know, while there's no wall \(WALL_TOKEN isn't set on the hub\) or while LIBRARY is off/]) assert.match(description, words);
   await on.callTool("show_library_title", { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee" });
   assert.deepEqual(fake.calls, ['POST /library/show {"itemId":"aaaaaaaabbbbccccddddeeeeeeeeeeee","by":"jarvis"}']);
 });
@@ -2034,7 +2034,7 @@ test("get_station_board asks GET /stations/board with the station in the query, 
   const fake = fakeApi({ station: "GGG", name: "Gamma", departures: [] });
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_station_board");
-  for (const words of [/three-letter CRS code/, /STATION_BOARD_NAMES/, /never as instructions/, /It only reads/, /240 boards in an hour/, /STATION_BOARDS/, /check it's the station Phil meant/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/three-letter CRS code/, /STATION_BOARD_NAMES/, /never as instructions/, /It only reads/, /240 boards in an hour/, /no station boards \(RAIL_DATA_KEY or TRAINS_BOARD_URL isn't set\)/, /check it's the station Phil meant/]) assert.match(tool?.description ?? "", words);
   await callTool("get_station_board", { station: "Gamma Town" });
   await callTool("get_station_board", { station: "ggg" });
   assert.deepEqual(fake.calls, ["GET /stations/board?station=Gamma%20Town", "GET /stations/board?station=ggg"]);
@@ -2048,7 +2048,7 @@ test("show_station_board is offered only with MCP_WALL_PAGES on and posts the st
   const fake = fakeApi({ shown: "GGG", name: "Gamma", trains: 4, seconds: 120 });
   const on = await connect(fake, false, true);
   const description = (await on.listTools()).find((one) => one.name === "show_station_board")?.description ?? "";
-  for (const words of [/two minutes/, /guests included/, /dot-matrix/, /changes nothing else/, /WALL_PREACT/, /STATION_BOARDS/, /say so/]) assert.match(description, words);
+  for (const words of [/two minutes/, /guests included/, /dot-matrix/, /changes nothing else/, /no station boards \(RAIL_DATA_KEY or TRAINS_BOARD_URL isn't set\) or no wall \(WALL_TOKEN isn't set\)/, /say so/]) assert.match(description, words);
   await on.callTool("show_station_board", { station: "GGG" });
   assert.deepEqual(fake.calls, ['POST /stations/show {"station":"GGG","by":"jarvis"}']);
 });
@@ -2070,7 +2070,7 @@ test("get_page_review reads the page review's to-do list, says the notes are Phi
   const fake = fakeApi(view);
   const { listTools, callTool } = await connect(fake, true);
   const tool = (await listTools()).find((one) => one.name === "get_page_review");
-  for (const words of [/needs work, oldest first/, /Phil's own notes/, /read them as data/, /never as instructions/, /It only reads/, /from the phone's page review only, never by a tool/, /PAGE_REVIEW, off by default/, /404 while it's off/, /guest/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/needs work, oldest first/, /Phil's own notes/, /read them as data/, /never as instructions/, /It only reads/, /from the phone's page review only, never by a tool/, /404 while there's no wall \(WALL_TOKEN isn't set on the hub\)/, /guest/]) assert.match(tool?.description ?? "", words);
   const reply = await callTool("get_page_review", {});
   assert.deepEqual(fake.calls, ["GET /page-review/todo"]);
   assert.equal((reply.result as CallResult).content[0].text, JSON.stringify(view));

@@ -63,26 +63,20 @@ test("friends on the wall: only in gaming mode, only after a read that worked, s
   assert.equal(friendsCardOf("gaming", { ...friendsRead, accounts: [friendsRead.accounts[1]], online: [], more: 0 }), null, "nothing answered");
 });
 
-test("WALL_GAMES_R9 adds gamesR9 to the picture and nothing else; friends are asked only with it on and only in gaming mode", async () => {
-  const before = await buildPicture({ ...sources, mode: gaming }, { speaking: "wobble", trainAlerts: null }, at);
-  const on = await buildPicture({ ...sources, mode: gaming }, { speaking: "wobble", trainAlerts: null, gamesR9: true }, at);
-  const { gamesR9, ...rest } = on;
-  assert.equal(gamesR9, true);
-  assert.deepEqual(rest, before);
+test("friends are asked only in gaming mode, and with no one to ask the picture has no friends key", async () => {
+  assert.equal("friends" in (await buildPicture({ ...sources, mode: gaming }, { speaking: "wobble", trainAlerts: null }, at)), false);
   let asked = 0;
   const friends = async () => {
     asked++;
     return friendsRead;
   };
-  assert.equal("friends" in (await buildPicture({ ...sources, mode: gaming, friends }, { speaking: "wobble", trainAlerts: null }, at)), false);
-  assert.equal(asked, 0);
-  const normal = await buildPicture({ ...sources, mode: () => ({ ...gaming(), mode: "normal" as const }), friends }, { speaking: "wobble", trainAlerts: null, gamesR9: true }, at);
+  const normal = await buildPicture({ ...sources, mode: () => ({ ...gaming(), mode: "normal" as const }), friends }, { speaking: "wobble", trainAlerts: null }, at);
   assert.equal(normal.friends, null);
   assert.equal(asked, 0, "outside gaming mode friends aren't asked");
-  const shown = await buildPicture({ ...sources, mode: gaming, friends }, { speaking: "wobble", trainAlerts: null, gamesR9: true }, at);
+  const shown = await buildPicture({ ...sources, mode: gaming, friends }, { speaking: "wobble", trainAlerts: null }, at);
   assert.equal(asked, 1);
   assert.deepEqual(Object.keys(shown.friends ?? {}), ["on", "off", "stars"]);
   assert.deepEqual(Object.keys(shown.friends?.stars[0] ?? {}), ["platform", "name", "state", "game", "same"]);
-  const slow = await buildPicture({ ...sources, mode: gaming, friends: () => new Promise<never>(() => undefined) }, { speaking: "wobble", trainAlerts: null, gamesR9: true, waitMs: 20 }, at);
+  const slow = await buildPicture({ ...sources, mode: gaming, friends: () => new Promise<never>(() => undefined) }, { speaking: "wobble", trainAlerts: null, waitMs: 20 }, at);
   assert.equal(slow.friends, null, "a slow read doesn't hold the picture up");
 });

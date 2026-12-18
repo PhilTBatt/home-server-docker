@@ -83,7 +83,7 @@ test("keeping up asks the hub's pin route and says what happened, the fallback a
     { status: 200, body: { pin: { id: "train", how: "leave", leave: "fallback" } } },
     { status: 409, body: { error: "nothing" } },
     { status: 403, body: { error: "private" } },
-    { status: 404, body: { error: "Keeping pages up is switched off: set WALL_PINS=on, with WALL=on, in api/.env" } },
+    { status: 404, body: { error: "Keeping pages up is switched off: set WALL_PINS=on, with WALL_TOKEN set, in api/.env" } },
     { status: 200, body: { letGo: true } },
     { status: 409, body: { error: "none" } },
   ];

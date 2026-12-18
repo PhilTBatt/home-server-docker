@@ -144,7 +144,7 @@ test("the projects pages are in the hub's features for the phone", async () => {
   assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: hub })).json().projectsR9, true);
 });
 
-test("with it on, each project is listed with its words, opened by voice, by Jarvis or from the phone, and an unknown name is refused", async () => {
+test("each project is listed with its words, opened by voice, by Jarvis or from the phone, and an unknown name is refused", async () => {
   const { app, searched } = await projectsApp({ WALL_PROJECTS_BRAIN: "on" });
   const pages = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages as { id: string; title: string; say: string[]; private: boolean }[];
   assert.deepEqual(pages.filter((page) => /^project[a-f]$/.test(page.id)), [

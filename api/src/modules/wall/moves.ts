@@ -14,15 +14,14 @@ export const nothingOpen = { error: "Nothing is open on the wall, so there's not
 export const atTheTop = { error: "That's the top: the map of every page is already up" };
 export const nothingBeside = { error: "There's nothing beside this to move to" };
 export const besideInFolder = { error: `${nothingBeside.error}: swipe up for its folder` };
-export const besideNoFolders = { error: `${nothingBeside.error}: swipe up for every page` };
 export const besideTheMap = { error: `${nothingBeside.error}: swipe down to close it` };
 
 export type Level = { open: string | null; folder: string | null };
 
-export function nothingBesideAt(level: Level, foldersOn: boolean): { error: string } {
+export function nothingBesideAt(level: Level): { error: string } {
   if (level.open === null) return nothingBeside;
   if (level.open === "pages") return level.folder === null ? besideTheMap : nothingBeside;
-  return foldersOn ? besideInFolder : besideNoFolders;
+  return besideInFolder;
 }
 
 export function readMove(body: unknown): { move: Move; by: PageBy } | null {
@@ -52,10 +51,10 @@ export function sideTarget(level: Level, way: "next" | "previous", canShow: (id:
   return beside(folderOrder(home.folder).filter((id) => id !== "pages" && (id === level.open || canShow(id))), level.open, way);
 }
 
-export function upTarget(level: Level, foldersOn: boolean): string | "nothing" | "top" {
+export function upTarget(level: Level): string | "nothing" | "top" {
   if (level.open === null) return "nothing";
   if (level.open === "pages") return level.folder === null ? "top" : "pages";
-  return foldersOn ? (homeOf(level.open) ?? guessedHome).folder : "pages";
+  return (homeOf(level.open) ?? guessedHome).folder;
 }
 
 export function titleOfTarget(target: string): string {

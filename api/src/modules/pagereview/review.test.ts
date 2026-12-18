@@ -210,7 +210,7 @@ test("the to-do list is the pages that need work, oldest first, with each note",
 });
 
 test("showing a page opens the real page on the wall for ten minutes as the wand's, ends a slideshow as taken over, and steps in folder order past pages that are switched off", async () => {
-  const { app } = await appWith({ PAGE_REVIEW: "on", WALL_PREACT: "on", WALL_PAGE_SETS: "on" });
+  const { app } = await appWith({});
   const show = (payload: object) => app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload });
   for (const bad of [{}, { page: "canvas" }, { page: "nope" }, { step: "forward" }, { page: "train", step: "next" }, { page: "train", by: "wand" }]) {
     const reply = await show(bad);

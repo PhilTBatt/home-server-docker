@@ -49,6 +49,15 @@ test("with DEVICES on the features list says devices, so the phone asks for GET 
   assert.equal((await featuresOf({ devices: { on: true, ping: false } })).devices, true);
 });
 
+test("a phone page left open from before still reads devicesR9 and projectsR9, each true with its own part on and the wall there", async () => {
+  const devices = { devices: { on: true, ping: false } };
+  const projects = { projects: { repos: [], token: "github_pat_not_real" } };
+  const walled = { features: { ...config.features, wall: true } };
+  for (const more of [{}, devices, projects, walled]) assert.deepEqual(["devicesR9", "projectsR9"].filter((key) => key in featuresShown({ ...config, ...more }, false)), [], JSON.stringify(more));
+  const both = featuresShown({ ...config, ...devices, ...projects, ...walled }, false);
+  assert.deepEqual([both.devicesR9, both.projectsR9], [true, true]);
+});
+
 test("with EXPLORER on the features list says explorer, so the phone asks for GET /explorer only then", async () => {
   assert.equal("explorer" in (await featuresOf({ devices: { on: true, ping: false } })), false);
   assert.equal((await featuresOf({ devices: { on: true, ping: false }, explorer: { on: true } })).explorer, true);

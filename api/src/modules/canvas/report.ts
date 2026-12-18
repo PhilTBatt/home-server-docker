@@ -168,7 +168,7 @@ export const reportReadyPing: Notification = { title: "Your research is ready", 
 
 export const reportStoppedPing: Notification = { title: "Your research stopped early", message: "Jarvis's research didn't finish, so what it had so far is in Pages, under From Claude, marked unfinished.", tags: "mag", click: appLinks.claudePages };
 
-export const reportsOff = { error: "Research reports go in Pages from Claude, which are switched off: set CANVAS_PAGES to on in api/.env, with CANVAS, WALL and WALL_PREACT" };
+export const reportsOff = { error: "Research reports go in Pages from Claude, which are switched off: set CANVAS_PAGES to on in api/.env, with CANVAS on and WALL_TOKEN set" };
 export const reportsFromSenders = { error: "Research reports come from Claude Code with the hub's token, or from Jarvis with his own" };
 export const reportLocked = { error: "The hub is locked down, so it takes no report from Jarvis until Phil undoes it from his phone" };
 export const reportPrivateInGuest = { error: "Research reports are private, so none is taken while the hub is in guest mode" };

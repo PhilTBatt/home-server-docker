@@ -451,7 +451,7 @@ What to set on the box:
 
 - In Fully Kiosk, use a page the size of 720p (1280 by 720, or 960 by 540 at twice the pixel ratio): at 1920 by 1080 at 1x, everything here roughly halved.
 - If the box still struggles, `WALL_LOW_POWER=on`: among the rest of what it does, the 3D's edges aren't smoothed (they aren't on a slow screen anyway).
-- `WALL_PREACT` on or off made no difference to speed; only on has the 3D.
+- The pages drawn by Preact, the 3D among them, made no difference to speed.
 
 Not tried: a real box, its graphics chip, Fully Kiosk's web view or the Xbox's Edge.
 
