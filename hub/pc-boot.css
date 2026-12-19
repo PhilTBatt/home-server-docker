@@ -1,0 +1,349 @@
+.pc-boot {
+  display: grid;
+  gap: 14px;
+  padding: 12px 16px 24px;
+  color: var(--text);
+}
+
+.pc-boot-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pc-boot-intro h2 {
+  margin: 0 0 4px;
+  font-family: var(--heading);
+  font-size: 1.2rem;
+}
+
+.pc-boot-intro p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.pc-boot-button {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--accent);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pc-boot-button:focus-visible,
+.pc-boot-show:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.pc-boot-good {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.pc-boot-bad {
+  border-color: #ff6a59;
+  color: #ffb4a8;
+}
+
+.pc-boot-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pc-boot-stages {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pc-boot-stage {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.pc-boot-lit {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.pc-boot-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.pc-boot-never .pc-boot-mark {
+  border-style: dashed;
+}
+
+.pc-boot-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-weight: 600;
+}
+
+.pc-boot-state {
+  font-weight: 500;
+  font-size: 0.86rem;
+}
+
+.pc-boot-see,
+.pc-boot-more {
+  grid-column: 2;
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.pc-boot-more {
+  display: grid;
+  gap: 6px;
+}
+
+.pc-boot-more p {
+  margin: 0;
+}
+
+.pc-boot-ok .pc-boot-mark {
+  border-color: var(--mint);
+  background: var(--mint);
+  color: var(--ground);
+}
+
+.pc-boot-ok .pc-boot-state {
+  color: var(--mint);
+}
+
+.pc-boot-stops {
+  border-color: #ff6a59;
+}
+
+.pc-boot-stops .pc-boot-mark {
+  border-color: #ff6a59;
+  background: #ff6a59;
+  color: var(--ground);
+}
+
+.pc-boot-stops .pc-boot-state {
+  color: #ffb4a8;
+}
+
+.pc-boot-warns .pc-boot-mark {
+  border-color: var(--warm);
+  background: var(--warm);
+  color: var(--ground);
+}
+
+.pc-boot-warns .pc-boot-state {
+  color: #ffd2b3;
+}
+
+.pc-boot-unknown .pc-boot-mark {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--ground);
+}
+
+.pc-boot-unknown .pc-boot-state {
+  color: #c9d4ff;
+}
+
+.pc-boot-fix {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.pc-boot-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-top: 3px solid #ff6a59;
+  border-radius: 14px;
+  background: var(--raised);
+}
+
+.pc-boot-card h3 {
+  margin: 0 0 4px;
+  color: #ffb4a8;
+  font-family: var(--heading);
+  font-size: 1.08rem;
+}
+
+.pc-boot-card h4 {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pc-boot-card p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.pc-boot-sources {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.pc-boot a {
+  color: var(--accent);
+}
+
+.pc-boot-show {
+  justify-self: start;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--chosen-line);
+  border-radius: 13px;
+  background: var(--chosen);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pc-boot-power {
+  display: grid;
+  gap: 8px;
+}
+
+.pc-boot-power h3,
+.pc-boot-safety h3 {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1.05rem;
+}
+
+.pc-boot-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.pc-boot-watts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.pc-boot-watts th,
+.pc-boot-watts td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.pc-boot-watts thead th {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pc-boot-watts tbody th {
+  font-weight: 500;
+}
+
+.pc-boot-watts tfoot th,
+.pc-boot-watts tfoot td {
+  font-weight: 600;
+}
+
+.pc-boot-num {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-boot-spare-fits td {
+  color: var(--mint);
+}
+
+.pc-boot-spare-no td {
+  color: #ffb4a8;
+}
+
+.pc-boot-spare-unknown td {
+  color: #c9d4ff;
+}
+
+.pc-boot-safety {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.pc-boot-safety ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.pc-boot-safety li p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pc-boot-stage {
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+
+  .pc-boot-going {
+    animation: pc-boot-glow 0.9s ease-in-out infinite;
+  }
+}
+
+@keyframes pc-boot-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(95, 212, 244, 0);
+  }
+
+  50% {
+    box-shadow: 0 0 0 8px rgba(95, 212, 244, 0.25);
+  }
+}

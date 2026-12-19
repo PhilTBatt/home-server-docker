@@ -22,5 +22,7 @@ test("the model imports nothing and the checker and power figures import only ea
     const imports = [...source(name).matchAll(/^import .* from "(.*)";$/gm)].map((match) => match[1]);
     assert.ok(imports.every((one) => one === "./model.js" || one === "./power.js"), `${name}: ${imports.join(", ")}`);
   }
+  const bootImports = [...source("boot").matchAll(/^import .* from "(.*)";$/gm)].map((match) => match[1]);
+  assert.ok(bootImports.every((one) => ["./check.js", "./model.js", "./power.js"].includes(one)), `boot: ${bootImports.join(", ")}`);
   for (const name of copied) assert.doesNotMatch(source(name), /\b(document|window|process|Buffer|require|globalThis|fetch|localStorage)\b/, name);
 });

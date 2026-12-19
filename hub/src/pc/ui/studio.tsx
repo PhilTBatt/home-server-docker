@@ -10,6 +10,7 @@ import { powerOf, type Power } from "../power.js";
 import { starters, emptyCase, type Starter } from "../starters.js";
 import { addCase, applied, autoPlug, holdOrFit, obviousPlugs, benchId, cablesOn, cancel, canRedo, canUndo, forgotten, freeName, fromKept, hintOf, initialState, isDirty, newName, openBuild, outside, pickCable, pickUp, place, quiet, redo, remove, renamed, restored, retryDelay, savedAs, select, socketsFor, standoffs, summaryOf, tapSocket, tapSource, toKeep, undo, unplug, type Draft, type StudioState } from "../store.js";
 import { BenchView, type Tap } from "./bench-view.js";
+import { BootView } from "./boot-view.js";
 import { BuildsSheet } from "./builds-sheet.js";
 import { ChecksSheet } from "./checks-sheet.js";
 import { CloseIcon } from "./icons.js";
@@ -30,6 +31,11 @@ export const views: PcView[] = [
     name: "Bench",
     fills: true,
     render: (props) => <BenchView build={props.build} readOnly={props.readOnly} edit={props.readOnly ? undefined : { state: props.state, tap: props.tap }} cover={props.cover} fitKey={props.fitKey} show={props.showIds} flash={props.flash} />,
+  },
+  {
+    id: "boot",
+    name: "Turn it on",
+    render: (props) => <BootView build={props.build} prefix={props.prefix} onShow={(ids) => props.show(ids)} />,
   },
 ];
 
