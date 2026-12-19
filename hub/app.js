@@ -1,4 +1,5 @@
 // @ts-check
+import { dropEarly, takeEarly } from "./first-reads.js";
 import { createThinkAloud, thinkPanel } from "./think-aloud.js";
 import { createPhotoIn } from "./photo-in.js";
 import { lookAgainMs, onArrival, playWords, slotFor, toPcm16, voicePieces, voiceUrl } from "./talk-voice.js";
@@ -1031,7 +1032,8 @@ async function loadDoctor() {
 }
 
 async function loadSwitches() {
-  const response = await fetch("/api/system/features").catch(() => null);
+  const early = await takeEarly("/api/system/features");
+  const response = early !== null && early.status !== 401 ? early : await fetch("/api/system/features").catch(() => null);
   if (response === null || !response.ok) {
     const why = response === null ? "Couldn't reach the API. Trying again." : `Couldn't load the switches: the API replied ${response.status}. Trying again.`;
     switchesText.textContent = why;
@@ -5195,13 +5197,16 @@ async function checkLogin(tries = 0) {
   /** @type {Response} */
   let response;
   try {
-    response = await fetch("/api/health");
+    const early = takeEarly("/api/health");
+    response = early === null ? await fetch("/api/health") : await early.then((got) => got ?? Promise.reject(new Error("no answer")));
   } catch {
+    dropEarly();
     const again = openRetry(tries);
     message.textContent = again.says;
     if (again.wait !== null) setTimeout(() => void checkLogin(tries + 1), again.wait);
     return;
   }
+  if (!response.ok) dropEarly();
   if (response.ok) {
     showView(true);
     message.textContent = "Logged in.";
