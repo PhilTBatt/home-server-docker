@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fullLengthNote, ringGoing, ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
+import { fullLengthNote, recentHeld, ringGoing, ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
 import { stoppedNote } from "./interrupt.js";
 import { notMeAlreadySay, notMeDroppedSay, notMeFollowNothingSay, notMeFollowSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, wakeNothingSay, wakeUnjudgedSay, type Marked, type WakeNumbers, type WakeWhy } from "./wake-why.js";
 import { freshNote, loneNoiseNote, misheardLine, misheardMineSay, misheardNothingSay, misheardNote, misheardSay, misheardUnjudgedSay, notForMeNote, wakeTailNote } from "./hearing.js";
@@ -21,6 +21,7 @@ import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { createSnoozes } from "./snooze.js";
 import { noVolumes } from "./volumes.js";
 import { researchWordIn } from "./research-words.js";
+import type { RecentSaid } from "./recent.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modeSays, modesBackNote, modesOffNote, ModesOff, whenBackAsk, whenNotCaught, modeUnsavedNote, modeUnsavedSay, type Mode, type ModeEvent, type ModeHub, type ModeState } from "./modes.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
@@ -2984,4 +2985,33 @@ test("after midnight, not going in tomorrow and turning off the alarm both mean 
   await late.say("No.");
   assert.equal(late.spoken.at(-1), alarmLeftSay("Tuesday"), "left on for the morning he was asked about, though it's gone four since");
   await late.end();
+});
+
+test("Recent on the phone gets what he heard in the room and his answer, only in Phil's own chat and only in Phil's voice", { timeout: 5_000 }, async () => {
+  const kept: RecentSaid[] = [];
+  const chat = modeChat({ modes: true, voices: "answer", extra: { recent: (said) => void kept.push(said) } });
+  await chat.say("What's on today?", mine);
+  assert.deepEqual(kept.map((one) => [one.where, one.said, one.answer, one.missing]), [["room", "What's on today?", "normal answer.", null]]);
+  await chat.say("Turn it up for the match.", friend);
+  assert.equal(chat.asked.length, 2);
+  assert.equal(kept.length, 1, "another voice in the room isn't kept");
+  await chat.mode({ mode: "guest", until: null, by: "phone" });
+  await chat.say("What's the wifi password?", mine);
+  await chat.type("Still here?");
+  assert.equal(kept.length, 1, "nothing in a guest chat");
+  await chat.end();
+  const held: RecentSaid[] = [];
+  const both = modeChat({ modes: true, extra: { recent: (said) => void held.push(said) } });
+  await both.type("/guest");
+  await both.say("Any trains?");
+  assert.deepEqual(held, [], "nor in one switched to by hand");
+  await both.end();
+});
+
+test("nothing goes on Recent in a guest chat, while the hub's in guest mode, or while guest mode is starting and the chat hasn't switched yet", () => {
+  assert.equal(recentHeld({ guest: false, mode: "normal", switching: null }), false);
+  assert.equal(recentHeld({ guest: false, mode: "bedtime", switching: null }), false, "bedtime still keeps it");
+  assert.equal(recentHeld({ guest: true, mode: "normal", switching: "normal" }), true);
+  assert.equal(recentHeld({ guest: false, mode: "guest", switching: null }), true);
+  assert.equal(recentHeld({ guest: false, mode: "normal", switching: "guest" }), true);
 });

@@ -82,6 +82,7 @@ import { phonePageModeSay, type PageMode, type PageModeReply } from "./page-mode
 import { dayOffDoes, dayOffWordIn, notGoingDoes, notGoingIn, whenUnsaid, workAnswerIn, workAnswers, workAskMs, workAskSay, type DayOffAct, type DayOffWhen, type DayOffWord } from "./day-off.js";
 import { lookingIn, lookingQuestion, wallLookingNote, type Looking } from "./looking.js";
 import { phoneRoutineSay, routineIn, routineNote, type Routine, type RoutineList } from "./routines.js";
+import { recentOf, type RecentMissing, type RecentSaid } from "./recent.js";
 import { startAskedMs, startingSay, startsDo, startWaitsNote, talkedWithinMs, thoughtWithinMs, whyStarts, type StartEvent, type StartNews, type StartWord, type StartWords } from "./routine-starts.js";
 import { createSirStrip, failed, heardSir, hubRefusedWhy, hubToolsOffWhy, sirFor, withoutSirs } from "./manner.js";
 
@@ -338,6 +339,7 @@ export type ChatDeps = {
   askYes?: (question: string, signal: AbortSignal) => Promise<string | null>;
   spokenYes?: SpokenYes;
   answered?: (result: { text: string } | { error: string }) => void;
+  recent?: (said: RecentSaid) => void;
   fromPhone?: boolean;
   phoneWords?: true;
   tapAnswers?: TapAnswers;
@@ -902,6 +904,12 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   const keepCant = !madeUp && !doubted && (deps.voices === undefined || heard === undefined || heard.voice?.owner === true);
   const countCant = !madeUp && doubted;
   const spoken = { ...(heard === undefined ? {} : { heard }), ...(deps.fromPhone === true ? { phone: true as const } : {}) };
+  const askedAt = deps.clock?.() ?? new Date();
+  const keepRecent = (answer: string | null, missing: RecentMissing | null) => {
+    if (deps.recent === undefined || own === null || madeUp || recentHeld(state)) return;
+    const said = recentOf(askedAt, deps.fromPhone === true ? "phone" : heard === undefined ? "typed" : "room", own, answer, missing);
+    if (said !== null) deps.recent(said);
+  };
   let streamed = false;
   let said = "";
   const screen = seesScreen(deps, state);
@@ -1055,6 +1063,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     shown?.end(false);
     const reason = printable(error instanceof Error ? error.message : String(error));
     deps.answered?.({ error: reason });
+    if (reason !== closedMessage) keepRecent(null, "failed");
     if (reason !== closedMessage && keepCant) await noteCantDo(deps, state, "failed", message, reason);
     else if (reason !== closedMessage && countCant) await noteCantDo(deps, state, "doubted", "", null);
     if (reason === closedMessage) {
@@ -1109,6 +1118,8 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   if (!silent) {
     noteLine(deps, state, streamed ? said : answer.text);
     deps.answered?.({ text: streamed ? said : answer.text });
+    const outside = state.othersWords || (aloud !== null && aloudOutside(pending));
+    keepRecent(outside ? null : streamed ? said : answer.text, outside ? "outside" : null);
     if (!state.guest && !heldForGuest(state)) deps.that?.keep(streamed ? said : answer.text);
   }
   const cant = cantDoIn(streamed ? said : answer.text);
@@ -1412,7 +1423,11 @@ function openAlone(deps: ChatDeps, state: ChatState, afterLookUp: Earlier | null
   else deps.write(`  (${thinkingNoFollowNote})\n`);
 }
 
-function talkBlocked(state: ChatState): "guest" | "bedtime" | null {
+export function recentHeld(state: Pick<ChatState, "guest" | "mode" | "switching">): boolean {
+  return talkBlocked(state) === "guest";
+}
+
+function talkBlocked(state: Pick<ChatState, "guest" | "mode" | "switching">): "guest" | "bedtime" | null {
   if (state.guest || state.mode === "guest" || state.switching === "guest") return "guest";
   return state.mode === "bedtime" ? "bedtime" : null;
 }

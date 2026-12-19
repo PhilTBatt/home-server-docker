@@ -31,7 +31,7 @@ function isObject(value) {
  * @param {unknown} value
  * @returns {value is Change}
  */
-function isChange(value) {
+export function isChange(value) {
   return isObject(value) && typeof value.id === "string" && /^[0-9a-f]{8}$/.test(value.id) && typeof value.at === "string" && Number.isFinite(Date.parse(value.at)) && typeof value.what === "string" && value.what !== "" && value.what.length <= 400 && (value.way === "none" ? typeof value.why === "string" : (value.way === "back" || value.way === "ask") && value.why === null);
 }
 
@@ -107,6 +107,22 @@ export function showChanges(on, following) {
 }
 
 /**
+ * @param {string} id
+ * @returns {Promise<{ id: string } | { error: string }>}
+ */
+export async function askBack(id) {
+  try {
+    const response = await fetch(`/api/changes/${id}/back`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    if (response.status === 202 && isObject(reply) && typeof reply.id === "string") return { id: reply.id };
+    return { error: `Couldn't put it back: ${errorText(reply, response.status)}.` };
+  } catch {
+    return { error: "Couldn't reach the API." };
+  }
+}
+
+/**
  * @param {Change} change
  * @param {HTMLButtonElement} button
  */
@@ -115,21 +131,11 @@ async function putBack(change, button) {
   button.disabled = true;
   asked.add(change.id);
   status.textContent = "";
-  try {
-    const response = await fetch(`/api/changes/${change.id}/back`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-    /** @type {unknown} */
-    const reply = await response.json().catch(() => null);
-    if (response.status === 202 && isObject(reply) && typeof reply.id === "string") {
-      follow?.(reply.id, `Putting back: ${change.what}`);
-      return;
-    }
-    status.textContent = `Couldn't put it back: ${errorText(reply, response.status)}.`;
-  } catch {
-    status.textContent = "Couldn't reach the API.";
-  } finally {
-    asked.delete(change.id);
-    button.disabled = false;
-  }
+  const got = await askBack(change.id);
+  asked.delete(change.id);
+  button.disabled = false;
+  if ("id" in got) follow?.(got.id, `Putting back: ${change.what}`);
+  else status.textContent = got.error;
 }
 
 /**

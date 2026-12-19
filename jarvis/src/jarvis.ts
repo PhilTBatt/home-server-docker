@@ -52,6 +52,7 @@ import { askHubForDisruption, tellHubDisruptionSaid, watchDisruptions } from "./
 import { earsSounds, houseSoundNews, relaySounds, soundToHub, type SoundsRelay } from "./house-sounds.js";
 import { morningWiring, type MorningDeps } from "./morning.js";
 import { changesToHub, fileJournal, putBackThrough, tellChanges, type ChangesTeller } from "./changes-told.js";
+import { recentToHub, tellRecent, type RecentTeller } from "./recent.js";
 import { onBuildWord } from "./build-list.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { createDayOff } from "./day-off.js";
@@ -134,6 +135,7 @@ let wall: Wall | undefined;
 let tapAnswers: TapAnswers | undefined;
 let switchTeller: SwitchesTeller | undefined;
 let changesTeller: ChangesTeller | undefined;
+let recentTeller: RecentTeller | undefined;
 let volumesTeller: VolumesTeller | undefined;
 let answersTeller: AnswersTeller | undefined;
 let phrasesTeller: PhrasesTeller | undefined;
@@ -183,6 +185,7 @@ try {
   const tapsWall = wall;
   tapAnswers = follows.includes("talk") && config.hubToken !== null ? createTapAnswers({ hub: hubAnswers(config.hubToken), wall: tapsWall === undefined ? undefined : (list) => tapsWall.answers(list), note: noteLine }) : undefined;
   changesTeller = follows.includes("talk") && config.hubToken !== null ? tellChanges({ send: changesToHub(config.hubToken), note: noteLine }) : undefined;
+  recentTeller = follows.includes("talk") && config.hubToken !== null ? tellRecent({ send: recentToHub(config.hubToken), note: noteLine }) : undefined;
   switchTeller = config.wall && config.hubToken !== null ? tellSwitches({ send: switchesToHub(config.hubToken), switches: switchesOf(config), note: noteLine }) : undefined;
   volumesTeller = config.volumesShown === true && config.wall && config.hubToken !== null ? tellHubVolumes({ send: volumesToHub(config.hubToken), usual: config.volume, note: noteLine }) : undefined;
   const volumesSeen = volumesTeller;
@@ -524,7 +527,7 @@ try {
       },
     },
     morning: config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on), usual: () => levels.answers }), config.officeDays === true ? config.hubToken : null) : undefined,
-    ...(config.hubToken === null ? {} : { journalStore: fileJournal(), changesTold: (changes) => changesTeller?.tell(changes), putBack: putBackThrough(config.hubToken) }),
+    ...(config.hubToken === null ? {} : { journalStore: fileJournal(), changesTold: (changes) => changesTeller?.tell(changes), putBack: putBackThrough(config.hubToken), recent: (said) => recentTeller?.tell(said) }),
     buildList: config.hubToken === null ? undefined : (word, signal) => onBuildWord(config.hubToken, word, signal),
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
@@ -567,6 +570,7 @@ try {
   tapAnswers?.close();
   switchTeller?.close();
   changesTeller?.close();
+  recentTeller?.close();
   volumesTeller?.close();
   answersTeller?.close();
   phrasesTeller?.close();

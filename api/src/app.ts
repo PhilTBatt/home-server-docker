@@ -230,6 +230,9 @@ import { createBrainSearch, type BrainSearch } from "./modules/projects/brain.js
 import { projectBrain } from "./modules/projects/brain-routes.js";
 import { changesStore, createChanges } from "./modules/changes/changes.js";
 import { changesRoutes } from "./modules/changes/routes.js";
+import { createRecent } from "./modules/recent/recent.js";
+import { recentRoutes } from "./modules/recent/routes.js";
+import { recentStore } from "./modules/recent/privacy.js";
 import { createTalkDesk } from "./modules/talk/desk.js";
 import { createThinking } from "./modules/talk/thinking.js";
 import { thinkingStore } from "./modules/talk/privacy.js";
@@ -549,6 +552,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(talk, { prefix: "/talk", features: options.config.features, wand: options.config.features.wall && options.config.wall.wand, desk: talkDesk, thinking, photo: { on: options.config.talkPhoto?.on === true, origins: ownOrigins(options.config.hubHostname), ownerOf: signInSession }, shut: () => (lockdownStore?.locked() === true ? "locked" : guestNow() ? "guest" : null), ...(options.config.features.memoryUpload ? { saveNote: (note: { title: string; text: string }) => saveNote(options.notebookInbox ?? inboxPath, note, new Date()) } : {}) });
   const jarvisChanges = createChanges();
   app.register(changesRoutes, { prefix: "/changes", changes: jarvisChanges, desk: options.config.features.talk ? talkDesk : undefined, guestNow: () => guestNow() });
+  const recentSaid = features.talk ? createRecent({ locked: () => lockdownStore?.locked() === true }) : undefined;
+  app.register(recentRoutes, { prefix: "/recent", recent: recentSaid, changes: jarvisChanges, desk: features.talk ? talkDesk : undefined, shut: () => (lockdownStore?.locked() === true ? "locked" : guestNow() ? "guest" : null) });
   const officeDays = options.config.officeDays === undefined ? undefined : options.office;
   app.register(officeRoutes, { prefix: "/office-days", office: officeDays, trainDays: options.config.features.trainAlerts ? options.config.trainAlerts.days : undefined });
   const shown: WallSources = {
@@ -1065,6 +1070,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     if (options.config.remindersLater?.on === true && features.reminders && options.reminders !== undefined) privacyStores.add(laterStore(options.reminders));
     if (features.talk) privacyStores.add(changesStore(jarvisChanges));
     if (features.talk) privacyStores.add(thinkingStore(thinking));
+    if (recentSaid !== undefined) privacyStores.add(recentStore(recentSaid));
   }
   app.register(privacy, { prefix: "/privacy", stores: privacyStores, forget: options.config.privacy?.forget === true, jarvis: privacyDesk, guest: () => guestNow() });
   return app;

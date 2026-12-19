@@ -594,6 +594,7 @@
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Jarvis</h1>
+          <button id="recent-open" class="round page-action" type="button" aria-label="Recent: what Jarvis heard, said and did" aria-haspopup="dialog" data-view="inbox" data-card="changes-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></button>
         </header>
         <div id="segments-jarvis" class="segments" role="group" aria-label="Jarvis" hidden></div>
         <div id="view-jarvis-inbox" class="stack view" hidden>
@@ -1291,6 +1292,18 @@
         <p id="mode-refused" class="small" aria-live="polite" hidden></p>
       </dialog>
 
+      <dialog id="recent-sheet" class="sheet" aria-labelledby="recent-title">
+        <div class="sheet-top">
+          <h2 id="recent-title">Recent</h2>
+          <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        </div>
+        <p class="small">What Jarvis heard you say, what he answered and what he did, in the last day. Never on the wall, and never in guest mode.</p>
+        <ul id="recent-list" class="rows" hidden></ul>
+        <p id="recent-empty" class="small" hidden></p>
+        <p id="recent-status" class="small" aria-live="polite"></p>
+        <button id="recent-clear" class="plain" type="button" hidden>Clear Recent</button>
+      </dialog>
+
       <dialog id="note-dialog" class="sheet" aria-labelledby="note-heading">
         <div class="sheet-top">
           <h2 id="note-heading">Note to brain</h2>
@@ -1353,6 +1366,7 @@
             <input id="photo-in-pick" type="file" accept="image/*" aria-label="Pick a photo" hidden>
             <button id="talk-not-me" type="button" hidden>That wasn't me</button>
             <button id="talk-play" type="button" hidden>Play again</button>
+            <button id="talk-recent" type="button" aria-haspopup="dialog" hidden>Recent</button>
             <button id="talk-close" class="plain" type="button">Close</button>
           </div>
         </section>

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { JournalStore } from "./changes-told.js";
+import type { RecentSaid } from "./recent.js";
 import { changeId, type ChangeView, type Done, type HubStep } from "./journal.js";
 import { noVolumes, type Volumes } from "./volumes.js";
 import { test } from "node:test";
@@ -1343,4 +1344,39 @@ test("in guest mode a photo isn't fetched, looked at or even heard about", async
   await chat.record(photoAsk);
   assert.deepEqual([seen, chat.hears, chat.calls.length], [[], [], 1]);
   await chat.end();
+});
+
+test("Recent on the phone gets what he said from the phone or typed and the answer, a failure as failed, and an answer made from outside words without its words", { timeout: 5_000 }, async () => {
+  const kept: RecentSaid[] = [];
+  let mail = false;
+  const chat = phoneChat({ clock: true, extra: { recent: (said) => void kept.push(said) }, answering: async (_question, listener) => (mail ? (listener.tool?.("mcp__hub__get_mail", {}), "Two from the bank.") : "normal answer.") });
+  await chat.record();
+  assert.deepEqual(kept, [{ at: "2026-12-03T06:45:00.000Z", where: "phone", said: "what's on today", answer: "normal answer.", missing: null }]);
+  await chat.type("And tomorrow?");
+  assert.deepEqual(kept.at(-1), { at: "2026-12-03T06:45:00.000Z", where: "typed", said: "And tomorrow?", answer: "normal answer.", missing: null });
+  mail = true;
+  await chat.type("Anything in my email?");
+  assert.deepEqual(kept.at(-1), { at: "2026-12-03T06:45:00.000Z", where: "typed", said: "Anything in my email?", answer: null, missing: "outside" });
+  await chat.end();
+  const failing: RecentSaid[] = [];
+  const broken = phoneChat({ extra: { recent: (said) => void failing.push(said) }, answering: async () => Promise.reject(new Error("the API is overloaded")) });
+  await broken.record();
+  assert.deepEqual(failing.map((one) => [one.where, one.said, one.answer, one.missing]), [["phone", "what's on today", null, "failed"]]);
+  await broken.end();
+});
+
+test("Put it back from the phone, and a phone question in guest mode, put nothing on Recent: neither is words of his", { timeout: 5_000 }, async () => {
+  const kept: RecentSaid[] = [];
+  const back = phoneChat({ journal: true, clock: true, journalStore: journalOf(reminderSet), extra: { recent: (said) => void kept.push(said) } });
+  await settled();
+  await back.record(backRequest(changeId(reminderSet)));
+  assert.equal(back.asked.length, 1, "Claude was asked to put it back");
+  assert.deepEqual(kept, []);
+  await back.end();
+  const guestKept: RecentSaid[] = [];
+  const guest = phoneChat({ extra: { recent: (said) => void guestKept.push(said) } });
+  await guest.mode("guest");
+  await guest.record();
+  assert.deepEqual(guestKept, []);
+  await guest.end();
 });

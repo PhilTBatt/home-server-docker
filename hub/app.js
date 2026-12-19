@@ -27,6 +27,7 @@ import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadLists, showListsSection } from "./lists-section.js";
 import { loadChanges, showChanges } from "./changes-card.js";
+import { createRecentSheet } from "./recent-sheet.js";
 import { createFindBox } from "./find-box.js";
 import { loadInbox as loadPhoneInbox, showInbox, whenWords } from "./phone-inbox-card.js";
 import { loadShared, showSharedCard } from "./shared-card.js";
@@ -736,6 +737,7 @@ onTileRead(homeTiles.draw);
 const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, leave: leaveFor, tiles: homeTiles.show });
 const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
 const dayMapCard = createDayMapCard(sheets);
+const recentSheet = createRecentSheet(sheets, (id, words) => followTalk(id, words));
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true });
 const libraryCard = createLibraryCard({ features: () => knownFeatures, over: levels.over });
 const notebookTab = createNotebookTab(sheets);
@@ -1917,6 +1919,7 @@ function guestsChanged() {
   dayMapCard.again();
   findBox.again();
   think.guests(modeSeen === "guest");
+  recentSheet.guests(modeSeen === "guest");
   refreshHome();
 }
 
@@ -2765,6 +2768,7 @@ function showHome(features) {
   showRoutines(features.routines === true, sheets);
   showCountdowns(features.countdowns === true, sheets);
   showChanges(features.talk === true, followTalk);
+  byId("talk-recent").hidden = features.talk !== true;
   showInbox(features.phoneInbox === true, sheets, (count) => levels.label("jarvis/inbox", count === 0 ? null : `Inbox ${count}`));
   showInboxFrom();
   showSharedCard(features.shared === true);
@@ -4656,6 +4660,7 @@ talkPlay.addEventListener("click", async () => {
 });
 talkNotMe.addEventListener("click", sendNotMe);
 talkThink.addEventListener("click", () => think.start());
+for (const id of ["talk-recent", "recent-open"]) byId(id).addEventListener("click", () => recentSheet.open(byId(id)));
 talkClose.addEventListener("click", () => {
   think.close();
   photoIn.forget();
