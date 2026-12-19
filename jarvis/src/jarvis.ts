@@ -75,6 +75,7 @@ import { cantDoFile, cantDoStore } from "./cant-do.js";
 import { askClaudeOnce } from "./ask-once.js";
 import { createThinking, thinkDesk } from "./think-aloud.js";
 import { photoLook, photoTaker } from "./photo-question.js";
+import { createQuiz } from "./quiz.js";
 import { hubDesk, hubModeCheck, phoneVoice, watchPhone, whisperHears } from "./phone.js";
 import { askHubForSessions, watchSessions } from "./session-news.js";
 import { explainAction } from "./explain.js";
@@ -456,6 +457,7 @@ try {
     prompt: heard.prompt,
     early: heard.early,
     questionTimeoutMs,
+    quiz: createQuiz({ ask: once, persona, model: chatModel, clock: () => new Date(), record: recordAside }),
     sizeLine: hints.sizeLine,
     clock: () => new Date(),
     lengthCap: config.lengthCap ?? undefined,

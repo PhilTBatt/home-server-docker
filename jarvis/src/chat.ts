@@ -21,6 +21,7 @@ import { actionQuestion, hubToolPrefix, isHubAction, toolSearch } from "./hub-to
 import type { Prices } from "./prices.js";
 import { withPausableTimeout } from "./run.js";
 import { lessonIn, lessonInstruction, lessonNoteText, lessonQuestionNote, teachIn, teachOffNote, teachWord, type Teach } from "./teach.js";
+import { quizAskSay, quizMarkingNote, quizNoneSay, quizQuestionNote, quizScoreSay, quizSkippedSay, quizStillSay, quizTooLongSay, quizWordIn, type Quiz, type QuizRun, type QuizWord } from "./quiz.js";
 import { withLiveFacts } from "./live-facts.js";
 import { withFactsChange, type FeaturesEvent } from "./hub-features.js";
 import { withIntro } from "./intro.js";
@@ -407,6 +408,7 @@ export type ChatDeps = {
   trains?: TrainNews;
   questions?: BrainQuestions;
   teach?: Teach;
+  quiz?: Quiz;
   modes?: { hub: ModeHub; events: AsyncIterable<ModeEvent>; retryMs?: number };
   guest?: { open(): Promise<NewChat> };
   carefulHearing?: true;
@@ -801,6 +803,7 @@ function onScreenWord(deps: ChatDeps, state: ChatState, word: ScreenWord): strin
 
 function saidAfterAnswer(deps: ChatDeps, phrase: string): boolean {
   if (deps.teach !== undefined && teachIn(phrase)) return true;
+  if (deps.quiz !== undefined && quizWordIn(phrase)?.kind === "start") return true;
   if (deps.research !== undefined && deps.research.wordIn(phrase) !== null) return true;
   const word = codeWordIn(phrase, false, false, false, null);
   return (word?.kind === "questions" && deps.questions !== undefined) || (word?.kind === "explain" && deps.codeWords?.explain !== undefined);
@@ -875,6 +878,7 @@ async function usePhrase(deps: ChatDeps, state: ChatState, from: { heard?: Heard
     guest: undefined,
     questions: undefined,
     teach: undefined,
+    quiz: undefined,
     conversation: undefined,
     pageMode: undefined,
     stopWords: undefined,
@@ -2173,6 +2177,12 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     if (sent.heard.wake === true || sent.heard.button === true) state.followed = 0;
     return startLesson(deps, state, voiced(sent.heard));
   }
+  const quizWord = word === null ? quizWordIn(sent.heard.text) : null;
+  if (quizWord !== null && (deps.quiz !== undefined || state.guest || heldForGuest(state))) {
+    state.turn++;
+    if (sent.heard.wake === true || sent.heard.button === true) state.followed = 0;
+    return startQuiz(deps, state, quizWord, voiced(sent.heard));
+  }
   if (word?.kind === "questions" && (state.guest || heldForGuest(state))) {
     state.turn++;
     await hush(deps, state);
@@ -2670,7 +2680,7 @@ async function applySwitch(base: ChatDeps, current: ChatDeps, state: ChatState):
     state.guestLocal = null;
   }
   await tellEars(base, current, state.guest);
-  const switched: ChatDeps = state.guest ? { ...base, ...chat, codeWords: undefined, questions: undefined, teach: undefined } : { ...base, ...chat };
+  const switched: ChatDeps = state.guest ? { ...base, ...chat, codeWords: undefined, questions: undefined, teach: undefined, quiz: undefined } : { ...base, ...chat };
   switched.write(`  (${state.guest ? guestOnNote : guestOffNote})\n`);
   const say = state.guest ? (state.guestSay ?? modeSays.guest) : guestOffSay;
   state.guestSay = null;
@@ -3193,7 +3203,7 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   const phone = deps.phone;
   const next = phone?.news.peek?.();
   const apart = next?.mark === true || next?.photo !== undefined || next?.think !== undefined;
-  if (phone === undefined || !quiet(state) || ((state.questions !== null || state.awaitingBack) && !apart)) return "go";
+  if (phone === undefined || !quiet(state) || (((state.questions !== null && state.questions.quiz?.where !== "phone") || state.awaitingBack) && !apart)) return "go";
   const request = phone.news.take();
   if (request === null) return "go";
   const signal = deps.closing ?? new AbortController().signal;
@@ -3246,10 +3256,19 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   state.turn++;
   const own = request.typed !== undefined && deps.tapAnswers?.own(text) === true;
   deps.tapAnswers?.clear();
-  const carrying = state.phoneCut !== null && carryOnIn(text) && !newsWaiting(deps, state);
-  const word = !carrying && (deps.phoneWords === true || own) ? phoneWordOf(deps, state, text) : null;
-  if (word !== null) return onPhoneWord(deps, state, phone, request.id, text, word, signal, own);
-  return askFromPhone(deps, state, phone, request.id, withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, await lookingOr(deps, state, missedOr(deps, state, text))))), request.pointing)), text, signal);
+  const quizWord = deps.quiz === undefined ? null : quizWordIn(text);
+  const quizAnswer = state.questions?.quiz?.where === "phone" && !own && answerToReminder(deps, state, text, false) === null;
+  if (quizAnswer || (quizWord !== null && !own)) return onPhoneQuiz(deps, state, phone, request.id, text, request.typed === undefined ? "spoken" : "typed", quizWord, signal);
+  const parked = state.questions?.quiz?.where === "phone" ? state.questions : null;
+  if (parked !== null) state.questions = null;
+  try {
+    const carrying = state.phoneCut !== null && carryOnIn(text) && !newsWaiting(deps, state);
+    const word = !carrying && (deps.phoneWords === true || own) ? phoneWordOf(deps, state, text) : null;
+    if (word !== null) return await onPhoneWord(deps, state, phone, request.id, text, word, signal, own);
+    return await askFromPhone(deps, state, phone, request.id, withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, await lookingOr(deps, state, missedOr(deps, state, text))))), request.pointing)), text, signal);
+  } finally {
+    if (parked !== null && state.questions === null) state.questions = parked;
+  }
 }
 
 function onThinking(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, audio: Uint8Array, think: ThinkWork, signal: AbortSignal): "go" {
@@ -4035,6 +4054,7 @@ export function questionsCommandNote(talk: boolean): string {
 
 export function questionNote(run: QuestionsRun): string {
   if (run.lesson !== undefined) return lessonQuestionNote(run.lesson, run.at, run.found.length);
+  if (run.quiz !== undefined) return quizQuestionNote(run.quiz, run.at);
   const question = run.found[run.at];
   const kind = question.kind === "gap" ? "a gap" : "a suspected mistake";
   return `question ${run.at + 1} of ${run.found.length}, ${kind}, about ${question.files.join(", ")}. What looked wrong: ${question.wrong.replace(/[.\s]+$/, "")}. Answer it, or type or say skip or never mind`;
@@ -4049,8 +4069,8 @@ function takesAnswer(message: string): boolean {
   return message !== "" && !exitWords.includes(lower) && !newWords.includes(lower) && !Object.hasOwn(ratingWords, message) && !looksLikeCommand(message);
 }
 
-async function askQuestion(deps: ChatDeps, state: ChatState, run: QuestionsRun, voice: boolean): Promise<void> {
-  await sayLine(deps, state, { say: run.found[run.at].ask, note: questionNote(run) });
+async function askQuestion(deps: ChatDeps, state: ChatState, run: QuestionsRun, voice: boolean, say = run.quiz === undefined ? run.found[run.at].ask : quizAskSay(run.quiz, run.at, deps.fromPhone === true)): Promise<void> {
+  await sayLine(deps, state, { say, note: questionNote(run) });
   state.openedAt = nowMs(deps);
   if (voice) openFollow(deps, state);
 }
@@ -4206,6 +4226,7 @@ async function nextQuestion(deps: ChatDeps, state: ChatState, run: QuestionsRun,
 async function onAnswer(deps: ChatDeps, state: ChatState, text: string, by: "typed" | "spoken", voice: boolean): Promise<"go"> {
   const run = state.questions;
   if (run === null) return "go";
+  if (run.quiz !== undefined) return onQuizAnswer(deps, state, run, run.quiz, text, by, voice);
   const question = run.found[run.at];
   const at = deps.questions?.now?.() ?? new Date();
   if (isEnd(text)) {
@@ -4248,6 +4269,10 @@ async function finishQuestions(deps: ChatDeps, state: ChatState, quietly = false
   state.questions = null;
   if (run === null) return;
   const tell = async (reply: CodeWordReply) => (quietly ? deps.write(`  (${printable(reply.note ?? reply.say)})\n`) : sayLine(deps, state, reply));
+  if (run.quiz !== undefined) {
+    await tell({ say: quizScoreSay(run.quiz.marks) });
+    return;
+  }
   const filer = run.lesson === undefined ? deps.questions : deps.teach;
   if (run.asked.length === 0 || filer === undefined) {
     await tell(nothingFiledReply);
@@ -4257,6 +4282,65 @@ async function finishQuestions(deps: ChatDeps, state: ChatState, quietly = false
   const filed = await filer.file(text, new AbortController().signal);
   await tell(filed);
   if (!filed.saved) deps.write(`  (${keptHereNote})\n\n${printable(text)}\n`);
+}
+
+async function startQuiz(deps: ChatDeps, state: ChatState, word: QuizWord, voice: boolean): Promise<"go"> {
+  await hush(deps, state);
+  if (state.guest || heldForGuest(state)) {
+    await sayLine(deps, state, { say: state.guest ? notInGuestSay : guestHeldSay });
+    return "go";
+  }
+  if (word.kind === "stop" || deps.quiz === undefined) {
+    await sayLine(deps, state, { say: quizNoneSay });
+    return "go";
+  }
+  const questions = deps.quiz.pick(word.part);
+  const quiz: QuizRun = { part: word.part, questions, marks: [], where: deps.fromPhone === true ? "phone" : "room" };
+  state.questions = { found: questions.map((question) => ({ ask: question.ask, files: [question.file], kind: "gap" as const, wrong: "" })), at: 0, asked: [], confirming: false, quiz };
+  await askQuestion(deps, state, state.questions, voice);
+  return "go";
+}
+
+async function onQuizAnswer(deps: ChatDeps, state: ChatState, run: QuestionsRun, quiz: QuizRun, text: string, by: "typed" | "spoken", voice: boolean): Promise<"go"> {
+  quiz.where = deps.fromPhone === true ? "phone" : "room";
+  const question = quiz.questions[run.at];
+  const word = quizWordIn(text);
+  if (isEnd(text) || word?.kind === "stop") {
+    await finishQuestions(deps, state);
+    return "go";
+  }
+  if (word?.kind === "start") {
+    await askQuestion(deps, state, run, voice, quizStillSay(quiz, run.at));
+    return "go";
+  }
+  if (isSkip(text)) {
+    quiz.marks.push("skipped");
+    await sayLine(deps, state, { say: quizSkippedSay(question) });
+    return nextQuestion(deps, state, run, voice);
+  }
+  if (text.trim().length > answerMost) {
+    await askQuestion(deps, state, run, voice, quizTooLongSay);
+    return "go";
+  }
+  if (deps.quiz === undefined) {
+    await finishQuestions(deps, state, true);
+    return "go";
+  }
+  deps.write(`  (${quizMarkingNote})\n`);
+  const marked = await deps.quiz.mark(question, text, by, deps.closing ?? new AbortController().signal);
+  quiz.marks.push(marked.mark);
+  await sayLine(deps, state, { say: marked.say, ...("why" in marked ? { note: `not marked: ${marked.why}` } : {}) });
+  return nextQuestion(deps, state, run, voice);
+}
+
+async function onPhoneQuiz(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, text: string, by: "typed" | "spoken", word: QuizWord | null, signal: AbortSignal): Promise<"go"> {
+  const lines: string[] = [];
+  const phoneDeps: ChatDeps = { ...deps, fromPhone: true, speak: undefined, wall: deps.wall?.quiet, said: (line) => void lines.push(line) };
+  if (state.questions?.quiz !== undefined) await onAnswer(phoneDeps, state, text, by, false);
+  else if (word !== null) await startQuiz(phoneDeps, state, word, false);
+  await replyOnPhone(deps, state, phone, id, lines.length === 0 ? phoneWordDoneSay : lines.join(" "), signal);
+  deps.prompt();
+  return "go";
 }
 
 export async function runChat(deps: ChatDeps): Promise<void> {

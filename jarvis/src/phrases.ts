@@ -25,6 +25,7 @@ import { cantDoWordIn, clearWords, improveWords, listWords, type CantDoWord } fr
 import { lockdownWordIn, lockWords, lockYesIn, lockYesWords, undoWords as lockUndoWords, type LockdownWord } from "./lockdown.js";
 import { chainableKinds, chainParts, moreWordIn, musicWords, type MoreWord, type MusicMove } from "./voice-more.js";
 import { teachIn, teachWords } from "./teach.js";
+import { quizStartExamples, quizStopWords, quizWordIn, type QuizWord } from "./quiz.js";
 import { missedIn, missedWords } from "./missed.js";
 import { dayIn, dayWords } from "./day.js";
 import { thatWordIn, type ThatWord } from "./that.js";
@@ -127,6 +128,7 @@ export const matchers = {
   },
   moreOf: { run: (said) => moreWordIn(said, { pages: examplePages, music: true }), kinds: { "page for": true, music: true, volume: true, set: false } satisfies Record<MoreWord["kind"], boolean> },
   teachIn: { run: (said) => yes("yes", teachIn(said)), kinds: { yes: true } },
+  quizWordIn: { run: (said) => quizWordIn(said), kinds: { start: true, stop: true } satisfies Record<QuizWord["kind"], boolean> },
   missedOr: { run: (said) => yes("yes", missedIn(said)), kinds: { yes: true } },
   dayOr: { run: (said) => yes("yes", dayIn(said)), kinds: { yes: true } },
   lookingOr: { run: (said) => yes("yes", lookingIn(said)), kinds: { yes: true } },
@@ -281,6 +283,8 @@ export const phrases: readonly Phrase[] = [
   music("previous", "go back a song"),
   { id: "music-volume", matcher: "moreOf", kind: "volume", does: "set the music's volume", says: ["set the music volume to 40", "spotify volume 25 percent"], parts: "set the music volume to [a number]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_ACTIONS"], hub: ["SPOTIFY"] },
   { id: "teach", matcher: "teachIn", kind: "yes", does: "teach you the last patch, a question at a time", says: teachWords, phone: "says why", typed: "to Claude", switches: ["JARVIS_TEACH"], hub: ["TEACH"] },
+  { id: "quiz", matcher: "quizWordIn", kind: "start", does: "quiz you on your server: five questions, each answer marked against the written one, with what you missed", says: quizStartExamples, parts: "quiz me on [my server, or a part: the setup, security, privacy, Jarvis, the microphone, the wall, the phone, trains, patches, the API, my day or health]", phone: "as a question", typed: "to Claude", switches: [] },
+  { id: "quiz-stop", matcher: "quizWordIn", kind: "stop", does: "end the quiz and give your score", says: quizStopWords, phone: "as a question", typed: "his code", when: "during a quiz", switches: [] },
   { id: "what-did-i-miss", matcher: "missedOr", kind: "yes", does: "ask Claude what you missed, with what he said since you last spoke", says: missedWords, phone: "as a question", typed: "his code", switches: [] },
   { id: "hows-my-day", matcher: "dayOr", kind: "yes", does: "ask Claude for what's happened today and what's left, with what the hub has for today", says: dayWords, phone: "as a question", typed: "to Claude", switches: ["JARVIS_DAY_SUMMARY"] },
   { id: "looking-at", matcher: "lookingOr", kind: "yes", does: "ask Claude what the page on the wall shows, with the hub's own explanation of it", says: lookingWords, phone: "as a question", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_LOOKING"] },

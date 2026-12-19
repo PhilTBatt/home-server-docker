@@ -4,6 +4,7 @@ import { brainDir } from "./config.js";
 import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 import { errorOf, fillersAfter, fillersBefore, hubAsk, londonStamp, neverMindWords, reasonOf, uploadsOffNote, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import type { QuizRun } from "./quiz.js";
 import type { Lesson } from "./teach.js";
 
 export type QuestionKind = "gap" | "mistake";
@@ -12,7 +13,7 @@ export type BrainQuestion = { ask: string; files: string[]; kind: QuestionKind; 
 
 export type Asked = { question: BrainQuestion; answer: { text: string; by: "typed" | "spoken" } | null; at: Date };
 
-export type QuestionsRun = { found: BrainQuestion[]; at: number; asked: Asked[]; confirming: boolean; lesson?: Lesson };
+export type QuestionsRun = { found: BrainQuestion[]; at: number; asked: Asked[]; confirming: boolean; lesson?: Lesson; quiz?: QuizRun };
 
 export type FiledReply = CodeWordReply & { saved: boolean };
 
