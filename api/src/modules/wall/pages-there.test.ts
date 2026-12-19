@@ -65,6 +65,7 @@ const behindSwitches: { id: string; without?: Record<string, string>; private?: 
   { id: "diagnostics" },
   { id: "notebook" },
   { id: "circuit" },
+  { id: "pc" },
 ];
 const alwaysThere = ["server", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages"];
 const ownSwitch = ["network", "media", "github", "memory", "wifi", "devices", "explorer", "calendar", "mail", "daymap", "wrapped", "mission", "room", "canvas", "claudepage", "map", "trams", "railradar", "reach", "traindiagram", "trainmap", "shared"];
@@ -106,6 +107,7 @@ async function hubWith(lines: Record<string, string>, mode = "normal") {
     pageReviewFile: join(dir, "review.json"),
     partyFile: join(dir, "party.json"),
     circuitsFile: join(dir, "circuits.json"),
+    pcFile: join(dir, "pc.json"),
     decisions: async () => null,
     codeCounts: async () => null,
     doctor: { trains: async () => ({ from: "Northgate", to: "Midtown", departures: [], buses: 0, messages: [] }) },

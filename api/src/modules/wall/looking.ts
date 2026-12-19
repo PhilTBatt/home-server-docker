@@ -35,6 +35,7 @@ export const pageAbout: Readonly<Record<string, string>> = {
   claudepage: "A page Claude made for you, from what you asked for.",
   shared: "Shared things: what you shared to the hub from other apps, newest first, and the ones marked as things to print.",
   circuit: "Your circuit: the breadboard open in the circuit studio on your phone, drawn large, with its LEDs lit and current moving while it runs there.",
+  pc: "Your PC: the build open in the PC studio on your phone, in 3D with the side panel off, what it's still missing and what it has cost so far.",
 };
 
 export type LookingPage = { id: string; title: string; folder: string | null; about: string | null; private: boolean };

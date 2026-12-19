@@ -61,6 +61,11 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-19: On your phone, More, then What I use shows what you open most, in the app and on the wall, with the counts and the last day, and at the end what you've never opened.
 - 2026-12-19 RECAP_SUNDAY: On Sundays the week's recap ends with what you used most that week, one page of the app and one of the wall, and how often.
 - 2026-12-19: Long-press Home Hub's icon on your phone for Talk to Jarvis, Next train, Note and Find anything. Talk opens ready, and I only listen once you hold the button. No need to reinstall: it turns up within a day or so.
+- 2026-12-19: There's a PC studio on your phone, under More, beside the circuit studio. Plan a PC on an open case, see whether the parts fit together, and learn to build one in eleven lessons.
+- 2026-12-19 JARVIS_HUB_ACTIONS: With a build open in the PC studio, ask me to add 32 gig of memory, whether it'll fit, or why it won't turn on. I change it in small checked steps and say what I did, and Undo on the phone takes it back.
+- 2026-12-19: In the PC studio, Turn it on starts your build step by step and stops at the first thing that would stop the real one. Cost shows what you've paid, what's still to buy at today's best prices, and your budget.
+- 2026-12-19: Say show me my PC, and the wall shows the build open on your phone in 3D with its side off, what it's still missing and what it has cost so far. In the PC studio, the In 3D tab turns and zooms it.
+- 2026-12-19: Photograph the inside of your PC, or one part's label, in the PC studio and Claude says what looks different from your build. It's off until you switch it on, because the photo goes to Claude and costs a little.
 
 ## Already told
 

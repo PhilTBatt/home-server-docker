@@ -16,6 +16,7 @@ export const openPages: Readonly<Record<string, readonly string[]>> = {
   notebook: [],
   parts: [],
   circuits: [],
+  pc: [],
   health: [],
   house: ["devices", "explorer", "map", "room"],
   security: [],
@@ -25,7 +26,7 @@ export const openPages: Readonly<Record<string, readonly string[]>> = {
   uses: [],
 };
 
-export const openPageNames: Readonly<Record<string, string>> = { home: "Home", media: "Media", wall: "Wall", more: "More", travel: "Travel", lists: "Lists", calendar: "Calendar & mail", weather: "Weather", bins: "Bins", deliveries: "Deliveries", jarvis: "Jarvis", day: "Your day", deals: "Deals", projects: "Projects", notebook: "Lab notebook", parts: "Parts drawer", circuits: "Circuit studio", health: "Health", house: "Around the house", security: "Security", privacy: "What the hub knows about me", updates: "Updates", settings: "Switches and settings", uses: "What I use" };
+export const openPageNames: Readonly<Record<string, string>> = { home: "Home", media: "Media", wall: "Wall", more: "More", travel: "Travel", lists: "Lists", calendar: "Calendar & mail", weather: "Weather", bins: "Bins", deliveries: "Deliveries", jarvis: "Jarvis", day: "Your day", deals: "Deals", projects: "Projects", notebook: "Lab notebook", parts: "Parts drawer", circuits: "Circuit studio", pc: "PC studio", health: "Health", house: "Around the house", security: "Security", privacy: "What the hub knows about me", updates: "Updates", settings: "Switches and settings", uses: "What I use" };
 
 export const openTiles = ["status", "health", "train", "reminders", "calendar", "weather", "bins", "inbox", "deliveries", "countdowns", "email", "say", "today", "travel", "lists", "jarvis", "day"] as const;
 

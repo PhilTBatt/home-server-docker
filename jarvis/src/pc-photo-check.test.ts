@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { pricesPerMTok } from "./prices.js";
+import { spentIn } from "./spend.js";
 import { mostPcFindings, pcBuildTable, pcPhotoBody, pcPhotoDesk, pcPhotoLine, pcPhotoLook, pcPhotoModel, pcPhotoNote, pcPhotoSystem, pcPhotoTokenNote, pcPhotoTokens, readPcPhotoAnswer, readPcPhotoRequest, watchPcPhotos, type PcBuild, type PcPhotoDesk, type PcPhotoLine, type PcPhotoLooked, type PcPhotoRequest } from "./pc-photo-check.js";
 import { mostPhotoChars } from "./wiring-check.js";
 
@@ -243,6 +244,8 @@ test("the log line has the check's id, its kind, counts, times and cost and neve
   assert.deepEqual(line, { v: 1, kind: "pc-photo-check", at: "2026-12-19T10:00:00.000Z", check: request.check, photoKind: "inside", ended: "answered", ms: 4234, photoBytes: Math.floor((photo.length * 3) / 4), parts: 5, plugs: 2, findings: 4, model: pcPhotoModel, tries: 1, inputTokens: 4000, outputTokens: 200, costEstimateUsd: 0.02 });
   assert.doesNotMatch(JSON.stringify(line), /wrong-place|mem1|dimm|Example|RVhBTVBMRS/);
   assert.equal(pcPhotoNote(line), "PC photo check 0123456789abcdef (inside): answered with 4 findings, 4.2 s, about $0.0200");
+  assert.deepEqual(spentIn(line), { at: new Date("2026-12-19T10:00:00.000Z"), usd: 0.02 });
+  assert.equal(spentIn({ ...line, costEstimateUsd: null }), null);
   assert.equal(pcPhotoNote(pcPhotoLine(new Date(0), label, { answer: null, failed: "bad-answer", numbers: { tries: 1, inputTokens: null, outputTokens: null, costEstimateUsd: null } }, 900, pcPhotoModel)), "PC photo check fedcba9876543210 (label): failed (bad-answer), 0.9 s");
 });
 

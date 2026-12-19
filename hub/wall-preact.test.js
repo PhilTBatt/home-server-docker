@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { createPreactPages, isHandsDrawer, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDeparturesDrawer, isTrainRunDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
+import { createPreactPages, isHandsDrawer, isDevicesMapDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isDeparturesDrawer, isTrainRunDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPcDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isViewsName, preactFolder } from "./wall-preact.js";
 import { gettingAfterMs } from "./wall-retry.js";
 
 /** @returns {{ asked: string[], load: (url: string) => Promise<unknown>, answer: (views: unknown) => void, fail: () => void }} */
@@ -297,6 +297,11 @@ test("the train explorer's page is drawn only by a file with both of its drawing
 test("the circuit's views file is used only with both of its drawing functions", () => {
   assert.equal(isCircuitDrawer({ drawCircuit: () => {}, forgetCircuit: () => {} }), true);
   for (const views of [null, {}, { drawCircuit: () => {} }, { forgetCircuit: () => {} }, { drawCircuit: "x", forgetCircuit: () => {} }, { drawNotebook: () => {}, forgetNotebook: () => {} }]) assert.equal(isCircuitDrawer(views), false);
+});
+
+test("the PC's views file is used only with both of its drawing functions", () => {
+  assert.equal(isPcDrawer({ drawPc: () => {}, forgetPc: () => {} }), true);
+  for (const views of [null, {}, { drawPc: () => {} }, { forgetPc: () => {} }, { drawPc: "x", forgetPc: () => {} }, { drawCircuit: () => {}, forgetCircuit: () => {} }]) assert.equal(isPcDrawer(views), false);
 });
 
 test("the hands layer is drawn by Preact only from a file with both of its drawing functions, and plainly otherwise", () => {

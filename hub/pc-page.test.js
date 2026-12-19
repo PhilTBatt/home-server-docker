@@ -30,7 +30,7 @@ test("the page has no inline script or style, loads only the hub's own files in 
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   assert.match(html, /<body class="pc-page">/);
-  assert.match(html, /<p id="pc-waiting"[^>]*>If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\.<\/p>/);
+  assert.match(html, /<p id="pc-waiting"[^>]*>If this stays, the hub's pages need building: on the server, run bash host\/hub-build\.sh\. <a href="\/#more">Back to the app<\/a><\/p>/, "a way back to More, where its tile is, even before the studio is built");
   const ids = [...entry.matchAll(/getElementById\("([^"]+)"\)/g)].map(([, id]) => id);
   assert.deepEqual(ids.sort(), ["pc-app", "pc-waiting"]);
   for (const id of ids) assert.ok(html.includes(`id="${id}"`), id);

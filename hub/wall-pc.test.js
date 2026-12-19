@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { detailPages } from "./wall-cards.js";
 import { guestHeading, heading, isPcPage, kindWords, listed, moneyLines, nothingMissingLine, nothingOpenLine, pcView, pounds } from "./wall-pc.js";
+import { pageGroups } from "./wall-pages.js";
 
 const build = {
   v: 1,
@@ -105,4 +107,20 @@ test("the page's styles keep their own prefix", () => {
     if (!/\bdisplay:\s*(flex|grid|block)/.test(block[2]) || /\[hidden\]/.test(block[1]) || /canvas|time|left/.test(block[1])) continue;
     for (const selector of block[1].split(",").map((one) => one.trim())) assert.ok(css.includes(`${selector}[hidden]`), `${selector} can be hidden`);
   }
+});
+
+test("the page is wired into the wall: its details, its section, its own stylesheet and a show function that checks the shape first", () => {
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
+  assert.ok(detailPages.includes("pc"));
+  assert.ok(pageGroups.every((group) => !group.ids.includes("pc")), "like the circuit, it's under Other on the flat map and in Your day's Me in folders");
+  const show = wall.slice(wall.indexOf("function showPc("), wall.indexOf("function showMail("));
+  assert.match(show, /const got = open\?\.page\.id === "pc" \? detailsShown\(detail, "pc", Date\.now\(\)\) : null;/);
+  assert.match(show, /const page = isPcPage\(got\) \? got : null;/);
+  assert.match(show, /const view = pcView\(page\);/);
+  assert.doesNotMatch(show, /innerHTML/);
+  assert.match(wall, /\nfullPages\.push\("wpc-shown"\);\n/);
+  assert.match(wall, /\|\| circuitShown \|\| pcShown \|\|/);
+  assert.match(html, /<section id="pc" class="wpc-page" aria-label="Your PC" hidden>/);
+  assert.match(html, /<link rel="stylesheet" href="wall-pc\.css">/);
 });

@@ -15,6 +15,7 @@ import { inHisWords, isPhraseTool, afterOthersWordsDoes, phraseAfter, phraseDone
 import type { ToolOutcome } from "./brain-tools.js";
 import { bringsOthersWords, bringsOutsideText, isLookUpTool, lookUpToolName, questionIn, type OutsideWatch } from "./look-up-tool.js";
 import type { CircuitGate } from "./circuit-tools.js";
+import type { PcGate } from "./pc-tools.js";
 import { pageToolName } from "./wall-page.js";
 import { brainDir, type ChatMode, type Config, type OtherVoices, type Engine, type LengthHints, type SpeechStop, type ThinkingHistory } from "./config.js";
 import { actionQuestion, hubToolPrefix, isHubAction, toolSearch } from "./hub-tools.js";
@@ -364,6 +365,7 @@ export type ChatDeps = {
   factsChange?: () => string | null | Promise<string | null>;
   outside?: Pick<OutsideWatch, "allow" | "block" | "saw" | "askPageWith">;
   circuits?: Pick<CircuitGate, "spoke" | "saw">;
+  pc?: Pick<PcGate, "spoke" | "saw">;
   features?: AsyncIterable<FeaturesEvent>;
   describe?: (tool: string, input: unknown, signal: AbortSignal) => Promise<string>;
   speak?: (after?: Promise<void>, caption?: (piece: SpokenPiece) => () => void) => AnswerSpeech;
@@ -885,6 +887,7 @@ async function usePhrase(deps: ChatDeps, state: ChatState, from: { heard?: Heard
     web: undefined,
     research: undefined,
     circuits: undefined,
+    pc: undefined,
     philSaid: undefined,
     phraseTool: undefined,
   };
@@ -941,6 +944,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   const aloud = covered ? null : aloudBlock(state.aloud);
   if (aloud !== null && aloudOutside(state.aloud)) (deps.web?.tool ?? deps.outside)?.saw?.();
   if (aloud !== null && aloudOutside(state.aloud)) deps.circuits?.saw();
+  if (aloud !== null && aloudOutside(state.aloud)) deps.pc?.saw();
   if (aloud !== null) show(`  (${aloudNote(state.aloud)})\n`);
   const pending = state.aloud;
   state.aloud = emptyAloud();
@@ -1011,6 +1015,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
         const better = isLookUpTool(name) && deps.web?.tool?.startsBetter?.(input) === true;
         if (bringsOutsideText(shortName(name))) (deps.web?.tool ?? deps.outside)?.saw?.();
         deps.circuits?.saw(shortName(name));
+        deps.pc?.saw(shortName(name));
         if (bringsOthersWords(shortName(name))) state.othersWords = true;
         if (isLookUpTool(name)) speech?.text(` ${better ? lookingUpBetter : lookingUp} `);
         if (action) speech?.gap();
@@ -1268,8 +1273,10 @@ async function ask(deps: ChatDeps, state: ChatState, message: string, heard?: He
   deps.web?.tool?.allow(heard === undefined || wall === undefined ? undefined : () => wall.lookUp());
   if (outsideComing) (deps.web?.tool ?? deps.outside)?.saw?.();
   if (outsideComing) deps.circuits?.saw();
+  if (outsideComing) deps.pc?.saw();
   deps.philSaid?.(own);
   deps.circuits?.spoke(own !== null && !madeUp && !outsideComing && !state.guest && state.mode !== "guest");
+  deps.pc?.spoke(own !== null && !madeUp && !outsideComing && !state.guest && state.mode !== "guest");
   if (heard !== undefined) state.lastHeard = "claude";
   else if (own !== null) state.lastHeard = "none";
   const outcome = await reply(deps, message, state, heard, covered, madeUp, words).finally(() => {
@@ -1278,6 +1285,7 @@ async function ask(deps: ChatDeps, state: ChatState, message: string, heard?: He
     deps.web?.tool?.block();
     deps.philSaid?.(null, true);
     deps.circuits?.spoke(false);
+    deps.pc?.spoke(false);
   });
   sounds(state, state.speech);
   deps.outside?.block();

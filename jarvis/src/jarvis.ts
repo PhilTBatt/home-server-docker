@@ -37,6 +37,7 @@ import { dogCodeWords } from "./dog-log.js";
 import { startHubTools, withHubTools, type HubTools } from "./hub-client.js";
 import { allowedHubTools, checkHubServer, describeWithHub, hubServerFile, hubServerFor } from "./hub-tools.js";
 import { createCircuitGate } from "./circuit-tools.js";
+import { createPcGate } from "./pc-tools.js";
 import { factsWiring, liveFacts } from "./live-facts.js";
 import { introLine, readIntro } from "./intro.js";
 import { hubModes as modeHub, watchModes, whenCheck } from "./modes.js";
@@ -123,6 +124,7 @@ import { hubSwitchedOn, whatHeCanDo } from "./abilities.js";
 import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type TimingsWatch } from "./answer-timings.js";
 import { privacyToHub, watchPrivacy, type PrivacyWatch } from "./privacy.js";
 import { watchWiring, wiringDesk, wiringLook, wiringModel } from "./wiring-check.js";
+import { pcPhotoDesk, pcPhotoLook, pcPhotoModel, watchPcPhotos } from "./pc-photo-check.js";
 import { createSpendBook, rebuildFrom, spendLine, spendToHub, warnedFile, watchSpend, type SpendWatch } from "./spend.js";
 import { askHubForPatterns, offerHubPattern, watchPatterns, withPatternLine, type PatternWatch } from "./patterns.js";
 
@@ -217,7 +219,8 @@ try {
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
   if (config.hubToken !== null) checkHubServer(hubServerFile);
   const circuitGate = config.hubToken !== null && config.hubActions ? createCircuitGate() : undefined;
-  const hubBase = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(circuitGate === undefined ? {} : { circuitGate }) };
+  const pcGate = config.hubToken !== null && config.hubActions ? createPcGate() : undefined;
+  const hubBase = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(circuitGate === undefined ? {} : { circuitGate }), ...(pcGate === undefined ? {} : { pcGate }) };
   const pageToken = config.hubToken;
   const pageWords = config.wallPages === "off" || pageToken === null ? undefined : keepPageWords((signal) => wallPageList(pageToken, signal), warn);
   closing.signal.addEventListener("abort", () => pageWords?.stop(), { once: true });
@@ -264,6 +267,7 @@ try {
   let atTheHub = await readHub(starting.signal);
   const open = (setup: ChatSetup, guest = false) => {
     circuitGate?.fresh(setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0));
+    pcGate?.fresh(setup.chats === "resume" && (setup.history.length > 0 || setup.earlierQuestions !== 0));
     const spoken = voice !== "off";
     const hubOn = guest ? false : config.engine === "api" ? hubTools !== undefined : hub !== undefined;
     const atHub = hubSwitches?.latest() ?? null;
@@ -412,6 +416,7 @@ try {
   ({ mode: voice, speaker } = started);
   if (lostVoice(config, started.mode) && config.hubToken !== null) void tellNoVoice(config.hubToken, new Date(), closing.signal).then(noteLine);
   let guestNow = false;
+  if (config.hubToken !== null) void watchPcPhotos({ desk: pcPhotoDesk(config.hubToken), look: pcPhotoLook({ apiKey: config.apiKey, prices: pricesPerMTok[pcPhotoModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   let morningLoud = false;
   const speaking = speaker === null || config.speaksOn === undefined || config.hubToken === null ? speaker : speakingOnWall(speaker, { where: config.speaksOn, send: hubClips(config.hubToken), stop: hubStops(config.hubToken), guest: () => guestNow, server: () => morningLoud, note: noteLine });
   if (speaking !== null && config.speaksOn !== undefined) process.stdout.write(`${wallVoiceLine(config.speaksOn)}\n`);
@@ -467,6 +472,7 @@ try {
     confirm: (query, signal) => askOnce(lines, query, confirmMs, signal),
     describe: hub === undefined ? undefined : describeWithHub(hub.token),
     circuits: circuitGate,
+    pc: pcGate,
     speak:
       speaking === null
         ? undefined
