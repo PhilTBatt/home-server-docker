@@ -860,6 +860,24 @@ test("a change made with a tool goes to Claude as a phone question, so its yes i
   await chat.end();
 });
 
+test("Put it back isn't held up by a question open in the room when his own code puts it back, and one for Claude waits for the question, five minutes at most", { timeout: 5_000 }, async () => {
+  let at = morningAt + 60_000;
+  const putBacks = { steps: [] as string[] };
+  const hub: ModeHub = { get: async () => Promise.reject(new Error("unused")), set: async (mode) => ({ mode, until: null, by: "typed" }), schedule: async () => {} };
+  const chat = phoneChat({ journal: true, journalStore: journalOf(reminderSet, listAdd), putBacks, extra: { clock: () => new Date(at), modes: { hub, events: (async function* () {})() } } });
+  await settled();
+  await chat.type("/mode away");
+  const asked = chat.asked.length;
+  await chat.record(backRequest(changeId(listAdd)));
+  assert.deepEqual([putBacks.steps, chat.calls.filter((call) => call[0] === "reply").at(-1)?.[2]], [["DELETE /lists/shopping/items/aaaaaaa1"], "Took milk off the shopping list again."], "put back at once, with the question still open");
+  await chat.record(backRequest(changeId(reminderSet), "00000000000000c2"));
+  assert.equal(chat.asked.length, asked, "Claude isn't asked while the room's question is open");
+  at += openQuestionMs;
+  await chat.nudge();
+  assert.match(chat.asked.at(-1) ?? "", /Phil tapped Put it back/);
+  await chat.end();
+});
+
 test("a wall page that has gone by itself since isn't put back, so whatever's up now stays up", { timeout: 5_000 }, async () => {
   const pageUp: Done = { at: "06:20", ms: morningAt - 600_000, by: "code", what: "put a page on the wall", undo: { kind: "hub", steps: [{ method: "POST", path: "/wall/dismiss" }], say: "It's off the wall.", lastsMs: 120_000 } };
   const putBacks = { steps: [] as string[] };

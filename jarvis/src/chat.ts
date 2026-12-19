@@ -3203,7 +3203,7 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   }
   const phone = deps.phone;
   const next = phone?.news.peek?.();
-  const apart = next?.mark === true || next?.photo !== undefined || next?.think !== undefined;
+  const apart = next?.mark === true || next?.photo !== undefined || next?.think !== undefined || (next?.back !== undefined && state.journal.find((one) => changeId(one) === next.back)?.undo.kind !== "claude");
   if (phone === undefined || !quiet(state) || (((state.questions !== null && state.questions.quiz?.where !== "phone") || state.awaitingBack) && !apart)) return "go";
   const request = phone.news.take();
   if (request === null) return "go";
