@@ -1,0 +1,145 @@
+// @ts-check
+import assert from "node:assert/strict";
+import test from "node:test";
+import { build } from "esbuild";
+
+/**
+ * @param {string} file
+ * @returns {Promise<any>}
+ */
+async function bundled(file) {
+  const built = await build({ entryPoints: [new URL(file, import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", jsx: "automatic", jsxImportSource: "preact", absWorkingDir: new URL(".", import.meta.url).pathname });
+  return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+}
+
+const history = await bundled("./src/studio/history.ts");
+const autosave = await bundled("./src/studio/autosave.ts");
+const saved = await bundled("./src/studio/saved.tsx");
+const menu = await bundled("./src/studio/menu.ts");
+const lessons = await bundled("./src/studio/lessons.tsx");
+
+/** @param {number} n */
+const step = (n) => ({ value: n, by: history.you, label: `step ${n}` });
+
+test("the history keeps the last 100 steps, and a merged run is one step", () => {
+  /** @type {any[]} */
+  let past = [];
+  for (let n = 0; n < 130; n += 1) past = history.remembered(past, step(n));
+  assert.equal(past.length, history.mostSteps);
+  assert.deepEqual([past[0].value, past[99].value], [30, 129]);
+  assert.equal(history.merges("slide r1", "slide r1", past), true);
+  assert.equal(history.merges("slide r1", "slide r2", past), false);
+  assert.equal(history.merges(null, null, past), false);
+  assert.equal(history.merges("slide r1", "slide r1", []), false, "nothing to merge into");
+});
+
+test("undo and redo move one step across, swapped for what's showing, and say what they did", () => {
+  const swap = (/** @type {any} */ one) => ({ ...one, value: "now" });
+  assert.equal(history.undone({ past: [], future: [] }, swap), null);
+  assert.equal(history.redone({ past: [], future: [] }, swap), null);
+  const back = history.undone({ past: [step(1), step(2)], future: [] }, swap);
+  assert.deepEqual([back.step.value, back.past.map((/** @type {any} */ one) => one.value), back.future], [2, [1], [{ value: "now", by: "you", label: "step 2" }]]);
+  const again = history.redone({ past: back.past, future: back.future }, swap);
+  assert.deepEqual([again.step.value, again.past.map((/** @type {any} */ one) => one.value), again.future], ["now", [1, "now"], []]);
+  assert.equal(history.undoWords({ by: "you", label: "turn LED led1" }), "Undid: turn LED led1");
+  assert.equal(history.undoWords({ by: "you", label: "turn LED led1" }, true), "Redid: turn LED led1");
+  assert.equal(history.undoWords({ by: "Jarvis" }), "Undid Jarvis's change");
+  assert.equal(history.undoWords({ by: "you" }), null);
+});
+
+test("autosave waits 800 ms, retries after 2, 5 and 15 s and then every 30 s", () => {
+  assert.equal(autosave.saveAfterMs, 800);
+  assert.deepEqual([0, 1, 2, 3, 9].map(autosave.retryDelay), [2000, 5000, 15000, 30000, 30000]);
+});
+
+test("the save status puts a login first, then a failure while unsaved, then sending, waiting, new and saved", () => {
+  const base = { loggedOut: false, loginWords: "Log in first.", failing: null, dirty: false, sending: false, fresh: false };
+  const kind = (/** @type {object} */ change) => autosave.saveStatus({ ...base, ...change }).kind;
+  assert.equal(kind({ loggedOut: true, failing: "x", dirty: true, sending: true }), "login");
+  assert.equal(kind({ failing: "Couldn't save", dirty: true, sending: true }), "failing");
+  assert.equal(kind({ failing: "Couldn't save" }), "saved", "a failure once it's saved is gone");
+  assert.equal(kind({ sending: true, dirty: true }), "saving");
+  assert.equal(kind({ dirty: true }), "waiting");
+  assert.equal(kind({ fresh: true }), "new");
+  assert.equal(kind({}), "saved");
+  assert.deepEqual(autosave.saveStatus({ ...base, failing: "Couldn't save: no.", dirty: true }), { kind: "failing", words: "Couldn't save: no." });
+  assert.deepEqual(["failing", "login", "saved", "new"].map((one) => autosave.shortStatus({ kind: one, words: "Words" })), ["Not saved", "Not logged in", "Words", "Words"]);
+});
+
+test("the save status is said once when it changes, and only the changes worth saying", () => {
+  const say = (/** @type {string} */ was, /** @type {string} */ kind) => autosave.savedNews(was, { kind, words: "the hub didn't answer" });
+  assert.equal(say("saving", "saved"), "Saved");
+  assert.equal(say("failing", "saved"), "Saved");
+  assert.equal(say("new", "saved"), null, "opening one isn't news");
+  assert.equal(say("saved", "saved"), null);
+  assert.equal(say("waiting", "failing"), "Not saved: the hub didn't answer");
+  assert.equal(say("saved", "login"), "the hub didn't answer");
+  assert.equal(say("saved", "waiting"), null);
+});
+
+test("the open copy is kept in the tab's own storage and read back only through its reader", () => {
+  /** @type {Map<string, string>} */
+  const shelf = new Map();
+  let full = false;
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (/** @type {string} */ key) => shelf.get(key) ?? null,
+      setItem: (/** @type {string} */ key, /** @type {string} */ value) => {
+        if (full) throw new Error("full");
+        shelf.set(key, value);
+      },
+    },
+  });
+  const read = (/** @type {unknown} */ value) => (typeof value === "object" && value !== null && /** @type {any} */ (value).v === 1 ? value : null);
+  autosave.keepIn("pc-unsaved", { v: 1, build: [] });
+  assert.equal(shelf.get("pc-unsaved"), '{"v":1,"build":[]}');
+  assert.deepEqual(autosave.readKept("pc-unsaved", read), { v: 1, build: [] });
+  assert.equal(autosave.readKept("nothing", read), null);
+  shelf.set("odd", '{"v":2}');
+  shelf.set("broken", "{not json");
+  assert.deepEqual([autosave.readKept("odd", read), autosave.readKept("broken", read)], [null, null]);
+  full = true;
+  assert.doesNotThrow(() => autosave.keepIn("pc-unsaved", { v: 1 }));
+  assert.equal(shelf.get("pc-unsaved"), '{"v":1,"build":[]}');
+  Reflect.deleteProperty(globalThis, "sessionStorage");
+  assert.equal(autosave.readKept("pc-unsaved", read), null, "no storage at all reads as nothing");
+});
+
+test("a bad name says what's wrong with it, up to the studio's own longest name", () => {
+  assert.equal(saved.nameProblem("Phil's LED!"), "'!' can't be in a name.");
+  assert.equal(saved.nameProblem("a<b>#c"), "'<', '>' and '#' can't be in a name.");
+  assert.equal(saved.nameProblem("é?!*~"), "'é', '?' and '!' can't be in a name, nor 2 more.");
+  assert.equal(saved.nameProblem("a b", 40), null);
+  assert.equal(saved.nameProblem("  "), "Type a name first.");
+  assert.equal(saved.nameProblem("-x"), "A name has to start with a letter or a digit, not '-'.");
+  assert.equal(saved.nameProblem("x".repeat(45)), "That's 45 characters: a name can have up to 40.");
+  assert.equal(saved.nameProblem("x".repeat(45), 60), null);
+  assert.equal(saved.nameProblem("x".repeat(61), 60), "That's 61 characters: a name can have up to 60.");
+});
+
+test("saved things list most recently changed first, a tie or an odd date keeping its place", () => {
+  const list = [
+    { id: "odd", changed: "not a date" },
+    { id: "old", changed: "2026-01-01T00:00:00Z" },
+    { id: "new", changed: "2026-12-01T00:00:00Z" },
+    { id: "tie", changed: "2026-06-01T00:00:00Z" },
+    { id: "mid", changed: "2026-06-01T00:00:00Z" },
+  ];
+  assert.deepEqual(saved.savedOrder(list).map((/** @type {any} */ one) => one.id), ["new", "tie", "mid", "old", "odd"]);
+  assert.deepEqual(list[0].id, "odd", "the list itself is left alone");
+});
+
+test("the menu's arrow keys go round, and Home and End jump", () => {
+  assert.equal(menu.menuMove(0, -1, "ArrowDown"), null);
+  assert.deepEqual(["ArrowDown", "ArrowUp", "Home", "End", "a"].map((key) => menu.menuMove(4, -1, key)), [0, 3, 0, 3, null]);
+  assert.deepEqual([menu.menuMove(4, 3, "ArrowDown"), menu.menuMove(4, 0, "ArrowUp")], [0, 3]);
+});
+
+test("a guide's ticks are kept per studio and per guide, and read back strictly", () => {
+  assert.equal(lessons.tickKey("pc", "Fit the cooler: step by step"), "pc-ticks-fit-the-cooler-step-by-step");
+  assert.equal(lessons.tickKey("cs", "x".repeat(60)).length, "cs-ticks-".length + 40);
+  assert.deepEqual(lessons.readTicks('["p0","w3","x1",4,"w12","p100"]'), ["p0", "w3", "w12"]);
+  assert.deepEqual([lessons.readTicks("not json"), lessons.readTicks(null), lessons.readTicks('{"p0":true}')], [[], [], []]);
+  assert.equal(lessons.readTicks(JSON.stringify(Array.from({ length: 99 }, (_, n) => `p${n}`))).length, 80);
+});

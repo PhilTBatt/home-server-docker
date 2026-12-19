@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
+import { BinAsk, nameProblem, RenameRow, savedOrder } from "../../studio/saved.js";
 import type { Board } from "../model.js";
 import type { Summary } from "../api.js";
 import { readName } from "../store.js";
@@ -6,6 +7,8 @@ import { starters, type Starter } from "../starters.js";
 import { ago, counted } from "../words.js";
 import { DownIcon, LessonIcon } from "./icons.js";
 import { Sheet } from "./sheet.js";
+
+export { nameProblem, savedOrder };
 
 export type CircuitsSheetProps = {
   current: { id: string | null; name: string };
@@ -22,119 +25,6 @@ export type CircuitsSheetProps = {
   onStarter: (starter: Starter) => void;
   onLessons: () => void;
 };
-
-const allowed = /[A-Za-z0-9 .,:+&()'/_-]/u;
-const longest = 40;
-
-function quoted(chars: readonly string[]): string {
-  const each = chars.map((char) => `'${char === " " ? "space" : char}'`);
-  return each.length === 1 ? (each[0] as string) : `${each.slice(0, -1).join(", ")} and ${each[each.length - 1]}`;
-}
-
-export function nameProblem(text: string): string | null {
-  const name = text.trim().replace(/ {2,}/g, " ");
-  if (name === "") return "Type a name first.";
-  const bad = [...new Set([...name].filter((char) => !allowed.test(char)))];
-  if (bad.length > 0) return `${quoted(bad.slice(0, 3))} can't be in a name${bad.length > 3 ? `, nor ${bad.length - 3} more` : ""}.`;
-  if (!/^[A-Za-z0-9]/.test(name)) return `A name has to start with a letter or a digit, not '${name.charAt(0)}'.`;
-  if (name.length > longest) return `That's ${name.length} characters: a name can have up to ${longest}.`;
-  return null;
-}
-
-export function savedOrder(circuits: readonly Summary[]): Summary[] {
-  const when = (one: Summary) => {
-    const time = Date.parse(one.changed);
-    return Number.isFinite(time) ? time : 0;
-  };
-  return circuits
-    .map((one, at) => ({ one, at }))
-    .sort((a, b) => when(b.one) - when(a.one) || a.at - b.at)
-    .map((item) => item.one);
-}
-
-function RenameRow({ name, onSave, onCancel }: { name: string; onSave: (name: string) => void; onCancel: () => void }) {
-  const [text, setText] = useState(name);
-  const field = useRef<HTMLInputElement>(null);
-  const form = useRef<HTMLFormElement>(null);
-  const read = readName(text);
-  const problem = read === null ? nameProblem(text) : null;
-  useLayoutEffect(() => {
-    const input = field.current;
-    if (input === null) return;
-    input.focus({ preventScroll: true });
-    input.select();
-  }, []);
-  useLayoutEffect(() => {
-    form.current?.scrollIntoView({ block: "nearest" });
-  }, [problem === null]);
-  const save = () => {
-    if (read !== null) onSave(read);
-  };
-  return (
-    <form
-      ref={form}
-      class="cs-rename"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save();
-      }}
-    >
-      <input
-        ref={field}
-        class="cs-number cs-rename-field"
-        aria-label="The circuit's name"
-        aria-invalid={problem !== null}
-        aria-describedby={problem !== null ? "cs-rename-problem" : undefined}
-        maxLength={60}
-        enterKeyHint="done"
-        autoComplete="off"
-        spellcheck={false}
-        value={text}
-        onInput={(event) => setText((event.target as HTMLInputElement).value)}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter") return;
-          event.preventDefault();
-          save();
-        }}
-      />
-      {problem !== null ? (
-        <p id="cs-rename-problem" class="cs-rename-problem" role="status">
-          {problem}
-        </p>
-      ) : null}
-      <div class="cs-row">
-        <button type="submit" class="cs-pill cs-main cs-rename-save" disabled={read === null}>
-          Save the name
-        </button>
-        <button type="button" class="cs-pill" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function BinAsk({ name, busy, onBin, onKeep }: { name: string; busy: boolean; onBin: () => void; onKeep: () => void }) {
-  const keep = useRef<HTMLButtonElement>(null);
-  const ask = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    keep.current?.focus({ preventScroll: true });
-    ask.current?.scrollIntoView({ block: "nearest" });
-  }, []);
-  return (
-    <div ref={ask} class="cs-bin-ask" role="group" aria-label={`Bin ${name}?`}>
-      <p>Bin '{name}'? A binned circuit can't be brought back.</p>
-      <div class="cs-row">
-        <button ref={keep} type="button" class="cs-pill" onClick={onKeep}>
-          Keep it
-        </button>
-        <button type="button" class="cs-pill cs-bin-yes" disabled={busy} onClick={onBin}>
-          Bin it
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export function CircuitsSheet(props: CircuitsSheetProps) {
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -164,6 +54,9 @@ export function CircuitsSheet(props: CircuitsSheetProps) {
         </button>
         {renaming === id ? (
           <RenameRow
+            prefix="cs"
+            label="The circuit's name"
+            read={readName}
             name={name}
             onCancel={() => setRenaming(null)}
             onSave={(next) => {
@@ -173,6 +66,8 @@ export function CircuitsSheet(props: CircuitsSheetProps) {
           />
         ) : binning === id ? (
           <BinAsk
+            prefix="cs"
+            what="circuit"
             name={name}
             busy={props.busy}
             onKeep={() => setBinning(null)}

@@ -1,8 +1,10 @@
-import { useEffect, useRef } from "preact/hooks";
+import { shortStatus, type SaveStatus } from "../../studio/autosave.js";
+import { menuMove, useMenu } from "../../studio/menu.js";
 import { stepsToApp, useBack } from "./back.js";
 import { BackIcon, BoardsIcon, CameraIcon, CloseIcon, DownIcon, JoinedIcon, LessonIcon, ListIcon, MoreIcon, RedoIcon, UndoIcon } from "./icons.js";
 
-export type SaveStatus = { kind: "saved" | "saving" | "waiting" | "new" | "failing" | "login"; words: string };
+export { menuMove };
+export type { SaveStatus };
 
 export type TopBarProps = {
   name: string;
@@ -25,15 +27,6 @@ export type TopBarProps = {
   onView: (id: string) => void;
 };
 
-export function menuMove(count: number, at: number, key: string): number | null {
-  if (count === 0) return null;
-  if (key === "ArrowDown") return at < 0 ? 0 : (at + 1) % count;
-  if (key === "ArrowUp") return at < 0 ? count - 1 : (at - 1 + count) % count;
-  if (key === "Home") return 0;
-  if (key === "End") return count - 1;
-  return null;
-}
-
 function goBack(event: MouseEvent): void {
   const steps = stepsToApp(history.state);
   if (steps === null || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -42,34 +35,9 @@ function goBack(event: MouseEvent): void {
 }
 
 export function TopBar(props: TopBarProps) {
-  const more = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const wasOpen = useRef(false);
   useBack(props.menuOpen, () => props.onMenu(false));
-  useEffect(() => {
-    if (props.menuOpen) menu.current?.querySelector<HTMLElement>("[role^=menuitem]")?.focus();
-    else if (wasOpen.current && (document.activeElement === null || document.activeElement === document.body)) more.current?.focus();
-    wasOpen.current = props.menuOpen;
-  }, [props.menuOpen]);
-  const menuKey = (event: KeyboardEvent) => {
-    const items = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]") ?? [])];
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      props.onMenu(false);
-      more.current?.focus();
-      return;
-    }
-    if (event.key === "Tab") {
-      props.onMenu(false);
-      return;
-    }
-    const next = menuMove(items.length, items.indexOf(document.activeElement as HTMLElement), event.key);
-    if (next === null) return;
-    event.preventDefault();
-    items[next]?.focus();
-  };
-  const short = props.status.kind === "failing" ? "Not saved" : props.status.kind === "login" ? "Not logged in" : props.status.words;
+  const { more, menu, menuKey } = useMenu(props.menuOpen, props.onMenu);
+  const short = shortStatus(props.status);
   return (
     <header class="cs-top">
       <a class="cs-round cs-back" href="/#more" aria-label="Back to the hub" onClick={goBack}>

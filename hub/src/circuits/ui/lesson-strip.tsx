@@ -1,10 +1,11 @@
-import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
+import { LessonsSheet as StudioLessonsSheet, LessonStrip as StudioLessonStrip, readTicks, selectAll, SourcesSheet as StudioSourcesSheet, tickKey as studioTickKey, Ticked, useTicks } from "../../studio/lessons.js";
 import { lessons, type BuildGuide, type Lesson, type LessonPoint } from "../lessons.js";
 import { isFinished } from "../lesson-run.js";
-import { DownIcon, TickIcon, UpIcon } from "./icons.js";
 import { Sheet } from "./sheet.js";
 import { stillWanted } from "./run-layer.js";
+
+export { readTicks };
 
 export type LessonStripProps = {
   lesson: Lesson;
@@ -21,173 +22,23 @@ export type LessonStripProps = {
   onShow?: (points: LessonPoint) => void;
 };
 
+const showLabel = (points: LessonPoint) => `Show me ${points.part ?? points.hole ?? ""} on the board`;
+const lessonsWords = { again: "Start this one again", leave: "Back to my circuit", intro: "Each opens a real circuit to fix, finish or break; your own circuit is kept as it is." };
+
 export function LessonStrip(props: LessonStripProps) {
-  const { lesson, reached, shut } = props;
-  const finished = isFinished(lesson, reached);
-  const step = lesson.steps[Math.min(reached, lesson.steps.length - 1)];
-  const [hinted, setHinted] = useState<string | null>(null);
-  const words = finished ? lesson.after : (step?.say ?? "");
-  const count = finished ? "done" : `${reached + 1} of ${lesson.steps.length}`;
-  const hintOpen = !finished && step !== undefined && hinted === step.id;
-  const working = !shut && !finished;
-  const points = working && step?.points !== undefined && props.onShow !== undefined ? step.points : null;
-  const show = props.onShow;
-  return (
-    <section class={`cs-lesson${shut ? " cs-lesson-shut" : ""}${props.alone ? " cs-lesson-alone" : ""}${finished ? " cs-lesson-done" : ""}`} aria-label={`Lesson ${lesson.number}: ${lesson.title}`}>
-      <div class="cs-lesson-head">
-        <button type="button" class="cs-lesson-top" aria-expanded={shut ? "false" : "true"} aria-label={shut ? `Lesson ${lesson.number}, ${finished ? "done" : `step ${count}`}. Show it` : `Lesson ${lesson.number}: ${lesson.title}, ${finished ? "done" : `step ${count}`}. Fold it away`} onClick={() => props.onShut(!shut)}>
-          <span class={`cs-lesson-n${finished ? " cs-lesson-n-done" : ""}`}>{finished ? <TickIcon /> : lesson.number}</span>
-          {working ? (
-            <span class="cs-steps">
-              {lesson.steps.map((one, index) => (
-                <span key={one.id} class={`cs-step-dot${index < reached ? " cs-step-done" : index === reached ? " cs-step-now" : ""}`}></span>
-              ))}
-            </span>
-          ) : (
-            <span class="cs-lesson-title">{shut && !finished ? words : lesson.title}</span>
-          )}
-          {working ? <span class="cs-lesson-gap"></span> : <span class="cs-lesson-count">{count}</span>}
-          {shut ? <DownIcon /> : <UpIcon />}
-        </button>
-        {points !== null && show !== undefined ? (
-          <button type="button" class="cs-pill cs-lesson-show" aria-label={`Show me ${points.part ?? points.hole ?? ""} on the board`} onClick={() => show(points)}>
-            Show me
-          </button>
-        ) : null}
-        {working && step?.hint !== undefined ? (
-          <button type="button" class="cs-pill cs-lesson-hint-pill" aria-expanded={hintOpen ? "true" : "false"} onClick={() => setHinted(hintOpen ? null : step.id)}>
-            Hint
-          </button>
-        ) : null}
-      </div>
-      {shut ? null : finished ? (
-        <div class="cs-lesson-body cs-lesson-end">
-          <p key="after" class="cs-lesson-after">
-            {lesson.after}
-          </p>
-          {props.note !== null ? (
-            <p class="cs-note" role="status">
-              {props.note}
-            </p>
-          ) : null}
-          <div class="cs-lesson-foot">
-            <button type="button" class="cs-pill" onClick={props.onSources}>
-              Sources
-            </button>
-            {lesson.guide !== undefined ? (
-              <button type="button" class="cs-pill" onClick={props.onGuide}>
-                Build guide
-              </button>
-            ) : null}
-            <span class="cs-lesson-gap"></span>
-            {props.next !== null ? (
-              <button type="button" class="cs-pill cs-main" aria-label={`Next lesson: ${props.next.title}`} onClick={props.onNext}>
-                Next lesson
-              </button>
-            ) : (
-              <button type="button" class="cs-pill" onClick={props.onLessons}>
-                All lessons
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div class="cs-lesson-body">
-          <p key={step?.id ?? ""} class="cs-lesson-say">
-            {words}
-          </p>
-          {hintOpen && step?.hint !== undefined ? <p class="cs-lesson-hint">{step.hint}</p> : null}
-        </div>
-      )}
-    </section>
-  );
+  return <StudioLessonStrip prefix="cs" {...props} finished={isFinished(props.lesson, props.reached)} showLabel={showLabel} />;
 }
 
-export function LessonsSheet({ done, current, note, onClose, onOpen, onAgain, onLeave }: { done: readonly string[]; current: string | null; note: string | null; onClose: () => void; onOpen: (lesson: Lesson) => void; onAgain: () => void; onLeave: () => void }) {
-  const first = lessons.find((lesson) => !done.includes(lesson.id)) ?? null;
-  const here = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (current !== null) here.current?.scrollIntoView({ block: "center" });
-  }, []);
-  const finishedCount = lessons.filter((lesson) => done.includes(lesson.id)).length;
-  const onward = current === null ? first : null;
-  return (
-    <Sheet title="Lessons" onClose={onClose}>
-      {current !== null ? (
-        <div class="cs-row cs-lessons-row">
-          <button type="button" class="cs-pill" onClick={onAgain}>
-            Start this one again
-          </button>
-          <button type="button" class="cs-pill" onClick={onLeave}>
-            Back to my circuit
-          </button>
-        </div>
-      ) : null}
-      {onward !== null ? (
-        <button type="button" class="cs-lessons-go" aria-label={`${finishedCount === 0 ? "Start" : "Continue"}: lesson ${onward.number}, ${onward.title}`} onClick={() => onOpen(onward)}>
-          <span class="cs-lessons-go-word">{finishedCount === 0 ? "Start" : "Continue"}: lesson {onward.number}</span>
-          <strong>{onward.title}</strong>
-          <span class="cs-lessons-go-about">{onward.about}</span>
-        </button>
-      ) : null}
-      <p class="cs-muted cs-lessons-progress">
-        {finishedCount === lessons.length ? `All ${lessons.length} done.` : `${finishedCount} of ${lessons.length} done.`} {current === null ? "Each opens a real circuit to fix, finish or break; your own circuit is kept as it is." : null}
-      </p>
-      {note !== null ? (
-        <p class="cs-note cs-lessons-note" role="status">
-          {note}
-        </p>
-      ) : null}
-      <ol class="cs-saved-list cs-lessons">
-        {lessons.map((lesson) => {
-          const finished = done.includes(lesson.id);
-          const open = lesson.id === current;
-          return (
-            <li key={lesson.id} ref={open ? here : undefined}>
-              <button type="button" class={`cs-lesson-row${open ? " cs-lesson-row-open" : ""}${finished ? " cs-lesson-row-done" : ""}`} aria-current={open ? "true" : undefined} aria-label={`Lesson ${lesson.number}: ${lesson.title}.${finished ? " Done." : ""}${open ? " Open now." : ""}`} onClick={() => onOpen(lesson)}>
-                <span class="cs-lesson-n">{lesson.number}</span>
-                <span class="cs-lesson-words">
-                  <strong>{lesson.title}</strong>
-                </span>
-                {finished ? (
-                  <span class="cs-lesson-tick">
-                    <TickIcon />
-                  </span>
-                ) : null}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </Sheet>
-  );
+export function LessonsSheet(props: { done: readonly string[]; current: string | null; note: string | null; onClose: () => void; onOpen: (lesson: Lesson) => void; onAgain: () => void; onLeave: () => void }) {
+  return <StudioLessonsSheet prefix="cs" focusBack=".cs-name" lessons={lessons} words={lessonsWords} {...props} />;
 }
 
 export function SourcesSheet({ lesson, onClose }: { lesson: Lesson; onClose: () => void }) {
-  return (
-    <Sheet title="Sources" onClose={onClose}>
-      <p class="cs-muted">Where lesson {lesson.number}'s facts and values come from. Each opens outside the hub.</p>
-      <ul class="cs-saved-list cs-sources">
-        {lesson.sources.map((source) => (
-          <li key={source.url}>
-            <a class="cs-source-link" href={source.url} target="_blank" rel="noopener noreferrer">
-              {source.title}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </Sheet>
-  );
+  return <StudioSourcesSheet prefix="cs" focusBack=".cs-name" number={lesson.number} sources={lesson.sources} onClose={onClose} />;
 }
 
-function selectAll(element: HTMLElement | null): boolean {
-  const selection = window.getSelection();
-  if (element === null || selection === null) return false;
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  selection.removeAllRanges();
-  selection.addRange(range);
-  return true;
+export function tickKey(title: string): string {
+  return studioTickKey("cs", title);
 }
 
 function Listed({ title, items, numbered = false, jump }: { title: string; items: readonly string[]; numbered?: boolean; jump?: string }) {
@@ -235,50 +86,6 @@ const guideJumps = [
   ["safety", "Safety"],
 ] as const;
 
-export function tickKey(title: string): string {
-  return `cs-ticks-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`;
-}
-
-export function readTicks(value: string | null): string[] {
-  if (value === null) return [];
-  try {
-    const list: unknown = JSON.parse(value);
-    return Array.isArray(list) ? list.filter((one): one is string => typeof one === "string" && /^[pw]\d{1,2}$/.test(one)).slice(0, 80) : [];
-  } catch {
-    return [];
-  }
-}
-
-function useTicks(key: string): [readonly string[], (id: string) => void, () => void] {
-  const [ticks, setTicks] = useState<readonly string[]>(() => {
-    try {
-      return readTicks(sessionStorage.getItem(key));
-    } catch {
-      return [];
-    }
-  });
-  const keep = (next: readonly string[]) => {
-    setTicks(next);
-    try {
-      sessionStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      return;
-    }
-  };
-  return [ticks, (id) => keep(ticks.includes(id) ? ticks.filter((one) => one !== id) : [...ticks, id]), () => keep([])];
-}
-
-function Ticked({ id, on, onTick, children }: { id: string; on: boolean; onTick: (id: string) => void; children: ComponentChildren }) {
-  return (
-    <li class={`cs-tick-row${on ? " cs-tick-on" : ""}`}>
-      <label class="cs-tick-label">
-        <input type="checkbox" class="cs-tick-box" checked={on} onChange={() => onTick(id)} />
-        <span class="cs-tick-words">{children}</span>
-      </label>
-    </li>
-  );
-}
-
 export function GuideSheet({ guide, onClose }: { guide: BuildGuide; onClose: () => void }) {
   const code = useRef<HTMLPreElement>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -312,7 +119,7 @@ export function GuideSheet({ guide, onClose }: { guide: BuildGuide; onClose: () 
         </div>
         <ul class="cs-tick-list">
           {guide.parts.map((part, index) => (
-            <Ticked id={`p${index}`} on={ticks.includes(`p${index}`)} onTick={tick}>
+            <Ticked prefix="cs" id={`p${index}`} on={ticks.includes(`p${index}`)} onTick={tick}>
               <strong>
                 {part.count} × {part.what}
               </strong>
@@ -330,7 +137,7 @@ export function GuideSheet({ guide, onClose }: { guide: BuildGuide; onClose: () 
         </div>
         <ol class="cs-tick-list">
           {guide.wiring.map((line, index) => (
-            <Ticked id={`w${index}`} on={ticks.includes(`w${index}`)} onTick={tick}>
+            <Ticked prefix="cs" id={`w${index}`} on={ticks.includes(`w${index}`)} onTick={tick}>
               <span class="cs-tick-n">{index + 1}.</span> {line}
             </Ticked>
           ))}

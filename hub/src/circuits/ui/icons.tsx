@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { BackIcon as Back, CloseIcon as Close, DownIcon as Down, MoreIcon as More, RedoIcon as Redo, TickIcon as Tick, UndoIcon as Undo, UpIcon as Up } from "../../studio/icons.js";
 
 function Icon({ children, size = 22 }: { children: ComponentChildren; size?: number }) {
   return (
@@ -8,33 +9,13 @@ function Icon({ children, size = 22 }: { children: ComponentChildren; size?: num
   );
 }
 
-export const BackIcon = () => (
-  <Icon>
-    <path d="M15 5l-7 7 7 7" />
-  </Icon>
-);
+export const BackIcon = () => <Back prefix="cs" />;
 
-export const UndoIcon = () => (
-  <Icon>
-    <path d="M9 14L4 9l5-5" />
-    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-  </Icon>
-);
+export const UndoIcon = () => <Undo prefix="cs" />;
 
-export const RedoIcon = () => (
-  <Icon>
-    <path d="M15 14l5-5-5-5" />
-    <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
-  </Icon>
-);
+export const RedoIcon = () => <Redo prefix="cs" />;
 
-export const MoreIcon = () => (
-  <Icon>
-    <circle cx="5" cy="12" r="1.4" fill="currentColor" />
-    <circle cx="12" cy="12" r="1.4" fill="currentColor" />
-    <circle cx="19" cy="12" r="1.4" fill="currentColor" />
-  </Icon>
-);
+export const MoreIcon = () => <More prefix="cs" />;
 
 export const FitIcon = () => (
   <Icon>
@@ -43,11 +24,7 @@ export const FitIcon = () => (
   </Icon>
 );
 
-export const CloseIcon = () => (
-  <Icon>
-    <path d="M6 6l12 12M18 6L6 18" />
-  </Icon>
-);
+export const CloseIcon = () => <Close prefix="cs" />;
 
 export const BinIcon = () => (
   <Icon>
@@ -69,11 +46,7 @@ export const SwapIcon = () => (
   </Icon>
 );
 
-export const TickIcon = ({ size = 22 }: { size?: number }) => (
-  <Icon size={size}>
-    <path d="M5 12.5l4.5 4.5L19 7.5" />
-  </Icon>
-);
+export const TickIcon = ({ size = 22 }: { size?: number }) => <Tick prefix="cs" size={size} />;
 
 export const PlusIcon = () => (
   <Icon>
@@ -87,11 +60,7 @@ export const MinusIcon = () => (
   </Icon>
 );
 
-export const DownIcon = () => (
-  <Icon size={16}>
-    <path d="M6 9l6 6 6-6" />
-  </Icon>
-);
+export const DownIcon = () => <Down prefix="cs" />;
 
 export const BoardsIcon = () => (
   <Icon>
@@ -156,11 +125,7 @@ export const WarnIcon = () => (
   </Icon>
 );
 
-export const UpIcon = () => (
-  <Icon size={18}>
-    <path d="M6 14.5l6-6 6 6" />
-  </Icon>
-);
+export const UpIcon = () => <Up prefix="cs" />;
 
 export const LessonIcon = () => (
   <Icon>

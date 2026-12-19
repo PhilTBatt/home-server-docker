@@ -35,6 +35,7 @@ import { PhotoCheckSheet, PhotoMarks, usePhotoCheck } from "./photo-check.js";
 import { marksBox, type Mark } from "../photo-check.js";
 import { AddPart, Tray, type TrayMarks } from "./tray.js";
 import { capitalised, partLabel } from "../words.js";
+import { keepIn, readKept, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
 
 export type StudioContext = { state: StudioState; apply: (change: (state: StudioState) => StudioState) => void; readOnly: boolean; controller?: RunController };
 export type StudioRun = { controller: RunController; snap: RunSnapshot; frame: RunFrame | null; live: Live; board?: BoardRun; pickPart: (id: string) => void; code: ComponentChildren; keepInView: string | null };
@@ -114,29 +115,15 @@ function focusOf(step: LessonStep | undefined): string[] {
 }
 
 const keepKey = "cs-unsaved";
-const saveAfterMs = 800;
 const lookEveryMs = 5000;
-const saved: SaveStatus = { kind: "saved", words: "Saved" };
-const saving: SaveStatus = { kind: "saving", words: "Saving…" };
-const waiting: SaveStatus = { kind: "waiting", words: "Not saved yet" };
-const fresh: SaveStatus = { kind: "new", words: "New: saves on its first change" };
 
 function kept(): StudioState | null {
-  try {
-    const text = sessionStorage.getItem(keepKey);
-    const read = text === null ? null : fromKept(JSON.parse(text));
-    return read === null ? null : restored(read);
-  } catch {
-    return null;
-  }
+  const read = readKept(keepKey, fromKept);
+  return read === null ? null : restored(read);
 }
 
 function keep(state: StudioState): void {
-  try {
-    sessionStorage.setItem(keepKey, JSON.stringify(toKeep(state)));
-  } catch {
-    return;
-  }
+  keepIn(keepKey, toKeep(state));
 }
 
 const lessonKey = "cs-lesson";
@@ -931,7 +918,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     setWelcomeGone(true);
     if (first !== undefined) enterLesson(first, false);
   };
-  const status: SaveStatus = lesson !== null ? { kind: "new", words: lesson.title } : loggedOut ? { kind: "login", words: loginWords } : failing !== null && dirty ? { kind: "failing", words: failing } : sending ? saving : dirty ? waiting : state.doc.id === null ? fresh : saved;
+  const status: SaveStatus = lesson !== null ? { kind: "new", words: lesson.title } : saveStatus({ loggedOut, loginWords, failing, dirty, sending, fresh: state.doc.id === null });
   const politeLine = useMemo(
     () => (
       <p class="cs-sr" aria-live="polite">
@@ -948,15 +935,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     ),
     [urgent],
   );
-  const statusWas = useRef(status.kind);
-  useEffect(() => {
-    const was = statusWas.current;
-    statusWas.current = status.kind;
-    if (was === status.kind) return;
-    if (status.kind === "saved" && (was === "saving" || was === "waiting" || was === "failing")) announce("Saved");
-    else if (status.kind === "failing") announce(`Not saved: ${status.words}`);
-    else if (status.kind === "login") announce(status.words);
-  }, [status.kind]);
+  useSaveNews(status, announce);
   useEffect(() => {
     if (lesson === null || learning === null) return;
     const total = lesson.steps.length;

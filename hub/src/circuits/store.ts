@@ -1,6 +1,10 @@
 import { applyOps, catalogue, columnsOf, emptyCircuit, footprint, limits, readCircuit, stripOf, taken, nextId, type Board, type Circuit, type Field, type Hole, type Kind, type LedColour, type Op, type Part, type Turn, type Wire, type WireColour } from "./model.js";
 import { holeNamed, rowNames, splitHole, stripName, type Hit } from "./geometry.js";
 import { capitalised, labelNames, ohmsWords, faradsWords, partLabel, valueWords } from "./words.js";
+import { retryAfter, retryDelay } from "../studio/autosave.js";
+import { merges, mostSteps, redone, remembered, undone, undoWords, you } from "../studio/history.js";
+
+export { mostSteps, retryAfter, retryDelay, you };
 
 export type Selection = { what: "part" | "wire"; id: string };
 export type Step = { circuit: Circuit; by: string; label?: string; target?: Selection };
@@ -26,8 +30,6 @@ export type WireSpot = { from: Hole; to: Hole; colour: WireColour; problem: null
 export type HubCopy = { rev: number; name: string; circuit: Circuit; by: string };
 export type Kept = { v: 1; doc: Doc; circuit: Circuit; dirty: boolean };
 
-export const mostSteps = 100;
-export const you = "you";
 export const holeTaken = "That hole's taken";
 export const wontFit = "It won't fit there";
 export const rowFull = "That strip's full";
@@ -98,9 +100,8 @@ function stillThere(circuit: Circuit, selected: Selection | null): Selection | n
 type Change = { label: string; target?: Selection };
 
 function commit(state: StudioState, circuit: Circuit, more: Partial<StudioState> = {}, merge: string | null = null, change?: Change): StudioState {
-  const merging = merge !== null && state.merge === merge && state.past.length > 0;
   const step: Step = change === undefined ? { circuit: state.circuit, by: you } : { circuit: state.circuit, by: you, ...change };
-  const past = merging ? state.past : [...state.past, step].slice(-mostSteps);
+  const past = merges(state.merge, merge, state.past) ? state.past : remembered(state.past, step);
   return { ...state, circuit, past, future: [], edits: state.edits + 1, say: null, merge, ...more };
 }
 
@@ -418,37 +419,39 @@ function carried(step: Step, circuit: Circuit): Step {
 }
 
 export function undo(state: StudioState): StudioState {
-  const last = state.past[state.past.length - 1];
-  if (last === undefined) return state;
+  const moved = undone(state, (step) => carried(step, state.circuit));
+  if (moved === null) return state;
+  const last = moved.step;
   return {
     ...state,
     circuit: last.circuit,
-    past: state.past.slice(0, -1),
-    future: [...state.future, carried(last, state.circuit)],
+    past: moved.past,
+    future: moved.future,
     selected: stillThere(last.circuit, state.selected),
     hand: null,
     wireFrom: null,
     wireTapped: null,
     edits: state.edits + 1,
-    say: last.by !== you ? `Undid ${last.by}'s change` : last.label === undefined ? null : `Undid: ${last.label}`,
+    say: undoWords(last),
     merge: null,
   };
 }
 
 export function redo(state: StudioState): StudioState {
-  const next = state.future[state.future.length - 1];
-  if (next === undefined) return state;
+  const moved = redone(state, (step) => carried(step, state.circuit));
+  if (moved === null) return state;
+  const next = moved.step;
   return {
     ...state,
     circuit: next.circuit,
-    past: [...state.past, carried(next, state.circuit)].slice(-mostSteps),
-    future: state.future.slice(0, -1),
+    past: moved.past,
+    future: moved.future,
     selected: stillThere(next.circuit, state.selected),
     hand: null,
     wireFrom: null,
     wireTapped: null,
     edits: state.edits + 1,
-    say: next.by !== you ? `Redid ${next.by}'s change` : next.label === undefined ? null : `Redid: ${next.label}`,
+    say: undoWords(next, true),
     merge: null,
   };
 }
@@ -488,7 +491,7 @@ export function outside(state: StudioState, hub: HubCopy): StudioState {
       ...state,
       doc,
       circuit: hub.circuit,
-      past: [...state.past, { circuit: state.circuit, by: who }].slice(-mostSteps),
+      past: remembered(state.past, { circuit: state.circuit, by: who }),
       future: [],
       selected: stillThere(hub.circuit, state.selected),
       wireFrom: null,
@@ -502,7 +505,7 @@ export function outside(state: StudioState, hub: HubCopy): StudioState {
   return {
     ...state,
     doc,
-    past: [...state.past, { circuit: hub.circuit, by: you }].slice(-mostSteps),
+    past: remembered(state.past, { circuit: hub.circuit, by: you }),
     say: `${who} changed this too: Undo shows ${who === "Jarvis" ? "his" : "that"} version`,
     merge: null,
   };
@@ -522,12 +525,6 @@ export function setCode(state: StudioState, text: string): StudioState {
 
 export function cleanCode(text: string): string {
   return text.replace(/\r\n?/g, "\n").replace(/(?![\n\t])[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}\u2800]/gu, "").slice(0, limits.codeChars);
-}
-
-export const retryAfter: readonly number[] = [2000, 5000, 15000];
-
-export function retryDelay(attempt: number): number {
-  return retryAfter[attempt] ?? 30000;
 }
 
 export function readName(text: string): string | null {
