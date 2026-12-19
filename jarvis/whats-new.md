@@ -56,6 +56,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-19 JARVIS_HUB_TOOLS: A routine can start when you get home, or when you leave or get to one of your places. Set it on your phone under Jarvis, then Routines. It starts once each time, never for a shaky position, and waits like the timed ones.
 - 2026-12-19: If Spotify's playing, it goes quieter while I listen and talk, then back to where it was. Change the volume meanwhile and yours stays. A speaker the hub can't turn down is left alone.
 - 2026-12-19: Say quiz me on my server, or on one part, like trains or security, in the room or on your phone. I ask five questions about what you built, mark your answers and say what you missed.
+- 2026-12-19 JARVIS_HUB_TOOLS: What I couldn't do is on your phone too: open Jarvis, then Inbox, and it's at the bottom. Tap Build this on one and it goes on the build list, the same as asking me to add it.
 
 ## Already told
 

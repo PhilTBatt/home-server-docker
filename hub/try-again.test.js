@@ -29,6 +29,7 @@ const routes = {
   "phrases-card": ["/api/phrases"],
   "routines-card": ["/api/routines"],
   "changes-card": ["/api/changes"],
+  "cantdo-card": ["/api/cant-do"],
   "canvas-card": ["/api/canvas", "/api/canvas/pages"],
   "daymap-card": ["/api/daymap"],
   "today-card": ["/api/events/today"],

@@ -17,7 +17,7 @@ test("what's built in is there in every chat he starts, waiting on no setting", 
   for (const always of [
     "    aloud: true,\n",
     "    missed: { hubTools: config.hubToken !== null },\n",
-    "    cantDo: cantDoStore(),\n    sayAgain: true,\n    journal: true,\n    why: true,\n    whatsNew: await loadWhatsNew({ switches: offeredBy(atStart) }),\n",
+    "    cantDo: cantDoTeller?.store ?? cantDoStore(),\n    sayAgain: true,\n    journal: true,\n    why: true,\n    whatsNew: await loadWhatsNew({ switches: offeredBy(atStart) }),\n",
     "    volumes: {\n      usual: config.volume,\n",
     "    carefulHearing: true,\n",
     "    snooze: createSnoozes({ signal: closing.signal }),\n",

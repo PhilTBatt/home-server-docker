@@ -72,6 +72,7 @@ import { tellHubVolumes, volumesToHub, watchedVolumes, type VolumesTeller } from
 import { loadWhatsNew } from "./whats-new.js";
 import { cacheLine } from "./cache.js";
 import { cantDoFile, cantDoStore } from "./cant-do.js";
+import { cantDoToHub, tellCantDo, type CantDoTeller } from "./cant-do-told.js";
 import { askClaudeOnce } from "./ask-once.js";
 import { createThinking, thinkDesk } from "./think-aloud.js";
 import { photoLook, photoTaker } from "./photo-question.js";
@@ -146,6 +147,7 @@ let brainTeller: BrainTeller | undefined;
 let spendWatch: SpendWatch | undefined;
 let timingsWatch: TimingsWatch | undefined;
 let privacyWatch: PrivacyWatch | undefined;
+let cantDoTeller: CantDoTeller | undefined;
 let patternWatch: PatternWatch | undefined;
 let lockdownWatch: LockdownWatch | undefined;
 let barsRelay: BarsRelay | undefined;
@@ -209,6 +211,7 @@ try {
   const timingsBook = follows.includes("timings") ? createTimingsBook() : undefined;
   if (timingsBook !== undefined) await rebuildTimings(answerLogFile, timingsBook);
   timingsWatch = timingsBook === undefined || config.hubToken === null ? undefined : watchTimings({ book: timingsBook, send: timingsToHub(config.hubToken), note: noteLine });
+  cantDoTeller = config.hubToken !== null ? tellCantDo({ store: cantDoStore(), send: cantDoToHub(config.hubToken), note: noteLine }) : undefined;
   privacyWatch = config.hubToken !== null ? watchPrivacy({ files: { answers: answerLogFile, "look-ups": lookUpLogFile, "cant-do": cantDoFile }, send: privacyToHub(config.hubToken), note: noteLine }) : undefined;
   patternWatch = follows.includes("patterns") && config.hubToken !== null ? watchPatterns({ ask: askHubForPatterns(config.hubToken), offer: offerHubPattern(config.hubToken), signal: closing.signal, note: noteLine }) : undefined;
   const hints = lengthHintsFor(config.lengthHints, lengthLineFor(pricesPerMTok[chatModel], config.lengthWarn, config.lengthCap, newChatAdvice));
@@ -518,7 +521,7 @@ try {
     ...(config.morningListen === undefined ? {} : { morningListen: config.morningListen }),
     missed: { hubTools: config.hubToken !== null },
     ...(config.daySummary === true && config.hubToken !== null ? { day: { gather: dayGatherer(config.hubToken) } } : {}),
-    cantDo: cantDoStore(),
+    cantDo: cantDoTeller?.store ?? cantDoStore(),
     sayAgain: true,
     journal: true,
     why: true,
@@ -584,6 +587,7 @@ try {
   spendWatch?.close();
   timingsWatch?.close();
   privacyWatch?.close();
+  cantDoTeller?.close();
   patternWatch?.close();
   lockdownWatch?.close();
   barsRelay?.close();

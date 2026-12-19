@@ -28,6 +28,7 @@ function guestReplies() {
     "/api/lists": { ...good["/api/lists"], lists: [], guest: true },
     "/api/shared": { ...good["/api/shared"], items: [], guest: true },
     "/api/changes": { ...good["/api/changes"], changes: [], guest: true },
+    "/api/cant-do": { ...good["/api/cant-do"], lines: [], guest: true },
     "/api/daymap": { kind: "daymap", guest: true, day: "today" },
     "/api/routines": () => replied(403, { error: "Routines can't be seen or changed in guest mode" }),
     "/api/notebook": () => replied(403, { error: "The lab notebook is private" }),
@@ -52,7 +53,7 @@ function holding(page, path) {
 
 test("each card whose routes the hub answers differently with guests here is on the list, and a new one goes on it or gets a reason here", () => {
   const told = {
-    "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": "notebook-card", "/projects": "projects-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card",
+    "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": "notebook-card", "/projects": "projects-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card",
     "/circuits": null, "/google": null, "/opens": null, "/page-review": null, "/roadmap": null, "/room-twin": null, "/search": null, "/settings": null, "/spotify": null, "/train-explorer": null, "/train-lines": null, "/train-share": null, "/wall": null, "/wall/claudepage": null, "/wall/map/marks": null,
   };
   const found = new Set([...api.matchAll(/prefix: "(\/[a-z/-]+)".*\bguest(?:Now)?(?::|,)/g)].map((one) => one[1]));

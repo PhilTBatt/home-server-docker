@@ -41,6 +41,7 @@ export const cardRules = {
   "bins-card": (on) => on.bins === true,
   "countdowns-card": (on) => on.countdowns === true,
   "inbox-card": (on) => on.phoneInbox === true,
+  "cantdo-card": (on) => on.phoneInbox === true,
   "shared-card": (on) => on.shared === true,
   "trackpad-card": (on) => on.trackpad === true,
   "deckbuilder-card": (on) => on.deckbuilder === true,
@@ -85,6 +86,7 @@ export const cardRules = {
 
 export const guestCards = [
   "inbox-card", "shared-card", "changes-card", "lists-section", "bins-card", "deliveries-card", "here-card", "daymap-card", "wrapped-card", "routines-card", "notebook-card", "projects-card", "home-devices", "home-explorer", "house-map", "privacy", "canvas-card",
+  "cantdo-card",
 ];
 
 /** @type {Page[]} */
@@ -99,7 +101,7 @@ export const pages = [
   { id: "weather", tab: "home", place: "home", name: "Weather", about: "Where you are", icon: "cloud", tone: "blue", views: [{ id: "all", name: "Weather", cards: ["here-card"] }] },
   { id: "bins", tab: "home", place: "home", name: "Bins", about: "Which bins, and when", icon: "bin", tone: "mint", views: [{ id: "all", name: "Bins", cards: ["bins-card"] }] },
   { id: "deliveries", tab: "home", place: "home", name: "Deliveries", about: "What's on its way", icon: "parcel", tone: "mint", views: [{ id: "all", name: "Deliveries", cards: ["deliveries-card"] }] },
-  { id: "jarvis", tab: "home", place: "home", name: "Jarvis", about: "What he's sent, and what to say", icon: "mic", tone: "purple", views: [{ id: "inbox", name: "Inbox", cards: ["changes-card", "inbox-card", "shared-card"] }, { id: "say", name: "Say", cards: ["phrases-card"] }, { id: "routines", name: "Routines", cards: ["routines-card", "nfc-card"] }, { id: "claude", name: "Claude", cards: ["canvas-card"] }] },
+  { id: "jarvis", tab: "home", place: "home", name: "Jarvis", about: "What he's sent, and what to say", icon: "mic", tone: "purple", views: [{ id: "inbox", name: "Inbox", cards: ["changes-card", "inbox-card", "shared-card", "cantdo-card"] }, { id: "say", name: "Say", cards: ["phrases-card"] }, { id: "routines", name: "Routines", cards: ["routines-card", "nfc-card"] }, { id: "claude", name: "Claude", cards: ["canvas-card"] }] },
   { id: "day", tab: "home", place: "home", name: "Your day", about: "Where you've been, and what happened", icon: "clock", tone: "yellow", views: [{ id: "map", name: "Map", cards: ["daymap-card"] }, { id: "timeline", name: "Timeline", cards: ["today-card"] }, { id: "play", name: "Play time", cards: ["playtime-card"] }, { id: "year", name: "Year", cards: ["wrapped-card"] }] },
   { id: "deals", tab: "more", place: "things", name: "Deals", about: "What's cheap now", icon: "tag", tone: "warm", views: [{ id: "best", name: "Best now", cards: ["deals"] }, { id: "type", name: "By type", cards: ["deals-types"] }, { id: "searches", name: "Searches", cards: ["deals-watching"] }, { id: "worth", name: "Worth it", cards: ["deals-worth"] }] },
   { id: "projects", tab: "more", place: "things", name: "Projects", about: "What you're building", icon: "folder", tone: "accent", views: [{ id: "list", name: "Projects", cards: ["projects-card"] }, { id: "cards", name: "Card game data", cards: ["deckbuilder-card"] }, { id: "catch-up", name: "Where was I?", cards: ["catch-up"] }] },

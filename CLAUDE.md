@@ -27,7 +27,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | morning, modes, reminders, bins, forecast, sky, countdowns, goodnight, recap, wrapped, diary, dogs, nfc | `your-day.md` |
 | google (calendar, mail, YouTube), deliveries | `google.md` |
 | lists, routines, watchers, search, patterns | `lists-and-watchers.md` |
-| talk, phone, inbox, shared, changes, recent | `phone.md` |
+| talk, phone, inbox, shared, changes, recent, cantdo | `phone.md` |
 | settings, chores, sessions | `settings-and-chores.md` |
 | projector, screens, network, whohome, wled, devices, explorer, housemap, roomtwin, wifi | `house.md` |
 | spotify, mediapage, library | `media.md` |
