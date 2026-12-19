@@ -1,13 +1,14 @@
 # The PC studio
 
-A page on the phone (`hub/pc.html`, opened as `pc.html`) to plan a PC on an open case, see whether its parts fit together, start it step by step, see what it costs and learn to build one in 11 lessons. Jarvis and Claude Code can read and change the open build and a photo of the real PC can be checked against it. The studio has no switch; the photo check has one (`PC_PHOTO_CHECK`).
+A page on the phone (`hub/pc.html`, opened as `pc.html`) to plan a PC on an open case, see whether its parts fit together, start it step by step, see what it costs and learn to build one in 11 lessons. Jarvis and Claude Code can read and change the open build, the wall can show it in 3D and a photo of the real PC can be checked against it. The studio has no switch; the photo check has one (`PC_PHOTO_CHECK`).
 
 Where things are:
-- `hub/src/pc/`: the pure parts (the model, checker, power figures, parts list reader, store, layout, Turn it on run, costs, lessons and photo check), no DOM. `hub/src/pc/ui/` is the Preact page, `hub/src/pc.tsx` its entry, `hub/pc*.css` its styles. `hub/pc-*.test.js` are its tests.
+- `hub/src/pc/`: the pure parts (the model, checker, power figures, parts list reader, store, layout, Turn it on run, costs, lessons, photo check and 3D scene), no DOM. `hub/src/pc/ui/` is the Preact page, `hub/src/pc.tsx` its entry, `hub/pc*.css` its styles. `hub/pc-*.test.js` are its tests.
 - `hub/src/studio/`: the pieces the PC studio shares with the circuit studio.
 - `hub/pc/opendb/`: the parts list, one file per kind.
-- `api/src/modules/pc/`: saved builds and the open build with its checks and the photo check. Its `model.ts`, `check.ts`, `power.ts` and `boot.ts` are byte-identical copies of the hub's.
+- `api/src/modules/pc/`: saved builds and the open build with its checks and the photo check. Its `model.ts`, `check.ts`, `power.ts`, `boot.ts` and `costs.ts` are byte-identical copies of the hub's.
 - `jarvis/src/pc-tools.ts` and `pc-photo-check.ts`; `mcp/src/pc-tools.ts`; the `pc-studio` skill in `.claude/skills/pc-studio/`.
+- The wall: `api/src/modules/wall/pc.ts`, `hub/wall-pc.js`, `hub/src/wall-pc-view.tsx`.
 
 Contents:
 - [The parts data](#the-parts-data)
@@ -23,6 +24,8 @@ Contents:
 - [Lesson sources](#lesson-sources)
 - [Changing a build by voice](#changing-a-build-by-voice)
 - [Is my build right?](#is-my-build-right)
+- [The build in 3D](#the-build-in-3d)
+- [The PC on the wall](#the-pc-on-the-wall)
 
 ## The parts data
 
@@ -462,3 +465,33 @@ Phil photographs the real inside of the PC, or one part's label, and Claude, thr
   1. **Coding PC**, built as the starter is (Ryzen 5 5600G, memory in A2 and B2, the SN770 in M.2 slot 1): a photo of the inside. Expect "It matches the build, as far as I can see" or "Nothing looks different in what I could see", likely with a "can't see" or two (the front panel wires, c5, and the M.2 drive if a cover hides it).
   2. **Quiet home server**, built as the starter is but with the second hard drive's SATA data cable (c7, disk3 to the board's SATA port 2) left out: a photo of the inside. Expect "A SATA data cable into the board's SATA port 2 (c7) doesn't look plugged in", or "I can't see" it if the drive cage hides the port.
   3. **PC with a graphics card**, a photo of the memory kit's label (mem1, Corsair Vengeance LPX 32GB (2x16GB) DDR4 3200): expect whichever of its type, size of each stick and speed the sticker prints to match (DDR4, 16 GB, 3200 MHz), and "I can't read" for any it doesn't print or the photo blurs.
+
+## The build in 3D
+
+The studio's In 3D tab shows the case with its side panel off and every fitted part in it. Drag to turn it, pinch to zoom, two fingers to slide, double-tap or "See it all" to go back to the whole case; with a mouse, the wheel zooms and shift or right drag slides.
+
+- `hub/src/pc/scene3d.ts` is the scene with no `three` in it: `sceneOf(build)` lists every solid in millimetres. It's built from the bench's own layout (`layoutOf` in `layout.ts`), so a part is in 3D exactly where the bench puts it: x runs from the back of the case (0) to the front, y up from the case floor (the layout's y turned over, 470 mm tall), and z out from the motherboard tray towards the open side. The board's back is 8 mm off the tray and it's 1.6 mm thick; both are drawn, not measured.
+- **Sizes from facts:** the board's size, the cooler's height (or, for a liquid cooler, its radiator's length and fan count), the graphics card's length and slot count (thickness is slots × 20.32 mm, the layout's slot pitch, minus 4), the power supply's length and form (ATX 150 × 86 mm, SFX 100 × 63 mm: be quiet!'s [PSU guide](https://www.bequiet.com/en/insidebequiet/4636) and Corsair's [SF750 page](https://www.corsair.com/us/en/p/psu/cp-9020186-na/sf-series-sf750-750-watt-80-plus-platinum-certified-high-performance-sfx-psu-cp-9020186-na)), how many memory sticks and which slots, the M.2 drive's length, and a case fan's size. Everything else is drawn to look right, not measured: the case's width, the card's height (120 mm, about the [ASUS Dual RTX 4060 V2](https://www.asus.com/motherboards-components/graphics-cards/dual/dual-rtx4060-o8g-v2/techspec/)'s), a stick's height (34 mm, about [Kingston's](https://www.kingston.com/dataSheets/KF432C16BBK2_32.pdf)), the drives' widths (3.5 and 2.5 inches), fins, pumps, sockets and headers.
+- **The cooler by its height:** under 80 mm it's a low-profile one, a flat heatsink with its fan lying on top; otherwise a tower of fins with its fans (1 or 2, from the facts) facing front to back; a liquid one is a pump on the CPU, two hoses, and its radiator with its fans under the top panel, or up the front when it's longer than the top. Its top is exactly its height off the board. With no height known it's drawn 150 mm, with no radiator size 240 mm.
+- **The case's width** isn't a fact the studio has. It's drawn as the board's 9.6 mm plus the case's cooler room (160 mm when that's unknown) or the card's height, whichever is more, plus 12 mm, and never narrower than the power supply. So a cooler taller than the case allows stands out past the open side, where you can see it.
+- **Nothing goes through a wall.** Every part sits inside the case, and `sceneOf` names any solid that crosses the back, front, top, bottom or tray (`clashes`): a graphics card longer than the case allows shows through the front. Tested on the three starters and on liquid, low-profile, unknown-size, three-slot, unknown-card and SFX versions of them.
+- **Cables:** one tube for each plug between two drawn parts, ending at its socket. Power cables leave the top of the power supply, run up beside the board's right edge and in (the CPU's along the top edge, the card's to its top), fan cables run along the case's side and then along the board's lower edge, SATA cables go straight. They're simple runs, not real routing, and can pass through a part. The monitor's plug isn't drawn.
+- Parts on the bench (not fitted) aren't drawn; the tab says how many. With no case, the board and what's on it are drawn alone.
+- **Draws only on change:** a change asks for one `requestAnimationFrame`; there's no loop. A fresh copy of the same build (the same JSON), the same size or a touch that doesn't move draws nothing.
+- **Few draw calls:** boxes and cylinders are instanced by finish (matte, gloss, metal), every cable is one mesh, and the floor's soft shadow is one picture. Measured in headless Chrome (SwiftShader) with `renderer.info`: 8 draw calls for each starter; 5,254 triangles for the Coding PC, 7,202 for the Quiet home server, 6,578 for the PC with a graphics card.
+- `scene3d-view.ts`: `createPc3d(canvas, hooks)` gives `set`, `resize`, `reset`, `dispose` and `stats`, or `null` with no WebGL 2 (it never throws); `still: true` adds no touch at all, for the wall. `ui/pc3d-panel.tsx` is the Preact wrapper; `ui/pc3d-lazy.tsx` loads it, and `three` with it, only when the tab opens, and exports the tab (`pc3dView`), which shows only when the circuit studio's `canDraw3d()` says the phone can draw 3D. The hub's own `three.d.ts` is untouched; the declarations it needs beyond that are in the circuit studio's `three-extra.d.ts`, so nothing new was declared.
+- **Camera:** it starts looking in through the open side from a little in front and above, fitted to the whole case at any shape of screen; it can't go under the floor, further out than 2.2 times that, or nearer than 120 mm.
+- Not there: real shadows, the parts' own colours and labels, cable ties.
+
+## The PC on the wall
+
+- "Show me my PC" opens the wall page `pc` (`api/src/modules/wall/pages.ts`; folder Your day, section Me). It has no switch of its own; like the wall's other Preact pages it needs the hub's build. It's a normal 2-minute page: nothing on it is live from the phone, so the circuit page's holding rules don't apply.
+- `GET /wall/pages/pc` is built by `api/src/modules/wall/pc.ts` `pcWallPage(open, guest, prices)` from the open build (`api/src/modules/pc/store.ts`): `{ kind, guest, name, build, missing, parts, total }`.
+  - `missing` is kind words for what a PC needs and the build hasn't got: a case, motherboard, CPU, memory, drive and power supply always; a CPU cooler unless the CPU comes with one; a graphics card only when the CPU has no graphics of its own. "Can't tell" isn't missing.
+  - `parts` is how many parts there are, how many are fitted, and how many are still to buy.
+  - `total`: what's been paid (only what Phil typed), and, when the deal watcher's page is on, the parts still needed at today's best prices, matched exactly as the studio's costs view matches them (a byte-for-byte copy of `costs.ts`), with how many have no price, and the budget left or over. The prices are read live from the deal watcher's memory (`dealPage`, its searches and the parts drawer) each time the wall reads the page, and kept nowhere: not in a file, the build, a log or a cache. With the deal watcher's page off the total is only what's paid, and the wall says the parts to buy have no prices.
+- **Guest mode** (decided here): the wall shows the case in 3D and what's missing, and nothing else of Phil's. The page has no build name, no total and no prices; the build it sends has every part named only by its kind ("Graphics card"), no ref, nothing paid, every part "still need" and no budget. The deal watcher isn't read at all in guest mode, so an eBay price can't reach the reply. Tested by putting a distinctive price in the watcher and looking for it in the guest page's JSON.
+- The wall checks the page's shape exactly (`hub/wall-pc.js` `isPcPage`: exact keys, part ids and kinds by pattern, kind words from a fixed list, counts that add up, whole pence, no price with prices off, nothing private in guest mode), then `hub/src/wall-pc-view.tsx` runs the model's `readBuild` on the build before drawing. A build the model refuses is one plain line.
+- **Layout at 1920×1080** (the wall's 1280×720 stage, scaled): the head is one line (who asked, the build's name); the 3D scene takes the left, drawn once and still at up to twice the screen's pixels; on the right, what's missing, the counts, and the money: what's spent large, then what's still to buy and the budget.
+- The scene is the studio's own `createPc3d` with `still: true`: no touch, no loop, drawn when the build changes; the WebGL context is let go as soon as the page closes. `wall-pc-view.tsx` loads it, and `three` with it, by a dynamic `import()` once there's a build to draw, so `three` stays in its own chunk and no other page loads it up front (`hub/wall-server3d.test.js` checks). With no WebGL 2 on the screen the right-hand side still shows, with "This screen can't draw 3D, so here's the list."
+- Checked in headless Chrome at 1920×1080 (screenshots of the page and of guest mode).

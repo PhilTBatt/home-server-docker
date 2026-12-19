@@ -46,3 +46,10 @@ test("sideways, the tabs run over the lesson column and the bench, so every row 
   assert.match(plain, /grid-template-areas: "top tabs tray" "top stage tray";/, "the studio's own sideways grid it builds on");
   assert.ok(page.indexOf("pc-lessons.css") > page.indexOf('href="pc.css"'), "the lessons' grid comes after the studio's");
 });
+
+test("the 3D tab follows the bench, and the photo check is a ⋯ item only when its switch is on", () => {
+  assert.match(studio, /fills: true,\n\s+render: \(props\) => <BenchView[^\n]+\n\s+\},\n\s+pc3dView,\n/);
+  assert.match(studio, /const allSheets: readonly PcSheet\[\] = photoOn \? \[\.\.\.givenSheets, \{ id: "photo", name: "Is my build right\?"/);
+  assert.match(studio, /extras=\{allSheets\.filter\(/);
+  assert.match(studio, /\(allSheets\.find\(\(one\) => `extra:\$\{one\.id\}` === sheet\)/);
+});

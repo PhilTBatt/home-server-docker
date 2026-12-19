@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const copied = ["model", "check", "power", "boot"];
+const copied = ["model", "check", "power", "costs", "boot"];
 
 for (const name of copied) {
   test(`the hub's and the API's pc/${name}.ts are the same file, byte for byte`, () => {

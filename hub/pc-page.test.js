@@ -26,7 +26,7 @@ test("the page has no inline script or style, loads only the hub's own files in 
   const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(([, name]) => name);
   assert.deepEqual(links.slice(0, 3), ["style.css", "pc.css", "pc-sheets.css"]);
   for (const name of links) assert.ok(name === "style.css" || /^pc(-[a-z0-9]+)?\.css$/.test(name), name);
-  for (const name of ["pc-boot.css", "pc-costs.css", "pc-lessons.css", "pc-photo.css"]) assert.ok(links.includes(name), `${name} is linked for its tab`);
+  for (const name of ["pc-boot.css", "pc-costs.css", "pc-lessons.css", "pc-3d.css", "pc-photo.css"]) assert.ok(links.includes(name), `${name} is linked for its tab`);
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   assert.match(html, /<body class="pc-page">/);

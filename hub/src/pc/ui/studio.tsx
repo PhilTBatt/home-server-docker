@@ -17,6 +17,7 @@ import { ChecksSheet } from "./checks-sheet.js";
 import { CloseIcon } from "./icons.js";
 import { Inspector, type InspectorActions } from "./inspector.js";
 import { learningClass, lessonAtBoot, usePcLessons } from "./lessons-view.js";
+import { pc3dView } from "./pc3d-lazy.js";
 import { PcPhotoSheet, usePcPhotoCheck } from "./photo-check.js";
 import { PickerSheet } from "./picker-sheet.js";
 import { TopBar, type Chip, type SaveStatus } from "./top-bar.js";
@@ -35,6 +36,7 @@ export const views: PcView[] = [
     fills: true,
     render: (props) => <BenchView build={props.build} readOnly={props.readOnly} edit={props.readOnly ? undefined : { state: props.state, tap: props.tap }} cover={props.cover} fitKey={props.fitKey} show={props.showIds} flash={props.flash} />,
   },
+  pc3dView,
   {
     id: "boot",
     name: "Turn it on",

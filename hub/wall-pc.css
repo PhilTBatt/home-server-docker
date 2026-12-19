@@ -1,0 +1,195 @@
+.wpc-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+}
+
+.wpc-page[hidden] {
+  display: none;
+}
+
+.stage.wpc-shown > .system,
+.stage.wpc-shown > .jarvis,
+.stage.wpc-shown > .top,
+.stage.wpc-shown > .clock,
+.stage.wpc-shown > .middle,
+.stage.wpc-shown > .morning,
+.stage.wpc-shown > .quiet {
+  opacity: 0;
+}
+
+.wpc-head {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 8px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.wpc-head[hidden] {
+  display: none;
+}
+
+.wpc-by {
+  flex: none;
+  font-size: 11px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.wpc-title {
+  min-width: 0;
+  font-family: var(--heading);
+  font-size: 26px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wpc-body {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 46px;
+  bottom: 10px;
+}
+
+.wpc-stack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 24px;
+}
+
+.wpc-stack[hidden] {
+  display: none;
+}
+
+.wpc-scene {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: 18px;
+  background: radial-gradient(90% 80% at 50% 42%, rgba(30, 46, 70, 0.55) 0%, rgba(8, 12, 19, 0) 75%);
+}
+
+.wpc-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wpc-side {
+  flex: 0 0 400px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding-right: 16px;
+}
+
+.wpc-side[hidden] {
+  display: none;
+}
+
+.wpc-missing,
+.wpc-counts,
+.wpc-no3d,
+.wpc-empty {
+  margin: 0;
+}
+
+.wpc-missing {
+  font-family: var(--heading);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--soft);
+}
+
+.wpc-missing-some {
+  color: var(--text);
+}
+
+.wpc-counts {
+  font-size: 17px;
+  color: var(--soft);
+}
+
+.wpc-money {
+  margin: 0;
+  padding: 16px 0 0;
+  list-style: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wpc-money[hidden] {
+  display: none;
+}
+
+.wpc-sum {
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.wpc-sum:first-child {
+  font-family: var(--heading);
+  font-size: 26px;
+  font-weight: 500;
+}
+
+.wpc-no3d {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 45%;
+  text-align: center;
+  font-size: 18px;
+  color: var(--soft);
+}
+
+.wpc-empty {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 220px;
+  text-align: center;
+  font-family: var(--heading);
+  font-size: 30px;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.wpc-time {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 3px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.wpc-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wpc-page {
+    animation: none;
+  }
+}
