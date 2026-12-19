@@ -43,6 +43,7 @@ export type Location = {
   trail(day: string): Promise<TrailPoint[]>;
   visits(day: string): Promise<NamedVisit[]>;
   home: { arrivals: () => number; departures: () => number };
+  moves(kind: Change["kind"], place: string): number;
 };
 
 export const homeId = "home";
@@ -203,6 +204,7 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
   let pruned = "";
   let arrivals = 0;
   let departures = 0;
+  const changesSeen = new Map<string, number>();
   let placesSeen: PlacesRead["state"] | null = null;
   let latest: Fix | null = null;
 
@@ -245,6 +247,7 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
     if (!post) return;
     const at = now();
     const fresh = at - change.at <= freshMs;
+    if (fresh) changesSeen.set(`${change.kind} ${change.place}`, (changesSeen.get(`${change.kind} ${change.place}`) ?? 0) + 1);
     if (feed !== undefined && dayOf(change.at) === dayOf(at)) feed.post(change.kind === "arrived" ? "place.arrived" : "place.left", {}, new Date(change.at));
     if (change.place === homeId && fresh && settings.home) {
       const mode = options.mode?.() ?? null;
@@ -469,5 +472,6 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
       return dayView(read.state === "ok" ? read.places : [], day).visits;
     },
     home: { arrivals: () => arrivals, departures: () => departures },
+    moves: (kind, place) => changesSeen.get(`${kind} ${place}`) ?? 0,
   };
 }

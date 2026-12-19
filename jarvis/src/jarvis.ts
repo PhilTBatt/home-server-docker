@@ -252,7 +252,7 @@ try {
   const guestDir = config.guest ? await mkdtemp(join(tmpdir(), "jarvis-guest-")) : null;
   const guestSetup: ChatSetup = { chats: "fresh", history: [], earlierQuestions: null, problem: null, failureHint: null };
   const modes = config.modes && config.hubToken !== null ? modeHub(config.hubToken) : undefined;
-  const routineList = config.routines === true && config.hubToken !== null ? createRoutineList(config.hubToken, { signal: closing.signal }) : undefined;
+  const routineList = config.routines === true && config.hubToken !== null ? createRoutineList(config.hubToken, { signal: closing.signal, places: config.places === true }) : undefined;
   const readHub = async (signal: AbortSignal) => (config.hubToken === null ? null : await hubSwitchedOn(config.hubToken, AbortSignal.any([signal, AbortSignal.timeout(featuresFirstMs)])));
   let atTheHub = await readHub(starting.signal);
   const open = (setup: ChatSetup, guest = false) => {
@@ -534,7 +534,7 @@ try {
     setPhrase: isSetPhrase,
     looking: config.hubToken !== null ? createLooking(config.hubToken) : undefined,
     routines: routineList,
-    starts: routineList === undefined || config.hubToken === null ? undefined : { words: createStartWords(config.hubToken, routineList), news: watchStarts({ token: config.hubToken, signal: closing.signal, fresh: () => void routineList.list() }) },
+    starts: routineList === undefined || config.hubToken === null ? undefined : { words: createStartWords(config.hubToken, routineList, { places: config.places === true }), news: watchStarts({ token: config.hubToken, signal: closing.signal, fresh: () => void routineList.list(), places: config.places === true }) },
     carefulHearing: true,
     ...(config.ears === "wake" ? { wakeWhy: wakeDoor(config.ears, config.earsToken) } : {}),
     ...(config.freshChat !== undefined ? { freshChat: { afterMs: config.freshChat * 60_000, longAt: config.lengthWarn } } : {}),

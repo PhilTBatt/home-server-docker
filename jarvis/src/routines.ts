@@ -2,7 +2,8 @@ import { hubAsk, requestIn } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 
 export type RoutineTurn = { day: string; at: string; when: string };
-export type Routine = { id: string; name: string; steps: string[]; next?: RoutineTurn | null; skipped?: RoutineTurn[] };
+export type RoutineMove = { on: "home" | "leave" | "arrive"; name?: string };
+export type Routine = { id: string; name: string; steps: string[]; next?: RoutineTurn | null; skipped?: RoutineTurn[]; move?: RoutineMove };
 export type RoutineList = { list(): Routine[] };
 
 export const routinesFreshMs = 60_000;
@@ -29,6 +30,17 @@ function isTurn(value: unknown): value is RoutineTurn {
   return typeof value === "object" && value !== null && ["day", "at", "when"].every((key) => typeof (value as Record<string, unknown>)[key] === "string");
 }
 
+function moveOf(value: unknown): RoutineMove | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { on, name, off } = value as Record<string, unknown>;
+  if ((on !== "home" && on !== "leave" && on !== "arrive") || off !== undefined || (name !== undefined && typeof name !== "string")) return null;
+  return { on, ...(typeof name === "string" ? { name } : {}) };
+}
+
+export function routinesPath(places: boolean, path = "/routines"): string {
+  return places ? `${path}?places=on` : path;
+}
+
 export function routinesOf(value: unknown): Routine[] | null {
   if (!Array.isArray(value)) return null;
   const routines: Routine[] = [];
@@ -37,12 +49,13 @@ export function routinesOf(value: unknown): Routine[] | null {
     const fields = item as Record<string, unknown>;
     if (typeof fields.id !== "string" || typeof fields.name !== "string" || !Array.isArray(fields.steps) || !fields.steps.every((step) => typeof step === "string")) return null;
     const starts = (fields.next === null || isTurn(fields.next)) && Array.isArray(fields.skipped) && fields.skipped.every(isTurn) ? { next: fields.next, skipped: fields.skipped } : {};
-    routines.push({ id: fields.id, name: fields.name, steps: fields.steps as string[], ...starts });
+    const move = moveOf(fields.move);
+    routines.push({ id: fields.id, name: fields.name, steps: fields.steps as string[], ...starts, ...(move === null ? {} : { move }) });
   }
   return routines;
 }
 
-export function createRoutineList(token: string, options: { url?: string; ask?: Ask; now?: () => number; signal?: AbortSignal } = {}): RoutineList & { refresh(): Promise<void> } {
+export function createRoutineList(token: string, options: { url?: string; ask?: Ask; now?: () => number; signal?: AbortSignal; places?: boolean } = {}): RoutineList & { refresh(): Promise<void> } {
   const ask = options.ask ?? hubAsk;
   const now = options.now ?? (() => Date.now());
   let kept: Routine[] = [];
@@ -53,7 +66,7 @@ export function createRoutineList(token: string, options: { url?: string; ask?: 
     askedAt = now();
     asking = (async () => {
       try {
-        const { status, fields } = await ask("/routines", { headers: { Authorization: `Bearer ${token}` } }, options.signal ?? new AbortController().signal, options.url ?? hubApiUrl);
+        const { status, fields } = await ask(routinesPath(options.places === true), { headers: { Authorization: `Bearer ${token}` } }, options.signal ?? new AbortController().signal, options.url ?? hubApiUrl);
         if (status === 200) {
           const read = routinesOf(fields.routines);
           if (read !== null) kept = read;

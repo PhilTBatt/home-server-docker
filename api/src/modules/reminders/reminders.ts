@@ -7,7 +7,7 @@ import type { Notification } from "../notify/notifier.js";
 import type { EventSink } from "../events/feed.js";
 import { londonAt, modeNames, nextDay, type Mode, type Modes } from "../modes/modes.js";
 import { clockText, londonNow } from "../trains/alerts.js";
-import type { ReminderWatch } from "./waits.js";
+import { passedMark, type ReminderWatch } from "./waits.js";
 
 export const repeats = ["daily", "weekdays", "weekly"] as const;
 export const kinds = ["reminder", "mode", "office", "home", "ask"] as const;
@@ -383,9 +383,7 @@ export function createReminders(options: { store: ReminderStore; send: (notifica
       const count = hooks.arrivals();
       for (const reminder of home) {
         if (find(reminder.id) !== reminder) continue;
-        const mark = marks.get(reminder.id);
-        if (mark === undefined || count < mark) marks.set(reminder.id, count);
-        else if (count > mark) {
+        if (passedMark(marks, reminder.id, count)) {
           await fire(reminder, now.getTime(), now);
           fired = true;
         }

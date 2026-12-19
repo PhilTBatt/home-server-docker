@@ -53,6 +53,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-19: Your phone's Home fills in sooner when you open the app, and a page on the wall comes up sooner the first time it's shown, because each asks for what it needs together instead of one thing after another.
 - 2026-12-19: With no signal, the phone app still opens on the last train times, weather and bin days it had, each marked with how old it is, and fills in once you're back. Nothing else is kept on the phone.
 - 2026-12-19 TALK: On your phone, tap Recent on my page or the talk sheet for what I heard you say, what I answered and what I did in the last day, with Put it back where I can. It's never kept for guests.
+- 2026-12-19 JARVIS_HUB_TOOLS: A routine can start when you get home, or when you leave or get to one of your places. Set it on your phone under Jarvis, then Routines. It starts once each time, never for a shaky position, and waits like the timed ones.
 
 ## Already told
 

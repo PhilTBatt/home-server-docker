@@ -1743,7 +1743,7 @@ async function onRoutineDue(deps: ChatDeps, state: ChatState, event: StartEvent)
   state.turn++;
   const starting = startingSay(begun.routine.name);
   await sayLine(deps, state, { say: starting });
-  if (deps.why === true) state.lastWhy = { said: starting, why: whyStarts(due.at), ask: state.asks };
+  if (deps.why === true) state.lastWhy = { said: starting, why: whyStarts(due), ask: state.asks };
   if (state.speech !== null) await spokenOf(state.speech)();
   const going = await runRoutine(deps, state, { ok: true, heard: { text: begun.routine.name, recordedMs: 0, textMs: 0 } }, undefined, begun.routine, true);
   deps.prompt();

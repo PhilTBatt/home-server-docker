@@ -101,7 +101,7 @@ import { morning } from "./modules/morning/routes.js";
 import { looking } from "./modules/wall/looking.js";
 import { search, settingItems, type SearchReaders } from "./modules/search/search.js";
 import { createRoutines, mostRoutines, routineRoutes, type Routines } from "./modules/routines/routines.js";
-import { heldFor, officeFrom } from "./modules/routines/starts.js";
+import { heldFor, movesFor, officeFrom } from "./modules/routines/starts.js";
 import type { Morning } from "./modules/morning/morning.js";
 import { events, wallReach } from "./modules/events/routes.js";
 import { mostPerDay, type EventFeed } from "./modules/events/feed.js";
@@ -960,7 +960,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(trainLinesRoutes, { prefix: "/train-lines", ...trainLines.routes, guest: () => guestNow() });
   if (trainLines.diagram !== undefined) pageDetails.traindiagram = async () => (trainLines.diagram as NonNullable<typeof trainLines.diagram>).page(guestNow());
   if (trainLines.map !== undefined) pageDetails.trainmap = async () => (trainLines.map as NonNullable<typeof trainLines.map>).page(guestNow());
-  const routinesStore = options.config.routines?.on === true ? (options.routines ?? createRoutines({ file: options.routinesFile, note: (facts, line) => app.log.info({ routines: facts }, line), office: officeDays === undefined ? undefined : (now) => officeFrom(officeDays.view(now)), held: (now) => heldFor({ mode: wallMode?.() ?? null, morning: features.morning ? (options.morning?.view(now).phase ?? null) : null, locked: lockdownStore?.locked() === true }) })) : undefined;
+  const routinesStore = options.config.routines?.on === true ? (options.routines ?? createRoutines({ file: options.routinesFile, note: (facts, line) => app.log.info({ routines: facts }, line), office: officeDays === undefined ? undefined : (now) => officeFrom(officeDays.view(now)), held: (now) => heldFor({ mode: wallMode?.() ?? null, morning: features.morning ? (options.morning?.view(now).phase ?? null) : null, locked: lockdownStore?.locked() === true }), ...movesFor(whoHome?.arrivals ?? placesHome?.arrivals, locationReader) })) : undefined;
   app.register(routineRoutes, { prefix: "/routines", routines: routinesStore, guest: () => guestNow() });
   app.register(looking, { prefix: "/wall", features: options.config.features, desk, guest: () => guestNow(), privatePages: options.config.wall.privatePages });
   const generalKeys = options.config.settingsGeneral?.keys;

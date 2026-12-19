@@ -3,12 +3,12 @@ import { hubApiUrl } from "./hub-tools.js";
 import { failed, hubErrorWhy, hubSilentWhy } from "./manner.js";
 import { inTheNight } from "./modes.js";
 import { dayNamed, saidDay } from "./office-days.js";
-import { plainName, routinesOf, type Routine, type RoutineList, type RoutineTurn } from "./routines.js";
+import { plainName, routinesOf, routinesPath, type Routine, type RoutineList, type RoutineMove, type RoutineTurn } from "./routines.js";
 import { pause } from "./wake.js";
 
 export type StartWhen = "today" | "tomorrow" | null;
 export type StartWord = { kind: "next" } | { kind: "due" } | { kind: "skip" | "run"; id: string | null; when: StartWhen; bare?: true };
-export type StartDue = { id: string; name: string; day: string; at: string; held: string | null };
+export type StartDue = { id: string; name: string; day: string; at: string; held: string | null; on?: RoutineMove["on"]; place?: string };
 export type StartEvent = { kind: "routine due" } | { kind: "routine note"; line: string };
 export type StartNews = { events: AsyncIterable<StartEvent>; due(): StartDue | null; waits(due: StartDue, why: string): boolean; begin(due: StartDue, signal: AbortSignal): Promise<{ routine: Routine } | { refused: string }> };
 export type StartWords = { wordIn(text: string): StartWord | null; fits(word: StartWord, now: Date): boolean; act(word: StartWord, signal: AbortSignal): Promise<CodeWordReply> };
@@ -111,8 +111,17 @@ export function startingSay(name: string): string {
   return `Starting ${plainSpoken(name)}.`;
 }
 
-export function whyStarts(at: string): string {
-  return `that routine starts itself at ${at}, as you set on your phone`;
+export function moveWords(move: RoutineMove): string {
+  if (move.on === "home") return "when you get home";
+  return `when you ${move.on === "leave" ? "leave" : "get to"} ${move.name ?? "one of your places"}`;
+}
+
+export function whyStarts(due: Pick<StartDue, "at" | "on" | "place">): string {
+  return `that routine starts itself ${due.on === undefined ? `at ${due.at}` : moveWords({ on: due.on, ...(due.place === undefined ? {} : { name: due.place }) })}, as you set on your phone`;
+}
+
+export function noTurnSay(name: string, move: RoutineMove): string {
+  return `${name} starts ${moveWords(move)}, not at a set time, so there's no turn to skip.`;
 }
 
 function plainSpoken(name: string): string {
@@ -120,12 +129,13 @@ function plainSpoken(name: string): string {
 }
 
 export function nextSay(routines: readonly Routine[], now: Date, most: number): string {
-  if (routines.every((one) => one.next === undefined)) return noneStartSay;
+  const moving = routines.flatMap((one) => (one.move ? [` ${plainSpoken(one.name)} starts ${moveWords(one.move)}.`] : [])).slice(0, most).join("");
+  if (routines.every((one) => one.next === undefined)) return moving === "" ? noneStartSay : moving.trim();
   const due = routines.flatMap((one) => (one.next ? [{ name: plainSpoken(one.name), turn: one.next }] : [])).sort((one, other) => `${one.turn.day} ${one.turn.at}`.localeCompare(`${other.turn.day} ${other.turn.at}`));
   const skipped = routines.filter((one) => (one.skipped ?? []).some((turn) => isWhen(turn, "today", now))).map((one) => ` ${plainSpoken(one.name)} is skipped today.`).join("");
-  if (due.length === 0) return `${noNextSay}${skipped}`;
+  if (due.length === 0) return `${noNextSay}${skipped}${moving}`;
   const shown = due.slice(0, most).map((one) => `${one.name}, ${startsSaid(one.turn, now)}`);
-  return `Next is ${shown.join(", then ")}.${skipped}`;
+  return `Next is ${shown.join(", then ")}.${skipped}${moving}`;
 }
 
 function askedWhen(when: "today" | "tomorrow", now: Date): string {
@@ -138,7 +148,7 @@ export function startsDo(word: StartWord, now: Date): string {
   return word.kind === "skip" ? `skip a routine that was due to start itself${when}` : `let the routine you skipped start itself${when} after all`;
 }
 
-export function createStartWords(token: string, list: RoutineList & { refresh(): Promise<void> }, options: { url?: string; ask?: Ask; now?: () => Date } = {}): StartWords {
+export function createStartWords(token: string, list: RoutineList & { refresh(): Promise<void> }, options: { url?: string; ask?: Ask; now?: () => Date; places?: boolean } = {}): StartWords {
   const ask = options.ask ?? hubAsk;
   const now = options.now ?? (() => new Date());
   const url = options.url ?? hubApiUrl;
@@ -148,7 +158,7 @@ export function createStartWords(token: string, list: RoutineList & { refresh():
     async act(word, signal) {
       const headers = { Authorization: `Bearer ${token}` };
       try {
-        const read = await ask("/routines", { headers }, signal, url);
+        const read = await ask(routinesPath(options.places === true), { headers }, signal, url);
         const routines = read.status === 200 ? routinesOf(read.fields.routines) : null;
         if (routines === null) return { say: failed(startsFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(read.fields, read.status)}` };
         if (word.kind === "next" || word.kind === "due") return { say: nextSay(routines, now(), word.kind === "next" ? 1 : 3) };
@@ -157,6 +167,7 @@ export function createStartWords(token: string, list: RoutineList & { refresh():
         if (found === null) {
           if (word.kind === "run") return { say: nothingSkippedSay };
           const one = routines.find((routine) => routine.id === word.id);
+          if (one?.move !== undefined) return { say: noTurnSay(plainSpoken(one.name), one.move) };
           return { say: one === undefined ? nextSay(routines, now(), 1) : notDueSay(one, word.when, now()) };
         }
         const { routine, turn } = found;
@@ -197,16 +208,17 @@ function dueOf(fields: Record<string, unknown>): StartDue | null | "unreadable" 
   const { due } = fields;
   if (due === null) return null;
   if (typeof due !== "object" || Array.isArray(due)) return "unreadable";
-  const { id, name, day, at, held } = due as Record<string, unknown>;
+  const { id, name, day, at, held, on, place } = due as Record<string, unknown>;
   if (typeof id !== "string" || typeof name !== "string" || typeof day !== "string" || typeof at !== "string" || (held !== null && typeof held !== "string")) return "unreadable";
-  return { id, name, day, at, held };
+  if ((on !== undefined && on !== "home" && on !== "leave" && on !== "arrive") || (place !== undefined && typeof place !== "string")) return "unreadable";
+  return { id, name, day, at, held, ...(on === undefined ? {} : { on }), ...(typeof place === "string" && on !== undefined ? { place } : {}) };
 }
 
 function keyOf(due: StartDue): string {
   return `${due.id} ${due.day} ${due.at}`;
 }
 
-export function watchStarts(deps: { token: string; signal: AbortSignal; fresh?: () => void; url?: string; ask?: Ask; pollMs?: number; wait?: (ms: number, signal: AbortSignal) => Promise<void> }): StartNews {
+export function watchStarts(deps: { token: string; signal: AbortSignal; fresh?: () => void; url?: string; ask?: Ask; pollMs?: number; wait?: (ms: number, signal: AbortSignal) => Promise<void>; places?: boolean }): StartNews {
   const ask = deps.ask ?? hubAsk;
   const url = deps.url ?? hubApiUrl;
   const wait = deps.wait ?? pause;
@@ -221,7 +233,7 @@ export function watchStarts(deps: { token: string; signal: AbortSignal; fresh?: 
       let next: StartDue | null | undefined;
       deps.fresh?.();
       try {
-        const { status, fields } = await ask("/routines/due", { headers }, deps.signal, url);
+        const { status, fields } = await ask(routinesPath(deps.places === true, "/routines/due"), { headers }, deps.signal, url);
         const read = status === 200 ? dueOf(fields) : null;
         if (status === 404) why = typeof fields.error === "string" && /switched off/i.test(fields.error) ? startsOffNote : startsOldHubNote;
         else if ((status !== 200 && status !== 403) || read === "unreadable") why = startsUnreachableNote(status === 200 ? "its answer couldn't be read" : errorOf(fields, status));

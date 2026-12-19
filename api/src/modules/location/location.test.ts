@@ -237,6 +237,30 @@ test("state and day summaries survive a restart; an out-of-order fix is kept and
   assert.equal(readDays(JSON.stringify({ "2026-11-30": { points: -1, metres: 0, visits: [] }, "bad": { points: 1, metres: 1, visits: [] } })).size, 0);
 });
 
+test("each place's arrivals and leavings are counted once for routines, never for a wobble at the edge, a poor fix or a stale one, whatever the mode or LOCATION_HOME", async () => {
+  let now = start + 60_000;
+  const location = createLocation({ on: true, token, keepDays: 90, home: false }, { store: memoryStore(), now: () => now, mode: () => "guest" });
+  const count = () => [location.moves("arrived", "work"), location.moves("left", "work"), location.moves("arrived", "home"), location.moves("left", "home")];
+  await location.take([colota(start, northOf(work, 10)), colota(start + 60_000, northOf(work, 20))]);
+  assert.deepEqual(count(), [1, 0, 0, 0]);
+  for (let i = 2; i <= 40; i++) {
+    now = start + i * 60_000;
+    await location.take(colota(now, northOf(work, i % 2 === 0 ? 190 : 280)));
+  }
+  assert.deepEqual(count(), [1, 0, 0, 0], "forty minutes in and out of the edge's band is no move");
+  now = start + 41 * 60_000;
+  await location.take([colota(now - 30_000, northOf(work, 3000), 900), colota(now, northOf(work, 3000), 900)]);
+  assert.deepEqual(count(), [1, 0, 0, 0], "poor fixes far away are no move");
+  now = start + 43 * 60_000;
+  await location.take([colota(start + 42 * 60_000, northOf(work, 3000)), colota(now, northOf(work, 3000))]);
+  assert.deepEqual(count(), [1, 1, 0, 0]);
+  now = start + 3 * 60 * 60_000;
+  await location.take([colota(start + 60 * 60_000, northOf(home, 5)), colota(start + 61 * 60_000, northOf(home, 5))]);
+  assert.deepEqual(count(), [1, 1, 0, 0], "an arrival two hours old, sent late, is too stale to start anything");
+  assert.equal((await location.view()).here?.id, "home");
+  assert.equal(location.moves("arrived", "nowhere"), 0);
+});
+
 test("without home switched on, nothing is counted for who's home; joined with who's home, both counts add up", async () => {
   const location = createLocation({ on: true, token, keepDays: 90, home: false }, { store: memoryStore(), now: () => start + 60_000 });
   await location.take([colota(start, northOf(home, 10)), colota(start + 60_000, northOf(home, 20))]);
@@ -320,7 +344,7 @@ async function walked(batches: unknown[][]) {
   const location = createLocation({ on: true, token, keepDays: 90, home: true }, { store, now: () => start + 12 * 60_000, feed: { post: (kind) => (posted.push(kind), null) } });
   for (const batch of batches) await location.take(batch);
   const view = await location.view();
-  return { view: { here: view.here, today: view.today, lastFix: view.lastFix }, posted, home: [location.home.arrivals(), location.home.departures()], lines: store.trail.get("2026-11-30")?.length };
+  return { view: { here: view.here, today: view.today, lastFix: view.lastFix }, posted, home: [location.home.arrivals(), location.home.departures()], moves: [location.moves("arrived", "home"), location.moves("left", "home")], lines: store.trail.get("2026-11-30")?.length };
 }
 
 test("positions that arrive out of order, as Colota's ten-at-once sync and its retries send them, give the same day as in order, and each arriving and leaving is posted once", async () => {
@@ -333,6 +357,7 @@ test("positions that arrive out of order, as Colota's ten-at-once sync and its r
     assert.deepEqual(shuffled.view, inOrder.view, order.join(","));
     assert.equal(shuffled.lines, 12);
     assert.deepEqual([...shuffled.posted].sort(), ["place.arrived", "place.left"], order.join(","));
+    assert.deepEqual(shuffled.moves, [1, 1], `each move counted once for routines too: ${order.join(",")}`);
   }
   const batched = await walked([[journey[1], journey[0], journey[3]], [journey[2], ...journey.slice(4, 8)], journey.slice(8).reverse()]);
   assert.deepEqual(batched.view, inOrder.view);

@@ -22,6 +22,21 @@ import { clearLoad, sayLoad } from "./load-line.js";
  * @property {Turn | null} [next]
  * @property {Turn[]} [skipped]
  * @property {string} [missed]
+ * @property {Move} [move]
+ */
+
+/**
+ * @typedef {object} Move
+ * @property {"home" | "leave" | "arrive"} on
+ * @property {string} [place]
+ * @property {string} [name]
+ * @property {"no home" | "location off" | "place gone"} [off]
+ */
+
+/**
+ * @typedef {object} Moves
+ * @property {boolean} home
+ * @property {{ id: string, name: string }[] | null} places
  */
 
 /**
@@ -31,10 +46,13 @@ import { clearLoad, sayLoad } from "./load-line.js";
  * @property {boolean} [offices]
  * @property {(Turn & { id: string, name: string }) | null} [next]
  * @property {RoutineView[]} routines
+ * @property {Moves} [moves]
  */
 
 /** @type {Readonly<Record<string, string>>} */
 const dayWords = { daily: "every day", weekdays: "on weekdays", office: "on office days" };
+/** @type {Readonly<Record<string, string>>} */
+const offWords = { "no home": " The hub can't tell when you get home, so it never does: that needs WHO_HOME or LOCATION_HOME on.", "location off": " Where you are (LOCATION) is off in the hub, so it never does.", "place gone": " That place isn't in your places any more, so it never does: pick another." };
 
 /**
  * @param {unknown} value
@@ -57,8 +75,25 @@ function isTurn(value) {
  * @returns {boolean}
  */
 function startsWell(value) {
+  if (value.move !== undefined) return value.start === undefined && isMove(value.move) && (value.missed === undefined || typeof value.missed === "string");
   if (value.start === undefined) return true;
   return isObject(value.start) && typeof value.start.days === "string" && Object.hasOwn(dayWords, value.start.days) && typeof value.start.at === "string" && (value.next === null || isTurn(value.next)) && Array.isArray(value.skipped) && value.skipped.every(isTurn) && (value.missed === undefined || typeof value.missed === "string");
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Move}
+ */
+function isMove(value) {
+  return isObject(value) && ["home", "leave", "arrive"].includes(String(value.on)) && ["place", "name"].every((key) => value[key] === undefined || typeof value[key] === "string") && (value.off === undefined || (typeof value.off === "string" && Object.hasOwn(offWords, value.off)));
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Moves}
+ */
+function areMoves(value) {
+  return isObject(value) && typeof value.home === "boolean" && (value.places === null || (Array.isArray(value.places) && value.places.every((one) => isObject(one) && typeof one.id === "string" && typeof one.name === "string")));
 }
 
 /**
@@ -74,7 +109,56 @@ function isRoutine(value) {
  * @returns {reply is RoutinesView}
  */
 export function isRoutinesView(reply) {
-  return isObject(reply) && typeof reply.most === "number" && typeof reply.mostSteps === "number" && (reply.next === undefined || reply.next === null || (isTurn(reply.next) && "id" in reply.next && "name" in reply.next)) && Array.isArray(reply.routines) && reply.routines.every(isRoutine);
+  return isObject(reply) && typeof reply.most === "number" && typeof reply.mostSteps === "number" && (reply.next === undefined || reply.next === null || (isTurn(reply.next) && "id" in reply.next && "name" in reply.next)) && Array.isArray(reply.routines) && reply.routines.every(isRoutine) && (reply.moves === undefined || areMoves(reply.moves));
+}
+
+/**
+ * @param {Move} move
+ * @returns {string}
+ */
+export function moveWords(move) {
+  if (move.on === "home") return "when you get home";
+  return `when you ${move.on === "leave" ? "leave" : "get to"} ${move.name ?? "a place"}`;
+}
+
+/**
+ * @param {Move} move
+ * @returns {string}
+ */
+export function choiceWords(move) {
+  return `When I ${moveWords(move).replace(/^when you /, "")}`;
+}
+
+/**
+ * @param {Move} move
+ * @returns {string}
+ */
+export function moveValue(move) {
+  return move.on === "home" ? "home" : `${move.on}:${move.place ?? ""}`;
+}
+
+/**
+ * @param {Moves | undefined} moves
+ * @returns {{ value: string, words: string }[]}
+ */
+export function moveChoices(moves) {
+  if (moves === undefined) return [];
+  const places = moves.places ?? [];
+  /** @type {Move[]} */
+  const all = [...(moves.home ? [/** @type {Move} */ ({ on: "home" })] : []), ...places.flatMap((place) => [/** @type {Move} */ ({ on: "leave", place: place.id, name: place.name }), ...(moves.home && place.id === "home" ? [] : [/** @type {Move} */ ({ on: "arrive", place: place.id, name: place.name })])])];
+  return all.map((move) => ({ value: moveValue(move), words: choiceWords(move) }));
+}
+
+/**
+ * @param {Moves | undefined} moves
+ * @param {boolean} offices
+ * @returns {string}
+ */
+export function sheetNote(moves, offices) {
+  const office = offices ? "" : "For office days, set OFFICE_DAYS on the server first.";
+  if (moves === undefined) return office;
+  const places = moves.places === null ? "To start one when you leave or get to a place, switch on where you are (LOCATION) on the server." : moves.places.length === 0 ? "To start one when you leave or get to a place, name your places on the server first." : "";
+  return [office, places].filter((line) => line !== "").join(" ");
 }
 
 /**
@@ -91,6 +175,8 @@ export function turnWords(turn) {
  * @returns {string}
  */
 export function startLine(routine, offices) {
+  const missed = routine.missed === undefined ? "" : ` It didn't start at ${routine.missed} today: Jarvis was off or busy, or the house was resting.`;
+  if (routine.move !== undefined) return `Starts itself ${moveWords(routine.move)}.${routine.move.off === undefined ? "" : offWords[routine.move.off]}${missed}`;
   if (routine.start === undefined) return "";
   const off = routine.start.days === "office" && !offices ? " Office days are off in the hub, so it never does." : "";
   return `Starts itself at ${routine.start.at} ${dayWords[routine.start.days]}.${off}${routine.missed === undefined ? "" : ` It didn't start at ${routine.missed} today: Jarvis was off or busy, or the house was resting.`}`;
@@ -109,10 +195,13 @@ export function nextLines(view) {
 /**
  * @param {string} days
  * @param {string} at
- * @returns {{ days: string, at?: string } | string}
+ * @returns {{ days: string, at?: string } | { on: string, place?: string } | string}
  */
 export function startAsk(days, at) {
   if (days === "never") return { days };
+  if (days === "home") return { on: days };
+  const move = /^(leave|arrive):(.+)$/.exec(days);
+  if (move !== null) return { on: move[1], place: move[2] };
   return /^\d\d:\d\d/.test(at) ? { days, at: at.slice(0, 5) } : "Pick a time.";
 }
 
@@ -186,19 +275,39 @@ async function skipOne(line, button) {
 }
 
 /**
+ * @param {string} value
+ * @returns {boolean}
+ */
+function timed(value) {
+  return Object.hasOwn(dayWords, value);
+}
+
+/**
  * @param {RoutineView} routine
  * @param {boolean} offices
  * @param {HTMLElement} from
+ * @param {Moves | undefined} moves
  */
-function openStart(routine, offices, from) {
+function openStart(routine, offices, from, moves) {
   setting = routine;
   part("routines-days-label").textContent = `"${routine.name}" starts itself`;
   const days = /** @type {HTMLSelectElement} */ (part("routines-days"));
   /** @type {HTMLOptionElement} */ (part("routines-office")).disabled = !offices;
-  days.value = routine.start?.days ?? "never";
+  for (const old of days.querySelectorAll("option[data-move]")) old.remove();
+  const choices = moveChoices(moves);
+  const kept = routine.move === undefined ? null : moveValue(routine.move);
+  if (kept !== null && routine.move !== undefined && !choices.some((one) => one.value === kept)) choices.push({ value: kept, words: `${choiceWords(routine.move)} (not now)` });
+  for (const choice of choices) {
+    const option = document.createElement("option");
+    option.value = choice.value;
+    option.textContent = choice.words;
+    option.dataset.move = "";
+    days.append(option);
+  }
+  days.value = routine.start?.days ?? kept ?? "never";
   /** @type {HTMLInputElement} */ (part("routines-at")).value = routine.start?.at ?? "";
-  part("routines-at-row").hidden = days.value === "never";
-  part("routines-form-status").textContent = offices ? "" : "For office days, set OFFICE_DAYS on the server first.";
+  part("routines-at-row").hidden = !timed(days.value);
+  part("routines-form-status").textContent = sheetNote(moves, offices);
   opener?.open(/** @type {HTMLDialogElement} */ (part("routines-sheet")), from);
 }
 
@@ -278,10 +387,10 @@ function showView(view) {
       }
       const set = document.createElement("button");
       set.type = "button";
-      set.textContent = routine.start === undefined ? "Set a time" : "Change";
+      set.textContent = routine.start === undefined && routine.move === undefined ? "Set a time" : "Change";
       set.setAttribute("aria-label", `${set.textContent}: when ${routine.name} starts itself`);
       set.setAttribute("aria-haspopup", "dialog");
-      set.addEventListener("click", () => openStart(routine, view.offices === true, set));
+      set.addEventListener("click", () => openStart(routine, view.offices === true, set, view.moves));
       item.append(words, set);
       return item;
     }),
@@ -327,7 +436,7 @@ export function showRoutines(on, sheets) {
   wired = true;
   opener = sheets;
   part("routines-days").addEventListener("change", () => {
-    part("routines-at-row").hidden = /** @type {HTMLSelectElement} */ (part("routines-days")).value === "never";
+    part("routines-at-row").hidden = !timed(/** @type {HTMLSelectElement} */ (part("routines-days")).value);
   });
   part("routines-form").addEventListener("submit", (event) => void saveStart(event));
 }

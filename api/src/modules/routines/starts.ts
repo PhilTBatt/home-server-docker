@@ -1,3 +1,5 @@
+import type { Location } from "../location/location.js";
+import { placeId } from "../location/places.js";
 import { londonAt, nextDay, type Mode } from "../modes/modes.js";
 import type { MorningPhase } from "../morning/morning.js";
 import { weekdayOf, type OfficeView } from "../office/days.js";
@@ -13,7 +15,12 @@ export type Start = { days: StartDays; at: string };
 export type KeptStart = Start & { done: string; skip: string[] };
 export type Turn = { day: string; at: string; when: string };
 export type OfficeOn = (day: string) => boolean;
-export type StartAsk = Start | { days: "never" };
+export type Move = { on: "home" } | { on: "leave" | "arrive"; place: string };
+export type MoveOff = "no home" | "location off" | "place gone";
+export type MoveView = { on: Move["on"]; place?: string; name?: string; off?: MoveOff };
+export type MoveCounts = { home?: () => number; place?: (kind: "arrived" | "left", place: string) => number };
+export type MoveTurn = TurnAsk & { until: number };
+export type StartAsk = Start | Move | { days: "never" };
 export type TurnAsk = { day: string; at: string };
 export type SkipAsk = { day: string; skip: boolean };
 
@@ -50,8 +57,40 @@ export function heldFor(house: { mode: Mode | null; morning: MorningPhase | null
   return house.morning !== null && wakingPhases.includes(house.morning) ? "the morning wake-up" : null;
 }
 
+export function readMove(value: unknown): Move | null {
+  if (only(value, "on") && value.on === "home") return { on: "home" };
+  return only(value, "on,place") && (value.on === "leave" || value.on === "arrive") && typeof value.place === "string" && placeId.test(value.place) ? { on: value.on, place: value.place } : null;
+}
+
+export function sameMove(one: Move | undefined, other: Move): boolean {
+  return one !== undefined && one.on === other.on && ("place" in one ? one.place : null) === ("place" in other ? other.place : null);
+}
+
+export function countOf(move: Move, counts: MoveCounts): number | null {
+  if (move.on === "home") return counts.home?.() ?? null;
+  return counts.place?.(move.on === "arrive" ? "arrived" : "left", move.place) ?? null;
+}
+
+export function moveOff(move: Move, counts: MoveCounts, places: ReadonlyArray<{ id: string }> | null): MoveOff | null {
+  if (move.on === "home") return counts.home === undefined ? "no home" : null;
+  if (places === null || counts.place === undefined) return "location off";
+  return places.some((place) => place.id === move.place) ? null : "place gone";
+}
+
+export function movesFor(home: (() => number) | undefined, location: Pick<Location, "moves" | "spots"> | undefined): { counts: MoveCounts; places?: () => Promise<Array<{ id: string; name: string }>> } {
+  return { counts: { ...(home === undefined ? {} : { home }), ...(location === undefined ? {} : { place: (kind, place) => location.moves(kind, place) }) }, ...(location === undefined ? {} : { places: () => location.spots() }) };
+}
+
+export function moveTurn(passed: boolean, now: Date, checkedBefore: number): MoveTurn | null {
+  if (!passed || now.getTime() - checkedBefore > startWindowMs) return null;
+  const { day } = londonNow(now);
+  return { day, at: stampOf(now).slice(11), until: checkedBefore + startWindowMs };
+}
+
 export function readStartAsk(body: unknown): StartAsk | null {
   if (only(body, "days") && body.days === "never") return { days: "never" };
+  const move = readMove(body);
+  if (move !== null) return move;
   return only(body, "at,days") && isStart(body) ? { days: body.days, at: body.at } : null;
 }
 
