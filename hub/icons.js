@@ -23,6 +23,7 @@ const drawings = {
   mic: [["rect", { x: 9, y: 3, width: 6, height: 11, rx: 3 }], ["path", { d: "M5 11a7 7 0 0 0 14 0M12 18v3" }]],
   clock: [["circle", { cx: 12, cy: 12, r: 9 }], ["path", { d: "M12 7v5l3 2" }]],
   warning: [["path", { d: "M12 4 2.5 20h19zM12 10v4M12 17v.5" }]],
+  bars: [["path", { d: "M5 20V11M12 20V4M19 20v-6" }]],
   train: [["rect", { x: 5, y: 3, width: 14, height: 14, rx: 3 }], ["path", { d: "M5 11h14M8 21l2-4M16 21l-2-4" }]],
 };
 

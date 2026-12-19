@@ -76,6 +76,7 @@ import { forgetTile, onTileRead, tileFailed, tileRead } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
 import { backOnline, cardWaitMs, createKept, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
+import { createUses } from "./uses-card.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -740,6 +741,7 @@ const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
 const dayMapCard = createDayMapCard(sheets);
 const recentSheet = createRecentSheet(sheets, (id, words) => followTalk(id, words));
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true });
+const uses = createUses(byId("uses-card"));
 const libraryCard = createLibraryCard({ features: () => knownFeatures, over: levels.over });
 const notebookTab = createNotebookTab(sheets);
 /** @type {number | undefined} */ let refreshTimer;
@@ -2883,6 +2885,7 @@ const cardLoads = {
   "watchers": { every: 0, load: () => loadWatchers() },
   "projects-card": { every: slowEveryMs, load: () => projectsTab.shown(), busy: () => projectsTab.busy() },
   "notebook-card": { every: slowEveryMs, load: () => notebookTab.shown() },
+  "uses-card": { every: slowEveryMs, load: () => uses.load(knownFeatures ?? {}, levels.allGone()) },
 };
 
 /** @type {Set<string>} */

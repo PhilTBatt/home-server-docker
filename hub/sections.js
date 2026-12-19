@@ -82,10 +82,11 @@ export const cardRules = {
   "watchers": (on) => on.watchers === true,
   "projects-card": (on) => on.projects === true,
   "notebook-card": (on) => on.labNotebook === true,
+  "uses-card": always,
 };
 
 export const guestCards = [
-  "inbox-card", "shared-card", "changes-card", "lists-section", "bins-card", "deliveries-card", "here-card", "daymap-card", "wrapped-card", "routines-card", "notebook-card", "projects-card", "home-devices", "home-explorer", "house-map", "privacy", "canvas-card",
+  "inbox-card", "shared-card", "changes-card", "lists-section", "bins-card", "deliveries-card", "here-card", "daymap-card", "wrapped-card", "routines-card", "notebook-card", "projects-card", "home-devices", "home-explorer", "house-map", "privacy", "canvas-card", "uses-card",
   "cantdo-card",
 ];
 
@@ -114,6 +115,7 @@ export const pages = [
   { id: "privacy", tab: "more", place: "security", name: "What the hub knows about me", about: "Everything it keeps, and how to forget it", icon: "eye", tone: "purple", views: [{ id: "all", name: "What the hub knows about me", cards: ["privacy"] }] },
   { id: "updates", tab: "more", place: "server", name: "Updates", about: "Newer versions of what's running", icon: "refresh", tone: "accent", views: [{ id: "all", name: "Updates", cards: ["image-updates"] }] },
   { id: "settings", tab: "more", place: "settings", name: "Switches and settings", about: "What's switched on, and logging out", icon: "toggle", tone: "muted", views: [{ id: "all", name: "Switches and settings", cards: ["switches-card"] }] },
+  { id: "uses", tab: "more", place: "settings", name: "What I use", about: "Most opened to never, on the phone and the wall", icon: "bars", tone: "accent", views: [{ id: "all", name: "What I use", cards: ["uses-card"] }] },
 ];
 
 /** @type {Tile[]} */

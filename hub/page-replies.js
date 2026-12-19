@@ -133,7 +133,7 @@ export function pageReplies() {
     "/api/deals/searches": [search("ram", "DDR4 RAM", "ram"), search("sff", "Small PC", "whole pc"), search("ssd", "NVMe SSD", "storage", { matches: 0 })],
     "/api/deals/page": fixture("deals-worth", "reply"),
     "/api/morning": { phase: "done", day: "2026-12-14", at: "06:45", speakSlot: 0, upAt: away(-hour), by: "phone", snoozedUntil: null },
-    "/api/opens": () => new Response(null, { status: 204 }),
+    "/api/opens": (/** @type {{ method: string }} */ ask) => (ask.method === "POST" ? new Response(null, { status: 204 }) : fixture("uses-card", "view")),
     "/api/spotify/playing": { playing: true, item: { name: "A song title", by: ["An artist"] }, device: { name: "the desk speaker" } },
     "/api/talk/status": { jarvis: true, taps: false, notMe: false },
     "/api/talk/answers": { taps: true, key: null, answers: [] },

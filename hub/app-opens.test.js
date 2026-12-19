@@ -18,7 +18,7 @@ const api = readFileSync(new URL("../api/src/modules/opens/opens.ts", import.met
 function sent(page) {
   /** @type {Record<string, number>} */
   const counts = {};
-  for (const one of page.asks.filter((ask) => ask.path === "/api/opens")) {
+  for (const one of page.asks.filter((ask) => ask.path === "/api/opens" && ask.method === "POST")) {
     const body = /** @type {{ opens: Record<string, number> }} */ (one.body);
     assert.deepEqual([one.method, Object.keys(body)], ["POST", ["opens"]]);
     for (const [id, count] of Object.entries(body.opens)) counts[id] = (counts[id] ?? 0) + count;
@@ -71,7 +71,7 @@ test("what's sent is only ids from the list and how many times, whatever was on 
   await page.open("jarvis/say");
   page.byId("phrases-find").value = "a private thing";
   await page.pass(3 * sendEveryMs, 30_000);
-  const asks = page.asks.filter((one) => one.path === "/api/opens");
+  const asks = page.asks.filter((one) => one.path === "/api/opens" && one.method === "POST");
   assert.ok(asks.length >= 2, "more than fits one batch goes in several");
   for (const one of asks) {
     const { opens } = /** @type {{ opens: Record<string, number> }} */ (one.body);

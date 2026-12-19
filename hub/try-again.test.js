@@ -57,6 +57,7 @@ const routes = {
   "devices": ["/api/auth/sessions"],
   "expiry": ["/api/expiry"],
   "privacy": ["/api/privacy"],
+  "uses-card": ["/api/opens"],
   "image-updates": ["/api/image-updates"],
   "lib-card": ["/api/library", "/api/library/youtube"],
   "library-card": ["/api/media/library"],

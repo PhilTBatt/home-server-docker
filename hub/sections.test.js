@@ -37,7 +37,7 @@ test("every page on the map is in index.html with its name at the top, and a sec
 });
 
 test("a section is there only while one of its cards is on, and a tab always is", () => {
-  assert.deepEqual(sectionsOn({}).map((one) => one.id), ["circuits", "health", "security", "settings"]);
+  assert.deepEqual(sectionsOn({}).map((one) => one.id), ["circuits", "health", "security", "settings", "uses"]);
   for (const one of pages.filter((each) => !isTab(each.id) && each.file === undefined)) {
     const cards = [one, ...(one.inside ?? []).map((id) => pageOf(id))].flatMap((each) => each?.views.flatMap((view) => view.cards) ?? []);
     assert.ok(sectionsOn(all).includes(one), one.id);

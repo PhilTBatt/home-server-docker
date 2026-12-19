@@ -77,7 +77,7 @@ test("More is the ring with every service under it, problems first, then your th
   assert.match(server["Around the house"], /^\d+ devices? here/);
   assert.equal(server.Security, "Not locked down · 2 logins");
   assert.equal(server.Updates, "2 containers waiting");
-  assert.deepEqual(Object.keys(doors(page, "settings")), ["Switches and settings"]);
+  assert.deepEqual(Object.keys(doors(page, "settings")), ["Switches and settings", "What I use"]);
   await page.click("health-card");
   assert.equal(page.shown("page-health"), true);
 });
@@ -89,14 +89,14 @@ test("a row is there exactly when one of its cards is on: Health, Security and t
     return { page, rows: Object.keys({ ...doors(page, "things"), ...doors(page, "server"), ...doors(page, "settings") }) };
   };
   const none = await of({});
-  assert.deepEqual(none.rows, ["Circuit studio", "Health", "Security", "Switches and settings"]);
+  assert.deepEqual(none.rows, ["Circuit studio", "Health", "Security", "Switches and settings", "What I use"]);
   assert.equal(none.page.shown("your-things"), true);
   for (const [flag, name] of /** @type {const} */ ([["deals", "Deals"], ["projects", "Projects"], ["labNotebook", "Lab notebook"], ["parts", "Parts drawer"], ["devices", "Around the house"], ["explorer", "Around the house"], ["houseMap", "Around the house"], ["roomTwin", "Around the house"], ["imageUpdates", "Updates"]])) {
     const on = await of({ [flag]: true });
     assert.deepEqual(on.rows.filter((one) => !none.rows.includes(one)), [name], flag);
   }
   const { "/api/lockdown": _off, ...unlocked } = pageReplies();
-  assert.deepEqual((await of({}, unlocked)).rows, ["Circuit studio", "Health", "Switches and settings"], "with the lockdown's routes off and nothing else on, Security goes");
+  assert.deepEqual((await of({}, unlocked)).rows, ["Circuit studio", "Health", "Switches and settings", "What I use"], "with the lockdown's routes off and nothing else on, Security goes");
   const knows = await of({ privacy: true }, unlocked);
   assert.ok(knows.rows.includes("Security"), "its one row is still reached through it");
   await knows.page.open("privacy");
