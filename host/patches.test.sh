@@ -76,6 +76,7 @@ fresh() {
 echo "hub-update.sh $1 ${2:0:7} at $(git log --format=%s -1 | cut -d: -f1)" >> "$CALLS"
 [ -e "/proc/$$/fd/9" ] && echo "hub-update.sh was handed the lock" >> "$CALLS.lock"
 [ -z "${SAVED_MEANWHILE:-}" ] || echo mine >> "$SAVED_MEANWHILE"
+[ -z "${SWAP_DATA:-}" ] || { mv api/data/patches "$WORK/moved-data" && ln -s "$SWAP_DATA" api/data/patches; }
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then echo "You have uncommitted changes. Commit them first, then run this again."; exit 1; fi
 if [ -e "$WORK/jarvis-running" ] && git diff --name-only "$2" HEAD | grep -q '^mcp/'; then echo "Jarvis is running always on. Stop him first with: home-hub-jarvis stop"; exit 1; fi
 if [ -n "${REBUILD_HANGS:-}" ] && ! git log --format=%s -1 | grep -q '^Revert'; then touch "$WORK/rebuilding"; exec sleep 60; fi
@@ -1020,6 +1021,91 @@ check_has "with nothing in it obeyed by the terminal" '^[[31mwords' "$output"
 run asked done > /dev/null
 check "and once a chat has it, it's cleared, with the last lot kept" "no|2" "$([ -e "$server/api/data/patches/asked.txt" ] && echo yes || echo no)|$(wc -l < "$server/api/data/patches/asked-done.txt")"
 check "asking for nothing says so" "0|Nothing has been asked for." "$?|$(run asked)"
+
+fresh
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+end_batch
+deliver lights
+kept="$server/api/data/patches"
+mkdir -p "$kept"
+printf 'mine\n' > "$work/outside"
+ln -s "$work/outside" "$kept/log.jsonl"
+mkdir "$kept/numbers.tsv"
+ln -s "$work/outside" "$kept/.waiting.json.new"
+output=$(run apply --yes)
+check "a log or note for the hub that's a link is never written through, nor a numbers file that's a folder, and the batch still goes in" "0|mine|41: the start|42: the lights dim" "$?|$(cat "$work/outside")|$(subjects)"
+check_has "it names the log and says what to do" "api/data/patches/log.jsonl is a link or something other than a plain file, so it was left alone. Something other than this script put it there: look with ls -l api/data/patches, and delete it once you know why." "$output"
+check_has "and names the numbers file, which isn't a file at all" "api/data/patches/numbers.tsv is a link or something other than a plain file" "$output"
+check "the note for the hub is a file of its own, not the link" "file|mine" "$([ -f "$kept/waiting.json" ] && [ ! -L "$kept/waiting.json" ] && echo file)|$(cat "$work/outside")"
+output=$(run note "it went fine")
+check "a note isn't added through a link either" "1|mine" "$?|$(cat "$work/outside")"
+check_has "and says why" "api/data/patches/log.jsonl is a link" "$output"
+printf 'a secret\n' > "$work/secret"
+ln -s "$work/secret" "$kept/asked.txt"
+output=$(run list)
+check_lacks "what was asked for is never read through a link, since it's printed to be pasted into a chat" "a secret" "$output"
+check_has "and it says so" "api/data/patches/asked.txt is a link" "$output"
+
+fresh
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+end_batch
+deliver lights
+kept="$server/api/data/patches"
+mkdir -p "$kept"
+printf 'SECRET=not-for-the-hub\n' > "$work/secret"
+ln -s "$work/secret" "$kept/numbers.tsv"
+output=$(run apply --yes)
+check "a numbers file that's a link isn't read or written through as a batch goes in" "0|41: the start|42: the lights dim|SECRET=not-for-the-hub" "$?|$(subjects)|$(cat "$work/secret")"
+output=$(run undo --yes)
+check "nor as it's taken out, so what the link points at is never copied into the hub's folder" "0||yes|SECRET=not-for-the-hub" "$?|$(grep -rl SECRET "$kept" 2> /dev/null)|$([ -L "$kept/numbers.tsv" ] && echo yes)|$(cat "$work/secret")"
+check_has "and it says so" "api/data/patches/numbers.tsv is a link" "$output"
+
+fresh
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+end_batch
+deliver lights
+mkdir -p "$kept"
+for name in numbers.tsv waiting.json log.jsonl asked.txt; do mkfifo "$kept/$name"; done
+output=$(cd "$server" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" PATCHES_MIN_DISK_MB=1 PATCHES_MIN_MEM_MB=1 timeout 120 bash host/patches.sh apply --yes 2>&1)
+check "pipes in its folder never stop a run: the batch goes in, the note for the hub takes the place of its pipe, and the others are left alone" "0|41: the start|42: the lights dim|asked.txt log.jsonl numbers.tsv|file" "$?|$(subjects)|$(find "$kept" -type p -printf '%f\n' | sort | paste -sd' ')|$([ -f "$kept/waiting.json" ] && echo file)"
+check_has "and the log is named" "api/data/patches/log.jsonl is a link or something other than a plain file" "$output"
+output=$(cd "$server" && HOME="$home" PATH="$work/bin:$PATH" CALLS="$work/calls" WORK="$work" timeout 60 bash host/patches.sh stats 2>&1)
+check "stats doesn't wait on one either" "0" "$?"
+
+fresh
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+end_batch
+deliver lights
+run apply --yes > /dev/null
+kept="$server/api/data/patches"
+mv "$kept/log.jsonl" "$work/log-copy"
+ln -s "$work/log-copy" "$kept/log.jsonl"
+output=$(run undo --yes)
+check "undo with a log that's a link names it and takes nothing out, rather than saying nothing was ever put in" "1|41: the start|42: the lights dim|api/data/patches/log.jsonl is a link or something other than a plain file, so it was left alone. Something other than this script put it there: look with ls -l api/data/patches, and delete it once you know why." "$?|$(subjects)|$output"
+
+fresh
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+end_batch
+deliver lights
+mkdir -p "$work/elsewhere"
+output=$(SWAP_DATA="$work/elsewhere" run apply --yes)
+check "a data folder swapped for a link part way through a run is never written into" "41: the start|42: the lights dim|" "$(subjects)|$(ls -A "$work/elsewhere")"
+check_has "and it says so" "api/data/patches is a link, so nothing was read from it or written to it." "$output"
+rm -f "$server/api/data/patches"
+rm -rf "$work/elsewhere" "$work/moved-data"
+
+fresh
+mkdir -p "$work/elsewhere"
+rm -rf "$server/api/data/patches"
+mkdir -p "$server/api/data"
+ln -s "$work/elsewhere" "$server/api/data/patches"
+output=$(run list)
+check "a data folder that's itself a link stops every command, with nothing done" "1|api/data/patches is a link, so nothing was done. Something other than this script put it there: look with ls -l api/data, and put the folder back once you know why.|" "$?|$output|$(ls -A "$work/elsewhere")"
 
 with_tools() {
   fresh

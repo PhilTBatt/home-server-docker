@@ -11,6 +11,7 @@ min_mem_mb=${PATCHES_MIN_MEM_MB:-300}
 state="$store/.state"
 log="$data/log.jsonl"
 numbers="$data/numbers.tsv"
+data_most=16777216
 node_image=node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216
 doubled_long_ago=0020
 most_fix_tries=3
@@ -290,7 +291,7 @@ missing_need() {
   local name="$1" need
   for need in ${batch_needs[$name]}; do
     [ -n "${batch_zip[$need]:-}" ] && continue
-    awk -F'\t' -v want="$need" '$1 == want && $2 == "batch" { found = 1 } END { exit found ? 0 : 1 }' "$numbers" 2> /dev/null && continue
+    plain_file read "$numbers" "$data_most" 2> /dev/null | awk -F'\t' -v want="$need" '$1 == want && $2 == "batch" { found = 1 } END { exit found ? 0 : 1 }' && continue
     echo "$need"
     return
   done
@@ -482,12 +483,15 @@ list() {
 asked() {
   if [ "${1:-}" = done ]; then
     if [ ! -s "$data/asked.txt" ]; then say "Nothing has been asked for."; return 0; fi
-    mv -f "$data/asked.txt" "$data/asked-done.txt" && say "Cleared. The last lot is kept in api/data/patches/asked-done.txt until the next time."
+    plain_file move "$data/asked.txt" asked-done.txt 2> /dev/null
+    told "$data/asked.txt" && say "Cleared. The last lot is kept in api/data/patches/asked-done.txt until the next time."
     return
   fi
   if [ ! -s "$data/asked.txt" ]; then say "Nothing has been asked for."; return 0; fi
+  plain_file read "$data/asked.txt" 0 2> /dev/null
+  told "$data/asked.txt" || return 0
   say "Asked for by voice, waiting for a chat to pick up (once one has: bash host/patches.sh asked done):"
-  head -c 16384 "$data/asked.txt" | sed 's/^/  /' | cat -v | head -n 30
+  plain_file read "$data/asked.txt" 16384 2> /dev/null | sed 's/^/  /' | cat -v | head -n 30
 }
 
 guards() {
@@ -503,9 +507,67 @@ guards() {
   [ "${PATCHES_MEM_MB:-${mem:-$min_mem_mb}}" -ge "$min_mem_mb" ] || refuse "Only ${PATCHES_MEM_MB:-$mem} MB of memory is free and this needs $min_mem_mb, so nothing was done."
 }
 
+plain_file() {
+  python3 -I - "$@" << 'PY'
+import errno, os, stat, sys
+how, path = sys.argv[1], sys.argv[2]
+folder, name = os.path.split(path)
+try:
+    where = os.open(folder or ".", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+except OSError as error:
+    sys.exit(4 if error.errno in (errno.ELOOP, errno.ENOTDIR) else 1)
+def opened(file, flags):
+    try:
+        fd = os.open(file, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o666, dir_fd=where)
+    except OSError as error:
+        sys.exit(3 if error.errno in (errno.ELOOP, errno.ENXIO, errno.EISDIR) else 1)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        sys.exit(3)
+    return fd
+try:
+    if how == "read":
+        fd = opened(name, os.O_RDONLY)
+        sys.stdout.buffer.write(os.read(fd, int(sys.argv[3])))
+    elif how == "add":
+        fd = opened(name, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
+        os.write(fd, os.fsencode(sys.argv[3]) + b"\n")
+    elif how == "move":
+        opened(name, os.O_RDONLY)
+        os.rename(name, sys.argv[3], src_dir_fd=where, dst_dir_fd=where)
+    else:
+        spare = f".{name}.new"
+        try:
+            os.unlink(spare, dir_fd=where)
+        except FileNotFoundError:
+            pass
+        fd = opened(spare, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+        os.write(fd, os.fsencode(sys.argv[3]) + (b"\n" if sys.argv[3] else b""))
+        os.rename(spare, name, src_dir_fd=where, dst_dir_fd=where)
+except OSError:
+    sys.exit(1)
+PY
+}
+
+not_plain() {
+  if [ "${2:-3}" = 4 ]; then
+    say "${data#"$root"/} is a link, so nothing was read from it or written to it. Something other than this script put it there: look with ls -l $(dirname "${data#"$root"/}"), and put the folder back once you know why."
+    return
+  fi
+  say "${1#"$root"/} is a link or something other than a plain file, so it was left alone. Something other than this script put it there: look with ls -l ${data#"$root"/}, and delete it once you know why."
+}
+
+told() {
+  local status=$?
+  [ "$status" -lt 3 ] || not_plain "$1" "$status"
+  return "$status"
+}
+
 record_line() {
   mkdir -p "$data" 2> /dev/null || return 0
-  printf '%s\n' "$1" >> "$log" 2> /dev/null || true
+  plain_file add "$log" "$1" 2> /dev/null
+  told "$log"
+  return 0
 }
 
 suite_command() {
@@ -777,10 +839,11 @@ leave_out() {
 }
 
 tell_hub() {
-  local name why before="" lines=""
+  local name why before lines=""
   mkdir -p "$data" 2> /dev/null || return 0
   load_subjects
-  [ "$(sed -n 's/.*"head":"\([0-9a-f]*\)".*/\1/p' "$data/waiting.json" 2> /dev/null)" = "$(git rev-parse HEAD)" ] && before=$(cat "$data/waiting.json")
+  before=$(plain_file read "$data/waiting.json" 65536 2> /dev/null)
+  [ "$(sed -n 's/.*"head":"\([0-9a-f]*\)".*/\1/p' <<< "$before")" = "$(git rev-parse HEAD)" ] || before=""
   for name in "${batches[@]:-}"; do
     [ -n "$name" ] && [ -f "${batch_zip[$name]:-}" ] || continue
     case "$(batch_state "$name")" in
@@ -798,7 +861,8 @@ tell_hub() {
     esac
     lines+="${lines:+,}{\"name\":\"$name\",\"patches\":$(wc -w <<< "${batch_patches[$name]}"),\"why\":\"$why\"}"
   done
-  printf '{"at":"%s","head":"%s","next":%s,"waiting":[%s]}\n' "$(now)" "$(git rev-parse HEAD)" "$(next_number)" "$lines" > "$data/.waiting.new" 2> /dev/null && mv -f "$data/.waiting.new" "$data/waiting.json"
+  plain_file whole "$data/waiting.json" "$(printf '{"at":"%s","head":"%s","next":%s,"waiting":[%s]}' "$(now)" "$(git rev-parse HEAD)" "$(next_number)" "$lines")" 2> /dev/null
+  told "$data/waiting.json" || true
 }
 
 apply_batch() {
@@ -839,7 +903,7 @@ apply_batch() {
     [[ "$key" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [[ "$value" =~ ^[0-9]+$ ]] || continue
     [ "$kind" = patch ] && [ -z "${token[@@PATCH:$key@@]:-}" ] && token["@@PATCH:$key@@"]="$value"
     [ "$kind" = record ] && [ -z "${token[@@RECORD:$key@@]:-}" ] && token["@@RECORD:$key@@"]="$value"
-  done < <(cat "$numbers" 2> /dev/null)
+  done < <(plain_file read "$numbers" "$data_most" 2> /dev/null)
   local sed_args=()
   for key in "${!token[@]}"; do sed_args+=(-e "s/$key/${token[$key]}/g"); done
   for patch in ${batch_patches[$name]}; do
@@ -932,13 +996,17 @@ keep_numbers() {
   local line
   mkdir -p "$data" 2> /dev/null || return 0
   while IFS= read -r line; do
-    [ -n "$line" ] && ! grep -qxF -- "$line" "$numbers" 2> /dev/null && printf '%s\n' "$line" >> "$numbers" 2> /dev/null
+    [ -n "$line" ] && ! plain_file read "$numbers" "$data_most" 2> /dev/null | grep -qxF -- "$line" && { plain_file add "$numbers" "$line" 2> /dev/null; told "$numbers" || return 0; }
   done <<< "$job_numbers"
 }
 
 forget_numbers() {
-  [ -f "$numbers" ] || return 0
-  awk -F'\t' -v first="$job_first" -v last="$job_last" '$0 != "" && !(($2 == "patch" || $2 == "batch") && $3 + 0 >= first + 0 && $3 + 0 <= last + 0)' "$numbers" > "$state.new" && mv -f "$state.new" "$numbers"
+  local kept
+  kept=$(plain_file read "$numbers" "$data_most" 2> /dev/null)
+  told "$numbers" || return 0
+  kept=$(awk -F'\t' -v first="$job_first" -v last="$job_last" '$0 != "" && !(($2 == "patch" || $2 == "batch") && $3 + 0 >= first + 0 && $3 + 0 <= last + 0)' <<< "$kept") || return 0
+  plain_file whole "$numbers" "$kept" 2> /dev/null
+  told "$numbers" || true
 }
 
 finish_live() {
@@ -1050,7 +1118,7 @@ finish_job() {
   esac
   seconds=$(($(date +%s) - started))
   [ "$job_did" != undo ] || did=undo
-  if ! tail -n 1 "$log" 2> /dev/null | grep -q "\"did\":\"$did\",\"result\":\"$result\".*\"tip\":\"$job_tip\""; then
+  if ! plain_file read "$log" "$data_most" 2> /dev/null | tail -n 1 | grep -q "\"did\":\"$did\",\"result\":\"$result\".*\"tip\":\"$job_tip\""; then
     if [ "$did" = undo ]; then record_line "{\"at\":\"$(now)\",\"did\":\"undo\",\"result\":\"$result\",\"first\":$job_first,\"last\":$job_last,\"tip\":\"$job_tip\",\"seconds\":$seconds}"
     else record_line "{\"at\":\"$(now)\",\"did\":\"apply\",\"result\":\"$result\",\"first\":$job_first,\"last\":$job_last,\"before\":\"$job_before\",\"tip\":\"$job_tip\",$more\"dataChanged\":$job_data,\"seconds\":$seconds}"
     fi
@@ -1346,7 +1414,7 @@ apply() {
 
 last_apply() {
   [ -f "$log" ] || return 1
-  python3 -I - "$log" << 'PY'
+  python3 -I - /dev/fd/3 3< <(plain_file read "$log" "$data_most" 2> /dev/null) << 'PY'
 import json, sys
 last = None
 undone = set()
@@ -1374,6 +1442,9 @@ undo() {
   guards
   resume
   local before tip first last data_changed
+  plain_file read "$log" 0 2> /dev/null
+  local seen=$?
+  [ "$seen" -lt 3 ] || stop "$(not_plain "$log" "$seen")"
   read -r before tip first last data_changed < <(last_apply) || true
   if [ -z "${tip:-}" ]; then
     stop "There's no batch this script put in that hasn't been taken out already, so nothing was done."
@@ -1419,16 +1490,24 @@ note() {
   local words="$1"
   [ -n "$words" ] || usage
   [ -f "$log" ] || stop "Nothing has been applied by this script yet, so there's nothing to put a note on."
-  python3 -I - "$log" "$words" "$(now)" << 'PY' >> "$log"
+  local line
+  line=$(python3 -I - "$words" "$(now)" << 'PY'
 import json, sys
-print(json.dumps({"at": sys.argv[3], "did": "note", "words": " ".join(sys.argv[2].split())[:500]}))
+print(json.dumps({"at": sys.argv[2], "did": "note", "words": " ".join(sys.argv[1].split())[:500]}))
 PY
-  say "Noted on the last batch."
+)
+  plain_file add "$log" "$line" 2> /dev/null
+  case $? in
+    0) say "Noted on the last batch." ;;
+    3) not_plain "$log"; exit 1 ;;
+    4) not_plain "$log" 4; exit 1 ;;
+    *) stop "The note couldn't be added to ${log#"$root"/}." ;;
+  esac
 }
 
 stats() {
   [ -f "$log" ] || { say "Nothing has been applied by this script yet."; return 0; }
-  python3 -I - "$log" << 'PY'
+  python3 -I - /dev/fd/3 3< <(plain_file read "$log" "$data_most" 2> /dev/null) << 'PY'
 import json, sys
 applies = []
 undos = 0
@@ -1562,6 +1641,11 @@ fit() {
   fi
   return 1
 }
+
+if [ -L "$data" ]; then
+  printf '%s\n' "${data#"$root"/} is a link, so nothing was done. Something other than this script put it there: look with ls -l $(dirname "${data#"$root"/}"), and put the folder back once you know why." >&2
+  exit 1
+fi
 
 case "${1:-list}" in
   list) [ $# -le 1 ] || usage; list ;;
