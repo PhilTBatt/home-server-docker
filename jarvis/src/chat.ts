@@ -1542,6 +1542,7 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
   }
   state.relistens = 0;
   state.heardCount++;
+  state.phoneCut = null;
   const unnamed = deps.setPhrase !== undefined && state.questions === null && state.lockdownAsked === null ? withoutLeadingThis(sent.heard.text, deps.setPhrase) : sent.heard.text;
   if (unnamed !== sent.heard.text) {
     deps.write(`  (${leadingThisNote})\n`);
@@ -3206,6 +3207,8 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   if (phone === undefined || !quiet(state) || (((state.questions !== null && state.questions.quiz?.where !== "phone") || state.awaitingBack) && !apart)) return "go";
   const request = phone.news.take();
   if (request === null) return "go";
+  const cut = state.phoneCut;
+  state.phoneCut = null;
   const signal = deps.closing ?? new AbortController().signal;
   deps.interrupt?.();
   const hubMode = state.guest || state.mode === "guest" ? null : await phone.mode(signal).then((mode) => ({ mode }), (error: unknown) => ({ error: reasonOf(error) }));
@@ -3262,10 +3265,12 @@ async function onPhone(deps: ChatDeps, state: ChatState, event: PhoneEvent): Pro
   const parked = state.questions?.quiz?.where === "phone" ? state.questions : null;
   if (parked !== null) state.questions = null;
   try {
-    const carrying = state.phoneCut !== null && carryOnIn(text) && !newsWaiting(deps, state);
+    const carrying = cut !== null && carryOnIn(text) && !newsWaiting(deps, state);
     const word = !carrying && (deps.phoneWords === true || own) ? phoneWordOf(deps, state, text) : null;
     if (word !== null) return await onPhoneWord(deps, state, phone, request.id, text, word, signal, own);
-    return await askFromPhone(deps, state, phone, request.id, withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, await lookingOr(deps, state, missedOr(deps, state, text))))), request.pointing)), text, signal);
+    const question = withPhoneTag(withPointing(await improveOr(deps, state, correctedOr(deps, state, await dayOr(deps, state, await lookingOr(deps, state, missedOr(deps, state, text))))), request.pointing));
+    state.phoneCut = cut;
+    return await askFromPhone(deps, state, phone, request.id, question, text, signal);
   } finally {
     if (parked !== null && state.questions === null) state.questions = parked;
   }
@@ -4471,6 +4476,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
       }
       const message = input.text.trim();
       if (message !== "") await closeStale(current, state, true);
+      if (message !== "") state.phoneCut = null;
       if (message !== "") current.tapAnswers?.clear();
       if (message !== "" && !message.startsWith("/") && !newWords.includes(message.toLowerCase()) && !exitWords.includes(message.toLowerCase())) current = await freshened(base, current, state);
       const early = message === "" && current.early?.() === true;

@@ -1185,6 +1185,24 @@ test("carry on from the phone, after an answer too long for it, goes to Claude w
   await chat.end();
 });
 
+test("carry on is the rest of a cut answer only until he does something else, on the phone, typed or in the room, and then it's the slideshow's again", { timeout: 10_000 }, async () => {
+  for (const between of ["phone word", "room", "typed", "photo", "put back"] as const) {
+    const controls: string[] = [];
+    const chat = phoneChat({ words: true, answers: ["yes", "yes", "yes"], answering: async () => tooLong, wakeWhy: { facts: async () => null, mark: async () => "marked" }, photos: looker().photos, journal: true, clock: true, journalStore: journalOf(listAdd), putBacks: { steps: [] }, extra: { pageWords: () => [], wallWords: { page: async () => ({ say: "unused" }), back: async () => ({ say: "unused" }), show: async () => ({ say: "unused" }), control: async (what) => (controls.push(what), { say: "Done." }) } } });
+    await settled();
+    await chat.record();
+    if (between === "phone word") await chat.record(typedOnPhone("Pause the slideshow."));
+    else if (between === "room") await chat.hey(1, "Pause the slideshow.");
+    else if (between === "typed") await chat.type("What's the time?");
+    else if (between === "photo") await chat.record(photoAsk);
+    else await chat.record(backRequest(changeId(listAdd)));
+    const asked = chat.asked.length;
+    await chat.record(typedOnPhone("Carry on."));
+    assert.deepEqual([chat.asked.length - asked, controls.at(-1)], [0, "go on"], between);
+    await chat.end();
+  }
+});
+
 test("carry on after some of what's new, offered since the long answer, is the rest of the news", { timeout: 5_000 }, async () => {
   const news: NewThing[] = Array.from({ length: 9 }, (_, index) => ({ day: "2026-12-01", needs: null, text: `I can do thing ${index}.` }));
   const told = new Set<string>();
