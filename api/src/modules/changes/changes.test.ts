@@ -97,6 +97,6 @@ test("with TALK off there's no list and nothing to tap, and the real app guards 
   assert.deepEqual((await off.inject({ method: "GET", url: "/changes", headers: bearer })).json(), changesTalkOff);
   assert.equal((await off.inject({ method: "GET", url: "/changes" })).statusCode, 401);
   const on = await buildApp({ logger: false, config: readConfig({ ...env, TALK: "on" }) });
-  assert.equal((await on.inject({ method: "PUT", url: "/changes", headers: { authorization: `Bearer ${env.JARVIS_API_TOKEN}` }, payload: { changes: [milk] } })).statusCode, 200);
+  assert.equal((await on.inject({ method: "PUT", url: "/changes", headers: { authorization: `Bearer ${env.JARVIS_API_TOKEN}` }, payload: { changes: [{ ...milk, at: new Date().toISOString() }] } })).statusCode, 200);
   assert.equal((await on.inject({ method: "GET", url: "/changes", headers: bearer })).json().changes.length, 1);
 });
