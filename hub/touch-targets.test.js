@@ -147,6 +147,87 @@ test("no text on the phone's pages is under 12px, and your things' small buttons
   for (const name of [".projects-wall", ".deckbuilder-edit-button", ".nb-send,\n.nb-remove"]) assert.ok(pxOf(ruleOf(name), "min-height") >= least, name);
 });
 
+/**
+ * @param {string} name
+ * @returns {number[]}
+ */
+function colourOf(name) {
+  const hex = new RegExp(`--${name}: #([0-9a-f]{6});`).exec(style)?.[1];
+  assert.ok(hex, name);
+  return [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+}
+
+/**
+ * @param {number[]} top
+ * @param {number} alpha
+ * @param {number[]} under
+ * @returns {number[]}
+ */
+const over = (top, alpha, under) => top.map((value, at) => value * alpha + under[at] * (1 - alpha));
+
+/**
+ * @param {number[]} one
+ * @param {number[]} two
+ * @returns {number}
+ */
+function contrast(one, two) {
+  const light = (/** @type {number[]} */ rgb) => {
+    const [r, g, b] = rgb.map((value) => (value / 255 <= 0.03928 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [high, low] = [light(one), light(two)].sort((a, b) => b - a);
+  return (high + 0.05) / (low + 0.05);
+}
+
+test("an event that's already been today is dimmer than the rest but its time, place and calendar still read at 4.5:1", () => {
+  const dim = Number(valueOf(ruleOf(".calendar-past"), "opacity"));
+  const panel = colourOf("panel");
+  const tint = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(valueOf(ruleOf(".plain-pill"), "background"));
+  assert.ok(tint);
+  assert.equal(valueOf(ruleOf(".plain-pill"), "color"), "var(--accent)");
+  const pill = over(tint.slice(1, 4).map(Number), Number(tint[4]), panel);
+  assert.ok(dim < 1);
+  assert.ok(contrast(over(colourOf("muted"), dim, panel), panel) >= 4.5, "until and where");
+  assert.ok(contrast(over(colourOf("accent"), dim, panel), over(pill, dim, panel)) >= 4.5, "the calendar's name");
+  assert.ok(contrast(over(colourOf("text"), dim, panel), panel) >= 4.5, "the time and the title");
+  assert.match(readFileSync(new URL("./app.js", import.meta.url), "utf8"), /event\.past \? "row calendar-past" : "row"/);
+});
+
+/**
+ * @param {string} rule
+ * @returns {{ rgb: number[], alpha: number }}
+ */
+function tintOf(rule) {
+  const found = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(valueOf(ruleOf(rule), "background"));
+  assert.ok(found, rule);
+  return { rgb: found.slice(1, 4).map(Number), alpha: Number(found[4]) };
+}
+
+test("whatever else is shown dimmer because it's over, gone, delivered or off still reads at 4.5:1, and its big numbers at 3:1", () => {
+  const panel = colourOf("panel");
+  const today = tintOf(".deliveries-today");
+  const raised = colourOf("raised");
+  assert.equal(valueOf(ruleOf(".jny-option"), "background"), "var(--raised)");
+  const dimmed = [
+    { rule: ".deliveries-done", under: [panel, over(today.rgb, today.alpha, panel)], words: ["text", "muted"], big: [] },
+    { rule: ".wrapped-tile.wrapped-off", under: [panel], words: ["muted"], big: ["accent", "blue", "mint"] },
+    { rule: ".txc-past", under: [panel], words: ["text", "muted", "warm"], big: [] },
+    { rule: ".jny-gone", under: [raised], words: ["text", "muted", "yellow", "mint", "warm"], big: [] },
+  ];
+  for (const { rule, under, words, big } of dimmed) {
+    const dim = Number(valueOf(ruleOf(rule), "opacity"));
+    assert.ok(dim < 1, rule);
+    for (const ground of under) {
+      for (const [names, need] of /** @type {[string[], number][]} */ ([[words, 4.5], [big, 3]])) {
+        for (const name of names) assert.ok(contrast(over(colourOf(name), dim, panel), over(ground, dim, panel)) >= need, `${rule}: ${name} at ${dim}`);
+      }
+    }
+  }
+  assert.match(valueOf(ruleOf(".wrapped-value"), "font-size"), /^1\.6rem$/);
+  assert.match(style, /\n\.jny-sub,\n\.jny-tags \{\n  margin: 2px 0;\n  font-size: 0\.85rem;\n  color: var\(--muted\);\n\}\n\n\.jny-tags \{\n  color: var\(--yellow\);\n\}/);
+  for (const [rule, colour] of [[".jny-train", "muted"], [".jny-ok", "mint"], [".jny-tight", "yellow"], [".jny-short", "warm"], [".txc-platform", "muted"], [".txc-cancelled .txc-name,\n.txc-cancelled .txc-booked", "warm"], [".wrapped-unit", "muted"]]) assert.equal(valueOf(ruleOf(rule), "color"), `var(--${colour})`, rule);
+});
+
 test("nothing on the page moves for someone who's asked their phone for less motion", () => {
   const moving = /(?:^|[;{\s])(?:animation|transition)(?:-[a-z]+)?\s*:/;
   for (const name of ["style.css", "board-card.css"]) {

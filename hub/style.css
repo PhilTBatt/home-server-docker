@@ -1488,7 +1488,7 @@ details details {
 }
 
 .calendar-past {
-  opacity: 0.5;
+  opacity: 0.7;
 }
 
 .calendar-problem {
@@ -4265,7 +4265,7 @@ dialog::backdrop {
 }
 
 .wrapped-tile.wrapped-off {
-  opacity: 0.6;
+  opacity: 0.66;
 }
 
 .wrapped-value {
@@ -5162,7 +5162,7 @@ dialog::backdrop {
 }
 
 .deliveries-done {
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .deliveries-title {
@@ -5420,7 +5420,7 @@ dialog::backdrop {
 }
 
 .txc-past {
-  opacity: 0.55;
+  opacity: 0.66;
 }
 
 .txc-past::before {
@@ -5521,7 +5521,7 @@ dialog::backdrop {
 }
 
 .jny-gone {
-  opacity: 0.55;
+  opacity: 0.68;
 }
 
 .jny-title {
