@@ -54,3 +54,28 @@ test("a device near the bottom of the house map has its name over it, where the 
   assert.ok((phoneLabelRows + 0.5) * (planAt320 / gridWidth) >= below, "the last row with its name under it has room for it");
   assert.match(ruleOf(".hc-label.hc-up"), /top: auto;\s*bottom: 11px;/);
 });
+
+test("on a phone 320 px wide each hour on Weather keeps its time on one line, never 08:0 over 0", () => {
+  assert.match(ruleOf(".here-time,\n.here-rain"), /white-space: nowrap;/);
+  const hours = ruleOf("\n.here-hours");
+  const narrow = style.slice(style.indexOf("\n.here-hours {")).match(/@media \(max-width: 345px\) \{\n  \.here-hours \{\n    gap: (\d+)px;\n  \}\n\}/);
+  assert.ok(narrow, "a narrow rule after Weather's own");
+  const card = /padding: \d+px (\d+)px;/.exec(ruleOf("\n.card"));
+  assert.ok(card && /repeat\(6, 1fr\)/.test(hours));
+  const inside = 320 - 2 * 16 - 2 * Number(card[1]) - 2;
+  const timeAtSmall = 37;
+  assert.ok((inside - 5 * Number(narrow[1])) / 6 - 2 >= timeAtSmall, "00:00 at 0.8rem fits inside its box");
+  assert.ok((inside - 5 * Number(/gap: (\d+)px;/.exec(hours)?.[1])) / 6 - 2 < timeAtSmall, "the usual gap is what broke it");
+});
+
+test("the library's line wraps under its own words when Try again joins Scan library, so the words are never squeezed one to a line", () => {
+  assert.match(ruleOf("\n.library-foot"), /flex-wrap: wrap;/);
+  const basis = /flex: 1 1 (\d+)rem;/.exec(ruleOf(".library-foot > p"));
+  assert.ok(basis);
+  const scan = 124;
+  const again = 130;
+  const inside = 320 - 2 * 16;
+  assert.ok(Number(basis[1]) * 16 + 12 + scan <= inside, "the count still sits beside Scan library");
+  assert.ok(Number(basis[1]) * 16 + 2 * 12 + scan + again > 390 - 2 * 16, "with Try again too, a button goes under it");
+  assert.match(readFileSync(new URL("./index.html", import.meta.url), "utf8"), /<section id="library-card" class="library-foot"[^>]*>\n\s*<h2 [^>]*>[^<]*<\/h2>\n\s*<p id="library" class="small">Loading...<\/p>\n\s*<button id="scan-library" type="button">Scan library<\/button>/);
+});
