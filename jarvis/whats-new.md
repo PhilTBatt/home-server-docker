@@ -50,6 +50,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-18: Most of the hub's own parts are just there now, with no switch each. One that's off says which setting it's waiting for.
 - 2026-12-18: A lot of my settings are just how I work now, and the ones you used to set twice you set once, on the hub, and I follow. Old lines do nothing, and I list them when I start so you can delete them.
 - 2026-12-19: My own set replies sound like the rest of me now. When something fails I say what and why, and I address you properly now and then, though never twice running or in front of guests.
+- 2026-12-19: Your phone's Home fills in sooner when you open the app, and a page on the wall comes up sooner the first time it's shown, because each asks for what it needs together instead of one thing after another.
 
 ## Already told
 

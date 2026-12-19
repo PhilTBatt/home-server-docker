@@ -101,6 +101,7 @@ import { isServer3dDrawer } from "./wall-preact.js";
 import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
 import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, isShownPage, keptNote, notHereWords } from "./claude-page.js";
 import { isClaudePageDrawer } from "./wall-preact.js";
+import { pageViews } from "./wall-preact.js";
 import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, castVoiceReady, keepAwake, startCast } from "./wall-cast.js";
 import { browserTalkSound, startCastTalk, talkOffered, talkOver, talkStep, talkSupported } from "./wall-cast-talk.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
@@ -295,6 +296,7 @@ function followDetails(now) {
   Object.assign(detail, guestUnseen(detail, mode));
   const id = pages.opened?.page.id ?? (leaving.wanted || (document.body.classList.contains("morning-on") && state.picture?.homeDay === undefined) ? "train" : null);
   if (id === null || !detailPages.includes(id)) return;
+  for (const name of pageViews[id] ?? []) preactPages.early(name);
   const want = `${id}|${openKey(pages.opened)}`;
   if (detail.asking && detail.askingFor === want) return;
   if (reopenedFor(detail, id, pages.opened)) return void readDetails(id, mode, want);

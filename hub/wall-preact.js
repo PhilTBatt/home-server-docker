@@ -43,12 +43,45 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawParty: (box: HTMLElement, view: import("./wall-party.js").PartyView) => void, forgetParty: (box: HTMLElement) => void }} PartyDrawer
  * @typedef {{ drawCanvas: (box: HTMLElement, view: import("./canvas-card.js").CardView, act: (tap: import("./canvas-card.js").Tap) => void) => void, forgetCanvas: (box: HTMLElement) => void }} CanvasDrawer
  * @typedef {{ drawDepartures: (box: HTMLElement, view: import("./wall-departures.js").DeparturesView) => void, forgetDepartures: (box: HTMLElement) => void }} DeparturesDrawer
- * @typedef {{ viewsFor: (name: string) => unknown, loaded: (name: string) => unknown, watch: (opened: unknown) => void, waiting: (names?: string[]) => boolean, gaveUp: (names?: string[]) => boolean }} PreactPages
+ * @typedef {{ viewsFor: (name: string) => unknown, early: (name: string) => void, loaded: (name: string) => unknown, watch: (opened: unknown) => void, waiting: (names?: string[]) => boolean, gaveUp: (names?: string[]) => boolean }} PreactPages
  * @typedef {import("./wall-gaming.js").GamingView} GamingView
  * @typedef {import("./wall-gaming.js").PlayTimeR9View} PlayTimeR9View
  * @typedef {import("./wall-gaming.js").SparkR9View} SparkR9View
  * @typedef {{ drawGaming: (box: HTMLElement, view: GamingView) => void, forgetGaming: (box: HTMLElement) => void, drawPlayTime: (box: HTMLElement, view: PlayTimeR9View) => void, forgetPlayTime: (box: HTMLElement) => void, drawSpark: (box: HTMLElement, view: SparkR9View) => void, forgetSpark: (box: HTMLElement) => void }} GamingDrawer
  */
+
+/** @type {Record<string, string[]>} */
+export const pageViews = {
+  train: ["wall-train-view"],
+  server: ["wall-city-view"],
+  sets: ["wall-sets-view"],
+  growth: ["wall-growth-view"],
+  football: ["wall-football-view"],
+  pages: ["wall-pages-view"],
+  projects: ["wall-projects-view", "wall-project-view"],
+  library: ["wall-library-view"],
+  dealwatch: ["wall-dealwatch-view"],
+  connections: ["wall-connections-view"],
+  diagnostics: ["wall-diagnostics-view"],
+  party: ["wall-party-view"],
+  notebook: ["wall-notebook-view"],
+  circuit: ["wall-circuit-view"],
+  window: ["wall-window-view"],
+  mum: ["wall-mum-view"],
+  goodnight: ["wall-goodnight-view"],
+  departures: ["wall-departures-view"],
+  trainrun: ["wall-trainrun-view"],
+  explorer: ["wall-explorer-view"],
+  house: ["wall-house-view"],
+  room: ["wall-room-view"],
+  trams: ["wall-tram-radar-view"],
+  reach: ["wall-reach-view"],
+  traindiagram: ["wall-trainlines-view"],
+  trainmap: ["wall-trainlines-view"],
+  railradar: ["wall-railradar-view"],
+  map: ["wall-geo-view"],
+  devices: ["wall-devices-view"],
+};
 
 /**
  * @param {string} name
@@ -114,6 +147,12 @@ export function createPreactPages(load, later = (run, ms) => void setTimeout(run
       pages.set(name, one);
       attempt(name, one);
       return null;
+    },
+    early(name) {
+      if (!isViewsName(name) || pages.has(name)) return;
+      const one = { views: /** @type {unknown} */ (null), tries: 0, failures: 0, waiting: false, gaveUp: false, again: false, since: now(), failedAt: 0 };
+      pages.set(name, one);
+      attempt(name, one);
     },
     loaded(name) {
       return pages.get(name)?.views ?? null;
