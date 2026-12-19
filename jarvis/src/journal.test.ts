@@ -59,10 +59,10 @@ test("each change has an id of its own, plain words for the phone, and whether i
 test("the kept file gives back only changes in the shape his code writes, and only to places his code puts things back through", () => {
   const good = noted({ undo: { kind: "hub", steps: [{ method: "DELETE", path: "/lists/shopping/items/aaaaaaa1" }], say: "Gone." } });
   assert.deepEqual(readJournal(JSON.stringify([good]), at), [good]);
+  assert.deepEqual(readJournal(JSON.stringify([{ ...good, ms: at.getTime() + 3_600_000 }, { ...good, ms: at.getTime() - 25 * 3_600_000 }]), at), [], "a change from the future or over a day old is dropped, and the rest kept");
   const bad: unknown[] = [
     { ...good, by: "someone" },
-    { ...good, ms: at.getTime() + 3_600_000 },
-    { ...good, ms: at.getTime() - 25 * 3_600_000 },
+    { ...good, ms: "soon" },
     { ...good, undo: { kind: "hub", steps: [{ method: "DELETE", path: "/reminders/1" }], say: "x" } },
     { ...good, undo: { kind: "hub", steps: [{ method: "POST", path: "/lists/../lockdown" }], say: "x" } },
     { ...good, undo: { kind: "hub", steps: [{ method: "POST", path: "/routines/0a1b2c3d/start" }], say: "x" } },
@@ -74,6 +74,6 @@ test("the kept file gives back only changes in the shape his code writes, and on
     { ...good, undo: null },
     null,
   ];
-  assert.deepEqual(readJournal(JSON.stringify(bad), at), []);
-  for (const text of ["", "{", "{}", "5"]) assert.deepEqual(readJournal(text, at), []);
+  for (const one of bad) assert.equal(readJournal(JSON.stringify([good, one]), at), null, `one line not in his code's shape makes the whole file one he can't read: ${JSON.stringify(one)}`);
+  for (const text of ["", "{", "{}", "5"]) assert.equal(readJournal(text, at), null);
 });

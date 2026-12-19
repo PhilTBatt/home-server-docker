@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { changesToHub, fileJournal, putBackThrough, tellChanges } from "./changes-told.js";
+import { changesToHub, fileJournal, journalAsideNote, journalStuckNote, putBackThrough, tellChanges } from "./changes-told.js";
 import type { ChangeView, Done } from "./journal.js";
 
 const now = new Date("2026-12-18T15:00:00Z");
@@ -34,19 +34,58 @@ async function withHub(reply: (line: string) => { status: number; body: unknown 
   }
 }
 
-test("what he changed is kept in a file only he can read, written whole and in order, a broken one is an empty list, and one that can't be read is none at all", async () => {
-  const path = join(await mkdtemp(join(tmpdir(), "journal-")), "journal.json");
-  const store = fileJournal(path);
+test("what he changed is kept in a file only he can read, written whole and in order, a broken one is moved aside and the list starts empty, and one that can't be read is none at all", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "journal-"));
+  const path = join(folder, "journal.json");
+  const notes: string[] = [];
+  const store = fileJournal(path, (line) => void notes.push(line));
   assert.equal(await store.load(now), null);
   await Promise.all([store.save([done]), store.save([done, { ...done, what: "second" }])]);
   assert.deepEqual((await store.load(now))?.map((one) => one.what), ["did something", "second"]);
   assert.equal((await stat(path)).mode & 0o777, 0o600);
-  await writeFile(path, "{ broken");
-  assert.deepEqual(await store.load(now), []);
+  assert.deepEqual(notes, []);
+  for (const broken of ["{ broken", JSON.stringify([done, { ...done, by: "someone" }])]) {
+    await writeFile(path, broken, { mode: 0o600 });
+    assert.deepEqual(await store.load(now), []);
+    const aside = (await readdir(folder)).filter((name) => name !== "journal.json");
+    assert.equal(aside.length, 1, aside.join(", "));
+    assert.match(aside[0], /^journal\.json\.unreadable-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z$/);
+    assert.equal(await readFile(join(folder, aside[0]), "utf8"), broken, "kept as it was, to look at");
+    assert.equal((await stat(join(folder, aside[0]))).mode & 0o777, 0o600);
+    assert.deepEqual(notes.splice(0), [journalAsideNote(aside[0])]);
+    assert.equal(await store.load(now), null, "and nothing is left in its place to be written over");
+    await rm(join(folder, aside[0]));
+  }
   const nowhere = fileJournal("/nowhere/at/all/journal.json");
   await assert.rejects(nowhere.save([done]));
   await assert.rejects(nowhere.save([done]), "one failed save doesn't stop the next being tried");
-  assert.ok((await readFile(path, "utf8")).startsWith("{ broken"));
+});
+
+test("lists moved aside are deleted once they're a day old, as the list itself would be, and only the newest two are kept, as he starts and as he saves", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "journal-"));
+  const path = join(folder, "journal.json");
+  const asideAt = (ms: number) => `journal.json.unreadable-${new Date(ms).toISOString().replace(/[:.]/g, "-")}`;
+  const hour = 3_600_000;
+  await writeFile(path, JSON.stringify([done]), { mode: 0o600 });
+  for (const ms of [now.getTime() - 25 * hour, now.getTime() - 3 * hour, now.getTime() - 2 * hour, now.getTime() - hour]) await writeFile(join(folder, asideAt(ms)), "old words", { mode: 0o600 });
+  await writeFile(join(folder, "journal.json.unreadable-by-hand"), "his own");
+  const store = fileJournal(path);
+  assert.deepEqual((await store.load(now))?.map((one) => one.what), ["did something"]);
+  assert.deepEqual((await readdir(folder)).sort(), ["journal.json", asideAt(now.getTime() - 2 * hour), asideAt(now.getTime() - hour), "journal.json.unreadable-by-hand"].sort());
+  await writeFile(join(folder, asideAt(Date.parse("2000-01-01T00:00:00Z"))), "very old words");
+  await writeFile(join(folder, asideAt(Date.now() - 2 * 24 * hour)), "old words");
+  await store.save([done]);
+  assert.ok(!(await readdir(folder)).some((name) => name.includes("2000-01-01") || name === asideAt(Date.now() - 2 * 24 * hour)), "a save tidies them too, so a Jarvis left running for days doesn't keep them");
+});
+
+test("a broken list that can't be moved aside is left as it is, and isn't called empty", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "journal-"));
+  const path = join(folder, `${"j".repeat(230)}.json`);
+  await writeFile(path, "{ broken");
+  const notes: string[] = [];
+  assert.equal(await fileJournal(path, (line) => void notes.push(line)).load(now), null);
+  assert.deepEqual(notes, [journalStuckNote]);
+  assert.equal(await readFile(path, "utf8"), "{ broken");
 });
 
 test("the hub is told his changes with his own token, the newest list when two come at once, and again by itself so a restarted hub has them", async () => {

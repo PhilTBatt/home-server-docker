@@ -161,16 +161,20 @@ function isUndo(undo: unknown): undo is Undo {
   return undo.kind === "none" && typeof undo.why === "string";
 }
 
-export function readJournal(text: string, now: Date): Done[] {
+function isDone(one: unknown): one is Done {
+  return isObject(one) && typeof one.at === "string" && typeof one.ms === "number" && Number.isFinite(one.ms) && (one.by === "code" || one.by === "claude") && typeof one.what === "string" && isUndo(one.undo);
+}
+
+export function readJournal(text: string, now: Date): Done[] | null {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    return [];
+    return null;
   }
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value) || !value.every(isDone)) return null;
   return value
-    .filter((one): one is Done => isObject(one) && typeof one.at === "string" && typeof one.ms === "number" && Number.isFinite(one.ms) && one.ms <= now.getTime() + 60_000 && now.getTime() - one.ms <= changeKeptMs && (one.by === "code" || one.by === "claude") && typeof one.what === "string" && isUndo(one.undo))
+    .filter((one) => one.ms <= now.getTime() + 60_000 && now.getTime() - one.ms <= changeKeptMs)
     .filter((one) => stillThere(one, now))
     .slice(-journalKeep);
 }
