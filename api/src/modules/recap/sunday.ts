@@ -2,7 +2,7 @@ import { chmod, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { londonNow } from "../trains/alerts.js";
-import type { Recaps, WeekRecap } from "./recap.js";
+import { within, type Recaps, type WeekRecap } from "./recap.js";
 
 export const sundayFrom = 19 * 60;
 export const sundayUntil = 22 * 60;
@@ -11,7 +11,7 @@ export const saidPath = "/data/recap/said.json";
 
 const dayText = /^\d{4}-\d\d-\d\d$/;
 
-export type SundayDue = (WeekRecap & { key: string }) | null;
+export type SundayDue = (WeekRecap & { key: string; used: string | null }) | null;
 export type SundayView = { due: SundayDue; said: string | null; waiting: "not sunday" | "before" | "after" | "said" | "quiet" | "unreadable" | null };
 export type SaidStore = { load(): Promise<string | null>; save(key: string): Promise<void> };
 export type Sunday = { view(names: boolean, now?: Date): Promise<SundayView>; said(key: string, now?: Date): Promise<boolean> };
@@ -48,7 +48,7 @@ export function sundayWindow(now: Date): { key: string; state: "not sunday" | "b
   return { key: london.day, state: "open" };
 }
 
-export function createSunday(options: { recaps: Recaps; store?: SaidStore; mode?: () => string | null; now?: () => Date; log?: (facts: Record<string, string | number>) => void }): Sunday {
+export function createSunday(options: { recaps: Recaps; store?: SaidStore; mode?: () => string | null; now?: () => Date; log?: (facts: Record<string, string | number>) => void; used?: (from: string, to: string) => Promise<string | null> }): Sunday {
   const store = options.store ?? createSaidStore();
   const now = options.now ?? (() => new Date());
   let said: string | null | undefined;
@@ -72,7 +72,9 @@ export function createSunday(options: { recaps: Recaps; store?: SaidStore; mode?
       if (window.state !== "open") return { due: null, said: shown, waiting: window.state };
       if (shown === window.key) return { due: null, said: shown, waiting: "said" };
       if (sundayQuietModes.includes(options.mode?.() ?? "normal")) return { due: null, said: shown, waiting: "quiet" };
-      return { due: { ...(await options.recaps.week(names, at)), key: window.key }, said: shown, waiting: null };
+      const week = await options.recaps.week(names, at);
+      const used = options.used === undefined ? null : await within(() => (options.used as NonNullable<typeof options.used>)(week.facts.from, week.facts.to));
+      return { due: { ...week, key: window.key, used }, said: shown, waiting: null };
     },
     async said(key, at = now()) {
       await load();

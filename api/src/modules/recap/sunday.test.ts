@@ -86,3 +86,17 @@ test("the said file holds the day only, mode 600 in a 700 folder, and anything e
     await rm(folder, { recursive: true, force: true });
   }
 });
+
+test("the recap that's due carries one line of what Phil used most that week, read for the week's own days; left out when it fails or has nothing", async () => {
+  const now = at("2026-11-29T19:10:00.000Z");
+  const asked: string[] = [];
+  const sunday = createSunday({ recaps: createRecaps({}, { now: () => now }), store: memory(), now: () => now, used: async (from, to) => (asked.push(`${from} ${to}`), "What you used most: Travel in the app, 3 times.") });
+  const due = (await sunday.view(true)).due;
+  assert.equal(due?.used, "What you used most: Travel in the app, 3 times.");
+  assert.deepEqual(asked, [`${due?.facts.from} 2026-11-29`]);
+  assert.equal(due?.facts.from, "2026-11-23");
+  for (const used of [async () => null, async () => Promise.reject(new Error("unreadable"))]) assert.equal((await createSunday({ recaps: createRecaps({}, { now: () => now }), store: memory(), now: () => now, used }).view(true)).due?.used, null);
+  assert.equal((await createSunday({ recaps: createRecaps({}, { now: () => now }), store: memory(), now: () => now }).view(true)).due?.used, null);
+  const guest = createSunday({ recaps: createRecaps({}, { now: () => now }), store: memory(), now: () => now, mode: () => "guest", used: async () => { throw new Error("never asked with guests here"); } });
+  assert.deepEqual(await guest.view(true), { due: null, said: null, waiting: "quiet" });
+});

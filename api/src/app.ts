@@ -316,7 +316,8 @@ import { createDeck, type Deck } from "./modules/deck/deck.js";
 import { deckRoutes } from "./modules/deck/routes.js";
 import { createOpens, opensStore, type Opens } from "./modules/opens/opens.js";
 import { opensRoutes } from "./modules/opens/routes.js";
-import { countedDesk, wallOpenId, wallOpenedRoute, wallOpenedRoutes, wallOpens } from "./modules/opens/wall.js";
+import { countedDesk, wallOpenId, wallOpenedRoute, wallOpenedRoutes, wallOpens, wallTitles } from "./modules/opens/wall.js";
+import { usedLine } from "./modules/opens/used.js";
 import { createLive } from "./modules/circuits/live.js";
 import { circuitRoutes } from "./modules/circuits/routes.js";
 import { circuitsStore } from "./modules/circuits/privacy.js";
@@ -691,7 +692,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     } } : {}),
   };
   const recaps = options.config.recap?.on === true ? createRecaps(recapSources, { now: options.recapNow }) : undefined;
-  const sunday = recaps !== undefined && options.config.recap?.sunday === true ? createSunday({ recaps, store: options.recapStore, mode: wallMode ?? (() => null), now: options.recapNow, log: (facts) => app.log.info({ recap: facts }, "the sunday recap") }) : undefined;
+  const sunday = recaps !== undefined && options.config.recap?.sunday === true ? createSunday({ recaps, store: options.recapStore, mode: wallMode ?? (() => null), now: options.recapNow, log: (facts) => app.log.info({ recap: facts }, "the sunday recap"), used: async (from, to) => usedLine(await appOpens.between(from, to), wallTitles) }) : undefined;
   app.register(recapRoutes, { recaps, sunday, guest: () => guestNow() });
   if (achievementsReader !== undefined && shown.sparks === undefined) shown.sparks = () => achievementsReader.sparks();
   const friendsReader = options.config.gamesFriends?.on === true && (steamReader !== undefined || xboxReader !== undefined) ? (options.friends ?? createFriends({ steam: steamReader === undefined ? undefined : steamSettings, xbox: xboxReader, mine: () => gameNow(gameReaders), log: (facts) => app.log.info({ friends: facts }, "read friends") })) : undefined;

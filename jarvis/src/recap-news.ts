@@ -34,10 +34,11 @@ export function sundayRecapOf(fields: Record<string, unknown>): SundayRecap | nu
   const { due } = fields;
   if (due === null) return null;
   if (typeof due !== "object" || Array.isArray(due)) return "unreadable";
-  const { key, sentences } = due as Record<string, unknown>;
+  const { key, sentences, used } = due as Record<string, unknown>;
   if (typeof key !== "string" || !/^\d{4}-\d\d-\d\d$/.test(key) || !Array.isArray(sentences) || sentences.length !== 3 || !sentences.every((one) => typeof one === "string")) return "unreadable";
   const said = (sentences as string[]).map(tidy).filter((one) => one !== "");
-  return said.length === 0 ? "unreadable" : { key, sentences: said };
+  const extra = typeof used === "string" ? tidy(used) : "";
+  return said.length === 0 ? "unreadable" : { key, sentences: extra === "" ? said : [...said, extra] };
 }
 
 export function askHubForSundayRecap(token: string, places: boolean, url = hubApiUrl): RecapWatchDeps["ask"] {

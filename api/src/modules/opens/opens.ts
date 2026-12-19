@@ -12,6 +12,7 @@ export type OpensLog = (facts: Record<string, number | string>, line: string) =>
 export type Opens = {
   add(counts: OpenCounts, at: Date): Promise<void>;
   view(at: Date, wall?: WallOpens): Promise<OpensView>;
+  between(from: string, to: string): Promise<OpenCounts>;
   kept(): Promise<{ items: number; oldest: string | null }>;
   forget(): Promise<void>;
 };
@@ -123,6 +124,12 @@ export function createOpens(options: { file?: string; log?: OpensLog; save?: (fi
         days = after;
       }),
     view: (at, wall) => inTurn(async () => opensView(await loaded(), londonNow(at).day, wall === undefined ? undefined : { there: wall.there(), titles: wall.titles })),
+    between: (from, to) =>
+      inTurn(async () => {
+        const totals: OpenCounts = {};
+        for (const [day, counts] of await loaded()) if (day >= from && day <= to) for (const [id, count] of Object.entries(counts)) totals[id] = (totals[id] ?? 0) + count;
+        return totals;
+      }),
     kept: () =>
       inTurn(async () => {
         const held = await loaded();

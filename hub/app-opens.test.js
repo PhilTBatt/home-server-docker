@@ -28,6 +28,7 @@ function sent(page) {
 
 test("the hub takes exactly the ids the phone's map gives: every page, view, tile, sheet and card, and nothing else", () => {
   assert.deepEqual([...ids.openIds].sort(), [...openIds].sort());
+  assert.deepEqual(ids.openPageNames, Object.fromEntries(pages.map((page) => [page.id, page.name])), "the Sunday recap names a page as the app does");
   assert.equal(new Set(openIds).size, openIds.length);
   for (const page of pages) assert.ok(openIds.includes(page.id) && (page.views.length < 2 || page.views.every((view) => openIds.includes(`${page.id}/${view.id}`))), page.id);
   for (const tile of tiles) assert.ok(openIds.includes(`tile:${tile.id}`));

@@ -1799,6 +1799,8 @@ What it reads (nothing new is asked of anything outside the server, and nothing 
 
 The three sentences: where you went (or when you were up), what you did (games and commits), and what happened on the hub. The week's: how many days you were out and your most visited places, games and commits, then your busiest coding day or how gaming compares with last week. Example, with made-up places: "You were up at 07:05, then you were at Example Office from 08:40 to 17:30, and home by 18:10. You played games for 2 hours 5 minutes and made 2 commits. On the hub, the dogs were walked once."
 
+On Sunday the week's recap has one more line, said last: what you opened most that week, one page of the app (not Home, where it opens) and one page of the wall, with how often, from the counts in What you open in the app (below): "What you used most: Travel in the app, 23 times, and Your trains on the wall, 9 times." It's left out when nothing was opened, when the counts can't be read in 5 seconds, and with guests here. It's `used` in `GET /recap/sunday`'s `due` (a sentence, or `null`), never in `sentences`, so the three sentences and `GET /recap` are as before.
+
 Place names only with the places switch: the recap leaves names out unless it's asked with `places=on`, and only the tool behind `MCP_PLACES` (Claude Code) or `JARVIS_PLACES` (Jarvis) asks that way. Without it visits are counted and timed: "you went out to your places twice, from 08:40 to 18:00".
 
 Reading it:

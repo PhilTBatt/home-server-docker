@@ -59,6 +59,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-19 JARVIS_HUB_TOOLS: What I couldn't do is on your phone too: open Jarvis, then Inbox, and it's at the bottom. Tap Build this on one and it goes on the build list, the same as asking me to add it.
 - 2026-12-19 JARVIS_HUB_TOOLS: The hub now counts the wall's pages you open yourself, by voice, phone, hand or remote, beside the app's. Pages I put up, slideshows and tours don't count. Ask me what you use most.
 - 2026-12-19: On your phone, More, then What I use shows what you open most, in the app and on the wall, with the counts and the last day, and at the end what you've never opened.
+- 2026-12-19 RECAP_SUNDAY: On Sundays the week's recap ends with what you used most that week, one page of the app and one of the wall, and how often.
 
 ## Already told
 

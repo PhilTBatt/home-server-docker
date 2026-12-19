@@ -13,6 +13,15 @@ test("the hub's Sunday answer is read strictly: a key, three sentences, tidied; 
   assert.equal(recapSay({ key: "2026-11-29", sentences: ["A.", "B.", "C."] }), "Here's your week. A. B. C.");
 });
 
+test("the line of what Phil used most that week is said last, tidied, and an older hub's answer without it is read as before", () => {
+  const used = "What you used most: Travel in the app, 23 times, and Your trains on the wall, 9 times.";
+  const read = sundayRecapOf({ ...due, due: { ...due.due, used } });
+  assert.deepEqual(read, { key: "2026-11-29", sentences: [...due.due.sentences, used] });
+  assert.equal(recapSay(read as { key: string; sentences: string[] }).endsWith("That's your week. What you used most: Travel in the app, 23 times, and Your trains on the wall, 9 times."), true);
+  for (const none of [null, "", "  ", 3, { line: used }]) assert.deepEqual(sundayRecapOf({ ...due, due: { ...due.due, used: none } }), { key: "2026-11-29", sentences: due.due.sentences }, JSON.stringify(none));
+  assert.deepEqual((sundayRecapOf({ ...due, due: { ...due.due, used: "Most\u2028used\u0007" } }) as { sentences: string[] }).sentences.at(-1), "Most used");
+});
+
 async function collect(replies: Array<RecapReply | Error>, count: number, tell: (key: string) => Promise<RecapReply> = async () => ({ status: 200, fields: {} })) {
   const control = new AbortController();
   let asked = 0;
