@@ -1,0 +1,564 @@
+.pc-studio.pc-learning {
+  grid-template-areas: "top" "tabs" "lesson" "stage" "tray";
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+}
+
+.pc-lesson {
+  grid-area: lesson;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-height: 40vh;
+  max-height: 40dvh;
+  border-bottom: 1px solid var(--line);
+  background: #0f1828;
+}
+
+.pc-lesson-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pc-lesson-top {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 10px 4px 12px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.pc-lesson-top .pc-icon {
+  color: var(--muted);
+}
+
+.pc-lesson-head > .pc-pill {
+  min-height: 44px;
+  margin: 2px 0;
+  padding: 0 12px;
+  font-size: 0.88rem;
+}
+
+.pc-lesson-head > .pc-pill:last-child {
+  margin-right: 8px;
+}
+
+.pc-lesson-show {
+  border-color: var(--chosen-line);
+  color: var(--accent);
+}
+
+.pc-lesson-hint-pill {
+  color: var(--muted);
+}
+
+.pc-lesson-n {
+  flex: 0 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--chosen-line);
+  border-radius: 9px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+
+.pc-lesson-n-done {
+  border-color: var(--mint);
+  background: rgba(94, 227, 176, 0.14);
+  color: var(--mint);
+}
+
+.pc-lesson-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--heading);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-lesson-shut .pc-lesson-title {
+  color: var(--muted);
+  font-family: var(--body);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.pc-lesson-done {
+  background: #0e1c1d;
+}
+
+.pc-lesson-done .pc-lesson-title {
+  color: var(--mint);
+}
+
+.pc-lesson-alone {
+  max-height: none;
+}
+
+.pc-lesson-count {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.pc-lesson-gap {
+  flex: 1 1 auto;
+}
+
+.pc-steps {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pc-step-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.pc-step-done {
+  background: var(--muted);
+}
+
+.pc-step-now {
+  background: var(--accent);
+}
+
+.pc-lesson-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 0 12px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pc-lesson-say {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--accent);
+  font-size: 0.94rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pc-lesson-hint {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pc-lesson-end {
+  gap: 8px;
+}
+
+.pc-lesson-after {
+  max-height: 7.4em;
+  margin: 0;
+  padding-left: 10px;
+  overflow-y: auto;
+  border-left: 2px solid var(--mint);
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.pc-lesson-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pc-lessons-row,
+.pc-lessons-note {
+  margin-bottom: 12px;
+}
+
+.pc-lessons-go {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  min-height: 72px;
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  background: var(--chosen);
+  color: var(--text);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.pc-lessons-go-word {
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pc-lessons-go strong {
+  font-family: var(--heading);
+  font-size: 1.05rem;
+}
+
+.pc-lessons-go-about {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.pc-lessons-progress {
+  margin: 0 0 10px;
+  font-size: 0.86rem;
+}
+
+.pc-lessons .pc-lesson-row {
+  min-height: 52px;
+}
+
+.pc-lesson-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.pc-lesson-row-open {
+  border-color: var(--chosen-line);
+  background: var(--chosen);
+}
+
+.pc-lesson-row-done .pc-lesson-n {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.pc-lesson-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pc-lesson-words strong {
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.pc-lesson-tick {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--mint);
+}
+
+.pc-sources {
+  margin-top: 4px;
+}
+
+.pc-source-link {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.pc-guide-intro {
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+
+.pc-guide-jump {
+  position: sticky;
+  top: -4px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 0 -18px 14px;
+  padding: 8px 18px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: #0f1828;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.pc-guide-jump::-webkit-scrollbar {
+  display: none;
+}
+
+.pc-guide-jump-pill {
+  padding: 0 12px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.pc-guide-part {
+  margin: 0 0 20px;
+}
+
+.pc-guide-part[data-jump] {
+  scroll-margin-top: 72px;
+}
+
+.pc-guide-head {
+  margin: 0 0 8px;
+  font-family: var(--heading);
+  font-size: 1rem;
+}
+
+.pc-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding-left: 1.4rem;
+  font-size: 0.93rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pc-guide-trouble strong {
+  font-weight: 600;
+}
+
+.pc-guide-tick-top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.pc-guide-tick-top .pc-guide-head {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.pc-guide-count {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-guide-untick {
+  margin-top: 10px;
+  font-size: 0.88rem;
+}
+
+.pc-guide-unsure {
+  padding: 12px;
+  border: 1px dashed var(--warm);
+  border-radius: 14px;
+  background: rgba(255, 159, 90, 0.06);
+}
+
+.pc-guide-unsure .pc-guide-head {
+  color: var(--warm);
+}
+
+.pc-guide-unsure-says {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.pc-tick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pc-tick-row {
+  margin: 0;
+}
+
+.pc-tick-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+  font-size: 0.93rem;
+  line-height: 1.45;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.pc-tick-box {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+
+.pc-tick-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pc-tick-words strong {
+  font-weight: 500;
+}
+
+.pc-tick-note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.pc-tick-n {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+}
+
+.pc-tick-on .pc-tick-label {
+  border-color: rgba(94, 227, 176, 0.5);
+  background: rgba(94, 227, 176, 0.07);
+}
+
+.pc-tick-on .pc-tick-words {
+  color: var(--muted);
+}
+
+.pc-typing .pc-lesson-body {
+  display: none;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .pc-studio.pc-learning {
+    grid-template-areas: "top tabs tabs tray" "top lesson stage tray";
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .pc-lesson {
+    width: 252px;
+    max-height: none;
+    border-right: 1px solid var(--line);
+    border-bottom: none;
+  }
+
+  .pc-lesson-shut {
+    width: 52px;
+  }
+
+  .pc-lesson-head {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .pc-lesson-head > .pc-lesson-top {
+    flex-basis: 100%;
+  }
+
+  .pc-lesson-top + .pc-pill {
+    margin-left: 12px;
+  }
+
+  .pc-lesson-shut .pc-lesson-head {
+    height: 100%;
+  }
+
+  .pc-lesson-shut .pc-lesson-top {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
+    height: 100%;
+    padding: 10px 4px;
+  }
+
+  .pc-lesson-shut .pc-lesson-title,
+  .pc-lesson-shut .pc-lesson-count {
+    display: none;
+  }
+}
+
+.pc-lesson[hidden],
+.pc-lesson-head[hidden],
+.pc-lesson-top[hidden],
+.pc-lesson-n[hidden],
+.pc-lesson-words[hidden],
+.pc-lesson-tick[hidden],
+.pc-lesson-body[hidden],
+.pc-lesson-foot[hidden],
+.pc-steps[hidden],
+.pc-lesson-row[hidden],
+.pc-lessons-go[hidden],
+.pc-source-link[hidden],
+.pc-guide-list[hidden],
+.pc-guide-jump[hidden],
+.pc-guide-tick-top[hidden],
+.pc-tick-list[hidden],
+.pc-tick-label[hidden],
+.pc-tick-note[hidden] {
+  display: none;
+}

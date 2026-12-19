@@ -1,0 +1,48 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const studio = readFileSync(new URL("./src/pc/ui/studio.tsx", import.meta.url), "utf8");
+const lessonsCss = readFileSync(new URL("./pc-lessons.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("./pc.css", import.meta.url), "utf8");
+const page = readFileSync(new URL("./pc.html", import.meta.url), "utf8");
+
+/** @param {string} from @param {string} to */
+function between(from, to) {
+  const start = studio.indexOf(from);
+  assert.ok(start >= 0, from);
+  return studio.slice(start, studio.indexOf(to, start));
+}
+
+test("a lesson's build is never saved: saving only ever sends his own build, and the copy, the timer and the 5 s look all stand still while a lesson is open", () => {
+  const save = between("const saveNow = useCallback(", "saving.current = saveNow;");
+  assert.match(save, /const before = hisNow\(\);/, "the save reads his own build, not the bench's lesson");
+  assert.doesNotMatch(save, /setState\(/, "and writes back to his own build, wherever it is");
+  assert.match(studio, /if \(!learning\) keepIn\(keepKey, toKeep\(state\)\);/);
+  assert.match(studio, /if \(readOnly \|\| !dirty \|\| learning\) return;/);
+  assert.match(between("const look = window.setInterval(", "}, lookEveryMs);"), /^const look = window\.setInterval\(async \(\) => \{\n\s+if \(own\.current !== null\) return;/);
+  for (const name of ["onOpen", "onStarter", "onCopy"]) assert.match(between(`const ${name} = `, "\n    });"), /during\(async \(\) => \{\n\s+if \(lessons\.learning !== null\) lessons\.leave\(\);\n\s+if \(!\(await settle\(\)\)\) return;/, `${name} leaves the lesson before it settles his build`);
+});
+
+test("the lessons are reached from the ⋯ menu, the saved sheet, the welcome card, the name while learning, and pc.html#lessons; the strip sits between the tabs and the bench", () => {
+  assert.match(studio, /onLessons=\{\(\) => \{\n\s+setMenu\(false\);\n\s+lessons\.open\(\);/);
+  assert.match(studio, /<BuildsSheet current=\{hisNow\(\)\.doc\} learning=\{lessons\.status\} onLessons=/);
+  assert.match(studio, /onClick=\{\(\) => lessons\.open\(\)\}>\n\s+Lessons/);
+  assert.match(studio, /if \(lessons\.learning !== null\) return lessons\.open\(\);/);
+  assert.ok(studio.indexOf("{lessons.strip}") > studio.indexOf('<nav class="pc-tabs"') && studio.indexOf("{lessons.strip}") < studio.indexOf('<div ref={stage} class="pc-stage">'));
+  assert.match(studio, /\{lessons\.sheets\}/);
+  assert.match(studio, /learning \? ` \$\{learningClass\}` : ""/);
+});
+
+test("sideways, the tabs run over the lesson column and the bench, so every row of the grid has one name per column", () => {
+  const sideways = lessonsCss.slice(lessonsCss.indexOf("@media (orientation: landscape) and (max-height: 540px)"));
+  const areas = /grid-template-areas: ("[^"]+") ("[^"]+");/.exec(sideways);
+  assert.ok(areas !== null);
+  assert.deepEqual([areas[1], areas[2]], ['"top tabs tabs tray"', '"top lesson stage tray"']);
+  assert.match(sideways, /grid-template-columns: auto auto minmax\(0, 1fr\) auto;/);
+  assert.match(sideways, /grid-template-rows: auto minmax\(0, 1fr\);/);
+  const plain = css.slice(css.indexOf("@media (orientation: landscape) and (max-height: 540px)"));
+  assert.match(plain, /grid-template-areas: "top tabs tray" "top stage tray";/, "the studio's own sideways grid it builds on");
+  assert.ok(page.indexOf("pc-lessons.css") > page.indexOf('href="pc.css"'), "the lessons' grid comes after the studio's");
+});

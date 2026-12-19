@@ -16,6 +16,7 @@ import { BuildsSheet } from "./builds-sheet.js";
 import { ChecksSheet } from "./checks-sheet.js";
 import { CloseIcon } from "./icons.js";
 import { Inspector, type InspectorActions } from "./inspector.js";
+import { learningClass, lessonAtBoot, usePcLessons } from "./lessons-view.js";
 import { PickerSheet } from "./picker-sheet.js";
 import { TopBar, type Chip, type SaveStatus } from "./top-bar.js";
 import { CableTray, Tray, trayKinds, type TrayMarks } from "./tray.js";
@@ -68,8 +69,9 @@ function chipOf(checks: readonly Check[]): Chip {
 
 export function Studio({ hub: givenHub, views: givenViews = views, sheets: givenSheets = sheets, readOnly = false }: StudioProps) {
   const hub = useMemo(() => givenHub ?? createHub(), [givenHub]);
-  const [state, setState] = useState<StudioState>(() => kept() ?? initialState());
-  const own = useRef<StudioState | null>(null);
+  const boot = useMemo(() => lessonAtBoot(), []);
+  const [state, setState] = useState<StudioState>(() => (boot === null ? (kept() ?? initialState()) : openBuild(initialState(), { id: null, name: boot.name, rev: 0 }, boot.build)));
+  const own = useRef<StudioState | null>(boot === null ? null : (kept() ?? initialState()));
   const [loaded, setLoaded] = useState(false);
   const [failing, setFailing] = useState<string | null>(null);
   const [loadNote, setLoadNote] = useState<string | null>(null);
@@ -110,6 +112,34 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
     setShowIds((before) => ({ ids, key: (before?.key ?? 0) + 1 }));
     if (ids.length > 0) setFlash({ ids, key: Date.now() });
   }, []);
+  const saving = useRef<() => Promise<boolean>>(async () => true);
+  const lessons = usePcLessons({
+    build: state.build,
+    readOnly,
+    show,
+    announce,
+    enter: (build, name) => {
+      const mine = own.current === null;
+      if (mine) own.current = now.current;
+      const next = openBuild(initialState(), { id: null, name, rev: 0 }, build);
+      now.current = next;
+      setState(next);
+      setFitKey((key) => key + 1);
+      setViewId("bench");
+      setSheet(null);
+      setMenu(false);
+      if (mine && own.current !== null && isDirty(own.current)) void saving.current();
+    },
+    leave: () => {
+      const back = own.current ?? initialState();
+      own.current = null;
+      now.current = back;
+      setState(back);
+      setFitKey((key) => key + 1);
+      setViewId("bench");
+    },
+  });
+  const learning = lessons.learning !== null;
   const allSheets: readonly PcSheet[] = givenSheets;
 
   const flashStep = (step: { target?: { what: string; id: string } } | undefined) => {
@@ -181,6 +211,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
     inFlight.current = run;
     return run;
   }, [hub]);
+  saving.current = saveNow;
 
   useEffect(() => {
     let live = true;
@@ -224,17 +255,17 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const dirty = isDirty(state);
   const line = failing !== null && dirty ? failing : loadNote;
   useEffect(() => {
-    keepIn(keepKey, toKeep(state));
-  }, [state.build, state.doc, dirty]);
+    if (!learning) keepIn(keepKey, toKeep(state));
+  }, [state.build, state.doc, dirty, learning]);
 
   useEffect(() => {
-    if (readOnly || !dirty) return;
+    if (readOnly || !dirty || learning) return;
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void saveNow(), saveAfterMs);
     return () => {
       if (timer.current !== null) clearTimeout(timer.current);
     };
-  }, [state.edits, state.savedEdits, state.doc.id, state.doc.rev, readOnly]);
+  }, [state.edits, state.savedEdits, state.doc.id, state.doc.rev, readOnly, learning]);
 
   useEffect(() => {
     const again = () => {
@@ -363,6 +394,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
 
   const onOpen = (id: string) =>
     during(async () => {
+      if (lessons.learning !== null) lessons.leave();
       if (!(await settle())) return;
       const got = await hub.get(id);
       if (!got.ok) return setSheetNote(`Couldn't open it: ${got.words}.`);
@@ -371,11 +403,13 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
     });
   const onStarter = (starter: Starter) =>
     during(async () => {
+      if (lessons.learning !== null) lessons.leave();
       if (!(await settle())) return;
       showBuild({ id: null, name: starter.id === emptyCase.id ? newName(names) : freeName(starter.name, names), rev: 0 }, structuredClone(starter.build), false);
     });
   const onCopy = (id: string) =>
     during(async () => {
+      if (lessons.learning !== null) lessons.leave();
       if (!(await settle())) return;
       const done = await hub.copy(id);
       if (!done.ok) return setSheetNote(`Couldn't copy it: ${done.words}.`);
@@ -394,6 +428,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
       const left = done.ok ? done.value.builds : (listing ?? []).filter((one) => one.id !== id);
       setListing(left);
       if (id === hisNow().doc.id) {
+        if (lessons.learning !== null) lessons.leave();
         setState((state) => openBuild(state, { id: null, name: newName(left.map((one) => one.name)), rev: 0 }, emptyBuild()));
         setFitKey((key) => key + 1);
       }
@@ -456,9 +491,10 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const onBench = shown?.id === "bench";
   const hint = readOnly ? null : hintOf(state);
   const blank = state.build.parts.length === 0;
-  const welcome = !readOnly && loaded && listing !== null && listing.length === 0 && blank && !welcomeGone && state.doc.id === null && state.hand === null;
+  const welcome = !readOnly && !learning && loaded && listing !== null && listing.length === 0 && blank && !welcomeGone && state.doc.id === null && state.hand === null;
   const start = !readOnly && !welcome && hint === null && state.selected === null && state.say === null ? (blank ? "Start with the case, or open a ready-made build from the name at the top." : !state.build.parts.some((part) => part.kind === "case") ? "Everything fits in the case: pick one first." : null) : null;
-  const status: SaveStatus = saveStatus({ loggedOut, loginWords, failing, dirty, sending, fresh: state.doc.id === null });
+  const saveNews: SaveStatus = saveStatus({ loggedOut, loginWords, failing, dirty, sending, fresh: state.doc.id === null });
+  const status: SaveStatus = lessons.status !== null ? { kind: "new", words: lessons.status } : saveNews;
   useSaveNews(status, announce);
   const handKind = state.hand === null ? null : state.hand.what === "new" ? state.hand.draft.kind : (state.build.parts.find((part) => part.id === (state.hand as { id: string }).id)?.kind ?? null);
   const obvious = useMemo(() => (state.cables ? obviousPlugs(state.build).length : 0), [state.build, state.cables]);
@@ -483,7 +519,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
   const context: PcContext = { state, build: state.build, apply, readOnly, prefix: "pc", show, checks, power, drawer };
   const trayShown = !readOnly && onBench && !typing;
   return (
-    <div ref={studio} class={`pc-studio${typing ? " pc-typing" : ""}`}>
+    <div ref={studio} class={`pc-studio${typing ? " pc-typing" : ""}${learning ? ` ${learningClass}` : ""}`}>
       <TopBar
         name={state.doc.name}
         status={status}
@@ -495,6 +531,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
         onRedo={redoNow}
         onName={() => {
           setMenu(false);
+          if (lessons.learning !== null) return lessons.open();
           setSheet("builds");
           setSheetNote(null);
           void refresh();
@@ -508,6 +545,10 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
           setSheet("builds");
           setSheetNote(null);
           void refresh();
+        }}
+        onLessons={() => {
+          setMenu(false);
+          lessons.open();
         }}
         onNew={() => {
           setMenu(false);
@@ -529,6 +570,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
           ))}
         </nav>
       ) : null}
+      {lessons.strip}
       <div ref={stage} class="pc-stage">
         {shown?.fills === true ? shown.render({ ...context, cover, fitKey, edit: setState, tap, showIds, flash }) : <div class="pc-view">{shown?.render({ ...context, cover, fitKey, edit: setState, tap, showIds, flash })}</div>}
         <div class="pc-lines" hidden={line === null && hint === null && start === null && state.say === null && loaded}>
@@ -592,6 +634,9 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
               <button type="button" class="pc-welcome-empty" onClick={() => setWelcomeGone(true)}>
                 Empty case
               </button>
+              <button type="button" class="pc-welcome-empty" onClick={() => lessons.open()}>
+                Lessons
+              </button>
             </div>
           </section>
         ) : null}
@@ -604,10 +649,11 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
           <Tray hand={handKind} marks={trayMarks} onPick={(kind) => setSheet(kind)} onCables={() => setState((before) => cablesOn(before, true))} />
         )
       ) : null}
-      {sheet === "builds" ? <BuildsSheet current={hisNow().doc} builds={listing} note={sheetNote} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onStarter={onStarter} /> : null}
+      {sheet === "builds" ? <BuildsSheet current={hisNow().doc} learning={lessons.status} onLessons={() => { setSheet(null); lessons.open(); }} builds={listing} note={sheetNote} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onStarter={onStarter} /> : null}
       {sheet === "checks" ? <ChecksSheet build={state.build} checks={checks} power={power} onClose={() => setSheet(null)} onShow={show} /> : null}
       {sheet !== null && sheet.startsWith("extra:") ? (allSheets.find((one) => `extra:${one.id}` === sheet)?.render({ ...context, onClose: () => setSheet(null) }) ?? null) : null}
       {sheet !== null && (trayKinds as readonly string[]).includes(sheet) ? <PickerSheet kind={sheet as Kind} build={state.build} drawer={drawer} onPick={picked} onClose={() => setSheet(null)} /> : null}
+      {lessons.sheets}
       <p class="pc-sr" aria-live="polite">
         {polite.words === "" ? "" : `${polite.words}${polite.count % 2 === 0 ? "" : "\u00a0"}`}
       </p>

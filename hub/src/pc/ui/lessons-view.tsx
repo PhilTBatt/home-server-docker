@@ -1,0 +1,340 @@
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { retryDelay } from "../../studio/autosave.js";
+import { LessonsSheet as StudioLessonsSheet, LessonStrip as StudioLessonStrip, SourcesSheet as StudioSourcesSheet, tickKey, Ticked, useTicks } from "../../studio/lessons.js";
+import { askHub, type Ask } from "../api.js";
+import type { Build } from "../model.js";
+import { lessonById, lessons, type BuildGuide, type Lesson, type LessonPoint } from "../lessons.js";
+import { advanced, doneWith, fromLessonKept, isFinished, lessonAfter, loadDone, pointWords, saveDone, showIds, toLessonKept, type LessonKept } from "../lesson-run.js";
+import { Sheet } from "./sheet.js";
+
+export const lessonKey = "pc-lesson";
+export const learningClass = "pc-learning";
+export const lessonsWords = { again: "Start this one again", leave: "Back to my build", intro: "Each opens a build on the bench to fix or finish; your own builds are kept as they are." };
+
+export type Learning = { id: string; reached: number };
+type Points = readonly LessonPoint[];
+type Sheets = "lessons" | "sources" | "guide" | null;
+
+export function keptLesson(id: string | null): LessonKept | null {
+  try {
+    const which = id ?? sessionStorage.getItem(lessonKey);
+    const text = which === null ? null : sessionStorage.getItem(`${lessonKey}-${which}`);
+    return text === null ? null : fromLessonKept(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+export function keepLesson(kept: LessonKept | null): void {
+  try {
+    if (kept === null) return sessionStorage.removeItem(lessonKey);
+    sessionStorage.setItem(lessonKey, kept.lesson);
+    sessionStorage.setItem(`${lessonKey}-${kept.lesson}`, JSON.stringify(kept));
+  } catch {
+    return;
+  }
+}
+
+export function lessonAtBoot(): { build: Build; name: string } | null {
+  const kept = keptLesson(null);
+  const lesson = kept === null ? null : lessonById(kept.lesson);
+  return kept === null || lesson === null ? null : { build: kept.build, name: lessonName(lesson) };
+}
+
+export function lessonName(lesson: Lesson): string {
+  return `Lesson ${lesson.number}`;
+}
+
+function showLabel(points: Points): string {
+  return `Show me ${pointWords(points)} on the bench`;
+}
+
+function stillWanted(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+export type LessonsOptions = {
+  build: Build;
+  enter: (build: Build, name: string) => void;
+  leave: () => void;
+  show: (ids: readonly string[]) => void;
+  announce?: (words: string) => void;
+  ask?: Ask;
+  readOnly?: boolean;
+};
+
+export type PcLessons = {
+  learning: Learning | null;
+  lesson: Lesson | null;
+  status: string | null;
+  open: () => void;
+  leave: () => void;
+  strip: ComponentChildren;
+  sheets: ComponentChildren;
+};
+
+export function usePcLessons(options: LessonsOptions): PcLessons {
+  const ask = options.ask ?? askHub;
+  const [learning, setLearning] = useState<Learning | null>(() => {
+    const kept = keptLesson(null);
+    return kept === null ? null : { id: kept.lesson, reached: kept.reached };
+  });
+  const [sheet, setSheet] = useState<Sheets>(() => (typeof location !== "undefined" && location.hash === "#lessons" ? "lessons" : null));
+  const [shut, setShut] = useState(false);
+  const [done, setDone] = useState<readonly string[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+  const doneNow = useRef<readonly string[]>([]);
+  const trying = useRef<{ busy: boolean; timer: number | null; attempt: number }>({ busy: false, timer: null, attempt: 0 });
+  const sendNow = useRef<() => Promise<void>>(async () => undefined);
+  const lesson = learning === null ? null : lessonById(learning.id);
+  const reached = learning?.reached ?? 0;
+  const finished = lesson !== null && isFinished(lesson, reached);
+
+  sendNow.current = async () => {
+    const t = trying.current;
+    if (t.busy) return;
+    if (t.timer !== null) clearTimeout(t.timer);
+    t.timer = null;
+    t.busy = true;
+    const reply = await saveDone(ask, doneNow.current);
+    t.busy = false;
+    if (reply.ok) {
+      t.attempt = 0;
+      setNote(null);
+      const merged = [...new Set([...reply.lessons, ...doneNow.current])];
+      doneNow.current = merged;
+      setDone(merged);
+      if (merged.length !== reply.lessons.length) void sendNow.current();
+      return;
+    }
+    setNote(reply.words);
+    t.timer = window.setTimeout(() => void sendNow.current(), retryDelay(t.attempt));
+    t.attempt += 1;
+  };
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const got = await loadDone(ask);
+      if (!live || got === null) return;
+      const known = [...new Set([...got, ...doneNow.current])];
+      doneNow.current = known;
+      setDone(known);
+      if (known.length !== got.length) void sendNow.current();
+    })();
+    return () => {
+      live = false;
+      if (trying.current.timer !== null) clearTimeout(trying.current.timer);
+    };
+  }, [ask]);
+
+  useEffect(() => {
+    if (learning === null || lesson === null) return;
+    const next = advanced(lesson, options.build, learning.reached);
+    keepLesson(toLessonKept(lesson, next, options.build));
+    if (next !== learning.reached) setLearning({ id: lesson.id, reached: next });
+  }, [options.build, learning]);
+
+  useEffect(() => {
+    if (!finished || lesson === null || doneNow.current.includes(lesson.id)) return;
+    doneNow.current = doneWith(doneNow.current, lesson.id);
+    setDone(doneNow.current);
+    void sendNow.current();
+  }, [finished, lesson?.id]);
+
+  const told = useRef<string>("");
+  useEffect(() => {
+    if (lesson === null || options.announce === undefined) return;
+    const key = `${lesson.id} ${reached}`;
+    if (told.current === key) return;
+    told.current = key;
+    const step = lesson.steps[reached];
+    options.announce(finished || step === undefined ? `Lesson ${lesson.number} done. ${lesson.after}` : `Lesson ${lesson.number}, step ${reached + 1} of ${lesson.steps.length}: ${step.say}`);
+  }, [lesson?.id, reached]);
+
+  useEffect(() => {
+    const hashed = () => {
+      if (location.hash === "#lessons") setSheet("lessons");
+    };
+    window.addEventListener("hashchange", hashed);
+    return () => window.removeEventListener("hashchange", hashed);
+  }, []);
+
+  const enter = (next: Lesson, again: boolean) => {
+    const before = again ? null : keptLesson(next.id);
+    const step = before?.reached ?? 0;
+    const build = before?.build ?? structuredClone(next.start);
+    keepLesson(toLessonKept(next, step, build));
+    options.enter(build, lessonName(next));
+    setLearning({ id: next.id, reached: step });
+    setSheet(null);
+    setShut(false);
+  };
+  const leave = () => {
+    keepLesson(null);
+    setLearning(null);
+    setSheet(null);
+    options.leave();
+  };
+
+  if (options.readOnly === true) return { learning: null, lesson: null, status: null, open: () => undefined, leave: () => undefined, strip: null, sheets: null };
+
+  const next = lesson === null ? null : lessonAfter(lesson.id);
+  const strip =
+    lesson === null ? null : (
+      <StudioLessonStrip<Points>
+        prefix="pc"
+        lesson={lesson}
+        reached={reached}
+        finished={finished}
+        shut={shut}
+        alone={false}
+        note={finished ? note : null}
+        next={next}
+        showLabel={showLabel}
+        onShut={setShut}
+        onLessons={() => setSheet("lessons")}
+        onSources={() => setSheet("sources")}
+        onGuide={() => setSheet("guide")}
+        onNext={() => {
+          if (next !== null) enter(next, false);
+        }}
+        onShow={(points) => options.show(showIds(options.build, points))}
+      />
+    );
+  const close = () => setSheet(null);
+  const sheets =
+    sheet === "lessons" ? (
+      <StudioLessonsSheet prefix="pc" focusBack=".pc-name" lessons={lessons} words={lessonsWords} done={done} current={lesson?.id ?? null} note={note} onClose={close} onOpen={(one) => enter(one, false)} onAgain={() => (lesson === null ? undefined : enter(lesson, true))} onLeave={leave} />
+    ) : sheet === "sources" && lesson !== null ? (
+      <StudioSourcesSheet prefix="pc" focusBack=".pc-name" number={lesson.number} sources={lesson.sources} onClose={close} />
+    ) : sheet === "guide" && lesson?.guide !== undefined ? (
+      <GuideSheet guide={lesson.guide} onClose={close} />
+    ) : null;
+  return { learning, lesson, status: lesson === null ? null : `Lesson ${lesson.number}: ${lesson.title}`, open: () => setSheet("lessons"), leave: () => (learning === null ? undefined : leave()), strip, sheets };
+}
+
+function Listed({ title, items, numbered = false, jump }: { title: string; items: readonly string[]; numbered?: boolean; jump?: string }) {
+  const rows = items.map((item) => <li key={item}>{item}</li>);
+  return (
+    <section class="pc-guide-part" data-jump={jump}>
+      <h3 class="pc-guide-head">{title}</h3>
+      {numbered ? <ol class="pc-guide-list">{rows}</ol> : <ul class="pc-guide-list">{rows}</ul>}
+    </section>
+  );
+}
+
+function Trouble({ items }: { items: readonly string[] }) {
+  return (
+    <section class="pc-guide-part" data-jump="nothing">
+      <h3 class="pc-guide-head">When nothing happens</h3>
+      <ul class="pc-guide-list pc-guide-trouble">
+        {items.map((item) => {
+          const cut = item.indexOf(": ");
+          return (
+            <li key={item}>
+              {cut > 0 ? (
+                <>
+                  <strong>{item.slice(0, cut)}:</strong> {item.slice(cut + 2)}
+                </>
+              ) : (
+                item
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+const guideJumps = [
+  ["parts", "Parts"],
+  ["order", "Order"],
+  ["checks", "Checks"],
+  ["nothing", "Nothing happens"],
+  ["safety", "Safety"],
+  ["sources", "Sources"],
+] as const;
+
+export function GuideSheet({ guide, onClose }: { guide: BuildGuide; onClose: () => void }) {
+  const top = useRef<HTMLDivElement>(null);
+  const jump = (place: string) => top.current?.parentElement?.querySelector(`[data-jump="${place}"]`)?.scrollIntoView({ block: "start", behavior: stillWanted() ? "auto" : "smooth" });
+  const [ticks, tick, clearTicks] = useTicks(tickKey("pc", guide.title));
+  const partsTicked = guide.parts.filter((_, index) => ticks.includes(`p${index}`)).length;
+  const stepsTicked = guide.order.filter((_, index) => ticks.includes(`w${index}`)).length;
+  return (
+    <Sheet title={guide.title} onClose={onClose} full>
+      <p class="pc-guide-intro">{guide.intro}</p>
+      <nav ref={top} class="pc-guide-jump" aria-label="Go to a part of the guide">
+        {guideJumps.map(([place, word]) => (
+          <button key={place} type="button" class="pc-pill pc-guide-jump-pill" onClick={() => jump(place)}>
+            {word}
+          </button>
+        ))}
+      </nav>
+      <section class="pc-guide-part" data-jump="parts">
+        <div class="pc-guide-tick-top">
+          <h3 class="pc-guide-head">Parts, and why</h3>
+          <span class="pc-guide-count">
+            {partsTicked} of {guide.parts.length} ticked
+          </span>
+        </div>
+        <ul class="pc-tick-list">
+          {guide.parts.map((part, index) => (
+            <Ticked prefix="pc" id={`p${index}`} on={ticks.includes(`p${index}`)} onTick={tick}>
+              <strong>{part.what}</strong>
+              <span class="pc-tick-note">{part.why}</span>
+            </Ticked>
+          ))}
+        </ul>
+      </section>
+      <section class="pc-guide-part" data-jump="order">
+        <div class="pc-guide-tick-top">
+          <h3 class="pc-guide-head">Build it in this order</h3>
+          <span class="pc-guide-count">
+            {stepsTicked} of {guide.order.length} done
+          </span>
+        </div>
+        <ol class="pc-tick-list">
+          {guide.order.map((line, index) => (
+            <Ticked prefix="pc" id={`w${index}`} on={ticks.includes(`w${index}`)} onTick={tick}>
+              <span class="pc-tick-n">{index + 1}.</span> {line}
+            </Ticked>
+          ))}
+        </ol>
+        {ticks.length > 0 ? (
+          <button type="button" class="pc-pill pc-guide-untick" onClick={clearTicks}>
+            Clear the ticks
+          </button>
+        ) : null}
+      </section>
+      <Listed title="Check before switching on" items={guide.checks} jump="checks" />
+      <Trouble items={guide.nothing} />
+      <Listed title="What the studio's checker doesn't cover" items={guide.notCovered} />
+      <Listed title="Safety" items={guide.safety} jump="safety" />
+      <section class="pc-guide-part pc-guide-unsure" aria-label="Couldn't confirm">
+        <h3 class="pc-guide-head">Couldn't confirm</h3>
+        <p class="pc-guide-unsure-says">These could not be confirmed from a maker's page. Check each one yourself before relying on it.</p>
+        <ul class="pc-guide-list">
+          {guide.unconfirmed.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </section>
+      <section class="pc-guide-part" data-jump="sources">
+        <h3 class="pc-guide-head">Sources</h3>
+        <ul class="pc-saved-list pc-sources">
+          {guide.sources.map((one) => (
+            <li key={one.url}>
+              <a class="pc-source-link" href={one.url} target="_blank" rel="noopener noreferrer">
+                {one.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </Sheet>
+  );
+}
