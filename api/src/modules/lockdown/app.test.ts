@@ -13,6 +13,7 @@ import { noPin, phoneOnly, pinShut, sessionsNeeded, switchedOff, wrongPin, wrong
 import { lockedWallReads, wallLockedOut } from "./gate.js";
 import { gameWallRead } from "../games/routes.js";
 import { notebookPhotoRead, wallReads } from "../wall/routes.js";
+import { wallOpenedRoute } from "../opens/wall.js";
 import { canvasPictureRead, canvasWallReads } from "../canvas/routes.js";
 import { claudePageWallReach } from "../canvas/page-routes.js";
 
@@ -347,7 +348,7 @@ function routesOf(printed: string): [string, string][] {
 }
 
 test("while locked every route the wall's token can read gets the 423 but GET /wall and GET /wall/jarvis, found by sending it to every route the API has, the cards, pictures and pages from Claude included", async () => {
-  assert.deepEqual([...wallTokenRoutes].sort(), [...new Set([...wallReads, notebookPhotoRead, gameWallRead])].sort());
+  assert.deepEqual([...wallTokenRoutes].sort(), [...new Set([...wallReads, notebookPhotoRead, gameWallRead, wallOpenedRoute])].sort());
   for (const route of lockedWallReads) assert.ok(wallTokenRoutes.has(route), route);
   const { lockdown } = await madeLockdown();
   const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", WALL_GAMES: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on" });

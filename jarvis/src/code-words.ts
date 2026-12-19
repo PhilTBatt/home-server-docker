@@ -355,11 +355,11 @@ export function pagePutUp(id: string, lastsMs = pageUndoMs): { what: string; und
   return { what: "put a page up on the wall", undo: { kind: "hub", steps: [{ method: "POST", path: "/wall/page/back", body: { by: "words", only: id } }], say: backSay, lastsMs } };
 }
 
-export async function openWallPage(token: string | null, id: string, signal: AbortSignal, url = hubApiUrl, by: "words" | "wand" = "words"): Promise<CodeWordReply> {
+export async function openWallPage(token: string | null, id: string, signal: AbortSignal, url = hubApiUrl, by: "words" | "wand" | "jarvis" = "words"): Promise<CodeWordReply> {
   if (token === null) return { say: failed(pageFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page", { page: id, by }, token, signal, url);
-    if (status === 200) return { say: by === "words" ? (pageHellos[id] ?? pageShownSay) : pageShownSay, did: pagePutUp(id) };
+    if (status === 200) return { say: by === "wand" ? pageShownSay : (pageHellos[id] ?? pageShownSay), did: pagePutUp(id) };
     if (status === 403) return { say: pagePrivateSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: failed(pageFailed, offInHubWhy), note: wallOffNote };
     return { say: failed(pageFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };

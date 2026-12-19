@@ -316,6 +316,7 @@ import { createDeck, type Deck } from "./modules/deck/deck.js";
 import { deckRoutes } from "./modules/deck/routes.js";
 import { createOpens, opensStore, type Opens } from "./modules/opens/opens.js";
 import { opensRoutes } from "./modules/opens/routes.js";
+import { countedDesk, wallOpenId, wallOpenedRoute, wallOpenedRoutes, wallOpens } from "./modules/opens/wall.js";
 import { createLive } from "./modules/circuits/live.js";
 import { circuitRoutes } from "./modules/circuits/routes.js";
 import { circuitsStore } from "./modules/circuits/privacy.js";
@@ -359,7 +360,7 @@ import { claudePageId, claudePageRoutes, claudePageWallReach, claudePageWallRout
 import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 import { quietLogger, type QuietLogger } from "./request-logs.js";
 
-export const wallTokenRoutes = new Set([...wallReads, notebookPhotoRead, gameWallRead]);
+export const wallTokenRoutes = new Set([...wallReads, notebookPhotoRead, gameWallRead, wallOpenedRoute]);
 
 export async function buildApp(options: { logger: boolean | QuietLogger; config: Config; routines?: Routines; routinesFile?: string; planes?: Planes; stationBoards?: StationBoards; bins?: Bins; deliveries?: Deliveries; deliveriesFile?: string; trainExplorer?: TrainExplorer; journeySearch?: JourneySearch; railStations?: RailStations; railRadar?: RailRadar; reach?: Reach; disruptions?: Disruptions; routeStations?: RailStations; parts?: Drawer; dealWatcher?: DealWatcher; dealGuides?: GuideBook; trainChanges?: ChangeFeed; onBoard?: OnBoard; expiryChecker?: ExpiryChecker; tries?: { heartbeat: Tries; alerts: Tries }; watchers?: Watchers; doctor?: Partial<DoctorSources>; modes?: Modes; reminders?: Reminders; chores?: Chores; sessions?: Sessions; spotify?: SpotifyParts; jarvisDesk?: JarvisDesk; wallSources?: Partial<WallSources>; projector?: Projector; tvs?: TvRemote[]; events?: EventFeed; morning?: Morning; tally?: Tally; bootTime?: (now: Date) => Promise<Date | null>; startedAt?: Date; status?: () => Promise<Status>; catchUp?: CatchUp; decisions?: () => Promise<DecisionRecord[] | null>; codeCounts?: () => Promise<CodeCounts | null>; monthTally?: MonthTally; inboxDays?: () => Promise<WallNotes>; network?: Network; media?: Media; mediaLookUp?: LookUp; wand?: Wand; beszel?: Beszel; kuma?: Kuma; updates?: Updates; drill?: Drill; mission?: Mission; loginSessions?: LoginSessions; sessionsFile?: string; proxyLookup?: ProxyLookup; proxyNow?: () => number; wallNow?: () => number; forecast?: Forecast; github?: Github; devices?: Devices; explorer?: Explorer; houseMap?: HouseMap; houseMapFile?: string; roomTwin?: RoomTwin; roomTwinFile?: string; projects?: Projects; projectsNext?: NextStore; projectsBrain?: BrainSearch; roadmap?: RoadmapReader; patches?: Patches; google?: GoogleParts; builtPages?: BuiltPages; builtPagesFile?: string; spend?: Spend; spendFile?: string; spendSend?: (notification: Notification) => Promise<void>; patterns?: Patterns; batcher?: Batcher; wallVoice?: WallVoice; nightly?: Nightly; explainer?: Explainer; explainDir?: string; timings?: Timings; phrases?: Phrases; teach?: Teach; whoHome?: WhoHome; deck?: Deck; deckFile?: string; opens?: Opens; opensFile?: string; circuits?: CircuitStore; circuitsFile?: string; deckbuilder?: Deckbuilder; deckbuilderDir?: string; loudness?: LoudnessStore; sky?: Sky; office?: OfficeDays; leave?: LeaveNudge; steam?: Steam; xbox?: Xbox; football?: Football; footballWatched?: WatchedStore; playTime?: PlayTime; achievements?: Achievements; friends?: Friends; lockdown?: Lockdown; trams?: () => Promise<TramsView>; tramsBody?: () => Promise<unknown>; tramRadar?: TramRadar; tramTimetable?: TramTimetable; library?: Library; connections?: ConnectionStatus; dogLog?: DogLog; privacyJarvis?: JarvisLogDesk; privacyFiles?: StoreParts["files"]; personalStores?: PersonalStore[]; location?: Location; forecastHere?: ForecastHere; commute?: Commute; dayMap?: DayMap; dayTally?: DayTally; recapStore?: SaidStore; recapNow?: () => Date; wrapped?: Wrapped; diagnostics?: Diagnostics; sounds?: SoundStore; notebook?: Notebook; notebookInbox?: string; party?: Party; partyEveryMs?: number; partyFile?: string; partyLights?: (on: boolean) => void; canvas?: Canvas; claudePages?: ClaudePages; claudePagesFolder?: string; countdowns?: Countdowns; phoneInbox?: Inbox; shared?: Shared; sharedFile?: string; lists?: Lists; listsFile?: string; pageReview?: PageReview; pageReviewFile?: string; phoneInboxFile?: string; phoneInboxBuzz?: (notification: Notification) => Promise<void>; reportPing?: (notification: Notification) => Promise<void>; cantDo?: CantDoCopy; cantDoFile?: string }) {
   const proxy = options.config.trustedProxy === undefined ? undefined : createProxyTrust({ name: options.config.trustedProxy, lookup: options.proxyLookup, now: options.proxyNow, log: (level, facts, message) => app.log[level]({ proxy: facts }, message) });
@@ -440,7 +441,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     const routeKey = `${request.method} ${request.routeOptions.url}`;
     const canvasRead = canvasStore !== undefined && (canvasWallReads.has(routeKey) || (options.config.canvas?.pictures === true && routeKey === canvasPictureRead) || (claudePagesStore !== undefined && claudePageWallReach.has(routeKey)));
     if (options.config.features.wall && lockdownStore?.locked() === true && !lockedWallReads.has(routeKey) && (wallTokenRoutes.has(routeKey) || canvasRead) && isAuthorized(shown, options.config.wall.token)) return reply.code(423).send(wallLockedOut);
-    const wallRead = wallReads.has(routeKey) || (options.config.labNotebook?.on === true && routeKey === notebookPhotoRead) || routeKey === gameWallRead || canvasRead;
+    const wallRead = wallReads.has(routeKey) || (options.config.labNotebook?.on === true && routeKey === notebookPhotoRead) || routeKey === gameWallRead || routeKey === wallOpenedRoute || canvasRead;
     if (options.config.features.wall && wallRead && isAuthorized(shown, options.config.wall.token)) {
       request.caller = "wall";
       return;
@@ -883,8 +884,10 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   if (pageReview !== undefined) await pageReview.kept().catch(() => undefined);
   const binnedPage = (id: string) => pageReview?.binned(id) === true;
   const bareDesk = guestPagesDesk(guestDesk(dayTally === undefined ? (options.jarvisDesk ?? createJarvisDesk()) : talliedDesk(options.jarvisDesk ?? createJarvisDesk(), dayTally), canvasStore, guestNow), claudePagesStore, guestNow);
-  const desk = pageReview === undefined ? bareDesk : binnedDesk(bareDesk, binnedPage, (id) => app.log.info({ page: { id, refused: "binned" } }, "a binned page wasn't opened on the wall"));
-  const slideShow = features.wall && options.config.wall.pageSets === true ? createSlideShow(desk, Math.random, (facts, line) => app.log.info(facts, line)) : undefined;
+  const shownDesk = pageReview === undefined ? bareDesk : binnedDesk(bareDesk, binnedPage, (id) => app.log.info({ page: { id, refused: "binned" } }, "a binned page wasn't opened on the wall"));
+  const appOpens = options.opens ?? createOpens({ file: options.opensFile, log: (facts, line) => app.log.warn({ opens: facts }, line) });
+  const desk = countedDesk(shownDesk, (id, at) => void appOpens.add({ [wallOpenId(id)]: 1 }, new Date(at)).catch(() => app.log.warn({ opens: { event: "not counted", ids: 1 } }, "a page opened on the wall couldn't be counted")), () => guestNow() || lockdownStore?.locked() === true);
+  const slideShow = features.wall && options.config.wall.pageSets === true ? createSlideShow(shownDesk, Math.random, (facts, line) => app.log.info(facts, line)) : undefined;
   const holds: Partial<Record<string, HoldOpen>> = {
     pages: () => folderPick?.hold(() => desk.view(Date.now()).opens) ?? null,
     departures: () => stationBoards?.hold() ?? null,
@@ -1034,8 +1037,9 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(imageUpdates, { prefix: "/image-updates", on: options.config.updateWatch?.on === true, send: (notification) => sendToNtfy(options.config.ntfyTopic, notification) });
   const deckStore = options.config.deck === undefined ? undefined : (options.deck ?? createDeck({ keys: options.config.deck.keys, file: options.deckFile, log: (facts, line) => app.log.warn({ deck: facts }, line) }));
   app.register(deckRoutes, { prefix: "/deck", deck: deckStore });
-  const appOpens = options.opens ?? createOpens({ file: options.opensFile, log: (facts, line) => app.log.warn({ opens: facts }, line) });
-  app.register(opensRoutes, { prefix: "/opens", opens: appOpens, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow() });
+  const wallThere = (id: string) => features.wall && !(openOnlyPages.includes(id) && pageDetails[id] === undefined) && !binnedPage(id);
+  app.register(opensRoutes, { prefix: "/opens", opens: appOpens, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), wall: features.wall ? wallOpens(wallThere) : undefined });
+  if (features.wall) app.register(wallOpenedRoutes, { prefix: "/wall/opened", opens: appOpens, there: wallThere, guest: () => guestNow(), failed: () => app.log.warn({ opens: { event: "not counted", ids: 1 } }, "a page opened on the wall couldn't be counted") });
   const circuitStore = options.circuits ?? createCircuitStore({ file: options.circuitsFile, note: (facts, line) => app.log.warn({ circuits: facts }, line) });
   const circuitLive = createLive();
   app.register(circuitRoutes, { prefix: "/circuits", store: circuitStore, live: circuitLive, photo: { on: options.config.circuitsPhotoCheck?.on === true, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow() } });

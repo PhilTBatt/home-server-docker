@@ -57,6 +57,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-19: If Spotify's playing, it goes quieter while I listen and talk, then back to where it was. Change the volume meanwhile and yours stays. A speaker the hub can't turn down is left alone.
 - 2026-12-19: Say quiz me on my server, or on one part, like trains or security, in the room or on your phone. I ask five questions about what you built, mark your answers and say what you missed.
 - 2026-12-19 JARVIS_HUB_TOOLS: What I couldn't do is on your phone too: open Jarvis, then Inbox, and it's at the bottom. Tap Build this on one and it goes on the build list, the same as asking me to add it.
+- 2026-12-19 JARVIS_HUB_TOOLS: The hub now counts the wall's pages you open yourself, by voice, phone, hand or remote, beside the app's. Pages I put up, slideshows and tours don't count. Ask me what you use most.
 
 ## Already told
 

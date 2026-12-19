@@ -380,6 +380,19 @@ test("a routine that starts itself isn't Phil talking: what he missed goes back 
   await named.end();
 });
 
+test("a page a routine puts up is Phil's when he started it by name, and Jarvis's when it started itself, so only the first is counted as him opening it", limit, async () => {
+  const showing: Routine = { ...heading, steps: ["show me the server", "show me the server for 5 minutes"] };
+  const run = async (itself: boolean) => {
+    const pages: string[] = [];
+    const chat = routineChat({ routine: showing, more: { pageWords: () => [{ id: "server", title: "The server", say: ["show me the server"], private: false }], wallWords: { page: async (id, _signal, by) => (pages.push(`${id} ${by ?? "words"}`), { say: "It's on the wall." }), back: async () => ({ say: "Back." }) }, voiceMore: { options: () => ({ pages: [{ id: "server", title: "The server", say: ["show me the server"], private: false }], music: false }), actions: { page: async (id, seconds, _signal, by) => (pages.push(`${id} ${seconds} ${by ?? "words"}`), { say: "It's on the wall for 5 minutes." }) } } } });
+    await (itself ? chat.due() : chat.say("Heading out"));
+    await chat.end();
+    return pages;
+  };
+  assert.deepEqual(await run(false), ["server words", "server 300 words"]);
+  assert.deepEqual(await run(true), ["server jarvis", "server 300 jarvis"]);
+});
+
 test("while the morning is waking Phil nothing starts and not today isn't about a routine, whatever the hub says, and once he's up both work again", limit, async () => {
   for (const phase of ["early", "brightening", "sound", "speaking", "snoozed"] as const) {
     const chat = routineChat({ morning: true });

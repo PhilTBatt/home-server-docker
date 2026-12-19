@@ -436,7 +436,7 @@ export type ChatDeps = {
 
 export type CodeWordActions = { note(text: string, signal: AbortSignal): Promise<CodeWordReply>; phone(signal: AbortSignal): Promise<CodeWordReply>; trains(signal: AbortSignal): Promise<CodeWordReply>; server?(signal: AbortSignal): Promise<CodeWordReply>; explain?: ExplainAction; found?(signal: AbortSignal): Promise<CodeWordReply>; projector?(on: boolean, signal: AbortSignal): Promise<CodeWordReply>; dogs?(what: DogThing, asked: boolean, signal: AbortSignal): Promise<CodeWordReply> };
 
-export type WallWords = { page(id: string, signal: AbortSignal): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; close?(id: string, signal: AbortSignal): Promise<CodeWordReply | "another page">; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; keep?(signal: AbortSignal): Promise<CodeWordReply>; forget?(id: string, signal: AbortSignal): Promise<CodeWordReply>; show?(word: Extract<CodeWord, { kind: "slideshow" }>, signal: AbortSignal): Promise<CodeWordReply>; control?(what: ShowControl, signal: AbortSignal): Promise<CodeWordReply | "no show">; move?(move: PageMove, signal: AbortSignal): Promise<CodeWordReply>; himself?: boolean };
+export type WallWords = { page(id: string, signal: AbortSignal, by?: "words" | "jarvis"): Promise<CodeWordReply>; back(signal: AbortSignal): Promise<CodeWordReply>; close?(id: string, signal: AbortSignal): Promise<CodeWordReply | "another page">; pointed?(guest: boolean, signal: AbortSignal): Promise<CodeWordReply | "wand off">; keep?(signal: AbortSignal): Promise<CodeWordReply>; forget?(id: string, signal: AbortSignal): Promise<CodeWordReply>; show?(word: Extract<CodeWord, { kind: "slideshow" }>, signal: AbortSignal): Promise<CodeWordReply>; control?(what: ShowControl, signal: AbortSignal): Promise<CodeWordReply | "no show">; move?(move: PageMove, signal: AbortSignal): Promise<CodeWordReply>; himself?: boolean };
 
 export const neverMindNote = "left there, so nothing was asked";
 
@@ -2518,7 +2518,7 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
     }
     const signal = deps.closing ?? new AbortController().signal;
     const actions = deps.wallWords;
-    const reply = word.kind === "page" ? await actions?.page(word.id, signal) : word.kind === "pointed" ? await actions?.pointed?.(state.guest, signal) : await actions?.back(signal);
+    const reply = word.kind === "page" ? await actions?.page(word.id, signal, state.routineStep?.itself === true ? "jarvis" : "words") : word.kind === "pointed" ? await actions?.pointed?.(state.guest, signal) : await actions?.back(signal);
     if (reply === "wand off") return reply;
     if (word.kind === "page" && word.id === tourPageId && reply?.did !== undefined && deps.fromPhone !== true) deps.tour?.start();
     else if (word.kind !== "pointed") deps.tour?.stop();
@@ -2551,7 +2551,7 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
   if (word.kind === "phone") state.ringUntil = null;
   const reply: CodeWordReply = deps.codeWords === undefined ? { say: failed(problems[word.kind], hubToolsOffWhy), note: hubOffNote } : word.kind === "note" ? await deps.codeWords.note(word.text, signal) : word.kind === "phone" ? await deps.codeWords.phone(signal) : word.kind === "trains" ? await deps.codeWords.trains(signal) : word.kind === "projector" ? ((await deps.codeWords.projector?.(word.on, signal)) ?? { say: failed(problems.projector, hubToolsOffWhy), note: hubOffNote }) : ((await deps.codeWords.server?.(signal)) ?? { say: failed(problems.server, hubToolsOffWhy), note: hubOffNote });
   if (word.kind === "phone" && reply.rang === true && reply.ringSeconds !== undefined && state.rangAt !== null) state.ringUntil = state.rangAt + reply.ringSeconds * 1000;
-  const opening = word.kind === "phone" && reply.rang === true && deps.wallWords?.himself === true ? deps.wallWords.page("phone", signal) : null;
+  const opening = word.kind === "phone" && reply.rang === true && deps.wallWords?.himself === true ? deps.wallWords.page("phone", signal, "jarvis") : null;
   await sayLine(deps, state, reply);
   const shown = await opening;
   if (shown !== null && shown.say !== pageShownSay) deps.write(`  (${phonePageNote}${shown.note === undefined ? "" : `: ${printable(shown.note)}`})\n`);
@@ -2564,7 +2564,7 @@ async function onMoreWord(deps: ChatDeps, state: ChatState, word: MoreWord): Pro
   if (more === undefined) return;
   if (heldForGuest(state)) return sayLine(deps, state, { say: guestHeldSay });
   if (state.guest && (word.kind === "music" || word.kind === "volume")) return sayLine(deps, state, { say: notInGuestSay });
-  await sayLine(deps, state, await moreReply(word, state.guest, deps.pageWords?.() ?? null, more.actions, deps.closing ?? new AbortController().signal));
+  await sayLine(deps, state, await moreReply(word, state.guest, deps.pageWords?.() ?? null, more.actions, deps.closing ?? new AbortController().signal, state.routineStep?.itself === true ? "jarvis" : "words"));
 }
 
 export const notInGuestSay = "That isn't available in guest mode.";

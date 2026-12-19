@@ -1345,7 +1345,7 @@ test("get_app_opens asks GET /opens, returns it as text, and says what's counted
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_app_opens");
-  for (const words of [/phone app/, /most used first/, /last 30 days/, /hasn't opened once/, /whose switch is off can't be opened/, /tile:<name>/, /never what a card showed, what he typed or the time/, /nothing in guest mode/, /how long it's been counting/, /only reads/, /only Phil can clear them/, /no switch/, /409 in guest mode/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/phone app/, /most used first/, /last 30 days/, /hasn't opened once/, /whose switch is off can't be opened/, /tile:<name>/, /never what a card showed, what he typed or the time/, /nothing in guest mode/, /how long it's been counting/, /each page on the wall he opens himself/, /wall:<page>/, /titles gives each one's name/, /never a page Jarvis or Claude put up, a slideshow, a tour/, /never suggest hiding or removing/, /only reads/, /only Phil can clear them/, /no switch/, /409 in guest mode/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_app_opens", {});
   assert.deepEqual(fake.calls, ["GET /opens"]);

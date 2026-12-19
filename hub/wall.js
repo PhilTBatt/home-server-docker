@@ -94,6 +94,7 @@ import { followPong, gamesOn } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
+import { tellOpened } from "./wall-opened.js";
 import { startTouch } from "./wall-touch-show.js";
 import { startHands } from "./wall-hands-show.js";
 import { server3dOn } from "./wall-server3d.js";
@@ -3939,6 +3940,14 @@ function pointerKey(event) {
 }
 
 /**
+ * @param {NonNullable<ReturnType<typeof openHere>>} next
+ */
+function openedHere(next) {
+  tellOpened(next.page.id, { touching, guest: state.picture?.mode === "guest" });
+  pages.opened = next;
+}
+
+/**
  * @param {number} now
  */
 function openReached(now) {
@@ -3954,7 +3963,7 @@ function openReached(now) {
   if (reached?.kind === "item") {
     const item = state.picture?.items.find((one) => one.key === reached.key);
     const next = item === undefined ? null : openHere(item, pages.privateNow, now);
-    if (next !== null) pages.opened = next;
+    if (next !== null) openedHere(next);
   }
   render();
 }
@@ -5894,7 +5903,7 @@ const handsControl = touching
       openItem: (key) => {
         const item = state.picture?.items.find((one) => one.key === key);
         const next = item === undefined ? null : openHere(item, pages.privateNow, Date.now());
-        if (next !== null) pages.opened = next;
+        if (next !== null) openedHere(next);
         render();
       },
       closePage: () => {

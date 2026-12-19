@@ -21,7 +21,7 @@ export type PageSetPlug = { wordIn(request: string): { id: string } | null; show
 
 export type MoreOptions = { pages: readonly WallPageWords[] | null; music: boolean; sets?: PageSetPlug };
 
-export type VoiceMoreActions = { page(id: string, seconds: number, signal: AbortSignal): Promise<CodeWordReply>; music?(what: MusicMove, signal: AbortSignal): Promise<CodeWordReply>; volume?(percent: number, signal: AbortSignal): Promise<CodeWordReply>; sets?: PageSetPlug };
+export type VoiceMoreActions = { page(id: string, seconds: number, signal: AbortSignal, by?: "words" | "jarvis"): Promise<CodeWordReply>; music?(what: MusicMove, signal: AbortSignal): Promise<CodeWordReply>; volume?(percent: number, signal: AbortSignal): Promise<CodeWordReply>; sets?: PageSetPlug };
 
 export const chainableKinds: readonly CodeWord["kind"][] = ["page", "back", "projector", "trains", "server", "time", "date", "phone", "dogs"];
 
@@ -143,12 +143,12 @@ export function modeForSay(start: string, until: string): string {
   return `${start} Back to normal ${until}.`;
 }
 
-export async function moreReply(word: MoreWord, guest: boolean, pages: readonly WallPageWords[] | null, actions: VoiceMoreActions, signal: AbortSignal): Promise<CodeWordReply> {
+export async function moreReply(word: MoreWord, guest: boolean, pages: readonly WallPageWords[] | null, actions: VoiceMoreActions, signal: AbortSignal, by: "words" | "jarvis" = "words"): Promise<CodeWordReply> {
   if (word.kind === "page for") {
     if (word.id === null) return { say: noSuchPageSay };
     if (word.seconds < pageShortestSeconds || word.seconds > pageLongestSeconds) return { say: pageForBoundsSay };
     if (guest && pages?.find((page) => page.id === word.id)?.private !== false) return { say: pagePrivateSay };
-    return actions.page(word.id, word.seconds, signal);
+    return actions.page(word.id, word.seconds, signal, by);
   }
   if (word.kind === "set") {
     if (word.every !== null && (word.every < everyShortestSeconds || word.every > everyLongestSeconds)) return { say: everyBoundsSay };
@@ -171,10 +171,10 @@ async function hubPost(path: string, body: unknown, token: string, signal: Abort
   return hubAsk(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
 }
 
-export async function openPageFor(token: string | null, id: string, seconds: number, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
+export async function openPageFor(token: string | null, id: string, seconds: number, signal: AbortSignal, url = hubApiUrl, by: "words" | "jarvis" = "words"): Promise<CodeWordReply> {
   if (token === null) return { say: failed(pageFailed, hubToolsOffWhy), note: hubOffNote };
   try {
-    const { status, fields } = await hubPost("/wall/page", { page: id, by: "words", seconds }, token, signal, url);
+    const { status, fields } = await hubPost("/wall/page", { page: id, by, seconds }, token, signal, url);
     if (status === 200) return { say: `It's on the wall for ${secondsSaid(typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds) ? fields.seconds : seconds)}.`, did: pagePutUp(id, seconds * 1000) };
     if (status === 403) return { say: pagePrivateSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: failed(pageFailed, offInHubWhy), note: wallOffNote };
@@ -226,5 +226,5 @@ export async function musicVolume(token: string | null, percent: number, signal:
 }
 
 export function voiceMoreActions(token: string | null, music: boolean, sets?: PageSetPlug, url = hubApiUrl): VoiceMoreActions {
-  return { page: (id, seconds, signal) => openPageFor(token, id, seconds, signal, url), ...(music ? { music: (what, signal) => musicMove(token, what, signal, url), volume: (percent, signal) => musicVolume(token, percent, signal, url) } : {}), ...(sets === undefined ? {} : { sets }) };
+  return { page: (id, seconds, signal, by) => openPageFor(token, id, seconds, signal, url, by), ...(music ? { music: (what, signal) => musicMove(token, what, signal, url), volume: (percent, signal) => musicVolume(token, percent, signal, url) } : {}), ...(sets === undefined ? {} : { sets }) };
 }

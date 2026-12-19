@@ -7,11 +7,11 @@ import { openIds, openPlaces } from "./ids.js";
 
 export type OpenCounts = Record<string, number>;
 export type OpenedRow = { id: string; total: number; last30: number; days: number; last: string };
-export type OpensView = { today: string; since: string | null; days: number; opened: OpenedRow[]; never: string[] };
+export type OpensView = { today: string; since: string | null; days: number; opened: OpenedRow[]; never: string[]; titles: Record<string, string> };
 export type OpensLog = (facts: Record<string, number | string>, line: string) => void;
 export type Opens = {
   add(counts: OpenCounts, at: Date): Promise<void>;
-  view(at: Date): Promise<OpensView>;
+  view(at: Date, wall?: WallOpens): Promise<OpensView>;
   kept(): Promise<{ items: number; oldest: string | null }>;
   forget(): Promise<void>;
 };
@@ -60,7 +60,9 @@ function daysBefore(day: string, count: number): string {
   return new Date(Date.parse(`${day}T12:00:00Z`) - count * 86_400_000).toISOString().slice(0, 10);
 }
 
-export function opensView(days: ReadonlyMap<string, OpenCounts>, today: string): OpensView {
+export type WallOpens = { there: () => readonly string[]; titles: Readonly<Record<string, string>> };
+
+export function opensView(days: ReadonlyMap<string, OpenCounts>, today: string, wall: { there: readonly string[]; titles: Readonly<Record<string, string>> } = { there: [], titles: {} }): OpensView {
   const from = daysBefore(today, lately - 1);
   const rows = new Map<string, OpenedRow>();
   for (const day of [...days.keys()].sort()) {
@@ -70,7 +72,9 @@ export function opensView(days: ReadonlyMap<string, OpenCounts>, today: string):
     }
   }
   const opened = [...rows.values()].sort((a, b) => b.last30 - a.last30 || b.total - a.total || (a.id < b.id ? -1 : 1));
-  return { today, since: [...days.keys()].sort()[0] ?? null, days: days.size, opened, never: openPlaces.filter((id) => !rows.has(id)) };
+  const never = [...openPlaces, ...wall.there].filter((id) => !rows.has(id));
+  const titles = Object.fromEntries([...rows.keys(), ...never].flatMap((id) => (Object.hasOwn(wall.titles, id) ? [[id, wall.titles[id]]] : [])));
+  return { today, since: [...days.keys()].sort()[0] ?? null, days: days.size, opened, never, titles };
 }
 
 export function createOpens(options: { file?: string; log?: OpensLog; save?: (file: string, text: string) => Promise<void> } = {}): Opens {
@@ -118,7 +122,7 @@ export function createOpens(options: { file?: string; log?: OpensLog; save?: (fi
         await save(file, textOf(after));
         days = after;
       }),
-    view: (at) => inTurn(async () => opensView(await loaded(), londonNow(at).day)),
+    view: (at, wall) => inTurn(async () => opensView(await loaded(), londonNow(at).day, wall === undefined ? undefined : { there: wall.there(), titles: wall.titles })),
     kept: () =>
       inTurn(async () => {
         const held = await loaded();
@@ -137,8 +141,8 @@ export function createOpens(options: { file?: string; log?: OpensLog; save?: (fi
 export function opensStore(opens: Opens, file = opensFile): PersonalStore {
   return {
     id: "app-opens",
-    title: "What you open in the app",
-    holds: "How many times a day you open each tab, tile, page, view and sheet of the phone app, and tap Try again, by its short name; never what it showed, what you typed or the time, and nothing in guest mode",
+    title: "What you open in the app and on the wall",
+    holds: "How many times a day you open each tab, tile, page, view and sheet of the phone app, tap Try again, and open a page on the wall yourself, by its short name; never what it showed, what you typed or the time, and nothing in guest mode",
     kept: "For good, a count a day, until it's forgotten (app-opens.json)",
     place: "disk",
     async count() {
