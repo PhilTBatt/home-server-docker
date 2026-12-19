@@ -151,3 +151,11 @@ test("the run bar's clock has room beside the buttons at any width of the bar, o
   const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";
   assert.match(studio, /<div class="cs-run-hold">\s*<RunBar/);
 });
+
+test("on a landscape phone each probe has a row of its own in the scope, so tap a point and the point's name stay on one line, not a letter a line", () => {
+  const run = sheets.get("circuits-run.css") ?? "";
+  const landscape = /@media \(orientation: landscape\) and \(max-height: 540px\) \{([^]*?)\n\}/.exec(run)?.[1] ?? "";
+  assert.match(landscape, /\.cs-scope-top \{[^}]*flex-wrap: wrap;/);
+  assert.match(landscape, /\.cs-probe \{[^}]*flex-basis: 100%;/);
+  assert.match(run, /^\.cs-probe-where \{[^}]*white-space: normal;[^}]*\}/m, "a long point name still wraps, by words, in its own row");
+});

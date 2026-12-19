@@ -151,6 +151,15 @@
     height: 92px;
   }
 
+  .cs-scope-top {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .cs-probe {
+    flex-basis: 100%;
+  }
+
   .cs-scope-read {
     font-size: 0.76rem;
   }

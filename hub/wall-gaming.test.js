@@ -106,3 +106,19 @@ test("styles: their own file, every class prefixed g9-, every class the views us
   assert.equal((css.match(/animation: /g) ?? []).length, 3, "moving layers: the twinkle, its still rule and the spark card");
   assert.ok(!/dangerouslySetInnerHTML|className=|style="/.test(tsx));
 });
+
+test("in gaming mode, Online now moves below the ring's own line and stops when the ring shows them, and stays where it was when it doesn't", () => {
+  const wall = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+  const gaming = readFileSync(new URL("./wall-gaming.css", import.meta.url), "utf8");
+  const px = (/** @type {string} */ sheet, /** @type {RegExp} */ rule) => Number(rule.exec(sheet)?.[1] ?? NaN);
+  const tagTop = px(wall, /^\.so-tag \{[^}]*\n {2}top: (\d+)px;/m);
+  const tagGap = px(wall, /^\.so-tag \{[^}]*\n {2}gap: (\d+)px;/m);
+  const lineSize = px(wall, /^\.so-line \{[^}]*\n {2}font-size: (\d+)px;/m);
+  const stopSize = px(wall, /^\.so-stop \{[^}]*\n {2}font-size: (\d+)px;/m);
+  const tagBottom = tagTop + lineSize * 1.3 + tagGap + stopSize * 1.3;
+  const alone = px(gaming, /^\.g9-online \{[^}]*\n {2}top: (\d+)px;/m);
+  const moved = px(wall, /^\.system:has\(> \.so-tag:not\(\[hidden\]\)\) ~ \.g9-layer \.g9-online \{\s*top: (\d+)px;/m);
+  assert.ok(alone < tagBottom, "it would sit on the ring's line");
+  assert.ok(moved >= tagBottom + 12, `${moved} against the ring's line ending near ${Math.round(tagBottom)}`);
+  assert.ok(moved + 2 * 20 < starCentre.y - 60, "and stays clear of the friends round the middle");
+});
