@@ -18,7 +18,7 @@ test("the model imports nothing and the checker and power figures import only ea
   /** @param {string} name */
   const source = (name) => readFileSync(new URL(`./src/pc/${name}.ts`, import.meta.url), "utf8");
   assert.doesNotMatch(source("model"), /^import /m);
-  for (const name of ["check", "power"]) {
+  for (const name of ["check", "power", "costs"]) {
     const imports = [...source(name).matchAll(/^import .* from "(.*)";$/gm)].map((match) => match[1]);
     assert.ok(imports.every((one) => one === "./model.js" || one === "./power.js"), `${name}: ${imports.join(", ")}`);
   }

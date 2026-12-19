@@ -88,3 +88,10 @@ test("a 3.5-inch drive whose type isn't known counts as a hard drive, while a 2.
   assert.deepEqual(found.parts.map((/** @type {any} */ one) => [one.id, one.watts]), [["disk1", 10.1], ["rest", 150]]);
   assert.equal(found.total, 160.1);
 });
+
+test("a CPU described by hand asks for its most power, PPT or Max Turbo Power, not its TDP", async () => {
+  /** @type {typeof import("./src/pc/picker.js")} */
+  const picker = await bundled("./src/pc/picker.ts");
+  const field = picker.addFields.cpu.find((one) => one.fact === "watts");
+  assert.match(field?.label ?? "", /PPT or Max Turbo Power, not TDP/);
+});
