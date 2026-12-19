@@ -53,7 +53,10 @@ test("the butler persona that comes with Jarvis reads, fits, and says how Phil a
   assert.ok(text.length < personaCharLimit * 0.75, `${text.length} characters`);
   for (const part of [
     "The answer comes first.",
-    "Say sir in about half your answers, only as the first or last word",
+    "Say sir in fewer than half your answers, and only as the very first or very last word of the whole answer",
+    "Never straight after yes or no, and never at the end of a sentence that isn't the last.",
+    "If you can't put it right yourself, say what will.",
+    "check the sum before you say one",
     "never a guest",
     "Answer what he asked, then stop.",
     "Bad news is a plain report: the problem, then the cause.",
@@ -65,4 +68,20 @@ test("the butler persona that comes with Jarvis reads, fits, and says how Phil a
   ]) assert.ok(text.includes(part), part);
   assert.ok(!text.includes('"'), "no double quotes, which the Agent SDK's request would escape");
   assert.equal(text, (await readFile(new URL("../persona/butler.md", import.meta.url), "utf8")).trim());
+});
+
+test("the butler's own examples, questions and statements alike, say sir only as an answer's very first or very last word, and in fewer than half of them", async () => {
+  const text = await readPersona("butler", new URL("../persona", import.meta.url).pathname);
+  const examples = text.split("## The manner, not lines to repeat")[1].split("\n").filter((line) => line.startsWith("- ")).map((line) => line.slice(2).replace(/^[^.?]*[.?] /, ""));
+  assert.ok(examples.length >= 5, `${examples.length} examples`);
+  let withSir = 0;
+  for (const answer of examples) {
+    const words = answer.match(/[A-Za-z']+/g) ?? [];
+    const at = words.flatMap((word, index) => (word.toLowerCase() === "sir" ? [index] : []));
+    if (at.length === 0) continue;
+    withSir += 1;
+    assert.equal(at.length, 1, answer);
+    assert.ok(at[0] === 0 || at[0] === words.length - 1, answer);
+  }
+  assert.ok(withSir > 0 && withSir * 2 < examples.length, `${withSir} of ${examples.length}`);
 });
