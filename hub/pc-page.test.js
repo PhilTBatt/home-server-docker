@@ -26,7 +26,7 @@ test("the page has no inline script or style, loads only the hub's own files in 
   const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(([, name]) => name);
   assert.deepEqual(links.slice(0, 3), ["style.css", "pc.css", "pc-sheets.css"]);
   for (const name of links) assert.ok(name === "style.css" || /^pc(-[a-z0-9]+)?\.css$/.test(name), name);
-  for (const name of ["pc-boot.css"]) assert.ok(links.includes(name), `${name} is linked for its tab`);
+  for (const name of ["pc-boot.css", "pc-costs.css"]) assert.ok(links.includes(name), `${name} is linked for its tab`);
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   assert.match(html, /<body class="pc-page">/);
@@ -115,7 +115,7 @@ test("every button is a real button with a type, icon-only ones are named, and t
   assert.match(studio, /export type PcView = \{ id: string; name: string; fills\?: boolean; shown\?: \(build: Build\) => boolean; render: \(props: PcViewProps\) => ComponentChildren \};/);
   assert.match(studio, /export type PcSheet = /);
   assert.match(studio, /export const views: PcView\[\] = \[/);
-  for (const id of ["bench", "boot"]) assert.match(studio, new RegExp(`id: "${id}"`), id);
+  for (const id of ["bench", "boot", "cost"]) assert.match(studio, new RegExp(`id: "${id}"`), id);
   assert.match(studio, /show: \(ids: readonly string\[\]\) => void/);
   const bench = sources.get("src/pc/ui/bench-view.tsx") ?? "";
   assert.match(bench, /overlay\?: \(context: OverlayContext\) => ComponentChildren/);

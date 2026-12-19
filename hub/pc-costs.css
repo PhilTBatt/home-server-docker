@@ -1,0 +1,182 @@
+.pc-cost {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px 24px;
+  color: var(--text);
+}
+
+.pc-cost-title {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1.2rem;
+}
+
+.pc-cost-budget,
+.pc-cost-paid-form,
+.pc-cost-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pc-cost-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--muted);
+}
+
+.pc-cost-wide {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.pc-cost-wide .pc-cost-field {
+  flex: 1 1 14em;
+  width: auto;
+}
+
+.pc-cost-field {
+  width: 7em;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+}
+
+.pc-cost-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pc-cost-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pc-cost-on {
+  border-color: var(--chosen-line);
+  background: var(--chosen);
+  color: var(--accent);
+}
+
+.pc-cost-main {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pc-cost-totals,
+.pc-cost-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pc-cost-totals {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.pc-cost-line,
+.pc-cost-watch-item {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.pc-cost-paid,
+.pc-cost-unpaid {
+  border-left-color: var(--mint);
+}
+
+.pc-cost-priced {
+  border-left-color: var(--accent);
+}
+
+.pc-cost-guess {
+  border-left-color: var(--yellow);
+}
+
+.pc-cost-empty,
+.pc-cost-unwatched,
+.pc-cost-off {
+  border-left-color: var(--line);
+}
+
+.pc-cost-head {
+  display: grid;
+  gap: 2px;
+}
+
+.pc-cost-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pc-cost-kind,
+.pc-cost-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.pc-cost-note,
+.pc-cost-news,
+.pc-cost-problem {
+  margin: 0;
+}
+
+.pc-cost-problem {
+  color: var(--warm);
+}
+
+.pc-cost-haves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pc-cost-why ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.pc-cost-why-open {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.pc-cost-watch {
+  justify-self: start;
+}
+
+.pc-cost-watch-form {
+  display: grid;
+  gap: 8px;
+}

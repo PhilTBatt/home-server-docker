@@ -1,9 +1,9 @@
 # The PC studio
 
-A page on the phone (`hub/pc.html`, opened as `pc.html`) to plan a PC on an open case, see whether its parts fit together and start it step by step. The studio has no switch.
+A page on the phone (`hub/pc.html`, opened as `pc.html`) to plan a PC on an open case, see whether its parts fit together, start it step by step and see what it costs. The studio has no switch.
 
 Where things are:
-- `hub/src/pc/`: the pure parts (the model, checker, power figures, parts list reader, store, layout and Turn it on run), no DOM. `hub/src/pc/ui/` is the Preact page, `hub/src/pc.tsx` its entry, `hub/pc*.css` its styles. `hub/pc-*.test.js` are its tests.
+- `hub/src/pc/`: the pure parts (the model, checker, power figures, parts list reader, store, layout, Turn it on run and costs), no DOM. `hub/src/pc/ui/` is the Preact page, `hub/src/pc.tsx` its entry, `hub/pc*.css` its styles. `hub/pc-*.test.js` are its tests.
 - `hub/src/studio/`: the pieces the PC studio shares with the circuit studio.
 - `hub/pc/opendb/`: the parts list, one file per kind.
 - `api/src/modules/pc/`: saved builds and the open build with its checks. Its `model.ts`, `check.ts` and `power.ts` are byte-identical copies of the hub's.
@@ -16,6 +16,7 @@ Contents:
 - [Saved builds and the API](#saved-builds-and-the-api)
 - [The bench](#the-bench)
 - [Turn it on](#turn-it-on)
+- [What it costs](#what-it-costs)
 
 ## The parts data
 
@@ -334,3 +335,37 @@ The "Turn it on" tab starts the build the way the real one would, step by step, 
 - Static: touch bare metal first or wear a wrist strap, work off the carpet, and hold parts by their edges (Gigabyte, ASRock; AMD's page covers static, not edges). [Gigabyte manual](https://download.gigabyte.com/FileList/Manual/mb_manual_b850-aorus-stealth-ice_1003_e.pdf), [AMD](https://www.amd.com/en/resources/support-articles/faqs/CPU-100.html)
 
 **Not confirmed:** that the board holds the CPU in reset until Power Good, DDR4 training times, beep codes from makers other than ASUS, the exact symptom of a board with no standoffs, and the words a board's screen shows when there's no boot drive.
+
+## What it costs
+
+The studio's costs view (`hub/src/pc/ui/costs-view.tsx`, `CostsView`) shows a budget, each part as owned, bought or still needed, and for each needed part the cheapest price the deal watcher has right now. The sums: spent so far, still to buy at today's best prices, how many parts have no price, the budget and what's left (or how much over). Money is kept in pence and shown in pounds.
+
+**What it reads**, all with the phone's login, all `GET`, in this order each time:
+1. `GET /api/system/features`: `deals` (the watcher is on) and `dealsPage` (`DEALS_PAGE=on`). Either missing: no prices, and the view says which switch.
+2. `GET /api/mode`: in guest mode nothing below is read and no price shows. A 404 (modes switched off) isn't guest mode.
+3. `GET /api/deals/page`: the watcher's page (record 0155): for each switched-on search, its matches and `best`, the cheapest current match whose price is known, postage included. An auction's bid or a listing whose option isn't known is never `best`. Only `id`, `matches`, `best`, `snoozed` and `problem` are kept from each row; titles, links and sellers aren't in this reply at all.
+4. `GET /api/deals/searches`: each search's `group`, `query`, `name` and whether it's on, to match searches to parts (the page has no query).
+5. `GET /api/parts`: the parts drawer, to find a part's drawer entry and its `part-<id>` search.
+
+They're read when the view opens and every 60 seconds while it shows. Nothing is read while the page is hidden; showing it again reads at once.
+
+**eBay's prices are never saved.** They live in the view's memory only: not in the build (`readBuild` would refuse an unknown key anyway), not in `sessionStorage` or `localStorage`, not in a cookie or cache, and never sent back to the API. Marking a part bought never fills in what was paid from the price shown: "Paid" is only what Phil types. A "watch for deals" top price starts empty too. That's what `DEALS_SEEN=memory` and eBay's "not persisting eBay data" declaration need, and eBay's agreement has clauses against using its data to suggest or model prices (records 0017, 0019 and 0021). `hub/pc-costs.test.js` taps every button the view draws with live prices showing and checks that no price reaches an op, the build or the drawer entry, and that storage is never touched; a second test checks the view's bundle has no storage, cookie or cache at all and that the only route it writes to is `/api/parts`.
+
+**How a search is matched to a part**, explained on the part ("How it was matched"):
+- **By the parts drawer (sure).** The drawer has an entry with the part's name (as the drawer stores it), and the watcher has its search `part-<entry id>`.
+- **By words (sure).** The search's `group` is the part's (CPU `cpu`, cooler and case fan `cooling`, motherboard `motherboard`, memory `ram`, graphics card `graphics`, drive `storage`, power supply `power supply`, case `case`) or it has none, and every word of its `query` is a whole word of the part's name, any case; for `(a, b)` one of them must be; a `-word` must not be. Words that only name the part type (like `motherboard`, `psu`, `desktop`) needn't be in the name, and the explanation says which were skipped. "16 GB" counts as "16gb" and "2 × 16GB" as "2x16gb". A search in another group never matches, so a whole-PC search for "rtx 3060 12gb" isn't a graphics card's price.
+- **By group only (a guess).** Same part type, but the words aren't all in the name. Shown as "A guess", with its price, and never counted in the totals. A part with only guesses counts as having no price.
+
+Matching is strict on model numbers: "ryzen 5 5600" doesn't match a part called "Ryzen 5 5600X", and "i5-12400" doesn't match "i5-12400F". When two sure searches match, the cheaper price is used.
+
+**A needed part's line** says one of: the price and which search it's from; "No matches right now" with why (no matches on the last check, not checked in the last six hours, the search is switched off, a problem on its last check, or only auctions and listings with options); "No deal watched for this" (with a guess's price, if one, not counted); or, with prices off, why there are none.
+
+**Still need this → watch for deals.** On a needed part with no sure match, "Watch for deals" opens a small form: the deal words (from the part's name, lower case, editable) and a top price Phil types (empty for none). Saving uses the drawer's own routes: `POST /api/parts` with `{ name, count: 0, want: 1, deal: { words, most } }`, or `PATCH /api/parts/<id>` when the drawer already has an entry by that name (then `want` is set one above its count if it wasn't missing). The name is cut to the drawer's 40 characters and its characters. With `PARTS_DEALS=on`, the drawer rewrites `deals/parts-wanted.json` with one switched-off search, `part-<id>`, every 6 hours (record 0172). It's watched only once `searches.json`'s `more` has `{ "file": "parts-wanted.json", "switch": "on" }`. Until then its line says the search is switched off and what to add.
+
+**When a switch is off:**
+- `DEALS=off` or `DEALS_PAGE=off`: no prices, and the line names the switch. Owned and bought parts, what was paid and the budget still work.
+- Guest mode: no prices read or shown.
+- `PARTS_DEALS=off`: the phone has no feature line for it, so the view tells from the searches: if no `part-` search exists, the form says PARTS_DEALS looks off (or `parts-wanted.json` isn't in `more`) and the entry won't become a search until it's on. Saving still adds the drawer entry. Not confirmed: a `part-` search left in `more` after switching it off would make this say it's on.
+- The parts drawer's file unreadable: prices still show, without drawer matches, and the view says the drawer couldn't be read.
+
+Nothing here buys, bids, makes an offer or messages anyone.
