@@ -38,6 +38,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | lockdown, privacy | `privacy-and-lockdown.md` |
 | opens, deck | `hub-pages.md` |
 | circuits | `circuits.md`, then `docs/circuits.md` |
+| pc | `pc.md`, then `docs/pc.md` |
 | wand, and the hand pages in `hub/` | `wall-control.md`, `hands.md`, then `docs/hands.md` |
 | canvas, and the pages Claude and Jarvis make | `cards-and-pages.md` |
 | events, spend, timings, memory | `events-and-logs.md` |
