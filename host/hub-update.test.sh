@@ -121,7 +121,7 @@ with_ears() {
   git -C "$work/laptop" push -q 2>/dev/null
   git -C "$work/server" pull -q 2>/dev/null
 }
-start_ears="Ears changed, and nothing here restarts it, since it starts muted. To use this: bash host/ears.sh start, then bash host/ears.sh unmute"
+start_ears="Ears changed. With JARVIS_EARS on push or wake, home-hub-jarvis restart starts it again with the change, muted as always, so only the unmute is left: bash host/ears.sh unmute. Otherwise: bash host/ears.sh start, then bash host/ears.sh unmute"
 fresh_repos
 with_ears
 change ears/src/listener.ts

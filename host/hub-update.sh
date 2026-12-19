@@ -77,7 +77,7 @@ ears_services() {
 }
 
 to_start_ears() {
-  echo "Ears changed, and nothing here restarts it, since it starts muted. To use this: bash host/ears.sh start, then bash host/ears.sh unmute"
+  echo "Ears changed. With JARVIS_EARS on push or wake, home-hub-jarvis restart starts it again with the change, muted as always, so only the unmute is left: bash host/ears.sh unmute. Otherwise: bash host/ears.sh start, then bash host/ears.sh unmute"
 }
 
 steps=()
