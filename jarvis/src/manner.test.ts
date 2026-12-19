@@ -1,14 +1,216 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { closedMessage, type AgentSession } from "./agent.js";
 import type { AnswerSpeech } from "./answer-speech.js";
 import { runChat, unansweredSay, type ChatDeps, type NewChat } from "./chat.js";
+import { pageHellos } from "./code-words.js";
 import type { EarsAnswer } from "./ears-client.js";
+import { instantLineList } from "./line-cache.js";
 import { createSirStrip, failed, hasSir, heardSir, hubSilentWhy, personaForGuest, sirFor, sirGapMs, withoutSir, withoutSirs } from "./manner.js";
 import type { SpeechReport } from "./speech-queue.js";
 import type { Sent, Talk } from "./talk.js";
 import type { WakeEvent } from "./wake.js";
+
+type Literal = { text: string; start: number; end: number };
+
+const sourceDir = new URL("../src/", import.meta.url);
+const sourceFiles = readdirSync(sourceDir).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"));
+const spokenName = /(?:Say|Says|Hellos|Sentence|Failed|Does)$/;
+const spokenAlso = new Set(["phoneRestLine", "phoneCutLine", "tourOver", "morningHint", "whenBackAsk", "whenNotCaught", "keepOffer", "recapOpening", "lookingUp", "lookingUpBetter", "noQuestion", "foundNothing", "lookUpFailed", "lookUpLate", "noVoiceText", "problem", "problems", "pageFailed", "backFailed", "moveFailed", "musicSaid", "hubToolsOffWhy", "offInHubWhy", "hubErrorWhy", "hubSilentWhy", "hubOddWhy", "hubRefusedWhy"]);
+const guestName = /guest|notyours|unjudged|stranger|private|tour/i;
+const sideEffects = /^(?:await |void |try\b|if \(|[A-Za-z_$][\w$]*\()/m;
+
+function literalsOf(source: string): Literal[] {
+  const found: Literal[] = [];
+  let at = 0;
+  const beforeRegex = /(?:[(,=:[!&|?{};>+\-*%<~^]|\breturn|\btypeof|\bcase)$/;
+  const quoted = (quote: string): void => {
+    const start = at++;
+    let text = "";
+    while (at < source.length && source[at] !== quote) {
+      if (source[at] === "\\") {
+        text += source.slice(at, at + 2);
+        at += 2;
+      } else text += source[at++];
+    }
+    at++;
+    found.push({ text, start, end: at });
+  };
+  const template = (): void => {
+    const start = at++;
+    let text = "";
+    while (at < source.length && source[at] !== "`") {
+      if (source[at] === "\\") {
+        text += source.slice(at, at + 2);
+        at += 2;
+      } else if (source.startsWith("${", at)) {
+        at += 2;
+        code("}");
+        at++;
+        text += "X";
+      } else text += source[at++];
+    }
+    at++;
+    found.push({ text, start, end: at });
+  };
+  const regex = (): void => {
+    at++;
+    let inClass = false;
+    while (at < source.length && source[at] !== "\n") {
+      const char = source[at];
+      if (char === "\\") at += 2;
+      else {
+        at++;
+        if (char === "[") inClass = true;
+        else if (char === "]") inClass = false;
+        else if (char === "/" && !inClass) break;
+      }
+    }
+    while (/[a-z]/i.test(source[at] ?? "")) at++;
+  };
+  const code = (until: string | null): void => {
+    let depth = 0;
+    while (at < source.length) {
+      const char = source[at];
+      if (until !== null && depth === 0 && char === until) return;
+      if (char === '"' || char === "'") quoted(char);
+      else if (char === "`") template();
+      else if (char === "/" && beforeRegex.test(source.slice(Math.max(0, at - 12), at).trimEnd())) regex();
+      else {
+        if ("([{".includes(char)) depth++;
+        if (")]}".includes(char)) depth--;
+        at++;
+      }
+    }
+  };
+  code(null);
+  return found;
+}
+
+function extentFrom(source: string, literals: Literal[], from: number): number {
+  let depth = 0;
+  let at = from;
+  while (at < source.length) {
+    const literal = literals.find((one) => one.start === at);
+    if (literal !== undefined) {
+      at = literal.end;
+      continue;
+    }
+    const char = source[at];
+    if ("([{".includes(char)) depth++;
+    else if (")]}".includes(char)) {
+      if (depth === 0) return at;
+      depth--;
+    } else if ((char === "," || char === ";") && depth === 0) return at;
+    at++;
+  }
+  return at;
+}
+
+function declarationSpans(source: string): { name: string; from: number; to: number }[] {
+  const spans: { name: string; from: number; to: number }[] = [];
+  for (const match of source.matchAll(/^(?:export )?(?:const|let|function|async function) ([\w$]+)/gm)) {
+    const name = match[1];
+    if (!spokenName.test(name) && !spokenAlso.has(name)) continue;
+    const next = /\n(?![\s}\])])/g;
+    next.lastIndex = match.index + match[0].length;
+    const ends = next.exec(source);
+    spans.push({ name, from: match.index, to: ends === null ? source.length : ends.index });
+  }
+  for (const match of source.matchAll(/^ +const ([\w$]+(?:Failed|Say)|problem|problems) = /gm)) {
+    const ends = source.indexOf(";\n", match.index);
+    spans.push({ name: match[1], from: match.index, to: ends === -1 ? source.length : ends });
+  }
+  return spans;
+}
+
+type Spoken = { file: string; name: string; text: string };
+
+function spokenIn(file: string, source: string): Spoken[] {
+  const literals = literalsOf(source);
+  const inside = (at: number) => literals.some((one) => at > one.start && at < one.end);
+  const said: Spoken[] = [];
+  const take = (name: string, from: number, to: number) => {
+    for (const literal of literals) if (literal.start >= from && literal.end <= to) said.push({ file, name, text: literal.text });
+  };
+  for (const span of declarationSpans(source)) take(span.name, span.from, span.to);
+  for (const match of source.matchAll(/\bsay: /g)) if (!inside(match.index)) take("say:", match.index, extentFrom(source, literals, match.index + match[0].length));
+  for (const match of source.matchAll(/\bfailed\(/g)) if (!inside(match.index)) take("failed(", match.index, extentFrom(source, literals, match.index + match[0].length));
+  return said;
+}
+
+const allSpoken: Spoken[] = sourceFiles.flatMap((file) => spokenIn(file, readFileSync(new URL(file, sourceDir), "utf8")));
+
+const banned: [RegExp, string][] = [
+  [/sorry|apolog/i, "an apology"],
+  [/!/, "an exclamation mark"],
+  [/\p{Extended_Pictographic}/u, "an emoji"],
+  [/\bcertainly\b/i, "certainly"],
+  [/\bof course\b/i, "of course"],
+  [/\bunderstood\b/i, "understood"],
+  [/\bvery good\b/i, "very good"],
+  [/^\s*(?:okay|ok|got it|all right|alright)\b/i, "a casual opener"],
+  [/\b(?:films?|movies?|cinema|iron man|tony stark|stark|marvel|avengers?|ultron)\b/i, "a film"],
+];
+
+function faults(text: string): string[] {
+  const found = banned.filter(([pattern]) => pattern.test(text)).map(([, what]) => what);
+  const sirs = text.match(/\bsir\b/gi) ?? [];
+  if (sirs.length > 1) found.push("sir twice");
+  if (sirs.length === 1 && !/^\s*Sir, /.test(text) && !/, sir[.?]?$/.test(text.trimEnd())) found.push("sir that isn't the first or last word");
+  return found;
+}
+
+function exportedLines(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.filter((one): one is string => typeof one === "string");
+  if (typeof value === "object" && value !== null) return Object.values(value).filter((one): one is string => typeof one === "string");
+  return [];
+}
+
+test("the source scan finds the lines he says, wherever they're written, and not only a list kept by hand", () => {
+  const texts = allSpoken.map((one) => one.text);
+  for (const line of ["I've stopped listening, sir.", "Ready when you are.", "Five more minutes, then.", "Lock everything down?", "It wasn't ringing.", "I couldn't save that note.", "Marked as done, sir."]) assert.ok(texts.includes(line), `the scan missed: ${line}`);
+  assert.ok(allSpoken.some((one) => one.name === "say:" && one.file === "lists.ts"), "say: fields in any file count");
+  assert.ok(allSpoken.length > 400, `only ${allSpoken.length} lines found`);
+  assert.deepEqual(faults("Sorry, I misheard!"), ["an apology", "an exclamation mark"]);
+  assert.deepEqual(faults("Done, sir, and done, sir."), ["sir twice"]);
+  assert.deepEqual(faults("It's done, sir, now."), ["sir that isn't the first or last word"]);
+  assert.deepEqual(faults("Okay, that's the film."), ["a casual opener", "a film"]);
+  assert.deepEqual(faults("Sir, the hub didn't answer."), []);
+});
+
+test("no fixed line apologises, exclaims, uses an emoji, says certainly or of course, mentions a film, or misplaces sir", () => {
+  const wrong = allSpoken.flatMap((one) => faults(one.text).map((fault) => `${one.file} ${one.name}: ${fault} in "${one.text}"`));
+  assert.deepEqual(wrong, []);
+});
+
+test("a line meant for a guest, a stranger or a voice that may not be Phil's never says sir", () => {
+  const wrong = allSpoken.filter((one) => guestName.test(one.name) && /\bsir\b/i.test(one.text)).map((one) => `${one.file} ${one.name}: "${one.text}"`);
+  assert.deepEqual(wrong, []);
+  for (const page of ["mum", "showoff"]) assert.equal(/\bsir\b/i.test(pageHellos[page]), false, `the ${page} page's hello is for visitors`);
+});
+
+test("every exported line, as it comes out once built from its parts, and every line kept ready to say, passes the same checks", async () => {
+  const wrong: string[] = [];
+  const guestWrong: string[] = [];
+  for (const file of sourceFiles) {
+    const source = readFileSync(new URL(file, sourceDir), "utf8");
+    if (sideEffects.test(source) || !/^export const [\w$]+(?:Say|Says|Hellos|Sentence)\b/m.test(source)) continue;
+    const module = (await import(new URL(file.replace(/\.ts$/, ".js"), import.meta.url).href)) as Record<string, unknown>;
+    for (const [name, value] of Object.entries(module)) {
+      if (!spokenName.test(name) && !spokenAlso.has(name)) continue;
+      for (const line of exportedLines(value)) {
+        wrong.push(...faults(line).map((fault) => `${file} ${name}: ${fault} in "${line}"`));
+        if (guestName.test(name) && /\bsir\b/i.test(line)) guestWrong.push(`${file} ${name}: "${line}"`);
+      }
+    }
+  }
+  for (const line of instantLineList()) wrong.push(...faults(line).map((fault) => `ready line: ${fault} in "${line}"`));
+  assert.deepEqual(wrong, []);
+  assert.deepEqual(guestWrong, []);
+});
 
 test("sir comes off as a whole word, at the start or the end, and nothing else in the line changes", () => {
   assert.equal(withoutSir("Sir, I couldn't reach Claude. Ask me again in a minute."), "I couldn't reach Claude. Ask me again in a minute.");
