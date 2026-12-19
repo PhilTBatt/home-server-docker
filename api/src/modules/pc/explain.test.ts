@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
 import type { Caller } from "../../caller.js";
+import { bootRun } from "./boot.js";
 import { checkBuild } from "./check.js";
 import { cantCheck, explainRoutes, namesNote, openOf, openReaders, worked } from "./explain.js";
 import { nullFacts, type Build } from "./model.js";
@@ -120,4 +121,18 @@ test("reading the open build logs nothing at info: no name, no part", async () =
   await opened(example());
   await as("jarvis");
   assert.deepEqual(lines, []);
+});
+
+test("the open build comes with the studio's Turn it on run, worked out once a revision with the checks, so Jarvis can answer why it won't turn on", async () => {
+  const { as, opened, store } = await build();
+  const saved = await opened(example());
+  const reply = (await as("jarvis")).json();
+  assert.deepEqual(reply.boot, bootRun(saved.build));
+  assert.equal(reply.boot.stopped.id, "button", "no front panel wires: pressing the button does nothing");
+  await store.ops(saved.id, [{ op: "plug", kind: "front-panel", from: "case1", to: "board1.front-panel" }], "jarvis", new Date());
+  const after = (await as("jarvis")).json();
+  assert.notEqual(after.boot.stopped?.id, "button");
+  const { as: failing, opened: openFailing } = await build(() => ({ problem: cantCheck }));
+  await openFailing(example());
+  assert.equal("boot" in (await failing("jarvis")).json(), false, "no run when the build can't be checked");
 });

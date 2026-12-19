@@ -70,7 +70,7 @@ test("with every switch off and nothing set, every connection says it's off; eac
   assert.deepEqual(on({ BINS_HOUSE: "1", BINS_STREET: "Made Up Road", BINS_POSTCODE: "ZZ9 9ZZ" }), ["bins"]);
 });
 
-const citations = ["modules/pc/check.ts", "modules/pc/power.ts"];
+const citations = ["modules/pc/check.ts", "modules/pc/power.ts", "modules/pc/boot.ts"];
 
 test("the PC studio's checker and power figures only cite makers' pages: no code in them asks anything outside", () => {
   for (const path of citations) assert.doesNotMatch(readFileSync(join(sourceFolder, path), "utf8"), /\b(fetch|request|http\.|https\.|cappedJson|cappedText|import\(|from "node:)/, path);

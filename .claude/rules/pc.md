@@ -9,6 +9,9 @@ paths:
   - "hub/pc.html"
   - "hub/src/pc.tsx"
   - "hub/pc*.css"
+  - "jarvis/src/pc-*.ts"
+  - "mcp/src/pc-tools.ts"
+  - ".claude/skills/pc-studio/**"
 ---
 
 # The PC studio
@@ -50,3 +53,8 @@ paths:
 - Every `pc-` class the lessons draw has a rule in `hub/pc-lessons.css`, and every rule there is drawn (the test checks both ways, the `[hidden]` rules, 12 px text and 44 px targets).
 - Sideways, `.pc-studio.pc-learning`'s grid must keep one area name per column in each row: `"top tabs tabs tray" "top lesson stage tray"` over `pc.css`'s `"top tabs tray" "top stage tray"`; `pc-lessons.css` is linked after `pc.css`.
 - A lesson's build is never saved: `saveNow` only ever sends his own build (`hisNow()`), and the copy, the timer and the 5 s look stand still while one is open (`hub/pc-shell.test.js`).
+- Changing a build by voice (`mcp/src/pc-tools.ts`, `jarvis/src/pc-tools.ts`, `.claude/skills/pc-studio/`): read `docs/pc.md`, "Changing a build by voice", first. Two tools: `get_pc_build` (a read, `GET /pc/open`) and `change_pc_build` (an action for Claude Code, a no-yes tool behind `JARVIS_HUB_ACTIONS` for Jarvis, `POST /pc/<open id>/ops`), 1 to 8 ops by the model's op names, all or none. No switch.
+- Every op and fact is checked before the API is called: strict keys, fixed-shape values, a `set` checked against the fact list of the kind its id names. Never add a free-text value, and never give `add` a `name`, `ref` or `guess`: a voice-added part is named from its facts. The lists in both tool files are copies of `model.ts`'s; `api/src/modules/pc/talk.test.ts` checks the MCP server's against the model and `jarvis/src/pc-tools.test.ts` checks Jarvis's against the MCP server's. Change `model.ts`, both tool files and `.claude/skills/pc-studio/parts.md` together.
+- Jarvis's PC gate (`createPcGate`) wraps `createCircuitGate` and must keep its rules: open only for Phil's own words with nothing but the PC tools, the brain's file tools and `ToolSearch` in the chat; any other tool (the circuit's and the deal watcher's too) or outside words close it for the chat; guest mode or not-his-words asks with the change in fixed words built only from ids, kinds, places, sockets, fact names and checked values.
+- No price reaches a model through these tools: `get_pc_build` gives what's needed, never a listing or price. "What's the cheapest thing left?" goes through `get_deal_page` and `get_deal_matches` only, only while `DEALS_AI=on` (`.claude/rules/deals-and-parts.md`). Nothing here buys, bids or messages anyone; `have: bought` only records what Phil says.
+- `get_pc_build` passes `boot` through when `GET /pc/open` sends it; `api/src/modules/pc/boot.ts` is a byte-identical copy of `hub/src/pc/boot.ts` (`hub/pc-copies.test.js`): change the hub's and `cp` it over.
