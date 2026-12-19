@@ -106,6 +106,7 @@ import { conversation } from "./conversation.js";
 import { createTapAnswers, hubAnswers, type TapAnswers } from "./tap-answers.js";
 import { quietWall } from "./interrupt.js";
 import { createWall, hubWall, lookingOnWall, playOnWall, type Wall } from "./wall.js";
+import { dipWall, hubDip, withDip } from "./music-dip.js";
 import { hubClips, hubStops, speakingOnWall, wallVoiceLine } from "./wall-voice.js";
 import { earsLevel, levelToHub, relayBars, type BarsRelay } from "./music-bars.js";
 import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./switches.js";
@@ -132,6 +133,7 @@ const closing = new AbortController();
 const watching = new AbortController();
 let wakeHold: { close(): void } | undefined;
 let wall: Wall | undefined;
+let dipWatch: Wall | undefined;
 let tapAnswers: TapAnswers | undefined;
 let switchTeller: SwitchesTeller | undefined;
 let changesTeller: ChangesTeller | undefined;
@@ -182,6 +184,7 @@ try {
   const followed = () => withHub(config, hubSwitches?.latest() ?? null);
   const atStart = followed();
   wall = config.wall && config.hubToken !== null ? createWall({ send: hubWall(config.hubToken), now, note: noteLine }) : undefined;
+  dipWatch = config.hubToken !== null ? dipWall(hubDip(config.hubToken), { now }) : undefined;
   const tapsWall = wall;
   tapAnswers = follows.includes("talk") && config.hubToken !== null ? createTapAnswers({ hub: hubAnswers(config.hubToken), wall: tapsWall === undefined ? undefined : (list) => tapsWall.answers(list), note: noteLine }) : undefined;
   changesTeller = follows.includes("talk") && config.hubToken !== null ? tellChanges({ send: changesToHub(config.hubToken), note: noteLine }) : undefined;
@@ -434,7 +437,7 @@ try {
   };
   const pageModeToken = config.hubToken;
   const modeMaker = pageMaker;
-  pageMode = pageModeOn && follow !== undefined && wake !== undefined && modeMaker !== undefined && pageModeToken !== null ? createPageMode({ maker: modeMaker, read: draftFromHub(pageModeToken), replace: replaceOnHub(pageModeToken), listen: () => follow.ask(pageListenMs), glow: () => glowState({ wall: shown?.chat }, "listening", { held: true }), now: () => Date.now(), web: modeMaker.web, shut: () => lockdownWatch?.shut() ?? true, note: noteLine }) : undefined;
+  pageMode = pageModeOn && follow !== undefined && wake !== undefined && modeMaker !== undefined && pageModeToken !== null ? createPageMode({ maker: modeMaker, read: draftFromHub(pageModeToken), replace: replaceOnHub(pageModeToken), listen: () => follow.ask(pageListenMs), glow: () => glowState({ wall: withDip(shown?.chat, dipWatch?.chat) }, "listening", { held: true }), now: () => Date.now(), web: modeMaker.web, shut: () => lockdownWatch?.shut() ?? true, note: noteLine }) : undefined;
   if (hubSwitches !== undefined) process.stdout.write(`${featuresLine(hubSwitches.latest(), hubSwitches.answered())}\n`);
   const listWords = listsWords({ token: config.hubToken });
   const pinned = config.hubToken === null ? undefined : pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined);
@@ -463,7 +466,7 @@ try {
       speaking === null
         ? undefined
         : (after, caption) => {
-            const speech = startAnswerSpeech({ ...playOnWall(speakerParts(speaking), shown, speaking.engine.sampleRate, caption), now, start: config.speechStart, skipCode: true, bundle: true, after, filler: fillerFor(speaking) });
+            const speech = startAnswerSpeech({ ...playOnWall(playOnWall(speakerParts(speaking), dipWatch), shown, speaking.engine.sampleRate, caption), now, start: config.speechStart, skipCode: true, bundle: true, after, filler: fillerFor(speaking) });
             speeches.add(speech);
             const over = spokenOf(speech)().finally(() => speeches.delete(speech));
             hold?.during(() => over);
@@ -542,7 +545,7 @@ try {
     research: researcher === undefined ? undefined : { wordIn: researchWordIn, act: async () => (researcher as Researcher).findings() },
     that: config.hubToken !== null ? thatTracker({ token: config.hubToken, canvas: config.canvas === true }) : undefined,
     pageReview: config.pageReview === true ? pageReviewWords({ token: config.hubToken }) : undefined,
-    wall: quieting?.chat ?? shown?.chat,
+    wall: withDip(quieting?.chat ?? shown?.chat, dipWatch?.chat),
     features: hubSwitches?.events,
     phone: follows.includes("talk") && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake", true, true, true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, true, piece) } : undefined,
     newChat: async () => {
@@ -567,6 +570,7 @@ try {
   watching.abort();
   wakeHold?.close();
   wall?.close();
+  dipWatch?.close();
   tapAnswers?.close();
   switchTeller?.close();
   changesTeller?.close();

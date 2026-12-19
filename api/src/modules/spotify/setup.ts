@@ -1,8 +1,10 @@
 import { createSpotifyAuth, type SpotifyLog, type SpotifySettings } from "./auth.js";
 import { createSpotifyClient } from "./client.js";
+import { createDip } from "./dip.js";
 import type { SpotifyParts } from "./routes.js";
 
-export function spotifyFor(settings: SpotifySettings, log: SpotifyLog): SpotifyParts {
+export function spotifyFor(settings: SpotifySettings, log: SpotifyLog, locked?: () => boolean): SpotifyParts {
   const auth = createSpotifyAuth({ settings, log });
-  return { auth, client: createSpotifyClient({ auth, log }) };
+  const client = createSpotifyClient({ auth, log });
+  return { auth, client, dip: createDip({ client, log, locked }) };
 }

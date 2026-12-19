@@ -1,5 +1,6 @@
 // @ts-check
 import { openGaveUp } from "./open-retry.js";
+import { showDip } from "./spotify-dip.js";
 
 /**
  * @typedef {object} SignInStatus
@@ -35,6 +36,7 @@ const signInButton = /** @type {HTMLButtonElement} */ (byId("spotify-sign-in"));
 const signOutButton = /** @type {HTMLButtonElement} */ (byId("spotify-sign-out"));
 const pasteForm = /** @type {HTMLFormElement} */ (byId("spotify-paste"));
 const addressInput = /** @type {HTMLInputElement} */ (byId("spotify-address"));
+const dipLine = byId("spotify-dip");
 
 /**
  * @param {Response} response
@@ -87,6 +89,7 @@ async function loadStatus() {
   const status = await response.json();
   message.textContent = statusText(status);
   controls.hidden = false;
+  if (status.signedIn) void showDip(dipLine, fetch);
 }
 
 /**

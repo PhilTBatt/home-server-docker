@@ -545,7 +545,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(chores, { prefix: "/chores", features: options.config.features, chores: options.config.features.chores ? options.chores : undefined, phoneFlipsByPage: options.config.settings?.flip === true });
   app.register(sessions, { prefix: "/sessions", features: options.config.features, sessions: options.config.features.sessions ? options.sessions : undefined });
   const signInSession = async (request: FastifyRequest) => (loginSessions === undefined || tokenFromHeader(request.headers.authorization) !== undefined ? (request.caller === "jarvis" ? "token jarvis" : "token") : `login ${(await loginSessions.keyOf(request.cookies[sessionCookie])) ?? "none"}`);
-  const spotifyParts = options.config.features.spotify ? (options.spotify ?? spotifyFor(options.config.spotify, (line) => app.log.info(line))) : undefined;
+  const spotifyParts = options.config.features.spotify ? (options.spotify ?? spotifyFor(options.config.spotify, (line) => app.log.info(line), () => lockdownStore?.locked() === true)) : undefined;
   app.register(spotify, { prefix: "/spotify", features: options.config.features, spotify: spotifyParts, guest: () => guestNow(), sessionOf: signInSession });
   const talkDesk = createTalkDesk();
   const thinking = createThinking();

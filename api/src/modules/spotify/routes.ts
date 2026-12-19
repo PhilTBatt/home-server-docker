@@ -1,12 +1,16 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { fromJarvis } from "../../caller.js";
 import type { Features } from "../../config.js";
 import { SpotifyProblem, type SpotifyAuth } from "./auth.js";
+import type { Dip } from "./dip.js";
 import { libraryMost, playlistAddMost, playlistsMost, repeatModes, searchDefault, searchMost, searchTypes, type RepeatMode, type SearchType, type SpotifyClient } from "./client.js";
 
 export const switchedOffError = "Spotify is switched off";
 export const spotifyGuest = { error: "Spotify sign-in is refused while the hub is in guest mode: switch guest mode off first" };
 export const queryMost = 200;
 export const seekMostMs = 24 * 60 * 60 * 1000;
+export const dipOff = { error: "Music dips aren't set up on this hub" };
+export const dipForJarvis = { error: "Only Jarvis says when he's listening or talking" };
 
 const devicePattern = "^[A-Za-z0-9_-]{1,128}$";
 const playablePattern = "^spotify:(track|episode|album|artist|playlist):[A-Za-z0-9]{22}$";
@@ -73,7 +77,7 @@ async function answer(reply: FastifyReply, work: () => Promise<unknown>): Promis
   }
 }
 
-export type SpotifyParts = { auth: SpotifyAuth; client: SpotifyClient };
+export type SpotifyParts = { auth: SpotifyAuth; client: SpotifyClient; dip?: Dip };
 
 export const spotify: FastifyPluginAsync<{ features: Features; spotify?: SpotifyParts; guest?: () => boolean; sessionOf?: (request: FastifyRequest) => Promise<string> }> = async (app, options) => {
   const parts = options.features.spotify ? options.spotify : undefined;
@@ -89,6 +93,8 @@ export const spotify: FastifyPluginAsync<{ features: Features; spotify?: Spotify
   });
 
   const use = () => parts as SpotifyParts;
+
+  app.addHook("onClose", async () => parts?.dip?.close());
 
   app.get("/status", async (_request, reply) => answer(reply, () => use().auth.status()));
 
@@ -144,8 +150,26 @@ export const spotify: FastifyPluginAsync<{ features: Features; spotify?: Spotify
   );
 
   app.post<{ Body: { percent: number; device?: string } }>("/volume", { schema: bodySchema({ percent: { type: "integer", minimum: 0, maximum: 100 }, device }, ["percent"]) }, async (request, reply) =>
-    answer(reply, () => use().client.volume(request.body.percent, request.body.device)),
+    answer(reply, async () => {
+      const done = await use().client.volume(request.body.percent, request.body.device);
+      use().dip?.changed(request.body.percent, request.body.device);
+      return done;
+    }),
   );
+
+  app.get("/dip", async (_request, reply) => {
+    const dip = use().dip;
+    return dip === undefined ? reply.code(404).send(dipOff) : dip.state();
+  });
+
+  app.post<{ Body: { busy: boolean } }>("/dip", { logLevel: "warn", bodyLimit: 256, schema: bodySchema({ busy: { type: "boolean" } }, ["busy"]) }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(dipForJarvis);
+    const dip = use().dip;
+    if (dip === undefined) return reply.code(404).send(dipOff);
+    if (request.body.busy) dip.busy();
+    else dip.release();
+    return { busy: request.body.busy };
+  });
 
   app.post<{ Body: { on: boolean; device?: string } }>("/shuffle", { schema: bodySchema({ on: { type: "boolean" }, device }, ["on"]) }, async (request, reply) =>
     answer(reply, () => use().client.shuffle(request.body.on, request.body.device)),

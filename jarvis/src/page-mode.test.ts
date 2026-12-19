@@ -308,7 +308,7 @@ test("in the chat: guest mode ends it at once, letting the glow and the mic go, 
 
 test("chat.ts and jarvis.ts are wired: the switch needs JARVIS_PAGES and the wake word, and the glow is held through the mode", () => {
   const jarvis = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
-  assert.match(jarvis, /glowState\(\{ wall: shown\?\.chat \}, "listening", \{ held: true \}\)/);
+  assert.match(jarvis, /glowState\(\{ wall: withDip\(shown\?\.chat, dipWatch\?\.chat\) \}, "listening", \{ held: true \}\)/);
   assert.match(jarvis, /config\.pageMode === true && pageMaker !== undefined/);
 });
 

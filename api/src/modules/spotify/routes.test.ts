@@ -4,7 +4,10 @@ import Fastify from "fastify";
 import type { Features } from "../../config.js";
 import { SpotifyProblem, type SpotifyAuth } from "./auth.js";
 import type { SpotifyClient } from "./client.js";
-import { readPage, readSearch, spotify, spotifyGuest, switchedOffError, type SpotifyParts } from "./routes.js";
+import type { Caller } from "../../caller.js";
+import { strictValidation } from "../../validation.js";
+import type { Dip } from "./dip.js";
+import { dipForJarvis, dipOff, readPage, readSearch, spotify, spotifyGuest, switchedOffError, type SpotifyParts } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 const trackUri = "spotify:track:4iV5W9uYEdYUVa79Axb7Rh";
@@ -276,4 +279,75 @@ test("the app gives Spotify the same login lookup and guest check as Google", as
   assert.match(source, /app\.register\(spotify, \{ prefix: "\/spotify", features: options\.config\.features, spotify: spotifyParts, guest: \(\) => guestNow\(\), sessionOf: signInSession \}\);/);
   assert.match(source, /app\.register\(googleRoutes, \{ prefix: "\/google", auth: googleParts\?\.auth, guest: guestNow, sessionOf: signInSession \}\);/);
   assert.equal(source.split("const signInSession = ").length - 1, 1);
+});
+
+function fakeDip(calls: string[]): Dip {
+  return {
+    busy: () => void calls.push("busy"),
+    release: () => void calls.push("release"),
+    changed: (percent, device) => void calls.push(`changed ${percent} ${device}`),
+    state: () => ({ dipped: true, line: "The music is turned down", at: "2026-12-19T10:00:00.000Z" }),
+    settled: async () => undefined,
+    close: () => void calls.push("close"),
+  };
+}
+
+function dipApp(features: Features, parts: SpotifyParts | undefined) {
+  const app = Fastify({ ajv: { customOptions: strictValidation } });
+  app.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "login"));
+  app.register(spotify, { prefix: "/spotify", features, spotify: parts });
+  return app;
+}
+
+test("the music dip: only Jarvis (or the hub's own token) says when he's busy, it answers at once, and anyone with a login can read it", async () => {
+  const { parts, calls } = fakeParts();
+  const app = dipApp(allOn, { ...parts, dip: fakeDip(calls) });
+  for (const caller of ["login", "wall", "location", "deckbuilder"]) {
+    const reply = await app.inject({ method: "POST", url: "/spotify/dip", headers: { "x-test-caller": caller }, payload: { busy: true } });
+    assert.deepEqual([reply.statusCode, reply.json()], [403, dipForJarvis], caller);
+  }
+  assert.deepEqual(calls, []);
+  for (const [caller, busy] of [["jarvis", true], ["hub", false]] as const) {
+    const reply = await app.inject({ method: "POST", url: "/spotify/dip", headers: { "x-test-caller": caller }, payload: { busy } });
+    assert.deepEqual([reply.statusCode, reply.json()], [200, { busy }]);
+  }
+  assert.deepEqual(calls, ["busy", "release"]);
+  for (const payload of [{}, { busy: "yes" }, { busy: 1 }, { busy: true, level: 5 }]) {
+    const reply = await app.inject({ method: "POST", url: "/spotify/dip", headers: { "x-test-caller": "jarvis" }, payload });
+    assert.equal(reply.statusCode, 400, JSON.stringify(payload));
+  }
+  const empty = await app.inject({ method: "POST", url: "/spotify/dip", headers: { "x-test-caller": "jarvis" } });
+  assert.equal(empty.statusCode, 400);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/spotify/dip" })).json(), { dipped: true, line: "The music is turned down", at: "2026-12-19T10:00:00.000Z" });
+  assert.deepEqual(calls, ["busy", "release"]);
+  await app.close();
+  assert.deepEqual(calls.at(-1), "close");
+});
+
+test("a volume Spotify took is passed to the dip after, so Phil's level wins over putting it back, and one it refused isn't", async () => {
+  const { parts, calls } = fakeParts();
+  const app = dipApp(allOn, { ...parts, dip: fakeDip(calls) });
+  await app.inject({ method: "POST", url: "/spotify/volume", payload: { percent: 35 } });
+  await app.inject({ method: "POST", url: "/spotify/volume", payload: { percent: 40, device: deviceId } });
+  assert.deepEqual(calls, ["volume [35,null]", "changed 35 undefined", `volume [40,"${deviceId}"]`, `changed 40 ${deviceId}`]);
+  const failing = fakeParts(new SpotifyProblem(502, "Spotify had a problem (502)"));
+  const refused = dipApp(allOn, { ...failing.parts, dip: fakeDip(failing.calls) });
+  assert.equal((await refused.inject({ method: "POST", url: "/spotify/volume", payload: { percent: 35, device: deviceId } })).statusCode, 502);
+  assert.deepEqual(failing.calls, [`volume [35,"${deviceId}"]`]);
+});
+
+test("the music dip is a 404 while Spotify is off, and says it isn't set up when there's no dip", async () => {
+  const { parts, calls } = fakeParts();
+  for (const app of [dipApp({ ...allOn, spotify: false }, { ...parts, dip: fakeDip(calls) }), dipApp(allOn, undefined)]) {
+    for (const method of ["GET", "POST"] as const) {
+      const reply = await app.inject({ method, url: "/spotify/dip", headers: { "x-test-caller": "jarvis" }, payload: method === "POST" ? { busy: true } : undefined });
+      assert.deepEqual([reply.statusCode, reply.json()], [404, { error: switchedOffError }]);
+    }
+  }
+  const bare = dipApp(allOn, parts);
+  for (const method of ["GET", "POST"] as const) {
+    const reply = await bare.inject({ method, url: "/spotify/dip", headers: { "x-test-caller": "jarvis" }, payload: method === "POST" ? { busy: true } : undefined });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, dipOff]);
+  }
+  assert.deepEqual(calls, []);
 });
