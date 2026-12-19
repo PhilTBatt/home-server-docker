@@ -132,6 +132,12 @@ test("the shared parts are big enough to tap: a view's segment even with four at
   assert.equal(html.match(/<dialog [^>]*class="sheet"/g)?.length, html.match(/class="sheet-close /g)?.length);
 });
 
+test("every dropdown on a form is at least 44px tall, whatever its padding and font make it, like the routine's Starts itself", () => {
+  assert.ok(pxOf(ruleOf("select"), "min-height") >= least);
+  for (const tag of html.match(/<select [^>]*>/g) ?? []) assert.doesNotMatch(tag, /class=/, `${tag} keeps the shared rule`);
+  assert.match(html, /<select id="routines-days">/);
+});
+
 test("no text on the phone's pages is under 12px, and your things' small buttons are at least 44px tall", () => {
   for (const name of ["style.css", "board-card.css"]) {
     const css = readFileSync(new URL(`./${name}`, import.meta.url), "utf8");

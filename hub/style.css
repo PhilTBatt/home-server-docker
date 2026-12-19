@@ -104,6 +104,10 @@ textarea {
   background: var(--panel);
 }
 
+select {
+  min-height: 44px;
+}
+
 label {
   font-size: 0.85rem;
   color: var(--muted);
