@@ -258,13 +258,15 @@ export function createFindBox(deps) {
     event.preventDefault();
     if (shown.length > 0) open(shown[0]);
   });
-  opener.addEventListener("click", () => {
+  const show = () => {
     box.value = "";
     typed();
     deps.sheets.open(sheet, opener);
     box.focus();
-  });
+  };
+  opener.addEventListener("click", show);
   return {
+    open: show,
     again() {
       if (sheet.open) typed();
     },

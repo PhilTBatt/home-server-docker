@@ -379,3 +379,18 @@ test("waking the phone during a lockdown or guest mode writes nothing: the lockd
   await asleep.pass(31_000);
   assert.deepEqual(guest.kept(), []);
 });
+
+test("a shortcut used with no signal isn't used up on the kept Home: it's back in the address for the reload when the signal returns", async () => {
+  const caches = fakeCaches();
+  await online(caches);
+  const page = await openPage({ features: offline, replies: { "/api/health": offline }, otherwise: offline, around: { caches }, hash: "#find" });
+  assert.equal(page.shown("dashboard"), true);
+  assert.equal(page.byId("find-sheet").open === true, false, "the kept Home doesn't run it");
+  /** @type {string[]} */
+  const at = [];
+  page.view.location.reload = () => void at.push(page.view.location.hash);
+  Object.assign(page.replies, pageReplies(), { "/api/health": { ok: true }, "/api/system/features": some });
+  page.view.dispatchEvent(pageEvent("online"));
+  await page.pass(5_000);
+  assert.deepEqual(at, ["#find"]);
+});

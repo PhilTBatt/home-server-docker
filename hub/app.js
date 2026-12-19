@@ -48,6 +48,7 @@ import { trainCardShown } from "./office-day.js";
 import { reminderGroups } from "./reminder-tags.js";
 import { isLeaveView, leaveLine, onMyWayShown, onMyWayStep, wantsOnMyWay } from "./leave-card.js";
 import { leaveWithTram, tramLine } from "./tram-line.js";
+import { shortcutIn, talkAsleep, talkReady } from "./shortcuts.js";
 import { isPlayTimePage, playTimeShown } from "./wall-playtime.js";
 import { commuteShown, isCommutePage } from "./wall-commute.js";
 import { readWrappedPage, wrappedShown } from "./wall-wrapped.js";
@@ -629,6 +630,7 @@ const trainKept = byId("train-kept");
 const leaveText = byId("leave-line");
 const leaveGo = /** @type {HTMLButtonElement} */ (byId("leave-go"));
 const leaveAsked = { onMyWay: wantsOnMyWay(location.hash) };
+const shortcutAsked = { go: shortcutIn(location.hash) };
 const remindersCard = byId("reminders-card");
 const remindersList = byId("reminders-list");
 const remindersStatus = byId("reminders-status");
@@ -1061,6 +1063,7 @@ async function loadSwitches() {
   /** @type {Features} */
   const features = await response.json();
   readingFeatures.read = true;
+  if (openedKept && shortcutAsked.go !== null) history.replaceState(history.state, "", `#${shortcutAsked.go}`);
   if (backOnline(window, openedKept)) return;
   if (kept.away) loadedAt.clear();
   keptOnly = false;
@@ -2696,6 +2699,24 @@ function linkArrived(hash) {
   const step = onMyWayStep(hash, !dashboard.hidden);
   if (step === "send") sayOnMyWay(onMyWayLate);
   if (step === "later") leaveAsked.onMyWay = true;
+  const go = shortcutIn(hash);
+  if (go === null) return;
+  shortcutAsked.go = go;
+  if (!dashboard.hidden && knownFeatures !== null) setTimeout(takeShortcut, 0);
+}
+
+function takeShortcut() {
+  const go = shortcutAsked.go;
+  shortcutAsked.go = null;
+  if (go === "talk" && !talkButton.hidden && talkSheet.hidden) {
+    clearTalk();
+    openTalk(talkButton.classList.contains("asleep") ? talkAsleep : talkReady);
+    void loadTalkStatus().then(() => {
+      if (talkStatus.textContent === talkReady && talkButton.classList.contains("asleep")) talkStatus.textContent = talkAsleep;
+    });
+  }
+  if (go === "note" && !openNoteButton.hidden) openNote();
+  if (go === "find") findBox.open();
 }
 
 
@@ -2803,6 +2824,7 @@ function showHome(features) {
   const moved = levels.refresh();
   if (!counting) countShown(levels.now(), "tab");
   counting = true;
+  if (!keptOnly) takeShortcut();
   if (wand.shown) loadWandState();
   if (!moved) refreshHome();
 }
@@ -4690,11 +4712,13 @@ mailAccount.addEventListener("click", () => {
 ringButton.addEventListener("click", () => openTile("status", { page: "health", view: null }));
 byId("health-card").addEventListener("click", () => openTile("health", { page: "health", view: null }));
 findPhoneButton.addEventListener("click", findPhone);
-openNoteButton.addEventListener("click", () => {
+openNoteButton.addEventListener("click", openNote);
+
+function openNote() {
   noteStatus.textContent = "";
   if (knownFeatures?.memoryInbox === true) loadInbox();
   sheets.open(noteDialog, openNoteButton);
-});
+}
 modePill.addEventListener("click", () => {
   modeRefused.hidden = true;
   sheets.open(modeSheet, modePill);

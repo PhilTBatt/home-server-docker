@@ -13,6 +13,12 @@
     "method": "GET",
     "params": { "title": "title", "text": "text", "url": "url" }
   },
+  "shortcuts": [
+    { "name": "Talk to Jarvis", "short_name": "Talk", "description": "Open the talk sheet, ready for you to hold the microphone", "url": "/#talk", "icons": [{ "src": "icons/shortcut-talk.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Next train", "short_name": "Train", "description": "Open the next train", "url": "/#travel/now", "icons": [{ "src": "icons/shortcut-train.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Note", "short_name": "Note", "description": "Write a new note to the brain", "url": "/#note", "icons": [{ "src": "icons/shortcut-note.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Find anything", "short_name": "Find", "description": "Find a page, a reminder or a setting", "url": "/#find", "icons": [{ "src": "icons/shortcut-find.png", "sizes": "96x96", "type": "image/png" }] }
+  ],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
