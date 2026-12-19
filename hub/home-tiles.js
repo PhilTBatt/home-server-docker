@@ -5,6 +5,7 @@ import { countdownsTile } from "./countdowns-card.js";
 import { deliveriesTile } from "./deliveries-card.js";
 import { weatherTile } from "./here-card.js";
 import { icon } from "./icons.js";
+import { keptLine } from "./kept.js";
 import { mailTile } from "./mail-card.js";
 import { rollIn } from "./motion.js";
 import { inboxTile } from "./phone-inbox-card.js";
@@ -93,7 +94,9 @@ export function faceOf(tile, now) {
   if (tile.cards.length === 0) return [{ is: "line", text: pages.find((page) => page.id === tile.page)?.about ?? "" }];
   const seen = tileSeen(tile.cards[0]);
   if (seen === undefined) return null;
-  return seen === null ? [{ is: "look", text: "Couldn't read the hub" }] : faces[tile.id](seen.read, now);
+  if (seen === null) return [{ is: "look", text: "Couldn't read the hub" }];
+  const face = faces[tile.id](seen.read, now);
+  return typeof seen.at === "string" ? [...face, { is: "line", text: keptLine(seen.at, now) }] : face;
 }
 
 /**

@@ -191,7 +191,7 @@ test("opening the app asks for each thing once, and so does opening a page", asy
 
 test("each page asks only for its own cards when it opens and on the 30 second timer, and nothing while the phone's screen is off", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  const anywhere = ["/api/spotify/playing", "/api/talk/status", "/api/opens", "/api/mode"];
+  const anywhere = ["/api/spotify/playing", "/api/talk/status", "/api/opens", "/api/mode", "/api/lockdown"];
   const quiet = (/** @type {string[]} */ own) => page.asks.map((one) => one.path.split("?")[0]).filter((path) => !anywhere.includes(path) && !own.includes(path));
   page.forget();
   await page.open("notebook");

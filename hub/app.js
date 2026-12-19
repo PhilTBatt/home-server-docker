@@ -73,6 +73,7 @@ import { cardOn, cardRules, guestCards, pageOf, tiles } from "./sections.js";
 import { forgetTile, onTileRead, tileFailed, tileRead } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
+import { backOnline, cardWaitMs, createKept, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
@@ -481,6 +482,7 @@ byId("explain-ask").addEventListener("click", () => void explainer.ask());
 const lockdown = lockdownCard({ card: byId("lockdown-card"), text: byId("lockdown-text"), lock: /** @type {HTMLButtonElement} */ (byId("lockdown-lock")), ask: byId("lockdown-ask"), askText: byId("lockdown-ask-text"), undo: /** @type {HTMLButtonElement} */ (byId("lockdown-undo")), sure: byId("lockdown-sure"), pin: /** @type {HTMLInputElement} */ (byId("lockdown-pin")), yes: /** @type {HTMLButtonElement} */ (byId("lockdown-yes")), keep: /** @type {HTMLButtonElement} */ (byId("lockdown-keep")), pinForm: byId("lockdown-pin-form"), oldBox: byId("lockdown-old"), oldPin: /** @type {HTMLInputElement} */ (byId("lockdown-old-pin")), newPin: /** @type {HTMLInputElement} */ (byId("lockdown-new-pin")), savePin: /** @type {HTMLButtonElement} */ (byId("lockdown-save-pin")) }, {
   seen: (locked) => {
     securitySeen.locked = locked;
+    kept.lockSeen(locked);
     showSecurity();
   },
   showing: () => levels.now().page === "security",
@@ -620,6 +622,7 @@ const trainChange = byId("train-change");
 const trainLater = byId("train-later");
 const trainLaterList = byId("train-later-list");
 const trainTram = byId("train-tram");
+const trainKept = byId("train-kept");
 const leaveText = byId("leave-line");
 const leaveGo = /** @type {HTMLButtonElement} */ (byId("leave-go"));
 const leaveAsked = { onMyWay: wantsOnMyWay(location.hash) };
@@ -720,6 +723,13 @@ const opens = createOpens({
   guest: () => (knownFeatures === null ? null : knownFeatures.modes !== true ? false : modeSeen === null ? null : modeSeen === "guest"),
   send: sendOpens,
 });
+let keptOnly = false;
+let openedKept = false;
+const kept = createKept({
+  caches: globalThis.caches,
+  guest: () => (knownFeatures === null || keptOnly ? null : knownFeatures.modes !== true ? false : modeSeen === null ? null : modeSeen === "guest"),
+  loggedIn: () => !dashboard.hidden,
+});
 const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => openTile(tile.id, { page: tile.page, view: tile.view }));
 letSheetsMove();
 onTileRead(homeTiles.draw);
@@ -752,6 +762,7 @@ function showView(loggedIn) {
   clearTimeout(readingFeatures.timer);
   readingFeatures.run += 1;
   if (!loggedIn) stopTaps();
+  if (!loggedIn) void kept.forget();
   if (!loggedIn) levels.leaveOvers();
   if (!loggedIn) stopScan();
   if (!loggedIn) wandTab(false);
@@ -760,6 +771,7 @@ function showView(loggedIn) {
     loadedAt.clear();
     readingFeatures.tries = 0;
     readFeatures();
+    void kept.askLock((input, init) => fetch(input, init));
 
     refreshTimer = setInterval(refreshDownloads, 10_000);
     homeTimer = setInterval(refreshHome, 30_000);
@@ -1032,8 +1044,9 @@ async function loadDoctor() {
 }
 
 async function loadSwitches() {
-  const early = await takeEarly("/api/system/features");
-  const response = early !== null && early.status !== 401 ? early : await fetch("/api/system/features").catch(() => null);
+  const pending = takeEarly("/api/system/features");
+  const early = pending === null ? null : await earlyWithin(pending, cardWaitMs).catch(() => undefined);
+  const response = early === undefined ? null : early !== null && early.status !== 401 ? early : await fetch("/api/system/features", { signal: within(cardWaitMs) }).catch(() => null);
   if (response === null || !response.ok) {
     const why = response === null ? "Couldn't reach the API. Trying again." : `Couldn't load the switches: the API replied ${response.status}. Trying again.`;
     switchesText.textContent = why;
@@ -1043,6 +1056,12 @@ async function loadSwitches() {
   /** @type {Features} */
   const features = await response.json();
   readingFeatures.read = true;
+  if (backOnline(window, openedKept)) return;
+  if (kept.away) loadedAt.clear();
+  keptOnly = false;
+  openedKept = false;
+  kept.away = false;
+  if (features.modes !== true) void kept.modeRead();
   switchesLate.textContent = "";
   const off = switchesOff(features, featureLabels);
   switchesText.textContent = off.length === 0 ? "All on." : `Off: ${off.join(", ")}.`;
@@ -1868,6 +1887,7 @@ function showModeNow(now) {
   if (modeDrawn !== now.mode) modeButtons.replaceChildren(...modeChoices.map(([mode, label]) => modeButton(mode, label, now.mode === mode)));
   modeDrawn = now.mode;
   if (guests !== (now.mode === "guest")) guestsChanged();
+  void kept.modeRead();
 }
 
 function hushClaude() {
@@ -1887,6 +1907,7 @@ function hush(card) {
 function guestsChanged() {
   guestTurns += 1;
   if (modeSeen === "guest") {
+    void kept.forget();
     sheets.closeRead();
     /** @type {HTMLDialogElement} */ (byId("routines-sheet")).close();
     projectsTab.close();
@@ -1901,6 +1922,7 @@ function guestsChanged() {
 
 function watchMode() {
   if (document.hidden) return;
+  void kept.askLock((input, init) => fetch(input, init));
   loadedAt.delete("mode");
   void loadCard("mode");
 }
@@ -2136,15 +2158,16 @@ function isObject(value) {
 /**
  * @param {string} path
  * @param {string} failing
+ * @param {RequestInit} [init]
  * @returns {Promise<{ reply: unknown } | { text: string, status: number }>}
  */
-async function fetchReply(path, failing) {
+async function fetchReply(path, failing, init = undefined) {
   /** @type {Response} */
   let response;
   /** @type {unknown} */
   let reply;
   try {
-    response = await fetch(path);
+    response = await fetch(path, init);
     reply = response.ok ? await response.json() : await response.json().catch(() => null);
   } catch {
     return { text: "Couldn't reach the API.", status: 0 };
@@ -2152,6 +2175,23 @@ async function fetchReply(path, failing) {
   if (response.ok) return { reply };
   const error = isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`;
   return { text: `${failing}: ${error}.`, status: response.status };
+}
+
+/**
+ * @param {string} path
+ * @param {string} failing
+ * @param {(reply: unknown) => boolean} valid
+ * @param {boolean} [reachable]
+ * @returns {Promise<{ reply: unknown, at?: string } | { text: string, status: number }>}
+ */
+async function keptReply(path, failing, valid, reachable = true) {
+  const got = reachable && !kept.away ? await fetchReply(path, failing, { signal: within(cardWaitMs) }) : { text: "Couldn't reach the API.", status: 0 };
+  if ("reply" in got) {
+    if (valid(got.reply)) void kept.keep(path, got.reply);
+    return got;
+  }
+  const old = got.status === 0 ? await kept.read(path) : null;
+  return old === null || !valid(old.reply) ? got : old;
 }
 
 /**
@@ -2802,7 +2842,7 @@ const cardLoads = {
   "phrases-card": { every: 0, load: () => loadPhrases() },
   "routines-card": { every: 0, load: () => loadRoutines() },
   "changes-card": { every: 0, load: () => loadChanges() },
-  "bins-card": { every: 0, load: () => loadBins() },
+  "bins-card": { every: 0, load: () => loadBins(kept) },
   "countdowns-card": { every: 0, load: () => loadCountdowns() },
   "inbox-card": { every: 0, load: () => loadPhoneInbox() },
   "shared-card": { every: 0, load: () => loadShared() },
@@ -2828,7 +2868,7 @@ const cardLoads = {
   "catch-up": { every: slowEveryMs, load: () => loadCatchUp() },
   "pair-screen": { every: 0, load: () => (pairOpenBox.hidden ? undefined : loadPairOpen()) },
   "image-updates": { every: slowEveryMs, load: () => loadImageUpdates() },
-  "privacy": { every: slowEveryMs, load: () => showPrivacy(byId("privacy"), true, { forgotten: (id) => (id === "app-opens" ? opens.forget() : undefined) }) },
+  "privacy": { every: slowEveryMs, load: () => showPrivacy(byId("privacy"), true, { forgotten: (id) => (id === "app-opens" ? opens.forget() : undefined), phone: kept }) },
   "deals": { every: slowEveryMs, load: () => loadDeals() },
   "deals-types": { every: 0, load: () => loadCard("deals") },
   "deals-watching": { every: 0, load: () => loadCard("deals") },
@@ -2970,16 +3010,19 @@ function trainLegs(reply) {
 /** @type {import("./leave-card.js").LeaveView | null} */ let lastLeave = null;
 
 async function loadTrain() {
-  const office = await fetch("/api/office-days", { cache: "no-store" }).then(async (response) => ({ status: response.status, reply: /** @type {unknown} */ (await response.json().catch(() => null)) })).catch(() => ({ status: 0, reply: null }));
+  const office = kept.away ? { status: 0, reply: null } : await fetch("/api/office-days", { cache: "no-store", signal: within(cardWaitMs) }).then(async (response) => ({ status: response.status, reply: /** @type {unknown} */ (await response.json().catch(() => null)) })).catch(() => ({ status: 0, reply: null }));
   trainCard.hidden = !trainCardShown(office.status, office.reply);
   if (trainCard.hidden) {
     onMyWayLate.textContent = "";
     return;
   }
-  const leaving = loadLeave();
-  const got = await fetchReply("/api/trains", "Couldn't load the trains");
+  const leaving = office.status === 0 ? Promise.resolve() : loadLeave();
+  const got = await keptReply("/api/trains", "Couldn't load the trains", (reply) => trainLegs(reply) !== null, office.status !== 0);
   const read = "text" in got ? null : trainLegs(got.reply);
   const leg = read?.legs[0];
+  const at = "at" in got ? got.at : null;
+  trainKept.textContent = at === null ? "" : keptNote(at, Date.now());
+  trainKept.hidden = at === null;
   trainTram.hidden = true;
   trainChange.hidden = true;
   trainLater.hidden = true;
@@ -2988,7 +3031,7 @@ async function loadTrain() {
     trainTo.textContent = "text" in got ? got.text : read === null ? "Couldn't read the API's reply." : `No trains to ${read.to} listed right now.`;
     trainState.textContent = "";
     if (read === null) return false;
-    showTrainTile(read);
+    showTrainTile(read, at);
     return;
   }
   const state = trainStateText(leg);
@@ -3006,15 +3049,16 @@ async function loadTrain() {
   trainLater.hidden = later.length === 0;
   trainLaterList.replaceChildren(...later.map(trainRow));
   await leaving;
-  showTrainTile(read);
+  showTrainTile(read, at);
 }
 
 /**
  * @param {{ to: string, via: unknown, legs: TrainLeg[] }} read
+ * @param {string | null} [at]
  */
-function showTrainTile(read) {
+function showTrainTile(read, at = null) {
   lastTrains = read;
-  tileRead("train-card", { ...read, leave: lastLeave });
+  tileRead("train-card", { ...read, leave: lastLeave }, at);
 }
 
 /**
@@ -3044,7 +3088,7 @@ function trainRow(one) {
 }
 
 async function loadLeave() {
-  const got = await fetch("/api/trains/leave", { cache: "no-store" }).then(async (response) => (response.ok ? /** @type {unknown} */ (await response.json().catch(() => null)) : null)).catch(() => null);
+  const got = await fetch("/api/trains/leave", { cache: "no-store", signal: within(cardWaitMs) }).then(async (response) => (response.ok ? /** @type {unknown} */ (await response.json().catch(() => null)) : null)).catch(() => null);
   lastLeave = isLeaveView(got) ? got : null;
   if (lastLeave?.state === "stopped" || lastLeave?.state === "done") onMyWayLate.textContent = "";
   const line = lastLeave === null ? null : leaveWithTram(leaveLine(lastLeave), got);
@@ -3359,27 +3403,35 @@ function drawMail() {
 
 async function loadHere() {
   if (knownFeatures?.forecastHere !== true) return;
-  /** @type {Response} */
-  let response;
+  /** @type {Response | null} */
+  let response = null;
   /** @type {unknown} */
   let reply;
+  /** @type {string | null} */
+  let at = null;
   try {
-    response = await fetch("/api/forecast/here");
+    if (kept.away) throw new Error("the hub can't be reached");
+    response = await fetch("/api/forecast/here", { signal: within(cardWaitMs) });
     reply = await response.json().catch(() => null);
   } catch {
-    hereBody.replaceChildren(calendarLine("Couldn't reach the API."));
-    return false;
+    const old = await kept.read("/api/forecast/here");
+    if (old === null || !isHereReply(old.reply)) {
+      hereBody.replaceChildren(calendarLine("Couldn't reach the API."));
+      return false;
+    }
+    ({ reply, at } = old);
   }
-  if (response.status === 404) {
+  if (response?.status === 404) {
     hereBox.hidden = true;
     return;
   }
   hereBox.hidden = false;
-  if (!response.ok || !isHereReply(reply)) {
+  if (response?.ok === false || !isHereReply(reply)) {
     hereBody.replaceChildren(calendarLine(isObject(reply) && typeof reply.error === "string" ? `Couldn't load the forecast: ${reply.error}.` : "Couldn't read the API's reply."));
     return false;
   }
-  tileRead("here-card", reply);
+  if (at === null) void kept.keep("/api/forecast/here", reply);
+  tileRead("here-card", reply, at);
   const view = hereCard(reply, Date.now());
   const list = document.createElement("ul");
   list.className = "here-hours";
@@ -3401,6 +3453,7 @@ async function loadHere() {
   );
   const summary = calendarLine(view.summary, "here-summary");
   hereBody.replaceChildren(
+    ...(at === null ? [] : [calendarLine(keptNote(at, Date.now()), "small")]),
     calendarLine(view.where, view.away ? "small here-where here-away" : "small here-where"),
     summary,
     ...(view.hours.length === 0 ? [] : [list]),
@@ -4637,6 +4690,11 @@ modePill.addEventListener("click", () => {
 });
 playingPause.addEventListener("click", () => controlPlaying("pause", playingPause));
 playingNext.addEventListener("click", () => controlPlaying("next", playingNext));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return kept.asleep();
+  void kept.askLock((input, init) => fetch(input, init));
+  if (knownFeatures !== null && !keptOnly && knownFeatures.modes !== true) void kept.modeRead();
+});
 document.addEventListener("visibilitychange", refreshHome);
 document.addEventListener("visibilitychange", () => think.seen());
 document.addEventListener("visibilitychange", () => {
@@ -5193,14 +5251,30 @@ wandDial.addEventListener("keydown", (event) => {
   wandSpin(step);
 });
 
+/**
+ * @param {Promise<Response | null>} pending
+ * @param {number} ms
+ * @returns {Promise<Response | null>}
+ */
+function earlyWithin(pending, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("no answer")), ms);
+    void pending.then((got) => {
+      clearTimeout(timer);
+      resolve(got);
+    });
+  });
+}
+
 async function checkLogin(tries = 0) {
   /** @type {Response} */
   let response;
   try {
     const early = takeEarly("/api/health");
-    response = early === null ? await fetch("/api/health") : await early.then((got) => got ?? Promise.reject(new Error("no answer")));
+    response = early === null ? await fetch("/api/health", { signal: within(openWaitMs) }) : await earlyWithin(early, openWaitMs).then((got) => got ?? Promise.reject(new Error("no answer")));
   } catch {
     dropEarly();
+    if (await openKept()) return;
     const again = openRetry(tries);
     message.textContent = again.says;
     if (again.wait !== null) setTimeout(() => void checkLogin(tries + 1), again.wait);
@@ -5217,6 +5291,27 @@ async function checkLogin(tries = 0) {
     message.textContent = `The API replied ${response.status}.`;
   }
 }
+
+async function openKept() {
+  const held = await kept.held();
+  if (held.routes.length === 0 || !dashboard.hidden) return false;
+  keptOnly = true;
+  openedKept = true;
+  kept.away = true;
+  showView(true);
+  showHome(/** @type {Features} */ (keptFeatures(held.routes)));
+  return true;
+}
+
+window.addEventListener("online", () => {
+  if (dashboard.hidden) return void checkLogin();
+  loadedAt.clear();
+  if (!readingFeatures.read) {
+    clearTimeout(readingFeatures.timer);
+    readFeatures();
+  }
+  refreshHome();
+});
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -5301,4 +5396,5 @@ noteForm.addEventListener("submit", async (event) => {
   sendNoteButton.disabled = false;
 });
 
+startWorker(window);
 void checkLogin();

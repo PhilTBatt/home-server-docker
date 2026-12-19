@@ -1,6 +1,6 @@
 // @ts-check
 
-/** @type {Map<string, { read: unknown } | null>} */
+/** @type {Map<string, { read: unknown, at?: string | null } | null>} */
 const seen = new Map();
 let heard = () => {};
 
@@ -14,9 +14,10 @@ export function onTileRead(run) {
 /**
  * @param {string} card
  * @param {unknown} read
+ * @param {string | null} [at]
  */
-export function tileRead(card, read) {
-  seen.set(card, { read });
+export function tileRead(card, read, at = null) {
+  seen.set(card, at === null ? { read } : { read, at });
   heard();
 }
 
@@ -37,7 +38,7 @@ export function forgetTile(card) {
 
 /**
  * @param {string} card
- * @returns {{ read: unknown } | null | undefined}
+ * @returns {{ read: unknown, at?: string | null } | null | undefined}
  */
 export function tileSeen(card) {
   return seen.get(card);

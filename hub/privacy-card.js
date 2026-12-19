@@ -1,4 +1,5 @@
 // @ts-check
+import { keptHolds, keptKeeps, keptTitle } from "./kept.js";
 
 /**
  * @typedef {object} StoreRow
@@ -130,7 +131,48 @@ export function forgetAnswer(status, body) {
 /**
  * @param {HTMLElement} section
  * @param {boolean} on
- * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, dayOf?: (at: string) => string, forgotten?: (id: string) => void }} [given]
+ * @param {{ held: () => Promise<{ routes: string[], oldest: string | null }>, forget: () => Promise<void> }} phone
+ * @param {(at: string) => string} dayOf
+ * @param {(text: string) => boolean} confirmIt
+ * @param {Element} status
+ * @param {() => Promise<unknown>} again
+ * @returns {Promise<HTMLLIElement>}
+ */
+async function phoneRow(phone, dayOf, confirmIt, status, again) {
+  const held = await phone.held().catch(() => ({ routes: [], oldest: null }));
+  const item = document.createElement("li");
+  item.className = "privacy-row";
+  const title = document.createElement("strong");
+  title.textContent = keptTitle;
+  const holds = document.createElement("p");
+  holds.className = "small";
+  holds.textContent = keptHolds;
+  const facts = document.createElement("p");
+  facts.className = "small";
+  const count = held.routes.length;
+  facts.textContent = `${count === 0 ? "Nothing kept just now." : `${count} ${count === 1 ? "item" : "items"}${held.oldest === null ? "" : `, since ${dayOf(held.oldest)}`}.`} On this phone. Kept: ${keptKeeps}.`;
+  item.append(title, holds, facts);
+  if (count > 0) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "privacy-forget";
+    button.textContent = "Forget";
+    button.addEventListener("click", async () => {
+      if (!confirmIt(`Forget ${keptTitle} now? Everything in it is deleted: ${keptHolds}. It can't be undone.`)) return;
+      button.disabled = true;
+      await phone.forget();
+      status.textContent = "Forgotten.";
+      await again();
+    });
+    item.append(button);
+  }
+  return item;
+}
+
+/**
+ * @param {HTMLElement} section
+ * @param {boolean} on
+ * @param {{ fetch?: typeof fetch, confirm?: (text: string) => boolean, dayOf?: (at: string) => string, forgotten?: (id: string) => void, phone?: { held: () => Promise<{ routes: string[], oldest: string | null }>, forget: () => Promise<void> } }} [given]
  * @returns {Promise<void | false>}
  */
 export async function showPrivacy(section, on, given = {}) {
@@ -171,6 +213,7 @@ export async function showPrivacy(section, on, given = {}) {
     return false;
   }
   summary.textContent = privacySummary(shown);
+  const phone = given.phone === undefined ? [] : [await phoneRow(given.phone, dayOf, confirmIt, status, () => showPrivacy(section, true, given))];
   list.replaceChildren(
     ...shown.stores.map((row) => {
       const item = document.createElement("li");
@@ -212,5 +255,6 @@ export async function showPrivacy(section, on, given = {}) {
       }
       return item;
     }),
+    ...phone,
   );
 }

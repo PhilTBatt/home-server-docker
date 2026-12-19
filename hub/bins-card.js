@@ -1,4 +1,5 @@
 // @ts-check
+import { cardWaitMs, keptNote, within } from "./kept.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { tileRead } from "./tile-reads.js";
 import { binColour } from "./wall-bins.js";
@@ -151,10 +152,14 @@ function errorText(reply, status) {
   return isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${status}`;
 }
 
-export async function loadBins() {
+/**
+ * @param {{ keep: (route: string, reply: unknown) => Promise<boolean>, read: (route: string) => Promise<{ at: string, reply: unknown } | null>, away: boolean } | null} [kept]
+ */
+export async function loadBins(kept = null) {
   const status = part("bins-status");
   try {
-    const response = await fetch("/api/bins", { cache: "no-store" });
+    if (kept?.away === true) throw new Error("the hub can't be reached");
+    const response = await fetch("/api/bins", { cache: "no-store", signal: within(cardWaitMs) });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     if (!response.ok) {
@@ -168,9 +173,16 @@ export async function loadBins() {
     clearLoad(status);
     showView(reply);
     tileRead("bins-card", reply);
+    void kept?.keep("/api/bins", reply);
   } catch {
-    sayLoad(status, "Couldn't reach the API.");
-    return false;
+    const old = (await kept?.read("/api/bins")) ?? null;
+    if (old === null || !isBinsView(old.reply)) {
+      sayLoad(status, "Couldn't reach the API.");
+      return false;
+    }
+    showView(old.reply);
+    sayLoad(status, `${keptNote(old.at, Date.now())} ${binsCardLines(old.reply).status}`);
+    tileRead("bins-card", old.reply, old.at);
   }
 }
 

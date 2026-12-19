@@ -1,0 +1,25 @@
+# 0302. The phone app works with no signal
+
+- Date: 2026-12-19
+- Status: proposed
+
+## Context
+On a train the phone app shows nothing: with no signal it can't load the page, and the page can't read the hub. Phil asked for the last train times, weather and bin days it had, each marked with how old it is, filling in when the signal's back, and for nothing else to be kept on the phone. The notes said to ask before adding a service worker; this is the feature that asks for one, and Phil's own brief agreed it. A worker can also do the opposite of what's wanted: keep showing an old version of the app after an update, which is what patch 505 fixed in the plain browser cache. So it must never do that, and it must leave the wall and every other page alone.
+
+## Options considered
+- **Keep the page in the browser's own cache, no worker**: not chosen. Chrome won't open a page with no network without a worker, and the plain cache is the thing that served old files before.
+- **A worker that keeps a fixed list of the app's files, renamed by hand at each update**: not chosen. The phone page has no build step and about a hundred modules; every batch would have to edit the list and the name, and one forgotten edit means an old version.
+- **A worker that serves its copy first and updates in the background** (the usual offline pattern): not chosen. It shows the old version once after every update by design.
+- **Network first for the page and its files, and a copy per open that's only used once that open finished loading**: chosen. Online, the server's files always win (fetched with `no-cache`, so not even the browser's cache can hand back an old one). The copy offline is whatever whole version was last loaded online, never a mix: a file that version didn't load fails rather than coming from another version.
+- **Keep the three answers in the worker too**: not chosen. The page knows whether it's logged in, in guest mode or has seen a lockdown; the worker doesn't. So the worker never touches `/api/`, and the page keeps exactly three answers in its own named cache.
+- **Keep the hub's switches list too, so Home looks exactly as it did**: not chosen. Only the three are kept; with no signal Home shows those three tiles in their usual order and sizes, and the rest come back with the signal.
+- **Learn of a lockdown only from the lockdown card**: not chosen. That card loads only on More and Security, so "Jarvis, lockdown" with the app on Home would leave it saving. The app asks for the lockdown every 10 seconds beside the mode, and keeps nothing until it knows it's off.
+
+## Decision
+A module service worker (`hub/app-worker.js`, code in `hub/offline-worker.js`), registered only by the phone page, answers only navigations to `/` and `/index.html` and that page's own files, network first, with a copy per open that becomes the offline copy only once the page says it has loaded. Chrome's router sends `/api/*` and every other page past it before its code runs. The page keeps the last answers of `/api/trains`, `/api/forecast/here` and `/api/bins` (`hub/kept.js`), never in guest mode or after a lockdown, and logging out, guest mode, a lockdown and the privacy page's Forget clear them. If a later `index.html` doesn't name the worker, it deletes every copy and unregisters.
+
+## Confidence and the case against
+Fairly confident: the update case was tested in Chrome (an old version open, the files changed, opened again online and offline) and in the hub's own suite. The Chrome test found one way round it first: Caddy's files carry no `Cache-Control` while `HUB_FRESH` is off, so Chrome thought an old `app.js` was still fresh and reused it from the page's own memory, without asking the worker. The worker now hands everything back marked `no-cache`, and the test passes. The very first open, the one that installs the worker, is as it was before (`HUB_FRESH=on` covers that one too). The case against: a service worker is code that sits between the phone and the hub and outlives the page, so a mistake in it is sticky; that's why it answers so little, why online it never serves its copy, and why it removes itself when the page stops naming it. Offline works only from the second open after the update that brings it, and an update that was cut off halfway leaves the previous whole version offline. A lockdown said while the phone is closed or has no signal reaches its copy only once it's online again. A hub that takes over 5 seconds to answer is treated as out of reach, so a slow moment can show the copy, marked with its time. Caddy didn't need changing: its policy already allows `worker-src 'self'`, and the worker sits at the site's root, so its scope needs no extra header.
+
+## Consequences
+The phone shows the three cards on a train, marked with their time. Every other card still says it couldn't reach the hub. A new route kept on the phone needs its own record, and `hub/kept.test.js` fails until it's agreed. Sharing pictures to the hub (which also needs a worker) is still its own decision. A page that loads a file lazily works offline only if that open loaded it.
