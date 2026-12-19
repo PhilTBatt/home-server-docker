@@ -1,7 +1,7 @@
 import { cappedJson, ReplyTooBig } from "../../capped.js";
 
 export const mostBoardBytes = 2 * 1024 * 1024;
-import { unseenCharacters } from "../../unseen.js";
+import { cutWhole, unseenCharacters } from "../../unseen.js";
 
 export type JourneySettings = { at: string; walk: number; arrivalsKey: string; arrivalsUrl: string; detailsUrl: string };
 
@@ -41,7 +41,7 @@ export function text(value: unknown, limit = 120): string | null {
     .replace(/ {2,}/g, " ")
     .replace(/ ([.,;:!?])/g, "$1")
     .trim();
-  return plain === "" ? null : plain.slice(0, limit);
+  return plain === "" ? null : cutWhole(plain, limit);
 }
 
 export function placeName(value: unknown): string | null {

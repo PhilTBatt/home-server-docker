@@ -122,6 +122,12 @@ test("text takes out hidden tag letters, raw or written as entities, and other i
   assert.equal(text("A\u200b\u2066B"), "A B");
 });
 
+test("a message cut to its length keeps whole characters, so an emoji at the edge is there or gone, never half of one", () => {
+  assert.equal(text(`a${"\u{1F600}".repeat(100)}`), `a${"\u{1F600}".repeat(59)}`);
+  assert.equal(text(`${"a".repeat(118)}\u{1F44D}\u{1F3FD}`), "a".repeat(118));
+  assert.equal(text("Platform1\u{1F689}", 10), "Platform1");
+});
+
 test("a message built to stall the tag pattern is read in a moment, and tags come out as they did before", () => {
   const read: [string, string | null][] = [
     ["<p>Delays at <b>Alpha</b>.</p>", "Delays at Alpha."],

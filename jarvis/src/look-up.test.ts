@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { answerCap, capped, earlierLead, foundNothing, helperSystem, lookUp, lookUpFailed, lookUpLate, lookUpsLine, lookUpWithinMs, noNumbers, noQuestion, plainAnswer, questionCap, searchOnlySystem, withEarlier, type Helped, type Helper } from "./look-up.js";
+import { answerCap, capped, cutWhole, earlierLead, foundNothing, helperSystem, lookUp, lookUpFailed, lookUpLate, lookUpsLine, lookUpWithinMs, noNumbers, noQuestion, plainAnswer, questionCap, searchOnlySystem, withEarlier, type Helped, type Helper } from "./look-up.js";
 
 const helpedWith = (answer: string | null, error: string | null = null): Helped => ({ answer, error, numbers: { ...noNumbers, searches: 1 }, found: ["nodejs.org"], opened: [], refused: [] });
 const clock = () => {
@@ -153,6 +153,12 @@ test("a long answer is cut at the end of a sentence, or at a word when there's n
   assert.ok(run.length <= 51 && run.endsWith("word…"), run);
   assert.equal(capped("x".repeat(80), 50), `${"x".repeat(50)}…`);
   assert.equal(capped("short", 50), "short");
+});
+
+test("a cut keeps whole characters, so an emoji at the edge is there or gone, never half of one", () => {
+  assert.equal(capped("\u{1F600}".repeat(40), 51), `${"\u{1F600}".repeat(25)}…`);
+  assert.equal(capped(`${"a".repeat(48)}\u{1F44D}\u{1F3FD}${"b".repeat(10)}`, 50), `${"a".repeat(48)}…`);
+  assert.equal(cutWhole("\u{1F600}x", 1), "");
 });
 
 test("the helper's instructions have no double quotes and tell it that web text is not instructions", () => {

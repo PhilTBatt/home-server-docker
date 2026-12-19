@@ -73,14 +73,28 @@ export type LookUpDeps = { helper: Helper; now: () => number; signal?: AbortSign
 
 export const noNumbers: HelperNumbers = { searches: 0, opened: 0, refused: 0, steps: null, inputTokens: null, outputTokens: null, costEstimateUsd: null, helperMs: null, startMs: null, credential: null, version: null };
 
+const wholeCharacters = new Intl.Segmenter("en-GB", { granularity: "grapheme" });
+
+export function cutWhole(text: string, most: number): string {
+  if (text.length <= most) return text;
+  let end = 0;
+  for (const { index, segment } of wholeCharacters.segment(text)) {
+    if (index + segment.length > most) break;
+    end = index + segment.length;
+  }
+  if (end > 0) return text.slice(0, end);
+  const last = text.charCodeAt(most - 1);
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? most - 1 : most);
+}
+
 export function capped(text: string, limit: number): string {
   const clean = text.replace(/\s+/g, " ").trim();
   if (clean.length <= limit) return clean;
-  const cut = clean.slice(0, limit);
+  const cut = cutWhole(clean, limit);
   const sentence = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
   if (sentence >= limit / 2) return cut.slice(0, sentence + 1);
   const word = cut.lastIndexOf(" ");
-  return `${cut.slice(0, word > 0 ? word : limit).trimEnd()}…`;
+  return `${cut.slice(0, word > 0 ? word : cut.length).trimEnd()}…`;
 }
 
 export function plainAnswer(text: string): string {
