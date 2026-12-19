@@ -17,6 +17,7 @@ import { ChecksSheet } from "./checks-sheet.js";
 import { CloseIcon } from "./icons.js";
 import { Inspector, type InspectorActions } from "./inspector.js";
 import { learningClass, lessonAtBoot, usePcLessons } from "./lessons-view.js";
+import { PcPhotoSheet, usePcPhotoCheck } from "./photo-check.js";
 import { PickerSheet } from "./picker-sheet.js";
 import { TopBar, type Chip, type SaveStatus } from "./top-bar.js";
 import { CableTray, Tray, trayKinds, type TrayMarks } from "./tray.js";
@@ -140,7 +141,8 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
     },
   });
   const learning = lessons.learning !== null;
-  const allSheets: readonly PcSheet[] = givenSheets;
+  const photoOn = usePcPhotoCheck();
+  const allSheets: readonly PcSheet[] = photoOn ? [...givenSheets, { id: "photo", name: "Is my build right?", render: (props) => <PcPhotoSheet build={props.build} id={props.state.doc.id} rev={props.state.doc.rev} unsaved={isDirty(props.state)} onClose={props.onClose} onShow={(ids) => props.show(ids)} /> }] : givenSheets;
 
   const flashStep = (step: { target?: { what: string; id: string } } | undefined) => {
     if (step?.target !== undefined && step.target.what === "part") setFlash({ ids: [step.target.id], key: Date.now() });
