@@ -1,3 +1,4 @@
+import { failed, hubErrorWhy, hubSilentWhy } from "./manner.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isHubSteps } from "./journal.js";
@@ -84,12 +85,12 @@ function hub(first: Routine[], answer: { status: number; fields: Record<string, 
 test("a skip goes to the hub for its exact day, can be undone, and the list is read again; what it can't do it says plainly", async () => {
   const done = hub(routines);
   const reply = await done.act({ kind: "skip", id: null, when: "today", bare: true });
-  assert.equal(reply.say, "Okay, I'm heading out won't start today. Say do run it to put it back.");
+  assert.equal(reply.say, "I'm heading out won't start today. Say do run it to put it back.");
   assert.deepEqual(done.calls, ["GET /routines Bearer token-1", 'POST /routines/0a1b2c3d/skip {"day":"2026-12-18","skip":true} Bearer token-1', "GET /routines Bearer token-1"]);
   assert.deepEqual(reply.did, { what: "skipped I'm heading out today", undo: { kind: "hub", steps: [{ method: "POST", path: "/routines/0a1b2c3d/skip", body: { day: "2026-12-18", skip: false } }], say: "I'm heading out starts today at 08:20 after all." } });
   assert.ok(reply.did?.undo.kind === "hub" && isHubSteps(reply.did.undo.steps));
   const back = hub([{ ...heading, next: tomorrow, skipped: [today] }]);
-  assert.equal((await back.act({ kind: "run", id: null, when: null, bare: true })).say, "Okay, I'm heading out starts today at 08:20 after all.");
+  assert.equal((await back.act({ kind: "run", id: null, when: null, bare: true })).say, "I'm heading out starts today at 08:20 after all.");
   assert.ok(back.calls[1].startsWith('POST /routines/0a1b2c3d/skip {"day":"2026-12-18","skip":false}'));
   for (const [list, word, say, posts] of [
     [routines, { kind: "run", id: null, when: null }, nothingSkippedSay, 0],
@@ -104,8 +105,8 @@ test("a skip goes to the hub for its exact day, can be undone, and the list is r
     assert.equal(one.calls.filter((call) => call.startsWith("POST")).length, posts);
   }
   assert.deepEqual(await hub(routines, { status: 409, fields: { error: "gone" } }).act({ kind: "skip", id: null, when: null }), { say: tooLateSay, note: "the hub said: gone" });
-  assert.deepEqual(await hub(routines, { status: 500, fields: { error: "full" } }).act({ kind: "skip", id: null, when: null }), { say: startsFailedSay, note: "the hub said: full" });
-  assert.deepEqual(await hub(routines, new Error("ECONNREFUSED")).act({ kind: "skip", id: null, when: null }), { say: startsFailedSay, note: "couldn't reach the hub: ECONNREFUSED" });
+  assert.deepEqual(await hub(routines, { status: 500, fields: { error: "full" } }).act({ kind: "skip", id: null, when: null }), { say: failed(startsFailedSay, hubErrorWhy), note: "the hub said: full" });
+  assert.deepEqual(await hub(routines, new Error("ECONNREFUSED")).act({ kind: "skip", id: null, when: null }), { say: failed(startsFailedSay, hubSilentWhy), note: "couldn't reach the hub: ECONNREFUSED" });
 });
 
 test("tomorrow said between midnight and 4am is the morning coming, and every answer about tomorrow names the day", async () => {
@@ -114,15 +115,15 @@ test("tomorrow said between midnight and 4am is the morning coming, and every an
   const word = { kind: "skip", id: "0a1b2c3d", when: "tomorrow" } as const;
   const skipped = hub([work], undefined, night);
   const reply = await skipped.act(word);
-  assert.equal(reply.say, "Okay, Work morning won't start on Friday. Say do run it to put it back.");
+  assert.equal(reply.say, "Work morning won't start on Friday. Say do run it to put it back.");
   assert.ok(skipped.calls[1].startsWith('POST /routines/0a1b2c3d/skip {"day":"2026-12-18","skip":true}'), skipped.calls[1]);
   assert.deepEqual([reply.did?.what, reply.did?.undo.kind === "hub" && reply.did.undo.say], ["skipped Work morning on Friday", "Work morning starts on Friday at 07:30 after all."]);
-  assert.equal((await hub([{ ...work, next: null, skipped: [turn("2026-12-18", "07:30", "today")] }], undefined, night).act({ ...word, kind: "run" })).say, "Okay, Work morning starts on Friday at 07:30 after all.");
+  assert.equal((await hub([{ ...work, next: null, skipped: [turn("2026-12-18", "07:30", "today")] }], undefined, night).act({ ...word, kind: "run" })).say, "Work morning starts on Friday at 07:30 after all.");
   assert.equal((await hub([{ ...work, next: turn("2026-12-19", "07:30", "tomorrow") }], undefined, night).act(word)).say, "Work morning isn't due on Friday.");
   const four = hub([{ ...work, next: turn("2026-12-19", "07:30", "tomorrow") }], undefined, new Date("2026-12-18T04:00:00.000Z"));
-  assert.equal((await four.act(word)).say, "Okay, Work morning won't start on Saturday. Say do run it to put it back.");
-  assert.equal((await hub([{ ...work, next: turn("2026-12-19", "07:30", "tomorrow") }], undefined, night).act({ ...word, when: null })).say, "Okay, Work morning won't start on Saturday. Say do run it to put it back.");
-  assert.equal((await hub([work], undefined, night).act({ ...word, when: "today" })).say, "Okay, Work morning won't start today. Say do run it to put it back.");
+  assert.equal((await four.act(word)).say, "Work morning won't start on Saturday. Say do run it to put it back.");
+  assert.equal((await hub([{ ...work, next: turn("2026-12-19", "07:30", "tomorrow") }], undefined, night).act({ ...word, when: null })).say, "Work morning won't start on Saturday. Say do run it to put it back.");
+  assert.equal((await hub([work], undefined, night).act({ ...word, when: "today" })).say, "Work morning won't start today. Say do run it to put it back.");
   assert.deepEqual([startsDo(word, night), startsDo(word, now)], ["skip a routine that was due to start itself on Friday", "skip a routine that was due to start itself on Saturday"]);
 });
 
@@ -131,11 +132,11 @@ test("tomorrow's start can be skipped before today's has run: the hub is sent th
   const posts = (one: ReturnType<typeof hub>) => one.calls.filter((call) => call.startsWith("POST"));
   const skipped = hub(routines);
   const reply = await skipped.act(tomorrows);
-  assert.equal(reply.say, "Okay, I'm heading out won't start on Saturday. Say do run it to put it back.");
+  assert.equal(reply.say, "I'm heading out won't start on Saturday. Say do run it to put it back.");
   assert.deepEqual(posts(skipped), ['POST /routines/0a1b2c3d/skip {"day":"2026-12-19","skip":true} Bearer token-1']);
   assert.deepEqual(reply.did, { what: "skipped I'm heading out on Saturday", undo: { kind: "hub", steps: [{ method: "POST", path: "/routines/0a1b2c3d/skip", body: { day: "2026-12-19", skip: false } }], say: "I'm heading out starts on Saturday at 08:20 after all." } });
   const back = hub([{ ...heading, skipped: [tomorrow] }]);
-  assert.equal((await back.act({ kind: "run", id: null, when: null, bare: true })).say, "Okay, I'm heading out starts tomorrow at 08:20 after all.");
+  assert.equal((await back.act({ kind: "run", id: null, when: null, bare: true })).say, "I'm heading out starts tomorrow at 08:20 after all.");
   assert.deepEqual(posts(back), ['POST /routines/0a1b2c3d/skip {"day":"2026-12-19","skip":false} Bearer token-1']);
   const not = "It isn't due to start then, or that time has gone";
   assert.deepEqual(await hub(routines, { status: 409, fields: { error: not } }).act(tomorrows), { say: "I'm heading out isn't due on Saturday.", note: `the hub said: ${not}` });

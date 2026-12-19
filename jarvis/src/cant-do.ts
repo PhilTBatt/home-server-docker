@@ -16,7 +16,7 @@ export const improveDays = 30;
 export const mostGroups = 3;
 export const mostImprove = 15;
 export const nothingCantDoSay = "Nothing on the can't-do list this week.";
-export const clearedCantDoSay = "The can't-do list is empty now.";
+export const clearedCantDoSay = "The can't-do list is empty now, sir.";
 
 const cantPattern = /\b(?:i can(?:'|’)?t|i cannot|i'm not able to|i am not able to|i'm unable to|i am unable to|i don't have (?:a |any )?(?:way|tool|access)|there's no way for me|that's not something i can)\b/i;
 export const listWords = ["what couldn't you do", "what can't you do", "what couldn't you do this week", "read me the can't do list", "what's on the can't do list", "the can't do list", "read the can't do list"];

@@ -1,4 +1,5 @@
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
 export const showControls = ["next", "back", "pause", "stay", "go on", "stop"] as const;
 export type ShowControl = (typeof showControls)[number];
@@ -83,7 +84,7 @@ function showOf(fields: Record<string, unknown>): { name: string | null; count: 
 }
 
 export async function startSlideshow(token: string | null, word: Extract<ShowWord, { kind: "slideshow" }>, signal: AbortSignal, url = hubApiUrl): Promise<ShowReply> {
-  if (token === null) return { say: showFailed, note: "slideshows go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(showFailed, hubToolsOffWhy), note: "slideshows go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
   try {
     const body = { sets: word.sets, ...(word.gapSeconds === null ? {} : { gapSeconds: word.gapSeconds }), ...(word.shuffled ? { order: "shuffled" } : {}), by: "words" };
     const { status, fields } = await post("/wall/show", body, token, signal, url);
@@ -94,10 +95,10 @@ export async function startSlideshow(token: string | null, word: Extract<ShowWor
       return { say: `Here's the ${show.name ?? "slideshow"}${show.name === null ? "" : " set"}${pages}${gap}.` };
     }
     if (status === 409) return { say: nothingToShowSay };
-    if (status === 404) return { say: showFailed, note: setsOffNote };
-    return { say: showFailed, note: `the hub said: ${errorText(fields, status)}` };
+    if (status === 404) return { say: failed(showFailed, offInHubWhy), note: setsOffNote };
+    return { say: failed(showFailed, hubErrorWhy), note: `the hub said: ${errorText(fields, status)}` };
   } catch (error) {
-    return { say: showFailed, note: `couldn't reach the hub: ${reason(error)}` };
+    return { say: failed(showFailed, hubSilentWhy), note: `couldn't reach the hub: ${reason(error)}` };
   }
 }
 
@@ -106,7 +107,7 @@ export async function controlSlideshow(token: string | null, what: ShowControl, 
   try {
     const { status, fields } = await post("/wall/show/control", { do: what, by: "words" }, token, signal, url);
     if (status === 409 || status === 404) return "no show";
-    if (status !== 200) return what === "stop" ? { say: controlFailed, note: `the hub said: ${errorText(fields, status)}` } : "no show";
+    if (status !== 200) return what === "stop" ? { say: failed(controlFailed, hubErrorWhy), note: `the hub said: ${errorText(fields, status)}` } : "no show";
     if (fields.ended === true) return { say: what === "stop" ? "Show over, back to the main page." : "That was the last one, back to the main page." };
     const show = showOf(fields);
     if (what === "pause") return { say: "Paused." };
@@ -114,6 +115,6 @@ export async function controlSlideshow(token: string | null, what: ShowControl, 
     if (what === "go on") return { say: "Carrying on." };
     return { say: show.title === null ? "Done." : `${show.title}${/[.?!]$/.test(show.title) ? "" : "."}` };
   } catch (error) {
-    return what === "stop" ? { say: controlFailed, note: `couldn't reach the hub: ${reason(error)}` } : "no show";
+    return what === "stop" ? { say: failed(controlFailed, hubSilentWhy), note: `couldn't reach the hub: ${reason(error)}` } : "no show";
   }
 }

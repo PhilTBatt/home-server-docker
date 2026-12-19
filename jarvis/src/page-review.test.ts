@@ -96,7 +96,7 @@ test("the hub's refusals are said plainly, a title that isn't plain words is nev
   t.after(() => hub.close());
   const words = pageReviewWords({ token: "tok", url: hub.url });
   const off = await words.act("bin", signal);
-  assert.deepEqual([off.say, off.note], ["I couldn't bin that page.", reviewOffNote]);
+  assert.deepEqual([off.say, off.note], ["I couldn't bin that page. That's switched off in the hub.", reviewOffNote]);
   which = "guest";
   assert.equal((await words.act("bin", signal)).say, reviewGuestSay);
   which = "none";
@@ -111,7 +111,7 @@ test("the hub's refusals are said plainly, a title that isn't plain words is nev
   assert.equal((await words.act("bin", signal)).say, reviewNeverBinnedSay);
   which = "odd";
   const odd = await words.act("bin", signal);
-  assert.deepEqual([odd.say, odd.note], ["I couldn't bin that page.", "the hub's reply had no page title"]);
+  assert.deepEqual([odd.say, odd.note], ["I couldn't bin that page. The hub's answer made no sense.", "the hub's reply had no page title"]);
   replies.token = { status: 403, body: { error: reviewRefusal } };
   which = "token";
   const token = await words.act("bin", signal);
@@ -121,7 +121,7 @@ test("the hub's refusals are said plainly, a title that isn't plain words is nev
   await hub.close();
   const before = hub.seen.length;
   const none = await pageReviewWords({ token: null, url: hub.url }).act("bin", signal);
-  assert.deepEqual([none.say, none.note, hub.seen.length], ["I couldn't bin that page.", reviewHubOffNote, before]);
+  assert.deepEqual([none.say, none.note, hub.seen.length], ["I couldn't bin that page. My hub tools are off.", reviewHubOffNote, before]);
   assert.match((await words.act("bin", signal)).note ?? "", /^the hub couldn't be reached/);
   assert.deepEqual([titleIn({ title: "What's out there?" }), titleIn({ title: "x".repeat(61) }), titleIn({ title: 5 }), titleIn({})], ["What's out there?", null, null, null]);
 });

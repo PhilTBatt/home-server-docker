@@ -28,10 +28,10 @@ export const wakingPhases: readonly MorningPhase[] = ["early", "brightening", "s
 
 export const morningOldHubNote = "the morning: this hub doesn't have it yet, so rebuild it with docker compose up --build --wait api, then start Jarvis again";
 export const morningBackNote = "the morning: the hub is answering again";
-export const morningUpSay = "Good morning.";
+export const morningUpSay = "Good morning, sir.";
 export const morningSnoozeSay = "Five more minutes, then.";
-export const morningStopSay = "All right, quiet. I'll check on you in five minutes, unless you say you're up.";
-export const morningFailedSay = "I couldn't tell the hub.";
+export const morningStopSay = "Quiet it is. I'll check on you in five minutes, unless you say you're up.";
+export const morningFailedSay = "I couldn't tell the hub, so the morning carries on.";
 export const morningHint = "Say I'm up, or five more minutes.";
 export const morningGetUpSay = "Time to get up.";
 
@@ -115,7 +115,7 @@ export function alarmAskSay(name: string): string {
 
 export const alarmWakingSay = "I can't turn it off while it's still waking you. Say I'm up when you are.";
 export function alarmLeftSay(name: string): string {
-  return `All right, I've left ${name}'s alarm on.`;
+  return `I've left ${name}'s alarm on, sir.`;
 }
 
 export const alarmAnswers = ["yes", "no"] as const;

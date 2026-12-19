@@ -1,6 +1,7 @@
 import { errorOf, hubAsk, hubOffNote, reasonOf, type CodeWordReply } from "./code-words.js";
 import type { DogThing } from "./dog-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
 export type DogLast = { last: string | null; by: "phone" | "voice" | null; today: number };
 export type DogView = { day: string; fed: DogLast; walked: DogLast };
@@ -46,28 +47,28 @@ export function spokenDogs(what: DogThing, view: DogView, now: Date): CodeWordRe
 }
 
 export async function logDogs(token: string | null, what: DogThing, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: loggedFailed[what], note: hubOffNote };
+  if (token === null) return { say: failed(loggedFailed[what], hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubAsk("/dogs", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ what, by: "voice" }) }, signal, url);
     if (status === 201) return { say: what === "fed" ? "Noted, the dogs have been fed." : "Noted, the dogs have been walked." };
     if (status === 200) return { say: "I'd already noted that." };
-    if (status === 404 && fields.error === hubDogLogOff) return { say: loggedFailed[what], note: dogLogOffNote };
-    return { say: loggedFailed[what], note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === hubDogLogOff) return { say: failed(loggedFailed[what], offInHubWhy), note: dogLogOffNote };
+    return { say: failed(loggedFailed[what], hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: loggedFailed[what], note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(loggedFailed[what], hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
 export async function askDogs(token: string | null, what: DogThing, signal: AbortSignal, url = hubApiUrl, now = () => new Date()): Promise<CodeWordReply> {
-  if (token === null) return { say: askFailed, note: hubOffNote };
+  if (token === null) return { say: failed(askFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubAsk("/dogs", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
-    if (status === 404 && fields.error === hubDogLogOff) return { say: askFailed, note: dogLogOffNote };
-    if (status !== 200) return { say: askFailed, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === hubDogLogOff) return { say: failed(askFailed, offInHubWhy), note: dogLogOffNote };
+    if (status !== 200) return { say: failed(askFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
     const view = readDogView(fields);
-    return view === null ? { say: askFailed, note: "the hub's reply wasn't a dog log" } : spokenDogs(what, view, now());
+    return view === null ? { say: failed(askFailed, hubOddWhy), note: "the hub's reply wasn't a dog log" } : spokenDogs(what, view, now());
   } catch (error) {
-    return { say: askFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(askFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 

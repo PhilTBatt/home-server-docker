@@ -1,5 +1,6 @@
 import { errorOf, hubAsk, lastSentenceOf, pagePrivateSay, reasonOf, requestIn, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 import { gapSaid, slideshowIn, stayWords } from "./show-words.js";
 import { untilIn, type ClockTime } from "./time-words.js";
 import { londonClock, nextAt } from "./modes.js";
@@ -117,24 +118,24 @@ async function pin(token: string, word: Extract<PinWord, { kind: "keep" | "for" 
   }
   if (status === 409) return { say: nothingOpenSay };
   if (status === 403) return { say: pagePrivateSay };
-  if (status === 404 && typeof fields.error === "string" && fields.error.includes("WALL_PINS")) return { say: pinFailed, note: pinsOffNote };
-  return { say: pinFailed, note: `the hub said: ${errorOf(fields, status)}` };
+  if (status === 404 && typeof fields.error === "string" && fields.error.includes("WALL_PINS")) return { say: failed(pinFailed, offInHubWhy), note: pinsOffNote };
+  return { say: failed(pinFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 
 async function letGo(token: string, signal: AbortSignal, url: string): Promise<CodeWordReply> {
   const { status, fields } = await post("/wall/pin/off", { by: "words" }, token, signal, url);
   if (status === 200) return { say: "Letting it go. Back to the main page in two minutes." };
   if (status === 409) return { say: noPinSay };
-  if (status === 404) return { say: letGoFailed, note: pinsOffNote };
-  return { say: letGoFailed, note: `the hub said: ${errorOf(fields, status)}` };
+  if (status === 404) return { say: failed(letGoFailed, offInHubWhy), note: pinsOffNote };
+  return { say: failed(letGoFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 
 async function pace(token: string, body: { gapSeconds?: number; loop?: boolean }, signal: AbortSignal, url: string): Promise<{ say: string; note?: string; show?: Record<string, unknown> }> {
   const { status, fields } = await post("/wall/pin/pace", { ...body, by: "words" }, token, signal, url);
   if (status === 200) return { say: "", show: typeof fields.show === "object" && fields.show !== null ? (fields.show as Record<string, unknown>) : {} };
   if (status === 409) return { say: noShowSay };
-  if (status === 404) return { say: showFailed, note: typeof fields.error === "string" && fields.error.includes("WALL_PINS") ? pinsOffNote : setsOffNote };
-  return { say: showFailed, note: `the hub said: ${errorOf(fields, status)}` };
+  if (status === 404) return { say: failed(showFailed, offInHubWhy), note: typeof fields.error === "string" && fields.error.includes("WALL_PINS") ? pinsOffNote : setsOffNote };
+  return { say: failed(showFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 
 async function speed(token: string, word: Extract<PinWord, { kind: "speed" }>, signal: AbortSignal, url: string): Promise<CodeWordReply> {
@@ -142,7 +143,7 @@ async function speed(token: string, word: Extract<PinWord, { kind: "speed" }>, s
   if ("change" in word) {
     const { status, fields } = await hubAsk("/wall/sets", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
     const show = typeof fields.show === "object" && fields.show !== null ? (fields.show as Record<string, unknown>) : null;
-    if (status === 404) return { say: showFailed, note: setsOffNote };
+    if (status === 404) return { say: failed(showFailed, offInHubWhy), note: setsOffNote };
     if (status !== 200 || show === null || !isWhole(show.gapSeconds)) return { say: noShowSay };
     gapSeconds = Math.min(everyLongestSeconds, Math.max(everyShortestSeconds, word.change === "faster" ? Math.round(show.gapSeconds / 2) : show.gapSeconds * 2));
   } else gapSeconds = word.gapSeconds;
@@ -157,8 +158,8 @@ async function loop(token: string, word: Extract<PinWord, { kind: "loop" }>, sig
   if (word.sets !== null) {
     const { status, fields } = await post("/wall/show", { sets: word.sets, ...(word.gapSeconds === null ? {} : { gapSeconds: word.gapSeconds }), ...(word.shuffled ? { order: "shuffled" } : {}), by: "words" }, token, signal, url);
     if (status === 409) return { say: "None of those pages can go on the wall right now." };
-    if (status === 404) return { say: showFailed, note: setsOffNote };
-    if (status !== 200) return { say: showFailed, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404) return { say: failed(showFailed, offInHubWhy), note: setsOffNote };
+    if (status !== 200) return { say: failed(showFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   }
   const done = await pace(token, { loop: true }, signal, url);
   if (done.show === undefined) return { say: done.say, ...(done.note === undefined ? {} : { note: done.note }) };
@@ -168,7 +169,7 @@ async function loop(token: string, word: Extract<PinWord, { kind: "loop" }>, sig
 }
 
 export async function pinAction(token: string | null, word: PinWord, signal: AbortSignal, url = hubApiUrl, now = new Date()): Promise<CodeWordReply> {
-  if (token === null) return { say: pinFailed, note: "keeping pages up goes through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(pinFailed, hubToolsOffWhy), note: "keeping pages up goes through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
   if (word.kind === "until") {
     const at = nextAt(word.at, now);
     return pinAction(token, { kind: "for", page: word.page, minutes: Math.ceil((at.getTime() - now.getTime()) / 60_000), until: londonClock(at).time }, signal, url, now);
@@ -180,7 +181,7 @@ export async function pinAction(token: string | null, word: PinWord, signal: Abo
     if (word.kind === "loop") return await loop(token, word, signal, url);
     return await pin(token, word, signal, url);
   } catch (error) {
-    return { say: word.kind === "let go" ? letGoFailed : word.kind === "speed" || word.kind === "loop" ? showFailed : pinFailed, note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` };
+    return { say: failed(word.kind === "let go" ? letGoFailed : word.kind === "speed" || word.kind === "loop" ? showFailed : pinFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` };
   }
 }
 

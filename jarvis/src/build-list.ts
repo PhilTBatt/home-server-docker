@@ -1,5 +1,6 @@
 import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy } from "./manner.js";
 
 export type BuildWord = { kind: "waiting" } | { kind: "went" } | { kind: "next" } | { kind: "off" } | { kind: "add"; words: string };
 
@@ -110,7 +111,7 @@ export function nextSaid(seen: Seen, now: Date): string {
 }
 
 export async function onBuildWord(token: string | null, word: BuildWord, signal: AbortSignal, now = new Date(), url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: buildFailedSay, note: "the build list is the hub's, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(buildFailedSay, hubToolsOffWhy), note: "the build list is the hub's, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
   const headers = { Authorization: `Bearer ${token}` };
   try {
     if (word.kind === "add") {
@@ -119,20 +120,20 @@ export async function onBuildWord(token: string | null, word: BuildWord, signal:
       if (status === 200 && fields.added === false) return { say: "That's on the build list already." };
       if (status === 201) return { say: `On the build list: ${word.words}.` };
       if (status === 409) return { say: "The build list is full. Give what's on it to a chat first." };
-      return { say: buildFailedSay, note: `the hub said: ${errorOf(fields, status)}` };
+      return { say: failed(buildFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
     }
     if (word.kind === "off") {
       const { status, fields } = await hubAsk("/roadmap/asked/last", { method: "DELETE", headers }, signal, url);
       if (status === 404 && fields.error === "Nothing has been asked for, so there's nothing to take off") return { say: "There's nothing on it that you've asked for." };
       const gone = isObject(fields.removed) && typeof fields.removed.words === "string" ? fields.removed.words : null;
-      return status === 200 && gone !== null ? { say: `Off the build list: ${gone}.` } : { say: buildFailedSay, note: `the hub said: ${errorOf(fields, status)}` };
+      return status === 200 && gone !== null ? { say: `Off the build list: ${gone}.` } : { say: failed(buildFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
     }
     const { status, fields } = await hubAsk("/roadmap", { headers }, signal, url);
     const seen = status === 200 ? readBuildList(fields) : null;
-    if (seen === null) return { say: buildFailedSay, note: `the hub said: ${errorOf(fields, status)}` };
+    if (seen === null) return { say: failed(buildFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
     return { say: word.kind === "waiting" ? waitingSaid(seen, now) : word.kind === "went" ? lastSaid(seen, now) : nextSaid(seen, now) };
   } catch (error) {
-    return { say: buildFailedSay, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(buildFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 

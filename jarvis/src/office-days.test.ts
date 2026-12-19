@@ -1,3 +1,4 @@
+import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -35,9 +36,9 @@ test("questions, other days and anything else aren't caught, so they go to Claud
 });
 
 test("what he hears says what changed, or that it already was", () => {
-  assert.equal(officeSay("Wednesday", true, true, true), "Got it, Wednesday is an office day. Your trains will be watched.");
-  assert.equal(officeSay("Wednesday", true, true, false), "Got it, Wednesday is an office day.");
-  assert.equal(officeSay("Friday", false, true), "Got it, Friday is a home day. No trains.");
+  assert.equal(officeSay("Wednesday", true, true, true), "Wednesday is an office day. Your trains will be watched.");
+  assert.equal(officeSay("Wednesday", true, true, false), "Wednesday is an office day.");
+  assert.equal(officeSay("Friday", false, true), "Friday is a home day. No trains.");
   assert.equal(officeSay("Wednesday", true, false), "Wednesday's already an office day.");
   assert.equal(officeSay("Friday", false, false), "Friday's already a home day.");
 });
@@ -46,10 +47,10 @@ test("a change posts when and office to the hub with its token, and the hub's an
   let trains = true;
   const hub = await standIn(() => ({ status: 200, body: { changed: true, trains, day: { day: "2026-12-02", weekday: "wed", office: true, oneOff: true }, view: {} } }));
   try {
-    assert.deepEqual(await setOfficeDay("hub-token", { when: "tomorrow", office: true }, signal, hub.url), { say: "Got it, Wednesday is an office day. Your trains will be watched." });
+    assert.deepEqual(await setOfficeDay("hub-token", { when: "tomorrow", office: true }, signal, hub.url), { say: "Wednesday is an office day. Your trains will be watched." });
     assert.deepEqual(hub.seen, [{ method: "POST", url: "/office-days/one-off", body: '{"when":"tomorrow","office":true,"said":true}', auth: "Bearer hub-token" }]);
     trains = false;
-    assert.deepEqual(await setOfficeDay("hub-token", { when: "tomorrow", office: true }, signal, hub.url), { say: "Got it, Wednesday is an office day." }, "a day outside TRAIN_ALERT_DAYS, or train alerts off, promises no watching");
+    assert.deepEqual(await setOfficeDay("hub-token", { when: "tomorrow", office: true }, signal, hub.url), { say: "Wednesday is an office day." }, "a day outside TRAIN_ALERT_DAYS, or train alerts off, promises no watching");
   } finally {
     await hub.close();
   }
@@ -59,14 +60,14 @@ test("office days off at the hub, another refusal, no hub and no token each fail
   const off = await standIn(() => ({ status: 404, body: { error: "Office days are switched off" } }));
   const broken = await standIn(() => ({ status: 500, body: { error: "Couldn't save the one-off day" } }));
   try {
-    assert.deepEqual(await setOfficeDay("t", { when: "tomorrow", office: true }, signal, off.url), { say: officeFailedSay, note: officeOffNote });
-    assert.deepEqual(await setOfficeDay("t", { when: "tomorrow", office: true }, signal, broken.url), { say: officeFailedSay, note: "the hub said: Couldn't save the one-off day" });
+    assert.deepEqual(await setOfficeDay("t", { when: "tomorrow", office: true }, signal, off.url), { say: failed(officeFailedSay, offInHubWhy), note: officeOffNote });
+    assert.deepEqual(await setOfficeDay("t", { when: "tomorrow", office: true }, signal, broken.url), { say: failed(officeFailedSay, hubErrorWhy), note: "the hub said: Couldn't save the one-off day" });
   } finally {
     await off.close();
     await broken.close();
   }
-  assert.equal((await setOfficeDay("t", { when: "today", office: true }, signal, "http://127.0.0.1:1")).say, officeFailedSay);
-  assert.equal((await setOfficeDay(null, { when: "today", office: true }, signal)).say, officeFailedSay);
+  assert.equal((await setOfficeDay("t", { when: "today", office: true }, signal, "http://127.0.0.1:1")).say, failed(officeFailedSay, hubSilentWhy));
+  assert.equal((await setOfficeDay(null, { when: "today", office: true }, signal)).say, failed(officeFailedSay, hubToolsOffWhy));
 });
 
 test("the morning's first train is left out on a home day, and said as before on an office day or when the hub can't say", async () => {

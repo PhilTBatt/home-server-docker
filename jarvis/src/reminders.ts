@@ -108,7 +108,7 @@ function ended(text: string): string {
 }
 
 export function reminderSay(due: DueReminder[]): string {
-  const late = due.some((one) => one.late) ? " Sorry, I couldn't say this when it was due." : "";
+  const late = due.some((one) => one.late) ? " This was due earlier, and I couldn't say it then." : "";
   return due.length === 1 ? `Reminder: ${ended(due[0].text)}${late}` : `Reminders: ${due.map((one) => ended(one.text)).join(" ")}${late}`;
 }
 
@@ -163,7 +163,7 @@ export function hubReminders(token: string, url = hubApiUrl): ReminderHub {
   };
 }
 
-export const reminderDoneSay = "Marked as done.";
+export const reminderDoneSay = "Marked as done, sir.";
 export const reminderCancelledSay = "Cancelled.";
 export const reminderSkippedSay = "Cancelled for this time. It'll come round again; say stop reminding me to end it for good.";
 export const reminderStoppedSay = "Cancelled for good.";
@@ -181,5 +181,5 @@ export function answeredAllSay(answer: ReminderAnswer, count: number): string {
 
 export const onlyLastReminderSay = "That's only the last one I read out.";
 export const remindersHalfAnsweredSay = "I couldn't reach the hub about all of those reminders, so check them on your phone.";
-export const reminderAnswerFailedSay = "I couldn't reach the hub about that reminder.";
+export const reminderAnswerFailedSay = "I couldn't reach the hub about that reminder. Check it on your phone.";
 export const guestRemindersNote = "a reminder came in; it isn't said in guest mode";

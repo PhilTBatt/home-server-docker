@@ -1091,7 +1091,7 @@ test("a code word in a chat with no way to the hub says how to get one, and type
   await settled();
   chat.wake.push({ kind: "done", id: 4, answer: earsDone("Note this: buy more coffee."), textMs: 900 });
   await settled();
-  assert.ok(chat.output().includes(`Jarvis: I couldn't save that note.\n  (${hubOffNote})\n`), chat.output());
+  assert.ok(chat.output().includes(`Jarvis: I couldn't save that note. My hub tools are off.\n  (${hubOffNote})\n`), chat.output());
   chat.lines.push("Find my phone.");
   await settled();
   assert.deepEqual(chat.events.filter((event) => event.startsWith("ask")), ["ask Find my phone."]);
@@ -1138,7 +1138,7 @@ test("a server check with no way to ask the hub for it says how to get one, and 
   await settled();
   chat.wake.push({ kind: "done", id: 4, answer: earsDone("Server check."), textMs: 900 });
   await pause(20);
-  assert.ok(chat.output().includes(`Jarvis: I couldn't check the server.\n  (${hubOffNote})\n`), chat.output());
+  assert.ok(chat.output().includes(`Jarvis: I couldn't check the server. My hub tools are off.\n  (${hubOffNote})\n`), chat.output());
   assert.deepEqual(chat.events.filter((event) => event.startsWith("ask")), []);
   chat.lines.close();
   await chat.running;
@@ -1151,13 +1151,13 @@ test("when ears mutes itself on stop listening, Jarvis says so out loud, and a n
   await settled();
   chat.wake.push({ kind: "done", id: 4, answer: earsDone(null, { last: { seconds: 2, reason: "it went quiet for 1.5 seconds after you spoke", text: null, textProblem: "you said stop listening, so ears muted itself. Unmute it on the server with bash host/ears.sh unmute" } }), textMs: 900 });
   await pause(20);
-  assert.ok(chat.output().includes("Jarvis: I've stopped listening.\n  (ears muted itself, so unmute it on the server with bash host/ears.sh unmute)\n"), chat.output());
+  assert.ok(chat.output().includes("Jarvis: I've stopped listening, sir.\n  (ears muted itself, so unmute it on the server with bash host/ears.sh unmute)\n"), chat.output());
   chat.wake.push({ kind: "wake", id: 5 });
   await settled();
   chat.wake.push({ kind: "done", id: 5, answer: earsDone("You can stop listening now."), textMs: 900 });
   await pause(20);
   assert.ok(chat.output().includes(`${heardPrefix}You can stop listening now.\nJarvis: Say just stop listening, and ears will stop.\n`), chat.output());
-  assert.deepEqual([spoken, chat.events.filter((event) => event.startsWith("ask")), chat.asks], [["I've stopped listening.", "Say just stop listening, and ears will stop."], [], []]);
+  assert.deepEqual([spoken, chat.events.filter((event) => event.startsWith("ask")), chat.asks], [["I've stopped listening, sir.", "Say just stop listening, and ears will stop."], [], []]);
   chat.lines.close();
   await chat.running;
 });
@@ -1180,8 +1180,8 @@ test("a /talk recording ears muted itself on gets the same spoken reply when Ent
   await settled();
   chat.lines.push("");
   await settled();
-  assert.ok(chat.output().includes("Jarvis: I've stopped listening.\n"), chat.output());
-  assert.deepEqual([spoken, chat.events.filter((event) => event.startsWith("ask"))], [["I've stopped listening."], []]);
+  assert.ok(chat.output().includes("Jarvis: I've stopped listening, sir.\n"), chat.output());
+  assert.deepEqual([spoken, chat.events.filter((event) => event.startsWith("ask"))], [["I've stopped listening, sir."], []]);
   chat.lines.close();
   await chat.running;
 });
@@ -1192,7 +1192,7 @@ test("train times in a chat with no way to the hub say how to get one", { timeou
   await settled();
   chat.wake.push({ kind: "done", id: 4, answer: earsDone("Train times."), textMs: 900 });
   await settled();
-  assert.ok(chat.output().includes(`Jarvis: I couldn't get the train times.\n  (${hubOffNote})\n`), chat.output());
+  assert.ok(chat.output().includes(`Jarvis: I couldn't get the train times. My hub tools are off.\n  (${hubOffNote})\n`), chat.output());
   chat.lines.close();
   await chat.running;
 });
@@ -1881,7 +1881,7 @@ test("a question said out loud that Claude can't answer gets a line said, and th
   await settled();
   chat.wake.push({ kind: "done", id: 4, answer: earsDone("What's the time?"), textMs: 900 });
   await pause(20);
-  assert.equal(unansweredSay, "I couldn't reach Claude. Ask me again in a minute.");
+  assert.equal(unansweredSay, "Sir, I couldn't reach Claude. Ask me again in a minute.");
   assert.deepEqual(told.lines, [unansweredSay]);
   assert.ok(chat.output().includes(`Jarvis couldn't answer: The API stopped with an error: overloaded\n`), chat.output());
   assert.deepEqual(chat.asks, [], "nothing was answered, so there's nothing to follow up");

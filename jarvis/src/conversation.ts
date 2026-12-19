@@ -22,7 +22,7 @@ export function conversation(): KeepListening {
 
 export const conversationStartSay = "Go ahead, I'm listening. Say that's all when you're done.";
 export const conversationAlreadySay = "We're already chatting. Say that's all when you're done.";
-export const conversationEndSay = "Okay, that's all.";
+export const conversationEndSay = "That's all, sir.";
 export const conversationNoVoiceIdSay = "Conversation mode needs voice ID on, so that I only take your voice. Switch it on first.";
 export const conversationUncheckedSay = "I couldn't check that was your voice, so I haven't started conversation mode.";
 export const conversationNotYoursSay = "Conversation mode only starts for the voice I know.";

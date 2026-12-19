@@ -413,7 +413,7 @@ test("not today skips the routine that's due today, and do run it puts it back",
   const chat = routineChat({ follow: true });
   await chat.say("Not today.");
   assert.deepEqual(chat.posts, ['/routines/0a1b2c3d/skip {"day":"2026-12-18","skip":true}']);
-  assert.equal(chat.order.at(-1), "Okay, Heading out won't start today. Say do run it to put it back.");
+  assert.equal(chat.order.at(-1), "Heading out won't start today. Say do run it to put it back.");
   chat.set({ ...heading, next: { day: "2026-12-21", at: "08:20", when: "Monday" }, skipped: [{ day: "2026-12-18", at: "08:20", when: "today" }] });
   await chat.say("Never mind, do run it.");
   assert.equal(chat.posts.at(-1), '/routines/0a1b2c3d/skip {"day":"2026-12-18","skip":false}');
@@ -480,6 +480,6 @@ test("from the phone, skipping asks first and then goes to the hub, like his oth
   const chat = routineChat({ phone: "skip heading out today" });
   await chat.fromPhone();
   assert.deepEqual(chat.phoned[0], ["ask", phoneWordQuestion("skip heading out today", "skip a routine that was due to start itself today")]);
-  assert.deepEqual([skips(chat), chat.phoned.at(-1)], [1, ["reply", "Okay, Heading out won't start today. Say do run it to put it back."]]);
+  assert.deepEqual([skips(chat), chat.phoned.at(-1)], [1, ["reply", "Heading out won't start today. Say do run it to put it back."]]);
   await chat.end();
 });

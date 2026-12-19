@@ -1,6 +1,7 @@
 import type { Asked, BrainQuestion, FiledReply } from "./brain-questions.js";
 import { errorOf, hubAsk, lastSentenceOf, londonStamp, reasonOf, requestIn, uploadsOffNote, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
 export type PatchCommit = { sha: string; at: string; message: string };
 export type PatchRecord = { number: string; title: string; date: string | null; text: string };
@@ -76,16 +77,16 @@ export const teachOffNote = "teaching is off, so set JARVIS_TEACH=on in jarvis/.
 export const noPatchSay = "I couldn't find the last patch.";
 
 export async function latestPatch(token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<Patch | CodeWordReply> {
-  if (token === null) return { say: noPatchSay, note: teachOffNote };
+  if (token === null) return { say: failed(noPatchSay, hubToolsOffWhy), note: teachOffNote };
   try {
     const { status, fields } = await hubAsk("/teach/latest", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
-    if (status === 404) return { say: noPatchSay, note: "teaching is off in the hub, so set TEACH=on and TEACH_REPO in api/.env and restart the hub" };
-    if (status !== 200) return { say: noPatchSay, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404) return { say: failed(noPatchSay, offInHubWhy), note: "teaching is off in the hub, so set TEACH=on and TEACH_REPO in api/.env and restart the hub" };
+    if (status !== 200) return { say: failed(noPatchSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
     if (fields.patch === null) return { say: "I can't see a new patch yet.", note: typeof fields.why === "string" ? line(fields.why, 200) : "the hub found no patch" };
     const patch = readPatch(fields.patch);
-    return patch ?? { say: noPatchSay, note: "the hub's answer wasn't in the shape expected" };
+    return patch ?? { say: failed(noPatchSay, hubOddWhy), note: "the hub's answer wasn't in the shape expected" };
   } catch (error) {
-    return { say: noPatchSay, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(noPatchSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
@@ -171,13 +172,13 @@ export function lessonNoteText(lesson: Lesson, asked: Asked[], at: Date): string
 export const notFiledSay = "I couldn't file your answers.";
 
 export async function fileLesson(text: string, token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<FiledReply> {
-  if (token === null) return { say: notFiledSay, note: teachOffNote, saved: false };
+  if (token === null) return { say: failed(notFiledSay, hubToolsOffWhy), note: teachOffNote, saved: false };
   try {
     const { status, fields } = await hubAsk("/memory/inbox", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ title: lessonTitle, text }) }, signal, url);
     if (status === 201 && typeof fields.saved === "string") return { say: "I've filed your answers in the brain's inbox.", note: `saved in the brain's inbox as ${fields.saved.replace(/[^\w.-]/g, "")}`, saved: true };
-    if (status === 404 && fields.error === "Note uploads are switched off") return { say: notFiledSay, note: uploadsOffNote, saved: false };
-    return { say: notFiledSay, note: `the hub said: ${errorOf(fields, status)}`, saved: false };
+    if (status === 404 && fields.error === "Note uploads are switched off") return { say: failed(notFiledSay, offInHubWhy), note: uploadsOffNote, saved: false };
+    return { say: failed(notFiledSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}`, saved: false };
   } catch (error) {
-    return { say: notFiledSay, note: `couldn't reach the hub: ${reasonOf(error)}`, saved: false };
+    return { say: failed(notFiledSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}`, saved: false };
   }
 }

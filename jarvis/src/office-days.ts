@@ -1,5 +1,6 @@
 import { errorOf, hubAsk, lastSentenceOf, londonStamp, nightEndsHour, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
 export type OfficeWord = { when: "today" | "tomorrow"; office: boolean };
 
@@ -49,18 +50,18 @@ export const officeOffNote = "office days are off in the hub, so set OFFICE_DAYS
 
 export function officeSay(name: string, office: boolean, changed: boolean, trains = false): string {
   if (!changed) return `${name}'s already ${office ? "an office day" : "a home day"}.`;
-  return office ? `Got it, ${name} is an office day.${trains ? " Your trains will be watched." : ""}` : `Got it, ${name} is a home day. No trains.`;
+  return office ? `${name} is an office day.${trains ? " Your trains will be watched." : ""}` : `${name} is a home day. No trains.`;
 }
 
 export async function setOfficeDay(token: string | null, word: OfficeWord, signal: AbortSignal, url = hubApiUrl, now = new Date()): Promise<CodeWordReply> {
-  if (token === null) return { say: officeFailedSay, note: "office days go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  if (token === null) return { say: failed(officeFailedSay, hubToolsOffWhy), note: "office days go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
   try {
     const { status, fields } = await hubAsk("/office-days/one-off", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ when: word.when, office: word.office, said: true }) }, signal, url);
-    if (status === 404 && fields.error === "Office days are switched off") return { say: officeFailedSay, note: officeOffNote };
-    if (status !== 200 || typeof fields.changed !== "boolean") return { say: officeFailedSay, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "Office days are switched off") return { say: failed(officeFailedSay, offInHubWhy), note: officeOffNote };
+    if (status !== 200 || typeof fields.changed !== "boolean") return { say: failed(officeFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
     return { say: officeSay(dayNamed((fields.day as { day?: unknown } | null | undefined)?.day, saidDay(word.when, now).name), word.office, fields.changed, fields.trains === true) };
   } catch (error) {
-    return { say: officeFailedSay, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(officeFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 

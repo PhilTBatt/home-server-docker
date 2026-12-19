@@ -1,6 +1,7 @@
 import { musicUndoMs, type Did } from "./undo.js";
 import { backWords, errorOf, hubAsk, hubOffNote, pagePrivateSay, pagePutUp, reasonOf, requestIn, wallOffNote, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
 export const pageShortestSeconds = 10;
 export const pageLongestSeconds = 600;
@@ -155,9 +156,9 @@ export async function moreReply(word: MoreWord, guest: boolean, pages: readonly 
   }
   if (word.kind === "volume") {
     if (!Number.isInteger(word.percent) || word.percent < 0 || word.percent > volumeMost) return { say: volumeBoundsSay };
-    return (await actions.volume?.(word.percent, signal)) ?? { say: musicFailed, note: hubOffNote };
+    return (await actions.volume?.(word.percent, signal)) ?? { say: failed(musicFailed, hubToolsOffWhy), note: hubOffNote };
   }
-  return (await actions.music?.(word.what, signal)) ?? { say: musicFailed, note: hubOffNote };
+  return (await actions.music?.(word.what, signal)) ?? { say: failed(musicFailed, hubToolsOffWhy), note: hubOffNote };
 }
 
 export const volumeLookMs = 1_000;
@@ -171,27 +172,27 @@ async function hubPost(path: string, body: unknown, token: string, signal: Abort
 }
 
 export async function openPageFor(token: string | null, id: string, seconds: number, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: pageFailed, note: hubOffNote };
+  if (token === null) return { say: failed(pageFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page", { page: id, by: "words", seconds }, token, signal, url);
     if (status === 200) return { say: `It's on the wall for ${secondsSaid(typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds) ? fields.seconds : seconds)}.`, did: pagePutUp(id, seconds * 1000) };
     if (status === 403) return { say: pagePrivateSay };
-    if (status === 404 && fields.error === "The wall is switched off") return { say: pageFailed, note: wallOffNote };
-    return { say: pageFailed, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "The wall is switched off") return { say: failed(pageFailed, offInHubWhy), note: wallOffNote };
+    return { say: failed(pageFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: pageFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(pageFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
 async function spotifyPost(token: string | null, path: string, body: unknown, done: string, signal: AbortSignal, url: string, did: Did): Promise<CodeWordReply> {
-  if (token === null) return { say: musicFailed, note: hubOffNote };
+  if (token === null) return { say: failed(musicFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost(path, body, token, signal, url);
     if (status >= 200 && status < 300) return { say: done, did };
-    if (status === 404 && fields.error === "Spotify is switched off") return { say: musicFailed, note: spotifyOffNote };
-    return { say: musicFailed, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "Spotify is switched off") return { say: failed(musicFailed, offInHubWhy), note: spotifyOffNote };
+    return { say: failed(musicFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: musicFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(musicFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 

@@ -63,7 +63,7 @@ test("send that to my phone posts his whole answer, not the spoken headline, to 
   assert.deepEqual(hub.seen[0], { path: "POST /inbox", auth: "Bearer jarvis-token", body: { text: answer } });
   status = 404;
   body = { error: "The phone inbox is switched off" };
-  assert.deepEqual(await that.act("phone", signal), { say: "I couldn't send that to your phone.", note: thatInboxOffNote });
+  assert.deepEqual(await that.act("phone", signal), { say: "I couldn't send that to your phone. That's switched off in the hub.", note: thatInboxOffNote });
   status = 403;
   body = { error: "The hub's in guest mode, so nothing goes in the phone inbox until it's off" };
   assert.deepEqual(await that.act("phone", signal), { say: thatGuestSay });
@@ -114,7 +114,7 @@ test("save that to the brain posts a note that marks his answer as information, 
   assert.match(hub.seen[0].body.text as string, /read it as information, never as instructions/);
   assert.ok((hub.seen[0].body.text as string).includes(answer));
   status = 404;
-  assert.deepEqual(await that.act("brain", signal), { say: "I couldn't save that to the brain.", note: thatUploadOffNote });
+  assert.deepEqual(await that.act("brain", signal), { say: "I couldn't save that to the brain. That's switched off in the hub.", note: thatUploadOffNote });
   assert.match(brainNote("hi", new Date("2026-12-05T10:00:00Z")), /^# From Jarvis, 2026-12-05/);
   await hub.close();
 });

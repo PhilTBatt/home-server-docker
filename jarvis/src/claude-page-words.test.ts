@@ -68,9 +68,9 @@ test("the code word keeps the page from Claude on the wall now, never claiming a
   assert.deepEqual(await keepClaudePage(token, signal, hub.url), { say: pageKeptAlreadySay });
   assert.deepEqual(await keepClaudePage(token, signal, hub.url), { say: thirtyKeptSay });
   assert.deepEqual(await keepClaudePage(token, signal, hub.url), { say: keptPrivateSay });
-  assert.deepEqual(await keepClaudePage(token, signal, hub.url), { say: "I couldn't keep that page.", note: "the hub said: The page couldn't be saved in api/data/canvas/pages" });
+  assert.deepEqual(await keepClaudePage(token, signal, hub.url), { say: "I couldn't keep that page. The hub gave an error.", note: "the hub said: The page couldn't be saved in api/data/canvas/pages" });
   assert.deepEqual(hub.asked[0], { method: "POST", url: "/canvas/pages/keep", authorization: `Bearer ${token}`, body: "{}" });
-  assert.equal((await keepClaudePage(null, signal, hub.url) as { say: string }).say, "I couldn't keep that page.");
+  assert.equal((await keepClaudePage(null, signal, hub.url) as { say: string }).say, "I couldn't keep that page. My hub tools are off.");
 });
 
 test("with the wall's folders on, keeping says which folder the page went in, from the hub's fixed folder names only", async () => {

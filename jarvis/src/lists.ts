@@ -1,6 +1,7 @@
 import { mostSteps } from "./undo.js";
 import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
 export type ListWord = { kind: "add"; list: string; items: string[] } | { kind: "remove"; list: string; item: string } | { kind: "read"; list: string } | { kind: "clear"; list: string };
 export type ListsWords = { wordIn(said: string): ListWord | null; act(word: ListWord, signal: AbortSignal): Promise<CodeWordReply> };
@@ -158,12 +159,12 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
   const url = options.url ?? hubApiUrl;
   const now = options.now ?? (() => Date.now());
   let clearAsked: { list: string; at: number } | null = null;
-  const failed = (word: ListWord): string => (word.kind === "add" ? "I couldn't add to the list." : word.kind === "remove" ? "I couldn't take that off the list." : word.kind === "clear" ? "I couldn't clear the list." : "I couldn't read the list.");
+  const problem = (word: ListWord): string => (word.kind === "add" ? "I couldn't add to the list." : word.kind === "remove" ? "I couldn't take that off the list." : word.kind === "clear" ? "I couldn't clear the list." : "I couldn't read the list.");
   const ask = (token: string, path: string, init: RequestInit, signal: AbortSignal) => hubAsk(path, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init.body === undefined ? {} : { "content-type": "application/json" }) } }, signal, url);
   const refusal = (word: ListWord, status: number, fields: Record<string, unknown>): CodeWordReply => {
-    if (status === 404 && fields.error === hubListsOff) return { say: failed(word), note: listsOffNote };
+    if (status === 404 && fields.error === hubListsOff) return { say: failed(problem(word), offInHubWhy), note: listsOffNote };
     if (status === 403 && typeof fields.error === "string" && fields.error.includes("guest mode")) return { say: listsGuestSay };
-    return { say: failed(word), note: `the hub said: ${errorOf(fields, status)}` };
+    return { say: failed(problem(word), hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   };
   const held = async (token: string, word: ListWord, signal: AbortSignal): Promise<HeldItem[] | CodeWordReply> => {
     const { status, fields } = await ask(token, "/lists", {}, signal);
@@ -171,7 +172,7 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
     const items = readHeld(fields, word.list);
     if (items === "guest") return { say: listsGuestSay };
     if (items !== null && items.length === 0 && word.list !== listDefault && !listHeld(fields, word.list)) return { say: listNotHeldSay(word.list), note: listNotHeldNote };
-    return items ?? { say: failed(word), note: "the hub's reply wasn't its lists" };
+    return items ?? { say: failed(problem(word), hubOddWhy), note: "the hub's reply wasn't its lists" };
   };
   const path = (list: string) => `/lists/${encodeURIComponent(list)}`;
   const onThe = (list: string) => (list === listDefault ? "" : ` to the ${list} list`);
@@ -180,7 +181,7 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
     async act(word, signal) {
       const asked = clearAsked;
       clearAsked = null;
-      if (options.token === null) return { say: failed(word), note: listsHubOffNote };
+      if (options.token === null) return { say: failed(problem(word), hubToolsOffWhy), note: listsHubOffNote };
       const token = options.token;
       try {
         if (word.kind === "add") {
@@ -227,7 +228,7 @@ export function listsWords(options: { token: string | null; url?: string; now?: 
         const { status, fields } = await ask(token, `${path(word.list)}/items/${found.id}`, { method: "DELETE" }, signal);
         return status === 200 ? { say: `Took ${word.item} off.`, note: `took ${found.id} off, ${things(items.length - 1)} left`, did: { what: `took ${found.text} off the ${word.list} list`, undo: { kind: "hub", steps: [{ method: "POST", path: `${path(word.list)}/items`, body: { text: found.text } }], say: `${found.text.replace(/^./, (letter) => letter.toUpperCase())} is back on the ${word.list} list.` } } } : refusal(word, status, fields);
       } catch (error) {
-        return { say: failed(word), note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` };
+        return { say: failed(problem(word), hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` };
       }
     },
   };

@@ -1,3 +1,4 @@
+import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy } from "./manner.js";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -82,11 +83,11 @@ test("adding goes to the hub with his own token and says what went on, and that 
   await withHub({ "POST /roadmap/asked": { status: 200, body: { added: false } }, "DELETE /roadmap/asked/last": { status: 404, body: { error: "Nothing has been asked for, so there's nothing to take off" } }, "GET /roadmap": { status: 403, body: { error: "The build list isn't shown in guest mode" } } }, async (url) => {
     assert.equal((await onBuildWord("t", { kind: "add", words: "a light" }, signal, now, url)).say, "That's on the build list already.");
     assert.equal((await onBuildWord("t", { kind: "off" }, signal, now, url)).say, "There's nothing on it that you've asked for.");
-    assert.deepEqual(await onBuildWord("t", { kind: "waiting" }, signal, now, url), { say: buildFailedSay, note: "the hub said: The build list isn't shown in guest mode" });
+    assert.deepEqual(await onBuildWord("t", { kind: "waiting" }, signal, now, url), { say: failed(buildFailedSay, hubErrorWhy), note: "the hub said: The build list isn't shown in guest mode" });
   });
   await withHub({ "POST /roadmap/asked": { status: 409, body: { error: "full" } } }, async (url) => assert.equal((await onBuildWord("t", { kind: "add", words: "a light" }, signal, now, url)).say, "The build list is full. Give what's on it to a chat first."));
-  assert.equal((await onBuildWord("t", { kind: "waiting" }, signal, now, "http://127.0.0.1:9")).say, buildFailedSay);
-  assert.equal((await onBuildWord(null, { kind: "waiting" }, signal, now)).say, buildFailedSay);
+  assert.equal((await onBuildWord("t", { kind: "waiting" }, signal, now, "http://127.0.0.1:9")).say, failed(buildFailedSay, hubSilentWhy));
+  assert.equal((await onBuildWord(null, { kind: "waiting" }, signal, now)).say, failed(buildFailedSay, hubToolsOffWhy));
 });
 
 test("the phone's question says exactly what would go on the list, since a misheard one would", () => {

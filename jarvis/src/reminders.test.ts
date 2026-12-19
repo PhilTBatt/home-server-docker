@@ -71,7 +71,7 @@ test("the hub being old or unreachable is noted once, and its coming back is not
 
 test("what he says for one reminder or several ends each with a full stop, and says sorry for a late one", () => {
   assert.equal(reminderSay([{ id: "a", text: "Take the bins out", at: "", late: false, urgent: false }]), "Reminder: Take the bins out.");
-  assert.equal(reminderSay([{ id: "a", text: "Stretch!", at: "", late: false, urgent: false }, { id: "b", text: "Water the plants", at: "", late: true, urgent: false }]), "Reminders: Stretch! Water the plants. Sorry, I couldn't say this when it was due.");
+  assert.equal(reminderSay([{ id: "a", text: "Stretch!", at: "", late: false, urgent: false }, { id: "b", text: "Water the plants", at: "", late: true, urgent: false }]), "Reminders: Stretch! Water the plants. This was due earlier, and I couldn't say it then.");
 });
 
 test("snooze, done and cancel are read from what he says straight after, with the minutes in digits or words", () => {
@@ -118,7 +118,7 @@ test("the answer goes to the hub as snooze, done or a delete for that reminder, 
   assert.equal(answeredSay({ kind: "snooze", minutes: 1 }), "Snoozed for 1 minute.");
   assert.equal(answeredSay({ kind: "snooze", minutes: 60 }), "Snoozed for an hour.");
   assert.equal(answeredSay({ kind: "snooze", minutes: 120 }), "Snoozed for 2 hours.");
-  assert.equal(answeredSay({ kind: "done" }), "Marked as done.");
+  assert.equal(answeredSay({ kind: "done" }), "Marked as done, sir.");
 });
 
 test("the bare words are the ones that stop counting once he's said something else, and the rest keep their five minutes", () => {
@@ -135,7 +135,7 @@ test("cancel on one that repeats is sent as done, so the hub keeps its next time
   assert.equal(answeredSay({ kind: "stop" }, true), reminderStoppedSay);
   assert.equal(answeredSay({ kind: "cancel" }), "Cancelled.");
   assert.equal(answeredSay({ kind: "stop" }), "Cancelled.");
-  assert.equal(answeredSay({ kind: "done" }, true), "Marked as done.");
+  assert.equal(answeredSay({ kind: "done" }, true), "Marked as done, sir.");
   assert.deepEqual(dueOf({ seq: 1, due: [{ id: "a", text: "Bins", at: "2026-12-18T08:00:00.000Z", late: false, urgent: false, repeats: true }, { id: "b", text: "Post", at: "2026-12-18T08:00:00.000Z", late: false, urgent: false, repeats: "yes" }] })?.due.map((one) => one.repeats), [true, undefined]);
 });
 

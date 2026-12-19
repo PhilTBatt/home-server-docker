@@ -1,6 +1,7 @@
 import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { dayNamed, officeOffNote, officeSay, saidDay } from "./office-days.js";
+import { failed, hubErrorWhy, hubSilentWhy } from "./manner.js";
 
 export type DayOffWhen = "today" | "tomorrow";
 export type DayOffWord = { when: DayOffWhen | null; off: boolean; home?: true; alarm?: true };
@@ -22,7 +23,7 @@ export const dayOffFailedSay = "I couldn't set your day off.";
 export const dayOffNothingSay = "Neither the morning nor office days are on in the hub, so there's nothing for a day off to turn off.";
 export const noDayOffSay = "You haven't got a day off set.";
 export const dayOffOfficeFailedSay = "But I couldn't change your office days, so train alerts and office nudges may still come.";
-export const dayOffOfficeBackFailedSay = "But I couldn't put your office day back.";
+export const dayOffOfficeBackFailedSay = "But I couldn't put your office day back, so it stays a home day.";
 
 const offDay = "(?:a |an )?(?:non[- ]?work(?:ing)? day|day off|off day|day off work)";
 const madeOff = new RegExp(`^(?:make|call|set|mark) (today|tomorrow) (?:as |into )?${offDay}$|^(today|tomorrow)(?:'s| is) ${offDay}$|^(?:make|call|set|mark) it ${offDay} (today|tomorrow)$`);
@@ -97,8 +98,8 @@ export function dayOffDoes(word: DayOffWord, now: Date): string {
 export function dayOffSay(name: string, off: boolean, parts: { morning: boolean; office: boolean }, changed: boolean): string {
   if (!changed) return off ? `${name}'s already a day off.` : `${name} wasn't a day off.`;
   const turned = [parts.morning ? "morning alarm" : null, parts.office ? "train alerts or office nudges" : null].filter((part) => part !== null);
-  if (off) return `Got it, ${name}'s a day off: no ${turned.join(" and no ")}.`;
-  return `Okay, ${name} isn't a day off any more.${parts.morning ? " The morning's back on." : ""}`;
+  if (off) return `${name}'s a day off: no ${turned.join(" and no ")}.`;
+  return `${name} isn't a day off any more.${parts.morning ? " The morning's back on." : ""}`;
 }
 
 type Ask = (path: string, init: RequestInit, signal: AbortSignal, url: string) => Promise<{ status: number; fields: Record<string, unknown> }>;
@@ -127,14 +128,14 @@ export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk, 
         const day = word.when ?? "tomorrow";
         const set = await post("/morning/off", { when: day, off: true, said: true }, signal);
         if (set.status === 404 && set.fields.error === "The morning is switched off") return { say: alarmNothingSay, note: "set MORNING=on with MORNING_AT in api/.env for there to be an alarm" };
-        if (set.status !== 200 || typeof set.fields.changed !== "boolean") return { say: dayOffFailedSay, note: `the hub's morning said: ${errorOf(set.fields, set.status)}` };
+        if (set.status !== 200 || typeof set.fields.changed !== "boolean") return { say: failed(dayOffFailedSay, hubErrorWhy), note: `the hub's morning said: ${errorOf(set.fields, set.status)}` };
         return { say: alarmOffSay(dayNamed(set.fields.day, saidDay(day, now()).name), set.fields.changed) };
       }
       if (word.home === true) {
         const day = word.when ?? "today";
         const set = await post("/office-days/one-off", { when: day, office: false, said: true }, signal);
         if (set.status === 404 && set.fields.error === "Office days are switched off") return { say: homeNothingSay, note: officeOffNote };
-        if (set.status !== 200 || typeof set.fields.changed !== "boolean") return { say: dayOffFailedSay, note: `the hub's office days said: ${errorOf(set.fields, set.status)}` };
+        if (set.status !== 200 || typeof set.fields.changed !== "boolean") return { say: failed(dayOffFailedSay, hubErrorWhy), note: `the hub's office days said: ${errorOf(set.fields, set.status)}` };
         return { say: officeSay(dayNamed((set.fields.day as { day?: unknown } | null | undefined)?.day, saidDay(day, now()).name), false, set.fields.changed) };
       }
       let when = word.when === null ? null : saidDay(word.when, now()).when;
@@ -146,10 +147,10 @@ export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk, 
       const his = word.when === null ? { when } : { when: word.when, said: true };
       const morning = await post("/morning/off", { ...his, off: word.off }, signal);
       const morningOn = morning.status === 200 && typeof morning.fields.changed === "boolean";
-      if (!morningOn && !(morning.status === 404 && morning.fields.error === "The morning is switched off")) return { say: dayOffFailedSay, note: `the hub's morning said: ${errorOf(morning.fields, morning.status)}` };
+      if (!morningOn && !(morning.status === 404 && morning.fields.error === "The morning is switched off")) return { say: failed(dayOffFailedSay, hubErrorWhy), note: `the hub's morning said: ${errorOf(morning.fields, morning.status)}` };
       const name = dayNamed(morning.fields.day, saidDay(when, now()).name);
       const officeFailed = (note: string): CodeWordReply =>
-        morningOn && morning.fields.changed === true ? { say: `${dayOffSay(name, word.off, { morning: true, office: false }, true)} ${word.off ? dayOffOfficeFailedSay : dayOffOfficeBackFailedSay}`, note } : { say: dayOffFailedSay, note };
+        morningOn && morning.fields.changed === true ? { say: `${dayOffSay(name, word.off, { morning: true, office: false }, true)} ${word.off ? dayOffOfficeFailedSay : dayOffOfficeBackFailedSay}`, note } : { say: failed(dayOffFailedSay, hubErrorWhy), note };
       let officeOn = false;
       let officeChanged = false;
       const view = await ask("/office-days", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
@@ -173,7 +174,7 @@ export function createDayOff(token: string, url = hubApiUrl, ask: Ask = hubAsk, 
       const changed = (morningOn && morning.fields.changed === true) || officeChanged;
       return { say: dayOffSay(name, word.off, { morning: morningOn, office: officeOn }, changed) };
     } catch (error) {
-      return { say: dayOffFailedSay, note: `couldn't reach the hub: ${reasonOf(error)}` };
+      return { say: failed(dayOffFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
     }
   };
 }

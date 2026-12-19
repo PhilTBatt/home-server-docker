@@ -40,7 +40,7 @@ export function snoozeMinutes(word: SnoozeWord): number {
 }
 
 export function snoozedSay(dueMs: number): string {
-  return `All right, I'll say it again at ${londonStamp(new Date(dueMs)).slice(11)}.`;
+  return `I'll say it again at ${londonStamp(new Date(dueMs)).slice(11)}, sir.`;
 }
 
 export function againSay(alert: Alert): string {

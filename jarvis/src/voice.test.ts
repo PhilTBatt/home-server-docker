@@ -107,7 +107,7 @@ async function scratch(): Promise<string> {
 }
 
 test("Jarvis has one fixed sentence to say when his voice starts, and tells you how to start him with sound", () => {
-  assert.equal(readySentence, "Jarvis is ready when you are.");
+  assert.equal(readySentence, "Ready when you are.");
   assert.equal(voiceStartHint, "Start Jarvis with bash host/jarvis.sh, which passes them in");
 });
 

@@ -1,5 +1,6 @@
 import { errorOf, hubAsk, hubOffNote, reasonOf, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 import { pause } from "./wake.js";
 
 export type ExplainAction = { start(signal: AbortSignal): Promise<{ id: string } | CodeWordReply>; wait(id: string, signal: AbortSignal): Promise<CodeWordReply> };
@@ -26,7 +27,7 @@ export function explainedReply(fields: Record<string, unknown>): CodeWordReply |
   if (typeof fields.state !== "string" || !ended.includes(fields.state)) return null;
   const explanation = cleaned(fields.explanation, explainSpokenMost);
   if (fields.state === "done" && explanation !== null) return { say: explanation, note: explainDoneNote };
-  return { say: explainFailedSay, note: cleaned(fields.why, 200) ?? "the hub didn't say why" };
+  return { say: failed(explainFailedSay, "The look didn't finish."), note: cleaned(fields.why, 200) ?? "the hub didn't say why" };
 }
 
 export function explainAction(token: string | null, deps: ExplainDeps = {}): ExplainAction {
@@ -36,15 +37,15 @@ export function explainAction(token: string | null, deps: ExplainDeps = {}): Exp
   const headers = { Authorization: `Bearer ${token}` };
   return {
     async start(signal) {
-      if (token === null) return { say: explainFailedSay, note: hubOffNote };
+      if (token === null) return { say: failed(explainFailedSay, hubToolsOffWhy), note: hubOffNote };
       try {
         const { status, fields } = await hubAsk("/explain", { method: "POST", headers }, signal, url);
-        if (status === 404) return { say: explainFailedSay, note: fields.error === undefined || String(fields.error).startsWith("Explaining is switched off") ? explainOffNote : errorOf(fields, status) };
+        if (status === 404) return { say: failed(explainFailedSay, offInHubWhy), note: fields.error === undefined || String(fields.error).startsWith("Explaining is switched off") ? explainOffNote : errorOf(fields, status) };
         if (status === 409) return { say: "Something's already running on the server, so I can't look just now.", note: `the hub said: ${errorOf(fields, status)}` };
-        if (status !== 200 || typeof fields.id !== "string" || !/^[0-9a-f]{16}$/.test(fields.id)) return { say: explainFailedSay, note: `the hub said: ${errorOf(fields, status)}` };
+        if (status !== 200 || typeof fields.id !== "string" || !/^[0-9a-f]{16}$/.test(fields.id)) return { say: failed(explainFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
         return { id: fields.id };
       } catch (error) {
-        return { say: explainFailedSay, note: `couldn't reach the hub: ${reasonOf(error)}` };
+        return { say: failed(explainFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
       }
     },
     async wait(id, signal) {

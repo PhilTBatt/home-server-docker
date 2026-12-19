@@ -1,7 +1,8 @@
 import { errorOf, hubAsk, hubOffNote, reasonOf, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
-export const keptSay = "Kept. It's on the map of maps now.";
+export const keptSay = "Kept. It's on the map of maps now, sir.";
 export const keptAgainSay = "Kept, in place of the one with that name.";
 export const nothingToKeepSay = "There's no page of mine on the wall to keep.";
 export const tooManyKeptSay = "I've kept twelve pages already, so forget one first.";
@@ -18,12 +19,16 @@ async function post(path: string, body: unknown, token: string, signal: AbortSig
   return hubAsk(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
 }
 
+function builtOff(fields: Record<string, unknown>): boolean {
+  return typeof fields.error === "string" && fields.error.startsWith("Pages Jarvis builds are switched off");
+}
+
 function offNote(fields: Record<string, unknown>, status: number): string {
-  return typeof fields.error === "string" && fields.error.startsWith("Pages Jarvis builds are switched off") ? builtOffNote : `the hub said: ${errorOf(fields, status)}`;
+  return builtOff(fields) ? builtOffNote : `the hub said: ${errorOf(fields, status)}`;
 }
 
 export async function keepBuiltPage(token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: keepFailed, note: hubOffNote };
+  if (token === null) return { say: failed(keepFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await post("/wall/built/keep", { by: "words" }, token, signal, url);
     if (status === 200) return { say: fields.replaced === true ? keptAgainSay : keptSay };
@@ -33,21 +38,21 @@ export async function keepBuiltPage(token: string | null, signal: AbortSignal, u
     if (status === 409 && typeof fields.error === "string" && fields.error.startsWith("Another kept page")) return { say: keptTakenSay };
     if (status === 409) return { say: nothingToKeepSay };
     if (status === 403) return { say: keptPrivateSay };
-    return { say: keepFailed, note: offNote(fields, status) };
+    return { say: failed(keepFailed, builtOff(fields) ? offInHubWhy : hubErrorWhy), note: offNote(fields, status) };
   } catch (error) {
-    return { say: keepFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(keepFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
 export async function forgetBuiltPage(token: string | null, id: string, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: forgetFailed, note: hubOffNote };
+  if (token === null) return { say: failed(forgetFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await post("/wall/built/forget", { id }, token, signal, url);
     if (status === 200) return { say: forgotSay };
     if (status === 503) return { say: keptUnreadableSay, note: `the hub said: ${errorOf(fields, status)}` };
     if (status === 403) return { say: keptPrivateSay };
-    return { say: forgetFailed, note: offNote(fields, status) };
+    return { say: failed(forgetFailed, builtOff(fields) ? offInHubWhy : hubErrorWhy), note: offNote(fields, status) };
   } catch (error) {
-    return { say: forgetFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(forgetFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }

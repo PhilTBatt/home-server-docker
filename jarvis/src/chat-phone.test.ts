@@ -879,7 +879,7 @@ test("his volumes go back from the phone, a hub that refuses leaves the change o
   const mode: { now: "normal" | "guest" } = { now: "normal" };
   await settled();
   await chat.record(backRequest(changeId(listAdd)));
-  assert.equal(chat.calls.filter((call) => call[0] === "reply").at(-1)?.[2], "I couldn't put that back.");
+  assert.equal(chat.calls.filter((call) => call[0] === "reply").at(-1)?.[2], "I couldn't put that back. The hub didn't take it.");
   assert.match(chat.output(), /the hub said: no/);
   assert.equal(store.saved.length, 1, "only as he starts, so it can be tried again");
   await chat.record(backRequest(changeId(quieter), "00000000000000c2"));

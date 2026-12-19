@@ -2,6 +2,7 @@ import { pageUndoMs, type Did, type HubUndo } from "./undo.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { dogWordFor, type DogThing } from "./dog-words.js";
 import { showControlIn, slideshowIn, type ShowWord } from "./show-words.js";
+import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
 export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "keep page" } | { kind: "forget page"; id: string } | { kind: "back" } | { kind: "page move"; move: "up" } | { kind: "pointed" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "explain" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string } | { kind: "dogs"; what: DogThing; asked: boolean } | ShowWord;
 
@@ -202,7 +203,7 @@ export type CodeWordReply = { say: string; note?: string; did?: Did; rang?: true
 export const longestRingSeconds = 120;
 
 export const stopMyselfReply: CodeWordReply = { say: "Say just stop listening, and ears will stop.", note: "ears only mutes itself when stop listening is all you say, or mute it on the server with bash host/ears.sh mute" };
-export const stoppedReply: CodeWordReply = { say: "I've stopped listening.", note: "ears muted itself, so unmute it on the server with bash host/ears.sh unmute" };
+export const stoppedReply: CodeWordReply = { say: "I've stopped listening, sir.", note: "ears muted itself, so unmute it on the server with bash host/ears.sh unmute" };
 export const earsStoppedWhy = "you said stop listening, so ears muted itself. Unmute it on the server with bash host/ears.sh unmute";
 
 export function olderHubNote(what: string): string {
@@ -271,47 +272,51 @@ export function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const noteFailed = "I couldn't save that note.";
+const phoneFailed = "I couldn't reach your phone.";
+const stopRingFailed = "I couldn't reach the hub to stop it.";
+
 export async function saveVoiceNote(said: string, token: string | null, signal: AbortSignal, at = new Date(), url = hubApiUrl): Promise<CodeWordReply> {
   if (said.trim() === "") return { say: "Say note this, then what to note." };
-  if (token === null) return { say: "I couldn't save that note.", note: hubOffNote };
+  if (token === null) return { say: failed(noteFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/memory/inbox", { title: noteTitle, text: voiceNoteText(said, at) }, token, signal, url);
     if (status === 201 && typeof fields.saved === "string") return { say: "Noted.", note: `saved in the brain's inbox as ${fields.saved.replace(/[^\w.-]/g, "")}` };
-    if (status === 404 && fields.error === "Note uploads are switched off") return { say: "I couldn't save that note.", note: uploadsOffNote };
-    return { say: "I couldn't save that note.", note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "Note uploads are switched off") return { say: failed(noteFailed, offInHubWhy), note: uploadsOffNote };
+    return { say: failed(noteFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: "I couldn't save that note.", note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(noteFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
 export async function findPhone(token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: "I couldn't reach your phone.", note: hubOffNote };
+  if (token === null) return { say: failed(phoneFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/phone/find", {}, token, signal, url);
     if (status === 200 && typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds)) return { say: `Your phone's ringing for ${fields.seconds} seconds. Say found it when you have it.`, rang: true, ringSeconds: Math.min(Math.max(fields.seconds, 0), longestRingSeconds) };
     if (status === 200) return { say: "I've sent your phone a notification.", rang: true };
     if (status === 429 && typeof fields.error === "string" && fields.error.startsWith("It's already ringing")) return { say: "It's already ringing. Say found it when you have it.", rang: true, ringSeconds: longestRingSeconds };
     if (status === 429) return { say: "I sent your phone one a moment ago, so I didn't send another." };
-    if (status === 404 && fields.error === "Finding the phone is switched off") return { say: "I couldn't reach your phone.", note: ringOffNote };
-    return { say: "I couldn't reach your phone.", note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "Finding the phone is switched off") return { say: failed(phoneFailed, offInHubWhy), note: ringOffNote };
+    return { say: failed(phoneFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: "I couldn't reach your phone.", note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(phoneFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
 export async function projectorPower(token: string | null, on: boolean, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  const failed = on ? "I couldn't switch the projector on." : "I couldn't switch the projector off.";
-  if (token === null) return { say: failed, note: hubOffNote };
+  const problem = on ? "I couldn't switch the projector on." : "I couldn't switch the projector off.";
+  if (token === null) return { say: failed(problem, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/projector/power", { on }, token, signal, url);
     if (status === 200 && fields.sent === false) return { say: on ? "The projector's already on." : "The projector's already off." };
-    if (status === 200 && fields.on === on) return { say: on ? "The projector's on." : "The projector's off." };
+    if (status === 200 && fields.on === on) return { say: on ? "The projector's on, sir." : "The projector's off, sir." };
     if (status === 200 && fields.on === !on) return { say: on ? "I've told the projector to switch on, but it says it's still off." : "I've told the projector to switch off, but it says it's still on." };
     if (status === 200) return { say: on ? "I sent the projector the key, but it hasn't said it's on, so it may not have got it." : "I sent the projector the key, but it hasn't said it's off, so it may not have got it." };
-    if (status === 404 && fields.error === "The projector is switched off") return { say: failed, note: "the projector is off in the hub, so set PROJECTOR=on in api/.env and rebuild the hub" };
-    return { say: failed, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "The projector is switched off") return { say: failed(problem, offInHubWhy), note: "the projector is off in the hub, so set PROJECTOR=on in api/.env and rebuild the hub" };
+    return { say: failed(problem, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: failed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(problem, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
@@ -340,7 +345,7 @@ export async function wallPageList(token: string, signal: AbortSignal, url = hub
 }
 
 export const pageShownSay = "It's on the wall.";
-export const pageHellos: Readonly<Record<string, string>> = { mum: "Hello! I'm Jarvis. Let me show you what I can do. Say back any time to stop the tour.", showoff: "Hello, I'm Jarvis. Here's what I am, how I was built, and what I'm for.", goodnight: "Night. Here's today and tomorrow on the wall." };
+export const pageHellos: Readonly<Record<string, string>> = { mum: "Hello, I'm Jarvis. Let me show you what I can do. Say back any time to stop the tour.", showoff: "Hello, I'm Jarvis. Here's what I am, how I was built, and what I'm for.", goodnight: "Today and tomorrow are on the wall. Good night, sir." };
 export const pagePrivateSay = "That page is private while guests are here.";
 export const backSay = "Back to the main page.";
 const pageFailed = "I couldn't put that on the wall.";
@@ -351,39 +356,39 @@ export function pagePutUp(id: string, lastsMs = pageUndoMs): { what: string; und
 }
 
 export async function openWallPage(token: string | null, id: string, signal: AbortSignal, url = hubApiUrl, by: "words" | "wand" = "words"): Promise<CodeWordReply> {
-  if (token === null) return { say: pageFailed, note: hubOffNote };
+  if (token === null) return { say: failed(pageFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page", { page: id, by }, token, signal, url);
     if (status === 200) return { say: by === "words" ? (pageHellos[id] ?? pageShownSay) : pageShownSay, did: pagePutUp(id) };
     if (status === 403) return { say: pagePrivateSay };
-    if (status === 404 && fields.error === "The wall is switched off") return { say: pageFailed, note: wallOffNote };
-    return { say: pageFailed, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "The wall is switched off") return { say: failed(pageFailed, offInHubWhy), note: wallOffNote };
+    return { say: failed(pageFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: pageFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(pageFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
 export async function wallBack(token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: backFailed, note: hubOffNote };
+  if (token === null) return { say: failed(backFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page/back", { by: "words" }, token, signal, url);
     if (status === 200) return { say: backSay };
-    if (status === 404 && fields.error === "The wall is switched off") return { say: backFailed, note: wallOffNote };
-    return { say: backFailed, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "The wall is switched off") return { say: failed(backFailed, offInHubWhy), note: wallOffNote };
+    return { say: failed(backFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: backFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(backFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
 export async function closeWallPage(token: string | null, id: string, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply | "another page"> {
-  if (token === null) return { say: backFailed, note: hubOffNote };
+  if (token === null) return { say: failed(backFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page/back", { by: "words", only: id }, token, signal, url);
     if (status === 200) return { say: backSay };
     if (status === 409) return "another page";
-    return { say: backFailed, note: `the hub said: ${errorOf(fields, status)}` };
+    return { say: failed(backFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: backFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(backFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
@@ -392,7 +397,7 @@ const moveFailed = "I couldn't move the wall.";
 const trackpadOffNote = "moving the wall's pages is off in the hub, so set WALL_TRACKPAD=on in api/.env and rebuild the hub";
 
 export async function movePage(token: string | null, move: PageMove, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: moveFailed, note: hubOffNote };
+  if (token === null) return { say: failed(moveFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page/move", { move, by: "words" }, token, signal, url);
     if (status === 200) {
@@ -402,11 +407,11 @@ export async function movePage(token: string | null, move: PageMove, signal: Abo
     }
     if (status === 403) return { say: pagePrivateSay };
     if (status === 409) return { say: typeof fields.error === "string" && fields.error.startsWith("Nothing is open") ? "There's nothing on the wall to go up from." : move === "up" ? "That's as far up as it goes." : "There's nothing beside this one." };
-    if (status === 404 && fields.error === "The wall is switched off") return { say: moveFailed, note: wallOffNote };
-    if (status === 404) return { say: moveFailed, note: trackpadOffNote };
-    return { say: moveFailed, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "The wall is switched off") return { say: failed(moveFailed, offInHubWhy), note: wallOffNote };
+    if (status === 404) return { say: failed(moveFailed, offInHubWhy), note: trackpadOffNote };
+    return { say: failed(moveFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: moveFailed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(moveFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
@@ -466,15 +471,15 @@ export function projectorCodeWords(on: boolean, token: string | null, url = hubA
 }
 
 export async function phoneFound(token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: "I couldn't reach the hub to stop it.", note: hubOffNote };
+  if (token === null) return { say: failed(stopRingFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/phone/found", {}, token, signal, url);
-    if (status === 200 && fields.stopped === true) return fields.cleared === true ? { say: "Good, I've stopped it ringing.", stopped: true } : { say: "Good. I've stopped sending, but I couldn't clear it from your phone.", note: "the hub couldn't clear the notification on ntfy, so dismiss it on the phone", stopped: true };
-    if (status === 200) return { say: "Good. It wasn't ringing.", stopped: false };
-    if (status === 404 && fields.error === "Finding the phone is switched off") return { say: "I couldn't reach your phone.", note: ringOffNote };
-    return { say: "I couldn't reach the hub to stop it.", note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 200 && fields.stopped === true) return fields.cleared === true ? { say: "I've stopped it ringing, sir.", stopped: true } : { say: "I've stopped sending, but I couldn't clear it from your phone. Dismiss it there.", note: "the hub couldn't clear the notification on ntfy, so dismiss it on the phone", stopped: true };
+    if (status === 200) return { say: "It wasn't ringing.", stopped: false };
+    if (status === 404 && fields.error === "Finding the phone is switched off") return { say: failed(phoneFailed, offInHubWhy), note: ringOffNote };
+    return { say: failed(stopRingFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: "I couldn't reach the hub to stop it.", note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(stopRingFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
@@ -595,18 +600,20 @@ export function spokenTrains(board: TrainBoard, most = spokenTrainsMost): CodeWo
   return notes.length === 0 ? { say } : { say, note: notes.join("; ") };
 }
 
+const trainsFailed = "I couldn't get the train times.";
+
 export async function trainTimes(token: string | null, signal: AbortSignal, url = hubApiUrl, most = spokenTrainsMost): Promise<CodeWordReply> {
-  if (token === null) return { say: "I couldn't get the train times.", note: hubOffNote };
+  if (token === null) return { say: failed(trainsFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubAsk("/trains", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
-    if (status === 404 && fields.error === "Train times are switched off") return { say: "I couldn't get the train times.", note: "train times are off in the hub until it has RAIL_DATA_KEY and the rest of the train settings in api/.env, so set those and restart the hub" };
-    if (status !== 200) return { say: "I couldn't get the train times.", note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "Train times are switched off") return { say: failed(trainsFailed, offInHubWhy), note: "train times are off in the hub until it has RAIL_DATA_KEY and the rest of the train settings in api/.env, so set those and restart the hub" };
+    if (status !== 200) return { say: failed(trainsFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
     const journeys = journeysOf(fields);
     if (journeys !== null) return spokenJourneys(journeys, most);
     const board = boardOf(fields);
-    return board === null ? { say: "I couldn't get the train times.", note: "the hub's reply wasn't a train board" } : spokenTrains(board, most);
+    return board === null ? { say: failed(trainsFailed, hubOddWhy), note: "the hub's reply wasn't a train board" } : spokenTrains(board, most);
   } catch (error) {
-    return { say: "I couldn't get the train times.", note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(trainsFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }
 
@@ -656,15 +663,17 @@ export function spokenDoctor(report: DoctorReport): CodeWordReply {
   return notes.length === 0 ? { say } : { say, note: notes.join("; ") };
 }
 
+const serverFailed = "I couldn't check the server.";
+
 export async function serverCheck(token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  if (token === null) return { say: "I couldn't check the server.", note: hubOffNote };
+  if (token === null) return { say: failed(serverFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubAsk("/system/doctor", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
-    if (status === 404) return { say: "I couldn't check the server.", note: "the hub has no server doctor yet, so update it and rebuild the API" };
-    if (status !== 200) return { say: "I couldn't check the server.", note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404) return { say: failed(serverFailed, "The hub needs updating first."), note: "the hub has no server doctor yet, so update it and rebuild the API" };
+    if (status !== 200) return { say: failed(serverFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
     const report = doctorOf(fields);
-    return report === null ? { say: "I couldn't check the server.", note: "the hub's reply wasn't a server check" } : spokenDoctor(report);
+    return report === null ? { say: failed(serverFailed, hubOddWhy), note: "the hub's reply wasn't a server check" } : spokenDoctor(report);
   } catch (error) {
-    return { say: "I couldn't check the server.", note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(serverFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }

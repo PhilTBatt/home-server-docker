@@ -58,7 +58,7 @@ export function applyWord(volumes: Volumes, word: Exclude<VolumeWord, { kind: "t
   }
   const now = levelFor({ ...volumes, quiet: false }, "answers", usual);
   const level = Math.min(100, Math.max(lowestLevel, now + word.by));
-  if (level === now) return { volumes, say: word.by < 0 ? "I'm as quiet as I go." : "I'm as loud as I go." };
+  if (level === now) return { volumes, say: word.by < 0 ? "That's as quiet as I go, short of miming." : "That's as loud as I go, short of shouting." };
   return { volumes: { ...volumes, answers: level, quiet: false }, say: `${word.by < 0 ? "Quieter" : "Louder"}: ${level}.` };
 }
 

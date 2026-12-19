@@ -1,3 +1,4 @@
+import { failed, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -53,15 +54,15 @@ test("asking posts /explain with the hub's token, then reads that id until it's 
 });
 
 test("a failed explanation says so, with the hub's fixed reason as a note", () => {
-  assert.deepEqual(explainedReply({ state: "failed", explanation: null, why: "claude -p gave no answer" }), { say: explainFailedSay, note: "claude -p gave no answer" });
-  assert.deepEqual(explainedReply({ state: "done", explanation: "  " }), { say: explainFailedSay, note: "the hub didn't say why" });
+  assert.deepEqual(explainedReply({ state: "failed", explanation: null, why: "claude -p gave no answer" }), { say: failed(explainFailedSay, "The look didn't finish."), note: "claude -p gave no answer" });
+  assert.deepEqual(explainedReply({ state: "done", explanation: "  " }), { say: failed(explainFailedSay, "The look didn't finish."), note: "the hub didn't say why" });
   assert.equal(explainedReply({ state: "running" }), null);
   assert.equal(explainedReply({ state: "odd" }), null);
 });
 
 test("off in the hub, busy, unreachable or with no hub tools, it says it couldn't and why, and never waits", async () => {
   const off = await standIn((_request, response) => json(response, 404, { error: "Explaining is switched off: set EXPLAIN to on in api/.env (it needs CHORES=on and the runner)" }));
-  assert.deepEqual(await explainAction("t", { url: off.url }).start(AbortSignal.timeout(2_000)), { say: explainFailedSay, note: explainOffNote });
+  assert.deepEqual(await explainAction("t", { url: off.url }).start(AbortSignal.timeout(2_000)), { say: failed(explainFailedSay, offInHubWhy), note: explainOffNote });
   await off.close();
   const busy = await standIn((_request, response) => json(response, 409, { error: "run-tests is already running, since 2026-11-29T12:00:00Z: one at a time" }));
   const said = await explainAction("t", { url: busy.url }).start(AbortSignal.timeout(2_000));
@@ -69,7 +70,7 @@ test("off in the hub, busy, unreachable or with no hub tools, it says it couldn'
   await busy.close();
   const gone = await explainAction("t", { url: "http://127.0.0.1:9" }).start(AbortSignal.timeout(2_000));
   assert.ok("note" in gone && gone.note?.startsWith("couldn't reach the hub"));
-  assert.deepEqual(await explainAction(null).start(AbortSignal.timeout(2_000)), { say: explainFailedSay, note: hubOffNote });
+  assert.deepEqual(await explainAction(null).start(AbortSignal.timeout(2_000)), { say: failed(explainFailedSay, hubToolsOffWhy), note: hubOffNote });
 });
 
 test("waiting gives up after its most and points to the phone page", async () => {

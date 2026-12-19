@@ -1,3 +1,4 @@
+import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -223,9 +224,9 @@ test("clearing only happens when it's said twice within 30 seconds for the same 
 
 test("with the hub's lists off, guest mode on, no token or no hub, he says so in fixed words and nothing he says or notes has the words in it", async () => {
   const words: ListWord[] = [{ kind: "add", list: "shopping", items: ["secretword"] }, { kind: "remove", list: "shopping", item: "secretword" }, { kind: "read", list: "shopping" }, { kind: "clear", list: "shopping" }];
-  const failed = ["I couldn't add to the list.", "I couldn't take that off the list.", "I couldn't read the list.", "I couldn't clear the list."];
+  const problems = ["I couldn't add to the list.", "I couldn't take that off the list.", "I couldn't read the list.", "I couldn't clear the list."];
   const offHub = await standIn([], { fail: { status: 404, body: off } });
-  for (const [at, word] of words.entries()) assert.deepEqual(await listsWords({ token: "t", url: offHub.url }).act(word, signal), { say: failed[at], note: listsOffNote });
+  for (const [at, word] of words.entries()) assert.deepEqual(await listsWords({ token: "t", url: offHub.url }).act(word, signal), { say: failed(problems[at], offInHubWhy), note: listsOffNote });
   await offHub.close();
   const guestHub = await standIn([], { fail: { status: 403, body: guest } });
   for (const word of words) assert.deepEqual(await listsWords({ token: "t", url: guestHub.url }).act(word, signal), { say: listsGuestSay });
@@ -234,12 +235,12 @@ test("with the hub's lists off, guest mode on, no token or no hub, he says so in
   for (const word of words.slice(1)) assert.deepEqual(await listsWords({ token: "t", url: guestRead.url }).act(word, signal), { say: listsGuestSay });
   await guestRead.close();
   const broken = await standIn([], { fail: { status: 500, body: { error: "The lists couldn't be saved" } } });
-  for (const [at, word] of words.entries()) assert.deepEqual(await listsWords({ token: "t", url: broken.url }).act(word, signal), { say: failed[at], note: "the hub said: The lists couldn't be saved" });
+  for (const [at, word] of words.entries()) assert.deepEqual(await listsWords({ token: "t", url: broken.url }).act(word, signal), { say: failed(problems[at], hubErrorWhy), note: "the hub said: The lists couldn't be saved" });
   await broken.close();
   for (const [at, word] of words.entries()) {
-    assert.deepEqual(await listsWords({ token: null }).act(word, signal), { say: failed[at], note: listsHubOffNote });
+    assert.deepEqual(await listsWords({ token: null }).act(word, signal), { say: failed(problems[at], hubToolsOffWhy), note: listsHubOffNote });
     const gone = await listsWords({ token: "t", url: "http://127.0.0.1:1" }).act(word, signal);
-    assert.equal(gone.say, failed[at]);
+    assert.equal(gone.say, failed(problems[at], hubSilentWhy));
     assert.match(gone.note ?? "", /^couldn't reach the hub: /);
     assert.doesNotMatch(JSON.stringify(gone), /secretword/);
   }

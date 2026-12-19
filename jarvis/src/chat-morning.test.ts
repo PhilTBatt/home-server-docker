@@ -701,7 +701,7 @@ test("\"say that again\" repeats the last thing he said, his own line or Claude'
   const chat = morningChat({ sayAgain: true, reply: "The bins go out tonight." });
   await settled();
   await chat.say("Hey Jarvis, say that again");
-  assert.ok(chat.output().includes("Jarvis: I haven't said anything yet.\n"), chat.output());
+  assert.ok(chat.output().includes("Jarvis: I haven't said anything yet, sir.\n"), chat.output());
   chat.finishAll();
   await chat.morning("speaking", 1);
   chat.finishAll();

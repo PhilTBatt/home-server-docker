@@ -1,3 +1,4 @@
+import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy } from "./manner.js";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -86,13 +87,13 @@ test("with the hub's WAND off the words aren't his to answer, so they go on like
   const off = await standInHub(() => ({ status: 404, body: { error: "The wand is switched off" } }));
   assert.deepEqual(await openPointed(token, pages, false, signal, off.url), "wand off");
   assert.deepEqual(off.asked.map((one) => one.url), ["/wand/state"]);
-  assert.deepEqual(await openPointed(null, pages, false, signal, off.url), { say: wandFailedSay, note: hubOffNote });
+  assert.deepEqual(await openPointed(null, pages, false, signal, off.url), { say: failed(wandFailedSay, hubToolsOffWhy), note: hubOffNote });
   const broken = await standInHub(() => ({ status: 500, body: { error: "oops\u0007" } }));
-  assert.deepEqual(await openPointed(token, pages, false, signal, broken.url), { say: wandFailedSay, note: "the hub said: oops " });
+  assert.deepEqual(await openPointed(token, pages, false, signal, broken.url), { say: failed(wandFailedSay, hubErrorWhy), note: "the hub said: oops " });
   const bad = await wandHub({ kind: "item", key: "Server!", title: "The server" });
-  assert.deepEqual(await openPointed(token, pages, false, signal, bad.url), { say: wandFailedSay, note: "the hub's answer about the wand couldn't be read" });
+  assert.deepEqual(await openPointed(token, pages, false, signal, bad.url), { say: failed(wandFailedSay, hubOddWhy), note: "the hub's answer about the wand couldn't be read" });
   assert.deepEqual(bad.asked.map((one) => one.url), ["/wand/state"]);
-  assert.deepEqual(await openPointed(token, pages, false, signal, "http://127.0.0.1:1"), { say: wandFailedSay, note: "couldn't reach the hub: fetch failed" });
+  assert.deepEqual(await openPointed(token, pages, false, signal, "http://127.0.0.1:1"), { say: failed(wandFailedSay, hubSilentWhy), note: "couldn't reach the hub: fetch failed" });
 });
 
 test("the wand's state is read strictly", () => {

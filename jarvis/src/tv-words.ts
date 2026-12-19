@@ -1,5 +1,6 @@
 import { errorOf, hubAsk, lastSentenceOf, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
 export type TvWord = { kind: "power"; id: string; name: string; on: boolean } | { kind: "open"; id: string; name: string };
 
@@ -57,7 +58,7 @@ function called(word: TvWord): string {
   return word.id === "projector" ? "the projector" : `the ${word.name} TV`;
 }
 
-function failedSay(word: TvWord): string {
+function problemOf(word: TvWord): string {
   if (word.kind === "open") return `I couldn't open the hub on ${called(word)}.`;
   return `I couldn't switch ${called(word)} ${word.on ? "on" : "off"}.`;
 }
@@ -73,18 +74,18 @@ function powerSay(word: Extract<TvWord, { kind: "power" }>, fields: Record<strin
 }
 
 export async function tvAction(token: string | null, word: TvWord, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
-  const failed = failedSay(word);
-  if (token === null) return { say: failed, note: "the TVs go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+  const problem = problemOf(word);
+  if (token === null) return { say: failed(problem, hubToolsOffWhy), note: "the TVs go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
   try {
     const path = `/projector/tvs/${encodeURIComponent(word.id)}/${word.kind}`;
     const { status, fields } = await hubAsk(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(word.kind === "power" ? { on: word.on } : {}) }, signal, url);
     if (status === 200 && word.kind === "open" && fields.opened === true) return { say: `I've asked ${called(word)} to open the hub.` };
     if (status === 200 && word.kind === "power") return { say: powerSay(word, fields) };
     if (status === 404 && fields.error === "There's no TV with that name in PROJECTOR_TVS") return { say: `I don't know a TV called ${word.name}.`, note: "the hub only knows the TVs named in PROJECTOR_TVS in api/.env" };
-    if (status === 404 && fields.error === "Opening the hub on a TV is switched off (PROJECTOR_OPEN_HUB)") return { say: failed, note: "opening the hub on a TV is off, so set PROJECTOR_OPEN_HUB=on in api/.env and restart the hub" };
-    if (status === 404 && (fields.error === "The projector is switched off" || typeof fields.error === "string" && fields.error.startsWith("No TVs are set up"))) return { say: failed, note: tvsOffNote };
-    return { say: failed, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status === 404 && fields.error === "Opening the hub on a TV is switched off (PROJECTOR_OPEN_HUB)") return { say: failed(problem, offInHubWhy), note: "opening the hub on a TV is off, so set PROJECTOR_OPEN_HUB=on in api/.env and restart the hub" };
+    if (status === 404 && (fields.error === "The projector is switched off" || typeof fields.error === "string" && fields.error.startsWith("No TVs are set up"))) return { say: failed(problem, offInHubWhy), note: tvsOffNote };
+    return { say: failed(problem, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
-    return { say: failed, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(problem, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
 }

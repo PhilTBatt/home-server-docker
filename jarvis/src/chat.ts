@@ -83,6 +83,7 @@ import { dayOffDoes, dayOffWordIn, notGoingDoes, notGoingIn, whenUnsaid, workAns
 import { lookingIn, lookingQuestion, wallLookingNote, type Looking } from "./looking.js";
 import { phoneRoutineSay, routineIn, routineNote, type Routine, type RoutineList } from "./routines.js";
 import { startAskedMs, startingSay, startsDo, startWaitsNote, talkedWithinMs, thoughtWithinMs, whyStarts, type StartEvent, type StartNews, type StartWord, type StartWords } from "./routine-starts.js";
+import { createSirStrip, failed, heardSir, hubRefusedWhy, hubToolsOffWhy, sirFor, withoutSirs } from "./manner.js";
 
 export const chatModel = "claude-haiku-5-5";
 export const roomCheckMs = 250;
@@ -193,8 +194,8 @@ export const talkOffNote = "push-to-talk is off: set JARVIS_EARS=push in jarvis/
 export const talkCommandNote = `Jarvis's only / command is ${talkWord}. To start a new chat, type new`;
 export const listeningNote = "listening for up to 30 seconds: press Enter on an empty line to send what you say, or type anything else to drop it";
 export const droppedNote = "dropped that recording";
-export const unansweredSay = "I couldn't reach Claude. Ask me again in a minute.";
-export const cappedSay = "This chat has reached the length you set, so I haven't asked Claude. Type new in my window to start another.";
+export const unansweredSay = "Sir, I couldn't reach Claude. Ask me again in a minute.";
+export const cappedSay = "Sir, this chat has reached the length you set, so I haven't asked Claude. Type new in my window to start another.";
 export const cappedWhy = "this chat has reached the length set for it, so nothing was asked. Type new in his window to start another";
 export const lastWordsMs = 15_000;
 export const heardPrefix = "You said: ";
@@ -234,7 +235,7 @@ export function whyIn(said: string): boolean {
 export function correctionNote(count: number): string {
   return `a correction: telling Claude the ${count === 1 ? "change" : `${count} changes`} it made for your last request, so it can put ${count === 1 ? "it" : "them"} back first`;
 }
-export const nothingToRepeatSay = "I haven't said anything yet.";
+export const nothingToRepeatSay = "I haven't said anything yet, sir.";
 export const sayAgainWords = ["say that again", "say it again", "repeat that", "repeat it", "can you repeat that", "come again", "pardon", "sorry what", "what did you say", "what was that"];
 
 export function sayAgainIn(said: string): boolean {
@@ -249,7 +250,7 @@ export function headlineOf(answer: string, on: boolean): string {
 }
 export const cantDoOffSay = "I'm not keeping a can't-do list.";
 export const cantDoNotYoursSay = "Only Phil can clear the can't-do list.";
-export const cantDoClearFailedSay = "I couldn't clear the can't-do list.";
+export const cantDoClearFailedSay = "I couldn't clear the can't-do list. Its file wouldn't save.";
 export const improveNote = "how he could improve: with his can't-do list from the last 30 days";
 
 export function cantDoUnsavedNote(why: string): string {
@@ -915,6 +916,8 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     spokenTo = Math.max(spokenTo, end);
   };
   const marks = deps.tapAnswers?.strip() ?? null;
+  const sirs = talkBlocked(state) === "guest" ? createSirStrip() : null;
+  const cleaned = (text: string) => (sirs === null ? text : sirs.push(text));
   const hold = deps.carefulHearing === true && heard !== undefined && deps.fromPhone !== true ? createHold() : null;
   let lineEnded = false;
   const show = (text: string) => {
@@ -980,7 +983,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
       text: (given) => {
         streamed = true;
         const passed = hold === null ? given : hold.push(given);
-        const delta = marks === null ? passed : marks.push(passed);
+        const delta = cleaned(marks === null ? passed : marks.push(passed));
         if (delta === "") return;
         said += delta;
         show(printable(delta));
@@ -1010,6 +1013,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
       },
       restart: () => {
         marks?.reset();
+        sirs?.reset();
         said = "";
         spokenTo = 0;
         afterTool = 0;
@@ -1021,6 +1025,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
       },
       retry: () => {
         marks?.reset();
+        sirs?.reset();
         said = "";
         spokenTo = 0;
         afterTool = 0;
@@ -1069,7 +1074,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     answer = { ...answer, text: "" };
     show(`${newLine()}  (${notForMeNote})\n`);
   } else if (held !== null && held.rest !== "") {
-    const delta = marks === null ? held.rest : marks.push(held.rest);
+    const delta = cleaned(marks === null ? held.rest : marks.push(held.rest));
     if (delta !== "") {
       said += delta;
       show(printable(delta));
@@ -1078,13 +1083,15 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     }
   }
   const marked = marks === null ? null : { kept: streamed ? "" : marks.push(answer.text), ...marks.end() };
-  if (marked !== null && streamed && marked.text !== "") {
-    said += marked.text;
-    show(printable(marked.text));
+  const last = streamed ? cleaned(marked?.text ?? "") + (sirs?.end() ?? "") : "";
+  if (last !== "") {
+    said += last;
+    show(printable(last));
     speak(said);
-    shown?.text(marked.text);
+    shown?.text(last);
   }
   if (marked !== null) answer = { ...answer, text: streamed ? said : marked.kept + marked.text };
+  if (sirs !== null && !streamed) answer = { ...answer, text: withoutSirs(answer.text) };
   if (!streamed) {
     show(printable(answer.text));
     speak(answer.text);
@@ -1663,6 +1670,7 @@ function startWordOf(deps: ChatDeps, state: ChatState, said: string, follow = fa
 
 function noteLine(deps: ChatDeps, state: ChatState, said: string, more: { alert?: true; starts?: true } = {}): void {
   state.lastLine = { ms: (deps.clock?.() ?? new Date()).getTime(), asks: said.slice(-200).includes("?"), alert: more.alert === true, starts: more.starts === true };
+  heardSir(state, said, state.lastLine.ms);
 }
 
 function justAsked(deps: ChatDeps, state: ChatState): boolean {
@@ -2305,7 +2313,8 @@ function counted(heard: Heard, state: ChatState): void {
   if (heard.follow === true) state.followed++;
 }
 
-async function sayLine(deps: ChatDeps, state: ChatState, reply: CodeWordReply, kind: AloudKind = "own", why: string | null = null): Promise<void> {
+async function sayLine(deps: ChatDeps, state: ChatState, told: CodeWordReply, kind: AloudKind = "own", why: string | null = null): Promise<void> {
+  const reply = { ...told, say: sirFor(state, told.say, talkBlocked(state) === "guest", kind !== "outside", nowMs(deps)) };
   if (deps.why === true && why !== null) state.lastWhy = { said: reply.say, why, ask: state.asks };
   if (why !== null && !state.guest && state.mode !== "guest") deps.snooze?.remember({ say: reply.say, outside: kind === "outside", why, ms: (deps.clock?.() ?? new Date()).getTime() });
   if (deps.aloud === true && kind !== "skip" && state.mode !== "guest" && !state.guest) state.aloud = noteAloud(state.aloud, reply.say, state.hearing, deps.clock?.() ?? new Date(), kind === "outside", deps.fromPhone === true);
@@ -2440,7 +2449,7 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
     const signal = deps.closing ?? new AbortController().signal;
     const actions = deps.wallWords;
     if (word.kind === "slideshow") {
-      await sayLine(deps, state, (await actions?.show?.(word, signal)) ?? { say: "I couldn't start the slideshow.", note: hubOffNote });
+      await sayLine(deps, state, (await actions?.show?.(word, signal)) ?? { say: failed("I couldn't start the slideshow.", hubToolsOffWhy), note: hubOffNote });
       return;
     }
     const told = (await actions?.control?.(word.what, signal)) ?? "no show";
@@ -2459,7 +2468,7 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
       return;
     }
     if (word.what !== "back") return "wand off";
-    await sayLine(deps, state, (await actions?.back(signal)) ?? { say: "I couldn't reach the wall.", note: hubOffNote });
+    await sayLine(deps, state, (await actions?.back(signal)) ?? { say: failed("I couldn't reach the wall.", hubToolsOffWhy), note: hubOffNote });
     return;
   }
   if (word.kind === "page move") {
@@ -2467,7 +2476,7 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
       await sayLine(deps, state, { say: state.guest ? notInGuestSay : guestHeldSay });
       return;
     }
-    await sayLine(deps, state, (await deps.wallWords?.move?.(word.move, deps.closing ?? new AbortController().signal)) ?? { say: "I couldn't reach the wall.", note: hubOffNote });
+    await sayLine(deps, state, (await deps.wallWords?.move?.(word.move, deps.closing ?? new AbortController().signal)) ?? { say: failed("I couldn't reach the wall.", hubToolsOffWhy), note: hubOffNote });
     return;
   }
   if (word.kind === "back" && deps.wallWords?.control !== undefined && !heldForGuest(state)) {
@@ -2488,7 +2497,7 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
     if (reply === "wand off") return reply;
     if (word.kind === "page" && word.id === tourPageId && reply?.did !== undefined && deps.fromPhone !== true) deps.tour?.start();
     else if (word.kind !== "pointed") deps.tour?.stop();
-    await sayLine(deps, state, reply ?? { say: "I couldn't reach the wall.", note: hubOffNote });
+    await sayLine(deps, state, reply ?? { say: failed("I couldn't reach the wall.", hubToolsOffWhy), note: hubOffNote });
     return;
   }
   if (state.guest || heldForGuest(state)) {
@@ -2498,7 +2507,7 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
   if (word.kind === "keep page" || word.kind === "forget page") {
     const signal = deps.closing ?? new AbortController().signal;
     const reply = word.kind === "keep page" ? await deps.wallWords?.keep?.(signal) : await deps.wallWords?.forget?.(word.id, signal);
-    await sayLine(deps, state, reply ?? { say: "I couldn't reach the wall.", note: hubOffNote });
+    await sayLine(deps, state, reply ?? { say: failed("I couldn't reach the wall.", hubToolsOffWhy), note: hubOffNote });
     return;
   }
   if (word.kind === "explain") {
@@ -2508,14 +2517,14 @@ async function codeWordDone(deps: ChatDeps, state: ChatState, word: Exclude<Code
     return;
   }
   if (word.kind === "dogs") {
-    await sayLine(deps, state, (await deps.codeWords?.dogs?.(word.what, word.asked, deps.closing ?? new AbortController().signal)) ?? { say: "I couldn't reach the dog log.", note: hubOffNote });
+    await sayLine(deps, state, (await deps.codeWords?.dogs?.(word.what, word.asked, deps.closing ?? new AbortController().signal)) ?? { say: failed("I couldn't reach the dog log.", hubToolsOffWhy), note: hubOffNote });
     return;
   }
   const signal = deps.closing ?? new AbortController().signal;
-  const failed = { note: "I couldn't save that note.", phone: "I couldn't reach your phone.", trains: "I couldn't get the train times.", server: "I couldn't check the server.", projector: "I couldn't reach the projector.", page: "I couldn't put that on the wall.", back: "I couldn't reach the wall.", pointed: "I couldn't ask the wand what it's pointing at.", slideshow: "I couldn't start the slideshow.", "show control": "I couldn't reach the slideshow." } as const;
+  const problems = { note: "I couldn't save that note.", phone: "I couldn't reach your phone.", trains: "I couldn't get the train times.", server: "I couldn't check the server.", projector: "I couldn't reach the projector.", page: "I couldn't put that on the wall.", back: "I couldn't reach the wall.", pointed: "I couldn't ask the wand what it's pointing at.", slideshow: "I couldn't start the slideshow.", "show control": "I couldn't reach the slideshow." } as const;
   if (word.kind === "phone") state.rangAt = (deps.clock?.() ?? new Date()).getTime();
   if (word.kind === "phone") state.ringUntil = null;
-  const reply: CodeWordReply = deps.codeWords === undefined ? { say: failed[word.kind], note: hubOffNote } : word.kind === "note" ? await deps.codeWords.note(word.text, signal) : word.kind === "phone" ? await deps.codeWords.phone(signal) : word.kind === "trains" ? await deps.codeWords.trains(signal) : word.kind === "projector" ? ((await deps.codeWords.projector?.(word.on, signal)) ?? { say: failed.projector, note: hubOffNote }) : ((await deps.codeWords.server?.(signal)) ?? { say: failed.server, note: hubOffNote });
+  const reply: CodeWordReply = deps.codeWords === undefined ? { say: failed(problems[word.kind], hubToolsOffWhy), note: hubOffNote } : word.kind === "note" ? await deps.codeWords.note(word.text, signal) : word.kind === "phone" ? await deps.codeWords.phone(signal) : word.kind === "trains" ? await deps.codeWords.trains(signal) : word.kind === "projector" ? ((await deps.codeWords.projector?.(word.on, signal)) ?? { say: failed(problems.projector, hubToolsOffWhy), note: hubOffNote }) : ((await deps.codeWords.server?.(signal)) ?? { say: failed(problems.server, hubToolsOffWhy), note: hubOffNote });
   if (word.kind === "phone" && reply.rang === true && reply.ringSeconds !== undefined && state.rangAt !== null) state.ringUntil = state.rangAt + reply.ringSeconds * 1000;
   const opening = word.kind === "phone" && reply.rang === true && deps.wallWords?.himself === true ? deps.wallWords.page("phone", signal) : null;
   await sayLine(deps, state, reply);
@@ -2550,7 +2559,7 @@ export const guestNotOnSay = "Guest mode isn't on.";
 export const modeCommand = "/mode";
 export const guestCommand = "/guest";
 export const notCaughtBedtimeSay = "I didn't catch when bedtime should be.";
-export const modeFailedSay = "I couldn't change the mode.";
+export const modeFailedSay = "I couldn't change the mode. The hub didn't take it.";
 export const modeUsageNote = `type ${modeCommand} to see the mode, or ${modeCommand} followed by normal, bedtime, gaming, coding or away to change it; guest mode is ${guestCommand} and ${guestCommand} off`;
 
 export function unsaidNote(said: string, mode: Mode): string {
@@ -3539,7 +3548,7 @@ async function tourStopped(deps: ChatDeps, state: ChatState): Promise<boolean> {
   deps.tour.stop();
   const reply = await deps.wallWords?.close?.(tourPageId, deps.closing ?? new AbortController().signal);
   if (reply === "another page") return false;
-  await sayLine(deps, state, reply ?? { say: "I couldn't reach the wall.", note: hubOffNote });
+  await sayLine(deps, state, reply ?? { say: failed("I couldn't reach the wall.", hubToolsOffWhy), note: hubOffNote });
   return true;
 }
 
@@ -3722,7 +3731,7 @@ async function putBack(deps: ChatDeps, state: ChatState, done: Done, how: "voice
       const problem = deps.putBack === undefined ? "his hub tools are off" : await deps.putBack(done.undo.steps, deps.closing ?? new AbortController().signal);
       if (problem === null) return { say: done.undo.say, done: true };
       deps.write(`  (${printable(problem)})\n`);
-      return { say: "I couldn't put that back.", done: false };
+      return { say: failed("I couldn't put that back.", deps.putBack === undefined ? hubToolsOffWhy : hubRefusedWhy), done: false };
     }
     return { say: nothingToUndoSay, done: false };
   } finally {
@@ -3752,7 +3761,7 @@ async function onPhoneBack(deps: ChatDeps, state: ChatState, phone: NonNullable<
   }
   const put = await putBack(deps, state, done, "typed");
   if (put?.done === true) setJournal(deps, state, state.journal.filter((one) => one !== done));
-  return says(put?.say ?? "I couldn't put that back.");
+  return says(put?.say ?? failed("I couldn't put that back.", hubRefusedWhy));
 }
 
 async function onJournalWord(deps: ChatDeps, state: ChatState, word: JournalWord, heard: Heard): Promise<"go" | "stop"> {

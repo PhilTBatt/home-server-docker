@@ -83,13 +83,13 @@ test("logging posts what and by voice with the hub's token, and says what the hu
     status = 200;
     assert.deepEqual(await logDogs("t0k", "walked", signal, hub.url), { say: "I'd already noted that." });
     status = 404;
-    assert.deepEqual(await logDogs("t0k", "walked", signal, hub.url), { say: "I couldn't note that the dogs were walked.", note: dogLogOffNote });
+    assert.deepEqual(await logDogs("t0k", "walked", signal, hub.url), { say: "I couldn't note that the dogs were walked. That's switched off in the hub.", note: dogLogOffNote });
     status = 500;
-    assert.deepEqual(await logDogs("t0k", "fed", signal, hub.url), { say: "I couldn't note that the dogs were fed.", note: "the hub said: The dog log couldn't be saved" });
+    assert.deepEqual(await logDogs("t0k", "fed", signal, hub.url), { say: "I couldn't note that the dogs were fed. The hub gave an error.", note: "the hub said: The dog log couldn't be saved" });
   } finally {
     await hub.close();
   }
-  assert.deepEqual(await logDogs(null, "fed", signal), { say: "I couldn't note that the dogs were fed.", note: hubOffNote });
+  assert.deepEqual(await logDogs(null, "fed", signal), { say: "I couldn't note that the dogs were fed. My hub tools are off.", note: hubOffNote });
 });
 
 test("asking reads GET /dogs and answers from it, and a bad reply or a switched-off log says so", async () => {
@@ -100,9 +100,9 @@ test("asking reads GET /dogs and answers from it, and a bad reply or a switched-
     assert.deepEqual(await askDogs("t0k", "fed", signal, hub.url, () => now), { say: "Yes, the dogs were fed at 08:05.", note: "logged from the phone" });
     assert.deepEqual(hub.seen, ["GET /dogs Bearer t0k "]);
     reply = [200, { day: "2026-11-29" }];
-    assert.deepEqual(await askDogs("t0k", "fed", signal, hub.url, () => now), { say: "I couldn't check the dog log.", note: "the hub's reply wasn't a dog log" });
+    assert.deepEqual(await askDogs("t0k", "fed", signal, hub.url, () => now), { say: "I couldn't check the dog log. The hub's answer made no sense.", note: "the hub's reply wasn't a dog log" });
     reply = [404, { error: "The dog log is switched off: set DOG_LOG to on in api/.env" }];
-    assert.deepEqual(await askDogs("t0k", "walked", signal, hub.url, () => now), { say: "I couldn't check the dog log.", note: dogLogOffNote });
+    assert.deepEqual(await askDogs("t0k", "walked", signal, hub.url, () => now), { say: "I couldn't check the dog log. That's switched off in the hub.", note: dogLogOffNote });
   } finally {
     await hub.close();
   }

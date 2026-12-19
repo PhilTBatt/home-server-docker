@@ -1,5 +1,6 @@
 import { errorOf, hubAsk, lastSentenceOf, londonStamp, olderHubNote, reasonOf, requestIn, uploadsOffNote, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
 export type ThatWord = "wall" | "phone" | "brain";
 export type That = { keep(text: string): void; forget(): void; wordIn(said: string): ThatWord | null; act(word: ThatWord, signal: AbortSignal): Promise<CodeWordReply> };
@@ -20,7 +21,7 @@ const brainPattern = new RegExp(`^(?:save|put|add|keep|store) ${thing} (?:to|in|
 
 export const nothingYetSay = "I haven't said anything for that to be yet.";
 export const thatStaleSay = "It's been over an hour since I last answered, so I've let that go. Ask me again.";
-export const thatPhoneSay = "Sent to your phone.";
+export const thatPhoneSay = "Sent to your phone, sir.";
 export const thatWallSay = "It's on the wall.";
 export const thatWallCutSay = "It's on the wall, cut short to fit.";
 export const thatBrainSay = "Saved to the brain.";
@@ -30,7 +31,7 @@ export const thatCanvasOffNote = "cards on the wall are off for me, so set JARVI
 export const thatInboxOffNote = olderHubNote("the phone inbox");
 export const thatUploadOffNote = uploadsOffNote;
 export const thatBrainTitle = "jarvis answer";
-const failed: Record<ThatWord, string> = { wall: "I couldn't put that on the wall.", phone: "I couldn't send that to your phone.", brain: "I couldn't save that to the brain." };
+const problems: Record<ThatWord, string> = { wall: "I couldn't put that on the wall.", phone: "I couldn't send that to your phone.", brain: "I couldn't save that to the brain." };
 
 function wordAlone(said: string): ThatWord | null {
   const request = requestIn(said);
@@ -143,26 +144,26 @@ async function post(path: string, body: unknown, token: string, signal: AbortSig
 async function toPhone(text: string, token: string, signal: AbortSignal, url: string): Promise<CodeWordReply> {
   const { status, fields } = await post("/inbox", { text: cut(plainAnswer(text), thatPhoneMost) }, token, signal, url);
   if (status === 201) return { say: thatPhoneSay, note: `in the phone inbox as ${typeof fields.id === "string" ? fields.id.replace(/[^0-9a-f]/g, "") : "a new item"}` };
-  if (status === 404) return { say: failed.phone, note: thatInboxOffNote };
+  if (status === 404) return { say: failed(problems.phone, offInHubWhy), note: thatInboxOffNote };
   if (status === 403 && typeof fields.error === "string" && fields.error.includes("guest mode")) return { say: thatGuestSay };
-  return { say: failed.phone, note: `the hub said: ${errorOf(fields, status)}` };
+  return { say: failed(problems.phone, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 
 async function toWall(text: string, token: string, canvas: boolean, signal: AbortSignal, url: string, now: number): Promise<CodeWordReply> {
   if (!canvas) return { say: thatCanvasOffSay, note: thatCanvasOffNote };
   const made = thatCard(text, now);
-  if (made === null) return { say: failed.wall, note: "there were no words left to show once the formatting was taken out" };
+  if (made === null) return { say: failed(problems.wall, "There were no words left once the formatting was taken out."), note: "there were no words left to show once the formatting was taken out" };
   const { status, fields } = await post("/canvas", made.card, token, signal, url);
   if (status === 200) return { say: made.cut ? thatWallCutSay : thatWallSay };
-  if (status === 404) return { say: failed.wall, note: "cards on the wall are off in the hub, so set CANVAS=on in api/.env and restart the hub" };
-  return { say: failed.wall, note: `the hub said: ${errorOf(fields, status)}` };
+  if (status === 404) return { say: failed(problems.wall, offInHubWhy), note: "cards on the wall are off in the hub, so set CANVAS=on in api/.env and restart the hub" };
+  return { say: failed(problems.wall, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 
 async function toBrain(text: string, token: string, signal: AbortSignal, url: string, at: Date): Promise<CodeWordReply> {
   const { status, fields } = await post("/memory/inbox", { title: thatBrainTitle, text: brainNote(text, at) }, token, signal, url);
   if (status === 201 && typeof fields.saved === "string") return { say: thatBrainSay, note: `saved in the brain's inbox as ${fields.saved.replace(/[^\w.-]/g, "")}` };
-  if (status === 404) return { say: failed.brain, note: thatUploadOffNote };
-  return { say: failed.brain, note: `the hub said: ${errorOf(fields, status)}` };
+  if (status === 404) return { say: failed(problems.brain, offInHubWhy), note: thatUploadOffNote };
+  return { say: failed(problems.brain, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
 }
 
 export function thatTracker(options: { token: string | null; canvas: boolean; url?: string; now?: () => number }): That {
@@ -183,14 +184,14 @@ export function thatTracker(options: { token: string | null; canvas: boolean; ur
         last = null;
         return { say: thatStaleSay };
       }
-      if (options.token === null) return { say: failed[word], note: "this goes through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
+      if (options.token === null) return { say: failed(problems[word], hubToolsOffWhy), note: "this goes through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env" };
       const text = last.text;
       try {
         if (word === "phone") return await toPhone(text, options.token, signal, url);
         if (word === "wall") return await toWall(text, options.token, options.canvas, signal, url, now());
         return await toBrain(text, options.token, signal, url, new Date(now()));
       } catch (error) {
-        return { say: failed[word], note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` };
+        return { say: failed(problems[word], hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error).slice(0, 120)}` };
       }
     },
   };

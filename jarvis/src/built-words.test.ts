@@ -80,12 +80,12 @@ test("keeping and forgetting post to the hub with its token and say plainly what
   assert.deepEqual(await keepBuiltPage(token, signal, hub.url), { say: nothingToKeepSay });
   assert.deepEqual(await keepBuiltPage(token, signal, hub.url), { say: tooManyKeptSay });
   assert.deepEqual(await keepBuiltPage(token, signal, hub.url), { say: keptPrivateSay });
-  assert.deepEqual(await keepBuiltPage(token, signal, hub.url), { say: "I couldn't keep that page.", note: "the pages Jarvis builds go on the wall, which is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub" });
+  assert.deepEqual(await keepBuiltPage(token, signal, hub.url), { say: "I couldn't keep that page. That's switched off in the hub.", note: "the pages Jarvis builds go on the wall, which is off in the hub until it has WALL_TOKEN in api/.env, so set that and restart the hub" });
   assert.deepEqual(await forgetBuiltPage(token, "kepta", signal, hub.url), { say: forgotSay });
-  assert.deepEqual(await forgetBuiltPage(token, "kepta", signal, hub.url), { say: "I couldn't forget that page.", note: "the hub said: No kept page has that name" });
+  assert.deepEqual(await forgetBuiltPage(token, "kepta", signal, hub.url), { say: "I couldn't forget that page. The hub gave an error.", note: "the hub said: No kept page has that name" });
   assert.deepEqual(hub.asked.map((one) => [one.method, one.url, one.authorization, one.body]).slice(0, 1), [["POST", "/wall/built/keep", `Bearer ${token}`, '{"by":"words"}']]);
   assert.deepEqual(hub.asked.at(-1)?.body, '{"id":"kepta"}');
-  assert.equal((await keepBuiltPage(null, signal, hub.url)).say, "I couldn't keep that page.");
+  assert.equal((await keepBuiltPage(null, signal, hub.url)).say, "I couldn't keep that page. My hub tools are off.");
 });
 
 test("while the kept pages can't be read Jarvis says so and nothing is kept or forgotten; a title with no words or another kept page's words isn't kept", async () => {

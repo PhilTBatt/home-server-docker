@@ -95,7 +95,7 @@ test("keeping up asks the hub's pin route and says what happened, the fallback a
     assert.match((await pinAction("t", { kind: "leave" }, signal, hub.url)).say, /no leave nudge to follow today, so I'll keep the trains up for half an hour/);
     assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: nothingOpenSay });
     assert.deepEqual(await pinAction("t", { kind: "keep", page: "sky" }, signal, hub.url), { say: "That page is private while guests are here." });
-    assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: "I couldn't keep that up.", note: pinsOffNote });
+    assert.deepEqual(await pinAction("t", { kind: "keep", page: null }, signal, hub.url), { say: "I couldn't keep that up. That's switched off in the hub.", note: pinsOffNote });
     assert.match((await pinAction("t", { kind: "let go" }, signal, hub.url)).say, /two minutes/);
     assert.deepEqual(await pinAction("t", { kind: "let go" }, signal, hub.url), { say: noPinSay });
     assert.deepEqual(hub.seen.slice(0, 3), ['POST /wall/pin {"how":"keep","by":"words"}', 'POST /wall/pin {"how":"for","page":"sky","minutes":90,"by":"words"}', 'POST /wall/pin {"how":"leave","by":"words"}']);

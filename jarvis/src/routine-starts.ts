@@ -1,5 +1,6 @@
 import { errorOf, hubAsk, lastSentenceOf, londonStamp, olderHubNote, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubSilentWhy } from "./manner.js";
 import { inTheNight } from "./modes.js";
 import { dayNamed, saidDay } from "./office-days.js";
 import { plainName, routinesOf, type Routine, type RoutineList, type RoutineTurn } from "./routines.js";
@@ -149,7 +150,7 @@ export function createStartWords(token: string, list: RoutineList & { refresh():
       try {
         const read = await ask("/routines", { headers }, signal, url);
         const routines = read.status === 200 ? routinesOf(read.fields.routines) : null;
-        if (routines === null) return { say: startsFailedSay, note: `the hub said: ${errorOf(read.fields, read.status)}` };
+        if (routines === null) return { say: failed(startsFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(read.fields, read.status)}` };
         if (word.kind === "next" || word.kind === "due") return { say: nextSay(routines, now(), word.kind === "next" ? 1 : 3) };
         const later = laterTurn(word, routines, now());
         const found = startTurn(word, routines, now()) ?? later;
@@ -165,12 +166,12 @@ export function createStartWords(token: string, list: RoutineList & { refresh():
         const { status, fields } = await ask(path, { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ day: turn.day, skip }) }, signal, url);
         await list.refresh();
         if (status === 409) return { say: later !== null && /^It isn't due/.test(errorOf(fields, status)) ? notDueSay(routine, word.when, now()) : tooLateSay, note: `the hub said: ${errorOf(fields, status)}` };
-        if (status !== 200) return { say: startsFailedSay, note: `the hub said: ${errorOf(fields, status)}` };
+        if (status !== 200) return { say: failed(startsFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
         const back = `${name} starts ${startsSaid(turn, now(), word.when)} after all.`;
-        const off = `Okay, ${name} won't start ${spokenWhen(turn, now(), word.when)}.`;
-        return { say: skip ? `${off} Say do run it to put it back.` : `Okay, ${back}`, did: { what: `${skip ? "skipped" : "put back"} ${name} ${spokenWhen(turn, now(), word.when)}`, undo: { kind: "hub", steps: [{ method: "POST", path, body: { day: turn.day, skip: !skip } }], say: skip ? back : off } } };
+        const off = `${name.replace(/^./, (letter) => letter.toUpperCase())} won't start ${spokenWhen(turn, now(), word.when)}.`;
+        return { say: skip ? `${off} Say do run it to put it back.` : back.replace(/^./, (letter) => letter.toUpperCase()), did: { what: `${skip ? "skipped" : "put back"} ${name} ${spokenWhen(turn, now(), word.when)}`, undo: { kind: "hub", steps: [{ method: "POST", path, body: { day: turn.day, skip: !skip } }], say: skip ? back : off } } };
       } catch (error) {
-        return { say: startsFailedSay, note: `couldn't reach the hub: ${reasonOf(error)}` };
+        return { say: failed(startsFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
       }
     },
   };

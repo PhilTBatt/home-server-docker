@@ -95,7 +95,7 @@ test("starting a show posts the sets, the gap and the order as words, and says t
   const none = await hub(() => ({ status: 409, body: { error: "nothing" } }));
   assert.deepEqual(await startSlideshow(token, { kind: "slideshow", sets: ["data"], gapSeconds: null, shuffled: false }, signal, none.url), { say: nothingToShowSay });
   const off = await hub(() => ({ status: 404, body: { error: "off" } }));
-  assert.deepEqual(await startSlideshow(token, { kind: "slideshow", sets: ["data"], gapSeconds: null, shuffled: false }, signal, off.url), { say: "I couldn't start the slideshow.", note: setsOffNote });
+  assert.deepEqual(await startSlideshow(token, { kind: "slideshow", sets: ["data"], gapSeconds: null, shuffled: false }, signal, off.url), { say: "I couldn't start the slideshow. That's switched off in the hub.", note: setsOffNote });
 });
 
 test("a control posts what to do, says the new page's title, and gives no show back when none runs so the chat can pass it on", async () => {
@@ -115,10 +115,10 @@ test("a control that fails, from the hub or the network, gives no show back so t
   const broken = await hub(() => ({ status: 500, body: { error: "broken" } }));
   for (const what of ["next", "back", "pause", "stay", "go on"] as const) assert.equal(await controlSlideshow(token, what, signal, broken.url), "no show", what);
   const stopped = await controlSlideshow(token, "stop", signal, broken.url);
-  assert.equal(stopped === "no show" ? stopped : stopped.say, "I couldn't reach the slideshow.", "stop says it failed");
+  assert.equal(stopped === "no show" ? stopped : stopped.say, "I couldn't reach the slideshow. The hub gave an error.", "stop says it failed");
   assert.equal(await controlSlideshow(token, "next", signal, "http://127.0.0.1:9"), "no show");
   const unreached = await controlSlideshow(token, "stop", signal, "http://127.0.0.1:9");
-  assert.equal(unreached === "no show" ? unreached : unreached.say, "I couldn't reach the slideshow.");
+  assert.equal(unreached === "no show" ? unreached : unreached.say, "I couldn't reach the slideshow. The hub didn't answer.");
 });
 
 test("the slideshow tools are his only with page sets on, never ask for a yes, and the sets read is one of his reads", async () => {

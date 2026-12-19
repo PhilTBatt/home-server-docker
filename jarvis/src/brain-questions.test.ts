@@ -220,20 +220,20 @@ test("filing sends one note to the hub's inbox route with its token, titled brai
 
 test("when the hub refuses, it says why in plain words, and with uploads off, which setting to change", async () => {
   const off = await standInHub(404, { error: "Note uploads are switched off" });
-  assert.deepEqual(await fileBrainQuestions("x", token, signal, off.url), { say: "I couldn't file your answers.", note: "this hub is older than Jarvis and has note uploads switched off, so rebuild it with docker compose up --build --wait api", saved: false });
+  assert.deepEqual(await fileBrainQuestions("x", token, signal, off.url), { say: "I couldn't file your answers. That's switched off in the hub.", note: "this hub is older than Jarvis and has note uploads switched off, so rebuild it with docker compose up --build --wait api", saved: false });
   const bad = await standInHub(400, { error: "body/text must NOT have more than 20000 characters" });
-  assert.deepEqual(await fileBrainQuestions("x", token, signal, bad.url), { say: "I couldn't file your answers.", note: "the hub said: body/text must NOT have more than 20000 characters", saved: false });
+  assert.deepEqual(await fileBrainQuestions("x", token, signal, bad.url), { say: "I couldn't file your answers. The hub gave an error.", note: "the hub said: body/text must NOT have more than 20000 characters", saved: false });
   const odd = await standInHub(201, { waiting: 2 });
-  assert.deepEqual(await fileBrainQuestions("x", token, signal, odd.url), { say: "I couldn't file your answers.", note: "the hub said: the hub replied 201", saved: false });
+  assert.deepEqual(await fileBrainQuestions("x", token, signal, odd.url), { say: "I couldn't file your answers. The hub gave an error.", note: "the hub said: the hub replied 201", saved: false });
   const closed = await fileBrainQuestions("x", token, signal, "http://127.0.0.1:1");
   assert.equal(closed.saved, false);
-  assert.equal(closed.say, "I couldn't file your answers.");
+  assert.equal(closed.say, "I couldn't file your answers. The hub didn't answer.");
   assert.ok(closed.note?.startsWith("couldn't reach the hub: ") === true, String(closed.note));
 });
 
 test("with no hub token, nothing is sent and it says how to turn brain questions on", async () => {
   const hub = await standInHub(201, { saved: "x.md" });
-  assert.deepEqual(await fileBrainQuestions("x", null, signal, hub.url), { say: "I couldn't file your answers.", note: questionsOffNote, saved: false });
+  assert.deepEqual(await fileBrainQuestions("x", null, signal, hub.url), { say: "I couldn't file your answers. My hub tools are off.", note: questionsOffNote, saved: false });
   assert.deepEqual(hub.asked, []);
   assert.equal(questionsOffNote, "brain questions go through the hub, so set JARVIS_HUB_TOOLS=on in jarvis/.env and start Jarvis again with bash host/jarvis.sh");
   assert.equal(questionsWord, "/questions");

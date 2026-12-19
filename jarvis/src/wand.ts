@@ -1,5 +1,6 @@
 import { errorOf, hubAsk, hubOffNote, openWallPage, pagePrivateSay, reasonOf, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy } from "./manner.js";
 import { readPointed, type PhonePointing } from "./phone.js";
 
 export const notPointingSay = "You're not pointing at anything.";
@@ -14,17 +15,17 @@ export function readWandState(fields: Record<string, unknown>): { pointing: Phon
 }
 
 export async function openPointed(token: string | null, pages: readonly WallPageWords[] | null, guest: boolean, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply | "wand off"> {
-  if (token === null) return { say: wandFailedSay, note: hubOffNote };
+  if (token === null) return { say: failed(wandFailedSay, hubToolsOffWhy), note: hubOffNote };
   let state: { pointing: PhonePointing | null } | null;
   try {
     const { status, fields } = await hubAsk("/wand/state", { headers: { Authorization: `Bearer ${token}` } }, signal, url);
     if (status === 404) return "wand off";
-    if (status !== 200) return { say: wandFailedSay, note: `the hub said: ${errorOf(fields, status)}` };
+    if (status !== 200) return { say: failed(wandFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
     state = readWandState(fields);
   } catch (error) {
-    return { say: wandFailedSay, note: `couldn't reach the hub: ${reasonOf(error)}` };
+    return { say: failed(wandFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
   }
-  if (state === null) return { say: wandFailedSay, note: "the hub's answer about the wand couldn't be read" };
+  if (state === null) return { say: failed(wandFailedSay, hubOddWhy), note: "the hub's answer about the wand couldn't be read" };
   if (state.pointing === null) return { say: notPointingSay };
   const key = state.pointing.key;
   const page = state.pointing.kind === "firefly" ? undefined : pages?.find((one) => one.id === key);

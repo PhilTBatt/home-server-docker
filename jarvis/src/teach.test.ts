@@ -1,3 +1,4 @@
+import { failed, hubErrorWhy, hubOddWhy, hubToolsOffWhy } from "./manner.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createServer, type IncomingMessage } from "node:http";
@@ -68,13 +69,13 @@ test("latestPatch asks GET /teach/latest with the hub's token and turns every an
     reply = { status: 404, body: { error: "off" } };
     assert.match((await latestPatch("t0k", signal, hub.url) as { note: string }).note, /TEACH=on and TEACH_REPO/);
     reply = { status: 500, body: { error: "broken" } };
-    assert.deepEqual(await latestPatch("t0k", signal, hub.url), { say: noPatchSay, note: "the hub said: broken" });
+    assert.deepEqual(await latestPatch("t0k", signal, hub.url), { say: failed(noPatchSay, hubErrorWhy), note: "the hub said: broken" });
     reply = { status: 200, body: { patch: { number: "x" } } };
-    assert.deepEqual(await latestPatch("t0k", signal, hub.url), { say: noPatchSay, note: "the hub's answer wasn't in the shape expected" });
+    assert.deepEqual(await latestPatch("t0k", signal, hub.url), { say: failed(noPatchSay, hubOddWhy), note: "the hub's answer wasn't in the shape expected" });
   } finally {
     await hub.close();
   }
-  assert.deepEqual(await latestPatch(null, signal), { say: noPatchSay, note: teachOffNote });
+  assert.deepEqual(await latestPatch(null, signal), { say: failed(noPatchSay, hubToolsOffWhy), note: teachOffNote });
 });
 
 test("fileLesson posts one note titled patch lesson to the brain's inbox and says plainly when it couldn't", async () => {

@@ -11,7 +11,7 @@ import { findSoundCard, MicrophonePassedIn, setVolume, soundDir, type SoundCard 
 import { volumeLine } from "./sound-test.js";
 import { neverSayingWakePhrase, say, type SpeechEngine, type StartPlayer } from "./speech.js";
 
-export const readySentence = "Jarvis is ready when you are.";
+export const readySentence = "Ready when you are.";
 export const voiceStartHint = "Start Jarvis with bash host/jarvis.sh, which passes them in";
 export const voiceSayMs = 45_000;
 

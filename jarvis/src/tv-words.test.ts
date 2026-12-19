@@ -68,10 +68,10 @@ test("opening the hub asks the TV's open route, and says it asked, never that it
 test("an unknown TV, the switches being off, a refusal and no hub each say so, with a note on what to set", async () => {
   const cases: Array<[number, unknown, string, string | RegExp]> = [
     [404, { error: "There's no TV with that name in PROJECTOR_TVS" }, "I don't know a TV called den.", /PROJECTOR_TVS/],
-    [404, { error: "Opening the hub on a TV is switched off (PROJECTOR_OPEN_HUB)" }, "I couldn't open the hub on the den TV.", /PROJECTOR_OPEN_HUB=on/],
-    [404, { error: "No TVs are set up: set PROJECTOR_TVS or PROJECTOR_OPEN_HUB in api/.env" }, "I couldn't open the hub on the den TV.", tvsOffNote],
-    [404, { error: "The projector is switched off" }, "I couldn't open the hub on the den TV.", tvsOffNote],
-    [409, { error: "The den TV isn't paired with the hub yet: press Pair, then type the code it shows" }, "I couldn't open the hub on the den TV.", /the hub said: The den TV isn't paired/],
+    [404, { error: "Opening the hub on a TV is switched off (PROJECTOR_OPEN_HUB)" }, "I couldn't open the hub on the den TV. That's switched off in the hub.", /PROJECTOR_OPEN_HUB=on/],
+    [404, { error: "No TVs are set up: set PROJECTOR_TVS or PROJECTOR_OPEN_HUB in api/.env" }, "I couldn't open the hub on the den TV. That's switched off in the hub.", tvsOffNote],
+    [404, { error: "The projector is switched off" }, "I couldn't open the hub on the den TV. That's switched off in the hub.", tvsOffNote],
+    [409, { error: "The den TV isn't paired with the hub yet: press Pair, then type the code it shows" }, "I couldn't open the hub on the den TV. The hub gave an error.", /the hub said: The den TV isn't paired/],
   ];
   for (const [status, body, say, note] of cases) {
     const hub = await standIn(() => ({ status, body }));

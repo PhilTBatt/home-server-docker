@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { brainDir } from "./config.js";
+import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 import { errorOf, fillersAfter, fillersBefore, hubAsk, londonStamp, neverMindWords, reasonOf, uploadsOffNote, type CodeWordReply } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import type { Lesson } from "./teach.js";
@@ -156,13 +157,13 @@ export const questionsOffNote = "brain questions go through the hub, so set JARV
 export const notFiledSay = "I couldn't file your answers.";
 
 export async function fileBrainQuestions(text: string, token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<FiledReply> {
-  if (token === null) return { say: notFiledSay, note: questionsOffNote, saved: false };
+  if (token === null) return { say: failed(notFiledSay, hubToolsOffWhy), note: questionsOffNote, saved: false };
   try {
     const { status, fields } = await hubAsk("/memory/inbox", { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ title: questionsTitle, text }) }, signal, url);
     if (status === 201 && typeof fields.saved === "string") return { say: "I've filed that in the brain's inbox.", note: `saved in the brain's inbox as ${fields.saved.replace(/[^\w.-]/g, "")}`, saved: true };
-    if (status === 404 && fields.error === "Note uploads are switched off") return { say: notFiledSay, note: uploadsOffNote, saved: false };
-    return { say: notFiledSay, note: `the hub said: ${errorOf(fields, status)}`, saved: false };
+    if (status === 404 && fields.error === "Note uploads are switched off") return { say: failed(notFiledSay, offInHubWhy), note: uploadsOffNote, saved: false };
+    return { say: failed(notFiledSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}`, saved: false };
   } catch (error) {
-    return { say: notFiledSay, note: `couldn't reach the hub: ${reasonOf(error)}`, saved: false };
+    return { say: failed(notFiledSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}`, saved: false };
   }
 }
