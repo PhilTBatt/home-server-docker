@@ -41,6 +41,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | pc | `pc.md`, then `docs/pc.md` |
 | workshop (big files, ZIPs, uploads) | `workshop.md` |
 | printer | `printer.md` |
+| filament (the stock of spools, the filament box, filament deals) | `workshop.md` |
 | models (finding models to print) | `models.md` |
 | design (Claude designs a model; the OpenSCAD container in `openscad/`) | `models.md`, `server.md` |
 | wand, and the hand pages in `hub/` | `wall-control.md`, `hands.md`, then `docs/hands.md` |

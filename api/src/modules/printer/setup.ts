@@ -279,7 +279,7 @@ export function createPrinterParts(options: PartsOptions & { connect?: Connect }
 }
 
 export type PrinterWiring = { prefix: string; config: Config; parts?: PrinterParts; guest: () => boolean; locked: () => boolean; phoneLogin?: (request: FastifyRequest) => Promise<string | null> };
-export type PrinterSetUp = { wallPage: (() => Promise<PrinterWallPage>) | undefined; lapsePage?: () => Promise<LapseWallPage>; stores: PersonalStore[]; receiveSliced: PrinterParts["receiveSliced"] | undefined };
+export type PrinterSetUp = { parts?: PrinterParts; wallPage: (() => Promise<PrinterWallPage>) | undefined; lapsePage?: () => Promise<LapseWallPage>; stores: PersonalStore[]; receiveSliced: PrinterParts["receiveSliced"] | undefined };
 
 export function setUpPrinter(app: FastifyInstance, wiring: PrinterWiring): PrinterSetUp {
   const parts = wiring.config.printer === undefined ? undefined : (wiring.parts ?? createPrinterParts({ settings: wiring.config.printer, shut: wiring.locked, watch: wiring.config.printWatch?.settings }));
@@ -292,5 +292,5 @@ export function setUpPrinter(app: FastifyInstance, wiring: PrinterWiring): Print
   app.register(printerUpkeepRoutes, { prefix: wiring.prefix, on: parts !== undefined, upkeep: parts?.upkeep, guest: wiring.guest, locked: wiring.locked, origins });
   if (parts === undefined) return { wallPage: undefined, stores: [], receiveSliced: undefined };
   app.addHook("onClose", async () => parts.stop());
-  return { wallPage: async () => printerWallPage(parts.watch.facts(), wiring.guest()), lapsePage: async () => lapseWallPage(parts, wiring.guest()), stores: [printFilesStore(parts.files, parts.filesManifest), printFramesStore(parts.frames), pastPrintsStore(parts.prints, parts.printsFile, () => parts.lapses.tidy(new Set(parts.prints.current() === null ? [] : [(parts.prints.current() as PrintRecord).id]))), printLapsesStore(parts.lapses), printerUpkeepStore(parts.upkeep, parts.upkeepFile)], receiveSliced: parts.receiveSliced };
+  return { parts, wallPage: async () => printerWallPage(parts.watch.facts(), wiring.guest()), lapsePage: async () => lapseWallPage(parts, wiring.guest()), stores: [printFilesStore(parts.files, parts.filesManifest), printFramesStore(parts.frames), pastPrintsStore(parts.prints, parts.printsFile, () => parts.lapses.tidy(new Set(parts.prints.current() === null ? [] : [(parts.prints.current() as PrintRecord).id]))), printLapsesStore(parts.lapses), printerUpkeepStore(parts.upkeep, parts.upkeepFile)], receiveSliced: parts.receiveSliced };
 }

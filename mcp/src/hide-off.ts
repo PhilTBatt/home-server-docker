@@ -95,6 +95,7 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   get_scenes: "scenes",
   set_scene: "scenes",
   get_sensors: "sensors",
+  get_filament: "printer",
   set_lights: "lights",
   get_door: "door",
   open_door: "door",

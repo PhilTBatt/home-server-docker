@@ -38,6 +38,7 @@ import { loadSensors, showSensorsCard } from "./room-sensors.js";
 import { loadGuide, showGuideCard } from "./room-guide.js";
 import { designOn, openDesign, remixChips, showDesignSheet } from "./design-sheet.js";
 import { loadUpkeep, showUpkeepCard, upkeepEveryMs } from "./upkeep-card.js";
+import { filamentEveryMs, loadFilament, showFilamentCard } from "./filament-card.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
 import { loadCantDo, showCantDo } from "./cantdo-card.js";
@@ -2808,6 +2809,7 @@ function showHome(features) {
   showSensorsCard(features.sensors === true, sheets);
   showGuideCard();
   showUpkeepCard(features.printer === true, sheets);
+  showFilamentCard(features.printer === true, sheets);
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   tvsCard.hidden = features.tvs !== true;
@@ -2944,6 +2946,7 @@ const cardLoads = {
   "models-card": { every: 0, load: () => loadModels() },
   "modellib-card": { every: 0, load: () => loadModelLibrary() },
   "upkeep-card": { every: upkeepEveryMs, load: () => loadUpkeep() },
+  "filament-card": { every: filamentEveryMs, load: () => loadFilament() },
   "uses-card": { every: slowEveryMs, load: () => uses.load(knownFeatures ?? {}, levels.allGone()) },
 };
 

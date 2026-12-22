@@ -44,6 +44,7 @@ const opens: Record<string, string> = {
   "notify/daily.ts": "Health",
   "notify/notifier.ts": "Health",
   "phone/routes.ts": "nothing: it's the phone ringing to be found",
+  "filament/climate.ts": "Workshop, where the Filament card shows the box and how long each spool has been out",
   "printer/ping.ts": "Workshop, where the Printer card shows the last picture behind the login",
   "printer/watch.ts": "Workshop, where the Printer card shows the picture Jarvis judged, behind the login",
   "printer/upkeep.ts": "Workshop, where the Upkeep card has the job that's due and its steps",

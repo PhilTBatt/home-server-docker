@@ -107,6 +107,10 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22 JARVIS_HUB_TOOLS: Ask me what does the printer need and I tell you which upkeep jobs are due or due soon.
 - 2026-12-22: When you tap Print on a plate, your phone says when it'll be done, and if that's while you're asleep or out it suggests a start time that ends it when you're up, with a reminder if you want one. Nothing starts by itself.
 - 2026-12-22: The Printer card has a Quiet at bedtime tick. In Developer Mode the printer drops to its silent speed when bedtime starts during a print, and goes back to the speed it was when bedtime ends.
+- 2026-12-22: There's a Filament card on your phone's Workshop page, once the printer's on. Add your spools and it counts the grams each print takes, shows what's loaded, and puts the filament's cost on each print.
+- 2026-12-22: Mark a spool in the box or out and the hub keeps how long it's been out. Your phone pings when the filament box has been damp for two hours, or a spool that soaks up water has been out too long.
+- 2026-12-22: When a filament type runs low the hub hands the deal watcher a search for a kilo of it, with what you usually pay as the guide. It watches once you add that file to your search list.
+- 2026-12-22 JARVIS_HUB_TOOLS: Ask me how much white PLA is left, or which spools are out of the box, and I read it from your filament list. I can't change the list: that's on your phone.
 
 ## Already told
 

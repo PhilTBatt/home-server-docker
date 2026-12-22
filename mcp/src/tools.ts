@@ -22,6 +22,7 @@ import { registerSceneActions, registerSceneReads } from "./scene-tools.js";
 import { registerDoorActions, registerDoorReads, stopDoorTool } from "./door-tools.js";
 import { registerModelsReads } from "./models-tools.js";
 import { registerSensorReads } from "./sensors-tools.js";
+import { registerFilamentReads } from "./filament-tools.js";
 import { registerPrinterActions, registerPrinterReads } from "./printer-tools.js";
 import { registerDesignActions, registerDesignReads } from "./design-tools.js";
 import { registerCircuitActions, registerCircuitReads } from "./circuit-tools.js";
@@ -1230,6 +1231,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerSceneReads(server, get);
   registerDoorReads(server, get);
   registerSensorReads(server, get);
+  registerFilamentReads(server, get);
   registerTrainLinesTools(server, get, post, wallPages);
   if (wallPages) server.registerTool(openWallPageTool.name, { description: openWallPageTool.description, inputSchema: wallPageInput }, async ({ page }) => asText(await post("/wall/page", { page, by: "jarvis" })));
   if (wallPages && voiceMore) server.registerTool(openWallPageForTool.name, { description: openWallPageForTool.description, inputSchema: wallPageForInput }, async ({ page, seconds }) => asText(await post("/wall/page", { page, by: "jarvis", seconds })));
