@@ -16,7 +16,7 @@ export type PrinterRig = {
   standIn: StandIn;
   ftps: StandInFtps;
   logs: string[];
-  facts: { shut: boolean; fail: string | null; pinned: string | null; key: string | null; forgets: number; forgetFails: boolean };
+  facts: { shut: boolean; fail: string | null; pinned: string | null; key: string | null; forgets: number; forgetFails: boolean; cameraFail: string | null };
   now(): number;
   tick(ms?: number): Promise<void>;
   run(ms: number, every?: number): Promise<void>;
@@ -37,7 +37,7 @@ export function printerRig(mode: StandInMode = "developer", extra: { accessCode?
   let clock = rigStart;
   const standIn = createStandIn({ serial: rigSerial, accessCode: extra.accessCode ?? rigCode, mode });
   const logs: string[] = [];
-  const facts: PrinterRig["facts"] = { shut: false, fail: null, pinned: "a".repeat(64), key: rigKey, forgets: 0, forgetFails: false };
+  const facts: PrinterRig["facts"] = { shut: false, fail: null, pinned: "a".repeat(64), key: rigKey, forgets: 0, forgetFails: false, cameraFail: null };
   const ftps = standInFtps(standIn, extra.accessCode ?? rigCode);
   const write = (fields: Record<string, unknown>, message: string) => void logs.push(`${JSON.stringify(fields)} ${message}`);
   const log: LinkLog = { info: write, warn: write };
@@ -59,6 +59,7 @@ export function printerRig(mode: StandInMode = "developer", extra: { accessCode?
     pin,
     run: (args, input) => ftps.run(args, input),
     ...(extra.dir === undefined ? {} : { dir: extra.dir }),
+    openCamera: async (events) => (facts.cameraFail !== null ? { ok: false, why: facts.cameraFail } : { ok: true, wire: standIn.camera(events), first: false, named: true }),
     open: async (events) => (facts.fail !== null ? { ok: false, why: facts.fail } : { ok: true, wire: standIn.connect(events), first: false, named: true }),
   });
   const tick = async (ms = 0) => {

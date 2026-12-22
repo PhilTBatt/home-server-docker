@@ -93,6 +93,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: The circuit studio has the door's doorway board to try: a beam across the doorway and a contact that says shut. A new lesson builds it, tries to fool it with a cut wire, and ends with the test by hand before the dogs go near.
 - 2026-12-22: Say walk me through the room board, the LED strips or the door opener and I take you through it a step at a time, with the wiring on the wall. Say next step, go back, or show me where the yellow wire goes.
 - 2026-12-22: Your phone's My room page has a Build walk-through card: pick a board, the strips or the door opener, and step through it with Next and Back. It shows the same step I'm on.
+- 2026-12-22: Once the printer's switched on, its camera shows on the Printer card and on the wall beside the plate. It only runs during a print or while you're looking, nothing is recorded, and the last picture of each print is kept.
 
 ## Already told
 

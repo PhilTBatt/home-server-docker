@@ -1,4 +1,5 @@
 import { capabilities, type Capability, type Speed } from "./commands.js";
+import type { CameraState } from "./camera-link.js";
 import { faultLine, verificationFailed, type Fault } from "./errors.js";
 import type { LinkView } from "./link.js";
 import { badAccessCode, type CapabilityView, type ModeView } from "./mode.js";
@@ -34,11 +35,14 @@ export type CardPrinter = {
   errors: Fault[];
   lastReportAt: string | null;
 };
-export type PrinterCard = { at: string; guest?: true; live: boolean; why: NotLive | null; trust: TrustState; named: boolean | null; printer: CardPrinter | null; can: ModeView; plate: string | null };
+export type CameraFacts = { state: CameraState; frameAt: string | null; last: { id: string; at: string } | null };
+export type CardCamera = { state: "live" | "waiting" | "off" | "quiet" | "certificate"; line: string | null; at: string | null; last: { id: string; at: string; clock: string } | null };
+export type WallCamera = { live: boolean; line: string | null; last: string | null; lastClock: string | null };
+export type PrinterCard = { at: string; guest?: true; live: boolean; why: NotLive | null; trust: TrustState; named: boolean | null; printer: CardPrinter | null; can: ModeView; plate: string | null; camera: CardCamera | null };
 export type WallTemp = { what: "Nozzle" | "Bed"; now: number; target: number };
 export type WallFault = { text: string; code: string };
-export type PrinterWallPage = { kind: "printer"; guest: boolean; live: boolean; why: string | null; tone: Tone; word: string; stage: string | null; percent: number | null; layer: number | null; layers: number | null; doneClock: string | null; minutesLeft: number | null; name: string | null; temps: WallTemp[]; errors: WallFault[]; plate: string | null };
-export type Facts = { waiting: readonly string[]; link: LinkView | null; plate: string | null };
+export type PrinterWallPage = { kind: "printer"; guest: boolean; live: boolean; why: string | null; tone: Tone; word: string; stage: string | null; percent: number | null; layer: number | null; layers: number | null; doneClock: string | null; minutesLeft: number | null; name: string | null; temps: WallTemp[]; errors: WallFault[]; plate: string | null; camera: WallCamera | null };
+export type Facts = { waiting: readonly string[]; link: LinkView | null; plate: string | null; camera?: CameraFacts | null };
 
 export const stoppedCodes: readonly string[] = ["0300-400C", "0500-400E"];
 export const pausedByHand: readonly string[] = ["0300-8001", "0300-8013"];
@@ -56,6 +60,34 @@ export const lines = {
   connecting: "Connecting to the printer",
   guest: "The printer is hidden while the hub's in guest mode",
 };
+
+export const cameraLines = {
+  off: "Camera is off on the printer: turn on Video in the camera options on its screen",
+  quiet: "The printer's camera is not answering",
+  certificate: "The camera showed a different certificate from the one the hub trusts for the printer, so the hub won't look",
+  waiting: "Waiting for the camera's first picture",
+};
+
+const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+export function clockOf(at: string): string {
+  const time = Date.parse(at);
+  return Number.isFinite(time) ? clock.format(new Date(time)) : "";
+}
+
+export function cardCamera(facts: Facts): CardCamera | null {
+  const camera = facts.camera ?? null;
+  if (camera === null || camera.state === "shut") return null;
+  const state = camera.state === "live" ? "live" : camera.state === "off" ? "off" : camera.state === "not answering" ? "quiet" : camera.state === "certificate" ? "certificate" : "waiting";
+  const last = camera.last === null || clockOf(camera.last.at) === "" ? null : { id: camera.last.id, at: camera.last.at, clock: clockOf(camera.last.at) };
+  return { state, line: state === "live" ? null : cameraLines[state], at: state === "live" ? camera.frameAt : null, last };
+}
+
+export function wallCamera(facts: Facts): WallCamera | null {
+  const camera = cardCamera(facts);
+  if (camera === null) return null;
+  return { live: camera.state === "live", line: camera.state === "off" || camera.state === "quiet" ? camera.line : null, last: camera.last?.id ?? null, lastClock: camera.last?.clock ?? null };
+}
 
 export function nothingKnown(): ModeView {
   return Object.fromEntries(capabilities.map((capability) => [capability, { ...unknownStanding }])) as Record<Capability, CapabilityView>;
@@ -110,13 +142,13 @@ export function wordOf(printer: Pick<PrinterView, "state" | "errors" | "word">):
 
 export function printerCard(facts: Facts, now: number, guest: boolean): PrinterCard {
   const at = new Date(now).toISOString();
-  if (guest) return { at, guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: nothingKnown(), plate: null };
+  if (guest) return { at, guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: nothingKnown(), plate: null, camera: null };
   const link = facts.link;
   const seen = link?.printer ?? null;
   const printer: CardPrinter | null = seen === null
     ? null
     : { state: seen.state, word: wordOf(seen), tone: toneOf(seen), stage: seen.stage, percent: seen.percent, layer: seen.layer, layers: seen.layers, minutesLeft: seen.minutesLeft, doneAt: seen.doneAt, doneClock: seen.doneClock, nozzle: seen.nozzle, bed: seen.bed, heating: seen.heating, name: seen.name, file: seen.file, external: seen.external, ams: seen.ams, light: seen.light, speed: seen.speed, firmware: seen.firmware, errors: seen.errors, lastReportAt: seen.lastReportAt };
-  return { at, live: link?.live === true, why: notLive(facts), trust: trustOf(link), named: link?.trust?.named ?? null, printer, can: link?.mode ?? nothingKnown(), plate: printer === null ? null : facts.plate };
+  return { at, live: link?.live === true, why: notLive(facts), trust: trustOf(link), named: link?.trust?.named ?? null, printer, can: link?.mode ?? nothingKnown(), plate: printer === null ? null : facts.plate, camera: cardCamera(facts) };
 }
 
 function wrong(heat: Heat): boolean {
@@ -132,7 +164,7 @@ export function wallTemps(printer: Pick<PrinterView, "state" | "heating" | "nozz
   return temps;
 }
 
-const blankWall = { tone: "quiet" as const, word: "", stage: null, percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null, temps: [], errors: [], plate: null };
+const blankWall = { tone: "quiet" as const, word: "", stage: null, percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null, temps: [], errors: [], plate: null, camera: null };
 
 export function printerWallPage(facts: Facts, guest: boolean): PrinterWallPage {
   if (guest) return { kind: "printer", guest: true, live: false, why: null, ...blankWall };
@@ -157,5 +189,6 @@ export function printerWallPage(facts: Facts, guest: boolean): PrinterWallPage {
     temps: wallTemps(seen),
     errors: shownFaults(seen.errors).filter((fault) => fault.level !== "info").slice(0, wallFaultsMost).map((fault) => ({ text: faultLine(fault), code: fault.code })),
     plate: facts.plate,
+    camera: wallCamera(facts),
   };
 }

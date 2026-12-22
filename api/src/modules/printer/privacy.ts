@@ -1,4 +1,5 @@
 import { bytesOn, type PersonalStore } from "../privacy/stores.js";
+import { mostFrames, mostFramesBytes, type LastFrames } from "./frames.js";
 import { mostBytes, mostFileBytes, mostFiles, type PrintFiles } from "./prints.js";
 
 export function printFilesStore(files: PrintFiles, manifest: string): PersonalStore {
@@ -14,6 +15,24 @@ export function printFilesStore(files: PrintFiles, manifest: string): PersonalSt
     },
     async forget() {
       await files.forget();
+      return "forgot";
+    },
+  };
+}
+
+export function printFramesStore(frames: LastFrames): PersonalStore {
+  return {
+    id: "print-frames",
+    title: "Last camera picture of each print",
+    holds: "One picture from the printer's camera for each print, taken as it finished or failed. It shows the printer and whatever of your room is behind it. Nothing else the camera sees is kept",
+    kept: `Until you forget them, at most ${mostFrames} pictures and ${mostFramesBytes / (1024 * 1024)} MB in all, the oldest going first`,
+    place: "disk",
+    async count() {
+      const held = await frames.kept().catch(() => null);
+      return { items: held?.items ?? null, unit: "pictures", bytes: held?.bytes ?? null, oldest: held?.oldest ?? null };
+    },
+    async forget() {
+      await frames.forget();
       return "forgot";
     },
   };

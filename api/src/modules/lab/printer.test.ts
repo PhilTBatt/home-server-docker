@@ -60,3 +60,26 @@ test("the stand-in only ever answers the lab's own made-up serial and code", asy
   assert.deepEqual([link.view().live, link.view().mode.watch.state, lab.standIn.seen().refusedLogins], [false, "refused", 1]);
   link.stop();
 });
+
+test("in the lab the camera is the stand-in's too: a small real picture about once a second while someone looks, with no socket opened", async () => {
+  const config = readConfig({ ...(await labEnv()), API_TOKEN: "test-token-0123456789abcdef0123456789" });
+  let clock = Date.parse("2026-12-30T10:00:00.000Z");
+  const parts = createPrinterParts({ settings: config.printer!, shut: () => false, lab: true, now: () => clock, dir: "/nonexistent/lab-printer-test" });
+  const pass = async (ms: number) => {
+    clock += ms;
+    parts.tick();
+    await settle();
+  };
+  await pass(1000);
+  assert.equal(parts.watch.cameraFrame?.(), null);
+  const seen = new Set<string>();
+  for (let second = 0; second < 6; second++) {
+    await pass(1000);
+    const frame = parts.watch.cameraFrame?.() ?? null;
+    if (frame !== null) seen.add(frame.jpeg.toString("base64"));
+  }
+  assert.ok(seen.size >= 3, "a new picture each second");
+  for (const picture of seen) assert.ok(Buffer.from(picture, "base64").subarray(0, 2).equals(Buffer.from([0xff, 0xd8])));
+  assert.equal(parts.camera?.view().state, "live");
+  parts.stop();
+});

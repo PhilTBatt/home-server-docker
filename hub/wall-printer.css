@@ -169,6 +169,7 @@
 }
 
 .prw-slot {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -179,6 +180,28 @@
 }
 
 .prw-slot[hidden] {
+  display: none;
+}
+
+.prw-camera-picture {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.prw-camera-words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 10px;
+  font-size: 16px;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+.prw-camera-words:empty {
   display: none;
 }
 

@@ -1,10 +1,11 @@
-import { acceptedReply, cancelledError, fullReport, printScript, refusedReply, unreadableFileError, verificationHms, versionModules, type ScriptKind } from "./fixtures.js";
+import { frameHeader, loginBytes, readLogin } from "./camera.js";
+import { acceptedReply, cameraPicture, cancelledError, fullReport, printScript, refusedReply, unreadableFileError, verificationHms, versionModules, type ScriptKind } from "./fixtures.js";
 import { createFramer, encodePacket, packetTypes, publishPacket, readText, type Packet, type Wire, type WireEvents } from "./mqtt.js";
 
 export type StandInMode = "cloud" | "lan" | "developer";
 export type StandInOptions = { serial: string; accessCode: string; mode?: StandInMode; pad?: number; chunk?: number; defer?: (run: () => void) => void };
 export type StandInSocket = { on(event: "data", listener: (chunk: Buffer) => void): unknown; on(event: "close", listener: () => void): unknown; on(event: "error", listener: (error: Error) => void): unknown; write(bytes: Buffer): unknown; destroy(): unknown };
-export type StandInSeen = { connects: number; refusedLogins: number; subscribers: number; pushAlls: number; commands: string[]; refused: string[] };
+export type StandInSeen = { connects: number; refusedLogins: number; subscribers: number; pushAlls: number; commands: string[]; refused: string[]; cameraLogins: number; cameraRefused: number; cameraFrames: number };
 export type StandIn = {
   connect(events: WireEvents): Wire;
   attach(socket: StandInSocket): void;
@@ -21,11 +22,17 @@ export type StandIn = {
   mute(on: boolean): void;
   seen(): StandInSeen;
   report(): Record<string, unknown>;
+  camera(events: WireEvents): Wire;
+  cameraFrame(bytes?: Uint8Array): number;
+  cameraWatchers(): number;
+  setVideo(on: boolean): void;
+  dropCamera(): void;
 };
 
 export const standInUser = "bblp";
 export const speedMagnitudes: Record<string, number> = { "1": 50, "2": 100, "3": 124, "4": 166 };
 
+type Watcher = { events: WireEvents; login: Buffer; has: number; signedIn: boolean; open: boolean };
 type Line = { out(bytes: Buffer): void; end(): void; framer: ReturnType<typeof createFramer>; signedIn: boolean; subscribed: boolean; open: boolean };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -44,7 +51,10 @@ export function createStandIn(options: StandInOptions): StandIn {
   const requestTopic = `device/${options.serial}/request`;
   const lines = new Set<Line>();
   const files = new Set<string>();
-  const seen: StandInSeen = { connects: 0, refusedLogins: 0, subscribers: 0, pushAlls: 0, commands: [], refused: [] };
+  const seen: StandInSeen = { connects: 0, refusedLogins: 0, subscribers: 0, pushAlls: 0, commands: [], refused: [], cameraLogins: 0, cameraRefused: 0, cameraFrames: 0 };
+  const watchers = new Set<Watcher>();
+  let video = true;
+  let pictures = 0;
   let mode: StandInMode = options.mode ?? "cloud";
   let print = structuredClone(fullReport);
   let script: Record<string, unknown>[] = [];
@@ -164,6 +174,13 @@ export function createStandIn(options: StandInOptions): StandIn {
     return script.length > 0;
   }
 
+  function hangUp(watcher: Watcher): void {
+    if (!watcher.open) return;
+    watcher.open = false;
+    watchers.delete(watcher);
+    defer(() => watcher.events.closed());
+  }
+
   function dropAll(): void {
     for (const line of [...lines]) line.end();
   }
@@ -178,6 +195,59 @@ export function createStandIn(options: StandInOptions): StandIn {
     raw(message, topic = reportTopic) {
       const payload = Buffer.from(typeof message === "string" ? message : JSON.stringify(message), "utf8");
       for (const line of lines) if (line.open && line.subscribed) line.out(publishPacket(topic, payload));
+    },
+    cameraWatchers: () => [...watchers].filter((watcher) => watcher.signedIn).length,
+    setVideo(on) {
+      video = on;
+    },
+    dropCamera() {
+      for (const watcher of [...watchers]) hangUp(watcher);
+    },
+    cameraFrame(bytes) {
+      if (!video) return 0;
+      if (![...watchers].some((watcher) => watcher.open && watcher.signedIn)) return 0;
+      const picture = bytes ?? cameraPicture(pictures++);
+      const framed = Buffer.concat([frameHeader(picture.length), picture]);
+      let sent = 0;
+      for (const watcher of [...watchers]) {
+        if (!watcher.open || !watcher.signedIn) continue;
+        sent += 1;
+        seen.cameraFrames += 1;
+        defer(() => {
+          if (!watcher.open) return;
+          if (options.chunk === undefined) watcher.events.data(framed);
+          else for (let at = 0; at < framed.length && watcher.open; at += options.chunk) watcher.events.data(framed.subarray(at, at + options.chunk));
+        });
+      }
+      return sent;
+    },
+    camera(events) {
+      const watcher: Watcher = { events, login: Buffer.alloc(loginBytes), has: 0, signedIn: false, open: true };
+      watchers.add(watcher);
+      return {
+        write(bytes) {
+          if (!watcher.open || bytes.length === 0) return;
+          if (watcher.signedIn) return hangUp(watcher);
+          const take = Math.min(loginBytes - watcher.has, bytes.length);
+          watcher.login.set(bytes.subarray(0, take), watcher.has);
+          watcher.has += take;
+          if (take < bytes.length) return hangUp(watcher);
+          if (watcher.has < loginBytes) return;
+          const login = readLogin(watcher.login);
+          if (login === null || login.user !== standInUser || login.accessCode !== options.accessCode) {
+            seen.cameraRefused += 1;
+            return hangUp(watcher);
+          }
+          watcher.signedIn = true;
+          seen.cameraLogins += 1;
+        },
+        close() {
+          if (!watcher.open) return;
+          watcher.open = false;
+          watchers.delete(watcher);
+          defer(() => events.closed());
+        },
+      };
     },
     put: (file) => void files.add(file),
     drop: (file) => files.delete(file),

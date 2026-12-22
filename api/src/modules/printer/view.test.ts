@@ -63,7 +63,7 @@ test("the phone's card and the wall's page are built from the link's own view: s
   assert.deepEqual([card.printer?.external?.type, card.printer?.external?.remain, card.printer?.ams[0]?.trays.length, card.printer?.light, card.printer?.speed, card.printer?.firmware], ["PLA", "unknown", 4, "on", "standard", "01.09.00.00"]);
   assert.deepEqual([card.can.watch.state, card.can.light.state, card.can.control.state, card.can.start.state], ["works", "works", "unknown", "unknown"]);
   const wall = printerWallPage(facts, false);
-  assert.deepEqual({ ...wall, doneClock: typeof wall.doneClock }, { kind: "printer", guest: false, live: true, why: null, tone: "ok", word: "Printing", stage: null, percent: 40, layer: 4, layers: 10, doneClock: "string", minutesLeft: 30, name: "benchy", temps: [], errors: [], plate: null });
+  assert.deepEqual({ ...wall, doneClock: typeof wall.doneClock }, { kind: "printer", guest: false, live: true, why: null, tone: "ok", word: "Printing", stage: null, percent: 40, layer: 4, layers: 10, doneClock: "string", minutesLeft: 30, name: "benchy", temps: [], errors: [], plate: null, camera: { live: false, line: null, last: null, lastClock: null } });
   rig.standIn.startPrint("clog", "fail", 4);
   for (let steps = 0; steps < 8; steps++) rig.standIn.step();
   await rig.tick(1000);
@@ -80,8 +80,8 @@ test("in guest mode the card and the page are blank, and neither they nor any ot
   await rig.tick(1000);
   const facts = rig.parts.watch.facts();
   const guestCard = printerCard(facts, rig.now(), true);
-  assert.deepEqual(guestCard, { at: new Date(rig.now()).toISOString(), guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: nothingKnown(), plate: null });
-  assert.deepEqual(printerWallPage(facts, true), { kind: "printer", guest: true, live: false, why: null, tone: "quiet", word: "", stage: null, percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null, temps: [], errors: [], plate: null });
+  assert.deepEqual(guestCard, { at: new Date(rig.now()).toISOString(), guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: nothingKnown(), plate: null, camera: null });
+  assert.deepEqual(printerWallPage(facts, true), { kind: "printer", guest: true, live: false, why: null, tone: "quiet", word: "", stage: null, percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null, temps: [], errors: [], plate: null, camera: null });
   const failing = printerRig("developer", { accessCode: "Wrong123" });
   await failing.tick();
   await failing.tick(1000);

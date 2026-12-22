@@ -10,7 +10,9 @@ import { clearLoad, sayLoad } from "./load-line.js";
  * @typedef {{ state: "works" | "refused" | "unknown", why: string | null }} Standing
  * @typedef {{ kind: string, line: string, settings: string[] }} NotLive
  * @typedef {{ state: string, word: string, tone: "ok" | "quiet" | "amber" | "red", stage: string | null, percent: number | null, layer: number | null, layers: number | null, minutesLeft: number | null, doneAt: string | null, doneClock: string | null, nozzle: Heat, bed: Heat, heating: boolean, name: string | null, file: string | null, external: (Spool & { active: boolean }) | null, ams: { id: number, trays: Tray[] }[], light: "on" | "off" | null, speed: string | null, firmware: string | null, errors: Fault[], lastReportAt: string | null }} Printer
- * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null }} PrinterReply
+ * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null }} PrinterReply
+ * @typedef {{ state: "live" | "waiting" | "off" | "quiet" | "certificate", line: string | null, at: string | null, last: { id: string, at: string, clock: string } | null }} CardCamera
+ * @typedef {{ shown: boolean, watch: boolean, words: string, last: string | null, lastWords: string }} CameraView
  * @typedef {{ label: string, colour: string | null, words: string, active: boolean }} FilamentRow
  * @typedef {{ text: string, code: string, link: string | null, bad: boolean }} FaultRow
  * @typedef {{ label: string, words: string, state: Standing["state"] }} CanRow
@@ -37,6 +39,9 @@ export const notConnectedWhy = "Not connected to the printer";
 export const busyWhy = "The printer's busy: a print can be started once it's idle";
 export const trustAsk = { title: "Trust the printer again?", words: "Only do this if you've just reset or updated the printer yourself. The hub forgets the certificate it kept and trusts the one the printer shows next.", button: "Trust it again" };
 
+export const cameraEveryMs = 1_000;
+export const cameraGoneMs = 6_000;
+const cameraStates = ["live", "waiting", "off", "quiet", "certificate"];
 const states = ["idle", "preparing", "printing", "paused", "finished", "failed", "unknown"];
 const tones = ["ok", "quiet", "amber", "red"];
 const hiddenCharacters = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
@@ -127,6 +132,37 @@ function isPrinter(value) {
 }
 
 /**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isCardCamera(value) {
+  if (value === null) return true;
+  if (!isObject(value) || typeof value.state !== "string" || !cameraStates.includes(value.state) || !wordsOrNone(value.line, 200)) return false;
+  if (!(value.at === null || (typeof value.at === "string" && Number.isFinite(Date.parse(value.at))))) return false;
+  const last = value.last;
+  return last === null || (isObject(last) && typeof last.id === "string" && /^[0-9a-f]{12}$/.test(last.id) && typeof last.at === "string" && Number.isFinite(Date.parse(last.at)) && typeof last.clock === "string" && /^\d{2}:\d{2}$/.test(last.clock));
+}
+
+/**
+ * @param {PrinterReply} reply
+ * @returns {CameraView}
+ */
+export function cameraView(reply) {
+  const camera = reply.camera;
+  if (reply.guest === true || camera === null || reply.printer === null) return { shown: false, watch: false, words: "", last: null, lastWords: "" };
+  const last = camera.last === null ? null : `/api/printer/camera/last?v=${camera.last.id}`;
+  return { shown: true, watch: reply.live, words: camera.state === "live" ? "" : !reply.live ? "" : (camera.line ?? ""), last, lastWords: camera.last === null ? "" : `Last picture of the print, ${camera.last.clock}` };
+}
+
+/**
+ * @param {number} now
+ * @returns {string}
+ */
+export function cameraAddress(now) {
+  return `/api/printer/camera?t=${Math.floor(now / cameraEveryMs)}`;
+}
+
+/**
  * @param {unknown} reply
  * @returns {reply is PrinterReply}
  */
@@ -137,6 +173,7 @@ export function isPrinterReply(reply) {
   if (!(why === null || (isObject(why) && typeof why.kind === "string" && typeof why.line === "string" && why.line !== "" && why.line.length <= 240 && !hiddenCharacters.test(why.line) && Array.isArray(why.settings) && why.settings.every((name) => typeof name === "string" && /^PRINTER_[A-Z_]{1,20}$/.test(name))))) return false;
   if (!isObject(reply.can) || !["watch", "light", "control", "speed", "start"].every((key) => isStanding(/** @type {Record<string, unknown>} */ (reply.can)[key]))) return false;
   if (!(reply.plate === null || (typeof reply.plate === "string" && /^[0-9a-f]{8,64}$/.test(reply.plate)))) return false;
+  if (!isCardCamera(reply.camera)) return false;
   return reply.printer === null || isPrinter(reply.printer);
 }
 
@@ -440,7 +477,63 @@ export function showPrinter(reply) {
   part("printer-can").hidden = view.can.length === 0;
   showControls(reply);
   shownReply = reply;
+  showCamera();
   showFiles();
+}
+
+let cameraLiveAt = 0;
+let cameraWaiting = false;
+let cameraHolds = "";
+
+function showCamera() {
+  const view = shownReply === null ? null : cameraView(shownReply);
+  const box = part("printer-camera");
+  const holder = part("printer-camera-picture");
+  if (view === null || !view.shown) {
+    box.hidden = true;
+    holder.replaceChildren();
+    cameraHolds = "";
+    return;
+  }
+  const live = cameraHolds === "live" && Date.now() - cameraLiveAt < cameraGoneMs && view.watch;
+  if (!live && view.last !== null && cameraHolds !== view.last) {
+    const picture = document.createElement("img");
+    picture.className = "printer-camera-img";
+    picture.alt = "The last picture the printer's camera took of the print";
+    picture.src = view.last;
+    holder.replaceChildren(picture);
+    cameraHolds = view.last;
+  }
+  if (!live && view.last === null && cameraHolds !== "") {
+    holder.replaceChildren();
+    cameraHolds = "";
+  }
+  const words = live ? "Live" : [view.words, cameraHolds === "" ? "" : view.lastWords].filter((one) => one !== "").join(" · ");
+  part("printer-camera-words").textContent = words;
+  box.hidden = cameraHolds === "" && words === "";
+}
+
+function watchCamera() {
+  const card = part("printer-card");
+  if (document.hidden || card.hidden || card.offsetParent === null || shownReply === null || !cameraView(shownReply).watch) return;
+  if (cameraHolds === "live" && Date.now() - cameraLiveAt >= cameraGoneMs) showCamera();
+  if (cameraWaiting) return;
+  cameraWaiting = true;
+  const next = document.createElement("img");
+  next.className = "printer-camera-img";
+  next.alt = "The printer's camera, live";
+  next.addEventListener("load", () => {
+    cameraWaiting = false;
+    if (shownReply === null || !cameraView(shownReply).watch) return;
+    cameraLiveAt = Date.now();
+    cameraHolds = "live";
+    part("printer-camera-picture").replaceChildren(next);
+    showCamera();
+  });
+  next.addEventListener("error", () => {
+    cameraWaiting = false;
+  });
+  next.src = cameraAddress(Date.now());
 }
 
 /** @type {PrinterReply | null} */
@@ -718,6 +811,7 @@ export function showPrinterCard(on, sheets) {
   if (wired || !on) return;
   wired = true;
   cardSheets = sheets;
+  setInterval(watchCamera, cameraEveryMs);
   part("printer-trust").addEventListener("click", () => askFirst(sheets, part("printer-trust"), trustAsk, trustAgain));
   const button = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (part(id));
   button("printer-pause").addEventListener("click", () => void send("/api/printer/pause", {}, "Paused.", "Couldn't pause it", button("printer-pause")));

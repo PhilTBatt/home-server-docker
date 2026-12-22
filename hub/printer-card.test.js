@@ -4,13 +4,13 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
 import { pageReplies } from "./page-replies.js";
-import { busyWhy, canRows, checkingWords, controlsView, fileBytesMost, filamentRows, isFilesReply, isPrinterReply, isStartAsk, leftWords, notConnectedWhy, notTriedWords, plateWords, printerCardView, printerEveryMs, sizeWords, speeds, startAskView, startButton, startWhy, stopAsk, trustAsk, uploadProblem } from "./printer-card.js";
+import { busyWhy, cameraAddress, cameraEveryMs, cameraView, canRows, checkingWords, controlsView, fileBytesMost, filamentRows, isFilesReply, isPrinterReply, isStartAsk, leftWords, notConnectedWhy, notTriedWords, plateWords, printerCardView, printerEveryMs, sizeWords, speeds, startAskView, startButton, startWhy, stopAsk, trustAsk, uploadProblem } from "./printer-card.js";
 import { cardRules, guestCards, pages } from "./sections.js";
 
 const good = pageReplies()["/api/printer"];
 const unknown = { state: "unknown", why: null };
 const noCan = { watch: unknown, light: unknown, control: unknown, speed: unknown, start: unknown };
-const waiting = { at: good.at, live: false, why: { kind: "settings", line: "Waiting for PRINTER_HOST, PRINTER_ACCESS_CODE in api/.env", settings: ["PRINTER_HOST", "PRINTER_ACCESS_CODE"] }, trust: "none", named: null, printer: null, can: noCan, plate: null };
+const waiting = { at: good.at, live: false, why: { kind: "settings", line: "Waiting for PRINTER_HOST, PRINTER_ACCESS_CODE in api/.env", settings: ["PRINTER_HOST", "PRINTER_ACCESS_CODE"] }, trust: "none", named: null, printer: null, can: noCan, plate: null, camera: null };
 
 test("the card takes only the hub's own reply, and nothing with hidden characters or a link that isn't Bambu's wiki", () => {
   assert.equal(isPrinterReply(good), true);
@@ -162,4 +162,29 @@ test("stopping and starting always ask first: stop behind its sheet, and a print
   for (const id of ["printer-pause", "printer-resume", "printer-stop", "printer-light", "printer-speed", "printer-control-why", "printer-start", "printer-start-why", "printer-file", "printer-files", "printer-files-none"]) assert.ok(section.includes(`id="${id}"`) && card.includes(`"${id}"`), id);
   assert.match(section, /<input id="printer-file" type="file" accept="\.3mf">/);
   assert.match(section, /<button id="printer-stop" type="button" aria-haspopup="dialog">Stop<\/button>/);
+});
+
+test("the camera sits under the status: live while the card is looked at, with the printer's own switch named when it's off, and the last picture of a print with its time", () => {
+  const waitingCamera = good.camera;
+  assert.deepEqual(waitingCamera, { state: "waiting", line: "Waiting for the camera's first picture", at: null, last: null });
+  assert.deepEqual(cameraView(good), { shown: true, watch: true, words: "Waiting for the camera's first picture", last: null, lastWords: "" });
+  assert.deepEqual(cameraView({ ...good, camera: { state: "live", line: null, at: good.at, last: null } }), { shown: true, watch: true, words: "", last: null, lastWords: "" });
+  const off = cameraView({ ...good, camera: { state: "off", line: "Camera is off on the printer: turn on Video in the camera options on its screen", at: null, last: null } });
+  assert.match(off.words, /^Camera is off on the printer/);
+  assert.equal(cameraView({ ...good, camera: { state: "quiet", line: "The printer's camera is not answering", at: null, last: null } }).words, "The printer's camera is not answering");
+  const last = cameraView({ ...good, camera: { state: "waiting", line: "Waiting for the camera's first picture", at: null, last: { id: "0123456789ab", at: good.at, clock: "14:35" } } });
+  assert.deepEqual([last.last, last.lastWords], ["/api/printer/camera/last?v=0123456789ab", "Last picture of the print, 14:35"]);
+  assert.deepEqual(cameraView({ ...good, live: false }), { shown: true, watch: false, words: "", last: null, lastWords: "" }, "a printer that isn't connected isn't asked for pictures");
+  assert.deepEqual(cameraView({ ...waiting, why: null, guest: true }), { shown: false, watch: false, words: "", last: null, lastWords: "" });
+  assert.equal(cameraView({ ...good, camera: null }).shown, false);
+  assert.equal(cameraEveryMs, 1000);
+  assert.deepEqual([cameraAddress(1_800_000_000_999), cameraAddress(1_800_000_001_000)], ["/api/printer/camera?t=1800000000", "/api/printer/camera?t=1800000001"]);
+  for (const odd of [{ state: "recording", line: null, at: null, last: null }, { state: "live", line: "a\u202eb", at: null, last: null }, { state: "live", line: null, at: "soon", last: null }, { state: "live", line: null, at: null, last: { id: "../x", at: good.at, clock: "14:35" } }, { state: "live", line: null, at: null, last: { id: "0123456789ab", at: good.at, clock: "2pm" } }, undefined]) assert.equal(isPrinterReply({ ...good, camera: odd }), false, JSON.stringify(odd));
+  const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
+  const watch = card.slice(card.indexOf("function watchCamera()"), card.indexOf("function showFiles()"));
+  assert.match(watch, /if \(document\.hidden \|\| card\.hidden \|\| card\.offsetParent === null \|\| shownReply === null \|\| !cameraView\(shownReply\)\.watch\) return;/, "nothing is asked for while the card isn't on screen");
+  assert.match(card, /setInterval\(watchCamera, cameraEveryMs\);/);
+  assert.doesNotMatch(card.slice(card.indexOf("function showCamera()"), card.indexOf("function showFiles()")), /innerHTML|blob:|fetch\(/);
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.ok(html.indexOf('id="printer-camera"') > html.indexOf('id="printer-bar"') && html.indexOf('id="printer-camera"') < html.indexOf('id="printer-errors"'), "under the status, above what's wrong");
 });

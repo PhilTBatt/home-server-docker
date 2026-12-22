@@ -13,7 +13,7 @@ import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isRoadmapPage, roadmapView } from "./wall-roadmap.js";
 import { isSharedPage, sharedView } from "./wall-shared.js";
-import { isPrinterPage, platePictureAddress, printerWallView } from "./wall-printer.js";
+import { cameraPlan, isPrinterPage, platePictureAddress, printerWallView } from "./wall-printer.js";
 import { isModelsPage, modelsView } from "./wall-models.js";
 import { isModelPage, modelView } from "./wall-model.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
@@ -1754,6 +1754,60 @@ function printerFault(fault) {
   return row;
 }
 
+let printerCameraAsked = "";
+let printerCameraShown = "";
+let printerCameraWaiting = false;
+let printerCameraAt = 0;
+
+/**
+ * @param {import("./wall-printer.js").CameraPlan} plan
+ * @param {boolean} pictured
+ */
+function showPrinterCamera(plan, pictured) {
+  const slot = byId("prw-camera");
+  const holder = byId("prw-camera-picture");
+  if (plan.kind === "none") {
+    printerCameraAsked = "";
+    printerCameraShown = "";
+    holder.replaceChildren();
+    setText(byId("prw-camera-words"), "");
+    slot.hidden = true;
+    byId("printer").classList.toggle("prw-pictured", pictured);
+    return;
+  }
+  setText(byId("prw-camera-words"), plan.words);
+  const kind = plan.kind;
+  if (printerCameraShown !== "" && !printerCameraShown.startsWith(kind)) {
+    printerCameraShown = "";
+    holder.replaceChildren();
+  }
+  slot.hidden = printerCameraShown === "" && plan.words === "";
+  byId("printer").classList.toggle("prw-pictured", pictured || !slot.hidden);
+  if (plan.address === printerCameraAsked || printerCameraWaiting) return;
+  printerCameraAsked = plan.address;
+  printerCameraWaiting = true;
+  const next = document.createElement("img");
+  next.className = "prw-picture";
+  next.alt = "";
+  next.onload = () => {
+    printerCameraWaiting = false;
+    if (kind === "live") printerCameraAt = Date.now();
+    if (!printerCameraAsked.startsWith(`/api/printer/camera${kind === "last" ? "/last" : "?"}`)) return;
+    printerCameraShown = `${kind} ${plan.address}`;
+    holder.replaceChildren(next);
+    slot.hidden = false;
+    byId("printer").classList.add("prw-pictured");
+  };
+  next.onerror = () => {
+    printerCameraWaiting = false;
+    if (kind === "live" && printerCameraShown.startsWith("live") && Date.now() - printerCameraAt > 15_000) {
+      printerCameraShown = "";
+      holder.replaceChildren();
+    }
+  };
+  next.src = plan.address;
+}
+
 /**
  * @param {import("./wall-cards.js").Opened | null} open
  * @param {number} now
@@ -1765,10 +1819,12 @@ function showPrinter(open, now) {
   const shown = open !== null && isPrinterPage(got);
   stage.classList.toggle("prw-shown", shown);
   box.hidden = !shown;
+  if (!shown && printerCameraAsked !== "") showPrinterCamera({ kind: "none" }, false);
   if (open === null || !isPrinterPage(got)) return false;
   setText(byId("prw-by"), byLine(open.page.by) || "On the wall");
   byId("prw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
   const view = printerWallView(got);
+  showPrinterCamera(cameraPlan(got, Date.now()), platePictureAddress(view.plate) !== null);
   const key = JSON.stringify(view);
   if (box.dataset.shown === key) return true;
   box.dataset.shown = key;
@@ -1785,7 +1841,7 @@ function showPrinter(open, now) {
   const picture = /** @type {HTMLImageElement} */ (byId("prw-plate-picture"));
   const address = platePictureAddress(view.plate);
   byId("prw-plate").hidden = address === null;
-  box.classList.toggle("prw-pictured", address !== null);
+  box.classList.toggle("prw-pictured", address !== null || !byId("prw-camera").hidden);
   if (address === null) picture.removeAttribute("src");
   else if (picture.getAttribute("src") !== address) picture.src = address;
   byId("prw-faults").replaceChildren(...view.errors.map(printerFault));

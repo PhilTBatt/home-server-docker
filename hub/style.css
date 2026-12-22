@@ -5337,6 +5337,28 @@ dialog::backdrop {
   display: none;
 }
 
+.printer-camera {
+  display: block;
+  margin: 10px 0 0;
+}
+
+.printer-camera[hidden] {
+  display: none;
+}
+
+.printer-camera-picture {
+  display: block;
+}
+
+.printer-camera-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 10px;
+  background: var(--raised);
+}
+
 .printer-bar-fill {
   display: block;
   height: 100%;

@@ -9,7 +9,7 @@ export const labStepMs = 20_000;
 export const labRestMs = 2 * 60_000;
 
 export const labLoginRefused = 67;
-export type LabPrinter = { open: OpenWire; run: Runner; tick(now: number): void; standIn: StandIn };
+export type LabPrinter = { open: OpenWire; openCamera: OpenWire; run: Runner; tick(now: number): void; standIn: StandIn };
 
 export function createLabPrinter(settings: PrinterSettings): LabPrinter {
   const standIn = createStandIn({ serial: settings.serial(), accessCode: settings.accessCode(), mode: "cloud" });
@@ -18,8 +18,10 @@ export function createLabPrinter(settings: PrinterSettings): LabPrinter {
   return {
     standIn,
     open: async (events) => ({ ok: true, wire: standIn.connect(events), first: false, named: true }),
+    openCamera: async (events) => ({ ok: true, wire: standIn.camera(events), first: false, named: true }),
     run: async () => ({ code: labLoginRefused, timedOut: false, tooMuch: false }),
     tick(now) {
+      standIn.cameraFrame();
       if (nextAt === null) nextAt = now + labStepMs;
       if (now < nextAt) return;
       if (!running) {

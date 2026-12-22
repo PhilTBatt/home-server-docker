@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { detailEvery, detailPages } from "./wall-cards.js";
-import { guestWords, hidden, isPrinterPage, leftWords, notConnectedWord, platePictureAddress, printerBusy, printerEveryMs, printerIdleEveryMs, printerWallView, waitingWord, wallFaultsMost } from "./wall-printer.js";
+import { cameraEveryMs, cameraPlan, guestWords, hidden, isPrinterPage, leftWords, notConnectedWord, platePictureAddress, printerBusy, printerEveryMs, printerIdleEveryMs, printerWallView, waitingWord, wallFaultsMost } from "./wall-printer.js";
 
-const page = { kind: "printer", guest: false, live: true, why: null, tone: "ok", word: "Printing", stage: null, percent: 42, layer: 63, layers: 150, doneClock: "14:35", minutesLeft: 95, name: "hallway-hook", temps: [], errors: [], plate: null };
+const page = { kind: "printer", guest: false, live: true, why: null, tone: "ok", word: "Printing", stage: null, percent: 42, layer: 63, layers: 150, doneClock: "14:35", minutesLeft: 95, name: "hallway-hook", temps: [], errors: [], plate: null, camera: null };
 const fault = { text: "The print stopped because the nozzle is clogged.", code: "0300-4006" };
-const blank = { kind: "printer", guest: false, live: false, why: "Waiting for PRINTER_HOST in api/.env", tone: "quiet", word: "", stage: null, percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null, temps: [], errors: [], plate: null };
+const blank = { kind: "printer", guest: false, live: false, why: "Waiting for PRINTER_HOST in api/.env", tone: "quiet", word: "", stage: null, percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null, temps: [], errors: [], plate: null, camera: null };
 
 test("the wall takes only a printer page of the hub's own shape, and nothing with hidden characters", () => {
   assert.equal(isPrinterPage(page), true);
@@ -104,4 +104,34 @@ test("everything the wall and the phone refuse as hidden is something the hub ha
   }
   assert.ok(refused > 60);
   assert.ok(card.includes(`const hiddenCharacters = /${hidden.source}/;`), "the phone's card refuses the same ones");
+});
+
+test("the camera sits beside the plate picture: asked for about once a second while a print is on, the kept last picture with its time afterwards, and nothing while idle or with guests", () => {
+  const camera = { live: true, line: null, last: null, lastClock: null };
+  assert.equal(isPrinterPage({ ...page, camera }), true);
+  assert.equal(isPrinterPage({ ...page, camera: { live: false, line: "Camera is off on the printer: turn on Video in the camera options on its screen", last: "0123456789ab", lastClock: "14:35" } }), true);
+  for (const odd of [{ live: "yes", line: null, last: null, lastClock: null }, { ...camera, extra: 1 }, { ...camera, last: "../x", lastClock: "14:35" }, { ...camera, last: "0123456789ab" }, { ...camera, lastClock: "14:35" }, { ...camera, line: "a\u202eb" }, { ...camera, last: "0123456789ab", lastClock: "2pm" }]) assert.equal(isPrinterPage({ ...page, camera: odd }), false, JSON.stringify(odd));
+  assert.equal(isPrinterPage({ ...blank, why: null, guest: true, camera }), false, "a guest's page carries no camera");
+  assert.equal(cameraEveryMs, 1000);
+  const live = cameraPlan(/** @type {any} */ ({ ...page, camera }), 1_800_000_000_500);
+  assert.deepEqual(live, { kind: "live", address: "/api/printer/camera?t=1800000000", words: "" });
+  assert.notEqual(cameraPlan(/** @type {any} */ ({ ...page, camera }), 1_800_000_001_500).kind === "live" && /** @type {any} */ (cameraPlan(/** @type {any} */ ({ ...page, camera }), 1_800_000_001_500)).address, /** @type {any} */ (live).address, "a new address each second, so the picture is fetched again");
+  assert.match(/** @type {any} */ (live).address, /^\/api\/printer\/camera\?t=\d+$/, "the hub's own address only: the page's rules allow no other picture");
+  const off = cameraPlan(/** @type {any} */ ({ ...page, camera: { live: false, line: "Camera is off on the printer: turn on Video in the camera options on its screen", last: null, lastClock: null } }), 5000);
+  assert.deepEqual([off.kind, /** @type {any} */ (off).words], ["live", "Camera is off on the printer: turn on Video in the camera options on its screen"]);
+  const done = { ...page, word: "Finished", doneClock: null, minutesLeft: null, camera: { live: false, line: null, last: "0123456789ab", lastClock: "14:35" } };
+  assert.deepEqual(cameraPlan(/** @type {any} */ (done), 5000), { kind: "last", address: "/api/printer/camera/last?v=0123456789ab", words: "Last picture, 14:35" });
+  assert.deepEqual(cameraPlan(/** @type {any} */ ({ ...done, word: "Failed", tone: "red" }), 5000).kind, "last");
+  assert.deepEqual(cameraPlan(/** @type {any} */ ({ ...page, word: "Idle", tone: "quiet", camera }), 5000), { kind: "none" }, "an idle printer isn't watched from the wall");
+  assert.deepEqual(cameraPlan(/** @type {any} */ ({ ...page, live: false, camera }), 5000), { kind: "none" });
+  assert.deepEqual(cameraPlan(/** @type {any} */ ({ ...page, camera: null }), 5000), { kind: "none" });
+  assert.deepEqual(cameraPlan(/** @type {any} */ ({ ...blank, why: null, guest: true }), 5000), { kind: "none" });
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const show = wall.slice(wall.indexOf("function showPrinterCamera("), wall.indexOf("function showRoadmap("));
+  assert.match(show, /const next = document\.createElement\("img"\);/);
+  assert.match(show, /showPrinterCamera\(cameraPlan\(got, Date\.now\(\)\), /);
+  assert.match(show, /if \(!shown && printerCameraAsked !== ""\) showPrinterCamera\(\{ kind: "none" \}, false\);/, "leaving the page stops the asking");
+  assert.doesNotMatch(show, /innerHTML|fetch\(/);
+  const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
+  assert.ok(html.includes('<span id="prw-camera-picture" class="prw-camera-picture"></span><span id="prw-camera-words" class="prw-camera-words"></span>'));
 });

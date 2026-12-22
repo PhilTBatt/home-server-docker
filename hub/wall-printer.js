@@ -8,12 +8,14 @@ export const guestWords = "Hidden while guests are here";
 export const notConnectedWord = "Not connected";
 export const waitingWord = "Waiting";
 const tones = ["ok", "quiet", "amber", "red"];
-const keys = "doneClock,errors,guest,kind,layer,layers,live,minutesLeft,name,percent,plate,stage,temps,tone,why,word";
+const keys = "camera,doneClock,errors,guest,kind,layer,layers,live,minutesLeft,name,percent,plate,stage,temps,tone,why,word";
 
 /**
  * @typedef {{ what: "Nozzle" | "Bed", now: number, target: number }} Temp
  * @typedef {{ text: string, code: string }} WallFault
- * @typedef {{ kind: "printer", guest: boolean, live: boolean, why: string | null, tone: "ok" | "quiet" | "amber" | "red", word: string, stage: string | null, percent: number | null, layer: number | null, layers: number | null, doneClock: string | null, minutesLeft: number | null, name: string | null, temps: Temp[], errors: WallFault[], plate: string | null }} PrinterPage
+ * @typedef {{ live: boolean, line: string | null, last: string | null, lastClock: string | null }} WallCamera
+ * @typedef {{ kind: "live", address: string, words: string } | { kind: "last", address: string, words: string } | { kind: "none" }} CameraPlan
+ * @typedef {{ kind: "printer", guest: boolean, live: boolean, why: string | null, tone: "ok" | "quiet" | "amber" | "red", word: string, stage: string | null, percent: number | null, layer: number | null, layers: number | null, doneClock: string | null, minutesLeft: number | null, name: string | null, temps: Temp[], errors: WallFault[], plate: string | null, camera: WallCamera | null }} PrinterPage
  * @typedef {{ tone: "ok" | "quiet" | "amber" | "red", word: string, percent: string, done: string, sub: string, layers: string, bar: number | null, name: string, temps: string[], errors: WallFault[], plate: string | null }} PrinterWallView
  */
 
@@ -58,7 +60,38 @@ export function isPrinterPage(value) {
   if (!Array.isArray(value.temps) || value.temps.length > 2 || !Array.isArray(value.errors) || value.errors.length > wallFaultsMost) return false;
   if (!value.temps.every((temp) => isObject(temp) && Object.keys(temp).sort().join(",") === "now,target,what" && (temp.what === "Nozzle" || temp.what === "Bed") && countOrNone(temp.now, 600) && temp.now !== null && countOrNone(temp.target, 600) && temp.target !== null)) return false;
   if (!value.errors.every((fault) => isObject(fault) && Object.keys(fault).sort().join(",") === "code,text" && typeof fault.code === "string" && /^[0-9A-F]{4}(-[0-9A-F]{4}){1,3}$/.test(fault.code) && typeof fault.text === "string" && fault.text !== "" && fault.text.length <= 240 && !hidden.test(fault.text))) return false;
-  return !value.guest || (value.word === "" && value.name === null && value.errors.length === 0 && value.plate === null);
+  if (!isWallCamera(value.camera)) return false;
+  return !value.guest || (value.word === "" && value.name === null && value.errors.length === 0 && value.plate === null && value.camera === null);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isWallCamera(value) {
+  if (value === null) return true;
+  if (!isObject(value) || Object.keys(value).sort().join(",") !== "last,lastClock,line,live" || typeof value.live !== "boolean" || !wordsOrNone(value.line, 160)) return false;
+  if (!(value.last === null || (typeof value.last === "string" && /^[0-9a-f]{12}$/.test(value.last)))) return false;
+  return value.lastClock === null ? value.last === null : typeof value.lastClock === "string" && /^\d{2}:\d{2}$/.test(value.lastClock) && value.last !== null;
+}
+
+export const cameraEveryMs = 1_000;
+export const busyWords = ["Preparing", "Printing", "Paused"];
+
+/**
+ * @param {PrinterPage} page
+ * @param {number} now
+ * @returns {CameraPlan}
+ */
+export function cameraPlan(page, now) {
+  const camera = page.camera;
+  if (page.guest || camera === null) return { kind: "none" };
+  if (page.live && busyWords.includes(page.word)) {
+    const address = `/api/printer/camera?t=${Math.floor(now / cameraEveryMs)}`;
+    return camera.live || camera.line === null ? { kind: "live", address, words: "" } : { kind: "live", address, words: camera.line };
+  }
+  if (camera.last !== null && camera.lastClock !== null) return { kind: "last", address: `/api/printer/camera/last?v=${camera.last}`, words: `Last picture, ${camera.lastClock}` };
+  return { kind: "none" };
 }
 
 /**

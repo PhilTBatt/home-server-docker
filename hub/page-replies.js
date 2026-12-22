@@ -109,7 +109,7 @@ export function pageReplies() {
     "/api/scenes": fixture("room-scenes", "fromTheApi"),
     "/api/door": fixture("room-door", "fromTheApi"),
     "/api/printer": {
-      at: away(0), live: true, why: null, trust: "kept", named: true, plate: null,
+      at: away(0), live: true, why: null, trust: "kept", named: true, plate: null, camera: { state: "waiting", line: "Waiting for the camera's first picture", at: null, last: null },
       can: { watch: { state: "works", why: null }, light: { state: "works", why: null }, control: { state: "refused", why: "The printer only takes this in LAN Only with Developer Mode" }, speed: { state: "unknown", why: null }, start: { state: "unknown", why: null } },
       printer: { state: "printing", word: "Printing", tone: "ok", stage: null, percent: 42, layer: 63, layers: 150, minutesLeft: 95, doneAt: away(95 * minute), doneClock: "09:40", nozzle: { now: 219.6, target: 220 }, bed: { now: 60, target: 60 }, heating: false, name: "hallway-hook", file: "hallway-hook.gcode.3mf", external: { type: "PLA", colour: "#161616", bambu: false, remain: "unknown", active: true }, ams: [], light: "on", speed: "standard", firmware: "01.09.00.00", errors: [], lastReportAt: away(-1000) },
     },
