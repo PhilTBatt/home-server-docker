@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { automationLine, boardAsk, guestSays, isAutomation, heardLine, isBoard, isSensorsReply, neverHeardSays, readingsLine, secretsLines, sensorWhen, trendPoints, whereLine } from "./room-sensors.js";
+import { automationLine, boardAddress, boardAsk, guestSays, isAutomation, heardLine, isBoard, isSensorsReply, neverHeardSays, readingsLine, secretsLines, sensorWhen, trendPoints, whereLine } from "./room-sensors.js";
 import { guestCards, pageOf, sheets } from "./sections.js";
 
 const fromTheApi = {
@@ -142,7 +142,7 @@ test("adding a board shows its token once in the sheet as the two lines for secr
   assert.deepEqual([page.byId("sensors-sheet").open, page.shown("sensors-form"), page.shown("sensors-token")], [true, false, true]);
   assert.equal(page.byId("sensors-lines").value, `HUB = "https://hub.home"\nTOKEN = "${token}"`);
   assert.equal(page.text("sensors-sheet-title"), "The door's token");
-  assert.equal(page.text("sensors-where"), "The board has to find the hub by this name on your Wi-Fi. Lost it? Give the board a new token here.");
+  assert.equal(page.text("sensors-where"), whereLine(null));
   await page.click("sensors-copy");
   assert.deepEqual(copied, [`HUB = "https://hub.home"\nTOKEN = "${token}"`]);
   assert.match(page.text("sensors-copied"), /^Copied\./);
@@ -152,9 +152,10 @@ test("adding a board shows its token once in the sheet as the two lines for secr
   assert.equal(page.byId("page-room").textContent.includes(token), false, "the token is nowhere on the page once the sheet is shut");
 });
 
-test("a token shown while the phone is on another name for the hub says a board on the Wi-Fi may not find that name, and gives the home one", async () => {
-  assert.equal(whereLine("https://server.example.ts.net"), 'This phone reached the hub at https://server.example.ts.net, which a board on your Wi-Fi may not find: if the board can\'t, change its HUB line to "https://hub.home". Lost it? Give the board a new token here.');
-  const page = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { ...fromTheApi, boards: [] }, "POST /api/sensors/boards": () => replied(201, { board: { id: "room-door", name: "The door", role: "door" }, token }) } });
+test("a board is given the server's own name when the hub has one, whatever name the phone is on, since a home router can't look up the hub's", async () => {
+  assert.deepEqual([boardAddress("https://my-server"), boardAddress(null), boardAddress("http://my-server"), boardAddress('https://x"\nTOKEN = "y')], ["https://my-server", null, null, null]);
+  assert.match(whereLine(null), /most routers can't find https:\/\/hub\.home.*set HUB_HOSTNAME/);
+  const page = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { ...fromTheApi, boards: [] }, "POST /api/sensors/boards": () => replied(201, { board: { id: "room-door", name: "The door", role: "door" }, token, address: "https://my-server" }) } });
   await page.open("room/sensors");
   await page.click("sensors-first");
   page.byId("sensors-id").value = "room-door";
@@ -163,7 +164,7 @@ test("a token shown while the phone is on another name for the hub says a board 
   window.location.origin = "https://server.example.ts.net";
   page.byId("sensors-form").requestSubmit();
   await page.settle();
-  assert.deepEqual([page.shown("sensors-token"), page.text("sensors-where")], [true, whereLine("https://server.example.ts.net")]);
+  assert.deepEqual([page.shown("sensors-token"), page.byId("sensors-lines").value, page.text("sensors-where")], [true, `HUB = "https://my-server"\nTOKEN = "${token}"`, whereLine("https://my-server")]);
 });
 
 test("a new token and Remove each ask first, say what stops working, and send one small ask", async () => {

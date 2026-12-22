@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { tokenFromHeader } from "../../token.js";
-import { fromOwnPage } from "../settings/flip.js";
+import { fromOwnPage, hubOrigin } from "../settings/flip.js";
 import { boardIdPattern, boardRoles, isBoardRole, mostBoards, mostNameChars, tidyName, type Boards } from "./boards.js";
 import { mostPostBytes, readPost } from "./reader.js";
 import { quietAfterMs, type Sensors } from "./sensors.js";
@@ -24,6 +24,7 @@ export type SensorsOptions = { parts?: { boards: Boards; sensors: Sensors }; rul
 
 export const sensorsRoutes: FastifyPluginAsync<SensorsOptions> = async (app, options) => {
   const parts = options.parts;
+  const address = options.origins.find((origin) => origin !== hubOrigin) ?? null;
   const now = options.now ?? (() => new Date());
   const guest = () => options.guest?.() === true;
   const locked = () => options.locked?.() === true;
@@ -74,7 +75,7 @@ export const sensorsRoutes: FastifyPluginAsync<SensorsOptions> = async (app, opt
     if (added === "taken") return reply.code(409).send(boardTaken);
     if (added === "full") return reply.code(409).send(boardsFull);
     if (added === "not saved") return reply.code(500).send(boardNotSaved);
-    return reply.code(201).send(added);
+    return reply.code(201).send({ ...added, address });
   });
 
   app.post<{ Params: { id: string } }>("/boards/:id/token", { bodyLimit: 64 }, async (request, reply) => {
@@ -85,7 +86,7 @@ export const sensorsRoutes: FastifyPluginAsync<SensorsOptions> = async (app, opt
     const token = await parts.boards.reissue(request.params.id, now());
     if (token === "unknown") return reply.code(404).send(boardUnknown);
     if (token === "not saved") return reply.code(500).send(boardNotSaved);
-    return { board: parts.boards.find(request.params.id), token };
+    return { board: parts.boards.find(request.params.id), token, address };
   });
 
   app.delete<{ Params: { id: string } }>("/boards/:id", async (request, reply) => {

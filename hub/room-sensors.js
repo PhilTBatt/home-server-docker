@@ -149,13 +149,21 @@ export function trendPoints(trend) {
 export const homeOrigin = "https://hub.home";
 
 /**
- * @param {string} origin
+ * @param {unknown} address
+ * @returns {string | null}
+ */
+export function boardAddress(address) {
+  return typeof address === "string" && /^https:\/\/[a-z0-9-]{1,63}$/.test(address) ? address : null;
+}
+
+/**
+ * @param {string | null} address
  * @returns {string}
  */
-export function whereLine(origin) {
+export function whereLine(address) {
   const lost = "Lost it? Give the board a new token here.";
-  if (origin === homeOrigin) return `The board has to find the hub by this name on your Wi-Fi. ${lost}`;
-  return `This phone reached the hub at ${origin}, which a board on your Wi-Fi may not find: if the board can't, change its HUB line to "${homeOrigin}". ${lost}`;
+  if (address !== null) return `The hub's address there is the server's own name, which your router can look up, as it does for the TVs. ${lost}`;
+  return `A board asks your router for this name, and most routers can't find ${homeOrigin}. If the board can't reach the hub, set HUB_HOSTNAME as README says, then give the board a new token. ${lost}`;
 }
 
 /**
@@ -222,16 +230,18 @@ let sheets = null;
 
 /**
  * @param {string} token
+ * @param {unknown} address
  * @param {string} name
  * @param {HTMLElement | null} from
  */
-function showToken(token, name, from) {
+function showToken(token, address, name, from) {
+  const named = boardAddress(address);
   part("sensors-form").hidden = true;
   part("sensors-token").hidden = false;
   part("sensors-sheet-title").textContent = `${name}'s token`;
-  /** @type {HTMLTextAreaElement} */ (part("sensors-lines")).value = secretsLines(window.location.origin, token);
+  /** @type {HTMLTextAreaElement} */ (part("sensors-lines")).value = secretsLines(named ?? homeOrigin, token);
   part("sensors-copied").textContent = "";
-  part("sensors-where").textContent = whereLine(window.location.origin);
+  part("sensors-where").textContent = whereLine(named);
   const sheet = /** @type {HTMLDialogElement} */ (part("sensors-sheet"));
   if (!sheet.open) sheets?.open(sheet, from);
 }
@@ -259,7 +269,7 @@ async function newToken(board, from) {
     else if (!isObject(reply) || typeof reply.token !== "string" || !tokenShape.test(reply.token)) status.textContent = "Couldn't do that: the hub's reply wasn't a token.";
     else {
       status.textContent = "";
-      showToken(reply.token, board.name, from);
+      showToken(reply.token, reply.address, board.name, from);
     }
   } catch {
     status.textContent = "Couldn't reach the API.";
@@ -410,7 +420,7 @@ async function addBoard(event) {
     status.textContent = "";
     idBox.value = "";
     nameBox.value = "";
-    showToken(reply.token, asked.name, null);
+    showToken(reply.token, reply.address, asked.name, null);
   } catch {
     status.textContent = "Couldn't reach the API.";
   } finally {

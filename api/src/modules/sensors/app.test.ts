@@ -62,7 +62,11 @@ test("a board is added on the phone and its token is shown once: no list, reply 
   assert.equal(added.statusCode, 201);
   const { token, board: made } = added.json();
   assert.match(token, tokenPattern);
-  assert.deepEqual([made.id, made.name, made.role], ["room", "My room", "room"]);
+  assert.deepEqual([made.id, made.name, made.role, added.json().address], ["room", "My room", "room", null]);
+  const named = await appWith({ SENSORS: "on", HUB_HOSTNAME: "my-server" });
+  const there = await named.app.inject({ method: "POST", url: "/sensors/boards", cookies: phone, headers: page, payload: { id: "room", name: "My room", role: "room" } });
+  const again = await named.app.inject({ method: "POST", url: "/sensors/boards/room/token", cookies: phone, headers: page });
+  assert.deepEqual([there.json().address, again.json().address], ["https://my-server", "https://my-server"], "the name a home router can look up");
   assert.equal(added.headers["cache-control"], "no-store");
   const list = await app.inject({ method: "GET", url: "/sensors", cookies: phone });
   assert.deepEqual(list.json().boards, [{ id: "room", name: "My room", role: "room", heardAt: null, quiet: true, temp: null, humidity: null, light: null, motion: null, open: null, trend: [] }]);
