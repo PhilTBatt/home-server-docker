@@ -52,7 +52,7 @@ test("a model's credit, file line and size read plainly, a file that isn't a mod
 
 test("Your models is a card on the Workshop page with nothing switched on, hidden from guests, with a file picker for 3MF and STL and a sheet of its own", () => {
   const page = pages.find((one) => one.id === "workshop");
-  assert.deepEqual(page?.views[0].cards, ["printlist-card", "printer-card", "modellib-card", "models-card", "upkeep-card", "filament-card"]);
+  assert.deepEqual(page?.views[0].cards, ["printlist-card", "printer-card", "modellib-card", "models-card", "upkeep-card", "filament-card", "worklog-card"]);
   assert.equal(cardOn("modellib-card", {}), true);
   assert.ok(guestCards.includes("modellib-card"));
   assert.match(html, /<input id="modellib-file" class="modellib-file" type="file" accept="\.3mf,\.stl,model\/3mf,model\/stl,application\/octet-stream">/);

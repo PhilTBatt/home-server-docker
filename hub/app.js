@@ -31,7 +31,7 @@ import { loadLights, showLightsCard } from "./room-lights.js";
 import { loadWake, showWakeCard } from "./room-wake.js";
 import { loadScenes, showScenesCard } from "./room-scenes.js";
 import { loadDoor, showDoorCard } from "./room-door.js";
-import { loadPrinter, printerEveryMs, showPrinterCard } from "./printer-card.js";
+import { loadPrinter, openPastPrint, printerEveryMs, showPrinterCard } from "./printer-card.js";
 import { foundChoices, lastModelRef, loadModels, showModelsCard } from "./models-card.js";
 import { libraryModelFor, loadModelLibrary, openLibraryModel, showModelLibraryCard } from "./modellib-card.js";
 import { loadSensors, showSensorsCard } from "./room-sensors.js";
@@ -39,6 +39,7 @@ import { loadGuide, showGuideCard } from "./room-guide.js";
 import { designOn, openDesign, remixChips, showDesignSheet } from "./design-sheet.js";
 import { loadUpkeep, showUpkeepCard, upkeepEveryMs } from "./upkeep-card.js";
 import { filamentEveryMs, loadFilament, showFilamentCard } from "./filament-card.js";
+import { loadWorklog, showWorklogCard, worklogEveryMs } from "./worklog-card.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
 import { loadCantDo, showCantDo } from "./cantdo-card.js";
@@ -2810,6 +2811,7 @@ function showHome(features) {
   showGuideCard();
   showUpkeepCard(features.printer === true, sheets);
   showFilamentCard(features.printer === true, sheets);
+  showWorklogCard(sheets, openPastPrint);
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   tvsCard.hidden = features.tvs !== true;
@@ -2947,6 +2949,7 @@ const cardLoads = {
   "modellib-card": { every: 0, load: () => loadModelLibrary() },
   "upkeep-card": { every: upkeepEveryMs, load: () => loadUpkeep() },
   "filament-card": { every: filamentEveryMs, load: () => loadFilament() },
+  "worklog-card": { every: worklogEveryMs, load: () => loadWorklog() },
   "uses-card": { every: slowEveryMs, load: () => uses.load(knownFeatures ?? {}, levels.allGone()) },
 };
 

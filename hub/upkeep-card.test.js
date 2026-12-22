@@ -14,7 +14,7 @@ const script = readFileSync(new URL("./upkeep-card.js", import.meta.url), "utf8"
 
 test("the Upkeep card is on the Workshop page after the Printer card, only with the printer on, hidden from guests, and reads once a minute", () => {
   const page = pages.find((one) => one.id === "workshop");
-  assert.deepEqual(page?.views[0].cards, ["printlist-card", "printer-card", "modellib-card", "models-card", "upkeep-card", "filament-card"]);
+  assert.deepEqual(page?.views[0].cards, ["printlist-card", "printer-card", "modellib-card", "models-card", "upkeep-card", "filament-card", "worklog-card"]);
   assert.deepEqual([cardRules["upkeep-card"]({ printer: true }), cardRules["upkeep-card"]({}), guestCards.includes("upkeep-card"), sheets.includes("upkeep-sheet"), upkeepEveryMs], [true, false, false, true, 60_000], "it blanks itself for guests from its own reply, as it has no route prefix of its own");
   assert.deepEqual(wiringProblems("upkeep-card", "printer", "loadUpkeep"), []);
   const section = /<section id="upkeep-card"[\s\S]*?\n        <\/section>\n/.exec(html)?.[0] ?? "";

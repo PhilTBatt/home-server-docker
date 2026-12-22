@@ -111,6 +111,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Mark a spool in the box or out and the hub keeps how long it's been out. Your phone pings when the filament box has been damp for two hours, or a spool that soaks up water has been out too long.
 - 2026-12-22: When a filament type runs low the hub hands the deal watcher a search for a kilo of it, with what you usually pay as the guide. It watches once you add that file to your search list.
 - 2026-12-22 JARVIS_HUB_TOOLS: Ask me how much white PLA is left, or which spools are out of the box, and I read it from your filament list. I can't change the list: that's on your phone.
+- 2026-12-22: Your phone's Workshop page has a Workshop log. Every print and every board you build gets an entry by itself; add photos and notes, say whether it worked, and it counts up which filament and settings work best.
+- 2026-12-22 JARVIS_HUB_TOOLS: Ask me what settings did I use for the phone stand, or which PLA has worked best, and I answer from your workshop log. Under three prints you've marked, I say it's too few to say.
 
 ## Already told
 

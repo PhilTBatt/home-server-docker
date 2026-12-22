@@ -744,6 +744,18 @@ function openPast(from, view) {
   void openLapse(view.id, holder);
 }
 
+/**
+ * @param {string} id
+ * @param {HTMLElement} from
+ * @returns {boolean}
+ */
+export function openPastPrint(id, from) {
+  const print = shownPast?.prints.find((one) => one.id === id);
+  if (print === undefined) return false;
+  openPast(from, pastRow(print));
+  return true;
+}
+
 function showFiles() {
   const reply = shownReply;
   const guest = reply === null || reply.guest === true;

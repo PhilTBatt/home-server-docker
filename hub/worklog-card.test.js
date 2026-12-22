@@ -1,0 +1,90 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { pageReplies } from "./page-replies.js";
+import { cardRules, guestCards, pages, sheets } from "./sections.js";
+import { bestLines, damagedWords, emptyWords, entryFacts, filamentWords, isLogReply, linksFrom, logRow, logView, modelChoices, modelEdit, moneyWords, passes, tookWords, worklogEveryMs, worklogShownFirst } from "./worklog-card.js";
+
+const good = pageReplies()["/api/workshop-log"];
+const [stand, hook, board] = good.entries;
+const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const script = readFileSync(new URL("./worklog-card.js", import.meta.url), "utf8");
+const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+const when = (/** @type {string} */ at) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric" }).format(new Date(at));
+
+test("the Workshop log card is the last card on the Workshop page, there with nothing switched on, hidden from guests, with a sheet of its own, and reads once a minute", () => {
+  const page = pages.find((one) => one.id === "workshop");
+  assert.deepEqual(page?.views[0].cards, ["printlist-card", "printer-card", "modellib-card", "models-card", "upkeep-card", "filament-card", "worklog-card"]);
+  assert.deepEqual([cardRules["worklog-card"]({}), guestCards.includes("worklog-card"), sheets.includes("worklog-sheet"), worklogEveryMs, worklogShownFirst], [true, true, true, 60_000, 6]);
+  assert.match(app, /"worklog-card": \{ every: worklogEveryMs, load: \(\) => loadWorklog\(\) \}/);
+  assert.match(app, /showWorklogCard\(sheets, openPastPrint\);/);
+  const section = /<section id="worklog-card"[\s\S]*?\n        <\/section>\n/.exec(html)?.[0] ?? "";
+  for (const id of ["worklog-count", "worklog-guest", "worklog-damaged", "worklog-empty", "worklog-tools", "worklog-filter", "worklog-none", "worklog-rows", "worklog-more", "worklog-best-head", "worklog-best", "worklog-unmarked", "worklog-build", "worklog-build-title", "worklog-status", "worklog-sheet", "worklog-sheet-title", "worklog-picture", "worklog-lapse", "worklog-facts", "worklog-form", "worklog-title", "worklog-worked", "worklog-wrong", "worklog-tag", "worklog-suggest", "worklog-model-row", "worklog-model", "worklog-notes", "worklog-photos", "worklog-photo-add", "worklog-photo-file", "worklog-canvas", "worklog-sheet-status", "worklog-save", "worklog-remove"]) assert.equal(section.split(`id="${id}"`).length, 2, id);
+  assert.match(section, /<input id="worklog-photo-file" class="worklog-file" type="file" accept="image\/\*" hidden>/);
+  assert.ok(html.indexOf('id="worklog-card"') > html.indexOf('id="filament-card"') && html.indexOf('id="worklog-card"') < html.indexOf('id="page-room"'));
+});
+
+test("the card takes only the hub's own reply: ids, known kinds and results, plain words and photo ids of the right shape", () => {
+  assert.equal(isLogReply(good), true);
+  assert.equal(isLogReply({ ...good, guest: true, count: 0, entries: [] }), true);
+  for (const bad of [null, [], { ...good, damaged: "no" }, { ...good, guest: false }, { ...good, entries: "none" }, { ...good, count: -1 }, { ...good, best: null }, { ...good, best: { ...good.best, picks: [{ line: "a\u202eb", judged: 0, entries: [] }] } }, { ...good, best: { ...good.best, filaments: [{ ...good.best.filaments[0], entries: ["../x"] }] } }, { ...good, wrong: ["a\u200bb"] }]) assert.equal(isLogReply(bad), false, JSON.stringify(bad).slice(0, 80));
+  for (const bad of [{ id: "../x" }, { kind: "cake" }, { at: "soon" }, { title: "a\u200bb" }, { title: "" }, { print: null }, { print: { ...stand.print, result: "running" } }, { print: { ...stand.print, filament: { ...stand.print.filament, hex: "white" } } }, { tag: "Phone Stand" }, { notes: "a\u202eb" }, { worked: "maybe" }, { photos: ["x"] }, { model: { ...stand.model, kind: "web" } }, { cost: { electricityPence: "5" } }, { frame: "yes" }]) assert.equal(isLogReply({ ...good, entries: [{ ...stand, ...bad }] }), false, JSON.stringify(bad).slice(0, 60));
+});
+
+test("each row says what it was, how it ended, the filament and the day, with whether it worked, and the filter keeps what worked, what didn't or what isn't marked", () => {
+  assert.deepEqual(logRow(stand), { id: "0123456789ab", title: "Phone stand v3", meta: `Finished in 1 h 31 min · White PLA, Bambu Basic · ${when(stand.at)}`, chip: "Did it work?", tone: "quiet" });
+  assert.deepEqual(logRow(hook), { id: "0123456789ac", title: "hallway-hook", meta: `Failed in 14 min · PETG · ${when(hook.at)}`, chip: "Didn't work", tone: "bad" });
+  assert.deepEqual(logRow(board), { id: "0123456789ad", title: "Room sensor board", meta: `A board you built · ${when(board.at)}`, chip: "Worked", tone: "ok" });
+  assert.deepEqual([logRow({ ...stand, worked: "partly" }).tone, tookWords(59), tookWords(60), moneyWords(27.8), moneyWords(450), filamentWords({ type: null, colour: null, hex: null, brand: null, spool: null })], ["warn", "59 min", "1 h 0 min", "28p", "£4.50", "filament not known"]);
+  assert.deepEqual((/** @type {const} */ (["all", "worked", "not", "unmarked"])).map((filter) => good.entries.filter((/** @type {any} */ entry) => passes(entry, filter)).map((/** @type {any} */ entry) => entry.id)), [["0123456789ab", "0123456789ac", "0123456789ad"], ["0123456789ad"], ["0123456789ac"], ["0123456789ab"]]);
+  assert.equal(passes({ ...stand, worked: "partly" }, "not"), true);
+});
+
+test("an entry's sheet lists everything the hub has: result and time, filament and grams, the settings or that they're not known, the cost, the file and the model it was tied to", () => {
+  assert.deepEqual(entryFacts(stand), [`Ended on ${when(stand.at)}`, "Finished in 1 h 31 min, plate 1", "Filament: White PLA, Bambu Basic, 12.3 g", "Settings: 0.2 mm layers, nozzle 220 °C, bed 65 °C, Textured PEI Plate, 15% infill, 2 walls, supports off, 0.20mm Standard @BBL A1, standard speed", "Cost: 28p (electricity 6p, filament 22p)", "File: phone-stand-v3", "Model: Phone stand (matched by its name)"]);
+  assert.deepEqual(entryFacts(hook), [`Ended on ${when(hook.at)}`, "Failed in 14 min, plate 1", "Filament: PETG, grams not known", "Settings: settings not known", "Cost: not known"]);
+  assert.deepEqual(entryFacts(board), [`Logged on ${when(board.at)}`, "Built with the hub's walk-through"]);
+  assert.deepEqual([entryFacts({ ...stand, cost: { electricityPence: null, filamentPence: 22.1, totalPence: null } })[4], entryFacts({ ...stand, cost: { electricityPence: 5.7, filamentPence: null, totalPence: null } })[4], entryFacts({ ...stand, model: { ...stand.model, kind: "list", by: "hand" } })[6]], ["Cost: filament 22p, electricity not known", "Cost: electricity 6p, filament not known", "On the print list: Phone stand"]);
+});
+
+test("what works best shows each line with the entries it counted, says what isn't marked, and the head, empty, damaged and guest states each say so", () => {
+  const view = logView(good, "all");
+  assert.deepEqual([view.guest, view.count, view.empty, view.damaged, view.none, view.rows.length, view.unmarked], [false, "3 entries", "", "", "", 3, "1 entry isn't marked yet, so it isn't counted. Under 3 marked is too few to say."]);
+  assert.deepEqual(view.best, [
+    { line: "Which PLA has worked best: too few to say (no brand has 3 marked prints yet)", counted: [] },
+    { line: "PETG, brand not known: too few to say (0 of 1 worked so far)", counted: ["hallway-hook: didn't work"] },
+    { line: "PLA, Bambu Basic: too few to say (none marked yet)", counted: [] },
+    { line: "Boards you've built: too few to say (1 of 1 worked so far)", counted: ["Room sensor board: worked"] },
+  ]);
+  assert.deepEqual(bestLines({ ...good.best, picks: [], filaments: [{ ...good.best.filaments[0], entries: ["0123456789ac", "ffffffffffff", "eeeeeeeeeeee"] }], builds: null }, good.entries)[0].counted, ["hallway-hook: didn't work", "and 2 older entries"]);
+  assert.deepEqual([logView(good, "worked").rows.map((row) => row.id), logView({ ...good, entries: [stand] }, "worked").none], [["0123456789ad"], "Nothing in the log fits that."]);
+  assert.deepEqual([logView({ ...good, count: 0, entries: [] }, "all").empty, logView({ ...good, count: 0, entries: [], damaged: true }, "all").empty, logView({ ...good, damaged: true }, "all").damaged, logView({ ...good, count: 1 }, "all").count], [emptyWords, "", damagedWords, "1 entry"]);
+  assert.deepEqual(logView({ ...good, guest: true, count: 0, entries: [] }, "all"), { guest: true, count: "", empty: "", damaged: "", rows: [], none: "", best: [], unmarked: "" });
+});
+
+test("a print can be tied to a model by hand: one of your models or a thing on the print list, only a changed link is sent, a link that's gone from both lists stays offered, and rows of the wrong shape are left out", () => {
+  const library = { models: [{ id: "000000aa", title: "Phone stand" }, { id: "../x", title: "Bad id" }, { id: "000000ab", title: "a\u202eb" }, null] };
+  const list = { items: [{ id: "0000000a", text: "A hook for the hallway" }, { id: "0000000b", text: "" }] };
+  const links = linksFrom(library, list);
+  assert.deepEqual(links, [{ kind: "library", id: "000000aa", title: "Phone stand" }, { kind: "list", id: "0000000a", title: "A hook for the hallway" }]);
+  assert.deepEqual([linksFrom(null, null), linksFrom({ models: "none" }, [])], [[], []]);
+  const own = { kind: /** @type {const} */ ("library"), id: "000000ff", title: "Old stand", by: /** @type {const} */ ("name") };
+  assert.deepEqual(modelChoices(null, links).map((one) => [one.value, one.label]), [["", "Not linked to a model"], ["library:000000aa", "Phone stand (your models)"], ["list:0000000a", "A hook for the hallway (print list)"]]);
+  assert.deepEqual(modelChoices(own, links).map((one) => one.value), ["", "library:000000ff", "library:000000aa", "list:0000000a"]);
+  assert.deepEqual(modelChoices({ ...own, id: "000000aa" }, links).map((one) => one.value), ["", "library:000000aa", "list:0000000a"], "the link it has is offered once");
+  assert.deepEqual([modelEdit("library:000000ff", own, modelChoices(own, links)), modelEdit("", null, modelChoices(null, links)), modelEdit("", own, modelChoices(own, links)), modelEdit("list:0000000a", own, modelChoices(own, links)), modelEdit("list:ffffffff", own, modelChoices(own, links))], [{}, {}, { model: null }, { model: { kind: "list", id: "0000000a", title: "A hook for the hallway" } }, {}]);
+});
+
+test("in a lockdown the card says so and what it showed is taken off the page, with its sheet closed", () => {
+  assert.match(script, /if \(response\.status === 423\) hideEntries\(\);/);
+  assert.match(script, /function hideEntries\(\) \{\n  shown = null;\n[\s\S]*?\["worklog-rows", "worklog-best"\]\) part\(id\)\.replaceChildren\(\);[\s\S]*?if \(sheet\.open\) sheet\.close\(\);\n\}/);
+});
+
+test("the card is drawn with textContent, shows pictures only from the hub's own routes, never uploads anything but a photo made smaller on the phone, and only changes the entry that's open", () => {
+  assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML|document\.write|blob:|data:/);
+  assert.deepEqual([...script.matchAll(/(?:fetch|send|readJson)\(([`"][^,)]*)/g)].map((one) => one[1]), ['"/api/model-library"', '"/api/print-list"', '"/api/workshop-log"', "`/api/workshop-log/${openId}`", "`/api/workshop-log/${openId}`", "`/api/workshop-log/${id}/photos/${photo}`", "`/api/workshop-log/${id}/photos`", '"/api/workshop-log"']);
+  assert.deepEqual([...script.matchAll(/\.src = ([^;]*);/g)].map((one) => one[1]), ["`/api/workshop-log/photos/${photo}`", "`/api/printer/prints/${entry.print.id}/frame`"]);
+  assert.match(script, /const drawn = drawnOn\(bitmap, canvas, photoLongSide\);/);
+  assert.match(script, /if \(!entryPattern\.test\(id\) \|\| !photoPattern\.test\(photo\)\) return;/);
+});

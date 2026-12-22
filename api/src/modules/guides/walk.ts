@@ -43,7 +43,7 @@ export function pickOf(options: readonly string[], said: string): number | null 
   return best > 0 && hits.filter((count) => count === best).length === 1 ? hits.indexOf(best) : null;
 }
 
-export function createWalk(deps: { now?: () => number; locked?: () => boolean } = {}): Walk {
+export function createWalk(deps: { now?: () => number; locked?: () => boolean; finished?: (guide: { id: string; title: string }) => void } = {}): Walk {
   const now = deps.now ?? (() => Date.now());
   let at: { guide: Guide; index: number; flash: Flash | null; key: number; touched: number } | null = null;
   let keys = 0;
@@ -147,6 +147,7 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean } 
       if (open === null) return null;
       const say = `Walk-through closed at step ${open.index + 1} of ${open.guide.steps.length}.`;
       at = null;
+      if (open.index === open.guide.steps.length - 1) deps.finished?.({ id: open.guide.id, title: open.guide.title });
       return { say };
     },
     list: () => guides.map((guide) => ({ id: guide.id, title: guide.title, steps: guide.steps.length })),

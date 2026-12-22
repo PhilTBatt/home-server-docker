@@ -70,6 +70,7 @@ const routes = {
   "modellib-card": ["/api/model-library"],
   "upkeep-card": ["/api/printer/upkeep"],
   "filament-card": ["/api/filament"],
+  "worklog-card": ["/api/workshop-log"],
   "image-updates": ["/api/image-updates"],
   "lib-card": ["/api/library", "/api/library/youtube"],
   "library-card": ["/api/media/library"],
