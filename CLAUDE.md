@@ -40,7 +40,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | circuits | `circuits.md`, then `docs/circuits.md` |
 | pc | `pc.md`, then `docs/pc.md` |
 | workshop (big files, ZIPs, uploads) | `workshop.md` |
-| printer | `printer.md` |
+| printer | `printer.md`, `printer-prints.md` |
 | filament (the stock of spools, the filament box, filament deals) | `workshop.md` |
 | workshoplog (the workshop log, what works best) | `workshop.md` |
 | models (finding models to print) | `models.md` |
