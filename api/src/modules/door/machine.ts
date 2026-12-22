@@ -6,6 +6,7 @@ export const idleEveryMs = 2000;
 export const shownStaleMs = 5000;
 export const defaultTravelMs = 10_000;
 export const shutPolls = 3;
+export const lookAgainMs = leaseMs + pollMs;
 
 export type Reading = { clear: boolean; shut: boolean; at: Date } | "unknown";
 export type Doorway = { clear(): Promise<Reading> };
@@ -38,14 +39,16 @@ export type Door = {
   view(): DoorView;
   open(by: By): Promise<Opened>;
   close(by: By): Promise<Closed>;
-  stop(): Promise<Stopped>;
+  stop(by: By): Promise<Stopped>;
   clearFault(): Promise<Cleared>;
   tick(): Promise<void>;
-  shutDown(): Promise<void>;
+  shutDown(): Promise<boolean>;
+  lookAgain(): Promise<void>;
 };
 export type DoorDeps = { opener: Opener; doorway: Doorway; now: () => Date; store: DoorStore; locked?: () => boolean; report?: (event: DoorEvent) => void; travelMs?: number; steady?: () => number };
 
 const stopOnly: readonly StopWhy[] = ["asked", "lockdown", "restart"];
+const logins: readonly By[] = ["phone", "away"];
 
 export function watchMsOf(travelMs: number): number {
   return Math.round(travelMs * 1.5);
@@ -75,7 +78,10 @@ export function createDoor(deps: DoorDeps): Door {
   let waiting = 0;
   let closingBy: By = "phone";
   let ticking = false;
-  let loose = false;
+  let letGo: boolean | null = null;
+  let ajar: boolean | null = null;
+  let missed = false;
+  let again: { at: number; how: "open" | "stop" } | null = null;
   let placed = false;
   let shutRun = 0;
   let queue: Promise<unknown> = Promise.resolve();
@@ -86,6 +92,8 @@ export function createDoor(deps: DoorDeps): Door {
     return next;
   }
 
+  const loose = () => phase !== "closing" && mustHold === null && letGo !== false && ajar === true;
+
   const save = (closing: boolean) => deps.store.save({ closing, fault }).catch(() => false);
 
   async function fresh(): Promise<"clear" | "blocked" | "shut" | "unknown"> {
@@ -93,6 +101,7 @@ export function createDoor(deps: DoorDeps): Door {
     if (reading === "unknown") return "unknown";
     const age = time() - reading.at.getTime();
     if (age > staleMs || age < -staleMs) return "unknown";
+    if (reading.clear || !reading.shut || locked()) ajar = !reading.shut;
     if (!reading.clear) return "blocked";
     return reading.shut ? "shut" : "clear";
   }
@@ -103,21 +112,44 @@ export function createDoor(deps: DoorDeps): Door {
     report({ kind: "fault", why });
   }
 
+  async function take(how: "open" | "stop"): Promise<boolean> {
+    const halted = await deps.opener.stop().catch(() => false);
+    const done = how === "stop" ? halted : await deps.opener.open().catch(() => false);
+    answering = done;
+    if (done) letGo = false;
+    return done;
+  }
+
   async function hold(): Promise<boolean> {
     if (mustHold === null) return true;
-    const halted = await deps.opener.stop().catch(() => false);
-    const done = mustHold === "stop" ? halted : await deps.opener.open().catch(() => false);
-    answering = done;
+    const done = await take(mustHold);
     if (done) mustHold = null;
     return done;
   }
 
+  async function secondLook(): Promise<void> {
+    if (again === null || mustHold !== null || waiting > 0) return;
+    const { how } = again;
+    const state = await deps.opener.state().catch(() => null);
+    if (waiting > 0) return;
+    answering = state !== null;
+    if (state === null && !(await take(how))) return;
+    again = null;
+    if (state === null || state.holding) return;
+    letGo = true;
+    mustHold = how;
+    if (await hold()) return;
+    if (phase === "checking") cancel("opener");
+    latch("opener");
+    await save(false);
+  }
+
   async function interrupt(why: StopWhy, latched: boolean): Promise<void> {
-    loose = false;
     phase = "stopped";
     stopped = why;
     since = steady();
     mustHold = stopOnly.includes(why) ? "stop" : "open";
+    again = { at: since + lookAgainMs, how: mustHold };
     const held = await hold();
     report({ kind: "stopped", why });
     if (latched) latch(why);
@@ -147,6 +179,8 @@ export function createDoor(deps: DoorDeps): Door {
       return;
     }
     phase = "closing";
+    letGo = true;
+    again = null;
     shutRun = 0;
     since = steady();
     const reply = await deps.opener.close(leaseMs).catch(() => "silent" as const);
@@ -181,10 +215,8 @@ export function createDoor(deps: DoorDeps): Door {
 
   async function looseStep(): Promise<void> {
     if (waiting > 0) return;
-    if (locked()) return;
     const seen = await fresh();
-    if (waiting > 0) return;
-    if (seen === "shut") loose = false;
+    if (waiting > 0 || !loose()) return;
     if (seen === "blocked") return interrupt("doorway", false);
     if (seen === "unknown") return interrupt("sensor", true);
   }
@@ -194,26 +226,31 @@ export function createDoor(deps: DoorDeps): Door {
       if (await hold()) await save(false);
       return;
     }
-    if (loose) {
+    const falling = loose();
+    if (falling) {
       await looseStep();
-      if (!loose) return;
+      if (!loose()) return;
     }
     if (phase === "opening" && steady() - since >= travelMs) phase = "open";
-    if (steady() - lastIdle < idleEveryMs) return;
-    lastIdle = steady();
-    if (waiting > 0) return;
-    const seen = await deps.doorway.clear().catch(() => "unknown" as const);
+    const began = steady();
+    if (waiting > 0 || (again !== null && began < again.at)) return;
+    if (began - lastIdle < idleEveryMs && (falling || !missed)) return;
+    const seen = falling ? null : await fresh();
     const state = await deps.opener.state().catch(() => null);
     if (waiting > 0) return;
-    reading = seen;
+    if (state === null && letGo === false && ajar === true) await take("stop");
+    lastIdle = began;
     answering = state !== null;
-    const ajar = seen !== "unknown" && !seen.shut;
-    if (state === null && phase === "closed" && ajar) {
+    if (state !== null) letGo = !state.holding;
+    missed = state === null || (seen === "unknown" && letGo !== false);
+    if (state === null && phase === "closed" && ajar === true) {
       phase = "unknown";
       placed = false;
     }
     if (state !== null && phase !== "unknown") phase = !state.holding ? "closed" : phase === "closed" ? "open" : phase;
-    loose = state !== null && !state.holding && ajar;
+    if (!loose()) return;
+    if (seen === "blocked") return interrupt("doorway", false);
+    if (seen === "unknown") return interrupt("sensor", true);
   }
 
   function closeWhy(): CloseWhy | null {
@@ -233,6 +270,7 @@ export function createDoor(deps: DoorDeps): Door {
         const kept = await deps.store.load().catch(() => "damaged" as const);
         const state = await deps.opener.state().catch(() => null);
         answering = state !== null;
+        if (state !== null) letGo = !state.holding;
         since = steady();
         if (kept !== "missing" && kept !== "damaged") fault = kept.fault;
         if (kept === "damaged") latch("file");
@@ -241,7 +279,7 @@ export function createDoor(deps: DoorDeps): Door {
       }),
     view() {
       const live = reading !== "unknown" && time() - reading.at.getTime() <= shownStaleMs;
-      return { state: phase, stopped: phase === "stopped" ? stopped : null, fault, doorway: { clear: live && reading !== "unknown" ? reading.clear : null, shut: live && reading !== "unknown" ? reading.shut : null, at: reading === "unknown" ? null : reading.at.toISOString() }, answering, closeWhy: closeWhy(), moving: phase === "checking" || phase === "closing" || phase === "opening" || loose };
+      return { state: phase, stopped: phase === "stopped" ? stopped : null, fault, doorway: { clear: live && reading !== "unknown" ? reading.clear : null, shut: live && reading !== "unknown" ? reading.shut : null, at: reading === "unknown" ? null : reading.at.toISOString() }, answering, closeWhy: closeWhy(), moving: phase === "checking" || phase === "closing" || phase === "opening" || loose() };
     },
     open(by) {
       waiting++;
@@ -260,7 +298,8 @@ export function createDoor(deps: DoorDeps): Door {
           return "silent";
         }
         mustHold = null;
-        loose = false;
+        letGo = false;
+        if (was === "closing") again = { at: steady() + lookAgainMs, how: "open" };
         placed = true;
         phase = "opening";
         stopped = null;
@@ -286,7 +325,7 @@ export function createDoor(deps: DoorDeps): Door {
         closingBy = by;
         return "checking";
       }),
-    stop() {
+    stop(by) {
       waiting++;
       return inTurn(async () => {
         waiting--;
@@ -299,15 +338,19 @@ export function createDoor(deps: DoorDeps): Door {
           await interrupt("asked", false);
           return "stopped";
         }
+        if (!loose()) {
+          const seen = await fresh();
+          if (seen === "unknown" ? letGo !== false && !logins.includes(by) : reading !== "unknown" && reading.shut) return "still";
+        }
         if (phase === "opening") {
-          answering = await deps.opener.stop().catch(() => false);
+          await take("stop");
           cancel("asked");
           return "stopped";
         }
         if (phase === "open" || phase === "stopped") {
           const state = await deps.opener.state().catch(() => null);
           if (state === null || state.holding) return "still";
-        } else if (!loose && (await fresh()) === "shut") return "still";
+        }
         await interrupt("asked", false);
         return "stopped";
       });
@@ -329,7 +372,10 @@ export function createDoor(deps: DoorDeps): Door {
       if (ticking) return;
       ticking = true;
       try {
-        await inTurn(() => (phase === "checking" ? checkingStep() : phase === "closing" ? closingStep() : idleStep()));
+        await inTurn(async () => {
+          if (again !== null && steady() >= again.at) await secondLook();
+          await (phase === "checking" ? checkingStep() : phase === "closing" ? closingStep() : idleStep());
+        });
       } finally {
         ticking = false;
       }
@@ -343,7 +389,9 @@ export function createDoor(deps: DoorDeps): Door {
           cancel("shutdown");
           await save(false);
         }
+        return again !== null;
       });
     },
+    lookAgain: () => inTurn(secondLook),
   };
 }

@@ -18,6 +18,7 @@ export type PretendDoor = {
   openerGone(gone: boolean): void;
   openerHangs(hangs: boolean): void;
   relayPower(on: boolean): void;
+  timerStays(stays: boolean): void;
   ownStops(): number;
   asked: string[];
 };
@@ -36,6 +37,7 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
   let openerGone = false;
   let openerHangs = false;
   let powered = true;
+  let timerStays = false;
   let ownStops = 0;
   let nonce = 0;
   const asked: string[] = [];
@@ -45,7 +47,7 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
     let from = last ?? at;
     while (from < at) {
       if (leaseUntil !== null && leaseUntil <= from) {
-        on = false;
+        on = !on;
         leaseUntil = null;
       }
       const to = leaseUntil !== null && leaseUntil < at ? leaseUntil : at;
@@ -55,7 +57,7 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
       from = to;
     }
     if (leaseUntil !== null && leaseUntil <= at) {
-      on = false;
+      on = !on;
       leaseUntil = null;
     }
     last = at;
@@ -81,7 +83,7 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
     if ((want !== "true" && want !== "false") || (after !== null && !/^\d{1,4}$/.test(after))) return { status: 400, body: { code: -103, message: "Invalid argument" } };
     const was = on;
     on = want === "true";
-    leaseUntil = after === null ? null : at + Number(after) * 1000;
+    if (on || !timerStays) leaseUntil = after === null ? null : at + Number(after) * 1000;
     return { status: 200, body: { was_on: was } };
   }
 
@@ -132,6 +134,7 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
       on = false;
       leaseUntil = null;
     },
+    timerStays: (stays) => void (timerStays = stays),
     ownStops: () => ownStops,
     asked,
   };

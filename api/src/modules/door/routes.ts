@@ -112,7 +112,7 @@ export const doorRoutes: FastifyPluginAsync<DoorOptions> = async (app, options) 
   app.post("/stop", { bodyLimit: doorBodyLimit }, async (request, reply) => {
     if (door === undefined) return reply.code(404).send(doorOff);
     if (!allowed(request.caller)) return reply.code(403).send(doorCallers);
-    const stopped = await door.stop();
+    const stopped = await door.stop(byOf(request, away(request)));
     if (stopped === "still") return reply.code(409).send(doorStill);
     app.log.info({ door: { asked: "stop" } }, "the door was stopped");
     return locked() || (guest() && request.caller !== "login") ? { state: "stopped" } : shown(request, door.view());

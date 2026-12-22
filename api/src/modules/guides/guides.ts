@@ -193,7 +193,7 @@ export const guides: readonly Guide[] = [
       { id: "test-stop", say: "The test by hand, with a rolled-up duvet or a big cushion. Never a hand, and never a dog. Hub's door switch off: start a close from the operator's own button with the duvet in the doorway.", done: "The door stops and goes back on a light touch." },
       { id: "test-own", say: "Again, with the duvet breaking the operator's own sensor before the door reaches it.", done: "The door doesn't close at all." },
       { id: "test-refused", say: "Now switch the door on in the hub. With the duvet in the hub's beam, tap Close on the phone.", done: "The close is refused." },
-      { id: "test-mid", say: "Tap Close with the doorway clear, then put the duvet in the beam.", done: "The door goes back, and the card says the doorway wasn't clear." },
+      { id: "test-mid", say: "Tap Close with the doorway clear, then put the duvet in the beam.", done: "The door goes back and stays open for ten seconds, and the card says the doorway wasn't clear." },
       { id: "test-board", say: "Tap Close, then pull the doorway board's USB lead.", done: "The door goes back, the card shows a fault, and your phone is pinged." },
       { id: "test-held", say: "Tap Close and hold the door from shutting with the duvet, clear of both beams.", done: "The operator's own stop sends it back, or the hub opens it with a fault at the time limit." },
       { id: "test-quiet", say: "Tap Close, then switch the router's Wi-Fi off for a moment. Then once more, stopping the hub's API instead.", done: "Both times the door goes back by itself within about a second." },

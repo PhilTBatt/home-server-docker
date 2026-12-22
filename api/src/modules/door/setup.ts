@@ -2,7 +2,7 @@ import type { Config } from "../../config.js";
 import type { EventSink } from "../events/feed.js";
 import type { Notification } from "../notify/notifier.js";
 import { homeNetOf } from "./home.js";
-import { createDoor, pollMs, type Door, type DoorEvent } from "./machine.js";
+import { createDoor, lookAgainMs, pollMs, type Door, type DoorEvent } from "./machine.js";
 import { faultNote } from "./notes.js";
 import { createHoldRelay } from "./relay.js";
 import { createDoorwaySensor } from "./sensor.js";
@@ -42,10 +42,13 @@ export function doorParts(config: Pick<Config, "door">, deps: { dir: string; now
     steady: deps.now === undefined ? () => performance.now() : undefined,
   });
   const shutDown = async () => {
-    await door.shutDown();
+    const owed = await door.shutDown();
     let timer: NodeJS.Timeout | undefined;
-    await Promise.race([Promise.all([...sending]), new Promise((done) => (timer = setTimeout(done, deps.lastPingMs ?? lastPingMs)))]);
+    const pinged = Promise.race([Promise.all([...sending]), new Promise((done) => (timer = setTimeout(done, deps.lastPingMs ?? lastPingMs)))]);
+    if (owed) await new Promise((done) => setTimeout(done, lookAgainMs)).then(() => door.lookAgain());
+    await pinged;
     clearTimeout(timer);
+    return owed;
   };
   return { door: { ...door, shutDown }, homeNet: homeNetOf(settings.opener), travelMs: settings.travelMs };
 }

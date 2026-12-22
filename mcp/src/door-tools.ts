@@ -23,7 +23,7 @@ export const closeDoorTool = {
 
 export const stopDoorTool = {
   name: "stop_door",
-  description: "Stops the door of Phil's room if it is moving: a close under way or being checked is dropped, and with his opener a stopped close goes back to open. Always safe, so it needs no yes, and the hub takes it in guest mode and in lockdown too. A 409 means it wasn't moving.",
+  description: "Stops the door of Phil's room if it is moving: a close under way or being checked is dropped and a door coming down by itself is caught, and with his opener a stopped door goes back to open. It needs no yes, and the hub takes it in guest mode and in lockdown too. It never opens a shut door for you: a 409 means nothing was sent, because the door is already held open, its contact reads shut, or it was last known shut and the sensor isn't answering. With the sensor silent only Phil's phone can make it take hold, so tell him to press Stop there, and never use this to open a door.",
 };
 
 export function registerDoorReads(server: McpServer, get: ApiGet): void {

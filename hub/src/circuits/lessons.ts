@@ -1001,7 +1001,7 @@ export const doorwayHandTest: readonly string[] = [
   "At the door, the hub's door switch off: start a close from the opener's own button with a rolled-up duvet or a big cushion in the doorway, never a hand or a dog. Done when: the door stops and goes back on a light touch.",
   "At the door, the hub's door switch off: do it again with the duvet breaking the opener's own beam before the door reaches it. Done when: the door doesn't close at all.",
   "On the phone, the door switched on: tap Close with the duvet in this board's beam. Done when: the close is refused.",
-  "On the phone: tap Close with the doorway clear, then put the duvet in the beam. Done when: the door goes back and the card says the doorway wasn't clear.",
+  "On the phone: tap Close with the doorway clear, then put the duvet in the beam. Done when: the door goes back and stays open for ten seconds, and the card says the doorway wasn't clear.",
   "At the board: tap Close, then pull this board's USB lead. Done when: the door goes back, the card shows a fault and the phone is pinged.",
   "At the board, powered again: pull the receiver's output wire off GP17 with the doorway clear, wait two seconds and tap Close. Done when: the close is refused, because the board caught its own receiver lying.",
   "At the door: tap Close and hold the door from shutting with the duvet clear of both beams. Done when: the opener's own stop sends it back, and if it still isn't shut by the time limit the hub opens it with a fault.",

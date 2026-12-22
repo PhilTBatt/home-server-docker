@@ -11,7 +11,7 @@ import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import type { Notification } from "../notify/notifier.js";
 import { loadedSensors } from "../sensors/setup.js";
-import { idleEveryMs, pollMs, settleMs, watchMsOf } from "./machine.js";
+import { idleEveryMs, lookAgainMs, pollMs, settleMs, shutPolls, watchMsOf } from "./machine.js";
 import { doorAway, doorAwayClose, doorAwayMode, doorAwayOpen, doorCallers, doorClearShape, doorCloseHub, doorElsewhere, doorFaulted, doorGuest, doorLocked, doorNoFault, doorNoSensor, doorNotClear, doorNotKnown, doorOff, doorPhoneOnly, doorSessions, doorShape, doorShut, doorSilent, doorStill, doorWrongYes } from "./routes.js";
 import { doorParts } from "./setup.js";
 import { pretendDoor } from "./stand-in.js";
@@ -279,6 +279,26 @@ test("a stop is never refused: in guest mode, in a lockdown, from away and from 
   }
 });
 
+test("a stop never opens a shut door for a token: not in a lockdown, in guest mode or in away mode, not with the beam broken and not with the sensor silent, when only the phone's login may", async () => {
+  for (const more of [{}, { guest: true }, { awayMode: true }, { locked: true }]) {
+    const { app, world, login, lockdown, run, door } = await appWith(on, { ...more, sessions: true });
+    await door?.close("phone");
+    await run(settleMs + 4000 + shutPolls * pollMs);
+    assert.equal(door?.view().state, "closed");
+    await lockdown?.lock("phone", new Date());
+    for (const silent of [false, true]) {
+      world.sensorSays(silent ? undefined : { clear: false, shut: true });
+      world.sensorGone(silent);
+      for (const headers of [hub, jarvis]) {
+        const stop = await app.inject({ method: "POST", url: "/door/stop", headers });
+        assert.deepEqual([stop.statusCode, stop.json(), world.held()], [409, doorStill, false], `${JSON.stringify(more)} ${silent}`);
+      }
+    }
+    const phone = await app.inject({ method: "POST", url: "/door/stop", headers: { ...(await login()), ...away } });
+    assert.deepEqual([phone.statusCode, world.held()], [200, true], JSON.stringify(more));
+  }
+});
+
 test("in a lockdown the phone's login is told only that the door is moving, while it is, so its card can offer Stop; nobody else is", async () => {
   const { app, login, lockdown, run, door } = await appWith(on, { locked: true, sessions: true });
   const phone = { ...(await login()), ...atHome };
@@ -388,6 +408,18 @@ test("a hub told to stop mid-close waits for the fault's ping to leave before it
   await stuck.run(settleMs + pollMs);
   await stuck.door?.shutDown();
   assert.equal(stuck.door?.view().fault?.why, "shutdown");
+});
+
+test("a hub told to stop mid-close looks at the relay once more before it says it's done, and holds a door that a timer let go again", async () => {
+  const { app, world, login, run, door } = await appWith(on);
+  await app.inject({ method: "POST", url: "/door/close", headers: { ...(await login()), ...atHome } });
+  world.timerStays(true);
+  await run(settleMs + pollMs);
+  const before = world.asked.length;
+  const from = performance.now();
+  await door?.shutDown();
+  assert.ok(performance.now() - from >= lookAgainMs - 5);
+  assert.deepEqual(world.asked.slice(before).map((one) => one.split("/rpc/")[1]), ["Switch.Set?id=0&on=false", "Switch.Set?id=0&on=false", "Switch.GetStatus?id=0"]);
 });
 
 test("nothing in the hub closes the door but its own route: no routine, watcher, scene, schedule, light or sensor rule is ever given it", async () => {

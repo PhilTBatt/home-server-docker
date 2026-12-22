@@ -79,6 +79,9 @@ test("the door's tools say what they must: only when Phil asks, never from the p
   assert.match(of("close_door"), /never say it closed before then/);
   assert.match(of("close_door"), /Never try again by yourself after it stops/);
   assert.match(of("get_door"), /which no tool can do/);
+  assert.match(of("stop_door"), /It never opens a shut door for you: a 409 means nothing was sent/);
+  assert.match(of("stop_door"), /never use this to open a door/);
+  assert.doesNotMatch(of("stop_door"), /always safe|wasn't moving/i);
   assert.ok(!tools.some((tool) => /fault/.test(tool.name)));
   for (const name of [...doorReadTools, ...doorActionTools, ...doorCloseTools]) assert.equal(toolFeatures[name], "door", name);
 });

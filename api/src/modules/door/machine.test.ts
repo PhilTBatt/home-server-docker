@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createDoor, idleEveryMs, leaseMs, pollMs, settleMs, shutPolls, staleMs, watchMsOf, type DoorEvent, type Doorway, type Opener, type Reading } from "./machine.js";
-import { createHoldRelay } from "./relay.js";
-import { createDoorwaySensor } from "./sensor.js";
+import { bys, createDoor, idleEveryMs, leaseMs, lookAgainMs, pollMs, settleMs, shutPolls, staleMs, watchMsOf, type DoorEvent, type Doorway, type Opener, type Reading } from "./machine.js";
+import { createHoldRelay, relayTimeoutMs } from "./relay.js";
+import { createDoorwaySensor, sensorTimeoutMs } from "./sensor.js";
 import { pretendDoor, pretendOpenerHost, pretendSensorHost } from "./stand-in.js";
 import { memoryStore } from "./store.js";
 
@@ -246,16 +246,16 @@ test("two requests at once: a second close is told it's already closing, and an 
   const tick = r.door.tick();
   const [opened] = await Promise.all([r.door.open("phone"), tick]);
   assert.deepEqual([opened, r.door.view().state, r.world.held(), r.door.view().fault, r.store.kept()], ["opening", "opening", true, null, { closing: false, fault: null }]);
-  assert.equal(await r.door.stop(), "stopped");
+  assert.equal(await r.door.stop("phone"), "stopped");
   await r.run(travelMs);
   assert.deepEqual([r.door.view().state, r.world.held()], ["stopped", true]);
 
   const s = await closing();
   const under = s.door.tick();
-  assert.equal(await s.door.stop(), "stopped");
+  assert.equal(await s.door.stop("phone"), "stopped");
   await under;
   assert.deepEqual([s.door.view().state, s.door.view().stopped, s.door.view().fault, s.world.held()], ["stopped", "asked", null, true]);
-  assert.equal(await s.door.stop(), "still");
+  assert.equal(await s.door.stop("phone"), "still");
   const sent = s.closes();
   await s.run(10_000);
   assert.equal(s.closes(), sent);
@@ -271,7 +271,7 @@ test("a stop that arrives while the last check before closing is still waiting o
   gate = new Promise((done) => (release = done));
   r.wait(pollMs);
   const tick = r.door.tick();
-  const stop = r.door.stop();
+  const stop = r.door.stop("phone");
   release();
   assert.deepEqual([await stop, await tick], ["stopped", undefined]);
   assert.deepEqual([r.closes(), r.door.view().state, r.door.view().stopped, r.world.held(), r.store.kept()], [0, "stopped", "asked", true, { closing: false, fault: null }]);
@@ -345,9 +345,33 @@ test("a door the hub closed that is opened by something else, a push or the open
   quiet.world.pushedOpen();
   quiet.lock(true);
   await quiet.run(2000);
-  quiet.world.dog(true);
-  await quiet.run(1000);
   assert.deepEqual([quiet.sets().length, quiet.world.held()], [before, false]);
+  quiet.world.dog(true);
+  await quiet.ticks(1);
+  assert.deepEqual([quiet.door.view().state, quiet.door.view().stopped, quiet.door.view().fault, quiet.world.held()], ["stopped", "doorway", null, true], "a lockdown never lets it close on a dog");
+});
+
+test("in a lockdown the hub takes hold of a door coming down by itself when the doorway isn't clear or can't be read, but never of one whose contact reads shut", async () => {
+  const down = async () => {
+    const r = await closing();
+    await r.run(travelMs + homeMs);
+    r.lock(true);
+    r.world.pushedOpen();
+    await r.run(idleEveryMs);
+    assert.deepEqual([r.door.view().moving, r.world.held()], [true, false]);
+    return r;
+  };
+  const blind = await down();
+  blind.world.sensorGone(true);
+  await blind.ticks(1);
+  assert.deepEqual([blind.door.view().stopped, blind.door.view().fault?.why, blind.world.held()], ["sensor", "sensor", true]);
+  const against = await down();
+  const sent = against.sets().length;
+  against.world.sensorSays({ clear: false, shut: true });
+  await against.run(5000);
+  against.world.sensorGone(true);
+  await against.run(5000);
+  assert.deepEqual([against.sets().length, against.world.held(), against.door.view().moving, await against.door.stop("claude"), against.world.held()], [sent, false, false, "still", false]);
 });
 
 test("a close never starts unless the hub could first save that it's closing, so a restart can't miss it", async () => {
@@ -583,15 +607,16 @@ test("a relay something else lets go while the hub means to hold the door is not
     await r.start();
     if (before === "stopped") {
       assert.equal(await r.door.close("phone"), "checking");
-      assert.equal(await r.door.stop(), "stopped");
+      assert.equal(await r.door.stop("phone"), "stopped");
     }
     if (before === "opening") assert.equal(await r.door.open("phone"), "opening");
     assert.equal(r.door.view().state, before);
     const other = createHoldRelay({ host: pretendOpenerHost, fetcher: r.world.fetcher });
     assert.equal(await other.close(null), "ok");
     if (before !== "opening") {
-      assert.deepEqual([await r.door.stop(), r.world.held()], ["stopped", true], `${before}: a stop before the hub has noticed still holds it`);
-      assert.equal(await r.door.stop(), "still");
+      assert.deepEqual([await r.door.stop("phone"), r.world.held()], ["stopped", true], `${before}: a stop before the hub has noticed still holds it`);
+      assert.equal(await r.door.stop("phone"), "still");
+      await r.run(lookAgainMs);
       assert.equal(await other.close(null), "reopened");
     }
     await r.run(2000);
@@ -602,15 +627,15 @@ test("a relay something else lets go while the hub means to hold the door is not
   }
 });
 
-test("a stop is never refused: in a lockdown, with the sensor silent, with the door coming down by itself or its position unknown, the relay takes hold; only a door that has just read shut or is already held is left alone", async () => {
+test("a stop is never refused while the door moves or may be: in a lockdown, with the sensor silent, with the door coming down by itself or its position unknown, the relay takes hold; only a door that reads shut or is already held is left alone", async () => {
   const late = await closing();
   late.lock(true);
-  assert.deepEqual([await late.door.stop(), late.world.held(), late.door.view().stopped], ["stopped", true, "asked"]);
+  assert.deepEqual([await late.door.stop("phone"), late.world.held(), late.door.view().stopped], ["stopped", true, "asked"]);
   const opening = rig();
   await opening.start();
   await opening.door.open("phone");
   opening.lock(true);
-  assert.deepEqual([opening.door.view().moving, await opening.door.stop(), opening.world.held(), opening.door.view().moving], [true, "stopped", true, false]);
+  assert.deepEqual([opening.door.view().moving, await opening.door.stop("phone"), opening.world.held(), opening.door.view().moving], [true, "stopped", true, false]);
   const loose = await closing();
   await loose.run(travelMs + homeMs);
   loose.world.pushedOpen();
@@ -618,24 +643,123 @@ test("a stop is never refused: in a lockdown, with the sensor silent, with the d
   await loose.run(2200);
   assert.deepEqual([loose.door.view().moving, loose.world.held()], [true, false]);
   loose.world.sensorGone(true);
-  assert.deepEqual([await loose.door.stop(), loose.world.held(), loose.door.view().moving], ["stopped", true, false]);
+  assert.deepEqual([await loose.door.stop("phone"), loose.world.held(), loose.door.view().moving], ["stopped", true, false]);
   const blind = await closing();
   await blind.run(travelMs + homeMs);
   blind.world.pushedOpen();
   blind.world.sensorGone(true);
-  assert.deepEqual([await blind.door.stop(), blind.world.held()], ["stopped", true]);
+  assert.deepEqual([await blind.door.stop("phone"), blind.world.held()], ["stopped", true]);
   const lost = await closing();
   await lost.run(travelMs + homeMs);
   lost.restart();
   await lost.door.load();
   lost.world.pushedOpen();
-  assert.deepEqual([await lost.door.stop(), lost.world.held()], ["stopped", true]);
+  assert.deepEqual([await lost.door.stop("phone"), lost.world.held()], ["stopped", true]);
   const shut = await closing();
   await shut.run(travelMs + homeMs);
-  assert.deepEqual([await shut.door.stop(), shut.world.held(), await shut.door.stop()], ["still", false, "still"]);
+  assert.deepEqual([await shut.door.stop("phone"), shut.world.held(), await shut.door.stop("phone")], ["still", false, "still"]);
 });
 
-test("a door that comes down by itself in a lockdown is held by nothing but a stop, and stops counting as moving once it reads shut", async () => {
+test("a stop never opens a shut door: whoever asks, it's left alone while its contact reads shut, whatever the beam says, and with no reading only the phone's login makes the relay take hold", async () => {
+  for (const by of bys) {
+    for (const again of [false, true]) {
+      for (const lockdown of [false, true]) {
+        const r = await closing();
+        await r.run(travelMs + homeMs);
+        if (again) {
+          r.restart();
+          await r.door.load();
+          await r.run(idleEveryMs);
+        }
+        r.lock(lockdown);
+        const said = `${by}${again ? " after a restart" : ""}${lockdown ? " in a lockdown" : ""}`;
+        r.world.sensorSays({ clear: false, shut: true });
+        assert.deepEqual([await r.door.stop(by), r.world.held()], ["still", false], `${said}, a dog against the shut door`);
+        await r.run(5000);
+        assert.deepEqual([await r.door.stop(by), r.world.held()], ["still", false], `${said}, a dog lying against the shut door`);
+        r.world.sensorSays(undefined);
+        r.world.sensorGone(true);
+        const login = by === "phone" || by === "away";
+        if (again) r.restart();
+        if (again) await r.door.load();
+        assert.deepEqual([await r.door.stop(by), r.world.held()], login ? ["stopped", true] : ["still", false], `${said}, the sensor silent`);
+      }
+    }
+  }
+  const down = await closing();
+  await down.run(travelMs + homeMs);
+  down.world.pushedOpen();
+  await down.run(idleEveryMs);
+  assert.deepEqual([await down.door.stop("claude"), down.world.held()], ["stopped", true], "a door coming down by itself is stopped for a token too");
+  const open = rig();
+  await open.start();
+  open.world.sensorGone(true);
+  await createHoldRelay({ host: pretendOpenerHost, fetcher: open.world.fetcher }).close(null);
+  assert.deepEqual([await open.door.stop("voice"), open.world.held()], ["stopped", true], "so is one last known open that something else let go");
+});
+
+test("a relay whose timer runs on after it was told off, and lets the door go again, is looked at once the lease is over and held again, whatever cut the close short", async () => {
+  const cuts: [string, (r: Awaited<ReturnType<typeof closing>>) => Promise<unknown>][] = [
+    ["a dog", async (r) => (r.world.dog(true), r.ticks(1))],
+    ["the sensor", async (r) => (r.world.sensorGone(true), r.ticks(1))],
+    ["a stop", (r) => r.door.stop("phone")],
+    ["an open", (r) => r.door.open("phone")],
+    ["a lockdown", async (r) => (r.lock(true), r.ticks(1))],
+    ["a restart", async (r) => (r.restart(), r.door.load())],
+  ];
+  for (const [what, cut] of cuts) {
+    for (const miss of [false, true]) {
+      let missing = false;
+      const r = await closing({ opener: (real) => ({ ...real, state: async () => (missing ? null : real.state()) }) });
+      r.world.timerStays(true);
+      await r.ticks(4);
+      await cut(r);
+      assert.equal(r.world.held(), true, what);
+      missing = miss;
+      let letGo = 0;
+      for (let i = 0; i < 100; i++) {
+        await r.ticks(1);
+        if (r.world.held()) continue;
+        letGo += pollMs;
+      }
+      assert.ok(letGo > 0 && letGo <= 2 * pollMs, `${what}: the relay must really let go again, and be held again at the look: ${letGo} ms`);
+      assert.deepEqual([r.world.held(), r.world.position()], [true, 1], what);
+    }
+  }
+  const twice = await closing();
+  twice.world.timerStays(true);
+  await twice.ticks(4);
+  assert.equal(await twice.door.stop("phone"), "stopped");
+  assert.equal(await twice.door.close("phone"), "checking");
+  await twice.run(settleMs - pollMs);
+  assert.deepEqual([twice.door.view().state, twice.world.held()], ["checking", true], "the look comes in the middle of the next close's checks too");
+  let deaf = false;
+  const gone = await closing({ opener: (real) => ({ ...real, stop: async () => (deaf ? false : real.stop()), open: async () => (deaf ? false : real.open()) }) });
+  gone.world.timerStays(true);
+  await gone.ticks(4);
+  assert.equal(await gone.door.stop("phone"), "stopped");
+  assert.equal(await gone.door.close("phone"), "checking");
+  deaf = true;
+  await gone.run(settleMs);
+  assert.deepEqual([gone.door.view().state, gone.door.view().fault?.why], ["stopped", "opener"], "a relay that reads on and won't be held is a fault, and ends the next close's checks");
+  deaf = false;
+  await gone.ticks(1);
+  assert.equal(gone.world.held(), true);
+});
+
+test("a hub that shuts down mid-close still owes the relay its second look, and takes it when asked", async () => {
+  const r = await closing();
+  r.world.timerStays(true);
+  await r.ticks(4);
+  assert.equal(await r.door.shutDown(), true);
+  r.wait(lookAgainMs);
+  assert.equal(r.world.held(), false);
+  await r.door.lookAgain();
+  assert.equal(r.world.held(), true);
+  assert.equal(await r.door.shutDown(), false);
+});
+
+test("a door that comes down by itself in a lockdown with the doorway clear is left to, and stops counting as moving once it reads shut", async () => {
   const r = await closing();
   await r.run(travelMs + homeMs);
   r.lock(true);
@@ -644,6 +768,79 @@ test("a door that comes down by itself in a lockdown is held by nothing but a st
   assert.equal(r.door.view().moving, true);
   await r.run(travelMs);
   assert.deepEqual([r.door.view().moving, r.door.view().state, r.world.held()], [false, "closed", false]);
+});
+
+test("whichever sensor read or relay status is lost, once or from then on, a door coming down by itself with a dog in the doorway is held within one lease", async () => {
+  const pushed = async (miss: { of: "sensor" | "relay"; nth: number; forGood: boolean; dogAfterMs: number | null; wasHeld: boolean }) => {
+    let reads = 0;
+    let statuses = 0;
+    let counting = false;
+    let dogAt: number | null = null;
+    let lost = 0;
+    const comes = () => {
+      if (dogAt !== null) return;
+      r.world.dog(true);
+      dogAt = r.now().getTime();
+    };
+    const misses = (count: number) => counting && (miss.forGood ? count >= miss.nth : count === miss.nth);
+    const r = rig({
+      doorway: (real) => ({
+        clear: async () => {
+          if (counting) reads++;
+          if (miss.of !== "sensor" || !misses(reads)) return real.clear();
+          lost++;
+          if (miss.dogAfterMs === null) comes();
+          r.wait(sensorTimeoutMs);
+          return "unknown";
+        },
+      }),
+      opener: (real) => ({
+        ...real,
+        state: async () => {
+          if (counting) statuses++;
+          if (miss.of !== "relay" || !misses(statuses)) return real.state();
+          lost++;
+          if (miss.dogAfterMs === null) comes();
+          r.wait(relayTimeoutMs);
+          return null;
+        },
+      }),
+    });
+    await r.start();
+    if (miss.wasHeld) await createHoldRelay({ host: pretendOpenerHost, fetcher: r.world.fetcher }).close(null);
+    else {
+      assert.equal(await r.door.close("phone"), "checking");
+      await r.run(settleMs + travelMs + homeMs);
+      assert.equal(r.door.view().state, "closed");
+      r.world.pushedOpen();
+      if (miss.forGood) while (!r.door.view().moving) await r.ticks(1);
+    }
+    counting = true;
+    const from = r.now().getTime();
+    let heldAt: number | null = null;
+    while (heldAt === null && r.now().getTime() - from < travelMs - 2 * pollMs) {
+      if (miss.dogAfterMs !== null && r.now().getTime() - from >= miss.dogAfterMs) comes();
+      await r.ticks(1);
+      if (dogAt !== null && r.world.held()) heldAt = r.now().getTime();
+    }
+    return { lost, tookMs: dogAt === null ? null : heldAt === null ? Number.POSITIVE_INFINITY : heldAt - dogAt };
+  };
+  let met = 0;
+  for (const of of ["sensor", "relay"] as const) {
+    for (const forGood of [false, true]) {
+      for (const wasHeld of [false, true]) {
+        for (const dogAfterMs of [null, idleEveryMs + 3 * pollMs, idleEveryMs + 6 * pollMs]) {
+          for (let nth = 1; nth <= 24; nth++) {
+            const { lost, tookMs } = await pushed({ of, nth, forGood, dogAfterMs, wasHeld });
+            if (lost === 0 || tookMs === null) continue;
+            met++;
+            assert.ok(tookMs <= leaseMs, `${of} ${nth}${forGood ? " and on" : ""}, dog after ${dogAfterMs ?? "the miss"}, ${wasHeld ? "let go by something else" : "pushed open"}: let go for ${tookMs} ms`);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(met > 160, `the misses must really happen with a dog there: ${met}`);
 });
 
 function random(seed: number): () => number {
@@ -656,15 +853,27 @@ function random(seed: number): () => number {
   };
 }
 
-test("for random runs of dogs, dead sensors, a vanishing opener, a relay box losing its power, lockdowns and requests, the relay is never left closing for longer than one poll while the doorway isn't known to be clear, and never let go by a power cut", async () => {
+test("for random runs of dogs, dead sensors, single lost readings, a vanishing opener, a relay box losing its power, one whose timer outlives being told off, pushes, lockdowns and requests, the relay is never left closing for longer than one poll while the doorway isn't known to be clear, never let go by a power cut, and never made to open a shut door by a stop", async () => {
   const part = pollMs / 4;
   let closingSteps = 0;
   let caught = 0;
   let cuts = 0;
   let cutsMidClose = 0;
-  for (let seed = 1; seed <= 150; seed++) {
+  let pushes = 0;
+  let caughtPushed = 0;
+  let caughtLocked = 0;
+  let caughtByTimer = 0;
+  let shutStops = 0;
+  for (let seed = 1; seed <= 240; seed++) {
     const pick = random(seed);
-    const r = rig();
+    let loseReading = false;
+    let loseStatus = false;
+    const r = rig({
+      doorway: (real) => ({ clear: async () => (loseReading ? ((loseReading = false), "unknown" as const) : real.clear()) }),
+      opener: (real) => ({ ...real, state: async () => (loseStatus ? ((loseStatus = false), null) : real.state()) }),
+    });
+    const timerStays = seed % 3 === 0;
+    r.world.timerStays(timerStays);
     await r.start();
     let dog = false;
     let sensorGone = false;
@@ -674,8 +883,33 @@ test("for random runs of dogs, dead sensors, a vanishing opener, a relay box los
     let lockedNow = false;
     let powered = true;
     let heldSince: number | null = null;
+    let pushed = false;
+    let sightMs = 0;
+    let seenSince = null as number | null;
+    let downSince = 0;
+    let shutMs = 0;
     const closesStarted = () => r.events.filter((event) => event.kind === "closing").length;
+    const shutIt = async () => {
+      dog = sensorGone = openerGone = lockedNow = loseReading = loseStatus = pushed = false;
+      powered = true;
+      badSince = heldSince = seenSince = null;
+      r.world.dog(false);
+      r.world.sensorGone(false);
+      r.world.openerGone(false);
+      r.world.relayPower(true);
+      r.lock(false);
+      await r.run(2 * lookAgainMs);
+      await r.door.clearFault();
+      assert.equal(await r.door.open("phone"), "opening", `seed ${seed}`);
+      await r.run(travelMs);
+      assert.equal(await r.door.close("phone"), "checking", `seed ${seed}`);
+      await r.run(settleMs + travelMs + homeMs);
+      assert.deepEqual([r.door.view().state, r.world.position()], ["closed", 0], `seed ${seed}`);
+      upSince = downSince = r.now().getTime();
+      shutMs = 0;
+    };
     for (let step = 0; step < 1200; step++) {
+      if (seed % 2 === 0 && step % 200 === 0) await shutIt();
       const roll = pick();
       const was = openerGone;
       if (roll < 0.015 && r.world.position() > 0) dog = !dog;
@@ -688,7 +922,18 @@ test("for random runs of dogs, dead sensors, a vanishing opener, a relay box los
         if (!powered) cuts++;
         heldSince = closesStarted();
       } else if (roll < 0.028 || (lockedNow && roll < 0.078)) lockedNow = !lockedNow;
-      if (r.world.position() === 0) dog = false;
+      else if (roll >= 0.65 && roll < 0.655) loseReading = true;
+      else if (roll >= 0.655 && roll < 0.66) loseStatus = true;
+      else if (roll >= 0.7 && roll < 0.71 && r.world.position() === 0 && !r.world.held()) {
+        r.world.pushedOpen();
+        pushes++;
+        pushed = true;
+        sightMs = 0;
+        seenSince = null;
+        if (seed % 4 === 0) lockedNow = true;
+      }
+      if (pushed && pick() < 0.02) dog = true;
+      if (r.world.position() === 0) dog = dog ? pick() < 0.9 : pick() < 0.02;
       if (was && !openerGone) upSince = r.now().getTime();
       r.world.dog(dog);
       r.world.sensorGone(sensorGone);
@@ -696,16 +941,49 @@ test("for random runs of dogs, dead sensors, a vanishing opener, a relay box los
       r.lock(lockedNow);
       if (roll >= 0.1 && roll < 0.2) await r.door.close(pick() < 0.5 ? "phone" : "voice");
       else if (roll >= 0.2 && roll < 0.21) await r.door.open("phone");
-      else if (roll >= 0.21 && roll < 0.215) await r.door.stop();
+      else if (roll >= 0.21 && roll < 0.225) {
+        const by = bys[Math.floor(pick() * bys.length)];
+        const settled = shutMs >= shutPolls * pollMs && !r.world.held() && !["checking", "closing"].includes(r.door.view().state);
+        const mayHold = (sensorGone || loseReading) && (by === "phone" || by === "away");
+        await r.door.stop(by);
+        if (settled && !mayHold) {
+          shutStops++;
+          assert.equal(r.world.held(), false, `seed ${seed} step ${step}: a stop from ${by} opened a shut door`);
+        }
+      }
       else if (roll >= 0.25 && roll < 0.3) await r.door.clearFault();
       if (step % 4 === 0) await r.door.tick();
       r.wait(part);
       if (heldSince !== null && closesStarted() > heldSince) heldSince = null;
-      if (!powered || heldSince !== null) assert.equal(r.world.held(), true, `seed ${seed} step ${step}: let go after a power cut with no close asked for since`);
+      if (!powered || (heldSince !== null && !timerStays)) assert.equal(r.world.held(), true, `seed ${seed} step ${step}: let go after a power cut with no close asked for since`);
       const at = r.now().getTime();
       badSince = dog || sensorGone ? (badSince ?? at - part) : null;
       if (!r.world.held() && r.world.position() > 0) closingSteps++;
+      shutMs = r.world.position() === 0 ? shutMs + part : 0;
+      if (r.world.held()) downSince = at;
+      if (pushed && r.world.held() && badSince !== null) {
+        caughtPushed++;
+        if (lockedNow) caughtLocked++;
+      }
+      if (r.world.held() || r.world.position() === 0) pushed = false;
+      if (pushed && seenSince === null) {
+        sightMs = sensorGone || openerGone ? 0 : sightMs + part;
+        if (sightMs >= idleEveryMs + 4 * pollMs) seenSince = at;
+      }
       if (r.world.held() || r.world.position() === 0 || badSince === null) continue;
+      if (pushed) {
+        if (seenSince === null || openerGone) continue;
+        const forMs: number = at - Math.max(badSince, upSince, seenSince);
+        assert.ok(forMs <= pollMs + part, `seed ${seed} step ${step}: a pushed door coming down for ${forMs} ms with the doorway not known clear`);
+        continue;
+      }
+      if (timerStays) {
+        if (openerGone) continue;
+        caughtByTimer++;
+        const forMs: number = at - Math.max(badSince, upSince, downSince);
+        assert.ok(forMs <= leaseMs, `seed ${seed} step ${step}: let go for ${forMs} ms by a timer that ran on`);
+        continue;
+      }
       caught++;
       assert.ok(at - badSince <= leaseMs + pollMs + part, `seed ${seed} step ${step}: closing for ${at - badSince} ms with the doorway not known clear`);
       assert.ok(openerGone || at - Math.max(badSince, upSince) <= pollMs + part, `seed ${seed} step ${step}: closing for ${at - Math.max(badSince, upSince)} ms with the doorway not known clear and the opener answering`);
@@ -713,4 +991,5 @@ test("for random runs of dogs, dead sensors, a vanishing opener, a relay box los
   }
   assert.ok(closingSteps > 5000 && caught > 100, `the runs must really close doors and really meet dogs: ${closingSteps} closing steps, ${caught} with the doorway not clear`);
   assert.ok(cuts > 200 && cutsMidClose > 40, `the runs must really cut the power, some of it mid-close: ${cuts} cuts, ${cutsMidClose} with the relay let go`);
+  assert.ok(pushes > 100 && caughtPushed > 100 && caughtLocked > 30 && caughtByTimer > 100 && shutStops > 100, `the runs must really push doors, meet dogs behind them and in lockdowns, run timers on and stop shut doors: ${pushes} pushes, ${caughtPushed} caught, ${caughtLocked} locked, ${caughtByTimer} by a timer, ${shutStops} stops`);
 });
