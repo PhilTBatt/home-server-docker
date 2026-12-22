@@ -380,6 +380,45 @@ output=$(run --force)
 check "a link in place of jarvis/data stops it too" "1" "$?"
 check "and nothing lands where it points" "" "$(ls -A "$home/somewhere")"
 
+swap_while_asked() {
+  cat > "$home/.local/bin/claude" << FAKE
+#!/bin/bash
+cat > /dev/null
+$1
+printf '## docker\nPhil worked on the hub.\n'
+FAKE
+  chmod +x "$home/.local/bin/claude"
+}
+late_case() {
+  fresh
+  said "$(ago "1 hour")" 'Swapped words' > "$docker_project/one.jsonl"
+  mkdir "$home/somewhere" "$home/somewhere/folder"
+  printf 'keep me\n' > "$home/somewhere/digest.md"
+  printf 'keep me\n' > "$home/somewhere/file"
+  printf 'the last digest\n' > "$data/digest.md"
+}
+late_case
+swap_while_asked 'mv "$HOME/docker/jarvis/data" "$HOME/docker/jarvis/data-was"; ln -s "$HOME/somewhere" "$HOME/docker/jarvis/data"'
+output=$(run --force)
+check "jarvis/data swapped for a link while Claude is asked: the run fails" "1" "$?"
+check_has "saying which folder and how to look" "jarvis/data is a link or something other than a folder, so the digest wasn't written to it. Something other than this script put it there: look with ls -l jarvis, and put the folder back once you know why." "$output"
+check "and the digest.md where the link points is left as it was, with nothing made beside it" "keep me|digest.md file folder" "$(cat "$home/somewhere/digest.md")|$(ls -A "$home/somewhere" | tr '\n' ' ' | sed 's/ $//')"
+check "and the log says it wasn't saved, and it isn't counted as a run" '1|' "$(grep -c '"result":"unsaved"' "$own/digest.jsonl")|$(sed -n 's/^last_run=//p' "$own/digest-state")"
+for name in digest.md .digest.md.new; do
+  for thing in 'ln -s "$HOME/somewhere/file"' 'ln -s "$HOME/somewhere/folder"' 'ln -s "$HOME/somewhere/nothing-yet"' mkfifo mkdir; do
+    late_case
+    swap_while_asked "rm -f \"\$HOME/docker/jarvis/data/$name\"; $thing \"\$HOME/docker/jarvis/data/$name\""
+    output=$(cd "$repo" && HOME="$home" PATH="/usr/bin:/bin" timeout 30 bash host/digest.sh --force 2>&1)
+    check "$thing at $name while Claude is asked: the run fails" "1" "$?"
+    check_has "naming it, with how to look" "jarvis/data/$name is a link or something other than a plain file, so it was left alone and the digest wasn't written. Something other than this script put it there: look with ls -l jarvis/data, and delete it once you know why." "$output"
+    check "and it's left there, with nothing written where it points" "there|keep me||no" "$({ [ -L "$data/$name" ] || [ -p "$data/$name" ] || [ -d "$data/$name" ]; } && echo there)|$(cat "$home/somewhere/file")|$(ls -A "$home/somewhere/folder")|$([ -e "$home/somewhere/nothing-yet" ] && echo yes || echo no)"
+  done
+done
+late_case
+printf 'half a digest' > "$data/.digest.md.new"
+output=$(run --force)
+check "a plain file left half written beside it is replaced, and the digest is written by rename with nothing left over" "0|1|digest.md" "$?|$(grep -c 'Phil worked on the hub.' "$data/digest.md")|$(ls -A "$data")"
+
 fresh
 said "$(ago "1 hour")" 'Locked words' > "$docker_project/one.jsonl"
 (exec 8> "$own/digest.lock"; flock 8; sleep 3) &

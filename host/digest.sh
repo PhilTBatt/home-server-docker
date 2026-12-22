@@ -109,6 +109,80 @@ shown() {
   date -u -d "@$1" "+%Y-%m-%d %H:%M"
 }
 
+plain_write() {
+  python3 -I - "$1" "$2" "$3" 3< "$4" << 'PY'
+import errno, os, shutil, stat, sys
+path, name, spare = os.path.normpath(sys.argv[1]), sys.argv[2], sys.argv[3]
+head, last = os.path.split(path)
+base, middle = os.path.split(head)
+try:
+    os.makedirs(base or ".", exist_ok=True)
+    where = os.open(base or ".", os.O_RDONLY | os.O_DIRECTORY)
+except OSError:
+    sys.exit(1)
+at = base
+for step in (middle, last):
+    if not step:
+        continue
+    at = os.path.join(at, step)
+    try:
+        os.mkdir(step, dir_fd=where)
+    except FileExistsError:
+        pass
+    except OSError:
+        sys.exit(1)
+    try:
+        inside = os.open(step, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=where)
+    except OSError as error:
+        if error.errno not in (errno.ELOOP, errno.ENOTDIR):
+            sys.exit(1)
+        print(at)
+        sys.exit(4)
+    os.close(where)
+    where = inside
+for file in (name, spare):
+    try:
+        mode = os.lstat(file, dir_fd=where).st_mode
+    except FileNotFoundError:
+        continue
+    except OSError:
+        sys.exit(1)
+    if not stat.S_ISREG(mode):
+        print(os.path.join(path, file))
+        sys.exit(3)
+made = False
+try:
+    try:
+        os.unlink(spare, dir_fd=where)
+    except FileNotFoundError:
+        pass
+    fd = os.open(spare, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o666, dir_fd=where)
+    made = True
+    with os.fdopen(fd, "wb") as out, os.fdopen(3, "rb") as text:
+        shutil.copyfileobj(text, out)
+    os.rename(spare, name, src_dir_fd=where, dst_dir_fd=where)
+except OSError:
+    if made:
+        try:
+            os.unlink(spare, dir_fd=where)
+        except OSError:
+            pass
+    sys.exit(1)
+PY
+}
+
+put_digest() {
+  local odd
+  odd=$(plain_write "$data" digest.md .digest.md.new "$work/digest.md")
+  case $? in
+    0) return 0 ;;
+    4) echo "$odd is a link or something other than a folder, so the digest wasn't written to it. Something other than this script put it there: look with ls -l $(dirname "$odd"), and put the folder back once you know why." >&2 ;;
+    3) echo "$odd is a link or something other than a plain file, so it was left alone and the digest wasn't written. Something other than this script put it there: look with ls -l $data, and delete it once you know why." >&2 ;;
+    *) echo "Couldn't write $digest, so the digest wasn't saved." >&2 ;;
+  esac
+  return 1
+}
+
 write_log() {
   [ "$mode" = dry-run ] || printf '%s\n' "$1" >> "$log"
   echo "Digest: $1"
@@ -371,7 +445,8 @@ if [ "$result" = written ]; then
     printf '# What Phil has been doing in his Claude Code sessions\n\n'
     printf 'Written by the digest job (host/digest.sh) on %s UTC with claude -p, from the transcripts of %s session(s) in %s project(s) between %s and %s UTC (the last %s days). It is an AI summary of the sessions and can be wrong.\n\n' "$(shown "$now")" "$r_sessions" "$projects_found" "$(shown "$start")" "$(shown "$now")" "$days"
     cat "$work/digest.out"
-  } > "$work/digest.md" && mv -T "$work/digest.md" "$digest" && last_run=$now
+  } > "$work/digest.md" && put_digest && last_run=$now
+  [ "$last_run" = "$now" ] || result=unsaved
 fi
 digest_numbers=$(numbers)
 if [ "$result" = failed ] && [ -s "$work/claude.err" ]; then
@@ -429,5 +504,5 @@ if [ "$mode" != dry-run ]; then
   printf 'last_run=%s\ninbox_until=%s\n' "${last_run:-}" "${inbox_until:-}" > "$work/state" && mv -T "$work/state" "$state"
 fi
 write_log "$(printf '{"at":"%sZ","result":"%s","mode":"%s","days":%s,"every":%s,"projects":%s,%s,"totalSeconds":%s,%s}' "$(stamp "$now")" "$result" "$mode" "$days" "$every" "$projects_found" "$digest_numbers" "$(( $(date +%s) - started ))" "$inbox_json")"
-[ "$result" = failed ] || [ "${inbox_result:-}" = failed ] || [ "${inbox_result:-}" = unsaved ] && exit 1
+[ "$result" = failed ] || [ "$result" = unsaved ] || [ "${inbox_result:-}" = failed ] || [ "${inbox_result:-}" = unsaved ] && exit 1
 exit 0

@@ -65,6 +65,61 @@ cp "$script" "$work/nowhere/host/"
 (cd "$work/nowhere" && GIT_CEILING_DIRECTORIES="$work" bash host/code-counts.sh > /dev/null 2>&1)
 check "outside a repo it stops" "1" "$?"
 
+patches="$repo/api/data/patches"
+mkdir "$work/outside" "$work/outside/folder"
+printf 'keep me\n' > "$work/outside/file"
+cp "$counts" "$work/counts-before"
+refused_file() {
+  printf '%s is a link or something other than a plain file, so it was left alone and the counts weren%st saved. Something other than this script put it there: look with ls -l api/data/patches, and delete it once you know why.' "api/data/patches/$1" "'"
+}
+kind_of() {
+  if [ -L "$1" ]; then echo "link to $(readlink "$1")"; elif [ -p "$1" ]; then echo pipe; elif [ -d "$1" ]; then echo folder; elif [ -f "$1" ]; then echo file; else echo nothing; fi
+}
+untouched() {
+  printf '%s|%s|%s' "$(cat "$work/outside/file")" "$(ls -A "$work/outside/folder")" "$(cmp -s "$counts" "$work/counts-before" && echo same)"
+}
+for name in .counts.new counts.json; do
+  for thing in "link to $work/outside/file" "link to $work/outside/folder" "link to $work/outside/nothing-yet" pipe folder; do
+    [ "$name" = counts.json ] && mv "$counts" "$work/counts-held"
+    case $thing in
+      link*) ln -s "${thing#link to }" "$patches/$name" ;;
+      pipe) mkfifo "$patches/$name" ;;
+      folder) mkdir "$patches/$name" ;;
+    esac
+    got=$(cd "$repo" && timeout 20 bash host/code-counts.sh 2> /dev/null)
+    status=$?
+    check "a $thing left at $name stops it, named, with how to look" "1|$(refused_file "$name")" "$status|$got"
+    check "and the $thing at $name is left as it was, with nothing written where it points or made beside it" "$thing|keep me||no|$([ "$name" = counts.json ] && echo "$name" || echo ".counts.new counts.json")" "$(kind_of "$patches/$name")|$(cat "$work/outside/file")|$(ls -A "$work/outside/folder")|$([ -e "$work/outside/nothing-yet" ] && echo yes || echo no)|$(ls -A "$patches" | tr '\n' ' ' | sed 's/ $//')"
+    rm -r "$patches/$name"
+    [ "$name" = counts.json ] && mv "$work/counts-held" "$counts"
+    check "and the last counts are still there" "keep me||same" "$(untouched)"
+  done
+done
+
+printf 'half a line' > "$patches/.counts.new"
+got=$(cd "$repo" && bash host/code-counts.sh 2>&1)
+check "a plain file left half written at .counts.new is replaced, and the counts are written" "0||counts.json|1" "$?|$got|$(ls -A "$patches")|$(grep -c '"tests":3,' "$counts")"
+
+for place in api/data/patches api/data; do
+  mv "$repo/$place" "$work/outside/moved"
+  ln -s "$work/outside/folder" "$repo/$place"
+  got=$(cd "$repo" && timeout 20 bash host/code-counts.sh 2> /dev/null)
+  status=$?
+  check "$place being a link stops it, named, with how to look" "1|$place is a link or something other than a folder, so nothing was written to it and the counts weren't saved. Something other than this script put it there: look with ls -l $(dirname "$place"), and put the folder back once you know why." "$status|$got"
+  check "and nothing is written or made where $place points" "keep me|" "$(cat "$work/outside/file")|$(ls -A "$work/outside/folder")"
+  rm "$repo/$place"
+  mv "$work/outside/moved" "$repo/$place"
+done
+rm -r "$repo/api/data"
+ln -s "$work/outside/not-there/patches" "$repo/api/data"
+got=$(cd "$repo" && timeout 20 bash host/code-counts.sh 2> /dev/null)
+status=$?
+check "a link to nowhere at api/data stops it too, and nothing is made where it points" "1|no" "$status|$([ -e "$work/outside/not-there" ] && echo yes || echo no)"
+rm "$repo/api/data"
+got=$(cd "$repo" && bash host/code-counts.sh 2>&1)
+check "with the folders gone it makes them again and writes" "0||counts.json" "$?|$got|$(ls -A "$patches")"
+check "the script has no comments" "0" "$(tail -n +2 "$script" | grep -c '^[[:space:]]*#')"
+
 check "hub-update.sh counts again each time the code changes, and carries on if it can't" "1" "$(grep -cxF 'bash host/code-counts.sh 2> /dev/null || true' "$(dirname "$script")/hub-update.sh")"
 
 echo "$passed passed, $failed failed"
