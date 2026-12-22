@@ -13,6 +13,7 @@ import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isRoadmapPage, roadmapView } from "./wall-roadmap.js";
 import { isSharedPage, sharedView } from "./wall-shared.js";
+import { isPrinterPage, printerWallView } from "./wall-printer.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
 import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPcDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
@@ -140,6 +141,7 @@ fullPages.push("rm-shown");
 fullPages.push("sh-shown");
 fullPages.push("ccw-shown");
 fullPages.push("wpc-shown");
+fullPages.push("prw-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
 fullPages.push("cg-shown");
@@ -808,6 +810,7 @@ function showCard(now) {
   const timelineShown = showTimeline(open, now);
   const roadmapShown = showRoadmap(open, now);
   const sharedShown = showShared(open, now);
+  const printerShown = showPrinter(open, now);
   const pagesShown = showPageMap(open, now);
   const trainsShown = showTrains(open, now);
   const todayShown = showToday(open, now);
@@ -857,7 +860,7 @@ function showCard(now) {
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || printerShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1597,6 +1600,55 @@ function showShared(open, now) {
   byId("sh-print").replaceChildren(...view.print.map(sharedRow));
   setText(byId("sh-print-none"), view.printNone);
   setText(byId("sh-print-more"), view.printMore);
+  return true;
+}
+
+/**
+ * @param {import("./wall-printer.js").WallFault} fault
+ * @returns {HTMLElement}
+ */
+function printerFault(fault) {
+  const row = document.createElement("li");
+  row.className = "prw-fault";
+  const text = document.createElement("span");
+  text.className = "prw-fault-text";
+  text.textContent = fault.text;
+  const code = document.createElement("span");
+  code.className = "prw-fault-code";
+  code.textContent = fault.code;
+  row.append(text, code);
+  return row;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showPrinter(open, now) {
+  const box = byId("printer");
+  const got = open?.page.id === "printer" ? detailsShown(detail, "printer", Date.now()) : null;
+  const shown = open !== null && isPrinterPage(got);
+  stage.classList.toggle("prw-shown", shown);
+  box.hidden = !shown;
+  if (open === null || !isPrinterPage(got)) return false;
+  setText(byId("prw-by"), byLine(open.page.by) || "On the wall");
+  byId("prw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = printerWallView(got);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  for (const tone of ["ok", "quiet", "amber", "red"]) box.classList.toggle(`prw-${tone}`, view.tone === tone);
+  setText(byId("prw-word"), view.word);
+  setText(byId("prw-percent"), view.percent);
+  setText(byId("prw-done"), view.done);
+  setText(byId("prw-sub"), view.sub);
+  setText(byId("prw-layers"), view.layers);
+  byId("prw-bar").hidden = view.bar === null;
+  byId("prw-fill").style.transform = `scaleX(${view.bar ?? 0})`;
+  setText(byId("prw-temps"), view.temps.join(" · "));
+  setText(byId("prw-name"), view.name);
+  byId("prw-faults").replaceChildren(...view.errors.map(printerFault));
   return true;
 }
 

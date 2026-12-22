@@ -79,6 +79,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Your phone's My room page gets a Door card once the door is on: Open, Close, Stop and the doorway's sensor. Away from home it asks before opening and won't close, and a fault is yours alone to clear.
 - 2026-12-22: The circuit studio has the four sensor boards to try before you own one: room, filament box, door and window. Four new lessons build each, with new sensor parts to wire up, and end with every step onto a real board.
 - 2026-12-22: There's a kit for moving the hub to a new server. It checks the new machine, copies everything over, starts it there, compares the two, then walks you through the switch, with a way back at every step. Only you can run it.
+- 2026-12-22: Once the printer's switched on, the Workshop page on your phone has a Printer card: what it's doing, when it'll be done, layers, temperatures, filament and any fault in plain words. Say show me the printer for the wall.
 
 ## Already told
 

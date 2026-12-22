@@ -1,0 +1,252 @@
+.prw-page {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: map-in 0.6s ease-out both;
+}
+
+.prw-page[hidden] {
+  display: none;
+}
+
+.stage.prw-shown > .system,
+.stage.prw-shown > .jarvis,
+.stage.prw-shown > .top,
+.stage.prw-shown > .clock,
+.stage.prw-shown > .middle,
+.stage.prw-shown > .morning,
+.stage.prw-shown > .quiet {
+  opacity: 0;
+}
+
+.prw-page.prw-amber {
+  background: rgba(245, 213, 71, 0.1);
+  outline: 6px solid var(--yellow);
+  outline-offset: -6px;
+}
+
+.prw-page.prw-red {
+  background: rgba(255, 90, 70, 0.16);
+  outline: 6px solid var(--warm);
+  outline-offset: -6px;
+}
+
+.prw-top {
+  position: absolute;
+  left: 32px;
+  top: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.prw-by {
+  font-size: 14px;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.prw-title {
+  font-family: var(--heading);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.prw-main {
+  position: absolute;
+  left: 32px;
+  top: 104px;
+  width: 700px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prw-big {
+  display: flex;
+  align-items: baseline;
+  gap: 28px;
+  font-family: var(--heading);
+  font-size: 104px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.prw-percent {
+  font-family: var(--mono);
+  color: var(--accent);
+}
+
+.prw-page.prw-quiet .prw-word {
+  color: var(--muted);
+  font-size: 72px;
+}
+
+.prw-page.prw-amber .prw-word,
+.prw-page.prw-amber .prw-percent {
+  color: var(--yellow);
+}
+
+.prw-page.prw-red .prw-word,
+.prw-page.prw-red .prw-percent {
+  color: var(--warm);
+}
+
+.prw-done {
+  font-family: var(--heading);
+  font-size: 64px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.prw-done:empty,
+.prw-sub:empty,
+.prw-layers:empty,
+.prw-temps:empty,
+.prw-name:empty {
+  display: none;
+}
+
+.prw-sub {
+  font-size: 24px;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prw-layers {
+  margin-top: 18px;
+  font-size: 30px;
+}
+
+.prw-bar {
+  display: block;
+  height: 28px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.prw-bar[hidden] {
+  display: none;
+}
+
+.prw-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+.prw-page.prw-amber .prw-fill {
+  background: var(--yellow);
+}
+
+.prw-page.prw-red .prw-fill {
+  background: var(--warm);
+}
+
+.prw-temps {
+  font-family: var(--mono);
+  font-size: 24px;
+  color: var(--soft);
+}
+
+.prw-side {
+  position: absolute;
+  right: 32px;
+  top: 104px;
+  width: 480px;
+  height: 300px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.prw-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+
+.prw-slot[hidden] {
+  display: none;
+}
+
+.prw-name {
+  grid-column: 1 / -1;
+  align-self: center;
+  padding: 0 20px;
+  font-family: var(--heading);
+  font-size: 34px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.prw-faults {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prw-fault {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 30px;
+}
+
+.prw-fault-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.prw-fault-code {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.prw-time {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 12px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.prw-left {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prw-page {
+    animation: none;
+  }
+
+  .prw-fill,
+  .prw-left {
+    transition: none;
+  }
+}

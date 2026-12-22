@@ -5283,6 +5283,166 @@ dialog::backdrop {
   text-decoration: line-through;
 }
 
+.printer-not-line {
+  margin: 0 0 8px;
+}
+
+.printer-big {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 0;
+  font-family: var(--heading);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.printer-percent {
+  font-family: var(--mono);
+}
+
+.printer-amber .printer-word {
+  color: var(--yellow);
+}
+
+.printer-red .printer-word {
+  color: var(--warm);
+}
+
+.printer-quiet .printer-word {
+  color: var(--muted);
+}
+
+.printer-done {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.printer-layers {
+  margin: 8px 0 4px;
+  font-size: 0.9rem;
+}
+
+.printer-bar {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.printer-bar[hidden] {
+  display: none;
+}
+
+.printer-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 50%;
+}
+
+.printer-errors,
+.printer-filament,
+.printer-can {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.printer-errors[hidden],
+.printer-can[hidden] {
+  display: none;
+}
+
+.printer-fault {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--warm);
+  border-radius: 10px;
+}
+
+.printer-fault-info {
+  border-color: var(--line);
+}
+
+.printer-fault-code {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.printer-fault-link {
+  align-self: flex-start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.printer-temps {
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+}
+
+.printer-sub {
+  font-family: var(--body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.printer-spool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.printer-swatch {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+
+.printer-swatch-none {
+  background: transparent;
+  border-style: dashed;
+}
+
+.printer-spool-label {
+  color: var(--muted);
+}
+
+.printer-spool-active .printer-spool-words {
+  font-weight: 600;
+}
+
+.printer-can-row {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+}
+
+.printer-can-label {
+  color: var(--muted);
+}
+
+.printer-can-refused .printer-can-words {
+  color: var(--muted);
+}
+
 .shared-list {
   list-style: none;
   margin: 0;

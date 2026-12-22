@@ -80,6 +80,7 @@ import { lockWith } from "./modules/notify/notifier.js";
 import { createTally } from "./modules/wall/security.js";
 import { createConnectionStatus, watchFetches } from "./modules/connections/status.js";
 import { startLab } from "./modules/lab/fetch.js";
+import { createPrinterParts } from "./modules/printer/setup.js";
 import { createLocation, locationPruneMs, pruneTrail } from "./modules/location/location.js";
 import { createLocationStore } from "./modules/location/store.js";
 import { defaultKeepDays } from "./modules/location/settings.js";
@@ -285,6 +286,7 @@ const patterns = config.patterns?.on === true && events !== undefined
     })
   : undefined;
 
+const printer = config.printer === undefined ? undefined : createPrinterParts({ settings: config.printer, shut, lab: inLab, log: { info: (fields, message) => app.log.info(fields, message), warn: (fields, message) => app.log.warn(fields, message) } });
 const tally = config.lockdown?.suggest === true ? createTally(new Date()) : undefined;
 const suggester = lockdown !== undefined && tally !== undefined ? createSuggester({ lockdown, tally: (now) => tally.view(now), send: (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.warn({ lockdown: facts }, line) }) : undefined;
 
@@ -292,7 +294,7 @@ const location = config.location === undefined ? undefined : createLocation(conf
 
 const dayTally = config.dayMap === undefined || location === undefined ? undefined : createDayTally({ log: (facts) => app.log.warn({ dayMap: facts }, "the day map's counts") });
 
-const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, wakeLight, door, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
+const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, printer, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, wakeLight, door, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 const builtIn = builtInLine(process.env);
@@ -302,6 +304,7 @@ for (const one of early.splice(0)) app.log.warn({ lockdown: one.facts }, one.lin
 
 if (events !== undefined) await events.load();
 if (door !== undefined) await startDoor(door.door, (facts, line) => app.log.warn({ door: facts }, line));
+printer?.start();
 
 if (modes !== undefined) {
   await modes.load(new Date());

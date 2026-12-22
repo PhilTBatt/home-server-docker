@@ -1,0 +1,99 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { detailEvery, detailPages } from "./wall-cards.js";
+import { guestWords, hidden, isPrinterPage, leftWords, notConnectedWord, printerBusy, printerEveryMs, printerIdleEveryMs, printerWallView, waitingWord, wallFaultsMost } from "./wall-printer.js";
+
+const page = { kind: "printer", guest: false, live: true, why: null, tone: "ok", word: "Printing", stage: null, percent: 42, layer: 63, layers: 150, doneClock: "14:35", minutesLeft: 95, name: "hallway-hook", temps: [], errors: [], plate: null };
+const fault = { text: "The print stopped because the nozzle is clogged.", code: "0300-4006" };
+const blank = { kind: "printer", guest: false, live: false, why: "Waiting for PRINTER_HOST in api/.env", tone: "quiet", word: "", stage: null, percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null, temps: [], errors: [], plate: null };
+
+test("the wall takes only a printer page of the hub's own shape, and nothing with hidden characters", () => {
+  assert.equal(isPrinterPage(page), true);
+  assert.equal(isPrinterPage(blank), true);
+  assert.equal(isPrinterPage({ ...blank, why: null, guest: true }), true);
+  assert.equal(isPrinterPage({ ...page, tone: "red", word: "Failed", doneClock: null, minutesLeft: null, errors: [fault, { text: "The nozzle looks clogged.", code: "0300-1A00-0002-0002" }], temps: [{ what: "Nozzle", now: 118, target: 220 }, { what: "Bed", now: 59, target: 60 }], plate: "0123abcd" }), true);
+  for (const odd of [null, [], { ...page, kind: "shared" }, { ...page, extra: 1 }, { ...page, tone: "green" }, { ...page, percent: 101 }, { ...page, percent: 41.5 }, { ...page, layer: -1 }, { ...page, doneClock: "2pm" }, { ...page, name: "a\u202eb" }, { ...page, name: "" }, { ...page, name: "n".repeat(81) }, { ...page, word: "w".repeat(21) }, { ...page, live: "yes" }, { ...page, plate: "../x" }, { ...page, temps: [{ what: "Chamber", now: 1, target: 2 }] }, { ...page, temps: [{ what: "Bed", now: 1 }] }, { ...page, errors: [{ ...fault, link: "https://example.com" }] }, { ...page, errors: [{ text: "x", code: "nope" }] }, { ...page, errors: Array.from({ length: wallFaultsMost + 1 }, () => fault) }, { ...page, guest: true }]) assert.equal(isPrinterPage(odd), false, JSON.stringify(odd)?.slice(0, 90));
+  assert.equal(isPrinterPage({ ...page, name: "<b>benchy</b>" }), true, "angle brackets are only ever drawn as text");
+  assert.doesNotMatch(hidden.source, /[<>]/);
+});
+
+test("one big word and percent, the time it's done, layers with a bar, and the file's name where the pictures will go", () => {
+  assert.deepEqual(printerWallView(/** @type {any} */ (page)), { tone: "ok", word: "Printing", percent: "42%", done: "Done at 14:35", sub: "1 h 35 min left", layers: "Layer 63 of 150", bar: 0.42, name: "hallway-hook", temps: [], errors: [], plate: null });
+  const heating = printerWallView(/** @type {any} */ ({ ...page, word: "Preparing", stage: "heating the nozzle", percent: 0, layer: 0, temps: [{ what: "Nozzle", now: 118, target: 220 }, { what: "Bed", now: 59, target: 60 }] }));
+  assert.deepEqual([heating.sub, heating.temps, heating.bar, heating.layers], ["Heating the nozzle · 1 h 35 min left", ["Nozzle 118° of 220°", "Bed 59° of 60°"], 0, "Layer 0 of 150"]);
+  const idle = printerWallView(/** @type {any} */ ({ ...page, tone: "quiet", word: "Idle", percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null }));
+  assert.deepEqual([idle.word, idle.percent, idle.done, idle.layers, idle.bar, idle.name, idle.sub], ["Idle", "", "", "", null, "", ""]);
+  assert.deepEqual([leftWords(0), leftWords(45), leftWords(60), leftWords(125)], ["under a minute left", "45 min left", "1 h left", "2 h 5 min left"]);
+  assert.equal(printerWallView(/** @type {any} */ ({ ...page, layer: 151 })).layers, "Layer 150 of 150");
+});
+
+test("a failure turns the page red or amber with what's wrong in plain words, the code small beside it", () => {
+  const failed = printerWallView(/** @type {any} */ ({ ...page, tone: "red", word: "Failed", doneClock: null, minutesLeft: null, errors: [fault] }));
+  assert.deepEqual([failed.tone, failed.word, failed.done, failed.errors], ["red", "Failed", "", [fault]]);
+  assert.equal(printerWallView(/** @type {any} */ ({ ...page, tone: "amber", word: "Paused" })).tone, "amber");
+});
+
+test("not connected, waiting for a first report and guest mode each say so in the big word's place", () => {
+  assert.deepEqual([printerWallView(/** @type {any} */ (blank)).word, printerWallView(/** @type {any} */ (blank)).sub, printerWallView(/** @type {any} */ (blank)).tone], [notConnectedWord, "Waiting for PRINTER_HOST in api/.env", "quiet"]);
+  assert.deepEqual([printerWallView(/** @type {any} */ ({ ...blank, live: true, why: null })).word, printerWallView(/** @type {any} */ ({ ...blank, live: true, why: null })).sub], [waitingWord, "Waiting for the printer's first report"]);
+  const guest = printerWallView(/** @type {any} */ ({ ...blank, why: null, guest: true }));
+  assert.deepEqual([guest.word, guest.sub, guest.name], ["Printer", guestWords, ""]);
+  const lost = printerWallView(/** @type {any} */ ({ ...page, live: false, why: "The printer isn't answering" }));
+  assert.equal(lost.sub, "The printer isn't answering · 1 h 35 min left", "the last it knew stays up, with why it's stale");
+});
+
+test("the wall asks again every few seconds while it's printing or heating, and less often while it's idle", () => {
+  assert.ok(detailPages.includes("printer"));
+  assert.deepEqual([printerBusy(page), printerBusy({ ...page, doneClock: null, minutesLeft: null }), printerBusy({ ...page, live: false }), printerBusy(null)], [true, false, false, false]);
+  assert.deepEqual([detailEvery("printer", page), detailEvery("printer", blank), detailEvery("printer", undefined)], [printerEveryMs, printerIdleEveryMs, printerIdleEveryMs]);
+  assert.ok(printerEveryMs >= 2_000 && printerEveryMs <= 5_000);
+});
+
+test("the wall draws the page from its own details, as text only, with no controls, its own prw- names, and low power stilling it", () => {
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("./wall-printer.css", import.meta.url), "utf8");
+  const show = wall.slice(wall.indexOf("function printerFault("), wall.indexOf("function showRoadmap("));
+  assert.match(show, /const got = open\?\.page\.id === "printer" \? detailsShown\(detail, "printer", Date\.now\(\)\) : null;/);
+  assert.match(show, /if \(open === null \|\| !isPrinterPage\(got\)\) return false;/);
+  assert.doesNotMatch(show, /innerHTML|href|<a|button|addEventListener|fetch\(/, "words only: nothing to press and nothing sent");
+  assert.match(wall, /\nfullPages\.push\("prw-shown"\);\n/);
+  assert.match(wall, /\|\| sharedShown \|\| printerShown \|\|/);
+  const section = /<section id="printer" class="prw-page" aria-label="The 3D printer" hidden>[\s\S]*?\n      <\/section>\n/.exec(html)?.[0] ?? "";
+  assert.ok(section.length > 0);
+  assert.doesNotMatch(section, /<button|<a |<input|<form/);
+  for (const name of section.match(/class="([^"]+)"/g) ?? []) for (const one of name.slice(7, -1).split(" ")) assert.match(one, /^prw-/, one);
+  for (const id of ["prw-by", "prw-word", "prw-percent", "prw-done", "prw-sub", "prw-layers", "prw-bar", "prw-fill", "prw-temps", "prw-name", "prw-faults", "prw-left"]) assert.ok(section.includes(`id="${id}"`) && show.includes(`byId("${id}")`), id);
+  for (const id of ["prw-plate", "prw-camera"]) assert.ok(section.includes(`id="${id}" class="prw-slot" hidden`), `${id} keeps its place for a later picture`);
+  assert.match(html, /<link rel="stylesheet" href="wall-low-power.css">[\s\S]*<link rel="stylesheet" href="wall-printer\.css">/, "after the low-power sheet, whose rules still every animation and transition");
+  assert.doesNotMatch(css, /!important|infinite|(^|[\s;{])(filter|backdrop-filter|box-shadow|text-shadow|will-change)\s*:/m);
+  for (const rule of css.match(/^[^\s@}][^{]*\{/gm) ?? []) for (const name of rule.match(/\.[a-z][a-z0-9-]*/g) ?? []) assert.match(name, /^\.(prw-|stage$|system$|jarvis$|top$|clock$|middle$|morning$|quiet$)/, `${rule} uses ${name}`);
+  assert.match(css, /\.prw-page\[hidden\] \{\n  display: none;\n\}/);
+  assert.match(css, /\.prw-page\.prw-red \{[^}]*outline: 6px solid var\(--warm\)/);
+  assert.match(css, /\.prw-page\.prw-amber \{[^}]*outline: 6px solid var\(--yellow\)/);
+  for (const size of css.matchAll(/font-size: (\d+)px/g)) assert.ok(Number(size[1]) >= 14, size[0]);
+  const others = ["wall.css", "wall-low-power.css", "wall-shared.css", "wall-pc.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
+  assert.doesNotMatch(others, /\.prw-|prw-shown/);
+});
+
+test("everything the wall and the phone refuse as hidden is something the hub has already stripped from a print's name, so an odd file name can't blank the page", () => {
+  const unseen = readFileSync(new URL("../api/src/unseen.ts", import.meta.url), "utf8");
+  const state = readFileSync(new URL("../api/src/modules/printer/state.ts", import.meta.url), "utf8");
+  const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
+  assert.match(state, /value\.replace\(lineBreaks, " "\)\.replace\(unseenCharacters, ""\)/);
+  const source = /export const unseenCharacters = \/(.+)\/gu;/.exec(unseen)?.[1] ?? "";
+  assert.ok(source.length > 0);
+  const stripped = new RegExp(source, "gu");
+  let refused = 0;
+  for (let code = 0; code <= 0xffff; code++) {
+    if (code >= 0xd800 && code <= 0xdfff) continue;
+    const character = String.fromCharCode(code);
+    if (!hidden.test(character)) continue;
+    refused += 1;
+    assert.equal(character.replace(stripped, ""), "", `U+${code.toString(16)} is refused by the wall but kept by the hub`);
+  }
+  assert.ok(refused > 60);
+  assert.ok(card.includes(`const hiddenCharacters = /${hidden.source}/;`), "the phone's card refuses the same ones");
+});

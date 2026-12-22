@@ -29,7 +29,7 @@ const whole: Record<string, string> = {
   LIBRARY: "on", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef",
   DEVICES: "on", GOODNIGHT: "on", PARTY: "on", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab",
   FOOTBALL: "on", FOOTBALL_KEY: "0123456789abcdef0123456789abcdef", FOOTBALL_TEAM: "1234",
-  DEALS: "on", DEALS_PAGE: "on", DEALS_SEEN: "memory", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret",
+  DEALS: "on", DEALS_PAGE: "on", DEALS_SEEN: "memory", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret",  PRINTER: "on",
 };
 
 const noTrains = { RAIL_DATA_KEY: "", TRAIN_ALERTS: "off" };
@@ -66,6 +66,7 @@ const behindSwitches: { id: string; without?: Record<string, string>; private?: 
   { id: "notebook" },
   { id: "circuit" },
   { id: "pc" },
+  { id: "printer", without: { PRINTER: "off" }, private: true },
 ];
 const alwaysThere = ["server", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages"];
 const ownSwitch = ["network", "media", "github", "memory", "wifi", "devices", "explorer", "calendar", "mail", "daymap", "wrapped", "mission", "room", "canvas", "claudepage", "map", "trams", "railradar", "reach", "traindiagram", "trainmap", "shared"];

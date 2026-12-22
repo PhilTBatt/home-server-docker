@@ -50,6 +50,7 @@ const ownPages = {
   notebook: { from: ["wall-notebook", "page"], shows: "nbw-shown" },
   shared: { from: ["wall-shared", "page"], shows: "sh-shown" },
   circuit: { from: ["wall-circuit", "page"], shows: "ccw-shown" },
+  printer: { from: ["wall-printer", "page"], shows: "prw-shown" },
 };
 
 /** @type {Record<string, { from: [string, string], shows: string }>} */

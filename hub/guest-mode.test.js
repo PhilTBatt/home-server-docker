@@ -27,6 +27,7 @@ function guestReplies() {
     "/api/bins": { at: away(0), guest: true, next: [], tomorrow: null, note: null, credit: "Bin days" },
     "/api/lists": { ...good["/api/lists"], lists: [], guest: true },
     "/api/print-list": { ...good["/api/print-list"], items: [], guest: true },
+    "/api/printer": { at: good["/api/printer"].at, guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: good["/api/printer"].can, plate: null },
     "/api/shared": { ...good["/api/shared"], items: [], guest: true },
     "/api/changes": { ...good["/api/changes"], changes: [], guest: true },
     "/api/cant-do": { ...good["/api/cant-do"], lines: [], guest: true },
@@ -54,7 +55,7 @@ function holding(page, path) {
 
 test("each card whose routes the hub answers differently with guests here is on the list, and a new one goes on it or gets a reason here", () => {
   const told = {
-    "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/print-list": "printlist-card", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": "notebook-card", "/projects": "projects-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card", "/wake-light": "wake-card", "/scenes": "scenes-card",
+    "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/print-list": "printlist-card", "/printer": "printer-card", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": "notebook-card", "/projects": "projects-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card", "/wake-light": "wake-card", "/scenes": "scenes-card",
     "/circuits": null, "/door": null, "/google": null, "/opens": "uses-card", "/page-review": null, "/pc/photo-check": null, "/roadmap": null, "/room-twin": null, "/search": null, "/settings": null, "/spotify": null, "/train-explorer": null, "/train-lines": null, "/train-share": null, "/wall": null, "/wall/claudepage": null, "/wall/map/marks": null, "/wall/opened": null,
   };
   const found = new Set([...api.matchAll(/prefix: "(\/[a-z/-]+)".*\bguest(?:Now)?(?::|,)/g)].map((one) => one[1]));

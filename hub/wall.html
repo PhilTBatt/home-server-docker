@@ -50,6 +50,7 @@
     <link rel="stylesheet" href="wall-shared.css">
     <link rel="stylesheet" href="wall-circuit.css">
     <link rel="stylesheet" href="wall-pc.css">
+    <link rel="stylesheet" href="wall-printer.css">
     <link rel="stylesheet" href="wall-hands.css">
     <link rel="stylesheet" href="wall-server3d.css">
     <script type="module" src="wall.js"></script>
@@ -275,6 +276,25 @@
           <section class="sh-column"><h2 id="sh-print-title" class="sh-column-title">Things to print</h2><ol id="sh-print" class="sh-items sh-compact"></ol><p id="sh-print-none" class="sh-none"></p><p id="sh-print-more" class="sh-more"></p></section>
         </div>
         <span class="sh-time" aria-hidden="true"><span id="sh-left" class="sh-left"></span></span>
+      </section>
+
+      <section id="printer" class="prw-page" aria-label="The 3D printer" hidden>
+        <div class="prw-top"><span id="prw-by" class="prw-by"></span><span class="prw-title">The 3D printer</span></div>
+        <div class="prw-main">
+          <div class="prw-big"><span id="prw-word" class="prw-word"></span><span id="prw-percent" class="prw-percent"></span></div>
+          <div id="prw-done" class="prw-done"></div>
+          <div id="prw-sub" class="prw-sub"></div>
+          <div id="prw-layers" class="prw-layers"></div>
+          <span id="prw-bar" class="prw-bar" aria-hidden="true" hidden><span id="prw-fill" class="prw-fill"></span></span>
+          <div id="prw-temps" class="prw-temps"></div>
+        </div>
+        <div class="prw-side">
+          <div id="prw-plate" class="prw-slot" hidden></div>
+          <div id="prw-camera" class="prw-slot" hidden></div>
+          <div id="prw-name" class="prw-name"></div>
+        </div>
+        <ol id="prw-faults" class="prw-faults"></ol>
+        <span class="prw-time" aria-hidden="true"><span id="prw-left" class="prw-left"></span></span>
       </section>
 
       <section id="roadmap" class="rm-page" aria-label="The build list" hidden>

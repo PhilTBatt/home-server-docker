@@ -1,6 +1,6 @@
 # The 3D printer on the hub: the plan (not built)
 
-What was built instead: the printer is a Bambu Lab A1, so only option 4 here was built, starting with our own MQTT client, a pinned certificate and one merged state for the rest of the hub to read. `.claude/rules/printer.md` says how it works; where this plan and that file differ, that file is right.
+What was built instead: the printer is a Bambu Lab A1, so only option 4 here was built, starting with our own MQTT client, a pinned certificate and one merged state for the rest of the hub to read. `.claude/rules/printer.md` says how it works; where this plan and that file differ, that file is right. README's "The 3D printer" says how to set it up.
 
 Written on 29 Nov 2026 for patch 93 (ideas doc 91). **Plan only**: there's no code in this patch, and you haven't said which printer you'll get. Your project brief lists a 3D printer as one of the interfaces that plugs into the hub, so this plan covers the four ways printers talk to other software, what each gives, how each signs in, and what the hub would build for each. Nothing here has been checked against a real printer.
 
