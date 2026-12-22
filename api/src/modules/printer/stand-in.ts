@@ -64,15 +64,18 @@ export function createStandIn(options: StandInOptions): StandIn {
     if (line.open && line.subscribed) line.out(publishPacket(topic, Buffer.from(JSON.stringify(message), "utf8")));
   }
 
-  function say(partial: Record<string, unknown>): void {
-    Object.assign(print, structuredClone(partial));
-    if (muted) return;
-    for (const line of lines) send(line, reportTopic, { print: { ...partial, command: "push_status", msg: 1, sequence_id: "0" } });
+  function everyone(message: Record<string, unknown>): void {
+    for (const line of lines) send(line, reportTopic, message);
   }
 
-  function refuse(line: Line, group: string, inner: Record<string, unknown>): void {
+  function say(partial: Record<string, unknown>): void {
+    Object.assign(print, structuredClone(partial));
+    if (!muted) everyone({ print: { ...partial, command: "push_status", msg: 1, sequence_id: "0" } });
+  }
+
+  function refuse(group: string, inner: Record<string, unknown>): void {
     seen.refused.push(String(inner.command));
-    send(line, reportTopic, { [group]: { ...inner, ...refusedReply } });
+    everyone({ [group]: { ...inner, ...refusedReply } });
     const hms = Array.isArray(print.hms) ? print.hms.filter((entry) => !(isObject(entry) && entry.attr === verificationHms.attr && entry.code === verificationHms.code)) : [];
     say({ hms: [...hms, verificationHms] });
   }
@@ -94,7 +97,7 @@ export function createStandIn(options: StandInOptions): StandIn {
     }
   }
 
-  function asked(line: Line, payload: Buffer): void {
+  function asked(payload: Buffer): void {
     let message: unknown;
     try {
       message = JSON.parse(payload.toString("utf8"));
@@ -111,11 +114,11 @@ export function createStandIn(options: StandInOptions): StandIn {
       if (command === "pushall") {
         seen.pushAlls += 1;
         const padding = options.pad === undefined ? {} : { padding: "x".repeat(options.pad) };
-        return send(line, reportTopic, { print: { ...print, ...padding, command: "push_status", msg: 0, sequence_id: inner.sequence_id } });
+        return everyone({ print: { ...print, ...padding, command: "push_status", msg: 0, sequence_id: inner.sequence_id } });
       }
-      if (command === "get_version") return send(line, reportTopic, { info: { command, sequence_id: inner.sequence_id, module: versionModules } });
-      if (!allowed(mode, command)) return refuse(line, group, inner);
-      send(line, reportTopic, { [group]: { ...inner, ...acceptedReply } });
+      if (command === "get_version") return everyone({ info: { command, sequence_id: inner.sequence_id, module: versionModules } });
+      if (!allowed(mode, command)) return refuse(group, inner);
+      everyone({ [group]: { ...inner, ...acceptedReply } });
       return act(command, inner);
     }
   }
@@ -154,7 +157,7 @@ export function createStandIn(options: StandInOptions): StandIn {
     if (packet.type === packetTypes.disconnect) return line.end();
     if (packet.type === packetTypes.publish) {
       const topic = readText(packet.body, 0);
-      if (topic !== null && topic.words === requestTopic && (packet.flags & 6) === 0) asked(line, packet.body.subarray(topic.next));
+      if (topic !== null && topic.words === requestTopic && (packet.flags & 6) === 0) asked(packet.body.subarray(topic.next));
       return;
     }
     line.end();
