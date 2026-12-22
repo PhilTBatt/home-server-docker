@@ -1625,6 +1625,33 @@ test("with JARVIS_TVS on, turning a named TV off or opening the hub on one goes 
   await off.end();
 });
 
+test("the room's light words switch the lights through the hub for Phil and for a guest alike, a question goes to Claude, and with the lights off the words go to Claude as before", { timeout: 5_000 }, async () => {
+  const set: string[] = [];
+  const chat = modeChat({ modes: true, tvs: true, extra: { lights: async (word) => (set.push(`${word.kind} ${word.target} ${JSON.stringify(word.change)}`), { say: "The lights are set." }) } });
+  await chat.say("Jarvis, lights on.");
+  await chat.say("Dim the lamps.");
+  assert.deepEqual(set, ['power lights {"on":true}', 'level lamps {"brightness":30}']);
+  assert.equal(chat.spoken.at(-1), "The lights are set.");
+  assert.equal(chat.asked.length, 0, "neither reaches Claude");
+  await chat.say("Are the lights on?");
+  assert.equal(set.length, 2);
+  assert.equal(chat.asked.length, 1);
+  await chat.say("Turn the bedroom TV off.");
+  assert.deepEqual(chat.phone, ["tv power bedroom"], "a TV's words are still the TV's");
+  await chat.type("/guest");
+  await chat.say("Turn the lights off.");
+  assert.deepEqual(set.at(-1), 'power lights {"on":false}');
+  assert.equal(chat.spoken.at(-1), "The lights are set.", "a guest isn't refused the lights");
+  await chat.say("Turn the bedroom TV off.");
+  assert.equal(chat.spoken.at(-1), notInGuestSay, "and is still refused everything else");
+  assert.equal(chat.phone.length, 1);
+  await chat.end();
+  const off = modeChat({ modes: true });
+  await off.say("Lights on.");
+  assert.ok(off.asked.at(-1)?.endsWith("Lights on."), "with the lights off in the hub, the words go to Claude as before");
+  await off.end();
+});
+
 test("with page sets on, a set by name starts a slideshow, the controls steer it, back goes to the page before while one runs and closes the page when none does, and the other controls go to Claude when no show runs", { timeout: 5_000 }, async () => {
   const sets = { running: true };
   const chat = modeChat({ modes: true, pages: true, sets });

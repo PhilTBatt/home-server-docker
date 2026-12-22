@@ -71,7 +71,7 @@ test("More is the ring with every service under it, problems first, then your th
   const services = page.byId("health-services").children.map((/** @type {any} */ one) => [one.textContent, one.className]);
   assert.deepEqual(services.slice(0, 2), [["Jellyfin", "service service-warn"], ["Caddy", "service service-ok"]]);
   assert.equal(services.length, 18);
-  assert.deepEqual(Object.keys(doors(page, "things")), ["Deals", "Projects", "Lab notebook", "Parts drawer", "Workshop", "Circuit studio", "PC studio"]);
+  assert.deepEqual(Object.keys(doors(page, "things")), ["Deals", "Projects", "Lab notebook", "Parts drawer", "Workshop", "Circuit studio", "PC studio", "My room"]);
   const server = doors(page, "server");
   assert.deepEqual(Object.keys(server), ["Health", "Around the house", "Security", "Updates"]);
   assert.match(server["Around the house"], /^\d+ devices? here/);
@@ -91,7 +91,7 @@ test("a row is there exactly when one of its cards is on: Health, Security and t
   const none = await of({});
   assert.deepEqual(none.rows, ["Workshop", "Circuit studio", "PC studio", "Health", "Security", "Switches and settings", "What I use"]);
   assert.equal(none.page.shown("your-things"), true);
-  for (const [flag, name] of /** @type {const} */ ([["deals", "Deals"], ["projects", "Projects"], ["labNotebook", "Lab notebook"], ["parts", "Parts drawer"], ["devices", "Around the house"], ["explorer", "Around the house"], ["houseMap", "Around the house"], ["roomTwin", "Around the house"], ["imageUpdates", "Updates"]])) {
+  for (const [flag, name] of /** @type {const} */ ([["deals", "Deals"], ["projects", "Projects"], ["labNotebook", "Lab notebook"], ["parts", "Parts drawer"], ["lights", "My room"], ["devices", "Around the house"], ["explorer", "Around the house"], ["houseMap", "Around the house"], ["roomTwin", "Around the house"], ["imageUpdates", "Updates"]])) {
     const on = await of({ [flag]: true });
     assert.deepEqual(on.rows.filter((one) => !none.rows.includes(one)), [name], flag);
   }

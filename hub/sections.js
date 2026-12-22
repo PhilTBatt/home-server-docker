@@ -84,6 +84,7 @@ export const cardRules = {
   "notebook-card": (on) => on.labNotebook === true,
   "uses-card": always,
   "printlist-card": always,
+  "lights-card": (on) => on.lights === true,
 };
 
 export const guestCards = [
@@ -113,6 +114,7 @@ export const pages = [
   { id: "workshop", tab: "more", place: "things", name: "Workshop", about: "Things to make and print", icon: "printer", tone: "warm", views: [{ id: "all", name: "Workshop", cards: ["printlist-card"] }] },
   { id: "circuits", tab: "more", place: "things", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [], file: "circuits.html" },
   { id: "pc", tab: "more", place: "things", name: "PC studio", about: "Plan a PC, check it fits, learn to build it", icon: "chip", tone: "accent", views: [], file: "pc.html" },
+  { id: "room", tab: "more", place: "things", name: "My room", about: "The lights in your room", icon: "bolt", tone: "warm", views: [{ id: "all", name: "My room", cards: ["lights-card"] }] },
   { id: "health", tab: "more", place: "server", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card"] }] },
   { id: "house", tab: "more", place: "server", name: "Around the house", about: "What's on the network", icon: "network", tone: "mint", views: [{ id: "devices", name: "Devices", cards: ["home-devices"] }, { id: "explorer", name: "Out there", cards: ["home-explorer"] }, { id: "map", name: "House map", cards: ["house-map"] }, { id: "room", name: "3D room", cards: ["room-twin-card"] }] },
   { id: "security", tab: "more", place: "server", name: "Security", about: "Lockdown, and who's logged in", icon: "shield", tone: "blue", inside: ["privacy"], views: [{ id: "all", name: "Security", cards: ["lockdown-card", "devices", "expiry"] }] },

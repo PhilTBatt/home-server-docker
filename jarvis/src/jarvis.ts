@@ -65,6 +65,7 @@ import { tvAction } from "./tv-words.js";
 import { pinWords } from "./pin-words.js";
 import { thatTracker } from "./that.js";
 import { listsWords } from "./lists.js";
+import { lightAction } from "./light-words.js";
 import { pageReviewWords } from "./page-review.js";
 import { dayGatherer } from "./day.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
@@ -286,6 +287,7 @@ try {
       phrases: phrasesTeller === undefined ? undefined : () => phrasesSay(phrasesShown, phrasesTeller?.told() === true),
       pins: his.wallPins === true ? pinned : undefined,
       lists: his.lists === true ? listWords : undefined,
+      lights: his.lights === true ? (word, signal) => lightAction(config.hubToken, word, signal) : undefined,
       lockdown: his.lockdown !== true || lockdownWatch === undefined || config.hubToken === null ? undefined : onLockdownWord(hubLockdownAsk(config.hubToken), lockdownWatch),
       lockdownYes: his.lockdown !== true || lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
       thinking: his.phone ? thinking : undefined,

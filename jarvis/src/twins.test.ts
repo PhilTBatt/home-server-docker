@@ -18,9 +18,9 @@ const allOn = readHubFeatures(Object.fromEntries(hubFeatureNames.map((name) => [
 const only = (key: HubFeature): HubFeatures => ({ ...allOff, [key]: true });
 const onAt = (config: Config): string[] => twins.filter((twin) => Boolean(config[twin.field])).map((twin) => twin.hub);
 
-test("each of the 18 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
+test("each of the 19 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
   const config = readConfig(his);
-  assert.equal(twins.length, 18);
+  assert.equal(twins.length, 19);
   assert.deepEqual(onAt(config), [], "none of them is read from his settings");
   assert.deepEqual(onAt(withHub(config, allOff)), []);
   assert.deepEqual(onAt(withHub(config, allOn)), followedNames);

@@ -44,6 +44,7 @@ const routes = {
   "catch-up": ["/api/catch-up"],
   "notebook-card": ["/api/notebook"],
   "parts-card": ["/api/parts"],
+  "lights-card": ["/api/lights"],
   "doctor-card": ["/api/system/doctor"],
   "explain-card": ["/api/explain/latest"],
   "alerts-card": ["/api/system/alerts"],

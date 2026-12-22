@@ -5,7 +5,7 @@ import type { JarvisDesk } from "../wall/jarvis.js";
 export type Rgb = [number, number, number];
 export type Look = { on: boolean; bri: number; colour: Rgb };
 export type Flash = "timer" | "needs";
-export type Step = "look" | "flash" | "back" | "party";
+export type Step = "look" | "flash" | "back" | "party" | "hold";
 export type WledBody = { on: boolean; bri?: number; tt: number; seg?: { id: number; col: Rgb[]; fx: number; sx?: number; ix?: number }[] };
 export type LightsLog = {
   info?: (fields: Record<string, unknown>, message: string) => void;
@@ -17,6 +17,9 @@ export type Lights = {
   flash(why: Flash, urgent: boolean, at?: number): boolean;
   heard(kind: EventKind, facts: Facts | undefined, at?: number, timer?: boolean): void;
   party(on: boolean): void;
+  hold(body: WledBody): Promise<boolean>;
+  held(): boolean;
+  resting(): WledBody;
   settled(): Promise<void>;
   stop(): void;
 };
@@ -86,7 +89,8 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
   const { log } = options;
   const address = `${options.url}${statePath}`;
   let mode: Mode = "normal";
-  let pending: { step: Step; body: WledBody } | null = null;
+  let pending: { step: Step; body: WledBody; done?: (sent: boolean) => void } | null = null;
+  let kept: WledBody | null = null;
   let running: Promise<void> | null = null;
   let cancelBack: (() => void) | null = null;
   let cancelRetry: (() => void) | null = null;
@@ -122,19 +126,22 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
       while (pending !== null && !stopped) {
         const next = pending;
         pending = null;
-        if (!(await post(next.step, next.body)) && next.step === "back") backAgain();
+        const sent = await post(next.step, next.body);
+        next.done?.(sent);
+        if (!sent && next.step === "back") backAgain();
       }
       running = null;
     })();
     return running;
   }
 
-  function send(step: Step, body: WledBody, tries = 0): void {
-    if (stopped) return;
+  function send(step: Step, body: WledBody, tries = 0, done?: (sent: boolean) => void): void {
+    if (stopped) return done?.(false);
     cancelRetry?.();
     cancelRetry = null;
     backTries = tries;
-    pending = { step, body };
+    pending?.done?.(true);
+    pending = { step, body, done };
     void drain();
   }
 
@@ -144,11 +151,14 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
   }
 
   function restBody(tenths = fadeTenths): WledBody {
+    if (kept !== null) return { ...kept, tt: tenths };
     return partying ? partyBody(mode, tenths) : lookBody(mode, tenths);
   }
 
   function show(next: Mode): void {
+    if (next === mode && kept !== null) return;
     mode = next;
+    kept = null;
     endFlash();
     send(partying ? "party" : "look", restBody());
   }
@@ -182,9 +192,18 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
     party(on) {
       if (stopped || on === partying) return;
       partying = on;
+      if (on) kept = null;
       endFlash();
       send(on ? "party" : "look", restBody());
     },
+    hold(body) {
+      if (stopped) return Promise.resolve(false);
+      kept = body;
+      endFlash();
+      return new Promise((done) => send("hold", body, 0, done));
+    },
+    held: () => kept !== null,
+    resting: () => restBody(),
     async settled() {
       while (running !== null) await running;
     },
@@ -218,5 +237,21 @@ export function lightsDesk(desk: JarvisDesk, lights: Lights): JarvisDesk {
       was = report.activity;
       return seq;
     },
+  };
+}
+
+export function everyLights(all: readonly Lights[]): Lights {
+  return {
+    mode: (mode) => all.forEach((one) => one.mode(mode)),
+    flash: (why, urgent, at) => all.map((one) => one.flash(why, urgent, at)).includes(true),
+    heard: (kind, facts, at, timer) => all.forEach((one) => one.heard(kind, facts, at, timer)),
+    party: (on) => all.forEach((one) => one.party(on)),
+    hold: async (body) => (await Promise.all(all.map((one) => one.hold(body)))).every((sent) => sent),
+    held: () => all.some((one) => one.held()),
+    resting: () => all[0]?.resting() ?? lookBody("normal"),
+    async settled() {
+      await Promise.all(all.map((one) => one.settled()));
+    },
+    stop: () => all.forEach((one) => one.stop()),
   };
 }

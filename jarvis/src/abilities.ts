@@ -28,6 +28,7 @@ const abilities: readonly Ability[] = [
   { says: "showing off to visitors, with a two-minute tour of himself on the wall, when he says show off", hub: ["showMum"], needs: (config) => config.wallPages !== "off" },
   { says: "making a new page for the wall when he describes one", hub: ["wall"], needs: (config) => config.pages === true },
   { says: "the projector and the TVs", hub: ["projector"] },
+  { says: "the lights in his room", hub: ["lights"] },
   { says: "modes for gaming, coding, bedtime and being away", hub: ["modes"] },
   { says: "office days and days off", needs: (config) => config.officeDays === true || config.dayOff === true },
   { says: "ringing his phone when he's lost it", hub: ["findPhone"] },

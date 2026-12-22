@@ -60,6 +60,7 @@ import { officeDoes, officeWordIn, saidDay, type OfficeWord } from "./office-day
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
 import { lockAskSay, lockCancelledSay, lockdownAskMs, lockdownHearingMs, lockdownWordIn, lockGuestNote, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote, lockYesIn, type LockdownWord } from "./lockdown.js";
 import { tvWordIn, type TvWord } from "./tv-words.js";
+import { lightDoes, lightWordIn, type LightWord } from "./light-words.js";
 import type { ResearchWord } from "./research-words.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modes as modeNames, modeSays, modesBackNote, modesOffSay, modeUnsavedNote, modeUnsavedSay, modeWordIn, nextAt, speaksUnprompted, whenBackAsk, whenNotCaught, whenSaid, ModesOff, type Mode, type ModeEvent, type ModeHub, type ModeWord, type WhenCheck } from "./modes.js";
 import { seconds, type Answer } from "./timing.js";
@@ -394,6 +395,7 @@ export type ChatDeps = {
   lockdown?: (word: LockdownWord, signal: AbortSignal) => Promise<CodeWordReply>;
   lockdownYes?: { needed(signal: AbortSignal): Promise<boolean>; ms?: number };
   tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
+  lights?: (word: LightWord, signal: AbortSignal) => Promise<CodeWordReply>;
   pins?: PinWords;
   research?: { wordIn(text: string): ResearchWord | null; act(word: ResearchWord, signal: AbortSignal): Promise<CodeWordReply> };
   dayOff?: DayOffAct;
@@ -444,7 +446,7 @@ export type WallWords = { page(id: string, signal: AbortSignal, by?: "words" | "
 
 export const neverMindNote = "left there, so nothing was asked";
 
-export type HubParts = Pick<ChatDeps, "codeWords" | "wallWords" | "dogWords" | "later" | "phoneWords" | "tapAnswers" | "phrases" | "pins" | "lists" | "lockdown" | "lockdownYes" | "thinking" | "photos">;
+export type HubParts = Pick<ChatDeps, "codeWords" | "wallWords" | "dogWords" | "later" | "phoneWords" | "tapAnswers" | "phrases" | "pins" | "lists" | "lights" | "lockdown" | "lockdownYes" | "thinking" | "photos">;
 
 export type NewChat = { [Key in "session" | "record" | "rate" | "failureHint" | "lengthNote" | "recordNewChat" | "knownSize" | "rememberSize" | "recordSpeech"]-?: ChatDeps[Key] } & { notes: string[]; web?: WebDeps; phraseTool?: ChatDeps["phraseTool"]; philSaid?: ChatDeps["philSaid"]; outside?: ChatDeps["outside"]; factsChange?: () => string | null | Promise<string | null> } & HubParts;
 
@@ -2113,6 +2115,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.tvs(tvWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
+  const lightWord = state.questions === null && deps.lights !== undefined ? lightWordIn(sent.heard.text) : null;
+  if (lightWord !== null && deps.lights !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, await deps.lights(lightWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
   const researchWord = state.questions === null && deps.research !== undefined ? deps.research.wordIn(sent.heard.text) : null;
   if (researchWord !== null && deps.research !== undefined) {
     counted(sent.heard, state);
@@ -3449,6 +3459,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (cantWord === "clear") return { does: "clear the can't-do list" };
   const tv = deps.tvs === undefined ? null : tvWordIn(text);
   if (tv !== null) return { does: tvDoes(tv) };
+  const light = deps.lights === undefined ? null : lightWordIn(text);
+  if (light !== null) return { does: lightDoes(light) };
   if (deps.research !== undefined && deps.research.wordIn(text) !== null) return { does: "tell you what the research found" };
   const pin = deps.pins === undefined ? null : deps.pins.wordIn(text);
   if (pin !== null) return { does: pinDoes(pin) };

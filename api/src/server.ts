@@ -65,7 +65,9 @@ import { createForecast } from "./modules/forecast/forecast.js";
 import { createDiary, diaryTickMs } from "./modules/diary/diary.js";
 import { patternsFor } from "./modules/patterns/setup.js";
 import { syncMs as patternSyncMs } from "./modules/patterns/service.js";
-import { createLights, lightsDesk, lightsSink } from "./modules/wled/lights.js";
+import { lightsDesk, lightsSink } from "./modules/wled/lights.js";
+import { roomParts } from "./modules/lights/setup.js";
+import { labWiz } from "./modules/lab/bulbs.js";
 import { createJarvisDesk } from "./modules/wall/jarvis.js";
 import { createLockdown, lockdownPath } from "./modules/lockdown/lockdown.js";
 import { gatedFetch } from "./modules/lockdown/gate.js";
@@ -112,15 +114,13 @@ const plainEvents = config.features.events
     })
   : undefined;
 const events = plainEvents === undefined || monthTally === undefined ? plainEvents : talliedFeed(plainEvents, monthTally);
-const lights = config.wled === undefined
-  ? undefined
-  : createLights({
-      url: config.wled.url,
-      log: {
-        info: (fields, message) => app.log.info(fields, message),
-        warn: (fields, message) => app.log.warn(fields, message),
-      },
-    });
+const { lights, room } = roomParts(config, {
+  wiz: labWiz(config.lab),
+  log: {
+    info: (fields, message) => app.log.info(fields, message),
+    warn: (fields, message) => app.log.warn(fields, message),
+  },
+});
 const lit = lightsSink(events, lights, (id) => reminders?.list().some((one) => one.id === id && one.timer === true) === true);
 const jarvisDesk = lights === undefined ? undefined : lightsDesk(createJarvisDesk(), lights);
 const dealGuides = dealGuidesFor(config, undefined, (facts, line) => app.log.warn({ dealGuides: facts }, line));
@@ -287,7 +287,7 @@ const location = config.location === undefined ? undefined : createLocation(conf
 
 const dayTally = config.dayMap === undefined || location === undefined ? undefined : createDayTally({ log: (facts) => app.log.warn({ dayMap: facts }, "the day map's counts") });
 
-const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
+const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 const builtIn = builtInLine(process.env);

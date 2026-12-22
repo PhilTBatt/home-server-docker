@@ -149,6 +149,7 @@ export type Config = {
   wallPins?: true;
   pageMoves?: true;
   lists?: true;
+  lights?: true;
   pageReview?: true;
   pageSets?: "on";
   lockdown?: true;

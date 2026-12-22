@@ -70,6 +70,7 @@ const shownSources = {
   patterns: (config: Config) => config.patterns?.on === true && config.features.events,
   teach: (config: Config) => config.teach !== undefined && config.features.catchUp,
   trainDiagram: (config: Config) => config.trainLines?.diagram === true && config.features.wall,
+  lights: (config: Config) => config.room !== undefined && config.room.lights !== null,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; cast?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

@@ -68,6 +68,9 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-19: Photograph the inside of your PC, or one part's label, in the PC studio and Claude says what looks different from your build. It's off until you switch it on, because the photo goes to Claude and costs a little.
 - 2026-12-22 PRIVACY: Switch a part of the hub off and what it had saved still shows on the privacy card on your phone, marked switched off, with a Forget that clears it. Before, it stayed on the server unseen.
 - 2026-12-22: There's a Workshop page on your phone, under More, with a list of things to print. Add one there, tick it when it's made, or say add a hook for the hallway to the print list, and ask me what's on the print list.
+- 2026-12-22 LIGHTS: Once your room has smart bulbs, say lights on, turn the lamp off, dim the lights, lights to 30 percent or make the lights blue. Guests can too, and it still works in lockdown.
+- 2026-12-22 LIGHTS: Your phone has a My room page under More, with every light's switch, brightness, warm or cool and a few colours, and All off. It works away from home too.
+- 2026-12-22: The hub can colour more than one light strip now, and what you set on a strip by hand stays until the mode changes.
 
 ## Already told
 

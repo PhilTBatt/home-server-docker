@@ -1084,6 +1084,27 @@
           <p id="printlist-status" class="small" aria-live="polite"></p>
         </section>
       </div>
+      <div id="page-room" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>My room</h1>
+        </header>
+        <section id="lights-card" class="card" aria-labelledby="lights-heading" hidden>
+          <h2 id="lights-heading" class="card-label">Lights</h2>
+          <div id="lights-empty" hidden>
+            <p>No lights are set up yet.</p>
+            <p id="lights-waiting" class="small"></p>
+          </div>
+          <div id="lights-all" class="rl-all" hidden>
+            <button id="lights-all-off" class="rl-button" type="button">All off</button>
+            <button id="lights-all-on" class="rl-button" type="button">All on</button>
+          </div>
+          <ul id="lights-list" class="rl-list"></ul>
+          <p id="lights-status" class="small" aria-live="polite"></p>
+          <p id="lights-load" class="small" aria-live="polite"></p>
+        </section>
+      </div>
+
       <div id="page-health" class="tab" hidden>
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>

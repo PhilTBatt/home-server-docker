@@ -5964,6 +5964,75 @@ dialog::backdrop {
   font: inherit;
 }
 
+.rl-all {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rl-all[hidden] {
+  display: none;
+}
+
+.rl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rl-name {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.rl-line {
+  margin: 2px 0 0;
+}
+
+.rl-button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.rl-slider {
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0;
+}
+
+.rl-looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rl-chip {
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.rl-red { background: #ff281e; }
+.rl-orange { background: #ff7814; }
+.rl-yellow { background: #ffd228; }
+.rl-green { background: #3cdc50; }
+.rl-mint { background: #5ee3b0; }
+.rl-blue { background: #285aff; }
+.rl-purple { background: #9646ff; }
+.rl-pink { background: #ff50aa; }
+
 .lpl-form {
   display: flex;
   flex-direction: column;

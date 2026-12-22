@@ -25,6 +25,7 @@ export const twins: readonly Twin[] = [
   { hub: "RECAP_SUNDAY", was: "JARVIS_RECAP_SUNDAY", key: "recapSunday", field: "recapSunday" },
   { hub: "PATTERNS", was: "JARVIS_PATTERNS", key: "patterns", field: "patterns", needs: "actions" },
   { hub: "DOG_LOG", was: "JARVIS_DOG_LOG", key: "dogLog", field: "dogLog" },
+  { hub: "LIGHTS", was: "JARVIS_LIGHTS", key: "lights", field: "lights" },
 ];
 
 type Needed = Pick<Config, "hubToken" | "hubActions" | "ears" | "log">;
@@ -63,6 +64,7 @@ export function withHub(config: Config, hub: HubFeatures | null): Config {
     recapSunday: on("recapSunday"),
     patterns: on("patterns"),
     dogLog: on("dogLog"),
+    lights: on("lights"),
   };
 }
 
