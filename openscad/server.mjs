@@ -11,7 +11,7 @@ export const limits = { sourceBytes: 64 * 1024, bodyBytes: 96 * 1024, params: 40
 export const paramNamePattern = /^[a-z][a-z0-9_]{0,31}$/;
 export const paramTextPattern = /^[A-Za-z0-9 ._+-]{0,40}$/;
 export const tryFlags = ["--hardwarnings", "--export-format"];
-export const refusedWords = "The designer takes one self-contained OpenSCAD file: include, use, import() and surface() are refused, since they read other files";
+export const refusedWords = "The designer takes one self-contained OpenSCAD file: include, use, import(), surface(), dxf_dim(), dxf_cross() and file= are refused, since they read other files";
 
 /**
  * @typedef {{ command?: string[], scratch?: string, renderMs?: number, outputBytes?: number, waiting?: number, triangles?: number }} DesignerOptions
@@ -19,12 +19,44 @@ export const refusedWords = "The designer takes one self-contained OpenSCAD file
  */
 
 /**
+ * @param {string} scad
+ * @returns {string}
+ */
+export function withoutComments(scad) {
+  let out = "";
+  let at = 0;
+  while (at < scad.length) {
+    if (scad.startsWith("//", at)) {
+      const end = scad.indexOf("\n", at);
+      at = end === -1 ? scad.length : end;
+      out += " ";
+    } else if (scad.startsWith("/*", at)) {
+      const end = scad.indexOf("*/", at + 2);
+      at = end === -1 ? scad.length : end + 2;
+      out += " ";
+    } else if (scad[at] === '"') {
+      at += 1;
+      while (at < scad.length && scad[at] !== '"') at += scad[at] === "\\" ? 2 : 1;
+      at += 1;
+      out += '""';
+    } else {
+      out += scad[at];
+      at += 1;
+    }
+  }
+  return out;
+}
+
+/**
  * @param {string} source
  * @returns {string | null}
  */
 export function refusedStatement(source) {
-  if (/(^|[^A-Za-z0-9_$])(include|use)\s*</.test(source)) return "include or use";
-  if (/(^|[^A-Za-z0-9_$])(import|surface)\s*\(/.test(source)) return "import or surface";
+  for (const text of [source, withoutComments(source)]) {
+    if (/(^|[^A-Za-z0-9_$])(include|use)\s*</.test(text)) return "include or use";
+    if (/(^|[^A-Za-z0-9_$])(import|surface|dxf_dim|dxf_cross)\s*\(/.test(text)) return "import or surface";
+    if (/(^|[^A-Za-z0-9_$])file\s*=/.test(text)) return "file";
+  }
   return null;
 }
 
@@ -226,7 +258,21 @@ export function createDesigner(options = {}) {
     if (refusedStatement(scad) !== null) return { status: 400, body: { error: "refused", log: refusedWords } };
     if (busy) {
       if (waiting.length >= mostWaiting) return { status: 429, body: { error: "busy", log: "The designer is already making a model and another is waiting" } };
-      await new Promise((resolve) => waiting.push(() => resolve(undefined)));
+      const left = await new Promise((resolve) => {
+        const turn = () => {
+          gone.removeEventListener("abort", leave);
+          resolve(false);
+        };
+        const leave = () => {
+          const at = waiting.indexOf(turn);
+          if (at === -1) return;
+          waiting.splice(at, 1);
+          resolve(true);
+        };
+        waiting.push(turn);
+        gone.addEventListener("abort", leave, { once: true });
+      });
+      if (left) return { status: 499, body: { error: "gone", log: "" } };
     }
     busy = true;
     try {

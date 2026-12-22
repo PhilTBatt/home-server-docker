@@ -5,13 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makerWorldLink, makerWorldResults, makerWorldSearch } from "./makerworld.js";
 import { mixed, thingiverseOffSays } from "./models.js";
-import { pictureHosts, pictureMostBytes } from "./pictures.js";
+import { pictureFailedMs, pictureHosts, pictureMostBytes } from "./pictures.js";
 import { createPolite, PoliteBusy } from "./polite.js";
-import { createPrintables, printablesBlocked, printablesDetails, printablesFound, printablesModel, printablesOdd, printablesSearches, printablesUrl } from "./printables.js";
+import { createPrintables, printablesBlocked, printablesBlockedMs, printablesDetails, printablesFound, printablesModel, printablesOdd, printablesOften, printablesSearches, printablesTrouble, printablesUrl, schemaError } from "./printables.js";
 import { createModelParts } from "./setup.js";
 import { licenceChip, licenceMeans, licenceNotStated, modelQuery, modelTitle } from "./text.js";
 import { thingiverseBlocked, thingiverseFound, thingiverseRefused } from "./thingiverse.js";
-import { modelAgent, ModelSourceFailed, picturePath, pictureOf, type ModelResult } from "./types.js";
+import { modelAgent, modelCacheMs, ModelSourceFailed, picturePath, pictureOf, type ModelResult } from "./types.js";
 
 const tag = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 7)]);
@@ -30,8 +30,8 @@ function fetcherOf(answer: (sent: Sent, n: number) => Response | Promise<Respons
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const nowait = async () => undefined;
 
-async function parts(fetcher: typeof fetch, thingiverseToken: string | null = null) {
-  return createModelParts({ dataDir: await mkdtemp(join(tmpdir(), "models-")), thingiverseToken, fetcher, wait: nowait, gapMs: 1 });
+async function parts(fetcher: typeof fetch, thingiverseToken: string | null = null, now?: () => number) {
+  return createModelParts({ dataDir: await mkdtemp(join(tmpdir(), "models-")), thingiverseToken, fetcher, wait: nowait, gapMs: 1, now });
 }
 
 test("a licence becomes a short chip, and one the source didn't give says so", () => {
@@ -49,6 +49,8 @@ test("a licence becomes a short chip, and one the source didn't give says so", (
   assert.match(licenceMeans("CC BY-NC-ND") ?? "", /Credit the author.*Personal printing only.*must not be shared/);
   assert.match(licenceMeans("CC BY-SA") ?? "", /same licence/);
   assert.match(licenceMeans(licenceNotStated) ?? "", /didn't say/);
+  for (const open of ["GPL", "LGPL", "BSD", "MIT"]) assert.match(licenceMeans(open) ?? "", /^An open-source licence/, open);
+  for (const unknown of ["see its page", "Something else"]) assert.match(licenceMeans(unknown) ?? "", /^The hub doesn't know this model's licence, so check its page/, unknown);
 });
 
 test("outside words are cleaned and cut: hidden characters go, a title stops at 80 and a query that's nothing is refused", () => {
@@ -122,6 +124,87 @@ test("when Printables' schema has changed the hub falls back to plainer question
     const state = (await odd.models.search("hook", "phone")).sources.printables;
     assert.deepEqual(state, { state: "failed", why: "odd", says: printablesOdd });
   }
+});
+
+test("an error from Printables that isn't about its schema never makes the hub ask a plainer question, so authors and licences aren't lost, and a plainer question is given up for the full one after ten minutes", async () => {
+  assert.deepEqual([schemaError([{ message: 'Cannot query field "license" on type "PrintType".' }]), schemaError([{ message: "x", extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }]), schemaError([{ message: 'Unknown argument "ordering" on field "Query.searchPrints2".' }])], [true, true, true]);
+  assert.deepEqual([schemaError([{ message: "Internal server error" }]), schemaError([{ message: "Too many requests", extensions: { code: "RATE_LIMITED" } }]), schemaError([{ message: "Timeout resolving field", path: ["searchPrints2", "items", 0, "user"] }]), schemaError(["soon"]), schemaError([{}])], [false, false, false, false, false]);
+  let trouble = true;
+  const flaky = fetcherOf(() => (trouble ? json({ errors: [{ message: "Internal server error" }], data: { searchPrints2: null } }) : json({ data: { searchPrints2: { items: [item(1)] } } })));
+  const { models } = await parts(flaky.fetcher);
+  assert.deepEqual((await models.search("hook", "phone")).sources.printables, { state: "failed", why: "failed", says: printablesTrouble });
+  assert.equal(flaky.sent.length, 1, "no plainer question was tried");
+  trouble = false;
+  const after = await models.search("another hook", "phone");
+  assert.deepEqual(after.results.map((one) => [one.author, one.licence]), [["maker_one", "CC BY-NC"]]);
+  assert.equal(JSON.parse(String(flaky.sent[1].init.body)).query, printablesSearches[0], "the full question is still the one asked");
+
+  let clock = Date.UTC(2026, 11, 22, 10, 0, 0);
+  let changed = true;
+  const moved = fetcherOf((one) => {
+    const query = JSON.parse(String(one.init.body)).query as string;
+    return changed && query.includes("license") ? json({ errors: [{ message: "Cannot query field" }] }, 400) : json({ data: { searchPrints2: { items: [item(2)] } } });
+  });
+  const later = await parts(moved.fetcher, null, () => clock);
+  await later.models.search("one", "phone");
+  assert.deepEqual(moved.sent.map((one) => printablesSearches.indexOf(JSON.parse(String(one.init.body)).query)), [0, 1]);
+  clock += modelCacheMs - 1;
+  await later.models.search("two", "phone");
+  assert.equal(printablesSearches.indexOf(JSON.parse(String(moved.sent[2].init.body)).query), 1, "inside ten minutes the one that worked is asked first");
+  clock += 1;
+  changed = false;
+  const again = await later.models.search("three", "phone");
+  assert.equal(printablesSearches.indexOf(JSON.parse(String(moved.sent[3].init.body)).query), 0, "after ten minutes the full question is tried again");
+  assert.equal(again.results[0].licence, "CC BY-NC");
+  clock += modelCacheMs;
+  await later.models.search("four", "phone");
+  assert.equal(printablesSearches.indexOf(JSON.parse(String(moved.sent[4].init.body)).query), 0);
+});
+
+test("after a bot check or being told it asks too often, Printables and its pictures are left alone for an hour, and a picture that failed isn't fetched again for an hour", async () => {
+  for (const [name, refusal, state] of [
+    ["a bot check", () => new Response("<html>Just a moment...</html>", { status: 403, headers: { "content-type": "text/html", "cf-mitigated": "challenge" } }), { state: "failed", why: "blocked", says: printablesBlocked }],
+    ["too often", () => json({ error: "slow down" }, 429), { state: "failed", why: "refused", says: printablesOften }],
+  ] as const) {
+    let clock = Date.UTC(2026, 11, 22, 10, 0, 0);
+    let refused = false;
+    const { fetcher, sent } = fetcherOf((one) => (one.url !== printablesUrl ? new Response(png, { status: 200, headers: { "content-type": "image/png" } }) : refused ? refusal() : json({ data: { searchPrints2: { items: [item(1)] }, print: item(1) } })));
+    const { models, pictures } = await parts(fetcher, null, () => clock);
+    const first = await models.search("clip", "phone");
+    const key = pictures.keyOf({ host: "media.printables.com", path: "/media/prints/9/other.webp" }) as string;
+    refused = true;
+    assert.deepEqual((await models.search("hook", "phone")).sources.printables, state, name);
+    const asked = sent.length;
+    assert.deepEqual((await models.search("bracket", "phone")).sources.printables, state, `${name}: said again`);
+    await assert.rejects(models.details("printables-7"), ModelSourceFailed);
+    assert.equal(await pictures.read(key), "failed", `${name}: its pictures wait too`);
+    assert.equal(first.results[0].picture === null ? "failed" : await pictures.read(first.results[0].picture), "failed");
+    assert.equal(sent.length, asked, `${name}: nothing more was sent`);
+    clock += printablesBlockedMs - 1;
+    await models.search("shelf", "phone");
+    assert.equal(sent.length, asked, `${name}: still resting just inside the hour`);
+    clock += 1;
+    refused = false;
+    assert.deepEqual((await models.search("peg", "phone")).sources.printables, { state: "ok", found: 1 }, `${name}: asked again after the hour`);
+    assert.equal(typeof (await pictures.read(key)), "object");
+  }
+  assert.equal(printablesBlockedMs, 60 * 60_000);
+
+  let clock = Date.UTC(2026, 11, 22, 10, 0, 0);
+  let good = false;
+  const { fetcher, sent } = fetcherOf(() => (good ? new Response(png, { status: 200, headers: { "content-type": "image/png" } }) : new Response("gone", { status: 404, headers: { "content-type": "text/plain" } })));
+  const { pictures } = await parts(fetcher, null, () => clock);
+  const key = pictures.keyOf({ host: "media.printables.com", path: "/media/a.png" }) as string;
+  assert.equal(await pictures.read(key), "failed");
+  good = true;
+  assert.equal(await pictures.read(key), "failed");
+  assert.equal(pictures.keyOf({ host: "media.printables.com", path: "/media/a.png" }), key);
+  clock += pictureFailedMs - 1;
+  assert.equal(await pictures.read(key), "failed");
+  assert.equal(sent.length, 1, "a card drawn again doesn't fetch a picture that just failed");
+  clock += 1;
+  assert.equal(typeof (await pictures.read(key)), "object", "after an hour it is tried once more");
+  assert.equal(sent.length, 2);
 });
 
 test("a bot check, a redirect, a slow or oversized reply each stop there with a plain line, and nothing is retried or worked around", async () => {
@@ -205,7 +288,7 @@ test("links from Claude's own search join the last search only, never another on
   assert.equal(added?.results.filter((one) => one.source === "makerworld").length, 6);
   assert.equal(added?.sources.makerworld.links, 6);
   assert.equal(models.addLinks("cable clip", links)?.results.length, 7, "the same links twice add nothing");
-  for (const one of added?.results ?? []) if (one.source === "makerworld") assert.equal(pictures.keyOf(null), null);
+  for (const one of added?.results ?? []) if (one.source === "makerworld") assert.equal(one.picture, null);
   assert.equal((await models.search("cable clip", "phone")).results.length, 7, "searching the same thing again keeps them");
   for (const one of models.last()?.results ?? []) if (one.picture !== null) await pictures.read(one.picture);
   assert.ok(sent.length >= 2);

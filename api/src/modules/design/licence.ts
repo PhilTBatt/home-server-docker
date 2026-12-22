@@ -6,11 +6,13 @@ export const ncChip = "Non-commercial: personal printing only, nothing sold";
 export const creditChip = "Credit the original's author, title, link and licence wherever this goes";
 export const hubSharesNothing = "The hub never publishes a model: it only keeps it, shows it and hands the file to your own devices and printer";
 
+export const openSourceLicences: readonly string[] = ["GPL", "LGPL", "BSD", "MIT"];
+
 export type RemixRules = { share: boolean; sell: boolean; sameLicence: boolean; chips: string[]; why: string | null };
 
 export function remixRules(licence: string | null): RemixRules {
   if (licence === null || licence === "Your own" || licence === "CC0") return { share: true, sell: true, sameLicence: false, chips: [], why: null };
-  if (licence === "licence not stated") return { share: false, sell: false, sameLicence: false, chips: [unknownChip], why: "the original's licence isn't stated, so a remix of it can't be shared until its page has been checked" };
+  if (licence === "licence not stated" || (!licence.startsWith("CC BY") && !openSourceLicences.includes(licence) && licence !== "SDFL" && licence !== "All rights reserved")) return { share: false, sell: false, sameLicence: false, chips: [unknownChip], why: "the original's licence isn't stated, so a remix of it can't be shared until its page has been checked" };
   if (licence === "SDFL" || licence === "All rights reserved") return { share: false, sell: false, sameLicence: false, chips: [closedChip], why: `the original's licence (${licence}) allows no remixes to be shared` };
   if (!licence.startsWith("CC BY")) return { share: true, sell: true, sameLicence: true, chips: ["Open-source licence: keep its notice with this and anything made from it"], why: null };
   const parts = licence.slice(3).split("-");

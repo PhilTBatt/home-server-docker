@@ -5,7 +5,7 @@ import { cutWhole, unseenCharacters } from "../../unseen.js";
 import { saveAtomically } from "../auth/sessions.js";
 import { createFileStore, type FileStore } from "../workshop/files.js";
 import { openZip, ZipRefused } from "../workshop/zip.js";
-import { encodeMesh, pngSize, stlTriangles } from "./mesh.js";
+import { encodeMesh, meshPlates, pngSize, stlTriangles } from "./mesh.js";
 import { meshLimits, ModelRefused, readThreeMf, rootModel, type MeshLimits } from "./threemf.js";
 
 export type LibraryKind = "3mf" | "stl";
@@ -47,8 +47,10 @@ export const libraryNameMost = 80;
 export const libraryIdPattern = /^[0-9a-f]{8}$/;
 export const libraryRefPattern = /^[a-z0-9-]{1,40}$/;
 export const ownLicence = "Your own";
+export const sharedLicence = "licence not stated";
 export const platesMost = 36;
 export const platePictureMost = 4 * 1024 * 1024;
+export const platePictureMostSide = 2048;
 export const thumbMostBytes = 600 * 1024;
 export const thumbMostSide = 512;
 export const meshStoreBytes = 1536 * 1024 * 1024;
@@ -94,6 +96,13 @@ export function kindOf(as: string): { kind: LibraryKind; sliced: boolean; ext: s
   if (lower.endsWith(".3mf")) return { kind: "3mf", sliced: false, ext: "3mf" };
   if (lower.endsWith(".stl")) return { kind: "stl", sliced: false, ext: "stl" };
   return null;
+}
+
+export const zipSign = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+
+export function kindInside(head: Buffer, bytes: number): LibraryKind | null {
+  if (head.subarray(0, 4).equals(zipSign)) return "3mf";
+  return stlTriangles(head, bytes) === null ? null : "stl";
 }
 
 export function fileLabel(as: unknown): string | null {
@@ -214,6 +223,9 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
       hash.update(part);
     }
     const sha256 = hash.digest("hex");
+    const inside = kindInside(head, opened.bytes);
+    if (inside !== null && inside !== kind) throw new LibraryRefused("not a model", `That file is named as ${kind === "stl" ? "an STL" : "a 3MF"} but it's ${inside === "stl" ? "an STL" : "a 3MF"} inside, so it wasn't kept: send it with its right name`);
+    if (kind === "3mf" && inside === null) throw new LibraryRefused("not a model", "That isn't a 3MF model: it doesn't start as one");
     if (kind === "stl") {
       if (stlTriangles(head, opened.bytes) === null) throw new LibraryRefused("not a model", "That isn't an STL model the hub can read");
       return { bytes: opened.bytes, sha256, sliced: false, plates: [] };
@@ -268,7 +280,7 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
           if (before.some((model) => model.id === given.id)) throw new LibraryRefused("broken", "That model is already in the library");
           if ((await roomOf(before)).full) throw new LibraryRefused("full", libraryFullSays);
           const facts = await checked(given.name, kind.kind);
-          const blank: LibraryModel = { id: given.id, title: titleFrom(given.as), author: null, licence: ownLicence, source: null, ref: null, origin: told.origin, added: now().toISOString(), remixOf: null, files: [{ name: given.name, as: given.as, kind: kind.kind, bytes: facts.bytes, sha256: facts.sha256, sliced: kind.sliced || facts.sliced, plates: facts.plates }], picture: facts.plates.length > 0 ? "plate" : null };
+          const blank: LibraryModel = { id: given.id, title: titleFrom(given.as), author: null, licence: told.origin === "shared" ? sharedLicence : ownLicence, source: null, ref: null, origin: told.origin, added: now().toISOString(), remixOf: null, files: [{ name: given.name, as: given.as, kind: kind.kind, bytes: facts.bytes, sha256: facts.sha256, sliced: kind.sliced || facts.sliced, plates: facts.plates }], picture: facts.plates.length > 0 ? "plate" : null };
           const model = about(told, blank);
           await write([...before, model]);
           options.note?.({ event: "added", id: model.id, kind: kind.kind, bytes: facts.bytes, origin: model.origin, sliced: model.files[0].sliced }, "a model was added to the library");
@@ -335,7 +347,8 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
         const wanted = [small ? `Metadata/plate_${plate}_small.png` : null, `Metadata/plate_${plate}.png`].filter((one): one is string => one !== null && names.includes(one));
         for (const name of wanted) {
           const bytes = await zip.read(name, platePictureMost).catch(() => null);
-          if (bytes !== null && pngSize(bytes) !== null) return bytes;
+          const size = bytes === null ? null : pngSize(bytes);
+          if (bytes !== null && size !== null && size.width <= platePictureMostSide && size.height <= platePictureMostSide) return bytes;
         }
         return null;
       } finally {
@@ -367,10 +380,15 @@ export function createModelLibrary(options: { dir: string; now?: () => Date; mak
       const cached = async (): Promise<MeshRead | "no plate" | null> => {
         const names = (await meshes.list()).map((file) => file.name).filter((name) => name.startsWith(`${id}-p`));
         const plates = names.map((name) => Number(/-p(\d+)\.hhm$/.exec(name)?.[1])).filter(Number.isInteger).sort((a, b) => a - b);
-        const want = plate ?? plates[0];
-        if (want === undefined) return null;
-        if (!plates.includes(want)) return "no plate";
-        const bytes = await meshes.read(nameOf(want));
+        if (plates.length === 0) return null;
+        const probed = plate !== null && plate !== undefined && plates.includes(plate) ? plate : plates[0];
+        const probe = await meshes.read(nameOf(probed));
+        const all = probe === null ? null : meshPlates(probe);
+        if (all === null) return null;
+        const want = plate ?? all[0];
+        if (!all.includes(want)) return "no plate";
+        if (!plates.includes(want)) return null;
+        const bytes = want === probed ? probe : await meshes.read(nameOf(want));
         return bytes === null ? null : { bytes, plate: want };
       };
       const first = await cached();

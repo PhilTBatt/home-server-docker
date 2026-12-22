@@ -488,6 +488,16 @@ test("a tags card that couldn't be read at first says nothing about it once it h
   assert.equal(page.byId("nfc-card").querySelector(".try-again"), null);
 });
 
+test("a trial hub says it's one above every tab, and the real hub says nothing", async () => {
+  const page = await openPage({ features: { trial: true }, replies: pageReplies() });
+  for (const tab of ["more", "wall", "media", "home"]) {
+    await page.click(`tab-button-${tab}`);
+    assert.deepEqual([page.shown("trial-line"), /^This is the trial hub on the new server\. Everything that acts is off here: .*Anything you change here is thrown away when the last copy is made\.$/.test(page.text("trial-line"))], [true, true], tab);
+  }
+  const real = await openPage({ features: {}, replies: pageReplies() });
+  assert.equal(real.text("trial-line"), "");
+});
+
 test("when the hub can't say what's switched on, every tab says so, and the line goes once it can", async () => {
   const page = await openPage({ replies: { ...pageReplies(), "/api/system/features": () => replied(500, { error: "starting" }) }, hash: "#health" });
   for (const tab of ["more", "wall", "media", "home"]) {

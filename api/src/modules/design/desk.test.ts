@@ -50,7 +50,7 @@ test("an answer that isn't a design ends the request with the reason, and nothin
   const asked = desk.ask({ kind: "new", request: "a hook" }, t0);
   assert.ok("work" in asked);
   desk.take(t0);
-  assert.deepEqual(desk.answer(asked.work, { ...hook, scad: 'import("/data/models/files/a.stl");' }, t0 + 1), { changed: "bad answer", why: "OpenSCAD's include, use, import() and surface() read other files, so the designer refuses any model that has them: a design is one self-contained file" });
+  assert.deepEqual(desk.answer(asked.work, { ...hook, scad: 'import("/data/models/files/a.stl");' }, t0 + 1), { changed: "bad answer", why: "OpenSCAD's include, use, import(), surface(), dxf_dim(), dxf_cross() and file= read other files, so the designer refuses any model that has them: a design is one self-contained file" });
   assert.equal(desk.current(), null);
   assert.equal(desk.view(t0 + 2).failed?.why, "bad-answer");
   assert.equal(desk.view(t0 + 2 + failureKeptMs).failed, null);

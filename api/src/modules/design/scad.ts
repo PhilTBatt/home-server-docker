@@ -7,7 +7,7 @@ export const mostDesignTitle = 60;
 export const mostRequest = 400;
 export const paramNamePattern = /^[a-z][a-z0-9_]{0,31}$/;
 export const paramUnits = ["mm", "deg", ""] as const;
-export const refusedSays = "OpenSCAD's include, use, import() and surface() read other files, so the designer refuses any model that has them: a design is one self-contained file";
+export const refusedSays = "OpenSCAD's include, use, import(), surface(), dxf_dim(), dxf_cross() and file= read other files, so the designer refuses any model that has them: a design is one self-contained file";
 
 export type ParamUnit = (typeof paramUnits)[number];
 export type DesignParam = { name: string; label: string; value: number; min: number; max: number; step: number; unit: ParamUnit };
@@ -25,9 +25,37 @@ export function designWords(value: unknown, most: number): string | null {
   return cut === "" ? null : cut;
 }
 
+export function withoutComments(scad: string): string {
+  let out = "";
+  let at = 0;
+  while (at < scad.length) {
+    if (scad.startsWith("//", at)) {
+      const end = scad.indexOf("\n", at);
+      at = end === -1 ? scad.length : end;
+      out += " ";
+    } else if (scad.startsWith("/*", at)) {
+      const end = scad.indexOf("*/", at + 2);
+      at = end === -1 ? scad.length : end + 2;
+      out += " ";
+    } else if (scad[at] === '"') {
+      at += 1;
+      while (at < scad.length && scad[at] !== '"') at += scad[at] === "\\" ? 2 : 1;
+      at += 1;
+      out += '""';
+    } else {
+      out += scad[at];
+      at += 1;
+    }
+  }
+  return out;
+}
+
 export function refusedStatement(scad: string): string | null {
-  if (/(^|[^A-Za-z0-9_$])(include|use)\s*</.test(scad)) return "include or use";
-  if (/(^|[^A-Za-z0-9_$])(import|surface)\s*\(/.test(scad)) return "import or surface";
+  for (const text of [scad, withoutComments(scad)]) {
+    if (/(^|[^A-Za-z0-9_$])(include|use)\s*</.test(text)) return "include or use";
+    if (/(^|[^A-Za-z0-9_$])(import|surface|dxf_dim|dxf_cross)\s*\(/.test(text)) return "import or surface";
+    if (/(^|[^A-Za-z0-9_$])file\s*=/.test(text)) return "file";
+  }
   return null;
 }
 

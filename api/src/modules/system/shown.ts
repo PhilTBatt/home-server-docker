@@ -80,6 +80,7 @@ const shownSources = {
   scenes: (config: Config) => scenesOn(config),
   door: (config: Config) => config.door !== undefined,
   sensors: (config: Config) => config.sensors?.on === true,
+  trial: (config: Config) => config.trial?.on === true,
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; cast?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

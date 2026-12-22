@@ -1,6 +1,6 @@
 // @ts-check
 import { sharedError, sharedFrom, sharedPreview, showSharedOnWall } from "./shared-card.js";
-import { fileSizeWords, keptWords, sharedFileState, takeSharedFile, sendSharedFile, forgetSharedFile } from "./share-file.js";
+import { fileSizeWords, keptWords, sharedFileState, sharedFromWords, sharedOtherWords, sharedRefusedWords, takeSharedFile, sendSharedFile, forgetSharedFile } from "./share-file.js";
 
 /**
  * @param {string} id
@@ -52,7 +52,7 @@ async function send(onWall) {
 
 async function startFile() {
   if (fileState !== "file") {
-    message.textContent = fileState === "big" ? "That file is over 100 MB, which is more than the hub takes for one model." : "The file didn't reach Home Hub. Share it again.";
+    message.textContent = fileState === "big" ? "That file is over 100 MB, which is more than the hub takes for one model." : fileState === "other" ? sharedOtherWords : fileState === "refused" ? sharedRefusedWords : "The file didn't reach Home Hub. Share it again.";
     return;
   }
   const taken = await takeSharedFile(caches);
@@ -62,13 +62,14 @@ async function startFile() {
   }
   if (taken.kind === null) {
     await forgetSharedFile(caches);
-    message.textContent = "Home Hub keeps 3MF and STL models, and that file is neither, so it wasn't kept.";
+    message.textContent = sharedOtherWords;
     return;
   }
   const box = byId("share-file");
   const keep = /** @type {HTMLButtonElement} */ (byId("share-file-keep"));
   byId("share-file-name").textContent = taken.name;
   byId("share-file-about").textContent = `${taken.kind === "stl" ? "An STL model" : "A 3MF model"}, ${fileSizeWords(taken.blob.size)}`;
+  byId("share-file-from").textContent = sharedFromWords;
   message.textContent = "Keep this model on the hub?";
   box.hidden = false;
   keep.addEventListener("click", async () => {

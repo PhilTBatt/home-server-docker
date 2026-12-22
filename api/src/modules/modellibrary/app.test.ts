@@ -52,7 +52,7 @@ test("the model library has no switch: its pages and wall reads are there with n
   await app.close();
 });
 
-test("a file sent from the phone becomes a model with a manifest; its name is cleaned, its kind comes from its name, and what isn't a model is refused in plain words", async () => {
+test("a file sent from the phone becomes a model with a manifest; its name is cleaned, and what isn't a model is refused in plain words", async () => {
   const { app, upload } = await appWith();
   const bytes = makeZip(bambuParts());
   const added = await upload(bytes, `Cable${tag("ignore")} clip.3mf`);
@@ -60,7 +60,7 @@ test("a file sent from the phone becomes a model with a manifest; its name is cl
   const model = added.json().model;
   assert.deepEqual([model.id, model.title, model.author, model.licence, model.source, model.origin, model.type, model.sliced, model.plates, model.picture, model.bytes, model.files[0].as, model.files[0].sha256.length], ["00000001", "Cable clip", null, ownLicence, null, "own", "3mf", false, [1, 2], "plate", bytes.length, "Cable clip.3mf", 64]);
   const shared = await upload(binaryStl(), "hook.stl", { cookies: phone }, { "shared-from": "share" });
-  assert.deepEqual([shared.statusCode, shared.json().model.origin, shared.json().model.type], [201, "shared", "stl"]);
+  assert.deepEqual([shared.statusCode, shared.json().model.origin, shared.json().model.type, shared.json().model.licence], [201, "shared", "stl", "licence not stated"]);
   const sliced = await upload(makeZip(bambuParts([{ name: "Metadata/plate_1.gcode", data: "G28\n" }])), "clip.gcode.3mf");
   assert.equal(sliced.json().model.sliced, true);
   for (const [name, body] of [["notes.txt", Buffer.from("hi")], ["", Buffer.from("hi")], ["model.step", Buffer.from("hi")]] as const) {

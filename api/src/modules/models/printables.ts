@@ -7,6 +7,33 @@ export const printablesMediaHost = "media.printables.com";
 export const printablesOdd = "Printables didn't answer in a way the hub understands";
 export const printablesBlocked = "Printables asked for a bot check, which the hub never tries to get round";
 export const printablesBusy = "Too many Printables questions are waiting, so this one wasn't asked";
+export const printablesOften = "Printables said the hub is asking too often, so it's leaving it a while";
+export const printablesTrouble = "Printables had trouble answering just now";
+export const printablesBlockedMs = 60 * 60_000;
+
+export type Rest = { start(why: ModelSourceFailed): void; why(): ModelSourceFailed | null };
+
+export function createRest(ms: number, now: () => number = Date.now): Rest {
+  let held: { at: number; why: ModelSourceFailed } | null = null;
+  return {
+    start(why) {
+      held = { at: now(), why };
+    },
+    why() {
+      if (held !== null && now() - held.at >= ms) held = null;
+      return held === null ? null : held.why;
+    },
+  };
+}
+
+export function schemaError(errors: readonly unknown[]): boolean {
+  return errors.some((one) => {
+    if (!isObject(one)) return false;
+    const code = isObject(one.extensions) && typeof one.extensions.code === "string" ? one.extensions.code : "";
+    const message = typeof one.message === "string" ? one.message.slice(0, 400) : "";
+    return /VALIDATION|PARSE_FAILED/i.test(code) || /cannot query field|no such field|unknown (field|argument|type|directive)|is not defined by type|must have a (sub)?selection|must not have a (sub)?selection|syntax error/i.test(message);
+  });
+}
 
 const wide = "id name slug likesCount downloadCount user { publicUsername handle } image { filePath } license { id name abbreviation } printDuration weight";
 const narrow = "id name slug likesCount downloadCount image { filePath }";
@@ -23,7 +50,7 @@ export const printablesDetails: readonly string[] = [
 ];
 
 export type Printables = { search(query: string): Promise<ModelRead[]>; details(id: string): Promise<ModelDetailsRead>; forget(): void };
-export type PrintablesOptions = { fetcher?: typeof fetch; polite: Polite; now?: () => number; log?: (facts: Record<string, string | number>) => void };
+export type PrintablesOptions = { fetcher?: typeof fetch; polite: Polite; now?: () => number; rest?: Rest; log?: (facts: Record<string, string | number>) => void };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -90,11 +117,18 @@ export function createPrintables(options: PrintablesOptions): Printables {
   const now = options.now ?? Date.now;
   const searches = cached<ModelRead[]>(modelCacheMost, modelCacheMs, now);
   const detailed = cached<ModelDetailsRead>(modelCacheMost, modelCacheMs, now);
+  const rest = options.rest ?? createRest(printablesBlockedMs, now);
   const works = { search: 0, details: 0 };
+  const workedAt = { search: 0, details: 0 };
+  const stop = (why: ModelSourceFailed): ModelSourceFailed => {
+    rest.start(why);
+    options.log?.({ event: "resting", why: why.kind });
+    return why;
+  };
   const ask = async (operationName: string, query: string, variables: Record<string, string | number>): Promise<{ data: unknown; schema: boolean }> => {
     const reply = await askSource("Printables", fetcher, printablesUrl, { method: "POST", headers: { "content-type": "application/json", accept: "application/json", "user-agent": modelAgent }, body: JSON.stringify({ operationName, query, variables }) });
-    if (reply.challenged || ((reply.status === 403 || reply.status === 429 || reply.status === 503) && reply.type !== "application/json")) throw new ModelSourceFailed("blocked", printablesBlocked);
-    if (reply.status === 429) throw new ModelSourceFailed("refused", "Printables said the hub is asking too often, so it's leaving it a while");
+    if (reply.challenged || ((reply.status === 403 || reply.status === 429 || reply.status === 503) && reply.type !== "application/json")) throw stop(new ModelSourceFailed("blocked", printablesBlocked));
+    if (reply.status === 429) throw stop(new ModelSourceFailed("refused", printablesOften));
     if (reply.status >= 500) throw new ModelSourceFailed("failed", `Printables replied ${reply.status}`);
     let body: unknown;
     try {
@@ -103,13 +137,19 @@ export function createPrintables(options: PrintablesOptions): Printables {
       throw new ModelSourceFailed("odd", printablesOdd);
     }
     if (!isObject(body)) throw new ModelSourceFailed("odd", printablesOdd);
-    if (Array.isArray(body.errors) && body.errors.length > 0) return { data: null, schema: true };
+    if (Array.isArray(body.errors) && body.errors.length > 0) {
+      if (schemaError(body.errors)) return { data: null, schema: true };
+      throw new ModelSourceFailed("failed", printablesTrouble);
+    }
     if (reply.status !== 200) throw new ModelSourceFailed("failed", `Printables replied ${reply.status}`);
     return { data: body.data, schema: false };
   };
   const through = async <T>(kind: "search" | "details", operationName: string, queries: readonly string[], variables: Record<string, string | number>, read: (data: unknown) => T | null): Promise<T> => {
+    if (works[kind] !== 0 && now() - workedAt[kind] >= modelCacheMs) works[kind] = 0;
     for (let index = works[kind]; index < queries.length; index++) {
       let answer: { data: unknown; schema: boolean };
+      const resting = rest.why();
+      if (resting !== null) throw resting;
       try {
         answer = await options.polite.run(() => ask(operationName, queries[index], variables));
       } catch (error) {
@@ -122,6 +162,7 @@ export function createPrintables(options: PrintablesOptions): Printables {
       }
       const value = read(answer.data);
       if (value === null) throw new ModelSourceFailed("odd", printablesOdd);
+      if (works[kind] !== index) workedAt[kind] = now();
       works[kind] = index;
       return value;
     }

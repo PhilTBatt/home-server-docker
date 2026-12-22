@@ -145,6 +145,50 @@ test("hostile or broken files are refused in plain words and never crash: entiti
   assert.match((await refusal(withRoot(modelXml(`<resources><object id="1">${tetra(1)}</object></resources><build><item objectid="1"/></build>`, "furlong"))))[1], /unit the hub doesn't know/);
 });
 
+function nest(levels: number, each: number, last: string): string {
+  const objects: string[] = [];
+  for (let level = 1; level <= levels; level++) objects.push(`<object id="${level}"><components>${`<component objectid="${level + 1}"/>`.repeat(each)}</components></object>`);
+  return modelXml(`<resources>${objects.join("")}${last}</resources><build><item objectid="1"/></build>`);
+}
+
+test("a tiny file of parts inside parts that lead nowhere is refused at once instead of being walked for ever, and reading never holds the server's other work up", async () => {
+  const withRoot = (root: string) => makeZip([{ name: rootName, data: root }]);
+  const nowhere = nest(6, 20, "");
+  assert.ok(nowhere.length < 4000, "the reviewer's shape: six objects of twenty parts in under 4 KB");
+  let began = performance.now();
+  assert.deepEqual(await refusal(withRoot(nowhere)), ["broken", "the model places an object that isn't in it"]);
+  assert.ok(performance.now() - began < 1000, "refused in well under a second");
+  assert.match((await refusal(withRoot(modelXml('<resources><object id="1"><components><component objectid="2"/></components></object></resources><build><item objectid="1"/></build>'))))[1], /object that isn't in it/);
+  assert.match((await refusal(withRoot(modelXml(`<resources><object id="1">${tetra(1)}</object></resources><build><item objectid="1"/><item objectid="7"/></build>`))))[1], /object that isn't in it/);
+  for (const [last, what] of [['<object id="13" type="other"><mesh><vertices/><triangles/></mesh></object>', "a kind of object the hub leaves out"], ['<object id="13"/>', "an empty object"]] as const) {
+    began = performance.now();
+    assert.deepEqual(await refusal(withRoot(nest(12, 20, last))), ["too big", "the model places more parts inside parts than the hub reads"], what);
+    assert.ok(performance.now() - began < 1000, `${what}: refused in well under a second`);
+  }
+  assert.deepEqual(await refusal(withRoot(nest(3, 20, `<object id="4">${tetra(1)}</object>`)), { instances: 100 }), ["too big", "the model has more things on its plates than the hub reads"]);
+  assert.equal((await read(withRoot(nest(2, 20, `<object id="3">${tetra(1)}</object>`)))).plates[0].positions.length / 3, 1600);
+
+  folder ??= await mkdtemp(join(tmpdir(), "threemf-"));
+  const file = join(folder, "ticks.3mf");
+  await writeFile(file, withRoot(nest(3, 24, `<object id="4">${tetra(1)}</object>`)));
+  const zip = await openZip(file);
+  let pauses = 0;
+  try {
+    await assert.rejects(
+      readThreeMf(zip, {
+        limits: { ...meshLimits, instances: 20_000, vertices: 1000 },
+        pause: async () => {
+          pauses += 1;
+        },
+      }),
+      ModelRefused,
+    );
+  } finally {
+    await zip.close();
+  }
+  assert.ok(pauses >= 27, `placing 13,824 parts gave way to other work every 500 (${pauses} times)`);
+});
+
 test("the caps hold with one plain sentence: points, triangles, one file's unpacked size, a size that lies, the whole archive, and copies of one shape", async () => {
   const says = tooBigSays(meshLimits);
   assert.match(says, /^That model is bigger than the hub draws: more than 3,000,000 points or 6,000,000 triangles$/);

@@ -10,7 +10,8 @@ import { listWordIn } from "./lists.js";
 import { ownTools, wayOfId } from "./phrase-ways.js";
 import { phrases } from "./phrases.js";
 import { onPrintWord, printAllMadeSay, printDoes, printEmptySay, printFailedSay, printFullSay, printGuestSay, printHubOffNote, printListNames, printListSaid, printLongSay, printWordIn, printWordsMost, readPrintHeld } from "./print-list.js";
-import { printListNoYesTools, printListReadTools } from "./print-list-tools.js";
+import { designReadTools, modelsReadTools, printListNoYesTools, printListReadTools } from "./print-list-tools.js";
+import { bringsOthersWords } from "./look-up-tool.js";
 
 const signal = new AbortController().signal;
 const item = (id: string, text: string, done: string | null = null) => ({ id, text, at: "2026-12-14T09:00:00.000Z", note: null, done, model: null });
@@ -117,5 +118,6 @@ test("the phone is told what each would do, the phrases are listed with their wa
   assert.deepEqual([ownTools["print-add"], ownTools["print-read"]], ["add_to_print_list", "get_print_list"]);
   assert.deepEqual([printListReadTools, printListNoYesTools], [["get_print_list"], ["add_to_print_list"]]);
   assert.ok(hubReadTools.includes("get_print_list") && hubNoYesTools.includes("add_to_print_list"));
+  for (const tool of [...modelsReadTools, "get_print_list", ...designReadTools]) assert.equal(bringsOthersWords(tool), true, `${tool} hands over titles or authors from a model site, so it counts as reading words from outside`);
   assert.ok(!isHubAction("add_to_print_list") && changingTools.includes("add_to_print_list"), "it's in the journal's list of changes, like adding to any list");
 });

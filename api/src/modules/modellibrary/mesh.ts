@@ -32,6 +32,18 @@ export function decodeMesh(bytes: Buffer): { header: MeshHeader; positions: Floa
   return { header, positions: new Float32Array(whole.buffer, 0, header.vertices * 3), indices: new Uint32Array(whole.buffer, header.vertices * 12, header.triangles * 3) };
 }
 
+export function meshPlates(bytes: Buffer): number[] | null {
+  if (bytes.length < 8 || bytes.toString("latin1", 0, 4) !== meshMagic) return null;
+  const length = bytes.readUInt32LE(4);
+  if (length % 4 !== 0 || 8 + length > bytes.length) return null;
+  try {
+    const plates: unknown = (JSON.parse(bytes.toString("utf8", 8, 8 + length)) as { plates?: unknown }).plates;
+    return Array.isArray(plates) && plates.length > 0 && plates.every((one) => Number.isInteger(one)) ? (plates as number[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export const pngSign = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 export function pngSize(bytes: Buffer): { width: number; height: number } | null {

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createWorker, wayFor, workerRoutes } from "./offline-worker.js";
-import { fileSizeWords, forgetSharedFile, keptWords, plainName, sendSharedFile, sharedFileState, takeSharedFile } from "./share-file.js";
-import { isShare, shareCache, shareFileTypes, shareKey, shareMostBytes, shareNameHeader, sharedKind, sharePath, takeShare } from "./share-worker.js";
+import { fileSizeWords, forgetSharedFile, keptWords, plainName, sendSharedFile, sharedFileState, sharedFromWords, sharedOtherWords, sharedRefusedWords, takeSharedFile } from "./share-file.js";
+import { fromAnotherSite, isShare, shareAtHeader, shareCache, shareFields, shareFileTypes, shareKeepMs, shareKey, shareMostBytes, shareNameHeader, sharedKind, sharePath, takeShare } from "./share-worker.js";
 import { sharedFrom } from "./shared-card.js";
 
 const origin = "https://hub.home";
@@ -132,7 +132,7 @@ test("a shared file is held in one cache entry until the share page takes it, a 
   assert.deepEqual([next?.name, next?.kind, next?.blob.size, scope.caches.stores.get(shareCache)?.size], ["hook.STL", "stl", 9, 1]);
   await scope.fire(shared({ text: "just words" }), "navigate");
   assert.equal(await takeSharedFile(scope.caches), null, "a share with no file clears the last file");
-  const big = { method: "POST", url: `${origin}${sharePath}`, formData: async () => ({ get: () => null, getAll: () => [{ name: "huge.3mf", size: shareMostBytes + 1 }] }) };
+  const big = { method: "POST", url: `${origin}${sharePath}`, formData: async () => ({ keys: () => ["files"].values(), get: () => null, getAll: () => [{ name: "huge.3mf", size: shareMostBytes + 1 }] }) };
   assert.equal(sharedFileState(new URL((await takeShare(scope.scope, /** @type {any} */ (big), origin)).headers.get("location") ?? "").search), "big");
   const broken = { method: "POST", url: `${origin}${sharePath}`, formData: async () => { throw new Error("not a form"); } };
   assert.equal(sharedFileState(new URL((await takeShare(scope.scope, /** @type {any} */ (broken), origin)).headers.get("location") ?? "").search), "failed");
@@ -140,6 +140,59 @@ test("a shared file is held in one cache entry until the share page takes it, a 
   await forgetSharedFile(scope.caches);
   assert.deepEqual([...scope.caches.stores.keys()], []);
   assert.deepEqual([shareKey, shareNameHeader], ["/shared-file", "x-file-name"]);
+});
+
+test("a file posted at the share page by another site's page is never taken, nor one with fields the share sheet doesn't send, nor one that isn't a model, and a kept file waits a quarter of an hour at most", async () => {
+  const scope = fakeScope();
+  const mine = new File([new Uint8Array([1, 2, 3, 4])], "mine.3mf");
+  await scope.fire(shared({ file: mine }), "navigate");
+  /** @param {Record<string, string | File>} parts @param {string} referrer */
+  const from = (parts, referrer) => {
+    const request = shared(parts);
+    Object.defineProperty(request, "referrer", { value: referrer });
+    return request;
+  };
+  for (const referrer of ["https://evil.example/page", "https://hub.home.evil.example/", "http://hub.home/", "not a url"]) {
+    const answer = await scope.fire(from({ title: "Free model", file: new File([new Uint8Array(9)], "theirs.3mf") }, referrer), "navigate");
+    const to = new URL(answer?.headers.get("location") ?? "");
+    assert.deepEqual([answer?.status, to.origin, to.pathname, to.search], [303, origin, sharePath, "?file=refused"], referrer);
+    assert.equal((await takeSharedFile(scope.caches))?.name, "mine.3mf", `${referrer}: what was waiting is left as it was`);
+  }
+  assert.deepEqual([fromAnotherSite({ referrer: "" }, origin), fromAnotherSite({ referrer: "about:client" }, origin), fromAnotherSite({}, origin), fromAnotherSite({ referrer: `${origin}/share.html` }, origin), fromAnotherSite({ referrer: "https://evil.example/" }, origin), fromAnotherSite({ referrer: "android-app://com.android.chrome/" }, origin)], [false, false, false, false, true, false]);
+  assert.equal((await takeSharedFile(scope.caches))?.name, "mine.3mf");
+  assert.equal(await scope.fire(shared({ file: new File([new Uint8Array(9)], "fetched.3mf") }), "no-cors"), null, "only a navigation is a share: a page's own fetch goes past the worker");
+  assert.equal(await scope.fire(shared({ file: new File([new Uint8Array(9)], "fetched.3mf") }), "cors"), null);
+  assert.deepEqual([isShare({ method: "POST", url: `${origin}/share.html`, mode: "navigate" }, origin), isShare({ method: "POST", url: `${origin}/share.html`, mode: "no-cors" }, origin)], [true, false]);
+
+  assert.deepEqual([...shareFields], ["title", "text", "url", "files"]);
+  const odd = new URL((await scope.fire(shared({ title: "x", file: new File([new Uint8Array(9)], "odd.3mf"), token: "1" }), "navigate"))?.headers.get("location") ?? "");
+  assert.deepEqual([odd.search, [...scope.caches.stores.keys()]], ["?file=refused", []], "a field the share sheet never sends refuses the lot");
+  const other = new URL((await scope.fire(shared({ file: new File([new Uint8Array(9)], "holiday.pdf") }), "navigate"))?.headers.get("location") ?? "");
+  assert.deepEqual([sharedFileState(other.search), [...scope.caches.stores.keys()]], ["other", []], "a file that isn't a model is never held");
+  assert.deepEqual([sharedFileState("?file=refused"), sharedFileState("?file=other")], ["refused", "other"]);
+
+  const t0 = Date.UTC(2026, 11, 22, 10, 0, 0);
+  await takeShare(scope.scope, shared({ file: mine }), origin, t0);
+  assert.equal(scope.caches.stores.get(shareCache)?.get(shareKey)?.headers.get(shareAtHeader), String(t0));
+  assert.equal((await takeSharedFile(scope.caches, t0 + shareKeepMs))?.name, "mine.3mf");
+  assert.equal(await takeSharedFile(scope.caches, t0 + shareKeepMs + 1), null, "an old file is no longer offered");
+  assert.deepEqual([...scope.caches.stores.keys()], [], "and is deleted");
+  await (await scope.caches.open(shareCache)).put(shareKey, new Response(new Uint8Array(4), { headers: { [shareNameHeader]: "undated.3mf" } }));
+  assert.equal(await takeSharedFile(scope.caches, t0), null, "nor one with no time on it");
+  assert.equal(shareKeepMs, 15 * 60 * 1000);
+
+  const page = readFileSync(new URL("./share.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("./share.html", import.meta.url), "utf8");
+  const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+  assert.match(sharedRefusedWords, /a web page tried to hand Home Hub something, so nothing was taken/);
+  assert.match(sharedFromWords, /Keep it only if you just shared it yourself/);
+  assert.match(page, /fileState === "refused" \? sharedRefusedWords/);
+  assert.match(page, /byId\("share-file-from"\)\.textContent = sharedFromWords;/);
+  assert.equal(html.split('id="share-file-from"').length, 2);
+  assert.match(page, /keep\.addEventListener\("click", async \(\) => \{\n    keep\.disabled = true;\n    message\.textContent = "Sending it to the hub\.\.\.";\n    const sent = await sendSharedFile\(taken, fetch\);/, "the file is only sent by the Keep tap");
+  assert.equal(page.split("sendSharedFile(").length, 2, "and nowhere else");
+  assert.match(app, new RegExp(`message\\.textContent = "Logged out\\.";`));
+  assert.ok(app.includes(`window.caches.delete("${shareCache}")`), "logging out drops a file still waiting");
 });
 
 test("the share page sends the file to the model library with the login cookie, says where it went, and refuses what isn't a model", async () => {
@@ -162,7 +215,8 @@ test("the share page sends the file to the model library with the login cookie, 
   const page = readFileSync(new URL("./share.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./share.html", import.meta.url), "utf8");
   assert.match(page, /if \(fileState !== null\) return startFile\(\);/);
-  assert.match(page, /Home Hub keeps 3MF and STL models, and that file is neither/);
+  assert.match(sharedOtherWords, /Home Hub keeps 3MF and STL models, and that file is neither/);
+  assert.match(page, /message\.textContent = sharedOtherWords;/);
   assert.match(html, /<a href="\/#workshop">Open Workshop to see it<\/a>/);
   assert.doesNotMatch(readFileSync(new URL("./share-worker.js", import.meta.url), "utf8"), /fetch\(|\/api\//, "the worker itself sends nothing anywhere");
 });

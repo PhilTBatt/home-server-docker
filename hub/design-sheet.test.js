@@ -61,6 +61,9 @@ test("a remix's licence rules read the same on the phone as the hub's: no-deriva
   assert.deepEqual(remixChips("CC BY-SA").slice(0, 1), ["Share-alike: this remix carries the same licence"]);
   assert.deepEqual(remixChips("CC BY-NC")[0], "Non-commercial: personal printing only, nothing sold");
   assert.deepEqual([remixChips("Your own"), remixChips("CC0")], [[], []]);
+  const unknown = ["Licence not stated: keep it to yourself until you've checked its page"];
+  assert.deepEqual([remixChips("licence not stated"), remixChips("see its page"), remixChips("Something else")], [unknown, unknown, unknown], "a licence the hub can't name is never called open source");
+  for (const open of ["GPL", "LGPL", "BSD", "MIT"]) assert.deepEqual(remixChips(open), ["Open-source licence: keep its notice with this and anything made from it"], open);
   assert.match(remixChips("All rights reserved")[0], /don't share it$/);
   assert.match(remixChips("licence not stated")[0], /keep it to yourself/);
   const api = readFileSync(new URL("../api/src/modules/design/licence.ts", import.meta.url), "utf8");
@@ -182,6 +185,12 @@ test("OpenSCAD's failure is shown as plain text, a phone with no 3D still gets t
   page.byId("modellib-design").click();
   await page.settle();
   assert.deepEqual([page.shown("design-error"), page.byId("design-error").textContent, page.byId("design-error").querySelectorAll("img").length, page.byId("design-save").disabled, page.shown("design-download"), page.shown("design-canvas")], [true, `ERROR: Parser error in line 3\n${hostile}`, 0, true, false, false]);
+  state = { ...idle, design: { ...design, rendering: true } };
+  page.byId("design-sheet").close();
+  await page.settle();
+  page.byId("modellib-design").click();
+  await page.settle();
+  assert.equal(page.byId("design-save").disabled, true, "while new sizes are being made the old shape can't be saved under them");
   state = { ...idle, design };
   page.byId("design-sheet").close();
   await page.settle();

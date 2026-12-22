@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { stripTypeScriptTypes } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { refusedStatement as apiRefuses } from "./scad.js";
 
@@ -125,11 +126,32 @@ test("sizes are data: a name or a value that could carry code never reaches the 
   }
 });
 
+const refused = ["include <MCAD/gears.scad>", "use <../../etc/x.scad>", "include<a.scad>", "use\n<a.scad>", 'import("/etc/passwd");', 'translate([1,2,3]) import ("a.stl");', 'surface(file = "/proc/self/environ");', "x = 1; surface\t(file=\"a.png\");", "// import(\"a.stl\")", 'import/**/("/etc/passwd");', 'import // x\n("/etc/passwd");', 'surface /*a*/ (file="x");', "include /* a */ <a.scad>", 'use// a\n<a.scad>', 's = "/*"; import/**/("a.stl"); t = "*/";', 's = "\\"/*"; import/* */("a.stl");', 'echo(dxf_dim(file="a.dxf", name="x"));', 'echo(dxf_cross (file="a.dxf"));', 'linear_extrude(file = "a.dxf", height = 2);', 'rotate_extrude(file="a.dxf");', 'linear_extrude(height = 2, file/**/= "a.dxf");'];
+const fine = ["cube(1);", "reuse = 3; cube(reuse);", "house = 2; cube(house < 5 ? 1 : 2);", "important = 1; cube(important);", "module resurface() { cube(1); } resurface();", "my_import = 2; cube(my_import);", "profile = 4; cube(profile);", 'text("a // b /* c");', "/* a note */ cube(1); // done", "cube(1); /* imports nothing */"];
+
+test("the three copies of the statement filter agree: the API's, the container's and Jarvis's, on every case and on thousands of made-up mixtures", async () => {
+  const source = await readFile(join(here, "..", "..", "..", "..", "jarvis", "src", "model-design.ts"), "utf8");
+  const copy = /^function withoutComments\([^]*?^}\n\nfunction refusedStatement\([^]*?^}\n/m.exec(source)?.[0] ?? "";
+  const jarvisRefuses = new Function(`${stripTypeScriptTypes(copy)}\nreturn refusedStatement;`)() as (scad: string) => boolean;
+  const verdicts = (scad: string) => [apiRefuses(scad) !== null, lib.refusedStatement(scad) !== null, jarvisRefuses(scad)];
+  for (const scad of refused) assert.deepEqual(verdicts(scad), [true, true, true], scad);
+  for (const scad of fine) assert.deepEqual(verdicts(scad), [false, false, false], scad);
+  const pieces = ["include", "use", "import", "surface", "dxf_dim", "dxf_cross", "file", "text", "x", "_", "$", " ", "\n", "/*", "*/", "//", '"', "\\", "(", ")", "<", ">", "=", ";", "a.stl"];
+  let seed = 7;
+  const next = () => (seed = (seed * 48271) % 2147483647);
+  let hits = 0;
+  for (let round = 0; round < 20_000; round++) {
+    const scad = Array.from({ length: 2 + (next() % 9) }, () => pieces[next() % pieces.length]).join("");
+    const [api, container, jarvis] = verdicts(scad);
+    if (api) hits += 1;
+    if (api !== container || api !== jarvis) assert.fail(`they disagree on ${JSON.stringify(scad)}: ${[api, container, jarvis].join(", ")}`);
+  }
+  assert.ok(hits > 200 && hits < 19_800, `${hits} of the mixtures were refused`);
+});
+
 test("statements that read other files are refused before OpenSCAD starts, and the API refuses the same ones", async () => {
   const k = await kit();
   try {
-    const refused = ["include <MCAD/gears.scad>", "use <../../etc/x.scad>", "include<a.scad>", "use\n<a.scad>", 'import("/etc/passwd");', 'translate([1,2,3]) import ("a.stl");', 'surface(file = "/proc/self/environ");', "x = 1; surface\t(file=\"a.png\");", "// import(\"a.stl\")"];
-    const fine = ["cube(1);", "reuse = 3; cube(reuse);", "house = 2; cube(house < 5 ? 1 : 2);", "important = 1; cube(important);", "module resurface() { cube(1); } resurface();", "my_import = 2; cube(my_import);"];
     for (const scad of refused) {
       const made = await k.render({ scad, params: {} });
       assert.equal(made.status, 400, scad);
@@ -273,6 +295,21 @@ test("one render at a time: one more waits its turn, and any past that is told i
     assert.equal((await k.calls()).length, 2);
   } finally {
     await k.close();
+  }
+  const moved = await kit({ renderMs: 1500 });
+  try {
+    const first = moved.render({ scad: "// slow\ncube(1);", params: {} });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const left = new AbortController();
+    const second = moved.render({ scad: "cube(2);", params: {} }, left.signal);
+    left.abort();
+    assert.equal((await second).status, 499, "a caller that leaves while waiting is let go at once");
+    const third = moved.render({ scad: "cube(3);", params: {} });
+    assert.equal((await first).body?.error, "too slow");
+    assert.equal((await third).status, 200, "and its place goes to the next one instead of a busy answer");
+    assert.equal((await moved.calls()).length, 2, "the one that left never started");
+  } finally {
+    await moved.close();
   }
   const none = await kit({ renderMs: 800, waiting: 0 });
   try {

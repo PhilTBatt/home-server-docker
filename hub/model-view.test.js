@@ -280,6 +280,54 @@ test("on the wall it draws still, at one pixel a pixel, with no touch", () => {
   assert.equal(lib.pixelRatioFor(3, false), 2);
   assert.equal(lib.pixelRatioFor(undefined, false), 1);
   assert.equal(lib.pixelRatioFor(3, true), 1);
+  made.view.dispose();
+  made.view.dispose();
+  assert.deepEqual([made.renderer.disposed, made.renderer.let], [1, 1], "the wall's canvas is its own and thrown away, so its context is let go");
+});
+
+test("the phone's canvas is used again: after a view is closed the next one draws on it, plate after plate and sheet after sheet", () => {
+  const context = { lost: false };
+  const canvas = fakeCanvas({ context });
+  let made = 0;
+  let lossAsked = 0;
+  /** @param {boolean} still */
+  const open = (still) =>
+    lib.createModel3d(canvas, {
+      still,
+      frame: () => 1,
+      cancel: () => undefined,
+      renderer: (/** @type {unknown} */ on, /** @type {{ lost: boolean }} */ given) => {
+        assert.equal(on, canvas);
+        assert.equal(given, context, "the same canvas hands back the same context");
+        if (given.lost) throw new TypeError("Cannot read properties of null (reading 'alpha')");
+        made += 1;
+        return {
+          info: { render: { calls: 0, triangles: 0 }, memory: { geometries: 0, textures: 0 } },
+          setPixelRatio() {},
+          setClearColor() {},
+          setSize() {},
+          render() {},
+          dispose() {},
+          forceContextLoss() {
+            lossAsked += 1;
+            given.lost = true;
+          },
+        };
+      },
+    });
+  for (const plate of [1, 2, 3, 1]) {
+    const view = open(false);
+    assert.notEqual(view, null, `plate ${plate} draws on the canvas the last plate used`);
+    view.resize();
+    assert.equal(view.setMesh(lib.readMesh(meshBytes({ plate }))), true);
+    view.dispose();
+    assert.deepEqual([canvas.names(), context.lost, lossAsked], [[], false, 0]);
+  }
+  assert.equal(made, 4);
+  const wall = open(true);
+  wall.dispose();
+  assert.deepEqual([context.lost, lossAsked], [true, 1]);
+  assert.equal(open(false), null, "a context that was let go can't draw again, which is why only the wall's thrown-away canvas lets it go");
 });
 
 test("one finger turns it, two pinch to zoom, a double tap goes back to the whole model, and each is one frame", () => {
@@ -325,7 +373,7 @@ test("a lost context stops drawing until it's back, and dispose lets go of every
   made.view.look({ yaw: 2, pitch: 2, zoom: 1 });
   made.view.dispose();
   made.view.dispose();
-  assert.deepEqual([let_go, made.renderer.disposed, made.renderer.let, made.canvas.names(), made.frames.size], [3, 1, 1, [], 0]);
+  assert.deepEqual([let_go, made.renderer.disposed, made.renderer.let, made.canvas.names(), made.frames.size], [3, 1, 0, [], 0]);
   assert.equal(made.view.setMesh(lib.readMesh(meshBytes())), false);
   made.view.resize();
   assert.equal(made.run(), 0);
@@ -347,6 +395,9 @@ test("a model is fetched from the hub's own routes only, and what can't be read 
   assert.deepEqual(await lib.loadInto(made.view, { id: "0000000a", type: "3mf", plate: null }, get(() => new Response(JSON.stringify({ error: "That model is bigger than the hub draws: more than 3,000,000 points or 6,000,000 triangles" }), { status: 422 }))), { failed: "not read", says: "That model is bigger than the hub draws: more than 3,000,000 points or 6,000,000 triangles." });
   assert.deepEqual(await lib.loadInto(made.view, { id: "0000000a", type: "3mf", plate: null }, get(() => new Response("<html>"))), { failed: "not read", says: lib.notReadLine });
   assert.deepEqual((await lib.loadInto(made.view, { id: "0000000a", type: "3mf", plate: null }, /** @type {any} */ (async () => { throw new TypeError("offline"); }))).failed, "not read");
+  const cut = new Response(meshBytes());
+  Object.defineProperty(cut, "arrayBuffer", { value: async () => { throw new TypeError("network error"); } });
+  assert.deepEqual(await lib.loadInto(made.view, { id: "0000000a", type: "3mf", plate: null }, /** @type {any} */ (async () => cut)), { failed: "not read", says: "The model stopped part way through arriving from the hub." });
   const none = await lib.openModel(fakeCanvas({ context: null }), { id: "0000000a", type: "3mf", plate: null }, {}, get(() => new Response(meshBytes())));
   assert.deepEqual(none, { failed: "no 3d", says: "" });
   assert.equal(asked.length, 4, "with no WebGL nothing is fetched");
@@ -391,7 +442,8 @@ test("the files keep the house rules", () => {
   }
   assert.equal((viewer.match(/requestAnimationFrame\(/g) ?? []).length, 1, "one place asks for a frame");
   assert.doesNotMatch(viewer, /setAnimationLoop|setInterval|setTimeout|OrbitControls|shadow|3MFLoader|fflate/i);
-  assert.match(viewer, /renderer\.dispose\(\);\n\s*renderer\.forceContextLoss\(\);/);
+  assert.match(viewer, /renderer\.dispose\(\);\n\s*if \(still\) renderer\.forceContextLoss\(\);/);
+  assert.equal((viewer.match(/forceContextLoss\(\)/g) ?? []).length, 1, "the context is let go in one place, and only for the wall's own canvas");
   assert.match(viewer, /getContext\("webgl2"/);
   assert.match(wall, /createModel3d\(canvas, \{ still: true, pixelRatio: 1 \}\)/);
   assert.doesNotMatch(css, /\/\*/);

@@ -29,7 +29,7 @@ test("what isn't a design is refused with the reason", () => {
   assert.equal(refused({ ...hook, scad: "x".repeat(mostScadBytes + 1) }), "the OpenSCAD source must be text of at most 32 KB");
   assert.equal(refused({ ...hook, scad: "" }), "the OpenSCAD source must be text of at most 32 KB");
   assert.equal(refused({ ...hook, scad: `${hook.scad}\0` }), "the OpenSCAD source must be text of at most 32 KB");
-  for (const bad of ["include <lib.scad>", "use <MCAD/involute_gears.scad>", 'import("../../data/models/files/a.stl");', 'surface(file="/etc/passwd");']) assert.equal(refused({ ...hook, scad: `${hook.scad}${bad}\n` }), refusedSays, bad);
+  for (const bad of ["include <lib.scad>", "use <MCAD/involute_gears.scad>", 'import("../../data/models/files/a.stl");', 'surface(file="/etc/passwd");', 'import/**/("a.stl");', 'x = dxf_dim(file="a.dxf");', 'linear_extrude(file="a.dxf");']) assert.equal(refused({ ...hook, scad: `${hook.scad}${bad}\n` }), refusedSays, bad);
   assert.equal(refused({ ...hook, params: Array.from({ length: mostParams + 1 }, () => hook.params[0]) }), "a design has at most 12 named sizes");
   assert.equal(refused({ ...hook, params: [hook.params[0], hook.params[0]] }), "the size width is there twice");
   const one = (change: Record<string, unknown>) => refused({ ...hook, params: [{ ...hook.params[0], ...change }] });
@@ -92,4 +92,6 @@ test("a remix keeps the original's licence rules: no-derivatives and closed lice
   assert.deepEqual([remixRules("All rights reserved").share, remixRules("licence not stated").share, remixRules("licence not stated").chips], [false, false, [unknownChip]]);
   assert.equal(mayPublish(remixRules("licence not stated")).allowed, false);
   assert.equal(remixRules("GPL").sameLicence, true);
+  for (const open of ["GPL", "LGPL", "BSD", "MIT"]) assert.deepEqual([remixRules(open).share, remixRules(open).chips.length], [true, 1], open);
+  for (const unknown of ["see its page", "Something else", ""]) assert.deepEqual([remixRules(unknown).share, remixRules(unknown).sell, remixRules(unknown).chips, mayPublish(remixRules(unknown)).allowed], [false, false, [unknownChip], false], `${unknown}: a licence the hub can't name is treated as not stated, never as open source`);
 });

@@ -49,13 +49,24 @@ async function cappedBytes(response: Response, most: number): Promise<Buffer | n
   return Buffer.concat(chunks);
 }
 
-export function createModelPictures(options: { store: FileStore; polite: Polite; fetcher?: typeof fetch; log?: (facts: Record<string, string | number>) => void }): ModelPictures {
+export const pictureFailedMs = 60 * 60_000;
+
+export function createModelPictures(options: { store: FileStore; polite: Polite; fetcher?: typeof fetch; now?: () => number; resting?: (host: string) => boolean; log?: (facts: Record<string, string | number>) => void }): ModelPictures {
   const fetcher = options.fetcher ?? ((...sent: Parameters<typeof fetch>) => fetch(...sent));
+  const now = options.now ?? Date.now;
   const known = new Map<string, ModelPicture>();
+  const failed = new Map<string, number>();
+  const missed = (key: string): PictureRead => {
+    failed.delete(key);
+    failed.set(key, now());
+    while (failed.size > pictureKnownMost) failed.delete(failed.keys().next().value as string);
+    return "failed";
+  };
   const asking = new Map<string, Promise<PictureRead>>();
   const nameOf = (key: string) => `${key}.img`;
   const fetched = async (key: string, picture: ModelPicture): Promise<PictureRead> => {
     if (!pictureHosts.includes(picture.host)) return "unknown";
+    if (options.resting?.(picture.host) === true) return "failed";
     try {
       const body = await options.polite.run(async () => {
         const response = await fetcher(`https://${picture.host}${picture.path}`, { method: "GET", headers: { accept: pictureTypes.join(", "), "user-agent": modelAgent }, redirect: "error", signal: AbortSignal.timeout(modelCallMs) });
@@ -69,13 +80,13 @@ export function createModelPictures(options: { store: FileStore; polite: Polite;
       const type = body === null ? null : pictureType(body);
       if (body === null || type === null) {
         options.log?.({ event: "picture refused", host: picture.host });
-        return "failed";
+        return missed(key);
       }
       await options.store.put(nameOf(key), body).catch(() => undefined);
       return { type, body };
     } catch (error) {
       options.log?.({ event: error instanceof PoliteBusy ? "picture busy" : "picture failed", host: picture.host });
-      return "failed";
+      return error instanceof PoliteBusy ? "failed" : missed(key);
     }
   };
   return {
@@ -94,6 +105,11 @@ export function createModelPictures(options: { store: FileStore; polite: Polite;
       if (held !== null && type !== null) return { type, body: held };
       const picture = known.get(key);
       if (picture === undefined) return "unknown";
+      const failedAt = failed.get(key);
+      if (failedAt !== undefined) {
+        if (now() - failedAt < pictureFailedMs) return "failed";
+        failed.delete(key);
+      }
       const already = asking.get(key);
       if (already !== undefined) return already;
       const work = fetched(key, picture).finally(() => asking.delete(key));
@@ -102,6 +118,7 @@ export function createModelPictures(options: { store: FileStore; polite: Polite;
     },
     async forget() {
       known.clear();
+      failed.clear();
       const files = await options.store.list();
       let gone = 0;
       for (const file of files) if (await options.store.remove(file.name).catch(() => false)) gone++;

@@ -111,9 +111,9 @@ export function sizeLine(param, value = param.value) {
  */
 export function remixChips(licence) {
   if (licence === "Your own" || licence === "CC0") return [];
-  if (licence === "licence not stated") return ["Licence not stated: keep it to yourself until you've checked its page"];
   if (licence === "SDFL" || licence === "All rights reserved") return ["Its licence allows no remixes: for your own use only, don't share it"];
-  if (!licence.startsWith("CC BY")) return ["Open-source licence: keep its notice with this and anything made from it"];
+  if (["GPL", "LGPL", "BSD", "MIT"].includes(licence)) return ["Open-source licence: keep its notice with this and anything made from it"];
+  if (!licence.startsWith("CC BY")) return ["Licence not stated: keep it to yourself until you've checked its page"];
   const parts = licence.slice(3).split("-");
   return [...(parts.includes("ND") ? [ndWords] : []), ...(parts.includes("SA") ? ["Share-alike: this remix carries the same licence"] : []), ...(parts.includes("NC") ? ["Non-commercial: personal printing only, nothing sold"] : []), ...(parts.includes("ND") ? [] : ["Credit the original's author, title, link and licence wherever this goes"])];
 }
@@ -347,7 +347,7 @@ function show(state) {
     sizesFor = key;
     part("design-sizes").replaceChildren(...design.params.map(slider));
   }
-  /** @type {HTMLButtonElement} */ (part("design-save")).disabled = !design.ready || busy;
+  /** @type {HTMLButtonElement} */ (part("design-save")).disabled = !design.ready || design.rendering || busy;
   part("design-save").textContent = design.saved === null ? "Save to my models" : "Save the change to my models";
   const download = /** @type {HTMLAnchorElement} */ (part("design-download"));
   download.hidden = !design.ready;

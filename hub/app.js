@@ -237,6 +237,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [cast]
  * @property {boolean} [pairWindow]
  * @property {boolean} [stationBoards]
+ * @property {boolean} [trial]
  */
 
 /**
@@ -621,6 +622,8 @@ const modeRefused = byId("mode-refused");
 const loginView = byId("login-view");
 const homeStatus = byId("home-status");
 const switchesLate = byId("switches-late");
+const trialLine = byId("trial-line");
+const trialWords = "This is the trial hub on the new server. Everything that acts is off here: the printer, the door, lights, reminders, watchers, pings, music and Jarvis. Anything you change here is thrown away when the last copy is made.";
 const onMyWayLate = byId("on-my-way-late");
 const findPhoneButton = /** @type {HTMLButtonElement} */ (byId("find-phone"));
 const openNoteButton = /** @type {HTMLButtonElement} */ (byId("open-note"));
@@ -1087,6 +1090,7 @@ async function loadSwitches() {
   kept.away = false;
   if (features.modes !== true) void kept.modeRead();
   switchesLate.textContent = "";
+  trialLine.textContent = features.trial === true ? trialWords : "";
   const off = switchesOff(features, featureLabels);
   switchesText.textContent = off.length === 0 ? "All on." : `Off: ${off.join(", ")}.`;
   switchesLink.hidden = features.settings !== true;
@@ -5419,6 +5423,7 @@ loginForm.addEventListener("submit", async (event) => {
 logoutButton.addEventListener("click", async () => {
   const response = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
   if (response !== null && (response.ok || response.status === 401)) {
+    if ("caches" in window) void window.caches.delete("hub-shared-file").catch(() => false);
     showView(false);
     message.textContent = "Logged out.";
     return;

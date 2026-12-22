@@ -64,6 +64,7 @@ import { validSsid, validWifiPassword, type GuestWifiSettings } from "./modules/
 import { readDeckKeys, type DeckSettings } from "./modules/deck/deck.js";
 import { readHubHostname } from "./modules/network/hostname.js";
 import { readLabStandin, type LabSettings } from "./modules/lab/settings.js";
+import { trialConfig } from "./modules/trial/trial.js";
 import { readLocation, type LocationSettings } from "./modules/location/settings.js";
 import { readDayMap, type DayMapSettings } from "./modules/daymap/settings.js";
 import { defaultRadarrUrl, defaultSeerrUrl, defaultSonarrUrl, jellyfinUrl, qbitUrl, readMediaUrl, validMediaKey, type MediaSettings } from "./modules/mediapage/settings.js";
@@ -295,6 +296,7 @@ export type Config = {
   hubHostname?: string;
   lockdown?: { on: true; suggest: boolean; confirm?: true };
   privacy?: { on: true; forget: boolean };
+  trial?: { on: true };
   lab?: LabSettings;
   location?: LocationSettings;
   locationKeepDays?: number;
@@ -383,6 +385,11 @@ export const proxyNamePattern = /^[a-z0-9][a-z0-9.-]{0,62}$/;
 export const notProxyNames: readonly string[] = ["on", "off", "true", "false", "yes", "no", "all", "none"];
 
 export function readConfig(env: Record<string, string | undefined>): Config {
+  const config = readSettings(env);
+  return env.TRIAL === "on" ? trialConfig(config) : config;
+}
+
+function readSettings(env: Record<string, string | undefined>): Config {
   const missing: string[] = [];
   const notOnOrOff: string[] = [];
   const notAllowed: string[] = [];
@@ -947,6 +954,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const unlockText = footballOn ? read("FOOTBALL_UNLOCK_MINUTES", false) : "";
   const footballUnlock = unlockText === "" ? defaultUnlockMinutes : readUnlockMinutes(unlockText);
   if (footballUnlock === null) notAllowed.push(`FOOTBALL_UNLOCK_MINUTES (how many minutes after Match of the Day starts the scores and table unlock, a whole number from 0 to ${mostUnlockMinutes}, like 90)`);
+  readChoice("TRIAL", ["off", "on"] as const, false);
   const labOn = readChoice("LAB", ["off", "on"] as const, false) === "on";
   const labText = read("LAB_STANDIN", labOn);
   const labStandin = labText === "" ? "" : readLabStandin(labText);

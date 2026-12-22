@@ -63,11 +63,14 @@ export function licenceChip(...said: unknown[]): string {
   return licenceNotStated;
 }
 
+export const openSourceChips: readonly string[] = ["GPL", "LGPL", "BSD", "MIT"];
+
 export function licenceMeans(chip: string): string | null {
   if (chip === licenceNotStated) return "The source didn't say which licence it has, so check its page before sharing a print or a remix.";
   if (chip === "CC0") return "Free to use any way you like.";
   if (chip === "SDFL" || chip === "All rights reserved") return "For printing yourself only: no sharing the file, no remixes, no selling.";
-  if (!chip.startsWith("CC BY")) return "An open-source licence: keep its notice with the files and with anything made from them.";
+  if (openSourceChips.includes(chip)) return "An open-source licence: keep its notice with the files and with anything made from them.";
+  if (!chip.startsWith("CC BY")) return "The hub doesn't know this model's licence, so check its page before sharing a print or a remix.";
   const says = ["Credit the author with the title, the link and the licence."];
   if (chip.includes("NC")) says.push("Personal printing only, nothing sold.");
   if (chip.includes("ND")) says.push("A remix must not be shared.");

@@ -84,6 +84,7 @@ import { createTally } from "./modules/wall/security.js";
 import { createConnectionStatus, watchFetches } from "./modules/connections/status.js";
 import { startLab } from "./modules/lab/fetch.js";
 import { createPrinterParts, heldLog } from "./modules/printer/setup.js";
+import { startTrial, trialRefuses } from "./modules/trial/trial.js";
 import { printDay } from "./modules/printer/day.js";
 import { createLocation, locationPruneMs, pruneTrail } from "./modules/location/location.js";
 import { createLocationStore } from "./modules/location/store.js";
@@ -92,6 +93,7 @@ import { createDayTally } from "./modules/daymap/tally.js";
 
 const config = readConfig(process.env);
 const inLab = startLab(config.lab);
+const onTrial = startTrial(config);
 const lockdown = config.lockdown?.on === true
   ? createLockdown({
       file: lockdownPath(dataDir),
@@ -304,6 +306,7 @@ const sensors = await loadedSensors(config, { note: sensorNotes.note });
 const sensorAutomations = sensorRules(config, { parts: sensors, room, forecast, mode: () => modes?.view().mode ?? null, locked: shut, send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), events, log: (facts) => app.log.info({ sensorRules: facts }, "a sensor automation acted") });
 const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, printer, sensors, wallPresence: sensorAutomations?.presence, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, wakeLight, door, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
+if (onTrial) app.log.warn({ trial: 1 }, trialRefuses);
 sensorNotes.to((facts, line) => app.log.warn({ sensors: facts }, line));
 keepSaving(sensors);
 keepTicking(sensorAutomations);

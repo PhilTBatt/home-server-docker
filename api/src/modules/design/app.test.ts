@@ -18,7 +18,7 @@ import { isolatedNetworks } from "../wall/security.js";
 import { failureSays } from "./desk.js";
 import { creditChip, ncChip, ndChip, saChip } from "./licence.js";
 import { createRenderer, designerUrl, notRunningSays, renderLog, type Rendered, type Renderer } from "./render.js";
-import { designAnswerShape, designAskShape, designBusy, designCallers, designChangeShape, designDayFull, designForClaudeCode, designForJarvis, designGuest, designLocked, designNoModel, designNotKept, designNotMade, designNothingOpen, designOff, designOwners, designStarterShape, designValuesShape, fileNameOf, noSuchWork, remixTitle, workNotOpen } from "./routes.js";
+import { designAnswerShape, designAskShape, designBusy, designCallers, designChangeShape, designDayFull, designForClaudeCode, designForJarvis, designGuest, designLocked, designNoModel, designNotKept, designNotMade, designNothingOpen, designOff, designOwners, designStarterShape, designStillMaking, designValuesShape, fileNameOf, noSuchWork, remixTitle, workNotOpen } from "./routes.js";
 import { refusedSays } from "./scad.js";
 import { createDesignParts } from "./setup.js";
 
@@ -31,7 +31,7 @@ const wall = { authorization: `Bearer ${fewest.WALL_TOKEN}` };
 const tag = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
 const hook = { title: "Hall hook", scad: "width = 30;\nheight = 40;\ncube([width, 4, height]);\n", params: [{ name: "width", label: "Width", value: 30, min: 10, max: 80, step: 1, unit: "mm" }, { name: "height", label: "Height", value: 40, min: 20, max: 120, step: 1, unit: "mm" }] };
 
-async function appWith(env: Record<string, string> = on) {
+async function appWith(env: Record<string, string> = on, render?: Renderer["render"]) {
   const config = readConfig({ ...fewest, ...env });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
@@ -43,8 +43,9 @@ async function appWith(env: Record<string, string> = on) {
   const answers: Rendered[] = [];
   const there = { is: true };
   const renderer: Renderer = {
-    async render(scad, values) {
+    async render(scad, values, signal) {
       asked.push({ scad, values });
+      if (render !== undefined) return render(scad, values, signal);
       return answers.shift() ?? { stl: binaryStl(2 + asked.length), triangles: 2 + asked.length };
     },
     running: async () => there.is,
@@ -142,6 +143,33 @@ test("the phone asks, Jarvis takes it and answers with a design, the hub makes t
   assert.deepEqual((await app.inject({ method: "DELETE", url: "/design", cookies: phone })).json(), { closed: true });
   assert.equal((await state()).design, null);
   assert.deepEqual((await get("/design/source")).json(), designNothingOpen);
+  await app.close();
+});
+
+test("sliding again while a model is being made stops the older one, so three quick moves end with the last sizes' model, and it can't be saved until that's made", async () => {
+  const going: { values: Record<string, number>; signal: AbortSignal | undefined; finish: (made: Rendered) => void }[] = [];
+  let slow = false;
+  const { app, post, state } = await appWith(on, (_scad, values, signal) => {
+    if (!slow) return Promise.resolve({ stl: binaryStl(3), triangles: 3 });
+    return new Promise<Rendered>((resolve) => {
+      going.push({ values, signal, finish: resolve });
+      signal?.addEventListener("abort", () => resolve({ failed: "not running", says: notRunningSays }));
+    });
+  });
+  assert.equal((await post("/design/starter", { title: "Hall hook", scad: hook.scad })).statusCode, 200);
+  slow = true;
+  const moves = [post("/design/params", { values: { height: 41 } }), post("/design/params", { values: { height: 42 } }), post("/design/params", { values: { height: 43 } })];
+  while (going.length < 3) await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(going.map((one) => [one.values.height, one.signal?.aborted]), [[41, true], [42, true], [43, false]]);
+  const during = await state();
+  assert.deepEqual([during.design.params[1].value, during.design.rendering, during.design.ready], [43, true, true]);
+  assert.deepEqual((await post("/design/save", {})).json(), designStillMaking, "the old shape isn't saved under the new sizes");
+  going[2].finish({ stl: binaryStl(9), triangles: 9 });
+  const replies = await Promise.all(moves);
+  assert.deepEqual(replies.map((one) => one.statusCode), [200, 200, 200]);
+  const after = await state();
+  assert.deepEqual([after.design.params[1].value, after.design.ready, after.design.rendering, after.design.error, after.design.triangles, after.running], [43, true, false, null, 9, true]);
+  assert.equal((await post("/design/save", {})).statusCode, 201);
   await app.close();
 });
 

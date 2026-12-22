@@ -37,7 +37,7 @@ The case for running it on the server too is real: as built, it's its own projec
 So: the laptop, after the steps below.
 
 ## Step 1: wipe every secret first
-The laptop is the current server, so it holds everything. Before it becomes the lab, take every secret off it. **A fresh Ubuntu install that erases the disk is recommended**, because secrets also sit where it's easy to miss them: shell history, the system journal, Docker's images and volumes, swap.
+The laptop is the current server, so it holds everything. Before it becomes the lab, take every secret off it. `bash host/move.sh wipe`, run on the laptop once the switch is finished, prints the commands for everything below with the names of what is really there, then every token to change; it deletes nothing itself, and after it `bash host/move.sh back` can't bring the laptop back. **A fresh Ubuntu install that erases the disk is recommended**, because secrets also sit where it's easy to miss them: shell history, the system journal, Docker's images and volumes, swap.
 
 Before wiping, on the new server, check each of these has been moved or remade there. Then, on the laptop:
 - every `.env`: `api/.env`, `api/.env.switch.*`, `homepage/.env`, `beszel/.env`, `jarvis/.env`, `ears/.env`, the top-level `.env`, `host/digest.env`;

@@ -26,6 +26,7 @@ export const designChangeShape = { error: `Send { request } in 3 to ${mostReques
 export const designBusy = { error: "A design is already being written: wait for it first" };
 export const designNothingOpen = { error: "No design is open, so there's nothing to change" };
 export const designNotMade = { error: "The open design has no model yet" };
+export const designStillMaking = { error: "The model is still being made with the new sizes, so save it in a moment" };
 export const designNoModel = { error: "The library has no model with that id" };
 export const designNotKept = { error: "That model wasn't designed here, so there's no design to open: ask Claude to change it instead" };
 export const designValuesShape = { error: "Send { values } with a number inside its range for one or more of the design's named sizes" };
@@ -120,12 +121,19 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
     return running.is;
   }
 
+  let making: AbortController | null = null;
+
   async function make(): Promise<OpenDesign | null> {
     const open = desk.current();
     if (open === null) return null;
     touched = now();
+    making?.abort();
+    const mine = new AbortController();
+    making = mine;
     desk.rendering(open.rev);
-    const made = await renderer.render(open.design.scad, valuesOf(open.design), closing.signal);
+    const made = await renderer.render(open.design.scad, valuesOf(open.design), AbortSignal.any([closing.signal, mine.signal]));
+    if (making === mine) making = null;
+    if (mine.signal.aborted) return desk.current();
     if ("failed" in made && made.failed === "not running") running = { at: now(), is: false };
     if ("stl" in made) running = { at: now(), is: true };
     desk.rendered(open.rev, made);
@@ -235,6 +243,7 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
     const open = desk.current();
     if (open === null) return reply.code(409).send(designNothingOpen);
     if (open.stl === null) return reply.code(409).send(designNotMade);
+    if (open.rendering) return reply.code(409).send(designStillMaking);
     try {
       const model = await keep(open);
       return reply.code(201).send({ model: shownModel(model), design: shownDesign(desk.current() ?? open) });

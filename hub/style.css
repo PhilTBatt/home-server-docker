@@ -1352,6 +1352,10 @@ details details {
   padding: 0;
 }
 
+#trial-line {
+  color: var(--accent);
+}
+
 .dot {
   display: inline-block;
   width: 8px;

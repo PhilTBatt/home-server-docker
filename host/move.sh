@@ -12,9 +12,16 @@ data=(api/data jarvis/data deals expiry spotify google projector piper/voices wh
 hub_ports_tcp=(53 80 443 6881 8090 8096)
 hub_ports_udp=(53 6881)
 margin_kb=$((20 * 1024 * 1024))
-keys=(new first checked copied handed started compared switch back old_name old_address old_tail)
+keys=(new first checked copied handed started compared jellyfin switch back wipe old_name old_address old_tail)
+per_machine=(jarvis/.env ears/.env)
+trial_out=(kuma qbittorrent sonarr radarr seerr)
+private=(api/data jarvis/data jarvis-logs deals expiry spotify google projector ears/voice ears/switch ears/report ears/hear-test.txt adguard/conf adguard/work caddy/data caddy/config caddy/root.crt hub/caddy-root.crt hub/circuits/boards/secrets.py kuma/data beszel/data beszel/agent_data jellyfin/config jellyfin/cache media-stack/config homepage/config/logs chores/requests chores/results hub/map/tiles patches wall-images move/staging)
+private_home=(hub-memory .claude .claude.json .config/gh .git-credentials .config/git/credentials .netrc .bash_history)
+private_system=(etc/home-hub var/lib/home-hub var/log/wifi-watchdog)
+backup_words="a backup exists"
 declare -A state=()
 declare -A seen=()
+kept=()
 dry_run=no
 with_media=no
 lab_plan="docs/plans/lab-plan.md"
@@ -26,10 +33,11 @@ Usage: bash host/move.sh <step> [new server]
   check <user@host>    look at the new machine over SSH (changes nothing)
   plan                 what to install or do by hand on the new machine
   copy [--dry-run] [--media] [user@host]   copy the hub, its data and settings over
-  start                start the hub there, on the new machine's own address
+  start                start the hub there as a trial, with everything that acts turned off
   compare              containers, data and the hub's own health, side by side
   switch               the checklist that makes the new machine the server
   back                 the way back to the laptop being the server
+  wipe                 after the switch: what to delete here before this laptop becomes the lab
 The new server is remembered after the first step that names it.
 WORDS
   exit 2
@@ -104,6 +112,9 @@ name_new() {
   local given=$1
   if [ -n "$given" ]; then
     [[ "$given" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}@[A-Za-z0-9][A-Za-z0-9.-]{0,200}$ ]] || stop "The new server is written user@address, such as you@its-address, with plain letters, digits, dots and dashes."
+    if [ "${state[new]}" != "$given" ] && tailscale_name "${given#*@}"; then
+      stop "That is the new machine's Tailscale address or name, and the switch hands its Tailscale address over part way, so it would stop answering there. Name it by its address on your own network instead (on the new machine: ip -4 -br addr)."
+    fi
     if [ -n "${state[new]}" ] && [ "${state[new]}" != "$given" ] && [ "${state[switch]}" -gt 0 ]; then
       stop "The switch has started with another new server, so the name can't change now. Leave the name off, or go back first: bash host/move.sh back"
     fi
@@ -115,11 +126,21 @@ name_new() {
       state[handed]=""
       state[started]=""
       state[compared]=""
-      rm -f "$store/check"
+      state[jellyfin]=""
+      state[wipe]=""
+      rm -f "$store/check" "$store/sent" "$store/wipe.list"
     fi
   fi
   [ -n "${state[new]}" ] || stop "Which machine is the new server? Name it once: bash host/move.sh check you@its-address"
   new=${state[new]}
+}
+
+tailscale_name() {
+  local host=${1,,} suffix
+  [[ "$host" =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+$ ]] && return 0
+  [[ "$host" == *.ts.net ]] && return 0
+  suffix=$(tailscale status --json 2> /dev/null | sed -n 's/^ *"MagicDNSSuffix": *"\([^"]*\)".*$/\1/p' | head -n 1)
+  [ -n "$suffix" ] && [[ "$host" == *".${suffix,,}" ]]
 }
 
 placed() {
@@ -242,7 +263,7 @@ taken() {
 }
 
 check() {
-  local need_kb media_kb used_kb mine tcp udp tool
+  local need_kb media_kb used_kb mine tcp udp tool images_kb=$margin_kb trial=no
   only_me
   name_new "${1:-}"
   placed
@@ -252,6 +273,10 @@ check() {
   read_seen < <(look_there 2> /dev/null)
   [ "${seen[reached]:-}" = yes ] || stop "It answered over SSH but couldn't finish the look. Is bash there? Nothing was changed."
   need_kb=$(size_kb --exclude="$store" "$root" "$HOME/hub-memory" "$HOME/.claude" "$HOME/.claude.json")
+  if on_new "[ -f \"\$HOME\"/$rel/move/new-side ]" 2> /dev/null; then
+    [ "${state[copied]}" = whole ] && need_kb=0
+    [ "${state[started]}" = yes ] && { images_kb=0; trial=yes; }
+  fi
   media_kb=$(size_kb "$(media_folder)")
   used_kb=$(awk '/^MemTotal:/ { total = $2 } /^MemAvailable:/ { free = $2 } END { print total - free }' "$sysroot/proc/meminfo" 2> /dev/null)
   mine=$(tailscale status --json 2> /dev/null | sed -n 's/^ *"MagicDNSSuffix": *"\([^"]*\)".*$/\1/p' | head -n 1)
@@ -263,13 +288,15 @@ check() {
   if [ "${seen[uid]:-}" = 1000 ]; then line ok uid "You are user 1000 there, which the containers expect."; else line todo uid "Your user there is number ${seen[uid]:-unknown}, and the containers write as user 1000. Make the first user with your name here."; fi
   [ "${seen[shell]:-bash}" = bash ] || line todo shell "Your login shell there is ${seen[shell]}, and the steps this script runs there are written for bash: chsh -s /bin/bash"
   if [ "${seen[home]:-}" = "${HOME#"${sysroot%/*}"}" ]; then line ok home "Your home folder has the same path, so the copied files land where the settings expect."; else line todo home "Your home folder there has another path than here. Make the user with the same name as here, so the paths match."; fi
-  if [ "${seen[disk_kb]:-0}" -ge $((need_kb + margin_kb)) ] 2> /dev/null; then
-    line ok disk "$(gb "${seen[disk_kb]}") free there; the hub's own files are $(gb "$need_kb") and the images want about $(gb "$margin_kb")."
+  if [ "$need_kb" = 0 ] && [ "${seen[disk_kb]:-0}" -ge "$images_kb" ] 2> /dev/null; then
+    line ok disk "$(gb "${seen[disk_kb]}") free there, with the hub's own files already copied$([ "$images_kb" = 0 ] && printf ' and its images already there')."
+  elif [ "${seen[disk_kb]:-0}" -ge $((need_kb + images_kb)) ] 2> /dev/null; then
+    line ok disk "$(gb "${seen[disk_kb]}") free there; the hub's own files are $(gb "$need_kb") and the images want about $(gb "$images_kb")."
   else
-    line todo disk "Only $(gb "${seen[disk_kb]:-0}") free there, and the hub's own files are $(gb "$need_kb") with about $(gb "$margin_kb") for the images. It needs a bigger disk."
+    line todo disk "Only $(gb "${seen[disk_kb]:-0}") free there, and the hub's own files are $(gb "$need_kb") with about $(gb "$images_kb") for the images. It needs a bigger disk."
   fi
   if [ "$media_kb" -gt 0 ]; then
-    if [ "${seen[disk_kb]:-0}" -ge $((need_kb + margin_kb + media_kb)) ] 2> /dev/null; then line ok media "The media folder ($(gb "$media_kb")) fits too: copy --media brings it."; else line note media "The media folder is $(gb "$media_kb") and doesn't fit beside the rest, so copy --media would fill the disk."; fi
+    if [ "${seen[disk_kb]:-0}" -ge $((need_kb + images_kb + media_kb)) ] 2> /dev/null; then line ok media "The media folder ($(gb "$media_kb")) fits too: copy --media brings it."; else line note media "The media folder is $(gb "$media_kb") and doesn't fit beside the rest, so copy --media would fill the disk."; fi
   fi
   if [ "${seen[mem_kb]:-0}" -ge "${used_kb:-0}" ] 2> /dev/null && [ "${seen[mem_kb]:-0}" -gt 0 ] 2> /dev/null; then
     line ok memory "$(gb "${seen[mem_kb]}") of memory there; this server is using $(gb "$used_kb") now."
@@ -298,7 +325,9 @@ check() {
   if [ "${seen[clock]:-}" = yes ]; then line ok clock "Its clock is kept right from the network."; else line todo clock "Its clock isn't being kept right from the network."; fi
   tcp=$(taken "${seen[tcp]:-}" "${hub_ports_tcp[@]}")
   udp=$(taken "${seen[udp]:-}" "${hub_ports_udp[@]}")
-  if [ -z "$tcp$udp" ]; then
+  if [ "$trial" = yes ] && [ -n "$tcp$udp" ]; then
+    line note ports "The hub's ports are in use there, by the trial hub this kit started: ${tcp:+TCP $tcp }${udp:+UDP $udp}"
+  elif [ -z "$tcp$udp" ]; then
     line ok ports "Nothing is listening where the hub needs to (53, 80, 443, 6881, 8090, 8096)."
   else
     [[ " $tcp $udp " == *" 53 "* ]] && line todo port53 "Something already listens on port 53, which AdGuard needs. On a fresh Ubuntu that's its own name service."
@@ -311,7 +340,7 @@ check() {
   if [ "${seen[render]:-}" = yes ]; then
     line note render "The graphics device Jellyfin is given (renderD128) is there${seen[render_group]:+, and its group is number ${seen[render_group]}}. The compose file adds group 991: if the number differs, Jellyfin plays without the graphics chip until that line matches."
   else
-    line note render "There is no renderD128 graphics device, and the compose file hands Jellyfin one: Jellyfin won't start there until that line is taken out or the machine has one."
+    line note render "There is no renderD128 graphics device, and the compose file hands Jellyfin one, so start leaves Jellyfin out there and starts everything else. The switch's step 8 says how to run it without one."
   fi
 
   mkdir -p "$store" && printf '%s\n' "${todo[@]}" > "$store/check"
@@ -367,7 +396,7 @@ plan() {
   say "After the copy (bash host/move.sh copy says these again with the real file names):"
   say "  - the files only root can read (Caddy's certificates, AdGuard's, /etc/home-hub and /var/lib/home-hub) go over in two archives you make and unpack with sudo;"
   say "  - the installed commands and units are staged in $rel/move/staging/host on the new machine, with the sudo install lines;"
-  say "  - Jarvis's and ears's sound card settings name this machine's card: change them there to one of the names the check lists, in jarvis/.env and ears/.env, with your editor;"
+  say "  - Jarvis's and ears's sound card settings name this machine's card: change them there to one of the names the check lists, in jarvis/.env and ears/.env, with your editor. A later copy keeps what you changed in those two files there, and says so; every other settings file is made the same as here;"
   say "  - Docker's own settings: sudo install -m 644 host/daemon.json /etc/docker/daemon.json && sudo systemctl restart docker"
   say ""
   say "Done when: bash host/move.sh check $([ -n "${state[new]}" ] && printf '%s ' "${state[new]}")ends with every line ok or note."
@@ -390,6 +419,45 @@ counted() {
   done
 }
 
+own_there() {
+  [[ " ${per_machine[*]} " == *" $1 "* ]]
+}
+
+sent_as() {
+  own_there "$1" || return 0
+  [ -f "$store/sent" ] && [ ! -L "$store/sent" ] || return 0
+  awk -v file="$1" '$2 == file { print $1; exit }' "$store/sent"
+}
+
+keep_theirs() {
+  local file mine theirs sent all
+  kept=()
+  all=$(printf '%s\n' "${per_machine[@]}" | feed_there "$(declare -f counted); counted" 2> /dev/null)
+  for file in "${per_machine[@]}"; do
+    [ -f "$file" ] && [ ! -L "$file" ] || continue
+    mine=$(sha256sum < "$file" | cut -c1-64)
+    theirs=$(awk -v file="$file" '$3 == file { print $2 }' <<< "$all")
+    sent=$(sent_as "$file")
+    { [ -n "$theirs" ] && [ -n "$sent" ] && [ "$theirs" != "$sent" ] && [ "$theirs" != "$mine" ]; } || continue
+    kept+=(--exclude="/$rel/$file")
+    if [ "$mine" = "$sent" ]; then
+      say "  $file was changed on the new machine since the last copy, so it is kept as it is there and not sent."
+    else
+      say "  $file was changed on the new machine AND here since the last copy. The new machine's is kept as it is and this one is not sent: make the same change there by hand, with your editor."
+    fi
+  done
+}
+
+mark_sent() {
+  local file
+  (
+    umask 077
+    for file in "${per_machine[@]}"; do
+      [ -f "$file" ] && [ ! -L "$file" ] && printf '%s %s\n' "$(sha256sum < "$file" | cut -c1-64)" "$file"
+    done > "$store/sent.new"
+  ) && mv -f "$store/sent.new" "$store/sent"
+}
+
 settings_match() {
   local mine theirs file lines sum other bad=0 count=0
   mine=$(settings_files | counted)
@@ -401,6 +469,8 @@ settings_match() {
     if [ -z "$other" ]; then
       say "  $(cat -v <<< "$file"): $lines lines here, not there yet"
       bad=1
+    elif [ "$other" != "$lines $sum" ] && { [[ " ${kept[*]} " == *" --exclude=/$rel/$file "* ]] || { [ -n "$(sent_as "$file")" ] && [ "$(sent_as "$file")" = "$sum" ]; }; }; then
+      say "  $(cat -v <<< "$file"): $lines lines here, ${other%% *} there: changed on the new machine for that machine, and kept as it is there"
     elif [ "$other" != "$lines $sum" ]; then
       say "  $(cat -v <<< "$file"): $lines lines here, ${other%% *} there, and they differ"
       bad=1
@@ -558,7 +628,10 @@ copy_all() {
     on_new "mkdir -p \"\$HOME\"/$rel/move/staging \"\$HOME\"/$rel/jellyfin/cache && printf 'new\n' > \"\$HOME\"/$rel/move/new-side" || { say "Couldn't make the folders on the new machine."; return 1; }
   fi
   say "  The repo, with its data and every settings file (as files, never read out):"
+  keep_theirs
+  rsync_more+=("${kept[@]}")
   send "The repo" "./$rel" || bad=1
+  [ "$dry_run" = yes ] && rsync_more=(--dry-run) || rsync_more=()
   if [ "$bad" = 0 ] && [ -e "$HOME/hub-memory" ]; then
     say "  The brain's notes (hub-memory):"
     send "The brain's notes" ./hub-memory || bad=1
@@ -626,10 +699,12 @@ copy_all() {
     say "A settings file isn't the same on both. Run the copy again; if it still differs, something on the new machine is changing it."
     return 1
   fi
+  mark_sent || { say "Couldn't note which settings files were sent."; return 1; }
   state[copied]=whole
   save_state
   note copy whole
-  say "Done when: this ends with no line starting rsync and every settings file the same on both. It has."
+  say "Done when: this ends with no line starting rsync and every settings file the same on both or kept as you changed it there. It has."
+  say "  Changes for that machine alone (Jarvis's and ears's sound card settings, in jarvis/.env and ears/.env) are made there from now on: a later copy keeps them. Change anything else here and copy again."
   if [ "${state[switch]}" != 0 ]; then
     :
   elif archives_wanted && [ "${state[handed]}" != sent ]; then
@@ -641,7 +716,7 @@ copy_all() {
 }
 
 start() {
-  local status
+  local status one scale=""
   by_hand
   name_new "${1:-}"
   placed
@@ -649,15 +724,30 @@ start() {
   reach || exit 1
   [ "${state[copied]}" = whole ] || stop "The copy isn't whole yet, so nothing was started. Run: bash host/move.sh copy"
   [ "${state[switch]}" = 0 ] || stop "The switch has started, and its own steps start the hub there. Carry on with: bash host/move.sh switch"
-  say "Starting the hub on $new, on that machine's own address. This server is left alone and stays the server."
+  if archives_wanted && [ "${state[handed]}" != sent ]; then
+    stop "Root's own files (Caddy's certificates, AdGuard's, the backup's settings) haven't gone over yet, and AdGuard and Caddy would start empty without them. Nothing was started. bash host/move.sh copy prints the archive lines: run them, then the copy again, then unpack them there."
+  fi
+  there "[ ! -e move/staging/not-mine.tar ] && [ ! -e move/staging/system.tar ]" 2> /dev/null || stop "An archive of root's own files is still waiting to be unpacked on the new machine, so nothing was started. bash host/move.sh copy prints the lines to unpack it there."
+  say "Starting the hub on $new as a trial, on that machine's own address. This server is left alone and stays the server."
   say "  Checking the settings files there first:"
   there "bash host/settings-check.sh" 2>&1 | cat -v | sed 's/^/    /'
   if [ "${PIPESTATUS[0]}" -ne 0 ]; then
     say "A settings file there has a line that isn't right, so nothing was started. Fix it in the file here, then bash host/move.sh copy, then this again."
     return 1
   fi
+  if on_new '[ -e "${HOME_HUB_MOVE_ROOT:-}/dev/dri/renderD128" ]' 2> /dev/null; then
+    state[jellyfin]=""
+  else
+    state[jellyfin]=out
+    scale=" --scale jellyfin=0"
+    say "  That machine has no renderD128 graphics device, which the compose file hands Jellyfin, so Jellyfin is left out and everything else is started."
+  fi
+  save_state
+  for one in "${trial_out[@]}"; do scale+=" --scale $one=0"; done
+  say "  Two servers never act at once, so the trial has everything that acts turned off: the printer and its camera and plug, the door, the lights and scenes, the sensors, the wake-up light, reminders and timers, the watchers and the deal watcher, phone pings, Spotify, the TVs, the chores and Jarvis's part. It sends nothing outside the house and asks nothing of a device in it. Your settings files there are left as they are: TRIAL=on on this one command does it."
+  say "  Left out of the trial altogether, because they act by themselves (they ping your phone, or download): ${trial_out[*]}. Their images are fetched, and step 8 of the switch starts them."
   say "  Building and starting the containers there (the first time pulls every image, so it takes a while):"
-  there "docker compose up -d --build --wait" 2>&1 | cat -v | tail -n 15 | sed 's/^/    /'
+  there "TRIAL=on docker compose up -d --build --wait$scale && docker compose pull --quiet ${trial_out[*]}" 2>&1 | cat -v | tail -n 15 | sed 's/^/    /'
   status=${PIPESTATUS[0]}
   if [ "$status" -ne 0 ]; then
     note start failed
@@ -668,9 +758,9 @@ start() {
   state[started]=yes
   save_state
   note start ok
-  say "  Started. Ears wasn't started, so its microphone stays closed there, and Jarvis wasn't started, because he costs API credits."
-  say "  To hear him on the new machine, there: home-hub-jarvis start (after the install lines from the copy; fix his sound card setting first)."
-  say "  Both hubs are running now, so a phone alert can arrive twice until the switch or the way back. Keep this trial short."
+  say "  Started. Jarvis and ears weren't, and the units weren't turned on: don't start any of them there until step 8 of the switch, or both servers act. compare says so if one is on."
+  say "  The hub's own name still leads here, so the phone and the TVs stay on this server. A page opened from the trial says at the top that it is one, and that what is changed there is thrown away by the last copy."
+  say "  Don't run docker compose up or host/hub-update.sh there yourself during the trial: only this step starts it with everything that acts turned off."
   say "Done when, on the new machine: docker compose ps shows api as healthy. Next: bash host/move.sh compare"
   say "The way back: bash host/move.sh back stops the hub there and leaves this server as it is."
 }
@@ -750,8 +840,22 @@ suite_lines() {
   awk '/^### Running the tests on the server$/ { on = 1; next } on && /^```$/ { if (inside) exit; inside = 1; next } inside' README.md
 }
 
+on_trial() {
+  there "bash host/hub-get.sh /system/features" 2> /dev/null | grep -qE '"trial":true'
+}
+
+acting_there() {
+  local units
+  units=$(units_to)
+  {
+    on_new "tmux -L jarvis has-session -t jarvis 2> /dev/null && echo Jarvis"
+    there "$(declare -f running plain_lines); running | grep -x ears"
+    [ -z "$units" ] || on_new "for unit in $units; do systemctl is-active --quiet \"\$unit\" && printf '%s\n' \"\$unit\"; done"
+  } 2> /dev/null | plain_lines | paste -sd' ' -
+}
+
 compare() {
-  local here_services there_services service state_here state_there bad=0 here_doctor there_doctor result
+  local here_services there_services service state_here state_there bad=0 here_doctor there_doctor result acting out=() skip='^$'
   only_me
   name_new "${1:-}"
   placed
@@ -761,10 +865,17 @@ compare() {
   say "Containers (this server, then the new one):"
   here_services=$(services)
   there_services=$(there "$(declare -f services plain_lines); services" 2> /dev/null)
+  [ "${state[started]}" = yes ] && out=("${trial_out[@]}")
   while read -r service state_here; do
     [ -n "$service" ] || continue
     state_there=$(awk -v name="$service" '$1 == name { $1 = ""; sub(/^ /, ""); print }' <<< "$there_services")
-    if [ -z "$state_there" ]; then
+    if [ "$service" = jellyfin ] && [ "${state[jellyfin]}" = out ] && [[ "$state_there" != running* ]]; then
+      state_there="left out (no graphics device there)"
+      skip+='|^problem Jellyfin$'
+    elif [[ " ${out[*]} " == *" $service "* ]] && [[ "$state_there" != running* ]]; then
+      state_there="left out of the trial on purpose"
+      [ "$service" = qbittorrent ] && skip+='|^problem qBittorrent$'
+    elif [ -z "$state_there" ]; then
       state_there="not there"
       [[ "$state_here" == running* ]] && [ "${state[started]}" = yes ] && bad=1
     elif [[ "$state_here" == running* ]] && { [[ "$state_there" != running* ]] || [[ "$state_there" == *unhealthy* ]]; } && [ "${state[started]}" = yes ]; then
@@ -773,7 +884,21 @@ compare() {
     printf '  %-14s %-22s %s\n' "$service" "$state_here" "$state_there"
   done <<< "$here_services"
   [ -n "$here_services" ] || say "  Nothing is running here."
-  [ "${state[started]}" = yes ] || say "  The hub hasn't been started there yet (bash host/move.sh start), so its side is empty on purpose."
+  if [ "${state[started]}" = yes ]; then
+    if on_trial; then
+      say "  The hub there is running as a trial, with everything that acts turned off."
+    else
+      bad=1
+      say "  The hub there is NOT running as a trial, or doesn't answer, so both servers may be acting. Stop it with bash host/move.sh back, then bash host/move.sh start."
+    fi
+  else
+    say "  The hub hasn't been started there yet (bash host/move.sh start), so its side is empty on purpose."
+  fi
+  acting=$(acting_there)
+  if [ -n "$acting" ]; then
+    bad=1
+    say "  Running on the new machine before its time: $acting. Stop them there (home-hub-jarvis stop, bash host/ears.sh stop, sudo systemctl disable --now <the unit>): they start in step 8 of the switch."
+  fi
   say ""
   say "Settings files:"
   settings_match || bad=1
@@ -786,7 +911,7 @@ compare() {
   say ""
   say "The hub's own check of the server (anything not ok):"
   here_doctor=$(bash host/hub-get.sh /system/doctor 2> /dev/null | doctor_lines)
-  there_doctor=$(there "bash host/hub-get.sh /system/doctor" 2> /dev/null | doctor_lines)
+  there_doctor=$(there "bash host/hub-get.sh /system/doctor" 2> /dev/null | doctor_lines | grep -vE "$skip")
   if [ -z "$here_doctor" ]; then say "  Here: the hub didn't answer."; else say "  Here: $(grep -c '^ok ' <<< "$here_doctor") ok$(grep -v -e '^ok ' -e '^off ' <<< "$here_doctor" | sed 's/^/; /' | tr -d '\n')"; fi
   if [ -z "$there_doctor" ]; then
     say "  There: the hub didn't answer."
@@ -891,7 +1016,7 @@ forward() {
       say "     sudo tar --numeric-owner -C \"\$HOME\" -xpf move/staging/not-mine.tar"
       say "     sudo tar --numeric-owner -C ${sysroot:-/} -xpf move/staging/system.tar"
       say "     rm -f move/staging/not-mine.tar move/staging/system.tar"
-      say "   Leave out a line whose archive isn't there. This script then compares every data file and settings file on both sides, which must match exactly now that nothing is running."
+      say "   Leave out a line whose archive isn't there. This script then compares every data file and settings file on both sides, which must match exactly now that nothing is running (bar jarvis/.env and ears/.env where you changed them there for that machine)."
       say "   Done when, there: ls move/staging shows no .tar file."
       ;;
     5)
@@ -922,8 +1047,13 @@ forward() {
       say "   Done when, from here: ssh $(swapped) hostname prints ${state[old_name]}."
       ;;
     8)
-      say "8. On the new server, in ~/$rel: start the hub as the server."
-      say "     bash host/settings-check.sh && docker compose up -d --wait"
+      say "8. On the new server, in ~/$rel: start the hub as the server. This is the ordinary start, with no TRIAL on it, so everything your settings files have on acts again, from there only."
+      if [ "${state[jellyfin]}" = out ]; then
+        say "     bash host/settings-check.sh && docker compose up -d --wait --scale jellyfin=0"
+        say "   Jellyfin is left out, because that machine has no renderD128 graphics device and the compose file hands Jellyfin one. To run it without one, once this step is done: take the renderD128 line and the group line beside it out of Jellyfin's part of docker-compose.yaml there, then docker compose up -d --wait jellyfin."
+      else
+        say "     bash host/settings-check.sh && docker compose up -d --wait"
+      fi
       [ -n "$units" ] && say "     sudo systemctl daemon-reload && sudo systemctl enable --now $units"
       say "     home-hub-jarvis start        (when you want him: he costs API credits, so only you start him)"
       say "     bash host/ears.sh start      (it starts muted, and only you unmute it: bash host/ears.sh unmute)"
@@ -932,7 +1062,8 @@ forward() {
       ;;
     9)
       say "9. On the new server: turn the backups on. They were off on purpose until now. docs/restore.md says what a backup holds and how one comes back."
-      say "   a. Where they go: RESTIC_REPOSITORY in /etc/home-hub/backup.env (sudo and your editor), on a drive or a place that isn't this machine's own disk. Check the name is there without showing it: sudo grep -c RESTIC_REPOSITORY /etc/home-hub/backup.env prints 1."
+      say "   What a backup holds: this whole folder with every settings file and sign-in, the brain's notes and Claude Code's folder, so every secret the hub has. restic encrypts all of it (file names too) before it is written, with the password in /etc/home-hub/restic-password. Only root on the server can read that file, and anyone who has the password and the place can read everything: keep one copy of the password off the server, somewhere only you can open, because without it nothing comes back."
+      say "   a. Where they go: RESTIC_REPOSITORY in /etc/home-hub/backup.env (sudo and your editor), on a drive that stays in the house, or a place outside it, which only ever sees the encrypted files. Not this machine's own disk. Check the name is there without showing it: sudo grep -c RESTIC_REPOSITORY /etc/home-hub/backup.env prints 1."
       say "   b. A new place needs starting once: sudo restic init --repo <that place> --password-file /etc/home-hub/restic-password"
       say "   c. Try it: sudo home-hub-backup --dry-run, then the first real one: sudo home-hub-backup"
       say "   d. Every night from now on: sudo systemctl enable --now home-hub-backup.timer"
@@ -967,7 +1098,10 @@ proved() {
       old_down || { say "   Not yet: something is running here again. Stop it first (step 1)."; return 1; }
       new_down || { say "   Not yet: containers are running on the new server again. Stop them first (step 2)."; return 1; }
       there "[ ! -e move/staging/not-mine.tar ] && [ ! -e move/staging/system.tar ]" 2> /dev/null || { say "   Not yet: an archive is still waiting to be unpacked on the new server."; return 1; }
-      if settings_match > /dev/null && data_match; then return 0; fi
+      if settings_match > /dev/null && data_match; then
+        state[compared]=ok
+        return 0
+      fi
       say "   Not yet: the two sides aren't the same. In a second terminal, bash host/move.sh compare says what differs."
       ;;
     5)
@@ -997,6 +1131,10 @@ proved() {
     8)
       old_down || { say "   Not yet: something is running on this old machine again. Two hubs must never run at once: stop it (step 1)."; return 1; }
       if there "$(declare -f running plain_lines); running | grep -qx api && curl -fsS -m 10 -o /dev/null -H 'Host: api.home' http://localhost/health" 2> /dev/null; then
+        if on_trial; then
+          say "   Not yet: the hub there is still running as a trial, with everything that acts turned off. Start it with the command above, exactly as written."
+          return 1
+        fi
         their=$(getent hosts hub.home 2> /dev/null | awk '{ print $1; exit }' | plain)
         if [ -n "$their" ] && addresses | grep -qxF -- "$their"; then
           say "   Not yet: hub.home still leads to this old machine."
@@ -1029,6 +1167,9 @@ switch() {
   if [ "${state[switch]}" = 0 ]; then
     [ "${state[copied]}" = whole ] || stop "The copy isn't whole yet, so the switch can't start. Run: bash host/move.sh copy"
     [ "${state[started]}" = yes ] || stop "The hub has never been started on the new machine, so nothing shows it works there. Run: bash host/move.sh start, then bash host/move.sh compare"
+    if ! old_down && bash host/hub-get.sh /printer 2> /dev/null | grep -qE '"state":"(preparing|printing|paused)"'; then
+      stop "A print is running, and step 1 stops the hub that watches it: no picture, no ping if it goes wrong, and no Pause or Stop from the phone. Nothing was started: run this once the print has finished."
+    fi
     [ "${state[compared]}" = ok ] || say "The last compare found differences, or none has run. Step 4 compares again with both stopped and won't pass until they match, so this can go on."
     reach || exit 1
     state[old_name]=$(hostname | plain)
@@ -1063,9 +1204,169 @@ switch() {
   save_state
   note switch done
   say "The new server is the server now. What's left is the old laptop, and it is only for when you are sure:"
-  say "  - Until you wipe it, bash host/move.sh back (run here, on the old laptop) is the way back. Once it is wiped, the way back is a restore from the backups (docs/restore.md)."
-  say "  - Making it the lab is $lab_plan: wipe every secret first (its step 1), a fresh Ubuntu, the firewall and its own Tailscale tag, then lab mode (README, Lab mode)."
+  say "  - Until you empty it, bash host/move.sh back (run here, on the old laptop) is the way back. Once it is emptied, back can't bring it back: the way back is a restore from the backups (docs/restore.md)."
+  say "  - It must not become the lab with the house still on it, because the lab runs Claude Code with nobody watching. bash host/move.sh wipe prints what to delete here and which tokens to change, once you have typed that a backup exists. It deletes nothing itself."
+  say "  - Then making it the lab is $lab_plan: a fresh Ubuntu, the firewall and its own Tailscale tag, then lab mode (README, Lab mode)."
   say "Done when: the phone and the TVs show the hub, systemctl is-enabled home-hub-backup.timer prints enabled on the new server, and this old laptop runs nothing."
+}
+
+tracked() {
+  git ls-files -- "$1" 2> /dev/null | LC_ALL=C sort
+}
+
+holds() {
+  [ -L "$1" ] || [ -f "$1" ] || [ -n "$(LC_ALL=C comm -23 <(find "$1" -xdev \( ! -type d -o ! -readable \) -print 2> /dev/null | LC_ALL=C sort) <(tracked "$1"))" ]
+}
+
+left_settings() {
+  local one
+  while IFS= read -r one; do
+    [ -z "$one" ] || [ -n "$(tracked "$one")" ] || printf '%s\n' "$one"
+  done < <(settings_files)
+}
+
+left_folders() {
+  local one
+  for one in "${private[@]}"; do
+    { [ -e "$one" ] || [ -L "$one" ]; } && holds "$one" && printf '%s\n' "$one"
+  done
+  return 0
+}
+
+left_home() {
+  local one
+  for one in "${private_home[@]}"; do
+    { [ -e "$HOME/$one" ] || [ -L "$HOME/$one" ]; } && printf '%s\n' "$one"
+  done
+  find "$HOME/.ssh" -maxdepth 1 -type f ! -name authorized_keys ! -name known_hosts ! -name 'known_hosts.old' ! -name config ! -name '*.pub' 2> /dev/null | sed "s|^$HOME/||" | LC_ALL=C sort
+}
+
+left_system() {
+  local one
+  for one in "${private_system[@]}"; do
+    [ -e "$sysroot/$one" ] && printf '%s\n' "$one"
+  done
+  return 0
+}
+
+named() {
+  local one out=""
+  while IFS= read -r one; do
+    [ -n "$one" ] && out+=" $1$(printf '%q' "$one")"
+  done
+  printf '%s' "$out"
+}
+
+secret_names() {
+  local file names
+  while IFS= read -r file; do
+    [ -f "$file" ] && [ -r "$file" ] || continue
+    names=$(awk '
+      match($0, /^[ \t]*(export[ \t]+)?[A-Za-z_][A-Za-z0-9_]*[ \t]*[=:]/) {
+        name = substr($0, RSTART, RLENGTH)
+        value = substr($0, RSTART + RLENGTH)
+        sub(/^[ \t]*(export[ \t]+)?/, "", name)
+        sub(/[ \t]*[=:]$/, "", name)
+        gsub(/[ \t\r"\047]/, "", value)
+        if (value != "" && name ~ /(TOKEN|KEY|SECRET|PASSWORD|PASS|PSK|_PIN|_CODE)$|^(NTFY_TOPIC|HEALTHCHECK_URL)$/ && !(name in seen)) { seen[name] = 1; print name }
+      }' "$file" | paste -sd' ' -)
+    [ -z "$names" ] || say "     $(cat -v <<< "$file"): $names"
+  done
+}
+
+emptied() {
+  local one
+  [ "${state[switch]}" != 0 ] || return 1
+  [ -f api/.env ] || return 0
+  [ -f "$store/wipe.list" ] && [ ! -L "$store/wipe.list" ] || return 1
+  while IFS= read -r one; do
+    [ -z "$one" ] || [ -e "$one" ] || [ -L "$one" ] || return 0
+  done < "$store/wipe.list"
+  return 1
+}
+
+wipe() {
+  local answer last settings folders home system
+  by_hand
+  [ -n "${state[new]}" ] || stop "No move has started, so this machine is the server and nothing here may be deleted."
+  name_new ""
+  placed
+  hold
+  [ "${state[back]}" = 0 ] || stop "The way back is part done, so this machine is about to be the server again. Finish it: bash host/move.sh back"
+  [ "${state[switch]}" = 10 ] || stop "The switch isn't finished, so this machine may still be needed and nothing is printed. Carry on with: bash host/move.sh switch"
+  [ "${state[compared]}" = ok ] || stop "No compare has passed, so nothing shows the new server has everything, and nothing is printed."
+  old_down || stop "Something is running here, or Docker didn't say. The switch left this machine stopped, so nothing is printed until it is again: docker compose stop, and home-hub-jarvis stop."
+  settings=$(left_settings)
+  folders=$(left_folders)
+  home=$(left_home)
+  system=$(left_system)
+  if [ "${state[wipe]}" != shown ]; then
+    reach || exit 1
+    proved 8 > /dev/null || stop "The hub doesn't answer as the server on the new machine, so nothing here should be deleted yet. bash host/move.sh status says where the move is."
+    proved 9 > /dev/null || stop "The backups aren't running on the new server (the timer is off, or none has finished), and they are the only way back once this machine is emptied. See step 9 of the switch and docs/restore.md."
+    last=$(on_new 'cat "${HOME_HUB_MOVE_ROOT:-}/var/lib/home-hub/backup-last-success"' 2> /dev/null | head -n 1 | plain)
+    say "Emptying this old laptop, so it can become the lab. The lab runs Claude Code with nobody watching (record 0161), so nothing of the house may be on it: no settings file, sign-in, voiceprint, trail or note."
+    say "Once you have done what this prints, bash host/move.sh back can't make this laptop the server again. The only way back is a restore from a backup (docs/restore.md)."
+    say "The new server says its last good backup finished at ${last:-(it did not say)}. Look for yourself, there: sudo restic snapshots --repo <the place> --password-file /etc/home-hub/restic-password lists it, and a copy of that password must be somewhere that isn't either machine."
+    printf 'Type these three words to see the commands (%s), or anything else to leave it: ' "$backup_words" >&2
+    IFS= read -r answer || answer=""
+    if [ "$answer" != "$backup_words" ]; then
+      say ""
+      say "Left as it is: nothing was printed and nothing was deleted."
+      return 1
+    fi
+    {
+      printf '%s\n' "$settings" "$folders"
+      [ -z "$home" ] || sed "s|^|$HOME/|" <<< "$home"
+      [ -z "$system" ] || sed "s|^|$sysroot/|" <<< "$system"
+    } | sed '/^$/d; /^move\//d; /bash_history$/d' > "$store/wipe.list"
+    state[wipe]=shown
+    save_state
+    note wipe shown
+  fi
+  if [ -z "$settings$folders$home$system" ]; then
+    say "Nothing of the house that this script knows of is left on this laptop: no settings file, sign-in, voiceprint, trail, note or data."
+    say "Next: change the tokens and passwords on the new server if you haven't, then $lab_plan. A fresh Ubuntu that erases the disk is still the surest, since deleted files can be read off a disk. Last of all: rm -rf move"
+    return 0
+  fi
+  say ""
+  say "This script deletes nothing. These are for you to run, on this old laptop and never on the new server, in ~/$rel, in this order:"
+  say "  1. The old containers, with their logs, their own storage and the images built here (first, because it reads the settings files):"
+  say "     docker compose down --remove-orphans --volumes --rmi local"
+  if [ -n "$settings" ]; then
+    say "  2. Every settings file:"
+    say "     rm -f$(named "" <<< "$settings")"
+  fi
+  if [ -n "$folders" ]; then
+    say "  3. The sign-ins, the voiceprints, the location trail and everything else the hub kept (sudo, because some of it is root's own), then the repo's own files that sat among it:"
+    say "     sudo rm -rf$(named "" <<< "$folders")"
+    say "     git checkout -- ."
+  fi
+  if [ -n "$home" ]; then
+    say "  4. The brain's notes, Claude Code's sign-in and history, and this machine's own keys and logins:"
+    say "     cd ~ && rm -rf$(named "" <<< "$home") && cd ~/$rel"
+  fi
+  if [ -n "$system" ]; then
+    say "  5. What the backup and the hub kept outside this folder, restic's cache and the system's own log:"
+    say "     sudo rm -rf$(named "$sysroot/" <<< "$system") /root/.cache/restic"
+    say "     sudo journalctl --rotate && sudo journalctl --vacuum-time=1s"
+  fi
+  say "  6. Its place on the tailnet (last, in case that is how you are connected): sudo tailscale logout, then remove it on the admin console's Machines page."
+  say "  The films in the media folder aren't in this: delete them yourself if you want the room."
+  say "Done when: bash host/move.sh wipe says nothing of the house is left. Then follow $lab_plan; a fresh Ubuntu that erases the disk is still the surest, since deleted files can be read off a disk."
+  say ""
+  say "Afterwards, on the new server, change everything this laptop knew. Names only, from the settings files here (copy this list now: it can't be made once they are deleted):"
+  secret_names <<< "$settings"
+  say "  And what isn't in a settings file:"
+  say "     Spotify and Google: disconnect the hub on their own pages, then sign in again from the hub"
+  say "     every phone's and TV's login to the hub, and each TV's remote pairing"
+  say "     each sensor board's token, and the door opener's and the plug's own passwords"
+  say "     the printer's access code (a new one on its own screen)"
+  say "     the passwords for AdGuard, Uptime Kuma, Beszel, Jellyfin, Sonarr, Radarr, Prowlarr, Seerr and qBittorrent"
+  say "     Claude Code's sign-in, GitHub's login, and this laptop's SSH key where GitHub or the new server knows it (~/.ssh/authorized_keys there)"
+  say "     the backup's password: sudo restic key passwd, there, and the copy you keep"
+  say "     the hub's own certificate authority: its private key was here, and every device that trusts hub.home trusts it"
+  say "Done when: each one on the list has a new value on the new server and the old one is refused."
 }
 
 backward() {
@@ -1188,6 +1489,7 @@ unproved() {
 
 needed_back() {
   local reached=${state[switch]}
+  [ "$reached" -lt 9 ] && reached=$((reached + 1))
   case "$1" in
     1) [ "$reached" -ge 9 ] ;;
     2 | 3) [ "$reached" -ge 8 ] ;;
@@ -1207,7 +1509,26 @@ back() {
   fi
   name_new "${1:-}"
   placed
+  if emptied; then
+    stop "Settings files or data have been deleted from this laptop since the switch, so it can't be the server again and nothing was done. The new server stays the server; if that one is lost, the way back is a restore from a backup (docs/restore.md)."
+  fi
   hold
+  if [ "${state[switch]}" = 0 ] && old_down; then
+    say "The switch hasn't got past its first step, and nothing is running on this machine: the hub is stopped here, as step 1 of the switch leaves it part way."
+    say ""
+    backward 7
+    while :; do
+      answer=$(ask "   Back 7: type done once it is, or stop:")
+      if [ "$answer" = stop ]; then
+        say "Left with the hub stopped here. Carry on with: bash host/move.sh back"
+        return 1
+      fi
+      unproved 7 "$answer" && break
+    done
+    note back restarted
+    say "   Back 7 is done and checked: this machine is the server again."
+    say ""
+  fi
   if [ "${state[switch]}" = 0 ]; then
     if [ "${state[started]}" != yes ]; then
       say "The switch hasn't started and the hub isn't running on the new machine, so there is nothing to undo: this machine is the server."
@@ -1231,6 +1552,7 @@ back() {
     return 0
   fi
   say "The way back: the steps of the switch that were done (as far as step ${state[switch]}), undone in reverse. The new server stops before this one starts, so two hubs never answer at once."
+  [ "${state[switch]}" -ge 9 ] || say "Step $((state[switch] + 1)) may have been left part done, so its undoing is here too: if you never began it, type done and it is checked."
   say ""
   for step in 1 2 3 4 5 6 7; do
     [ "$step" -gt "${state[back]}" ] || continue
@@ -1251,12 +1573,14 @@ back() {
     save_state
     note back "$step"
   done
-  if [ "${state[switch]}" -ge 2 ]; then
+  if [ "${state[switch]}" -ge 2 ] || new_down; then
     state[started]=""
     state[compared]=""
   fi
   state[switch]=0
   state[back]=0
+  state[wipe]=""
+  rm -f "$store/wipe.list"
   state[new]=${state[first]}
   state[handed]=""
   save_state
@@ -1290,13 +1614,13 @@ status() {
     *) say "  compare  not run yet" ;;
   esac
   case "${state[switch]}" in
-    0) say "  switch   not started: this machine is still the server" ;;
+    0) if old_down 2> /dev/null; then say "  switch   not past step 1, and nothing is running on this machine: bash host/move.sh back says how to start the hub here again"; else say "  switch   not started: this machine is still the server"; fi ;;
     10) say "  switch   done: the new server is the server" ;;
-    *) say "  switch   part way: step ${state[switch]} of 9 is done" ;;
+    *) say "  switch   part way: step ${state[switch]} of 9 is done (the next one may be part done: bash host/move.sh back undoes that too)" ;;
   esac
   [ "${state[back]}" = 0 ] || say "  back     part way: Back ${state[back]} of 7 is done"
   if [ "${state[back]}" != 0 ]; then next="bash host/move.sh back"
-  elif [ "${state[switch]}" = 10 ]; then next="the old laptop becomes the lab ($lab_plan), once you're sure"
+  elif [ "${state[switch]}" = 10 ]; then next="once you're sure, bash host/move.sh wipe says what to delete here before this laptop becomes the lab ($lab_plan)"
   elif [ "${state[switch]}" != 0 ]; then next="bash host/move.sh switch"
   elif [ "${state[checked]}" != ok ]; then next="bash host/move.sh check"
   elif [ "${state[copied]}" != whole ]; then next="bash host/move.sh copy"
@@ -1305,7 +1629,7 @@ status() {
   else next="bash host/move.sh switch"
   fi
   say "Next: $next"
-  say "The way back from here: bash host/move.sh back"
+  if emptied; then say "The way back from here: a restore from a backup (docs/restore.md), because this laptop has been emptied"; else say "The way back from here: bash host/move.sh back"; fi
 }
 
 read_state
@@ -1320,5 +1644,6 @@ case "$command" in
   compare) compare "$@" ;;
   switch) switch "$@" ;;
   back) back "$@" ;;
+  wipe) wipe ;;
   *) usage ;;
 esac

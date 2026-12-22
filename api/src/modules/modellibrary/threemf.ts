@@ -21,6 +21,7 @@ export const rootModel = "3D/3dmodel.model";
 export const settingsFile = "Metadata/model_settings.config";
 export const projectFile = "Metadata/project_settings.config";
 export const meshNameMost = 60;
+export const placementsPerInstance = 4;
 export const droppedSubtypes: readonly string[] = ["negative_part", "modifier_part", "support_blocker", "support_enforcer"];
 export const tooBigSays = (limits: MeshLimits) => `That model is bigger than the hub draws: more than ${limits.vertices.toLocaleString("en-GB")} points or ${limits.triangles.toLocaleString("en-GB")} triangles`;
 
@@ -32,7 +33,7 @@ export type ThreeMf = { plates: PlateMesh[]; dropped: number };
 type Solid = { kind: "mesh"; positions: Float32Array; indices: Uint32Array; name: string | null };
 type Parts = { kind: "parts"; parts: { file: string; id: string; matrix: Matrix }[]; name: string | null };
 type Item = { id: string; matrix: Matrix; printable: boolean };
-type ModelFile = { objects: Map<string, Solid | Parts>; items: Item[] };
+type ModelFile = { objects: Map<string, Solid | Parts>; others: Set<string>; items: Item[] };
 type PartSetting = { subtype: string; name: string | null; extruder: number | null };
 type ObjectSetting = { name: string | null; extruder: number | null; parts: Map<string, PartSetting> };
 type Settings = { objects: Map<string, ObjectSetting>; plates: { id: number; name: string | null; instances: { object: string; instance: number }[] }[] };
@@ -127,7 +128,7 @@ function idOf(tag: string, name: string): string {
   return String(Number(id));
 }
 
-export async function readSettings(bytes: Buffer): Promise<Settings> {
+export async function readSettings(bytes: Buffer, pause?: () => Promise<void>): Promise<Settings> {
   const settings: Settings = { objects: new Map(), plates: [] };
   let object: ObjectSetting | null = null;
   let part: PartSetting | null = null;
@@ -136,6 +137,7 @@ export async function readSettings(bytes: Buffer): Promise<Settings> {
   let seen = 0;
   for (const tag of xmlTags(bytes)) {
     if (++seen > 400_000) throw new ModelRefused("too big", "the model's settings list is far longer than a model's ever is");
+    if (pause !== undefined && seen % 20_000 === 0) await pause();
     const name = tagName(tag);
     if (tagCloses(tag)) {
       if (name === "part") part = null;
@@ -219,7 +221,7 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
     if (files.size >= limits.files) throw new ModelRefused("too big", "the model is in more part files than the hub reads");
     const bytes = await bytesOf(name, limits.xmlBytes);
     if (bytes === null) throw new ModelRefused(name === rootModel ? "not a model" : "broken", name === rootModel ? "That isn't a 3MF model: it has no 3D/3dmodel.model inside" : "the model points at a part file that isn't in it");
-    const file: ModelFile = { objects: new Map(), items: [] };
+    const file: ModelFile = { objects: new Map(), others: new Set(), items: [] };
     files.set(name.toLowerCase(), file);
     let scale = 1;
     let id: string | null = null;
@@ -253,6 +255,7 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
               file.objects.set(id, { kind: "mesh", positions, indices, name: label });
             } else if (parts !== null) file.objects.set(id, { kind: "parts", parts, name: label });
           }
+          if (!file.objects.has(id)) file.others.add(id);
           id = null;
           points = null;
           corners = null;
@@ -266,14 +269,17 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
         scale = units[unit];
       } else if (what === "object" && !inBuild) {
         id = idOf(tag, "id");
-        if (file.objects.has(id)) throw new ModelRefused("broken", "two objects in one file of the model share a number");
+        if (file.objects.has(id) || file.others.has(id)) throw new ModelRefused("broken", "two objects in one file of the model share a number");
         if (file.objects.size >= 20_000) throw new ModelRefused("too big", "the model has more objects than the hub reads");
         type = tagAttr(tag, "type") ?? "model";
         label = words(tagAttr(tag, "name"));
         points = null;
         corners = null;
         parts = null;
-        if (tagEnds(tag)) id = null;
+        if (tagEnds(tag)) {
+          file.others.add(id);
+          id = null;
+        }
       } else if (what === "mesh" && id !== null && parts === null) {
         points = new Grow();
         corners = new GrowInts();
@@ -295,7 +301,7 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
   try {
     const root = await load(rootModel);
     const settingsBytes = await bytesOf(settingsFile, settingsMostBytes);
-    const settings = settingsBytes === null ? null : await readSettings(settingsBytes);
+    const settings = settingsBytes === null ? null : await readSettings(settingsBytes, pause);
     const projectBytes = entries.has(projectFile.toLowerCase()) && (entries.get(projectFile.toLowerCase())?.bytes ?? 0) <= settingsMostBytes ? await bytesOf(projectFile, settingsMostBytes) : null;
     const colours = projectBytes === null ? [] : readColours(projectBytes);
     const colourOf = (extruder: number | null) => colours[(extruder ?? 1) - 1] ?? colours[0] ?? defaultColour;
@@ -306,14 +312,29 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
     for (const plate of settings?.plates ?? []) plateNames.set(plate.id, plate.name);
     const spare = settings === null || settings.plates.length === 0 ? 1 : Math.max(...settings.plates.map((plate) => plate.id)) + 1;
     const seenOf = new Map<string, number>();
+    const plateOf = new Map<string, number>();
+    const firstPlateOf = new Map<string, number>();
+    for (const plate of settings?.plates ?? []) {
+      for (const one of plate.instances) {
+        const key = `${one.object}:${one.instance}`;
+        if (!plateOf.has(key)) plateOf.set(key, plate.id);
+        if (!firstPlateOf.has(one.object)) firstPlateOf.set(one.object, plate.id);
+      }
+    }
     let placed = 0;
+    let visits = 0;
     let dropped = 0;
 
     const place = async (fileName: string, id: string, matrix: Matrix, depth: number, into: Placed[], about: { name: string | null; colour: string }, setting: ObjectSetting | null): Promise<void> => {
       if (depth > limits.depth) throw new ModelRefused("broken", "the model's parts are nested deeper than a model's ever are");
+      if (++visits > limits.instances * placementsPerInstance) throw new ModelRefused("too big", "the model places more parts inside parts than the hub reads");
+      if (visits % 500 === 0) await pause();
       const file = await load(fileName);
       const found = file.objects.get(id);
-      if (found === undefined) return;
+      if (found === undefined) {
+        if (file.others.has(id)) return;
+        throw new ModelRefused("broken", "the model places an object that isn't in it");
+      }
       if (found.kind === "mesh") {
         if (++placed > limits.instances) throw new ModelRefused("too big", "the model has more things on its plates than the hub reads");
         into.push({ solid: found, matrix, name: about.name ?? found.name, colour: about.colour });
@@ -334,8 +355,7 @@ export async function readThreeMf(zip: Zip, options: { limits?: MeshLimits; paus
       seenOf.set(item.id, nth + 1);
       if (!item.printable && settings === null) continue;
       const setting = settings?.objects.get(item.id) ?? null;
-      const on = settings?.plates.find((plate) => plate.instances.some((one) => one.object === item.id && one.instance === nth)) ?? settings?.plates.find((plate) => plate.instances.some((one) => one.object === item.id)) ?? null;
-      const plate = on === null ? spare : on.id;
+      const plate = plateOf.get(`${item.id}:${nth}`) ?? firstPlateOf.get(item.id) ?? spare;
       const into = byPlate.get(plate) ?? [];
       byPlate.set(plate, into);
       const single = setting !== null && setting.parts.size === 1 ? [...setting.parts.values()][0] : null;

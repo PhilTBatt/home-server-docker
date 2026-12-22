@@ -233,7 +233,7 @@ export function createModel3d(canvas: HTMLCanvasElement, hooks: Hooks = {}): Mod
       pointers.clear();
       clear();
       renderer.dispose();
-      renderer.forceContextLoss();
+      if (still) renderer.forceContextLoss();
     },
   };
 }

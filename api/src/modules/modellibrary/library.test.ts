@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { bambuParts, binaryStl, makeZip, plainThreeMf, tinyPng } from "./fixtures.js";
-import { createModelLibrary, fileLabel, kindOf, libraryCouldNotRead, libraryFullSays, LibraryRefused, librarySource, ownLicence, readLibraryFile, thumbMostBytes } from "./library.js";
+import { remixRules } from "../design/licence.js";
+import { licenceNotStated } from "../models/text.js";
+import { createModelLibrary, fileLabel, kindOf, libraryCouldNotRead, libraryFullSays, LibraryRefused, librarySource, ownLicence, platePictureMostSide, readLibraryFile, sharedLicence, thumbMostBytes } from "./library.js";
 import { decodeMesh } from "./mesh.js";
 import { ModelRefused } from "./threemf.js";
 import { createModelViews } from "./view.js";
@@ -53,6 +55,7 @@ test("a model added is kept with a manifest: title, author, licence, source, whe
   const sliced = await library.add(makeZip(bambuParts([{ name: "Metadata/plate_1.gcode", data: "G28\n" }])), "anything.3mf", { origin: "shared" });
   const named = await library.add(plainThreeMf(), "plate.gcode.3mf", { origin: "shared" });
   assert.deepEqual([sliced.files[0].sliced, named.files[0].sliced, named.picture, named.files[0].plates], [true, true, null, []]);
+  assert.deepEqual([sliced.licence, sliced.author, named.licence, sharedLicence, remixRules(named.licence).share], [licenceNotStated, null, licenceNotStated, licenceNotStated, false], "a file shared in from somewhere else is never called your own");
 });
 
 test("what isn't a model is refused in plain words and nothing of it is left behind", async () => {
@@ -63,6 +66,31 @@ test("what isn't a model is refused in plain words and nothing of it is left beh
   assert.deepEqual(await why(() => library.add(Buffer.concat([binaryStl(), Buffer.alloc(3)]), "odd.stl", { origin: "own" })), ["not a model", "That isn't an STL model the hub can read"]);
   assert.deepEqual(await library.list(), []);
   assert.deepEqual(await readdir(join(dir, "models", "files")), []);
+});
+
+test("a model is told by its first bytes, never by its name: one kind under the other's name, or a page with an archive on its end, isn't kept", async () => {
+  const { dir, library } = await made();
+  assert.deepEqual(await why(() => library.add(plainThreeMf(), "hook.stl", { origin: "shared" })), ["not a model", "That file is named as an STL but it's a 3MF inside, so it wasn't kept: send it with its right name"]);
+  assert.deepEqual(await why(() => library.add(binaryStl(), "hook.3mf", { origin: "shared" })), ["not a model", "That file is named as a 3MF but it's an STL inside, so it wasn't kept: send it with its right name"]);
+  const page = Buffer.from("<html><script>alert(1)</script></html>");
+  assert.deepEqual(await why(() => library.add(Buffer.concat([page, makeZip([{ name: "3D/3dmodel.model", data: "<model/>" }])]), "hook.3mf", { origin: "shared" })), ["not a model", "That isn't a 3MF model: it doesn't start as one"]);
+  for (const name of ["page.3mf", "page.stl", "page.gcode.3mf"]) assert.equal((await why(() => library.add(page, name, { origin: "shared" })))[0], "not a model", name);
+  assert.deepEqual([await library.list(), await readdir(join(dir, "models", "files"))], [[], []]);
+  assert.deepEqual([(await library.add(plainThreeMf(), "HOOK.3MF", { origin: "own" })).files[0].kind, (await library.add(binaryStl(), "Hook.STL", { origin: "own" })).files[0].kind], ["3mf", "stl"]);
+});
+
+test("a 3MF that says it unpacks to more than the server's memory is refused with a sentence, without unpacking it or making room for it", async () => {
+  const { dir, library, notes } = await made();
+  const says = 8 * totalmem();
+  const huge = makeZip([{ name: "3D/3dmodel.model", data: Buffer.alloc(64 * 1024, 32), saysBytes: says }], true);
+  assert.ok(says > totalmem() && huge.length < 4096);
+  const model = await library.add(huge, "huge.3mf", { origin: "shared" });
+  const before = process.memoryUsage().arrayBuffers;
+  const started = performance.now();
+  await assert.rejects(library.mesh(model.id, null), (error: unknown) => error instanceof ModelRefused && error.why === "too big" && /bigger than the hub draws/.test(error.message));
+  assert.ok(process.memoryUsage().arrayBuffers - before < 16 * 1024 * 1024, "no room was made for what it says");
+  assert.ok(performance.now() - started < 2000);
+  assert.deepEqual([notes.some((one) => one.event === "drawn"), await readdir(join(dir, "models", "meshes")).catch(() => [])], [false, []]);
 });
 
 test("past its total the library refuses a new model with one plain line and keeps every model it has: nothing is ever trimmed to make room", async () => {
@@ -85,6 +113,10 @@ test("plate pictures come straight out of the 3MF without reading its shapes, an
   assert.ok(!notes.some((one) => one.event === "drawn"), "no geometry was read for a picture");
   const fake = await library.add(makeZip(bambuParts().map((part) => (part.name === "Metadata/plate_1.png" ? { ...part, data: "<svg onload='x()'/> pretending to be a picture" } : part))), "fake.3mf", { origin: "own" });
   assert.equal(await library.platePicture(fake.id, 1, false), null);
+  for (const [side, shown] of [[platePictureMostSide, true], [platePictureMostSide + 1, false], [16_384, false]] as const) {
+    const big = await library.add(makeZip(bambuParts().map((part) => (part.name === "Metadata/plate_1.png" ? { ...part, data: tinyPng(side, 512) } : part))), "big.3mf", { origin: "own" });
+    assert.equal((await library.platePicture(big.id, 1, false)) !== null, shown, `a picture ${side} wide: a small file can claim a size that would fill a phone's or a TV's memory`);
+  }
   const stl = await library.add(binaryStl(), "hook.stl", { origin: "own" });
   assert.equal(await library.platePicture(stl.id, 1, false), null);
 });
@@ -111,6 +143,15 @@ test("a 3MF is read for drawing once, each plate kept as its own block; a model 
   assert.equal(await library.mesh(model.id, 7), null);
   await Promise.all([library.mesh(model.id, 1), library.mesh(model.id, 2)]);
   assert.equal(notes.filter((one) => one.event === "drawn").length, 1);
+  assert.deepEqual((await readdir(join(dir, "models", "meshes"))).sort(), ["00000001-p1.hhm", "00000001-p2.hhm"]);
+  const { rm: remove } = await import("node:fs/promises");
+  await remove(join(dir, "models", "meshes", "00000001-p1.hhm"));
+  const back = await library.mesh(model.id, 1);
+  assert.deepEqual([back?.plate, back?.bytes.equals(first?.bytes ?? Buffer.alloc(0))], [1, true], "a plate whose block was trimmed away is made again, not lost");
+  assert.equal(notes.filter((one) => one.event === "drawn").length, 2);
+  await remove(join(dir, "models", "meshes", "00000001-p1.hhm"));
+  assert.equal((await library.mesh(model.id, null))?.plate, 1, "and the first plate is still the model's first, not the first one left");
+  assert.equal(await library.mesh(model.id, 7), null, "a plate the model never had is still nothing");
   assert.deepEqual((await readdir(join(dir, "models", "meshes"))).sort(), ["00000001-p1.hhm", "00000001-p2.hhm"]);
   const stl = await library.add(binaryStl(), "hook.stl", { origin: "own" });
   assert.equal(await library.mesh(stl.id, null), null);

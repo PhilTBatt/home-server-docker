@@ -1,5 +1,5 @@
 // @ts-check
-import { shareCache, shareKey, shareNameHeader, sharedKind } from "./share-worker.js";
+import { shareAtHeader, shareCache, shareKeepMs, shareKey, shareNameHeader, sharedKind } from "./share-worker.js";
 
 /**
  * @typedef {{ name: string, kind: "3mf" | "stl" | null, blob: Blob }} SharedFile
@@ -9,12 +9,16 @@ import { shareCache, shareKey, shareNameHeader, sharedKind } from "./share-worke
 
 /**
  * @param {string} search
- * @returns {"file" | "big" | "failed" | null}
+ * @returns {"file" | "big" | "failed" | "other" | "refused" | null}
  */
 export function sharedFileState(search) {
   const value = new URLSearchParams(search).get("file");
-  return value === "file" || value === "big" || value === "failed" ? value : null;
+  return value === "file" || value === "big" || value === "failed" || value === "other" || value === "refused" ? value : null;
 }
+
+export const sharedOtherWords = "Home Hub keeps 3MF and STL models, and that file is neither, so it wasn't kept.";
+export const sharedRefusedWords = "That didn't come from your phone's share sheet: a web page tried to hand Home Hub something, so nothing was taken.";
+export const sharedFromWords = "This file reached Home Hub through a share a moment ago. Keep it only if you just shared it yourself.";
 
 /**
  * @param {string} name
@@ -44,12 +48,18 @@ export function keptWords(title, sliced) {
 
 /**
  * @param {CachesLike} store
+ * @param {number} [now]
  * @returns {Promise<SharedFile | null>}
  */
-export async function takeSharedFile(store) {
+export async function takeSharedFile(store, now = Date.now()) {
   try {
     const found = await (await store.open(shareCache)).match(shareKey);
     if (found === undefined) return null;
+    const at = Number(found.headers.get(shareAtHeader) ?? "");
+    if (!Number.isFinite(at) || at <= 0 || now - at > shareKeepMs || at - now > shareKeepMs) {
+      await store.delete(shareCache);
+      return null;
+    }
     let name = "model";
     try {
       name = plainName(decodeURIComponent(found.headers.get(shareNameHeader) ?? ""));

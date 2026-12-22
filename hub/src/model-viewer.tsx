@@ -19,7 +19,12 @@ export async function loadInto(viewer: Model3d, asked: Asked, get: typeof fetch 
     const says = typeof reply === "object" && reply !== null && typeof (reply as { error?: unknown }).error === "string" ? `${(reply as { error: string }).error}.` : notReadLine;
     return { failed: "not read", says };
   }
-  const bytes = await response.arrayBuffer();
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await response.arrayBuffer();
+  } catch {
+    return { failed: "not read", says: "The model stopped part way through arriving from the hub." };
+  }
   if (asked.type === "stl") return viewer.setStl(bytes) ? null : { failed: "not read", says: notReadLine };
   const mesh = readMesh(bytes);
   if (mesh === null || !viewer.setMesh(mesh)) return { failed: "not read", says: notReadLine };

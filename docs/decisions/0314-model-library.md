@@ -32,6 +32,8 @@ The hub draws 3MF files from its own server-side reader and STL files with three
 
 The app's service worker takes a shared file and nothing more.
 
+A share is not proof of who shared. The worker cannot tell the phone's share sheet from a form on some web page posting to the same address, so it narrows what it takes and the Keep tap stays the guard: it answers only a navigation, takes nothing when the request names another site as where it came from, takes nothing when the form has a field the share sheet never sends, never holds a file that isn't named as a 3MF or STL, and the held file is offered for a quarter of an hour and dropped on log-out. The share page names the file, its kind and size, says it arrived through a share just now and to keep it only if he shared it himself, and sends nothing until Keep is tapped. What is left: a page he visits can hide where it comes from (a form may send no referrer), so it can still put a file named like a model on that screen, and one tap from Phil keeps it. Keeping it adds a model file to the library and nothing else: the reader refuses hostile files quickly, and nothing prints without the printer's own two taps.
+
 ## Confidence and the case against
 High that the reader does what the tests say: they build Bambu-style archives (parts in other files, two objects numbered 1 in different files, a mirrored part, a modifier, two plates, ZIP64) and hostile ones. Lower that real Bambu Studio files hold no surprise: none has been read yet, since the printer hasn't arrived. Day one should include opening one real project 3MF and one sliced file.
 
