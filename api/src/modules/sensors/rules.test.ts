@@ -207,7 +207,7 @@ test("a window open ten minutes while it's colder outside than the setting sends
   }
   says(true, 11);
   assert.equal(await rule.tick(at(11)), 1);
-  assert.deepEqual(sent, [{ title: "Your window's open and it's cold out", message: "Open since 18:01, and it's 4\u00b0C outside.", tags: "snowflake", click: appLinks.room }]);
+  assert.deepEqual(sent, [{ title: "Your window's open and it's cold out", message: "Open since 18:01, and it's 4\u00b0C outside.", tags: "snowflake", click: appLinks.sensors }]);
   assert.deepEqual(events, [["window.cold", {}]]);
   for (let minute = 12; minute < 40; minute++) {
     says(true, minute);

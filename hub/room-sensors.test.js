@@ -52,12 +52,12 @@ test("a board's line is what it last said in plain words, with when it was heard
 });
 
 test("the Sensors card is on My room only while the sensors are on, with each board's name, readings, when it was heard and a small trend", async () => {
-  assert.deepEqual(pageOf("room")?.views[0].cards, ["lights-card", "wake-card", "scenes-card", "door-card", "sensors-card", "guide-card"]);
+  assert.deepEqual(pageOf("room")?.views.find((view) => view.id === "sensors")?.cards, ["sensors-card"]);
   const off = await openPage({ features: { lights: true }, replies: pageReplies() });
   await off.open("room");
   assert.deepEqual([off.shown("sensors-card"), off.asked("/api/sensors")], [false, 0]);
   const page = await openPage({ features: { sensors: true }, replies: pageReplies() });
-  await page.open("room");
+  await page.open("room/sensors");
   assert.deepEqual([page.shown("page-room"), page.shown("sensors-card"), page.shown("lights-card"), page.asked("/api/sensors")], [true, true, false, 1]);
   const rows = page.byId("sensors-list").children;
   assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelector(".rl-name").textContent), ["My room", "Window", "Filament box"]);
@@ -73,7 +73,7 @@ test("the Sensors card is on My room only while the sensors are on, with each bo
 
 test("the three things the sensors do by themselves are listed with whether each is on, and the switch to set for one that's off; nothing here flips one", async () => {
   const page = await openPage({ features: { sensors: true }, replies: pageReplies() });
-  await page.open("room");
+  await page.open("room/sensors");
   assert.equal(page.shown("sensors-rules"), true);
   const rows = page.byId("sensors-rules-list").children;
   assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelector(".rl-name").textContent), ["Movement wakes the wall", "The door lights the room after dark", "A ping when the window's open and it's cold"]);
@@ -116,7 +116,7 @@ test("adding a board shows its token once in the sheet as the two lines for secr
   /** @type {string[]} */
   const copied = [];
   const page = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { ...fromTheApi, boards: [] } }, around: { navigator: { vibrate: () => true, clipboard: { writeText: async (/** @type {string} */ text) => void copied.push(text) } } } });
-  await page.open("room");
+  await page.open("room/sensors");
   await page.click("sensors-first");
   assert.ok(sheets.includes("sensors-sheet"));
   assert.deepEqual([page.byId("sensors-sheet").open, page.shown("sensors-form"), page.shown("sensors-token")], [true, true, false]);
@@ -155,7 +155,7 @@ test("adding a board shows its token once in the sheet as the two lines for secr
 test("a token shown while the phone is on another name for the hub says a board on the Wi-Fi may not find that name, and gives the home one", async () => {
   assert.equal(whereLine("https://server.example.ts.net"), 'This phone reached the hub at https://server.example.ts.net, which a board on your Wi-Fi may not find: if the board can\'t, change its HUB line to "https://hub.home". Lost it? Give the board a new token here.');
   const page = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { ...fromTheApi, boards: [] }, "POST /api/sensors/boards": () => replied(201, { board: { id: "room-door", name: "The door", role: "door" }, token }) } });
-  await page.open("room");
+  await page.open("room/sensors");
   await page.click("sensors-first");
   page.byId("sensors-id").value = "room-door";
   page.byId("sensors-name").value = "The door";
@@ -168,7 +168,7 @@ test("a token shown while the phone is on another name for the hub says a board 
 
 test("a new token and Remove each ask first, say what stops working, and send one small ask", async () => {
   const page = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "POST /api/sensors/boards/room/token": { board: {}, token }, "DELETE /api/sensors/boards/room-window": { removed: "room-window" } } });
-  await page.open("room");
+  await page.open("room/sensors");
   await page.click(page.byId("sensors-list").children[0].querySelectorAll("button")[0]);
   assert.match(page.view.confirmed[0], /^Give My room a new token\? Its old one stops working at once/);
   assert.deepEqual([page.byId("sensors-sheet").open, page.shown("sensors-token"), page.byId("sensors-lines").value.includes(token)], [true, true, true]);

@@ -22,7 +22,7 @@ const remix = { id: "000000aa", title: "Cable clip v3", author: "maker_one", lic
  */
 async function workshop(more = {}, features = { models: true, modelDesign: true }) {
   const page = await openPage({ features, replies: { ...pageReplies(), "/api/design": idle, ...more } });
-  await page.open("workshop");
+  await page.open("workshop/models");
   return page;
 }
 

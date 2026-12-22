@@ -217,6 +217,6 @@ test("the share page sends the file to the model library with the login cookie, 
   assert.match(page, /if \(fileState !== null\) return startFile\(\);/);
   assert.match(sharedOtherWords, /Home Hub keeps 3MF and STL models, and that file is neither/);
   assert.match(page, /message\.textContent = sharedOtherWords;/);
-  assert.match(html, /<a href="\/#workshop">Open Workshop to see it<\/a>/);
+  assert.match(html, /<a href="\/#workshop\/models">Open Workshop to see it<\/a>/);
   assert.doesNotMatch(readFileSync(new URL("./share-worker.js", import.meta.url), "utf8"), /fetch\(|\/api\//, "the worker itself sends nothing anywhere");
 });

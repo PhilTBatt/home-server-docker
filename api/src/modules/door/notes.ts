@@ -23,6 +23,6 @@ export function faultNote(why: StopWhy): Notification {
     priority: 5,
     urgent: true,
     unbatched: true,
-    click: appLinks.room,
+    click: appLinks.door,
   };
 }

@@ -15,6 +15,8 @@ export const appLinks = {
   updates: `${app}#updates`,
   security: `${app}#security`,
   everyDevice: `${app}#house/devices`,
-  room: `${app}#room`,
-  printer: `${app}#workshop`,
+  door: `${app}#room/door`,
+  sensors: `${app}#room/sensors`,
+  printer: `${app}#workshop/print`,
+  filament: `${app}#workshop/filament`,
 } as const;

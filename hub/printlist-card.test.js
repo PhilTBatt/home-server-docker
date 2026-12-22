@@ -50,7 +50,7 @@ test("what's typed is tidied and capped before it's sent, the count says what's 
 
 test("Workshop is a page under More with its own picture, never a tile on Home, and its first card is To print, there with nothing switched on", () => {
   const page = pages.find((one) => one.id === "workshop");
-  assert.deepEqual([page?.tab, page?.place, page?.name, page?.views.length, page?.views[0].cards[0], page?.file], ["more", "things", "Workshop", 1, "printlist-card", undefined]);
+  assert.deepEqual([page?.tab, page?.place, page?.name, page?.views.length, page?.views[0].cards[0], page?.file], ["more", "things", "Workshop", 4, "printlist-card", undefined]);
   assert.ok(iconNames.includes(page?.icon ?? ""));
   for (const name of ["printer", "cube", "bulb", "door", "thermometer", "spool", "wrench"]) assert.ok(iconNames.includes(name), name);
   assert.ok(!tiles.some((tile) => tile.page === "workshop" || tile.cards.includes("printlist-card")));

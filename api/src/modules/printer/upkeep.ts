@@ -72,7 +72,7 @@ export function dueState(task: Pick<UpkeepTask, "everyHours" | "everyDays">, hou
 export function upkeepNotification(titles: readonly string[]): Notification | null {
   if (titles.length === 0) return null;
   const rest = titles.length - 1;
-  return { title: "Printer upkeep", message: `${titles[0]} is due${rest === 0 ? "" : rest === 1 ? ", and one more job" : `, and ${rest} more jobs`}. The steps are on the Workshop page.`, tags: "wrench", click: appLinks.printer };
+  return { title: "Printer upkeep", message: `${titles[0]} is due${rest === 0 ? "" : rest === 1 ? ", and one more job" : `, and ${rest} more jobs`}. The steps are on the Workshop page.`, tags: "wrench", click: appLinks.filament };
 }
 
 export function createUpkeep(options: UpkeepOptions): Upkeep {

@@ -15,7 +15,7 @@ const step = { guide: "room", title: "The room board", step: 2, of: 19, id: "pow
  */
 async function roomWith(reply = {}, more = {}) {
   const page = await openPage({ features: featuresOf("few"), replies: { ...pageReplies(), "/api/guides": { ...fromTheApi, ...reply }, ...more } });
-  await page.open("room");
+  await page.open("room/build");
   return page;
 }
 
@@ -28,7 +28,7 @@ function sent(page) {
 }
 
 test("the walk-through card is on My room with no switch: with none open it lists each one as a button", async () => {
-  assert.deepEqual(pageOf("room")?.views[0].cards, ["lights-card", "wake-card", "scenes-card", "door-card", "sensors-card", "guide-card"]);
+  assert.deepEqual(pageOf("room")?.views.find((view) => view.id === "build")?.cards, ["guide-card"]);
   const page = await roomWith();
   assert.deepEqual([page.shown("page-room"), page.shown("guide-card"), page.shown("guide-none"), page.shown("guide-open"), page.asked("/api/guides")], [true, true, true, false, 1]);
   assert.equal(page.text("guide-state"), noneSays);

@@ -15,7 +15,7 @@ const when = (/** @type {string} */ at) => new Intl.DateTimeFormat("en-GB", { ti
 
 test("the Workshop log card is the last card on the Workshop page, there with nothing switched on, hidden from guests, with a sheet of its own, and reads once a minute", () => {
   const page = pages.find((one) => one.id === "workshop");
-  assert.deepEqual(page?.views[0].cards, ["printlist-card", "printer-card", "modellib-card", "models-card", "upkeep-card", "filament-card", "worklog-card"]);
+  assert.deepEqual(page?.views.find((view) => view.id === "log")?.cards, ["worklog-card"]);
   assert.deepEqual([cardRules["worklog-card"]({}), guestCards.includes("worklog-card"), sheets.includes("worklog-sheet"), worklogEveryMs, worklogShownFirst], [true, true, true, 60_000, 6]);
   assert.match(app, /"worklog-card": \{ every: worklogEveryMs, load: \(\) => loadWorklog\(\) \}/);
   assert.match(app, /showWorklogCard\(sheets, openPastPrint\);/);

@@ -10,7 +10,7 @@ export type WindowColdDeps = { sensors: Pick<Sensors, "view">; outside: () => nu
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 export function windowNote(since: Date, outside: number, several: boolean): Notification {
-  return { title: several ? "A window's open and it's cold out" : "Your window's open and it's cold out", message: `Open since ${clock.format(since)}, and it's ${Math.round(outside)}\u00b0C outside.`, tags: "snowflake", click: appLinks.room };
+  return { title: several ? "A window's open and it's cold out" : "Your window's open and it's cold out", message: `Open since ${clock.format(since)}, and it's ${Math.round(outside)}\u00b0C outside.`, tags: "snowflake", click: appLinks.sensors };
 }
 
 export function createWindowCold(deps: WindowColdDeps): WindowCold {

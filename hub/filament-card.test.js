@@ -13,14 +13,14 @@ const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const script = readFileSync(new URL("./filament-card.js", import.meta.url), "utf8");
 const typed = { type: "PLA", name: "White", hex: "#ffffff", brand: "Bambu Basic", price: "18", bought: "2026-12-28", shop: "3DJake", gramsNew: "1000", gramsLeft: "640.5" };
 
-test("the Filament card is on the Workshop page after Upkeep, only with the printer on, hidden from guests, with a sheet of its own, and reads once a minute", () => {
+test("the Filament card is on the Workshop page's Filament tab with Upkeep under it, only with the printer on, hidden from guests, with a sheet of its own, and reads once a minute", () => {
   const page = pages.find((one) => one.id === "workshop");
-  assert.deepEqual(page?.views[0].cards.slice(0, 6), ["printlist-card", "printer-card", "modellib-card", "models-card", "upkeep-card", "filament-card"]);
+  assert.deepEqual(page?.views.find((view) => view.id === "filament")?.cards, ["filament-card", "upkeep-card"]);
   assert.deepEqual([cardRules["filament-card"]({ printer: true }), cardRules["filament-card"]({}), guestCards.includes("filament-card"), sheets.includes("filament-sheet"), filamentEveryMs], [true, false, true, true, 60_000]);
   assert.deepEqual(wiringProblems("filament-card", "printer", "loadFilament"), []);
   const section = /<section id="filament-card"[\s\S]*?\n        <\/section>\n/.exec(html)?.[0] ?? "";
   for (const id of ["filament-count", "filament-guest", "filament-damaged", "filament-box", "filament-suggest", "filament-suggest-words", "filament-suggest-yes", "filament-empty", "filament-rows", "filament-low", "filament-add", "filament-status", "filament-sheet", "filament-sheet-title", "filament-form", "filament-type", "filament-brand", "filament-colour-name", "filament-colour-hex", "filament-grams-new", "filament-grams-left", "filament-own", "filament-price", "filament-bought", "filament-shop", "filament-where", "filament-limit", "filament-sheet-status", "filament-save", "filament-remove", "filament-uses-head", "filament-uses"]) assert.equal(section.split(`id="${id}"`).length, 2, id);
-  assert.ok(html.indexOf('id="filament-card"') > html.indexOf('id="upkeep-card"') && html.indexOf('id="filament-card"') < html.indexOf('id="page-room"'));
+  assert.ok(html.indexOf('id="view-workshop-filament"') < html.indexOf('id="filament-card"') && html.indexOf('id="filament-card"') < html.indexOf('id="upkeep-card"') && html.indexOf('id="upkeep-card"') < html.indexOf('id="view-workshop-log"'));
 });
 
 test("the card takes only the hub's own reply: ids, plain words, hex colours and known places", () => {

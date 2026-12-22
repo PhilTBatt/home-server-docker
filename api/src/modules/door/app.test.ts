@@ -339,7 +339,7 @@ test("a fault pings the phone urgently, refuses every close, and is cleared only
   world.sensorGone(true);
   await run(pollMs);
   assert.equal(world.held(), true);
-  assert.deepEqual(sent.map((note) => [note.title, note.urgent, note.unbatched, note.priority, note.click]), [["The door stopped with a fault", true, true, 5, "https://hub.home/#room"]]);
+  assert.deepEqual(sent.map((note) => [note.title, note.urgent, note.unbatched, note.priority, note.click]), [["The door stopped with a fault", true, true, 5, "https://hub.home/#room/door"]]);
   assert.match(sent[0].message, /the doorway sensor stopped answering while the door was closing/);
   assert.deepEqual(posted.slice(-2).map((event) => event.title), ["The door stopped: the doorway sensor stopped answering", "The door has a fault: the doorway sensor stopped answering"]);
   world.sensorGone(false);

@@ -252,7 +252,7 @@ test("the ping: finished is an ordinary one that bedtime holds, failed is louder
   assert.deepEqual([printNotification({ ...base, result: "stopped" }), printNotification({ ...base, result: "unknown" }), printNotification({ ...base, result: "running" })], [null, null, null]);
   assert.equal(printNotification({ ...base, name: null, minutes: null, result: "finished" })?.message, "The print has finished.");
   assert.deepEqual([tookWords(0), tookWords(45), tookWords(120), tookWords(125)], ["under a minute", "45 min", "2 h", "2 h 5 min"]);
-  assert.equal(appLinks.printer, "https://hub.home/#workshop");
+  assert.equal(appLinks.printer, "https://hub.home/#workshop/print");
   for (const note of [printNotification({ ...base, result: "finished" }), printNotification({ ...base, result: "failed", hot: true })]) assert.deepEqual(Object.keys(note ?? {}).filter((key) => !["title", "message", "tags", "click", "priority", "unbatched", "urgent"].includes(key)), []);
 });
 

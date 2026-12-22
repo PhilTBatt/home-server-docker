@@ -80,7 +80,7 @@ test("one ordinary ping when a job becomes due, never a second for the same job,
   const on = await bench();
   on.clock.hours = 50;
   await on.pass(checkEveryMs);
-  assert.deepEqual(on.pings, [{ title: "Printer upkeep", message: "Wash the build plate is due. The steps are on the Workshop page.", tags: "wrench", click: appLinks.printer }]);
+  assert.deepEqual(on.pings, [{ title: "Printer upkeep", message: "Wash the build plate is due. The steps are on the Workshop page.", tags: "wrench", click: appLinks.filament }]);
   assert.ok(!("priority" in on.pings[0]) && !("urgent" in on.pings[0]), "an ordinary ping, which bedtime holds");
   for (let passed = 0; passed < 3; passed++) await on.pass(day);
   on.clock.hours = 90;

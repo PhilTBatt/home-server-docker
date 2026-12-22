@@ -57,8 +57,8 @@
 .prw-main {
   position: absolute;
   left: 32px;
-  top: 104px;
-  width: 700px;
+  right: 32px;
+  top: 88px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -96,10 +96,15 @@
 }
 
 .prw-done {
+  position: absolute;
+  right: 0;
+  top: 24px;
   font-family: var(--heading);
   font-size: 64px;
   font-weight: 500;
   line-height: 1.1;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .prw-done:empty,
@@ -119,7 +124,7 @@
 }
 
 .prw-layers {
-  margin-top: 18px;
+  margin-top: 6px;
   font-size: 30px;
 }
 
@@ -159,17 +164,18 @@
 
 .prw-side {
   position: absolute;
+  left: 32px;
   right: 32px;
-  top: 104px;
-  width: 480px;
-  height: 300px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  top: 392px;
+  height: 296px;
+  display: flex;
+  gap: 20px;
 }
 
 .prw-slot {
   position: relative;
+  flex: none;
+  width: 296px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -177,6 +183,10 @@
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.03);
   overflow: hidden;
+}
+
+.prw-camera {
+  width: 526px;
 }
 
 .prw-slot[hidden] {
@@ -212,55 +222,66 @@
 }
 
 .prw-page.prw-pictured .prw-name {
-  grid-column: auto;
-  font-size: 26px;
+  font-size: 30px;
 }
 
 .prw-name {
-  grid-column: 1 / -1;
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 100%;
   align-self: center;
-  padding: 0 20px;
   font-family: var(--heading);
-  font-size: 34px;
-  text-align: center;
+  font-size: 44px;
+  line-height: 1.2;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
+.prw-faults:not(:empty) ~ .prw-name {
+  display: none;
+}
+
 .prw-faults {
-  position: absolute;
-  left: 32px;
-  right: 32px;
-  bottom: 40px;
+  flex: 1 1 0;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  justify-content: center;
+  gap: 10px;
+}
+
+.prw-faults:empty {
+  display: none;
 }
 
 .prw-fault {
   display: flex;
-  align-items: baseline;
-  gap: 16px;
-  font-size: 30px;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 28px;
 }
 
 .prw-fault-text {
-  flex: 1 1 0;
-  min-width: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
   line-height: 1.2;
 }
 
+.prw-fault:only-child .prw-fault-text {
+  -webkit-line-clamp: 7;
+  line-clamp: 7;
+}
+
 .prw-fault:first-child:nth-last-child(3) .prw-fault-text,
 .prw-fault:first-child:nth-last-child(3) ~ .prw-fault .prw-fault-text {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .prw-fault-code {

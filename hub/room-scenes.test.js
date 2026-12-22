@@ -37,7 +37,7 @@ async function opened(more = {}) {
 }
 
 test("the Scenes card is on My room, there with the scenes, hidden with guests here, and its sheet is one the app knows", () => {
-  assert.deepEqual(pageOf("room")?.views[0].cards, ["lights-card", "wake-card", "scenes-card", "door-card", "sensors-card", "guide-card"]);
+  assert.deepEqual(pageOf("room")?.views.find((view) => view.id === "lights")?.cards, ["lights-card", "wake-card", "scenes-card"]);
   assert.deepEqual([cardRules["scenes-card"]({ scenes: true }), cardRules["scenes-card"]({ lights: true })], [true, false]);
   assert.ok(guestCards.includes("scenes-card"));
   assert.ok(sheets.includes("scene-sheet"));

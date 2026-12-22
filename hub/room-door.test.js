@@ -13,7 +13,7 @@ const fromTheApi = { state: "open", stopped: null, fault: null, doorway: { clear
  */
 async function roomWith(door, more = {}) {
   const page = await openPage({ features: { door: true }, replies: { ...pageReplies(), "/api/door": { ...fromTheApi, ...door }, ...more } });
-  await page.open("room");
+  await page.open("room/door");
   return page;
 }
 
@@ -26,7 +26,7 @@ function sent(page) {
 }
 
 test("the Door card is on My room beside the lights, there only while the door is switched on", async () => {
-  assert.deepEqual(pageOf("room")?.views[0].cards, ["lights-card", "wake-card", "scenes-card", "door-card", "sensors-card", "guide-card"]);
+  assert.deepEqual(pageOf("room")?.views.find((view) => view.id === "door")?.cards, ["door-card"]);
   const off = await openPage({ features: featuresOf("few"), replies: pageReplies() });
   await off.open("room");
   assert.deepEqual([off.shown("page-room"), off.shown("door-card"), off.asked("/api/door")], [true, false, 0], "My room is always there for its walk-throughs; the Door card is not");

@@ -71,7 +71,9 @@ test("the wall draws the page from its own details, as text only, with no contro
   assert.doesNotMatch(section, /<button|<a |<input|<form/);
   for (const name of section.match(/class="([^"]+)"/g) ?? []) for (const one of name.slice(7, -1).split(" ")) assert.match(one, /^prw-/, one);
   for (const id of ["prw-by", "prw-word", "prw-percent", "prw-done", "prw-sub", "prw-layers", "prw-bar", "prw-fill", "prw-temps", "prw-name", "prw-faults", "prw-left"]) assert.ok(section.includes(`id="${id}"`) && show.includes(`byId("${id}")`), id);
-  for (const id of ["prw-plate", "prw-camera"]) assert.ok(section.includes(`id="${id}" class="prw-slot" hidden`), `${id} keeps its place for a later picture`);
+  for (const [id, name] of [["prw-plate", "prw-slot"], ["prw-camera", "prw-slot prw-camera"]]) assert.ok(section.includes(`id="${id}" class="${name}" hidden`), `${id} is only there when it has a picture`);
+  assert.ok(section.indexOf('id="prw-plate"') < section.indexOf('id="prw-camera"') && section.indexOf('id="prw-camera"') < section.indexOf('id="prw-faults"') && section.indexOf('id="prw-faults"') < section.indexOf('id="prw-name"'), "the plate, the camera, then what's wrong or the name, in one row");
+  assert.match(css, /\.prw-faults:not\(:empty\) ~ \.prw-name \{\n {2}display: none;/, "a fault takes the name's place");
   assert.ok(section.includes('<img id="prw-plate-picture" class="prw-picture" alt="">'), "the plate's picture has no address until the hub names one");
   assert.match(show, /const address = platePictureAddress\(view\.plate\);\n  byId\("prw-plate"\)\.hidden = address === null;/);
   assert.deepEqual([platePictureAddress("0a1b2c3d02"), platePictureAddress(null), platePictureAddress("../x"), platePictureAddress("https://evil.example/x.png")], ["/api/printer/plate?v=0a1b2c3d02", null, null, null], "the picture only ever comes from the hub's own route");
@@ -81,8 +83,8 @@ test("the wall draws the page from its own details, as text only, with no contro
   assert.match(css, /\.prw-page\[hidden\] \{\n  display: none;\n\}/);
   assert.match(css, /\.prw-page\.prw-red \{[^}]*outline: 6px solid var\(--warm\)/);
   assert.match(css, /\.prw-page\.prw-amber \{[^}]*outline: 6px solid var\(--yellow\)/);
-  assert.match(css, /\.prw-fault-text \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/, "two long faults take two lines each at most");
-  assert.match(css, /\.prw-fault:first-child:nth-last-child\(3\) \.prw-fault-text,\n\.prw-fault:first-child:nth-last-child\(3\) ~ \.prw-fault \.prw-fault-text \{\n  -webkit-line-clamp: 1;/, "and three take one line each, so they never reach the temperatures above them");
+  assert.match(css, /\.prw-fault-text \{[^}]*-webkit-line-clamp: 3;[^}]*overflow: hidden;/, "two long faults take three lines each at most, beside the pictures");
+  assert.match(css, /\.prw-fault:first-child:nth-last-child\(3\) \.prw-fault-text,\n\.prw-fault:first-child:nth-last-child\(3\) ~ \.prw-fault \.prw-fault-text \{\n  -webkit-line-clamp: 2;/, "and three take two lines each, so they never grow past the pictures beside them");
   for (const size of css.matchAll(/font-size: (\d+)px/g)) assert.ok(Number(size[1]) >= 14, size[0]);
   const others = ["wall.css", "wall-low-power.css", "wall-shared.css", "wall-pc.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(others, /\.prw-|prw-shown/);

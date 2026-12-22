@@ -60,7 +60,7 @@ export function spoolWords(spool: Pick<Spool, "colour" | "type">): string {
 }
 
 export function dampNotification(above: number): Notification {
-  return { title: "Filament box is damp", message: `The filament box has been over ${above}% humidity for two hours. Dry the desiccant, and the spools if they've been in there a while.`, tags: "droplet", click: appLinks.printer };
+  return { title: "Filament box is damp", message: `The filament box has been over ${above}% humidity for two hours. Dry the desiccant, and the spools if they've been in there a while.`, tags: "droplet", click: appLinks.filament };
 }
 
 export function outNotification(spools: readonly Spool[]): Notification | null {
@@ -68,5 +68,5 @@ export function outNotification(spools: readonly Spool[]): Notification | null {
   const first = spools[0];
   const days = Math.round((outLimitHours(first.type) ?? 0) / 24);
   const rest = spools.length - 1;
-  return { title: "Time to dry a spool", message: `${spoolWords(first)} has been out of the box for over ${days === 1 ? "a day" : `${days} days`}${rest === 0 ? "" : rest === 1 ? ", and one more spool is past its time too" : `, and ${rest} more spools are past theirs`}. Dry it before the next print, or put it back in the box.`, tags: "droplet", click: appLinks.printer };
+  return { title: "Time to dry a spool", message: `${spoolWords(first)} has been out of the box for over ${days === 1 ? "a day" : `${days} days`}${rest === 0 ? "" : rest === 1 ? ", and one more spool is past its time too" : `, and ${rest} more spools are past theirs`}. Dry it before the next print, or put it back in the box.`, tags: "droplet", click: appLinks.filament };
 }

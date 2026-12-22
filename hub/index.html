@@ -1067,595 +1067,613 @@
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Workshop</h1>
         </header>
-        <section id="printlist-card" class="card" aria-labelledby="printlist-heading" hidden>
-          <div class="lists-head">
-            <h2 id="printlist-heading" class="card-label">To print</h2>
-            <span id="printlist-count" class="lists-count"></span>
-          </div>
-          <p id="printlist-guest" class="small" hidden>Your print list is hidden while the hub's in guest mode.</p>
-          <p id="printlist-empty" class="small" hidden>Nothing to print yet</p>
-          <ul id="printlist-rows" class="lists-rows"></ul>
-          <form id="printlist-form" class="lists-form">
-            <label for="printlist-text">Add something to print</label>
-            <div class="lists-add-row">
-              <input id="printlist-text" maxlength="80" autocomplete="off" placeholder="A hook for the hallway">
-              <button id="printlist-add" type="submit">Add</button>
+        <div id="segments-workshop" class="segments" role="group" aria-label="Workshop" hidden></div>
+        <div id="view-workshop-print" class="stack view" hidden>
+          <section id="printlist-card" class="card" aria-labelledby="printlist-heading" hidden>
+            <div class="lists-head">
+              <h2 id="printlist-heading" class="card-label">To print</h2>
+              <span id="printlist-count" class="lists-count"></span>
             </div>
-          </form>
-          <p id="printlist-status" class="small" aria-live="polite"></p>
-        </section>
-        <section id="printer-card" class="card" aria-labelledby="printer-heading" hidden>
-          <div class="lists-head">
-            <h2 id="printer-heading" class="card-label">Printer</h2>
-            <span id="printer-live" class="lists-count"></span>
-          </div>
-          <p id="printer-guest" class="small" hidden></p>
-          <div id="printer-held" class="printer-buttons" hidden>
-            <button id="printer-held-pause" type="button">Pause</button>
-            <button id="printer-held-stop" type="button" aria-haspopup="dialog">Stop</button>
-          </div>
-          <div id="printer-not" class="printer-not" hidden>
-            <p id="printer-not-line" class="printer-not-line"></p>
-            <button id="printer-trust" class="plain" type="button" aria-haspopup="dialog" hidden>Trust it again</button>
-          </div>
-          <div id="printer-now" class="printer-now" hidden>
-            <p class="printer-big"><span id="printer-word" class="printer-word"></span><span id="printer-percent" class="printer-percent"></span></p>
-            <p id="printer-stage" class="small" hidden></p>
-            <p id="printer-done" class="printer-done" hidden></p>
-            <p id="printer-name" class="small" hidden></p>
-            <p id="printer-layers" class="printer-layers" hidden></p>
-            <span id="printer-bar" class="printer-bar" aria-hidden="true" hidden><span id="printer-bar-fill" class="printer-bar-fill"></span></span>
-            <p id="printer-watch" class="small printer-watch" aria-live="polite" hidden></p>
-            <span id="printer-watch-picture" class="printer-camera-picture"></span>
-            <div id="printer-camera" class="printer-camera" hidden>
-              <span id="printer-camera-picture" class="printer-camera-picture"></span>
-              <p id="printer-camera-words" class="small" aria-live="off"></p>
-            </div>
-            <ul id="printer-errors" class="printer-errors" aria-label="What's wrong" hidden></ul>
-            <p id="printer-temps" class="printer-temps" hidden></p>
-            <h3 class="printer-sub">Filament</h3>
-            <ul id="printer-filament" class="printer-filament"></ul>
-            <p id="printer-filament-none" class="small" hidden>The printer hasn't said what's loaded</p>
-            <div id="printer-controls" class="printer-controls" hidden>
-              <div class="printer-buttons">
-                <button id="printer-pause" type="button">Pause</button>
-                <button id="printer-resume" type="button" hidden>Resume</button>
-                <button id="printer-stop" type="button" aria-haspopup="dialog">Stop</button>
-                <button id="printer-light" type="button">Light on</button>
-              </div>
-              <label for="printer-speed">Speed</label>
-              <select id="printer-speed">
-                <option value="silent">Silent</option>
-                <option value="standard">Standard</option>
-                <option value="sport">Sport</option>
-                <option value="ludicrous">Ludicrous</option>
-              </select>
-              <p id="printer-control-why" class="small" hidden></p>
-              <button id="printer-again" class="plain" type="button" hidden>Try again</button>
-              <label id="printer-quiet-row" class="printer-tick" hidden><input id="printer-quiet" type="checkbox"> Quiet at bedtime</label>
-              <p id="printer-quiet-why" class="small" hidden></p>
-            </div>
-            <ul id="printer-can" class="printer-can" aria-label="What the printer takes from the hub" hidden></ul>
-            <p id="printer-firmware" class="small" hidden></p>
-          </div>
-          <div id="printer-power" class="printer-power" hidden>
-            <h3 class="printer-sub">Power</h3>
-            <p id="printer-power-now" class="printer-temps"></p>
-            <p id="printer-power-line" class="small" hidden></p>
-            <div class="printer-buttons">
-              <button id="printer-power-on" type="button">On</button>
-              <button id="printer-power-off" type="button" aria-haspopup="dialog">Off</button>
-            </div>
-            <p id="printer-power-why" class="small" hidden></p>
-            <div id="printer-power-ticks" class="printer-ticks">
-              <label class="printer-tick"><input id="printer-power-auto" type="checkbox"> Turn off after prints</label>
-              <label class="printer-tick"><input id="printer-power-keep" type="checkbox"> Leave it on this time</label>
-            </div>
-          </div>
-          <div id="printer-start" class="printer-start" hidden>
-            <h3 class="printer-sub">Print a file</h3>
-            <p id="printer-start-why" class="small" hidden></p>
-            <button id="printer-start-again" class="plain" type="button" hidden>Try again</button>
-            <label for="printer-file">Send a sliced file from Bambu Studio (.gcode.3mf)</label>
-            <input id="printer-file" type="file" accept=".3mf">
-            <ul id="printer-files" class="printer-files"></ul>
-            <p id="printer-files-none" class="small" hidden>No sliced files on the hub yet</p>
-          </div>
-          <div id="printer-past-box" class="printer-past-box" hidden>
-            <h3 class="printer-sub">Past prints</h3>
-            <p id="printer-past-hours" class="small" hidden></p>
-            <ul id="printer-past" class="printer-past"></ul>
-            <p id="printer-past-none" class="small" hidden>No prints yet</p>
-            <button id="printer-past-more" class="plain" type="button" hidden></button>
-          </div>
-          <p id="printer-status" class="small" aria-live="polite"></p>
-          <dialog id="printer-past-sheet" class="sheet" aria-labelledby="printer-past-title">
-            <div class="sheet-top">
-              <h2 id="printer-past-title"></h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-            </div>
-            <span id="printer-past-picture" class="printer-camera-picture"></span>
-            <div id="printer-lapse" class="printer-lapse" hidden>
-              <label class="small" for="printer-lapse-scrub">Timelapse</label>
-              <input id="printer-lapse-scrub" class="printer-lapse-scrub" type="range" min="0" max="1" step="1" value="0">
-              <p id="printer-lapse-count" class="small"></p>
-              <div class="printer-buttons">
-                <button id="printer-lapse-play" type="button">Play</button>
-                <button id="printer-lapse-save" type="button">Save as video</button>
-              </div>
-              <p id="printer-lapse-line" class="small" aria-live="polite"></p>
-            </div>
-            <ul id="printer-past-facts" class="printer-past-facts"></ul>
-          </dialog>
-          <dialog id="printer-timing-sheet" class="sheet" aria-labelledby="printer-timing-title">
-            <div class="sheet-top">
-              <h2 id="printer-timing-title"></h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-            </div>
-            <p id="printer-timing-line"></p>
-            <label id="printer-timing-quiet-row" class="printer-tick" hidden><input id="printer-timing-quiet" type="checkbox"> Quiet tonight</label>
-            <p id="printer-timing-quiet-why" class="small" hidden></p>
-            <div class="printer-buttons">
-              <button id="printer-timing-now" class="primary" type="button">Start now</button>
-              <button id="printer-timing-remind" type="button" hidden></button>
-            </div>
-          </dialog>
-          <dialog id="printer-sheet" class="sheet" aria-labelledby="printer-sheet-title">
-            <div class="sheet-top">
-              <h2 id="printer-sheet-title"></h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-            </div>
-            <p id="printer-sheet-words"></p>
-            <button id="printer-sheet-yes" class="primary" type="button"></button>
-          </dialog>
-        </section>
-        <section id="modellib-card" class="card" aria-labelledby="modellib-heading" hidden>
-          <div class="lists-head">
-            <h2 id="modellib-heading" class="card-label">Your models</h2>
-            <span id="modellib-count" class="lists-count"></span>
-          </div>
-          <p id="modellib-guest" class="small" hidden>Your models are hidden while the hub's in guest mode.</p>
-          <p id="modellib-empty" class="small" hidden>No models yet. Add a 3MF or STL file here, or share one to Home Hub from another app.</p>
-          <ul id="modellib-rows" class="models-results"></ul>
-          <p id="modellib-full" class="small" hidden>The model library is full, so nothing more is taken until you delete some models.</p>
-          <div id="modellib-add" class="models-extras">
-            <label for="modellib-file">Add a model file (3MF or STL, up to 100 MB)</label>
-            <input id="modellib-file" class="modellib-file" type="file" accept=".3mf,.stl,model/3mf,model/stl,application/octet-stream">
-            <button id="modellib-design" type="button" hidden>Design something with Claude</button>
-          </div>
-          <p id="modellib-status" class="small" aria-live="polite"></p>
-          <dialog id="modellib-sheet" class="sheet" aria-labelledby="modellib-sheet-title">
-            <div class="sheet-top">
-              <h2 id="modellib-sheet-title"></h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-            </div>
-            <img id="modellib-sheet-picture" class="modellib-picture" alt="" hidden>
-            <canvas id="modellib-canvas" class="modellib-canvas" role="img" aria-label="The model in 3D" hidden></canvas>
-            <p id="modellib-sheet-note" class="small" aria-live="polite"></p>
-            <p id="modellib-sheet-by" class="small"></p>
-            <p><span id="modellib-sheet-licence" class="models-licence"></span> <a id="modellib-sheet-source" class="modellib-source" target="_blank" rel="noopener noreferrer" hidden>Open its page</a></p>
-            <p id="modellib-sheet-file" class="small"></p>
-            <div class="shared-buttons">
-              <button id="modellib-3d" class="modellib-button" type="button">See it in 3D</button>
-              <button id="modellib-plate" class="modellib-button" type="button" hidden>Next plate</button>
-              <button id="modellib-wall" class="modellib-button" type="button">Show it on the wall</button>
-              <button id="modellib-list" class="modellib-button" type="button">Add to the print list</button>
-              <button id="modellib-reopen" class="modellib-button" type="button" hidden>Open its design</button>
-              <button id="modellib-remix" class="modellib-button" type="button" hidden>Change this with Claude</button>
-            </div>
-            <ul id="modellib-sheet-rules" class="design-chips" hidden></ul>
-            <label for="modellib-which">Which model is this?</label>
-            <div class="lists-add-row">
-              <select id="modellib-which"></select>
-              <button id="modellib-save" type="button">Save</button>
-            </div>
-            <p class="small">Picking the model you found keeps its author, licence and link with the file. Search for it in Models first if it isn't listed.</p>
-            <button id="modellib-delete" class="modellib-button" type="button">Delete this model</button>
-            <p id="modellib-sheet-status" class="small" aria-live="polite"></p>
-          </dialog>
-          <dialog id="design-sheet" class="sheet" aria-labelledby="design-sheet-title">
-            <div class="sheet-top">
-              <h2 id="design-sheet-title">Design with Claude</h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-            </div>
-            <p id="design-guest" class="small" hidden>The designer is hidden while the hub's in guest mode.</p>
-            <p id="design-from" class="small" hidden></p>
-            <form id="design-form" class="lists-form">
-              <label id="design-label" for="design-text">What should Claude design?</label>
-              <textarea id="design-text" class="design-text" maxlength="400" rows="3" autocomplete="off" placeholder="A hook for the hallway, 30 mm wide"></textarea>
-              <button id="design-ask" type="submit">Ask Claude</button>
-            </form>
-            <p id="design-progress" class="small" aria-live="polite"></p>
-            <div id="design-starters" class="models-extras" hidden>
-              <label for="design-starter">Start from a board case</label>
+            <p id="printlist-guest" class="small" hidden>Your print list is hidden while the hub's in guest mode.</p>
+            <p id="printlist-empty" class="small" hidden>Nothing to print yet</p>
+            <ul id="printlist-rows" class="lists-rows"></ul>
+            <form id="printlist-form" class="lists-form">
+              <label for="printlist-text">Add something to print</label>
               <div class="lists-add-row">
-                <select id="design-starter"></select>
-                <button id="design-start" type="button">Start</button>
+                <input id="printlist-text" maxlength="80" autocomplete="off" placeholder="A hook for the hallway">
+                <button id="printlist-add" type="submit">Add</button>
+              </div>
+            </form>
+            <p id="printlist-status" class="small" aria-live="polite"></p>
+          </section>
+          <section id="printer-card" class="card" aria-labelledby="printer-heading" hidden>
+            <div class="lists-head">
+              <h2 id="printer-heading" class="card-label">Printer</h2>
+              <span id="printer-live" class="lists-count"></span>
+            </div>
+            <p id="printer-guest" class="small" hidden></p>
+            <div id="printer-held" class="printer-buttons" hidden>
+              <button id="printer-held-pause" type="button">Pause</button>
+              <button id="printer-held-stop" type="button" aria-haspopup="dialog">Stop</button>
+            </div>
+            <div id="printer-not" class="printer-not" hidden>
+              <p id="printer-not-line" class="printer-not-line"></p>
+              <button id="printer-trust" class="plain" type="button" aria-haspopup="dialog" hidden>Trust it again</button>
+            </div>
+            <div id="printer-now" class="printer-now" hidden>
+              <p class="printer-big"><span id="printer-word" class="printer-word"></span><span id="printer-percent" class="printer-percent"></span></p>
+              <p id="printer-stage" class="small" hidden></p>
+              <p id="printer-done" class="printer-done" hidden></p>
+              <p id="printer-name" class="small" hidden></p>
+              <p id="printer-layers" class="printer-layers" hidden></p>
+              <span id="printer-bar" class="printer-bar" aria-hidden="true" hidden><span id="printer-bar-fill" class="printer-bar-fill"></span></span>
+              <p id="printer-watch" class="small printer-watch" aria-live="polite" hidden></p>
+              <span id="printer-watch-picture" class="printer-camera-picture"></span>
+              <div id="printer-camera" class="printer-camera" hidden>
+                <span id="printer-camera-picture" class="printer-camera-picture"></span>
+                <p id="printer-camera-words" class="small" aria-live="off"></p>
+              </div>
+              <ul id="printer-errors" class="printer-errors" aria-label="What's wrong" hidden></ul>
+              <p id="printer-temps" class="printer-temps" hidden></p>
+              <h3 class="printer-sub">Filament</h3>
+              <ul id="printer-filament" class="printer-filament"></ul>
+              <p id="printer-filament-none" class="small" hidden>The printer hasn't said what's loaded</p>
+              <div id="printer-controls" class="printer-controls" hidden>
+                <div class="printer-buttons">
+                  <button id="printer-pause" type="button">Pause</button>
+                  <button id="printer-resume" type="button" hidden>Resume</button>
+                  <button id="printer-stop" type="button" aria-haspopup="dialog">Stop</button>
+                  <button id="printer-light" type="button">Light on</button>
+                </div>
+                <label for="printer-speed">Speed</label>
+                <select id="printer-speed">
+                  <option value="silent">Silent</option>
+                  <option value="standard">Standard</option>
+                  <option value="sport">Sport</option>
+                  <option value="ludicrous">Ludicrous</option>
+                </select>
+                <p id="printer-control-why" class="small" hidden></p>
+                <button id="printer-again" class="plain" type="button" hidden>Try again</button>
+                <label id="printer-quiet-row" class="printer-tick" hidden><input id="printer-quiet" type="checkbox"> Quiet at bedtime</label>
+                <p id="printer-quiet-why" class="small" hidden></p>
+              </div>
+              <ul id="printer-can" class="printer-can" aria-label="What the printer takes from the hub" hidden></ul>
+              <p id="printer-firmware" class="small" hidden></p>
+            </div>
+            <div id="printer-power" class="printer-power" hidden>
+              <h3 class="printer-sub">Power</h3>
+              <p id="printer-power-now" class="printer-temps"></p>
+              <p id="printer-power-line" class="small" hidden></p>
+              <div class="printer-buttons">
+                <button id="printer-power-on" type="button">On</button>
+                <button id="printer-power-off" type="button" aria-haspopup="dialog">Off</button>
+              </div>
+              <p id="printer-power-why" class="small" hidden></p>
+              <div id="printer-power-ticks" class="printer-ticks">
+                <label class="printer-tick"><input id="printer-power-auto" type="checkbox"> Turn off after prints</label>
+                <label class="printer-tick"><input id="printer-power-keep" type="checkbox"> Leave it on this time</label>
               </div>
             </div>
-            <div id="design-made" hidden>
-              <h3 id="design-name" class="design-name"></h3>
-              <ul id="design-chips" class="design-chips" hidden></ul>
-              <p id="design-credit" class="small" hidden></p>
-              <canvas id="design-canvas" class="modellib-canvas" role="img" aria-label="The design in 3D" hidden></canvas>
-              <p id="design-note" class="small" aria-live="polite"></p>
-              <pre id="design-error" class="design-error" hidden></pre>
-              <div id="design-sizes" class="design-sizes"></div>
+            <div id="printer-start" class="printer-start" hidden>
+              <h3 class="printer-sub">Print a file</h3>
+              <p id="printer-start-why" class="small" hidden></p>
+              <button id="printer-start-again" class="plain" type="button" hidden>Try again</button>
+              <label for="printer-file">Send a sliced file from Bambu Studio (.gcode.3mf)</label>
+              <input id="printer-file" type="file" accept=".3mf">
+              <ul id="printer-files" class="printer-files"></ul>
+              <p id="printer-files-none" class="small" hidden>No sliced files on the hub yet</p>
+            </div>
+            <div id="printer-past-box" class="printer-past-box" hidden>
+              <h3 class="printer-sub">Past prints</h3>
+              <p id="printer-past-hours" class="small" hidden></p>
+              <ul id="printer-past" class="printer-past"></ul>
+              <p id="printer-past-none" class="small" hidden>No prints yet</p>
+              <button id="printer-past-more" class="plain" type="button" hidden></button>
+            </div>
+            <p id="printer-status" class="small" aria-live="polite"></p>
+            <dialog id="printer-past-sheet" class="sheet" aria-labelledby="printer-past-title">
+              <div class="sheet-top">
+                <h2 id="printer-past-title"></h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <span id="printer-past-picture" class="printer-camera-picture"></span>
+              <div id="printer-lapse" class="printer-lapse" hidden>
+                <label class="small" for="printer-lapse-scrub">Timelapse</label>
+                <input id="printer-lapse-scrub" class="printer-lapse-scrub" type="range" min="0" max="1" step="1" value="0">
+                <p id="printer-lapse-count" class="small"></p>
+                <div class="printer-buttons">
+                  <button id="printer-lapse-play" type="button">Play</button>
+                  <button id="printer-lapse-save" type="button">Save as video</button>
+                </div>
+                <p id="printer-lapse-line" class="small" aria-live="polite"></p>
+              </div>
+              <ul id="printer-past-facts" class="printer-past-facts"></ul>
+            </dialog>
+            <dialog id="printer-timing-sheet" class="sheet" aria-labelledby="printer-timing-title">
+              <div class="sheet-top">
+                <h2 id="printer-timing-title"></h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <p id="printer-timing-line"></p>
+              <label id="printer-timing-quiet-row" class="printer-tick" hidden><input id="printer-timing-quiet" type="checkbox"> Quiet tonight</label>
+              <p id="printer-timing-quiet-why" class="small" hidden></p>
+              <div class="printer-buttons">
+                <button id="printer-timing-now" class="primary" type="button">Start now</button>
+                <button id="printer-timing-remind" type="button" hidden></button>
+              </div>
+            </dialog>
+            <dialog id="printer-sheet" class="sheet" aria-labelledby="printer-sheet-title">
+              <div class="sheet-top">
+                <h2 id="printer-sheet-title"></h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <p id="printer-sheet-words"></p>
+              <button id="printer-sheet-yes" class="primary" type="button"></button>
+            </dialog>
+          </section>
+        </div>
+        <div id="view-workshop-models" class="stack view" hidden>
+          <section id="modellib-card" class="card" aria-labelledby="modellib-heading" hidden>
+            <div class="lists-head">
+              <h2 id="modellib-heading" class="card-label">Your models</h2>
+              <span id="modellib-count" class="lists-count"></span>
+            </div>
+            <p id="modellib-guest" class="small" hidden>Your models are hidden while the hub's in guest mode.</p>
+            <p id="modellib-empty" class="small" hidden>No models yet. Add a 3MF or STL file here, or share one to Home Hub from another app.</p>
+            <ul id="modellib-rows" class="models-results"></ul>
+            <p id="modellib-full" class="small" hidden>The model library is full, so nothing more is taken until you delete some models.</p>
+            <div id="modellib-add" class="models-extras">
+              <label for="modellib-file">Add a model file (3MF or STL, up to 100 MB)</label>
+              <input id="modellib-file" class="modellib-file" type="file" accept=".3mf,.stl,model/3mf,model/stl,application/octet-stream">
+              <button id="modellib-design" type="button" hidden>Design something with Claude</button>
+            </div>
+            <p id="modellib-status" class="small" aria-live="polite"></p>
+            <dialog id="modellib-sheet" class="sheet" aria-labelledby="modellib-sheet-title">
+              <div class="sheet-top">
+                <h2 id="modellib-sheet-title"></h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <img id="modellib-sheet-picture" class="modellib-picture" alt="" hidden>
+              <canvas id="modellib-canvas" class="modellib-canvas" role="img" aria-label="The model in 3D" hidden></canvas>
+              <p id="modellib-sheet-note" class="small" aria-live="polite"></p>
+              <p id="modellib-sheet-by" class="small"></p>
+              <p><span id="modellib-sheet-licence" class="models-licence"></span> <a id="modellib-sheet-source" class="modellib-source" target="_blank" rel="noopener noreferrer" hidden>Open its page</a></p>
+              <p id="modellib-sheet-file" class="small"></p>
               <div class="shared-buttons">
-                <button id="design-save" class="modellib-button" type="button">Save to my models</button>
-                <a id="design-download" class="button-link modellib-button" download>Download STL</a>
-                <button id="design-close" class="modellib-button" type="button">Close this design</button>
+                <button id="modellib-3d" class="modellib-button" type="button">See it in 3D</button>
+                <button id="modellib-plate" class="modellib-button" type="button" hidden>Next plate</button>
+                <button id="modellib-wall" class="modellib-button" type="button">Show it on the wall</button>
+                <button id="modellib-list" class="modellib-button" type="button">Add to the print list</button>
+                <button id="modellib-reopen" class="modellib-button" type="button" hidden>Open its design</button>
+                <button id="modellib-remix" class="modellib-button" type="button" hidden>Change this with Claude</button>
               </div>
-              <p id="design-facts" class="small"></p>
-            </div>
-            <p id="design-status" class="small" aria-live="polite"></p>
-            <p class="small">Claude writes OpenSCAD, and the hub makes the STL in a locked-down container of its own. OpenSCAD can't edit a model's file, so a change to one of your models is a new part designed from the sizes you give.</p>
-          </dialog>
-        </section>
-        <section id="models-card" class="card" aria-labelledby="models-heading" hidden>
-          <div class="lists-head">
-            <h2 id="models-heading" class="card-label">Models</h2>
-            <span id="models-count" class="lists-count"></span>
-          </div>
-          <p id="models-guest" class="small" hidden>Model searches are hidden while the hub's in guest mode.</p>
-          <form id="models-form" class="lists-form">
-            <label for="models-text">Find a model to print</label>
-            <div class="lists-add-row">
-              <input id="models-text" maxlength="80" autocomplete="off" enterkeyhint="search" placeholder="A cable clip">
-              <button id="models-find" type="submit">Find</button>
-            </div>
-          </form>
-          <div id="models-filters" class="models-filters" hidden></div>
-          <p id="models-notes" class="small" hidden></p>
-          <p id="models-empty" class="small" hidden>Search to find something to print</p>
-          <ul id="models-results" class="models-results"></ul>
-          <div id="models-extras" class="models-extras" hidden>
-            <a id="models-makerworld" class="button-link" target="_blank" rel="noopener noreferrer">Search MakerWorld</a>
-            <p class="small">MakerWorld doesn't let the hub look, so this opens its own search in your browser. Jarvis can add links he finds when you ask him by voice.</p>
-            <button id="models-design" type="button">Ask Claude to design it</button>
-            <p id="models-design-about" class="small">Claude writes the part with sizes you can slide, and the hub makes the file to print.</p>
-            <button id="models-design-list" type="button">Add it to the print list as a design to ask for</button>
-          </div>
-          <p id="models-status" class="small" aria-live="polite"></p>
-          <dialog id="model-sheet" class="sheet" aria-labelledby="model-sheet-title">
-            <div class="sheet-top">
-              <h2 id="model-sheet-title"></h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-            </div>
-            <p id="model-sheet-by" class="small"></p>
-            <p><span id="model-sheet-licence" class="models-licence"></span> <span id="model-sheet-means" class="small"></span></p>
-            <p id="model-sheet-facts" class="small"></p>
-            <p id="model-sheet-about"></p>
-            <a id="model-sheet-open" class="button-link primary" target="_blank" rel="noopener noreferrer">Open its page</a>
-            <p id="model-sheet-how" class="small"></p>
-            <button id="model-sheet-add" type="button">Add to the print list</button>
-            <p id="model-sheet-status" class="small" aria-live="polite"></p>
-          </dialog>
-        </section>
-        <section id="upkeep-card" class="card" aria-labelledby="upkeep-heading" hidden>
-          <div class="lists-head">
-            <h2 id="upkeep-heading" class="card-label">Upkeep</h2>
-            <span id="upkeep-count" class="lists-count"></span>
-          </div>
-          <p id="upkeep-guest" class="small" hidden>The printer's upkeep is hidden while the hub's in guest mode.</p>
-          <p id="upkeep-hours" class="small" hidden></p>
-          <ul id="upkeep-rows" class="upkeep-rows"></ul>
-          <p id="upkeep-note" class="small" hidden></p>
-          <p id="upkeep-status" class="small" aria-live="polite"></p>
-          <dialog id="upkeep-sheet" class="sheet" aria-labelledby="upkeep-sheet-title">
-            <div class="sheet-top">
-              <h2 id="upkeep-sheet-title"></h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-            </div>
-            <p id="upkeep-sheet-interval" class="small"></p>
-            <p id="upkeep-sheet-last" class="small"></p>
-            <ol id="upkeep-sheet-steps" class="upkeep-steps"></ol>
-            <a id="upkeep-sheet-link" class="printer-fault-link" target="_blank" rel="noopener noreferrer">Bambu's maintenance page</a>
-            <div class="printer-buttons">
-              <button id="upkeep-sheet-done" class="primary" type="button">Done</button>
-              <button id="upkeep-sheet-snooze" type="button">Snooze a week</button>
-            </div>
-          </dialog>
-        </section>
-        <section id="filament-card" class="card" aria-labelledby="filament-heading" hidden>
-          <div class="lists-head">
-            <h2 id="filament-heading" class="card-label">Filament</h2>
-            <span id="filament-count" class="lists-count"></span>
-          </div>
-          <p id="filament-guest" class="small" hidden>Your filament is hidden while the hub's in guest mode.</p>
-          <p id="filament-damaged" class="small" hidden></p>
-          <p id="filament-box" class="small" hidden></p>
-          <div id="filament-suggest" class="filament-suggest" hidden>
-            <p id="filament-suggest-words" class="small"></p>
-            <button id="filament-suggest-yes" type="button">Yes, that's on the printer</button>
-          </div>
-          <p id="filament-empty" class="small" hidden></p>
-          <ul id="filament-rows" class="upkeep-rows"></ul>
-          <ul id="filament-low" class="filament-low small" hidden></ul>
-          <button id="filament-add" type="button" aria-haspopup="dialog">Add a spool</button>
-          <p id="filament-status" class="small" aria-live="polite"></p>
-          <dialog id="filament-sheet" class="sheet" aria-labelledby="filament-sheet-title">
-            <div class="sheet-top">
-              <h2 id="filament-sheet-title">New spool</h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-            </div>
-            <form id="filament-form" class="parts-form">
-              <div class="parts-pair">
-                <div>
-                  <label for="filament-type">Type</label>
-                  <input id="filament-type" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" list="filament-types" required>
-                  <datalist id="filament-types"><option value="PLA"></option><option value="PETG"></option><option value="TPU"></option><option value="ABS"></option><option value="ASA"></option><option value="PA"></option></datalist>
-                </div>
-                <div>
-                  <label for="filament-brand">Brand (empty for none)</label>
-                  <input id="filament-brand" maxlength="40" autocomplete="off">
+              <ul id="modellib-sheet-rules" class="design-chips" hidden></ul>
+              <label for="modellib-which">Which model is this?</label>
+              <div class="lists-add-row">
+                <select id="modellib-which"></select>
+                <button id="modellib-save" type="button">Save</button>
+              </div>
+              <p class="small">Picking the model you found keeps its author, licence and link with the file. Search for it in Models first if it isn't listed.</p>
+              <button id="modellib-delete" class="modellib-button" type="button">Delete this model</button>
+              <p id="modellib-sheet-status" class="small" aria-live="polite"></p>
+            </dialog>
+            <dialog id="design-sheet" class="sheet" aria-labelledby="design-sheet-title">
+              <div class="sheet-top">
+                <h2 id="design-sheet-title">Design with Claude</h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <p id="design-guest" class="small" hidden>The designer is hidden while the hub's in guest mode.</p>
+              <p id="design-from" class="small" hidden></p>
+              <form id="design-form" class="lists-form">
+                <label id="design-label" for="design-text">What should Claude design?</label>
+                <textarea id="design-text" class="design-text" maxlength="400" rows="3" autocomplete="off" placeholder="A hook for the hallway, 30 mm wide"></textarea>
+                <button id="design-ask" type="submit">Ask Claude</button>
+              </form>
+              <p id="design-progress" class="small" aria-live="polite"></p>
+              <div id="design-starters" class="models-extras" hidden>
+                <label for="design-starter">Start from a board case</label>
+                <div class="lists-add-row">
+                  <select id="design-starter"></select>
+                  <button id="design-start" type="button">Start</button>
                 </div>
               </div>
-              <div class="parts-pair">
-                <div>
-                  <label for="filament-colour-name">Colour</label>
-                  <input id="filament-colour-name" maxlength="40" autocomplete="off" required>
+              <div id="design-made" hidden>
+                <h3 id="design-name" class="design-name"></h3>
+                <ul id="design-chips" class="design-chips" hidden></ul>
+                <p id="design-credit" class="small" hidden></p>
+                <canvas id="design-canvas" class="modellib-canvas" role="img" aria-label="The design in 3D" hidden></canvas>
+                <p id="design-note" class="small" aria-live="polite"></p>
+                <pre id="design-error" class="design-error" hidden></pre>
+                <div id="design-sizes" class="design-sizes"></div>
+                <div class="shared-buttons">
+                  <button id="design-save" class="modellib-button" type="button">Save to my models</button>
+                  <a id="design-download" class="button-link modellib-button" download>Download STL</a>
+                  <button id="design-close" class="modellib-button" type="button">Close this design</button>
                 </div>
-                <div>
-                  <label for="filament-colour-hex">Its shade</label>
-                  <input id="filament-colour-hex" class="filament-shade" type="color" value="#ffffff">
-                </div>
+                <p id="design-facts" class="small"></p>
               </div>
-              <div class="parts-pair">
-                <div>
-                  <label for="filament-grams-new">Grams when new</label>
-                  <input id="filament-grams-new" type="number" min="1" max="10000" step="1" inputmode="numeric" value="1000">
-                </div>
-                <div>
-                  <label for="filament-grams-left">Grams left</label>
-                  <input id="filament-grams-left" type="number" min="0" max="10000" step="0.1" inputmode="decimal">
-                </div>
+              <p id="design-status" class="small" aria-live="polite"></p>
+              <p class="small">Claude writes OpenSCAD, and the hub makes the STL in a locked-down container of its own. OpenSCAD can't edit a model's file, so a change to one of your models is a new part designed from the sizes you give.</p>
+            </dialog>
+          </section>
+          <section id="models-card" class="card" aria-labelledby="models-heading" hidden>
+            <div class="lists-head">
+              <h2 id="models-heading" class="card-label">Models</h2>
+              <span id="models-count" class="lists-count"></span>
+            </div>
+            <p id="models-guest" class="small" hidden>Model searches are hidden while the hub's in guest mode.</p>
+            <form id="models-form" class="lists-form">
+              <label for="models-text">Find a model to print</label>
+              <div class="lists-add-row">
+                <input id="models-text" maxlength="80" autocomplete="off" enterkeyhint="search" placeholder="A cable clip">
+                <button id="models-find" type="submit">Find</button>
               </div>
-              <p id="filament-own" class="small" hidden></p>
-              <div class="parts-pair">
-                <div>
-                  <label for="filament-price">Price paid in pounds</label>
-                  <input id="filament-price" type="number" min="0" max="1000" step="0.01" inputmode="decimal">
-                </div>
-                <div>
-                  <label for="filament-bought">Bought on</label>
-                  <input id="filament-bought" type="date">
-                </div>
-              </div>
-              <label for="filament-shop">Bought at (empty for none)</label>
-              <input id="filament-shop" maxlength="40" autocomplete="off">
-              <label for="filament-where">Where it is</label>
-              <select id="filament-where"></select>
-              <p id="filament-limit" class="small" hidden></p>
-              <p id="filament-sheet-status" class="small" aria-live="polite"></p>
-              <button id="filament-save" class="primary" type="submit">Add the spool</button>
-              <button id="filament-remove" class="plain" type="button" hidden>Remove this spool</button>
             </form>
-            <h3 id="filament-uses-head" class="printer-sub" hidden>What it's been used for</h3>
-            <ul id="filament-uses" class="filament-uses small"></ul>
-          </dialog>
-        </section>
-        <section id="worklog-card" class="card" aria-labelledby="worklog-heading" hidden>
-          <div class="lists-head">
-            <h2 id="worklog-heading" class="card-label">Workshop log</h2>
-            <span id="worklog-count" class="lists-count"></span>
-          </div>
-          <p id="worklog-guest" class="small" hidden>Your workshop log is hidden while the hub's in guest mode.</p>
-          <p id="worklog-damaged" class="small" hidden></p>
-          <p id="worklog-empty" class="small" hidden></p>
-          <div id="worklog-tools" class="worklog-tools">
-            <label for="worklog-filter">Show</label>
-            <select id="worklog-filter">
-              <option value="all">Everything</option>
-              <option value="worked">What worked</option>
-              <option value="not">What didn't, or only partly</option>
-              <option value="unmarked">Not marked yet</option>
-            </select>
-          </div>
-          <p id="worklog-none" class="small" hidden></p>
-          <ul id="worklog-rows" class="upkeep-rows"></ul>
-          <button id="worklog-more" class="plain" type="button" hidden></button>
-          <h3 id="worklog-best-head" class="printer-sub" hidden>What works best</h3>
-          <ul id="worklog-best" class="worklog-best"></ul>
-          <p id="worklog-unmarked" class="small" hidden></p>
-          <form id="worklog-build" class="lists-form">
-            <label for="worklog-build-title">Log a build</label>
-            <div class="lists-add-row">
-              <input id="worklog-build-title" maxlength="80" autocomplete="off" placeholder="Room sensor board">
-              <button id="worklog-build-add" type="submit">Log it</button>
+            <div id="models-filters" class="models-filters" hidden></div>
+            <p id="models-notes" class="small" hidden></p>
+            <p id="models-empty" class="small" hidden>Search to find something to print</p>
+            <ul id="models-results" class="models-results"></ul>
+            <div id="models-extras" class="models-extras" hidden>
+              <a id="models-makerworld" class="button-link" target="_blank" rel="noopener noreferrer">Search MakerWorld</a>
+              <p class="small">MakerWorld doesn't let the hub look, so this opens its own search in your browser. Jarvis can add links he finds when you ask him by voice.</p>
+              <button id="models-design" type="button">Ask Claude to design it</button>
+              <p id="models-design-about" class="small">Claude writes the part with sizes you can slide, and the hub makes the file to print.</p>
+              <button id="models-design-list" type="button">Add it to the print list as a design to ask for</button>
             </div>
-          </form>
-          <p id="worklog-status" class="small" aria-live="polite"></p>
-          <dialog id="worklog-sheet" class="sheet" aria-labelledby="worklog-sheet-title">
-            <div class="sheet-top">
-              <h2 id="worklog-sheet-title"></h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+            <p id="models-status" class="small" aria-live="polite"></p>
+            <dialog id="model-sheet" class="sheet" aria-labelledby="model-sheet-title">
+              <div class="sheet-top">
+                <h2 id="model-sheet-title"></h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <p id="model-sheet-by" class="small"></p>
+              <p><span id="model-sheet-licence" class="models-licence"></span> <span id="model-sheet-means" class="small"></span></p>
+              <p id="model-sheet-facts" class="small"></p>
+              <p id="model-sheet-about"></p>
+              <a id="model-sheet-open" class="button-link primary" target="_blank" rel="noopener noreferrer">Open its page</a>
+              <p id="model-sheet-how" class="small"></p>
+              <button id="model-sheet-add" type="button">Add to the print list</button>
+              <p id="model-sheet-status" class="small" aria-live="polite"></p>
+            </dialog>
+          </section>
+        </div>
+        <div id="view-workshop-filament" class="stack view" hidden>
+          <section id="filament-card" class="card" aria-labelledby="filament-heading" hidden>
+            <div class="lists-head">
+              <h2 id="filament-heading" class="card-label">Filament</h2>
+              <span id="filament-count" class="lists-count"></span>
             </div>
-            <span id="worklog-picture" class="printer-camera-picture"></span>
-            <button id="worklog-lapse" type="button" hidden>Play the timelapse</button>
-            <ul id="worklog-facts" class="printer-past-facts"></ul>
-            <form id="worklog-form" class="parts-form">
-              <label for="worklog-title">What it is</label>
-              <input id="worklog-title" maxlength="80" autocomplete="off" required>
-              <label for="worklog-worked">Did it work?</label>
-              <select id="worklog-worked">
-                <option value="">Not said yet</option>
-                <option value="yes">Yes</option>
-                <option value="partly">Partly</option>
-                <option value="no">No</option>
+            <p id="filament-guest" class="small" hidden>Your filament is hidden while the hub's in guest mode.</p>
+            <p id="filament-damaged" class="small" hidden></p>
+            <p id="filament-box" class="small" hidden></p>
+            <div id="filament-suggest" class="filament-suggest" hidden>
+              <p id="filament-suggest-words" class="small"></p>
+              <button id="filament-suggest-yes" type="button">Yes, that's on the printer</button>
+            </div>
+            <p id="filament-empty" class="small" hidden></p>
+            <ul id="filament-rows" class="upkeep-rows"></ul>
+            <ul id="filament-low" class="filament-low small" hidden></ul>
+            <button id="filament-add" type="button" aria-haspopup="dialog">Add a spool</button>
+            <p id="filament-status" class="small" aria-live="polite"></p>
+            <dialog id="filament-sheet" class="sheet" aria-labelledby="filament-sheet-title">
+              <div class="sheet-top">
+                <h2 id="filament-sheet-title">New spool</h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <form id="filament-form" class="parts-form">
+                <div class="parts-pair">
+                  <div>
+                    <label for="filament-type">Type</label>
+                    <input id="filament-type" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" list="filament-types" required>
+                    <datalist id="filament-types"><option value="PLA"></option><option value="PETG"></option><option value="TPU"></option><option value="ABS"></option><option value="ASA"></option><option value="PA"></option></datalist>
+                  </div>
+                  <div>
+                    <label for="filament-brand">Brand (empty for none)</label>
+                    <input id="filament-brand" maxlength="40" autocomplete="off">
+                  </div>
+                </div>
+                <div class="parts-pair">
+                  <div>
+                    <label for="filament-colour-name">Colour</label>
+                    <input id="filament-colour-name" maxlength="40" autocomplete="off" required>
+                  </div>
+                  <div>
+                    <label for="filament-colour-hex">Its shade</label>
+                    <input id="filament-colour-hex" class="filament-shade" type="color" value="#ffffff">
+                  </div>
+                </div>
+                <div class="parts-pair">
+                  <div>
+                    <label for="filament-grams-new">Grams when new</label>
+                    <input id="filament-grams-new" type="number" min="1" max="10000" step="1" inputmode="numeric" value="1000">
+                  </div>
+                  <div>
+                    <label for="filament-grams-left">Grams left</label>
+                    <input id="filament-grams-left" type="number" min="0" max="10000" step="0.1" inputmode="decimal">
+                  </div>
+                </div>
+                <p id="filament-own" class="small" hidden></p>
+                <div class="parts-pair">
+                  <div>
+                    <label for="filament-price">Price paid in pounds</label>
+                    <input id="filament-price" type="number" min="0" max="1000" step="0.01" inputmode="decimal">
+                  </div>
+                  <div>
+                    <label for="filament-bought">Bought on</label>
+                    <input id="filament-bought" type="date">
+                  </div>
+                </div>
+                <label for="filament-shop">Bought at (empty for none)</label>
+                <input id="filament-shop" maxlength="40" autocomplete="off">
+                <label for="filament-where">Where it is</label>
+                <select id="filament-where"></select>
+                <p id="filament-limit" class="small" hidden></p>
+                <p id="filament-sheet-status" class="small" aria-live="polite"></p>
+                <button id="filament-save" class="primary" type="submit">Add the spool</button>
+                <button id="filament-remove" class="plain" type="button" hidden>Remove this spool</button>
+              </form>
+              <h3 id="filament-uses-head" class="printer-sub" hidden>What it's been used for</h3>
+              <ul id="filament-uses" class="filament-uses small"></ul>
+            </dialog>
+          </section>
+          <section id="upkeep-card" class="card" aria-labelledby="upkeep-heading" hidden>
+            <div class="lists-head">
+              <h2 id="upkeep-heading" class="card-label">Upkeep</h2>
+              <span id="upkeep-count" class="lists-count"></span>
+            </div>
+            <p id="upkeep-guest" class="small" hidden>The printer's upkeep is hidden while the hub's in guest mode.</p>
+            <p id="upkeep-hours" class="small" hidden></p>
+            <ul id="upkeep-rows" class="upkeep-rows"></ul>
+            <p id="upkeep-note" class="small" hidden></p>
+            <p id="upkeep-status" class="small" aria-live="polite"></p>
+            <dialog id="upkeep-sheet" class="sheet" aria-labelledby="upkeep-sheet-title">
+              <div class="sheet-top">
+                <h2 id="upkeep-sheet-title"></h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <p id="upkeep-sheet-interval" class="small"></p>
+              <p id="upkeep-sheet-last" class="small"></p>
+              <ol id="upkeep-sheet-steps" class="upkeep-steps"></ol>
+              <a id="upkeep-sheet-link" class="printer-fault-link" target="_blank" rel="noopener noreferrer">Bambu's maintenance page</a>
+              <div class="printer-buttons">
+                <button id="upkeep-sheet-done" class="primary" type="button">Done</button>
+                <button id="upkeep-sheet-snooze" type="button">Snooze a week</button>
+              </div>
+            </dialog>
+          </section>
+        </div>
+        <div id="view-workshop-log" class="stack view" hidden>
+          <section id="worklog-card" class="card" aria-labelledby="worklog-heading" hidden>
+            <div class="lists-head">
+              <h2 id="worklog-heading" class="card-label">Workshop log</h2>
+              <span id="worklog-count" class="lists-count"></span>
+            </div>
+            <p id="worklog-guest" class="small" hidden>Your workshop log is hidden while the hub's in guest mode.</p>
+            <p id="worklog-damaged" class="small" hidden></p>
+            <p id="worklog-empty" class="small" hidden></p>
+            <div id="worklog-tools" class="worklog-tools">
+              <label for="worklog-filter">Show</label>
+              <select id="worklog-filter">
+                <option value="all">Everything</option>
+                <option value="worked">What worked</option>
+                <option value="not">What didn't, or only partly</option>
+                <option value="unmarked">Not marked yet</option>
               </select>
-              <div id="worklog-wrong" class="worklog-wrong" role="group" aria-label="What went wrong" hidden></div>
-              <label for="worklog-tag">Kind of thing (your tag, like phone stand)</label>
-              <input id="worklog-tag" maxlength="30" autocomplete="off" autocapitalize="off">
-              <button id="worklog-suggest" class="plain" type="button" hidden></button>
-              <div id="worklog-model-row" class="worklog-model-row">
-                <label for="worklog-model">The model it was</label>
-                <select id="worklog-model"></select>
+            </div>
+            <p id="worklog-none" class="small" hidden></p>
+            <ul id="worklog-rows" class="upkeep-rows"></ul>
+            <button id="worklog-more" class="plain" type="button" hidden></button>
+            <h3 id="worklog-best-head" class="printer-sub" hidden>What works best</h3>
+            <ul id="worklog-best" class="worklog-best"></ul>
+            <p id="worklog-unmarked" class="small" hidden></p>
+            <form id="worklog-build" class="lists-form">
+              <label for="worklog-build-title">Log a build</label>
+              <div class="lists-add-row">
+                <input id="worklog-build-title" maxlength="80" autocomplete="off" placeholder="Room sensor board">
+                <button id="worklog-build-add" type="submit">Add</button>
               </div>
-              <label for="worklog-notes">Notes</label>
-              <textarea id="worklog-notes" maxlength="600" rows="4"></textarea>
-              <ul id="worklog-photos" class="worklog-photos"></ul>
-              <button id="worklog-photo-add" type="button">Add a photo</button>
-              <input id="worklog-photo-file" class="worklog-file" type="file" accept="image/*" hidden>
-              <canvas id="worklog-canvas" class="worklog-file" width="1" height="1" hidden></canvas>
-              <p id="worklog-sheet-status" class="small" aria-live="polite"></p>
-              <button id="worklog-save" class="primary" type="submit">Save</button>
-              <button id="worklog-remove" class="plain" type="button">Delete this entry</button>
             </form>
-          </dialog>
-        </section>
+            <p id="worklog-status" class="small" aria-live="polite"></p>
+            <dialog id="worklog-sheet" class="sheet" aria-labelledby="worklog-sheet-title">
+              <div class="sheet-top">
+                <h2 id="worklog-sheet-title"></h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <span id="worklog-picture" class="printer-camera-picture"></span>
+              <button id="worklog-lapse" type="button" hidden>Play the timelapse</button>
+              <ul id="worklog-facts" class="printer-past-facts"></ul>
+              <form id="worklog-form" class="parts-form">
+                <label for="worklog-title">What it is</label>
+                <input id="worklog-title" maxlength="80" autocomplete="off" required>
+                <label for="worklog-worked">Did it work?</label>
+                <select id="worklog-worked">
+                  <option value="">Not said yet</option>
+                  <option value="yes">Yes</option>
+                  <option value="partly">Partly</option>
+                  <option value="no">No</option>
+                </select>
+                <div id="worklog-wrong" class="worklog-wrong" role="group" aria-label="What went wrong" hidden></div>
+                <label for="worklog-tag">Kind of thing (your tag, like phone stand)</label>
+                <input id="worklog-tag" maxlength="30" autocomplete="off" autocapitalize="off">
+                <button id="worklog-suggest" class="plain" type="button" hidden></button>
+                <div id="worklog-model-row" class="worklog-model-row">
+                  <label for="worklog-model">The model it was</label>
+                  <select id="worklog-model"></select>
+                </div>
+                <label for="worklog-notes">Notes</label>
+                <textarea id="worklog-notes" maxlength="600" rows="4"></textarea>
+                <ul id="worklog-photos" class="worklog-photos"></ul>
+                <button id="worklog-photo-add" type="button">Add a photo</button>
+                <input id="worklog-photo-file" class="worklog-file" type="file" accept="image/*" hidden>
+                <canvas id="worklog-canvas" class="worklog-file" width="1" height="1" hidden></canvas>
+                <p id="worklog-sheet-status" class="small" aria-live="polite"></p>
+                <button id="worklog-save" class="primary" type="submit">Save</button>
+                <button id="worklog-remove" class="plain" type="button">Delete this entry</button>
+              </form>
+            </dialog>
+          </section>
+        </div>
       </div>
       <div id="page-room" class="tab" hidden>
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>My room</h1>
         </header>
-        <section id="lights-card" class="card" aria-labelledby="lights-heading" hidden>
-          <h2 id="lights-heading" class="card-label">Lights</h2>
-          <div id="lights-empty" hidden>
-            <p>No lights are set up yet.</p>
-            <p id="lights-waiting" class="small"></p>
-          </div>
-          <div id="lights-all" class="rl-all" hidden>
-            <button id="lights-all-off" class="rl-button" type="button">All off</button>
-            <button id="lights-all-on" class="rl-button" type="button">All on</button>
-          </div>
-          <ul id="lights-list" class="rl-list"></ul>
-          <p id="lights-status" class="small" aria-live="polite"></p>
-          <p id="lights-load" class="small" aria-live="polite"></p>
-        </section>
-        <section id="wake-card" class="card" aria-labelledby="wake-heading" hidden>
-          <h2 id="wake-heading" class="card-label">Wake-up light <span id="wake-state" class="small"></span></h2>
-          <div id="wake-lines"></div>
-          <p id="wake-load" class="small" aria-live="polite"></p>
-        </section>
-        <section id="scenes-card" class="card" aria-labelledby="scenes-heading" hidden>
-          <h2 id="scenes-heading" class="card-label">Scenes</h2>
-          <p id="scenes-guest" class="small" hidden>Scenes are hidden while the hub's in guest mode.</p>
-          <ul id="scenes-list" class="rs-list"></ul>
-          <button id="scenes-new" class="plain rl-button" type="button" aria-haspopup="dialog">New scene</button>
-          <p id="scenes-status" class="small" aria-live="polite"></p>
-          <p id="scenes-load" class="small" aria-live="polite"></p>
-          <dialog id="scene-sheet" class="sheet" aria-labelledby="scene-sheet-title">
-            <div class="sheet-top">
-              <h2 id="scene-sheet-title">New scene</h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        <div id="segments-room" class="segments" role="group" aria-label="My room" hidden></div>
+        <div id="view-room-lights" class="stack view" hidden>
+          <section id="lights-card" class="card" aria-labelledby="lights-heading" hidden>
+            <h2 id="lights-heading" class="card-label">Lights</h2>
+            <div id="lights-empty" hidden>
+              <p>No lights are set up yet.</p>
+              <p id="lights-waiting" class="small"></p>
             </div>
-            <form id="scene-form">
-              <label for="scene-name">Name</label>
-              <input id="scene-name" maxlength="24" autocomplete="off" placeholder="reading">
-              <h3 class="card-label">Lights</h3>
-              <div id="scene-lights" class="rs-choices"></div>
-              <p id="scene-lights-note" class="small"></p>
-              <label for="scene-tv">TV</label>
-              <select id="scene-tv"></select>
-              <p id="scene-tv-note" class="small"></p>
-              <label for="scene-music">Music</label>
-              <select id="scene-music">
-                <option value="">No music</option>
-                <option value="pause">Pause what's playing</option>
-                <option value="play">Play a playlist or album</option>
-              </select>
-              <label for="scene-link">Spotify playlist or album link</label>
-              <input id="scene-link" maxlength="300" autocomplete="off" inputmode="url" placeholder="https://open.spotify.com/playlist/...">
-              <label for="scene-device">Play on (a device's name in Spotify)</label>
-              <input id="scene-device" maxlength="40" autocomplete="off">
-              <label for="scene-volume">Volume, 0 to 100</label>
-              <input id="scene-volume" maxlength="3" inputmode="numeric" autocomplete="off">
-              <p id="scene-music-note" class="small"></p>
-              <p id="scene-form-status" class="small" aria-live="polite"></p>
-              <button id="scene-save" class="primary" type="submit">Save</button>
-              <button id="scene-remove" class="plain rl-button" type="button" hidden>Remove this scene</button>
-            </form>
-          </dialog>
-        </section>
-        <section id="door-card" class="card" aria-labelledby="door-heading" hidden>
-          <h2 id="door-heading" class="card-label">Door</h2>
-          <p id="door-state" class="dr-state" aria-live="polite"></p>
-          <p id="door-doorway" class="small"></p>
-          <p id="door-fault" class="small" hidden></p>
-          <div id="door-buttons" class="dr-buttons" hidden>
-            <button id="door-open" class="rl-button" type="button">Open</button>
-            <button id="door-close" class="rl-button" type="button">Close</button>
-            <button id="door-stop" class="rl-button" type="button" hidden>Stop</button>
-            <button id="door-clear" class="rl-button" type="button" hidden>Clear the fault</button>
-          </div>
-          <p id="door-close-why" class="small"></p>
-          <div id="door-ask" class="dr-ask" hidden>
-            <p id="door-ask-words"></p>
-            <div class="dr-buttons">
-              <button id="door-ask-yes" class="rl-button" type="button">Yes, open it</button>
-              <button id="door-ask-no" class="rl-button" type="button">Cancel</button>
+            <div id="lights-all" class="rl-all" hidden>
+              <button id="lights-all-off" class="rl-button" type="button">All off</button>
+              <button id="lights-all-on" class="rl-button" type="button">All on</button>
             </div>
-          </div>
-          <p id="door-status" class="small" aria-live="polite"></p>
-          <p id="door-load" class="small" aria-live="polite"></p>
-        </section>
-        <section id="sensors-card" class="card" aria-labelledby="sensors-heading" hidden>
-          <h2 id="sensors-heading" class="card-label">Sensors</h2>
-          <div id="sensors-empty" hidden>
-            <p>No boards yet.</p>
-            <p class="small">A board is a Pico you build yourself. <a href="#circuits">Lessons 14 to 17 in the circuit studio</a> build the four of them. Add one here to get the token it posts with.</p>
-            <button id="sensors-first" class="plain" type="button" aria-haspopup="dialog">Add a board</button>
-          </div>
-          <p id="sensors-guest" class="small" hidden>Hidden while the hub's in guest mode.</p>
-          <ul id="sensors-list" class="rl-list"></ul>
-          <button id="sensors-add" class="rl-button rs-add" type="button" aria-haspopup="dialog" hidden>Add a board</button>
-          <div id="sensors-rules" class="rs-rules" hidden>
-            <h3 class="quiet-label">Done by itself</h3>
-            <ul id="sensors-rules-list" class="rl-list"></ul>
-          </div>
-          <p id="sensors-status" class="small" aria-live="polite"></p>
-          <p id="sensors-load" class="small" aria-live="polite"></p>
-          <dialog id="sensors-sheet" class="sheet" aria-labelledby="sensors-sheet-title">
-            <div class="sheet-top">
-              <h2 id="sensors-sheet-title">Add a board</h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+            <ul id="lights-list" class="rl-list"></ul>
+            <p id="lights-status" class="small" aria-live="polite"></p>
+            <p id="lights-load" class="small" aria-live="polite"></p>
+          </section>
+          <section id="wake-card" class="card" aria-labelledby="wake-heading" hidden>
+            <h2 id="wake-heading" class="card-label">Wake-up light <span id="wake-state" class="small"></span></h2>
+            <div id="wake-lines"></div>
+            <p id="wake-load" class="small" aria-live="polite"></p>
+          </section>
+          <section id="scenes-card" class="card" aria-labelledby="scenes-heading" hidden>
+            <h2 id="scenes-heading" class="card-label">Scenes</h2>
+            <p id="scenes-guest" class="small" hidden>Scenes are hidden while the hub's in guest mode.</p>
+            <ul id="scenes-list" class="rs-list"></ul>
+            <button id="scenes-new" class="plain rl-button" type="button" aria-haspopup="dialog">New scene</button>
+            <p id="scenes-status" class="small" aria-live="polite"></p>
+            <p id="scenes-load" class="small" aria-live="polite"></p>
+            <dialog id="scene-sheet" class="sheet" aria-labelledby="scene-sheet-title">
+              <div class="sheet-top">
+                <h2 id="scene-sheet-title">New scene</h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <form id="scene-form">
+                <label for="scene-name">Name</label>
+                <input id="scene-name" maxlength="24" autocomplete="off" placeholder="reading">
+                <h3 class="card-label">Lights</h3>
+                <div id="scene-lights" class="rs-choices"></div>
+                <p id="scene-lights-note" class="small"></p>
+                <label for="scene-tv">TV</label>
+                <select id="scene-tv"></select>
+                <p id="scene-tv-note" class="small"></p>
+                <label for="scene-music">Music</label>
+                <select id="scene-music">
+                  <option value="">No music</option>
+                  <option value="pause">Pause what's playing</option>
+                  <option value="play">Play a playlist or album</option>
+                </select>
+                <label for="scene-link">Spotify playlist or album link</label>
+                <input id="scene-link" maxlength="300" autocomplete="off" inputmode="url" placeholder="https://open.spotify.com/playlist/...">
+                <label for="scene-device">Play on (a device's name in Spotify)</label>
+                <input id="scene-device" maxlength="40" autocomplete="off">
+                <label for="scene-volume">Volume, 0 to 100</label>
+                <input id="scene-volume" maxlength="3" inputmode="numeric" autocomplete="off">
+                <p id="scene-music-note" class="small"></p>
+                <p id="scene-form-status" class="small" aria-live="polite"></p>
+                <button id="scene-save" class="primary" type="submit">Save</button>
+                <button id="scene-remove" class="plain rl-button" type="button" hidden>Remove this scene</button>
+              </form>
+            </dialog>
+          </section>
+        </div>
+        <div id="view-room-door" class="stack view" hidden>
+          <section id="door-card" class="card" aria-labelledby="door-heading" hidden>
+            <h2 id="door-heading" class="card-label">Door</h2>
+            <p id="door-state" class="dr-state" aria-live="polite"></p>
+            <p id="door-doorway" class="small"></p>
+            <p id="door-fault" class="small" hidden></p>
+            <div id="door-buttons" class="dr-buttons" hidden>
+              <button id="door-open" class="rl-button" type="button">Open</button>
+              <button id="door-close" class="rl-button" type="button">Close</button>
+              <button id="door-stop" class="rl-button" type="button" hidden>Stop</button>
+              <button id="door-clear" class="rl-button" type="button" hidden>Clear the fault</button>
             </div>
-            <form id="sensors-form">
-              <label for="sensors-id">Its id, as in the board's program</label>
-              <input id="sensors-id" type="text" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="room">
-              <label for="sensors-name">Your name for it</label>
-              <input id="sensors-name" type="text" maxlength="40" autocomplete="off" placeholder="My room">
-              <label for="sensors-role">What it's for</label>
-              <select id="sensors-role">
-                <option value="room">A room's air, movement and light</option>
-                <option value="door">A door</option>
-                <option value="window">A window</option>
-                <option value="filament">The filament box</option>
-                <option value="other">Something else</option>
-              </select>
-              <p id="sensors-form-status" class="small" aria-live="polite"></p>
-              <button id="sensors-go" class="primary" type="submit">Add it and show its token</button>
-            </form>
-            <div id="sensors-token" hidden>
-              <p>These two lines go in the board's secrets.py, over the two that are there. The token is shown this once: the hub keeps only a fingerprint of it.</p>
-              <textarea id="sensors-lines" class="rs-lines" rows="3" readonly spellcheck="false" aria-label="The two lines for secrets.py"></textarea>
-              <button id="sensors-copy" class="primary" type="button">Copy the two lines</button>
-              <p id="sensors-copied" class="small" aria-live="polite"></p>
-              <p id="sensors-where" class="small"></p>
+            <p id="door-close-why" class="small"></p>
+            <div id="door-ask" class="dr-ask" hidden>
+              <p id="door-ask-words"></p>
+              <div class="dr-buttons">
+                <button id="door-ask-yes" class="rl-button" type="button">Yes, open it</button>
+                <button id="door-ask-no" class="rl-button" type="button">Cancel</button>
+              </div>
             </div>
-          </dialog>
-        </section>
-        <section id="guide-card" class="card" aria-labelledby="guide-heading" hidden>
-          <h2 id="guide-heading" class="card-label">Build walk-through</h2>
-          <p id="guide-state" class="small" aria-live="polite"></p>
-          <div id="guide-none" hidden>
-            <div id="guide-list" class="dr-buttons gd-list"></div>
-          </div>
-          <div id="guide-open" hidden>
-            <p id="guide-say" class="gd-say" aria-live="polite"></p>
-            <p id="guide-done" class="small"></p>
-            <p id="guide-wall" class="small"></p>
-            <div class="dr-buttons">
-              <button id="guide-back" class="rl-button" type="button">Back</button>
-              <button id="guide-next" class="rl-button" type="button">Next</button>
-              <button id="guide-stop" class="rl-button" type="button">Stop</button>
+            <p id="door-status" class="small" aria-live="polite"></p>
+            <p id="door-load" class="small" aria-live="polite"></p>
+          </section>
+        </div>
+        <div id="view-room-sensors" class="stack view" hidden>
+          <section id="sensors-card" class="card" aria-labelledby="sensors-heading" hidden>
+            <h2 id="sensors-heading" class="card-label">Sensors</h2>
+            <div id="sensors-empty" hidden>
+              <p>No boards yet.</p>
+              <p class="small">A board is a Pico you build yourself. <a href="#circuits">Lessons 14 to 17 in the circuit studio</a> build the four of them. Add one here to get the token it posts with.</p>
+              <button id="sensors-first" class="plain" type="button" aria-haspopup="dialog">Add a board</button>
             </div>
-          </div>
-          <p id="guide-status" class="small" aria-live="polite"></p>
-          <p id="guide-load" class="small" aria-live="polite"></p>
-        </section>
+            <p id="sensors-guest" class="small" hidden>Hidden while the hub's in guest mode.</p>
+            <ul id="sensors-list" class="rl-list"></ul>
+            <button id="sensors-add" class="rl-button rs-add" type="button" aria-haspopup="dialog" hidden>Add a board</button>
+            <div id="sensors-rules" class="rs-rules" hidden>
+              <h3 class="quiet-label">Done by itself</h3>
+              <ul id="sensors-rules-list" class="rl-list"></ul>
+            </div>
+            <p id="sensors-status" class="small" aria-live="polite"></p>
+            <p id="sensors-load" class="small" aria-live="polite"></p>
+            <dialog id="sensors-sheet" class="sheet" aria-labelledby="sensors-sheet-title">
+              <div class="sheet-top">
+                <h2 id="sensors-sheet-title">Add a board</h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <form id="sensors-form">
+                <label for="sensors-id">Its id, as in the board's program</label>
+                <input id="sensors-id" type="text" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="room">
+                <label for="sensors-name">Your name for it</label>
+                <input id="sensors-name" type="text" maxlength="40" autocomplete="off" placeholder="My room">
+                <label for="sensors-role">What it's for</label>
+                <select id="sensors-role">
+                  <option value="room">A room's air, movement and light</option>
+                  <option value="door">A door</option>
+                  <option value="window">A window</option>
+                  <option value="filament">The filament box</option>
+                  <option value="other">Something else</option>
+                </select>
+                <p id="sensors-form-status" class="small" aria-live="polite"></p>
+                <button id="sensors-go" class="primary" type="submit">Add it and show its token</button>
+              </form>
+              <div id="sensors-token" hidden>
+                <p>These two lines go in the board's secrets.py, over the two that are there. The token is shown this once: the hub keeps only a fingerprint of it.</p>
+                <textarea id="sensors-lines" class="rs-lines" rows="3" readonly spellcheck="false" aria-label="The two lines for secrets.py"></textarea>
+                <button id="sensors-copy" class="primary" type="button">Copy the two lines</button>
+                <p id="sensors-copied" class="small" aria-live="polite"></p>
+                <p id="sensors-where" class="small"></p>
+              </div>
+            </dialog>
+          </section>
+        </div>
+        <div id="view-room-build" class="stack view" hidden>
+          <section id="guide-card" class="card" aria-labelledby="guide-heading" hidden>
+            <h2 id="guide-heading" class="card-label">Build walk-through</h2>
+            <p id="guide-state" class="small" aria-live="polite"></p>
+            <div id="guide-none" hidden>
+              <div id="guide-list" class="dr-buttons gd-list"></div>
+            </div>
+            <div id="guide-open" hidden>
+              <p id="guide-say" class="gd-say" aria-live="polite"></p>
+              <p id="guide-done" class="small"></p>
+              <p id="guide-wall" class="small"></p>
+              <div class="dr-buttons">
+                <button id="guide-back" class="rl-button" type="button">Back</button>
+                <button id="guide-next" class="rl-button" type="button">Next</button>
+                <button id="guide-stop" class="rl-button" type="button">Stop</button>
+              </div>
+            </div>
+            <p id="guide-status" class="small" aria-live="polite"></p>
+            <p id="guide-load" class="small" aria-live="polite"></p>
+          </section>
+        </div>
       </div>
 
       <div id="page-health" class="tab" hidden>
