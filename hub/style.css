@@ -6033,6 +6033,57 @@ dialog::backdrop {
 .rl-purple { background: #9646ff; }
 .rl-pink { background: #ff50aa; }
 
+.rs-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rs-scene {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.rs-set {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.rs-name {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.rs-line {
+  overflow-wrap: anywhere;
+}
+
+.rs-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rs-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rs-choice select {
+  min-height: 44px;
+}
+
 .lpl-form {
   display: flex;
   flex-direction: column;

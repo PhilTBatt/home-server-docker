@@ -63,7 +63,8 @@
       "mcp__hub__add_to_print_list",
       "mcp__hub__change_circuit",
       "mcp__hub__change_pc_build",
-      "mcp__hub__set_lights"
+      "mcp__hub__set_lights",
+      "mcp__hub__set_scene"
     ],
     "allow": [
       "mcp__hub__get_status",

@@ -1,5 +1,6 @@
 import type { Config, Features } from "../../config.js";
 import { projectsOn } from "../projects/settings.js";
+import { scenesOn } from "../scenes/setup.js";
 
 const shownSources = {
   devices: (config: Config) => config.devices.on,
@@ -72,6 +73,7 @@ const shownSources = {
   trainDiagram: (config: Config) => config.trainLines?.diagram === true && config.features.wall,
   lights: (config: Config) => config.room !== undefined && config.room.lights !== null,
   wakeLight: (config: Config) => config.room !== undefined && config.room.wake !== null,
+  scenes: (config: Config) => scenesOn(config),
 } satisfies Record<string, (config: Config) => boolean>;
 
 export type ShownFeatures = Features & { loginSessions?: true; imageUpdates?: true; deck?: true; nfc?: true; wand?: true; touch?: true; cast?: true; explain?: true } & Partial<Record<keyof typeof shownSources, true>>;

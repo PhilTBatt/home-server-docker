@@ -29,6 +29,7 @@ import { loadLists, showListsSection } from "./lists-section.js";
 import { loadPrintList, showPrintListCard } from "./printlist-card.js";
 import { loadLights, showLightsCard } from "./room-lights.js";
 import { loadWake, showWakeCard } from "./room-wake.js";
+import { loadScenes, showScenesCard } from "./room-scenes.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
 import { loadCantDo, showCantDo } from "./cantdo-card.js";
@@ -2788,6 +2789,7 @@ function showHome(features) {
   showPrintListCard();
   showLightsCard(features.lights === true);
   showWakeCard(features.lights === true);
+  showScenesCard(features.scenes === true, sheets);
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   tvsCard.hidden = features.tvs !== true;
@@ -2865,6 +2867,7 @@ const cardLoads = {
   "lists-section": { every: 0, load: () => loadLists() },
   "lights-card": { every: 0, load: () => loadLights() },
   "wake-card": { every: 0, load: () => loadWake() },
+  "scenes-card": { every: 0, load: () => loadScenes() },
   "here-card": { every: hereEveryMs, load: () => loadHere() },
   "calendar-card": { every: calendarEveryMs, load: () => loadCalendar() },
   "mail-card": { every: mailEveryMs, load: () => loadMail() },

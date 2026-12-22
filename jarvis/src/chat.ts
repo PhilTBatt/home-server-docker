@@ -62,6 +62,7 @@ import { lockAskSay, lockCancelledSay, lockdownAskMs, lockdownHearingMs, lockdow
 import { tvWordIn, type TvWord } from "./tv-words.js";
 import { lightDoes, lightWordIn, type LightWord } from "./light-words.js";
 import { wakeLightWordIn } from "./wake-light-words.js";
+import { sceneDoes, sceneWordIn, type SceneWord } from "./scene-words.js";
 import type { ResearchWord } from "./research-words.js";
 import { awaySay, guestModeRefusedSay, guestOffByVoiceSay, modes as modeNames, modeSays, modesBackNote, modesOffSay, modeUnsavedNote, modeUnsavedSay, modeWordIn, nextAt, speaksUnprompted, whenBackAsk, whenNotCaught, whenSaid, ModesOff, type Mode, type ModeEvent, type ModeHub, type ModeWord, type WhenCheck } from "./modes.js";
 import { seconds, type Answer } from "./timing.js";
@@ -398,6 +399,7 @@ export type ChatDeps = {
   tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
   lights?: (word: LightWord, signal: AbortSignal) => Promise<CodeWordReply>;
   wakeLight?: (signal: AbortSignal) => Promise<CodeWordReply>;
+  scenes?: (word: SceneWord, signal: AbortSignal) => Promise<CodeWordReply>;
   pins?: PinWords;
   research?: { wordIn(text: string): ResearchWord | null; act(word: ResearchWord, signal: AbortSignal): Promise<CodeWordReply> };
   dayOff?: DayOffAct;
@@ -448,7 +450,7 @@ export type WallWords = { page(id: string, signal: AbortSignal, by?: "words" | "
 
 export const neverMindNote = "left there, so nothing was asked";
 
-export type HubParts = Pick<ChatDeps, "codeWords" | "wallWords" | "dogWords" | "later" | "phoneWords" | "tapAnswers" | "phrases" | "pins" | "lists" | "lights" | "wakeLight" | "lockdown" | "lockdownYes" | "thinking" | "photos">;
+export type HubParts = Pick<ChatDeps, "codeWords" | "wallWords" | "dogWords" | "later" | "phoneWords" | "tapAnswers" | "phrases" | "pins" | "lists" | "lights" | "wakeLight" | "scenes" | "lockdown" | "lockdownYes" | "thinking" | "photos">;
 
 export type NewChat = { [Key in "session" | "record" | "rate" | "failureHint" | "lengthNote" | "recordNewChat" | "knownSize" | "rememberSize" | "recordSpeech"]-?: ChatDeps[Key] } & { notes: string[]; web?: WebDeps; phraseTool?: ChatDeps["phraseTool"]; philSaid?: ChatDeps["philSaid"]; outside?: ChatDeps["outside"]; factsChange?: () => string | null | Promise<string | null> } & HubParts;
 
@@ -2132,6 +2134,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.wakeLight(deps.closing ?? new AbortController().signal));
     return "go";
   }
+  const sceneWord = state.questions === null && deps.scenes !== undefined ? sceneWordIn(sent.heard.text) : null;
+  if (sceneWord !== null && deps.scenes !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, await deps.scenes(sceneWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
   const researchWord = state.questions === null && deps.research !== undefined ? deps.research.wordIn(sent.heard.text) : null;
   if (researchWord !== null && deps.research !== undefined) {
     counted(sent.heard, state);
@@ -3471,6 +3481,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   const light = deps.lights === undefined ? null : lightWordIn(text);
   if (light !== null) return { does: lightDoes(light) };
   if (deps.wakeLight !== undefined && wakeLightWordIn(text)) return { does: "tell you when your lights next fade up and dim" };
+  const scene = deps.scenes === undefined ? null : sceneWordIn(text);
+  if (scene !== null) return { does: sceneDoes(scene) };
   if (deps.research !== undefined && deps.research.wordIn(text) !== null) return { does: "tell you what the research found" };
   const pin = deps.pins === undefined ? null : deps.pins.wordIn(text);
   if (pin !== null) return { does: pinDoes(pin) };

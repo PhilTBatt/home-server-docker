@@ -40,6 +40,7 @@ async function longestOfEach(): Promise<Record<string, string>> {
     update_container: await described("update_container", { service: "qbittorrent" }),
     play_library: await described("play_library", { itemId: "a".repeat(32), sessionId: "b".repeat(64), fromStart: true }),
     save_room_layout: actionQuestion("save_room_layout", { name: wide.repeat(16), replace: id }),
+    set_scene: actionQuestion("set_scene", { scene: "wwwwwwww-wwwwwwww-wwwwwwww" }),
     cancel_countdown: actionQuestion("cancel_countdown", { id }),
     remove_from_list: actionQuestion("remove_from_list", { id, list: "aaaaaaaa aaaaaaa aaaaaaa" }),
     clear_list: actionQuestion("clear_list", { list: "aaaaaaaa aaaaaaa aaaaaaa" }),

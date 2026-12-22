@@ -46,6 +46,7 @@ const routes = {
   "parts-card": ["/api/parts"],
   "lights-card": ["/api/lights"],
   "wake-card": ["/api/wake-light"],
+  "scenes-card": ["/api/scenes"],
   "doctor-card": ["/api/system/doctor"],
   "explain-card": ["/api/explain/latest"],
   "alerts-card": ["/api/system/alerts"],

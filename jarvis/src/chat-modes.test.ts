@@ -1663,6 +1663,21 @@ test("asking when the wake-up light is goes through the hub, and a guest is refu
   await chat.end();
 });
 
+test("a scene's words set the room through the hub, a guest may say them too, and the mode words still switch the mode", { timeout: 5_000 }, async () => {
+  const set: string[] = [];
+  const chat = modeChat({ modes: true, extra: { scenes: async (word) => (set.push(word.id), { say: "Film: lights set." }) } });
+  await chat.say("Jarvis, room to gaming.");
+  await chat.say("Scene film.");
+  assert.deepEqual([set, chat.spoken.at(-1), chat.asked.length], [["gaming", "film"], "Film: lights set.", 0]);
+  await chat.say("Gaming mode.");
+  assert.equal(set.length, 2, "gaming mode is the hub's mode, not a scene");
+  assert.notEqual(chat.spoken.at(-1), "Film: lights set.");
+  await chat.type("/guest");
+  await chat.say("Room to bed.");
+  assert.deepEqual([set.at(-1), chat.spoken.at(-1)], ["bed", "Film: lights set."], "the hub decides what a guest's scene may set");
+  await chat.end();
+});
+
 test("with page sets on, a set by name starts a slideshow, the controls steer it, back goes to the page before while one runs and closes the page when none does, and the other controls go to Claude when no show runs", { timeout: 5_000 }, async () => {
   const sets = { running: true };
   const chat = modeChat({ modes: true, pages: true, sets });
