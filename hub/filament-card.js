@@ -217,7 +217,7 @@ export function missedView(reply) {
   const at = new Date(missed.at);
   return {
     print: missed.print,
-    words: `The print that ended on ${day.format(at)} at ${clock.format(at)} (${missed.grams === null ? "grams not known" : gramsWords(missed.grams)}) went uncounted: no spool was marked as on the printer.${more === 0 ? "" : ` ${more} more ${more === 1 ? "is" : "are"} waiting after it.`}`,
+    words: `The print that ended on ${day.format(at)} at ${clock.format(at)} (${missed.grams === null ? "grams not known" : gramsWords(missed.grams)}) went uncounted: the hub couldn't tell which spool it came off.${more === 0 ? "" : ` ${more} more ${more === 1 ? "is" : "are"} waiting after it.`}`,
     choices: [{ value: "", label: "Pick the spool" }, ...reply.spools.map((spool) => ({ value: spool.id, label: `${spool.colour.name} ${spool.type}${spool.brand === null ? "" : ` · ${spool.brand}`}, ${gramsWords(spool.gramsLeft)} left` })), { value: leaveUncounted, label: "Leave it uncounted" }],
   };
 }

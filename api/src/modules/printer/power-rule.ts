@@ -2,7 +2,7 @@ import type { PastResult } from "./history.js";
 import type { Heat, PrintState } from "./state.js";
 
 export type RuleFacts = { live: boolean; sending: boolean; state: PrintState | null; nozzle: Heat | null; bed: Heat | null; updating: boolean | null; reportAt: number | null; plugOn: boolean | null; auto: boolean };
-export type Waiting = "plug" | "unseen" | "stale" | "state" | "updating" | "heater" | "hot" | "cooling";
+export type Waiting = "sending" | "plug" | "unseen" | "stale" | "state" | "updating" | "heater" | "hot" | "cooling";
 export type Ended = "armed" | "failed" | "kept" | "unticked" | "ignored";
 export type Dropped = "busy" | "off" | "unticked" | "kept" | "gave up" | "cut";
 export type RuleView = { armed: boolean; why: Waiting | null; coolAt: number | null; dropped: Dropped | null };
@@ -86,7 +86,7 @@ export function createPowerRule(options: RuleOptions): PowerRule {
     },
     tick(now, facts) {
       if (armedAt === null) return "wait";
-      if (facts.sending) return drop("busy");
+      if (facts.sending) return wait("sending");
       if (!facts.auto) return drop("unticked");
       if (now - armedAt > giveUp || now < armedAt) return drop("gave up");
       if (facts.plugOn === null) return wait("plug");

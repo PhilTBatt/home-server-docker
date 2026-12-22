@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { offline, openPage } from "./page-rig.js";
 import { pageReplies } from "./page-replies.js";
 import { cardRules, guestCards, pages, sheets } from "./sections.js";
 import { bestLines, damagedWords, emptyWords, entryFacts, filamentWords, isLogReply, linksFrom, logRow, logView, modelChoices, modelEdit, moneyWords, passes, tookWords, worklogEveryMs, worklogShownFirst } from "./worklog-card.js";
@@ -87,4 +88,31 @@ test("the card is drawn with textContent, shows pictures only from the hub's own
   assert.deepEqual([...script.matchAll(/\.src = ([^;]*);/g)].map((one) => one[1]), ["`/api/workshop-log/photos/${photo}`", "`/api/printer/prints/${entry.print.id}/frame`"]);
   assert.match(script, /const drawn = drawnOn\(bitmap, canvas, photoLongSide\);/);
   assert.match(script, /if \(!entryPattern\.test\(id\) \|\| !photoPattern\.test\(photo\)\) return;/);
+});
+
+test("Play the timelapse opens the past print's sheet from the Log tab, with the Print tab never opened, and says which when it can't", async () => {
+  const page = await openPage({ features: { printer: true }, replies: pageReplies() });
+  await page.open("workshop/log");
+  assert.equal(page.byId("view-workshop-print").hidden, true);
+  const play = async () => {
+    page.byId("worklog-rows").querySelectorAll("button")[0].click();
+    await page.settle();
+    assert.equal(page.byId("worklog-sheet").open, true);
+    page.byId("worklog-lapse").click();
+    await page.settle();
+  };
+  await play();
+  assert.deepEqual([page.byId("worklog-sheet").open, page.byId("printer-past-sheet").open, page.text("printer-past-title")], [false, true, "hallway-hook"]);
+  const gone = await openPage({ features: { printer: true }, replies: { ...pageReplies(), "/api/printer/prints": { ...pageReplies()["/api/printer/prints"], prints: [] } } });
+  await gone.open("workshop/log");
+  gone.byId("worklog-rows").querySelectorAll("button")[0].click();
+  gone.byId("worklog-lapse").click();
+  await gone.settle();
+  assert.match(gone.text("worklog-status"), /its timelapse has gone/);
+  const unread = await openPage({ features: { printer: true }, replies: { ...pageReplies(), "/api/printer/prints": offline } });
+  await unread.open("workshop/log");
+  unread.byId("worklog-rows").querySelectorAll("button")[0].click();
+  unread.byId("worklog-lapse").click();
+  await unread.settle();
+  assert.match(unread.text("worklog-status"), /Couldn't read the past prints just now/);
 });

@@ -2875,6 +2875,7 @@ const alsoNeeds = {
   home: [...tiles.flatMap((tile) => tile.cards), "nfc-card"],
   media: ["downloads-card"],
   calendar: ["mail-card"],
+  workshop: ["modellib-card"],
   more: ["doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "home-devices", "image-updates"],
 };
 

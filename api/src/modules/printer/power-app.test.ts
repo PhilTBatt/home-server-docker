@@ -370,13 +370,13 @@ test("each print's electricity is the plug's counter at its end less its start, 
   const costs = createPrintCosts({ pencePerKwh: 30 });
   assert.equal(costs.of({ ...record, energyWh: null })?.electricityPence, null);
   costs.useFilament((one) => (one.grams ?? 20) * 1.5);
-  assert.deepEqual(costs.of({ ...record, energyWh: 500, grams: 20 }), { energyWh: 500, pencePerKwh: 30, electricityPence: 15, filamentPence: 30, totalPence: 45 });
+  assert.deepEqual(costs.of({ ...record, energyWh: 500, grams: 20 }, true), { energyWh: 500, pencePerKwh: 30, electricityPence: 15, filamentPence: 30, totalPence: 45 });
   costs.useFilament(() => Number.NaN);
-  assert.equal(costs.of(record)?.filamentPence, null);
+  assert.equal(costs.of(record, true)?.filamentPence, null);
   costs.useFilament(() => {
     throw new Error("no");
   });
-  assert.equal(costs.of(record)?.filamentPence, null);
+  assert.equal(costs.of(record, true)?.filamentPence, null);
   assert.equal(createPrintCosts({ pencePerKwh: null }).of(record), null, "with no plug and no filament price there's no cost to show");
 });
 

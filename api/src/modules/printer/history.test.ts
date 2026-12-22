@@ -175,6 +175,24 @@ test("a print whose end nobody was watching says so: no time taken, no news, and
   assert.deepEqual([{ result: "failed", minutes: null, estimateMinutes: 90, percent: 40 }, { result: "unknown", minutes: null, estimateMinutes: 90, percent: null }, { result: "failed", minutes: null, estimateMinutes: null, percent: 40 }, { result: "stopped", minutes: 7, estimateMinutes: 90, percent: 40 }].map((one) => printedMinutes(one as Parameters<typeof printedMinutes>[0])), [36, 0, 0, 7], "one that didn't finish counts the share it had reached");
 });
 
+test("the same file printed again while the hub couldn't see is a second print, not one long one; the same print further on is still one", async () => {
+  const script = printScript("finish", "hook", 10);
+  const layer = (wanted: number) => script.find((one) => one.layer_num === wanted) as Record<string, unknown>;
+  for (const [back, results] of [[2, ["running", "unknown"]], [8, ["running"]]] as const) {
+    const on = await bench();
+    for (const report of script.slice(0, script.indexOf(layer(5)) + 1)) await on.step(report);
+    on.clock.now += 5 * 60 * 60_000;
+    const later = createPrinterState();
+    later.take({ print: { ...fullReport, ...script[0], ...layer(back), gcode_state: "RUNNING", command: "push_status" } }, on.clock.now);
+    on.prints.watch(later.view(on.clock.now), () => cameraPicture(1), false);
+    await on.prints.settled();
+    const list = await on.prints.list();
+    assert.deepEqual(list.map((one) => one.result), results, `back at layer ${back}`);
+    assert.equal(list[0].joined, back === 2 ? true : undefined);
+    if (back === 2) assert.deepEqual([list[1].unseenEnd, list[1].minutes, list[1].frame, on.prints.news(0).news], [true, null, false, []]);
+  }
+});
+
 test("a print the hub joined part way says so and gives no time taken; one it meets at the start doesn't", async () => {
   const script = printScript("finish", "hook", 6);
   const middle = script.findIndex((one) => one.layer_num === 3);

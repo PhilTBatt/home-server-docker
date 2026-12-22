@@ -67,10 +67,12 @@ export function createQuietRule(): QuietRule {
       const printing = facts.live && facts.state === "printing" && facts.print !== null;
       if (held !== null) {
         if (!facts.live) return null;
-        if (!printing || facts.print !== held.print) {
+        const resting = facts.state === "paused" || facts.state === "preparing";
+        if ((!printing && !resting) || facts.print !== held.print) {
           held = null;
           return null;
         }
+        if (resting) return null;
         if (!held.confirmed) {
           if (facts.speed === quietSpeed) held.confirmed = true;
           else if (now - held.sentAt > confirmMs || now < held.sentAt) held = null;

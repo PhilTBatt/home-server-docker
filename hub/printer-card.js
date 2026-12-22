@@ -793,13 +793,15 @@ function openPast(from, view) {
 /**
  * @param {string} id
  * @param {HTMLElement} from
- * @returns {boolean}
+ * @returns {Promise<"open" | "gone" | "unread">}
  */
-export function openPastPrint(id, from) {
-  const print = shownPast?.prints.find((one) => one.id === id);
-  if (print === undefined) return false;
+export async function openPastPrint(id, from) {
+  const find = () => shownPast?.prints.find((one) => one.id === id);
+  if (find() === undefined && !takePast(await read("/api/printer/prints"))) return "unread";
+  const print = find();
+  if (print === undefined) return "gone";
   openPast(from, pastRow(print));
-  return true;
+  return "open";
 }
 
 function showFiles() {

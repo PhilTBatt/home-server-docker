@@ -82,7 +82,7 @@ test("a print no spool was counted for is said on the card with its spools to pi
   const at = "2026-12-22T14:05:00.000Z";
   const missed = { ...good, uncounted: [{ print: "0123456789ab", at, grams: 80, why: "print" }] };
   assert.equal(isFilamentReply(missed), true);
-  assert.deepEqual(missedView(missed), { print: "0123456789ab", words: "The print that ended on 22 Dec at 14:05 (80 g) went uncounted: no spool was marked as on the printer.", choices: [{ value: "", label: "Pick the spool" }, { value: "0000000a", label: "White PLA · Bambu Basic, 641 g left" }, { value: "0000000b", label: "Black PETG, 120 g left" }, { value: "0000000c", label: "Red PLA · eSun, 1 kg left" }, { value: leaveUncounted, label: "Leave it uncounted" }] });
+  assert.deepEqual(missedView(missed), { print: "0123456789ab", words: "The print that ended on 22 Dec at 14:05 (80 g) went uncounted: the hub couldn't tell which spool it came off.", choices: [{ value: "", label: "Pick the spool" }, { value: "0000000a", label: "White PLA · Bambu Basic, 641 g left" }, { value: "0000000b", label: "Black PETG, 120 g left" }, { value: "0000000c", label: "Red PLA · eSun, 1 kg left" }, { value: leaveUncounted, label: "Leave it uncounted" }] });
   const more = missedView({ ...missed, uncounted: [{ print: "0123456789ac", at, grams: null, why: "not known" }, ...missed.uncounted, ...missed.uncounted] });
   assert.match(more?.words ?? "", /\(grams not known\) went uncounted: .* 2 more are waiting after it\.$/);
   assert.deepEqual([missedView({ ...missed, spools: [] }), missedView({ ...missed, damaged: true }), filamentView({ ...missed, guest: true }).missed], [null, null, null]);

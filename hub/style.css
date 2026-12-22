@@ -5282,6 +5282,10 @@ dialog::backdrop {
   color: var(--muted);
 }
 
+#printlist-rows > .lists-row {
+  padding: 6px 0;
+}
+
 .printlist-made .printlist-what {
   color: var(--muted);
   text-decoration: line-through;

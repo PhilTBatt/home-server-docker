@@ -104,12 +104,18 @@ test("it never cuts while the printer is updating itself, or hasn't said whether
   assert.deepEqual(offByHand(cooled(start, { updating: null }), 45, null), { ok: false, why: "confirm", confirm: "unseen", line: byHandLines.unseen });
 });
 
-test("while the hub is sending the next print nothing cuts the power: the wait is dropped, and off by hand is refused whatever else is known", () => {
+test("while the hub is sending the next print nothing cuts the power, a send that fails leaves the turn-off waiting, and off by hand is refused whatever else is known", () => {
   const rule = armed();
   assert.equal(runs(rule, start, coolForMs - 1000, (at) => cooled(at)).cutAt, null);
   assert.equal(rule.tick(start + coolForMs, cooled(start + coolForMs, { sending: true })), "wait");
-  assert.deepEqual([rule.view().armed, rule.view().dropped], [false, "busy"]);
-  assert.equal(runs(rule, start + coolForMs + 1000, 20 * minute, (at) => cooled(at)).cutAt, null);
+  assert.deepEqual([rule.view().armed, rule.view().why, rule.view().coolAt], [true, "sending", null]);
+  const failed = start + coolForMs + minute;
+  assert.equal(runs(rule, failed, coolForMs - 1000, (at) => cooled(at)).cutAt, null, "the cool minutes are counted afresh");
+  assert.notEqual(runs(rule, failed + coolForMs - 1000, minute, (at) => cooled(at)).cutAt, null);
+  const sent = armed();
+  assert.equal(sent.tick(start, cooled(start, { sending: true })), "wait");
+  sent.started();
+  assert.equal(runs(sent, start + 1000, 20 * minute, (at) => cooled(at)).cutAt, null, "a print that did start takes it away");
   for (const facts of [{}, { live: false }, { state: null }] as Partial<RuleFacts>[]) for (const confirm of [null, "hot", "unseen"]) assert.deepEqual(offByHand(cooled(start, { ...facts, sending: true }), 45, confirm), { ok: false, why: "printing", line: byHandLines.sending });
 });
 

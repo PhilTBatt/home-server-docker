@@ -45,6 +45,7 @@ export type Stock = {
   putOn(id: string, position: string | null): Promise<StockResult<Spool>>;
   boxed(id: string, inBox: boolean): Promise<StockResult<Spool>>;
   started(print: string, position: string | null): Promise<void>;
+  seen(print: string, position: string): Promise<void>;
   ended(print: EndedPrint, position?: string | null): Promise<Taken[]>;
   uncounted(): Uncounted[];
   count(print: string, id: string | null): Promise<StockResult<Spool | null>>;
@@ -239,7 +240,7 @@ function split(spans: readonly Span[], grams: number): { spool: string; grams: n
 
 export function shares(print: EndedPrint, spools: readonly Spool[], legs: readonly SpoolLeg[], at: string | null): Taken[] {
   const places = [...new Set(legs.map((leg) => leg.at))];
-  const place = at !== null && places.includes(at) ? at : places.length === 1 ? places[0] : null;
+  const place = at ?? (places.length === 1 ? places[0] : null);
   const held = legs.filter((leg) => leg.at === place);
   const here = (one: { spool: string }): boolean => spools.some((spool) => spool.id === one.spool);
   const unsure = (ids: readonly string[]): Taken[] => ids.map((spool) => ({ spool, grams: null, why: "not known" }));
@@ -413,13 +414,17 @@ export function createStock(options: StockOptions): Stock {
         return { next: { ...file, runs: [{ print, at: position !== null && positionPattern.test(position) ? position : null, legs }, ...file.runs.filter((one) => one.print !== print)].slice(0, mostRuns) }, value: true };
       });
     },
+    async seen(print, position) {
+      if (kept.runs.find((one) => one.print === print)?.at !== null || !positionPattern.test(position)) return;
+      await change((file) => ({ next: { ...file, runs: file.runs.map((one) => (one.print === print && one.at === null ? { ...one, at: position } : one)) }, value: true }));
+    },
     async ended(print, position = null) {
       const done = await change((file) => {
         if (!printPattern.test(print.id) || file.spools.length === 0 || file.uncounted.some((one) => one.print === print.id) || file.spools.some((spool) => spool.uses.some((use) => use.print === print.id))) return "none";
         const run = file.runs.find((one) => one.print === print.id);
         const legs = run?.legs ?? [];
         const all = [...legs, ...loadedLegs(file.spools).filter((leg) => !legs.some((one) => one.at === leg.at))];
-        const taken = shares(print, file.spools, all, [run?.at ?? null, position].find((at) => at !== null && all.some((leg) => leg.at === at)) ?? null);
+        const taken = shares(print, file.spools, all, [run?.at ?? null, position].find((at) => at !== null && all.some((leg) => leg.at === at)) ?? run?.at ?? position);
         for (const one of taken) take(file.spools.find((each) => each.id === one.spool) as Spool, print.id, one.grams, one.why);
         const { end, whole, why } = printed(print);
         const grams = end === null || whole === null ? null : Math.min(mostGrams, tenth((whole * end) / 100));

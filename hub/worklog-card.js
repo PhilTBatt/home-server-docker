@@ -291,8 +291,12 @@ let openId = null;
 let removeAsked = false;
 /** @type {ModelChoice[]} */
 let choices = [];
-/** @type {(id: string, from: HTMLElement) => boolean} */
-let playPast = () => false;
+/** @type {(id: string, from: HTMLElement) => Promise<"open" | "gone" | "unread">} */
+let playPast = async () => "gone";
+const lapseWords = {
+  gone: "That print isn't in Past prints on the Printer card any more, so its timelapse has gone.",
+  unread: "Couldn't read the past prints just now, so the timelapse didn't open. Try again in a moment.",
+};
 
 /**
  * @param {string} url
@@ -597,7 +601,7 @@ let wired = false;
 
 /**
  * @param {Sheets} sheets
- * @param {(id: string, from: HTMLElement) => boolean} [openPast]
+ * @param {(id: string, from: HTMLElement) => Promise<"open" | "gone" | "unread">} [openPast]
  */
 export function showWorklogCard(sheets, openPast) {
   part("worklog-card").hidden = false;
@@ -638,7 +642,11 @@ export function showWorklogCard(sheets, openPast) {
   lapse.addEventListener("click", () => {
     const entry = shown?.entries.find((one) => one.id === openId);
     if (entry === undefined || entry.print === null) return;
-    /** @type {HTMLDialogElement} */ (part("worklog-sheet")).close();
-    if (!playPast(entry.print.id, part("worklog-card"))) part("worklog-status").textContent = "That print isn't in Past prints on the Printer card any more, so its timelapse has gone.";
+    const { id } = entry.print;
+    const sheet = /** @type {HTMLDialogElement} */ (part("worklog-sheet"));
+    sheet.addEventListener("close", () => void playPast(id, part("worklog-card")).then((how) => {
+      if (how !== "open") part("worklog-status").textContent = lapseWords[how];
+    }), { once: true });
+    sheet.close();
   });
 }

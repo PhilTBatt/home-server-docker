@@ -45,6 +45,10 @@ export function createFilamentParts(options: FilamentPartsOptions): FilamentPart
   options.printer.costs.useFilament((print) => stock.costOf(print.id));
   const drawing = () => activePosition(options.printer.link?.view().printer ?? null);
   options.printer.prints.onStart((record) => void stock.started(record.id, drawing()).catch(() => undefined));
+  options.printer.prints.onLayer((record) => {
+    const position = drawing();
+    if (position !== null) void stock.seen(record.id, position).catch(() => undefined);
+  });
   options.printer.prints.onEnd((record) => void stock.ended({ id: record.id, result: record.result, grams: record.grams, percent: record.percent, filaments: record.filaments }, drawing()).catch(() => undefined));
 
   async function tick(): Promise<void> {

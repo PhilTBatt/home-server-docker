@@ -44,6 +44,7 @@ export const lines = {
   leftOnAfterFail: " The printer's power has been left on so you can look.",
 };
 export const waitingLines: Record<Waiting, (below: number) => string> = {
+  sending: () => "The hub is sending the next print, so the power stays on",
   plug: () => "A print finished. The hub can't read the plug, so the power stays on",
   unseen: () => "A print finished. The hub can't see the printer, so it won't cut the power",
   stale: () => "A print finished. The printer hasn't reported lately, so the power stays on",

@@ -41,6 +41,23 @@ test("when bedtime starts during a print the hub sets silent, and when bedtime e
   assert.deepEqual(on.sent, ["silent", "sport"]);
 });
 
+test("a pause in the night, or bedtime ending during one, still puts the speed back once the print goes on", () => {
+  for (const resting of ["paused", "preparing"] as const) {
+    const on = bench();
+    on.step(printing({ bedtime: true, speed: "sport" }));
+    on.step(printing({ bedtime: true, speed: "silent" }));
+    assert.equal(on.step(printing({ bedtime: true, speed: "silent", state: resting })), null);
+    assert.deepEqual(on.rule.holding(), { print: "0123456789ab", before: "sport" });
+    assert.equal(on.step(printing({ speed: "silent", state: resting })), null, "nothing is sent while it's paused");
+    assert.deepEqual(on.step(printing({ speed: "silent" })), { send: "sport" });
+    const other = bench();
+    other.step(printing({ bedtime: true, speed: "sport" }));
+    other.step(printing({ bedtime: true, speed: "silent" }));
+    assert.equal(other.step(printing({ speed: "silent", state: resting, print: "ba9876543210" })), null);
+    assert.equal(other.rule.holding(), null, "another print is never given this one's speed");
+  }
+});
+
 test("only silent and back: nothing else is ever sent, and only during a print", () => {
   for (const state of ["idle", "preparing", "paused", "finished", "failed", "unknown", null] as const) {
     const on = bench();

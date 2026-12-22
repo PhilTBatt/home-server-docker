@@ -289,7 +289,9 @@ export function createPrintHistory(options: HistoryOptions): Prints {
           running.name = name;
           void describe(running);
         }
-        const same = renamed || name === null || running.name === null || name === running.name;
+        const back = (was: number | null, is: number | null) => was !== null && is !== null && is < was;
+        const again = busy && !sure && (back(running.percent, view.percent) || back(running.layer, view.layer));
+        const same = !again && (renamed || name === null || running.name === null || name === running.name);
         if (busy && same) {
           preparing = preparing && view.state === "preparing";
           const before = running.layer;

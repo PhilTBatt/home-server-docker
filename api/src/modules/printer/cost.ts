@@ -2,7 +2,7 @@ import type { PrintRecord } from "./history.js";
 
 export type PrintCost = { energyWh: number | null; pencePerKwh: number | null; electricityPence: number | null; filamentPence: number | null; totalPence: number | null };
 export type FilamentCost = (print: PrintRecord) => number | null;
-export type PrintCosts = { filamentCostFor: FilamentCost; useFilament(cost: FilamentCost): void; of(print: PrintRecord): PrintCost | null };
+export type PrintCosts = { filamentCostFor: FilamentCost; useFilament(cost: FilamentCost): void; of(print: PrintRecord, settling?: boolean): PrintCost | null };
 
 export const mostPence = 1_000_000;
 
@@ -37,8 +37,8 @@ export function createPrintCosts(options: { pencePerKwh: number | null }): Print
     useFilament(cost) {
       filament = cost;
     },
-    of(print) {
-      const filamentPence = print.filamentPence ?? filamentCostFor(print);
+    of(print, settling = false) {
+      const filamentPence = print.filamentPence ?? (settling || print.result === "running" ? filamentCostFor(print) : null);
       const pencePerKwh = print.pencePerKwh ?? options.pencePerKwh;
       if (pencePerKwh === null && filamentPence === null) return null;
       const energyWh = pencePerKwh === null ? null : print.energyWh;

@@ -202,6 +202,17 @@ test("a thing on the print list that's linked to a model in the library shows it
   assert.deepEqual([page.byId("modellib-sheet").open, page.text("modellib-sheet-title"), page.text("modellib-sheet-licence")], [true, "Cable clip v3", "CC BY-NC"]);
 });
 
+test("the print list's Open its model works from the Print tab with the Models tab never opened", async () => {
+  const list = pageReplies()["/api/print-list"];
+  const page = await openPage({ features: { models: true }, replies: { ...pageReplies(), "/api/print-list": { ...list, items: [{ ...list.items[0], model: { id: "printables-101", title: "Cable clip v3" } }] } } });
+  await page.open("workshop/print");
+  await page.settle();
+  assert.equal(page.byId("view-workshop-models").hidden, true);
+  page.byId("printlist-rows").querySelectorAll("li")[0].querySelector(".printlist-model").click();
+  await page.settle();
+  assert.deepEqual([page.byId("modellib-sheet").open, page.text("modellib-sheet-title")], [true, "Cable clip v3"]);
+});
+
 test("no models, guest mode, a full library and a list that can't be read each say what they are", async () => {
   const empty = await workshop({ "/api/model-library": { ...reply, models: [] } });
   assert.deepEqual([empty.shown("modellib-empty"), empty.text("modellib-empty"), empty.text("modellib-count")], [true, libraryEmptyWords, ""]);

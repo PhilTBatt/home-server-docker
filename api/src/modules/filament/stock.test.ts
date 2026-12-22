@@ -291,6 +291,26 @@ test("the two numbers have defaults and are refused in words that never hold the
   assert.doesNotMatch(bad.notAllowed.join(" "), /97|lots/);
 });
 
+test("the slot the printer drew from decides: with no spool marked on it the print is asked about, and a slot first seen part way counts", async () => {
+  const { stock } = await stockIn();
+  await stock.add(white);
+  await stock.add(black);
+  const [second, first] = stock.spools().map((one) => one.id);
+  await stock.putOn(first, "ams-0-0");
+  await stock.started("0123456789ab", "ams-0-1");
+  assert.deepEqual(await stock.ended({ id: "0123456789ab", result: "finished", grams: 100, percent: 100, filaments: [] }, null), []);
+  assert.deepEqual([stock.uncounted().map((one) => [one.print, one.grams]), stock.spools().every((one) => one.uses.length === 0)], [[["0123456789ab", 100]], true]);
+  await stock.putOn(second, "ams-0-1");
+  await stock.started("0123456789ac", null);
+  await stock.seen("0123456789ac", "nowhere");
+  await stock.seen("0123456789ac", "ams-0-1");
+  await stock.seen("0123456789ac", "ams-0-0");
+  assert.deepEqual(await stock.ended({ id: "0123456789ac", result: "finished", grams: 100, percent: 100, filaments: [] }, null), [{ spool: second, grams: 100, why: "print" }]);
+  await stock.started("0123456789ad", null);
+  assert.deepEqual(await stock.ended({ id: "0123456789ad", result: "finished", grams: 50, percent: 100, filaments: [] }, null), [], "two marked and no slot ever seen: asked, not guessed");
+  assert.equal(stock.uncounted()[0].print, "0123456789ad");
+});
+
 test("wired to the printer: the loaded spool is noted at a print's start, its grams taken at the end, the print's filament cost reaches the printer's own cost sum, and the box and out-timer ping once each", async () => {
   const dir = await mkdtemp(join(tmpdir(), "filament-parts-"));
   const clock = { now: start };
@@ -301,7 +321,7 @@ test("wired to the printer: the loaded spool is noted at a print's start, its gr
   const facts = { shut: false, humidity: 45 as number | null };
   const parts = createFilamentParts({
     settings: { dryHumidity: 20, lowGrams: 250 },
-    printer: { costs, link: { view: () => ({ printer: printerWith({ external: { type: "PETG", colour: "#FFFFFF", bambu: false, remain: "unknown", active: true } }) }) } as never, prints: { current: () => null, onStart: (listener: (record: PrintRecord) => void) => void starts.push(listener), onEnd: (listener: (record: PrintRecord) => void) => void ends.push(listener) } as never },
+    printer: { costs, link: { view: () => ({ printer: printerWith({ external: { type: "PETG", colour: "#FFFFFF", bambu: false, remain: "unknown", active: true } }) }) } as never, prints: { current: () => null, onStart: (listener: (record: PrintRecord) => void) => void starts.push(listener), onLayer: () => () => undefined, onEnd: (listener: (record: PrintRecord) => void) => void ends.push(listener) } as never },
     sensors: { sensors: { latest: (board: string) => (board !== boxBoard || facts.humidity === null ? null : { board, at: new Date(clock.now).toISOString(), temp: 21.5, humidity: facts.humidity, light: null, motion: null, open: null }) } as never },
     shut: () => facts.shut,
     dir,
@@ -322,7 +342,8 @@ test("wired to the printer: the loaded spool is noted at a print's start, its gr
   assert.equal(costs.of(record)?.filamentPence, null);
   ends[0](record);
   await parts.stock.settled();
-  assert.deepEqual(costs.of(record), { energyWh: 1000, pencePerKwh: 27, electricityPence: 27, filamentPence: 180, totalPence: 207 });
+  assert.deepEqual(costs.of(record, true), { energyWh: 1000, pencePerKwh: 27, electricityPence: 27, filamentPence: 180, totalPence: 207 });
+  assert.equal(costs.of(record)?.filamentPence, null, "an ended print shows only the figure it kept, never one worked out again from the spools left");
   assert.deepEqual(costs.of({ ...record, pencePerKwh: 30, filamentPence: 12 }), { energyWh: 1000, pencePerKwh: 30, electricityPence: 30, filamentPence: 12, totalPence: 42 }, "what was kept when it ended comes first");
   assert.deepEqual([parts.view().spools.find((one) => one.id === petg.id)?.gramsLeft, parts.view().box?.state, parts.view().box?.humidity, parts.view().box?.temp], [900, "damp", 45, 21.5]);
 

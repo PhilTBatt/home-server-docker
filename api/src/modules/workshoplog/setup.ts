@@ -94,7 +94,7 @@ export function createLogParts(options: LogPartsOptions = {}): LogParts {
     const printer = options.printer;
     if (printer === undefined) return;
     await printer.power?.settled().catch(() => undefined);
-    const cost = printer.costs.of((await printer.prints.get(record.id).catch(() => null)) ?? record);
+    const cost = printer.costs.of((await printer.prints.get(record.id).catch(() => null)) ?? record, true);
     if (cost === null) return;
     await printer.prints.note(record.id, { pencePerKwh: cost.pencePerKwh, filamentPence: cost.filamentPence }).catch(() => false);
     await log.settle(record.id, { cost });
