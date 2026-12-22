@@ -11,11 +11,11 @@ import { clearOnNtfy, lockWith, lockedNtfyWhy, postToNtfy, sendToNtfy } from "..
 import { createLockdown, lockdownPath, type Lockdown } from "./lockdown.js";
 import { noPin, phoneOnly, pinShut, sessionsNeeded, switchedOff, wrongPin, wrongYes } from "./routes.js";
 import { lockedWallReads, wallLockedOut } from "./gate.js";
-import { gameWallRead } from "../games/routes.js";
+import { gameOpenRoutes, gameWallRead } from "../games/routes.js";
 import { notebookPhotoRead, wallReads } from "../wall/routes.js";
 import { wallOpenedRoute } from "../opens/wall.js";
 import { canvasPictureRead, canvasWallReads } from "../canvas/routes.js";
-import { claudePageWallReach } from "../canvas/page-routes.js";
+import { claudePageWallReach, pageServeRoute } from "../canvas/page-routes.js";
 
 const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "WALL", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES"];
 const wallToken = "test-wall-token-0123456789abcdef0123";
@@ -373,5 +373,33 @@ test("while locked every route the wall's token can read gets the 423 but GET /w
     if (lockedWallReads.has(route)) assert.deepEqual([header.statusCode, cookied.statusCode], [200, 200], route);
     else assert.deepEqual([header.statusCode, header.json(), cookied.statusCode], [423, wallLockedOut, 423], route);
   }
+  await app.close();
+});
+
+test("the routes that need no credential are a fixed list, found by sending nothing to every route the API has, and none of them reads a body over 1 KiB from a caller nobody has checked", async () => {
+  const mostOpenBody = 1024;
+  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", WALL_GAMES: "on", WALL_PAIR_WINDOW: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on" });
+  const app = await buildApp({ logger: false, config, claudePagesFolder: await mkdtemp(join(tmpdir(), "open-pages-")) });
+  await app.ready();
+  const routes = routesOf(app.printRoutes({ commonPrefix: false }));
+  assert.ok(routes.length > 300, `only ${routes.length} routes were read from printRoutes`);
+  const urlOf = (path: string) => path.replace(/:[A-Za-z]+/g, "0").replace(/\*/g, "x");
+  const turnedAway = (reply: { statusCode: number; body: string }) => reply.statusCode === 401 && reply.body === JSON.stringify({ error: "Unauthorized" });
+  const open: string[] = [];
+  for (const [method, path] of routes) {
+    if (!turnedAway(await app.inject({ method: method as never, url: urlOf(path) }))) open.push(`${method} ${path.replace(/(.)\/$/, "$1")}`);
+  }
+  assert.deepEqual(open.sort(), ["POST /auth/login", "POST /auth/logout", "POST /wall/pair", "GET /wall/pair", "POST /wall/logout", ...gameOpenRoutes, pageServeRoute].sort(), "a new route that needs no credential must be added to this list, with a small bodyLimit if it takes a body");
+  const withBody = open.filter((route) => !route.startsWith("GET "));
+  assert.deepEqual(withBody.sort(), ["POST /auth/login", "POST /auth/logout", "POST /games/pong/aim", "POST /games/pong/join", "POST /games/pong/leave", "POST /wall/logout", "POST /wall/pair"]);
+  for (const route of withBody) {
+    const [method, path] = route.split(" ") as [string, string];
+    for (const type of ["application/json", "text/plain"]) {
+      const over = await app.inject({ method: method as never, url: urlOf(path), headers: { "content-type": type }, payload: `{"a":"${"x".repeat(mostOpenBody - 7)}"}` });
+      assert.equal(over.statusCode, 413, `${route} read a body of ${mostOpenBody + 1} bytes sent as ${type} with no credential`);
+    }
+  }
+  const guarded = await app.inject({ method: "POST", url: "/wall/pair/confirm", headers: { "content-type": "application/json" }, payload: `{"a":"${"x".repeat(2_000_000)}"}` });
+  assert.equal(guarded.statusCode, 401, "a route that needs a credential turns the caller away before any body is read");
   await app.close();
 });

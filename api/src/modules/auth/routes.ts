@@ -25,6 +25,8 @@ const loginSchema = {
   },
 };
 
+export const loginBodyLimit = 1024;
+export const logoutBodyLimit = 256;
 export const mostWrongLogins = 10;
 export const wrongLoginWindowMs = 60_000;
 export const plainHttpRefused = { error: "Log in at https://hub.home: with LOGIN_GUARD on, logins over plain http are refused" };
@@ -59,7 +61,7 @@ export const auth: FastifyPluginAsync<AuthOptions> = async (app, options) => {
   const cookieFlags = loginCookieFlags(guard);
   const clearFlags = clearCookieFlags(guard);
 
-  app.post<{ Body: LoginBody }>("/login", { schema: loginSchema }, async (request, reply) => {
+  app.post<{ Body: LoginBody }>("/login", { schema: loginSchema, bodyLimit: loginBodyLimit }, async (request, reply) => {
     if (guard) {
       if (request.protocol !== "https") {
         app.log.warn({ login: { refused: "plain http" } }, "a login was refused: it came over plain http");
@@ -98,7 +100,7 @@ export const auth: FastifyPluginAsync<AuthOptions> = async (app, options) => {
     return { status: "logged in" };
   });
 
-  app.post("/logout", async (request, reply) => {
+  app.post("/logout", { bodyLimit: logoutBodyLimit }, async (request, reply) => {
     if (sessions !== undefined) {
       const key = await sessions.keyOf(request.cookies[sessionCookie]);
       if (key !== null) await sessions.removeKey(key).catch(() => undefined);

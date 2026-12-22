@@ -23,6 +23,7 @@ export const nextWaitMs = 20_000;
 export const mostWaiting = 4;
 export const aimBodyLimit = 128;
 export const joinBodyLimit = 256;
+export const leaveBodyLimit = 128;
 
 const quiet = { logLevel: "warn" as const };
 
@@ -125,7 +126,7 @@ export const games: FastifyPluginAsync<GamesOptions> = async (app, options) => {
     return reply.header("cache-control", "no-store").send({ kept: taken.kept, ...taken.view });
   });
 
-  app.post("/games/pong/leave", async (request, reply) => {
+  app.post("/games/pong/leave", { bodyLimit: leaveBodyLimit }, async (request, reply) => {
     const held = heldBy(request);
     const left = held !== undefined && kept.leave(held, now());
     reply.clearCookie(seatCookie, { path: "/", secure: cookieFlags.secure });

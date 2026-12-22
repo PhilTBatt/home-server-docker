@@ -3,7 +3,7 @@ import { test } from "node:test";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import { createGames, type EndFacts } from "./games.js";
-import { codeDropped, codeWrong, gamesOff, gameOn, joinNeedsJson, noGame, notPlaying, plainHttpGame, seatCookie, seatsFull, tooManyAims, wrongCode, aimWrong, afterWrong, games, mostWaiting, tooManyReaders } from "./routes.js";
+import { codeDropped, codeWrong, gamesOff, gameOn, joinNeedsJson, noGame, notPlaying, plainHttpGame, seatCookie, seatsFull, tooManyAims, wrongCode, aimWrong, afterWrong, games, mostWaiting, tooManyReaders, joinBodyLimit, leaveBodyLimit } from "./routes.js";
 import { court } from "./pong.js";
 
 async function buildApp(options: { on?: boolean; guard?: boolean; logs?: string[]; waitMs?: number } = {}) {
@@ -189,5 +189,23 @@ test("the wall's view while a game is played has exactly these keys and types (t
   assert.deepEqual([view.winner, view.ended, view.startsInMs], [null, null, 0]);
   assert.deepEqual(view.court, { width: 16, height: 9, paddleX: 0.6, paddleHalf: 1.2, paddleThick: 0.25, ball: 0.2 });
   assert.deepEqual(view, { seq: 4, state: "playing", code: null, seats: [true, true], paddles: [3.18, 5.49], ball: { x: 11.5, y: 4.5, vx: 7, vy: 0 }, score: [0, 0], winner: null, ended: null, startsInMs: 0, court });
+  await app.close();
+});
+
+test("joining and leaving take at most a small body: up to the limit works as before, and one byte more is a 413 that takes no seat and leaves none", async () => {
+  const { app } = await buildApp();
+  const padded = (start: string, bytes: number) => `${start}${" ".repeat(bytes - start.length - 1)}}`;
+  const send = (url: string, payload: string, cookies: Record<string, string> = {}) => app.inject({ method: "POST", url, headers: { "content-type": "application/json" }, payload, cookies });
+  assert.deepEqual([joinBodyLimit, leaveBodyLimit], [256, 128]);
+  const code = (await app.inject({ method: "POST", url: "/games/pong" })).json().code as string;
+  const over = await send("/games/pong/join", padded(`{"code":"${code}"`, joinBodyLimit + 1));
+  assert.deepEqual([over.statusCode, seatOf(over)], [413, undefined]);
+  const joined = await send("/games/pong/join", padded(`{"code":"${code}"`, joinBodyLimit));
+  assert.equal(joined.statusCode, 200);
+  const seat = { [seatCookie]: seatOf(joined)?.value as string };
+  assert.equal((await send("/games/pong/leave", padded("{", leaveBodyLimit + 1), seat)).statusCode, 413);
+  assert.equal((await app.inject({ method: "GET", url: "/games/pong/me", cookies: seat })).statusCode, 200, "still seated");
+  const left = await send("/games/pong/leave", padded("{", leaveBodyLimit), seat);
+  assert.deepEqual([left.statusCode, left.json()], [200, { left: true }]);
   await app.close();
 });

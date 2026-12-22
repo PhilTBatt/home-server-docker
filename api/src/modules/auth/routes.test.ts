@@ -6,7 +6,7 @@ import { Writable } from "node:stream";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { auth, mostWrongLogins, plainHttpRefused, sessionsAmbiguous, sessionsOff, sessionUnknown, tooManyWrong, wrongLoginWindowMs } from "./routes.js";
+import { auth, loginBodyLimit, logoutBodyLimit, mostWrongLogins, plainHttpRefused, sessionsAmbiguous, sessionsOff, sessionUnknown, tooManyWrong, wrongLoginWindowMs } from "./routes.js";
 import { createLoginSessions, saveAtomically, sessionKey } from "./sessions.js";
 
 async function buildApp(trustProxy = false) {
@@ -491,4 +491,30 @@ test("a log-out that can't be saved is a 500 and the device stays listed, for on
   assert.equal(own.headers["set-cookie"], undefined, "this device's cookie isn't cleared when its log-out wasn't saved");
   assert.equal((await sessions.list(null)).length, 2);
   assert.notEqual(await sessions.keyOf(laptop.value), null);
+});
+
+test("a login or logout body up to its small limit works as before, and one byte more is a 413 before it's read as JSON, so no token is checked or counted", async () => {
+  const counted: string[] = [];
+  const app = Fastify();
+  await app.register(cookie);
+  app.register(auth, { prefix: "/auth", apiToken: "test-token", tally: { add: (kind: string) => void counted.push(kind) } as never });
+  const padded = (start: string, bytes: number) => `${start}${" ".repeat(bytes - start.length - 1)}}`;
+  const send = (url: string, payload: string) => app.inject({ method: "POST", url, headers: { "content-type": "application/json" }, payload });
+  assert.deepEqual([loginBodyLimit, logoutBodyLimit], [1024, 256]);
+  const fits = await send("/auth/login", padded('{"token":"test-token"', loginBodyLimit));
+  assert.deepEqual([fits.statusCode, fits.json(), fits.cookies[0]?.name], [200, { status: "logged in" }, "hub_token"]);
+  const wrong = await send("/auth/login", padded('{"token":"wrong"', loginBodyLimit));
+  assert.equal(wrong.statusCode, 401);
+  assert.deepEqual(counted, ["login"]);
+  for (const start of ['{"token":"test-token"', '{"token":"wrong"', '{"token":[[[[[[[[']) {
+    const over = await send("/auth/login", padded(start, loginBodyLimit + 1));
+    assert.deepEqual([over.statusCode, over.json().code, over.cookies.length], [413, "FST_ERR_CTP_BODY_TOO_LARGE", 0], start);
+  }
+  assert.deepEqual(counted, ["login"], "a body over the limit never reaches the token check");
+  const unsized = await app.inject({ method: "POST", url: "/auth/login", headers: { "content-type": "text/plain" }, payload: "x".repeat(loginBodyLimit + 1) });
+  assert.equal(unsized.statusCode, 413, "whatever it says it is");
+  const out = await send("/auth/logout", padded("{", logoutBodyLimit));
+  assert.deepEqual([out.statusCode, out.json()], [200, { status: "logged out" }]);
+  assert.equal((await send("/auth/logout", padded("{", logoutBodyLimit + 1))).statusCode, 413);
+  assert.equal((await app.inject({ method: "POST", url: "/auth/logout" })).statusCode, 200, "the page's own logout sends no body");
 });

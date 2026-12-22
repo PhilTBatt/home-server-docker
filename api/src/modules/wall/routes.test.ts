@@ -9,7 +9,7 @@ import { createSlideShow } from "./sets.js";
 import { createFolderPick, homeOf } from "./folders.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
-import { castTalkFor, noPageDetails, noSuchCode, noSuchPage, notForJarvis, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, readPageDetails, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallReads, notebookPhotoRead, weatherTopOff, jarvisTells } from "./routes.js";
+import { castTalkFor, noPageDetails, noSuchCode, noSuchPage, notForJarvis, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairBodyLimit, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, readPageDetails, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallLogoutBodyLimit, wallReads, notebookPhotoRead, weatherTopOff, jarvisTells } from "./routes.js";
 import { cardOnlyPages, openOnlyPages, outsideTextPages, pageIds, pageShownMs } from "./pages.js";
 import type { SlideShow } from "./sets.js";
 import { createJarvisSwitches, jarvisSwitchesShape, mostJarvisSwitches } from "./switchboard.js";
@@ -835,4 +835,18 @@ test("castTalkFor offers hold to talk only with WALL_CAST_TALK and TALK on and t
   assert.equal(castTalkFor({}, features, "login"), false, "off by default");
   assert.equal(castTalkFor(on, { wall: true, talk: false }, "login"), false, "needs TALK");
   assert.equal(castTalkFor(on, { wall: false, talk: true }, "login"), false, "needs the wall");
+});
+
+test("a screen asking for a pairing code, or logging out, sends at most a small body: up to the limit works as before, one byte more is a 413 and starts no pairing", async () => {
+  const { app } = await buildApp();
+  const padded = (bytes: number) => `{${" ".repeat(bytes - 2)}}`;
+  const send = (url: string, payload: string) => app.inject({ method: "POST", url, headers: { "content-type": "application/json" }, payload });
+  assert.deepEqual([pairBodyLimit, wallLogoutBodyLimit], [256, 256]);
+  const over = await send("/wall/pair", padded(pairBodyLimit + 1));
+  assert.deepEqual([over.statusCode, over.cookies.length], [413, 0]);
+  const fits = await send("/wall/pair", padded(pairBodyLimit));
+  assert.deepEqual([fits.statusCode, fits.json().code, fits.cookies[0]?.name], [200, "123456", pairCookie], "the first code is still unused");
+  assert.equal((await send("/wall/logout", padded(wallLogoutBodyLimit + 1))).statusCode, 413);
+  const out = await send("/wall/logout", padded(wallLogoutBodyLimit));
+  assert.deepEqual([out.statusCode, out.json()], [200, { status: "logged out" }]);
 });

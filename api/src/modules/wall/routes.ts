@@ -36,6 +36,8 @@ export const noSuchCode = { error: "No screen is showing that code. Check the co
 export const tooManyWrongCodes = { error: "Too many wrong codes, so every screen that was pairing starts again with a new code." };
 
 const bodyLimit = 4 * 1024;
+export const pairBodyLimit = 256;
+export const wallLogoutBodyLimit = 256;
 const quiet = { logLevel: "warn" as const };
 
 export const plainHttpPairing = { error: "Pair at https://hub.home: with LOGIN_GUARD on, pairing over plain http is refused" };
@@ -152,7 +154,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return id !== undefined && pairIdPattern.test(id) ? id : undefined;
   };
 
-  app.post("/pair", { bodyLimit }, async (request, reply) => {
+  app.post("/pair", { bodyLimit: pairBodyLimit }, async (request, reply) => {
     if (plainRefused(request.protocol)) return reply.code(403).send(plainHttpPairing);
     if (!/^application\/json(;|$)/.test(request.headers["content-type"] ?? "")) return reply.code(415).send(pairNeedsJson);
     if (pairWindow !== undefined && !windowNow(pairWindow).open) {
@@ -226,7 +228,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     });
   }
 
-  app.post("/logout", async (_request, reply) => {
+  app.post("/logout", { bodyLimit: wallLogoutBodyLimit }, async (_request, reply) => {
     reply.clearCookie(wallCookie, { path: "/", secure: "auto" });
     return { status: "logged out" };
   });
