@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
@@ -9,6 +12,7 @@ import { talk } from "../talk/routes.js";
 import { createChanges, type Change } from "../changes/changes.js";
 import { createPrivacyStores } from "../privacy/stores.js";
 import { recentStore } from "./privacy.js";
+import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createRecent, readSaid, recentAllMost, recentKeepMs, recentMost, recentSaidMost, type RecentItem, type RecentView } from "./recent.js";
 import { recentByJarvis, recentGuest, recentHidden, recentLocked, recentReaders, recentRoutes, recentShape, recentTalkOff, type RecentShut } from "./routes.js";
 
@@ -157,4 +161,26 @@ test("with TALK off there's no Recent, and in the real app the wall's credential
   const listed = await buildApp({ logger: false, config: readConfig({ ...env, TALK: "on", PRIVACY: "on" }) });
   const rows = (await listed.inject({ method: "GET", url: "/privacy", headers: hub })).json().stores as { id: string }[];
   assert.ok(rows.some((row) => row.id === "jarvis-recent"), "it's on the privacy page");
+});
+
+test("a lockdown starting empties Recent at that moment, so one that's undone before anything reads Recent leaves nothing of what was said", async () => {
+  const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef01", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", ...Object.fromEntries(["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "PROJECTOR", "MORNING", "SWITCHES", "EVENTS"].map((name) => [name, "off"])), TALK: "on", WALL: "on", LOCKDOWN: "on" };
+  const jarvis = { authorization: `Bearer ${env.JARVIS_API_TOKEN}` };
+  const login = { cookie: `hub_token=${env.API_TOKEN}` };
+  const lockdown = createLockdown({ file: lockdownPath(await mkdtemp(join(tmpdir(), "recent-lock-"))) });
+  await lockdown.load();
+  const now = new Date();
+  assert.equal(await lockdown.setPin("246810", null, now), "set");
+  const app = await buildApp({ logger: false, config: readConfig(env), lockdown });
+  const said = async () => ((await app.inject({ method: "GET", url: "/recent", headers: login })).json() as RecentView).items.filter((one) => one.kind === "said").length;
+  assert.equal((await app.inject({ method: "POST", url: "/recent", headers: jarvis, payload: { ...milk, at: now.toISOString() } })).statusCode, 201);
+  assert.equal(await said(), 1);
+  assert.equal((await lockdown.lock("phone", now)).changed, true);
+  const asked = lockdown.askUndo("login test", now);
+  assert.equal(await lockdown.undo("login test", asked?.challenge ?? "", "246810", now), "undone");
+  assert.equal(lockdown.locked(), false);
+  assert.equal(await said(), 0, "nothing read Recent while it was locked, and it was emptied all the same");
+  assert.equal((await app.inject({ method: "POST", url: "/recent", headers: jarvis, payload: { ...milk, at: now.toISOString() } })).statusCode, 201, "it takes things again once the lockdown is undone");
+  assert.equal(await said(), 1);
+  await app.close();
 });

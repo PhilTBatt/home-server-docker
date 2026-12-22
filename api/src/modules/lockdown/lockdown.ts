@@ -62,6 +62,7 @@ export type Lockdown = {
   locked(): boolean;
   view(): LockdownView;
   lock(by: LockedBy, now: Date): Promise<{ changed: boolean; saved: boolean; view: LockdownView }>;
+  whenLocked?(listener: () => void): void;
   askUndo(who: string, now: Date): UndoAsked | null;
   undo(who: string, challenge: string, pin: string, now: Date): Promise<Undone>;
   setPin(pin: string, oldPin: string | null, now: Date): Promise<PinSet>;
@@ -128,6 +129,7 @@ export function createLockdown(options: LockdownOptions): Lockdown {
   let unreadable = false;
   let unsaved = false;
   let asked: { who: string; hash: Buffer; until: number; wrong: number } | null = null;
+  const listeners: (() => void)[] = [];
   let wrongPins = 0;
   let pinsShutUntil = 0;
   let queue: Promise<unknown> = Promise.resolve();
@@ -199,10 +201,20 @@ export function createLockdown(options: LockdownOptions): Lockdown {
     },
     locked: () => state.locked,
     view,
+    whenLocked(listener) {
+      listeners.push(listener);
+    },
     async lock(by, now) {
       if (state.locked) return { changed: false, saved: await serial(async () => !unsaved || !state.locked || (await write(state))), view: view() };
       state = { ...state, locked: true, since: now.toISOString(), by };
       asked = null;
+      for (const listener of listeners) {
+        try {
+          listener();
+        } catch {
+          log({ event: "listener failed" }, "something that empties itself on a lockdown couldn't");
+        }
+      }
       const saved = await serial(() => write(state));
       log({ event: "locked", by, saved }, "the hub is locked down");
       tell(saved ? lockedNote : { ...lockedNote, message: `${lockedNote.message}${unsavedNote}` });

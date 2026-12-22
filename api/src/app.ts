@@ -564,6 +564,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const jarvisChanges = createChanges();
   app.register(changesRoutes, { prefix: "/changes", changes: jarvisChanges, desk: options.config.features.talk ? talkDesk : undefined, guestNow: () => guestNow() });
   const recentSaid = features.talk ? createRecent({ locked: () => lockdownStore?.locked() === true }) : undefined;
+  if (recentSaid !== undefined) lockdownStore?.whenLocked?.(() => void recentSaid.clear());
   app.register(recentRoutes, { prefix: "/recent", recent: recentSaid, changes: jarvisChanges, desk: features.talk ? talkDesk : undefined, shut: () => (lockdownStore?.locked() === true ? "locked" : guestNow() ? "guest" : null) });
   const officeDays = options.config.officeDays === undefined ? undefined : options.office;
   app.register(officeRoutes, { prefix: "/office-days", office: officeDays, trainDays: options.config.features.trainAlerts ? options.config.trainAlerts.days : undefined });

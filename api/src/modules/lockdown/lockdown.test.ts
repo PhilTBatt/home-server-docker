@@ -298,3 +298,21 @@ test("locking again after a save that failed tries the save again and says what 
   await settle();
   assert.equal(sent.length, 1);
 });
+
+test("what asked to be told is told the moment a lock starts, before it's saved, once per lock, and one that throws stops neither the lock nor the rest", async () => {
+  let saves = 0;
+  const { lockdown, lines } = await made({ save: async () => void saves++ });
+  await lockdown.load();
+  const told: number[] = [];
+  lockdown.whenLocked?.(() => {
+    throw new Error("words that mustn't be logged");
+  });
+  lockdown.whenLocked?.(() => void told.push(saves));
+  const locking = lockdown.lock("phone", at);
+  assert.deepEqual(told, [0], "told as the lock starts, not after the file is written");
+  assert.equal((await locking).changed, true);
+  assert.equal((await lockdown.lock("voice", at)).changed, false);
+  assert.deepEqual(told, [0], "locking again tells nobody");
+  assert.equal(lockdown.locked(), true);
+  assert.ok(lines.some((line) => line.includes("listener failed")) && !lines.join("").includes("mustn't"));
+});
