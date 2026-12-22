@@ -4,10 +4,11 @@ import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
+import type { Caller } from "../../caller.js";
 import type { EventKind, Facts } from "../events/feed.js";
 import { goesStraight } from "../notify/batch.js";
 import type { Notification } from "../notify/notifier.js";
-import { notSent, spendOff, spendRoutes } from "./routes.js";
+import { notSent, spendByJarvis, spendOff, spendRoutes } from "./routes.js";
 import { createSpend, readSentFile, readSpend, spendNotification, spendShape, staleMs, type Spend, type SpendTotals } from "./spend.js";
 
 const totals: SpendTotals = { day: { date: "2026-11-29", usd: 4.1 }, week: { from: "2026-11-23", usd: 9.5 }, month: { month: "2026-11", usd: 40.25 }, limits: { day: 5, month: 50 } };
@@ -70,6 +71,8 @@ async function setUp(options: { on?: boolean; fail?: boolean; file?: string; spe
   const sent: Notification[] = [];
   const posts: { kind: EventKind; facts?: Facts }[] = [];
   const app = Fastify();
+  app.decorateRequest("caller", "none");
+  app.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "jarvis"));
   await app.register(spendRoutes, {
     prefix: "/spend",
     spend: options.on === false ? undefined : (options.spend ?? createSpend({ file })),
@@ -194,4 +197,17 @@ test("both spend warnings are marked unbatched, and their sequence ID alone woul
     assert.ok(goesStraight({ ...notification, unbatched: undefined }));
     assert.ok(!("urgent" in notification));
   }
+});
+
+test("only Jarvis, or the hub's token he uses without his own, says what he spent: the phone's login and the wall's token are refused, nothing is kept and no warning goes", async () => {
+  const { app, sent, posts } = await setUp();
+  const tell = (caller: Caller) => app.inject({ method: "POST", url: "/spend", headers: { "x-test-caller": caller }, payload: body({ warn: { period: "day", percent: 80 } }) });
+  for (const caller of ["login", "wall", "deckbuilder", "location", "none"] as Caller[]) {
+    const refused = await tell(caller);
+    assert.deepEqual([refused.statusCode, refused.json()], [403, spendByJarvis], caller);
+  }
+  assert.deepEqual([sent, posts], [[], []]);
+  assert.equal((await app.inject({ method: "GET", url: "/spend", headers: { "x-test-caller": "login" } })).json().spend, null, "the phone still reads it, and nothing was told");
+  assert.deepEqual((await tell("jarvis")).json(), { warned: true });
+  assert.deepEqual((await tell("hub")).json(), { warned: false, repeat: true });
 });

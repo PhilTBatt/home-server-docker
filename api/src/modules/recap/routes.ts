@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { fromJarvis } from "../../caller.js";
 import { recapSpans, type Recaps, type RecapSpan } from "./recap.js";
 import type { Sunday } from "./sunday.js";
 
@@ -7,6 +8,7 @@ export const sundayOff = { error: "The Sunday recap is switched off: set RECAP_S
 export const spanWrong = { error: `span must be ${recapSpans.join(", ")}` };
 export const placesWrong = { error: "places must be on or off" };
 export const keyWrong = { error: "Send the key the Sunday recap gave, as { key }" };
+export const saidByJarvis = { error: "Only Jarvis says he gave the Sunday recap" };
 export const notDue = { error: "That Sunday recap isn't due now, or was already said" };
 
 const quiet = { logLevel: "warn" as const };
@@ -39,6 +41,7 @@ export const recapRoutes: FastifyPluginAsync<{ recaps?: Recaps; sunday?: Sunday;
   });
 
   app.post<{ Body: unknown }>("/recap/sunday/said", async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(saidByJarvis);
     if (options.recaps === undefined) return reply.code(404).send(recapOff);
     if (options.sunday === undefined) return reply.code(404).send(sundayOff);
     const body = request.body;

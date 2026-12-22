@@ -1,9 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
+import { fromJarvis } from "../../caller.js";
 import type { EventSink } from "../events/feed.js";
 import { createSoundStore, readLabel, soundLabels, type SoundStore } from "./store.js";
 
 export const soundsOff = { error: "House sounds are switched off: set HOUSE_SOUNDS to on in api/.env" };
 export const soundShape = { error: `Send only { label }, one of ${soundLabels.join(", ")}` };
+export const soundByJarvis = { error: "Only Jarvis says what he heard around the house" };
 export const soundBodyLimit = 64;
 
 export type SoundRoutesOptions = { on: boolean; store?: SoundStore; events?: EventSink; mode?: () => string; muted: () => boolean | null; now?: () => Date };
@@ -19,6 +21,7 @@ export const soundRoutes: FastifyPluginAsync<SoundRoutesOptions> = async (app, o
   app.get("/", async (_request, reply) => reply.header("cache-control", "no-store").send(store.view(now(), options.muted())));
 
   app.post("/", { bodyLimit: soundBodyLimit }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(soundByJarvis);
     const label = readLabel(request.body);
     if (label === null) return reply.code(400).send(soundShape);
     const at = now();

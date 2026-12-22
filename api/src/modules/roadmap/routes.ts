@@ -1,9 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
+import { fromJarvis } from "../../caller.js";
 import { askedWords, noPatches, patchesCaps, type Patches } from "./patches.js";
 import type { RoadmapReader } from "./roadmap.js";
 
 export const roadmapGuest = { error: "The build list isn't shown in guest mode" };
 export const roadmapFailed = { error: "The roadmap in the brain couldn't be read just now" };
+export const askedByJarvis = { error: "Only Jarvis adds to what was asked for by voice, or takes the last one off" };
 export const askedShape = { error: `Send { words } with what to build, 1 to ${patchesCaps.askedWords} characters once hidden characters are taken out` };
 export const askedFull = { error: `There are ${patchesCaps.asked} things asked for already. Give them to a chat, then clear them with: bash host/patches.sh asked done` };
 export const askedNone = { error: "Nothing has been asked for, so there's nothing to take off" };
@@ -18,6 +20,7 @@ export const roadmapRoutes: FastifyPluginAsync<{ roadmap: RoadmapReader; patches
   });
 
   app.post("/asked", { bodyLimit: 4096 }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(askedByJarvis);
     if (options.guestNow?.() === true) return reply.code(403).send(roadmapGuest);
     const body = request.body;
     const words = typeof body === "object" && body !== null && Object.keys(body).join(",") === "words" ? askedWords((body as { words: unknown }).words) : null;
@@ -28,7 +31,8 @@ export const roadmapRoutes: FastifyPluginAsync<{ roadmap: RoadmapReader; patches
     return reply.code(201).send(done);
   });
 
-  app.delete("/asked/last", async (_request, reply) => {
+  app.delete("/asked/last", async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(askedByJarvis);
     if (options.guestNow?.() === true) return reply.code(403).send(roadmapGuest);
     let gone;
     try {

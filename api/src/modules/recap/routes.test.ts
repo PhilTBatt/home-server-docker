@@ -9,7 +9,7 @@ import type { Location, LocationView } from "../location/location.js";
 import { createModes } from "../modes/modes.js";
 import { createPlayTime } from "../playtime/watch.js";
 import type { Steam } from "../steam/types.js";
-import { keyWrong, notDue, placesWrong, recapOff, spanWrong, sundayOff } from "./routes.js";
+import { keyWrong, notDue, placesWrong, recapOff, saidByJarvis, spanWrong, sundayOff } from "./routes.js";
 import type { SaidStore } from "./sunday.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
@@ -125,4 +125,18 @@ test("in guest mode GET /recap leaves place names out even with places=on, for e
     assert.doesNotMatch(reply.body, /Example/, span);
   }
   assert.doesNotMatch((await app.inject({ method: "GET", url: "/recap/sunday?places=on", headers: hub })).body, /Example/);
+});
+
+test("only Jarvis's token, or the hub's he uses without his own, says the Sunday recap was said: the phone's login is refused and it stays due, and the wall's token never gets in", async () => {
+  const jarvisToken = "test-jarvis-token-0123456789abcdef01";
+  const { app, saved } = await appWith({ ...allOn, JARVIS_API_TOKEN: jarvisToken });
+  const say = (auth: Record<string, unknown>) => app.inject({ method: "POST", url: "/recap/sunday/said", payload: { key: "2026-11-29" }, ...auth });
+  const login = await say({ cookies: { hub_token: fewest.API_TOKEN } });
+  assert.deepEqual([login.statusCode, login.json()], [403, saidByJarvis]);
+  assert.equal((await say(wall)).statusCode, 401);
+  assert.equal((await say({ headers: { authorization: `Bearer ${fewest.WALL_TOKEN}` } })).statusCode, 401);
+  assert.deepEqual(saved, []);
+  assert.equal((await app.inject({ method: "GET", url: "/recap/sunday", cookies: { hub_token: fewest.API_TOKEN } })).json().due.key, "2026-11-29");
+  assert.deepEqual((await say({ headers: { authorization: `Bearer ${jarvisToken}` } })).json(), { said: "2026-11-29" });
+  assert.deepEqual((await say({ headers: hub })).json(), notDue, "already said, so the hub's token is past the caller check");
 });

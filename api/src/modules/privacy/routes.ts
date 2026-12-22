@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { fromJarvis } from "../../caller.js";
 import { readReport, type JarvisLogDesk } from "./jarvis.js";
 import { storeIdPattern, type PrivacyStores } from "./stores.js";
 
@@ -11,6 +12,7 @@ export const noStore = { error: "There's no store with that id" };
 export const cantForget = { error: "That store can't be forgotten from here: its card says why" };
 export const stillWaiting = { error: "Jarvis was already asked to forget it: he does at his next report" };
 export const notForgotten = { error: "It couldn't be forgotten: check the API's data folder is there and the API may write to it, then try again" };
+export const reportByJarvis = { error: "Only Jarvis reports his logs and what he forgot" };
 export const reportShape = { error: "Send { answers, lookUps, forgot }, and cantDo if he keeps the can't-do list: each log's lines, bytes and oldest, or null, and the logs just forgotten" };
 
 export const privacy: FastifyPluginAsync<{ stores?: PrivacyStores; forget: boolean; jarvis?: JarvisLogDesk; guest: () => boolean; now?: () => Date }> = async (app, options) => {
@@ -44,6 +46,7 @@ export const privacy: FastifyPluginAsync<{ stores?: PrivacyStores; forget: boole
   });
 
   app.post("/jarvis", { bodyLimit: 2048 }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(reportByJarvis);
     if (options.stores === undefined || options.jarvis === undefined) return reply.code(404).send(privacyOff);
     const report = readReport(request.body);
     if (report === null) return reply.code(400).send(reportShape);

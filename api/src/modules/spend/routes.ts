@@ -1,9 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
+import { fromJarvis } from "../../caller.js";
 import type { EventSink } from "../events/feed.js";
 import type { Notification } from "../notify/notifier.js";
 import { readSpend, spendBodyLimit, spendNotification, spendShape, type Spend } from "./spend.js";
 
 export const spendOff = { error: "The spend watcher is switched off: set SPEND to on in api/.env" };
+export const spendByJarvis = { error: "Only Jarvis says what he has spent" };
 export const notSent = { error: "The phone notification couldn't be sent, so Jarvis will try again" };
 
 export const spendRoutes: FastifyPluginAsync<{ spend?: Spend; send: (notification: Notification) => Promise<void>; events?: EventSink; now?: () => Date }> = async (app, options) => {
@@ -15,6 +17,7 @@ export const spendRoutes: FastifyPluginAsync<{ spend?: Spend; send: (notificatio
   });
 
   app.post("/", { bodyLimit: spendBodyLimit, logLevel: "warn" }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(spendByJarvis);
     if (options.spend === undefined) return reply.code(404).send(spendOff);
     const told = readSpend(request.body);
     if (told === null) return reply.code(400).send({ error: spendShape });

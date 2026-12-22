@@ -1,8 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
+import { fromJarvis } from "../../caller.js";
 import type { Bins, BinsCard } from "./collections.js";
 
 export const binsOff = { error: "Bin days are switched off: they need BINS_HOUSE, BINS_STREET and BINS_POSTCODE in api/.env" };
 export const keyWrong = { error: "Send the key the evening line gave, as { key }" };
+export const saidByJarvis = { error: "Only Jarvis says he gave the evening line" };
 export const notDue = { error: "That evening line isn't due now, or was already said" };
 
 export const binsRoutes: FastifyPluginAsync<{ bins?: Bins; mode?: () => string | null }> = async (app, options) => {
@@ -20,6 +22,7 @@ export const binsRoutes: FastifyPluginAsync<{ bins?: Bins; mode?: () => string |
     return reply.header("cache-control", "no-store").send(await options.bins.evening(mode()));
   });
   app.post<{ Body: unknown }>("/evening/said", async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(saidByJarvis);
     if (options.bins === undefined) return reply.code(404).send(binsOff);
     const body = request.body;
     const key = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>).key : undefined;

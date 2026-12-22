@@ -1,10 +1,12 @@
 import type { FastifyPluginAsync } from "fastify";
+import { fromJarvis } from "../../caller.js";
 import { clipMs, createWallVoice, listenedMs, mostClipBytes, mostClipMs, takenWaitMs, voiceWaitMs, type WallVoice } from "./voice.js";
 
 export const voiceOff = { error: "Jarvis's voice on the wall is switched off: set WALL_VOICE=on, with WALL_TOKEN set, in api/.env" };
 export const voiceInGuest = { error: "The hub is in guest mode, so Jarvis speaks on the server, not the wall" };
 export const noWallListening = { error: "No wall is listening for his voice just now, so Jarvis speaks on the server" };
 export const noWallTook = { error: `No wall is listening: none took his voice within ${takenWaitMs / 1000} seconds, so Jarvis speaks on the server` };
+export const voiceByJarvis = { error: "Only Jarvis, or the hub's token he uses without his own, sends his voice to the wall or stops it: the phone's login and the wall's token never do" };
 export const notAClip = { error: `Send his voice as a WAV file, audio/wav: 16-bit mono sound, at most ${mostClipMs / 1000} seconds` };
 export const afterWrong = { error: "after must be -1 or a whole number, the seq of the last clip" };
 export const seqWrong = { error: "seq must be a whole number, the newest clip's seq" };
@@ -37,6 +39,7 @@ export const wallVoice: FastifyPluginAsync<WallVoiceOptions> = async (app, optio
   });
 
   app.post("/", { ...quiet, bodyLimit: mostClipBytes }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(voiceByJarvis);
     if (options.mode?.() === "guest") return reply.code(409).send(voiceInGuest);
     if (!Buffer.isBuffer(request.body) || clipMs(request.body) === null) return reply.code(415).send(notAClip);
     if (!listening()) return reply.code(409).send(noWallListening);
@@ -50,7 +53,8 @@ export const wallVoice: FastifyPluginAsync<WallVoiceOptions> = async (app, optio
     return reply.code(409).send(noWallTook);
   });
 
-  app.post("/stop", quiet, async () => {
+  app.post("/stop", quiet, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(voiceByJarvis);
     const stopped = kept.stop();
     app.log.info({ wallVoice: { seq: stopped.seq } }, "Jarvis's voice on the wall stopped");
     return stopped;

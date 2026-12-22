@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
+import type { Caller } from "../../caller.js";
 import type { JourneySearch, JourneysView } from "../journeys/search.js";
 import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
@@ -11,7 +12,7 @@ import type { Timetable } from "../trams/gtfs.js";
 import { alertWay, checkKeptMs, createDisruptions, lowReadsText, wayKeptMs, createSentStore, defaultOffice, headsUpSentences, notificationOf, slotNow, type DisruptionDeps, type DisruptionView } from "./disruptions.js";
 import { askFeed, createFeed, FeedError, readFeed } from "./feed.js";
 import { boardItems, untrusted, type DisruptionItem } from "./items.js";
-import { disruptionRoutes } from "./routes.js";
+import { disruptionRoutes, saidByJarvis } from "./routes.js";
 import { readDisruptions, type DisruptionSettings } from "./settings.js";
 import { timetableReader, tramBoardItems, tramDay, tramDayItems } from "./trams.js";
 import { withDisruptionCard, withDisruptionLine } from "./wire.js";
@@ -456,12 +457,16 @@ test("Jarvis asking for the heads-up every minute isn't logged, on or off", asyn
 
 test("the routes are 404s while off, check the day, and take only the waiting heads-up's key", async () => {
   const off = Fastify();
+  off.decorateRequest("caller", "none");
+  off.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "jarvis"));
   await off.register(disruptionRoutes, { prefix: "/disruptions" });
   assert.equal((await off.inject({ url: "/disruptions" })).statusCode, 404);
   assert.equal((await off.inject({ url: "/disruptions/heads-up" })).statusCode, 404);
   const made = deps({ board: async () => boardWithMessage, store: memoryStore().store });
   const watch = createDisruptions(made);
   const app = Fastify();
+  app.decorateRequest("caller", "none");
+  app.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "jarvis"));
   let clock = at("2026-12-07T19:05:00Z");
   await app.register(disruptionRoutes, { prefix: "/disruptions", disruptions: watch, now: () => clock });
   assert.equal((await app.inject({ url: "/disruptions?day=yesterday" })).statusCode, 400);
@@ -519,4 +524,24 @@ test("news that's only on tonight's board is said as now, to check again tomorro
   assert.equal(notificationOf(planned, "evening").title, "Disruption tomorrow");
   assert.equal(headsUpSentences(planned, "evening")[0], "Heads up: there's planned engineering work and disruption on your journey tomorrow.");
   assert.equal(notificationOf(view, "morning").title, "Disruption this morning");
+});
+
+test("only Jarvis, or the hub's token he uses without his own, says the heads-up was given: the phone's login and the wall's token are refused, and it stays waiting", async () => {
+  const watch = createDisruptions(deps({ board: async () => boardWithMessage, store: memoryStore().store }));
+  const app = Fastify();
+  app.decorateRequest("caller", "none");
+  app.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "jarvis"));
+  let clock = at("2026-12-07T19:05:00Z");
+  await app.register(disruptionRoutes, { prefix: "/disruptions", disruptions: watch, now: () => clock });
+  await watch.tick(clock);
+  clock = at("2026-12-07T19:06:00Z");
+  const key = (await app.inject({ url: "/disruptions/heads-up", headers: { "x-test-caller": "login" } })).json().due.key;
+  const say = (caller: Caller) => app.inject({ method: "POST", url: "/disruptions/heads-up/said", headers: { "x-test-caller": caller }, payload: { key } });
+  for (const caller of ["login", "wall", "deckbuilder", "location", "none"] as Caller[]) {
+    const refused = await say(caller);
+    assert.deepEqual([refused.statusCode, refused.json()], [403, saidByJarvis], caller);
+  }
+  assert.equal((await app.inject({ url: "/disruptions/heads-up" })).json().due.key, key);
+  for (const caller of ["jarvis", "hub"] as Caller[]) assert.deepEqual((await say(caller)).json(), { said: true }, caller);
+  assert.equal((await app.inject({ url: "/disruptions/heads-up" })).json().due, null);
 });

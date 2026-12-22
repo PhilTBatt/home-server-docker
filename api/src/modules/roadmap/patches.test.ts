@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { askedWords, createPatches, noPatches, patchesCaps, readAsked, readRuns, readWaiting, waitingWhys } from "./patches.js";
-import { askedFull, askedNone, askedNotSaved, askedShape, roadmapGuest } from "./routes.js";
+import { askedByJarvis, askedFull, askedNone, askedNotSaved, askedShape, roadmapGuest } from "./routes.js";
 
 const tip = (letter: string) => letter.repeat(40);
 const ran = (over: Record<string, unknown>) => JSON.stringify({ at: "2026-12-18T14:00:00Z", did: "apply", result: "ok", first: 516, last: 518, tip: tip("a"), ...over });
@@ -126,4 +126,18 @@ test("a full list and a failed save are said", async () => {
 test("the script's words for why a batch waits are the ones the hub reads", async () => {
   const script = await readFile(join(import.meta.dirname, "..", "..", "..", "..", "host", "patches.sh"), "utf8");
   for (const why of waitingWhys) assert.ok(script.includes(`"${why}"`), why);
+});
+
+test("only Jarvis's token, or the hub's he uses without his own, adds to what was asked for or takes the last off: the phone's login is refused and the list is as it was, and the wall's token never gets in", async () => {
+  const app = await buildApp({ logger: false, config: readConfig(env), patches: createPatches({ dir: await mkdtemp(join(tmpdir(), "patches-")) }) });
+  const phone = { hub_token: env.API_TOKEN };
+  assert.equal((await app.inject({ method: "POST", url: "/roadmap/asked", headers: jarvis, payload: { words: "a light for the desk" } })).statusCode, 201);
+  for (const refused of [await app.inject({ method: "POST", url: "/roadmap/asked", cookies: phone, payload: { words: "a second thing" } }), await app.inject({ method: "DELETE", url: "/roadmap/asked/last", cookies: phone })]) assert.deepEqual([refused.statusCode, refused.json()], [403, askedByJarvis]);
+  assert.equal((await app.inject({ method: "DELETE", url: "/roadmap/asked/last", headers: { authorization: `Bearer ${wallToken}` } })).statusCode, 401);
+  assert.equal((await app.inject({ method: "DELETE", url: "/roadmap/asked/last", cookies: { wall_token: wallToken } })).statusCode, 401);
+  assert.equal((await app.inject({ method: "POST", url: "/roadmap/asked", headers: tools, payload: { words: "a third thing" } })).statusCode, 201);
+  const gone = await app.inject({ method: "DELETE", url: "/roadmap/asked/last", headers: tools });
+  assert.deepEqual([gone.statusCode, gone.json().removed.words], [200, "a third thing"]);
+  const last = await app.inject({ method: "DELETE", url: "/roadmap/asked/last", headers: jarvis });
+  assert.deepEqual([last.statusCode, last.json().removed.words], [200, "a light for the desk"], "the login's delete took nothing off");
 });

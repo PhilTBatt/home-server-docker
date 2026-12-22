@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
+import type { Caller } from "../../caller.js";
 import { createJarvisDesk } from "./jarvis.js";
 import { createLoudnessStore, levelFreshMs, mostPostsPerSecond, readLevel, screenSeenMs } from "./loudness.js";
-import { barsOff, levelBodyLimit, loudness, tooManyLevels } from "./loudness-routes.js";
+import { barsOff, levelBodyLimit, levelsByJarvis, loudness, tooManyLevels } from "./loudness-routes.js";
 
 test("a level is a whole number from 0 to 100, or null, and nothing else may come with it", () => {
   for (const level of [0, 1, 55, 100, null]) assert.deepEqual(readLevel({ level }), { level });
@@ -46,6 +47,8 @@ async function routes(on = true) {
   const logs: unknown[] = [];
   const desk = createJarvisDesk();
   const app = Fastify({ logger: { level: "info", stream: { write: (line: string) => void logs.push(JSON.parse(line)) } } });
+  app.decorateRequest("caller", "none");
+  app.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "jarvis"));
   await app.register(loudness, { on, desk, now: () => at, tallyMs: 60_000 });
   return { app, desk, logs, step: (ms: number) => (at += ms), at: () => at };
 }
@@ -98,4 +101,19 @@ test("a minute with no screen reading logs nothing, and nulls from Jarvis aren't
   store.take(5, 1, false);
   store.read(2, false);
   assert.deepEqual(store.tally(), { posts: 1, reads: 1, busy: 0, mutedDrops: 0 });
+});
+
+test("only Jarvis, or the hub's token he uses without his own, says how loud the music is: the phone's login and the wall's token are refused, and the wall still reads", async () => {
+  const { app, desk, at } = await routes();
+  desk.report({ activity: "waiting", muted: false, heard: null, said: null, lookUp: null }, at());
+  const post = (caller: Caller, level: number) => app.inject({ method: "POST", url: "/wall/loudness", headers: { "x-test-caller": caller }, payload: { level } });
+  for (const caller of ["login", "wall", "deckbuilder", "location", "none"] as Caller[]) {
+    const refused = await post(caller, 90);
+    assert.deepEqual([refused.statusCode, refused.json()], [403, levelsByJarvis], caller);
+  }
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/loudness", headers: { "x-test-caller": "wall" } })).json(), { level: null });
+  assert.equal((await post("jarvis", 40)).statusCode, 200);
+  assert.equal((await post("hub", 41)).statusCode, 200);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/loudness", headers: { "x-test-caller": "wall" } })).json(), { level: 41 });
+  await app.close();
 });

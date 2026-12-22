@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
+import type { Caller } from "../../caller.js";
 import { clipKeptMs, clipMs, createWallVoice, listenedMs, mostClipMs, takenWaitMs } from "./voice.js";
-import { afterWrong, noClip, noWallListening, noWallTook, notAClip, seqWrong, voiceInGuest, voiceOff, wallVoice } from "./voice-routes.js";
+import { afterWrong, noClip, noWallListening, noWallTook, notAClip, seqWrong, voiceByJarvis, voiceInGuest, voiceOff, wallVoice } from "./voice-routes.js";
 
 function wavOf(samples: number, rate = 24_000): Buffer {
   const data = samples * 2;
@@ -61,6 +62,8 @@ async function voiceApp(options: { on?: boolean; mode?: string | null; logs?: st
   const clock = { at: 1_000_000 };
   const mode = { now: options.mode ?? null };
   const app = Fastify(options.logs === undefined ? {} : { logger: { level: "info", stream: { write: (line: string) => void options.logs?.push(line) } } });
+  app.decorateRequest("caller", "none");
+  app.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "jarvis"));
   await app.register(wallVoice, { prefix: "/wall/voice", on: options.on ?? true, mode: () => mode.now, now: () => clock.at, waitMs: 30, takenMs: 200 });
   return { app, clock, mode };
 }
@@ -205,4 +208,25 @@ test("a clip no wall takes within 2 seconds is given back: the post answers 409,
   const lines = logs.filter((one) => one.includes("wallVoice")).map((one) => JSON.parse(one).wallVoice);
   assert.deepEqual(lines[0], { seq: 1, bytes: 44 + 4800, ms: 100, taken: false }, "numbers only");
   assert.deepEqual(lines[1], { seq: 2, bytes: 44 + 4800, ms: 100, taken: true });
+});
+
+test("only Jarvis, or the hub's token he uses without his own, sends his voice to the wall or stops it: the phone's login and the wall's token are refused, and the wall hears nothing", async () => {
+  const { app } = await voiceApp();
+  await app.inject({ method: "GET", url: "/wall/voice/next?after=-1" });
+  for (const caller of ["login", "wall", "deckbuilder", "location", "none"] as Caller[]) {
+    const clip = await app.inject({ method: "POST", url: "/wall/voice", headers: { "content-type": "audio/wav", "x-test-caller": caller }, payload: wavOf(2400) });
+    assert.deepEqual([clip.statusCode, clip.json()], [403, voiceByJarvis], caller);
+    const stop = await app.inject({ method: "POST", url: "/wall/voice/stop", headers: { "x-test-caller": caller } });
+    assert.deepEqual([stop.statusCode, stop.json()], [403, voiceByJarvis], caller);
+  }
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/voice/next?after=-1", headers: { "x-test-caller": "wall" } })).json(), { seq: 0, clip: null });
+  let seq = 0;
+  for (const caller of ["jarvis", "hub"] as Caller[]) {
+    const posting = app.inject({ method: "POST", url: "/wall/voice", headers: { "content-type": "audio/wav", "x-test-caller": caller }, payload: wavOf(2400) });
+    seq += 1;
+    await fetchClip(app, seq);
+    assert.equal((await posting).statusCode, 200, caller);
+    seq += 1;
+    assert.deepEqual((await app.inject({ method: "POST", url: "/wall/voice/stop", headers: { "x-test-caller": caller } })).json(), { seq }, caller);
+  }
 });

@@ -1,8 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
+import { fromJarvis } from "../../caller.js";
 import type { JarvisDesk } from "./jarvis.js";
 import { createLoudnessStore, readLevel, type LoudnessStore } from "./loudness.js";
 
 export const barsOff = { error: "The music bars are switched off" };
+export const levelsByJarvis = { error: "Only Jarvis says how loud the music is" };
 export const tooManyLevels = { error: "Too many levels: at most 20 a second" };
 export const levelBodyLimit = 64;
 export const loudnessTallyMs = 60_000;
@@ -32,6 +34,7 @@ export const loudness: FastifyPluginAsync<LoudnessOptions> = async (app, options
   });
 
   app.post("/wall/loudness", { ...quiet, bodyLimit: levelBodyLimit }, async (request, reply) => {
+    if (!fromJarvis(request.caller)) return reply.code(403).send(levelsByJarvis);
     const given = readLevel(request.body);
     if ("refused" in given) return reply.code(400).send({ error: given.refused });
     const at = now();

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
+import type { Caller } from "../../caller.js";
 import { checkFacts, eventKinds, type EventKind, type Facts } from "../events/feed.js";
-import { soundRoutes, soundShape, soundsOff } from "./routes.js";
+import { soundByJarvis, soundRoutes, soundShape, soundsOff } from "./routes.js";
 import { againWithinMs, createSoundStore, keptForMs, mostKept, mostPerHour, readLabel, soundLabels } from "./store.js";
 
 const at = new Date("2026-11-30T10:00:00.000Z");
@@ -13,6 +14,8 @@ async function serve(options: { on?: boolean; mode?: string; muted?: boolean | n
   const posted: { kind: EventKind; facts: Facts | undefined }[] = [];
   const clock = options.clock ?? { at };
   const app = Fastify();
+  app.decorateRequest("caller", "none");
+  app.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "jarvis"));
   await app.register(soundRoutes, { prefix: "/sounds", on: options.on ?? true, events: { post: (kind, facts) => (posted.push({ kind, facts }), null) }, mode: () => options.mode ?? "normal", muted: () => (options.muted === undefined ? false : options.muted), now: () => clock.at });
   return { app, posted, clock };
 }
@@ -95,4 +98,18 @@ test("in guest mode, or while Jarvis says ears is muted, nothing is kept or post
     assert.deepEqual(posted, []);
     assert.deepEqual((await app.inject({ method: "GET", url: "/sounds" })).json().sounds, []);
   }
+});
+
+test("only Jarvis, or the hub's token he uses without his own, says what was heard: the phone's login and the wall's token are refused and nothing is kept", async () => {
+  const { app, posted } = await serve();
+  const hear = (caller: Caller, label: string) => app.inject({ method: "POST", url: "/sounds", headers: { "x-test-caller": caller }, payload: { label } });
+  for (const caller of ["login", "wall", "deckbuilder", "location", "none"] as Caller[]) {
+    const refused = await hear(caller, "beeping");
+    assert.deepEqual([refused.statusCode, refused.json()], [403, soundByJarvis], caller);
+  }
+  assert.deepEqual(posted, []);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/sounds", headers: { "x-test-caller": "login" } })).json().sounds, [], "the phone still reads them");
+  assert.equal((await hear("jarvis", soundLabels[0])).statusCode, 201);
+  assert.equal((await hear("hub", soundLabels[1])).statusCode, 201);
+  assert.equal(posted.length, 2);
 });

@@ -8,7 +8,7 @@ import { readConfig } from "../../config.js";
 import { createModes } from "../modes/modes.js";
 import { createDogLog } from "../dogs/log.js";
 import { createJarvisLogDesk, readReport } from "./jarvis.js";
-import { forgetOff, forgetShape, noStore, notForgotten, notInGuest, phoneOnly, privacyOff, reportShape, stillWaiting, cantForget } from "./routes.js";
+import { forgetOff, forgetShape, noStore, notForgotten, notInGuest, phoneOnly, privacyOff, reportByJarvis, reportShape, stillWaiting, cantForget } from "./routes.js";
 import { bytesOn, createPrivacyStores, StoreRefused, type PersonalStore } from "./stores.js";
 import { diaryNoForget, footballNoForget, guidesNoForget, personalStores } from "./setup.js";
 
@@ -236,4 +236,25 @@ test("a Jarvis that keeps the can't-do list reports it too, and it's listed and 
   assert.deepEqual((await report(sizes)).json(), { forget: ["cant-do"] });
   assert.deepEqual((await report({ ...sizes, cantDo: { lines: 0, bytes: 0, oldest: null }, forgot: ["cant-do"] })).json(), { forget: [] });
   for (const bad of [{ ...sizes, cantDo: { lines: -1, bytes: 0, oldest: null } }, { ...sizes, cantDo: "lots" }, { ...sizes, forgot: ["cant-do", "cant-do"] }]) assert.equal((await report(bad)).statusCode, 400, JSON.stringify(bad));
+});
+
+test("only Jarvis's token, or the hub's he uses without his own, reports his logs: the phone's login and the wall's token can't say he forgot, so a forget asked for on the phone still reaches him", async () => {
+  const jarvisToken = "test-jarvis-token-0123456789abcdef01";
+  const { app } = await appWith({ ...forgetting, JARVIS_API_TOKEN: jarvisToken });
+  const jarvis = { authorization: `Bearer ${jarvisToken}` };
+  const sizes = { answers: { lines: 12, bytes: 3400, oldest: "2026-11-01T09:00:00.000Z" }, lookUps: null, forgot: [] };
+  const done = { answers: { lines: 0, bytes: 0, oldest: null }, lookUps: null, forgot: ["answers"] };
+  const report = (auth: Record<string, unknown>, payload: Record<string, unknown>) => app.inject({ method: "POST", url: "/privacy/jarvis", payload, ...auth });
+  assert.deepEqual((await report({ headers: jarvis }, sizes)).json(), { forget: [] });
+  assert.equal((await app.inject({ method: "POST", url: "/privacy/jarvis-answers/forget", cookies: phone, payload: { yes: "jarvis-answers" } })).json().done, "asked");
+  const login = await report({ cookies: phone }, done);
+  assert.deepEqual([login.statusCode, login.json()], [403, reportByJarvis]);
+  assert.equal((await report({ cookies: wall }, done)).statusCode, 401);
+  assert.equal((await report({ headers: { authorization: `Bearer ${fewest.WALL_TOKEN}` } }, done)).statusCode, 401);
+  const row = (await app.inject({ url: "/privacy", cookies: phone })).json().stores.find((one: { id: string }) => one.id === "jarvis-answers");
+  assert.deepEqual([row.items, row.forget], [12, "waiting"]);
+  assert.deepEqual((await report({ headers: jarvis }, sizes)).json(), { forget: ["answers"] }, "he is still told to forget it");
+  assert.deepEqual((await report({ headers: hub }, done)).json(), { forget: [] });
+  const after = (await app.inject({ url: "/privacy", cookies: phone })).json().stores.find((one: { id: string }) => one.id === "jarvis-answers");
+  assert.deepEqual([after.items, after.forget], [0, "yes"]);
 });

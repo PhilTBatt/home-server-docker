@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
+import type { Caller } from "../../caller.js";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
-import { timingsOff, timingsRoutes } from "./routes.js";
+import { timingsByJarvis, timingsOff, timingsRoutes } from "./routes.js";
 import { averagesOf, createTimings, mostAnswers, readTimings, stageIds, staleMs, timingsShape, waitOf, type TimedAnswer } from "./timings.js";
 
 const answer = (more: Partial<TimedAnswer> = {}): TimedAnswer => ({ at: "2026-11-29T12:00:00.000Z", wake: 120, recording: 2400, whisper: 600, claude: 1500, sentence: 300, kokoro: 400, playback: 50, ...more });
@@ -75,6 +76,8 @@ test("the store keeps only the last list Jarvis told it, says when, and is stale
 
 test("the routes take a good list, refuse a bad one with the shape, and are 404s saying how to switch them on when off", async () => {
   const on = Fastify();
+  on.decorateRequest("caller", "none");
+  on.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "jarvis"));
   await on.register(timingsRoutes, { prefix: "/timings", timings: createTimings(), now: () => at });
   const told = await on.inject({ method: "POST", url: "/timings", payload: { answers: [answer()] } });
   assert.deepEqual([told.statusCode, told.json()], [200, { kept: 1 }]);
@@ -83,6 +86,8 @@ test("the routes take a good list, refuse a bad one with the shape, and are 404s
   const read = await on.inject({ method: "GET", url: "/timings" });
   assert.deepEqual([read.statusCode, read.headers["cache-control"], read.json().answers], [200, "no-store", [answer()]]);
   const off = Fastify();
+  off.decorateRequest("caller", "none");
+  off.addHook("onRequest", async (request) => void (request.caller = (request.headers["x-test-caller"] as Caller | undefined) ?? "jarvis"));
   await off.register(timingsRoutes, { prefix: "/timings" });
   for (const method of ["GET", "POST"] as const) {
     const reply = await off.inject({ method, url: "/timings", payload: method === "POST" ? { answers: [] } : undefined });
@@ -117,4 +122,18 @@ test("in the app, only the hub's token tells and reads /timings, and the how pag
   assert.equal((await off.inject({ method: "GET", url: "/timings", headers: hub })).statusCode, 404);
   assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "how", by: "words" } })).statusCode, 200);
   assert.equal("timings" in (await off.inject({ method: "GET", url: "/wall/pages/how", headers: wall })).json().details, false, "off means the page is exactly as before");
+});
+
+test("only Jarvis's token, or the hub's he uses without his own, tells /timings: the phone's login is refused and still reads, and the wall's token never gets in", async () => {
+  const jarvisToken = "test-jarvis-token-0123456789abcdef01";
+  const app = await buildApp({ logger: false, config: readConfig({ ...env, TIMINGS: "on", JARVIS_API_TOKEN: jarvisToken }) });
+  const tell = (auth: Record<string, unknown>) => app.inject({ method: "POST", url: "/timings", payload: { answers: [answer()] }, ...auth });
+  const login = await tell({ cookies: { hub_token: env.API_TOKEN } });
+  assert.deepEqual([login.statusCode, login.json()], [403, timingsByJarvis]);
+  assert.equal((await tell({ headers: wall })).statusCode, 401);
+  assert.equal((await tell({ cookies: { wall_token: env.WALL_TOKEN } })).statusCode, 401);
+  assert.deepEqual((await app.inject({ method: "GET", url: "/timings", cookies: { hub_token: env.API_TOKEN } })).json().answers, []);
+  assert.deepEqual((await tell({ headers: { authorization: `Bearer ${jarvisToken}` } })).json(), { kept: 1 });
+  assert.deepEqual((await tell({ headers: hub })).json(), { kept: 1 });
+  assert.equal((await app.inject({ method: "GET", url: "/timings", cookies: { hub_token: env.API_TOKEN } })).json().answers.length, 1);
 });
