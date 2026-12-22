@@ -10,7 +10,7 @@ type Reply = { id: number; result?: { tools?: Array<{ name: string }>; content?:
 const everySwitch: ServerOptions = { places: true, canvas: "on", pictureFolder: "/wall-images", pages: true, hearingFolder: "/hearing" };
 const allowedActions = ["show_on_wall", "save_research_report"];
 const askedReads = ["search_youtube", "search_models"];
-const promptingReads = ["get_mail", "get_deliveries", "get_places", "get_day_map", "get_recap", "get_wrapped", "get_forecast_here", "get_house_sounds", "get_screens", "get_house_map", "get_room_twin", "get_friends_online", "get_city_growth", "get_tram_radar", "get_lists", "get_print_list", "get_circuit", "get_pc_build", "get_lights", "get_wake_light", "get_scenes", "get_door", "get_sensors"];
+const promptingReads = ["get_mail", "get_deliveries", "get_places", "get_day_map", "get_recap", "get_wrapped", "get_forecast_here", "get_house_sounds", "get_screens", "get_house_map", "get_room_twin", "get_friends_online", "get_city_growth", "get_tram_radar", "get_lists", "get_print_list", "get_printer", "get_prints", "get_circuit", "get_pc_build", "get_lights", "get_wake_light", "get_scenes", "get_door", "get_sensors"];
 
 const permissions = (JSON.parse(readFileSync(new URL("../../.claude/settings.json", import.meta.url), "utf8")) as { permissions: { ask: string[]; allow: string[] } }).permissions;
 const listed = (name: string) => [permissions.allow.filter((one) => one === `mcp__hub__${name}`).length, permissions.ask.filter((one) => one === `mcp__hub__${name}`).length];

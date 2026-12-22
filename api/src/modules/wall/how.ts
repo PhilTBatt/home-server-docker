@@ -175,10 +175,10 @@ export const howGroups: readonly HowGroup[] = [
   {
     id: "house",
     name: "The house",
-    says: "Modes, guest mode, lockdown, the projector and TVs, sounds the house hears, the dog log, devices, lights and sensors",
+    says: "Modes, guest mode, lockdown, the projector and TVs, house sounds, the dog log, devices, lights, sensors and the printer",
     always: true,
     switches: ["JARVIS_PROJECTOR", "JARVIS_TVS", "JARVIS_HOUSE_SOUNDS"],
-    tools: ["get_mode", "get_lockdown", "get_tvs", "get_house_sounds", "get_dog_log", "get_devices", "get_lights", "set_lights", "get_wake_light", "get_scenes", "set_scene", "get_door", "open_door", "close_door", "stop_door", "get_sensors"],
+    tools: ["get_mode", "get_lockdown", "get_tvs", "get_house_sounds", "get_dog_log", "get_devices", "get_lights", "set_lights", "get_wake_light", "get_scenes", "set_scene", "get_door", "open_door", "close_door", "stop_door", "get_sensors", "get_printer", "get_prints", "pause_print", "stop_print", "set_printer_light"],
   },
   {
     id: "music",

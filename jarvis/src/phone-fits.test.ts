@@ -29,6 +29,8 @@ async function longestOfEach(): Promise<Record<string, string>> {
   const patterns = ["bedtime", "trains", "backup", `snooze-${id}`].map((key) => actionQuestion("accept_pattern", { key }));
   return {
     scan_library: actionQuestion("scan_library", {}),
+    pause_print: actionQuestion("pause_print", {}),
+    stop_print: actionQuestion("stop_print", {}),
     stop_download: await described("stop_download", { hash: "a".repeat(40) }),
     start_download: await described("start_download", { hash: "a".repeat(40) }),
     add_watcher: actionQuestion("add_watcher", { kind: "download-finished", name: "n".repeat(40), hours: 168, then: `${lure}${wide.repeat(400)}` }),

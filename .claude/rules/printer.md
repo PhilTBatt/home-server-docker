@@ -2,6 +2,10 @@
 paths:
   - "api/src/modules/printer/**"
   - "docs/plans/3d-printer-plan.md"
+  - "jarvis/src/printer-words.ts"
+  - "jarvis/src/printer-tools.ts"
+  - "jarvis/src/print-news.ts"
+  - "mcp/src/printer-tools.ts"
 ---
 
 # The 3D printer (a Bambu Lab A1)
@@ -38,4 +42,6 @@ paths:
 - The record's id is also its last picture's name in `frames.ts`, so one id finds both; `list()` only says `frame: true` when the file is still there. `/data/printer/prints.json` is `{ v, minutes, prints }`, mode 600, 500 at most, privacy store `past-prints` (its Forget also removes the pictures but never the running print's record).
 - `ping.ts` makes the phone's ping from a closed record: finished is plain (bedtime holds it), failed is priority 4 and `urgent` only when `hot` (a heater target was still above zero in the failing report), stopped and unknown send nothing, both are `unbatched`. It never carries a picture or a link to one: `sendToNtfy` goes to a public service. Its `click` is `appLinks.printer`. `setup.ts` posts `print.started`, `print.finished` (minutes, capped at 1000) and `print.failed` to the feed (`home` audience, no name: a file name is outside text and the feed takes only words and counts).
 - `GET /printer/prints` (login, hub, Jarvis; blank for guests), `GET /printer/prints/:id/frame` (the phone's login only) and `GET /printer/news?after=<seq>` (finished and failed only, the model of `/achievements`; empty for guests) are in `routes.ts`. `jarvis/src/print-news.ts` polls the news and `onPrints` in `chat.ts` says it with `sayLine` kind `"outside"` (the name comes from a file) under the `print` notice: normal and coding only.
+- Patch 621 gives Jarvis and Claude Code the printer. Tools: `mcp/src/printer-tools.ts` (`get_printer`, `get_prints`, then `pause_print`, `stop_print`, `set_printer_light` only with the actions on; all five under `printer` in `mcp/src/hide-off.ts`; the three actions in `.claude/settings.json`'s `ask`, the reads prompting) and `jarvis/src/printer-tools.ts` (reads; `printerYesTools` pause and stop in `hubActionTools`, so they wait for a yes and are in `oneWayTools`, since he can't resume; `printerNoYesTools` the light). They call only the `voice` routes and the reads. There is no tool, phrase or route for starting or resuming a print or changing its speed, and there must never be one: `api/src/modules/printer/voice-app.test.ts` reads both tool files and walks every `/printer` route with the hub's and Jarvis's tokens in Developer Mode, expecting 403 from all but the reads, the light, pause and stop. A new `/printer` route must be added to that test's `allowed` set or it fails, which is the point.
+- `jarvis/src/printer-words.ts` is the code words (model `build-list.ts`): status, what, when and the light, answered from `GET /printer` (or one `POST /printer/light`) with no Claude call. "Pause the print" and "stop the print" are deliberately NOT code words: they fall through to Claude, whose action tools ask for the yes, the established way for anything that needs one. A file's name is outside text (`tidyPrintName`, and the chat says status, what and when with kind `"outside"`); a fault's words are said only when they're a plain sentence. `refusalSaid` turns the hub's 404, 423, guest 409, mode 409 (`why: "refused"`) and 503 into his own fixed lines. He follows the switch through `printer` in `toldWhileOn` (`jarvis/src/hub-features.ts`), which the phrases' and the ability's `hub: ["printer"]` hang on.
 

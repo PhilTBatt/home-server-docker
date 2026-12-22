@@ -13,6 +13,7 @@ import { thatWordIn, type ThatWord } from "./that.js";
 import { listWordIn, type ListWord } from "./lists.js";
 import type { PrintWord } from "./print-list.js";
 import type { ModelWord } from "./model-words.js";
+import type { PrinterWord } from "./printer-words.js";
 import { reviewWordIn, type ReviewWord } from "./page-review.js";
 import { beginLine, endLine } from "./brain-questions.js";
 import { lockAskSay, lockCancelledSay, lockGuestNote, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote } from "./lockdown.js";
@@ -148,7 +149,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }, 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?: boolean; modelPage?: boolean; walk?: { open: boolean }; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean; answerFails?: string[]; extra?: Partial<ChatDeps> } = {}) {
+function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?: boolean; modelPage?: boolean; walk?: { open: boolean }; printer?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean; answerFails?: string[]; extra?: Partial<ChatDeps> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -237,6 +238,7 @@ function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?:
     ...(options.lists === true ? { lists: { wordIn: listWordIn, act: async (word: ListWord) => (phone.push(`list ${word.kind} ${word.list}`), { say: word.kind === "read" ? "On the shopping list: milk." : "Added." }) } } : {}),
     ...(options.review === true ? { pageReview: { wordIn: reviewWordIn, act: async (word: ReviewWord) => (phone.push(`review ${word}`), { say: `Review: ${word}.` }) } } : {}),
     ...(options.modelPage === undefined ? {} : { modelPage: async (word: ModelWord) => (phone.push(`model ${word.kind === "step" ? word.step : word.words}`), word.kind === "step" && options.modelPage !== true ? null : { say: "Model." }) }),
+    ...(options.printer === true ? { printer: async (word: PrinterWord) => (phone.push(`printer ${word.kind}${word.kind === "light" ? ` ${word.on ? "on" : "off"}` : ""}`), { say: word.kind === "light" ? "The printer's light is on." : "The print of hook is 42 percent done." }) } : {}),
     ...(options.printList === true ? { printList: async (word: PrintWord) => (phone.push(`print ${word.kind}${word.kind === "read" ? "" : ` ${word.words}`}`), { say: word.kind === "read" ? "On the print list: a hook." : "Print list." }) } : {}),
     ...(options.walk === undefined ? {} : { buildWalk: { wordIn: walkWordIn, known: () => options.walk?.open === true, asking: () => false, close: () => {}, act: async (word: WalkWord) => (word.kind === "start" || options.walk?.open === true ? (phone.push(`walk ${word.kind === "move" ? word.to : word.kind}`), { say: "Walk-through." }) : null) } }),
     ...(options.buildList === true ? { buildList: async (word: BuildWord) => (phone.push(`build ${word.kind}${word.kind === "add" ? ` ${word.words}` : ""}`), { say: "Build list." }) } : {}),
@@ -3142,5 +3144,29 @@ test("next step and go back are a walk-through's only while one is open: with no
   assert.equal(chat.spoken.at(-1), notInGuestSay);
   await chat.say("Next step.");
   assert.notEqual(chat.phone.at(-1), "walk next", "a guest's words never move it");
+  await chat.end();
+});
+
+test("the printer's questions and its light are his own code's, pause and stop go to Claude (whose tools ask for a yes), and a guest gets none of it", async () => {
+  const chat = modeChat({ modes: true, printList: true, printer: true, lists: true, himself: true });
+  await chat.say("How's the print?");
+  await chat.say("What's printing?");
+  await chat.say("When will it be done?");
+  await chat.say("Turn the printer light on.");
+  await chat.say("Turn off the printer light.");
+  await chat.say("What's on the print list?");
+  assert.deepEqual(chat.phone.filter((one) => /^print/.test(one)), ["printer status", "printer what", "printer when", "printer light on", "printer light off", "print read"]);
+  assert.deepEqual(chat.asked, [], "none of those cost a Claude call");
+  await chat.say("Pause the print.");
+  await chat.say("Stop the print.");
+  await chat.say("Start the print.");
+  await chat.say("Resume the print.");
+  assert.equal(chat.phone.filter((one) => /^printer /.test(one)).length, 5, "his code never pauses, stops, starts or resumes anything");
+  assert.equal(chat.asked.length, 4, "those four are Claude's to answer, with the hub's tools and their yes");
+  await chat.type("/guest");
+  await chat.say("How's the print?");
+  await chat.say("Turn the printer light on.");
+  assert.equal(chat.phone.filter((one) => /^printer /.test(one)).length, 5);
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
   await chat.end();
 });

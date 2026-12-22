@@ -96,6 +96,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Once the printer's switched on, its camera shows on the Printer card and on the wall beside the plate. It only runs during a print or while you're looking, nothing is recorded, and the last picture of each print is kept.
 - 2026-12-22: Once the printer's switched on, your phone is pinged when a print finishes or fails, and I say so aloud unless you're in bed, away, gaming or have guests. Tap the ping to see the last picture.
 - 2026-12-22: The Printer card on your phone keeps your past prints: each one's last picture, how it ended, how long it took and what filament it used. Tap one for the details.
+- 2026-12-22 JARVIS_HUB_TOOLS: Once the printer's switched on, ask me how's the print, what's printing or when will it be done, and I answer straight away. Say turn the printer light on or off and I switch it.
+- 2026-12-22 JARVIS_HUB_ACTIONS: Say pause the print or stop the print and I ask for a yes first, since a stopped print can't be carried on. I can't start or resume one: that stays a tap on your phone.
 
 ## Already told
 
