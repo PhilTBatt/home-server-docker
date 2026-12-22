@@ -1409,6 +1409,41 @@ printf '{"did":"apply","result":"ok","before":"%s","tip":"%s","first":900,"last"
 check_has "and undo says the numbers git has, not the log's" "This takes 42 to 42 back out" "$(printf 'n\n' | run undo)"
 
 fresh
+begin_batch guard
+add_patch guard "a guard goes in" 'echo guard >> api/code.txt'
+end_batch
+deliver guard
+run apply --yes > /dev/null
+guard_before=$(git -C "$server" rev-parse HEAD~1)
+guard_tip=$(git -C "$server" rev-parse HEAD)
+begin_batch later
+add_patch later "something later" 'echo later >> jarvis/code.txt' no jarvis
+add_patch last "the last thing" 'echo last >> jarvis/code.txt' no jarvis
+end_batch
+deliver later
+run apply --yes > /dev/null
+later_tip=$(git -C "$server" rev-parse HEAD)
+later_mid=$(git -C "$server" rev-parse HEAD~1)
+real_log=$(cat "$server/api/data/patches/log.jsonl")
+both_batches="41: the start|42: a guard goes in|43: something later|44: the last thing"
+not_gits="isn't what git says this script last put in: git has no note of the repo being moved on over just those commits, or a newer patch is still in on top. Something other than this script may have written that line, so nothing was done. Look with: git log --oneline -5 and git reflog -5"
+printf '{"did":"apply","result":"ok","before":"%s","tip":"%s","first":43,"last":44,"dataChanged":0}\n' "$guard_before" "$guard_tip" >> "$server/api/data/patches/log.jsonl"
+output=$(run undo --yes)
+check "a line added to the log that names an older batch doesn't choose what undo takes out, since the hub's container can write there" "1|$both_batches|The last batch in api/data/patches/log.jsonl (42 to 42, ${guard_before:0:7} to ${guard_tip:0:7}) $not_gits" "$?|$(subjects)|$output"
+printf '%s\n' "$real_log" > "$server/api/data/patches/log.jsonl"
+printf '{"did":"apply","result":"ok","before":"%s","tip":"%s","first":42,"last":44,"dataChanged":0}\n' "$guard_before" "$later_tip" >> "$server/api/data/patches/log.jsonl"
+output=$(run undo --yes)
+check "nor does one that stretches the last batch back over the one before it" "1|$both_batches|The last batch in api/data/patches/log.jsonl (42 to 44, ${guard_before:0:7} to ${later_tip:0:7}) $not_gits" "$?|$(subjects)|$output"
+printf '%s\n' "$real_log" > "$server/api/data/patches/log.jsonl"
+printf '{"did":"apply","result":"ok","before":"%s","tip":"%s","first":44,"last":44,"dataChanged":0}\n' "$later_mid" "$later_tip" >> "$server/api/data/patches/log.jsonl"
+output=$(run undo --yes)
+check "nor one that cuts the last batch short" "1|$both_batches|The last batch in api/data/patches/log.jsonl (44 to 44, ${later_mid:0:7} to ${later_tip:0:7}) $not_gits" "$?|$(subjects)|$output"
+check "at the question it's refused the same way, before anything is asked" "1|$both_batches" "$(printf 'y\n' | run undo > /dev/null; echo $?)|$(subjects)"
+printf '%s\n' "$real_log" > "$server/api/data/patches/log.jsonl"
+output=$(run undo --yes)
+check "and with the log as this script left it, undo takes out the last batch and only that" "0|$both_batches|Revert \"44: the last thing\"|Revert \"43: something later\"|one guard" "$?|$(subjects)|$(paste -sd' ' "$server/api/code.txt")"
+
+fresh
 begin_batch many
 add_patch rules "many notes and a hook" 'for one in $(seq 10 60); do echo x > ".claude/rules/r$one.md"; done; echo x > host/zz-tool.sh; echo x > host/zz-tool.test.sh; mkdir -p jarvis/.claude chores; echo "{}" > jarvis/.claude/settings.json; echo read > api/CLAUDE.md; echo read > docs/AGENTS.md; echo x > chores/a.job; echo x > api/.gitattributes; echo two >> api/code.txt' no "host jarvis"
 end_batch

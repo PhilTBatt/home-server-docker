@@ -1436,6 +1436,16 @@ print(last["before"], last["tip"], int(last.get("first", 0)), int(last.get("last
 PY
 }
 
+git_agrees() {
+  local top
+  [ "$((10#$3))" -gt 0 ] && git rev-parse --verify --quiet "$1^{commit}" > /dev/null && git merge-base --is-ancestor "$1" "$2" 2> /dev/null || return 1
+  grep -q "^$1 $2 .*	merge $2: Fast-forward\$" "$(git rev-parse --git-path logs/HEAD)" 2> /dev/null || return 1
+  ! git log --format=%s "$1..$2" | grep -qv '^[0-9][0-9]*: ' || return 1
+  load_subjects
+  top=$(sed -n 's/^\([0-9][0-9]*\): .*/\1/p' <<< "$subjects" | LC_ALL=C sort -n | tail -n 1)
+  [ "$((10#${top:-0}))" -eq "$((10#$3))" ]
+}
+
 undo() {
   local yes=no
   [ "${1:-}" = --yes ] && yes=yes
@@ -1453,6 +1463,7 @@ undo() {
   if ! git merge-base --is-ancestor "$tip" HEAD; then
     stop "The last batch ($first to $last) isn't in this repo's history any more, so nothing was done."
   fi
+  git_agrees "$before" "$tip" "$last" || stop "The last batch in ${log#"$root"/} ($first to $last, ${before:0:7} to ${tip:0:7}) isn't what git says this script last put in: git has no note of the repo being moved on over just those commits, or a newer patch is still in on top. Something other than this script may have written that line, so nothing was done. Look with: git log --oneline -5 and git reflog -5"
   say "This takes $first to $last back out with new commits that reverse them. History isn't rewritten."
   older_script_words "$before" "$tip"
   [ "$data_changed" -gt 0 ] && say "$data_changed of them changed how saved data is written. The code goes back, but data they already rewrote stays as it is."
