@@ -8,14 +8,14 @@ export const guestWords = "Hidden while guests are here";
 export const notConnectedWord = "Not connected";
 export const waitingWord = "Waiting";
 const tones = ["ok", "quiet", "amber", "red"];
-const keys = "camera,doneClock,errors,guest,kind,layer,layers,live,minutesLeft,name,percent,plate,stage,temps,tone,why,word";
+const keys = "camera,doneClock,endedClock,errors,guest,kind,layer,layers,live,minutesLeft,name,percent,plate,stage,temps,tone,why,word";
 
 /**
  * @typedef {{ what: "Nozzle" | "Bed", now: number, target: number }} Temp
  * @typedef {{ text: string, code: string }} WallFault
  * @typedef {{ live: boolean, line: string | null, last: string | null, lastClock: string | null }} WallCamera
  * @typedef {{ kind: "live", address: string, words: string } | { kind: "last", address: string, words: string } | { kind: "none" }} CameraPlan
- * @typedef {{ kind: "printer", guest: boolean, live: boolean, why: string | null, tone: "ok" | "quiet" | "amber" | "red", word: string, stage: string | null, percent: number | null, layer: number | null, layers: number | null, doneClock: string | null, minutesLeft: number | null, name: string | null, temps: Temp[], errors: WallFault[], plate: string | null, camera: WallCamera | null }} PrinterPage
+ * @typedef {{ kind: "printer", guest: boolean, live: boolean, why: string | null, tone: "ok" | "quiet" | "amber" | "red", word: string, stage: string | null, percent: number | null, layer: number | null, layers: number | null, doneClock: string | null, minutesLeft: number | null, name: string | null, temps: Temp[], errors: WallFault[], plate: string | null, camera: WallCamera | null, endedClock: string | null }} PrinterPage
  * @typedef {{ tone: "ok" | "quiet" | "amber" | "red", word: string, percent: string, done: string, sub: string, layers: string, bar: number | null, name: string, temps: string[], errors: WallFault[], plate: string | null }} PrinterWallView
  */
 
@@ -60,7 +60,7 @@ export function isPrinterPage(value) {
   if (!Array.isArray(value.temps) || value.temps.length > 2 || !Array.isArray(value.errors) || value.errors.length > wallFaultsMost) return false;
   if (!value.temps.every((temp) => isObject(temp) && Object.keys(temp).sort().join(",") === "now,target,what" && (temp.what === "Nozzle" || temp.what === "Bed") && countOrNone(temp.now, 600) && temp.now !== null && countOrNone(temp.target, 600) && temp.target !== null)) return false;
   if (!value.errors.every((fault) => isObject(fault) && Object.keys(fault).sort().join(",") === "code,text" && typeof fault.code === "string" && /^[0-9A-F]{4}(-[0-9A-F]{4}){1,3}$/.test(fault.code) && typeof fault.text === "string" && fault.text !== "" && fault.text.length <= 240 && !hidden.test(fault.text))) return false;
-  if (!isWallCamera(value.camera)) return false;
+  if (!isWallCamera(value.camera) || !(value.endedClock === null || (typeof value.endedClock === "string" && /^\d{2}:\d{2}$/.test(value.endedClock)))) return false;
   return !value.guest || (value.word === "" && value.name === null && value.errors.length === 0 && value.plate === null && value.camera === null);
 }
 
@@ -76,6 +76,7 @@ function isWallCamera(value) {
 }
 
 export const cameraEveryMs = 1_000;
+export const endedWords = ["Finished", "Failed", "Stopped"];
 export const busyWords = ["Preparing", "Printing", "Paused"];
 
 /**
@@ -136,7 +137,7 @@ export function printerWallView(page) {
     tone: page.tone,
     word: page.word,
     percent: page.percent === null ? "" : `${page.percent}%`,
-    done: page.doneClock === null ? "" : `Done at ${page.doneClock}`,
+    done: page.doneClock !== null ? `Done at ${page.doneClock}` : page.endedClock !== null && endedWords.includes(page.word) ? `${page.word} ${page.endedClock}` : "",
     sub: [page.live ? "" : (page.why ?? notConnectedWord), stage, page.doneClock !== null && page.minutesLeft !== null ? leftWords(page.minutesLeft) : ""].filter((one) => one !== "").join(" · "),
     layers,
     bar: layers === "" || page.layer === null || page.layers === null ? null : Math.min(1, Math.max(0, page.layer / page.layers)),

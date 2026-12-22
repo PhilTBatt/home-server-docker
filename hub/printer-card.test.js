@@ -4,13 +4,14 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
 import { pageReplies } from "./page-replies.js";
+import { isPastReply, namelessPrint, pastRow, pastShownFirst, resultWords, tookWords } from "./printer-card.js";
 import { busyWhy, cameraAddress, cameraEveryMs, cameraView, canRows, checkingWords, controlsView, fileBytesMost, filamentRows, isFilesReply, isPrinterReply, isStartAsk, leftWords, notConnectedWhy, notTriedWords, plateWords, printerCardView, printerEveryMs, sizeWords, speeds, startAskView, startButton, startWhy, stopAsk, trustAsk, uploadProblem } from "./printer-card.js";
 import { cardRules, guestCards, pages } from "./sections.js";
 
 const good = pageReplies()["/api/printer"];
 const unknown = { state: "unknown", why: null };
 const noCan = { watch: unknown, light: unknown, control: unknown, speed: unknown, start: unknown };
-const waiting = { at: good.at, live: false, why: { kind: "settings", line: "Waiting for PRINTER_HOST, PRINTER_ACCESS_CODE in api/.env", settings: ["PRINTER_HOST", "PRINTER_ACCESS_CODE"] }, trust: "none", named: null, printer: null, can: noCan, plate: null, camera: null };
+const waiting = { at: good.at, live: false, why: { kind: "settings", line: "Waiting for PRINTER_HOST, PRINTER_ACCESS_CODE in api/.env", settings: ["PRINTER_HOST", "PRINTER_ACCESS_CODE"] }, trust: "none", named: null, printer: null, can: noCan, plate: null, camera: null, endedClock: null };
 
 test("the card takes only the hub's own reply, and nothing with hidden characters or a link that isn't Bambu's wiki", () => {
   assert.equal(isPrinterReply(good), true);
@@ -87,7 +88,7 @@ test("the card is on the Workshop page only while the printer's switch is on, re
   assert.deepEqual([cardRules["printer-card"]({ printer: true }), cardRules["printer-card"]({}), guestCards.includes("printer-card")], [true, false, true]);
   assert.deepEqual(wiringProblems("printer-card", "printer", "loadPrinter"), []);
   assert.equal(printerEveryMs, 5_000);
-  assert.match(readFileSync(new URL("./printer-card.js", import.meta.url), "utf8"), /await Promise\.all\(\[fetch\("\/api\/printer"\), fetch\("\/api\/printer\/files"\)\]\)/, "the card is one read: the printer and the files it could print");
+  assert.match(readFileSync(new URL("./printer-card.js", import.meta.url), "utf8"), /await Promise\.all\(\[fetch\("\/api\/printer"\), fetch\("\/api\/printer\/files"\), fetch\("\/api\/printer\/prints"\)\]\)/, "the card is one read: the printer and the files it could print");
   const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|outerHTML/);
@@ -187,4 +188,29 @@ test("the camera sits under the status: live while the card is looked at, with t
   assert.doesNotMatch(card.slice(card.indexOf("function showCamera()"), card.indexOf("function showFiles()")), /innerHTML|blob:|fetch\(/);
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.ok(html.indexOf('id="printer-camera"') > html.indexOf('id="printer-bar"') && html.indexOf('id="printer-camera"') < html.indexOf('id="printer-errors"'), "under the status, above what's wrong");
+});
+
+test("past prints: a list with each one's picture, how it ended and when, and a sheet with the rest; the card takes only the hub's own shape", () => {
+  const reply = pageReplies()["/api/printer/prints"];
+  assert.equal(isPastReply(reply), true);
+  assert.equal(isPastReply({ guest: true, hours: 0, prints: [] }), true);
+  const print = reply.prints[0];
+  for (const odd of [{ id: "../x" }, { name: "a\u202eb" }, { result: "great" }, { minutes: -1 }, { frame: "yes" }, { endedClock: "2pm" }, { errors: [{ code: "x", text: "y" }] }, { filaments: [{ type: "PLA", colour: "red", grams: 1 }] }, { startedAt: "soon" }]) assert.equal(isPastReply({ ...reply, prints: [{ ...print, ...odd }] }), false, JSON.stringify(odd));
+  assert.equal(isPastReply({ ...reply, hours: -1 }), false);
+  const row = pastRow(print);
+  assert.deepEqual([row.name, row.result, row.bad, row.picture], ["hallway-hook", "Finished", false, "/api/printer/prints/0123456789ab/frame"]);
+  assert.match(row.when, /^\d{1,2} [A-Z][a-z]{2}, 09:00 · 2 h$/);
+  assert.deepEqual(row.facts.slice(1), ["Started at 07:00 and took 2 h", "The slicer said 1 h 55 min", "Layer 150 of 150", "From Hallway hook, plate 1", "Filament: PLA #161616 12.3 g (12.3 g in all)"]);
+  assert.match(row.facts[0], /^Finished at 09:00 on \d{1,2} [A-Z][a-z]{2}$/);
+  const failed = pastRow({ ...print, result: "failed", frame: false, name: null, title: null, plate: null, filaments: [], estimateMinutes: null, grams: null, layer: 12, errors: [{ code: "0300-4006", text: "The print stopped because the nozzle is clogged." }] });
+  assert.deepEqual([failed.name, failed.result, failed.bad, failed.picture, failed.facts.at(-1), failed.facts.at(-2)], [namelessPrint, "Failed", true, null, "The print stopped because the nozzle is clogged. (0300-4006)", "Filament: PLA #161616"]);
+  assert.deepEqual([resultWords.stopped, resultWords.running, tookWords(0), pastShownFirst], ["Stopped", "Printing now", "under a minute", 5]);
+  const ended = printerCardView({ ...good, endedClock: "14:35", printer: { ...good.printer, state: "finished", word: "Finished", doneClock: null, minutesLeft: null } });
+  assert.equal(ended.done, "Finished at 14:35");
+  const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
+  const past = card.slice(card.indexOf("function showPast()"), card.indexOf("function showFiles()"));
+  assert.doesNotMatch(past, /innerHTML/);
+  assert.match(past, /cardSheets\?\.open\(\/\*\* @type \{HTMLDialogElement\} \*\/ \(part\("printer-past-sheet"\)\), from\);/);
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  for (const id of ["printer-past-box", "printer-past", "printer-past-none", "printer-past-more", "printer-past-hours", "printer-past-sheet", "printer-past-title", "printer-past-picture", "printer-past-facts"]) assert.ok(html.includes(`id="${id}"`), id);
 });

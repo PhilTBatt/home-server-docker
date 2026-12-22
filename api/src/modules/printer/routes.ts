@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { fromOwnPage } from "../settings/flip.js";
-import { printerCard, type Facts } from "./view.js";
+import { frameIdPattern } from "./frames.js";
+import type { PrintRecord, Prints } from "./history.js";
+import { clockOf, printerCard, type Facts } from "./view.js";
 
 export const printerOff = { error: "The 3D printer is switched off" };
 export const printerCallers = { error: "The printer is read from the phone, with the hub's token or with Jarvis's, never by the wall or any other token" };
@@ -13,7 +15,9 @@ export const trustNotKept = { error: "The hub couldn't forget its note of the pr
 export const trustBodyLimit = 1024;
 export const noPicture = { error: "The camera hasn't sent a picture" };
 export const noLastPicture = { error: "The hub hasn't kept a last picture of a print" };
-export const cameraCallers = { error: "The printer's camera is shown on the phone and the wall only: never to Jarvis, Claude Code or the hub's token" };
+export const noSuchPrint = { error: "The hub has no picture for that print" };
+export const afterWrong = { error: "after must be a whole number from 0" };
+export const cameraCallers = { error: "The printer's camera and its pictures are shown on the phone and the wall only: never to Jarvis, Claude Code or the hub's token" };
 export const printerWallReads: ReadonlySet<string> = new Set(["GET /printer/plate", "GET /printer/camera", "GET /printer/camera/last"]);
 export const cameraRoutes: ReadonlySet<string> = new Set(["GET /printer/camera", "GET /printer/camera/last"]);
 
@@ -24,7 +28,15 @@ export type PrinterWatch = {
   plate(): Promise<PlatePicture | null>;
   cameraFrame?(): { jpeg: Buffer; at: number } | null;
   lastFrame?(): Promise<{ jpeg: Buffer; at: number; id: string } | null>;
+  prints?: Prints;
+  printFrame?(id: string): Promise<Buffer | null>;
 };
+export type PastPrint = PrintRecord & { startedClock: string; endedClock: string | null };
+export type PastPrints = { at: string; guest?: true; hours: number; prints: PastPrint[] };
+
+export function pastPrints(records: readonly PrintRecord[], hours: number, now: number): PastPrints {
+  return { at: new Date(now).toISOString(), hours, prints: records.map((one) => ({ ...one, startedClock: clockOf(one.startedAt), endedClock: one.endedAt === null ? null : clockOf(one.endedAt) })) };
+}
 export type PrinterRouteOptions = { on: boolean; watch?: PrinterWatch; guest: () => boolean; locked: () => boolean; origins: readonly string[]; now?: () => number };
 
 export function phoneTap(request: FastifyRequest, origins: readonly string[]): boolean {
@@ -77,6 +89,32 @@ export const printerRoutes: FastifyPluginAsync<PrinterRouteOptions> = async (app
     const frame = (await watch.lastFrame?.().catch(() => null)) ?? null;
     if (frame === null) return reply.code(404).send(noLastPicture);
     return picture(reply.header("printer-camera-at", new Date(frame.at).toISOString()), frame.jpeg);
+  });
+
+  app.get("/prints", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+    if (watch?.prints === undefined) return reply.code(404).send(printerOff);
+    if (options.guest()) return { at: new Date(now()).toISOString(), guest: true, hours: 0, prints: [] } satisfies PastPrints;
+    return pastPrints(await watch.prints.list(), watch.prints.hours(), now());
+  });
+
+  app.get<{ Params: { id: string } }>("/prints/:id/frame", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    if (watch?.printFrame === undefined) return reply.code(404).send(printerOff);
+    if (request.caller !== "login") return reply.code(403).send(cameraCallers);
+    if (options.guest()) return reply.code(409).send(printerGuest);
+    const jpeg = frameIdPattern.test(request.params.id) ? await watch.printFrame(request.params.id).catch(() => null) : null;
+    if (jpeg === null) return reply.code(404).send(noSuchPrint);
+    return picture(reply, jpeg);
+  });
+
+  app.get<{ Querystring: { after?: string } }>("/news", { logLevel: "warn" }, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    if (watch?.prints === undefined) return reply.code(404).send(printerOff);
+    const text = request.query.after ?? "0";
+    if (!/^\d{1,12}$/.test(text)) return reply.code(400).send(afterWrong);
+    const news = watch.prints.news(Number(text));
+    return options.guest() ? { ...news, news: [] } : news;
   });
 
   app.post("/trust", { bodyLimit: trustBodyLimit }, async (request, reply) => {

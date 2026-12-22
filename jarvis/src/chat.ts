@@ -36,6 +36,7 @@ import { sessionSay, type SessionEvent, type SessionNews } from "./session-news.
 import { morningAnswers, reminderAnswers, tappedAnswerNote, withTapAnswers, type TapAnswers } from "./tap-answers.js";
 import { askOnPhone, carryOnIn, DeskRefused, phoneAnswer, phoneCutEnd, phoneCutNote, withPhoneCut, phoneGoneNote, phoneVoiceCutNote, phoneModeUnknownNote, phoneModeUnknownSay, phoneNothingToSayNote, withPhoneTag, withPointing, phoneAskingNote, phoneEmptySay, phoneGuestNote, phoneGuestSay, phoneNothingNote, phoneNothingSay, phonePrefix, phoneTellNote, phoneUnheardNote, phoneVoiceNote, type PhoneEvent, type PhoneParts } from "./phone.js";
 import { achievementSay, guestAchievementsNote, type AchievementEvent, type AchievementNews } from "./achievement-news.js";
+import { guestPrintNote, printSay, whyPrint, type PrintEvent, type PrintNews } from "./print-news.js";
 import { guestRecapNote, recapSaidFailedNote, recapSay, type RecapEvent, type RecapNews } from "./recap-news.js";
 import { tourPageId, whyTour, type TourEvent, type TourVoice } from "./tour-voice.js";
 import { disruptionSaidFailedNote, disruptionSay, guestDisruptionNote, type DisruptionEvent, type DisruptionNews } from "./disruption-news.js";
@@ -440,6 +441,7 @@ export type ChatDeps = {
   earsGuests?(on: boolean): Promise<void>;
   sessions?: SessionNews;
   achievements?: AchievementNews;
+  printNews?: PrintNews;
   recap?: RecapNews;
   tour?: TourVoice;
   disruptions?: DisruptionNews;
@@ -1342,7 +1344,7 @@ async function dropListening(deps: ChatDeps & { talk: Talk }, state: ChatState):
 }
 
 type ModeRetry = { kind: "mode retry" };
-type NewsEvent = TrainEvent | LookedUpEvent | ModeEvent | ModeRetry | ReminderEvent | SnoozeEvent | MorningEvent | SessionEvent | PhoneEvent | FeaturesEvent | AchievementEvent | RecapEvent | TourEvent | HouseSoundEvent | BinsEvent | DisruptionEvent | StartEvent;
+type NewsEvent = TrainEvent | LookedUpEvent | ModeEvent | ModeRetry | ReminderEvent | SnoozeEvent | MorningEvent | SessionEvent | PhoneEvent | FeaturesEvent | AchievementEvent | PrintEvent | RecapEvent | TourEvent | HouseSoundEvent | BinsEvent | DisruptionEvent | StartEvent;
 export type ChatInput = { kind: "line"; text: string } | WakeEvent | NewsEvent;
 
 export async function* chatInputs(lines: AsyncIterable<string>, events?: AsyncIterable<WakeEvent>, closing?: AbortSignal, news?: AsyncIterable<NewsEvent>): AsyncGenerator<ChatInput> {
@@ -3626,6 +3628,35 @@ async function onAchievements(deps: ChatDeps, state: ChatState, event: Achieveme
   deps.prompt();
 }
 
+async function onPrints(deps: ChatDeps, state: ChatState, event: PrintEvent): Promise<void> {
+  if (event.kind === "prints note") {
+    if (state.guest) return;
+    deps.interrupt?.();
+    deps.write(`  (${printable(event.line)})\n`);
+    deps.prompt();
+    return;
+  }
+  if (deps.printNews === undefined || !quiet(state)) return;
+  const { got, quiet: hubQuiet } = deps.printNews.take();
+  if (got.length === 0) return;
+  const mode = policyMode(state);
+  deps.interrupt?.();
+  if (state.guest || mode === "guest") {
+    deps.write(`  (${guestPrintNote})\n`);
+    deps.prompt();
+    return;
+  }
+  const said = printSay(got);
+  if (hubQuiet || !speaksUnprompted(mode, "print")) {
+    deps.write(`  (${printable(hubQuiet ? `${said} (not said: the hub is in bedtime, away or guest mode)` : unsaidNote(said, mode))})\n`);
+    deps.prompt();
+    return;
+  }
+  await settle(deps, state);
+  await sayLine(deps, state, { say: said }, "outside", whyPrint);
+  deps.prompt();
+}
+
 async function onRecap(deps: ChatDeps, state: ChatState, event: RecapEvent): Promise<void> {
   if (event.kind === "recap note") {
     if (state.guest) return;
@@ -4469,7 +4500,7 @@ export async function runChat(deps: ChatDeps): Promise<void> {
   await tellEars(base, current, false);
   try {
     current.prompt();
-    const news = [current.features, current.trains?.events, found?.events, current.modes?.events, retry?.events, current.reminders?.news.events, current.snooze?.events, current.morning?.news.events, current.sessions?.events, current.phone?.news.events, current.achievements?.events, current.recap?.events, current.tour?.events, current.houseSounds?.events, current.bins?.events, current.disruptions?.events, current.starts?.news.events].filter((source) => source !== undefined) as AsyncIterable<NewsEvent>[];
+    const news = [current.features, current.trains?.events, found?.events, current.modes?.events, retry?.events, current.reminders?.news.events, current.snooze?.events, current.morning?.news.events, current.sessions?.events, current.phone?.news.events, current.achievements?.events, current.printNews?.events, current.recap?.events, current.tour?.events, current.houseSounds?.events, current.bins?.events, current.disruptions?.events, current.starts?.news.events].filter((source) => source !== undefined) as AsyncIterable<NewsEvent>[];
     for await (const input of readied(chatInputs(current.lines, current.wake, current.closing, news.length === 0 ? undefined : news.length === 1 ? news[0] : merged<NewsEvent>(...news)), deps.ready)) {
       if (input.kind === "reminders" || input.kind === "reminders note") {
         if ((await onReminders(current, state, input)) === "stop") break;
@@ -4489,6 +4520,10 @@ export async function runChat(deps: ChatDeps): Promise<void> {
       }
       if (input.kind === "achievements" || input.kind === "achievements note") {
         await onAchievements(current, state, input);
+        continue;
+      }
+      if (input.kind === "prints" || input.kind === "prints note") {
+        await onPrints(current, state, input);
         continue;
       }
       if (input.kind === "recap" || input.kind === "recap note") {

@@ -12,6 +12,7 @@ import { lockedNote, pinSetNote, undoneNote } from "../lockdown/lockdown.js";
 import { suggestion } from "../lockdown/suggest.js";
 import { heldNotification } from "../modes/modes.js";
 import { findNotification } from "../phone/routes.js";
+import { printNotification } from "../printer/ping.js";
 import { nightlyNotification } from "../chores/nightly.js";
 import { spendNotification } from "../spend/spend.js";
 import { changeNotification } from "../trains/alerts.js";
@@ -43,6 +44,7 @@ const opens: Record<string, string> = {
   "notify/daily.ts": "Health",
   "notify/notifier.ts": "Health",
   "phone/routes.ts": "nothing: it's the phone ringing to be found",
+  "printer/ping.ts": "Workshop, where the Printer card shows the last picture behind the login",
   "reminders/reminders.ts": "Lists, at Reminders",
   "spend/spend.ts": "nothing: what Jarvis spends has no page in the app",
   "system/backup-watch.ts": "Health",
@@ -89,6 +91,8 @@ test("each notification opens its page", () => {
   assert.deepEqual(clicks([notificationFor([], [{ code: "disk-low", message: "Disk is low." }]), notificationFor(["disk-low"], [])]), Array(2).fill(appLinks.health));
   assert.deepEqual(clicks([batchNotification([{ at: day.toISOString(), title: "Two things" }], 1), heldNotification([], 0, 2)]), Array(2).fill(appLinks.home));
   assert.deepEqual(clicks([inboxBuzz]), [appLinks.inbox]);
+  const printed = { name: "hook", minutes: 95, layer: 12, layers: 40, errors: [], hot: false };
+  assert.deepEqual(clicks([printNotification({ ...printed, result: "finished" }), printNotification({ ...printed, result: "failed" })]), [appLinks.printer, appLinks.printer]);
   assert.deepEqual(clicks([reportReadyPing]), [appLinks.claudePages]);
   assert.deepEqual(clicks([digestNotification([], false), capNotification(20), watchingNotification([], false)]), [appLinks.deals, appLinks.deals, appLinks.dealSearches]);
   assert.deepEqual(clicks([firedNotification({ kind: "download-finished", name: "alpha" }, {}), firedNotification({ kind: "disk-free-below", percent: 15 }, readings), expiredNotification({ kind: "disk-free-below", percent: 15 }, 24, false)]), [appLinks.downloads, appLinks.health, appLinks.watching]);

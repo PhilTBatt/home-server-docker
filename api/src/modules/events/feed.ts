@@ -38,6 +38,9 @@ export const eventKinds = {
   "room.emptied": "owner",
   "door.lit": "owner",
   "window.cold": "owner",
+  "print.started": "home",
+  "print.finished": "home",
+  "print.failed": "home",
 } as const satisfies Record<string, Audience>;
 export type EventKind = keyof typeof eventKinds;
 
@@ -105,6 +108,9 @@ const factShapes: Record<EventKind, Record<string, FactKind>> = {
   "room.emptied": {},
   "door.lit": { count: "count" },
   "window.cold": {},
+  "print.started": {},
+  "print.finished": { minutes: "count" },
+  "print.failed": {},
 };
 
 const rank: Record<Audience, number> = { room: 0, home: 1, owner: 2 };
@@ -229,6 +235,12 @@ export function titleFor(kind: EventKind, facts: Facts): string {
       return "Your door opened after dark, so the lights came on";
     case "window.cold":
       return "Your window was open while it was cold out";
+    case "print.started":
+      return "A print started";
+    case "print.finished":
+      return "A print finished";
+    case "print.failed":
+      return "A print failed";
   }
 }
 

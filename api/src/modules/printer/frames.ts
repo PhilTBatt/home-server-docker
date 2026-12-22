@@ -13,6 +13,7 @@ export type LastFrames = {
   keep(id: string, jpeg: Buffer, at?: number): Promise<KeptFrame | null>;
   read(id: string): Promise<Buffer | null>;
   has(id: string): Promise<KeptFrame | null>;
+  ids(): Promise<Set<string>>;
   newest(): Promise<KeptFrame | null>;
   remove(id: string): Promise<boolean>;
   kept(): Promise<{ items: number; bytes: number; oldest: string | null }>;
@@ -58,6 +59,9 @@ export function createLastFrames(options: { dir: string; now?: () => Date; mostF
     },
     async has(id) {
       return (await all().catch(() => [])).find((one) => one.id === id) ?? null;
+    },
+    async ids() {
+      return new Set((await all()).map((one) => one.id));
     },
     async newest() {
       return (await all().catch(() => [])).reduce<KeptFrame | null>((latest, one) => (latest === null || one.at > latest.at ? one : latest), null);

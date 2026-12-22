@@ -1,4 +1,5 @@
 import { bytesOn, type PersonalStore } from "../privacy/stores.js";
+import { mostPrints, type Prints } from "./history.js";
 import { mostFrames, mostFramesBytes, type LastFrames } from "./frames.js";
 import { mostBytes, mostFileBytes, mostFiles, type PrintFiles } from "./prints.js";
 
@@ -33,6 +34,24 @@ export function printFramesStore(frames: LastFrames): PersonalStore {
     },
     async forget() {
       await frames.forget();
+      return "forgot";
+    },
+  };
+}
+
+export function pastPrintsStore(prints: Prints, file: string): PersonalStore {
+  return {
+    id: "past-prints",
+    title: "Past prints",
+    holds: "Each print the hub saw the printer make: the file's name, when it started and ended, how it ended, its layers, time, filament and any fault, and the total hours printed",
+    kept: `Until you forget them, at most ${mostPrints} prints, the oldest going first; forgetting them also forgets each one's last camera picture and the hours count`,
+    place: "disk",
+    async count() {
+      const held = await prints.kept().catch(() => null);
+      return { items: held?.items ?? null, unit: "prints", bytes: await bytesOn([file]), oldest: held?.oldest ?? null };
+    },
+    async forget() {
+      await prints.forget();
       return "forgot";
     },
   };

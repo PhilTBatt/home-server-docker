@@ -44,6 +44,7 @@ import { hubModes as modeHub, watchModes, whenCheck } from "./modes.js";
 import { askHubForDue, hubReminders, watchReminders } from "./reminders.js";
 import { createSnoozes } from "./snooze.js";
 import { askHubForAchievements, watchAchievements } from "./achievement-news.js";
+import { askHubForPrints, watchPrints } from "./print-news.js";
 import { voiceMoreActions } from "./voice-more.js";
 import { askHubForSundayRecap, tellHubRecapSaid, watchSundayRecap } from "./recap-news.js";
 import { askHubForTour, createTourVoice } from "./tour-voice.js";
@@ -525,6 +526,7 @@ try {
     earsGuests: guestDoor(config.ears, earsCall),
     sessions: config.hubToken !== null ? watchSessions({ ask: askHubForSessions(config.hubToken), signal: closing.signal }) : undefined,
     achievements: config.hubToken !== null ? watchAchievements({ ask: askHubForAchievements(config.hubToken), signal: closing.signal }) : undefined,
+    printNews: config.hubToken !== null ? watchPrints({ ask: askHubForPrints(config.hubToken), signal: closing.signal }) : undefined,
     tour: pageWords !== undefined && config.hubToken !== null ? createTourVoice({ ask: askHubForTour(config.hubToken), signal: closing.signal }) : undefined,
     recap: config.hubToken !== null ? watchSundayRecap({ ask: askHubForSundayRecap(config.hubToken, config.places === true), tell: tellHubRecapSaid(config.hubToken), signal: closing.signal }) : undefined,
     bins: config.bins === true && config.hubToken !== null ? watchBins({ ask: askHubForBins(config.hubToken), tell: tellHubBinsSaid(config.hubToken), signal: closing.signal }) : undefined,

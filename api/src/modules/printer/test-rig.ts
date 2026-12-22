@@ -1,4 +1,9 @@
+import { randomBytes } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Config } from "../../config.js";
+import type { EventSink } from "../events/feed.js";
+import type { Notification } from "../notify/notifier.js";
 import type { LinkLog } from "./link.js";
 import { readPrinterSettings } from "./settings.js";
 import { createPrinterParts, type PrinterParts } from "./setup.js";
@@ -33,7 +38,7 @@ export function rigSettings(): NonNullable<Config["printer"]> {
 
 export const rigKey = "q83vEiNcZ4n0IXz3q7fK1b5rT6yU8oP0aS2dF4gH6jk=";
 
-export function printerRig(mode: StandInMode = "developer", extra: { accessCode?: string; dir?: string } = {}): PrinterRig {
+export function printerRig(mode: StandInMode = "developer", extra: { accessCode?: string; dir?: string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean } = {}): PrinterRig {
   let clock = rigStart;
   const standIn = createStandIn({ serial: rigSerial, accessCode: extra.accessCode ?? rigCode, mode });
   const logs: string[] = [];
@@ -58,7 +63,10 @@ export function printerRig(mode: StandInMode = "developer", extra: { accessCode?
     log,
     pin,
     run: (args, input) => ftps.run(args, input),
-    ...(extra.dir === undefined ? {} : { dir: extra.dir }),
+    dir: extra.dir ?? join(tmpdir(), `printer-rig-${randomBytes(8).toString("hex")}`),
+    events: extra.events,
+    send: extra.send,
+    quiet: extra.quiet,
     openCamera: async (events) => (facts.cameraFail !== null ? { ok: false, why: facts.cameraFail } : { ok: true, wire: standIn.camera(events), first: false, named: true }),
     open: async (events) => (facts.fail !== null ? { ok: false, why: facts.fail } : { ok: true, wire: standIn.connect(events), first: false, named: true }),
   });
@@ -81,8 +89,9 @@ export function printerRig(mode: StandInMode = "developer", extra: { accessCode?
   };
 }
 
-export async function liveRig(mode: StandInMode = "developer", extra: { dir?: string } = {}): Promise<PrinterRig> {
+export async function liveRig(mode: StandInMode = "developer", extra: Parameters<typeof printerRig>[1] = {}): Promise<PrinterRig> {
   const rig = printerRig(mode, extra);
+  await rig.parts.ready();
   await rig.tick();
   await rig.tick(1000);
   await rig.tick(1000);

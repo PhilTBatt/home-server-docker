@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { readConfig } from "../../config.js";
 import { createPrinterLink } from "../printer/link.js";
@@ -22,7 +25,7 @@ test("the lab's settings turn the printer on with made-up values, and in the lab
   const settings = config.printer?.settings;
   assert.ok(settings !== null && settings !== undefined);
   let clock = Date.parse("2026-12-30T10:00:00.000Z");
-  const parts = createPrinterParts({ settings: config.printer!, shut: () => false, lab: true, now: () => clock });
+  const parts = createPrinterParts({ settings: config.printer!, shut: () => false, lab: true, now: () => clock, dir: join(tmpdir(), `lab-printer-${randomBytes(8).toString("hex")}`) });
   const pass = async (ms: number) => {
     clock += ms;
     parts.tick();
@@ -64,7 +67,7 @@ test("the stand-in only ever answers the lab's own made-up serial and code", asy
 test("in the lab the camera is the stand-in's too: a small real picture about once a second while someone looks, with no socket opened", async () => {
   const config = readConfig({ ...(await labEnv()), API_TOKEN: "test-token-0123456789abcdef0123456789" });
   let clock = Date.parse("2026-12-30T10:00:00.000Z");
-  const parts = createPrinterParts({ settings: config.printer!, shut: () => false, lab: true, now: () => clock, dir: "/nonexistent/lab-printer-test" });
+  const parts = createPrinterParts({ settings: config.printer!, shut: () => false, lab: true, now: () => clock, dir: join(tmpdir(), `lab-printer-${randomBytes(8).toString("hex")}`) });
   const pass = async (ms: number) => {
     clock += ms;
     parts.tick();

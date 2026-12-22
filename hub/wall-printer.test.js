@@ -5,9 +5,9 @@ import { test } from "node:test";
 import { detailEvery, detailPages } from "./wall-cards.js";
 import { cameraEveryMs, cameraPlan, guestWords, hidden, isPrinterPage, leftWords, notConnectedWord, platePictureAddress, printerBusy, printerEveryMs, printerIdleEveryMs, printerWallView, waitingWord, wallFaultsMost } from "./wall-printer.js";
 
-const page = { kind: "printer", guest: false, live: true, why: null, tone: "ok", word: "Printing", stage: null, percent: 42, layer: 63, layers: 150, doneClock: "14:35", minutesLeft: 95, name: "hallway-hook", temps: [], errors: [], plate: null, camera: null };
+const page = { kind: "printer", guest: false, live: true, why: null, tone: "ok", word: "Printing", stage: null, percent: 42, layer: 63, layers: 150, doneClock: "14:35", minutesLeft: 95, name: "hallway-hook", temps: [], errors: [], plate: null, camera: null, endedClock: null };
 const fault = { text: "The print stopped because the nozzle is clogged.", code: "0300-4006" };
-const blank = { kind: "printer", guest: false, live: false, why: "Waiting for PRINTER_HOST in api/.env", tone: "quiet", word: "", stage: null, percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null, temps: [], errors: [], plate: null, camera: null };
+const blank = { kind: "printer", guest: false, live: false, why: "Waiting for PRINTER_HOST in api/.env", tone: "quiet", word: "", stage: null, percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null, temps: [], errors: [], plate: null, camera: null, endedClock: null };
 
 test("the wall takes only a printer page of the hub's own shape, and nothing with hidden characters", () => {
   assert.equal(isPrinterPage(page), true);
@@ -134,4 +134,16 @@ test("the camera sits beside the plate picture: asked for about once a second wh
   assert.doesNotMatch(show, /innerHTML|fetch\(/);
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
   assert.ok(html.includes('<span id="prw-camera-picture" class="prw-camera-picture"></span><span id="prw-camera-words" class="prw-camera-words"></span>'));
+});
+
+test("after a print the page says how it ended and when: Finished 14:35, with the kept picture beside it", () => {
+  const done = { ...page, word: "Finished", percent: 100, doneClock: null, minutesLeft: null, endedClock: "14:35" };
+  assert.equal(isPrinterPage(done), true);
+  assert.equal(printerWallView(/** @type {any} */ (done)).done, "Finished 14:35");
+  assert.equal(printerWallView(/** @type {any} */ ({ ...done, word: "Failed", tone: "red" })).done, "Failed 14:35");
+  assert.equal(printerWallView(/** @type {any} */ ({ ...done, word: "Stopped", tone: "quiet" })).done, "Stopped 14:35");
+  assert.equal(printerWallView(/** @type {any} */ ({ ...page, endedClock: "14:35" })).done, "Done at 14:35", "a running print still says when it'll be done");
+  assert.equal(printerWallView(/** @type {any} */ ({ ...done, word: "Idle", endedClock: "14:35" })).done, "");
+  assert.equal(printerWallView(/** @type {any} */ ({ ...done, endedClock: null })).done, "");
+  for (const odd of ["2pm", 1435, "14:35:00", undefined]) assert.equal(isPrinterPage({ ...done, endedClock: odd }), false, String(odd));
 });

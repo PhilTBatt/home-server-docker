@@ -10,8 +10,11 @@ import { clearLoad, sayLoad } from "./load-line.js";
  * @typedef {{ state: "works" | "refused" | "unknown", why: string | null }} Standing
  * @typedef {{ kind: string, line: string, settings: string[] }} NotLive
  * @typedef {{ state: string, word: string, tone: "ok" | "quiet" | "amber" | "red", stage: string | null, percent: number | null, layer: number | null, layers: number | null, minutesLeft: number | null, doneAt: string | null, doneClock: string | null, nozzle: Heat, bed: Heat, heating: boolean, name: string | null, file: string | null, external: (Spool & { active: boolean }) | null, ams: { id: number, trays: Tray[] }[], light: "on" | "off" | null, speed: string | null, firmware: string | null, errors: Fault[], lastReportAt: string | null }} Printer
- * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null }} PrinterReply
+ * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null, endedClock: string | null }} PrinterReply
  * @typedef {{ state: "live" | "waiting" | "off" | "quiet" | "certificate", line: string | null, at: string | null, last: { id: string, at: string, clock: string } | null }} CardCamera
+ * @typedef {{ id: string, name: string | null, title: string | null, plate: number | null, startedAt: string, endedAt: string | null, result: "running" | "finished" | "failed" | "stopped" | "unknown", minutes: number | null, layer: number | null, layers: number | null, percent: number | null, estimateMinutes: number | null, grams: number | null, filaments: { type: string | null, colour: string | null, grams: number | null }[], loaded: { type: string | null, colour: string | null } | null, errors: { code: string, text: string }[], frame: boolean, hot: boolean, startedClock: string, endedClock: string | null }} PastPrint
+ * @typedef {{ guest?: true, hours: number, prints: PastPrint[] }} PastReply
+ * @typedef {{ id: string, name: string, result: string, bad: boolean, when: string, picture: string | null, facts: string[] }} PastRow
  * @typedef {{ shown: boolean, watch: boolean, words: string, last: string | null, lastWords: string }} CameraView
  * @typedef {{ label: string, colour: string | null, words: string, active: boolean }} FilamentRow
  * @typedef {{ text: string, code: string, link: string | null, bad: boolean }} FaultRow
@@ -39,6 +42,10 @@ export const notConnectedWhy = "Not connected to the printer";
 export const busyWhy = "The printer's busy: a print can be started once it's idle";
 export const trustAsk = { title: "Trust the printer again?", words: "Only do this if you've just reset or updated the printer yourself. The hub forgets the certificate it kept and trusts the one the printer shows next.", button: "Trust it again" };
 
+export const pastShownFirst = 5;
+export const pastMost = 500;
+export const resultWords = /** @type {const} */ ({ running: "Printing now", finished: "Finished", failed: "Failed", stopped: "Stopped", unknown: "Ended while the hub wasn't watching" });
+export const namelessPrint = "A print";
 export const cameraEveryMs = 1_000;
 export const cameraGoneMs = 6_000;
 const cameraStates = ["live", "waiting", "off", "quiet", "certificate"];
@@ -173,7 +180,7 @@ export function isPrinterReply(reply) {
   if (!(why === null || (isObject(why) && typeof why.kind === "string" && typeof why.line === "string" && why.line !== "" && why.line.length <= 240 && !hiddenCharacters.test(why.line) && Array.isArray(why.settings) && why.settings.every((name) => typeof name === "string" && /^PRINTER_[A-Z_]{1,20}$/.test(name))))) return false;
   if (!isObject(reply.can) || !["watch", "light", "control", "speed", "start"].every((key) => isStanding(/** @type {Record<string, unknown>} */ (reply.can)[key]))) return false;
   if (!(reply.plate === null || (typeof reply.plate === "string" && /^[0-9a-f]{8,64}$/.test(reply.plate)))) return false;
-  if (!isCardCamera(reply.camera)) return false;
+  if (!isCardCamera(reply.camera) || !(reply.endedClock === null || (typeof reply.endedClock === "string" && /^\d{2}:\d{2}$/.test(reply.endedClock)))) return false;
   return reply.printer === null || isPrinter(reply.printer);
 }
 
@@ -258,7 +265,7 @@ export function printerCardView(reply) {
     word: printer.word,
     percent: printer.percent !== null && (busy || printer.state === "failed") ? `${printer.percent}%` : "",
     stage: busy && printer.stage !== null ? printer.stage.charAt(0).toUpperCase() + printer.stage.slice(1) : "",
-    done: busy && printer.doneClock !== null && printer.minutesLeft !== null ? `Done at ${printer.doneClock} · ${leftWords(printer.minutesLeft)}` : "",
+    done: busy && printer.doneClock !== null && printer.minutesLeft !== null ? `Done at ${printer.doneClock} · ${leftWords(printer.minutesLeft)}` : (printer.state === "finished" || printer.state === "failed") && reply.endedClock !== null ? `${printer.word} at ${reply.endedClock}` : "",
     file: printer.name ?? printer.file ?? "",
     layers,
     bar: layers === "" || printer.layer === null || printer.layers === null ? null : Math.min(1, Math.max(0, printer.layer / printer.layers)),
@@ -565,6 +572,121 @@ function showControls(reply) {
   part("printer-control-why").hidden = view.why.length === 0;
 }
 
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isPastPrint(value) {
+  if (!isObject(value) || typeof value.id !== "string" || !/^[0-9a-f]{12}$/.test(value.id) || !wordsOrNone(value.name, 80) || !wordsOrNone(value.title, 80)) return false;
+  if (typeof value.result !== "string" || !Object.hasOwn(resultWords, value.result) || typeof value.frame !== "boolean" || typeof value.hot !== "boolean") return false;
+  if (typeof value.startedAt !== "string" || !Number.isFinite(Date.parse(value.startedAt)) || !(value.endedAt === null || (typeof value.endedAt === "string" && Number.isFinite(Date.parse(value.endedAt))))) return false;
+  if (typeof value.startedClock !== "string" || !/^\d{2}:\d{2}$/.test(value.startedClock) || !(value.endedClock === null || (typeof value.endedClock === "string" && /^\d{2}:\d{2}$/.test(value.endedClock)))) return false;
+  if (!numberOrNone(value.plate, 1, 36) || !numberOrNone(value.minutes, 0, 100_000) || !numberOrNone(value.layer, 0, 100_000) || !numberOrNone(value.layers, 0, 100_000) || !numberOrNone(value.percent, 0, 100) || !numberOrNone(value.estimateMinutes, 0, 100_000) || !numberOrNone(value.grams, 0, 100_000)) return false;
+  const spool = (/** @type {unknown} */ one) => isObject(one) && wordsOrNone(one.type, 24) && (one.colour === null || (typeof one.colour === "string" && /^#[0-9A-F]{6}$/.test(one.colour)));
+  if (!Array.isArray(value.filaments) || value.filaments.length > 16 || !value.filaments.every((one) => spool(one) && numberOrNone(one.grams, 0, 100_000))) return false;
+  if (!(value.loaded === null || spool(value.loaded))) return false;
+  return Array.isArray(value.errors) && value.errors.length <= 5 && value.errors.every((one) => isObject(one) && typeof one.code === "string" && /^[0-9A-F]{4}(-[0-9A-F]{4}){1,3}$/.test(one.code) && typeof one.text === "string" && one.text !== "" && one.text.length <= 200 && !hiddenCharacters.test(one.text));
+}
+
+/**
+ * @param {unknown} reply
+ * @returns {reply is PastReply}
+ */
+export function isPastReply(reply) {
+  return isObject(reply) && (reply.guest === undefined || reply.guest === true) && typeof reply.hours === "number" && Number.isFinite(reply.hours) && reply.hours >= 0 && Array.isArray(reply.prints) && reply.prints.length <= pastMost && reply.prints.every(isPastPrint);
+}
+
+/**
+ * @param {number} minutes
+ * @returns {string}
+ */
+export function tookWords(minutes) {
+  if (minutes < 1) return "under a minute";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+const pastDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" });
+
+/**
+ * @param {PastPrint} print
+ * @returns {PastRow}
+ */
+export function pastRow(print) {
+  const day = pastDay.format(new Date(print.endedAt ?? print.startedAt));
+  const spools = print.filaments.length > 0 ? print.filaments : print.loaded === null ? [] : [{ ...print.loaded, grams: null }];
+  const filament = spools.map((one) => [one.type ?? "Filament", one.colour, one.grams === null ? null : `${one.grams} g`].filter((part) => part !== null).join(" ")).join(", ");
+  const facts = [
+    `${resultWords[print.result]}${print.endedClock === null ? "" : ` at ${print.endedClock}`} on ${day}`,
+    `Started at ${print.startedClock}${print.minutes === null ? "" : ` and took ${tookWords(print.minutes)}`}`,
+    print.estimateMinutes === null ? "" : `The slicer said ${tookWords(print.estimateMinutes)}`,
+    print.layers === null || print.layers === 0 ? "" : `Layer ${Math.min(print.layer ?? 0, print.layers)} of ${print.layers}`,
+    print.title === null ? "" : `From ${print.title}${print.plate === null ? "" : `, plate ${print.plate}`}`,
+    filament === "" ? "" : `Filament: ${filament}${print.grams === null ? "" : ` (${print.grams} g in all)`}`,
+    ...print.errors.map((fault) => `${fault.text} (${fault.code})`),
+  ].filter((one) => one !== "");
+  return { id: print.id, name: print.name ?? namelessPrint, result: resultWords[print.result], bad: print.result === "failed", when: `${day}, ${print.endedClock ?? print.startedClock}${print.minutes === null ? "" : ` · ${tookWords(print.minutes)}`}`, picture: print.frame ? `/api/printer/prints/${print.id}/frame` : null, facts };
+}
+
+/** @type {PastReply | null} */
+let shownPast = null;
+let pastAll = false;
+
+function showPast() {
+  const reply = shownPast;
+  const box = part("printer-past-box");
+  box.hidden = reply === null || reply.guest === true;
+  if (reply === null || reply.guest === true) return;
+  const hours = part("printer-past-hours");
+  hours.textContent = reply.hours > 0 ? `${reply.hours} hours printed in all` : "";
+  hours.hidden = reply.hours <= 0;
+  part("printer-past-none").hidden = reply.prints.length > 0;
+  const more = part("printer-past-more");
+  more.hidden = reply.prints.length <= pastShownFirst;
+  more.textContent = pastAll ? "Show fewer" : `Show all ${reply.prints.length}`;
+  part("printer-past").replaceChildren(...reply.prints.slice(0, pastAll ? pastMost : pastShownFirst).map((print) => {
+    const view = pastRow(print);
+    const item = made("li", "", "");
+    const row = /** @type {HTMLButtonElement} */ (made("button", "printer-past-row", ""));
+    row.type = "button";
+    row.setAttribute("aria-haspopup", "dialog");
+    if (view.picture !== null) {
+      const picture = document.createElement("img");
+      picture.className = "printer-past-thumb";
+      picture.alt = "";
+      picture.loading = "lazy";
+      picture.src = view.picture;
+      row.append(picture);
+    }
+    const words = made("span", "printer-past-words", "");
+    words.append(made("span", "printer-file-title", view.name), made("span", "printer-past-more", `${view.result} · ${view.when}`));
+    row.append(words);
+    row.addEventListener("click", () => openPast(row, view));
+    item.append(row);
+    return item;
+  }));
+}
+
+/**
+ * @param {HTMLElement} from
+ * @param {PastRow} view
+ */
+function openPast(from, view) {
+  part("printer-past-title").textContent = view.name;
+  const holder = part("printer-past-picture");
+  holder.replaceChildren();
+  if (view.picture !== null) {
+    const picture = document.createElement("img");
+    picture.className = "printer-camera-img";
+    picture.alt = "The last picture the printer's camera took of this print";
+    picture.src = view.picture;
+    holder.append(picture);
+  }
+  part("printer-past-facts").replaceChildren(...view.facts.map((fact) => made("li", "small", fact)));
+  cardSheets?.open(/** @type {HTMLDialogElement} */ (part("printer-past-sheet")), from);
+}
+
 function showFiles() {
   const reply = shownReply;
   const guest = reply === null || reply.guest === true;
@@ -742,22 +864,26 @@ async function askToStart(button, file, plate) {
 export async function loadPrinter() {
   const status = part("printer-status");
   try {
-    const [response, filesResponse] = await Promise.all([fetch("/api/printer"), fetch("/api/printer/files")]);
+    const [response, filesResponse, pastResponse] = await Promise.all([fetch("/api/printer"), fetch("/api/printer/files"), fetch("/api/printer/prints")]);
+    /** @type {unknown} */
+    const past = await pastResponse.json().catch(() => null);
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
     /** @type {unknown} */
     const files = await filesResponse.json().catch(() => null);
-    if (!response.ok || !filesResponse.ok) {
-      sayLoad(status, response.ok ? `Couldn't load the sliced files: ${errorText(files, filesResponse.status)}.` : `Couldn't load the printer: ${errorText(reply, response.status)}.`);
+    if (!response.ok || !filesResponse.ok || !pastResponse.ok) {
+      sayLoad(status, !response.ok ? `Couldn't load the printer: ${errorText(reply, response.status)}.` : !filesResponse.ok ? `Couldn't load the sliced files: ${errorText(files, filesResponse.status)}.` : `Couldn't load the past prints: ${errorText(past, pastResponse.status)}.`);
       return false;
     }
-    if (!isPrinterReply(reply) || !isFilesReply(files)) {
+    if (!isPrinterReply(reply) || !isFilesReply(files) || !isPastReply(past)) {
       sayLoad(status, "Couldn't read the API's reply.");
       return false;
     }
     clearLoad(status);
     shownFiles = files.files;
+    shownPast = past;
     showPrinter(reply);
+    showPast();
     return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");
@@ -812,6 +938,10 @@ export function showPrinterCard(on, sheets) {
   wired = true;
   cardSheets = sheets;
   setInterval(watchCamera, cameraEveryMs);
+  part("printer-past-more").addEventListener("click", () => {
+    pastAll = !pastAll;
+    showPast();
+  });
   part("printer-trust").addEventListener("click", () => askFirst(sheets, part("printer-trust"), trustAsk, trustAgain));
   const button = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (part(id));
   button("printer-pause").addEventListener("click", () => void send("/api/printer/pause", {}, "Paused.", "Couldn't pause it", button("printer-pause")));

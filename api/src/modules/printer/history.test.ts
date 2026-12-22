@@ -1,0 +1,238 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, readdir, stat, writeFile, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { appLinks } from "../notify/app-links.js";
+import type { Notification } from "../notify/notifier.js";
+import { cameraPicture, fullReport, printScript } from "./fixtures.js";
+import { createLastFrames, framesFolder } from "./frames.js";
+import { createPrintHistory, historyName, mostPrints, readHistory, readRecord, type PrintRecord, type Prints } from "./history.js";
+import { printNotification, tookWords } from "./ping.js";
+import { pastPrintsStore } from "./privacy.js";
+import { createPrinterState, type PrinterView } from "./state.js";
+import { liveRig, type PrinterRig } from "./test-rig.js";
+
+type Bench = { prints: Prints; dir: string; clock: { now: number }; say(report: Record<string, unknown>): PrinterView; step(report: Record<string, unknown>, ms?: number, frame?: Buffer | null): Promise<void>; started: PrintRecord[]; layers: number[]; ended: PrintRecord[]; logs: string[]; again(): Promise<Bench> };
+
+async function bench(dir?: string, most?: number, sliced?: Parameters<typeof createPrintHistory>[0]["sliced"]): Promise<Bench> {
+  const folder = dir ?? (await mkdtemp(join(tmpdir(), "print-history-")));
+  const clock = { now: Date.parse("2026-12-30T10:00:00.000Z") };
+  const state = createPrinterState();
+  state.take({ print: { ...fullReport, command: "push_status" } }, clock.now);
+  let ids = 0;
+  const logs: string[] = [];
+  const frames = createLastFrames({ dir: folder });
+  const prints = createPrintHistory({ dir: folder, frames, now: () => clock.now, newId: () => (++ids).toString(16).padStart(12, dir === undefined ? "a" : "b"), most, sliced, log: (event) => void logs.push(event) });
+  await prints.load();
+  const made: Bench = {
+    prints,
+    dir: folder,
+    clock,
+    started: [],
+    layers: [],
+    ended: [],
+    logs,
+    say(report) {
+      state.take({ print: { ...report, command: "push_status" } }, clock.now);
+      return state.view(clock.now);
+    },
+    async step(report, ms = 60_000, frame = null) {
+      clock.now += ms;
+      prints.watch(made.say(report), () => frame);
+      await prints.settled();
+    },
+    again: () => bench(folder, most, sliced),
+  };
+  prints.onStart((record) => void made.started.push(record));
+  prints.onLayer((_record, layer) => void made.layers.push(layer));
+  prints.onEnd((record) => void made.ended.push(record));
+  return made;
+}
+
+async function run(on: Bench, name: string, kind: "finish" | "fail" = "finish", layers = 3, frame: Buffer | null = cameraPicture(0)): Promise<void> {
+  for (const report of printScript(kind, name, layers)) await on.step(report, 60_000, frame);
+}
+
+test("a print is opened when it starts and closed when it finishes, with its time, layers and last picture, and the listeners hear each step", async () => {
+  const on = await bench();
+  on.prints.watch(on.say({}));
+  assert.deepEqual([on.prints.current(), await on.prints.list()], [null, []], "an idle printer opens nothing");
+  const script = printScript("finish", "hallway-hook", 3);
+  await on.step(script[0]);
+  const open = on.prints.current();
+  assert.deepEqual([open?.name, open?.result, open?.endedAt, open?.layers, open?.startedAt, open?.loaded], ["hallway-hook", "running", null, 3, "2026-12-30T10:01:00.000Z", null]);
+  assert.deepEqual(on.started.map((one) => one.id), [open?.id]);
+  for (const report of script.slice(1)) await on.step(report, 60_000, cameraPicture(1));
+  assert.equal(on.prints.current(), null);
+  assert.deepEqual(on.layers, [1, 2, 3]);
+  const [record] = await on.prints.list();
+  assert.deepEqual([record.result, record.minutes, record.layer, record.layers, record.percent, record.errors, record.frame, record.endedAt, record.hot], ["finished", script.length - 1, 3, 3, 100, [], true, new Date(on.clock.now).toISOString(), false]);
+  assert.deepEqual(on.ended.map((one) => [one.id, one.result, one.frame]), [[record.id, "finished", true]], "the end is told once, after the picture is kept");
+  assert.deepEqual(await readdir(join(on.dir, framesFolder)), [`${record.id}.jpg`]);
+  assert.ok((await readFile(join(on.dir, framesFolder, `${record.id}.jpg`))).equals(cameraPicture(1)));
+  assert.equal((await stat(join(on.dir, historyName))).mode & 0o777, 0o600);
+  assert.deepEqual(readHistory(await readFile(join(on.dir, historyName), "utf8"))?.prints.map((one) => one.id), [record.id]);
+  assert.equal(on.prints.hours(), Math.round(((script.length - 1) / 60) * 10) / 10);
+  assert.deepEqual(on.prints.last()?.id, record.id);
+  await on.step({});
+  await on.step({ gcode_state: "IDLE" });
+  assert.equal((await on.prints.list()).length, 1, "a finished printer sitting there opens nothing new");
+});
+
+test("a failed print keeps its faults in plain words; one stopped by hand is stopped, not failed; and each new print is its own record, newest first", async () => {
+  const on = await bench();
+  await run(on, "first", "fail", 4);
+  await run(on, "second", "finish", 2);
+  const script = printScript("finish", "third", 6);
+  for (const report of script.slice(0, 7)) await on.step(report);
+  await on.step({ gcode_state: "FAILED", print_error: 0x0300400c, nozzle_target_temper: 0, bed_target_temper: 0 });
+  const list = await on.prints.list();
+  assert.deepEqual(list.map((one) => [one.name, one.result]), [["third", "stopped"], ["second", "finished"], ["first", "failed"]]);
+  assert.deepEqual(list[2].errors.map((one) => one.code), ["0300-4006", "0300-1A00-0002-0002"]);
+  assert.ok(list[2].errors.every((one) => one.text.length > 10));
+  assert.deepEqual([list[2].layer, list[2].layers], [2, 4]);
+  assert.deepEqual(on.prints.news(0).news.map((one) => [one.kind, one.name]), [["failed", "first"], ["finished", "second"]], "a print he stopped himself isn't news");
+  const after = on.prints.news(0).news[0].seq;
+  assert.deepEqual(on.prints.news(after).news.map((one) => one.name), ["second"]);
+  assert.equal(on.prints.news(on.prints.news(0).seq).news.length, 0);
+});
+
+test("the hub restarting in the middle of a print carries on with the same record, and one that ended while it was away is closed without a made-up time", async () => {
+  const on = await bench();
+  const script = printScript("finish", "long-one", 5);
+  for (const report of script.slice(0, 7)) await on.step(report);
+  const id = on.prints.current()?.id;
+  const back = await on.again();
+  assert.equal(back.prints.current()?.id, id);
+  for (const report of script.slice(0, 8)) back.say(report);
+  await back.step(script[8]);
+  assert.deepEqual([(await back.prints.list()).length, back.prints.current()?.id, back.started.length], [1, id, 0]);
+  const later = await back.again();
+  for (const report of script) later.say(report);
+  await later.step({});
+  const [record] = await later.prints.list();
+  assert.deepEqual([record.id, record.result, record.minutes, record.frame], [id, "finished", null, false]);
+  assert.equal(later.prints.news(0).news.length, 0, "old news isn't said");
+  const other = await bench();
+  for (const report of script.slice(0, 7)) await other.step(report);
+  const away = await other.again();
+  for (const report of printScript("finish", "another", 5).slice(0, 7)) away.say(report);
+  await away.step({});
+  assert.deepEqual((await away.prints.list()).map((one) => [one.name, one.result, one.minutes]), [["another", "running", null], ["long-one", "unknown", null]]);
+  const idle = await (await (async () => {
+    const third = await bench();
+    for (const report of script.slice(0, 7)) await third.step(report);
+    return third;
+  })()).again();
+  await idle.step({});
+  assert.deepEqual((await idle.prints.list()).map((one) => one.result), ["unknown"]);
+});
+
+test("when the hub holds the sliced file, the record takes its title, plate, estimate and filament; the printer's own loaded spool is kept either way", async () => {
+  const asked: (string | null)[] = [];
+  const on = await bench(undefined, undefined, async (name) => {
+    asked.push(name);
+    return name === "hook" ? { title: "Hallway hook", plate: 2, minutes: 91, grams: 12.3, filaments: [{ type: "PLA", colour: "#161616", grams: 12.3 }] } : null;
+  });
+  on.say({ ams: { tray_now: "254" } });
+  await run(on, "hook");
+  await run(on, "other");
+  const [other, hook] = await on.prints.list();
+  assert.deepEqual([hook.title, hook.plate, hook.estimateMinutes, hook.grams, hook.filaments, hook.loaded], ["Hallway hook", 2, 91, 12.3, [{ type: "PLA", colour: "#161616", grams: 12.3 }], { type: "PLA", colour: "#161616" }]);
+  assert.deepEqual([other.title, other.plate, other.estimateMinutes, other.filaments], [null, null, null, []]);
+  assert.deepEqual(asked, ["hook", "other"]);
+  assert.equal(on.started[0].title, "Hallway hook", "listeners are told once the file's facts are in");
+});
+
+test("the list is read strictly: a file with anything odd in it is not used, and the count is capped with the oldest and its picture dropped", async () => {
+  const on = await bench(undefined, 2);
+  await run(on, "one");
+  await run(on, "two");
+  const text = await readFile(join(on.dir, historyName), "utf8");
+  const good = JSON.parse(text) as { v: number; minutes: number; prints: Record<string, unknown>[] };
+  assert.equal(readHistory(text)?.prints.length, 2);
+  const record = good.prints[0];
+  for (const odd of [{ ...record, extra: 1 }, { ...record, id: "../../etc" }, { ...record, name: "a\u202eb" }, { ...record, name: "n".repeat(81) }, { ...record, result: "great" }, { ...record, result: "running" }, { ...record, minutes: -1 }, { ...record, startedAt: "yesterday" }, { ...record, errors: [{ code: "x", text: "y" }] }, { ...record, filaments: [{ type: "PLA", colour: "red", grams: 1 }] }, { ...record, frame: "yes" }, { ...record, plate: 0 }, (({ hot: _hot, ...rest }) => rest)(record as { hot: unknown })]) assert.equal(readRecord(odd), null, JSON.stringify(odd).slice(0, 80));
+  assert.notEqual(readRecord(record), null);
+  for (const bad of ["{", "[]", JSON.stringify({ ...good, v: 2 }), JSON.stringify({ ...good, more: 1 }), JSON.stringify({ ...good, prints: [record, record] }), JSON.stringify({ ...good, prints: Array.from({ length: mostPrints + 1 }, () => record) })]) assert.equal(readHistory(bad), null, bad.slice(0, 40));
+  await run(on, "three");
+  assert.deepEqual((await on.prints.list()).map((one) => one.name), ["three", "two"]);
+  assert.equal((await readdir(join(on.dir, framesFolder))).length, 2, "the dropped print's picture went with it");
+  const broken = await mkdtemp(join(tmpdir(), "print-history-bad-"));
+  await mkdir(broken, { recursive: true });
+  await writeFile(join(broken, historyName), JSON.stringify({ ...good, prints: [{ ...record, name: "<script>\u0000" }] }));
+  const from = await bench(broken);
+  assert.deepEqual([await from.prints.list(), from.logs], [[], ["unreadable"]]);
+});
+
+test("forgetting past prints drops every record, picture and the hours, but never the print that's running; a forgotten picture just isn't offered", async () => {
+  const on = await bench();
+  await run(on, "one");
+  await run(on, "two");
+  const frames = createLastFrames({ dir: on.dir });
+  await frames.forget();
+  assert.deepEqual((await on.prints.list()).map((one) => one.frame), [false, false]);
+  for (const report of printScript("finish", "now", 5).slice(0, 7)) await on.step(report);
+  const store = pastPrintsStore(on.prints, join(on.dir, historyName));
+  assert.deepEqual([(await store.count(new Date())).items, (await store.count(new Date())).unit, store.id], [3, "prints", "past-prints"]);
+  assert.equal(await store.forget?.(new Date()), "forgot");
+  assert.deepEqual([(await on.prints.list()).map((one) => one.name), on.prints.hours(), on.prints.news(0).news], [["now"], 0, []]);
+  const idle = await bench();
+  await run(idle, "one");
+  await pastPrintsStore(idle.prints, join(idle.dir, historyName)).forget?.(new Date());
+  assert.deepEqual([await idle.prints.list(), await readdir(idle.dir).then((names) => names.includes(historyName)), await readdir(join(idle.dir, framesFolder))], [[], false, []]);
+});
+
+test("the ping: finished is an ordinary one that bedtime holds, failed is louder and only urgent while a heater is still on, a stop by hand sends nothing, and none carries a picture", () => {
+  const base = { name: "hallway-hook", minutes: 95, layer: 12, layers: 40, errors: [{ code: "0300-4006", text: "The print stopped because the nozzle is clogged." }], hot: false };
+  assert.deepEqual(printNotification({ ...base, result: "finished" }), { title: "Print finished", message: "hallway-hook finished after 1 h 35 min.", tags: "white_check_mark", click: appLinks.printer, unbatched: true });
+  assert.deepEqual(printNotification({ ...base, result: "failed" }), { title: "Print failed", message: "hallway-hook failed at layer 12 of 40: The print stopped because the nozzle is clogged.", tags: "warning", click: appLinks.printer, priority: 4, unbatched: true });
+  assert.deepEqual(printNotification({ ...base, result: "failed", hot: true, errors: [] }), { title: "Print failed", message: "hallway-hook failed at layer 12 of 40. It's still heating.", tags: "warning", click: appLinks.printer, priority: 4, unbatched: true, urgent: true });
+  assert.deepEqual([printNotification({ ...base, result: "stopped" }), printNotification({ ...base, result: "unknown" }), printNotification({ ...base, result: "running" })], [null, null, null]);
+  assert.equal(printNotification({ ...base, name: null, minutes: null, result: "finished" })?.message, "The print has finished.");
+  assert.deepEqual([tookWords(0), tookWords(45), tookWords(120), tookWords(125)], ["under a minute", "45 min", "2 h", "2 h 5 min"]);
+  assert.equal(appLinks.printer, "https://hub.home/#workshop");
+  for (const note of [printNotification({ ...base, result: "finished" }), printNotification({ ...base, result: "failed", hot: true })]) assert.deepEqual(Object.keys(note ?? {}).filter((key) => !["title", "message", "tags", "click", "priority", "unbatched", "urgent"].includes(key)), []);
+});
+
+async function printOn(rig: PrinterRig, name: string, kind: "finish" | "fail"): Promise<void> {
+  rig.standIn.startPrint(name, kind, 3);
+  do {
+    rig.standIn.cameraFrame();
+    await rig.tick(1000);
+  } while (rig.standIn.step());
+  rig.standIn.cameraFrame();
+  await rig.tick(1000);
+  await rig.tick(1000);
+  await rig.parts.prints.settled();
+  await rig.tick(1000);
+}
+
+test("wired up: a print the stand-in runs posts started and finished or failed to the feed as counts only, pings the phone once without the picture, and keeps the camera's last frame with the record", async () => {
+  const posted: { kind: string; facts: unknown }[] = [];
+  const sent: Notification[] = [];
+  const rig = await liveRig("cloud", { dir: await mkdtemp(join(tmpdir(), "print-wired-")), events: { post: (kind, facts) => (posted.push({ kind, facts }), null) }, send: async (note) => void sent.push(note) });
+  await printOn(rig, "secret-file-name", "finish");
+  await printOn(rig, "second-one", "fail");
+  assert.deepEqual(posted, [{ kind: "print.started", facts: {} }, { kind: "print.finished", facts: { minutes: 0 } }, { kind: "print.started", facts: {} }, { kind: "print.failed", facts: {} }]);
+  assert.ok(!JSON.stringify(posted).includes("secret"), "no file name reaches the feed");
+  assert.deepEqual(sent.map((note) => [note.title, note.click, note.urgent]), [["Print finished", appLinks.printer, undefined], ["Print failed", appLinks.printer, undefined]]);
+  assert.ok(sent.every((note) => !/\/9j\/|jpeg|base64|camera/i.test(JSON.stringify(note))));
+  const list = await rig.parts.prints.list();
+  assert.deepEqual(list.map((one) => [one.name, one.result, one.frame]), [["second-one", "failed", true], ["secret-file-name", "finished", true]]);
+  const facts = rig.parts.watch.facts();
+  assert.deepEqual([facts.ended?.result, facts.camera?.last?.id], ["failed", list[0].id]);
+  const hot: Notification[] = [];
+  const heated = await liveRig("cloud", { send: async (note) => void hot.push(note) });
+  heated.standIn.startPrint("hot-one", "finish", 5);
+  for (let steps = 0; steps < 7; steps++) {
+    heated.standIn.step();
+    await heated.tick(1000);
+  }
+  heated.standIn.say({ gcode_state: "FAILED", print_error: 0x03004006 });
+  await heated.tick(1000);
+  await heated.tick(1000);
+  await heated.parts.prints.settled();
+  assert.deepEqual(hot.map((note) => [note.title, note.urgent, note.priority]), [["Print failed", true, 4]], "failed with the nozzle still told to heat is urgent");
+});
