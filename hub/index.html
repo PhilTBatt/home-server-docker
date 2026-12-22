@@ -1105,9 +1105,32 @@
             <h3 class="printer-sub">Filament</h3>
             <ul id="printer-filament" class="printer-filament"></ul>
             <p id="printer-filament-none" class="small" hidden>The printer hasn't said what's loaded</p>
-            <div id="printer-controls" class="printer-controls"></div>
+            <div id="printer-controls" class="printer-controls" hidden>
+              <div class="printer-buttons">
+                <button id="printer-pause" type="button">Pause</button>
+                <button id="printer-resume" type="button" hidden>Resume</button>
+                <button id="printer-stop" type="button" aria-haspopup="dialog">Stop</button>
+                <button id="printer-light" type="button">Light on</button>
+              </div>
+              <label for="printer-speed">Speed</label>
+              <select id="printer-speed">
+                <option value="silent">Silent</option>
+                <option value="standard">Standard</option>
+                <option value="sport">Sport</option>
+                <option value="ludicrous">Ludicrous</option>
+              </select>
+              <p id="printer-control-why" class="small" hidden></p>
+            </div>
             <ul id="printer-can" class="printer-can" aria-label="What the printer takes from the hub" hidden></ul>
             <p id="printer-firmware" class="small" hidden></p>
+          </div>
+          <div id="printer-start" class="printer-start" hidden>
+            <h3 class="printer-sub">Print a file</h3>
+            <p id="printer-start-why" class="small" hidden></p>
+            <label for="printer-file">Send a sliced file from Bambu Studio (.gcode.3mf)</label>
+            <input id="printer-file" type="file" accept=".3mf">
+            <ul id="printer-files" class="printer-files"></ul>
+            <p id="printer-files-none" class="small" hidden>No sliced files on the hub yet</p>
           </div>
           <p id="printer-status" class="small" aria-live="polite"></p>
           <dialog id="printer-sheet" class="sheet" aria-labelledby="printer-sheet-title">

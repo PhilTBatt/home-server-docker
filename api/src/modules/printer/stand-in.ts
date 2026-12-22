@@ -15,6 +15,8 @@ export type StandIn = {
   startPrint(name: string, kind?: ScriptKind, layers?: number): void;
   step(): boolean;
   put(file: string): void;
+  drop(file: string): boolean;
+  holds(file: string): boolean;
   dropAll(): void;
   mute(on: boolean): void;
   seen(): StandInSeen;
@@ -178,6 +180,8 @@ export function createStandIn(options: StandInOptions): StandIn {
       for (const line of lines) if (line.open && line.subscribed) line.out(publishPacket(topic, payload));
     },
     put: (file) => void files.add(file),
+    drop: (file) => files.delete(file),
+    holds: (file) => files.has(file),
     mute(on) {
       muted = on;
     },
@@ -266,4 +270,29 @@ export function createStandIn(options: StandInOptions): StandIn {
       });
     },
   };
+}
+
+export type StandInFtps = { run(args: readonly string[], input: string): Promise<{ code: number | null; timedOut: boolean; tooMuch: boolean }>; calls: { args: string[]; input: string }[]; answer: number | null };
+
+export function standInFtps(standIn: StandIn, accessCode: string, user: string = standInUser): StandInFtps {
+  const side: StandInFtps = {
+    calls: [],
+    answer: null,
+    async run(args, input) {
+      side.calls.push({ args: [...args], input });
+      const ran = (code: number) => ({ code, timedOut: false, tooMuch: false });
+      if (side.answer !== null) return ran(side.answer);
+      const said = (key: string) => new RegExp(`^${key} = "([^"]*)"$`, "m").exec(input)?.[1] ?? null;
+      const url = said("url");
+      if (url === null || !/^ftps:\/\/[0-9.]+:990\//.test(url) || !/^ssl-reqd$/m.test(input) || !/^pinnedpubkey = "sha256\/\/[A-Za-z0-9+\/]{43}="$/m.test(input)) return ran(2);
+      if (said("user") !== `${user}:${accessCode}` || standIn.mode() !== "developer") return ran(67);
+      const quote = said("quote");
+      if (quote !== null) return ran(quote.startsWith("DELE ") && standIn.drop(quote.slice(5)) ? 0 : 21);
+      const name = url.slice(url.indexOf("/", 7) + 1);
+      if (name === "" || name.includes("/") || said("upload-file") === null) return ran(3);
+      standIn.put(name);
+      return ran(0);
+    },
+  };
+  return side;
 }

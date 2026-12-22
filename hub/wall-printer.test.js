@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { detailEvery, detailPages } from "./wall-cards.js";
-import { guestWords, hidden, isPrinterPage, leftWords, notConnectedWord, printerBusy, printerEveryMs, printerIdleEveryMs, printerWallView, waitingWord, wallFaultsMost } from "./wall-printer.js";
+import { guestWords, hidden, isPrinterPage, leftWords, notConnectedWord, platePictureAddress, printerBusy, printerEveryMs, printerIdleEveryMs, printerWallView, waitingWord, wallFaultsMost } from "./wall-printer.js";
 
 const page = { kind: "printer", guest: false, live: true, why: null, tone: "ok", word: "Printing", stage: null, percent: 42, layer: 63, layers: 150, doneClock: "14:35", minutesLeft: 95, name: "hallway-hook", temps: [], errors: [], plate: null };
 const fault = { text: "The print stopped because the nozzle is clogged.", code: "0300-4006" };
@@ -27,6 +27,11 @@ test("one big word and percent, the time it's done, layers with a bar, and the f
   assert.deepEqual([idle.word, idle.percent, idle.done, idle.layers, idle.bar, idle.name, idle.sub], ["Idle", "", "", "", null, "", ""]);
   assert.deepEqual([leftWords(0), leftWords(45), leftWords(60), leftWords(125)], ["under a minute left", "45 min left", "1 h left", "2 h 5 min left"]);
   assert.equal(printerWallView(/** @type {any} */ ({ ...page, layer: 151 })).layers, "Layer 150 of 150");
+});
+
+test("when the hub has the running file, its plate picture sits beside the name", () => {
+  const view = printerWallView(/** @type {any} */ ({ ...page, plate: "0a1b2c3d01" }));
+  assert.deepEqual([view.plate, view.name], ["0a1b2c3d01", "hallway-hook"]);
 });
 
 test("a failure turns the page red or amber with what's wrong in plain words, the code small beside it", () => {
@@ -67,6 +72,9 @@ test("the wall draws the page from its own details, as text only, with no contro
   for (const name of section.match(/class="([^"]+)"/g) ?? []) for (const one of name.slice(7, -1).split(" ")) assert.match(one, /^prw-/, one);
   for (const id of ["prw-by", "prw-word", "prw-percent", "prw-done", "prw-sub", "prw-layers", "prw-bar", "prw-fill", "prw-temps", "prw-name", "prw-faults", "prw-left"]) assert.ok(section.includes(`id="${id}"`) && show.includes(`byId("${id}")`), id);
   for (const id of ["prw-plate", "prw-camera"]) assert.ok(section.includes(`id="${id}" class="prw-slot" hidden`), `${id} keeps its place for a later picture`);
+  assert.ok(section.includes('<img id="prw-plate-picture" class="prw-picture" alt="">'), "the plate's picture has no address until the hub names one");
+  assert.match(show, /const address = platePictureAddress\(view\.plate\);\n  byId\("prw-plate"\)\.hidden = address === null;/);
+  assert.deepEqual([platePictureAddress("0a1b2c3d02"), platePictureAddress(null), platePictureAddress("../x"), platePictureAddress("https://evil.example/x.png")], ["/api/printer/plate?v=0a1b2c3d02", null, null, null], "the picture only ever comes from the hub's own route");
   assert.match(html, /<link rel="stylesheet" href="wall-low-power.css">[\s\S]*<link rel="stylesheet" href="wall-printer\.css">/, "after the low-power sheet, whose rules still every animation and transition");
   assert.doesNotMatch(css, /!important|infinite|(^|[\s;{])(filter|backdrop-filter|box-shadow|text-shadow|will-change)\s*:/m);
   for (const rule of css.match(/^[^\s@}][^{]*\{/gm) ?? []) for (const name of rule.match(/\.[a-z][a-z0-9-]*/g) ?? []) assert.match(name, /^\.(prw-|stage$|system$|jarvis$|top$|clock$|middle$|morning$|quiet$)/, `${rule} uses ${name}`);

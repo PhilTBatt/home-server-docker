@@ -1,3 +1,4 @@
+import type { Runner } from "../printer/ftps.js";
 import type { OpenWire } from "../printer/link.js";
 import type { PrinterSettings } from "../printer/settings.js";
 import { createStandIn, type StandIn } from "../printer/stand-in.js";
@@ -7,7 +8,8 @@ export const labLayers = 24;
 export const labStepMs = 20_000;
 export const labRestMs = 2 * 60_000;
 
-export type LabPrinter = { open: OpenWire; tick(now: number): void; standIn: StandIn };
+export const labLoginRefused = 67;
+export type LabPrinter = { open: OpenWire; run: Runner; tick(now: number): void; standIn: StandIn };
 
 export function createLabPrinter(settings: PrinterSettings): LabPrinter {
   const standIn = createStandIn({ serial: settings.serial(), accessCode: settings.accessCode(), mode: "cloud" });
@@ -16,6 +18,7 @@ export function createLabPrinter(settings: PrinterSettings): LabPrinter {
   return {
     standIn,
     open: async (events) => ({ ok: true, wire: standIn.connect(events), first: false, named: true }),
+    run: async () => ({ code: labLoginRefused, timedOut: false, tooMuch: false }),
     tick(now) {
       if (nextAt === null) nextAt = now + labStepMs;
       if (now < nextAt) return;

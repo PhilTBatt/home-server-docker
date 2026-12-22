@@ -27,6 +27,7 @@ function guestReplies() {
     "/api/bins": { at: away(0), guest: true, next: [], tomorrow: null, note: null, credit: "Bin days" },
     "/api/lists": { ...good["/api/lists"], lists: [], guest: true },
     "/api/print-list": { ...good["/api/print-list"], items: [], guest: true },
+    "/api/printer/files": { ...good["/api/printer/files"], files: [], guest: true },
     "/api/printer": { at: good["/api/printer"].at, guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: good["/api/printer"].can, plate: null },
     "/api/shared": { ...good["/api/shared"], items: [], guest: true },
     "/api/changes": { ...good["/api/changes"], changes: [], guest: true },

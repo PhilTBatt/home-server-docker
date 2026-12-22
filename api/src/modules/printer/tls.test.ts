@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import tls from "node:tls";
-import { fingerprintOf, makeCertificate, type MadeCertificate } from "./cert.js";
+import { fingerprintOf, keyHashOf, makeCertificate, type MadeCertificate } from "./cert.js";
 import type { WireEvents } from "./mqtt.js";
-import { certificateChanged, createPin, noCertificate, notReached, openPinned, pinNotSaved, pinUnreadable, readPin, repin, tookTooLong, type Opened, type SecureSocket } from "./tls.js";
+import { certificateChanged, createPin, keyPattern, noCertificate, notReached, openPinned, pinNotSaved, pinUnreadable, readPin, readPinKey, repin, tookTooLong, type Opened, type SecureSocket } from "./tls.js";
 
 const name = "03919ZTESTSERIAL";
 
@@ -57,6 +57,10 @@ async function serve(made: MadeCertificate, greet = false): Promise<Server> {
   };
 }
 
+function keyOf(made: MadeCertificate): string {
+  return keyHashOf(new X509Certificate(made.cert).publicKey.export({ type: "spki", format: "der" }));
+}
+
 type Heard = { data: Buffer[]; closed: number; events: WireEvents };
 
 function listener(): Heard {
@@ -100,7 +104,7 @@ test("the first connection trusts the certificate it's shown and keeps its SHA-2
   const heard = listener();
   const opened = wire(await openPinned({ host: "127.0.0.1", port: server.port, pin: createPin(file, () => Date.parse("2026-12-30T10:00:00Z")), events: heard.events, expectName: name }));
   assert.deepEqual([opened.first, opened.named], [true, true]);
-  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { v: 1, sha256: made.fingerprint, at: "2026-12-30T10:00:00.000Z" });
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { v: 1, sha256: made.fingerprint, at: "2026-12-30T10:00:00.000Z", key: keyOf(made) });
   assert.equal((await stat(file)).mode & 0o777, 0o600);
   assert.equal(server.got.length, 0);
   opened.wire.write(Buffer.from("ping"));
@@ -272,4 +276,26 @@ test("the options the hub connects with never ask for the chain to be checked by
   assert.deepEqual([opened.first, opened.named], [true, false]);
   opened.wire.write(Buffer.from("now"));
   assert.equal(made.written.length, 1);
+});
+
+test("the hash of the certificate's public key is kept beside its fingerprint, for checking the printer's file service, and added to an older note without trusting anything new", async () => {
+  const made = makeCertificate(name);
+  const server = await serve(made);
+  const file = await folder();
+  const pin = createPin(file);
+  await pin.keep(made.fingerprint);
+  assert.equal(await pin.key?.(), null, "a note from before has no key");
+  wire(await openPinned({ host: "127.0.0.1", port: server.port, pin, events: listener().events })).wire.close();
+  const kept = await pin.key?.();
+  assert.match(kept ?? "", keyPattern);
+  assert.equal(kept, keyOf(made));
+  assert.equal(await pin.read(), made.fingerprint);
+  const other = await serve(makeCertificate(name));
+  assert.deepEqual(await openPinned({ host: "127.0.0.1", port: other.port, pin, events: listener().events }), { ok: false, why: certificateChanged });
+  assert.equal(await pin.key?.(), keyOf(made), "a changed certificate changes nothing that's kept");
+  await assert.rejects(pin.keep(made.fingerprint, "not a key"));
+  assert.deepEqual([readPinKey("{}"), readPinKey(JSON.stringify({ v: 1, sha256: made.fingerprint, at: "x", key: "short" })), readPinKey("nonsense")], [null, null, null]);
+  await repin(pin);
+  assert.equal(await pin.key?.(), null, "forgetting the note forgets the key with it");
+  await Promise.all([server.close(), other.close()]);
 });

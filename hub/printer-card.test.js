@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
 import { pageReplies } from "./page-replies.js";
-import { canRows, checkingWords, filamentRows, isPrinterReply, leftWords, notTriedWords, printerCardView, printerEveryMs, trustAsk } from "./printer-card.js";
+import { busyWhy, canRows, checkingWords, controlsView, fileBytesMost, filamentRows, isFilesReply, isPrinterReply, isStartAsk, leftWords, notConnectedWhy, notTriedWords, plateWords, printerCardView, printerEveryMs, sizeWords, speeds, startAskView, startButton, startWhy, stopAsk, trustAsk, uploadProblem } from "./printer-card.js";
 import { cardRules, guestCards, pages } from "./sections.js";
 
 const good = pageReplies()["/api/printer"];
@@ -87,6 +87,7 @@ test("the card is on the Workshop page only while the printer's switch is on, re
   assert.deepEqual([cardRules["printer-card"]({ printer: true }), cardRules["printer-card"]({}), guestCards.includes("printer-card")], [true, false, true]);
   assert.deepEqual(wiringProblems("printer-card", "printer", "loadPrinter"), []);
   assert.equal(printerEveryMs, 5_000);
+  assert.match(readFileSync(new URL("./printer-card.js", import.meta.url), "utf8"), /await Promise\.all\(\[fetch\("\/api\/printer"\), fetch\("\/api\/printer\/files"\)\]\)/, "the card is one read: the printer and the files it could print");
   const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|outerHTML/);
@@ -95,4 +96,70 @@ test("the card is on the Workshop page only while the printer's switch is on, re
   assert.match(card, /part\("printer-trust"\)\.addEventListener\("click", \(\) => askFirst\(sheets, part\("printer-trust"\), trustAsk, trustAgain\)\);/, "trusting again always goes through the sheet first");
   const section = /<section id="printer-card"[\s\S]*?\n        <\/section>\n/.exec(html)?.[0] ?? "";
   for (const id of ["printer-live", "printer-guest", "printer-not", "printer-not-line", "printer-trust", "printer-now", "printer-word", "printer-percent", "printer-stage", "printer-done", "printer-file", "printer-layers", "printer-bar", "printer-bar-fill", "printer-errors", "printer-temps", "printer-filament", "printer-filament-none", "printer-controls", "printer-can", "printer-firmware", "printer-status", "printer-sheet", "printer-sheet-title", "printer-sheet-words", "printer-sheet-yes"]) assert.ok(section.includes(`id="${id}"`) && card.includes(`"${id}"`) || id === "printer-controls" && section.includes(`id="${id}"`), id);
+});
+
+const developer = { ...good, can: { watch: { state: "works", why: null }, light: { state: "works", why: null }, control: { state: "works", why: null }, speed: { state: "unknown", why: null }, start: { state: "unknown", why: null } } };
+const filesGood = pageReplies()["/api/printer/files"];
+
+test("the controls follow the print: pause while it prints, resume while it's paused, stop either way, the light's other state, and the speed it's at", () => {
+  const printing = controlsView(developer);
+  assert.deepEqual(printing, { shown: true, pause: { shown: true, off: false }, resume: { shown: false, off: true }, stop: { off: false }, light: { label: "Light off", turnOn: false, off: false }, speed: { value: "standard", off: false }, why: [] });
+  const paused = controlsView({ ...developer, printer: { ...developer.printer, state: "paused", word: "Paused", light: "off", speed: "silent" } });
+  assert.deepEqual([paused.pause, paused.resume, paused.stop, paused.light, paused.speed], [{ shown: false, off: true }, { shown: true, off: false }, { off: false }, { label: "Light on", turnOn: true, off: false }, { value: "silent", off: false }]);
+  const idle = controlsView({ ...developer, printer: { ...developer.printer, state: "idle", word: "Idle" } });
+  assert.deepEqual([idle.pause.off, idle.resume.shown, idle.stop.off, idle.light.off, idle.speed.off], [true, false, true, false, true], "an idle printer still has its light");
+  assert.deepEqual(speeds, ["silent", "standard", "sport", "ludicrous"]);
+});
+
+test("what the printer refused is greyed out with one line saying why, and what's still being found out says checking", () => {
+  const cloud = controlsView(good);
+  assert.deepEqual([cloud.pause.off, cloud.stop.off, cloud.light.off, cloud.speed.off, cloud.why], [true, true, false, false, ["Pause, resume and stop: The printer only takes this in LAN Only with Developer Mode"]]);
+  const lan = controlsView({ ...good, can: { ...good.can, light: { state: "refused", why: "The printer only takes this in LAN Only with Developer Mode" }, speed: { state: "refused", why: null } } });
+  assert.deepEqual([lan.light.off, lan.speed.off, lan.why.length], [true, true, 3]);
+  assert.deepEqual(controlsView({ ...developer, can: { ...developer.can, light: { state: "unknown", why: null } } }).why, [`The light: ${checkingWords}`]);
+  for (const hidden of [{ ...good, live: false }, { ...good, printer: null }, { ...waiting, why: null, guest: true }]) assert.deepEqual([controlsView(hidden).shown, controlsView(hidden).stop.off, controlsView(hidden).light.off], [false, true, true]);
+});
+
+test("a plate can be printed only while the hub is connected, the printer is idle and it hasn't refused: otherwise the buttons are greyed with the reason", () => {
+  assert.equal(startWhy({ ...developer, printer: { ...developer.printer, state: "idle" } }), "");
+  assert.equal(startWhy({ ...developer, printer: { ...developer.printer, state: "finished" } }), "");
+  assert.equal(startWhy(developer), busyWhy);
+  assert.equal(startWhy({ ...developer, live: false }), notConnectedWhy);
+  assert.equal(startWhy(waiting), notConnectedWhy);
+  assert.equal(startWhy({ ...developer, printer: { ...developer.printer, state: "idle" }, can: { ...developer.can, start: { state: "refused", why: "The printer only takes this in LAN Only with Developer Mode" } } }), "The printer only takes this in LAN Only with Developer Mode");
+  assert.equal(startWhy({ ...waiting, why: null, guest: true }), "");
+});
+
+test("the list of sliced files is taken only in the hub's own shape, each plate with its time and grams in plain words", () => {
+  assert.equal(isFilesReply(filesGood), true);
+  assert.equal(isFilesReply({ files: [], guest: true }), true);
+  const file = filesGood.files[0];
+  for (const odd of [null, {}, { files: "none" }, { files: [{ ...file, id: "../x" }] }, { files: [{ ...file, title: "a\u202eb" }] }, { files: [{ ...file, title: "" }] }, { files: [{ ...file, plates: [] }] }, { files: [{ ...file, plates: [{ ...file.plates[0], plate: 99 }] }] }, { files: [{ ...file, plates: [{ ...file.plates[0], picture: "yes" }] }] }, { files: Array.from({ length: 21 }, () => file) }, { files: [], guest: false }]) assert.equal(isFilesReply(odd), false, JSON.stringify(odd)?.slice(0, 80));
+  assert.deepEqual([plateWords({ minutes: 91, grams: 12.3 }), plateWords({ minutes: 45, grams: null }), plateWords({ minutes: 120, grams: 6 }), plateWords({ minutes: null, grams: null })], ["1 h 31 min · 12.3 g", "45 min", "2 h · 6 g", ""]);
+  assert.deepEqual([sizeWords(2_400_000), sizeWords(900), sizeWords(52_428_800)], ["2.3 MB", "1 KB", "50 MB"]);
+  assert.deepEqual([uploadProblem({ name: "hook.gcode.3mf", size: 1000 }), uploadProblem({ name: "hook.stl", size: 1000 }) !== "", uploadProblem({ name: "hook.gcode.3mf", size: fileBytesMost + 1 }) !== "", uploadProblem({ name: "hook.3mf", size: 0 }) !== ""], ["", true, true, true]);
+});
+
+test("the question before a print is the hub's own: Is the plate clear?, with the file, plate, time, filament and what's switched on", () => {
+  const ask = { challenge: "a".repeat(32), until: "2026-12-30T10:02:00.000Z", question: "Is the plate clear?", file: "Hallway hook", plate: 2, minutes: 91, grams: 12.3, filament: "PLA from AMS slot 1", options: "Bed levelling on, flow calibration off, timelapse off" };
+  assert.equal(isStartAsk(ask), true);
+  for (const odd of [null, { ...ask, challenge: "short" }, { ...ask, question: "" }, { ...ask, file: "a\u202eb" }, { ...ask, plate: "2" }, { ...ask, minutes: -1 }]) assert.equal(isStartAsk(odd), false);
+  assert.deepEqual(startAskView(ask), { title: "Is the plate clear?", words: "Hallway hook, plate 2 · 1 h 31 min · 12.3 g. Filament: PLA from AMS slot 1. Bed levelling on, flow calibration off, timelapse off.", button: startButton });
+  assert.deepEqual(stopAsk, { title: "Stop the print?", words: "It can't be resumed.", button: "Stop the print" });
+});
+
+test("stopping and starting always ask first: stop behind its sheet, and a print only from the yes on the plate-clear sheet, which carries the hub's one-use challenge", () => {
+  const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(card, /button\("printer-stop"\)\.addEventListener\("click", \(\) => askFirst\(sheets, button\("printer-stop"\), stopAsk, async \(\) => \{\n    await send\("\/api\/printer\/stop"/);
+  assert.equal(card.match(/"\/api\/printer\/stop"/g)?.length, 1, "nothing else sends a stop");
+  assert.equal(card.match(/"\/api\/printer\/start"/g)?.length, 1);
+  const asking = card.slice(card.indexOf("async function askToStart("), card.indexOf("/** @type {(() => Promise<void>) | null} */"));
+  assert.match(asking, /fetch\("\/api\/printer\/start\/ask", \{ method: "POST"/);
+  assert.match(asking, /askFirst\(cardSheets, button, startAskView\(reply\), async \(\) => \{[\s\S]*send\("\/api\/printer\/start", \{ challenge: reply\.challenge \}/, "the start is only ever inside the sheet's yes");
+  assert.match(card, /headers: \{ "Content-Type": "application\/octet-stream", "X-File-Name": encodeURIComponent\(file\.name\)\.slice\(0, 600\) \}, body: file \}/);
+  const section = /<section id="printer-card"[\s\S]*?\n        <\/section>\n/.exec(html)?.[0] ?? "";
+  for (const id of ["printer-pause", "printer-resume", "printer-stop", "printer-light", "printer-speed", "printer-control-why", "printer-start", "printer-start-why", "printer-file", "printer-files", "printer-files-none"]) assert.ok(section.includes(`id="${id}"`) && card.includes(`"${id}"`), id);
+  assert.match(section, /<input id="printer-file" type="file" accept="\.3mf">/);
+  assert.match(section, /<button id="printer-stop" type="button" aria-haspopup="dialog">Stop<\/button>/);
 });

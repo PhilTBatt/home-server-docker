@@ -13,7 +13,7 @@ import { brainView, isBrainPage } from "./wall-brain.js";
 import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isRoadmapPage, roadmapView } from "./wall-roadmap.js";
 import { isSharedPage, sharedView } from "./wall-shared.js";
-import { isPrinterPage, printerWallView } from "./wall-printer.js";
+import { isPrinterPage, platePictureAddress, printerWallView } from "./wall-printer.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
 import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPcDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
@@ -1648,6 +1648,12 @@ function showPrinter(open, now) {
   byId("prw-fill").style.transform = `scaleX(${view.bar ?? 0})`;
   setText(byId("prw-temps"), view.temps.join(" · "));
   setText(byId("prw-name"), view.name);
+  const picture = /** @type {HTMLImageElement} */ (byId("prw-plate-picture"));
+  const address = platePictureAddress(view.plate);
+  byId("prw-plate").hidden = address === null;
+  box.classList.toggle("prw-pictured", address !== null);
+  if (address === null) picture.removeAttribute("src");
+  else if (picture.getAttribute("src") !== address) picture.src = address;
   byId("prw-faults").replaceChildren(...view.errors.map(printerFault));
   return true;
 }

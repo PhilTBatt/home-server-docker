@@ -14,6 +14,11 @@ import { clearLoad, sayLoad } from "./load-line.js";
  * @typedef {{ label: string, colour: string | null, words: string, active: boolean }} FilamentRow
  * @typedef {{ text: string, code: string, link: string | null, bad: boolean }} FaultRow
  * @typedef {{ label: string, words: string, state: Standing["state"] }} CanRow
+ * @typedef {{ plate: number, minutes: number | null, grams: number | null, filaments: { id: number, type: string | null, colour: string | null, grams: number | null }[], picture: boolean }} FilePlate
+ * @typedef {{ id: string, title: string, at: string, bytes: number, plates: FilePlate[] }} PrintFile
+ * @typedef {{ files: PrintFile[], guest?: true }} FilesReply
+ * @typedef {{ shown: boolean, pause: { shown: boolean, off: boolean }, resume: { shown: boolean, off: boolean }, stop: { off: boolean }, light: { label: string, turnOn: boolean, off: boolean }, speed: { value: string, off: boolean }, why: string[] }} ControlsView
+ * @typedef {{ challenge: string, question: string, file: string, plate: number, minutes: number | null, grams: number | null, filament: string, options: string }} StartAsk
  * @typedef {{ guest: boolean, live: string, not: string, trust: boolean, shown: boolean, tone: string, word: string, percent: string, stage: string, done: string, file: string, layers: string, bar: number | null, temps: string[], filament: FilamentRow[], errors: FaultRow[], can: CanRow[], firmware: string }} PrinterCardView
  */
 
@@ -23,6 +28,13 @@ export const wikiStart = "https://wiki.bambulab.com/";
 export const canLabels = /** @type {const} */ ({ light: "The light", control: "Pause, resume and stop", speed: "Speed", start: "Starting a print" });
 export const checkingWords = "checking…";
 export const notTriedWords = "not tried yet";
+export const filesMost = 20;
+export const fileBytesMost = 200 * 1024 * 1024;
+export const speeds = /** @type {const} */ (["silent", "standard", "sport", "ludicrous"]);
+export const stopAsk = { title: "Stop the print?", words: "It can't be resumed.", button: "Stop the print" };
+export const startButton = "Yes, it's clear: start printing";
+export const notConnectedWhy = "Not connected to the printer";
+export const busyWhy = "The printer's busy: a print can be started once it's idle";
 export const trustAsk = { title: "Trust the printer again?", words: "Only do this if you've just reset or updated the printer yourself. The hub forgets the certificate it kept and trusts the one the printer shows next.", button: "Trust it again" };
 
 const states = ["idle", "preparing", "printing", "paused", "finished", "failed", "unknown"];
@@ -222,6 +234,113 @@ export function printerCardView(reply) {
 }
 
 /**
+ * @param {PrinterReply} reply
+ * @returns {ControlsView}
+ */
+export function controlsView(reply) {
+  const printer = reply.printer;
+  const off = { shown: false, pause: { shown: true, off: true }, resume: { shown: false, off: true }, stop: { off: true }, light: { label: "Light on", turnOn: true, off: true }, speed: { value: "standard", off: true }, why: [] };
+  if (reply.guest === true || printer === null || !reply.live) return off;
+  const busy = printer.state === "preparing" || printer.state === "printing";
+  const paused = printer.state === "paused";
+  const refused = (/** @type {"light" | "control" | "speed"} */ key) => reply.can[key].state === "refused";
+  /** @type {string[]} */
+  const why = [];
+  for (const key of /** @type {const} */ (["control", "light", "speed"])) {
+    const standing = reply.can[key];
+    if (standing.state === "refused") why.push(`${canLabels[key]}: ${standing.why ?? "the printer refused it"}`);
+  }
+  if (reply.can.light.state === "unknown") why.push(`${canLabels.light}: ${checkingWords}`);
+  const lit = printer.light === "on";
+  return {
+    shown: true,
+    pause: { shown: !paused, off: !busy || refused("control") },
+    resume: { shown: paused, off: !paused || refused("control") },
+    stop: { off: !(busy || paused) || refused("control") },
+    light: { label: lit ? "Light off" : "Light on", turnOn: !lit, off: printer.light === null || refused("light") },
+    speed: { value: printer.speed ?? "standard", off: !(busy || paused) || printer.speed === null || refused("speed") },
+    why: [...new Set(why)],
+  };
+}
+
+/**
+ * @param {PrinterReply} reply
+ * @returns {string}
+ */
+export function startWhy(reply) {
+  if (reply.guest === true) return "";
+  if (!reply.live || reply.printer === null) return notConnectedWhy;
+  if (reply.can.start.state === "refused") return reply.can.start.why ?? "The printer refused it";
+  if (!["idle", "finished", "failed"].includes(reply.printer.state)) return busyWhy;
+  return "";
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is FilePlate}
+ */
+function isFilePlate(value) {
+  if (!isObject(value) || typeof value.plate !== "number" || !Number.isInteger(value.plate) || value.plate < 1 || value.plate > 36 || typeof value.picture !== "boolean") return false;
+  if (!numberOrNone(value.minutes, 0, 100_000) || !numberOrNone(value.grams, 0, 100_000) || !Array.isArray(value.filaments) || value.filaments.length > 16) return false;
+  return value.filaments.every((one) => isObject(one) && typeof one.id === "number" && wordsOrNone(one.type, 24) && (one.colour === null || (typeof one.colour === "string" && /^#[0-9A-F]{6}$/.test(one.colour))) && numberOrNone(one.grams, 0, 100_000));
+}
+
+/**
+ * @param {unknown} reply
+ * @returns {reply is FilesReply}
+ */
+export function isFilesReply(reply) {
+  if (!isObject(reply) || !Array.isArray(reply.files) || reply.files.length > filesMost || (reply.guest !== undefined && reply.guest !== true)) return false;
+  return reply.files.every((file) => isObject(file) && typeof file.id === "string" && /^[0-9a-f]{8}$/.test(file.id) && typeof file.title === "string" && file.title !== "" && [...file.title].length <= 80 && !hiddenCharacters.test(file.title) && typeof file.bytes === "number" && file.bytes >= 0 && typeof file.at === "string" && Array.isArray(file.plates) && file.plates.length >= 1 && file.plates.length <= 36 && file.plates.every(isFilePlate));
+}
+
+/**
+ * @param {unknown} reply
+ * @returns {reply is StartAsk}
+ */
+export function isStartAsk(reply) {
+  if (!isObject(reply) || typeof reply.challenge !== "string" || !/^[0-9a-f]{32}$/.test(reply.challenge) || typeof reply.plate !== "number") return false;
+  return [reply.question, reply.file, reply.filament, reply.options].every((words) => typeof words === "string" && words !== "" && words.length <= 240 && !hiddenCharacters.test(words)) && numberOrNone(reply.minutes, 0, 100_000) && numberOrNone(reply.grams, 0, 100_000);
+}
+
+/**
+ * @param {number} bytes
+ * @returns {string}
+ */
+export function sizeWords(bytes) {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${Math.round(bytes / (1024 * 1024) * 10) / 10} MB`;
+}
+
+/**
+ * @param {{ minutes: number | null, grams: number | null }} plate
+ * @returns {string}
+ */
+export function plateWords(plate) {
+  const time = plate.minutes === null ? null : plate.minutes < 60 ? `${plate.minutes} min` : plate.minutes % 60 === 0 ? `${plate.minutes / 60} h` : `${Math.floor(plate.minutes / 60)} h ${plate.minutes % 60} min`;
+  return [time, plate.grams === null ? null : `${plate.grams} g`].filter((one) => one !== null).join(" · ");
+}
+
+/**
+ * @param {StartAsk} ask
+ * @returns {{ title: string, words: string, button: string }}
+ */
+export function startAskView(ask) {
+  const about = plateWords(ask);
+  return { title: ask.question, words: `${ask.file}, plate ${ask.plate}${about === "" ? "" : ` · ${about}`}. Filament: ${ask.filament}. ${ask.options}.`, button: startButton };
+}
+
+/**
+ * @param {{ name: string, size: number }} file
+ * @returns {string}
+ */
+export function uploadProblem(file) {
+  if (!/\.3mf$/i.test(file.name)) return "Pick the sliced file Bambu Studio exported: its name ends .gcode.3mf.";
+  if (file.size > fileBytesMost) return `That file is over ${fileBytesMost / (1024 * 1024)} MB, more than the hub keeps.`;
+  if (file.size === 0) return "That file is empty.";
+  return "";
+}
+
+/**
  * @param {string} id
  * @returns {HTMLElement}
  */
@@ -319,23 +438,232 @@ export function showPrinter(reply) {
     return item;
   }));
   part("printer-can").hidden = view.can.length === 0;
+  showControls(reply);
+  shownReply = reply;
+  showFiles();
+}
+
+/** @type {PrinterReply | null} */
+let shownReply = null;
+/** @type {PrintFile[] | null} */
+let shownFiles = null;
+/** @type {Sheets | null} */
+let cardSheets = null;
+
+/**
+ * @param {PrinterReply} reply
+ */
+function showControls(reply) {
+  const view = controlsView(reply);
+  part("printer-controls").hidden = !view.shown;
+  const button = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (part(id));
+  button("printer-pause").hidden = !view.pause.shown;
+  button("printer-pause").disabled = view.pause.off;
+  button("printer-resume").hidden = !view.resume.shown;
+  button("printer-resume").disabled = view.resume.off;
+  button("printer-stop").disabled = view.stop.off;
+  button("printer-light").textContent = view.light.label;
+  button("printer-light").dataset.on = view.light.turnOn ? "true" : "false";
+  button("printer-light").disabled = view.light.off;
+  const speed = /** @type {HTMLSelectElement} */ (part("printer-speed"));
+  if (document.activeElement !== speed) speed.value = view.speed.value;
+  speed.disabled = view.speed.off;
+  part("printer-control-why").textContent = view.why.join(" · ");
+  part("printer-control-why").hidden = view.why.length === 0;
+}
+
+function showFiles() {
+  const reply = shownReply;
+  const guest = reply === null || reply.guest === true;
+  part("printer-start").hidden = guest;
+  if (reply === null || guest) return;
+  const why = startWhy(reply);
+  part("printer-start-why").textContent = why;
+  part("printer-start-why").hidden = why === "";
+  const files = shownFiles ?? [];
+  part("printer-files-none").hidden = shownFiles === null || files.length > 0;
+  part("printer-files").replaceChildren(...files.map((file) => {
+    const row = made("li", "printer-file", "");
+    const head = made("div", "printer-file-head", "");
+    const remove = /** @type {HTMLButtonElement} */ (made("button", "lists-tick printer-file-remove", "×"));
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Remove ${file.title}`);
+    remove.addEventListener("click", () => void removeFile(remove, file));
+    const words = made("span", "printer-file-words", "");
+    words.append(made("span", "printer-file-title", file.title), made("span", "printer-file-more", `${file.plates.length === 1 ? "1 plate" : `${file.plates.length} plates`} · ${sizeWords(file.bytes)}`));
+    head.append(words, remove);
+    const plates = made("ul", "printer-plates", "");
+    plates.append(...file.plates.map((plate) => {
+      const item = made("li", "printer-plate", "");
+      if (plate.picture) {
+        const picture = document.createElement("img");
+        picture.className = "printer-plate-picture";
+        picture.alt = "";
+        picture.loading = "lazy";
+        picture.width = 72;
+        picture.height = 72;
+        picture.src = `/api/printer/files/${file.id}/plates/${plate.plate}`;
+        item.append(picture);
+      }
+      const about = plateWords(plate);
+      item.append(made("span", "printer-plate-words", about === "" ? `Plate ${plate.plate}` : `Plate ${plate.plate} · ${about}`));
+      const print = /** @type {HTMLButtonElement} */ (made("button", "printer-plate-print", "Print"));
+      print.type = "button";
+      print.setAttribute("aria-label", `Print plate ${plate.plate} of ${file.title}`);
+      print.setAttribute("aria-haspopup", "dialog");
+      print.disabled = why !== "";
+      print.addEventListener("click", () => void askToStart(print, file, plate.plate));
+      item.append(print);
+      return item;
+    }));
+    row.append(head, plates);
+    return row;
+  }));
+}
+
+export async function loadPrintFiles() {
+  const status = part("printer-status");
+  try {
+    const response = await fetch("/api/printer/files");
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    if (!response.ok || !isFilesReply(reply)) {
+      status.textContent = response.ok ? "Couldn't read the list of sliced files." : `Couldn't load the sliced files: ${errorText(reply, response.status)}.`;
+      return false;
+    }
+    shownFiles = reply.files;
+    showFiles();
+    return true;
+  } catch {
+    status.textContent = "Couldn't reach the API.";
+    return false;
+  }
+}
+
+/**
+ * @param {string} path
+ * @param {unknown} body
+ * @param {string} good
+ * @param {string} bad
+ * @param {HTMLButtonElement | HTMLSelectElement | null} control
+ */
+async function send(path, body, good, bad, control) {
+  const status = part("printer-status");
+  if (control !== null) control.disabled = true;
+  try {
+    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    status.textContent = response.ok ? good : `${bad}: ${errorText(reply, response.status)}.`;
+    return response.ok;
+  } catch {
+    status.textContent = "Couldn't reach the API.";
+    return false;
+  } finally {
+    await loadPrinter();
+  }
+}
+
+/**
+ * @param {HTMLButtonElement} button
+ * @param {PrintFile} file
+ */
+async function removeFile(button, file) {
+  const status = part("printer-status");
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/printer/files/${file.id}`, { method: "DELETE" });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    status.textContent = response.ok ? "Removed from the hub." : `Couldn't remove it: ${errorText(reply, response.status)}.`;
+  } catch {
+    status.textContent = "Couldn't reach the API.";
+  }
+  await loadPrintFiles();
+}
+
+/**
+ * @param {HTMLInputElement} input
+ */
+async function uploadFile(input) {
+  const status = part("printer-status");
+  const file = input.files?.[0];
+  if (file === undefined) return;
+  const problem = uploadProblem(file);
+  if (problem !== "") {
+    status.textContent = problem;
+    input.value = "";
+    return;
+  }
+  input.disabled = true;
+  status.textContent = `Sending ${file.name} to the hub…`;
+  try {
+    const response = await fetch("/api/printer/files", { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name).slice(0, 600) }, body: file });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    status.textContent = response.ok ? "On the hub. Pick a plate to print." : `Couldn't keep it: ${errorText(reply, response.status)}.`;
+  } catch {
+    status.textContent = "Couldn't reach the API.";
+  } finally {
+    input.disabled = false;
+    input.value = "";
+  }
+  await loadPrintFiles();
+}
+
+/**
+ * @param {HTMLButtonElement} button
+ * @param {PrintFile} file
+ * @param {number} plate
+ */
+async function askToStart(button, file, plate) {
+  const status = part("printer-status");
+  if (cardSheets === null) return;
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/printer/start/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file: file.id, plate }) });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    if (!response.ok || !isStartAsk(reply)) {
+      status.textContent = response.ok ? "Couldn't read the API's reply." : `Can't start it: ${errorText(reply, response.status)}.`;
+      return;
+    }
+    status.textContent = "";
+    askFirst(cardSheets, button, startAskView(reply), async () => {
+      const yes = /** @type {HTMLButtonElement} */ (part("printer-sheet-yes"));
+      yes.disabled = true;
+      status.textContent = "Sending the file to the printer…";
+      const started = await send("/api/printer/start", { challenge: reply.challenge }, "Started. Watch the first layer go down.", "It didn't start", null);
+      yes.disabled = false;
+      /** @type {HTMLDialogElement} */ (part("printer-sheet")).close();
+      if (started) await loadPrintFiles();
+    });
+  } catch {
+    status.textContent = "Couldn't reach the API.";
+  } finally {
+    button.disabled = false;
+    showFiles();
+  }
 }
 
 export async function loadPrinter() {
   const status = part("printer-status");
   try {
-    const response = await fetch("/api/printer");
+    const [response, filesResponse] = await Promise.all([fetch("/api/printer"), fetch("/api/printer/files")]);
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (!response.ok) {
-      sayLoad(status, `Couldn't load the printer: ${errorText(reply, response.status)}.`);
+    /** @type {unknown} */
+    const files = await filesResponse.json().catch(() => null);
+    if (!response.ok || !filesResponse.ok) {
+      sayLoad(status, response.ok ? `Couldn't load the sliced files: ${errorText(files, filesResponse.status)}.` : `Couldn't load the printer: ${errorText(reply, response.status)}.`);
       return false;
     }
-    if (!isPrinterReply(reply)) {
+    if (!isPrinterReply(reply) || !isFilesReply(files)) {
       sayLoad(status, "Couldn't read the API's reply.");
       return false;
     }
     clearLoad(status);
+    shownFiles = files.files;
     showPrinter(reply);
     return true;
   } catch {
@@ -389,7 +717,24 @@ export function showPrinterCard(on, sheets) {
   part("printer-card").hidden = !on;
   if (wired || !on) return;
   wired = true;
+  cardSheets = sheets;
   part("printer-trust").addEventListener("click", () => askFirst(sheets, part("printer-trust"), trustAsk, trustAgain));
+  const button = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (part(id));
+  button("printer-pause").addEventListener("click", () => void send("/api/printer/pause", {}, "Paused.", "Couldn't pause it", button("printer-pause")));
+  button("printer-resume").addEventListener("click", () => void send("/api/printer/resume", {}, "Carrying on.", "Couldn't resume it", button("printer-resume")));
+  button("printer-light").addEventListener("click", () => void send("/api/printer/light", { on: button("printer-light").dataset.on === "true" }, "Done.", "Couldn't switch the light", button("printer-light")));
+  button("printer-stop").addEventListener("click", () => askFirst(sheets, button("printer-stop"), stopAsk, async () => {
+    await send("/api/printer/stop", {}, "Stopped.", "Couldn't stop it", null);
+    /** @type {HTMLDialogElement} */ (part("printer-sheet")).close();
+  }));
+  const speed = /** @type {HTMLSelectElement} */ (part("printer-speed"));
+  speed.addEventListener("change", () => {
+    const value = speed.value;
+    speed.blur();
+    void send("/api/printer/speed", { speed: value }, `Speed set to ${value}.`, "Couldn't change the speed", speed);
+  });
+  const input = /** @type {HTMLInputElement} */ (part("printer-file"));
+  input.addEventListener("change", () => void uploadFile(input));
   part("printer-sheet-yes").addEventListener("click", () => {
     const run = onYes;
     onYes = null;

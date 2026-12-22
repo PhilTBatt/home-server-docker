@@ -62,6 +62,14 @@ export function isPrinterPage(value) {
 }
 
 /**
+ * @param {string | null} plate
+ * @returns {string | null}
+ */
+export function platePictureAddress(plate) {
+  return plate !== null && /^[0-9a-f]{8,64}$/.test(plate) ? `/api/printer/plate?v=${plate}` : null;
+}
+
+/**
  * @param {unknown} details
  * @returns {boolean}
  */

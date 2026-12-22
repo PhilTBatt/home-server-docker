@@ -23,6 +23,10 @@ export function fingerprintOf(raw: Uint8Array): string {
   return createHash("sha256").update(raw).digest("hex");
 }
 
+export function keyHashOf(spki: Uint8Array): string {
+  return createHash("sha256").update(spki).digest("base64");
+}
+
 export function makeCertificate(commonName: string, from: Date = new Date(Date.now() - 86_400_000), days = 3650): MadeCertificate {
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const algorithm = der(0x30, der(0x06, Buffer.from([0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02])));

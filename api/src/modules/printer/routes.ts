@@ -11,6 +11,7 @@ export const noPlate = { error: "The hub doesn't have a picture of what's printi
 export const nothingToTrust = { error: "The printer's certificate hasn't changed, so there's nothing to trust again" };
 export const trustNotKept = { error: "The hub couldn't forget its note of the printer's certificate" };
 export const trustBodyLimit = 1024;
+export const printerWallReads: ReadonlySet<string> = new Set(["GET /printer/plate"]);
 
 export type PlatePicture = { id: string; png: Buffer };
 export type PrinterWatch = {
@@ -31,7 +32,7 @@ export const printerRoutes: FastifyPluginAsync<PrinterRouteOptions> = async (app
 
   app.addHook("preHandler", async (request, reply) => {
     if (!options.on || watch === undefined) return reply.code(404).send(printerOff);
-    if (!readers(request.caller)) return reply.code(403).send(printerCallers);
+    if (!readers(request.caller) && !(request.caller === "wall" && printerWallReads.has(`${request.method} ${request.routeOptions.url}`))) return reply.code(403).send(printerCallers);
     if (options.locked()) return reply.code(423).send(printerLocked);
   });
 
@@ -47,7 +48,7 @@ export const printerRoutes: FastifyPluginAsync<PrinterRouteOptions> = async (app
     if (options.guest()) return reply.code(409).send(printerGuest);
     const picture = await watch.plate().catch(() => null);
     if (picture === null) return reply.code(404).send(noPlate);
-    return reply.header("content-type", "image/png").header("x-content-type-options", "nosniff").header("content-security-policy", "default-src 'none'; sandbox").send(picture.png);
+    return reply.header("content-type", "image/png").header("printer-plate", picture.id).header("x-content-type-options", "nosniff").header("content-security-policy", "default-src 'none'; sandbox").send(picture.png);
   });
 
   app.post("/trust", { bodyLimit: trustBodyLimit }, async (request, reply) => {

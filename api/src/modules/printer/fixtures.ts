@@ -15,6 +15,9 @@ export const toRecord: readonly string[] = [
   "An hms entry and a print_error from a real fault (take the build plate off and start a print), as the two numbers the printer sends",
   "The certificate the printer shows on 8883: whether its common name is the serial, and that its SHA-256 stays the same after a restart and after a firmware update",
   "Whether the printer answers PINGREQ, and what it does with a second local connection",
+  "From a file sliced for the A1 in Bambu Studio: Metadata/slice_info.config as it is, to check printer_model_id, prediction, weight and the filament lines",
+  "Whether the certificate the printer shows on FTPS port 990 has the same public key as the one on 8883, and what curl prints for a refused login",
+  "After a print started from the hub: the reply to project_file, and whether the file is still on the card's root afterwards",
 ];
 
 export const verificationHms = { attr: 0x05000500, code: 0x00010007 };

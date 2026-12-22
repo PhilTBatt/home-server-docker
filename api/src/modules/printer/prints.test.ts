@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createPrintFiles, fileNameOf, filesFolder, manifestName, notKept, readManifest, sendNameOf, titleOf } from "./prints.js";
+import { printFilesStore } from "./privacy.js";
+import { lines } from "./sliced.js";
+import { slicedOf } from "./test-files.js";
+import { slicedFileName } from "./commands.js";
+
+async function made(more: { mostFiles?: number; mostBytes?: number } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), "prints-"));
+  let clock = Date.parse("2026-12-30T10:00:00.000Z");
+  let ids = 0;
+  const files = createPrintFiles({ dir, now: () => new Date((clock += 1000)), newId: () => (++ids).toString(16).padStart(8, "0"), ...more });
+  return { dir, files };
+}
+
+test("a sliced file handed to the hub is kept under the hub's own name, with its title cleaned and a plain name to send it under", async () => {
+  const { dir, files } = await made();
+  const taken = await files.receive(slicedOf([{ plate: 1 }, { plate: 2 }]), "Hallway hook (v2)\u202e.gcode.3mf");
+  assert.ok(taken.ok);
+  assert.deepEqual([taken.file.id, taken.file.title, taken.file.sendAs, taken.file.plates.map((one) => one.plate)], ["00000001", "Hallway hook (v2)", "Hallway_hook_v2.gcode.3mf", [1, 2]]);
+  assert.deepEqual(await readdir(join(dir, filesFolder)), ["00000001.gcode.3mf"]);
+  assert.equal((await stat(join(dir, manifestName))).mode & 0o777, 0o600);
+  assert.deepEqual((await files.list()).map((one) => one.id), ["00000001"]);
+  assert.equal(files.path("00000001"), join(dir, filesFolder, "00000001.gcode.3mf"));
+  assert.ok((await files.picture("00000001", 1)) !== null);
+  assert.deepEqual([await files.picture("00000001", 3), await files.picture("nope", 1), await files.md5("00000001", 3), await files.get("../x")], [null, null, null, null]);
+  assert.match((await files.md5("00000001", 2)) ?? "", /^[0-9A-F]{32}$/);
+  for (const [title, name] of [["", "Untitled_print.gcode.3mf"], ["../../etc/passwd", "etc_passwd.gcode.3mf"], ["a".repeat(200), `${"a".repeat(40)}.gcode.3mf`], ["日本語", "print.gcode.3mf"], ['x"; rm -rf /', "x_rm_-rf.gcode.3mf"]] as const) {
+    assert.equal(sendNameOf(titleOf(title)), name);
+    assert.equal(slicedFileName(sendNameOf(titleOf(title))), name, "always a name the printer's command takes");
+  }
+  assert.deepEqual([titleOf(null), titleOf("Benchy.3mf"), titleOf("  two\nlines  ")], ["Untitled print", "Benchy", "two lines"]);
+});
+
+test("a file that can't be printed is said why and not kept", async () => {
+  const { dir, files } = await made();
+  assert.deepEqual(await files.receive(Buffer.from("not a zip"), "x"), { ok: false, line: lines["not a zip"] });
+  assert.deepEqual(await files.receive(slicedOf([{ plate: 1, model: "C11" }]), "x"), { ok: false, line: lines["other printer"] });
+  assert.deepEqual(await readdir(join(dir, filesFolder)), []);
+  assert.deepEqual(await files.list(), []);
+  assert.deepEqual(await files.taken({ name: "Odd Name.bin", bytes: 1, at: new Date().toISOString() }, "x"), { ok: false, line: notKept });
+});
+
+test("the oldest files go first when there are too many, but never the one that's printing; a file dropped from the folder drops from the list", async () => {
+  const { dir, files } = await made({ mostFiles: 3 });
+  for (const title of ["one", "two", "three"]) assert.ok((await files.receive(slicedOf(), title)).ok);
+  await files.setRunning({ id: "00000001", plate: 1, sendAs: "one.gcode.3mf", at: new Date().toISOString(), picture: true });
+  assert.deepEqual([...files.keep()], [fileNameOf("00000001")]);
+  assert.ok((await files.receive(slicedOf(), "four")).ok);
+  assert.deepEqual((await files.list()).map((one) => one.title), ["four", "three", "one"], "two went, not the one that's printing");
+  assert.deepEqual(files.lastRunning()?.id, "00000001");
+  assert.equal(await files.remove("00000001"), true);
+  assert.deepEqual([files.lastRunning(), [...files.keep()], await files.running(), await files.remove("00000001")], [null, [], null, false]);
+  await writeFile(join(dir, filesFolder, "stray.gcode.3mf"), "left by something else");
+  assert.deepEqual((await files.list()).length, 2);
+  assert.deepEqual((await readdir(join(dir, filesFolder))).sort(), ["00000003.gcode.3mf", "00000004.gcode.3mf"], "a file the list doesn't know is cleared away");
+});
+
+test("a damaged list is read as empty rather than trusted, and the privacy page counts the files and forgets them all", async () => {
+  const { dir, files } = await made();
+  assert.ok((await files.receive(slicedOf(), "one")).ok);
+  const text = await readFile(join(dir, manifestName), "utf8");
+  assert.ok(readManifest(text) !== null);
+  for (const bad of ["", "[]", "{}", text.replace('"v":1', '"v":2'), text.replace('"plates":[', '"plates":[{"plate":99},'), text.replace('"sendAs":"one.gcode.3mf"', '"sendAs":"../../x"'), text.replace('"running":null', '"running":{"id":"../x","plate":1,"sendAs":"a","at":"x"}')]) assert.equal(readManifest(bad), null, bad.slice(0, 60));
+  const store = printFilesStore(files, join(dir, manifestName));
+  for (const words of [store.title, store.holds, store.kept]) assert.ok(words.length >= 1 && words.length <= 240 && /^[\x20-\x7e]+$/.test(words), words);
+  const count = await store.count(new Date());
+  assert.deepEqual([count.items, count.unit, (count.bytes ?? 0) > 500, typeof count.oldest], [1, "files", true, "string"]);
+  assert.equal(await store.forget?.(new Date()), "forgot");
+  assert.deepEqual([await readdir(join(dir, filesFolder)), await files.list(), (await store.count(new Date())).items], [[], [], 0]);
+});
