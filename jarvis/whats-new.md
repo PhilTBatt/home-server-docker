@@ -71,6 +71,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22 LIGHTS: Once your room has smart bulbs, say lights on, turn the lamp off, dim the lights, lights to 30 percent or make the lights blue. Guests can too, and it still works in lockdown.
 - 2026-12-22 LIGHTS: Your phone has a My room page under More, with every light's switch, brightness, warm or cool and a few colours, and All off. It works away from home too.
 - 2026-12-22: The hub can colour more than one light strip now, and what you set on a strip by hand stays until the mode changes.
+- 2026-12-22 LIGHTS: Once the wake-up light is switched on, your room's lights fade up over twenty minutes before your alarm on the mornings I wake you, and dim for half an hour before bedtime. Touch a light and the fade stops.
+- 2026-12-22 LIGHTS: Ask me when's my wake-up light, and I say when the lights next fade up and when they dim. It's on your phone's My room page too.
 
 ## Already told
 

@@ -1,4 +1,4 @@
-export const lightReadTools = ["get_lights"];
+export const lightReadTools = ["get_lights", "get_wake_light"];
 export const lightNoYesTools = ["set_lights"];
 
 function isObject(value: unknown): value is Record<string, unknown> {

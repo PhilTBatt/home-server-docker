@@ -1984,6 +1984,16 @@ Jarvis (with `JARVIS_HUB_TOOLS=on`; he follows `LIGHTS`): "lights on", "turn the
 
 In the lab the bulbs are pretend ones inside the API (UDP isn't covered by the stand-in), and the WLED strip has no fixture, so it shows as not answering.
 
+### The wake-up light
+With `WAKE_LIGHT=on` (`off` unless set; needs `LIGHTS=on`; a switch of its own because it's one you'd really flip, record 0260) the room's lights fade up before the morning's wake-up time and dim before bedtime. It isn't a switch chore.
+- `WAKE_LIGHT_MINUTES`: how long the fade up takes, a whole number of minutes from 0 to 60, 20 unless set; 0 turns the fade up off. It ends at `MORNING_AT` on the days in `MORNING_DAYS`, so it needs `MORNING=on`: every light, strips too, goes from its lowest to full, warm. A day off has none. Saying I'm up early stops it, and five more minutes changes nothing: the lights stay as they are.
+- `WIND_DOWN_MINUTES`: how long the dimming takes, from 0 to 120, 30 unless set; 0 turns it off. It ends at `BEDTIME_FROM`: the bulbs that are on dim to their lowest, and go off when bedtime mode starts. Lights that are off stay off, and strips are left to the mode's own colour. It runs from normal, gaming or coding mode only, as bedtime's own start does.
+- Changing any light by hand, or setting a scene, during a fade wins and stops that fade.
+- Nothing fades in away mode or guest mode (guests keep the room as it is), or in lockdown, where the lights still work by hand.
+- The hub looks every 20 seconds and keeps nothing on disk: after a restart a fade carries on from where the clock says it should be.
+
+`GET /wake-light` (the hub's token, Jarvis's or the phone's login; a 404 while `LIGHTS` is off, a 423 in lockdown): `on` false with `switch` while `WAKE_LIGHT` is off; otherwise `wake` and `wind` (each `from` and `when`, or null), `fading`, `waits` and `paused`. In guest mode the times are left out. The phone's My room page shows it under the lights, Jarvis answers "when's my wake-up light?" (not for a guest), and `get_wake_light` reads it for Jarvis and Claude Code.
+
 ### What the hub knows about me
 Patch 129 (record 0157) lists every store of personal data the hub keeps, on the phone (More, Security, then What the hub knows about me), and lets you forget one after a yes on the phone. Two switches, both off by default; with them off nothing changes: `GET /privacy` and the routes below are 404s that say so, the card stays hidden (the app asks only when `GET /system/features` lists `privacy`), and Jarvis sends nothing.
 - `PRIVACY` in `api/.env`: `off` unless set, or `on`. The list, the card and `get_personal_data`.

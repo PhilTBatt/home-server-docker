@@ -96,6 +96,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "PROJECTOR_OPEN_HUB", name: "opening the wall on the projector or a TV", category: "house", phone: "off-only" },
   { key: "WLED", name: "the light strip", category: "house", phone: "both" },
   { key: "LIGHTS", name: "your room's lights", category: "house", phone: "desk" },
+  { key: "WAKE_LIGHT", name: "the wake-up light and the dimming before bed", category: "house", phone: "desk" },
   { key: "NETWORK_ADGUARD", name: "AdGuard on the network page", category: "house", phone: "both" },
   { key: "NETWORK_TAILSCALE", name: "Tailscale on the network page", category: "house", phone: "off-only" },
   { key: "DAILY_SUMMARY", name: "the 08:00 summary to your phone", category: "watching", phone: "both" },

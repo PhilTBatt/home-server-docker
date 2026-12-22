@@ -1652,6 +1652,17 @@ test("the room's light words switch the lights through the hub for Phil and for 
   await off.end();
 });
 
+test("asking when the wake-up light is goes through the hub, and a guest is refused it", { timeout: 5_000 }, async () => {
+  let asked = 0;
+  const chat = modeChat({ modes: true, extra: { wakeLight: async () => (asked++, { say: "Your lights fade up from 06:40 tomorrow." }), lights: async () => ({ say: "The lights are set." }) } });
+  await chat.say("Jarvis, when's my wake-up light?");
+  assert.deepEqual([asked, chat.spoken.at(-1), chat.asked.length], [1, "Your lights fade up from 06:40 tomorrow.", 0]);
+  await chat.type("/guest");
+  await chat.say("When's my wake-up light?");
+  assert.deepEqual([asked, chat.spoken.at(-1)], [1, notInGuestSay]);
+  await chat.end();
+});
+
 test("with page sets on, a set by name starts a slideshow, the controls steer it, back goes to the page before while one runs and closes the page when none does, and the other controls go to Claude when no show runs", { timeout: 5_000 }, async () => {
   const sets = { running: true };
   const chat = modeChat({ modes: true, pages: true, sets });

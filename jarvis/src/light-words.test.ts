@@ -99,7 +99,7 @@ test("what the phone is told a light word would do", () => {
 });
 
 test("in Phil's own chat get_lights reads and set_lights changes with no yes; a guest chat has neither", () => {
-  assert.deepEqual([lightReadTools, lightNoYesTools], [["get_lights"], ["set_lights"]]);
+  assert.deepEqual([lightReadTools, lightNoYesTools], [["get_lights", "get_wake_light"], ["set_lights"]]);
   assert.ok(hubReadTools.includes("get_lights"));
   assert.ok(hubNoYesTools.includes("set_lights"));
   const server = { ...hubServerFor("t"), actions: true };

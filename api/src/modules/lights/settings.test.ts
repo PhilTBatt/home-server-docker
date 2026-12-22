@@ -24,14 +24,14 @@ test("with nothing new set the config is as it was, and WLED_URL stays the first
   assert.deepEqual([one.wled, "room" in one], [{ url: "http://192.168.1.40" }, false]);
   assert.ok(!("room" in readConfig({ ...fewest, LIGHTS: "off", LIGHTS_BULBS: "desk@192.168.1.51" })), "bulbs are left unread while the switch is off");
   const more = readConfig({ ...fewest, WLED: "on", WLED_URL: "http://192.168.1.40", WLED_STRIPS: "shelf@192.168.1.41" });
-  assert.deepEqual(more.room, { strips: [{ id: "strip", name: "strip", url: "http://192.168.1.40" }, { id: "shelf", name: "shelf", url: "http://192.168.1.41" }], lights: null });
+  assert.deepEqual(more.room, { strips: [{ id: "strip", name: "strip", url: "http://192.168.1.40" }, { id: "shelf", name: "shelf", url: "http://192.168.1.41" }], lights: null, wake: null });
   assert.deepEqual(more.wled, { url: "http://192.168.1.40" });
 });
 
 test("LIGHTS on its own waits for lights; with bulbs and strips they're all the room's", () => {
-  assert.deepEqual(readConfig({ ...fewest, LIGHTS: "on" }).room, { strips: [], lights: { bulbs: [] } });
+  assert.deepEqual(readConfig({ ...fewest, LIGHTS: "on" }).room, { strips: [], lights: { bulbs: [] }, wake: null });
   const all = readConfig({ ...fewest, LIGHTS: "on", LIGHTS_BULBS: "ceiling:big light@192.168.1.50,desk@192.168.1.51", WLED: "on", WLED_URL: "http://192.168.1.40" });
-  assert.deepEqual(all.room, { strips: [{ id: "strip", name: "strip", url: "http://192.168.1.40" }], lights: { bulbs: [{ id: "big-light", name: "big light", role: "ceiling", host: "192.168.1.50" }, { id: "desk", name: "desk", role: "lamp", host: "192.168.1.51" }] } });
+  assert.deepEqual(all.room, { strips: [{ id: "strip", name: "strip", url: "http://192.168.1.40" }], lights: { bulbs: [{ id: "big-light", name: "big light", role: "ceiling", host: "192.168.1.50" }, { id: "desk", name: "desk", role: "lamp", host: "192.168.1.51" }] }, wake: null });
 });
 
 test("a wrong value stops the API with the rule, never the value", () => {

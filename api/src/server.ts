@@ -67,6 +67,8 @@ import { patternsFor } from "./modules/patterns/setup.js";
 import { syncMs as patternSyncMs } from "./modules/patterns/service.js";
 import { lightsDesk, lightsSink } from "./modules/wled/lights.js";
 import { roomParts } from "./modules/lights/setup.js";
+import { wakeLightFor } from "./modules/wakelight/setup.js";
+import { wakeTickMs } from "./modules/wakelight/wake.js";
 import { labWiz } from "./modules/lab/bulbs.js";
 import { createJarvisDesk } from "./modules/wall/jarvis.js";
 import { createLockdown, lockdownPath } from "./modules/lockdown/lockdown.js";
@@ -238,6 +240,7 @@ const morning = config.features.morning
     }, events)
   : undefined;
 
+const wakeLight = wakeLightFor(config, { room, morning, mode: () => modes?.view().mode ?? null, locked: () => shut(), log: { info: (fields, message) => app.log.info(fields, message) } });
 const office = officeFor(config, {
   info: (fields, message) => app.log.info(fields, message),
   warn: (fields, message) => app.log.warn(fields, message),
@@ -287,7 +290,7 @@ const location = config.location === undefined ? undefined : createLocation(conf
 
 const dayTally = config.dayMap === undefined || location === undefined ? undefined : createDayTally({ log: (facts) => app.log.warn({ dayMap: facts }, "the day map's counts") });
 
-const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
+const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, wakeLight, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 app.log.info({ features: config.features }, "feature switches");
 const builtIn = builtInLine(process.env);
@@ -381,6 +384,14 @@ if (patterns !== undefined) {
 }
 
 lights?.mode(modes?.view().mode ?? "normal");
+if (wakeLight !== undefined) {
+  await wakeLight.load(new Date());
+  setInterval(() => {
+    wakeLight.tick(new Date()).catch((error: unknown) => {
+      app.log.error(error, "light fade check failed");
+    });
+  }, wakeTickMs);
+}
 
 await app.listen({ port: 3000, host: "0.0.0.0" });
 events?.post("hub.started");

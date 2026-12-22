@@ -40,6 +40,7 @@ export const openCards = [
   "cantdo-card",
   "printlist-card",
   "lights-card",
+  "wake-card",
 ] as const;
 
 export const openPlaces: readonly string[] = [...Object.entries(openPages).flatMap(([page, views]) => [page, ...views.map((view) => `${page}/${view}`)]), ...openTiles.map((tile) => `tile:${tile}`)];

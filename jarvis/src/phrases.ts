@@ -6,6 +6,7 @@ import { fasterWords, letGoWords, loopWords, pinWordIn, slowerWords, type PinWor
 import { canSeeWords, cantSeeWords, screenWordIn, type ScreenWord } from "./screen.js";
 import { tvWordIn, type TvWord } from "./tv-words.js";
 import { lightWordIn, type LightWord } from "./light-words.js";
+import { wakeLightWordIn } from "./wake-light-words.js";
 import { findingsWords, researchWordIn, type ResearchWord } from "./research-words.js";
 import { louderWords, quieterWords, quietOffWords, quietOnWords, tellWords, volumeWordIn, type VolumeWord } from "./volumes.js";
 import { away, awake, back, bedtime, coding, gaming, guestOff, guestOn, modeWordIn, normal, type Mode, type ModeWord } from "./modes.js";
@@ -116,6 +117,7 @@ export const matchers = {
   cantDoWordIn: { run: (said) => named(cantDoWordIn(said)), kinds: { list: true, clear: true, improve: false } satisfies Record<CantDoWord, boolean> },
   tvWordIn: { run: (said) => tvWordIn(said), kinds: { power: true, open: true } satisfies Record<TvWord["kind"], boolean> },
   lightWordIn: { run: (said) => lightWordIn(said), kinds: { power: true, level: true, look: true } satisfies Record<LightWord["kind"], boolean> },
+  wakeLightWordIn: { run: (said) => yes("when", wakeLightWordIn(said)), kinds: { when: true } },
   "research.wordIn": { run: (said) => researchWordIn(said), kinds: { findings: true } satisfies Record<ResearchWord["kind"], boolean> },
   "pins.wordIn": { run: (said) => pinWordIn(said, examplePages, true), kinds: { keep: true, for: true, until: true, leave: true, "let go": true, loop: true, speed: true } satisfies Record<PinWord["kind"], boolean> },
   snoozeWordOf: { run: (said) => { const word = snoozeWordIn(said); return word === null ? null : { kind: word.minutes === null ? "not now" : "again in" }; }, kinds: { "not now": true, "again in": true } },
@@ -225,6 +227,7 @@ export const phrases: readonly Phrase[] = [
   { id: "lights-power", matcher: "lightWordIn", kind: "power", does: "switch the room's lights, a group of them or one of them on or off, guests too", says: ["lights on", "turn the lights off", "turn the lamp off", "turn the ceiling light on", "switch off the led strip"], parts: "turn [the lights, the lamps, the ceiling light, the strips or one light's name] on or off", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["LIGHTS"] },
   { id: "lights-level", matcher: "lightWordIn", kind: "level", does: "dim or brighten the room's lights, guests too", says: ["dim the lights", "lights to 30 percent", "brighten the lamps", "set the desk lamp to 60 percent"], parts: "[the lights or one light's name] to [1 to 100] percent", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["LIGHTS"] },
   { id: "lights-look", matcher: "lightWordIn", kind: "look", does: "make the room's lights warm, cool or a colour, guests too", says: ["make the lights warm", "make the lights blue", "turn the lamps cool", "set the led strip to purple"], parts: "make [the lights or one light's name] warm, cool, white, red, orange, yellow, green, mint, blue, purple or pink", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["LIGHTS"] },
+  { id: "wake-light", matcher: "wakeLightWordIn", kind: "when", does: "say when the room's lights next fade up for the morning and dim for bed", says: ["when's my wake-up light", "when do the lights come on in the morning", "what time is the wake-up light"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["LIGHTS"] },
   { id: "research-findings", matcher: "research.wordIn", kind: "findings", does: "tell you what the research he's doing found, or that it's still going", says: findingsWords.slice(0, 3), phone: "asks first", typed: "to Claude", switches: ["JARVIS_RESEARCH"] },
   { id: "keep-up", matcher: "pins.wordIn", kind: "keep", does: "keep the page up instead of going back after two minutes", says: ["keep this up", "pin it", "don't go back", "keep the weather up"], parts: "keep [this, or a page's name] up", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS"] },
   { id: "keep-up-for", matcher: "pins.wordIn", kind: "for", does: "keep a page up for a while", says: ["keep this up for an hour", "keep the weather up for 20 minutes"], parts: "keep [this, or a page's name] up for [a minute to 12 hours]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_PINS"] },

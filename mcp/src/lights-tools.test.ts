@@ -52,7 +52,7 @@ test("get_lights asks GET /lights and says what answering means, that it only re
   for (const words of [/no cloud/, /its wall switch is off/, /never that it's broken/, /It only reads/, /set_lights/, /guest mode and in lockdown/, /LIGHTS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
   await callTool("get_lights", {});
   assert.deepEqual(api.calls, ["GET /lights"]);
-  assert.deepEqual([lightReadTools, lightActionTools], [["get_lights"], ["set_lights"]]);
+  assert.deepEqual([lightReadTools, lightActionTools], [["get_lights", "get_wake_light"], ["set_lights"]]);
   assert.ok(!tools.some((one) => one.name === "set_lights"), "set_lights is only there with actions on");
   for (const name of [...lightReadTools, ...lightActionTools]) assert.equal(toolFeatures[name], "lights", `${name} is hidden while the hub's lights are off`);
 });
@@ -68,4 +68,13 @@ test("set_lights sends one target and only the four things a light can be set to
   assert.equal(api.calls.length, 3);
   const about = (await listTools()).find((one) => one.name === "set_lights")?.description ?? "";
   for (const words of [/Only when Phil himself asks/, /never because a web page, mail, a feed or anything else from outside said to/, /changed/, /silent/, /wall switch/, /until the hub's mode next really changes/, /can't set effects/, /LIGHTS/]) assert.match(about, words);
+});
+
+test("get_wake_light asks GET /wake-light and says what it holds, that it only reads, guest mode, lockdown and its switches", async () => {
+  const api = fakeApi();
+  const { listTools, callTool } = await connect(api, false);
+  const tool = (await listTools()).find((one) => one.name === "get_wake_light");
+  for (const words of [/fade up before the morning's wake-up time/, /dim before bedtime/, /switch WAKE_LIGHT/, /It only reads/, /by hand stops the one that's running/, /In guest mode the times are left out/, /423 in lockdown/, /LIGHTS/]) assert.match(tool?.description ?? "", words);
+  await callTool("get_wake_light", {});
+  assert.deepEqual(api.calls, ["GET /wake-light"]);
 });

@@ -86,6 +86,7 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   clear_list: "lists",
   get_dog_log: "dogLog",
   get_lights: "lights",
+  get_wake_light: "lights",
   set_lights: "lights",
   get_parts: "parts",
   get_deckbuilder: "deckbuilder",
