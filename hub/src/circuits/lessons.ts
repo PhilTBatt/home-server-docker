@@ -1016,7 +1016,7 @@ const doorwayGuide: BuildGuide = {
   parts: [
     { what: "Raspberry Pi Pico 2 W with header pins fitted", count: 1, note: "The W matters: it is the one with Wi-Fi." },
     { what: "Infrared break beam pair, 5 mm, 3.3 V: a sender with two leads and a receiver with three", count: 1, note: "For the bench and this lesson. Its sellers give it about 50 cm, and that is at 5 V: it works across a desk, not across a door. The receiver's answer lead is white or yellow. Open collector: it only ever pulls low." },
-    { what: "Through-beam sensor pair for the door, 10 to 30 V DC, rated for 5 m: an emitter and a matching NPN receiver, sold separately", count: 1, note: "The receiver must pull its output low when the beam is broken and let go when it is clear (dark switching). Makers use NO and NC for either, so go by the meter check at the door. Example: RS PRO stock numbers 204-3990, the emitter, and 204-3991, a receiver its shop lists as NPN NO without saying which way round that is." },
+    { what: "Through-beam sensor pair for the door, 10 to 30 V DC, rated for 5 m or more: an emitter and a matching NPN receiver with both NO and NC outputs, sold separately", count: 1, note: "The receiver must pull its output low when the beam is broken and let go when it is clear (dark switching). A receiver with only one output is often the wrong way round, so buy one with both, and use the one the meter check at the door shows letting go while the beam is clear. Example: RS PRO stock numbers 202-4445, the emitter, and 202-4441, the receiver, both 10 m." },
     { what: "PN2222A transistor, two 1 kΩ resistors and one 10 kΩ", count: 1, note: "For the door's pair: the transistor switches the emitter, and the 10 kΩ is for one meter check." },
     { what: "Plug-in 12 V DC supply", count: 1, note: "The same one that feeds the door's two relays. It is a sealed plug with a low-voltage lead." },
     { what: "Magnetic contact switch (wired door sensor), normally open", count: 1, note: "Any wired alarm door contact is the same part." },
@@ -1087,7 +1087,7 @@ const doorwayGuide: BuildGuide = {
   unconfirmed: [
     "The door's beam. A standard inside door is about 76 cm wide, past the small pair's reach, which its sellers give as about 50 cm at 5 V. The 12 V pair's 5 m, 10 to 30 V and answer in under 10 ms are from the makers' pages. None of it has been tried.",
     "How long the 12 V emitter takes to light again each time the Pico turns its power back on. The code waits a quarter of a second for it. If it needs longer, the board reads not clear for a moment once a second, and a close is stopped.",
-    "Which way round the example receiver's output is: its shop page says NPN NO and nothing more. The meter check decides.",
+    "Which of the example receiver's two outputs lets go while the beam is clear, and its wire's colour: its shop page says NPN NO/NC and nothing more. The meter check decides, and the other output is left unconnected.",
     "That a Pico pin feeds the small sender well enough on the bench. The beam's page gives about 9 mA at 3.3 V, inside a pin's 12 mA.",
     "The lead colours on your beam pair. Go by the seller's page: the sender has two leads and the receiver three.",
     "That the watchdog allows 8 seconds on a Pico 2 W as it does on the original Pico, and that sockets behave on it as the MicroPython documents say.",
