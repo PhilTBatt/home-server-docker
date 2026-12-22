@@ -3,6 +3,7 @@ import { mostPrints, type Prints } from "./history.js";
 import { mostFrames, mostFramesBytes, type LastFrames } from "./frames.js";
 import { mostBytes, mostFileBytes, mostFiles, type PrintFiles } from "./prints.js";
 import { mostLapseBytes, mostLapseFrames, type Lapses } from "./timelapse.js";
+import type { Upkeep } from "./upkeep.js";
 
 export function printFilesStore(files: PrintFiles, manifest: string): PersonalStore {
   return {
@@ -72,6 +73,24 @@ export function printLapsesStore(lapses: Lapses): PersonalStore {
     },
     async forget() {
       await lapses.forget();
+      return "forgot";
+    },
+  };
+}
+
+export function printerUpkeepStore(upkeep: Upkeep, file: string): PersonalStore {
+  return {
+    id: "printer-upkeep",
+    title: "Printer upkeep",
+    holds: "When you last did each of the printer's maintenance jobs and at how many print hours, any job you've snoozed, and when the hub started counting",
+    kept: "Until you forget it, which starts every job's count again from now",
+    place: "disk",
+    async count() {
+      const held = upkeep.kept();
+      return { items: held.items, unit: "jobs done", bytes: await bytesOn([file]), oldest: held.oldest };
+    },
+    async forget() {
+      await upkeep.forget();
       return "forgot";
     },
   };

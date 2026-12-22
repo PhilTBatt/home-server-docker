@@ -103,6 +103,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Each print now leaves a timelapse, a picture a layer. Tap a past print on your phone to play it, scrub it or save it as a video, or say show me the timelapse for the wall.
 - 2026-12-22: I can watch a print for you: every few minutes I look at the camera, and if it's plainly failed twice running I pause it where the printer allows and ping your phone. It costs a little each look, so it starts off.
 - 2026-12-22: Once the printer's smart plug is switched on, the hub turns the printer off after a finished print has cooled, never mid-print, and each past print shows what its electricity cost. Ask me if the printer's on and what it's drawing.
+- 2026-12-22: Once the printer's switched on, the Workshop page has an Upkeep card: each maintenance job, when it's due and its steps, with Done and Snooze a week. Your phone is pinged when one's due.
+- 2026-12-22 JARVIS_HUB_TOOLS: Ask me what does the printer need and I tell you which upkeep jobs are due or due soon.
 
 ## Already told
 

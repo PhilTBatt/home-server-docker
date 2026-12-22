@@ -5591,6 +5591,69 @@ dialog::backdrop {
   object-fit: cover;
 }
 
+.upkeep-rows {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upkeep-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.upkeep-words {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.upkeep-chip {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.upkeep-bad {
+  border-color: var(--warm);
+  color: var(--warm);
+}
+
+.upkeep-warn {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
+.upkeep-ok {
+  color: var(--mint);
+}
+
+.upkeep-steps {
+  margin: 8px 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .printer-past-words {
   flex: 1 1 0;
   min-width: 0;

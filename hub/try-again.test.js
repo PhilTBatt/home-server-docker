@@ -68,6 +68,7 @@ const routes = {
   "printer-card": ["/api/printer", "/api/printer/files", "/api/printer/prints", "/api/printer/watch"],
   "models-card": ["/api/models"],
   "modellib-card": ["/api/model-library"],
+  "upkeep-card": ["/api/printer/upkeep"],
   "image-updates": ["/api/image-updates"],
   "lib-card": ["/api/library", "/api/library/youtube"],
   "library-card": ["/api/media/library"],
