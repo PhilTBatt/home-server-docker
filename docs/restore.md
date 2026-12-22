@@ -42,6 +42,9 @@ A monthly drill does a one-file version of this by itself and checks it the same
 3. Move the live folder aside, move the restored one into its place, and start the app: `docker compose start jellyfin`.
 4. Once it works, delete the old copy and `/tmp/restore-test`.
 
+## Moving to a new server
+Moving while the old server still works isn't a restore: `bash host/move.sh` copies everything across, starts it there, compares the two and walks through the switch, with a way back at each step (README, "Moving to a new server"). Its last step turns these backups on. The steps below are for when the old server is gone.
+
 ## Rebuild the whole server (not tested yet)
 1. Install Ubuntu Server, Docker and restic, with the same user name, so the paths match.
 2. Make `/etc/home-hub/` again: the folder, the password from the copy kept off the server, and `backup.env`.

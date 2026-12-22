@@ -1,0 +1,773 @@
+#!/bin/bash
+
+set -u
+
+here="$(cd "$(dirname "$0")" && pwd)"
+real_rsync=$(command -v rsync || true)
+if [ -z "$real_rsync" ] || ! command -v python3 > /dev/null 2>&1; then
+  echo "rsync or python3 isn't installed here, so the move can't be rehearsed (sudo apt install rsync python3)."
+  echo "0 passed, 0 failed"
+  exit 0
+fi
+work=$(mktemp -d) || exit 1
+trap '[ -n "$work" ] && rm -rf "$work"' EXIT
+
+passed=0
+failed=0
+
+check() {
+  if [ "$2" = "$3" ]; then
+    passed=$((passed + 1))
+  else
+    failed=$((failed + 1))
+    echo "FAIL: $1"
+    echo "  expected: $2"
+    echo "  got:      $3"
+  fi
+}
+
+check_has() {
+  if [[ "$3" == *"$2"* ]]; then
+    passed=$((passed + 1))
+  else
+    failed=$((failed + 1))
+    echo "FAIL: $1"
+    echo "  expected to find: $2"
+    echo "  in: $3"
+  fi
+}
+
+check_lacks() {
+  if [[ "$3" != *"$2"* ]]; then
+    passed=$((passed + 1))
+  else
+    failed=$((failed + 1))
+    echo "FAIL: $1"
+    echo "  expected not to find: $2"
+    echo "  in: $3"
+  fi
+}
+
+secret="plantedSecret8472value"
+old="$work/old"
+new="$work/new"
+repo="$old/home/docker"
+copy="$new/home/docker"
+first="me@192.0.2.20"
+taken="me@192.0.2.10"
+all="$work/everything-printed"
+
+mkdir -p "$work/bin" "$work/base" "$old/bin" "$new/bin" "$old/facts" "$new/facts"
+for tool in bash sh sed awk grep find sort xargs sha256sum wc cut tr head tail cat mkdir rm cp mv ls paste stat du date flock tar env dirname basename comm mktemp sleep touch chmod ln python3 tee true false printf readlink timeout cmp diff; do
+  for folder in /usr/bin /bin /usr/local/bin; do
+    [ -x "$folder/$tool" ] && [ ! -e "$work/base/$tool" ] && ln -s "$folder/$tool" "$work/base/$tool"
+  done
+done
+
+fact() {
+  printf '%s\n' "$3" > "$work/$1/facts/$2"
+}
+
+cat > "$work/bin/ssh" << 'FAKE'
+#!/bin/bash
+quiet=no
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -n) quiet=yes; shift ;;
+    -o) shift 2 ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+done
+host=$1
+shift
+printf 'ssh %s\n' "$*" | head -c 300 | head -n 1 >> "$WORLD/calls-ssh"
+[ "$host" = "$(cat "$WORLD/new/facts/answers-at")" ] || { echo "ssh: connect to host: no route" >&2; exit 255; }
+cd "$WORLD/new/home" || exit 255
+if [ "$quiet" = yes ]; then exec < /dev/null; fi
+exec env -i SHELL="$(cat "$WORLD/new/facts/shell" 2> /dev/null || echo /bin/bash)" HOME="$WORLD/new/home" PATH="$WORLD/new/bin:$WORLD/bin:$WORLD/base" WORLD="$WORLD" MACHINE=new HOME_HUB_MOVE_ROOT="$WORLD/new/root" REAL_RSYNC="$REAL_RSYNC" bash -c "$*"
+FAKE
+cat > "$work/bin/rsync" << 'FAKE'
+#!/bin/bash
+args=()
+skip=no
+for one in "$@"; do
+  if [ "$skip" = yes ]; then skip=no; continue; fi
+  case "$one" in
+    -e) skip=yes ;;
+    *@*:*)
+      [ "${one%%:*}" = "$(cat "$WORLD/new/facts/answers-at")" ] || { echo "rsync: connection unexpectedly closed" >&2; exit 255; }
+      args+=("$WORLD/new/home/${one#*:}")
+      ;;
+    *) args+=("$one") ;;
+  esac
+done
+printf '%s rsync %s\n' "$MACHINE" "${args[*]}" >> "$WORLD/calls-rsync"
+cut=$(cat "$WORLD/rsync-cut" 2> /dev/null)
+if [ -n "$cut" ] && [[ "$*" == *"$cut"* ]]; then
+  echo "rsync error: received SIGINT, SIGTERM, or SIGHUP (code 20)" >&2
+  exit 20
+fi
+exec "$REAL_RSYNC" "${args[@]}"
+FAKE
+cat > "$work/docker" << 'FAKE'
+#!/bin/bash
+facts="$WORLD/$MACHINE/facts"
+printf '%s docker %s\n' "$MACHINE" "$*" >> "$WORLD/calls-docker"
+case "$*" in
+  "compose version") [ -e "$facts/no-compose" ] && exit 1; echo "Docker Compose version v5" ;;
+  "ps -q") [ -e "$facts/docker-needs-sudo" ] && exit 1; exit 0 ;;
+  "compose ps --status running --services") [ -e "$facts/docker-broken" ] && exit 1; cat "$facts/running" 2> /dev/null ;;
+  "compose ps -a --format"*) while read -r name; do [ -n "$name" ] && echo "$name running $([ -e "$facts/unhealthy" ] && [ "$name" = api ] && echo unhealthy || echo healthy)"; done < "$facts/running" ;;
+  "compose stop") : > "$facts/running" ;;
+  "compose up -d --build --wait") [ -e "$facts/up-fails" ] && exit 1; printf 'adguard\napi\ncaddy\n' > "$facts/running" ;;
+  *) exit 1 ;;
+esac
+FAKE
+cat > "$work/tailscale" << 'FAKE'
+#!/bin/bash
+facts="$WORLD/$MACHINE/facts"
+printf '%s tailscale %s\n' "$MACHINE" "$*" >> "$WORLD/calls-tailscale"
+case "$*" in
+  "ip -4") cat "$facts/tail-address" ;;
+  "status --json") printf '{\n  "MagicDNSSuffix": "%s",\n}\n' "$(cat "$facts/tailnet")" ;;
+  *) exit 1 ;;
+esac
+FAKE
+cat > "$work/bin/systemctl" << 'FAKE'
+#!/bin/bash
+printf '%s systemctl %s\n' "$MACHINE" "$*" >> "$WORLD/calls-systemctl"
+[ "$1" = is-enabled ] || exit 1
+if grep -qx -- "$2" "$WORLD/$MACHINE/facts/enabled" 2> /dev/null; then echo enabled; else echo disabled; exit 1; fi
+FAKE
+cat > "$work/bin/ip" << 'FAKE'
+#!/bin/bash
+facts="$WORLD/$MACHINE/facts"
+printf '%s ip %s\n' "$MACHINE" "$*" >> "$WORLD/calls-ip"
+case "$*" in
+  "-4 -o addr show scope global") while read -r address; do echo "2: eth0    inet $address/24 brd 192.0.2.255 scope global eth0"; done < "$facts/addresses" ;;
+  "-4 route get 1.1.1.1") echo "1.1.1.1 via 192.0.2.1 dev eth0 src $(head -n 1 "$facts/addresses") uid 1000" ;;
+  *) exit 1 ;;
+esac
+FAKE
+cat > "$work/bin/id" << 'FAKE'
+#!/bin/bash
+cat "$WORLD/$MACHINE/facts/uid"
+FAKE
+cat > "$work/bin/hostname" << 'FAKE'
+#!/bin/bash
+cat "$WORLD/$MACHINE/facts/hostname"
+FAKE
+cat > "$work/bin/uname" << 'FAKE'
+#!/bin/bash
+cat "$WORLD/$MACHINE/facts/arch"
+FAKE
+cat > "$work/bin/df" << 'FAKE'
+#!/bin/bash
+echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+echo "/dev/sda1 999999999 1 $(cat "$WORLD/$MACHINE/facts/disk-kb") 1% /"
+FAKE
+cat > "$work/bin/timedatectl" << 'FAKE'
+#!/bin/bash
+cat "$WORLD/$MACHINE/facts/clock"
+FAKE
+cat > "$work/bin/ss" << 'FAKE'
+#!/bin/bash
+case "$1" in
+  -Hltn) kind=tcp ;;
+  *) kind=udp ;;
+esac
+for port in $(cat "$WORLD/$MACHINE/facts/$kind" 2> /dev/null); do echo "LISTEN 0 128 0.0.0.0:$port 0.0.0.0:*"; done
+FAKE
+cat > "$work/bin/getent" << 'FAKE'
+#!/bin/bash
+case "$*" in
+  "hosts hub.home") echo "$(cat "$WORLD/hub-home") hub.home" ;;
+  "group render") echo "render:x:991:" ;;
+esac
+FAKE
+cat > "$work/bin/tmux" << 'FAKE'
+#!/bin/bash
+[ -e "$WORLD/$MACHINE/facts/jarvis-running" ]
+FAKE
+cat > "$work/bin/curl" << 'FAKE'
+#!/bin/bash
+facts="$WORLD/$MACHINE/facts"
+printf '%s curl\n' "$MACHINE" >> "$WORLD/calls-curl"
+case "$*" in
+  *"/system/doctor"*) cat > /dev/null; cat "$facts/doctor" 2> /dev/null ;;
+  *"/health"*) grep -qx api "$facts/running" 2> /dev/null ;;
+  *) exit 1 ;;
+esac
+FAKE
+cat > "$work/bin/sudo" << 'FAKE'
+#!/bin/bash
+printf '%s sudo %s\n' "$MACHINE" "$*" >> "${SUDO_LOG:-/dev/null}"
+exec "$@"
+FAKE
+for tool in git restic; do
+  printf '#!/bin/bash\nexit 0\n' > "$work/bin/$tool"
+done
+chmod +x "$work/bin"/* "$work/docker" "$work/tailscale"
+cp "$work/docker" "$work/tailscale" "$old/bin/"
+cp "$work/docker" "$work/tailscale" "$new/bin/"
+
+cat > "$work/tty.py" << 'PY'
+import os, pty, sys
+answers, argv = sys.argv[1], sys.argv[2:]
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(argv[0], argv)
+os.write(fd, answers.replace("\\n", "\n").encode() + b"\x04")
+out = b""
+while True:
+    try:
+        chunk = os.read(fd, 4096)
+    except OSError:
+        break
+    if not chunk:
+        break
+    out += chunk
+status = os.waitpid(pid, 0)[1]
+sys.stdout.buffer.write(out.replace(b"\r\n", b"\n"))
+sys.exit(os.waitstatus_to_exitcode(status))
+PY
+
+as_old() {
+  env -i HOME="$old/home" PATH="$old/bin:$work/bin:$work/base" WORLD="$work" MACHINE=old HOME_HUB_MOVE_ROOT="$old/root" REAL_RSYNC="$real_rsync" SUDO_LOG="$work/sudo-by-the-script" "$@"
+}
+
+as_new() {
+  (cd "$copy" && env -i HOME="$new/home" PATH="$new/bin:$work/bin:$work/base" WORLD="$work" MACHINE=new HOME_HUB_MOVE_ROOT="$new/root" "$@")
+}
+
+plain() {
+  local status
+  as_old bash "$repo/host/move.sh" "$@" < /dev/null 2>&1 | tee -a "$all"
+  status=${PIPESTATUS[0]}
+  return "$status"
+}
+
+typed() {
+  local answers=$1 status
+  shift
+  as_old timeout 120 python3 -I "$work/tty.py" "$answers" bash "$repo/host/move.sh" "$@" 2>&1 | tee -a "$all"
+  status=${PIPESTATUS[0]}
+  return "$status"
+}
+
+where() {
+  sed -n "s/^$1=//p" "$repo/move/state" 2> /dev/null
+}
+
+listing() {
+  (cd "$1" && find . -path ./docker/move -prune -o -print | LC_ALL=C sort | sha256sum | cut -c1-16)
+}
+
+mkdir -p "$repo/host" "$repo/api/data" "$repo/api/src" "$repo/jarvis/data" "$repo/ears/switch" "$repo/ears/voice" "$repo/deals" "$repo/expiry" "$repo/spotify" "$repo/google" "$repo/projector" "$repo/piper/voices" "$repo/whisper/models" "$repo/caddy/data" "$repo/adguard/conf" "$repo/jellyfin/cache" "$repo/jellyfin/config" "$repo/kuma/data" "$repo/.git" "$old/home/hub-memory/inbox" "$old/home/.claude" "$old/home/media/library" "$old/home/media/downloads/torrents"
+cp "$here/move.sh" "$here/settings-check.sh" "$here/hub-get.sh" "$repo/host/"
+echo 'const names = ["API_TOKEN", "CANVAS", "MORNING"];' > "$repo/api/src/config.ts"
+printf 'MORNING=on\nAPI_TOKEN=%s\n' "$secret" > "$repo/api/.env"
+chmod 600 "$repo/api/.env"
+printf 'JARVIS_KEY=%s\nJARVIS_SOUND_CARD=old-card\n' "$secret" > "$repo/jarvis/.env"
+printf 'EARS_WAKE=off\n' > "$repo/ears/.env"
+printf 'HUB_HOME=%s\n' "$old/home" > "$repo/.env"
+printf 'KEPT=%s\n' "$secret" > "$repo/api/.env.switch.1"
+printf '{"a":1}\n' > "$repo/api/data/lists.json"
+printf 'answers\n' > "$repo/jarvis/data/log.jsonl"
+printf 'muted\n' > "$repo/ears/switch/state"
+printf 'print\n' > "$repo/ears/voice/me.bin"
+printf '{"refresh":"%s"}\n' "$secret" > "$repo/spotify/tokens.json"
+printf 'voice\n' > "$repo/piper/voices/en.onnx"
+printf 'model\n' > "$repo/whisper/models/small.bin"
+printf 'cert %s\n' "$secret" > "$repo/caddy/data/root.key"
+printf 'dns\n' > "$repo/adguard/conf/AdGuardHome.yaml"
+printf 'thumb\n' > "$repo/jellyfin/cache/thumb.jpg"
+printf 'library\n' > "$repo/jellyfin/config/library.db"
+printf 'ref\n' > "$repo/.git/HEAD"
+printf 'a note\n' > "$old/home/hub-memory/note.md"
+printf '{"login":"%s"}\n' "$secret" > "$old/home/.claude.json"
+printf 'session\n' > "$old/home/.claude/history"
+printf 'film\n' > "$old/home/media/library/film.mkv"
+cat > "$repo/README.md" << 'README'
+## Tests
+### Running the tests on the server
+Words.
+```
+git ls-files -z api | tar the api suite
+git ls-files -z ears | tar the ears suite
+```
+README
+for machine in old new; do
+  root="$work/$machine/root"
+  mkdir -p "$root/etc/systemd/system/multi-user.target.wants" "$root/etc/systemd/system/timers.target.wants" "$root/usr/local/bin" "$root/usr/local/sbin" "$root/proc" "$root/dev/snd/by-path" "$root/dev/dri" "$root/var/lib"
+  printf 'ID=ubuntu\nVERSION_ID="26.04"\n' > "$root/etc/os-release"
+  printf 'MemTotal:        8000000 kB\nMemAvailable:    3000000 kB\n' > "$root/proc/meminfo"
+  fact "$machine" uid 1000
+  fact "$machine" arch x86_64
+  fact "$machine" clock yes
+  fact "$machine" tailnet "made-up.ts.net"
+  fact "$machine" disk-kb 900000000
+  : > "$work/$machine/facts/running"
+  : > "$work/$machine/facts/enabled"
+done
+mkdir -p "$old/root/etc/home-hub" "$old/root/var/lib/home-hub"
+printf 'RESTIC_REPOSITORY=%s\n' "$secret" > "$old/root/etc/home-hub/backup.env"
+printf '2026-12-01T03:30:00Z ok\n' > "$old/root/var/lib/home-hub/backup-last-run"
+printf 'jellyfin\n' > "$old/root/var/lib/home-hub/backup-stopped"
+printf '#!/bin/bash\n' > "$old/root/usr/local/bin/home-hub-jarvis"
+printf '#!/bin/bash\n' > "$old/root/usr/local/sbin/home-hub-backup"
+printf '[Unit]\n' > "$old/root/etc/systemd/system/home-hub-jarvis@.service"
+printf '[Timer]\n' > "$old/root/etc/systemd/system/home-hub-backup.timer"
+printf '[Timer]\n' > "$old/root/etc/systemd/system/home-hub-digest@.timer"
+ln -s ../home-hub-jarvis@.service "$old/root/etc/systemd/system/multi-user.target.wants/home-hub-jarvis@me.service"
+ln -s ../home-hub-digest@.timer "$old/root/etc/systemd/system/timers.target.wants/home-hub-digest@me.timer"
+touch "$new/root/dev/dri/renderD128" "$new/root/dev/snd/by-path/pci-0000:00:1f.3"
+mkdir -p "$new/home"
+fact old hostname hub
+fact new hostname fresh
+fact old addresses 192.0.2.10
+fact new addresses 192.0.2.20
+fact old tail-address 100.64.0.1
+fact new tail-address 100.64.0.2
+fact new answers-at "$first"
+printf 'adguard\napi\ncaddy\n' > "$old/facts/running"
+printf '192.0.2.10\n' > "$work/hub-home"
+printf '{"state":"ok","checks":[{"name":"Disk","state":"ok","detail":"fine","next":null},{"name":"Backups","state":"off","detail":"off on purpose","next":null}]}\n' > "$old/facts/doctor"
+cp "$old/facts/doctor" "$new/facts/doctor"
+: > "$all"
+
+output=$(plain status)
+check_has "before anything, status says no move has started" "No move has started" "$output"
+output=$(typed "" back)
+check_has "and the way back says there is nothing to undo" "nothing to undo" "$output"
+
+for step in copy start switch back; do
+  output=$(plain "$step" "$first")
+  check "$step refuses without a terminal" "1" "$?"
+  check_has "$step says only you run it" "only runs from your own terminal" "$output"
+done
+check "and nothing reached the new machine" "" "$(ls -A "$new/home")"
+fact old uid 0
+output=$(typed "" copy "$first")
+check_has "as root, it refuses" "never as root" "$output"
+output=$(plain check "$first")
+check_has "as root, even the look is refused" "never as root" "$output"
+fact old uid 1000
+output=$(as_old env INVOCATION_ID=abc timeout 60 python3 -I "$work/tty.py" "" bash "$repo/host/move.sh" copy "$first" 2>&1)
+check_has "started by a service or a timer (a chore), it refuses" "started by a service or a timer" "$output"
+output=$(as_old env TMUX=/tmp/tmux-1000/jarvis,4242,0 timeout 60 python3 -I "$work/tty.py" "" bash "$repo/host/move.sh" copy "$first" 2>&1)
+check_has "from Jarvis's own window, it refuses" "Jarvis's own window" "$output"
+touch "$old/root/.dockerenv"
+output=$(typed "" copy "$first")
+check_has "inside a container, it refuses" "inside a container" "$output"
+rm "$old/root/.dockerenv"
+check "none of those refusals left anything on the new machine" "" "$(ls -A "$new/home")"
+for bad in "-oProxyCommand=touch$work/owned" "me@192.0.2.20;touch $work/owned" "192.0.2.20" 'me@$(touch owned)'; do
+  output=$(plain check "$bad")
+  check_has "a new server's name that isn't user@address is refused" "written user@address" "$output"
+done
+check "and nothing it named was run" "no" "$([ -e "$work/owned" ] || [ -e "$repo/owned" ] && echo yes || echo no)"
+
+callers=$(cd "$here/.." && grep -rl --include='*.ts' --include='*.js' --include='*.mjs' --include='*.py' --include='*.yaml' --include='*.service' --include='*.timer' --include='*.path' -e 'move\.sh' api/src jarvis/src mcp/src ears/src hub/*.js host/runner.sh host/jarvis.sh host/jarvis-always.sh host/explain.sh host/hub-post.sh host/hub-mcp.sh host/hub-session.sh host/overnight.sh host/digest.sh host/*.service host/*.timer host/*.path chores docker-compose.yaml compose .claude/settings.json 2> /dev/null | paste -sd' ' -)
+check "nothing the hub, Jarvis, the tools, a chore, a unit or a compose file runs names the move script" "" "$callers"
+jobs=$(sed -n '/^run_job() {$/,/^}$/p' "$here/runner.sh")
+check "the runner's fixed list of chores is still there to be read" "yes" "$(grep -q 'rebuild-api)' <<< "$jobs" && echo yes || echo no)"
+check_lacks "and no chore in it is the move" "move" "$jobs"
+
+fact new arch aarch64
+fact new disk-kb 1000
+rm "$new/bin/docker"
+before=$(listing "$new/home")
+before_old=$(listing "$old/home")
+output=$(plain check "$first")
+check "a check of a machine that can't be the server fails" "1" "$?"
+check_has "an ARM processor is named" "The processor is aarch64" "$output"
+check_has "missing Docker is named" "Docker isn't installed" "$output"
+check_has "a small disk is named" "It needs a bigger disk" "$output"
+check_has "and it says what's left" "still to do" "$output"
+check "the check changed nothing on the new machine" "$before" "$(listing "$new/home")"
+check "nor on this one, outside its own notes" "$before_old" "$(listing "$old/home")"
+check "where it got to is kept" "failed|$first" "$(where checked)|$(where new)"
+output=$(plain plan)
+check_has "the plan marks what the check found" "TO DO 4. Docker Engine" "$output"
+check_has "and what is already right" "done  5. The clock" "$output"
+check_has "every sudo step is printed for you" "sudo usermod -aG docker" "$output"
+check_has "and it warns about Tailscale's DNS" "Never run tailscale set --accept-dns=false" "$output"
+output=$(typed "" copy)
+check_has "the copy refuses until the check has passed" "The check of the new machine hasn't passed" "$output"
+check "and sends nothing" "" "$(ls -A "$new/home")"
+fact new arch x86_64
+fact new disk-kb 900000000
+cp "$work/docker" "$new/bin/docker"
+fact new uid 1001
+output=$(plain check)
+check_has "a user that isn't 1000 is named" "the containers write as user 1000" "$output"
+fact new uid 1000
+fact new shell /usr/bin/fish
+output=$(plain check)
+check_has "a login shell that isn't bash is named" "Your login shell there is fish" "$output"
+rm "$new/facts/shell"
+fact new tcp "22 53"
+output=$(plain check)
+check_has "something already on port 53 is named" "already listens on port 53" "$output"
+fact new tcp "22"
+fact new clock no
+output=$(plain check)
+check_has "a clock that isn't synced is named" "clock isn't being kept right" "$output"
+fact new clock yes
+fact new tailnet "another.ts.net"
+output=$(plain check)
+check_has "another tailnet is named, without saying which" "another tailnet than this server's" "$output"
+check_lacks "the tailnet's name isn't printed" "ts.net" "$output"
+fact new tailnet "made-up.ts.net"
+touch "$new/facts/docker-needs-sudo"
+output=$(plain check)
+check_has "Docker that needs sudo is named" "can't use it without sudo yet" "$output"
+rm "$new/facts/docker-needs-sudo"
+for round in first second; do
+  output=$(plain check)
+  check "the $round check of a good machine passes" "0|ok" "$?|$(where checked)"
+done
+check_has "the sound cards are only reported" "note    Sound cards there" "$output"
+check_has "the graphics device is only reported" "note    The graphics device Jellyfin is given" "$output"
+check "the look ran nothing with sudo" "" "$(cat "$work/sudo-by-the-script" 2> /dev/null)"
+output=$(plain plan)
+check_lacks "after a good check the plan has nothing to do" "TO DO" "$output"
+
+output=$(plain start)
+check_has "start refuses without a terminal even once the machine is known" "only runs from your own terminal" "$output"
+output=$(typed "" start)
+check_has "start refuses before the copy is whole" "The copy isn't whole yet" "$output"
+output=$(typed "" switch)
+check_has "the switch refuses before the copy is whole" "The copy isn't whole yet" "$output"
+
+before=$(listing "$new/home")
+output=$(plain copy --dry-run)
+check "a dry run works with no terminal and succeeds" "0" "$?"
+check_has "it says it is one" "Dry run" "$output"
+check "and leaves the new machine as it was" "$before" "$(listing "$new/home")"
+
+ln -s /etc/passwd "$repo/ears/.env.link"
+mv "$repo/ears/.env" "$repo/ears/.env.real"
+ln -s .env.real "$repo/ears/.env"
+output=$(typed "" copy)
+check "a settings file that's a link stops the copy" "1" "$?"
+check_has "and the link is named" "ears/.env is a link" "$output"
+check "with nothing sent" "no" "$([ -e "$copy/api/.env" ] && echo yes || echo no)"
+rm "$repo/ears/.env" "$repo/ears/.env.link"
+mv "$repo/ears/.env.real" "$repo/ears/.env"
+
+strangers=no
+if [ "$(command id -u)" = 0 ]; then
+  strangers=yes
+  chown -R 4242 "$repo/caddy/data"
+fi
+printf 'hub-memory\n' > "$work/rsync-cut"
+output=$(typed "" copy)
+check "a copy cut off half-way fails" "1" "$?"
+check_has "and says how to carry on" "run bash host/move.sh copy again and it carries on" "$output"
+check "the repo arrived and the notes didn't" "yes|no|part" "$([ -f "$copy/api/data/lists.json" ] && echo yes || echo no)|$([ -e "$new/home/hub-memory/note.md" ] && echo yes || echo no)|$(where copied)"
+output=$(plain status)
+check_has "status says the copy was cut off" "cut off part way" "$output"
+rm "$work/rsync-cut"
+for round in first second; do
+  output=$(typed "" copy)
+  check "the $round copy after that finishes" "0|whole" "$?|$(where copied)"
+done
+check_has "it ends with its done-when and its way back" "Done when: this ends with no line starting rsync" "$output"
+check_has "the way back is said" "The way back: nothing on this server changed" "$output"
+check "the notes, Claude Code's files and the data are there" "a note|session|answers|muted|model|voice" "$(cat "$new/home/hub-memory/note.md")|$(cat "$new/home/.claude/history")|$(cat "$copy/jarvis/data/log.jsonl")|$(cat "$copy/ears/switch/state")|$(cat "$copy/whisper/models/small.bin")|$(cat "$copy/piper/voices/en.onnx")"
+check "a settings file arrives byte for byte with its mode kept" "same|600" "$(cmp -s "$repo/api/.env" "$copy/api/.env" && echo same)|$(stat -c %a "$copy/api/.env")"
+check "a kept copy of a settings file and Claude Code's login file go too" "same|same" "$(cmp -s "$repo/api/.env.switch.1" "$copy/api/.env.switch.1" && echo same)|$(cmp -s "$old/home/.claude.json" "$new/home/.claude.json" && echo same)"
+check_has "settings files are compared by name and line count" "api/.env: 2 lines, the same on both" "$output"
+check "Jellyfin's cache isn't copied, and its folder is made" "yes|no" "$([ -d "$copy/jellyfin/cache" ] && echo yes || echo no)|$([ -e "$copy/jellyfin/cache/thumb.jpg" ] && echo yes || echo no)"
+check "the media isn't copied unless asked, and its folders are made" "yes|no" "$([ -d "$new/home/media/library" ] && [ -d "$new/home/media/downloads/torrents" ] && echo yes || echo no)|$([ -e "$new/home/media/library/film.mkv" ] && echo yes || echo no)"
+check "the installed commands and units are staged, not installed" "home-hub-jarvis|home-hub-backup|home-hub-backup.timer home-hub-digest@.timer home-hub-jarvis@.service|" "$(ls "$copy/move/staging/host/bin")|$(ls "$copy/move/staging/host/sbin")|$(ls "$copy/move/staging/host/units" | paste -sd' ' -)|$(ls "$new/root/usr/local/bin")"
+check "what was switched on here is listed for the switch" "home-hub-digest@me.timer home-hub-jarvis@me.service" "$(paste -sd' ' "$repo/move/enabled.list")"
+check_has "the sudo install lines are printed" "sudo install -m 755 move/staging/host/bin/* /usr/local/bin/" "$output"
+check_has "root's own files are left for you, with the archive line" "sudo tar --numeric-owner -C $old/root --exclude=var/lib/home-hub/backup-stopped -cpf - etc/home-hub var/lib/home-hub > move/staging/system.tar" "$output"
+check "the copy itself ran nothing with sudo" "" "$(cat "$work/sudo-by-the-script" 2> /dev/null)"
+check "the state file is yours alone" "600" "$(stat -c %a "$repo/move/state")"
+if [ "$strangers" = yes ]; then
+  check "a folder that isn't yours is left out of the plain copy" "no" "$([ -e "$copy/caddy/data/root.key" ] && echo yes || echo no)"
+  check_has "and its archive line is printed" "sudo tar --numeric-owner -C \"\$HOME\" --null -T move/staging/not-mine.list -cpf - > move/staging/not-mine.tar" "$output"
+fi
+
+archive() {
+  local line
+  while IFS= read -r line; do
+    (cd "$repo" && as_old env SUDO_LOG=/dev/null bash -c "$line")
+  done < <(grep -E '^ +\( umask 077; sudo tar ' <<< "$1" | sed 's/^ *//' | LC_ALL=C sort -u)
+}
+
+unpack() {
+  [ ! -f "$copy/move/staging/not-mine.tar" ] || tar --numeric-owner -C "$new/home" -xpf "$copy/move/staging/not-mine.tar"
+  [ ! -f "$copy/move/staging/system.tar" ] || tar --numeric-owner -C "$new/root" -xpf "$copy/move/staging/system.tar"
+  rm -f "$copy/move/staging/not-mine.tar" "$copy/move/staging/system.tar"
+}
+
+archive "$output"
+check "an archive is readable by you alone" "600" "$(stat -c %a "$repo/move/staging/system.tar")"
+output=$(typed "" copy)
+check "the copy that finds the archives sends them and deletes them here" "0|sent|" "$?|$(where handed)|$(ls "$repo/move/staging" | grep '\.tar$')"
+check_has "and prints how to unpack them there" "sudo tar --numeric-owner -C $old/root -xpf move/staging/system.tar" "$output"
+check "they wait on the new machine" "yes" "$([ -f "$copy/move/staging/system.tar" ] && echo yes || echo no)"
+output=$(typed "" copy)
+check "a later copy doesn't delete an archive that hasn't been unpacked" "yes" "$([ -f "$copy/move/staging/system.tar" ] && echo yes || echo no)"
+unpack
+check "unpacked, the backup's settings are in place and the list of stopped apps stayed behind" "same|no" "$(cmp -s "$old/root/etc/home-hub/backup.env" "$new/root/etc/home-hub/backup.env" && echo same)|$([ -e "$new/root/var/lib/home-hub/backup-stopped" ] && echo yes || echo no)"
+[ "$strangers" = no ] || check "and the folder that wasn't yours arrived with its owner" "4242" "$(stat -c %u "$copy/caddy/data/root.key")"
+
+output=$(typed "" copy --media)
+check "copy --media brings the media" "film" "$(cat "$new/home/media/library/film.mkv" 2> /dev/null)"
+
+printf 'MORNING=on1CANVAS=on\n' >> "$repo/api/.env"
+typed "" copy > /dev/null
+output=$(typed "" start)
+check "a bad settings line stops the start" "1|" "$?|$(cat "$new/facts/running")"
+check_has "and says nothing was started" "nothing was started" "$output"
+sed -i '$d' "$repo/api/.env"
+typed "" copy > /dev/null
+: > "$work/calls-docker"
+for round in first second; do
+  output=$(typed "" start)
+  check "the $round start brings the hub up on the new machine" "0|adguard api caddy|yes" "$?|$(paste -sd' ' "$new/facts/running")|$(where started)"
+done
+check_has "Jarvis isn't started, and his command is printed" "home-hub-jarvis start" "$output"
+check_has "and the done-when is said" "Done when, on the new machine" "$output"
+check "the old server's containers were never touched by it" "" "$(grep '^old docker compose \(up\|stop\)' "$work/calls-docker")"
+check "ears and Jarvis were started nowhere" "" "$(grep -e 'ears.sh' -e 'home-hub-jarvis' "$work/calls-ssh" | grep -v declare)"
+touch "$new/facts/up-fails"
+: > "$new/facts/running"
+sed -i 's/^started=.*/started=/' "$repo/move/state"
+output=$(typed "" start)
+check "a start that fails says so and isn't recorded" "1|" "$?|$(where started)"
+rm "$new/facts/up-fails"
+typed "" start > /dev/null
+
+for round in first second; do
+  output=$(plain compare)
+  check "the $round compare of two matching machines passes" "0|ok" "$?|$(where compared)"
+done
+check_has "each container is shown for both" "api            running healthy        running healthy" "$output"
+check_has "the hub's own check is read on both" "There: 1 ok" "$output"
+check_has "the suites' own commands from README are printed" "git ls-files -z ears | tar the ears suite" "$output"
+rm "$copy/api/data/lists.json"
+printf 'changed\n' > "$copy/jarvis/data/log.jsonl"
+output=$(plain compare)
+check "a compare that finds a missing file fails" "1|differs" "$?|$(where compared)"
+check_has "and names it" "Missing there:
+    api/data/lists.json" "$output"
+check_has "and names a file that differs" "Different:
+    jarvis/data/log.jsonl" "$output"
+printf 'EXTRA=1\n' >> "$copy/api/.env"
+output=$(plain compare)
+check_has "a settings file that differs is named with its line counts only" "api/.env: 2 lines here, 3 there, and they differ" "$output"
+touch "$new/facts/unhealthy"
+output=$(plain compare)
+check_has "an unhealthy container there shows" "running unhealthy" "$output"
+rm "$new/facts/unhealthy"
+printf '{"checks":[{"name":"Disk","state":"problem","detail":"full","next":"x"}]}\n' > "$new/facts/doctor"
+typed "" copy > /dev/null
+output=$(plain compare)
+check "a problem in the new hub's own check fails the compare" "1" "$?"
+check_has "and names the check" "There: 0 ok; problem Disk" "$output"
+cp "$old/facts/doctor" "$new/facts/doctor"
+output=$(plain compare)
+check "after another copy the two match again" "0|ok" "$?|$(where compared)"
+
+: > "$work/calls-docker"
+: > "$work/calls-tailscale"
+: > "$work/calls-systemctl"
+: > "$work/sudo-by-the-script"
+output=$(typed "done\n" switch)
+check "the switch won't pass step 1 while the old hub is running" "1|0" "$?|$(where switch)"
+check_has "it says what is still running" "Not yet: something is still running here (adguard api caddy)" "$output"
+check_has "step 1 stops the old hub first, with the units that were on" "sudo systemctl disable --now home-hub-digest@me.timer home-hub-jarvis@me.service" "$output"
+: > "$old/facts/running"
+touch "$old/facts/jarvis-running"
+output=$(typed "done\n" switch)
+check_has "nor while Jarvis is" "Jarvis)" "$output"
+rm "$old/facts/jarvis-running"
+touch "$old/facts/docker-broken"
+output=$(typed "done\n" switch)
+check "nor when Docker can't say what is running" "0" "$(where switch)"
+rm "$old/facts/docker-broken"
+output=$(typed "done\ndone\n" switch)
+check "with the old hub stopped step 1 is recorded, and step 2 waits for the new one to stop" "1|1" "$?|$(where switch)"
+check_has "it says so" "containers are still running on the new server" "$output"
+output=$(plain status)
+check_has "status says how far the switch has got" "step 1 of 9 is done" "$output"
+output=$(typed "" copy)
+check_has "a plain copy is refused once the switch has started" "its own step makes the last copy" "$output"
+output=$(typed "" start)
+check_has "and so is a start" "Carry on with: bash host/move.sh switch" "$output"
+: > "$new/facts/running"
+printf '{"a":2}\n' > "$repo/api/data/lists.json"
+output=$(typed "done\ndone\n" switch)
+check "step 3 won't copy until the archives are made" "2" "$(where switch)"
+check_has "it names the one that's missing" ".tar isn't there" "$output"
+archive "$output"
+mv "$repo/move/staging/system.tar" "$work/system.tar"
+output=$(typed "done\n" switch)
+check "nor with only one of the two made" "2" "$(where switch)"
+check_has "it names that one" "move/staging/system.tar isn't there" "$output"
+mv "$work/system.tar" "$repo/move/staging/system.tar"
+output=$(typed "done\ndone\n" switch)
+check "with them made, the script makes the last copy itself and step 4 waits for the unpacking" "3|{\"a\":2}" "$(where switch)|$(cat "$copy/api/data/lists.json")"
+check_has "it says an archive is waiting" "an archive is still waiting to be unpacked" "$output"
+unpack
+printf 'late\n' > "$copy/jarvis/data/log.jsonl"
+output=$(typed "done\n" switch)
+check "step 4 won't pass while a data file differs" "3" "$(where switch)"
+check_has "and says the sides aren't the same" "the two sides aren't the same" "$output"
+cp "$repo/jarvis/data/log.jsonl" "$copy/jarvis/data/log.jsonl"
+output=$(typed "done\ndone\n" switch)
+check "with both the same step 4 is recorded, and step 5 waits for the old machine to move away" "4" "$(where switch)"
+check_has "step 5 names the address and name to give up" "so the new server can take 192.0.2.10 and hub" "$output"
+check_has "and never tells you to turn Tailscale's DNS off" "hostnamectl set-hostname lab" "$output"
+check_has "it isn't done while the old machine keeps its name and address" "still has the old name or the old address" "$output"
+fact old hostname lab
+output=$(typed "done\n" switch)
+check "a new name alone isn't enough" "4" "$(where switch)"
+fact old addresses 192.0.2.30
+output=$(typed "done\ndone\n" switch)
+check "moved away, step 5 is recorded and step 6 waits for the Tailscale address" "5" "$(where switch)"
+check_has "step 6 warns about Tailscale's DNS" "Never run tailscale set --accept-dns=false on either machine" "$output"
+check_has "and isn't done until the new machine has the address" "Tailscale address isn't the old one" "$output"
+fact old tail-address 100.64.0.9
+fact new tail-address 100.64.0.1
+output=$(typed "done\ndone\n" switch)
+check "handed over, step 6 is recorded and step 7 waits for the new machine to take the address" "6|$first" "$(where switch)|$(where new)"
+check_has "step 7 says to forget the old key" "ssh-keygen -R 192.0.2.10" "$output"
+fact new answers-at "$taken"
+fact new addresses 192.0.2.10
+output=$(typed "done\n" switch)
+check "the address alone isn't enough: the name must answer from the new machine" "6" "$(where switch)"
+fact new hostname hub
+fact old addresses "192.0.2.30
+192.0.2.10"
+output=$(typed "done\n" switch)
+check "nor while the old machine has the address again" "6" "$(where switch)"
+fact old addresses 192.0.2.30
+output=$(typed "done\ndone\n" switch)
+check "taken, step 7 is recorded with where the new server now answers, and step 8 waits for the hub" "7|$taken" "$(where switch)|$(where new)"
+check_has "it says the hub doesn't answer yet" "the hub doesn't answer on the new server" "$output"
+printf 'adguard\napi\ncaddy\n' > "$new/facts/running"
+printf 'api\n' > "$old/facts/running"
+output=$(typed "done\n" switch)
+check "step 8 won't pass with the old hub running too" "7" "$(where switch)"
+check_has "it says two hubs must never run at once" "Two hubs must never run at once" "$output"
+: > "$old/facts/running"
+printf '192.0.2.30\n' > "$work/hub-home"
+output=$(typed "done\n" switch)
+check "nor while hub.home still leads to the old machine" "7" "$(where switch)"
+printf '192.0.2.10\n' > "$work/hub-home"
+output=$(typed "done\ndone\n" switch)
+check "with the hub answering there, step 8 is recorded and step 9 waits for the backups" "8" "$(where switch)"
+check_has "step 9 turns on the timer that's already there" "sudo systemctl enable --now home-hub-backup.timer" "$output"
+check_has "and points at the restore doc" "docs/restore.md" "$output"
+check_has "it isn't done until the timer is on and a backup has finished" "the timer isn't on there, or no backup has finished" "$output"
+printf 'home-hub-backup.timer\n' > "$new/facts/enabled"
+output=$(typed "done\n" switch)
+check "the timer alone isn't enough" "8" "$(where switch)"
+printf '2026-12-22T03:30:00Z\n' > "$new/root/var/lib/home-hub/backup-last-success"
+output=$(typed "done\n" switch)
+check "with a backup done, the switch is finished" "0|10" "$?|$(where switch)"
+check_has "it points at the lab plan for the old laptop" "docs/plans/lab-plan.md" "$output"
+check_has "and says the way back" "bash host/move.sh back" "$output"
+output=$(typed "" switch)
+check "run again, the switch says it's done and asks nothing" "0" "$?"
+check_has "in those words" "The switch is done" "$output"
+output=$(plain status)
+check_has "status agrees" "switch   done: the new server is the server" "$output"
+check "through the whole switch the script stopped and started nothing itself" "" "$(grep -e 'compose stop' -e 'compose up' "$work/calls-docker")"
+check "it only ever read Tailscale" "ip -4" "$(sed 's/^[a-z]* tailscale //' "$work/calls-tailscale" | LC_ALL=C sort -u | paste -sd'|' -)"
+check "it only ever read systemd" "is-enabled" "$(awk '{ print $3 }' "$work/calls-systemctl" | LC_ALL=C sort -u | paste -sd'|' -)"
+check "it only ever read the addresses" "-4 -o addr show scope global|-4 route get 1.1.1.1" "$(sed 's/^[a-z]* ip //' "$work/calls-ip" | LC_ALL=C sort -u | paste -sd'|' -)"
+check "and it ran nothing with sudo" "" "$(cat "$work/sudo-by-the-script")"
+
+printf 'made on the new server\n' > "$copy/api/data/after.json"
+printf 'new note\n' > "$new/home/hub-memory/new.md"
+output=$(typed "done\n" back)
+check "the way back starts by turning the new server's backups off" "1|0" "$?|$(where back)"
+check_has "with its command" "sudo systemctl disable --now home-hub-backup.timer" "$output"
+: > "$new/facts/enabled"
+output=$(typed "done\ndone\n" back)
+check "then waits for the new hub to stop" "1" "$(where back)"
+output=$(typed "" switch)
+check_has "the switch can't be carried on while the way back is part done" "The way back is part done" "$output"
+: > "$new/facts/running"
+output=$(typed "done\ndone\ndone\n" back)
+check "with it stopped, what changed there is brought back, and it waits for the address" "3|made on the new server|new note" "$(where back)|$(cat "$repo/api/data/after.json" 2> /dev/null)|$(cat "$old/home/hub-memory/new.md" 2> /dev/null)"
+[ "$strangers" = no ] || check "what isn't yours here is left as it was" "4242|cert $secret" "$(stat -c %u "$repo/caddy/data/root.key")|$(cat "$repo/caddy/data/root.key")"
+fact new answers-at "$first"
+fact new addresses 192.0.2.20
+fact new hostname fresh
+output=$(typed "done\ndone\n" back)
+check "the new machine gives the address back, and it waits for the Tailscale address" "4|$first" "$(where back)|$(where new)"
+fact new tail-address 100.64.0.2
+fact old tail-address 100.64.0.1
+output=$(typed "done\ndone\n" back)
+check "then for this machine to take its address and name back" "5" "$(where back)"
+check_has "it says so" "doesn't have its old name and address back" "$output"
+fact old hostname hub
+fact old addresses 192.0.2.10
+output=$(typed "done\ndone\n" back)
+check "then for the hub to start here" "6" "$(where back)"
+printf 'adguard\napi\ncaddy\n' > "$new/facts/running"
+printf 'adguard\napi\ncaddy\n' > "$old/facts/running"
+output=$(typed "done\n" back)
+check "which doesn't count while the new one is running too" "6" "$(where back)"
+: > "$new/facts/running"
+output=$(typed "done\n" back)
+check "with only this one running, this machine is the server again" "0|0|0|$first" "$?|$(where switch)|$(where back)|$(where new)"
+check_has "in those words" "This machine is the server again" "$output"
+output=$(typed "" back)
+check "run again, the way back has nothing to undo" "0" "$?"
+check_has "and says so" "nothing to undo" "$output"
+output=$(plain status)
+check_has "status says the switch hasn't started" "switch   not started" "$output"
+
+typed "" copy > /dev/null
+typed "" start > /dev/null
+output=$(typed "done\n" back)
+check "before the switch, the way back only stops the trial hub on the new machine" "0||" "$?|$(cat "$new/facts/running")|$(where started)"
+check "and leaves this server running" "adguard api caddy" "$(paste -sd' ' "$old/facts/running")"
+typed "" start > /dev/null
+: > "$old/facts/running"
+: > "$new/facts/running"
+fact new tail-address 100.64.0.7
+typed "done\ndone\n" switch > /dev/null
+archive "$(typed "done\n" switch)"
+typed "done\n" switch > /dev/null
+unpack
+fact old hostname lab
+fact old addresses 192.0.2.30
+output=$(typed "done\ndone\nb\n" switch)
+check "the other way round Tailscale (typing b) is taken on your word and said plainly" "6" "$(where switch)"
+check_has "in those words" "This script can't see either" "$output"
+fact old hostname hub
+fact old addresses 192.0.2.10
+fact old tail-address 100.64.0.1
+printf 'adguard\napi\ncaddy\n' > "$old/facts/running"
+output=$(typed "done\ndone\ndone\n" back)
+check "a switch left part way is undone from where it got to" "0|0" "$?|$(where switch)"
+check_lacks "without the steps it never reached" "Back 1." "$output"
+check_has "starting from this machine's address" "Back 6." "$output"
+
+check "the secret planted in the settings files, the tokens, the certificate and the backup's settings is in nothing the script printed" "0" "$(grep -c -F "$secret" "$all")"
+check "nor in its own notes of where it got to" "" "$(grep -l -F "$secret" "$repo/move/state" "$repo/move/log" "$repo/move/check" "$repo/move/enabled.list" 2> /dev/null)"
+check "nor in what it asked the new machine to run" "0" "$(grep -c -F "$secret" "$work/calls-ssh")"
+check "its log holds times and fixed words only" "" "$(grep -vE '^[0-9TZ:-]+ (check|copy|start|compare|switch|back) [a-z0-9 -]+$' "$repo/move/log")"
+
+real="$here/.."
+check "README names every step" "8" "$(for step in status check plan copy start compare switch back; do grep -q "bash host/move.sh $step" "$real/README.md" && echo "$step"; done | wc -l)"
+check "git keeps the script's own notes out" "/move/" "$(grep -x '/move/' "$real/.gitignore")"
+check "no address or name of a real server is in the script" "" "$(grep -nE '192\.168\.|10\.0\.0\.|@[0-9]' "$here/move.sh")"
+check "the script never reads a settings file but through setting" "" "$(grep -nE "(grep|sed|awk|cut)[^|]*['\"]\^?[A-Z][A-Z0-9_]+=[^|]*\.env|\. [^ ]*\.env" "$here/move.sh" | grep -v '^[0-9]*: *say ')"
+check "and never runs sudo, docker inspect, compose config or env itself" "" "$(grep -nE '(^|[;&|(] *)(sudo|env)( |$)|docker inspect|compose config' "$here/move.sh" | grep -vE '^[0-9]+: *(say|[a-z_]+ .*&& say|\[.*&& say) ')"
+
+echo "$passed passed, $failed failed"
+[ "$failed" -eq 0 ]
