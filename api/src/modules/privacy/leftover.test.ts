@@ -21,7 +21,7 @@ const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const phone = { hub_token: "test-token-0123456789abcdef0123456789" };
 const at = new Date("2026-11-30T12:00:00.000Z");
 const mark = "words-only-he-should-see";
-const neverLeft = ["diary", "mail", "calendar", "jarvis-answers", "jarvis-look-ups", "jarvis-cant-do", "app-opens", "circuits", "pc", "do-it-later", "jarvis-changes", "thinking-out-loud", "jarvis-recent", "phone-cant-do"];
+const neverLeft = ["diary", "mail", "calendar", "jarvis-answers", "jarvis-look-ups", "jarvis-cant-do", "app-opens", "circuits", "pc", "do-it-later", "jarvis-changes", "thinking-out-loud", "jarvis-recent", "phone-cant-do", "print-list", "model-library", "model-designs", "workshop-log"];
 
 type Row = { id: string; title: string; holds: string; kept: string; items: number | null; unit: string; bytes: number | null; forget: string; why: string | null };
 
@@ -177,4 +177,22 @@ test("a link is never followed: one pointing at a folder or file outside isn't l
   assert.deepEqual((await readdir(outside)).sort(), ["2026-11-29.jsonl", "dogs.json"]);
   assert.equal(await readFile(join(outside, "dogs.json"), "utf8"), mark);
   assert.equal((await lstat(files.events)).isSymbolicLink(), true, "the link itself is left alone");
+});
+
+test("what the workshop's switched features leave behind is listed: every file each one keeps, the camera's pictures included, and the sensor boards' tokens stay", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "left-workshop-"));
+  const files = leftoverFilesIn(dir);
+  const seeds: [string, string][] = [["scenes", "scenes.json"], ["sensors", "sensor-readings.json"], ["model-search", "model-pictures/a.jpg"], ["print-files", "printer/files/a.3mf"], ["print-files", "printer/files.json"], ["print-frames", "printer/frames/a.jpg"], ["past-prints", "printer/prints.json"], ["print-lapses", "printer/timelapses/a-0001.jpg"], ["printer-upkeep", "printer/upkeep.json"], ["filament", "filament.json"]];
+  for (const [, path] of [...seeds, ["", "sensor-boards.json"], ["", "printer/pin.json"]]) {
+    await mkdir(dirname(join(dir, path)), { recursive: true });
+    await writeFile(join(dir, path), mark);
+  }
+  const stores = createPrivacyStores({ forgetOn: true });
+  for (const store of leftoverStores(files)) stores.add(store);
+  const ids = [...new Set(seeds.map(([id]) => id))];
+  assert.deepEqual(stores.ids().sort(), [...ids].sort());
+  for (const id of ids) assert.equal("done" in (await stores.forget(id, at)), true, id);
+  for (const [id, path] of seeds) await assert.rejects(stat(join(dir, path)), /ENOENT/, id);
+  for (const path of ["sensor-boards.json", "printer/pin.json"]) assert.equal(await readFile(join(dir, path), "utf8"), mark, "the boards' tokens and the printer's certificate aren't his data, and stay");
+  assert.deepEqual(stores.ids(), []);
 });

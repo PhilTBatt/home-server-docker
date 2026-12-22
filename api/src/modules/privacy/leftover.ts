@@ -9,23 +9,32 @@ import { createDevices } from "../devices/devices.js";
 import { defaultDevicesFile } from "../devices/settings.js";
 import { dogLogFile } from "../dogs/log.js";
 import { eventsFolder } from "../events/feed.js";
+import { stockFileName } from "../filament/stock.js";
 import { watchedFile } from "../football/watched.js";
 import { defaultHouseMapFile } from "../housemap/settings.js";
 import { inboxFile } from "../inbox/inbox.js";
 import { listsFile } from "../lists/lists.js";
 import { locationFolder } from "../location/store.js";
+import { modelPicturesFolder } from "../models/setup.js";
 import { dataDir } from "../modes/setup.js";
 import { notebookFolder } from "../notebook/book.js";
 import { pageReviewFile } from "../pagereview/review.js";
 import { createParty, partyFile } from "../party/party.js";
 import { playTimeFolder, sessionsFile } from "../playtime/watch.js";
+import { framesFolder } from "../printer/frames.js";
+import { historyName } from "../printer/history.js";
+import { filesFolder, manifestName } from "../printer/prints.js";
+import { lapseFolder } from "../printer/timelapse.js";
+import { upkeepFileName } from "../printer/upkeep.js";
+import { scenesFile } from "../scenes/scenes.js";
+import { readingsFile } from "../sensors/sensors.js";
 import { sharedFile } from "../shared/shared.js";
 import { platformsFile } from "../trainexplorer/platforms.js";
 import { monthTallyFile } from "../wall/month-tally.js";
 import { footballNoForget, guidesNoForget, type StoreParts } from "./setup.js";
 import { leftoverStore, type Leftover, type PersonalStore } from "./stores.js";
 
-export type LeftoverFiles = NonNullable<StoreParts["files"]> & { deliveries?: string; phoneInbox?: string; shared?: string; lists?: string; pageReview?: string; houseMap?: string; monthTally?: string; platforms?: string; claudePages?: string };
+export type LeftoverFiles = NonNullable<StoreParts["files"]> & { deliveries?: string; phoneInbox?: string; shared?: string; lists?: string; pageReview?: string; houseMap?: string; monthTally?: string; platforms?: string; claudePages?: string; scenes?: string; sensorReadings?: string; modelPictures?: string; printer?: string; filament?: string };
 
 export const devicesLeftHolds = "The devices file from when it was on: which hours each device on the home network was online, and which devices the hub knows; forgetting it clears the hours and keeps the devices and your names for them";
 export const deliveriesLeftHolds = "The deliveries file from when it was on: each delivery picked out of email subjects, and a fingerprint of each subject read; forgetting it empties the deliveries and keeps the fingerprints, so they aren't picked up again";
@@ -34,7 +43,9 @@ export const locationLeftHolds = "What it saved while it was switched on: the ph
 export const deckbuilderLeftHolds = "The runs the game sent while it was switched on: when each started and ended, its seed, cards, choices and how it ended; forgetting it keeps the card table";
 export const notebookLeftNoForget = "It's your own record of boards, prints and experiments: switch the lab notebook back on to delete an entry, and copies sent to the brain stay there";
 
-export const leftoverFilesIn = (dir: string): Required<LeftoverFiles> => ({ events: join(dir, "events"), patterns: join(dir, "patterns.json"), playTime: join(dir, "playtime", "sessions.json"), devices: join(dir, "devices", "devices.json"), dogs: join(dir, "dogs.json"), football: join(dir, "football", "watched.json"), dealGuides: join(dir, "guides.json"), deckbuilder: join(dir, "deckbuilder"), location: join(dir, "location"), commute: join(dir, "commute.json"), dayTally: join(dir, "daymap"), notebook: join(dir, "notebook"), party: join(dir, "party.json"), deliveries: join(dir, "deliveries.json"), phoneInbox: join(dir, "phone-inbox.json"), shared: join(dir, "shared.json"), lists: join(dir, "lists.json"), pageReview: join(dir, "page-review.json"), houseMap: join(dir, "house-map.json"), monthTally: join(dir, "month-tally.json"), platforms: join(dir, "train-explorer", "platforms.json"), claudePages: join(dir, "canvas", "pages") });
+export const sensorsLeftHolds = "What the sensor boards sent while it was switched on: temperature, humidity, light, movement and doors or windows; forgetting it keeps the boards and their tokens";
+
+export const leftoverFilesIn = (dir: string): Required<LeftoverFiles> => ({ events: join(dir, "events"), patterns: join(dir, "patterns.json"), playTime: join(dir, "playtime", "sessions.json"), devices: join(dir, "devices", "devices.json"), dogs: join(dir, "dogs.json"), football: join(dir, "football", "watched.json"), dealGuides: join(dir, "guides.json"), deckbuilder: join(dir, "deckbuilder"), location: join(dir, "location"), commute: join(dir, "commute.json"), dayTally: join(dir, "daymap"), notebook: join(dir, "notebook"), party: join(dir, "party.json"), deliveries: join(dir, "deliveries.json"), phoneInbox: join(dir, "phone-inbox.json"), shared: join(dir, "shared.json"), lists: join(dir, "lists.json"), pageReview: join(dir, "page-review.json"), houseMap: join(dir, "house-map.json"), monthTally: join(dir, "month-tally.json"), platforms: join(dir, "train-explorer", "platforms.json"), claudePages: join(dir, "canvas", "pages"), scenes: join(dir, "scenes.json"), sensorReadings: join(dir, "sensor-readings.json"), modelPictures: join(dir, "model-pictures"), printer: join(dir, "printer"), filament: join(dir, "filament.json") });
 
 export function leftovers(files: LeftoverFiles = {}): Leftover[] {
   const deliveries = files.deliveries ?? deliveriesFile;
@@ -42,6 +53,7 @@ export function leftovers(files: LeftoverFiles = {}): Leftover[] {
   const party = files.party ?? partyFile;
   const location = files.location ?? locationFolder;
   const notebook = files.notebook ?? notebookFolder;
+  const printer = files.printer ?? join(dataDir, "printer");
   return [
     { id: "events", title: "What happened today", paths: [files.events ?? eventsFolder] },
     { id: "patterns", title: "Your habits", paths: [files.patterns ?? join(dataDir, "patterns.json")] },
@@ -65,6 +77,15 @@ export function leftovers(files: LeftoverFiles = {}): Leftover[] {
     { id: "page-review", title: "Your page review", paths: [files.pageReview ?? pageReviewFile] },
     { id: "house-map", title: "Your house map", paths: [files.houseMap ?? defaultHouseMapFile] },
     { id: "train-platforms", title: "Usual platforms", paths: [files.platforms ?? platformsFile] },
+    { id: "scenes", title: "Your room scenes", paths: [files.scenes ?? scenesFile] },
+    { id: "sensors", title: "Your sensor boards' readings", paths: [files.sensorReadings ?? readingsFile], holds: sensorsLeftHolds },
+    { id: "model-search", title: "Your last model search", paths: [files.modelPictures ?? join(dataDir, modelPicturesFolder)] },
+    { id: "print-files", title: "Sliced files for the printer", paths: [join(printer, filesFolder), join(printer, manifestName)] },
+    { id: "print-frames", title: "Last camera picture of each print", paths: [join(printer, framesFolder)] },
+    { id: "past-prints", title: "Past prints", paths: [join(printer, historyName)] },
+    { id: "print-lapses", title: "Print timelapses", paths: [join(printer, lapseFolder)] },
+    { id: "printer-upkeep", title: "Printer upkeep", paths: [join(printer, upkeepFileName)] },
+    { id: "filament", title: "Your filament", paths: [files.filament ?? join(dataDir, stockFileName)] },
   ];
 }
 
