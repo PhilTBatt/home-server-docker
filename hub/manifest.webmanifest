@@ -10,8 +10,9 @@
   "theme_color": "#080C13",
   "share_target": {
     "action": "/share.html",
-    "method": "GET",
-    "params": { "title": "title", "text": "text", "url": "url" }
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "title": "title", "text": "text", "url": "url", "files": [{ "name": "files", "accept": ["model/3mf", "model/stl", "application/vnd.ms-package.3dmanufacturing-3dmodel+xml", "application/vnd.ms-3mfdocument", "application/sla", "application/vnd.ms-pki.stl", "application/octet-stream", ".3mf", ".stl"] }] }
   },
   "shortcuts": [
     { "name": "Talk to Jarvis", "short_name": "Talk", "description": "Open the talk sheet, ready for you to hold the microphone", "url": "/#talk", "icons": [{ "src": "icons/shortcut-talk.png", "sizes": "96x96", "type": "image/png" }] },

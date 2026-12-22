@@ -35,6 +35,7 @@ export const pageAbout: Readonly<Record<string, string>> = {
   claudepage: "A page Claude made for you, from what you asked for.",
   shared: "Shared things: what you shared to the hub from other apps, newest first, and the ones marked as things to print.",
   circuit: "Your circuit: the breadboard open in the circuit studio on your phone, drawn large, with its LEDs lit and current moving while it runs there.",
+  model: "A model in 3D: one model from your library, drawn still, with its title, author and licence. Say turn it round, tip it up, zoom in or next plate to move it.",
   models: "Models found: what the last search of the model sites brought back, each with its picture, author, licence and where it's from.",
   pc: "Your PC: the build open in the PC studio on your phone, in 3D with the side panel off, what it's still missing and what it has cost so far.",
   printer: "The 3D printer: what it's doing, how far through the print it is, when it'll be done and the layer it's on, and what's wrong in plain words when something fails.",

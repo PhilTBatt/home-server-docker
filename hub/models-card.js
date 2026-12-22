@@ -181,6 +181,8 @@ let shown = null;
 let only = null;
 /** @type {ModelResult | null} */
 let opened = null;
+/** @type {string | null} */
+let lastOpened = null;
 
 /**
  * @param {ModelResult} model
@@ -204,6 +206,7 @@ function pictureOf(model) {
  */
 function openModel(model, from) {
   opened = model;
+  lastOpened = model.ref;
   part("model-sheet-title").textContent = model.title;
   part("model-sheet-by").textContent = model.author === null ? `On ${modelSourceNames[model.source]}` : `By ${model.author}, on ${modelSourceNames[model.source]}`;
   part("model-sheet-licence").textContent = model.licence;
@@ -393,6 +396,20 @@ async function search(event) {
   } finally {
     button.disabled = false;
   }
+}
+
+/**
+ * @returns {string | null}
+ */
+export function lastModelRef() {
+  return lastOpened;
+}
+
+/**
+ * @returns {{ ref: string, title: string, source: string }[]}
+ */
+export function foundChoices() {
+  return (shown?.results ?? []).map((one) => ({ ref: one.ref, title: one.title, source: modelSourceNames[one.source] }));
 }
 
 let wired = false;

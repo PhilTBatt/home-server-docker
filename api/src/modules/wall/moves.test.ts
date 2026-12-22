@@ -260,7 +260,9 @@ test("up from a page opens its folder, then every page, then stops; left and rig
 test("in guest mode a private page is stepped over and not counted, and going up to a private list of pages is refused as opening it would be", async () => {
   const bare = await hubWith();
   const [first, second, third] = bare.inFolderOf(bare.opens.find(walkedOnto) ?? "");
-  const pair = bare.inFolderOf(bare.opens.find((id) => walkedOnto(id) && bare.inFolderOf(id).length === 2) ?? "");
+  const alwaysPrivate = readConfig(env).wall.privatePages;
+  const shownToGuests = (id: string) => bare.inFolderOf(id).filter((one) => !alwaysPrivate.includes(one));
+  const pair = shownToGuests(bare.opens.find((id) => walkedOnto(id) && !alwaysPrivate.includes(id) && shownToGuests(id).length === 2) ?? "");
   await bare.app.close();
   assert.ok(third !== undefined && pair.length === 2, "a folder of three or more and a folder of two");
   const { app, modes, move, open, onWall } = await hubWith({ WALL_PRIVATE_PAGES: `${second},${pair[1]},pages` });

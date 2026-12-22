@@ -127,10 +127,18 @@ function errorText(reply, status) {
   return isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${status}`;
 }
 
+/** @type {PrintListReply | null} */
+let lastShown = null;
+
+export function redrawPrintList() {
+  if (lastShown !== null) showPrintList(lastShown);
+}
+
 /**
  * @param {PrintListReply} reply
  */
 function showPrintList(reply) {
+  lastShown = reply;
   const guest = reply.guest === true;
   part("printlist-guest").hidden = !guest;
   part("printlist-form").hidden = guest;
@@ -159,6 +167,25 @@ function showPrintList(reply) {
         more.className = "printlist-more";
         more.textContent = small;
         words.append(more);
+      }
+      const lib = item.model === null ? null : linked(item.model.id);
+      if (lib !== null && item.model !== null) {
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "printlist-model";
+        if (lib.picture !== null) {
+          const picture = document.createElement("img");
+          picture.alt = "";
+          picture.loading = "lazy";
+          picture.src = `/api/model-library/${lib.id}/picture`;
+          open.append(picture);
+        }
+        const label = document.createElement("span");
+        label.textContent = "Open its model";
+        open.append(label);
+        open.setAttribute("aria-label", `Open the model for ${item.text}`);
+        open.addEventListener("click", () => openLinked(lib, open));
+        words.append(open);
       }
       const remove = document.createElement("button");
       remove.type = "button";
@@ -248,9 +275,19 @@ async function addToPrintList(event) {
   await loadPrintList();
 }
 
+/** @type {(link: string) => { id: string, picture: string | null } | null} */
+let linked = () => null;
+/** @type {(model: { id: string }, from: HTMLElement) => void} */
+let openLinked = () => {};
 let wired = false;
 
-export function showPrintListCard() {
+/**
+ * @param {(link: string) => { id: string, picture: string | null } | null} [find]
+ * @param {(model: { id: string }, from: HTMLElement) => void} [open]
+ */
+export function showPrintListCard(find, open) {
+  if (find !== undefined) linked = find;
+  if (open !== undefined) openLinked = open;
   part("printlist-card").hidden = false;
   if (wired) return;
   wired = true;

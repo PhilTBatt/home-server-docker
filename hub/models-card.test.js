@@ -55,7 +55,7 @@ test("what's typed is tidied and capped, counts are short, a print time reads as
 
 test("Models is a card on the Workshop page, there only while the switch is on, hidden from guests, with a sheet of its own", () => {
   const page = pages.find((one) => one.id === "workshop");
-  assert.deepEqual(page?.views[0].cards, ["printlist-card", "printer-card", "models-card"]);
+  assert.deepEqual(page?.views[0].cards, ["printlist-card", "printer-card", "modellib-card", "models-card"]);
   assert.deepEqual([cardOn("models-card", {}), cardOn("models-card", { models: true })], [false, true]);
   assert.ok(guestCards.includes("models-card"));
   assert.match(html, /<dialog id="model-sheet" class="sheet" aria-labelledby="model-sheet-title">/);

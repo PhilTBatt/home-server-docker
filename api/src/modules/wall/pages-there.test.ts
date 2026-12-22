@@ -68,6 +68,7 @@ const behindSwitches: { id: string; without?: Record<string, string>; private?: 
   { id: "circuit" },
   { id: "pc" },
   { id: "printer", without: { PRINTER: "off" }, private: true },
+  { id: "model", private: true },
 ];
 const alwaysThere = ["server", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages"];
 const ownSwitch = ["network", "media", "github", "memory", "wifi", "devices", "explorer", "calendar", "mail", "daymap", "wrapped", "mission", "room", "canvas", "claudepage", "map", "trams", "railradar", "reach", "traindiagram", "trainmap", "shared"];

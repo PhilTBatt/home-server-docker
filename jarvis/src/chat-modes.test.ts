@@ -11,6 +11,7 @@ import { noShowSay, pinWordIn, type PinWord } from "./pin-words.js";
 import { thatWordIn, type ThatWord } from "./that.js";
 import { listWordIn, type ListWord } from "./lists.js";
 import type { PrintWord } from "./print-list.js";
+import type { ModelWord } from "./model-words.js";
 import { reviewWordIn, type ReviewWord } from "./page-review.js";
 import { beginLine, endLine } from "./brain-questions.js";
 import { lockAskSay, lockCancelledSay, lockGuestNote, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote } from "./lockdown.js";
@@ -146,7 +147,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }, 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean; answerFails?: string[]; extra?: Partial<ChatDeps> } = {}) {
+function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?: boolean; modelPage?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean; answerFails?: string[]; extra?: Partial<ChatDeps> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -234,6 +235,7 @@ function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?:
     ...(options.that === true ? { that: { keep: (text: string) => void (kept = text), forget: () => void (kept = null), wordIn: thatWordIn, act: async (word: ThatWord) => (phone.push(`that ${word} ${kept ?? "nothing"}`), { say: "Sent." }) } } : {}),
     ...(options.lists === true ? { lists: { wordIn: listWordIn, act: async (word: ListWord) => (phone.push(`list ${word.kind} ${word.list}`), { say: word.kind === "read" ? "On the shopping list: milk." : "Added." }) } } : {}),
     ...(options.review === true ? { pageReview: { wordIn: reviewWordIn, act: async (word: ReviewWord) => (phone.push(`review ${word}`), { say: `Review: ${word}.` }) } } : {}),
+    ...(options.modelPage === undefined ? {} : { modelPage: async (word: ModelWord) => (phone.push(`model ${word.kind === "step" ? word.step : word.words}`), word.kind === "step" && options.modelPage !== true ? null : { say: "Model." }) }),
     ...(options.printList === true ? { printList: async (word: PrintWord) => (phone.push(`print ${word.kind}${word.kind === "read" ? "" : ` ${word.words}`}`), { say: word.kind === "read" ? "On the print list: a hook." : "Print list." }) } : {}),
     ...(options.buildList === true ? { buildList: async (word: BuildWord) => (phone.push(`build ${word.kind}${word.kind === "add" ? ` ${word.words}` : ""}`), { say: "Build list." }) } : {}),
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
@@ -1553,6 +1555,26 @@ test("the print list's words are his own code's, before any list called print, t
   await without.say("Add a hook for the hallway to the print list.");
   assert.deepEqual(without.phone.filter((one) => /^list /.test(one)), [], "with no print list wired, the lists' words still leave it alone");
   await without.end();
+});
+
+test("the model's turning words are his only while the wall's model page is open, otherwise they go to Claude, and a guest gets nothing of them", async () => {
+  const open = modeChat({ modes: true, printList: true, modelPage: true, himself: true });
+  await open.say("Turn it round.");
+  await open.say("Next plate.");
+  await open.say("Show me the model for the hook.");
+  assert.deepEqual(open.phone.filter((one) => one.startsWith("model ")), ["model round", "model plate", "model hook"]);
+  assert.deepEqual(open.asked, []);
+  assert.equal(open.spoken.at(-1), "Model.");
+  await open.type("/guest");
+  await open.say("Show me the model for the hook.");
+  assert.equal(open.spoken.at(-1), notInGuestSay);
+  assert.equal(open.phone.filter((one) => one.startsWith("model ")).length, 3, "the hub isn't asked for a guest");
+  await open.end();
+  const shut = modeChat({ modes: true, printList: true, modelPage: false, himself: true });
+  await shut.say("Zoom in.");
+  assert.deepEqual(shut.phone.filter((one) => one.startsWith("model ")), ["model in"]);
+  assert.equal(shut.asked.length, 1, "with the page shut the words go on to Claude");
+  await shut.end();
 });
 
 test("with days off, saying I'm off tomorrow or cancel my day off goes through the hub, office words still win for working from home, typed or asked it goes to Claude, and a guest can't", { timeout: 5_000 }, async () => {

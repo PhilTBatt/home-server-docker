@@ -6472,6 +6472,80 @@ dialog::backdrop {
   text-decoration: none;
 }
 
+.modellib-file {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.modellib-button,
+#modellib-save,
+#modellib-which {
+  min-height: 44px;
+}
+
+#modellib-which {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.modellib-picture {
+  display: block;
+  max-width: 100%;
+  width: 240px;
+  height: 240px;
+  margin: 0 auto;
+  border-radius: 12px;
+  object-fit: contain;
+  background: var(--line);
+}
+
+.modellib-picture[hidden],
+.modellib-canvas[hidden] {
+  display: none;
+}
+
+.modellib-canvas {
+  display: block;
+  width: 100%;
+  height: 320px;
+  border-radius: 12px;
+  background: #05070b;
+  touch-action: none;
+}
+
+.modellib-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--accent);
+}
+
+.printlist-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px 0 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.printlist-model > img {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--line);
+}
+
+.modellib-source[hidden] {
+  display: none;
+}
+
 .lpl-form {
   display: flex;
   flex-direction: column;

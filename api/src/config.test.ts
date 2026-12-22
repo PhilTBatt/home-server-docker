@@ -45,7 +45,7 @@ const complete = {
 
 const allOff = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", PROJECTOR: "off", MORNING: "off", SWITCHES: "off" };
 const silent = { NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined };
-const bareWall = { token: "", speaking: "wobble", privatePages: ["commute", "roadmap"], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
+const bareWall = { token: "", speaking: "wobble", privatePages: ["commute", "roadmap", "model"], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
 const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, showMum: { stops: defaultStops } };
 const dealSettings = { seen: "memory", ebayEnvironment: "production", ebayClientId: "test-ebay-id", ebayClientSecret: "test-ebay-secret", ai: false };
 
@@ -813,18 +813,18 @@ test("SCREEN_PROFILES is left out unless set to a list, isn't a switch chore, ne
 });
 
 test("WALL_PRIVATE_PAGES is the wall's pages to hide in guest mode, none when left out, and only the wall's own page names", () => {
-  assert.deepEqual(readConfig(complete).wall.privatePages, ["commute", "roadmap"]);
-  assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder", "commute", "roadmap"]);
+  assert.deepEqual(readConfig(complete).wall.privatePages, ["commute", "roadmap", "model"]);
+  assert.deepEqual(readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals, reminder" }).wall.privatePages, ["deals", "reminder", "commute", "roadmap", "model"]);
   assert.throws(() => readConfig({ ...complete, WALL_PRIVATE_PAGES: "deals,stars" }), (error: Error) => error.message.includes(`Settings in api/.env with a value that isn't allowed: WALL_PRIVATE_PAGES (the wall's pages to hide in guest mode, by name, with commas between: ${pageIds.join(", ")})`) && pageIds.includes("server") && pageIds.includes("trainmap"));
 });
 
 test("play time and commute stats are there with Steam or Xbox and with the train alerts, and each then makes its page private in guest mode, listed or not, and once only", () => {
   const steam = { STEAM: "on", STEAM_API_KEY: "0123456789ABCDEF0123456789ABCDEF", STEAM_ID: "76561190000000001" };
   const xbox = { XBOX: "on", XBOX_API_KEY: "not-a-real-xbox-key-0123456789" };
-  assert.deepEqual([readConfig(allOff).wall.privatePages, readConfig(allOff).playTime, readConfig(allOff).commute], [["roadmap"], undefined, undefined]);
-  for (const games of [steam, xbox]) assert.deepEqual([readConfig({ ...allOff, ...games }).playTime, readConfig({ ...allOff, ...games }).wall.privatePages], [{ on: true }, ["playtime", "roadmap"]]);
-  assert.deepEqual([readConfig(complete).commute, readConfig(complete).wall.privatePages], [{ on: true }, ["commute", "roadmap"]]);
-  assert.deepEqual(readConfig({ ...complete, ...steam, WALL_PRIVATE_PAGES: "deals,playtime,commute" }).wall.privatePages, ["deals", "playtime", "commute", "roadmap"]);
+  assert.deepEqual([readConfig(allOff).wall.privatePages, readConfig(allOff).playTime, readConfig(allOff).commute], [["roadmap", "model"], undefined, undefined]);
+  for (const games of [steam, xbox]) assert.deepEqual([readConfig({ ...allOff, ...games }).playTime, readConfig({ ...allOff, ...games }).wall.privatePages], [{ on: true }, ["playtime", "roadmap", "model"]]);
+  assert.deepEqual([readConfig(complete).commute, readConfig(complete).wall.privatePages], [{ on: true }, ["commute", "roadmap", "model"]]);
+  assert.deepEqual(readConfig({ ...complete, ...steam, WALL_PRIVATE_PAGES: "deals,playtime,commute" }).wall.privatePages, ["deals", "playtime", "commute", "roadmap", "model"]);
 });
 
 test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything else is refused", () => {
@@ -1208,8 +1208,8 @@ test("MISSION is left out unless set to on, needs nothing more, makes mission co
   for (const value of ["yes", "On", "1", "true"]) assert.throws(() => readConfig({ ...complete, MISSION: value }), { message: "Settings in api/.env with a value that isn't allowed: MISSION (off or on)" });
   assert.deepEqual(Object.keys(readConfig({ ...complete, MISSION: "on" }).features), Object.keys(readConfig(complete).features));
   assert.ok(!readConfig(complete).wall.privatePages.includes("mission"));
-  assert.deepEqual(readConfig({ ...complete, MISSION: "on" }).wall.privatePages, ["commute", "roadmap", "mission"], "and mission control is private in guest mode");
-  assert.deepEqual(readConfig({ ...complete, MISSION: "on", WALL_PRIVATE_PAGES: "deals,mission" }).wall.privatePages, ["deals", "mission", "commute", "roadmap"]);
+  assert.deepEqual(readConfig({ ...complete, MISSION: "on" }).wall.privatePages, ["commute", "roadmap", "mission", "model"], "and mission control is private in guest mode");
+  assert.deepEqual(readConfig({ ...complete, MISSION: "on", WALL_PRIVATE_PAGES: "deals,mission" }).wall.privatePages, ["deals", "mission", "commute", "roadmap", "model"]);
 });
 
 test("DIARY is left out unless set to on, and is refused in the usual words otherwise", () => {
@@ -1522,8 +1522,8 @@ test("GMAIL is off unless on, then needs the same Desktop client, asks gmail.met
   assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret }).google, { on: true, clientId: id, clientSecret: secret, scopes: ["https://www.googleapis.com/auth/gmail.metadata"], calendar: false, gmail: true, youtube: false });
   const both = readConfig({ ...complete, GMAIL: "on", GOOGLE_CALENDAR: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret });
   assert.deepEqual(both.google?.scopes, ["https://www.googleapis.com/auth/calendar.readonly", "https://www.googleapis.com/auth/gmail.metadata"]);
-  assert.deepEqual(both.wall.privatePages, ["commute", "roadmap", "mail"]);
-  assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, WALL_PRIVATE_PAGES: "deals,mail" }).wall.privatePages, ["deals", "mail", "commute", "roadmap"]);
+  assert.deepEqual(both.wall.privatePages, ["commute", "roadmap", "mail", "model"]);
+  assert.deepEqual(readConfig({ ...complete, GMAIL: "on", GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret, WALL_PRIVATE_PAGES: "deals,mail" }).wall.privatePages, ["deals", "mail", "commute", "roadmap", "model"]);
   assert.throws(() => readConfig({ ...complete, GMAIL: "on" }), /Missing settings in api\/\.env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET/);
   assert.throws(() => readConfig({ ...complete, GMAIL: "yes" }), /GMAIL \(off or on\)/);
 });

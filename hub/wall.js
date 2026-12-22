@@ -15,8 +15,9 @@ import { isRoadmapPage, roadmapView } from "./wall-roadmap.js";
 import { isSharedPage, sharedView } from "./wall-shared.js";
 import { isPrinterPage, platePictureAddress, printerWallView } from "./wall-printer.js";
 import { isModelsPage, modelsView } from "./wall-models.js";
+import { isModelPage, modelView } from "./wall-model.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
-import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPcDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
+import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPcDrawer, isModelDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
 import { isTrainMore, isWallLeave, leavePageView, leaveSpot, leaveWanted, trainPageView } from "./wall-train.js";
 import { orbitView, projectView } from "./wall-projects-r9.js";
@@ -141,6 +142,7 @@ fullPages.push("ns-shown");
 fullPages.push("rm-shown");
 fullPages.push("sh-shown");
 fullPages.push("mdl-shown");
+fullPages.push("wmd-shown");
 fullPages.push("ccw-shown");
 fullPages.push("wpc-shown");
 fullPages.push("prw-shown");
@@ -814,6 +816,7 @@ function showCard(now) {
   const sharedShown = showShared(open, now);
   const printerShown = showPrinter(open, now);
   const modelsShown = showModels(open, now);
+  const modelShown = showModel(open, now);
   const pagesShown = showPageMap(open, now);
   const trainsShown = showTrains(open, now);
   const todayShown = showToday(open, now);
@@ -863,7 +866,7 @@ function showCard(now) {
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || printerShown || modelsShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || printerShown || modelsShown || modelShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1573,6 +1576,46 @@ function sharedRow(row) {
   if (row.words !== "") one.append(line("sh-item-words", row.words));
   one.append(line("sh-item-meta", row.meta));
   return one;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showModel(open, now) {
+  const box = byId("model");
+  const got = open?.page.id === "model" ? detailsShown(detail, "model", Date.now()) : null;
+  const page = isModelPage(got) ? got : null;
+  const shown = open !== null && page !== null;
+  stage.classList.toggle("wmd-shown", shown);
+  box.hidden = !shown;
+  const body = byId("wmd-body");
+  if (open === null || page === null) {
+    if (box.dataset.shown !== undefined) {
+      delete box.dataset.shown;
+      const loaded = preactPages.loaded("wall-model-view");
+      if (isModelDrawer(loaded)) loaded.forgetModel(body);
+      body.replaceChildren();
+    }
+    return false;
+  }
+  setText(byId("wmd-by"), byLine(open.page.by) || "On the wall");
+  byId("wmd-left").style.transform = `scaleX(${Math.min(1, pageLeftMs(open, now) / pageLengthMs(open))})`;
+  const views = preactPages.viewsFor("wall-model-view");
+  const drawer = isModelDrawer(views) ? views : null;
+  if (drawer === null) return true;
+  const view = modelView(page);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  setText(byId("wmd-title"), view.title);
+  setText(byId("wmd-author"), view.by);
+  setText(byId("wmd-licence"), view.licence);
+  setText(byId("wmd-plate"), view.plateWords);
+  setText(byId("wmd-hint"), view.hint);
+  drawer.drawModel(body, view);
+  return true;
 }
 
 /**

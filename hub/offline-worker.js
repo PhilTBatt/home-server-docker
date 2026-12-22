@@ -1,4 +1,5 @@
 // @ts-check
+import { isShare, sharePath, takeShare } from "./share-worker.js";
 
 export const workerPath = "/app-worker.js";
 export const workerMarker = '<meta name="offline-worker" content="app-worker.js">';
@@ -53,6 +54,7 @@ export function stampOf(name) {
 export function workerRoutes(pattern) {
   return [
     { condition: { urlPattern: pattern({ pathname: "/api/*" }) }, source: "network" },
+    { condition: { requestMethod: "POST", urlPattern: pattern({ pathname: sharePath }) }, source: "fetch-event" },
     ...phonePaths.map((pathname) => ({ condition: { requestMode: "navigate", urlPattern: pattern({ pathname }) }, source: "fetch-event" })),
     { condition: { requestMode: "navigate" }, source: "network" },
   ];
@@ -225,6 +227,10 @@ export function createWorker(scope, waitMs = pageWaitMs) {
   scope.addEventListener("fetch", (/** @type {any} */ event) => {
     const request = event.request;
     if (retired) return;
+    if (isShare(request, origin)) {
+      event.respondWith(takeShare(scope, request, origin));
+      return;
+    }
     if (request.mode === "navigate") {
       if (wayFor(request, origin, false) === "shell") event.respondWith(navigate(event));
       return;

@@ -864,6 +864,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const thingiverseToken = read("THINGIVERSE_TOKEN", false);
   if (thingiverseToken !== "" && !/^[A-Za-z0-9._-]{16,200}$/.test(thingiverseToken)) notAllowed.push("THINGIVERSE_TOKEN (the app token from Thingiverse's developer page: 16 to 200 letters, digits, dots, dashes or underscores)");
   if (modelsOn && !wall.privatePages.includes("models")) wall.privatePages.push("models");
+  if (!wall.privatePages.includes("model")) wall.privatePages.push("model");
   const settingsFlipOn = readChoice("SETTINGS_FLIP", ["off", "on"] as const, false) === "on";
   if (sharedOn && !wall.privatePages.includes("shared")) wall.privatePages.push("shared");
   const printerRead = readChoice("PRINTER", ["off", "on"] as const, false) === "on" ? readPrinterSettings(env) : null;

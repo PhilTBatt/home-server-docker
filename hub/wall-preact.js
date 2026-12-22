@@ -41,6 +41,7 @@ export const preactFolder = "./dist/";
  * @typedef {{ drawNotebook: (box: HTMLElement, view: import("./wall-notebook.js").NotebookView) => void, forgetNotebook: (box: HTMLElement) => void }} NotebookDrawer
  * @typedef {{ drawCircuit: (box: HTMLElement, view: import("./wall-circuit.js").CircuitView) => void, forgetCircuit: (box: HTMLElement) => void }} CircuitDrawer
  * @typedef {{ drawPc: (box: HTMLElement, view: import("./wall-pc.js").PcView) => void, forgetPc: (box: HTMLElement) => void }} PcDrawer
+ * @typedef {{ drawModel: (box: HTMLElement, view: import("./wall-model.js").ModelWallView) => void, forgetModel: (box: HTMLElement) => void }} ModelDrawer
  * @typedef {{ drawParty: (box: HTMLElement, view: import("./wall-party.js").PartyView) => void, forgetParty: (box: HTMLElement) => void }} PartyDrawer
  * @typedef {{ drawCanvas: (box: HTMLElement, view: import("./canvas-card.js").CardView, act: (tap: import("./canvas-card.js").Tap) => void) => void, forgetCanvas: (box: HTMLElement) => void }} CanvasDrawer
  * @typedef {{ drawDepartures: (box: HTMLElement, view: import("./wall-departures.js").DeparturesView) => void, forgetDepartures: (box: HTMLElement) => void }} DeparturesDrawer
@@ -68,6 +69,7 @@ export const pageViews = {
   notebook: ["wall-notebook-view"],
   circuit: ["wall-circuit-view"],
   pc: ["wall-pc-view"],
+  model: ["wall-model-view"],
   window: ["wall-window-view"],
   mum: ["wall-mum-view"],
   goodnight: ["wall-goodnight-view"],
@@ -406,6 +408,14 @@ export function isNotebookDrawer(views) {
  */
 export function isCircuitDrawer(views) {
   return typeof views === "object" && views !== null && typeof (/** @type {{ drawCircuit?: unknown }} */ (views).drawCircuit) === "function" && typeof (/** @type {{ forgetCircuit?: unknown }} */ (views).forgetCircuit) === "function";
+}
+
+/**
+ * @param {unknown} views
+ * @returns {views is ModelDrawer}
+ */
+export function isModelDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawModel?: unknown }} */ (views).drawModel) === "function" && typeof (/** @type {{ forgetModel?: unknown }} */ (views).forgetModel) === "function";
 }
 
 /**

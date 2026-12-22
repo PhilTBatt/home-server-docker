@@ -50,9 +50,10 @@ test("what another app shares is read from the address: the title, the words and
   assert.equal(safeLink("http://[::1]:8080/x"), null);
 });
 
-test("the installed app is a share target that opens the share page with a GET, which needs no service worker, and the page takes the shared words out of the address at once", () => {
+test("the installed app is a share target that posts to the share page so files can come too, the app's worker hands the words on in the address, and the page takes them out of the address at once", () => {
   const manifest = JSON.parse(readFileSync(new URL("./manifest.webmanifest", import.meta.url), "utf8"));
-  assert.deepEqual(manifest.share_target, { action: "/share.html", method: "GET", params: { title: "title", text: "text", url: "url" } });
+  assert.deepEqual({ ...manifest.share_target, params: { title: manifest.share_target.params.title, text: manifest.share_target.params.text, url: manifest.share_target.params.url } }, { action: "/share.html", method: "POST", enctype: "multipart/form-data", params: { title: "title", text: "text", url: "url" } });
+  assert.deepEqual(Object.keys(manifest.share_target.params), ["title", "text", "url", "files"]);
   const page = readFileSync(new URL("./share.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./share.html", import.meta.url), "utf8");
   assert.match(page, /const asked = sharedFrom\(window\.location\.search\);\nwindow\.history\.replaceState\(null, "", window\.location\.pathname\);\n/);

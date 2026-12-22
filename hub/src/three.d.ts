@@ -67,6 +67,7 @@ declare module "three" {
   }
 
   export class BufferAttribute {
+    constructor(array: ArrayLike<number>, itemSize: number);
     count: number;
     needsUpdate: boolean;
     setXYZ(index: number, x: number, y: number, z: number): this;
@@ -117,7 +118,7 @@ declare module "three" {
   }
 
   export class Mesh extends Object3D {
-    constructor(geometry?: BufferGeometry, material?: Material);
+    constructor(geometry?: BufferGeometry, material?: Material | Material[]);
     geometry: BufferGeometry;
     material: Material | Material[];
   }
@@ -143,7 +144,7 @@ declare module "three" {
   }
 
   export class WebGLRenderer {
-    constructor(parameters?: { canvas?: HTMLCanvasElement; antialias?: boolean; alpha?: boolean; powerPreference?: "default" | "high-performance" | "low-power" });
+    constructor(parameters?: { canvas?: HTMLCanvasElement; context?: unknown; antialias?: boolean; alpha?: boolean; powerPreference?: "default" | "high-performance" | "low-power" });
     domElement: HTMLCanvasElement;
     setPixelRatio(value: number): void;
     setClearColor(color: ColorLike, alpha?: number): void;

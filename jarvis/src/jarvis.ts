@@ -56,6 +56,7 @@ import { changesToHub, fileJournal, putBackThrough, tellChanges, type ChangesTel
 import { recentToHub, tellRecent, type RecentTeller } from "./recent.js";
 import { onBuildWord } from "./build-list.js";
 import { onPrintWord } from "./print-list.js";
+import { onModelWord } from "./model-words.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { createDayOff } from "./day-off.js";
 import { createLooking } from "./looking.js";
@@ -551,6 +552,7 @@ try {
     ...(config.hubToken === null ? {} : { journalStore: fileJournal(undefined, noteLine), changesTold: (changes) => changesTeller?.tell(changes), putBack: putBackThrough(config.hubToken), recent: (said) => recentTeller?.tell(said) }),
     buildList: config.hubToken === null ? undefined : (word, signal) => onBuildWord(config.hubToken, word, signal),
     printList: config.hubToken === null ? undefined : (word, signal) => onPrintWord(config.hubToken, word, signal),
+    modelPage: config.hubToken === null ? undefined : (word, signal) => onModelWord(config.hubToken, word, signal),
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
     setPhrase: isSetPhrase,

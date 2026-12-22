@@ -13,6 +13,7 @@ import { louderWords, quieterWords, quietOffWords, quietOnWords, tellWords, volu
 import { away, awake, back, bedtime, coding, gaming, guestOff, guestOn, modeWordIn, normal, type Mode, type ModeWord } from "./modes.js";
 import { buildNextWords, buildWordIn, offWords, waitingWords, wentWords } from "./build-list.js";
 import { printWordIn, type PrintWord } from "./print-list.js";
+import { modelStepWords, modelWordIn, type ModelWord } from "./model-words.js";
 import { goingIn, officeWordIn, stayingHome } from "./office-days.js";
 import { dayOffUndoWords, dayOffWordIn, dayOffWords, notGoingIn, workAnswerIn } from "./day-off.js";
 import { alarmAnswerIn, alarmOffIn } from "./morning.js";
@@ -103,6 +104,7 @@ export const matchers = {
   officeWordIn: { run: (said) => { const word = officeWordIn(said); return word === null ? null : { kind: word.office ? "office" : "home", when: word.when }; }, kinds: { office: true, home: true } },
   buildWordIn: { run: (said) => buildWordIn(said), kinds: { waiting: true, went: true, next: true, add: true, off: true } satisfies Record<NonNullable<ReturnType<typeof buildWordIn>>["kind"], boolean> },
   printWordIn: { run: (said) => printWordIn(said), kinds: { add: true, read: true, remove: true, tick: true } satisfies Record<PrintWord["kind"], boolean> },
+  modelWordIn: { run: (said) => modelWordIn(said), kinds: { step: true, show: true } satisfies Record<ModelWord["kind"], boolean> },
   startWordOf: { run: (said) => startWordIn(said, routineExamples), kinds: { next: true, due: true, skip: true, run: true } satisfies Record<StartWord["kind"], boolean> },
   dayOffWordIn: { run: (said) => { const word = dayOffWordIn(said); return word === null ? null : { kind: word.off ? "off" : "back", when: word.when }; }, kinds: { off: true, back: true } },
   volumeWordIn: { run: (said) => volumeWordIn(said), kinds: { step: true, set: true, quiet: true, tell: true } satisfies Record<VolumeWord["kind"], boolean> },
@@ -190,6 +192,8 @@ export const phrases: readonly Phrase[] = [
   { id: "print-read", matcher: "printWordIn", kind: "read", does: "read out what's still to make on the print list: the first six, then how many more", says: ["what's on the print list?", "read me the print list", "what's left on the print list?"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "print-tick", matcher: "printWordIn", kind: "tick", does: "tick one thing on the print list as made", says: ["tick the hook off the print list", "mark the hook as printed on the print list"], parts: "tick [a thing] off the print list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "print-remove", matcher: "printWordIn", kind: "remove", does: "take one thing off the print list for good", says: ["take the hook off the print list", "remove the hook from the print list"], parts: "take [a thing] off the print list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "model-turn", matcher: "modelWordIn", kind: "step", does: "turn, tip or zoom the model on the wall, or go to its next plate, only while the wall's model page is open", says: [modelStepWords.round[0], modelStepWords.left[0], modelStepWords.right[0], modelStepWords.up[0], modelStepWords.down[0], modelStepWords.in[0], modelStepWords.out[0], modelStepWords.plate[0], modelStepWords.reset[0]], phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "model-show", matcher: "modelWordIn", kind: "show", does: "put the model linked to something on the print list on the wall, in 3D", says: ["show me the model for the hook", "show me the hook's model"], parts: "show me the model for [a thing on the print list]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "routine-next", matcher: "startWordOf", kind: "next", does: "say which routine starts itself next, and when", says: nextRoutineWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["ROUTINES"] },
   { id: "routines-due", matcher: "startWordOf", kind: "due", does: "say the next three routines due to start themselves, and any skipped today", says: dueRoutineWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["ROUTINES"] },
   { id: "routine-skip", matcher: "startWordOf", kind: "skip", does: "stop a routine starting itself once", says: [...skipNextWords, ...notTodayWords, ...routineExamples.flatMap((one) => [`skip ${one.name} today`, `skip ${one.name}`, `don't run ${one.name} tomorrow`])], parts: "skip [a routine's name] [today or tomorrow], skip my next routine, or not today", phone: "asks first", typed: "to Claude", when: "not today only while a routine is due today and he hasn't just asked you something else", switches: ["JARVIS_HUB_TOOLS"], hub: ["ROUTINES"] },

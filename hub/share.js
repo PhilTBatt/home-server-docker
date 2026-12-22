@@ -1,5 +1,6 @@
 // @ts-check
 import { sharedError, sharedFrom, sharedPreview, showSharedOnWall } from "./shared-card.js";
+import { fileSizeWords, keptWords, sharedFileState, takeSharedFile, sendSharedFile, forgetSharedFile } from "./share-file.js";
 
 /**
  * @param {string} id
@@ -17,6 +18,7 @@ const print = /** @type {HTMLInputElement} */ (byId("share-print"));
 const keepButton = /** @type {HTMLButtonElement} */ (byId("share-keep"));
 const wallButton = /** @type {HTMLButtonElement} */ (byId("share-wall"));
 
+const fileState = sharedFileState(window.location.search);
 const asked = sharedFrom(window.location.search);
 window.history.replaceState(null, "", window.location.pathname);
 const preview = asked === null ? null : sharedPreview(asked);
@@ -48,7 +50,45 @@ async function send(onWall) {
   }
 }
 
+async function startFile() {
+  if (fileState !== "file") {
+    message.textContent = fileState === "big" ? "That file is over 100 MB, which is more than the hub takes for one model." : "The file didn't reach Home Hub. Share it again.";
+    return;
+  }
+  const taken = await takeSharedFile(caches);
+  if (taken === null) {
+    message.textContent = "The file didn't reach Home Hub. Share it again.";
+    return;
+  }
+  if (taken.kind === null) {
+    await forgetSharedFile(caches);
+    message.textContent = "Home Hub keeps 3MF and STL models, and that file is neither, so it wasn't kept.";
+    return;
+  }
+  const box = byId("share-file");
+  const keep = /** @type {HTMLButtonElement} */ (byId("share-file-keep"));
+  byId("share-file-name").textContent = taken.name;
+  byId("share-file-about").textContent = `${taken.kind === "stl" ? "An STL model" : "A 3MF model"}, ${fileSizeWords(taken.blob.size)}`;
+  message.textContent = "Keep this model on the hub?";
+  box.hidden = false;
+  keep.addEventListener("click", async () => {
+    keep.disabled = true;
+    message.textContent = "Sending it to the hub...";
+    const sent = await sendSharedFile(taken, fetch);
+    if (!sent.ok) {
+      message.textContent = sent.status === 401 ? "Log in to Home Hub first, then share it again." : `Couldn't keep it: ${sent.words}.`;
+      keep.disabled = false;
+      return;
+    }
+    await forgetSharedFile(caches);
+    box.hidden = true;
+    byId("share-file-done").hidden = false;
+    message.textContent = keptWords(sent.title, sent.sliced);
+  });
+}
+
 async function start() {
+  if (fileState !== null) return startFile();
   if (preview === null || (preview.title === "" && preview.text === "" && preview.url === "")) {
     message.textContent = "Nothing was shared. In another app, tap Share and pick Home Hub.";
     return;

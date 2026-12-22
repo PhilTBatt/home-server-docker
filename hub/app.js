@@ -26,13 +26,14 @@ import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadLists, showListsSection } from "./lists-section.js";
-import { loadPrintList, showPrintListCard } from "./printlist-card.js";
+import { loadPrintList, redrawPrintList, showPrintListCard } from "./printlist-card.js";
 import { loadLights, showLightsCard } from "./room-lights.js";
 import { loadWake, showWakeCard } from "./room-wake.js";
 import { loadScenes, showScenesCard } from "./room-scenes.js";
 import { loadDoor, showDoorCard } from "./room-door.js";
 import { loadPrinter, printerEveryMs, showPrinterCard } from "./printer-card.js";
-import { loadModels, showModelsCard } from "./models-card.js";
+import { foundChoices, lastModelRef, loadModels, showModelsCard } from "./models-card.js";
+import { libraryModelFor, loadModelLibrary, openLibraryModel, showModelLibraryCard } from "./modellib-card.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
 import { loadCantDo, showCantDo } from "./cantdo-card.js";
@@ -2790,7 +2791,8 @@ function showHome(features) {
   trainCard.hidden = !features.trains;
   remindersCard.hidden = features.reminders !== true;
   showListsSection(features.lists === true);
-  showPrintListCard();
+  showPrintListCard((link) => libraryModelFor(link), (model, from) => openLibraryModel(/** @type {any} */ (model), from));
+  showModelLibraryCard(sheets, { found: foundChoices, cameFrom: lastModelRef, printListChanged: () => loadPrintList(), modelsChanged: () => redrawPrintList() });
   showLightsCard(features.lights === true);
   showWakeCard(features.lights === true);
   showScenesCard(features.scenes === true, sheets);
@@ -2929,6 +2931,7 @@ const cardLoads = {
   "printlist-card": { every: 0, load: () => loadPrintList() },
   "printer-card": { every: printerEveryMs, load: () => loadPrinter() },
   "models-card": { every: 0, load: () => loadModels() },
+  "modellib-card": { every: 0, load: () => loadModelLibrary() },
   "uses-card": { every: slowEveryMs, load: () => uses.load(knownFeatures ?? {}, levels.allGone()) },
 };
 
