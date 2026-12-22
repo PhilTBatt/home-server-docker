@@ -110,3 +110,33 @@ test("lockdown closes it and nothing starts while locked; one left alone for six
   locked = false;
   assert.equal(walk.open(), null, "it stays closed once the lockdown is over");
 });
+
+test("a walk-through on its last step counts as finished when it's closed, when another is started and when it's left for six hours, once each, and never from an earlier step or in a lockdown", () => {
+  let locked = false;
+  let at = 1_000_000;
+  const done: [string, number][] = [];
+  const walk = createWalk({ now: () => at, locked: () => locked, finished: (guide) => void done.push([guide.id, guide.at]) });
+  const toLast = (name: string) => {
+    walk.start(name);
+    for (let turn = 1; turn < (guideById(name)?.steps.length ?? 0); turn += 1) walk.move("next");
+  };
+  toLast("door");
+  walk.move("back");
+  walk.start("window");
+  assert.deepEqual(done, [], "left before the last step");
+  toLast("door");
+  walk.move("next");
+  walk.start("window");
+  assert.deepEqual(done, [["door", at]]);
+  toLast("window");
+  const left = at;
+  at += idleMs + 1;
+  assert.deepEqual([walk.open(), walk.open(), done.slice(1)], [null, null, [["window", left]]], "logged for when it was last touched");
+  toLast("door");
+  assert.ok(walk.close());
+  assert.deepEqual([walk.close(), done.slice(2)], [null, [["door", at]]]);
+  toLast("door");
+  locked = true;
+  assert.equal(walk.open(), null);
+  assert.equal(done.length, 3);
+});

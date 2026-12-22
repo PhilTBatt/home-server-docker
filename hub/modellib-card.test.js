@@ -220,3 +220,15 @@ test("no models, guest mode, a full library and a list that can't be read each s
     assert.deepEqual([page.text("modellib-status"), rows(page).length], ["", 2]);
   }
 });
+
+test("a sliced file the printer side refused says why under the picker, and only one it took is called ready for the printer", async () => {
+  const refusal = "That file was sliced for another printer, not an A1: slice it again with the A1 chosen";
+  for (const [printer, says] of /** @type {const} */ ([[{ ready: true }, "Kept. It's a sliced file, so it's marked as ready for the printer."], [{ ready: false, line: refusal }, `Kept. It's a sliced file, but it's kept as a model only and isn't ready to print. ${refusal}.`]])) {
+    const page = await workshop({ "/api/model-library": reply, "POST /api/model-library/upload": replied(201, { model: { ...clip, sliced: true }, printer }) });
+    const picker = page.byId("modellib-file");
+    picker.files = [new File([new Uint8Array(8)], "Bracket.gcode.3mf")];
+    picker.dispatchEvent(pageEvent("change"));
+    await page.settle();
+    assert.equal(page.text("modellib-status"), says);
+  }
+});

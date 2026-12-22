@@ -135,7 +135,7 @@ export function pageReplies() {
         { id: "0000000b", type: "PETG", colour: { name: "Black", hex: "#161616" }, brand: null, pricePence: null, bought: null, shop: null, gramsNew: 1000, gramsLeft: 120, boxed: false, since: away(-9 * day), on: null, added: away(-20 * day), outMinutes: 12960, limitHours: 168, dry: true, perKg: null, printerPercent: null, uses: [] },
         { id: "0000000c", type: "PLA", colour: { name: "Red", hex: "#C12E1F" }, brand: "eSun", pricePence: 1400, bought: null, shop: null, gramsNew: 1000, gramsLeft: 1000, boxed: true, since: away(-5 * day), on: null, added: away(-5 * day), outMinutes: null, limitHours: null, dry: false, perKg: 14, printerPercent: null, uses: [] },
       ],
-      positions: [{ at: "external", label: "The spool holder", type: "PLA", colour: "#FFFFFF", printerPercent: 63, active: true, spool: "0000000a", suggest: null }],
+      positions: [{ at: "external", label: "The spool holder", type: "PLA", colour: "#FFFFFF", printerPercent: 63, active: true, spool: "0000000a", suggest: null }], uncounted: [],
       box: { state: "fine", humidity: 17.4, temp: 21.5, at: away(-minute), above: 20, dampSince: null, line: "Dry enough (20% or under)" },
       types: [{ type: "PETG", grams: 120, spools: 1, low: true, guide: null, guideFrom: null, watched: false }, { type: "PLA", grams: 1640.5, spools: 2, low: false, guide: 16, guideFrom: "paid", watched: false }],
     },

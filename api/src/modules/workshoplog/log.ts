@@ -3,6 +3,7 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { cleanJpeg } from "../notebook/jpeg.js";
+import type { PrintCost } from "../printer/cost.js";
 import { createFileStore, type FileStore } from "../workshop/files.js";
 import { unseenCharacters } from "../../unseen.js";
 import { isSettings, type PrintSettings } from "./sliced-file.js";
@@ -10,7 +11,8 @@ import { isSettings, type PrintSettings } from "./sliced-file.js";
 export type Worked = "yes" | "partly" | "no";
 export type LogResult = "finished" | "failed" | "stopped" | "unknown";
 export type LogFilament = { type: string | null; colour: string | null; hex: string | null; brand: string | null; spool: string | null };
-export type LogPrint = { id: string; name: string | null; plate: number | null; result: LogResult; minutes: number | null; grams: number | null; filament: LogFilament; settings: PrintSettings | null };
+export type LogPrint = { id: string; name: string | null; plate: number | null; result: LogResult; minutes: number | null; grams: number | null; filament: LogFilament; settings: PrintSettings | null; cost: PrintCost | null };
+export type PrintLater = { filament?: LogFilament; cost?: PrintCost };
 export type LogModel = { kind: "library" | "list"; id: string; title: string; by: "name" | "hand" };
 export type LogEntry = { id: string; kind: "print" | "build"; at: string; title: string; own: boolean; print: LogPrint | null; guide: string | null; model: LogModel | null; tag: string | null; notes: string; worked: Worked | null; wrong: string[]; photos: string[] };
 export type LogFile = { v: 1; entries: LogEntry[] };
@@ -22,6 +24,7 @@ export type WorkshopLog = {
   entries(): LogEntry[];
   get(id: string): LogEntry | null;
   addPrint(print: LogPrint, title: string | null, model: LogModel | null, at: string): Promise<LogResultOf<LogEntry>>;
+  settle(print: string, later: PrintLater): Promise<LogResultOf<LogEntry>>;
   addBuild(title: string, guide: string | null, at: string): Promise<LogResultOf<LogEntry>>;
   edit(id: string, edit: LogEdit): Promise<LogResultOf<LogEntry>>;
   remove(id: string): Promise<LogResultOf<true>>;
@@ -95,12 +98,16 @@ export function readModel(value: unknown): LogModel | null {
   return { kind: value.kind, id: value.id, title: value.title, by: value.by };
 }
 
+function isCost(value: unknown): value is PrintCost {
+  return isObject(value) && Object.keys(value).length === 5 && count(value.energyWh, 1_000_000, false) && count(value.pencePerKwh, 500, false) && count(value.electricityPence, 1_000_000, false) && count(value.filamentPence, 1_000_000, false) && count(value.totalPence, 2_000_000, false);
+}
+
 function readPrint(value: unknown): LogPrint | null {
-  if (!isObject(value) || Object.keys(value).length !== 8 || typeof value.id !== "string" || !entryPattern.test(value.id) || !wordsOrNone(value.name, 100) || !count(value.plate, 36, true) || typeof value.result !== "string" || !results.includes(value.result)) return null;
+  if (!isObject(value) || Object.keys(value).length !== 9 || typeof value.id !== "string" || !entryPattern.test(value.id) || !wordsOrNone(value.name, 100) || !count(value.plate, 36, true) || typeof value.result !== "string" || !results.includes(value.result)) return null;
   const filament = value.filament;
-  if (!count(value.minutes, 100_000, true) || !count(value.grams, 100_000, false) || !isObject(filament) || Object.keys(filament).length !== 5 || !(value.settings === null || isSettings(value.settings))) return null;
+  if (!count(value.minutes, 100_000, true) || !count(value.grams, 100_000, false) || !isObject(filament) || Object.keys(filament).length !== 5 || !(value.settings === null || isSettings(value.settings)) || !(value.cost === null || isCost(value.cost))) return null;
   if (!wordsOrNone(filament.type, 24) || !wordsOrNone(filament.colour, 40) || !(filament.hex === null || (typeof filament.hex === "string" && /^#[0-9A-F]{6}$/.test(filament.hex))) || !wordsOrNone(filament.brand, 40) || !(filament.spool === null || (typeof filament.spool === "string" && /^[0-9a-f]{8}$/.test(filament.spool)))) return null;
-  return { id: value.id, name: value.name, plate: value.plate, result: value.result as LogResult, minutes: value.minutes, grams: value.grams, filament: { type: filament.type, colour: filament.colour, hex: filament.hex, brand: filament.brand, spool: filament.spool }, settings: value.settings === null ? null : { ...(value.settings as PrintSettings) } };
+  return { id: value.id, name: value.name, plate: value.plate, result: value.result as LogResult, minutes: value.minutes, grams: value.grams, filament: { type: filament.type, colour: filament.colour, hex: filament.hex, brand: filament.brand, spool: filament.spool }, settings: value.settings === null ? null : { ...(value.settings as PrintSettings) }, cost: value.cost === null ? null : { ...value.cost } };
 }
 
 export function readEntry(value: unknown): LogEntry | null {
@@ -192,7 +199,7 @@ export function createWorkshopLog(options: LogOptions): WorkshopLog {
   }
 
   function copy(entry: LogEntry): LogEntry {
-    return { ...entry, print: entry.print === null ? null : { ...entry.print, filament: { ...entry.print.filament }, settings: entry.print.settings === null ? null : { ...entry.print.settings } }, model: entry.model === null ? null : { ...entry.model }, wrong: [...entry.wrong], photos: [...entry.photos] };
+    return { ...entry, print: entry.print === null ? null : { ...entry.print, filament: { ...entry.print.filament }, settings: entry.print.settings === null ? null : { ...entry.print.settings }, cost: entry.print.cost === null ? null : { ...entry.print.cost } }, model: entry.model === null ? null : { ...entry.model }, wrong: [...entry.wrong], photos: [...entry.photos] };
   }
 
   function newId(taken: (id: string) => boolean, bytes: number): string {
@@ -258,6 +265,13 @@ export function createWorkshopLog(options: LogOptions): WorkshopLog {
         const shown = tidied(title ?? print.name ?? "", mostTitle);
         const entry = readEntry({ id: newId((id) => entries.some((one) => one.id === id), 6), kind: "print", at, title: shown === null || shown === "" ? "A print" : shown, own: shown === null || shown === "", print, guide: null, model, tag: null, notes: "", worked: null, wrong: [], photos: [] });
         return entry === null ? "none" : added(entries, entry);
+      }),
+    settle: (print, later) =>
+      change(async (entries) => {
+        const entry = entries.find((one) => one.print?.id === print);
+        if (entry === undefined || entry.print === null) return "none";
+        entry.print = { ...entry.print, ...later };
+        return readEntry(entry) === null ? "none" : { entries, value: copy(entry) };
       }),
     addBuild: (title, guide, at) =>
       change(async (entries) => {

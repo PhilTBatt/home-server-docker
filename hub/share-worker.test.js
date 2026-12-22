@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createWorker, wayFor, workerRoutes } from "./offline-worker.js";
-import { fileSizeWords, forgetSharedFile, keptWords, plainName, sendSharedFile, sharedFileState, sharedFromWords, sharedOtherWords, sharedRefusedWords, takeSharedFile } from "./share-file.js";
+import { fileSizeWords, forgetSharedFile, keptWords, plainName, printerWords, sendSharedFile, sharedFileState, sharedFromWords, sharedOtherWords, sharedRefusedWords, takeSharedFile } from "./share-file.js";
 import { fromAnotherSite, isShare, shareAtHeader, shareCache, shareFields, shareFileTypes, shareKeepMs, shareKey, shareMostBytes, shareNameHeader, sharedKind, sharePath, takeShare } from "./share-worker.js";
 import { sharedFrom } from "./shared-card.js";
 
@@ -206,12 +206,14 @@ test("the share page sends the file to the model library with the login cookie, 
     sent.push([path, init.method, init.headers, init.body === file.blob, init.credentials]);
     return new Response(JSON.stringify({ model: { title: "clip", sliced: false } }), { status: 201 });
   }));
-  assert.deepEqual(good, { ok: true, title: "clip", sliced: false });
+  assert.deepEqual(good, { ok: true, title: "clip", printer: "" });
   assert.deepEqual(sent, [["/api/model-library/upload", "POST", { "Content-Type": "application/octet-stream", "File-Name": "clip.3mf", "Shared-From": "share" }, true, undefined]]);
   assert.deepEqual(await sendSharedFile(file, /** @type {any} */ (async () => new Response(JSON.stringify({ error: "The model library is full, so nothing more is taken until you delete some models" }), { status: 409 }))), { ok: false, status: 409, words: "The model library is full, so nothing more is taken until you delete some models" });
   assert.equal((await sendSharedFile(file, /** @type {any} */ (async () => new Response("{}", { status: 401 })))).status, 401);
   assert.equal((await sendSharedFile(file, /** @type {any} */ (async () => { throw new TypeError("offline"); }))).ok, false);
-  assert.deepEqual([keptWords("clip", false), keptWords("plate", true)], ["Kept in your models: clip.", "Kept in your models: plate. It's a sliced file, so it's marked as ready for the printer."]);
+  const refusal = "That file was sliced for another printer, not an A1: slice it again with the A1 chosen";
+  const sliced = (/** @type {unknown} */ printer) => printerWords({ model: { sliced: true }, printer });
+  assert.deepEqual([keptWords("clip", printerWords({ model: { sliced: false } })), keptWords("plate", sliced({ ready: true })), keptWords("plate", sliced({ ready: false, line: refusal })), sliced(undefined)], ["Kept in your models: clip.", "Kept in your models: plate. It's a sliced file, so it's marked as ready for the printer.", `Kept in your models: plate. It's a sliced file, but it's kept as a model only and isn't ready to print. ${refusal}.`, "It's a sliced file, but it's kept as a model only and isn't ready to print. The hub didn't say why."]);
   const page = readFileSync(new URL("./share.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./share.html", import.meta.url), "utf8");
   assert.match(page, /if \(fileState !== null\) return startFile\(\);/);

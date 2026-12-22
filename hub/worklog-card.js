@@ -143,6 +143,7 @@ export function moneyWords(pence) {
  */
 export function filamentWords(filament) {
   if (filament.type === null) return "filament not known";
+  if (filament.spool === null) return `filament not known (type ${filament.type})`;
   return `${filament.colour === null ? "" : `${filament.colour} `}${filament.type}${filament.brand === null ? "" : `, ${filament.brand}`}`;
 }
 
@@ -175,7 +176,8 @@ export function entryFacts(entry) {
   if (entry.print !== null) {
     const print = entry.print;
     facts.push(`${resultWords[print.result]}${print.minutes === null ? "" : ` in ${tookWords(print.minutes)}`}${print.plate === null ? "" : `, plate ${print.plate}`}`);
-    facts.push(`Filament: ${filamentWords(print.filament)}${print.grams === null ? ", grams not known" : `, ${Math.round(print.grams * 10) / 10} g`}`);
+    const filament = filamentWords(print.filament);
+    facts.push(`${filament.startsWith("filament not known") ? `F${filament.slice(1)}` : `Filament: ${filament}`}${print.grams === null ? ", grams not known" : `, ${Math.round(print.grams * 10) / 10} g`}`);
     facts.push(`Settings: ${entry.settingsLine ?? "settings not known"}`);
     const cost = entry.cost;
     if (cost !== null && (cost.electricityPence !== null || cost.filamentPence !== null)) facts.push(`Cost: ${cost.totalPence !== null ? `${moneyWords(cost.totalPence)} (electricity ${moneyWords(/** @type {number} */ (cost.electricityPence))}, filament ${moneyWords(/** @type {number} */ (cost.filamentPence))})` : cost.filamentPence !== null ? `filament ${moneyWords(cost.filamentPence)}, electricity not known` : `electricity ${moneyWords(/** @type {number} */ (cost.electricityPence))}, filament not known`}`);

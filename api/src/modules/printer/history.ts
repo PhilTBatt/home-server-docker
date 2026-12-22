@@ -29,9 +29,12 @@ export type PrintRecord = {
   frame: boolean;
   hot: boolean;
   energyWh: number | null;
+  pencePerKwh: number | null;
+  filamentPence: number | null;
   joined?: true;
   unseenEnd?: true;
 };
+export type PrintPaid = Partial<Pick<PrintRecord, "energyWh" | "pencePerKwh" | "filamentPence">>;
 export type SlicedFacts = { title: string; plate: number; minutes: number | null; grams: number | null; filaments: PrintFilament[] };
 export type PrintNewsItem = { seq: number; kind: "finished" | "failed"; name: string | null; minutes: number | null; at: string };
 export type PrintNews = { seq: number; quiet: boolean; news: PrintNewsItem[] };
@@ -44,7 +47,7 @@ export type Prints = {
   last(): PrintRecord | null;
   list(): Promise<PrintRecord[]>;
   get(id: string): Promise<PrintRecord | null>;
-  note(id: string, facts: { energyWh: number | null }): Promise<boolean>;
+  note(id: string, facts: PrintPaid): Promise<boolean>;
   onStart(listener: Listener<[PrintRecord]>): () => void;
   onLayer(listener: Listener<[PrintRecord, number]>): () => void;
   onEnd(listener: Listener<[PrintRecord]>): () => void;
@@ -65,6 +68,8 @@ export const newsKept = 10;
 export const mostMinutes = 100_000;
 export const renameMs = 10_000;
 export const mostPrintWh = 1_000_000;
+export const mostPrintPence = 1_000_000;
+const paidKeys = ["energyWh", "pencePerKwh", "filamentPence"] as const;
 const results = ["running", "finished", "failed", "stopped", "unknown"];
 const colourPattern = /^#[0-9A-F]{6}$/;
 const codePattern = /^[0-9A-F]{4}(-[0-9A-F]{4}){1,3}$/;
@@ -89,11 +94,15 @@ function colour(value: unknown): value is string | null {
   return value === null || (typeof value === "string" && colourPattern.test(value));
 }
 
+function paid(facts: PrintPaid): boolean {
+  return count(facts.energyWh ?? null, mostPrintWh, false) && count(facts.pencePerKwh ?? null, 500, false) && count(facts.filamentPence ?? null, mostPrintPence, false);
+}
+
 export function readRecord(value: unknown): PrintRecord | null {
-  if (!isObject(value) || Object.keys(value).length !== 18 + ["energyWh", "joined", "unseenEnd"].filter((key) => Object.hasOwn(value, key)).length) return null;
+  if (!isObject(value) || Object.keys(value).length !== 18 + [...paidKeys, "joined", "unseenEnd"].filter((key) => Object.hasOwn(value, key)).length) return null;
   const { id, name, title, plate, startedAt, endedAt, result, minutes, layer, layers, percent, estimateMinutes, grams, filaments, loaded, errors, frame, hot } = value;
-  const energyWh = value.energyWh ?? null;
-  if (!count(energyWh, mostPrintWh, false)) return null;
+  if (!paid(value as PrintPaid)) return null;
+  const { energyWh = null, pencePerKwh = null, filamentPence = null } = value as PrintPaid;
   if ((Object.hasOwn(value, "joined") && value.joined !== true) || (Object.hasOwn(value, "unseenEnd") && value.unseenEnd !== true)) return null;
   if (typeof id !== "string" || !frameIdPattern.test(id) || !words(name, mostName) || !words(title, mostName) || !count(plate, 36) || plate === 0) return null;
   if (!time(startedAt) || !(endedAt === null || time(endedAt)) || typeof result !== "string" || !results.includes(result) || (result === "running") !== (endedAt === null)) return null;
@@ -111,7 +120,7 @@ export function readRecord(value: unknown): PrintRecord | null {
   }
   if (!(loaded === null || (isObject(loaded) && Object.keys(loaded).length === 2 && words(loaded.type, mostType) && colour(loaded.colour)))) return null;
   const spool = loaded === null ? null : { type: (loaded as Record<string, unknown>).type as string | null, colour: (loaded as Record<string, unknown>).colour as string | null };
-  return { id, name, title, plate, startedAt, endedAt, result: result as PrintRecord["result"], minutes, layer, layers, percent, estimateMinutes, grams, filaments: spools, loaded: spool, errors: faults, frame, hot, energyWh, ...(value.joined === true ? { joined: true as const } : {}), ...(value.unseenEnd === true ? { unseenEnd: true as const } : {}) };
+  return { id, name, title, plate, startedAt, endedAt, result: result as PrintRecord["result"], minutes, layer, layers, percent, estimateMinutes, grams, filaments: spools, loaded: spool, errors: faults, frame, hot, energyWh, pencePerKwh, filamentPence, ...(value.joined === true ? { joined: true as const } : {}), ...(value.unseenEnd === true ? { unseenEnd: true as const } : {}) };
 }
 
 export function readHistory(text: string, most: number = mostPrints): HistoryFile | null {
@@ -202,7 +211,7 @@ export function createPrintHistory(options: HistoryOptions): Prints {
   }
 
   function open(view: PrinterView, at: number): void {
-    const record: PrintRecord = { id: (options.newId ?? (() => randomBytes(6).toString("hex")))(), name: view.name ?? view.file, title: null, plate: null, startedAt: new Date(at).toISOString(), endedAt: null, result: "running", minutes: null, layer: view.layer, layers: view.layers, percent: view.percent, estimateMinutes: null, grams: null, filaments: [], loaded: loadedOf(view), errors: [], frame: false, hot: false, energyWh: null, ...(partWay(view) ? { joined: true as const } : {}) };
+    const record: PrintRecord = { id: (options.newId ?? (() => randomBytes(6).toString("hex")))(), name: view.name ?? view.file, title: null, plate: null, startedAt: new Date(at).toISOString(), endedAt: null, result: "running", minutes: null, layer: view.layer, layers: view.layers, percent: view.percent, estimateMinutes: null, grams: null, filaments: [], loaded: loadedOf(view), errors: [], frame: false, hot: false, energyWh: null, pencePerKwh: null, filamentPence: null, ...(partWay(view) ? { joined: true as const } : {}) };
     if (!frameIdPattern.test(record.id)) return;
     running = record;
     preparing = view.state === "preparing";
@@ -315,8 +324,8 @@ export function createPrintHistory(options: HistoryOptions): Prints {
     note: (id, facts) =>
       inTurn(async () => {
         const found = frameIdPattern.test(id) ? prints.find((one) => one.id === id) : undefined;
-        if (found === undefined || !count(facts.energyWh, mostPrintWh, false)) return false;
-        found.energyWh = facts.energyWh;
+        if (found === undefined || !paid(facts)) return false;
+        for (const key of paidKeys) if (facts[key] !== undefined) found[key] = facts[key];
         await persist();
         return true;
       }),

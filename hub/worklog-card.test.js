@@ -34,7 +34,7 @@ test("the card takes only the hub's own reply: ids, known kinds and results, pla
 
 test("each row says what it was, how it ended, the filament and the day, with whether it worked, and the filter keeps what worked, what didn't or what isn't marked", () => {
   assert.deepEqual(logRow(stand), { id: "0123456789ab", title: "Phone stand v3", meta: `Finished in 1 h 31 min · White PLA, Bambu Basic · ${when(stand.at)}`, chip: "Did it work?", tone: "quiet" });
-  assert.deepEqual(logRow(hook), { id: "0123456789ac", title: "hallway-hook", meta: `Failed in 14 min · PETG · ${when(hook.at)}`, chip: "Didn't work", tone: "bad" });
+  assert.deepEqual(logRow(hook), { id: "0123456789ac", title: "hallway-hook", meta: `Failed in 14 min · filament not known (type PETG) · ${when(hook.at)}`, chip: "Didn't work", tone: "bad" });
   assert.deepEqual(logRow(board), { id: "0123456789ad", title: "Room sensor board", meta: `A board you built · ${when(board.at)}`, chip: "Worked", tone: "ok" });
   assert.deepEqual([logRow({ ...stand, worked: "partly" }).tone, tookWords(59), tookWords(60), moneyWords(27.8), moneyWords(450), filamentWords({ type: null, colour: null, hex: null, brand: null, spool: null })], ["warn", "59 min", "1 h 0 min", "28p", "£4.50", "filament not known"]);
   assert.deepEqual((/** @type {const} */ (["all", "worked", "not", "unmarked"])).map((filter) => good.entries.filter((/** @type {any} */ entry) => passes(entry, filter)).map((/** @type {any} */ entry) => entry.id)), [["0123456789ab", "0123456789ac", "0123456789ad"], ["0123456789ad"], ["0123456789ac"], ["0123456789ab"]]);
@@ -43,7 +43,7 @@ test("each row says what it was, how it ended, the filament and the day, with wh
 
 test("an entry's sheet lists everything the hub has: result and time, filament and grams, the settings or that they're not known, the cost, the file and the model it was tied to", () => {
   assert.deepEqual(entryFacts(stand), [`Ended on ${when(stand.at)}`, "Finished in 1 h 31 min, plate 1", "Filament: White PLA, Bambu Basic, 12.3 g", "Settings: 0.2 mm layers, nozzle 220 °C, bed 65 °C, Textured PEI Plate, 15% infill, 2 walls, supports off, 0.20mm Standard @BBL A1, standard speed", "Cost: 28p (electricity 6p, filament 22p)", "File: phone-stand-v3", "Model: Phone stand (matched by its name)"]);
-  assert.deepEqual(entryFacts(hook), [`Ended on ${when(hook.at)}`, "Failed in 14 min, plate 1", "Filament: PETG, grams not known", "Settings: settings not known", "Cost: not known"]);
+  assert.deepEqual(entryFacts(hook), [`Ended on ${when(hook.at)}`, "Failed in 14 min, plate 1", "Filament not known (type PETG), grams not known", "Settings: settings not known", "Cost: not known"]);
   assert.deepEqual(entryFacts(board), [`Logged on ${when(board.at)}`, "Built with the hub's walk-through"]);
   assert.deepEqual([entryFacts({ ...stand, cost: { electricityPence: null, filamentPence: 22.1, totalPence: null } })[4], entryFacts({ ...stand, cost: { electricityPence: 5.7, filamentPence: null, totalPence: null } })[4], entryFacts({ ...stand, model: { ...stand.model, kind: "list", by: "hand" } })[6]], ["Cost: filament 22p, electricity not known", "Cost: electricity 6p, filament not known", "On the print list: Phone stand"]);
 });

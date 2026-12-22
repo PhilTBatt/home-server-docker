@@ -101,6 +101,10 @@ test("finishing a walk-through on its last step logs the build; closing one part
   assert.equal((await app.inject({ method: "DELETE", url: "/guides/open", headers: jarvis })).statusCode, 200);
   const log = await until(read, (one) => one.count === 1);
   assert.deepEqual([log.entries[0].kind, log.entries[0].guide, log.entries[0].title, log.entries[0].own, log.entries[0].worked], ["build", "room", guideById("room")?.title, true, null]);
+  await app.inject({ method: "POST", url: "/guides/open", headers: jarvis, payload: { guide: "door" } });
+  for (let step = 1; step < (guideById("door")?.steps.length ?? 0); step++) await app.inject({ method: "POST", url: "/guides/open/move", headers: jarvis, payload: { to: "next" } });
+  await app.inject({ method: "POST", url: "/guides/open", headers: jarvis, payload: { guide: "window" } });
+  assert.equal((await until(read, (one) => one.count === 2)).entries[0].guide, "door", "starting the next one from the last step logs the one before");
 });
 
 test("a print started from the hub gets its entry by itself when it ends: the model matched by name, the loaded spool, the settings from the sliced file, grams, time, result and cost, with the grams taken off the spool", async () => {
@@ -131,6 +135,58 @@ test("a print started from the hub gets its entry by itself when it ends: the mo
   assert.deepEqual([linked.statusCode, linked.json().entry.model], [200, { kind: "library", id: "000000aa", title: "Stand for a phone", by: "hand" }]);
   assert.equal((await tap("PUT", `/workshop-log/${entry.id}`, { model: null })).json().entry.model, null);
   assert.equal((await read("/workshop-log?q=phone%20stand")).best.filaments[0].line, "PLA, Bambu Basic: too few to say (1 of 1 worked so far)");
+});
+
+test("a print's cost stays on its entry and in Past prints when its spool is removed and when past prints are forgotten; one no spool was marked for says so, and takes the spool picked for it afterwards", async () => {
+  const { app, rig, tap, read } = await hubWith({ printer: true });
+  assert.ok(rig !== null);
+  const add = async (brand: string) => (await tap("POST", "/filament/spools", { type: "PLA", colour: { name: "White", hex: "#FFFFFF" }, brand, pricePence: 2000, bought: null, shop: null, gramsNew: 1000, gramsLeft: 1000 })).json().spool.id as string;
+  const past = async () => (await app.inject({ url: "/printer/prints", cookies: phone })).json().prints;
+  const sent = await app.inject({ method: "POST", url: "/printer/files", headers: { ...own, "content-type": "application/octet-stream", [fileNameHeader]: encodeURIComponent("Phone stand.gcode.3mf") }, cookies: phone, payload: slicedOf([{ plate: 1, grams: 25, filaments: [{ id: 2, type: "PETG", colour: "#161616", grams: 25 }] }], [{ name: projectSettingsName, data: JSON.stringify({ ...project, nozzle_temperature: ["220", "255"], textured_plate_temp: ["65", "80"] }) }]) });
+  const print = async (midway?: () => Promise<unknown>) => {
+    const asked = await tap("POST", "/printer/start/ask", { file: sent.json().file.id, plate: 1 });
+    assert.equal((await worked(rig, tap("POST", "/printer/start", { challenge: asked.json().challenge }))).statusCode, 200);
+    do {
+      await rig.tick(5_000);
+      if (midway !== undefined && (rig.parts.prints.current()?.percent ?? 0) >= 40) {
+        await midway();
+        midway = undefined;
+      }
+    } while (rig.standIn.step());
+    for (let index = 0; index < 3; index++) await rig.tick(1000);
+    await rig.parts.prints.settled();
+  };
+  const first = await add("Bambu Basic");
+  await tap("POST", `/filament/spools/${first}/on`, { on: "external" });
+  await print();
+  const paid = await until(read, (log) => log.count === 1 && log.entries[0].print.cost !== null);
+  assert.deepEqual([paid.entries[0].print.cost.filamentPence, paid.entries[0].print.settings.nozzleTemp, paid.entries[0].print.settings.bedTemp], [50, 255, 80], "the plate was the project's second filament");
+  assert.equal((await tap("DELETE", `/filament/spools/${first}`)).statusCode, 200);
+  assert.deepEqual([(await read()).entries[0].cost.filamentPence, (await past())[0].cost.filamentPence], [50, 50]);
+
+  const second = await add("eSun");
+  await print();
+  const missed = await until(read, (log) => log.count === 2);
+  assert.deepEqual([missed.entries[0].cost, missed.entries[0].print.filament.brand, missed.entries[0].print.filament.spool], [null, null, null]);
+  const waiting = await until(async () => (await app.inject({ url: "/filament", cookies: phone })).json(), (stock) => stock.uncounted.length === 1);
+  const id = missed.entries[0].print.id as string;
+  assert.deepEqual(waiting.uncounted.map((one: { print: string; grams: number; why: string }) => [one.print, one.grams, one.why]), [[id, 25, "print"]]);
+  const counted = await tap("POST", `/filament/prints/${id}/spool`, { spool: second });
+  assert.deepEqual([counted.statusCode, counted.json().spool.gramsLeft, counted.json().filament.uncounted], [200, 975, []]);
+  const told = await until(read, (log) => log.entries[0].print.filament.spool !== null);
+  assert.deepEqual([told.entries[0].print.filament, told.entries[0].cost.filamentPence, (await past())[0].cost.filamentPence], [{ type: "PLA", colour: "White", hex: "#FFFFFF", brand: "eSun", spool: second }, 50, 50]);
+
+  const third = await add("Bambu Basic");
+  await tap("POST", `/filament/spools/${second}/on`, { on: "external" });
+  await print(() => tap("POST", `/filament/spools/${third}/on`, { on: "external" }));
+  const swapped = await until(read, (log) => log.count === 3 && log.entries[0].print.cost !== null);
+  const uses = (await app.inject({ url: "/filament", cookies: phone })).json().spools.map((one: { id: string; uses: { print: string; grams: number }[] }) => [one.id, one.uses.find((use) => use.print === swapped.entries[0].print.id)?.grams]);
+  assert.deepEqual(uses.map(([id]: [string]) => id), [third, second]);
+  assert.ok(uses.every(([, grams]: [string, number]) => grams > 0 && grams < 25) && Math.abs(uses[0][1] + uses[1][1] - 25) < 0.2, JSON.stringify(uses));
+  assert.deepEqual([swapped.entries[0].print.filament.brand, swapped.entries[0].cost.filamentPence], ["Bambu Basic and eSun", 50]);
+
+  assert.equal((await app.inject({ method: "POST", url: "/privacy/past-prints/forget", headers: own, cookies: phone, payload: { yes: "past-prints" } })).statusCode, 200);
+  assert.deepEqual([(await past()).length, (await read()).entries.map((one: { cost: { filamentPence: number }; inPast: boolean }) => [one.cost.filamentPence, one.inPast])], [0, [[50, false], [50, false], [50, false]]]);
 });
 
 test("in guest mode the log reads blank and nothing changes or shows; locked down nothing is read; Forget empties it and its photos", async () => {

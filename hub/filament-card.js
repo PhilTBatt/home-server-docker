@@ -8,14 +8,19 @@ import { clearLoad, sayLoad } from "./load-line.js";
  * @typedef {{ at: string, label: string, type: string | null, colour: string | null, printerPercent: number | null, active: boolean, spool: string | null, suggest: string | null }} Position
  * @typedef {{ state: "no sensor" | "quiet" | "fine" | "damp", humidity: number | null, temp: number | null, at: string | null, above: number, dampSince: string | null, line: string }} Box
  * @typedef {{ type: string, grams: number, spools: number, low: boolean, guide: number | null, guideFrom: "paid" | "typical" | null, watched: boolean }} TypeStock
- * @typedef {{ guest?: true, damaged: boolean, spools: Spool[], positions: Position[], box: Box | null, types: TypeStock[], lowGrams: number, deals: boolean }} FilamentReply
+ * @typedef {{ print: string, at: string, grams: number | null, why: "print" | "part print" | "not known" }} Uncounted
+ * @typedef {{ guest?: true, damaged: boolean, spools: Spool[], positions: Position[], uncounted: Uncounted[], box: Box | null, types: TypeStock[], lowGrams: number, deals: boolean }} FilamentReply
  * @typedef {{ id: string, hex: string, title: string, meta: string, chip: string, tone: "bad" | "warn" | "ok" | "quiet" }} SpoolRow
  * @typedef {{ type: string, colour: { name: string, hex: string }, brand: string | null, pricePence: number | null, bought: string | null, shop: string | null, gramsNew: number, gramsLeft: number }} SpoolFields
+ * @typedef {{ print: string, words: string, choices: { value: string, label: string }[] }} Missed
  */
 
 export const filamentEveryMs = 60_000;
 export const filamentMost = 100;
 export const idPattern = /^[0-9a-f]{8}$/;
+export const printPattern = /^[0-9a-f]{12}$/;
+export const leastGramsNew = 50;
+export const leaveUncounted = "none";
 export const positionPattern = /^(external|ams-[0-3]-[0-3])$/;
 export const emptyWords = "No spools yet. Add the ones you have and the hub keeps count as you print.";
 export const damagedWords = "The hub couldn't read its filament list, so nothing can be changed. Forget Your filament under What the hub knows about me to start again.";
@@ -24,6 +29,7 @@ const typePattern = /^[A-Za-z0-9][A-Za-z0-9 +_.-]{0,23}$/;
 const wordsPattern = /^[A-Za-z0-9][A-Za-z0-9 .,&'()+_/-]{0,39}$/;
 const whys = ["print", "part print", "by hand", "not known"];
 const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short" });
+const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
 
 /**
  * @param {unknown} value
@@ -72,7 +78,7 @@ function wordsOrNone(value) {
  * @returns {value is SpoolUse}
  */
 function isUse(value) {
-  return isObject(value) && when(value.at) && (value.print === null || (typeof value.print === "string" && /^[0-9a-f]{12}$/.test(value.print))) && amountOrNone(value.grams, 10_000) && amount(value.left, 10_000) && amountOrNone(value.pence, 100_000) && typeof value.why === "string" && whys.includes(value.why);
+  return isObject(value) && when(value.at) && (value.print === null || (typeof value.print === "string" && printPattern.test(value.print))) && amountOrNone(value.grams, 10_000) && amount(value.left, 10_000) && amountOrNone(value.pence, 100_000) && typeof value.why === "string" && whys.includes(value.why);
 }
 
 /**
@@ -87,6 +93,14 @@ function isSpool(value) {
   if (!amount(value.gramsNew, 10_000) || !amount(value.gramsLeft, 10_000) || typeof value.boxed !== "boolean" || !when(value.since) || !(value.on === null || (typeof value.on === "string" && positionPattern.test(value.on)))) return false;
   if (!amountOrNone(value.outMinutes, 100_000_000) || !amountOrNone(value.limitHours, 100_000) || typeof value.dry !== "boolean" || !amountOrNone(value.perKg, 1000) || !amountOrNone(value.printerPercent, 100)) return false;
   return Array.isArray(value.uses) && value.uses.length <= 200 && value.uses.every(isUse);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Uncounted}
+ */
+function isUncounted(value) {
+  return isObject(value) && typeof value.print === "string" && printPattern.test(value.print) && when(value.at) && amountOrNone(value.grams, 10_000) && typeof value.why === "string" && whys.includes(value.why);
 }
 
 /**
@@ -122,7 +136,7 @@ function isType(value) {
  */
 export function isFilamentReply(reply) {
   if (!isObject(reply) || (reply.guest !== undefined && reply.guest !== true) || typeof reply.damaged !== "boolean" || typeof reply.deals !== "boolean" || !amount(reply.lowGrams, 5000)) return false;
-  return Array.isArray(reply.spools) && reply.spools.length <= filamentMost && reply.spools.every(isSpool) && Array.isArray(reply.positions) && reply.positions.length <= 20 && reply.positions.every(isPosition) && isBox(reply.box) && Array.isArray(reply.types) && reply.types.length <= filamentMost && reply.types.every(isType);
+  return Array.isArray(reply.spools) && reply.spools.length <= filamentMost && reply.spools.every(isSpool) && Array.isArray(reply.positions) && reply.positions.length <= 20 && reply.positions.every(isPosition) && Array.isArray(reply.uncounted) && reply.uncounted.length <= 20 && reply.uncounted.every(isUncounted) && isBox(reply.box) && Array.isArray(reply.types) && reply.types.length <= filamentMost && reply.types.every(isType);
 }
 
 /**
@@ -194,12 +208,28 @@ export function suggestion(reply) {
 
 /**
  * @param {FilamentReply} reply
- * @returns {{ guest: boolean, count: string, box: string, empty: string, damaged: string, low: string[], rows: SpoolRow[], suggest: ReturnType<typeof suggestion> }}
+ * @returns {Missed | null}
+ */
+export function missedView(reply) {
+  const missed = reply.uncounted[0];
+  if (missed === undefined || reply.damaged || reply.spools.length === 0) return null;
+  const more = reply.uncounted.length - 1;
+  const at = new Date(missed.at);
+  return {
+    print: missed.print,
+    words: `The print that ended on ${day.format(at)} at ${clock.format(at)} (${missed.grams === null ? "grams not known" : gramsWords(missed.grams)}) went uncounted: no spool was marked as on the printer.${more === 0 ? "" : ` ${more} more ${more === 1 ? "is" : "are"} waiting after it.`}`,
+    choices: [{ value: "", label: "Pick the spool" }, ...reply.spools.map((spool) => ({ value: spool.id, label: `${spool.colour.name} ${spool.type}${spool.brand === null ? "" : ` · ${spool.brand}`}, ${gramsWords(spool.gramsLeft)} left` })), { value: leaveUncounted, label: "Leave it uncounted" }],
+  };
+}
+
+/**
+ * @param {FilamentReply} reply
+ * @returns {{ guest: boolean, count: string, box: string, empty: string, damaged: string, low: string[], rows: SpoolRow[], suggest: ReturnType<typeof suggestion>, missed: Missed | null }}
  */
 export function filamentView(reply) {
-  if (reply.guest === true) return { guest: true, count: "", box: "", empty: "", damaged: "", low: [], rows: [], suggest: null };
+  if (reply.guest === true) return { guest: true, count: "", box: "", empty: "", damaged: "", low: [], rows: [], suggest: null, missed: null };
   const total = reply.spools.reduce((sum, one) => sum + one.gramsLeft, 0);
-  return { guest: false, count: reply.spools.length === 0 ? "" : `${reply.spools.length} spool${reply.spools.length === 1 ? "" : "s"} · ${gramsWords(total)}`, box: boxWords(reply.box), empty: reply.spools.length === 0 && !reply.damaged ? emptyWords : "", damaged: reply.damaged ? damagedWords : "", low: lowWords(reply), rows: reply.spools.map((spool) => spoolRow(spool, reply.positions, reply.lowGrams)), suggest: reply.damaged ? null : suggestion(reply) };
+  return { guest: false, count: reply.spools.length === 0 ? "" : `${reply.spools.length} spool${reply.spools.length === 1 ? "" : "s"} · ${gramsWords(total)}`, box: boxWords(reply.box), empty: reply.spools.length === 0 && !reply.damaged ? emptyWords : "", damaged: reply.damaged ? damagedWords : "", low: lowWords(reply), rows: reply.spools.map((spool) => spoolRow(spool, reply.positions, reply.lowGrams)), suggest: reply.damaged ? null : suggestion(reply), missed: missedView(reply) };
 }
 
 /**
@@ -233,7 +263,7 @@ export function fieldsOf(typed) {
   const bought = typed.bought.trim();
   if (bought !== "" && !/^\d{4}-\d\d-\d\d$/.test(bought)) return { ok: false, says: "Pick the day you bought it, or leave it empty." };
   const gramsNew = typed.gramsNew.trim() === "" ? 1000 : Number(typed.gramsNew);
-  if (!(Number.isFinite(gramsNew) && gramsNew >= 1 && gramsNew <= 10_000)) return { ok: false, says: "Grams when new is a number from 1 to 10000." };
+  if (!(Number.isFinite(gramsNew) && gramsNew >= leastGramsNew && gramsNew <= 10_000)) return { ok: false, says: `Grams when new is in grams, from ${leastGramsNew} to 10000: a 1 kg spool is 1000.` };
   const gramsLeft = typed.gramsLeft.trim() === "" ? gramsNew : Number(typed.gramsLeft);
   if (!(Number.isFinite(gramsLeft) && gramsLeft >= 0 && gramsLeft <= gramsNew)) return { ok: false, says: "Grams left is a number from 0 up to its grams when new." };
   return { ok: true, fields: { type, colour: { name, hex }, brand: brand === "" ? null : brand, pricePence: price === null ? null : Math.round(price * 100), bought: bought === "" ? null : bought, shop: shop === "" ? null : shop, gramsNew, gramsLeft } };
@@ -294,6 +324,7 @@ let cardSheets = null;
 let shown = null;
 /** @type {string | null} */
 let editing = null;
+let leftAsOpened = "";
 let removeAsked = false;
 
 /**
@@ -312,7 +343,8 @@ function openSpool(from, spool) {
   input("filament-bought").value = spool?.bought ?? "";
   input("filament-shop").value = spool?.shop ?? "";
   input("filament-grams-new").value = String(spool?.gramsNew ?? 1000);
-  input("filament-grams-left").value = spool === null ? "" : String(spool.gramsLeft);
+  leftAsOpened = spool === null ? "" : String(spool.gramsLeft);
+  input("filament-grams-left").value = leftAsOpened;
   const where = /** @type {HTMLSelectElement} */ (part("filament-where"));
   where.replaceChildren(...whereChoices(spool, shown?.positions ?? []).map((choice) => {
     const option = /** @type {HTMLOptionElement} */ (made("option", "", choice.label));
@@ -335,6 +367,24 @@ function openSpool(from, spool) {
 }
 
 /**
+ * @param {Missed | null} missed
+ */
+function drawMissed(missed) {
+  const box = part("filament-missed");
+  const pick = /** @type {HTMLSelectElement} */ (part("filament-missed-spool"));
+  const picked = box.dataset.print === missed?.print ? pick.value : "";
+  box.hidden = missed === null;
+  box.dataset.print = missed?.print ?? "";
+  part("filament-missed-words").textContent = missed?.words ?? "";
+  pick.replaceChildren(...(missed?.choices ?? []).map((choice) => {
+    const option = /** @type {HTMLOptionElement} */ (made("option", "", choice.label));
+    option.value = choice.value;
+    return option;
+  }));
+  pick.value = missed?.choices.some((choice) => choice.value === picked) === true ? picked : "";
+}
+
+/**
  * @param {FilamentReply} reply
  */
 export function showFilament(reply) {
@@ -351,6 +401,7 @@ export function showFilament(reply) {
   part("filament-low").hidden = view.low.length === 0;
   part("filament-suggest").hidden = view.suggest === null;
   part("filament-suggest-words").textContent = view.suggest?.words ?? "";
+  drawMissed(view.missed);
   part("filament-rows").replaceChildren(...view.rows.map((row, index) => {
     const item = made("li", "", "");
     const button = /** @type {HTMLButtonElement} */ (made("button", "upkeep-row", ""));
@@ -425,11 +476,13 @@ async function save() {
     status.textContent = read.says;
     return;
   }
+  const { gramsLeft: _left, ...untouched } = read.fields;
+  const fields = editing !== null && input("filament-grams-left").value === leftAsOpened ? untouched : read.fields;
   const where = /** @type {HTMLSelectElement} */ (part("filament-where")).value;
   const before = shown?.spools.find((one) => one.id === editing) ?? null;
   const button = /** @type {HTMLButtonElement} */ (part("filament-save"));
   button.disabled = true;
-  const kept = editing === null ? await send("/api/filament/spools", "POST", read.fields) : idPattern.test(editing) ? await send(`/api/filament/spools/${editing}`, "PUT", read.fields) : { ok: /** @type {const} */ (false), says: "That spool has gone." };
+  const kept = editing === null ? await send("/api/filament/spools", "POST", read.fields) : idPattern.test(editing) ? await send(`/api/filament/spools/${editing}`, "PUT", fields) : { ok: /** @type {const} */ (false), says: "That spool has gone." };
   const made = kept.ok && isObject(kept.reply) && isObject(kept.reply.spool) && typeof kept.reply.spool.id === "string" && idPattern.test(kept.reply.spool.id) ? kept.reply.spool.id : null;
   const moved = kept.ok && made !== null && where !== whereOf(before) && (where === "box" || where === "out" || positionPattern.test(where)) ? await place(made, where) : kept;
   button.disabled = false;
@@ -469,6 +522,20 @@ async function acceptSuggestion() {
   await loadFilament();
 }
 
+async function countMissed() {
+  const print = part("filament-missed").dataset.print ?? "";
+  const picked = /** @type {HTMLSelectElement} */ (part("filament-missed-spool")).value;
+  const status = part("filament-status");
+  if (!printPattern.test(print)) return;
+  if (picked !== leaveUncounted && !idPattern.test(picked)) {
+    status.textContent = "Pick the spool that print came off, or Leave it uncounted.";
+    return;
+  }
+  const done = await send(`/api/filament/prints/${print}/spool`, "POST", { spool: picked === leaveUncounted ? null : picked });
+  status.textContent = !done.ok ? done.says : picked === leaveUncounted ? "Left uncounted." : "Counted: that print is on the spool's history now.";
+  await loadFilament();
+}
+
 let wired = false;
 
 /**
@@ -488,4 +555,5 @@ export function showFilamentCard(on, sheets) {
   });
   part("filament-remove").addEventListener("click", () => void remove());
   part("filament-suggest-yes").addEventListener("click", () => void acceptSuggestion());
+  part("filament-missed-save").addEventListener("click", () => void countMissed());
 }

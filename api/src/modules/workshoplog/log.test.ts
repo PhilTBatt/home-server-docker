@@ -16,7 +16,7 @@ const project = { layer_height: "0.2", nozzle_temperature: ["220", "220"], curr_
 const read: PrintSettings = { layerHeight: 0.2, nozzleTemp: 220, bedTemp: 65, bedType: "Textured PEI Plate", infill: 15, walls: 2, supports: false, profile: "0.20mm Standard @BBL A1", filamentProfile: "Bambu PLA Basic @BBL A1", speed: null };
 
 function printOf(id: string, more: Partial<LogPrint> = {}): LogPrint {
-  return { id, name: "phone-stand", plate: 1, result: "finished", minutes: 91, grams: 12.3, filament: { type: "PLA", colour: "White", hex: "#FFFFFF", brand: "Bambu Basic", spool: "0000000a" }, settings: { ...read, speed: "standard" }, ...more };
+  return { id, name: "phone-stand", plate: 1, result: "finished", minutes: 91, grams: 12.3, filament: { type: "PLA", colour: "White", hex: "#FFFFFF", brand: "Bambu Basic", spool: "0000000a" }, settings: { ...read, speed: "standard" }, cost: null, ...more };
 }
 
 function entryOf(id: string, more: Partial<LogEntry> = {}): LogEntry {
@@ -49,6 +49,16 @@ test("the settings come from the sliced file's project settings: each one cleane
   assert.deepEqual([await readPrintSettings(join(dir, "with.gcode.3mf")), await readPrintSettings(join(dir, "without.gcode.3mf")), await readPrintSettings(join(dir, "big.gcode.3mf")), await readPrintSettings(join(dir, "not-a-zip.gcode.3mf")), await readPrintSettings(join(dir, "gone.gcode.3mf"))], [read, null, null, null, null]);
 });
 
+test("temperatures and the filament's profile are the ones of the filament the plate was printed in, not the project's first, and a plate in several gets only what they share", () => {
+  const two = JSON.stringify({ ...project, nozzle_temperature: ["220", "255", "255"], textured_plate_temp: ["65", "80", "70"], filament_settings_id: ["Bambu PLA Basic @BBL A1", "Bambu PETG HF @BBL A1", "Generic PETG"] });
+  const temps = (filaments?: number[]) => {
+    const one = readProjectSettings(two, filaments);
+    return [one.nozzleTemp, one.bedTemp, one.filamentProfile];
+  };
+  assert.deepEqual([temps([1]), temps([2]), temps([2, 3]), temps([1, 2]), temps([4]), temps([]), temps()], [[220, 65, "Bambu PLA Basic @BBL A1"], [255, 80, "Bambu PETG HF @BBL A1"], [255, null, null], [null, null, null], [null, null, null], [null, null, null], [null, null, null]]);
+  assert.deepEqual([readProjectSettings(two, [2]).layerHeight, readProjectSettings(two, [2]).bedType], [0.2, "Textured PEI Plate"]);
+});
+
 test("the log is kept strictly, mode 600: a print gets one entry, a build another, edits are checked, and a damaged file refuses changes until it's forgotten", async () => {
   const { log, dir } = await logIn();
   const made = await log.addPrint(printOf("0123456789ab"), "Phone stand v3", { kind: "library", id: "000000aa", title: "Phone stand", by: "name" }, at);
@@ -59,6 +69,10 @@ test("the log is kept strictly, mode 600: a print gets one entry, a build anothe
   const blank = await log.addPrint(printOf("0123456789ac", { name: null, settings: null }), null, null, at);
   assert.ok(blank.ok);
   assert.deepEqual([blank.value.title, blank.value.own], ["A print", true]);
+  const cost = { energyWh: 212.4, pencePerKwh: 27, electricityPence: 5.7, filamentPence: 22.1, totalPence: 27.8 };
+  const settled = await log.settle("0123456789ac", { cost });
+  assert.ok(settled.ok);
+  assert.deepEqual([settled.value.print?.cost, settled.value.print?.name, readLog(await readFile(join(dir, logFileName), "utf8"))?.entries[0].print?.cost, await log.settle("ffffffffffff", { cost }), await log.settle("0123456789ac", { cost: { ...cost, filamentPence: -1 } })], [cost, null, cost, { ok: false, why: "none" }, { ok: false, why: "none" }]);
   const build = await log.addBuild("Room sensor board", "room", at);
   assert.ok(build.ok);
   assert.deepEqual([build.value.kind, build.value.guide, build.value.print, build.value.own], ["build", "room", null, true]);
@@ -86,7 +100,7 @@ test("the log is kept strictly, mode 600: a print gets one entry, a build anothe
 test("an entry and an edit are read strictly: known keys, plain tags, notes capped and cleaned, wrong only from the hub's short list, and a model link is always marked as made by hand", () => {
   assert.notEqual(readEntry(entryOf("0123456789ab")), null);
   assert.notEqual(readEntry(entryOf("0123456789ab", { kind: "build", print: null, guide: "room", own: true })), null);
-  for (const bad of [{ id: "x" }, { kind: "cake" }, { at: "yesterday" }, { title: "" }, { title: "a\u200bb" }, { print: null }, { tag: "Phone Stand!" }, { notes: "a\u202eb" }, { worked: "maybe" }, { wrong: ["cursed"] }, { wrong: ["warped", "warped"] }, { photos: ["ffffffffffff-00000001"] }, { photos: Array.from({ length: 7 }, (_one, index) => `0123456789ab-0000000${index}`) }, { model: { kind: "web", id: "000000aa", title: "x", by: "hand" } }, { print: printOf("0123456789ab", { result: "running" as never }) }, { print: { ...printOf("0123456789ab"), extra: 1 } as never }, { extra: 1 }]) assert.equal(readEntry({ ...entryOf("0123456789ab"), ...bad }), null, JSON.stringify(bad).slice(0, 60));
+  for (const bad of [{ id: "x" }, { kind: "cake" }, { at: "yesterday" }, { title: "" }, { title: "a\u200bb" }, { print: null }, { tag: "Phone Stand!" }, { notes: "a\u202eb" }, { worked: "maybe" }, { wrong: ["cursed"] }, { wrong: ["warped", "warped"] }, { photos: ["ffffffffffff-00000001"] }, { photos: Array.from({ length: 7 }, (_one, index) => `0123456789ab-0000000${index}`) }, { model: { kind: "web", id: "000000aa", title: "x", by: "hand" } }, { print: printOf("0123456789ab", { result: "running" as never }) }, { print: { ...printOf("0123456789ab"), extra: 1 } as never }, { print: printOf("0123456789ab", { cost: { totalPence: 5 } as never }) }, { extra: 1 }]) assert.equal(readEntry({ ...entryOf("0123456789ab"), ...bad }), null, JSON.stringify(bad).slice(0, 60));
   assert.deepEqual(readEdit({ tag: "  Phone  Stand ", notes: " it\u200b worked ", worked: "no", wrong: ["warped", "didn't stick"], model: { kind: "list", id: "000000ab", title: "Hook for the hallway", by: "name" } }), { tag: "phone stand", notes: "it worked", worked: "no", wrong: ["didn't stick", "warped"], model: { kind: "list", id: "000000ab", title: "Hook for the hallway", by: "hand" } });
   assert.deepEqual([readEdit({ tag: "" }), readEdit({ tag: null, worked: null, model: null })], [{ tag: null }, { tag: null, worked: null, model: null }]);
   for (const bad of [null, {}, { id: "x" }, { title: "" }, { tag: "!!!" }, { notes: 5 }, { notes: "x".repeat(1300) }, { worked: "sort of" }, { wrong: "warped" }, { wrong: ["made up"] }, { model: { kind: "library", id: "nope", title: "x" } }, { print: null }]) assert.equal(readEdit(bad), null, JSON.stringify(bad).slice(0, 60));
@@ -180,8 +194,8 @@ test("when a print ends its entry waits for the stock's own count, so the spool 
   const spool = { id: "0000000a", type: "PLA", colour: { name: "White", hex: "#FFFFFF" }, brand: "Bambu Basic" };
   const parts = createLogParts({
     dir,
-    printer: { prints: { onEnd: () => () => undefined, list: async () => [] }, costs: { of: () => null }, files: { lastRunning: () => running, path: (id: string) => join(dir, `${id}.gcode.3mf`) }, link: { view: () => ({ printer: { speed } }) } } as never,
-    filament: { stock: { settled: () => taken, spoolsOf: () => (counted ? [spool] : []) } } as never,
+    printer: { prints: { onEnd: () => () => undefined, list: async () => [], get: async () => null }, costs: { of: () => null }, files: { lastRunning: () => running, get: async () => null, path: (id: string) => join(dir, `${id}.gcode.3mf`) }, link: { view: () => ({ printer: { speed } }) } } as never,
+    filament: { stock: { onCounted: () => () => undefined, settled: () => taken, spoolsOf: () => (counted ? [spool] : []) } } as never,
   });
   const logged = parts.printed({ id: "0123456789ab", name: "phone-stand", title: "Phone stand", plate: 1, endedAt: at, result: "finished", minutes: 91, grams: 12.3, filaments: [], loaded: { type: "PLA", colour: "#161616" }, frame: false } as never);
   running = { id: "second", sendAs: "phone-stand.gcode.3mf" };

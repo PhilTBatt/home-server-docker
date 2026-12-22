@@ -22,7 +22,7 @@ export function matches(entry: LogEntry, words: readonly string[]): boolean {
 }
 
 export function entryView(entry: LogEntry, facts: PrintFacts | undefined): EntryView {
-  return { ...entry, suggest: entry.tag === null ? suggestTag(entry.model?.title ?? entry.title) : null, settingsLine: entry.print === null ? null : settingsLine(entry.print.settings), cost: facts?.cost ?? null, frame: facts?.frame === true, inPast: facts !== undefined };
+  return { ...entry, suggest: entry.tag === null ? suggestTag(entry.model?.title ?? entry.title) : null, settingsLine: entry.print === null ? null : settingsLine(entry.print.settings), cost: entry.print?.cost ?? facts?.cost ?? null, frame: facts?.frame === true, inPast: facts !== undefined };
 }
 
 export function logView(now: number, entries: readonly LogEntry[], facts: ReadonlyMap<string, PrintFacts>, damaged: boolean, words: readonly string[]): LogView {

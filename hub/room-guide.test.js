@@ -54,12 +54,12 @@ test("tapping one starts it, and the open step shows its words, what done looks 
   assert.deepEqual([sent(page).at(-1), page.shown("guide-open"), page.shown("guide-none"), page.text("guide-status")], ["DELETE /api/guides/open null", false, true, ""]);
 });
 
-test("while one is open the card reads it again every two seconds, so a step said to Jarvis shows on the phone, and Next is off on the last step", async () => {
+test("while one is open the card reads it again every two seconds, so a step said to Jarvis shows on the phone, and on the last step Next is off and Stop says Done", async () => {
   const page = await roomWith({ open: step });
-  assert.equal(page.asked("/api/guides"), 1);
+  assert.deepEqual([page.asked("/api/guides"), page.text("guide-stop")], [1, "Stop"]);
   page.replies["/api/guides"] = { ...fromTheApi, open: { ...step, step: 19, say: "Example last step." } };
   await page.pass(openEveryMs);
-  assert.deepEqual([page.asked("/api/guides"), page.text("guide-say"), page.byId("guide-next").disabled], [2, "Example last step.", true]);
+  assert.deepEqual([page.asked("/api/guides"), page.text("guide-say"), page.byId("guide-next").disabled, page.text("guide-stop")], [2, "Example last step.", true, "Done"]);
   page.replies["/api/guides"] = fromTheApi;
   await page.pass(openEveryMs);
   assert.deepEqual([page.asked("/api/guides"), page.shown("guide-none")], [3, true]);

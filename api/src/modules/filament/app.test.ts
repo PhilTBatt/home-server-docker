@@ -11,7 +11,7 @@ import { createModes } from "../modes/modes.js";
 import { printerFromPhone, printerOff } from "../printer/routes.js";
 import { liveRig, rigEnv, type PrinterRig } from "../printer/test-rig.js";
 import { filamentWantedFile } from "./deals.js";
-import { filamentBoxShape, filamentCallers, filamentGuest, filamentLocked, filamentNoSuch, filamentOnShape, filamentShape } from "./routes.js";
+import { filamentBoxShape, filamentCallers, filamentCountShape, filamentGuest, filamentLocked, filamentNoPrint, filamentNoSuch, filamentOnShape, filamentShape } from "./routes.js";
 
 const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", PRIVACY: "on", PRIVACY_FORGET: "on" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
@@ -41,7 +41,7 @@ async function printOn(rig: PrinterRig, name: string): Promise<void> {
   await rig.tick(1000);
 }
 
-const changes: ["POST" | "PUT" | "DELETE", string, object | undefined][] = [["POST", "/filament/spools", white], ["PUT", "/filament/spools/00000001", white], ["DELETE", "/filament/spools/00000001", undefined], ["POST", "/filament/spools/00000001/on", { on: "external" }], ["POST", "/filament/spools/00000001/box", { boxed: true }]];
+const changes: ["POST" | "PUT" | "DELETE", string, object | undefined][] = [["POST", "/filament/spools", white], ["PUT", "/filament/spools/00000001", white], ["DELETE", "/filament/spools/00000001", undefined], ["POST", "/filament/spools/00000001/on", { on: "external" }], ["POST", "/filament/spools/00000001/box", { boxed: true }], ["POST", "/filament/prints/0123456789ab/spool", { spool: null }]];
 
 test("with the printer switched off the filament stock is a plain 404, and it isn't on the privacy page", async () => {
   const { app, tap } = await hubWith({ on: false });
@@ -69,6 +69,9 @@ test("the stock is read by the phone, the hub and Jarvis, never the wall or no o
   const read = (await app.inject({ url: "/filament", headers: jarvis })).json();
   assert.deepEqual([read.spools[0].gramsLeft, read.spools[0].perKg, read.spools[0].outMinutes, read.box.state, read.types, read.lowGrams, read.deals], [200, 18, 0, "no sensor", [{ type: "PLA", grams: 200, spools: 1, low: true, guide: 18, guideFrom: "paid", watched: true }], 250, true]);
   assert.equal((await tap("PUT", `/filament/spools/${id}`, { ...white, gramsLeft: 150 })).json().spool.uses[0].why, "by hand");
+  const { gramsLeft: _left, ...rest } = white;
+  assert.deepEqual((await tap("PUT", `/filament/spools/${id}`, { ...rest, pricePence: 1500 })).json().spool.gramsLeft, 150, "a change that doesn't send the grams keeps the count");
+  assert.deepEqual([(await tap("POST", "/filament/prints/0123456789ab/spool", { spool: "x" })).json(), (await tap("POST", "/filament/prints/0123456789ab/spool", { spool: id })).json()], [filamentCountShape, filamentNoPrint]);
   assert.ok((await app.inject({ url: "/privacy", cookies: phone })).json().stores.some((row: { id: string; items: number }) => row.id === "filament" && row.items === 1));
   assert.equal((await tap("DELETE", `/filament/spools/${id}`)).statusCode, 200);
   assert.deepEqual((await app.inject({ url: "/filament", cookies: phone })).json().spools, []);

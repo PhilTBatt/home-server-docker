@@ -14,6 +14,11 @@ export function electricityPence(energyWh: number, pencePerKwh: number): number 
   return pence((energyWh / 1000) * pencePerKwh);
 }
 
+export function withFilament(cost: PrintCost | null, filamentPence: number | null): PrintCost {
+  const was = cost ?? { energyWh: null, pencePerKwh: null, electricityPence: null, filamentPence: null, totalPence: null };
+  return { ...was, filamentPence, totalPence: was.electricityPence === null || filamentPence === null ? null : pence(was.electricityPence + filamentPence) };
+}
+
 export function createPrintCosts(options: { pencePerKwh: number | null }): PrintCosts {
   let filament: FilamentCost = () => null;
 
@@ -33,10 +38,11 @@ export function createPrintCosts(options: { pencePerKwh: number | null }): Print
       filament = cost;
     },
     of(print) {
-      const filamentPence = filamentCostFor(print);
-      if (options.pencePerKwh === null && filamentPence === null) return null;
-      const electricity = options.pencePerKwh === null || print.energyWh === null ? null : electricityPence(print.energyWh, options.pencePerKwh);
-      return { energyWh: options.pencePerKwh === null ? null : print.energyWh, pencePerKwh: options.pencePerKwh, electricityPence: electricity, filamentPence, totalPence: electricity === null || filamentPence === null ? null : pence(electricity + filamentPence) };
+      const filamentPence = print.filamentPence ?? filamentCostFor(print);
+      const pencePerKwh = print.pencePerKwh ?? options.pencePerKwh;
+      if (pencePerKwh === null && filamentPence === null) return null;
+      const energyWh = pencePerKwh === null ? null : print.energyWh;
+      return withFilament({ energyWh, pencePerKwh, electricityPence: pencePerKwh === null || energyWh === null ? null : electricityPence(energyWh, pencePerKwh), filamentPence: null, totalPence: null }, filamentPence);
     },
   };
 }

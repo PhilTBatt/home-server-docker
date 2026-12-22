@@ -1,5 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { printerWords } from "./share-file.js";
 
 export const libraryEmptyWords = "No models yet. Add a 3MF or STL file here, or share one to Home Hub from another app.";
 export const libraryFileMost = 100 * 1024 * 1024;
@@ -441,7 +442,7 @@ async function upload() {
     status.textContent = `Couldn't keep it: ${sent.ok ? "the reply couldn't be read" : sent.words}.`;
     return;
   }
-  status.textContent = sent.reply.model.sliced ? "Kept. It's a sliced file, so it's marked as ready for the printer." : "Kept. Say which model it is, so its author and licence stay with it.";
+  status.textContent = sent.reply.model.sliced ? `Kept. ${printerWords(sent.reply)}` : "Kept. Say which model it is, so its author and licence stay with it.";
   await loadModelLibrary();
   openLibraryModel(sent.reply.model, input);
 }

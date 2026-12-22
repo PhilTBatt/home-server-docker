@@ -22,6 +22,12 @@ function first(value: unknown): unknown {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function usedOf(value: unknown, filaments: readonly number[]): unknown {
+  if (!Array.isArray(value)) return value;
+  const found: unknown[] = filaments.length === 0 ? value : filaments.map((id) => value[id - 1]);
+  return found.every((one) => one === found[0]) ? found[0] : undefined;
+}
+
 function amount(value: unknown, least: number, most: number): number | null {
   const one = first(value);
   const text = typeof one === "number" ? String(one) : typeof one === "string" ? one.trim().replace(/%$/, "") : "";
@@ -38,7 +44,7 @@ export function settingWords(value: unknown): string | null {
   return cut !== "" && /^[A-Za-z0-9][A-Za-z0-9 .,@()+_/#-]*$/.test(cut) ? cut : null;
 }
 
-export function readProjectSettings(text: string): PrintSettings {
+export function readProjectSettings(text: string, filaments: readonly number[] = []): PrintSettings {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -53,24 +59,24 @@ export function readProjectSettings(text: string): PrintSettings {
   const supports = first(own("enable_support"));
   return {
     layerHeight: amount(own("layer_height"), 0.04, 1),
-    nozzleTemp: amount(own("nozzle_temperature"), 100, 350),
-    bedTemp: bedKey === undefined ? null : amount(own(bedKey), 0, 130),
+    nozzleTemp: amount(usedOf(own("nozzle_temperature"), filaments), 100, 350),
+    bedTemp: bedKey === undefined ? null : amount(usedOf(own(bedKey), filaments), 0, 130),
     bedType,
     infill: amount(own("sparse_infill_density"), 0, 100),
     walls: amount(own("wall_loops"), 0, 50),
     supports: supports === "1" || supports === 1 || supports === true ? true : supports === "0" || supports === 0 || supports === false ? false : null,
     profile: settingWords(own("print_settings_id")),
-    filamentProfile: settingWords(own("filament_settings_id")),
+    filamentProfile: settingWords(usedOf(own("filament_settings_id"), filaments)),
     speed: null,
   };
 }
 
-export async function readPrintSettings(path: string): Promise<PrintSettings | null> {
+export async function readPrintSettings(path: string, filaments: readonly number[] = []): Promise<PrintSettings | null> {
   try {
     const zip = await openZip(path);
     try {
       if (!zip.entries().some((entry) => entry.name === projectSettingsName)) return null;
-      return readProjectSettings((await zip.read(projectSettingsName, projectSettingsMost)).toString("utf8"));
+      return readProjectSettings((await zip.read(projectSettingsName, projectSettingsMost)).toString("utf8"), filaments);
     } finally {
       await zip.close();
     }

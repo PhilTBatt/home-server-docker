@@ -3,7 +3,7 @@ import { shareAtHeader, shareCache, shareKeepMs, shareKey, shareNameHeader, shar
 
 /**
  * @typedef {{ name: string, kind: "3mf" | "stl" | null, blob: Blob }} SharedFile
- * @typedef {{ ok: true, title: string, sliced: boolean } | { ok: false, status: number, words: string }} SharedSent
+ * @typedef {{ ok: true, title: string, printer: string } | { ok: false, status: number, words: string }} SharedSent
  * @typedef {{ open(name: string): Promise<{ match(key: string): Promise<Response | undefined> }>, delete(name: string): Promise<boolean> }} CachesLike
  */
 
@@ -38,12 +38,23 @@ export function fileSizeWords(bytes) {
 }
 
 /**
- * @param {string} title
- * @param {boolean} sliced
+ * @param {any} reply
  * @returns {string}
  */
-export function keptWords(title, sliced) {
-  return sliced ? `Kept in your models: ${title}. It's a sliced file, so it's marked as ready for the printer.` : `Kept in your models: ${title}.`;
+export function printerWords(reply) {
+  if (reply?.model?.sliced !== true) return "";
+  if (reply.printer?.ready === true) return "It's a sliced file, so it's marked as ready for the printer.";
+  const line = typeof reply.printer?.line === "string" ? reply.printer.line.slice(0, 300).replace(/\.$/, "") : "The hub didn't say why";
+  return `It's a sliced file, but it's kept as a model only and isn't ready to print. ${line}.`;
+}
+
+/**
+ * @param {string} title
+ * @param {string} printer
+ * @returns {string}
+ */
+export function keptWords(title, printer) {
+  return `Kept in your models: ${title}.${printer === "" ? "" : ` ${printer}`}`;
 }
 
 /**
@@ -91,7 +102,7 @@ export async function sendSharedFile(file, send) {
     /** @type {any} */
     const reply = await response.json().catch(() => null);
     if (!response.ok || typeof reply?.model?.title !== "string") return { ok: false, status: response.status, words: typeof reply?.error === "string" ? reply.error.replace(/\.$/, "") : `the hub replied ${response.status}` };
-    return { ok: true, title: reply.model.title, sliced: reply.model.sliced === true };
+    return { ok: true, title: reply.model.title, printer: printerWords(reply) };
   } catch {
     return { ok: false, status: 0, words: "the hub couldn't be reached, so share it again when you're on the home network or Tailscale" };
   }

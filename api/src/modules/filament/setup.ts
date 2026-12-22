@@ -23,7 +23,11 @@ export type FilamentPartsOptions = { settings: FilamentSettings; printer: Pick<P
 export function createFilamentParts(options: FilamentPartsOptions): FilamentParts {
   const now = options.now ?? (() => Date.now());
   const file = join(options.dir ?? dataDir, stockFileName);
-  const stock = createStock({ file, now, newId: options.newId, log: (event) => options.log?.(`stock: ${event}`) });
+  const printing = () => {
+    const record = options.printer.prints.current();
+    return record === null ? null : { id: record.id, percent: record.percent };
+  };
+  const stock = createStock({ file, now, newId: options.newId, log: (event) => options.log?.(`stock: ${event}`), printing });
   const hook = options.dealsDir === null || options.dealsDir === undefined ? null : filamentDealsHook({ dir: options.dealsDir, lowGrams: options.settings.lowGrams, note: (event) => options.log?.(`deals: ${event}`) });
   let timer: NodeJS.Timeout | null = null;
   let ticking = false;
@@ -39,8 +43,9 @@ export function createFilamentParts(options: FilamentPartsOptions): FilamentPart
     .then(() => (hook === null || stock.damaged() ? undefined : hook(stock.spools())));
   if (hook !== null) stock.onChange((spools) => void hook(spools));
   options.printer.costs.useFilament((print) => stock.costOf(print.id));
-  options.printer.prints.onStart((record) => void stock.started(record.id, activePosition(options.printer.link?.view().printer ?? null)).catch(() => undefined));
-  options.printer.prints.onEnd((record) => void stock.ended({ id: record.id, result: record.result, grams: record.grams, percent: record.percent, filaments: record.filaments }).catch(() => undefined));
+  const drawing = () => activePosition(options.printer.link?.view().printer ?? null);
+  options.printer.prints.onStart((record) => void stock.started(record.id, drawing()).catch(() => undefined));
+  options.printer.prints.onEnd((record) => void stock.ended({ id: record.id, result: record.result, grams: record.grams, percent: record.percent, filaments: record.filaments }, drawing()).catch(() => undefined));
 
   async function tick(): Promise<void> {
     if (ticking || options.shut() || stock.damaged()) return;
@@ -60,7 +65,7 @@ export function createFilamentParts(options: FilamentPartsOptions): FilamentPart
   return {
     stock,
     file,
-    view: () => filamentView(now(), { spools: stock.spools(), box: stock.box(), reading: reading(), sensors: options.sensors !== undefined, printer: options.printer.link?.view().printer ?? null, damaged: stock.damaged(), dryHumidity: options.settings.dryHumidity, lowGrams: options.settings.lowGrams, deals: hook !== null }),
+    view: () => filamentView(now(), { spools: stock.spools(), uncounted: stock.uncounted(), box: stock.box(), reading: reading(), sensors: options.sensors !== undefined, printer: options.printer.link?.view().printer ?? null, damaged: stock.damaged(), dryHumidity: options.settings.dryHumidity, lowGrams: options.settings.lowGrams, deals: hook !== null }),
     tick,
     ready: () => loading,
     start() {

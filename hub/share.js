@@ -84,7 +84,7 @@ async function startFile() {
     await forgetSharedFile(caches);
     box.hidden = true;
     byId("share-file-done").hidden = false;
-    message.textContent = keptWords(sent.title, sent.sliced);
+    message.textContent = keptWords(sent.title, sent.printer);
   });
 }
 

@@ -9,7 +9,7 @@ import type { PrintRecord } from "../printer/history.js";
 import { boxBoard, climateStep, dampForMs, hourMs, outLimitHours, outLimitsHours } from "./climate.js";
 import { createFilamentParts } from "./setup.js";
 import { defaultDryHumidity, defaultLowGrams, filamentForms, readFilamentSettings } from "./settings.js";
-import { createStock, mostSpools, penceFor, readFields, readStock, shares, stockFileName, type Spool, type SpoolFields } from "./stock.js";
+import { createStock, mostSpools, penceFor, readEdit, readFields, readStock, shares, stockFileName, type Spool, type SpoolFields } from "./stock.js";
 import { activePosition, filamentView, positionsOf } from "./view.js";
 import type { PrinterView } from "../printer/state.js";
 
@@ -21,9 +21,10 @@ const black: SpoolFields = { ...white, colour: { name: "Black", hex: "#161616" }
 async function stockIn(clock = { now: start }) {
   const dir = await mkdtemp(join(tmpdir(), "filament-"));
   let next = 0;
-  const stock = createStock({ file: join(dir, stockFileName), now: () => clock.now, newId: () => (++next).toString(16).padStart(8, "0") });
+  const during: { print: { id: string; percent: number | null } | null } = { print: null };
+  const stock = createStock({ file: join(dir, stockFileName), now: () => clock.now, newId: () => (++next).toString(16).padStart(8, "0"), printing: () => during.print });
   await stock.load();
-  return { stock, dir, clock, file: join(dir, stockFileName) };
+  return { stock, dir, clock, during, file: join(dir, stockFileName) };
 }
 
 function spoolOf(more: Partial<Spool> = {}): Spool {
@@ -57,7 +58,7 @@ test("the stock is kept strictly on disk, mode 600: add, edit, by-hand grams, re
   for (let index = 0; index < mostSpools; index++) assert.ok((await stock.add(white)).ok);
   assert.deepEqual(await stock.add(white), { ok: false, why: "full" });
 
-  await writeFile(file, JSON.stringify({ v: 1, spools: [{ id: "00000001", surprise: true }], box: { wetSince: null, told: false }, starts: [] }));
+  await writeFile(file, JSON.stringify({ v: 1, spools: [{ id: "00000001", surprise: true }], box: { wetSince: null, told: false }, runs: [] }));
   const again = createStock({ file });
   await again.load();
   assert.deepEqual([again.damaged(), again.spools(), await again.add(white)], [true, [], { ok: false, why: "damaged" }]);
@@ -67,9 +68,9 @@ test("the stock is kept strictly on disk, mode 600: add, edit, by-hand grams, re
 });
 
 test("a file with two spools on one position, a spool both boxed and on the printer, an unknown key or too many uses is refused whole", () => {
-  const good = { v: 1, spools: [spoolOf()], box: { wetSince: null, told: false }, starts: [{ print: "0123456789ab", spool: "00000001" }] };
+  const good = { v: 1, spools: [spoolOf()], box: { wetSince: null, told: false }, runs: [{ print: "0123456789ab", at: "external", legs: [{ spool: "00000001", at: "external", from: 0 }] }], uncounted: [] };
   assert.notEqual(readStock(JSON.stringify(good)), null);
-  for (const bad of [{ ...good, spools: [spoolOf(), spoolOf({ id: "00000002" })] }, { ...good, spools: [spoolOf({ boxed: true })] }, { ...good, extra: 1 }, { ...good, spools: [{ ...spoolOf(), note: "x" }] }, { ...good, spools: [spoolOf(), spoolOf()] }, { ...good, starts: [{ print: "nope", spool: "00000001" }] }, { ...good, box: { wetSince: "yesterday", told: false } }, { ...good, v: 2 }]) assert.equal(readStock(JSON.stringify(bad)), null, JSON.stringify(bad).slice(0, 80));
+  for (const bad of [{ ...good, spools: [spoolOf(), spoolOf({ id: "00000002" })] }, { ...good, spools: [spoolOf({ boxed: true })] }, { ...good, extra: 1 }, { ...good, spools: [{ ...spoolOf(), note: "x" }] }, { ...good, spools: [spoolOf(), spoolOf()] }, { ...good, runs: [{ print: "nope", at: null, legs: [] }] }, { ...good, runs: [{ print: "0123456789ab", at: null, legs: [{ spool: "00000001", at: "external", from: 101 }] }] }, { ...good, uncounted: [{ print: "0123456789ab", at: new Date(start).toISOString(), grams: 5, why: "by hand" }] }, { ...good, box: { wetSince: "yesterday", told: false } }, { ...good, v: 2 }]) assert.equal(readStock(JSON.stringify(bad)), null, JSON.stringify(bad).slice(0, 80));
   assert.equal(readStock("{"), null);
 });
 
@@ -88,6 +89,10 @@ test("on the printer now: the spool comes out of the box, takes the place of wha
   const back = await stock.boxed("00000002", true);
   assert.ok(back.ok);
   assert.deepEqual([back.value.on, back.value.boxed], [null, true]);
+  await stock.putOn("00000002", "external");
+  const off = await stock.boxed("00000002", false);
+  assert.ok(off.ok);
+  assert.deepEqual([off.value.on, off.value.boxed], [null, false], "taking it off the printer and leaving it out");
 });
 
 test("a finished print's grams come off the spool that was loaded when it started, a stopped one's by its percent, and one with no known grams leaves the spool alone and says so", async () => {
@@ -110,16 +115,127 @@ test("a finished print's grams come off the spool that was loaded when it starte
   await stock.started("0123456789af", "external");
   assert.deepEqual(await stock.ended({ id: "0123456789af", result: "unknown", grams: 50, percent: 80, filaments: [] }), [{ spool: "00000001", grams: null, why: "not known" }]);
   assert.deepEqual([stock.spools()[0].gramsLeft, stock.spools()[0].uses.map((use) => use.why), stock.costOf("0123456789ad"), stock.costOf("ffffffffffff")], [947.7, ["not known", "not known", "not known", "part print", "print"], null, null]);
+  await stock.putOn("00000001", null);
   assert.deepEqual(await stock.ended({ id: "0123456789b0", result: "finished", grams: 9, percent: 100, filaments: [] }), [], "no spool was loaded, so nothing is guessed");
 });
 
-test("a print in two colours takes each colour from the one loaded spool that matches it exactly, and a colour that fits none or two is left alone", () => {
+test("a spool put on during a print takes only what was printed from then on: the grams are split by the percent done at the swap, a print that stops early counts only as far as it got, and a swap at a percent nobody knows leaves both alone and says so", async () => {
+  const { stock, during } = await stockIn();
+  await stock.add({ ...white, gramsLeft: 60 });
+  await stock.add({ ...white, brand: "eSun", pricePence: 1000 });
+  const [old, fresh, id] = ["00000001", "00000002", "0123456789ab"];
+  const swapped = async (print: string, percent: number | null) => {
+    during.print = null;
+    await stock.putOn(old, "external");
+    await stock.started(print, "external");
+    during.print = { id: print, percent };
+    await stock.putOn(fresh, "external");
+  };
+  await swapped(id, 25);
+  assert.deepEqual(await stock.ended({ id, result: "finished", grams: 200, percent: 100, filaments: [] }), [{ spool: old, grams: 50, why: "print" }, { spool: fresh, grams: 150, why: "print" }]);
+  assert.deepEqual([stock.spools().map((one) => [one.id, one.gramsLeft, one.uses.length]), stock.costOf(id)], [[[fresh, 850, 1], [old, 10, 1]], 240]);
+  assert.deepEqual(stock.spoolsOf(id).map((one) => one.id), [fresh, old]);
+
+  await swapped("0123456789ac", 25);
+  assert.deepEqual(await stock.ended({ id: "0123456789ac", result: "stopped", grams: 100, percent: 30, filaments: [] }), [{ spool: old, grams: 25, why: "part print" }, { spool: fresh, grams: 5, why: "part print" }]);
+  await swapped("0123456789ad", null);
+  assert.deepEqual(await stock.ended({ id: "0123456789ad", result: "finished", grams: 100, percent: 100, filaments: [] }), [{ spool: old, grams: null, why: "not known" }, { spool: fresh, grams: null, why: "not known" }]);
+  assert.equal(stock.costOf("0123456789ad"), null);
+
+  await swapped("0123456789ae", 40);
+  during.print = { id: "0123456789ae", percent: 60 };
+  await stock.putOn(old, "external");
+  await stock.putOn(old, "external");
+  assert.deepEqual(await stock.ended({ id: "0123456789ae", result: "finished", grams: 100, percent: 100, filaments: [] }), [{ spool: old, grams: 80, why: "print" }, { spool: fresh, grams: 20, why: "print" }], "the first one put back on");
+
+  during.print = null;
+  await stock.putOn(old, "external");
+  during.print = { id: "0123456789b0", percent: 10 };
+  await stock.putOn(fresh, "external");
+  await stock.started("0123456789b0", "external");
+  assert.deepEqual(await stock.ended({ id: "0123456789b0", result: "finished", grams: 10, percent: 100, filaments: [] }), [{ spool: old, grams: 1, why: "print" }, { spool: fresh, grams: 9, why: "print" }], "swapped before the hub had finished noting the start");
+
+  await swapped("0123456789af", 40);
+  await stock.remove(old);
+  assert.deepEqual(await stock.ended({ id: "0123456789af", result: "finished", grams: 100, percent: 100, filaments: [] }), [{ spool: fresh, grams: 60, why: "print" }, { spool: fresh, grams: null, why: "not known" }], "the rest came off a spool that's gone, so the cost isn't known");
+  assert.equal(stock.costOf("0123456789af"), null);
+});
+
+test("with no spool marked at the start the one marked during the print, or on when it ends, takes it all; with none ever marked it's kept as uncounted until a spool is picked for it or it's left", async () => {
+  const { stock, during, file, clock } = await stockIn();
+  await stock.add(white);
+  const id = "00000001";
+  await stock.started("0123456789ab", "external");
+  during.print = { id: "0123456789ab", percent: 3 };
+  await stock.putOn(id, "external");
+  assert.deepEqual(await stock.ended({ id: "0123456789ab", result: "finished", grams: 80, percent: 100, filaments: [] }), [{ spool: id, grams: 80, why: "print" }]);
+  assert.deepEqual([stock.spools()[0].gramsLeft, stock.costOf("0123456789ab"), stock.uncounted()], [920, 144, []]);
+
+  during.print = null;
+  assert.deepEqual(await stock.ended({ id: "0123456789ac", result: "stopped", grams: 40, percent: 50, filaments: [] }), [{ spool: id, grams: 20, why: "part print" }], "never seen starting, but one spool is on when it ends");
+
+  const picked: string[] = [];
+  stock.onCounted((print) => void picked.push(print));
+  await stock.putOn(id, null);
+  await stock.started("0123456789ad", "external");
+  assert.deepEqual(await stock.ended({ id: "0123456789ad", result: "failed", grams: 100, percent: 30, filaments: [] }), []);
+  await stock.ended({ id: "0123456789ae", result: "finished", grams: null, percent: 100, filaments: [] });
+  const missed = [{ print: "0123456789ae", at: new Date(clock.now).toISOString(), grams: null, why: "not known" }, { print: "0123456789ad", at: new Date(clock.now).toISOString(), grams: 30, why: "part print" }];
+  assert.deepEqual([stock.uncounted(), readStock(await readFile(file, "utf8"))?.uncounted], [missed, missed]);
+  assert.deepEqual(await stock.ended({ id: "0123456789ad", result: "failed", grams: 100, percent: 30, filaments: [] }), []);
+  assert.equal(stock.uncounted().length, 2, "listed once");
+  assert.deepEqual([await stock.count("ffffffffffff", id), await stock.count("0123456789ad", "0000000f")], [{ ok: false, why: "none" }, { ok: false, why: "none" }]);
+  const counted = await stock.count("0123456789ad", id);
+  assert.ok(counted.ok);
+  assert.deepEqual([counted.value?.gramsLeft, stock.costOf("0123456789ad"), stock.uncounted().map((one) => one.print), picked], [870, 54, ["0123456789ae"], ["0123456789ad"]]);
+  assert.deepEqual([await stock.count("0123456789ae", null), stock.uncounted(), picked.length], [{ ok: true, value: null }, [], 1]);
+});
+
+test("a print in two colours takes each colour from the one loaded spool that matches it exactly, and a colour that fits none or two is left alone, always with a line that says so", () => {
   const spools = [spoolOf(), spoolOf({ id: "00000002", colour: { name: "Black", hex: "#161616" }, on: "ams-0-1" }), spoolOf({ id: "00000003", colour: { name: "Red", hex: "#FF0000" }, on: null })];
+  const loaded = [{ spool: "00000001", at: "external", from: 0 }, { spool: "00000002", at: "ams-0-1", from: 0 }];
   const print = { id: "0123456789ab", result: "finished", grams: 30, percent: 100, filaments: [{ type: "pla", colour: "#ffffff", grams: 20 }, { type: "PLA", colour: "#161616", grams: 10 }] };
-  assert.deepEqual(shares(print, spools, "00000001"), [{ spool: "00000001", grams: 20, why: "print" }, { spool: "00000002", grams: 10, why: "print" }]);
-  assert.deepEqual(shares({ ...print, filaments: [{ type: "PLA", colour: "#FFFFFF", grams: 20 }, { type: "PLA", colour: "#FF0000", grams: 10 }] }, spools, "00000002"), [{ spool: "00000001", grams: 20, why: "print" }, { spool: "00000002", grams: null, why: "not known" }]);
+  assert.deepEqual(shares(print, spools, loaded, "external"), [{ spool: "00000001", grams: 20, why: "print" }, { spool: "00000002", grams: 10, why: "print" }]);
+  const red = { ...print, filaments: [{ type: "PLA", colour: "#FFFFFF", grams: 20 }, { type: "PLA", colour: "#FF0000", grams: 10 }] };
+  assert.deepEqual(shares(red, spools, loaded, "ams-0-1"), [{ spool: "00000001", grams: 20, why: "print" }, { spool: "00000002", grams: null, why: "not known" }]);
+  assert.deepEqual(shares(red, spools, loaded, "external"), [{ spool: "00000001", grams: 20, why: "print" }, { spool: "00000001", grams: null, why: "not known" }], "half a print is never the whole cost");
+  assert.deepEqual(shares(red, spools, loaded, null), [{ spool: "00000001", grams: 20, why: "print" }, { spool: "00000001", grams: null, why: "not known" }]);
+  assert.deepEqual(shares(print, [spoolOf(), spoolOf({ id: "00000002", on: "ams-0-1" })], loaded, "external"), [{ spool: "00000001", grams: null, why: "not known" }], "two spools fit the white and none the black");
+  assert.deepEqual(shares(print, spools, [{ spool: "00000001", at: "external", from: 0 }, { spool: "00000002", at: "external", from: 60 }], "external"), [{ spool: "00000001", grams: 20, why: "print" }, { spool: "00000002", grams: 10, why: "print" }], "a colour changed by hand part way");
+  assert.deepEqual(shares({ ...print, filaments: [print.filaments[0], { ...print.filaments[0], colour: "#FF0000" }] }, [spools[0], spoolOf({ id: "00000004" }), spoolOf({ id: "00000003", colour: { name: "Red", hex: "#FF0000" } })], [{ spool: "00000001", at: "ams-0-0", from: 0 }, { spool: "00000003", at: "ams-0-1", from: 0 }, { spool: "00000004", at: "ams-0-0", from: 75 }], "ams-0-0"), [{ spool: "00000001", grams: 15, why: "print" }, { spool: "00000004", grams: 5, why: "print" }, { spool: "00000003", grams: 20, why: "print" }], "one colour's spool swapped for another the same");
   assert.equal(penceFor(250, { pricePence: 1800, gramsNew: 1000 }), 450);
   assert.equal(penceFor(250, { pricePence: null, gramsNew: 1000 }), null);
+});
+
+test("one mistyped spool never takes the card or the stock away: over £1000 a kilo no price per kilo is given, and a print's cost past anything the stock keeps isn't known", async () => {
+  const { stock, file } = await stockIn();
+  await stock.add({ ...white, gramsNew: 1, gramsLeft: 1 });
+  await stock.putOn("00000001", "external");
+  const view = filamentView(start, { spools: stock.spools(), uncounted: [], box: { wetSince: null, told: false }, reading: null, sensors: false, printer: null, damaged: false, dryHumidity: 20, lowGrams: 250, deals: false });
+  assert.deepEqual([view.spools[0].perKg, view.types[0].guide], [null, null]);
+  await stock.started("0123456789ab", "external");
+  await stock.ended({ id: "0123456789ab", result: "finished", grams: 100, percent: 100, filaments: [] });
+  assert.equal(stock.costOf("0123456789ab"), null);
+  assert.notEqual(readStock(await readFile(file, "utf8")), null, "the file still reads after a restart");
+});
+
+test("saving a spool without its grams leaves the count as it is now, and only a sent number is a change by hand", async () => {
+  const { stock } = await stockIn();
+  await stock.add(white);
+  await stock.putOn("00000001", "external");
+  await stock.started("0123456789ab", "external");
+  await stock.ended({ id: "0123456789ab", result: "finished", grams: 50, percent: 100, filaments: [] });
+  const { gramsLeft: _left, ...rest } = white;
+  const fields = readEdit({ ...rest, pricePence: 1500 });
+  assert.ok(fields !== null && fields.gramsLeft === null);
+  const saved = await stock.edit("00000001", fields);
+  assert.ok(saved.ok);
+  assert.deepEqual([saved.value.gramsLeft, saved.value.pricePence, saved.value.uses.map((use) => use.why)], [950, 1500, ["print"]]);
+  assert.equal(readEdit({ ...white, gramsLeft: 0 })?.gramsLeft, 0);
+  assert.equal(readEdit({ ...rest, type: "" }), null);
+  const smaller = await stock.edit("00000001", { ...fields, gramsNew: 750 });
+  assert.ok(smaller.ok);
+  assert.deepEqual([smaller.value.gramsLeft, smaller.value.uses[0].why], [750, "by hand"], "never more left than the spool holds");
 });
 
 test("the printer's own percent is shown only for a tagged spool, never worked out, and a match is suggested only when exactly one spool fits the type and colour it reports", () => {
@@ -131,7 +247,7 @@ test("the printer's own percent is shown only for a tagged spool, never worked o
   assert.deepEqual(positionsOf(plain, [...spools, spoolOf({ id: "00000003", on: null })]).map((one) => [one.at, one.label, one.printerPercent, one.suggest]), [["external", "The spool holder", null, null], ["ams-0-2", "AMS slot 3", 40, null], ["ams-0-3", "AMS slot 4", null, null]]);
   assert.equal(activePosition(plain), "ams-0-2");
   assert.deepEqual(positionsOf(null, [spoolOf()]), [{ at: "external", label: "The spool holder", type: null, colour: null, printerPercent: null, active: false, spool: "00000001", suggest: null }]);
-  const view = filamentView(start + 90 * 60_000, { spools: [spoolOf()], box: { wetSince: null, told: false }, reading: null, sensors: false, printer: tagged, damaged: false, dryHumidity: 20, lowGrams: 250, deals: false });
+  const view = filamentView(start + 90 * 60_000, { spools: [spoolOf()], uncounted: [], box: { wetSince: null, told: false }, reading: null, sensors: false, printer: tagged, damaged: false, dryHumidity: 20, lowGrams: 250, deals: false });
   assert.deepEqual([view.spools[0].outMinutes, view.spools[0].printerPercent, view.spools[0].perKg, view.spools[0].gramsLeft, view.box?.state, "toldOut" in view.spools[0]], [90, 63, 18, 1000, "no sensor", false]);
   assert.doesNotMatch(JSON.stringify(view), /percentLeft|"percent":/);
 });
@@ -185,7 +301,7 @@ test("wired to the printer: the loaded spool is noted at a print's start, its gr
   const facts = { shut: false, humidity: 45 as number | null };
   const parts = createFilamentParts({
     settings: { dryHumidity: 20, lowGrams: 250 },
-    printer: { costs, link: { view: () => ({ printer: printerWith({ external: { type: "PETG", colour: "#FFFFFF", bambu: false, remain: "unknown", active: true } }) }) } as never, prints: { onStart: (listener: (record: PrintRecord) => void) => void starts.push(listener), onEnd: (listener: (record: PrintRecord) => void) => void ends.push(listener) } as never },
+    printer: { costs, link: { view: () => ({ printer: printerWith({ external: { type: "PETG", colour: "#FFFFFF", bambu: false, remain: "unknown", active: true } }) }) } as never, prints: { current: () => null, onStart: (listener: (record: PrintRecord) => void) => void starts.push(listener), onEnd: (listener: (record: PrintRecord) => void) => void ends.push(listener) } as never },
     sensors: { sensors: { latest: (board: string) => (board !== boxBoard || facts.humidity === null ? null : { board, at: new Date(clock.now).toISOString(), temp: 21.5, humidity: facts.humidity, light: null, motion: null, open: null }) } as never },
     shut: () => facts.shut,
     dir,
@@ -207,6 +323,7 @@ test("wired to the printer: the loaded spool is noted at a print's start, its gr
   ends[0](record);
   await parts.stock.settled();
   assert.deepEqual(costs.of(record), { energyWh: 1000, pencePerKwh: 27, electricityPence: 27, filamentPence: 180, totalPence: 207 });
+  assert.deepEqual(costs.of({ ...record, pencePerKwh: 30, filamentPence: 12 }), { energyWh: 1000, pencePerKwh: 30, electricityPence: 30, filamentPence: 12, totalPence: 42 }, "what was kept when it ended comes first");
   assert.deepEqual([parts.view().spools.find((one) => one.id === petg.id)?.gramsLeft, parts.view().box?.state, parts.view().box?.humidity, parts.view().box?.temp], [900, "damp", 45, 21.5]);
 
   await parts.tick();

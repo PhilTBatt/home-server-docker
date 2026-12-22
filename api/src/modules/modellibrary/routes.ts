@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { uploadRoute } from "../workshop/upload.js";
 import { fileLabel, kindOf, libraryFileMost, libraryFullSays, libraryIdPattern, libraryRefPattern, LibraryRefused, libraryTitleMost, libraryWords, ownLicence, thumbMostBytes, type LibraryModel, type ModelLibrary } from "./library.js";
 import { ModelRefused } from "./threemf.js";
+import { notFromPhoneLine, type HandedOn } from "./to-printer.js";
 import { isViewStep, type ModelViews } from "./view.js";
 
 export const libraryWallReads = ["GET /model-library/:id/mesh/:plate", "GET /model-library/:id/plates/:plate", "GET /model-library/:id/file"] as const;
@@ -22,7 +23,7 @@ export const libraryNotOpen = { error: "The wall isn't showing the model page, s
 export const libraryNotDrawn = { error: "That model is an STL, which the page reads itself: ask for its file" };
 
 export type FoundModel = { title: string; author: string | null; licence: string; link: string };
-export type LibraryRouteOptions = { library: ModelLibrary; views: ModelViews; guest: () => boolean; locked: () => boolean; found?: (ref: string) => Promise<FoundModel | null>; pageOpen?: () => boolean; sliced?: (model: LibraryModel) => void };
+export type LibraryRouteOptions = { library: ModelLibrary; views: ModelViews; guest: () => boolean; locked: () => boolean; found?: (ref: string) => Promise<FoundModel | null>; pageOpen?: () => boolean; sliced: (model: LibraryModel) => Promise<HandedOn> };
 
 const pictureHeaders = { "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, max-age=300" };
 const bytesHeaders = { "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, no-cache", "content-disposition": "attachment" };
@@ -101,8 +102,8 @@ export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async
       if (given === undefined) return reply.code(400).send(libraryKind);
       try {
         const model = await library.adopt(given, { origin: request.headers["shared-from"] === "share" ? "shared" : "own" });
-        if (model.files[0].sliced && request.caller === "login") options.sliced?.(model);
-        return reply.code(201).send({ model: shownModel(model) });
+        const printer: HandedOn | null = !model.files[0].sliced ? null : request.caller === "login" ? await options.sliced(model) : { ready: false, line: notFromPhoneLine };
+        return reply.code(201).send({ model: shownModel(model), ...(printer === null ? {} : { printer }) });
       } catch (error) {
         if (error instanceof LibraryRefused) return reply.code(error.why === "full" ? 409 : 400).send({ error: error.message });
         throw error;

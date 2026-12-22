@@ -16,6 +16,8 @@ export type Walk = {
   list(): { id: string; title: string; steps: number }[];
 };
 
+type Open = { guide: Guide; index: number; flash: Flash | null; key: number; touched: number };
+
 export const idleMs = 6 * 60 * 60 * 1000;
 export const nothingOpen = "No walk-through is open";
 export const moves: readonly Move[] = ["next", "back", "again", "where"];
@@ -43,13 +45,19 @@ export function pickOf(options: readonly string[], said: string): number | null 
   return best > 0 && hits.filter((count) => count === best).length === 1 ? hits.indexOf(best) : null;
 }
 
-export function createWalk(deps: { now?: () => number; locked?: () => boolean; finished?: (guide: { id: string; title: string }) => void } = {}): Walk {
+export function createWalk(deps: { now?: () => number; locked?: () => boolean; finished?: (guide: { id: string; title: string; at: number }) => void } = {}): Walk {
   const now = deps.now ?? (() => Date.now());
-  let at: { guide: Guide; index: number; flash: Flash | null; key: number; touched: number } | null = null;
+  let at: Open | null = null;
   let keys = 0;
 
-  function current(): { guide: Guide; index: number; flash: Flash | null; key: number; touched: number } | null {
-    if (at !== null && (deps.locked?.() === true || now() - at.touched > idleMs)) at = null;
+  function leave(open: Open, when: number): void {
+    at = null;
+    if (open.index === open.guide.steps.length - 1) deps.finished?.({ id: open.guide.id, title: open.guide.title, at: when });
+  }
+
+  function current(): Open | null {
+    if (at !== null && deps.locked?.() === true) at = null;
+    if (at !== null && now() - at.touched > idleMs) leave(at, at.touched);
     return at;
   }
 
@@ -101,6 +109,8 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean; f
       if (deps.locked?.() === true) return null;
       const guide = guideById(name) ?? guideNamed(name);
       if (guide === null) return null;
+      const open = current();
+      if (open !== null) leave(open, now());
       const seen = go(guide, 0);
       return { view: seen, say: `${guide.title}, in ${seen.of} steps. Say next step when each is done. Step 1. ${seen.say}` };
     },
@@ -146,8 +156,7 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean; f
       const open = current();
       if (open === null) return null;
       const say = `Walk-through closed at step ${open.index + 1} of ${open.guide.steps.length}.`;
-      at = null;
-      if (open.index === open.guide.steps.length - 1) deps.finished?.({ id: open.guide.id, title: open.guide.title });
+      leave(open, now());
       return { say };
     },
     list: () => guides.map((guide) => ({ id: guide.id, title: guide.title, steps: guide.steps.length })),

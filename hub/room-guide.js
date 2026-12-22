@@ -114,6 +114,7 @@ function showGuide(reply, locked) {
   part("guide-wall").textContent = wallLine(open);
   /** @type {HTMLButtonElement} */ (part("guide-back")).disabled = open.step === 1;
   /** @type {HTMLButtonElement} */ (part("guide-next")).disabled = open.step === open.of;
+  part("guide-stop").textContent = open.step === open.of ? "Done" : "Stop";
   if (!part("guide-card").hidden) again = setTimeout(() => void loadGuide(), openEveryMs);
 }
 
