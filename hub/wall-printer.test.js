@@ -81,6 +81,8 @@ test("the wall draws the page from its own details, as text only, with no contro
   assert.match(css, /\.prw-page\[hidden\] \{\n  display: none;\n\}/);
   assert.match(css, /\.prw-page\.prw-red \{[^}]*outline: 6px solid var\(--warm\)/);
   assert.match(css, /\.prw-page\.prw-amber \{[^}]*outline: 6px solid var\(--yellow\)/);
+  assert.match(css, /\.prw-fault-text \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/, "two long faults take two lines each at most");
+  assert.match(css, /\.prw-fault:first-child:nth-last-child\(3\) \.prw-fault-text,\n\.prw-fault:first-child:nth-last-child\(3\) ~ \.prw-fault \.prw-fault-text \{\n  -webkit-line-clamp: 1;/, "and three take one line each, so they never reach the temperatures above them");
   for (const size of css.matchAll(/font-size: (\d+)px/g)) assert.ok(Number(size[1]) >= 14, size[0]);
   const others = ["wall.css", "wall-low-power.css", "wall-shared.css", "wall-pc.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(others, /\.prw-|prw-shown/);

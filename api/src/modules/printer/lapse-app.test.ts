@@ -4,21 +4,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp, wallTokenRoutes } from "../../app.js";
+import { testPhone, testSessions } from "../auth/test-phone.js";
 import { readConfig } from "../../config.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import { isJpeg } from "./camera.js";
-import { lapseKeptSeconds, lapseWallOnly, noLapse, noLapseFrame } from "./lapse-routes.js";
+import { lapseFrameCaching, lapseFrameTag, lapseWallOnly, noLapse, noLapseFrame } from "./lapse-routes.js";
 import { pastPrintsStore, printLapsesStore } from "./privacy.js";
 import { cameraCallers, printerGuest, printerLocked, printerOff, printerWallReads } from "./routes.js";
 import { liveRig, rigEnv, type PrinterRig } from "./test-rig.js";
 import { lapseFilePattern, lapseFolder, lapseFps } from "./timelapse.js";
 
-const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
+const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const wall = { cookie: `wall_token=${fewest.WALL_TOKEN}` };
-const phone = { hub_token: fewest.API_TOKEN };
+const phone = testPhone;
 const someId = "0123456789ab";
 
 async function hubWith(more: { lockdown?: Lockdown; on?: boolean } = {}) {
@@ -27,7 +28,7 @@ async function hubWith(more: { lockdown?: Lockdown; on?: boolean } = {}) {
   const config = readConfig({ ...fewest, ...(more.on === false ? {} : rigEnv), PRIVACY: "on", ...(more.lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date("2026-12-30T10:00:00.000Z"));
-  const app = await buildApp({ logger: false, config, modes, ...(more.on === false ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, ...(more.on === false ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
   return { app, rig, dir };
 }
 
@@ -76,9 +77,19 @@ test("a print leaves a picture for each layer, kept private on disk with its id,
   assert.deepEqual(lapse.frames, [...lapse.frames].sort((a, b) => a - b));
   for (const layer of lapse.frames) {
     const frame = await app.inject({ url: `/printer/lapses/${id}/frames/${layer}`, cookies: phone });
-    assert.deepEqual([frame.statusCode, frame.headers["content-type"], frame.headers["cache-control"], frame.headers["x-content-type-options"], frame.headers["content-security-policy"], isJpeg(frame.rawPayload)], [200, "image/jpeg", `private, max-age=${lapseKeptSeconds}`, "nosniff", "default-src 'none'; sandbox", true], String(layer));
+    assert.deepEqual([frame.statusCode, frame.headers["content-type"], frame.headers["cache-control"], frame.headers["x-content-type-options"], frame.headers["content-security-policy"], isJpeg(frame.rawPayload)], [200, "image/jpeg", lapseFrameCaching, "nosniff", "default-src 'none'; sandbox", true], String(layer));
+    assert.equal(frame.headers.etag, lapseFrameTag(id, layer));
   }
   assert.deepEqual((await app.inject({ url: "/printer/lapse", cookies: phone })).json().lapse, lapse, "the last print's is the one the wall plays");
+  assert.doesNotMatch(lapseFrameCaching, /max-age|public/, "a browser asks the hub again before every use of a picture it kept");
+  const held = { "if-none-match": lapseFrameTag(id, lapse.frames[0]) };
+  const again = await app.inject({ url: `/printer/lapses/${id}/frames/${lapse.frames[0]}`, cookies: phone, headers: held });
+  assert.deepEqual([again.statusCode, again.rawPayload.length, again.headers["cache-control"]], [304, 0, lapseFrameCaching]);
+  assert.equal((await app.inject({ url: `/printer/lapses/${id}/frames/999`, cookies: phone, headers: { "if-none-match": lapseFrameTag(id, 999) } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "POST", url: "/mode", headers: hub, payload: { mode: "guest", by: "phone" } })).json().mode, "guest");
+  const guest = await app.inject({ url: `/printer/lapses/${id}/frames/${lapse.frames[0]}`, cookies: phone, headers: held });
+  assert.deepEqual([guest.statusCode, guest.json()], [409, printerGuest], "a picture the browser kept is refused, not confirmed, once a guest is in");
+  assert.equal((await app.inject({ method: "POST", url: "/mode", headers: hub, payload: { mode: "normal", by: "phone" } })).statusCode, 200);
   for (const url of [`/printer/lapses/${id}/frames/999`, `/printer/lapses/${id}/frames/x`, `/printer/lapses/${id}/frames/1234567`, `/printer/lapses/..%2F..%2Fpin/frames/1`]) assert.deepEqual([(await app.inject({ url, cookies: phone })).statusCode, (await app.inject({ url, cookies: phone })).json()], [404, noLapseFrame], url);
   for (const url of [`/printer/lapses/${someId}`, "/printer/lapses/nope"]) assert.deepEqual([(await app.inject({ url, cookies: phone })).statusCode, (await app.inject({ url, cookies: phone })).json()], [404, noLapse], url);
   await app.close();

@@ -61,6 +61,7 @@ export const mostFaultText = 200;
 export const mostFilaments = 16;
 export const newsKept = 10;
 export const mostMinutes = 100_000;
+export const renameMs = 10_000;
 export const mostPrintWh = 1_000_000;
 const results = ["running", "finished", "failed", "stopped", "unknown"];
 const colourPattern = /^#[0-9A-F]{6}$/;
@@ -152,6 +153,8 @@ export function createPrintHistory(options: HistoryOptions): Prints {
   let running: PrintRecord | null = null;
   let ended: PrintRecord | null = null;
   let loaded = false;
+  let preparing = false;
+  let openedAt: number | null = null;
   let first = true;
   let seq = Math.floor(now() / 1000);
   let news: PrintNewsItem[] = [];
@@ -189,13 +192,19 @@ export function createPrintHistory(options: HistoryOptions): Prints {
     const record: PrintRecord = { id: (options.newId ?? (() => randomBytes(6).toString("hex")))(), name: view.name ?? view.file, title: null, plate: null, startedAt: new Date(at).toISOString(), endedAt: null, result: "running", minutes: null, layer: view.layer, layers: view.layers, percent: view.percent, estimateMinutes: null, grams: null, filaments: [], loaded: loadedOf(view), errors: [], frame: false, hot: false, energyWh: null };
     if (!frameIdPattern.test(record.id)) return;
     running = record;
+    preparing = view.state === "preparing";
+    openedAt = at;
     ended = null;
     prints = [record, ...prints];
-    void inTurn(async () => {
+    void describe(record).finally(() => tell(starts, { ...record }));
+  }
+
+  function describe(record: PrintRecord): Promise<void> {
+    return inTurn(async () => {
       const facts = await options.sliced?.(record.name).catch(() => null);
       if (facts !== null && facts !== undefined) Object.assign(record, { title: facts.title, plate: facts.plate, estimateMinutes: facts.minutes, grams: facts.grams, filaments: facts.filaments.slice(0, mostFilaments) });
       await persist();
-    }).finally(() => tell(starts, { ...record }));
+    });
   }
 
   function close(record: PrintRecord, result: PastResult, view: PrinterView | null, at: number, sure: boolean, jpeg: Buffer | null): void {
@@ -222,21 +231,25 @@ export function createPrintHistory(options: HistoryOptions): Prints {
   return {
     async load() {
       await inTurn(async () => {
-        let text: string | null = null;
         try {
-          text = await readFile(file, "utf8");
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ENOENT") options.log?.("unreadable");
+          let text: string | null = null;
+          let unreadable = false;
+          try {
+            text = await readFile(file, "utf8");
+          } catch (error) {
+            unreadable = (error as NodeJS.ErrnoException).code !== "ENOENT";
+          }
+          const read = text === null ? null : readHistory(text, most);
+          prints = read?.prints ?? [];
+          minutes = read?.minutes ?? 0;
+          const open = prints.filter((one) => one.result === "running");
+          running = open[0] ?? null;
+          for (const stale of open.slice(1)) Object.assign(stale, { result: "unknown", endedAt: new Date(now()).toISOString() });
+          ended = running === null ? (prints.find((one) => one.result !== "running") ?? null) : null;
+          if (unreadable || (text !== null && read === null)) options.log?.("unreadable");
+        } finally {
+          loaded = true;
         }
-        const read = text === null ? null : readHistory(text, most);
-        if (text !== null && read === null) options.log?.("unreadable");
-        prints = read?.prints ?? [];
-        minutes = read?.minutes ?? 0;
-        const open = prints.filter((one) => one.result === "running");
-        running = open[0] ?? null;
-        for (const stale of open.slice(1)) Object.assign(stale, { result: "unknown", endedAt: new Date(now()).toISOString() });
-        ended = running === null ? (prints.find((one) => one.result !== "running") ?? null) : null;
-        loaded = true;
       });
     },
     watch(view, frame) {
@@ -248,8 +261,14 @@ export function createPrintHistory(options: HistoryOptions): Prints {
       const sure = !first;
       first = false;
       if (running !== null) {
-        const same = name === null || running.name === null || name === running.name;
+        const renamed = busy && name !== null && running.name !== null && name !== running.name && openedAt !== null && (preparing || at - openedAt < renameMs);
+        if (renamed) {
+          running.name = name;
+          void describe(running);
+        }
+        const same = renamed || name === null || running.name === null || name === running.name;
         if (busy && same) {
+          preparing = preparing && view.state === "preparing";
           const before = running.layer;
           running.layers = view.layers ?? running.layers;
           running.percent = view.percent ?? running.percent;
@@ -263,6 +282,7 @@ export function createPrintHistory(options: HistoryOptions): Prints {
         if (done && same) return close(running, view.state === "finished" ? "finished" : stopped(view) ? "stopped" : "failed", view, at, sure, sure ? (frame?.() ?? null) : null);
         close(running, "unknown", null, at, false, null);
       }
+      if (running === null) openedAt = null;
       if (busy && running === null) open(view, at);
     },
     settled: () => inTurn(async () => undefined),

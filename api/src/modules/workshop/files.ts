@@ -139,8 +139,7 @@ export function createFileStore(options: FileStoreOptions): FileStore {
     return removed;
   }
 
-  async function write(name: string, data: Buffer | AsyncIterable<Buffer | Uint8Array>): Promise<StoredFile> {
-    const path = named(name);
+  async function stage(data: Buffer | AsyncIterable<Buffer | Uint8Array>): Promise<string> {
     await folder(true);
     const temporary = join(dir, `.${randomBytes(8).toString("hex")}.saving`);
     let made = false;
@@ -159,27 +158,41 @@ export function createFileStore(options: FileStoreOptions): FileStore {
       } finally {
         await handle.close();
       }
+      made = false;
+      return temporary;
+    } finally {
+      if (made) await unlink(temporary).catch(() => undefined);
+    }
+  }
+
+  async function place(temporary: string, name: string): Promise<StoredFile> {
+    const path = named(name);
+    let placed = false;
+    try {
       try {
         if (!(await lstat(path)).isFile()) throw new FileRefused("link", "that name isn't a plain file here");
       } catch (error) {
         if (!gone(error)) throw error;
       }
       await rename(temporary, path);
-      made = false;
+      placed = true;
       const saved = await lstat(path);
       return { name, bytes: saved.size, at: saved.mtime.toISOString() };
     } finally {
-      if (made) await unlink(temporary).catch(() => undefined);
+      if (!placed) await unlink(temporary).catch(() => undefined);
     }
   }
 
   return {
-    put: (name, data, keep) =>
-      inTurn(async () => {
-        const saved = await write(name, data);
+    async put(name, data, keep) {
+      named(name);
+      const temporary = await stage(data);
+      return inTurn(async () => {
+        const saved = await place(temporary, name);
         await trimNow(new Set([...(keep ?? []), name]));
         return saved;
-      }),
+      });
+    },
     async read(name) {
       const handle = await plain(name);
       if (handle === null) return null;

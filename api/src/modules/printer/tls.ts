@@ -8,6 +8,9 @@ import type { Wire, WireEvents } from "./mqtt.js";
 export const mqttPort = 8883;
 export const openMs = 10_000;
 export const certificateChanged = "the printer's certificate changed";
+export const notTrustedYet = "the hub hasn't been told to trust this printer yet";
+export const notThePrinter = "the certificate shown isn't named after this printer's serial";
+export const trustForMs = 2 * 60_000;
 export const noCertificate = "the printer showed no certificate";
 export const pinUnreadable = "the hub's note of the printer's certificate can't be read";
 export const pinNotSaved = "the hub couldn't keep a note of the printer's certificate";
@@ -83,7 +86,7 @@ export type SecureSocket = {
 };
 export type Connect = (options: { host: string; port: number; rejectUnauthorized: false }) => SecureSocket;
 export type Opened = { ok: true; wire: Wire; first: boolean; named: boolean } | { ok: false; why: string };
-export type OpenOptions = { host: string; port?: number; pin: Pin; events: WireEvents; expectName?: string; connect?: Connect; waitMs?: number; later?: (run: () => void, ms: number) => () => void };
+export type OpenOptions = { host: string; port?: number; pin: Pin; events: WireEvents; expectName?: string; mayPin?: () => boolean; connect?: Connect; waitMs?: number; later?: (run: () => void, ms: number) => () => void };
 
 const nodeConnect: Connect = (options) => tls.connect({ ...options, minVersion: "TLSv1.2" }) as unknown as SecureSocket;
 const nodeLater = (run: () => void, ms: number) => {
@@ -146,7 +149,9 @@ export function openPinned(options: OpenOptions): Promise<Opened> {
         } catch {
           return fail(pinUnreadable);
         }
+        if (pinned !== fingerprint && !named) return fail(notThePrinter);
         if (pinned !== null && pinned !== fingerprint) return fail(certificateChanged);
+        if (pinned === null && options.mayPin?.() !== true) return fail(notTrustedYet);
         let key: string | null = null;
         try {
           key = shown.publicKey === undefined ? null : keyHashOf(shown.publicKey.export({ type: "spki", format: "der" }));
@@ -182,6 +187,22 @@ export function openPinned(options: OpenOptions): Promise<Opened> {
       })();
     });
   });
+}
+
+export type Approval = { give(): void; take(): boolean };
+
+export function createApproval(now: () => number, forMs: number = trustForMs): Approval {
+  let until = 0;
+  return {
+    give() {
+      until = now() + forMs;
+    },
+    take() {
+      const good = now() < until;
+      until = 0;
+      return good;
+    },
+  };
 }
 
 export async function repin(pin: Pin): Promise<void> {

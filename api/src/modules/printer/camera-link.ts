@@ -2,7 +2,7 @@ import { cameraPort, createFrameReader, loginPacket, type FrameReader } from "./
 import { backoffMs, mqttUser, type LinkLog, type OpenWire } from "./link.js";
 import type { Wire } from "./mqtt.js";
 import type { PrinterSettings } from "./settings.js";
-import { certificateChanged, noCertificate, openPinned, pinNotSaved, pinUnreadable, type Connect, type Pin } from "./tls.js";
+import { certificateChanged, noCertificate, notThePrinter, notTrustedYet, openPinned, pinNotSaved, pinUnreadable, type Connect, type Pin } from "./tls.js";
 
 export type CameraState = "idle" | "shut" | "connecting" | "live" | "off" | "not answering" | "certificate";
 export type CameraView = { state: CameraState; frameAt: string | null };
@@ -139,7 +139,7 @@ export function createCamera(options: CameraOptions): Camera {
             return;
           }
           opening = false;
-          if (!opened.ok) return lost(opened.why === certificateChanged || opened.why === pinNotSaved || opened.why === pinUnreadable || opened.why === noCertificate ? "certificate" : "not answering", opened.why);
+          if (!opened.ok) return lost(opened.why === certificateChanged || opened.why === pinNotSaved || opened.why === pinUnreadable || opened.why === noCertificate || opened.why === notTrustedYet || opened.why === notThePrinter ? "certificate" : "not answering", opened.why);
           wire = opened.wire;
           reader = createFrameReader();
           connectedAt = now();

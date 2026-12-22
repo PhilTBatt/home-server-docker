@@ -3,6 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { sessionsOn, testSessions } from "../auth/test-phone.js";
 import { buildApp } from "../../app.js";
 import { readConfig, switchKeys } from "../../config.js";
 import { readPost } from "../sensors/reader.js";
@@ -21,9 +22,9 @@ test("the lab's pretend boards post made-up readings in the contract's own shape
 
 test("in the lab they call in through the hub's own route with tokens of their own, so the token check and the reader are the real ones; outside the lab, or with the sensors off, nothing starts", async () => {
   const dir = await mkdtemp(join(tmpdir(), "lab-boards-"));
-  const config = readConfig({ ...fewest, SENSORS: "on" });
+  const config = readConfig({ ...fewest, ...sessionsOn, SENSORS: "on" });
   const sensors = await loadedSensors(config, { files: { boards: join(dir, "boards.json"), readings: null } });
-  const app = await buildApp({ logger: false, config, sensors, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, sensors, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
   const sent: Record<string, string>[] = [];
   const post = async (headers: Record<string, string>, payload: unknown) => {
     sent.push(headers);

@@ -20,6 +20,7 @@ export type PrinterView = {
   nozzle: Heat;
   bed: Heat;
   heating: boolean;
+  updating: boolean | null;
   name: string | null;
   file: string | null;
   external: (Spool & { active: boolean }) | null;
@@ -83,6 +84,8 @@ export const stages: Record<number, string> = {
   35: "the nozzle is clogged",
 };
 export const gettingReady: readonly number[] = [1, 2, 3, 7, 8, 9, 11, 13, 14, 15, 19, 25];
+
+export const updateAtRest: readonly string[] = ["", "IDLE", "UPGRADE_SUCCESS", "UPGRADE_FAIL", "DOWNLOAD_FAIL", "FLASH_FAIL"];
 
 export const jobFields = ["mc_percent", "layer_num", "total_layer_num", "mc_remaining_time"] as const;
 
@@ -210,6 +213,11 @@ type Held = { nozzle: number | null; bed: number | null; percent: number | null;
 
 function nothingHeld(): Held {
   return { nozzle: null, bed: null, percent: null, layer: null, layers: null, left: null, leftAt: null };
+}
+
+function updatingOf(value: unknown): boolean | null {
+  if (!isObject(value) || typeof value.status !== "string") return null;
+  return !updateAtRest.includes(value.status.trim().toUpperCase());
 }
 
 function stateOf(gcodeState: unknown, stage: number | null): PrintState {
@@ -350,6 +358,7 @@ export function createPrinterState(): PrinterState {
         nozzle,
         bed,
         heating,
+        updating: updatingOf(print.upgrade_state),
         name: state === "idle" || state === "unknown" ? null : printName(print.subtask_name),
         file: state === "idle" || state === "unknown" ? null : printName(print.gcode_file),
         external: externalSpool === null ? null : { ...externalSpool, active: trayNow === externalTray },

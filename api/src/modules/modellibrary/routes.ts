@@ -101,7 +101,7 @@ export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async
       if (given === undefined) return reply.code(400).send(libraryKind);
       try {
         const model = await library.adopt(given, { origin: request.headers["shared-from"] === "share" ? "shared" : "own" });
-        if (model.files[0].sliced) options.sliced?.(model);
+        if (model.files[0].sliced && request.caller === "login") options.sliced?.(model);
         return reply.code(201).send({ model: shownModel(model) });
       } catch (error) {
         if (error instanceof LibraryRefused) return reply.code(error.why === "full" ? 409 : 400).send({ error: error.message });

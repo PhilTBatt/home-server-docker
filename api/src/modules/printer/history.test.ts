@@ -7,9 +7,10 @@ import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { cameraPicture, fullReport, printScript } from "./fixtures.js";
 import { createLastFrames, framesFolder } from "./frames.js";
-import { createPrintHistory, historyName, mostPrints, readHistory, readRecord, type PrintRecord, type Prints } from "./history.js";
+import { createPrintHistory, historyName, mostPrints, renameMs, readHistory, readRecord, type PrintRecord, type Prints } from "./history.js";
 import { printNotification, tookWords } from "./ping.js";
 import { pastPrintsStore } from "./privacy.js";
+import { heldLog } from "./setup.js";
 import { createPrinterState, type PrinterView } from "./state.js";
 import { liveRig, type PrinterRig } from "./test-rig.js";
 
@@ -78,6 +79,28 @@ test("a print is opened when it starts and closed when it finishes, with its tim
   await on.step({});
   await on.step({ gcode_state: "IDLE" });
   assert.equal((await on.prints.list()).length, 1, "a finished printer sitting there opens nothing new");
+});
+
+test("a print whose name arrives a report after it starts is one record under the new name, not a phantom one that ended and another", async () => {
+  const asked: (string | null)[] = [];
+  const on = await bench(undefined, undefined, async (name) => {
+    asked.push(name);
+    return name === "new-one" ? { title: "New one", plate: 2, minutes: 30, grams: 4, filaments: [] } : null;
+  });
+  await run(on, "old-one", "finish", 2);
+  await on.step({ gcode_state: "PREPARE", mc_percent: 0, layer_num: 0 }, 5 * 60_000);
+  assert.equal(on.prints.current()?.name, "old-one", "the printer still says the last print's name");
+  const opened = on.prints.current()?.id;
+  await on.step({ stg_cur: 2 }, 60_000);
+  await on.step({ subtask_name: "new-one", gcode_file: "new-one.gcode.3mf" }, 60_000);
+  await on.prints.settled();
+  assert.deepEqual([on.prints.current()?.id, on.prints.current()?.name, on.prints.current()?.title, on.prints.current()?.plate], [opened, "new-one", "New one", 2]);
+  assert.deepEqual((await on.prints.list()).map((one) => [one.name, one.result]), [["new-one", "running"], ["old-one", "finished"]]);
+  assert.deepEqual([on.started.length, on.ended.length, asked], [2, 1, ["old-one", "old-one", "new-one"]]);
+  await on.step({ gcode_state: "RUNNING", stg_cur: 0, layer_num: 1 }, 60_000);
+  await on.step({ subtask_name: "third", gcode_file: "third.gcode.3mf" }, 60_000);
+  assert.deepEqual((await on.prints.list()).map((one) => [one.name, one.result]), [["third", "running"], ["new-one", "unknown"], ["old-one", "finished"]], "once it's printing, another name is another print");
+  assert.ok(renameMs <= 10_000);
 });
 
 test("a failed print keeps its faults in plain words; one stopped by hand is stopped, not failed; and each new print is its own record, newest first", async () => {
@@ -164,6 +187,43 @@ test("the list is read strictly: a file with anything odd in it is not used, and
   await writeFile(join(broken, historyName), JSON.stringify({ ...good, prints: [{ ...record, name: "<script>\u0000" }] }));
   const from = await bench(broken);
   assert.deepEqual([await from.prints.list(), from.logs], [[], ["unreadable"]]);
+});
+
+test("a list that can't be read never stops prints being recorded, even when saying so fails; what's said before the log is ready is held and said once it is", async () => {
+  const broken = await mkdtemp(join(tmpdir(), "print-history-throws-"));
+  await writeFile(join(broken, historyName), "{}");
+  const state = createPrinterState();
+  const at = Date.parse("2026-12-30T10:00:00.000Z");
+  const prints = createPrintHistory({
+    dir: broken,
+    frames: createLastFrames({ dir: broken }),
+    now: () => at,
+    log: () => {
+      throw new ReferenceError("Cannot access 'app' before initialization");
+    },
+  });
+  await prints.load().catch(() => undefined);
+  state.take({ print: { ...fullReport, command: "push_status" } }, at);
+  for (const report of printScript("finish", "after-a-bad-list", 3).slice(0, 2)) {
+    state.take({ print: { ...report, command: "push_status" } }, at);
+    prints.watch(state.view(at));
+  }
+  assert.equal(prints.current()?.name, "after-a-bad-list");
+  const log = heldLog(2);
+  const said: string[] = [];
+  log.warn?.({ a: 1 }, "first");
+  log.info?.({ a: 2 }, "second");
+  log.warn?.({ a: 3 }, "dropped");
+  assert.equal(said.length, 0);
+  log.to({ info: (fields, message) => void said.push(`info ${message} ${JSON.stringify(fields)}`), warn: (fields, message) => void said.push(`warn ${message} ${JSON.stringify(fields)}`) });
+  log.warn?.({ a: 4 }, "now");
+  assert.deepEqual(said, ['warn first {"a":1}', 'info second {"a":2}', 'warn now {"a":4}']);
+  log.to({
+    warn: () => {
+      throw new Error("no");
+    },
+  });
+  assert.doesNotThrow(() => log.warn?.({}, "safe"));
 });
 
 test("forgetting past prints drops every record, picture and the hours, but never the print that's running; a forgotten picture just isn't offered", async () => {

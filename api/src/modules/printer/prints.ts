@@ -4,22 +4,22 @@ import { join } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { createFileStore, type FileStore, type StoredFile } from "../workshop/files.js";
 import { mostFileName, sliced as slicedEnding } from "./commands.js";
-import { mostFilaments, plateMd5, platePicture, readSliced, type Plate } from "./sliced.js";
+import { checkPlate, mostFilaments, platePicture, readSliced, type Plate, type PlateCheck } from "./sliced.js";
 import { printName } from "./state.js";
 
-export type PrintFile = { id: string; title: string; sendAs: string; at: string; bytes: number; plates: Plate[] };
+export type PrintFile = { id: string; title: string; sendAs: string; at: string; bytes: number; plates: Plate[]; own?: true };
 export type Running = { id: string; plate: number; sendAs: string; at: string; picture?: boolean };
 export type Taken = { ok: true; file: PrintFile } | { ok: false; line: string };
 export type PrintFiles = {
   store: FileStore;
   newName(): string;
-  taken(stored: StoredFile, title: unknown): Promise<Taken>;
+  taken(stored: StoredFile, title: unknown, own?: boolean): Promise<Taken>;
   receive(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>;
   list(): Promise<PrintFile[]>;
   get(id: string): Promise<PrintFile | null>;
   path(id: string): string;
   picture(id: string, plate: number): Promise<Buffer | null>;
-  md5(id: string, plate: number): Promise<string | null>;
+  check(id: string, plate: number): Promise<PlateCheck | null>;
   remove(id: string): Promise<boolean>;
   running(): Promise<Running | null>;
   setRunning(running: Running | null): Promise<void>;
@@ -37,6 +37,7 @@ export const mostBytes = 1024 * 1024 * 1024;
 export const mostFiles = 20;
 export const mostTitle = 80;
 export const mostSendName = 40;
+export const unlistedLeftMs = 60_000;
 export const idPattern = /^[0-9a-f]{8}$/;
 export const notKept = "The file couldn't be kept";
 
@@ -68,7 +69,7 @@ function isPlate(value: unknown): value is Plate {
 function isFile(value: unknown): value is PrintFile {
   if (typeof value !== "object" || value === null) return false;
   const file = value as Record<string, unknown>;
-  return typeof file.id === "string" && idPattern.test(file.id) && typeof file.title === "string" && file.title !== "" && file.title.length <= mostTitle * 2 && typeof file.sendAs === "string" && /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/.test(file.sendAs) && typeof file.at === "string" && Number.isFinite(Date.parse(file.at)) && typeof file.bytes === "number" && file.bytes >= 0 && Array.isArray(file.plates) && file.plates.length >= 1 && file.plates.length <= 36 && file.plates.every(isPlate);
+  return typeof file.id === "string" && idPattern.test(file.id) && typeof file.title === "string" && file.title !== "" && file.title.length <= mostTitle * 2 && typeof file.sendAs === "string" && /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/.test(file.sendAs) && typeof file.at === "string" && Number.isFinite(Date.parse(file.at)) && typeof file.bytes === "number" && file.bytes >= 0 && Array.isArray(file.plates) && file.plates.length >= 1 && file.plates.length <= 36 && file.plates.every(isPlate) && (file.own === undefined || file.own === true);
 }
 
 export function readManifest(text: string): Manifest | null {
@@ -122,17 +123,19 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
 
   async function current(spare: string | null = null): Promise<Manifest> {
     const manifest = await load();
-    const there = new Set((await store.list()).map((file) => file.name));
+    const stored = await store.list();
+    const there = new Set(stored.map((file) => file.name));
+    const settled = now().getTime() - unlistedLeftMs;
     const files = manifest.files.filter((file) => there.has(fileNameOf(file.id)));
     const running = manifest.running !== null && files.some((file) => file.id === manifest.running?.id) ? manifest.running : null;
     runningName = running === null ? null : fileNameOf(running.id);
     lastRunning = running;
-    for (const name of there) if (name !== spare && !files.some((file) => fileNameOf(file.id) === name)) await store.remove(name);
+    for (const file of stored) if (file.name !== spare && Date.parse(file.at) <= settled && !files.some((one) => fileNameOf(one.id) === file.name)) await store.remove(file.name);
     if (files.length !== manifest.files.length || running !== manifest.running) await keepManifest({ v: 1, files, running });
     return { v: 1, files, running };
   }
 
-  function taken(stored: StoredFile, title: unknown): Promise<Taken> {
+  function taken(stored: StoredFile, title: unknown, own = false): Promise<Taken> {
     return inTurn(async () => {
       const id = stored.name.endsWith(slicedEnding) ? stored.name.slice(0, -slicedEnding.length) : "";
       if (!idPattern.test(id)) {
@@ -145,7 +148,7 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
         return { ok: false, line: read.line };
       }
       const words = titleOf(title);
-      const file: PrintFile = { id, title: words, sendAs: sendNameOf(words), at: stored.at, bytes: stored.bytes, plates: read.sliced.plates };
+      const file: PrintFile = { id, title: words, sendAs: sendNameOf(words), at: stored.at, bytes: stored.bytes, plates: read.sliced.plates, ...(own ? { own: true as const } : {}) };
       try {
         const manifest = await current(stored.name);
         await keepManifest({ ...manifest, files: [file, ...manifest.files.filter((one) => one.id !== id)] });
@@ -178,10 +181,10 @@ export function createPrintFiles(options: PrintFilesOptions): PrintFiles {
       if (file === null || !file.plates.some((one) => one.plate === plate && one.picture)) return null;
       return platePicture(files.path(id), plate);
     },
-    async md5(id, plate) {
+    async check(id, plate) {
       const file = await files.get(id);
       if (file === null || !file.plates.some((one) => one.plate === plate)) return null;
-      return plateMd5(files.path(id), plate);
+      return checkPlate(files.path(id), plate);
     },
     remove: (id) =>
       inTurn(async () => {

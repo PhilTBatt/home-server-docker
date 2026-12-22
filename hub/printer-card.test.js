@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
+import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
 import { isPastReply, namelessPrint, pastRow, pastShownFirst, resultWords, tookWords } from "./printer-card.js";
+import { firstTrustAsk, heldWords, lightUnknownWhy, speedIdleWhy, speedUnknownWhy, stillSentWords, trustAskFor, waitingReportWhy } from "./printer-card.js";
+import { offline, openPage, replied } from "./page-rig.js";
 import { busyWhy, cameraAddress, cameraEveryMs, cameraView, canRows, checkingWords, controlsView, fileBytesMost, filamentRows, isFilesReply, isPrinterReply, isStartAsk, leftWords, notConnectedWhy, notTriedWords, plateWords, printerCardView, printerEveryMs, sizeWords, speeds, startAskView, startButton, startWhy, stopAsk, trustAsk, uploadProblem } from "./printer-card.js";
 import { cardRules, guestCards, pages } from "./sections.js";
 
@@ -65,6 +68,12 @@ test("not connected always says why: the settings it's waiting for by name, a wr
   assert.deepEqual([stale.live, stale.not, stale.shown, stale.can], ["Not connected · last known", "The printer isn't answering", true, []]);
   assert.equal(printerCardView({ ...waiting, why: null }).not, "Not connected");
   assert.deepEqual([trustAsk.button, /reset or updated/.test(trustAsk.words)], ["Trust it again", true]);
+  const first = { ...waiting, trust: "first", why: { kind: "first", line: "The hub hasn't trusted this printer yet, so it has sent it nothing.", settings: [] } };
+  assert.equal(isPrinterReply(first), true);
+  assert.deepEqual([printerCardView(first).trust, printerCardView(first).trustWords, changed.trustWords, trustAskFor(first), trustAskFor(null)], [true, "Trust this printer", "Trust it again", firstTrustAsk, trustAsk]);
+  assert.equal(printerCardView({ ...waiting, why: { kind: "not the printer", line: "What answered at the printer's address isn't this printer", settings: ["PRINTER_HOST", "PRINTER_SERIAL"] } }).trust, false, "something that isn't the printer is never offered to trust");
+  for (const ask of [trustAsk, firstTrustAsk]) assert.match(ask.words, /someone on your Wi-Fi who answers for the printer right now could get its access code/);
+  assert.match(firstTrustAsk.words, /just set the printer up or changed its firmware/);
 });
 
 test("what the printer takes is one line each: works, refused with its reason, or not known yet", () => {
@@ -94,9 +103,9 @@ test("the card is on the Workshop page only while the printer's switch is on, re
   assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|outerHTML/);
   assert.match(card, /link\.rel = "noopener noreferrer";/);
   assert.match(card, /fetch\("\/api\/printer\/trust", \{ method: "POST"/);
-  assert.match(card, /part\("printer-trust"\)\.addEventListener\("click", \(\) => askFirst\(sheets, part\("printer-trust"\), trustAsk, trustAgain\)\);/, "trusting again always goes through the sheet first");
+  assert.match(card, /part\("printer-trust"\)\.addEventListener\("click", \(\) => askFirst\(sheets, part\("printer-trust"\), trustAskFor\(shownReply\), trustAgain\)\);/, "trusting, the first time or again, always goes through the sheet first");
   const section = /<section id="printer-card"[\s\S]*?\n        <\/section>\n/.exec(html)?.[0] ?? "";
-  for (const id of ["printer-live", "printer-guest", "printer-not", "printer-not-line", "printer-trust", "printer-now", "printer-word", "printer-percent", "printer-stage", "printer-done", "printer-file", "printer-layers", "printer-bar", "printer-bar-fill", "printer-errors", "printer-temps", "printer-filament", "printer-filament-none", "printer-controls", "printer-can", "printer-firmware", "printer-status", "printer-sheet", "printer-sheet-title", "printer-sheet-words", "printer-sheet-yes"]) assert.ok(section.includes(`id="${id}"`) && card.includes(`"${id}"`) || id === "printer-controls" && section.includes(`id="${id}"`), id);
+  for (const id of ["printer-live", "printer-guest", "printer-not", "printer-not-line", "printer-trust", "printer-now", "printer-word", "printer-percent", "printer-stage", "printer-done", "printer-name", "printer-layers", "printer-bar", "printer-bar-fill", "printer-errors", "printer-temps", "printer-filament", "printer-filament-none", "printer-controls", "printer-can", "printer-firmware", "printer-status", "printer-sheet", "printer-sheet-title", "printer-sheet-words", "printer-sheet-yes"]) assert.ok(section.includes(`id="${id}"`) && card.includes(`"${id}"`) || id === "printer-controls" && section.includes(`id="${id}"`), id);
 });
 
 const developer = { ...good, can: { watch: { state: "works", why: null }, light: { state: "works", why: null }, control: { state: "works", why: null }, speed: { state: "unknown", why: null }, start: { state: "unknown", why: null } } };
@@ -104,19 +113,32 @@ const filesGood = pageReplies()["/api/printer/files"];
 
 test("the controls follow the print: pause while it prints, resume while it's paused, stop either way, the light's other state, and the speed it's at", () => {
   const printing = controlsView(developer);
-  assert.deepEqual(printing, { shown: true, pause: { shown: true, off: false }, resume: { shown: false, off: true }, stop: { off: false }, light: { label: "Light off", turnOn: false, off: false }, speed: { value: "standard", off: false }, why: [] });
+  assert.deepEqual(printing, { shown: true, pause: { shown: true, off: false }, resume: { shown: false, off: true }, stop: { off: false }, light: { label: "Light off", turnOn: false, off: false }, speed: { value: "standard", off: false }, why: [], again: false });
   const paused = controlsView({ ...developer, printer: { ...developer.printer, state: "paused", word: "Paused", light: "off", speed: "silent" } });
   assert.deepEqual([paused.pause, paused.resume, paused.stop, paused.light, paused.speed], [{ shown: false, off: true }, { shown: true, off: false }, { off: false }, { label: "Light on", turnOn: true, off: false }, { value: "silent", off: false }]);
   const idle = controlsView({ ...developer, printer: { ...developer.printer, state: "idle", word: "Idle" } });
   assert.deepEqual([idle.pause.off, idle.resume.shown, idle.stop.off, idle.light.off, idle.speed.off], [true, false, true, false, true], "an idle printer still has its light");
   assert.deepEqual(speeds, ["silent", "standard", "sport", "ludicrous"]);
+  assert.deepEqual(idle.why, [speedIdleWhy], "a greyed speed says why");
+  const silentOn = controlsView({ ...developer, printer: { ...developer.printer, speed: null, light: null } });
+  assert.deepEqual([silentOn.speed.off, silentOn.light.off, silentOn.why], [true, true, [lightUnknownWhy, speedUnknownWhy]], "and so does a light or a speed the printer hasn't told the hub about");
 });
 
 test("what the printer refused is greyed out with one line saying why, and what's still being found out says checking", () => {
   const cloud = controlsView(good);
-  assert.deepEqual([cloud.pause.off, cloud.stop.off, cloud.light.off, cloud.speed.off, cloud.why], [true, true, false, false, ["Pause, resume and stop: The printer only takes this in LAN Only with Developer Mode"]]);
+  assert.deepEqual([cloud.pause.off, cloud.stop.off, cloud.light.off, cloud.speed.off, cloud.why], [false, false, false, false, [`Pause, resume and stop: The printer only takes this in LAN Only with Developer Mode. ${stillSentWords}`]], "a refused mode never greys Pause or Stop");
+  assert.equal(controlsView({ ...good, printer: { ...good.printer, state: "paused" } }).resume.off, true, "Resume waits for Try again");
+  const unsure = controlsView({ ...developer, printer: { ...developer.printer, state: "unknown", word: "Unknown" } });
+  assert.deepEqual([unsure.pause.off, unsure.stop.off, unsure.resume.shown], [false, false, false], "not knowing what it's doing never takes Stop away");
   const lan = controlsView({ ...good, can: { ...good.can, light: { state: "refused", why: "The printer only takes this in LAN Only with Developer Mode" }, speed: { state: "refused", why: null } } });
   assert.deepEqual([lan.light.off, lan.speed.off, lan.why.length], [true, true, 3]);
+  assert.deepEqual([cloud.again, lan.again, controlsView(developer).again, controlsView({ ...good, live: false }).again], [true, true, false, false], "Try again is offered exactly when something here was refused");
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
+  assert.match(html, /<p id="printer-control-why" class="small" hidden><\/p>\n\s+<button id="printer-again" class="plain" type="button" hidden>Try again<\/button>/);
+  assert.match(html, /<p id="printer-start-why" class="small" hidden><\/p>\n\s+<button id="printer-start-again" class="plain" type="button" hidden>Try again<\/button>/);
+  assert.match(card, /for \(const id of \["printer-again", "printer-start-again"\]\) part\(id\)\.addEventListener\("click", \(\) => void send\("\/api\/printer\/again", \{\}/);
+  assert.equal(card.match(/"\/api\/printer\/again"/g)?.length, 1);
   assert.deepEqual(controlsView({ ...developer, can: { ...developer.can, light: { state: "unknown", why: null } } }).why, [`The light: ${checkingWords}`]);
   for (const hidden of [{ ...good, live: false }, { ...good, printer: null }, { ...waiting, why: null, guest: true }]) assert.deepEqual([controlsView(hidden).shown, controlsView(hidden).stop.off, controlsView(hidden).light.off], [false, true, true]);
 });
@@ -127,6 +149,7 @@ test("a plate can be printed only while the hub is connected, the printer is idl
   assert.equal(startWhy(developer), busyWhy);
   assert.equal(startWhy({ ...developer, live: false }), notConnectedWhy);
   assert.equal(startWhy(waiting), notConnectedWhy);
+  assert.equal(startWhy({ ...developer, printer: null }), waitingReportWhy, "connected with nothing heard yet isn't called not connected");
   assert.equal(startWhy({ ...developer, printer: { ...developer.printer, state: "idle" }, can: { ...developer.can, start: { state: "refused", why: "The printer only takes this in LAN Only with Developer Mode" } } }), "The printer only takes this in LAN Only with Developer Mode");
   assert.equal(startWhy({ ...waiting, why: null, guest: true }), "");
 });
@@ -142,9 +165,11 @@ test("the list of sliced files is taken only in the hub's own shape, each plate 
 });
 
 test("the question before a print is the hub's own: Is the plate clear?, with the file, plate, time, filament and what's switched on", () => {
-  const ask = { challenge: "a".repeat(32), until: "2026-12-30T10:02:00.000Z", question: "Is the plate clear?", file: "Hallway hook", plate: 2, minutes: 91, grams: 12.3, filament: "PLA from AMS slot 1", options: "Bed levelling on, flow calibration off, timelapse off" };
+  const ask = { challenge: "a".repeat(32), until: "2026-12-30T10:02:00.000Z", question: "Is the plate clear?", file: "Hallway hook", plate: 2, minutes: 91, grams: 12.3, filament: "PLA from AMS slot 1", options: "Bed levelling on, flow calibration off, timelapse off", check: null };
   assert.equal(isStartAsk(ask), true);
-  for (const odd of [null, { ...ask, challenge: "short" }, { ...ask, question: "" }, { ...ask, file: "a\u202eb" }, { ...ask, plate: "2" }, { ...ask, minutes: -1 }]) assert.equal(isStartAsk(odd), false);
+  for (const odd of [null, { ...ask, challenge: "short" }, { ...ask, question: "" }, { ...ask, file: "a\u202eb" }, { ...ask, plate: "2" }, { ...ask, minutes: -1 }, { ...ask, check: 5 }, { ...ask, check: undefined }]) assert.equal(isStartAsk(odd), false);
+  const notHis = { ...ask, check: "This file didn't come from your own upload, so check it's one you sliced." };
+  assert.deepEqual([isStartAsk(notHis), startAskView(notHis).words], [true, `${notHis.check} ${startAskView(ask).words}`], "a file from the models library or a share says so before the yes");
   assert.deepEqual(startAskView(ask), { title: "Is the plate clear?", words: "Hallway hook, plate 2 · 1 h 31 min · 12.3 g. Filament: PLA from AMS slot 1. Bed levelling on, flow calibration off, timelapse off.", button: startButton });
   assert.deepEqual(stopAsk, { title: "Stop the print?", words: "It can't be resumed.", button: "Stop the print" });
 });
@@ -152,7 +177,7 @@ test("the question before a print is the hub's own: Is the plate clear?, with th
 test("stopping and starting always ask first: stop behind its sheet, and a print only from the yes on the plate-clear sheet, which carries the hub's one-use challenge", () => {
   const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(card, /button\("printer-stop"\)\.addEventListener\("click", \(\) => askFirst\(sheets, button\("printer-stop"\), stopAsk, async \(\) => \{\n    await send\("\/api\/printer\/stop"/);
+  assert.match(card, /for \(const id of \["printer-stop", "printer-held-stop"\]\) button\(id\)\.addEventListener\("click", \(\) => askFirst\(sheets, button\(id\), stopAsk, async \(\) => \{\n    await send\("\/api\/printer\/stop"/);
   assert.equal(card.match(/"\/api\/printer\/stop"/g)?.length, 1, "nothing else sends a stop");
   assert.equal(card.match(/"\/api\/printer\/start"/g)?.length, 1);
   const asking = card.slice(card.indexOf("async function askToStart("), card.indexOf("/** @type {(() => Promise<void>) | null} */"));
@@ -213,4 +238,86 @@ test("past prints: a list with each one's picture, how it ended and when, and a 
   assert.match(past, /cardSheets\?\.open\(\/\*\* @type \{HTMLDialogElement\} \*\/ \(part\("printer-past-sheet"\)\), from\);/);
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   for (const id of ["printer-past-box", "printer-past", "printer-past-none", "printer-past-more", "printer-past-hours", "printer-past-sheet", "printer-past-title", "printer-past-picture", "printer-past-facts"]) assert.ok(html.includes(`id="${id}"`), id);
+});
+
+test("no id on the phone's page is used twice, so every button and box the scripts look up is the one they mean", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((one) => one[1]);
+  assert.ok(ids.length > 300);
+  assert.deepEqual(ids.filter((id, index) => ids.indexOf(id) !== index), []);
+});
+
+test("picking a sliced file on the Printer card sends it to the hub; a list that hasn't changed isn't redrawn under his finger; Try again asks the hub to forget the refusal", async () => {
+  const replies = pageReplies();
+  const page = await openPage({ features: { printer: true }, replies });
+  await page.open("workshop");
+  const input = page.byId("printer-file");
+  assert.equal(input.tagName, "INPUT");
+  assert.equal(page.text("printer-name"), "hallway-hook");
+  const file = { name: "Hallway hook.gcode.3mf", size: 2048 };
+  input.files = [file];
+  page.replies["POST /api/printer/files"] = { file: replies["/api/printer/files"].files[0] };
+  input.dispatchEvent(pageEvent("change"));
+  await page.settle();
+  const sent = page.asks.filter((ask) => ask.method === "POST" && ask.path === "/api/printer/files");
+  assert.deepEqual([sent.length, sent[0]?.body], [1, file]);
+  assert.equal(page.text("printer-status"), "On the hub. Pick a plate to print.");
+  const row = page.byId("printer-files").children[0];
+  const past = page.byId("printer-past").children[0];
+  const readBefore = page.asked("/api/printer/files");
+  await page.pass(61_000);
+  assert.ok(page.asked("/api/printer/files") >= readBefore + 2);
+  assert.ok(page.byId("printer-files").children[0] === row && page.byId("printer-past").children[0] === past, "the same rows, not new ones at every read");
+  page.replies["/api/printer/files"] = { ...replies["/api/printer/files"], files: [{ ...replies["/api/printer/files"].files[0], title: "Renamed" }] };
+  await page.pass(31_000);
+  assert.ok(page.byId("printer-files").children[0] !== row, "a list that did change is drawn again");
+  assert.deepEqual([page.shown("printer-again"), page.shown("printer-control-why")], [true, true]);
+  page.replies["POST /api/printer/again"] = { card: replies["/api/printer"] };
+  page.replies["/api/printer"] = { ...replies["/api/printer"], can: { ...replies["/api/printer"].can, control: { state: "unknown", why: null } } };
+  await page.click("printer-again");
+  assert.equal(page.asks.filter((ask) => ask.method === "POST" && ask.path === "/api/printer/again").length, 1);
+  assert.deepEqual([page.shown("printer-again"), page.byId("printer-stop").disabled], [false, false]);
+});
+
+test("in guest mode and in a lockdown the card shows Pause and Stop and nothing else, both still reach the hub, Stop asks first, and it all comes back after", async () => {
+  const good = pageReplies();
+  const guest = { at: good["/api/printer"].at, guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: good["/api/printer"].can, plate: null, camera: null, endedClock: null, power: null, upkeep: null, quiet: null };
+  const locked = () => replied(423, { error: "The hub's locked down, so the printer isn't read or touched until that's undone" });
+  /** @type {["guest" | "locked", Record<string, any>][]} */
+  const ways = [["guest", { "/api/printer": guest, "/api/printer/files": { ...good["/api/printer/files"], files: [], guest: true }, "/api/printer/prints": { at: good["/api/printer"].at, guest: true, hours: 0, prints: [] } }], ["locked", Object.fromEntries(["/api/printer", "/api/printer/files", "/api/printer/prints", "/api/printer/watch"].map((path) => [path, locked]))]];
+  for (const [how, hidden] of ways) {
+    const page = await openPage({ features: { printer: true }, replies: pageReplies() });
+    await page.open("workshop");
+    assert.deepEqual([page.shown("printer-now"), page.shown("printer-held"), page.shown("printer-guest")], [true, false, false]);
+    await page.click(page.byId("printer-past").querySelector("button"));
+    assert.equal(page.byId("printer-past-sheet").open, true);
+    Object.assign(page.replies, hidden, { "POST /api/printer/pause": { sent: true, sure: true, card: null }, "POST /api/printer/stop": { sent: true, sure: true, card: null } });
+    await page.pass(31_000);
+    assert.deepEqual(["printer-now", "printer-controls", "printer-camera", "printer-start", "printer-past-box", "printer-power", "printer-not", "printer-watch"].filter((id) => page.shown(id)), [], how);
+    assert.deepEqual([page.text("printer-guest"), page.text("printer-live"), page.text("printer-status"), page.byId("printer-card").querySelector(".try-again")], [heldWords[how], "", "", null], how);
+    assert.deepEqual(["printer-past", "printer-files"].map((id) => page.byId(id).children.length), [0, 0], "what it showed before isn't still behind it");
+    assert.deepEqual([page.text("printer-name"), page.byId("printer-past-sheet").open], ["", false], how);
+    assert.deepEqual(["printer-held-pause", "printer-held-stop"].map((id) => [page.shown(id), page.byId(id).disabled, page.text(id)]), [[true, false, "Pause"], [true, false, "Stop"]]);
+    page.forget();
+    await page.click("printer-held-pause");
+    assert.deepEqual([page.asked("/api/printer/pause", "POST"), page.text("printer-status"), page.byId("printer-held-pause").disabled], [1, "Paused.", false], how);
+    await page.click("printer-held-stop");
+    assert.deepEqual([page.asked("/api/printer/stop", "POST"), page.text("printer-sheet-title")], [0, stopAsk.title], how);
+    await page.click("printer-sheet-yes");
+    assert.deepEqual([page.asked("/api/printer/stop", "POST"), page.text("printer-status")], [1, "Stopped."], how);
+    page.replies["POST /api/printer/pause"] = () => replied(503, { error: "The hub isn't connected to the printer", why: "offline" });
+    await page.click("printer-held-pause");
+    assert.equal(page.text("printer-status"), "Couldn't pause it: The hub isn't connected to the printer.");
+    Object.assign(page.replies, pageReplies());
+    await page.pass(31_000);
+    assert.deepEqual([page.shown("printer-now"), page.shown("printer-start"), page.shown("printer-held"), page.shown("printer-guest")], [true, true, false, false], how);
+  }
+});
+
+test("a Pause that couldn't reach the hub can be tapped again at once", async () => {
+  const page = await openPage({ features: { printer: true }, replies: pageReplies() });
+  await page.open("workshop");
+  for (const path of ["POST /api/printer/pause", "/api/printer", "/api/printer/files", "/api/printer/prints", "/api/printer/watch"]) page.replies[path] = offline;
+  await page.click("printer-pause");
+  assert.deepEqual([page.text("printer-status"), page.byId("printer-pause").disabled], ["Couldn't reach the API.", false]);
 });

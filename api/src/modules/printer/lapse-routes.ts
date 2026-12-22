@@ -9,7 +9,11 @@ export const noLapse = { error: "The hub has no timelapse for that print" };
 export const noLapseFrame = { error: "That timelapse has no picture for that layer" };
 export const lapseWallOnly = { error: "The wall only plays the timelapse of the last print" };
 export const lapseFewest = 2;
-export const lapseKeptSeconds = 3600;
+export const lapseFrameCaching = "private, no-cache";
+
+export function lapseFrameTag(id: string, layer: number): string {
+  return `"${id}-${layer}"`;
+}
 
 export type LapseView = { id: string; frames: number[]; fps: number; name: string | null; result: PrintRecord["result"]; endedClock: string | null };
 export type LapseWallPage = { kind: "timelapse"; guest: boolean; id: string | null; frames: number[]; fps: number; name: string | null; word: string; endedClock: string | null };
@@ -66,6 +70,8 @@ export const lapseRoutes: FastifyPluginAsync<LapseRouteOptions> = async (app, op
     if (request.caller === "wall" && watch.prints.last()?.id !== id) return reply.code(403).send(lapseWallOnly);
     const jpeg = await watch.lapses.read(id, Number(layer));
     if (jpeg === null) return reply.code(404).send(noLapseFrame);
-    return reply.header("cache-control", `private, max-age=${lapseKeptSeconds}`).header("content-type", "image/jpeg").header("x-content-type-options", "nosniff").header("content-security-policy", "default-src 'none'; sandbox").send(jpeg);
+    reply.header("cache-control", lapseFrameCaching).header("etag", lapseFrameTag(id, Number(layer)));
+    if (request.headers["if-none-match"] === lapseFrameTag(id, Number(layer))) return reply.code(304).send();
+    return reply.header("content-type", "image/jpeg").header("x-content-type-options", "nosniff").header("content-security-policy", "default-src 'none'; sandbox").send(jpeg);
   });
 };

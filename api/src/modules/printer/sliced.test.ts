@@ -4,7 +4,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { a1Models, attributes, gcodeMost, isPng, lines, plateMd5, platePicture, readSliced, readSliceInfo, sliceInfoMost } from "./sliced.js";
+import { a1Models, a1MostBed, a1MostNozzle, attributes, checkedAtOnce, checkGcode, checkPlate, gcodeMost, heatRefusal, heatUnread, isPng, lines, mostHeatLine, mostInfoTag, platePicture, readSliced, readSliceInfo, sliceInfoMost, tooHot } from "./sliced.js";
 import { gcodeOf, pngOf, sliceInfoOf, slicedOf, zipOf } from "./test-files.js";
 
 const dir = await mkdtemp(join(tmpdir(), "sliced-"));
@@ -67,16 +67,56 @@ test("the settings reader takes only what it knows, capped and cleaned: odd plat
   assert.equal(readSliceInfo(Array.from({ length: 60 }, (_one, at) => `<plate><metadata key="index" value="${at + 1}"/></plate>`).join("")).length, 36);
 });
 
+test("settings crafted to make the reader crawl are read in a moment: plates never closed, tags never ended, one endless tag", () => {
+  const started = performance.now();
+  assert.deepEqual(readSliceInfo("<plate>".repeat(Math.floor(sliceInfoMost / 7))), []);
+  assert.deepEqual(readSliceInfo(`<plate>${"<metadata ".repeat(Math.floor(sliceInfoMost / 10))}</plate>`), []);
+  assert.deepEqual(readSliceInfo(`<plate>${"<metadata ".repeat(Math.floor(sliceInfoMost / 10))}`), []);
+  assert.deepEqual(readSliceInfo(`<plate><metadata key="index" value="1"/><metadata ${'a="b" '.repeat(80_000)}/><filament ${"x".repeat(mostInfoTag)}/></plate>`), [{ plate: 1, model: null, minutes: null, grams: null, filaments: [] }]);
+  assert.equal(readSliceInfo(`<plate>${'<metadata key="a" value="b"/>'.repeat(15_000)}<metadata key="index" value="1"/></plate>`).length, 0, "a plate keeps only its first few hundred facts");
+  assert.ok(performance.now() - started < 1500, `${Math.round(performance.now() - started)} ms`);
+});
+
 test("a plate's picture is served only if it really is a PNG of a sensible size, and the checksum is the MD5 of that plate's instructions", async () => {
   const file = await onDisk(slicedOf([{ plate: 1 }, { plate: 2, picture: Buffer.from("<svg onload=alert(1)>") }, { plate: 3, picture: pngOf(9000, 9000) }]));
   const picture = await platePicture(file, 1);
   assert.ok(picture !== null && isPng(picture));
   assert.deepEqual([await platePicture(file, 2), await platePicture(file, 3), await platePicture(file, 4), await platePicture(file, 0), await platePicture(file, 1.5)], [null, null, null, null, null]);
-  assert.equal(await plateMd5(file, 2), createHash("md5").update(gcodeOf(2)).digest("hex").toUpperCase());
-  assert.deepEqual([await plateMd5(file, 9), await plateMd5(join(dir, "missing"), 1)], [null, null]);
+  assert.equal((await checkPlate(file, 2))?.md5, createHash("md5").update(gcodeOf(2)).digest("hex").toUpperCase());
+  assert.deepEqual([await checkPlate(file, 9), await checkPlate(join(dir, "missing"), 1)], [null, null]);
   const damaged = Buffer.from(slicedOf([{ plate: 1, gcode: "G28\n".repeat(2000) }]));
   const at = damaged.indexOf(Buffer.from("Metadata/plate_1.gcode")) + 30;
   damaged[at] ^= 0xff;
-  assert.equal(await plateMd5(await onDisk(damaged), 1), null, "damaged instructions give no checksum, so nothing is sent");
+  assert.equal(await checkPlate(await onDisk(damaged), 1), null, "damaged instructions give no checksum, so nothing is sent");
   assert.equal(isPng(zipOf([])), false);
+});
+
+test("a plate that heats the nozzle or the bed above the A1's own limits is refused in a plain line, however the command is written, and what's only mentioned in a comment isn't a command", async () => {
+  assert.deepEqual([a1MostNozzle, a1MostBed], [300, 100]);
+  const refusalOf = async (gcode: string) => (await checkGcode(Buffer.from(gcode, "latin1"))).refusal;
+  const real = "; nozzle_temperature = 999\n;M104 S999\nM1002 gcode_claim_action : 2\nM140 S65 ; set bed\nM104 S140 T0\nG28\nM190 S65\nM109 S220\nM106 P1 S255\nM204 S6000\nM73 P0 R91\nM109 S25 H140\nM1040 S900\nM104 S300\nM140 S100\nG1 X10 Y10 Z0.2 F3000\nM140 S0\nM104 S0\n";
+  assert.equal(await refusalOf(real), null);
+  for (const [line, what, degrees] of [["M104 S301", "nozzle", 301], ["M109 S320 T0", "nozzle", 320], ["M140 S101", "bed", 101], ["M190 S110 ; warm", "bed", 110], ["m109 s400", "nozzle", 400], ["  M104   S350", "nozzle", 350], ["M104S310", "nozzle", 310], ["N12 M104 S305*71", "nozzle", 305], ["M0104 S999", "nozzle", 999], ["M109 R340", "nozzle", 340], ["M104 T0 S300.5", "nozzle", 300.5], ["M104 S200 S400", "nozzle", 400], ["M104 S 330", "nozzle", 330]] as const) {
+    for (const gcode of [line, `G28\n${line}\nG1 X1\n`, `G28\r${line}\r\nG1`]) assert.equal(await refusalOf(gcode), tooHot(what, degrees), JSON.stringify(gcode));
+  }
+  for (const line of ["M104 S", "M109 S-", "M140 S1e9", "M104 Sx", "M190 S0x99", `M104 ${" ".repeat(mostHeatLine)}S999`]) assert.equal(await refusalOf(`G28\n${line}\nG28\n`), heatUnread, line.slice(0, 20));
+  assert.equal(heatRefusal("G28"), null);
+  assert.equal(await refusalOf(`${"G1 X1 Y1\n".repeat(checkedAtOnce / 9)}M104 S400\n`), tooHot("nozzle", 400), "across the edge of what's read at once");
+  for (const line of [tooHot("nozzle", 320), tooHot("bed", 101), heatUnread]) assert.doesNotMatch(line, /[<>{}\n]/);
+  assert.equal((await checkPlate(await onDisk(slicedOf([{ plate: 1, gcode: "G28\nM109 S400\n" }])), 1))?.refusal, tooHot("nozzle", 400));
+});
+
+test("a big plate is checked a piece at a time, with the hub's other work getting its turn between pieces, and the checksum is still the whole plate's", async () => {
+  const bytes = Buffer.alloc(checkedAtOnce * 40 + 123, "G1 X10.1 Y20.2 E.5\nM204 S6000\n");
+  let turns = 0;
+  let going = true;
+  const other = () => {
+    turns += 1;
+    if (going) setImmediate(other);
+  };
+  setImmediate(other);
+  const check = await checkGcode(bytes);
+  going = false;
+  assert.deepEqual(check, { md5: createHash("md5").update(bytes).digest("hex").toUpperCase(), refusal: null });
+  assert.ok(turns >= 39, `${turns} turns`);
 });

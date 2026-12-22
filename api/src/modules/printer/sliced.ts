@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { openZip, ZipRefused, type Zip } from "../workshop/zip.js";
 import { mostPlate } from "./commands.js";
 import { printName } from "./state.js";
@@ -15,8 +16,14 @@ export const sliceInfoMost = 512 * 1024;
 export const pictureMost = 4 * 1024 * 1024;
 export const gcodeMost = 128 * 1024 * 1024;
 export const mostFilaments = 16;
+export const mostInfoTag = 4096;
+export const mostInfoFacts = 400;
 export const pngStart = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 export const mostPictureSide = 4096;
+export const a1MostNozzle = 300;
+export const a1MostBed = 100;
+export const checkedAtOnce = 256 * 1024;
+export const mostHeatLine = 256;
 export const lines: Record<SlicedWhy, string> = {
   "not a zip": "That isn't a 3MF file the hub can read",
   "not sliced": "That file hasn't been sliced: in Bambu Studio, slice it and export the plate as a sliced file (.gcode.3mf)",
@@ -24,6 +31,13 @@ export const lines: Record<SlicedWhy, string> = {
   "other printer": "That file was sliced for another printer, not an A1: slice it again with the A1 chosen",
   "too big": `One plate's instructions are bigger than the hub will check (${gcodeMost / (1024 * 1024)} MB)`,
 };
+
+export type PlateCheck = { md5: string; refusal: string | null };
+export const heatUnread = "One of that plate's heating instructions can't be read, so the hub won't start it: slice it again for the A1";
+
+export function tooHot(what: "nozzle" | "bed", degrees: number): string {
+  return `That plate heats the ${what} to ${degrees}°, above the A1's limit of ${what === "nozzle" ? a1MostNozzle : a1MostBed}°, so the hub won't start it: slice it again for the A1 with your filament's own settings`;
+}
 
 export function gcodeName(plate: number): string {
   return `Metadata/plate_${plate}.gcode`;
@@ -64,30 +78,60 @@ function typeOf(value: string | undefined): string | null {
 
 export type InfoPlate = { plate: number; model: string | null; minutes: number | null; grams: number | null; filaments: PlateFilament[] };
 
+export function* infoTags(text: string): Generator<string> {
+  let at = 0;
+  for (;;) {
+    const open = text.indexOf("<", at);
+    if (open < 0) return;
+    const close = text.indexOf(">", open + 1);
+    if (close < 0) return;
+    if (close - open <= mostInfoTag) yield text.slice(open + 1, close);
+    at = close + 1;
+  }
+}
+
+function infoPlate(metadata: readonly string[], spools: readonly string[], taken: readonly InfoPlate[]): InfoPlate | null {
+  const facts: Record<string, string> = Object.create(null) as Record<string, string>;
+  for (const tag of metadata) {
+    const { key, value } = attributes(tag);
+    if (key !== undefined && value !== undefined && !(key in facts)) facts[key] = value;
+  }
+  const plate = amount(facts.index, mostPlate);
+  if (plate === null || !Number.isInteger(plate) || plate < 1 || taken.some((one) => one.plate === plate)) return null;
+  const filaments: PlateFilament[] = [];
+  for (const tag of spools) {
+    if (filaments.length >= mostFilaments) break;
+    const found = attributes(tag);
+    const id = amount(found.id, mostFilaments);
+    if (id === null || !Number.isInteger(id) || id < 1 || filaments.some((one) => one.id === id)) continue;
+    const grams = amount(found.used_g, 100_000);
+    filaments.push({ id, type: typeOf(found.type), colour: colourOf(found.color), grams: grams === null ? null : Math.round(grams * 10) / 10 });
+  }
+  const seconds = amount(facts.prediction, 6_000_000);
+  const grams = amount(facts.weight, 100_000);
+  const model = facts.printer_model_id !== undefined && /^[A-Za-z0-9_-]{1,16}$/.test(facts.printer_model_id) ? facts.printer_model_id : null;
+  return { plate, model, minutes: seconds === null ? null : Math.max(1, Math.round(seconds / 60)), grams: grams === null ? null : Math.round(grams * 10) / 10, filaments: filaments.sort((a, b) => a.id - b.id) };
+}
+
 export function readSliceInfo(text: string): InfoPlate[] {
   const plates: InfoPlate[] = [];
-  for (const block of text.matchAll(/<plate\b[^>]*>([\s\S]*?)<\/plate>/g)) {
+  let metadata: string[] | null = null;
+  let spools: string[] = [];
+  for (const tag of infoTags(text)) {
     if (plates.length >= mostPlate) break;
-    const facts: Record<string, string> = Object.create(null) as Record<string, string>;
-    for (const tag of block[1].matchAll(/<metadata\b([^>]*)>/g)) {
-      const { key, value } = attributes(tag[1]);
-      if (key !== undefined && value !== undefined && !(key in facts)) facts[key] = value;
+    if (metadata === null) {
+      if (/^plate\b/.test(tag)) {
+        metadata = [];
+        spools = [];
+      }
+      continue;
     }
-    const plate = amount(facts.index, mostPlate);
-    if (plate === null || !Number.isInteger(plate) || plate < 1 || plates.some((one) => one.plate === plate)) continue;
-    const filaments: PlateFilament[] = [];
-    for (const tag of block[1].matchAll(/<filament\b([^>]*)>/g)) {
-      if (filaments.length >= mostFilaments) break;
-      const found = attributes(tag[1]);
-      const id = amount(found.id, mostFilaments);
-      if (id === null || !Number.isInteger(id) || id < 1 || filaments.some((one) => one.id === id)) continue;
-      const grams = amount(found.used_g, 100_000);
-      filaments.push({ id, type: typeOf(found.type), colour: colourOf(found.color), grams: grams === null ? null : Math.round(grams * 10) / 10 });
-    }
-    const seconds = amount(facts.prediction, 6_000_000);
-    const grams = amount(facts.weight, 100_000);
-    const model = facts.printer_model_id !== undefined && /^[A-Za-z0-9_-]{1,16}$/.test(facts.printer_model_id) ? facts.printer_model_id : null;
-    plates.push({ plate, model, minutes: seconds === null ? null : Math.max(1, Math.round(seconds / 60)), grams: grams === null ? null : Math.round(grams * 10) / 10, filaments: filaments.sort((a, b) => a.id - b.id) });
+    if (/^\/plate$/.test(tag)) {
+      const plate = infoPlate(metadata, spools, plates);
+      if (plate !== null) plates.push(plate);
+      metadata = null;
+    } else if (/^metadata\b/.test(tag) && metadata.length < mostInfoFacts) metadata.push(tag.slice(8));
+    else if (/^filament\b/.test(tag) && spools.length < mostInfoFacts) spools.push(tag.slice(8));
   }
   return plates.sort((a, b) => a.plate - b.plate);
 }
@@ -145,10 +189,44 @@ export async function platePicture(path: string, plate: number): Promise<Buffer 
   }
 }
 
-export async function plateMd5(path: string, plate: number): Promise<string | null> {
+export function heatRefusal(line: string): string | null {
+  const command = /^(?:N\d+[ \t]*)?M0*(104|109|140|190)(?!\d)/i.exec(line);
+  if (command === null) return null;
+  const end = /[;\r\n]/.exec(line);
+  if (end === null && line.length >= mostHeatLine) return heatUnread;
+  const what = command[1] === "104" || command[1] === "109" ? "nozzle" : "bed";
+  for (const [, value, power] of line.slice(command[0].length, end?.index).matchAll(/[SR]([^A-Z]*)([EX][+-]?\d)?/gi)) {
+    const words = value.split("*")[0].trim();
+    if (!/^\d{1,5}(\.\d{0,6})?$/.test(words) || (power !== undefined && !/\s$/.test(value))) return heatUnread;
+    if (Number(words) > (what === "nozzle" ? a1MostNozzle : a1MostBed)) return tooHot(what, Number(words));
+  }
+  return null;
+}
+
+export async function checkGcode(bytes: Buffer): Promise<PlateCheck> {
+  const hash = createHash("md5");
+  let refusal: string | null = null;
+  let fresh = true;
+  for (let from = 0; from < bytes.length; from += checkedAtOnce) {
+    if (from > 0) await nextTurn();
+    const to = Math.min(bytes.length, from + checkedAtOnce);
+    hash.update(bytes.subarray(from, to));
+    for (let at = from; at < to && refusal === null; at++) {
+      const byte = bytes[at];
+      if (byte === 10 || byte === 13) fresh = true;
+      else if (fresh && byte > 32 && byte < 127) {
+        fresh = false;
+        if (byte === 77 || byte === 109 || byte === 78 || byte === 110) refusal = heatRefusal(bytes.toString("latin1", at, Math.min(bytes.length, at + mostHeatLine)));
+      }
+    }
+  }
+  return { md5: hash.digest("hex").toUpperCase(), refusal };
+}
+
+export async function checkPlate(path: string, plate: number): Promise<PlateCheck | null> {
   if (!Number.isInteger(plate) || plate < 1 || plate > mostPlate) return null;
   try {
-    return createHash("md5").update(await opened(path, (zip) => zip.read(gcodeName(plate), gcodeMost))).digest("hex").toUpperCase();
+    return await checkGcode(await opened(path, (zip) => zip.read(gcodeName(plate), gcodeMost)));
   } catch (error) {
     if (error instanceof ZipRefused) return null;
     throw error;

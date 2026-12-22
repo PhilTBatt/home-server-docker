@@ -8,10 +8,11 @@ import type { PrinterView } from "./state.js";
 export const watchSwitch = "PRINT_WATCH";
 export const watchNumbers = ["PRINT_WATCH_MINUTES", "PRINT_WATCH_FROM_LAYER", "PRINT_WATCH_DAILY"] as const;
 export const watchDefaults = { everyMinutes: 5, fromLayer: 3, mostADay: 150 };
+export const mostLooksEver = 300;
 export const watchForms = {
   PRINT_WATCH_MINUTES: "PRINT_WATCH_MINUTES (how many minutes between Claude's looks at a print: a whole number from 1 to 60)",
   PRINT_WATCH_FROM_LAYER: "PRINT_WATCH_FROM_LAYER (the first layer a print is looked at on: a whole number from 1 to 1000)",
-  PRINT_WATCH_DAILY: "PRINT_WATCH_DAILY (the most looks Claude takes at prints in a day: a whole number from 1 to 1000)",
+  PRINT_WATCH_DAILY: `PRINT_WATCH_DAILY (the most looks Claude takes at prints in a day: a whole number from 1 to ${mostLooksEver})`,
 };
 export const watchNeeds = "PRINT_WATCH (on needs PRINTER=on and Jarvis's own token, JARVIS_API_TOKEN, too)";
 export const sureAtLeast = 0.8;
@@ -77,7 +78,7 @@ export function readPrintWatch(env: Record<string, string | undefined>, has: { o
     if (value === null) notAllowed.push(watchForms[name]);
     return value ?? usual;
   };
-  return { on, settings: { everyMinutes: read("PRINT_WATCH_MINUTES", watchDefaults.everyMinutes, 60), fromLayer: read("PRINT_WATCH_FROM_LAYER", watchDefaults.fromLayer, 1000), mostADay: read("PRINT_WATCH_DAILY", watchDefaults.mostADay, 1000) }, notAllowed };
+  return { on, settings: { everyMinutes: read("PRINT_WATCH_MINUTES", watchDefaults.everyMinutes, 60), fromLayer: read("PRINT_WATCH_FROM_LAYER", watchDefaults.fromLayer, 1000), mostADay: read("PRINT_WATCH_DAILY", watchDefaults.mostADay, mostLooksEver) }, notAllowed };
 }
 
 export function readJudged(value: unknown): Judged | { failed: JarvisFailure } | null {
@@ -103,7 +104,8 @@ function dayOf(at: number): string {
 }
 
 export function createPrintWatch(deps: WatchDeps): PrintWatch {
-  const { settings, now } = deps;
+  const { now } = deps;
+  const settings = { ...deps.settings, mostADay: Math.min(deps.settings.mostADay, mostLooksEver) };
   const everyMs = settings.everyMinutes * 60_000;
   type Per = { print: string; offeredAt: number | null; run: number; failedHash: string | null; acted: Acted | null; sawPaused: boolean; last: { at: number; verdict: Verdict | null; kind: FailKind | null } | null; proof: Buffer | null };
   let per: Per | null = null;

@@ -8,7 +8,7 @@ import { after, test } from "node:test";
 import tls from "node:tls";
 import { fingerprintOf, keyHashOf, makeCertificate, type MadeCertificate } from "./cert.js";
 import type { WireEvents } from "./mqtt.js";
-import { certificateChanged, createPin, keyPattern, noCertificate, notReached, openPinned, pinNotSaved, pinUnreadable, readPin, readPinKey, repin, tookTooLong, type Opened, type SecureSocket } from "./tls.js";
+import { certificateChanged, createApproval, createPin, keyPattern, noCertificate, notReached, notThePrinter, notTrustedYet, openPinned, pinNotSaved, pinUnreadable, readPin, readPinKey, repin, tookTooLong, trustForMs, type Opened, type SecureSocket } from "./tls.js";
 
 const name = "03919ZTESTSERIAL";
 
@@ -79,6 +79,8 @@ async function until(check: () => boolean): Promise<void> {
   assert.equal(check(), true);
 }
 
+const tapped = { expectName: name, mayPin: () => true };
+
 function wire(opened: Opened) {
   assert.equal(opened.ok, true);
   return opened as Extract<Opened, { ok: true }>;
@@ -97,12 +99,12 @@ test("a certificate made for the stand-in is a real one: named, dated, signed by
   assert.equal(new X509Certificate(makeCertificate(name, new Date("2055-01-01T00:00:00Z"), 10).cert).validTo.includes("2055"), true);
 });
 
-test("the first connection trusts the certificate it's shown and keeps its SHA-256 in a file only the hub can read", async () => {
+test("once the phone has said to trust it, the first connection keeps the certificate's SHA-256 in a file only the hub can read", async () => {
   const made = makeCertificate(name);
   const server = await serve(made);
   const file = await folder();
   const heard = listener();
-  const opened = wire(await openPinned({ host: "127.0.0.1", port: server.port, pin: createPin(file, () => Date.parse("2026-12-30T10:00:00Z")), events: heard.events, expectName: name }));
+  const opened = wire(await openPinned({ host: "127.0.0.1", port: server.port, pin: createPin(file, () => Date.parse("2026-12-30T10:00:00Z")), events: heard.events, ...tapped }));
   assert.deepEqual([opened.first, opened.named], [true, true]);
   assert.deepEqual(JSON.parse(await readFile(file, "utf8")), { v: 1, sha256: made.fingerprint, at: "2026-12-30T10:00:00.000Z", key: keyOf(made) });
   assert.equal((await stat(file)).mode & 0o777, 0o600);
@@ -119,11 +121,62 @@ test("the first connection trusts the certificate it's shown and keeps its SHA-2
   await server.close();
 });
 
+test("the first certificate is never trusted by itself: with no yes from the phone nothing is kept and not a byte is sent, and a yes is good once and for two minutes", async () => {
+  const made = makeCertificate(name);
+  const server = await serve(made);
+  const file = await folder();
+  const pin = createPin(file);
+  let asked = 0;
+  for (const mayPin of [undefined, () => (asked++, false)]) {
+    assert.deepEqual(await openPinned({ host: "127.0.0.1", port: server.port, pin, events: listener().events, expectName: name, mayPin }), { ok: false, why: notTrustedYet });
+    await assert.rejects(stat(file));
+  }
+  assert.equal(asked, 1);
+  await wait(40);
+  assert.equal(server.got.length, 0);
+  let clock = 1_000;
+  const approval = createApproval(() => clock);
+  assert.equal(approval.take(), false);
+  approval.give();
+  clock += trustForMs;
+  assert.equal(approval.take(), false, "a yes left for two minutes has run out");
+  approval.give();
+  clock += trustForMs - 1;
+  assert.deepEqual([approval.take(), approval.take()], [true, false], "one yes trusts one certificate");
+  approval.give();
+  wire(await openPinned({ host: "127.0.0.1", port: server.port, pin, events: listener().events, expectName: name, mayPin: () => approval.take() })).wire.close();
+  assert.deepEqual([await pin.read(), approval.take()], [made.fingerprint, false]);
+  let later = 0;
+  wire(await openPinned({ host: "127.0.0.1", port: server.port, pin, events: listener().events, expectName: name, mayPin: () => (later++, true) })).wire.close();
+  assert.equal(later, 0, "a certificate already trusted doesn't use up a yes");
+  await server.close();
+});
+
+test("a certificate that isn't named after the printer's serial is never kept or trusted again, whatever the phone said", async () => {
+  const stranger = await serve(makeCertificate("someone-else"));
+  const file = await folder();
+  const pin = createPin(file);
+  let asked = 0;
+  const yes = () => (asked++, true);
+  for (const expectName of [name, undefined]) assert.deepEqual(await openPinned({ host: "127.0.0.1", port: stranger.port, pin, events: listener().events, expectName, mayPin: yes }), { ok: false, why: notThePrinter });
+  await assert.rejects(stat(file));
+  const real = await serve(makeCertificate(name));
+  wire(await openPinned({ host: "127.0.0.1", port: real.port, pin, events: listener().events, expectName: name, mayPin: () => true })).wire.close();
+  const kept = await readFile(file, "utf8");
+  assert.deepEqual(await openPinned({ host: "127.0.0.1", port: stranger.port, pin, events: listener().events, expectName: name, mayPin: yes }), { ok: false, why: notThePrinter }, "not offered as a changed certificate to trust again");
+  assert.equal(await readFile(file, "utf8"), kept);
+  await wait(40);
+  assert.deepEqual([asked, stranger.got.length], [0, 0]);
+  for (const line of [notTrustedYet, notThePrinter]) assert.ok(line.length < 100 && !line.includes(name));
+  await stranger.close();
+  await real.close();
+});
+
 test("the same certificate is taken again, and the printer hanging up is told once", async () => {
   const made = makeCertificate(name);
   const server = await serve(made);
   const file = await folder();
-  wire(await openPinned({ host: "127.0.0.1", port: server.port, pin: createPin(file), events: listener().events })).wire.close();
+  wire(await openPinned({ host: "127.0.0.1", port: server.port, pin: createPin(file), events: listener().events, ...tapped })).wire.close();
   const heard = listener();
   const opened = wire(await openPinned({ host: "127.0.0.1", port: server.port, pin: createPin(file), events: heard.events, expectName: "another-name" }));
   assert.deepEqual([opened.first, opened.named], [false, false]);
@@ -136,7 +189,7 @@ test("a different certificate afterwards is refused with a plain reason, before 
   const first = makeCertificate(name);
   const real = await serve(first);
   const file = await folder();
-  wire(await openPinned({ host: "127.0.0.1", port: real.port, pin: createPin(file), events: listener().events })).wire.close();
+  wire(await openPinned({ host: "127.0.0.1", port: real.port, pin: createPin(file), events: listener().events, ...tapped })).wire.close();
   await real.close();
   const before = await readFile(file, "utf8");
   const other = await serve(makeCertificate(name));
@@ -155,14 +208,16 @@ test("trusting again is deliberate: only after the note is forgotten is a new ce
   const file = await folder();
   const pin = createPin(file);
   const old = await serve(makeCertificate(name));
-  wire(await openPinned({ host: "127.0.0.1", port: old.port, pin, events: listener().events })).wire.close();
+  wire(await openPinned({ host: "127.0.0.1", port: old.port, pin, events: listener().events, ...tapped })).wire.close();
   await old.close();
   const made = makeCertificate(name);
   const next = await serve(made);
-  assert.deepEqual(await openPinned({ host: "127.0.0.1", port: next.port, pin, events: listener().events }), { ok: false, why: certificateChanged });
+  assert.deepEqual(await openPinned({ host: "127.0.0.1", port: next.port, pin, events: listener().events, ...tapped }), { ok: false, why: certificateChanged }, "a yes given is no use while the old note stands");
   await repin(pin);
   assert.equal(await pin.read(), null);
-  const opened = wire(await openPinned({ host: "127.0.0.1", port: next.port, pin, events: listener().events }));
+  assert.deepEqual(await openPinned({ host: "127.0.0.1", port: next.port, pin, events: listener().events, expectName: name }), { ok: false, why: notTrustedYet }, "forgetting the note alone trusts nothing");
+  assert.equal(await pin.read(), null);
+  const opened = wire(await openPinned({ host: "127.0.0.1", port: next.port, pin, events: listener().events, ...tapped }));
   assert.equal(opened.first, true);
   assert.equal(await pin.read(), made.fingerprint);
   opened.wire.close();
@@ -175,7 +230,7 @@ test("a note that can't be read or can't be kept means no connection: never trus
   const server = await serve(makeCertificate(name));
   const file = await folder();
   const pin = createPin(file);
-  wire(await openPinned({ host: "127.0.0.1", port: server.port, pin, events: listener().events })).wire.close();
+  wire(await openPinned({ host: "127.0.0.1", port: server.port, pin, events: listener().events, ...tapped })).wire.close();
   for (const damaged of ["", "{", "[]", '{"v":1,"sha256":"abc"}', '{"v":2,"sha256":"' + "a".repeat(64) + '"}', '{"v":1,"sha256":"' + "A".repeat(64) + '"}']) {
     await writeFile(file, damaged);
     assert.deepEqual(await openPinned({ host: "127.0.0.1", port: server.port, pin, events: listener().events }), { ok: false, why: pinUnreadable });
@@ -185,7 +240,7 @@ test("a note that can't be read or can't be kept means no connection: never trus
   const unsaved = createPin(await folder(), undefined, async () => {
     throw new Error("disk full");
   });
-  assert.deepEqual(await openPinned({ host: "127.0.0.1", port: server.port, pin: unsaved, events: listener().events }), { ok: false, why: pinNotSaved });
+  assert.deepEqual(await openPinned({ host: "127.0.0.1", port: server.port, pin: unsaved, events: listener().events, ...tapped }), { ok: false, why: pinNotSaved });
   await wait(30);
   assert.equal(server.got.length, 0);
   await assert.rejects(createPin(await folder()).keep("not a fingerprint"));
@@ -240,7 +295,7 @@ test("with a stand-in socket: no certificate, a changed one, and bytes before th
   await pin.keep("a".repeat(64));
   for (const raw of [null, Buffer.alloc(0), Buffer.from("some other certificate")]) {
     const made = fake(raw);
-    const opening = openPinned({ host: "192.168.1.5", pin, events: listener().events, connect: () => made.socket });
+    const opening = openPinned({ host: "192.168.1.5", pin, events: listener().events, expectName: name, connect: () => made.socket });
     made.fire("secureConnect");
     const opened = await opening;
     assert.deepEqual(opened, { ok: false, why: raw === null || raw.length === 0 ? noCertificate : certificateChanged });
@@ -265,7 +320,7 @@ test("the options the hub connects with never ask for the chain to be checked by
   const seen: unknown[] = [];
   const made = fake(Buffer.from("certificate"));
   const pin = createPin(await folder());
-  const opening = openPinned({ host: "192.168.1.5", pin, events: listener().events, connect: (options) => {
+  const opening = openPinned({ host: "192.168.1.5", pin, events: listener().events, ...tapped, connect: (options) => {
     seen.push(options);
     return made.socket;
   } });
@@ -273,7 +328,7 @@ test("the options the hub connects with never ask for the chain to be checked by
   const opened = wire(await opening);
   assert.deepEqual(seen, [{ host: "192.168.1.5", port: 8883, rejectUnauthorized: false }]);
   assert.equal(await pin.read(), fingerprintOf(Buffer.from("certificate")));
-  assert.deepEqual([opened.first, opened.named], [true, false]);
+  assert.deepEqual([opened.first, opened.named], [true, true]);
   opened.wire.write(Buffer.from("now"));
   assert.equal(made.written.length, 1);
 });
@@ -291,7 +346,7 @@ test("the hash of the certificate's public key is kept beside its fingerprint, f
   assert.equal(kept, keyOf(made));
   assert.equal(await pin.read(), made.fingerprint);
   const other = await serve(makeCertificate(name));
-  assert.deepEqual(await openPinned({ host: "127.0.0.1", port: other.port, pin, events: listener().events }), { ok: false, why: certificateChanged });
+  assert.deepEqual(await openPinned({ host: "127.0.0.1", port: other.port, pin, events: listener().events, expectName: name }), { ok: false, why: certificateChanged });
   assert.equal(await pin.key?.(), keyOf(made), "a changed certificate changes nothing that's kept");
   await assert.rejects(pin.keep(made.fingerprint, "not a key"));
   assert.deepEqual([readPinKey("{}"), readPinKey(JSON.stringify({ v: 1, sha256: made.fingerprint, at: "x", key: "short" })), readPinKey("nonsense")], [null, null, null]);

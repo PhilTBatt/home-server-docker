@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { Notification } from "../notify/notifier.js";
 import { appLinks } from "../notify/app-links.js";
 import type { Standing } from "./mode.js";
-import { confirmMs, createPrintWatch, deskFreshMs, failedInARow, jarvisQuietMs, lookMostMs, readJudged, readPrintWatch, sureAtLeast, watchDefaults, watchForms, watchNeeds, watchNotification, type Judged, type WatchedPrint, type WatchSettings } from "./watch.js";
+import { confirmMs, createPrintWatch, deskFreshMs, failedInARow, jarvisQuietMs, lookMostMs, mostLooksEver, readJudged, readPrintWatch, sureAtLeast, watchDefaults, watchForms, watchNeeds, watchNotification, type Judged, type WatchedPrint, type WatchSettings } from "./watch.js";
 
 const minute = 60_000;
 const start = Date.parse("2026-12-30T10:00:00.000Z");
@@ -64,6 +64,10 @@ test("the settings: off unless on, needing the printer and Jarvis's own token, w
   assert.deepEqual(readPrintWatch({}, { on: true, printer: true, jarvisToken: false }).notAllowed, [watchNeeds]);
   for (const bad of ["0", "61", "five", "2.5", "-1", "05"]) assert.deepEqual(readPrintWatch({ PRINT_WATCH_MINUTES: bad }, { on: true, printer: true, jarvisToken: true }).notAllowed, [watchForms.PRINT_WATCH_MINUTES], bad);
   assert.deepEqual(readPrintWatch({ PRINT_WATCH_FROM_LAYER: "1001", PRINT_WATCH_DAILY: "0" }, { on: false, printer: false, jarvisToken: false }).notAllowed, [watchForms.PRINT_WATCH_FROM_LAYER, watchForms.PRINT_WATCH_DAILY]);
+  assert.equal(mostLooksEver, 300);
+  const capped = { on: true, printer: true, jarvisToken: true };
+  assert.deepEqual(readPrintWatch({ PRINT_WATCH_DAILY: "300" }, capped).notAllowed, []);
+  assert.deepEqual(readPrintWatch({ PRINT_WATCH_DAILY: "301" }, capped).notAllowed, [watchForms.PRINT_WATCH_DAILY], "the setting can lower the cap, never lift the ceiling");
   for (const form of Object.values(watchForms)) assert.doesNotMatch(form, /\d{3,}.*=|=/, "a form never holds a value");
 });
 
@@ -146,6 +150,20 @@ test("a daily cap on looks: once reached nothing more is handed over until the n
   pass(24 * 60 * minute);
   assert.ok(watcher.take() !== null, "a new day starts the count again");
   assert.equal(watcher.view().today, 1);
+});
+
+test("no setting gets past the ceiling: handed a bigger cap than the hub allows, it stops at the ceiling", async () => {
+  const { watcher, pass } = rig({ mostADay: 100_000, everyMinutes: 1 });
+  assert.equal(watcher.view().mostADay, mostLooksEver);
+  let taken = 0;
+  for (let rounds = 0; rounds < mostLooksEver + 50; rounds++) {
+    pass(minute);
+    const look = watcher.take();
+    if (look === null) continue;
+    taken += 1;
+    await watcher.verdict(look.look, fine);
+  }
+  assert.equal(taken, mostLooksEver);
 });
 
 test("one look is out at a time, and a verdict counts once, for the look that was taken, within a few minutes", async () => {

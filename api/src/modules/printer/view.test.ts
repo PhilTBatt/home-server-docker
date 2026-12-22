@@ -4,7 +4,7 @@ import { verificationFailed, type Fault } from "./errors.js";
 import type { LinkView } from "./link.js";
 import { badAccessCode } from "./mode.js";
 import { rigCode, rigHost, rigSerial, liveRig, printerRig } from "./test-rig.js";
-import { certificateChanged, notReached, pinUnreadable } from "./tls.js";
+import { certificateChanged, notReached, notThePrinter, notTrustedYet, pinUnreadable } from "./tls.js";
 import { lines, notLive, nothingKnown, printerCard, printerWallPage, shownFaults, stoppedWord, toneOf, trustOf, wallFaultsMost, wallTemps, wordOf } from "./view.js";
 
 const fault = (over: Partial<Fault>): Fault => ({ kind: "hms", code: "0300-1A00-0002-0002", text: "The nozzle looks clogged.", known: true, level: "serious", link: null, ...over });
@@ -21,6 +21,9 @@ test("not connected always says why, and names the settings it's waiting for and
   assert.equal(notLive({ waiting: [], link: { ...resting, phase: "shut" }, plate: null })?.kind, "locked");
   assert.equal(notLive({ waiting: [], link: resting, plate: null })?.kind, "connecting");
   assert.equal(notLive({ waiting: [], link: { ...resting, phase: "live", live: true }, plate: null }), null);
+  assert.deepEqual(notLive({ waiting: [], link: { ...resting, problem: notTrustedYet }, plate: null }), { kind: "first", line: lines.first, settings: [] });
+  assert.deepEqual(notLive({ waiting: [], link: { ...resting, problem: notThePrinter }, plate: null }), { kind: "not the printer", line: lines.notThePrinter, settings: ["PRINTER_HOST", "PRINTER_SERIAL"] });
+  assert.deepEqual([trustOf({ ...resting, problem: notTrustedYet }), trustOf({ ...resting, problem: notThePrinter })], ["first", "none"], "only a certificate with the printer's name is offered to trust");
   assert.deepEqual([trustOf(null), trustOf(resting), trustOf({ ...resting, trust: { first: true, named: true } }), trustOf({ ...resting, trust: { first: false, named: false } }), trustOf({ ...resting, problem: certificateChanged }), trustOf({ ...resting, problem: pinUnreadable })], ["none", "none", "new", "kept", "changed", "unreadable"]);
 });
 

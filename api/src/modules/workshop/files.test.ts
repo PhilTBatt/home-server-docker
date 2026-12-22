@@ -222,3 +222,27 @@ test("puts at the same moment take turns, and limits that aren't whole numbers o
     assert.throws(() => createFileStore({ dir, ...limits, mostFileBytes: bad }));
   }
 });
+
+test("a file still arriving holds nothing else up: another is removed, listed and saved while it streams, and it lands whole when it ends", async () => {
+  const { dir } = await room();
+  const store = createFileStore({ dir, ...limits });
+  await store.put("old", Buffer.from("old"));
+  let release = () => undefined as void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const slow = store.put("slow", (async function* () {
+    yield Buffer.from("first ");
+    await gate;
+    yield Buffer.from("second");
+  })());
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const quick = Promise.all([store.remove("old"), store.put("other", Buffer.from("other")), store.trim()]);
+  const done = await Promise.race([quick.then(() => "done"), new Promise((resolve) => setTimeout(() => resolve("stuck"), 1000))]);
+  assert.equal(done, "done");
+  assert.deepEqual((await store.list()).map((file) => file.name), ["other"], "the half-arrived file isn't listed");
+  release();
+  assert.equal((await slow).bytes, 12);
+  assert.equal((await store.read("slow"))?.toString(), "first second");
+  assert.equal((await readdir(dir)).filter((name) => savingPattern.test(name)).length, 0);
+  assert.equal(await refusal(store.put("../out", Buffer.from("x"))), "name");
+  assert.equal((await readdir(dir)).filter((name) => savingPattern.test(name)).length, 0, "a refused name writes nothing");
+});

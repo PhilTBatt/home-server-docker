@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { needsDeveloper } from "./mode.js";
-import type { Plate } from "./sliced.js";
-import { askMs, canStartNow, filamentPlan, lines, optionsLine, question, type Asked, type Refusal } from "./start.js";
+import { tooHot, type Plate } from "./sliced.js";
+import { askMs, canStartNow, filamentPlan, lines, notYourUpload, optionsLine, question, type Asked, type Refusal } from "./start.js";
 import { slicedOf } from "./test-files.js";
 import { liveRig, rigCode, rigHost, rigSerial, worked, type PrinterRig } from "./test-rig.js";
 import type { StandInMode } from "./stand-in.js";
@@ -32,7 +32,7 @@ test("starting takes two steps: asking gives a question and a one-use yes for th
   const { rig, id } = await rigWith();
   const starter = starterOf(rig);
   const asked = (await starter.ask("login a", id, 1)) as Asked;
-  assert.deepEqual({ ...asked, challenge: asked.challenge.length, until: Date.parse(asked.until) - rig.now() }, { ok: true, challenge: 32, until: askMs, question, file: "Hallway hook", plate: 1, minutes: 91, grams: 12.3, filament: "PLA from AMS slot 1", options: optionsLine });
+  assert.deepEqual({ ...asked, challenge: asked.challenge.length, until: Date.parse(asked.until) - rig.now() }, { ok: true, challenge: 32, until: askMs, question, file: "Hallway hook", plate: 1, minutes: 91, grams: 12.3, filament: "PLA from AMS slot 1", options: optionsLine, check: notYourUpload });
   assert.equal(question, "Is the plate clear?");
   assert.deepEqual([rig.ftps.calls.length, rig.standIn.seen().commands.includes("project_file")], [0, false], "asking sends nothing");
   const started = await finish(rig, starter.start("login a", asked.challenge));
@@ -97,7 +97,7 @@ test("bound to the cloud the printer refuses the file's login: that alone says s
   assert.equal(((await starter.ask("login a", id, 1)) as Asked).ok, true);
 });
 
-test("a start the printer refuses or never answers takes the file off the printer again and says Developer Mode is needed", async () => {
+test("a start the printer refuses or never answers takes the file off the printer again; only a refusal says Developer Mode is needed, and no answer decides nothing", async () => {
   const { rig, id } = await rigWith();
   const starter = starterOf(rig);
   const first = (await starter.ask("login a", id, 1)) as Asked;
@@ -105,7 +105,8 @@ test("a start the printer refuses or never answers takes the file off the printe
   const unanswered = (await finish(rig, starter.start("login a", first.challenge))) as Refusal;
   assert.deepEqual(unanswered, { ok: false, code: 504, line: lines.unanswered });
   assert.deepEqual([rig.ftps.calls.length, /^quote = "DELE Hallway_hook\.gcode\.3mf"$/m.test(rig.ftps.calls[1].input), rig.standIn.holds("Hallway_hook.gcode.3mf")], [2, true, false]);
-  assert.deepEqual(rig.parts.watch.facts().link?.mode.start, { state: "refused", why: needsDeveloper });
+  assert.deepEqual(rig.parts.watch.facts().link?.mode.start, { state: "unknown", why: null });
+  assert.doesNotMatch(lines.unanswered, /Developer/);
   assert.equal(await rig.parts.files.running(), null, "nothing is marked as printing");
   const cloud = await rigWith("cloud");
   cloud.rig.ftps.answer = 0;
@@ -141,4 +142,20 @@ test("filament: with an AMS each of the plate's filaments goes to the slot holdi
   assert.deepEqual(filamentPlan({ ...plate, filaments: [{ id: 1, type: "ABS", colour: null, grams: 1 }] }, { ams, external }), { line: lines.noSpool("ABS") });
   assert.deepEqual(filamentPlan({ ...plate, filaments: [{ id: 1, type: "PLA", colour: null, grams: 1 }] }, { ams: [{ id: 0, trays: [tray(0, "PETG", null)] }], external }), { useAms: false, mapping: [], words: "the external spool" });
   assert.deepEqual(filamentPlan({ ...plate, filaments: [] }, { ams, external }), { useAms: false, mapping: [], words: "the external spool" });
+});
+
+test("a plate hotter than the A1 allows is refused before the question is ever asked, and a file that isn't the one the yes was for is never sent", async () => {
+  const { rig, id } = await rigWith();
+  const starter = starterOf(rig);
+  const hot = await rig.parts.receiveSliced(slicedOf([{ plate: 1, gcode: "G28\nM104 S220\nM109 S360\n" }, { plate: 2 }]), "Too hot");
+  assert.ok(hot.ok);
+  assert.deepEqual(await starter.ask("login a", hot.file.id, 1), { ok: false, code: 409, line: tooHot("nozzle", 360) });
+  assert.equal(((await starter.ask("login a", hot.file.id, 2)) as Asked).ok, true, "only the plate being printed is judged");
+  const asked = (await starter.ask("login a", id, 1)) as Asked;
+  await writeFile(rig.parts.files.path(id), slicedOf([{ plate: 1, gcode: "G28\nM104 S210\n" }, { plate: 2, picture: null }]));
+  assert.deepEqual(await finish(rig, starter.start("login a", asked.challenge)), { ok: false, code: 409, line: lines.changed });
+  const fresh = (await starter.ask("login a", id, 1)) as Asked;
+  await writeFile(rig.parts.files.path(id), slicedOf([{ plate: 1, gcode: "G28\nM190 S120\n" }, { plate: 2, picture: null }]));
+  assert.deepEqual(await finish(rig, starter.start("login a", fresh.challenge)), { ok: false, code: 409, line: tooHot("bed", 120) }, "the temperatures are read again at the yes");
+  assert.deepEqual([rig.ftps.calls.length, rig.standIn.seen().commands.includes("project_file")], [0, false]);
 });

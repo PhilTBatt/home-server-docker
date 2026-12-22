@@ -227,7 +227,7 @@ test("over real TLS on this machine, with a certificate of its own and the hub's
   const events: string[] = [];
   const messages: Record<string, unknown>[] = [];
   let mqtt: MqttClient | undefined;
-  const opened = await openPinned({ host: "127.0.0.1", port: (server.address() as net.AddressInfo).port, pin: createPin(join(await mkdtemp(join(tmpdir(), "printer-standin-")), "pin.json")), expectName: serial, events: { data: (chunk) => mqtt?.heard(chunk), closed: () => mqtt?.wireClosed() } });
+  const opened = await openPinned({ host: "127.0.0.1", port: (server.address() as net.AddressInfo).port, pin: createPin(join(await mkdtemp(join(tmpdir(), "printer-standin-")), "pin.json")), expectName: serial, mayPin: () => true, events: { data: (chunk) => mqtt?.heard(chunk), closed: () => mqtt?.wireClosed() } });
   assert.equal(opened.ok, true);
   if (!opened.ok) return;
   assert.deepEqual([opened.first, opened.named], [true, true]);

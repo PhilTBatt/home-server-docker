@@ -3,6 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { sessionsOn, testSessions } from "../auth/test-phone.js";
 import { buildApp } from "../../app.js";
 import { readConfig, switchKeys } from "../../config.js";
 import { hubSettings } from "../settings/registry.js";
@@ -12,7 +13,7 @@ import { createSensors } from "./sensors.js";
 import { automationsView, readSensorRules } from "./settings.js";
 
 const fewest = { ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), MODES: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", NTFY_TOPIC: "test-topic" };
-const ready = { ...fewest, WALL: "on", SENSORS: "on", LIGHTS: "on", LIGHTS_BULBS: "desk@192.168.1.51", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" };
+const ready = { ...fewest, ...sessionsOn, WALL: "on", SENSORS: "on", LIGHTS: "on", LIGHTS_BULBS: "desk@192.168.1.51", FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const all = { sensors: true, wall: true, lights: true, place: true, topic: true };
 
@@ -22,6 +23,7 @@ test("the three automations each have a switch that starts off, and two numbers 
   assert.deepEqual(readConfig({ ...ready, SENSORS_WAKE_WALL: "on", SENSORS_EMPTY_MINUTES: "45", SENSORS_WINDOW_PING: "on", SENSORS_COLD_BELOW: "-2" }).sensors, { on: true, wall: { minutes: 45 }, windowPing: { below: -2 } });
   assert.deepEqual(readConfig({ ...ready, SENSORS_EMPTY_MINUTES: "45" }).sensors, { on: true }, "a number alone switches nothing on");
   assert.equal(readConfig({ ...fewest }).sensors, undefined);
+  assert.throws(() => readConfig({ ...ready, LOGIN_SESSIONS: "off" }), /SENSORS \(on needs LOGIN_SESSIONS=on too\)/, "a board's token is made by the phone's tap, which the hub's token in a cookie mustn't pass for");
   const keys = hubSettings.filter((one) => one.key.startsWith("SENSORS")).map((one) => [one.key, one.category, one.phone ?? "desk"]);
   assert.deepEqual(keys, [["SENSORS", "house", "desk"], ["SENSORS_WAKE_WALL", "house", "desk"], ["SENSORS_DOOR_LIGHTS", "house", "desk"], ["SENSORS_WINDOW_PING", "house", "desk"]]);
   assert.ok(hubSettings.filter((one) => one.category === "house").length <= 25);
@@ -56,7 +58,7 @@ test("the phone's list says which of the three are on, with their numbers, and i
   assert.match(view[2].detail, /colder than 3\u00b0C outside/);
   for (const one of view) assert.ok(one.name.length <= 120 && one.detail.length <= 120);
   const dir = await mkdtemp(join(tmpdir(), "sensor-rules-app-"));
-  const app = await buildApp({ logger: false, config: readConfig({ ...ready, SENSORS_DOOR_LIGHTS: "on" }), sensorsFiles: { boards: join(dir, "boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig({ ...ready, SENSORS_DOOR_LIGHTS: "on" }), sensorsFiles: { boards: join(dir, "boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
   assert.deepEqual((await app.inject({ method: "GET", url: "/sensors", headers: hub })).json().automations.map((one: { id: string; on: boolean }) => [one.id, one.on]), [["wall", false], ["doorLights", true], ["windowPing", false]]);
   await app.close();
 });
@@ -76,7 +78,7 @@ test("the wall is told the room's signs only with the rule on and something to s
   const both = sensorRules(readConfig({ ...ready, SENSORS_DOOR_LIGHTS: "on", SENSORS_WINDOW_PING: "on" }), { parts: { boards, sensors }, mode: () => "normal", locked: () => false });
   assert.deepEqual([both?.presence, both?.doorLights, both?.windowCold], [undefined, undefined, undefined], "without the room's lights or a way to send, those two aren't made");
   both?.stop();
-  const app = await buildApp({ logger: false, config, sensors: { boards, sensors }, wallPresence: rules.presence, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, sensors: { boards, sensors }, wallPresence: rules.presence, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
   const told = async (after = -1) => (await app.inject({ method: "GET", url: `/wall/jarvis?after=${after}`, headers: hub })).json();
   const first = await told();
   assert.equal("presence" in first, false, "no board heard from: what the wall is told is as it was");

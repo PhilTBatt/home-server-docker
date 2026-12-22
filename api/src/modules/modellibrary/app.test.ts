@@ -4,6 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildApp, wallTokenRoutes } from "../../app.js";
+import { testPhone, testSessions } from "../auth/test-phone.js";
 import { readConfig } from "../../config.js";
 import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
@@ -17,10 +18,10 @@ import { createModelLibrary, libraryFullSays, ownLicence } from "./library.js";
 import { decodeMesh } from "./mesh.js";
 import { libraryCallers, libraryDetailsShape, libraryGuest, libraryHasPicture, libraryKind, libraryLocked, libraryNoSuch, libraryNotDrawn, libraryNotFound, libraryNotOpen, libraryShownShape, libraryStepShape, libraryThumbShape, libraryWallReads } from "./routes.js";
 
-const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", LOCKDOWN: "on" };
+const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", LOCKDOWN: "on" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
-const phone = { hub_token: fewest.API_TOKEN };
+const phone = testPhone;
 const wall = { authorization: `Bearer ${fewest.WALL_TOKEN}` };
 const tag = (letters: string) => [...letters].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
 
@@ -35,7 +36,7 @@ async function appWith(env: Record<string, string> = {}, mostBytes?: number, pri
   const fetcher = (async () => new Response(JSON.stringify({ data: { searchPrints2: { items: [{ id: "101", name: "Cable clip v3", slug: "cable-clip-v3", user: { publicUsername: "maker_one" }, license: { abbreviation: "CC BY-NC" } }] } } }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
   const modelParts = config.models === undefined ? undefined : createModelParts({ dataDir: dir, thingiverseToken: null, fetcher, wait: async () => undefined, gapMs: 1 });
   const modelLibrary = createModelLibrary({ dir, makeId: () => (++n).toString(16).padStart(8, "0"), pause: async () => undefined, ...(mostBytes === undefined ? {} : { mostBytes }) });
-  const app = await buildApp({ logger: false, config, modes, lockdown, modelParts, modelLibrary, ...(printer === undefined ? {} : { printer }), printListFile: join(dir, "print-list.json"), pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json") });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, modelParts, modelLibrary, ...(printer === undefined ? {} : { printer }), printListFile: join(dir, "print-list.json"), pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json") });
   const upload = (bytes: Buffer, name: string, who: Record<string, unknown> = { cookies: phone }, more: Record<string, string> = {}) => app.inject({ method: "POST", url: "/model-library/upload", headers: { "content-type": "application/octet-stream", "file-name": encodeURIComponent(name), ...more, ...((who.headers as Record<string, string>) ?? {}) }, ...(who.cookies === undefined ? {} : { cookies: who.cookies as Record<string, string> }), payload: bytes });
   return { app, modes, lockdown, upload, modelLibrary };
 }
@@ -229,6 +230,10 @@ test("a sliced file that reaches the library is handed to the printer's files wh
   const files = await handed(1);
   assert.deepEqual(files.map((file) => [file.title, file.bytes, file.plates.map((plate) => plate.plate)]), [["Hallway hook", bytes.length, [1, 2]]]);
   assert.equal((await app.inject({ method: "GET", url: "/model-library", cookies: phone })).json().models.length, 2);
+  const byToken = await upload(slicedOf([{ plate: 1 }]), "Planted.gcode.3mf", { headers: hub });
+  assert.deepEqual([byToken.statusCode, byToken.json().model.sliced], [201, true], byToken.body);
+  await new Promise((done) => setTimeout(done, 150));
+  assert.deepEqual((await rig.parts.files.list()).map((file) => file.title), ["Hallway hook"], "the hub's token keeps a sliced file in the library but never puts one in the printer's list");
   await app.close();
   const off = await appWith();
   const kept = await off.upload(bytes, "Hallway hook.gcode.3mf");

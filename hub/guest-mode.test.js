@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { away, featuresOf, pageReplies } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
+import { isPrinterReply } from "./printer-card.js";
 import { cardRules, guestCards, pages, tiles } from "./sections.js";
 
 /** @typedef {Awaited<ReturnType<typeof openPage>>} Page */
@@ -28,7 +29,7 @@ function guestReplies() {
     "/api/lists": { ...good["/api/lists"], lists: [], guest: true },
     "/api/print-list": { ...good["/api/print-list"], items: [], guest: true },
     "/api/printer/files": { ...good["/api/printer/files"], files: [], guest: true },
-    "/api/printer": { at: good["/api/printer"].at, guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: good["/api/printer"].can, plate: null },
+    "/api/printer": { at: good["/api/printer"].at, guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: good["/api/printer"].can, plate: null, camera: null, endedClock: null, power: null, upkeep: null, quiet: null },
     "/api/models": { guest: true, thingiverse: false, found: null },
     "/api/model-library": { guest: true, models: [], room: null, mostFileBytes: 104857600 },
     "/api/shared": { ...good["/api/shared"], items: [], guest: true },
@@ -102,6 +103,9 @@ test("switching guest mode on from this phone hides every private card and tile 
   assert.deepEqual([hushed(page).includes("notebook-card"), page.byId("notebook-timeline").children.length], [false, 0], "what it showed before isn't behind the hub's refusal");
   await page.open("jarvis/routines");
   assert.deepEqual([hushed(page).includes("routines-card"), page.byId("routines-list").children.length, page.byId("routines-card").querySelector(".try-again")], [false, 0, null]);
+  await page.open("workshop");
+  assert.equal(isPrinterReply(guest["/api/printer"]), true, "the guest reply here is one the card takes, as the hub sends it");
+  assert.deepEqual([hushed(page).includes("printer-card"), page.shown("printer-guest"), page.shown("printer-now"), page.shown("printer-start"), page.text("printer-status")], [false, true, false, false, ""]);
 });
 
 test("the day map is read again too, though it was read a moment ago", async () => {

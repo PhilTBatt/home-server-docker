@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { light, pause, projectFile, resume, speed, stop, type Command } from "./commands.js";
 import { verificationFailed } from "./errors.js";
 import { verificationHms } from "./fixtures.js";
-import { backoffMostMs, backoffMs, commandMs, createPrinterLink, lines, mostPending, openingMostMs, pushAllEveryMs, quietMs, quietTooLong, refusedWaitMs, reportTopic, requestTopic, trustAgain, type LinkOptions, type OpenedWire, type PrinterLink, type Sent } from "./link.js";
-import { badAccessCode, needsDeveloper } from "./mode.js";
+import { backoffMostMs, backoffMs, commandMs, createPrinterLink, failureOf, lines, mostPending, openingMostMs, pushAllEveryMs, quietMs, quietTooLong, refusedWaitMs, reportTopic, requestTopic, trustAgain, type LinkOptions, type OpenedWire, type PrinterLink, type Sent } from "./link.js";
+import { badAccessCode, mayNeedDeveloper, needsDeveloper, unsureMs } from "./mode.js";
 import { createFramer, noPing, packetTypes, readText, refusals, type WireEvents } from "./mqtt.js";
 import { hidden, readPrinterSettings } from "./settings.js";
 import { createStandIn, type StandIn, type StandInMode } from "./stand-in.js";
@@ -290,7 +290,7 @@ test("every message the hub sends carries a new, higher sequence number", async 
   assert.equal(ids.every((id) => Number.isInteger(id) && id > 10_000), true);
 });
 
-test("bound to the cloud the light works and is found out by sending its own state again; pause is refused, greyed with the reason, and not sent twice", async () => {
+test("bound to the cloud the light works and is found out by sending its own state again; pause is refused, greyed with the reason, and a resume isn't sent after it", async () => {
   const made = await printing("cloud");
   assert.deepEqual(made.asked.filter((one) => one.command === "ledctrl").length, 1);
   assert.deepEqual(made.link.view().mode.light, { state: "works", why: null });
@@ -305,7 +305,7 @@ test("bound to the cloud the light works and is found out by sending its own sta
   assert.deepEqual(view.printer!.errors.map((fault) => fault.code), [verificationFailed]);
   assert.equal(made.link.counts().reports, reports + 1);
   const before = made.asked.length;
-  assert.deepEqual(await sent(made, stop()), { ok: false, why: "refused", line: needsDeveloper });
+  assert.deepEqual(await sent(made, resume()), { ok: false, why: "refused", line: needsDeveloper });
   assert.equal(made.asked.length, before);
   assert.deepEqual(await sent(made, built(speed("silent"))), { ok: false, why: "refused", line: needsDeveloper });
   assert.equal(made.asked.length, before + 1);
@@ -403,6 +403,102 @@ test("the verification fault appearing with one command waiting refuses it, even
   assert.equal((await later as { why: string }).why, "unanswered");
 });
 
+async function answered(made: Rig, command: Command, reply: Record<string, unknown>): Promise<Sent> {
+  made.standIn.mute(true);
+  const waiting = made.link.send(command);
+  await settle();
+  made.standIn.mute(false);
+  const asked = made.asked[made.asked.length - 1];
+  made.standIn.raw({ [asked.group]: { command: asked.command, sequence_id: String(asked.id), ...reply } });
+  await settle();
+  return waiting;
+}
+
+async function busyFor(made: Rig, ms: number): Promise<void> {
+  for (let passed = 0; passed < ms; passed += 5000) {
+    made.standIn.say({ bed_temper: 60 + (passed / 5000) % 2 });
+    await made.tick(5000);
+  }
+  assert.equal(made.link.view().phase, "live");
+}
+
+test("a no that gives another reason is that one command's failure: nothing is greyed and the next Stop still reaches the printer", async () => {
+  const made = await printing("developer", { probeLight: false });
+  assert.deepEqual(await answered(made, pause(), { result: "fail", reason: "print job is busy" }), { ok: false, why: "failed", line: lines.failed });
+  assert.deepEqual(made.link.view().mode.control, { state: "unknown", why: null });
+  assert.doesNotMatch(lines.failed, /Developer/);
+  const before = made.asked.length;
+  assert.deepEqual(await sent(made, stop()), { ok: true, sure: true });
+  assert.equal(made.asked.length, before + 1);
+  assert.deepEqual([failureOf("MQTT Message Verify Failed", false), failureOf("sd card missing", false), failureOf("sd card missing", true), failureOf(undefined, false), failureOf("  ", false), failureOf(7, true)], ["refused", "failed", "refused", "may be refused", "may be refused", "refused"]);
+});
+
+test("a no with no reason greys that class for a minute, saying it may be the mode, then lets it be tried again; Try again un-greys it at once", async () => {
+  const made = await printing("developer", { probeLight: false });
+  assert.deepEqual(await answered(made, pause(), { result: "fail" }), { ok: false, why: "may be refused", line: mayNeedDeveloper });
+  assert.deepEqual(made.link.view().mode.control, { state: "refused", why: mayNeedDeveloper });
+  const before = made.asked.length;
+  assert.deepEqual(await sent(made, resume()), { ok: false, why: "refused", line: mayNeedDeveloper });
+  assert.equal(made.asked.length, before, "not sent while it's greyed");
+  await busyFor(made, unsureMs - 5000);
+  assert.equal(made.link.view().mode.control.state, "refused");
+  await busyFor(made, 5000);
+  assert.deepEqual(made.link.view().mode.control, { state: "unknown", why: null });
+  assert.deepEqual(await sent(made, stop()), { ok: true, sure: true });
+  const again = await printing("developer", { probeLight: false });
+  assert.equal(again.link.tryAgain(), false, "nothing refused, nothing to try again");
+  await answered(again, pause(), { result: "fail" });
+  const changes = again.facts.changes;
+  assert.equal(again.link.tryAgain(), true);
+  assert.equal(again.facts.changes, changes + 1);
+  assert.deepEqual(again.link.view().mode.control, { state: "unknown", why: null });
+  assert.deepEqual(await sent(again, stop()), { ok: true, sure: true });
+});
+
+test("a refusal that is the mode stays greyed until Try again, which sends the next one and greys it again if the printer still says no; a late verification fault turns a plain no into the mode's", async () => {
+  const made = await printing("cloud", { probeLight: false });
+  assert.deepEqual(await sent(made, pause()), { ok: false, why: "refused", line: needsDeveloper });
+  await busyFor(made, unsureMs * 3);
+  assert.deepEqual(made.link.view().mode.control, { state: "refused", why: needsDeveloper }, "a sure refusal doesn't lapse by itself");
+  const before = made.asked.length;
+  assert.equal(made.link.tryAgain(), true);
+  assert.deepEqual(made.link.view().mode.control, { state: "unknown", why: null });
+  assert.deepEqual(await sent(made, stop()), { ok: false, why: "refused", line: needsDeveloper });
+  assert.equal(made.asked.length, before + 1);
+  assert.equal(made.link.view().mode.control.state, "refused");
+  const late = await printing("developer", { probeLight: false });
+  assert.equal((await answered(late, pause(), { result: "fail", reason: "not now" }) as { why: string }).why, "failed");
+  late.standIn.say({ hms: [verificationHms] });
+  await settle();
+  assert.deepEqual(late.link.view().mode.control, { state: "refused", why: needsDeveloper });
+  const shown = await printing("developer", { probeLight: false });
+  shown.standIn.say({ hms: [verificationHms] });
+  await settle();
+  assert.equal((await answered(shown, pause(), { result: "fail", reason: "not now" }) as { why: string }).why, "refused", "with the fault on show a no is the mode's");
+});
+
+test("a printer that takes the login but never confirms the reports is given up on after twenty seconds and tried again", async () => {
+  const standIn = createStandIn({ serial, accessCode: code, mode: "developer" });
+  let opens = 0;
+  const made = rig("developer", {
+    open: async (events) => {
+      opens += 1;
+      const wire = standIn.connect(events);
+      const framer = createFramer();
+      return { ok: true, wire: { write: (bytes) => void (framer.push(bytes).packets.some((packet) => packet.type === packetTypes.subscribe) ? undefined : wire.write(bytes)), close: () => wire.close() } };
+    },
+  });
+  await made.tick();
+  await made.tick(1000);
+  assert.deepEqual([made.link.view().phase, made.link.view().problem], ["connecting", null]);
+  await made.run(openingMostMs - 2000);
+  assert.equal(made.link.view().phase, "connecting");
+  await made.tick(2000);
+  assert.deepEqual([made.link.view().phase, made.link.view().problem, opens], ["waiting", tookTooLong, 1]);
+  await made.run(5000);
+  assert.equal(opens, 2);
+});
+
 test("a command the printer never answers gives up after ten seconds and decides nothing", async () => {
   const made = await printing("developer", { probeLight: false });
   made.standIn.mute(true);
@@ -453,28 +549,74 @@ test("replies and anything that isn't a status report never reach the printer's 
   assert.equal(made.link.view().mode.control.state, "works");
 });
 
-test("while the hub is locked or shut the line is closed and stays closed, nothing is sent, and it comes back after", async () => {
+test("while the hub is locked the line stays up so the phone's own Pause and Stop still reach the printer, and nothing else is sent", async () => {
   const made = await printing("developer", { probeLight: false });
-  made.standIn.mute(true);
-  const waiting = made.link.send(pause());
-  made.standIn.mute(false);
   made.facts.shut = true;
   await made.tick(1000);
-  assert.deepEqual(await waiting, { ok: false, why: "offline", line: lines.offline });
-  assert.deepEqual([made.link.view().phase, made.link.view().live, made.link.view().problem], ["shut", false, null]);
-  assert.equal(made.facts.closedWires, 1);
-  const opens = made.facts.opens;
+  assert.deepEqual([made.link.view().phase, made.facts.closedWires], ["live", 0]);
   const asked = made.asked.length;
-  await made.run(30 * 60_000, 30_000);
-  assert.deepEqual([made.facts.opens, made.asked.length, made.link.view().phase], [opens, asked, "shut"]);
-  assert.deepEqual(await made.link.send(light(true)), { ok: false, why: "shut", line: lines.shut });
+  for (const command of [light(true), resume(), pause(), stop(), built(speed("silent")), built(projectFile({ file: "a.gcode.3mf", plate: 1, md5: "0".repeat(32) }))]) assert.deepEqual(await made.link.send(command), { ok: false, why: "shut", line: lines.shut }, command.name);
+  for (const command of [light(true), resume(), built(speed("silent")), built(projectFile({ file: "a.gcode.3mf", plate: 1, md5: "0".repeat(32) }))]) assert.deepEqual(await made.link.send(command, "phone"), { ok: false, why: "shut", line: lines.shut }, `${command.name} from the phone`);
   assert.deepEqual(await made.link.probe("light"), { ok: false, why: "shut", line: lines.shut });
   assert.equal(made.asked.length, asked);
-  assert.equal(made.standIn.report().gcode_state, "RUNNING");
+  const paused = made.link.send(pause(), "phone");
+  await settle();
+  assert.deepEqual([await paused, made.standIn.report().gcode_state], [{ ok: true, sure: true }, "PAUSE"]);
+  const stopped = made.link.send(stop(), "phone");
+  await settle();
+  assert.deepEqual([await stopped, made.standIn.report().gcode_state], [{ ok: true, sure: true }, "FAILED"]);
+  assert.deepEqual(made.asked.slice(asked).map((one) => one.command), ["pause", "stop"]);
+});
+
+test("a hub that starts or loses the line while it's locked connects again by itself, asks only for the printer's report, and tries the light only once it's unlocked", async () => {
+  const made = rig("developer");
+  made.facts.shut = true;
+  await made.tick();
+  await made.run(10_000);
+  assert.deepEqual([made.link.view().phase, made.asked.map((one) => one.command)], ["live", ["get_version", "pushall"]]);
+  made.standIn.dropAll();
+  await settle();
+  assert.equal(made.link.view().phase, "waiting");
+  await made.run(5000);
+  assert.deepEqual([made.link.view().phase, made.facts.opens, made.asked.some((one) => one.command === "ledctrl")], ["live", 2, false]);
   made.facts.shut = false;
   await made.tick(1000);
-  assert.equal(made.link.view().phase, "live");
-  assert.equal(made.facts.opens, opens + 1);
+  assert.equal(made.asked.at(-1)?.command, "ledctrl");
+});
+
+test("a mode the printer has refused never holds back a pause or a stop, and neither does a queue of unanswered commands: each is sent and the printer's own answer comes back", async () => {
+  const made = await printing("cloud", { probeLight: false });
+  assert.deepEqual(await sent(made, pause()), { ok: false, why: "refused", line: needsDeveloper });
+  assert.equal(made.link.view().mode.control.state, "refused");
+  const asked = made.asked.length;
+  assert.deepEqual(await sent(made, resume()), { ok: false, why: "refused", line: needsDeveloper });
+  assert.equal(made.asked.length, asked, "a resume waits for Try again");
+  for (const command of [pause(), stop()]) assert.deepEqual(await sent(made, command), { ok: false, why: "refused", line: needsDeveloper });
+  assert.deepEqual(made.asked.slice(asked).map((one) => one.command), ["pause", "stop"]);
+  made.standIn.setMode("developer");
+  await made.run(3000);
+  made.standIn.mute(true);
+  const queue = Array.from({ length: mostPending }, () => made.link.send(light(true)));
+  made.standIn.mute(false);
+  assert.deepEqual(await sent(made, stop()), { ok: true, sure: true });
+  await made.tick(commandMs);
+  await Promise.all(queue);
+});
+
+test("the hub says it knows what the printer is doing only once this connection has heard it", async () => {
+  const made = await printing("developer", { probeLight: false });
+  assert.equal(made.link.knowsState(), true);
+  made.standIn.dropAll();
+  await settle();
+  assert.equal(made.link.knowsState(), false);
+  await made.run(3000);
+  assert.deepEqual([made.link.view().phase, made.link.view().printer?.state, made.link.knowsState()], ["live", "printing", false], "the full report is owed for up to five minutes after a quick reconnect");
+  made.standIn.say({ wifi_signal: "-50dBm" });
+  await settle();
+  assert.equal(made.link.knowsState(), false);
+  made.standIn.say({ gcode_state: "RUNNING" });
+  await settle();
+  assert.equal(made.link.knowsState(), true);
 });
 
 test("switched off it never connects; switched off while live it closes; stopped, it stays stopped", async () => {
@@ -499,18 +641,18 @@ test("switched off it never connects; switched off while live it closes; stopped
   assert.deepEqual(await made.link.send(light(true)), { ok: false, why: "off", line: lines.off });
 });
 
-test("a connection that finishes opening after the hub was shut is closed at once and never used", async () => {
+test("a connection that finishes opening after the printer was switched off is closed at once and never used", async () => {
   let finish: (opened: OpenedWire) => void = () => undefined;
   let closed = 0;
   let written = 0;
   const made = rig("cloud", { open: () => new Promise((resolve) => void (finish = resolve)) });
   await made.tick();
   assert.equal(made.link.view().phase, "opening");
-  made.facts.shut = true;
+  made.facts.on = false;
   await made.tick(1000);
   finish({ ok: true, wire: { write: () => void (written += 1), close: () => void (closed += 1) } });
   await settle();
-  assert.deepEqual([made.link.view().phase, closed, written], ["shut", 1, 0]);
+  assert.deepEqual([made.link.view().phase, closed, written], ["off", 1, 0]);
   const hung = rig("cloud", { open: () => new Promise(() => undefined) });
   await hung.tick();
   await hung.run(openingMostMs - 1000);

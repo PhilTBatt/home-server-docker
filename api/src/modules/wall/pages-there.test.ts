@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { testSessions } from "../auth/test-phone.js";
 import { buildApp } from "../../app.js";
 import { readConfig, switchKeys } from "../../config.js";
 import { createEventFeed, createEventStore } from "../events/feed.js";
@@ -29,7 +30,7 @@ const whole: Record<string, string> = {
   LIBRARY: "on", LIBRARY_JELLYFIN_USER: "0123456789abcdef0123456789abcdef", LIBRARY_JELLYFIN_TOKEN: "0123456789abcdef0123456789abcdef",
   DEVICES: "on", GOODNIGHT: "on", PARTY: "on", MODELS: "on", TRAIN_EXPLORER: "on", TRAIN_EXPLORER_STANDIN: "on", PROJECTS_GITHUB_TOKEN: "github_pat_test_projects_0123456789ab",
   FOOTBALL: "on", FOOTBALL_KEY: "0123456789abcdef0123456789abcdef", FOOTBALL_TEAM: "1234",
-  DEALS: "on", DEALS_PAGE: "on", DEALS_SEEN: "memory", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret",  PRINTER: "on",
+  DEALS: "on", DEALS_PAGE: "on", DEALS_SEEN: "memory", DEALS_AI: "off", EBAY_ENVIRONMENT: "sandbox", EBAY_CLIENT_ID: "test-id", EBAY_CLIENT_SECRET: "test-secret",  PRINTER: "on", LOGIN_SESSIONS: "on",
 };
 
 const noTrains = { RAIL_DATA_KEY: "", TRAIN_ALERTS: "off" };
@@ -103,6 +104,7 @@ async function hubWith(lines: Record<string, string>, mode = "normal") {
   } as object;
   return buildApp({
     logger: false,
+    loginSessions: testSessions(),
     config: readConfig({ ...whole, ...lines }),
     ...parts,
     events: createEventFeed({ store: createEventStore(join(dir, "events")) }),

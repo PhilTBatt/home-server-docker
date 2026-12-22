@@ -8,11 +8,11 @@ import type { PowerView } from "./power.js";
 import type { UpkeepBrief } from "./upkeep.js";
 import type { QuietView } from "./quiet.js";
 import type { Ams, Heat, PrintState, PrinterView, Spool } from "./state.js";
-import { certificateChanged, noCertificate, pinNotSaved, pinUnreadable } from "./tls.js";
+import { certificateChanged, noCertificate, notThePrinter, notTrustedYet, pinNotSaved, pinUnreadable } from "./tls.js";
 
-export type NotLiveKind = "settings" | "access code" | "certificate" | "note" | "locked" | "unreachable" | "connecting";
+export type NotLiveKind = "settings" | "access code" | "certificate" | "first" | "not the printer" | "note" | "locked" | "unreachable" | "connecting";
 export type NotLive = { kind: NotLiveKind; line: string; settings: string[] };
-export type TrustState = "none" | "new" | "kept" | "changed" | "unreadable";
+export type TrustState = "none" | "first" | "new" | "kept" | "changed" | "unreadable";
 export type Tone = "ok" | "quiet" | "amber" | "red";
 export type CardPrinter = {
   state: PrintState;
@@ -57,6 +57,8 @@ export const lines = {
   settings: (names: readonly string[]) => `Waiting for ${names.join(", ")} in api/.env`,
   accessCode: `${badAccessCode}: check PRINTER_ACCESS_CODE against the code on the printer's screen`,
   certificate: "The printer's certificate has changed since the hub first saw it. If you've just reset or updated the printer, trust it again",
+  first: "The hub hasn't trusted this printer yet, so it has sent it nothing. If you've just set the printer up, tap Trust this printer",
+  notThePrinter: "What answered at the printer's address showed a certificate that isn't named after this printer, so the hub sent it nothing: check PRINTER_HOST and PRINTER_SERIAL",
   note: "The hub's note of the printer's certificate can't be read or kept",
   locked: "The hub's locked down, so it isn't talking to the printer",
   unreachable: "The printer isn't answering: it may be switched off, or its address may have changed (PRINTER_HOST)",
@@ -105,6 +107,8 @@ export function notLive(facts: Facts): NotLive | null {
   if (link.phase === "shut") return { kind: "locked", line: lines.locked, settings: [] };
   if (link.mode.watch.state === "refused") return { kind: "access code", line: lines.accessCode, settings: ["PRINTER_ACCESS_CODE"] };
   if (link.problem === certificateChanged) return { kind: "certificate", line: lines.certificate, settings: [] };
+  if (link.problem === notTrustedYet) return { kind: "first", line: lines.first, settings: [] };
+  if (link.problem === notThePrinter) return { kind: "not the printer", line: lines.notThePrinter, settings: ["PRINTER_HOST", "PRINTER_SERIAL"] };
   if (link.problem === pinUnreadable || link.problem === pinNotSaved || link.problem === noCertificate) return { kind: "note", line: lines.note, settings: [] };
   if (link.problem !== null) return { kind: "unreachable", line: lines.unreachable, settings: ["PRINTER_HOST"] };
   return { kind: "connecting", line: lines.connecting, settings: [] };
@@ -113,6 +117,7 @@ export function notLive(facts: Facts): NotLive | null {
 export function trustOf(link: LinkView | null): TrustState {
   if (link === null) return "none";
   if (link.problem === certificateChanged) return "changed";
+  if (link.problem === notTrustedYet) return "first";
   if (link.problem === pinUnreadable || link.problem === pinNotSaved) return "unreadable";
   if (link.trust === null) return "none";
   return link.trust.first ? "new" : "kept";

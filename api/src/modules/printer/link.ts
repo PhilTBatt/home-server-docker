@@ -1,10 +1,10 @@
 import { getVersion, light, pushAll, speed, type Capability, type Command } from "./commands.js";
 import { verificationFailed } from "./errors.js";
-import { createMode, needsDeveloper, type ModeView } from "./mode.js";
+import { createMode, mayNeedDeveloper, needsDeveloper, type ModeView } from "./mode.js";
 import { createMqttClient, type MqttClient, type Wire, type WireEvents } from "./mqtt.js";
 import type { PrinterSettings } from "./settings.js";
 import { createPrinterState, type PrinterView } from "./state.js";
-import { certificateChanged, notReached, openPinned, pinUnreadable, repin, tookTooLong, type Connect, type Pin } from "./tls.js";
+import { certificateChanged, notReached, notThePrinter, notTrustedYet, openPinned, pinUnreadable, repin, tookTooLong, type Approval, type Connect, type Pin } from "./tls.js";
 
 export type LinkPhase = "off" | "shut" | "waiting" | "opening" | "connecting" | "live";
 export type Trust = { first: boolean; named: boolean };
@@ -12,7 +12,7 @@ export type OpenedWire = { ok: true; wire: Wire; first?: boolean; named?: boolea
 export type OpenWire = (events: WireEvents) => Promise<OpenedWire>;
 export type LinkLog = { info?: (fields: Record<string, unknown>, message: string) => void; warn?: (fields: Record<string, unknown>, message: string) => void };
 export type LinkView = { phase: LinkPhase; live: boolean; problem: string | null; trust: Trust | null; printer: PrinterView | null; mode: ModeView };
-export type NotSent = "off" | "shut" | "offline" | "refused" | "unanswered" | "busy" | "nothing to send";
+export type NotSent = "off" | "shut" | "offline" | "refused" | "may be refused" | "failed" | "unanswered" | "busy" | "nothing to send";
 export type Sent = { ok: true; sure: boolean } | { ok: false; why: NotSent; line: string };
 export type LinkOptions = {
   settings: PrinterSettings;
@@ -29,10 +29,12 @@ export type LinkOptions = {
 export type PrinterLink = {
   tick(): void;
   view(): LinkView;
-  send(command: Command): Promise<Sent>;
+  send(command: Command, from?: "phone"): Promise<Sent>;
+  knowsState(): boolean;
   probe(capability: "light" | "speed"): Promise<Sent>;
   uploadResult(accepted: boolean): void;
   retryNow(): void;
+  tryAgain(): boolean;
   stop(): void;
   counts(): { reports: number; acks: number; ignored: number; pushAlls: number; connects: number };
 };
@@ -49,14 +51,18 @@ export const openingMostMs = 20_000;
 export const mostPending = 8;
 export const firstSequence = 10_000;
 export const mostWhy = 120;
+export const verifyWord = "verify";
+export const neverRefused: readonly string[] = ["pause", "stop"];
 
 export const subscriptionRefused = "the printer refused to send its reports";
 export const quietTooLong = "the printer went quiet in the middle of a print";
 export const lines: Record<NotSent, string> = {
   off: "The printer is switched off on the hub",
-  shut: "The hub is locked, so nothing is sent to the printer",
+  shut: "The hub is locked, so only your own Pause and Stop are sent to the printer",
   offline: "The hub isn't connected to the printer",
   refused: needsDeveloper,
+  "may be refused": mayNeedDeveloper,
+  failed: "The printer said it couldn't do that just now",
   unanswered: "The printer didn't answer",
   busy: "The printer is still answering the last few things it was asked",
   "nothing to send": "There's nothing to check that with yet",
@@ -75,14 +81,20 @@ export function backoffMs(attempts: number, random: number): number {
   return Math.round(base * (0.5 + 0.5 * Math.min(Math.max(random, 0), 1)));
 }
 
-export function openWith(settings: PrinterSettings, pin: Pin, connect?: Connect): OpenWire {
-  return (events) => openPinned({ host: settings.host(), pin, events, expectName: settings.serial(), connect });
+export function openWith(settings: PrinterSettings, pin: Pin, connect?: Connect, approval?: Approval): OpenWire {
+  return (events) => openPinned({ host: settings.host(), pin, events, expectName: settings.serial(), mayPin: () => approval?.take() === true, connect });
 }
 
 type Waiting = { command: Command; at: number; settle(sent: Sent): void };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function failureOf(reason: unknown, faultShown: boolean): "refused" | "may be refused" | "failed" {
+  const words = typeof reason === "string" ? reason.trim().toLowerCase() : "";
+  if (faultShown || words.includes(verifyWord)) return "refused";
+  return words === "" ? "may be refused" : "failed";
 }
 
 function notSent(why: NotSent): Sent {
@@ -115,6 +127,8 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
   let probed = false;
   let verificationSeen: boolean | null = null;
   let ended = false;
+  let stateHeard = false;
+  let lastFailed: { capability: Capability; at: number } | null = null;
 
   function changed(): void {
     try {
@@ -130,6 +144,8 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
     pending.delete(id);
     if (sent.ok && sent.sure) mode.commandResult(waiting.command.capability, "ok");
     if (!sent.ok && sent.why === "refused") mode.commandResult(waiting.command.capability, "refused");
+    if (!sent.ok && sent.why === "may be refused") mode.commandResult(waiting.command.capability, "unsure", now());
+    lastFailed = !sent.ok && (sent.why === "failed" || sent.why === "may be refused") ? { capability: waiting.command.capability, at: now() } : lastFailed;
     waiting.settle(sent);
   }
 
@@ -145,21 +161,21 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
     settleAll("offline");
   }
 
-  function rest(to: "off" | "shut"): void {
-    if (phase === to) return;
+  function rest(): void {
+    if (phase === "off") return;
     drop();
-    phase = to;
+    phase = "off";
     problem = null;
     attempts = 0;
     mode.reset();
-    options.log?.info?.({ printer: { event: to } }, "printer link");
+    options.log?.info?.({ printer: { event: "off" } }, "printer link");
     changed();
   }
 
   function lost(why: string, refusal: number | null = null): void {
     drop();
     attempts += 1;
-    const slow = refusal === 4 || refusal === 5 || why === certificateChanged || why === pinUnreadable;
+    const slow = refusal === 4 || refusal === 5 || why === certificateChanged || why === pinUnreadable || why === notTrustedYet || why === notThePrinter;
     if (refusal === 4 || refusal === 5) mode.loginRefused();
     phase = "waiting";
     problem = settings.hide(why).slice(0, mostWhy);
@@ -193,7 +209,7 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
     }
     counts.acks += 1;
     const result = typeof inner.result === "string" ? inner.result.toLowerCase() : "";
-    if (result.startsWith("fail")) settle(id, notSent("refused"));
+    if (result.startsWith("fail")) settle(id, notSent(failureOf(inner.reason, verificationSeen === true)));
     else settle(id, { ok: true, sure: result === "success" });
     changed();
   }
@@ -221,10 +237,12 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
         return;
       }
       counts.reports += 1;
+      stateHeard = stateHeard || Object.hasOwn(message.print, "gcode_state");
       lastReportAt = at;
       mode.watching();
       const refusedNow = state.view(at).errors.some((fault) => fault.code === verificationFailed);
       if (refusedNow && verificationSeen === false && pending.size === 1) settle([...pending.keys()][0], notSent("refused"));
+      else if (refusedNow && verificationSeen === false && pending.size === 0 && lastFailed !== null && at - lastFailed.at < commandMs) mode.commandResult(lastFailed.capability, "refused");
       verificationSeen = refusedNow;
       changed();
       return;
@@ -247,6 +265,8 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
     openedAt = at;
     probed = false;
     verificationSeen = null;
+    lastFailed = null;
+    stateHeard = false;
     mode.reset();
     const events: WireEvents = {
       data: (chunk) => {
@@ -310,12 +330,14 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
     );
   }
 
-  function send(command: Command): Promise<Sent> {
+  function send(command: Command, from?: "phone"): Promise<Sent> {
+    const always = neverRefused.includes(command.name);
     if (ended || !options.on()) return Promise.resolve(notSent("off"));
-    if (options.shut()) return Promise.resolve(notSent("shut"));
+    if (options.shut() && !(always && from === "phone")) return Promise.resolve(notSent("shut"));
     if (phase !== "live" || client === null) return Promise.resolve(notSent("offline"));
-    if (command.capability !== "watch" && mode.of(command.capability).state === "refused") return Promise.resolve(notSent("refused"));
-    if (pending.size >= mostPending) return Promise.resolve(notSent("busy"));
+    const standing = mode.of(command.capability);
+    if (command.capability !== "watch" && !always && standing.state === "refused") return Promise.resolve({ ok: false, why: "refused", line: standing.why ?? needsDeveloper });
+    if (!always && pending.size >= mostPending) return Promise.resolve(notSent("busy"));
     const id = nextSequence();
     if (!publish(command, id)) return Promise.resolve(notSent("offline"));
     return new Promise((resolve) => pending.set(id, { command, at: now(), settle: resolve }));
@@ -331,6 +353,7 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
   return {
     send,
     probe,
+    knowsState: () => phase === "live" && stateHeard,
     counts: () => ({ ...counts }),
     uploadResult: (accepted) => {
       mode.uploadResult(accepted);
@@ -339,9 +362,14 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
     retryNow() {
       if (phase === "waiting") retryAt = now();
     },
+    tryAgain() {
+      const any = mode.retry();
+      if (any) changed();
+      return any;
+    },
     stop() {
       ended = true;
-      rest("off");
+      rest();
     },
     view() {
       const at = now();
@@ -352,20 +380,20 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
     tick() {
       const at = now();
       for (const [id, waiting] of [...pending]) if (at - waiting.at >= commandMs) settle(id, notSent("unanswered"));
-      if (ended || !options.on()) return rest("off");
-      if (options.shut()) return rest("shut");
-      if (phase === "off" || phase === "shut") {
+      mode.lapse(at);
+      if (ended || !options.on()) return rest();
+      if (phase === "off") {
         phase = "waiting";
         retryAt = at;
       }
       if (phase === "waiting" && at >= retryAt) begin(at);
-      if (phase === "opening" && at - openedAt >= openingMostMs) return lost(tookTooLong);
+      if ((phase === "opening" || phase === "connecting") && at - openedAt >= openingMostMs) return lost(tookTooLong);
       client?.tick(at);
       if (phase !== "live") return;
       if (at - liveSince >= settledMs) attempts = 0;
       if (pushOwed && (lastPushAllAt === null || at - lastPushAllAt >= pushAllEveryMs)) pushAllNow(at);
       if (state.printing() && at - lastReportAt >= quietMs) return lost(quietTooLong);
-      if (options.probeLight !== false && !probed && mode.of("light").state === "unknown" && state.view(at).light !== null) {
+      if (options.probeLight !== false && !probed && !options.shut() && mode.of("light").state === "unknown" && state.view(at).light !== null) {
         probed = true;
         void probe("light");
       }
@@ -373,7 +401,8 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
   };
 }
 
-export async function trustAgain(pin: Pin, link: PrinterLink): Promise<void> {
+export async function trustAgain(pin: Pin, link: PrinterLink, approval?: Approval): Promise<void> {
   await repin(pin);
+  approval?.give();
   link.retryNow();
 }

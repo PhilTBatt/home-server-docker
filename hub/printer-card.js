@@ -14,7 +14,7 @@ import { isQuiet, isTiming, quietView, timingView } from "./print-timing.js";
  * @typedef {{ state: "works" | "refused" | "unknown", why: string | null }} Standing
  * @typedef {{ kind: string, line: string, settings: string[] }} NotLive
  * @typedef {{ state: string, word: string, tone: "ok" | "quiet" | "amber" | "red", stage: string | null, percent: number | null, layer: number | null, layers: number | null, minutesLeft: number | null, doneAt: string | null, doneClock: string | null, nozzle: Heat, bed: Heat, heating: boolean, name: string | null, file: string | null, external: (Spool & { active: boolean }) | null, ams: { id: number, trays: Tray[] }[], light: "on" | "off" | null, speed: string | null, firmware: string | null, errors: Fault[], lastReportAt: string | null }} Printer
- * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null, endedClock: string | null, power?: import("./printer-power.js").Power | null, upkeep?: { due: string[], soon: string[] } | null, quiet?: import("./print-timing.js").Quiet | null }} PrinterReply
+ * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "first" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null, endedClock: string | null, power?: import("./printer-power.js").Power | null, upkeep?: { due: string[], soon: string[] } | null, quiet?: import("./print-timing.js").Quiet | null }} PrinterReply
  * @typedef {{ state: "live" | "waiting" | "off" | "quiet" | "certificate", line: string | null, at: string | null, last: { id: string, at: string, clock: string } | null }} CardCamera
  * @typedef {{ id: string, name: string | null, title: string | null, plate: number | null, startedAt: string, endedAt: string | null, result: "running" | "finished" | "failed" | "stopped" | "unknown", minutes: number | null, layer: number | null, layers: number | null, percent: number | null, estimateMinutes: number | null, grams: number | null, filaments: { type: string | null, colour: string | null, grams: number | null }[], loaded: { type: string | null, colour: string | null } | null, errors: { code: string, text: string }[], frame: boolean, hot: boolean, startedClock: string, endedClock: string | null, cost?: import("./printer-power.js").PrintCost | null }} PastPrint
  * @typedef {{ guest?: true, hours: number, prints: PastPrint[] }} PastReply
@@ -26,9 +26,9 @@ import { isQuiet, isTiming, quietView, timingView } from "./print-timing.js";
  * @typedef {{ plate: number, minutes: number | null, grams: number | null, filaments: { id: number, type: string | null, colour: string | null, grams: number | null }[], picture: boolean }} FilePlate
  * @typedef {{ id: string, title: string, at: string, bytes: number, plates: FilePlate[] }} PrintFile
  * @typedef {{ files: PrintFile[], guest?: true }} FilesReply
- * @typedef {{ shown: boolean, pause: { shown: boolean, off: boolean }, resume: { shown: boolean, off: boolean }, stop: { off: boolean }, light: { label: string, turnOn: boolean, off: boolean }, speed: { value: string, off: boolean }, why: string[] }} ControlsView
- * @typedef {{ challenge: string, question: string, file: string, plate: number, minutes: number | null, grams: number | null, filament: string, options: string }} StartAsk
- * @typedef {{ guest: boolean, live: string, not: string, trust: boolean, shown: boolean, tone: string, word: string, percent: string, stage: string, done: string, file: string, layers: string, bar: number | null, temps: string[], filament: FilamentRow[], errors: FaultRow[], can: CanRow[], firmware: string }} PrinterCardView
+ * @typedef {{ shown: boolean, pause: { shown: boolean, off: boolean }, resume: { shown: boolean, off: boolean }, stop: { off: boolean }, light: { label: string, turnOn: boolean, off: boolean }, speed: { value: string, off: boolean }, why: string[], again: boolean }} ControlsView
+ * @typedef {{ challenge: string, question: string, file: string, plate: number, minutes: number | null, grams: number | null, filament: string, options: string, check: string | null }} StartAsk
+ * @typedef {{ guest: boolean, live: string, not: string, trust: boolean, trustWords: string, shown: boolean, tone: string, word: string, percent: string, stage: string, done: string, file: string, layers: string, bar: number | null, temps: string[], filament: FilamentRow[], errors: FaultRow[], can: CanRow[], firmware: string }} PrinterCardView
  */
 
 export const printerEveryMs = 5_000;
@@ -42,9 +42,27 @@ export const fileBytesMost = 200 * 1024 * 1024;
 export const speeds = /** @type {const} */ (["silent", "standard", "sport", "ludicrous"]);
 export const stopAsk = { title: "Stop the print?", words: "It can't be resumed.", button: "Stop the print" };
 export const startButton = "Yes, it's clear: start printing";
+export const heldWords = {
+  guest: "The printer is hidden while the hub's in guest mode. You can still pause or stop a print.",
+  locked: "The printer is hidden while the hub's locked down. You can still pause or stop a print.",
+};
+export const stillSentWords = "Pause and Stop are still sent when you tap them";
 export const notConnectedWhy = "Not connected to the printer";
 export const busyWhy = "The printer's busy: a print can be started once it's idle";
-export const trustAsk = { title: "Trust the printer again?", words: "Only do this if you've just reset or updated the printer yourself. The hub forgets the certificate it kept and trusts the one the printer shows next.", button: "Trust it again" };
+export const waitingReportWhy = "Waiting for the printer's first report";
+export const speedIdleWhy = "Speed: it can be changed while a print is running";
+export const speedUnknownWhy = "Speed: the printer hasn't said what speed it's at";
+export const lightUnknownWhy = "The light: the printer hasn't said whether it's on";
+export const trustAsk = { title: "Trust the printer again?", words: "Only do this if you've just reset or updated the printer yourself: someone on your Wi-Fi who answers for the printer right now could get its access code. The hub forgets the certificate it kept and trusts the one the printer shows next.", button: "Trust it again" };
+export const firstTrustAsk = { title: "Trust this printer?", words: "Only do this when you've just set the printer up or changed its firmware: someone on your Wi-Fi who answers for the printer right now could get its access code. The hub keeps the certificate the printer shows next, sends it the access code, and refuses any other certificate from then on.", button: "Trust this printer" };
+
+/**
+ * @param {PrinterReply | null} reply
+ * @returns {typeof trustAsk}
+ */
+export function trustAskFor(reply) {
+  return reply !== null && reply.trust === "first" ? firstTrustAsk : trustAsk;
+}
 
 export const pastShownFirst = 5;
 export const pastMost = 500;
@@ -179,7 +197,7 @@ export function cameraAddress(now) {
  */
 export function isPrinterReply(reply) {
   if (!isObject(reply) || typeof reply.live !== "boolean" || (reply.guest !== undefined && reply.guest !== true)) return false;
-  if (typeof reply.trust !== "string" || !["none", "new", "kept", "changed", "unreadable"].includes(reply.trust)) return false;
+  if (typeof reply.trust !== "string" || !["none", "first", "new", "kept", "changed", "unreadable"].includes(reply.trust)) return false;
   const why = reply.why;
   if (!(why === null || (isObject(why) && typeof why.kind === "string" && typeof why.line === "string" && why.line !== "" && why.line.length <= 240 && !hiddenCharacters.test(why.line) && Array.isArray(why.settings) && why.settings.every((name) => typeof name === "string" && /^PRINTER_[A-Z_]{1,20}$/.test(name))))) return false;
   if (!isObject(reply.can) || !["watch", "light", "control", "speed", "start"].every((key) => isStanding(/** @type {Record<string, unknown>} */ (reply.can)[key]))) return false;
@@ -251,10 +269,10 @@ export function canRows(reply) {
  */
 export function printerCardView(reply) {
   /** @type {PrinterCardView} */
-  const blank = { guest: reply.guest === true, live: "", not: "", trust: false, shown: false, tone: "quiet", word: "", percent: "", stage: "", done: "", file: "", layers: "", bar: null, temps: [], filament: [], errors: [], can: [], firmware: "" };
+  const blank = { guest: reply.guest === true, live: "", not: "", trust: false, trustWords: trustAskFor(reply).button, shown: false, tone: "quiet", word: "", percent: "", stage: "", done: "", file: "", layers: "", bar: null, temps: [], filament: [], errors: [], can: [], firmware: "" };
   if (reply.guest === true) return blank;
   const not = reply.why === null ? "" : reply.why.line;
-  const trust = reply.trust === "changed" || reply.trust === "unreadable";
+  const trust = reply.trust === "changed" || reply.trust === "unreadable" || reply.trust === "first";
   const printer = reply.printer;
   const live = reply.live ? "Connected" : "Not connected";
   if (printer === null) return { ...blank, live, not: not === "" && !reply.live ? "Not connected" : not, trust };
@@ -288,27 +306,32 @@ export function printerCardView(reply) {
  */
 export function controlsView(reply) {
   const printer = reply.printer;
-  const off = { shown: false, pause: { shown: true, off: true }, resume: { shown: false, off: true }, stop: { off: true }, light: { label: "Light on", turnOn: true, off: true }, speed: { value: "standard", off: true }, why: [] };
+  const off = { shown: false, pause: { shown: true, off: true }, resume: { shown: false, off: true }, stop: { off: true }, light: { label: "Light on", turnOn: true, off: true }, speed: { value: "standard", off: true }, why: [], again: false };
   if (reply.guest === true || printer === null || !reply.live) return off;
   const busy = printer.state === "preparing" || printer.state === "printing";
   const paused = printer.state === "paused";
+  const unsure = printer.state === "unknown";
   const refused = (/** @type {"light" | "control" | "speed"} */ key) => reply.can[key].state === "refused";
   /** @type {string[]} */
   const why = [];
   for (const key of /** @type {const} */ (["control", "light", "speed"])) {
     const standing = reply.can[key];
-    if (standing.state === "refused") why.push(`${canLabels[key]}: ${standing.why ?? "the printer refused it"}`);
+    if (standing.state === "refused") why.push(`${canLabels[key]}: ${standing.why ?? "the printer refused it"}${key === "control" ? `. ${stillSentWords}` : ""}`);
   }
-  if (reply.can.light.state === "unknown") why.push(`${canLabels.light}: ${checkingWords}`);
+  if (printer.light === null && !refused("light")) why.push(lightUnknownWhy);
+  else if (reply.can.light.state === "unknown") why.push(`${canLabels.light}: ${checkingWords}`);
+  if (!refused("speed") && !(busy || paused)) why.push(speedIdleWhy);
+  else if (!refused("speed") && printer.speed === null) why.push(speedUnknownWhy);
   const lit = printer.light === "on";
   return {
     shown: true,
-    pause: { shown: !paused, off: !busy || refused("control") },
+    pause: { shown: !paused, off: !(busy || unsure) },
     resume: { shown: paused, off: !paused || refused("control") },
-    stop: { off: !(busy || paused) || refused("control") },
+    stop: { off: !(busy || paused || unsure) },
     light: { label: lit ? "Light off" : "Light on", turnOn: !lit, off: printer.light === null || refused("light") },
     speed: { value: printer.speed ?? "standard", off: !(busy || paused) || printer.speed === null || refused("speed") },
     why: [...new Set(why)],
+    again: refused("control") || refused("light") || refused("speed"),
   };
 }
 
@@ -318,7 +341,8 @@ export function controlsView(reply) {
  */
 export function startWhy(reply) {
   if (reply.guest === true) return "";
-  if (!reply.live || reply.printer === null) return notConnectedWhy;
+  if (!reply.live) return notConnectedWhy;
+  if (reply.printer === null) return waitingReportWhy;
   if (reply.can.start.state === "refused") return reply.can.start.why ?? "The printer refused it";
   if (!["idle", "finished", "failed"].includes(reply.printer.state)) return busyWhy;
   return "";
@@ -349,7 +373,7 @@ export function isFilesReply(reply) {
  */
 export function isStartAsk(reply) {
   if (!isObject(reply) || typeof reply.challenge !== "string" || !/^[0-9a-f]{32}$/.test(reply.challenge) || typeof reply.plate !== "number") return false;
-  return [reply.question, reply.file, reply.filament, reply.options].every((words) => typeof words === "string" && words !== "" && words.length <= 240 && !hiddenCharacters.test(words)) && numberOrNone(reply.minutes, 0, 100_000) && numberOrNone(reply.grams, 0, 100_000);
+  return [reply.question, reply.file, reply.filament, reply.options].every((words) => typeof words === "string" && words !== "" && words.length <= 240 && !hiddenCharacters.test(words)) && numberOrNone(reply.minutes, 0, 100_000) && numberOrNone(reply.grams, 0, 100_000) && wordsOrNone(reply.check, 240);
 }
 
 /**
@@ -375,7 +399,7 @@ export function plateWords(plate) {
  */
 export function startAskView(ask) {
   const about = plateWords(ask);
-  return { title: ask.question, words: `${ask.file}, plate ${ask.plate}${about === "" ? "" : ` · ${about}`}. Filament: ${ask.filament}. ${ask.options}.`, button: startButton };
+  return { title: ask.question, words: `${ask.check === null ? "" : `${ask.check} `}${ask.file}, plate ${ask.plate}${about === "" ? "" : ` · ${about}`}. Filament: ${ask.filament}. ${ask.options}.`, button: startButton };
 }
 
 /**
@@ -454,6 +478,9 @@ function faultRow(row) {
   return item;
 }
 
+/** @type {PrinterReply} */
+const lockedReply = { at: "", guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: { watch: { state: "unknown", why: null }, light: { state: "unknown", why: null }, control: { state: "unknown", why: null }, speed: { state: "unknown", why: null }, start: { state: "unknown", why: null } }, plate: null, camera: null, endedClock: null };
+
 /**
  * @param {PrinterReply} reply
  */
@@ -462,14 +489,17 @@ export function showPrinter(reply) {
   const card = part("printer-card");
   for (const tone of tones) card.classList.toggle(`printer-${tone}`, view.shown && view.tone === tone);
   part("printer-guest").hidden = !view.guest;
+  part("printer-guest").textContent = view.guest ? heldWords[reply === lockedReply ? "locked" : "guest"] : "";
+  part("printer-held").hidden = !view.guest;
   part("printer-live").textContent = view.guest ? "" : view.live;
   part("printer-not").hidden = view.guest || view.not === "";
   part("printer-not-line").textContent = view.not;
   part("printer-trust").hidden = !view.trust;
+  part("printer-trust").textContent = view.trustWords;
   part("printer-now").hidden = !view.shown;
   part("printer-word").textContent = view.word;
   part("printer-percent").textContent = view.percent;
-  for (const [id, text] of /** @type {const} */ ([["printer-stage", view.stage], ["printer-done", view.done], ["printer-file", view.file], ["printer-layers", view.layers], ["printer-firmware", view.firmware]])) {
+  for (const [id, text] of /** @type {const} */ ([["printer-stage", view.stage], ["printer-done", view.done], ["printer-name", view.file], ["printer-layers", view.layers], ["printer-firmware", view.firmware]])) {
     part(id).textContent = text;
     part(id).hidden = text === "";
   }
@@ -553,6 +583,8 @@ function watchCamera() {
 let shownReply = null;
 /** @type {PrintFile[] | null} */
 let shownFiles = null;
+let filesDrawn = "";
+let pastDrawn = "";
 /** @type {Sheets | null} */
 let cardSheets = null;
 
@@ -576,6 +608,7 @@ function showControls(reply) {
   speed.disabled = view.speed.off;
   part("printer-control-why").textContent = view.why.join(" · ");
   part("printer-control-why").hidden = view.why.length === 0;
+  part("printer-again").hidden = !view.again;
   const quiet = quietView(reply.guest === true ? null : reply.quiet);
   const tick = /** @type {HTMLInputElement} */ (part("printer-quiet"));
   part("printer-quiet-row").hidden = !quiet.shown;
@@ -651,7 +684,13 @@ function showPast() {
   const reply = shownPast;
   const box = part("printer-past-box");
   box.hidden = reply === null || reply.guest === true;
-  if (reply === null || reply.guest === true) return;
+  if (reply === null || reply.guest === true) {
+    part("printer-past").replaceChildren();
+    pastDrawn = "";
+    const sheet = /** @type {HTMLDialogElement} */ (part("printer-past-sheet"));
+    if (sheet.open) sheet.close();
+    return;
+  }
   const hours = part("printer-past-hours");
   hours.textContent = reply.hours > 0 ? `${reply.hours} hours printed in all` : "";
   hours.hidden = reply.hours <= 0;
@@ -659,6 +698,9 @@ function showPast() {
   const more = part("printer-past-more");
   more.hidden = reply.prints.length <= pastShownFirst;
   more.textContent = pastAll ? "Show fewer" : `Show all ${reply.prints.length}`;
+  const drawn = JSON.stringify([reply.prints, pastAll]);
+  if (drawn === pastDrawn) return;
+  pastDrawn = drawn;
   part("printer-past").replaceChildren(...reply.prints.slice(0, pastAll ? pastMost : pastShownFirst).map((print) => {
     const view = pastRow(print);
     const item = made("li", "", "");
@@ -706,12 +748,20 @@ function showFiles() {
   const reply = shownReply;
   const guest = reply === null || reply.guest === true;
   part("printer-start").hidden = guest;
-  if (reply === null || guest) return;
+  if (reply === null || guest) {
+    part("printer-files").replaceChildren();
+    filesDrawn = "";
+    return;
+  }
   const why = startWhy(reply);
   part("printer-start-why").textContent = why;
   part("printer-start-why").hidden = why === "";
+  part("printer-start-again").hidden = !(reply.live && reply.can.start.state === "refused");
   const files = shownFiles ?? [];
   part("printer-files-none").hidden = shownFiles === null || files.length > 0;
+  const drawn = JSON.stringify([files, why]);
+  if (drawn === filesDrawn) return;
+  filesDrawn = drawn;
   part("printer-files").replaceChildren(...files.map((file) => {
     const row = made("li", "printer-file", "");
     const head = made("div", "printer-file-head", "");
@@ -790,6 +840,7 @@ async function send(path, body, good, bad, control) {
     status.textContent = "Couldn't reach the API.";
     return false;
   } finally {
+    if (control !== null) control.disabled = false;
     await loadPrinter();
   }
 }
@@ -809,6 +860,7 @@ async function removeFile(button, file) {
   } catch {
     status.textContent = "Couldn't reach the API.";
   }
+  button.disabled = false;
   await loadPrintFiles();
 }
 
@@ -945,6 +997,15 @@ export async function loadPrinter() {
     const reply = await response.json().catch(() => null);
     /** @type {unknown} */
     const files = await filesResponse.json().catch(() => null);
+    if (response.status === 423) {
+      clearLoad(status);
+      shownFiles = null;
+      shownPast = null;
+      showPrinter(lockedReply);
+      showPast();
+      void readPrintWatch(watchResponse);
+      return true;
+    }
     if (!response.ok || !filesResponse.ok || !pastResponse.ok) {
       sayLoad(status, !response.ok ? `Couldn't load the printer: ${errorText(reply, response.status)}.` : !filesResponse.ok ? `Couldn't load the sliced files: ${errorText(files, filesResponse.status)}.` : `Couldn't load the past prints: ${errorText(past, pastResponse.status)}.`);
       return false;
@@ -974,7 +1035,7 @@ async function trustAgain() {
     const response = await fetch("/api/printer/trust", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    status.textContent = response.ok ? "Trusted. Connecting to the printer again." : `Couldn't trust it again: ${errorText(reply, response.status)}.`;
+    status.textContent = response.ok ? "Trusted. Connecting to the printer." : `Couldn't trust it: ${errorText(reply, response.status)}.`;
   } catch {
     status.textContent = "Couldn't reach the API.";
   } finally {
@@ -1019,12 +1080,13 @@ export function showPrinterCard(on, sheets, reminders = false) {
     pastAll = !pastAll;
     showPast();
   });
-  part("printer-trust").addEventListener("click", () => askFirst(sheets, part("printer-trust"), trustAsk, trustAgain));
+  part("printer-trust").addEventListener("click", () => askFirst(sheets, part("printer-trust"), trustAskFor(shownReply), trustAgain));
+  for (const id of ["printer-again", "printer-start-again"]) part(id).addEventListener("click", () => void send("/api/printer/again", {}, "Tap it again now: the hub will ask the printer afresh.", "Nothing to try again", null));
   const button = (/** @type {string} */ id) => /** @type {HTMLButtonElement} */ (part(id));
-  button("printer-pause").addEventListener("click", () => void send("/api/printer/pause", {}, "Paused.", "Couldn't pause it", button("printer-pause")));
+  for (const id of ["printer-pause", "printer-held-pause"]) button(id).addEventListener("click", () => void send("/api/printer/pause", {}, "Paused.", "Couldn't pause it", button(id)));
   button("printer-resume").addEventListener("click", () => void send("/api/printer/resume", {}, "Carrying on.", "Couldn't resume it", button("printer-resume")));
   button("printer-light").addEventListener("click", () => void send("/api/printer/light", { on: button("printer-light").dataset.on === "true" }, "Done.", "Couldn't switch the light", button("printer-light")));
-  button("printer-stop").addEventListener("click", () => askFirst(sheets, button("printer-stop"), stopAsk, async () => {
+  for (const id of ["printer-stop", "printer-held-stop"]) button(id).addEventListener("click", () => askFirst(sheets, button(id), stopAsk, async () => {
     await send("/api/printer/stop", {}, "Stopped.", "Couldn't stop it", null);
     /** @type {HTMLDialogElement} */ (part("printer-sheet")).close();
   }));

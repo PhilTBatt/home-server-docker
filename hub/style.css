@@ -5505,6 +5505,10 @@ dialog::backdrop {
   margin-bottom: 8px;
 }
 
+.printer-buttons[hidden] {
+  display: none;
+}
+
 .printer-start {
   margin-top: 4px;
 }

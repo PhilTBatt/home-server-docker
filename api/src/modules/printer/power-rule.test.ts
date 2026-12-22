@@ -8,7 +8,7 @@ const minute = 60_000;
 const ticked = { auto: true, keepOnce: false };
 
 function cooled(at: number, more: Partial<RuleFacts> = {}): RuleFacts {
-  return { live: true, state: "finished", nozzle: { now: 31, target: 0 }, bed: { now: 29, target: 0 }, reportAt: at, plugOn: true, auto: true, ...more };
+  return { live: true, state: "finished", nozzle: { now: 31, target: 0 }, bed: { now: 29, target: 0 }, updating: false, reportAt: at, plugOn: true, auto: true, ...more };
 }
 
 function armed(below = 45) {
@@ -88,6 +88,20 @@ test("it never cuts when it can't see the printer: no live link, no state, an un
   assert.equal(runs(back, start, 5 * minute, (at) => cooled(at, { live: false })).cutAt, null);
   assert.equal(runs(back, start + 5 * minute + 1000, coolForMs - 2000, (at) => cooled(at)).cutAt, null, "the cool minutes are counted afresh once it's seen again");
   assert.notEqual(runs(back, start + 5 * minute + coolForMs - 1000, 5000, (at) => cooled(at)).cutAt, null);
+});
+
+test("it never cuts while the printer is updating itself, or hasn't said whether it is, and off by hand is refused during an update", () => {
+  for (const updating of [true, null]) {
+    const rule = armed();
+    assert.equal(runs(rule, start, 20 * minute, (at) => cooled(at, { updating })).cutAt, null, String(updating));
+    assert.deepEqual([rule.view().armed, rule.view().why], [true, "updating"]);
+  }
+  const during = armed();
+  assert.equal(runs(during, start, coolForMs - 1000, (at) => cooled(at)).cutAt, null);
+  assert.equal(during.tick(start + coolForMs, cooled(start + coolForMs, { updating: true })), "wait", "an update that starts in the last second still stops it");
+  assert.equal(runs(during, start + coolForMs + 1000, coolForMs - 2000, (at) => cooled(at)).cutAt, null, "and the cool minutes are counted afresh after it");
+  for (const confirm of [null, "hot", "unseen"]) assert.deepEqual(offByHand(cooled(start, { updating: true }), 45, confirm), { ok: false, why: "printing", line: byHandLines.updating });
+  assert.deepEqual(offByHand(cooled(start, { updating: null }), 45, null), { ok: false, why: "confirm", confirm: "unseen", line: byHandLines.unseen });
 });
 
 test("a failed print never arms it, nor does a stopped one, one whose end the hub missed, or one it isn't sure of", () => {

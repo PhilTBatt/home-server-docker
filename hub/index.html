@@ -1088,7 +1088,11 @@
             <h2 id="printer-heading" class="card-label">Printer</h2>
             <span id="printer-live" class="lists-count"></span>
           </div>
-          <p id="printer-guest" class="small" hidden>The printer is hidden while the hub's in guest mode.</p>
+          <p id="printer-guest" class="small" hidden></p>
+          <div id="printer-held" class="printer-buttons" hidden>
+            <button id="printer-held-pause" type="button">Pause</button>
+            <button id="printer-held-stop" type="button" aria-haspopup="dialog">Stop</button>
+          </div>
           <div id="printer-not" class="printer-not" hidden>
             <p id="printer-not-line" class="printer-not-line"></p>
             <button id="printer-trust" class="plain" type="button" aria-haspopup="dialog" hidden>Trust it again</button>
@@ -1097,7 +1101,7 @@
             <p class="printer-big"><span id="printer-word" class="printer-word"></span><span id="printer-percent" class="printer-percent"></span></p>
             <p id="printer-stage" class="small" hidden></p>
             <p id="printer-done" class="printer-done" hidden></p>
-            <p id="printer-file" class="small" hidden></p>
+            <p id="printer-name" class="small" hidden></p>
             <p id="printer-layers" class="printer-layers" hidden></p>
             <span id="printer-bar" class="printer-bar" aria-hidden="true" hidden><span id="printer-bar-fill" class="printer-bar-fill"></span></span>
             <p id="printer-watch" class="small printer-watch" aria-live="polite" hidden></p>
@@ -1126,6 +1130,7 @@
                 <option value="ludicrous">Ludicrous</option>
               </select>
               <p id="printer-control-why" class="small" hidden></p>
+              <button id="printer-again" class="plain" type="button" hidden>Try again</button>
               <label id="printer-quiet-row" class="printer-tick" hidden><input id="printer-quiet" type="checkbox"> Quiet at bedtime</label>
               <p id="printer-quiet-why" class="small" hidden></p>
             </div>
@@ -1149,6 +1154,7 @@
           <div id="printer-start" class="printer-start" hidden>
             <h3 class="printer-sub">Print a file</h3>
             <p id="printer-start-why" class="small" hidden></p>
+            <button id="printer-start-again" class="plain" type="button" hidden>Try again</button>
             <label for="printer-file">Send a sliced file from Bambu Studio (.gcode.3mf)</label>
             <input id="printer-file" type="file" accept=".3mf">
             <ul id="printer-files" class="printer-files"></ul>

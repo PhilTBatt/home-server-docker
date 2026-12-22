@@ -4,23 +4,26 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "../../app.js";
+import { testPhone, testSessions } from "../auth/test-phone.js";
 import { readConfig } from "../../config.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import { watchMs } from "./camera-link.js";
 import { isJpeg } from "./camera.js";
 import { cameraPicture } from "./fixtures.js";
+import { quietMs } from "./link.js";
 import { frameIdPattern, framesFolder } from "./frames.js";
 import { printFramesStore } from "./privacy.js";
 import { cameraCallers, cameraRoutes, noLastPicture, noPicture, printerGuest, printerLocked, printerOff, printerWallReads } from "./routes.js";
 import { liveRig, rigEnv, type PrinterRig } from "./test-rig.js";
+import { notReached } from "./tls.js";
 import { cameraLines } from "./view.js";
 
-const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
+const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const wall = { cookie: `wall_token=${fewest.WALL_TOKEN}` };
-const phone = { hub_token: fewest.API_TOKEN };
+const phone = testPhone;
 const routes = ["/printer/camera", "/printer/camera/last"] as const;
 
 async function hubWith(more: { lockdown?: Lockdown; on?: boolean } = {}) {
@@ -29,7 +32,7 @@ async function hubWith(more: { lockdown?: Lockdown; on?: boolean } = {}) {
   const config = readConfig({ ...fewest, ...(more.on === false ? {} : rigEnv), PRIVACY: "on", ...(more.lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date("2026-12-30T10:00:00.000Z"));
-  const app = await buildApp({ logger: false, config, modes, ...(more.on === false ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, ...(more.on === false ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
   return { app, rig, dir };
 }
 
@@ -151,6 +154,33 @@ test("a print keeps the camera open with nobody looking, and the last picture as
   await seconds(rig, 2);
   assert.equal(rig.parts.watch.facts().link?.printer?.state, "failed");
   assert.equal((await keptOnDisk(dir, 1)).length, 1, "a failed print keeps its last picture too");
+  await app.close();
+});
+
+test("a printer that drops off in the middle of a print isn't dialled for ever: after a minute without its line the camera rests, the open record waits, and both carry on when the line is back", async () => {
+  const { app, rig } = await hubWith();
+  rig.standIn.startPrint("hook", "finish", 6);
+  await seconds(rig, 3);
+  rig.standIn.step();
+  await seconds(rig, 2);
+  assert.deepEqual([rig.standIn.cameraWatchers(), rig.parts.prints.current()?.name], [1, "hook"]);
+  rig.facts.fail = notReached;
+  rig.facts.cameraFail = notReached;
+  rig.standIn.dropAll();
+  rig.standIn.dropCamera();
+  await seconds(rig, 10);
+  assert.equal(rig.parts.link?.view().live, false);
+  assert.ok(["preparing", "printing"].includes(rig.parts.link?.view().printer?.state ?? ""), "the last state is still held");
+  assert.notEqual(rig.parts.camera?.view().state, "idle", "a short drop keeps the camera trying");
+  await seconds(rig, quietMs / 1000);
+  const opens = rig.parts.camera?.counts().opens;
+  await seconds(rig, 600);
+  assert.deepEqual([rig.parts.camera?.counts().opens, rig.parts.camera?.view().state], [opens, "idle"]);
+  assert.equal(rig.parts.prints.current()?.name, "hook", "nothing is decided about the print while the printer can't be heard");
+  rig.facts.fail = null;
+  rig.facts.cameraFail = null;
+  await seconds(rig, 70);
+  assert.deepEqual([rig.parts.link?.view().live, rig.standIn.cameraWatchers()], [true, 1]);
   await app.close();
 });
 

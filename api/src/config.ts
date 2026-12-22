@@ -835,9 +835,11 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const roomRead = readRoom(env, { lightsOn: readChoice("LIGHTS", ["off", "on"] as const, false) === "on", wledUrl: wledOn ? wledUrl : null, wakeOn: readChoice("WAKE_LIGHT", ["off", "on"] as const, false) === "on" }, privateIPv4);
   notAllowed.push(...roomRead.notAllowed);
   const doorRead = readDoor(env, readChoice("DOOR", ["off", "on"] as const, false) === "on", privateIPv4);
+  if (readChoice("DOOR", ["off", "on"] as const, false) === "on" && !login.sessions) notAllowed.push("DOOR (on needs LOGIN_SESSIONS=on too)");
   missing.push(...doorRead.missing);
   notAllowed.push(...doorRead.notAllowed);
   const sensorsOn = readChoice("SENSORS", ["off", "on"] as const, false) === "on";
+  if (sensorsOn && !login.sessions) notAllowed.push("SENSORS (on needs LOGIN_SESSIONS=on too)");
   if (sensorsOn && !wall.privatePages.includes("sensors")) wall.privatePages.push("sensors");
   const sensorRules = readSensorRules(env, { sensors: sensorsOn, wall: features.wall, lights: roomRead.settings !== null && roomRead.settings.lights !== null, place: forecastOn, topic: ntfyTopic !== "" });
   notAllowed.push(...sensorRules.notAllowed);
@@ -884,6 +886,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (sharedOn && !wall.privatePages.includes("shared")) wall.privatePages.push("shared");
   const printerRead = readChoice("PRINTER", ["off", "on"] as const, false) === "on" ? readPrinterSettings(env) : null;
   if (printerRead !== null) notAllowed.push(...printerRead.notAllowed);
+  if (printerRead !== null && !login.sessions) notAllowed.push("PRINTER (on needs LOGIN_SESSIONS=on too)");
   if (printerRead !== null && !wall.privatePages.includes("printer")) wall.privatePages.push("printer");
   if (printerRead !== null && !wall.privatePages.includes("timelapse")) wall.privatePages.push("timelapse");
   const printWatchRead = readPrintWatch(env, { on: readChoice("PRINT_WATCH", ["off", "on"] as const, false) === "on", printer: printerRead !== null, jarvisToken: jarvisToken !== "" });

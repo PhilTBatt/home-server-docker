@@ -13,7 +13,7 @@ import type { WireEvents } from "./mqtt.js";
 import { readPrinterSettings } from "./settings.js";
 import { createStandIn, type StandIn } from "./stand-in.js";
 import { rigCode, rigEnv, settled } from "./test-rig.js";
-import { certificateChanged, createPin, pinNotSaved } from "./tls.js";
+import { certificateChanged, createPin, notTrustedYet, pinNotSaved } from "./tls.js";
 
 const settings = readPrinterSettings(rigEnv).settings!;
 const recorded = Buffer.concat(cameraPictures.flatMap((_, index) => [frameHeader(cameraPicture(index).length), cameraPicture(index)]));
@@ -338,7 +338,7 @@ test("the camera's line is pinned with the printer's own pin and never trusts a 
   };
   const openCamera = openCameraWith(here, pin, connect);
   const none = await openCamera(listener().events);
-  assert.deepEqual(none, { ok: false, why: pinNotSaved });
+  assert.deepEqual(none, { ok: false, why: notTrustedYet });
   assert.equal(await pin.read(), null, "the camera never writes the pin");
   await pin.keep(other.fingerprint);
   assert.deepEqual(await openCamera(listener().events), { ok: false, why: certificateChanged });

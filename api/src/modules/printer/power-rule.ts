@@ -1,8 +1,8 @@
 import type { PastResult } from "./history.js";
 import type { Heat, PrintState } from "./state.js";
 
-export type RuleFacts = { live: boolean; state: PrintState | null; nozzle: Heat | null; bed: Heat | null; reportAt: number | null; plugOn: boolean | null; auto: boolean };
-export type Waiting = "plug" | "unseen" | "stale" | "state" | "heater" | "hot" | "cooling";
+export type RuleFacts = { live: boolean; state: PrintState | null; nozzle: Heat | null; bed: Heat | null; updating: boolean | null; reportAt: number | null; plugOn: boolean | null; auto: boolean };
+export type Waiting = "plug" | "unseen" | "stale" | "state" | "updating" | "heater" | "hot" | "cooling";
 export type Ended = "armed" | "failed" | "kept" | "unticked" | "ignored";
 export type Dropped = "busy" | "off" | "unticked" | "kept" | "gave up" | "cut";
 export type RuleView = { armed: boolean; why: Waiting | null; coolAt: number | null; dropped: Dropped | null };
@@ -24,6 +24,7 @@ export const busyStates: readonly PrintState[] = ["preparing", "printing", "paus
 export const restStates: readonly PrintState[] = ["finished", "idle"];
 export const byHandLines = {
   printing: "The printer is in the middle of a print, so the hub won't cut its power. Stop the print first",
+  updating: "The printer is updating itself, so the hub won't cut its power. Wait until it's done",
   hot: (below: number) => `The printer is still hot (over ${below}°) or a heater is on. Cutting the power also stops the fan that cools the nozzle`,
   unseen: "The hub can't see the printer just now, so it can't tell whether it's printing or hot",
 };
@@ -92,6 +93,7 @@ export function createPowerRule(options: RuleOptions): PowerRule {
       if (busyStates.includes(facts.state)) return drop("busy");
       if (!restStates.includes(facts.state)) return wait("state");
       if (facts.reportAt === null || now - facts.reportAt > fresh) return wait("stale");
+      if (facts.updating !== false) return wait("updating");
       if (heaterOn(facts.nozzle) || heaterOn(facts.bed)) return wait("heater");
       if (!cool(facts.nozzle, options.coolBelow) || !cool(facts.bed, options.coolBelow)) return wait("hot");
       if (coolSince === null || now < coolSince) coolSince = now;
@@ -103,8 +105,9 @@ export function createPowerRule(options: RuleOptions): PowerRule {
   };
 }
 
-export function offByHand(facts: Pick<RuleFacts, "live" | "state" | "nozzle" | "bed">, coolBelow: number, confirm: unknown): ByHand {
-  if (!facts.live || facts.state === null || facts.state === "unknown") return confirm === "unseen" ? { ok: true } : { ok: false, why: "confirm", confirm: "unseen", line: byHandLines.unseen };
+export function offByHand(facts: Pick<RuleFacts, "live" | "state" | "nozzle" | "bed" | "updating">, coolBelow: number, confirm: unknown): ByHand {
+  if (facts.live && facts.updating === true) return { ok: false, why: "printing", line: byHandLines.updating };
+  if (!facts.live || facts.state === null || facts.state === "unknown" || (facts.updating === null && !busyStates.includes(facts.state))) return confirm === "unseen" ? { ok: true } : { ok: false, why: "confirm", confirm: "unseen", line: byHandLines.unseen };
   if (busyStates.includes(facts.state)) return { ok: false, why: "printing", line: byHandLines.printing };
   const hot = heaterOn(facts.nozzle) || heaterOn(facts.bed) || !cool(facts.nozzle, coolBelow) || !cool(facts.bed, coolBelow);
   if (hot && confirm !== "hot") return { ok: false, why: "confirm", confirm: "hot", line: byHandLines.hot(coolBelow) };

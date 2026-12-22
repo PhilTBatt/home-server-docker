@@ -2,20 +2,21 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { projectFile } from "./commands.js";
 import type { Ftps, FtpsResult } from "./ftps.js";
 import type { LinkView, PrinterLink } from "./link.js";
-import { needsDeveloper } from "./mode.js";
+import { mayNeedDeveloper, needsDeveloper } from "./mode.js";
 import type { PrintFile, PrintFiles } from "./prints.js";
 import type { Plate } from "./sliced.js";
 import type { PrinterView } from "./state.js";
 
 export type Refusal = { ok: false; code: number; line: string };
 export type Plan = { useAms: boolean; mapping: number[]; words: string };
-export type Asked = { ok: true; challenge: string; until: string; question: string; file: string; plate: number; minutes: number | null; grams: number | null; filament: string; options: string };
+export type Asked = { ok: true; challenge: string; until: string; question: string; file: string; plate: number; minutes: number | null; grams: number | null; filament: string; options: string; check: string | null };
 export type Started = { ok: true; file: string; plate: number };
 export type Starter = { ask(who: string, fileId: unknown, plate: unknown): Promise<Asked | Refusal>; start(who: string, challenge: unknown): Promise<Started | Refusal>; sending(): boolean };
 export type StarterOptions = { link: PrinterLink; files: PrintFiles; ftps: Ftps; now: () => number; newChallenge?: () => string; note?: (event: string) => void };
 
 export const askMs = 2 * 60_000;
 export const question = "Is the plate clear?";
+export const notYourUpload = "This file didn't come from your own upload, so check it's one you sliced.";
 export const optionsLine = "Bed levelling on, flow calibration off, timelapse off";
 export const lines = {
   shape: "Send { file, plate }: a file's id from GET /printer/files and one of its plates",
@@ -24,6 +25,7 @@ export const lines = {
   notLive: "The hub isn't connected to the printer",
   busy: "The printer's busy: a print can only be started while it's idle",
   refused: `${needsDeveloper}, so the hub can't start a print`,
+  mayBeRefused: `${mayNeedDeveloper}. Try again in a minute`,
   wrongYes: "That yes has run out or doesn't match: pick the plate again on the phone",
   sending: "A print is already being sent to the printer",
   noKey: "The hub hasn't kept the printer's key yet: it does the next time it connects",
@@ -32,9 +34,11 @@ export const lines = {
   timedOut: "Sending the file took too long, so it was given up",
   failed: "The file couldn't be sent to the printer",
   loginRefused: `The printer refused the file. ${needsDeveloper}`,
+  changed: "That isn't the file you said yes to any more, so nothing was sent: pick the plate again on the phone",
   notRead: "The file's plate couldn't be read back, so nothing was sent",
   startRefused: `The printer refused to start it, so the file was taken off the printer again. ${needsDeveloper}`,
-  unanswered: `The printer didn't answer, so the file was taken off it again. ${needsDeveloper}`,
+  startFailed: "The printer said it couldn't start that, so the file was taken off the printer again",
+  unanswered: "The printer didn't answer, so the file was taken off it again",
   noSpool: (type: string) => `Nothing loaded matches the ${type} this plate was sliced for`,
 } as const;
 
@@ -73,7 +77,7 @@ export function filamentPlan(plate: Plate, printer: Pick<PrinterView, "ams" | "e
 
 export function canStartNow(view: LinkView): Refusal | null {
   if (!view.live || view.printer === null) return refusal(503, lines.notLive);
-  if (view.mode.start.state === "refused") return refusal(409, lines.refused);
+  if (view.mode.start.state === "refused") return refusal(409, view.mode.start.why === mayNeedDeveloper ? lines.mayBeRefused : lines.refused);
   if (view.printer.state !== "idle" && view.printer.state !== "finished" && view.printer.state !== "failed") return refusal(409, lines.busy);
   return null;
 }
@@ -90,7 +94,7 @@ const uploadLines: Record<Exclude<FtpsResult, "sent">, [number, string]> = {
 export function createStarter(options: StarterOptions): Starter {
   const { link, files, ftps, now } = options;
   const newChallenge = options.newChallenge ?? (() => randomBytes(16).toString("hex"));
-  let asked: { who: string; hash: Buffer; until: number; file: string; plate: number } | null = null;
+  let asked: { who: string; hash: Buffer; until: number; file: string; plate: number; md5: string } | null = null;
   let sending = false;
 
   async function chosen(fileId: unknown, plate: unknown): Promise<{ file: PrintFile; plate: Plate; plan: Plan } | Refusal> {
@@ -107,17 +111,25 @@ export function createStarter(options: StarterOptions): Starter {
     return { file, plate: found, plan };
   }
 
+  async function checked(picked: { file: PrintFile; plate: Plate }): Promise<{ md5: string } | Refusal> {
+    const check = await files.check(picked.file.id, picked.plate.plate);
+    if (check === null) return refusal(500, lines.notRead);
+    return check.refusal === null ? { md5: check.md5 } : refusal(409, check.refusal);
+  }
+
   return {
     sending: () => sending,
     async ask(who, fileId, plate) {
       if (sending) return refusal(409, lines.sending);
       const picked = await chosen(fileId, plate);
       if ("ok" in picked) return picked;
+      const check = await checked(picked);
+      if ("ok" in check) return check;
       const challenge = newChallenge();
       const until = now() + askMs;
-      asked = { who, hash: digest(challenge), until, file: picked.file.id, plate: picked.plate.plate };
+      asked = { who, hash: digest(challenge), until, file: picked.file.id, plate: picked.plate.plate, md5: check.md5 };
       options.note?.("asked");
-      return { ok: true, challenge, until: new Date(until).toISOString(), question, file: picked.file.title, plate: picked.plate.plate, minutes: picked.plate.minutes, grams: picked.plate.grams, filament: picked.plan.words, options: optionsLine };
+      return { ok: true, challenge, until: new Date(until).toISOString(), question, file: picked.file.title, plate: picked.plate.plate, minutes: picked.plate.minutes, grams: picked.plate.grams, filament: picked.plan.words, options: optionsLine, check: picked.file.own === true ? null : notYourUpload };
     },
     async start(who, challenge) {
       const pending = asked;
@@ -132,9 +144,10 @@ export function createStarter(options: StarterOptions): Starter {
       try {
         const picked = await chosen(pending.file, pending.plate);
         if ("ok" in picked) return picked;
-        const md5 = await files.md5(picked.file.id, picked.plate.plate);
-        if (md5 === null) return refusal(500, lines.notRead);
-        const built = projectFile({ file: picked.file.sendAs, plate: picked.plate.plate, md5, useAms: picked.plan.useAms, ...(picked.plan.useAms ? { amsMapping: picked.plan.mapping } : {}), bedLevelling: true, flowCali: false, timelapse: false });
+        const check = await checked(picked);
+        if ("ok" in check) return check;
+        if (check.md5 !== pending.md5) return refusal(409, lines.changed);
+        const built = projectFile({ file: picked.file.sendAs, plate: picked.plate.plate, md5: check.md5, useAms: picked.plan.useAms, ...(picked.plan.useAms ? { amsMapping: picked.plan.mapping } : {}), bedLevelling: true, flowCali: false, timelapse: false });
         if (!built.ok) return refusal(500, lines.notRead);
         const sent = await ftps.send(files.path(picked.file.id), picked.file.sendAs);
         if (sent !== "sent") {
@@ -146,9 +159,9 @@ export function createStarter(options: StarterOptions): Starter {
         const answer = await link.send(built.command);
         if (!answer.ok) {
           await ftps.remove(picked.file.sendAs).catch(() => false);
-          if (answer.why === "refused" || answer.why === "unanswered") link.uploadResult(false);
           options.note?.(`start ${answer.why}`);
           if (answer.why === "refused") return refusal(409, lines.startRefused);
+          if (answer.why === "may be refused" || answer.why === "failed") return refusal(409, lines.startFailed);
           if (answer.why === "unanswered") return refusal(504, lines.unanswered);
           return refusal(503, answer.line);
         }

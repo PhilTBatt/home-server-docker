@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "../../app.js";
+import { testPhone, testSessions } from "../auth/test-phone.js";
 import { readConfig } from "../../config.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
@@ -14,11 +15,11 @@ import { liveRig, rigEnv } from "./test-rig.js";
 import { noSuchTask } from "./upkeep-routes.js";
 import { intervalsNote, upkeepTasks } from "./upkeep-tasks.js";
 
-const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", PRIVACY: "on", PRIVACY_FORGET: "on" };
+const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", PRIVACY: "on", PRIVACY_FORGET: "on" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const wall = { cookie: `wall_token=${fewest.WALL_TOKEN}` };
-const phone = { hub_token: fewest.API_TOKEN };
+const phone = testPhone;
 const own = { origin: "https://hub.home", "sec-fetch-site": "same-origin" };
 const day = 24 * 60 * 60_000;
 
@@ -29,7 +30,7 @@ async function hubWith(lockdown?: Lockdown) {
   const config = readConfig({ ...fewest, ...rigEnv, ...(lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date(clock.now));
-  const app = await buildApp({ logger: false, config, modes, printer: rig.parts, ...(lockdown === undefined ? {} : { lockdown }) });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, printer: rig.parts, ...(lockdown === undefined ? {} : { lockdown }) });
   const tap = (url: string) => app.inject({ method: "POST", url, headers: own, cookies: phone, payload: {} });
   const pass = async (ms: number) => {
     clock.now += ms - 1000;
@@ -88,7 +89,7 @@ test("anyone the printer's reads allow may read the upkeep; only the phone's own
   assert.equal(rig.parts.upkeep.view().tasks.find((task) => task.id === "fans")?.doneAt, null, "nothing was marked by any of that");
   await app.close();
 
-  const off = await buildApp({ logger: false, config: readConfig(fewest) });
+  const off = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig(fewest) });
   assert.deepEqual([(await off.inject({ url: "/printer/upkeep", headers: hub })).statusCode, (await off.inject({ url: "/printer/upkeep", headers: hub })).json()], [404, printerOff]);
   assert.equal((await off.inject({ method: "POST", url: "/printer/upkeep/fans/done", headers: own, cookies: phone, payload: {} })).statusCode, 404);
   await off.close();

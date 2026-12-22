@@ -3,6 +3,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { sessionsOn, testPhone, testSessions } from "../auth/test-phone.js";
 import { buildApp } from "../../app.js";
 import { readConfig, switchKeys } from "../../config.js";
 import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
@@ -16,14 +17,14 @@ const fewest = { ...Object.fromEntries(Object.values(switchKeys).map((name) => [
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const wall = { authorization: `Bearer ${fewest.WALL_TOKEN}` };
-const phone = { hub_token: fewest.API_TOKEN };
+const phone = testPhone;
 const page = { origin: "https://hub.home", "sec-fetch-site": "same-origin" };
 const board = (token: string) => ({ authorization: `Bearer ${token}`, "x-forwarded-proto": "https" });
 const start = Date.parse("2026-12-22T10:00:00.000Z");
 
 async function appWith(settings: Record<string, string> = { SENSORS: "on" }, more: { locked?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "sensors-app-"));
-  const config = readConfig({ ...fewest, ...settings, ...(more.locked === undefined ? {} : { LOCKDOWN: "on" }) });
+  const config = readConfig({ ...fewest, ...sessionsOn, ...settings, ...(more.locked === undefined ? {} : { LOCKDOWN: "on" }) });
   const files = { boards: join(dir, "sensor-boards.json"), readings: join(dir, "sensor-readings.json") };
   const sensors = await loadedSensors(config, { files });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
@@ -31,7 +32,7 @@ async function appWith(settings: Record<string, string> = { SENSORS: "on" }, mor
   await lockdown?.load();
   if (more.locked === true) await lockdown?.lock("phone", new Date());
   const clock = { now: start };
-  const app = await buildApp({ logger: false, config, modes, lockdown, sensors, sensorsFiles: files, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, sensors, sensorsFiles: files, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
   const add = async (id: string, name: string, role: string) => {
     const reply = await app.inject({ method: "POST", url: "/sensors/boards", cookies: phone, headers: page, payload: { id, name, role } });
     assert.equal(reply.statusCode, 201, reply.body);

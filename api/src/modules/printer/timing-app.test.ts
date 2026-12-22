@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "../../app.js";
+import { testPhone, testSessions } from "../auth/test-phone.js";
 import { readConfig } from "../../config.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
@@ -16,10 +17,10 @@ import { printerFromPhone, printerGuest, printerLocked } from "./routes.js";
 import { liveRig, rigEnv, worked, type PrinterRig } from "./test-rig.js";
 import type { StandInMode } from "./stand-in.js";
 
-const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
+const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
-const phone = { hub_token: fewest.API_TOKEN };
+const phone = testPhone;
 const own = { origin: "https://hub.home", "sec-fetch-site": "same-origin" };
 const day: DayFacts = { bedtimeFrom: 23 * 60, bedtimeUntil: 8 * 60 + 30, morningAt: 6 * 60 + 45, morningDays: ["tue", "thu"], out: null, officeDay: () => false };
 
@@ -30,7 +31,7 @@ async function hubWith(mode: StandInMode, more: { lockdown?: Lockdown; start?: s
   const config = readConfig({ ...fewest, ...rigEnv, ...(more.lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date(clock.now));
-  const app = await buildApp({ logger: false, config, modes, printer: rig.parts, ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, printer: rig.parts, ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
   const tap = (url: string, payload: unknown = {}) => worked(rig, app.inject({ method: "POST", url, headers: own, cookies: phone, payload: payload as object }));
   return { app, rig, tap, world, clock };
 }
@@ -178,4 +179,10 @@ test("only the phone's own login flips the tick; guests and a lockdown change no
   assert.equal((await app.inject({ url: "/printer/timing?minutes=60", cookies: phone })).statusCode, 423);
   assert.deepEqual([rig.parts.quiet?.view().on, rig.parts.quiet?.view().chosen], [false, false]);
   await app.close();
+});
+
+test("the server gives the printer a log that holds what's said until the app's own log is there", async () => {
+  const server = await readFile(new URL("../../../src/server.ts", import.meta.url), "utf8");
+  assert.match(server, /createPrinterParts\(\{[^\n]*log: printerLog \}\)/);
+  assert.match(server, /appReady = true;\nprinterLog\.to\(/);
 });

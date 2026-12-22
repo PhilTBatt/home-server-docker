@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { lapseCount, noVideoWords, videoName, videoSize, videoTypeOf, videoTypes, videoWidthMost } from "./printer-lapse.js";
+import { endRecording, lapseCount, noVideoWords, videoName, videoSize, videoTypeOf, videoTypes, videoWidthMost } from "./printer-lapse.js";
 
 const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
 const player = readFileSync(new URL("./printer-lapse.js", import.meta.url), "utf8");
@@ -52,4 +52,29 @@ test("the timelapse sits in the past print's sheet with a scrubber, play and sav
   assert.match(style, /\n\.printer-lapse\[hidden\] \{\n  display: none;\n\}/);
   const rule = /\n\.printer-lapse-scrub \{\n([^}]*)\}/.exec(style)?.[1] ?? "";
   assert.match(rule, /min-height: 44px;/);
+});
+
+test("however saving ends, the recorder is stopped and the canvas's stream let go: closing the sheet half-way leaves nothing running", () => {
+  const saving = player.slice(player.indexOf("async function saveVideo()"));
+  assert.match(saving, /\} finally \{\n    endRecording\(recording, filming\);/);
+  assert.match(saving, /if \(shown !== lapse\) throw new Error\("closed"\);/);
+  const made = (/** @type {string} */ state) => {
+    const seen = { stops: 0, tracks: 0 };
+    const recorder = { state, stop: () => void (seen.stops += 1) };
+    const stream = { getTracks: () => [{ stop: () => void (seen.tracks += 1) }, { stop: () => void (seen.tracks += 1) }] };
+    return { seen, recorder, stream };
+  };
+  const running = made("recording");
+  endRecording(running.recorder, running.stream);
+  assert.deepEqual(running.seen, { stops: 1, tracks: 2 });
+  const finished = made("inactive");
+  endRecording(finished.recorder, finished.stream);
+  assert.deepEqual(finished.seen, { stops: 0, tracks: 2 }, "a recorder that already stopped isn't stopped twice");
+  const broken = made("paused");
+  broken.recorder.stop = () => {
+    throw new Error("InvalidStateError");
+  };
+  assert.doesNotThrow(() => endRecording(broken.recorder, broken.stream));
+  assert.equal(broken.seen.tracks, 2);
+  assert.doesNotThrow(() => endRecording(null, null));
 });

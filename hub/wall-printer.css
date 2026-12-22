@@ -249,6 +249,18 @@
 .prw-fault-text {
   flex: 1 1 0;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.2;
+}
+
+.prw-fault:first-child:nth-last-child(3) .prw-fault-text,
+.prw-fault:first-child:nth-last-child(3) ~ .prw-fault .prw-fault-text {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 }
 
 .prw-fault-code {

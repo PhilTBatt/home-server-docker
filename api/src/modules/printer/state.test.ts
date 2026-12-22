@@ -23,7 +23,7 @@ test("before any report nothing is known, and nothing is made up", () => {
   const view = createPrinterState().view(at);
   assert.deepEqual(view, {
     state: "unknown", word: "Unknown", stage: null, percent: null, layer: null, layers: null, minutesLeft: null, doneAt: null, doneClock: null,
-    nozzle: { now: null, target: null }, bed: { now: null, target: null }, heating: false, name: null, file: null, external: null, ams: [],
+    nozzle: { now: null, target: null }, bed: { now: null, target: null }, heating: false, updating: null, name: null, file: null, external: null, ams: [],
     light: null, speed: null, wifi: null, nozzleDiameter: null, firmware: null, errors: [], reports: 0, full: false, lastReportAt: null,
   });
 });
@@ -234,6 +234,16 @@ test("a report can't reach the object's own workings, and one that's too big or 
   state.take(JSON.parse('{"print":{"command":"push_status","__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"bed_temper":33}}'), at);
   assert.equal(({} as Record<string, unknown>).polluted, undefined);
   assert.equal(state.view(at).bed.now, 33);
+  for (const key of ["__proto__", "constructor", "prototype"]) {
+    const evil = `{"polluted":true,"tray_type":"EVIL","mode":"on"}`;
+    for (const patch of [`{"${key}":${evil}}`, `{"device":{"${key}":${evil}}}`, `{"ams":{"ams":[{"id":"0","${key}":${evil},"tray":[{"id":"0","${key}":${evil}}]}]}}`, `{"lights_report":[{"node":"chamber_light","${key}":${evil}}]}`, `{"list":[[{"${key}":${evil}}]]}`]) {
+      const kept = merged(merged(Object.create(null) as Record<string, unknown>, JSON.parse(patch)), JSON.parse(patch));
+      assert.doesNotMatch(JSON.stringify(kept), /polluted|EVIL/, patch);
+      assert.equal(state.take(JSON.parse(`{"print":{"command":"push_status",${patch.slice(1)}}`), at), "report");
+    }
+  }
+  assert.deepEqual([({} as Record<string, unknown>).polluted, ([] as unknown as Record<string, unknown>).polluted, Object.getPrototypeOf({}) === Object.prototype], [undefined, undefined, true]);
+  assert.doesNotMatch(JSON.stringify(state.view(at)), /EVIL/);
   const before = JSON.stringify(state.view(at));
   const wide = Object.fromEntries(Array.from({ length: mostNodes + 5 }, (_, index) => [`k${index}`, index]));
   assert.equal(state.take(report({ ...wide, bed_temper: 99 }), at), "too much");
@@ -246,6 +256,19 @@ test("a report can't reach the object's own workings, and one that's too big or 
   const kept = merged(Object.create(null) as Record<string, unknown>, { words: "y".repeat(5000), ["k".repeat(100)]: 1 });
   assert.equal((kept.words as string).length, 512);
   assert.deepEqual(Object.keys(kept), ["words"]);
+});
+
+test("a firmware update is seen from the printer's own word for it: at rest it isn't updating, any other word is, and no word is not known", () => {
+  const state = createPrinterState();
+  state.take(report({ gcode_state: "IDLE" }), at);
+  assert.equal(state.view(at).updating, null);
+  for (const [status, updating] of [["IDLE", false], ["", false], ["UPGRADE_SUCCESS", false], ["DOWNLOAD_FAIL", false], ["DOWNLOADING", true], ["FLASHING", true], ["UPGRADE_REQUEST", true], ["SOMETHING_NEW", true], [5, null]] as const) {
+    state.take(report({ upgrade_state: { status } }), at);
+    assert.equal(state.view(at).updating, updating, String(status));
+  }
+  state.take(report({ upgrade_state: { status: "FLASHING", progress: "40" } }), at);
+  state.take(report({ upgrade_state: { progress: "60" } }), at);
+  assert.equal(state.view(at).updating, true, "a part report keeps the word it had");
 });
 
 test("values of the wrong kind are never shown: each field is its own type or null", () => {

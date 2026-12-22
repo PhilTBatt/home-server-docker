@@ -132,7 +132,7 @@ test("the plug's settings: an address at home, an optional password, a temperatu
 
 test("PRINTER_PLUG is off unless set, needs the printer's own switch, and waits for its address rather than stopping the hub", () => {
   const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
-  const printer = { PRINTER: "on", PRINTER_HOST: "192.168.47.203", PRINTER_SERIAL: "03919ZTESTSERIAL", PRINTER_ACCESS_CODE: "Zx81Qw7k" };
+  const printer = { LOGIN_SESSIONS: "on", PRINTER: "on", PRINTER_HOST: "192.168.47.203", PRINTER_SERIAL: "03919ZTESTSERIAL", PRINTER_ACCESS_CODE: "Zx81Qw7k" };
   assert.equal(readConfig({ ...fewest, ...printer }).printer?.plug, undefined);
   assert.equal(readConfig({ ...fewest, ...printer, PRINTER_PLUG_HOST: "not an address" }).printer?.plug, undefined, "the plug's settings aren't read while its switch is off");
   const waiting = readConfig({ ...fewest, ...printer, PRINTER_PLUG: "on" }).printer?.plug;

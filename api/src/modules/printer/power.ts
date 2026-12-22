@@ -45,6 +45,7 @@ export const waitingLines: Record<Waiting, (below: number) => string> = {
   plug: () => "A print finished. The hub can't read the plug, so the power stays on",
   unseen: () => "A print finished. The hub can't see the printer, so it won't cut the power",
   stale: () => "A print finished. The printer hasn't reported lately, so the power stays on",
+  updating: () => "A print finished. The printer is updating itself, or hasn't said it isn't, so the power stays on",
   state: () => "A print finished. The hub isn't sure the printer is idle, so the power stays on",
   heater: () => "A print finished. A heater is still switched on, so the power stays on",
   hot: (below) => `A print finished. Turning off once the nozzle and bed are both under ${below}°`,
@@ -156,7 +157,7 @@ export function createPower(options: PowerOptions): Power {
     const link = options.link();
     const printer = link?.printer ?? null;
     const reportAt = printer?.lastReportAt === null || printer === null ? null : Date.parse(printer.lastReportAt);
-    return { live: link?.live === true && !options.shut(), state: printer?.state ?? null, nozzle: printer?.nozzle ?? null, bed: printer?.bed ?? null, reportAt: reportAt !== null && Number.isFinite(reportAt) ? reportAt : null, plugOn: fresh()?.on ?? null, auto: kept.auto };
+    return { live: link?.live === true && !options.shut(), state: printer?.state ?? null, nozzle: printer?.nozzle ?? null, bed: printer?.bed ?? null, updating: printer?.updating ?? null, reportAt: reportAt !== null && Number.isFinite(reportAt) ? reportAt : null, plugOn: fresh()?.on ?? null, auto: kept.auto };
   }
 
   async function set(on: boolean, by: "hub" | "phone", still: () => boolean): Promise<boolean> {

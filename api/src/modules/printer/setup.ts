@@ -23,7 +23,7 @@ import type { Plug } from "./plug-settings.js";
 import { createPower, powerFileName, type Power } from "./power.js";
 import { printerPowerRoutes } from "./power-routes.js";
 import { createShellyPlug } from "./shelly.js";
-import { createPrinterLink, openWith, trustAgain, type LinkLog, type OpenWire, type PrinterLink } from "./link.js";
+import { createPrinterLink, openWith, quietMs, trustAgain, type LinkLog, type LinkView, type OpenWire, type PrinterLink } from "./link.js";
 import { createPrintFiles, manifestName, type PrintFiles, type Taken } from "./prints.js";
 import { pastPrintsStore, printFilesStore, printFramesStore, printLapsesStore, printerUpkeepStore } from "./privacy.js";
 import { createUpkeep, upkeepFileName, type Upkeep } from "./upkeep.js";
@@ -34,36 +34,74 @@ import { printerUpkeepRoutes } from "./upkeep-routes.js";
 import { printerRoutes, type PrinterWatch } from "./routes.js";
 import { sliced as slicedEnding } from "./commands.js";
 import { createStarter } from "./start.js";
-import { certificateChanged, createPin, pinNotSaved, pinUnreadable, type Pin } from "./tls.js";
-import { printerWallPage, type PrinterWallPage } from "./view.js";
+import { certificateChanged, createApproval, createPin, notTrustedYet, pinNotSaved, pinUnreadable, type Connect, type Pin } from "./tls.js";
+import { nothingKnown, printerWallPage, type PrinterWallPage } from "./view.js";
 
 export const printerFolder = "printer";
 export const pinFileName = "pin.json";
 export const tickEveryMs = 1_000;
+export const heldLogMost = 50;
 
 export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; watcher?: PrintWatch; prints: Prints; power: Power | null; costs: PrintCosts; upkeep: Upkeep; upkeepFile: string; quiet: Quiet | null; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
 export type PartsOptions = { settings: NonNullable<Config["printer"]>; shut: () => boolean; lab?: boolean; dir?: string; log?: LinkLog; now?: () => number; open?: OpenWire; openCamera?: OpenWire; newId?: () => string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; pin?: Pin; changed?: () => void; run?: Runner; watch?: WatchSettings; plug?: Plug; mode?: () => string; day?: () => DayFacts };
+
+export type HeldLog = LinkLog & { to(log: LinkLog): void };
+
+export function heldLog(most: number = heldLogMost): HeldLog {
+  let real: LinkLog | null = null;
+  const held: { level: "info" | "warn"; fields: Record<string, unknown>; message: string }[] = [];
+  const say = (level: "info" | "warn", fields: Record<string, unknown>, message: string) => {
+    if (real === null) {
+      if (held.length < most) held.push({ level, fields, message });
+      return;
+    }
+    try {
+      real[level]?.(fields, message);
+    } catch {
+      return;
+    }
+  };
+  return {
+    info: (fields, message) => say("info", fields, message),
+    warn: (fields, message) => say("warn", fields, message),
+    to(log) {
+      real = log;
+      for (const one of held.splice(0)) say(one.level, one.fields, one.message);
+    },
+  };
+}
 
 export function printerDir(dir: string = dataDir): string {
   return join(dir, printerFolder);
 }
 
-export function createPrinterParts(options: PartsOptions): PrinterParts {
+export function whileShut(view: LinkView): LinkView {
+  return { ...view, phase: "shut", live: false, problem: null, trust: null, printer: null, mode: nothingKnown() };
+}
+
+export function createPrinterParts(options: PartsOptions & { connect?: Connect }): PrinterParts {
   const now = options.now ?? (() => Date.now());
   const settings = options.settings.settings;
   const pin = options.pin ?? createPin(join(printerDir(options.dir), pinFileName), now);
+  const approval = createApproval(now);
   const lab = settings !== null && options.lab === true && options.open === undefined ? createLabPrinter(settings) : null;
-  const link = settings === null ? null : createPrinterLink({ settings, open: options.open ?? lab?.open ?? openWith(settings, pin), now, on: () => true, shut: options.shut, log: options.log, changed: options.changed });
+  const link = settings === null ? null : createPrinterLink({ settings, open: options.open ?? lab?.open ?? openWith(settings, pin, options.connect, approval), now, on: () => true, shut: options.shut, log: options.log, changed: options.changed });
   const camera = settings === null || link === null ? null : createCamera({ settings, open: options.openCamera ?? (options.open === undefined ? (lab?.openCamera ?? openCameraWith(settings, pin)) : async () => ({ ok: false, why: "no camera" })), now, printing: () => busyNow(), shut: options.shut, log: options.log, changed: options.changed });
   const frames = createLastFrames({ dir: printerDir(options.dir), now: () => new Date(now()) });
   const files = createPrintFiles({ dir: printerDir(options.dir), now: () => new Date(now()) });
   const ftps = settings === null ? null : createFtps({ settings, key: async () => (pin.key === undefined ? null : pin.key()), run: options.run ?? lab?.run });
   const starter = link === null || ftps === null ? null : createStarter({ link, files, ftps, now, note: (event) => options.log?.info?.({ printer: { event: `start: ${event}` } }, "printer start") });
   let timer: NodeJS.Timeout | null = null;
+  let lastLiveAt: number | null = null;
+
+  function seen(): LinkView | null {
+    const view = link?.view() ?? null;
+    return view === null || !options.shut() ? view : whileShut(view);
+  }
 
   function plateNow(): { id: string; plate: number } | null {
     const running = files.lastRunning();
-    const printer = link?.view().printer ?? null;
+    const printer = seen()?.printer ?? null;
     if (running === null || running.picture !== true || printer === null || printer.state === "idle" || printer.state === "unknown") return null;
     return printer.name === running.sendAs.slice(0, -slicedEnding.length) ? { id: running.id, plate: running.plate } : null;
   }
@@ -73,8 +111,14 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     return found === null ? null : `${found.id}${found.plate.toString(16).padStart(2, "0")}`;
   }
 
+  function linkedNow(): boolean {
+    if (options.shut()) return false;
+    if (link?.view().live === true) lastLiveAt = now();
+    return lastLiveAt !== null && now() - lastLiveAt < quietMs;
+  }
+
   function busyNow(): boolean {
-    const state = link?.view().printer?.state;
+    const state = linkedNow() ? link?.view().printer?.state : undefined;
     return state === "preparing" || state === "printing" || state === "paused";
   }
 
@@ -89,7 +133,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
 
   const prints = createPrintHistory({ dir: printerDir(options.dir), frames, now, newId: options.newId, sliced: slicedFor, quiet: options.quiet, log: (event) => options.log?.warn?.({ printer: { event: `past prints: ${event}` } }, "printer history") });
   const plugConfig = options.settings.plug;
-  const power = plugConfig === undefined ? null : createPower({ plug: options.plug ?? (plugConfig.settings === null ? null : createShellyPlug({ settings: plugConfig.settings })), config: plugConfig, file: join(printerDir(options.dir), powerFileName), now, shut: options.shut, link: () => link?.view() ?? null, prints, events: options.events, log: (event) => options.log?.info?.({ printer: { event: `power: ${event}` } }, "printer power") });
+  const power = plugConfig === undefined ? null : createPower({ plug: options.plug ?? (plugConfig.settings === null ? null : createShellyPlug({ settings: plugConfig.settings })), config: plugConfig, file: join(printerDir(options.dir), powerFileName), now, shut: options.shut, link: seen, prints, events: options.events, log: (event) => options.log?.info?.({ printer: { event: `power: ${event}` } }, "printer power") });
   const costs = createPrintCosts({ pencePerKwh: plugConfig?.pencePerKwh ?? null });
   const upkeepFile = join(printerDir(options.dir), upkeepFileName);
   const upkeep = createUpkeep({ file: upkeepFile, now, hours: () => prints.hours(), send: options.send, log: (event) => options.log?.warn?.({ printer: { event: `upkeep: ${event}` } }, "printer upkeep") });
@@ -98,7 +142,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     now,
     bedtime: () => options.mode?.() === "bedtime",
     facts: () => {
-      const view = link.view();
+      const view = seen() ?? link.view();
       return { live: view.live, state: view.printer?.state ?? null, speed: view.printer?.speed ?? null, standing: view.mode.speed.state, print: prints.current()?.id ?? null };
     },
     send: async (to) => {
@@ -127,8 +171,9 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     now,
     print: () => {
       const record = prints.current();
-      const seen = link.view().printer;
-      return record === null ? null : seen === null || !link.view().live ? { id: record.id, state: "unknown", layer: null, layers: null } : { id: record.id, state: seen.state, layer: seen.layer, layers: seen.layers };
+      const view = seen();
+      const printer = view?.printer ?? null;
+      return record === null ? null : printer === null || view?.live !== true ? { id: record.id, state: "unknown", layer: null, layers: null } : { id: record.id, state: printer.state, layer: printer.layer, layers: printer.layers };
     },
     frame: () => camera?.latest() ?? null,
     control: () => (link.view().live ? link.view().mode.control.state : null),
@@ -140,7 +185,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
   });
 
   function endedNow(): PrintRecord | null {
-    const printer = link?.view().printer ?? null;
+    const printer = seen()?.printer ?? null;
     if (printer === null || (printer.state !== "finished" && printer.state !== "failed")) return null;
     const record = prints.last();
     const name = printer.name ?? printer.file;
@@ -149,13 +194,13 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
 
   function facts() {
     const record = endedNow();
-    return { waiting: options.settings.waiting, link: link === null ? null : link.view(), plate: plateId(), camera: camera === null ? null : { ...camera.view(), last: record === null || !record.frame || record.endedAt === null ? null : { id: record.id, at: record.endedAt } }, ended: record === null || record.endedAt === null ? null : { result: record.result, at: record.endedAt }, power: power?.view() ?? null, upkeep: upkeep.brief(), quiet: quiet?.view() ?? null };
+    return { waiting: options.settings.waiting, link: seen(), plate: plateId(), camera: camera === null ? null : { ...camera.view(), last: record === null || !record.frame || record.endedAt === null ? null : { id: record.id, at: record.endedAt } }, ended: record === null || record.endedAt === null ? null : { result: record.result, at: record.endedAt }, power: power?.view() ?? null, upkeep: upkeep.brief(), quiet: quiet?.view() ?? null };
   }
 
   function tick(): void {
     lab?.tick(now());
     link?.tick();
-    prints.watch(link?.view().printer ?? null, () => camera?.latest()?.jpeg ?? null);
+    prints.watch(linkedNow() ? (link?.view().printer ?? null) : null, () => camera?.latest()?.jpeg ?? null);
     camera?.tick();
     watcher?.tick();
     power?.tick();
@@ -220,9 +265,9 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
       async trustAgain() {
         if (link === null) return "nothing";
         const problem = link.view().problem;
-        if (problem !== certificateChanged && problem !== pinUnreadable && problem !== pinNotSaved) return "nothing";
+        if (problem !== certificateChanged && problem !== pinUnreadable && problem !== pinNotSaved && problem !== notTrustedYet) return "nothing";
         try {
-          await trustAgain(pin, link);
+          await trustAgain(pin, link, approval);
         } catch {
           return "failed";
         }

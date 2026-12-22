@@ -98,6 +98,19 @@ function pictureOf(address) {
   });
 }
 
+/**
+ * @param {{ state: string, stop(): void } | null} recorder
+ * @param {{ getTracks(): { stop(): void }[] } | null} stream
+ */
+export function endRecording(recorder, stream) {
+  try {
+    if (recorder !== null && recorder.state !== "inactive") recorder.stop();
+  } catch {
+    recorder = null;
+  }
+  for (const track of stream === null ? [] : stream.getTracks()) track.stop();
+}
+
 async function saveVideo() {
   const lapse = shown;
   const line = part("printer-lapse-line");
@@ -112,6 +125,10 @@ async function saveVideo() {
   button.disabled = true;
   book?.pause();
   playLabel();
+  /** @type {MediaRecorder | null} */
+  let recording = null;
+  /** @type {MediaStream | null} */
+  let filming = null;
   try {
     const first = await pictureOf(lapseFrameAddress(lapse.id, lapse.frames[0]));
     const canvas = document.createElement("canvas");
@@ -120,7 +137,9 @@ async function saveVideo() {
     if (pen === null) throw new Error("no canvas");
     pen.drawImage(first, 0, 0, canvas.width, canvas.height);
     const stream = canvas.captureStream(lapse.fps);
+    filming = stream;
     const recorder = new MediaRecorder(stream, { mimeType: type });
+    recording = recorder;
     /** @type {Blob[]} */
     const pieces = [];
     recorder.ondataavailable = (event) => {
@@ -140,7 +159,6 @@ async function saveVideo() {
     }
     recorder.stop();
     await done;
-    for (const track of stream.getTracks()) track.stop();
     const address = URL.createObjectURL(new Blob(pieces, { type: type.split(";")[0] }));
     const link = document.createElement("a");
     link.href = address;
@@ -154,6 +172,7 @@ async function saveVideo() {
   } catch {
     if (shown === lapse) line.textContent = videoFailedWords;
   } finally {
+    endRecording(recording, filming);
     saving = false;
     button.disabled = false;
   }

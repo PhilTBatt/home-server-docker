@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "../../app.js";
+import { testPhone, testSessions } from "../auth/test-phone.js";
 import { readConfig } from "../../config.js";
 import type { EventSink } from "../events/feed.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
@@ -19,11 +20,11 @@ import { liveRig, rigEnv, worked, type PrinterRig } from "./test-rig.js";
 import { noProof, noSuchLook, printWatchOff, verdictShape, watchForJarvis } from "./watch-routes.js";
 import { confirmMs, watchDefaults, watchNeeds, watchNumbers } from "./watch.js";
 
-const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
+const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
 const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const wall = { cookie: `wall_token=${fewest.WALL_TOKEN}` };
-const phone = { hub_token: fewest.API_TOKEN };
+const phone = testPhone;
 const on = { ...rigEnv, PRINT_WATCH: "on" };
 const failed = { verdict: "failed", kind: "spaghetti", sure: 0.95 };
 
@@ -35,7 +36,7 @@ async function hubWith(mode: StandInMode = "developer", more: { lockdown?: Lockd
   const rig = await liveRig(mode, { dir: await mkdtemp(join(tmpdir(), "watch-app-")), events, send: async (note) => void pings.push(note), watch: config.printWatch?.settings });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date("2026-12-30T10:00:00.000Z"));
-  const app = await buildApp({ logger: false, config, modes, printer: rig.parts, ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, printer: rig.parts, ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
   return { app, rig, pings, posted };
 }
 
@@ -75,7 +76,7 @@ test("PRINT_WATCH is off unless on, needs the printer and Jarvis's own token, is
     assert.deepEqual([reply.statusCode, reply.json()], [404, printWatchOff], url);
   }
   await off.app.close();
-  const none = await buildApp({ logger: false, config: readConfig(fewest) });
+  const none = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig(fewest) });
   assert.deepEqual((await none.inject({ url: "/printer/watch", headers: jarvis })).json(), printerOff);
   await none.close();
   const lit = await hubWith();

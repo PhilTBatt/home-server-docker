@@ -26,7 +26,8 @@ const away = { ...own, "x-forwarded-for": "100.101.102.103" };
 const on = { DOOR: "on", DOOR_OPENER: "192.168.1.60", DOOR_SENSOR: "192.168.1.61", DOOR_TRAVEL_SECONDS: "4" };
 
 async function appWith(settings: Record<string, string>, more: { guest?: boolean; awayMode?: boolean; locked?: boolean; sessions?: boolean; send?: (notification: Notification) => Promise<void>; lastPingMs?: number; fresh?: true; boards?: true } = {}) {
-  const config = readConfig({ ...fewest, ...settings, ...(more.locked === true ? { LOCKDOWN: "on" } : {}), ...(more.sessions === true ? { LOGIN_SESSIONS: "on" } : {}) });
+  const read = readConfig({ ...fewest, ...settings, ...(more.locked === true ? { LOCKDOWN: "on" } : {}), LOGIN_SESSIONS: "on" });
+  const config = more.sessions === false ? { ...read, login: { ...read.login, sessions: false } } : read;
   let at = Date.parse("2026-12-22T10:00:00.000Z") - 4000 - idleEveryMs;
   const now = () => new Date(at);
   const world = pretendDoor({ now, travelMs: 4000 });
@@ -48,9 +49,9 @@ async function appWith(settings: Record<string, string>, more: { guest?: boolean
   await door?.door.load();
   const files = { boards: join(await mkdtemp(join(tmpdir(), "door-boards-")), "boards.json"), readings: null };
   const sensors = more.boards === true ? await loadedSensors(config, { files }) : undefined;
-  const app = await buildApp({ logger: false, config, modes, lockdown, door, ...(sensors === undefined ? {} : { sensors }) });
+  const app = await buildApp({ logger: false, config, modes, lockdown, door, sessionsFile: join(await mkdtemp(join(tmpdir(), "door-sessions-")), "sessions.json"), ...(sensors === undefined ? {} : { sensors }) });
   const login = async () => {
-    if (more.sessions !== true) return { cookie: `hub_token=${fewest.API_TOKEN}` };
+    if (more.sessions === false) return { cookie: `hub_token=${fewest.API_TOKEN}` };
     const reply = await app.inject({ method: "POST", url: "/auth/login", payload: { token: fewest.API_TOKEN } });
     return { cookie: `hub_session=${reply.cookies.find((one) => one.name === "hub_session")?.value ?? ""}` };
   };
@@ -177,8 +178,11 @@ test("away from home the phone can't close it at all, and opens it only with a y
   assert.deepEqual([crossed.statusCode, crossed.json()], [403, doorPhoneOnly]);
 });
 
-test("without logins per device an away yes can't be tied to a login, so opening from away says what's needed", async () => {
-  const { app, login, world } = await appWith(on);
+test("DOOR won't start without logins per device, and were they ever off an away yes couldn't be tied to a login, so opening from away says what's needed", async () => {
+  assert.throws(() => readConfig({ ...fewest, ...on }), { message: "Settings in api/.env with a value that isn't allowed: DOOR (on needs LOGIN_SESSIONS=on too)" });
+  assert.throws(() => readConfig({ ...fewest, ...on, LOGIN_SESSIONS: "off" }), /DOOR \(on needs LOGIN_SESSIONS=on too\)/);
+  assert.ok(!("door" in readConfig({ ...fewest, DOOR: "off" })), "off, it asks for nothing");
+  const { app, login, world } = await appWith(on, { sessions: false });
   const phone = { ...(await login()), ...away };
   const asked = await app.inject({ method: "POST", url: "/door/open/ask", headers: phone });
   assert.deepEqual([asked.statusCode, asked.json()], [403, doorSessions]);
