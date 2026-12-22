@@ -130,7 +130,7 @@ crafted='{"v":9,"at":"2026-12-09T01:10:00.000Z","chat":"a","question":3,"ok":tru
 a plain line of words that Jarvis wrote into his answers log'
 window="[01:00:03] You said: what time is the train
 Jarvis: Ten past nine."
-image=node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216
+image=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 limits="--rm -i --init --network none --log-driver none --cap-drop ALL --security-opt no-new-privileges --memory 256m -u node"
 script_mount="--mount type=bind,source=$work/repo/host/jarvis-logs.mjs,target=/host/jarvis-logs.mjs,readonly"
 data_mount="--mount type=bind,source=$work/repo/jarvis/data,target=/data,readonly"

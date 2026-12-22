@@ -13,7 +13,7 @@ CDPATH= cd -- "$(dirname -- "$0")/.." || exit 1
 hardened=(--rm -i --init --log-driver none --network none --cap-drop ALL --security-opt no-new-privileges --read-only)
 
 node_run() {
-  docker run "${hardened[@]}" -u node -v "$PWD/host:/host:ro" node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 node /host/deal-audit.mjs "$@"
+  docker run "${hardened[@]}" -u node -v "$PWD/host:/host:ro" node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 node /host/deal-audit.mjs "$@"
 }
 
 json_or() {

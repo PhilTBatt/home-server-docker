@@ -214,7 +214,7 @@ check_has "the page lists the suites" "- api (tests): ok true, tests 7, pass 6, 
 check "installs reach the registry" 4 "$(grep -c -- '--network bridge .*npm ci' "$DOCKER_LOG")"
 check "tests run with no network" 0 "$(grep -- '--name lab-try-[0-9a-z]*-\(api\|mcp\|jarvis\|ears\|hub\|hub-types\) ' "$DOCKER_LOG" | grep -vc -- '--network none')"
 check "every test container drops its capabilities" 0 "$(grep '^run ' "$DOCKER_LOG" | grep -vc -- '--cap-drop ALL --security-opt no-new-privileges:true')"
-check "tests use the same Node image as the server's steps" 0 "$(grep '^run ' "$DOCKER_LOG" | grep -vc ' node:26-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216 ')"
+check "tests use the same Node image as the server's steps" 0 "$(grep '^run ' "$DOCKER_LOG" | grep -vc ' node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 ')"
 if command -v python3 > /dev/null; then
   check "the report is valid JSON" ok "$(python3 -c 'import json,sys; json.load(open(sys.argv[1])); print("ok")' "$report_dir/report.json" 2>&1)"
 fi
