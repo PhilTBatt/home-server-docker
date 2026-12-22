@@ -19,6 +19,7 @@ import { registerListActions, registerListReads } from "./list-tools.js";
 import { registerPrintListActions, registerPrintListReads } from "./print-list-tools.js";
 import { registerLightActions, registerLightReads } from "./lights-tools.js";
 import { registerSceneActions, registerSceneReads } from "./scene-tools.js";
+import { registerDoorActions, registerDoorReads } from "./door-tools.js";
 import { registerCircuitActions, registerCircuitReads } from "./circuit-tools.js";
 import { registerPcActions, registerPcReads } from "./pc-tools.js";
 import { registerTrainLinesTools } from "./train-lines-tools.js";
@@ -108,7 +109,7 @@ export const readTools: ReadTool[] = [
   },
   {
     name: "get_events",
-    description: "What's happened on the hub today, from its events feed, oldest first: each event's seq, at (when), kind (hub.started, mode.switched, reminder.due, trains.changed, phone.rang, session.waiting, screen.paired, projector.switched, morning.up, backup.ran, container.stopped, container.started, container.unhealthy, monitor.down, monitor.up, note.arrived, deal.found, lookup.finished, watcher.fired, spend.warned or reminder.snoozed, dogs.fed, dogs.walked, game.achievement, place.arrived or place.left or sound.heard), audience (room: anyone at a screen may see it, guests too; home: the household's screens outside guest mode; owner: only Phil), title (the hub's own words for it) and facts (its details: mode names, how a mode was set, a reminder's id, a count, a session's name, whether the projector is on, whether the backup was OK, a container's name on the server map, how many sites a look-up read, a watcher's id, the percent of a spend limit reached, or a game platform, steam or xbox, with how many achievements were unlocked; never a game's or an achievement's name; a house sound's label, one of beeping, doorbell, knocking, alarm or dog; the dogs' events and place.arrived and place.left have none: they never say which place, and get_places, behind its own switch, has the names). day is today's London date and more is how many earlier events were left out (at most the latest 100 are given). Events hold no one's words: a reminder's event is its id, never its text. Today's events are kept through a restart and dropped at midnight.",
+    description: "What's happened on the hub today, from its events feed, oldest first: each event's seq, at (when), kind (hub.started, mode.switched, reminder.due, trains.changed, phone.rang, session.waiting, screen.paired, projector.switched, morning.up, backup.ran, container.stopped, container.started, container.unhealthy, monitor.down, monitor.up, note.arrived, deal.found, lookup.finished, watcher.fired, spend.warned or reminder.snoozed, dogs.fed, dogs.walked, game.achievement, place.arrived or place.left or sound.heard or door.moved), audience (room: anyone at a screen may see it, guests too; home: the household's screens outside guest mode; owner: only Phil), title (the hub's own words for it) and facts (its details: mode names, how a mode was set, a reminder's id, a count, a session's name, whether the projector is on, whether the backup was OK, a container's name on the server map, how many sites a look-up read, a watcher's id, the percent of a spend limit reached, or a game platform, steam or xbox, with how many achievements were unlocked; never a game's or an achievement's name; a house sound's label, one of beeping, doorbell, knocking, alarm or dog; the dogs' events and place.arrived and place.left have none: they never say which place, and get_places, behind its own switch, has the names; door.moved has what, one of opened, closing, closed, stopped, fault or cleared, and by, who asked or why it stopped). day is today's London date and more is how many earlier events were left out (at most the latest 100 are given). Events hold no one's words: a reminder's event is its id, never its text. Today's events are kept through a restart and dropped at midnight.",
     path: "/events/today",
   },
   {
@@ -1215,6 +1216,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerPcReads(server, get);
   registerLightReads(server, get);
   registerSceneReads(server, get);
+  registerDoorReads(server, get);
   registerTrainLinesTools(server, get, post, wallPages);
   if (wallPages) server.registerTool(openWallPageTool.name, { description: openWallPageTool.description, inputSchema: wallPageInput }, async ({ page }) => asText(await post("/wall/page", { page, by: "jarvis" })));
   if (wallPages && voiceMore) server.registerTool(openWallPageForTool.name, { description: openWallPageForTool.description, inputSchema: wallPageForInput }, async ({ page, seconds }) => asText(await post("/wall/page", { page, by: "jarvis", seconds })));
@@ -1441,6 +1443,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerPcActions(server, get, post);
   registerLightActions(server, post);
   registerSceneActions(server, post);
+  registerDoorActions(server, post);
   if (!wallPages) registerSlideshow(server, post, "claude");
   if (!wallPages) registerPinActions(server, post);
   if (!wallPages) registerMapTools(server, post, "claude", places);

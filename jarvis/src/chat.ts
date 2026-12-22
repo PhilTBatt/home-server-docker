@@ -19,6 +19,7 @@ import type { PcGate } from "./pc-tools.js";
 import { pageToolName } from "./wall-page.js";
 import { brainDir, type ChatMode, type Config, type OtherVoices, type Engine, type LengthHints, type SpeechStop, type ThinkingHistory } from "./config.js";
 import { actionQuestion, hubToolPrefix, isHubAction, toolSearch } from "./hub-tools.js";
+import { roomOnly } from "./door-tools.js";
 import type { Prices } from "./prices.js";
 import { withPausableTimeout } from "./run.js";
 import { lessonIn, lessonInstruction, lessonNoteText, lessonQuestionNote, teachIn, teachOffNote, teachWord, type Teach } from "./teach.js";
@@ -971,6 +972,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
     deps.askYes ??
     (typedYes === undefined ? undefined : voiceYes === undefined ? (question: string, signal: AbortSignal) => typedYes(questionPrompt(question), signal) : (question: string, signal: AbortSignal) => voiceOrTyped(deps, voiceYes, question, speech ?? undefined, earlier, typedYes, signal));
   const confirm = (tool: string, input: unknown): Promise<boolean> => {
+    if (roomOnly(shortName(tool), deps.fromPhone === true)) return Promise.resolve(false);
     const asked = waiting.then(async () => {
       if (answerer === undefined || asking.signal.aborted) return false;
       timer.pause();

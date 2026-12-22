@@ -59,6 +59,8 @@ async function longestOfEach(): Promise<Record<string, string>> {
     spotify_queue_add: actionQuestion("spotify_queue_add", { uri, device }),
     spotify_transfer: actionQuestion("spotify_transfer", { device, play: true }),
     party_skip_vote: actionQuestion("party_skip_vote", {}),
+    open_door: actionQuestion("open_door", {}),
+    close_door: actionQuestion("close_door", {}),
     spotify_playlist_add: actionQuestion("spotify_playlist_add", { uris: Array.from({ length: 100 }, () => track), playlist: "a".repeat(22) }),
     spotify_save: actionQuestion("spotify_save", { uris: Array.from({ length: 40 }, () => track) }),
     save_routine: actionQuestion("save_routine", { name: wide.repeat(400), steps: Array.from({ length: 5 }, () => wide.repeat(400)) }),

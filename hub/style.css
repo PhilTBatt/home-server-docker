@@ -5974,6 +5974,22 @@ dialog::backdrop {
   display: none;
 }
 
+.dr-state {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+
+.dr-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.dr-buttons[hidden] {
+  display: none;
+}
+
 .rl-list {
   list-style: none;
   margin: 0;

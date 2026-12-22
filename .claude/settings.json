@@ -64,7 +64,10 @@
       "mcp__hub__change_circuit",
       "mcp__hub__change_pc_build",
       "mcp__hub__set_lights",
-      "mcp__hub__set_scene"
+      "mcp__hub__set_scene",
+      "mcp__hub__open_door",
+      "mcp__hub__close_door",
+      "mcp__hub__stop_door"
     ],
     "allow": [
       "mcp__hub__get_status",

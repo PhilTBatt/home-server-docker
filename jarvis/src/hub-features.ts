@@ -7,7 +7,7 @@ import { inTurn } from "./private-file.js";
 import { pause } from "./wake.js";
 
 const alwaysTold = ["reminders", "spotify", "talk", "wall", "modes", "trainAlerts", "projector"] as const;
-const toldWhileOn = ["morning", "remindersLater", "sessions", "lockdown", "lists", "trackpad", "wallPins", "achievements", "deckbuilder", "timings", "privacy", "spend", "disruptions", "recapSunday", "patterns", "dogLog", "lights"] as const;
+const toldWhileOn = ["morning", "remindersLater", "sessions", "lockdown", "lists", "trackpad", "wallPins", "achievements", "deckbuilder", "timings", "privacy", "spend", "disruptions", "recapSunday", "patterns", "dogLog", "lights", "door"] as const;
 export const hubFeatureNames = [...alwaysTold, ...toldWhileOn] as const;
 export type HubFeature = (typeof hubFeatureNames)[number];
 export type HubFeatures = Record<(typeof alwaysTold)[number], boolean> & Partial<Record<(typeof toldWhileOn)[number], true>>;
@@ -42,6 +42,7 @@ const spoken: Record<HubFeature, string> = {
   patterns: "the habits the hub spots",
   dogLog: "the dog log",
   lights: "the room's lights",
+  door: "the room's door",
 };
 
 export function readHubFeatures(fields: Record<string, unknown>): HubFeatures | null {

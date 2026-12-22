@@ -33,6 +33,7 @@ export const eventKinds = {
   "place.arrived": "owner",
   "place.left": "owner",
   "sound.heard": "home",
+  "door.moved": "owner",
 } as const satisfies Record<string, Audience>;
 export type EventKind = keyof typeof eventKinds;
 
@@ -95,6 +96,7 @@ const factShapes: Record<EventKind, Record<string, FactKind>> = {
   "place.arrived": {},
   "place.left": {},
   "sound.heard": { label: "word" },
+  "door.moved": { what: "word", by: "word" },
 };
 
 const rank: Record<Audience, number> = { room: 0, home: 1, owner: 2 };
@@ -138,6 +140,19 @@ const byWords: Record<string, string> = { voice: "by voice", typed: "typed", pho
 
 function named(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+const doorBys: Record<string, string> = { phone: "from the phone", away: "from the phone, from away, after a yes", voice: "by voice", claude: "by Claude Code" };
+const doorWhys: Record<string, string> = { doorway: "the doorway wasn't clear", asked: "it was told to stop", lockdown: "the hub was locked down", sensor: "the doorway sensor stopped answering", opener: "the opener stopped answering", slow: "closing took too long", lease: "the opener went back to open by itself", restart: "the hub restarted", shutdown: "the hub was shutting down", file: "its state couldn't be saved" };
+
+function doorTitle(what: string, by: string): string {
+  if (what === "opened") return `The door was opened, ${doorBys[by] ?? by}`;
+  if (what === "closing") return `The door started closing, ${doorBys[by] ?? by}`;
+  if (what === "closed") return "The door closed";
+  if (what === "stopped") return `The door stopped: ${doorWhys[by] ?? by}`;
+  if (what === "fault") return `The door has a fault: ${doorWhys[by] ?? by}`;
+  if (what === "cleared") return "The door's fault was cleared from the phone";
+  return "The door changed";
 }
 
 export function titleFor(kind: EventKind, facts: Facts): string {
@@ -196,6 +211,8 @@ export function titleFor(kind: EventKind, facts: Facts): string {
       return "You left one of your places";
     case "sound.heard":
       return facts.label === "doorbell" ? "Jarvis heard the doorbell" : facts.label === "knocking" ? "Jarvis heard knocking" : facts.label === "alarm" ? "Jarvis heard an alarm" : facts.label === "dog" ? "Jarvis heard a dog" : "Jarvis heard beeping";
+    case "door.moved":
+      return doorTitle(String(facts.what), String(facts.by));
   }
 }
 

@@ -1,3 +1,4 @@
+import { labDoor, pretendOpenerHost, pretendSensorHost } from "../door/stand-in.js";
 export type StandinAsk = { method: string; host: string; path: string; query: URLSearchParams; body: string };
 
 export type StandinAnswer = { status: number; body?: unknown; text?: string };
@@ -137,6 +138,8 @@ export const fixtures: Record<string, Fixture> = {
   "api.sandbox.ebay.com": ebay,
   "ntfy.sh": ntfy,
   "hc-ping.com": healthchecks,
+  [pretendOpenerHost]: labDoor,
+  [pretendSensorHost]: labDoor,
 };
 
 export function fixtureFor(host: string): Fixture | null {

@@ -55,7 +55,7 @@ function holding(page, path) {
 test("each card whose routes the hub answers differently with guests here is on the list, and a new one goes on it or gets a reason here", () => {
   const told = {
     "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/print-list": "printlist-card", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": "notebook-card", "/projects": "projects-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card", "/wake-light": "wake-card", "/scenes": "scenes-card",
-    "/circuits": null, "/google": null, "/opens": "uses-card", "/page-review": null, "/pc/photo-check": null, "/roadmap": null, "/room-twin": null, "/search": null, "/settings": null, "/spotify": null, "/train-explorer": null, "/train-lines": null, "/train-share": null, "/wall": null, "/wall/claudepage": null, "/wall/map/marks": null, "/wall/opened": null,
+    "/circuits": null, "/door": null, "/google": null, "/opens": "uses-card", "/page-review": null, "/pc/photo-check": null, "/roadmap": null, "/room-twin": null, "/search": null, "/settings": null, "/spotify": null, "/train-explorer": null, "/train-lines": null, "/train-share": null, "/wall": null, "/wall/claudepage": null, "/wall/map/marks": null, "/wall/opened": null,
   };
   const found = new Set([...api.matchAll(/prefix: "(\/[a-z/-]+)".*\bguest(?:Now)?(?::|,)/g)].map((one) => one[1]));
   assert.deepEqual([...found].sort(), Object.keys(told).sort(), "a route with no card here only refuses a change, answers what he types, or is another page's");

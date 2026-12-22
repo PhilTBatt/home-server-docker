@@ -1148,6 +1148,28 @@
             </form>
           </dialog>
         </section>
+        <section id="door-card" class="card" aria-labelledby="door-heading" hidden>
+          <h2 id="door-heading" class="card-label">Door</h2>
+          <p id="door-state" class="dr-state" aria-live="polite"></p>
+          <p id="door-doorway" class="small"></p>
+          <p id="door-fault" class="small" hidden></p>
+          <div id="door-buttons" class="dr-buttons" hidden>
+            <button id="door-open" class="rl-button" type="button">Open</button>
+            <button id="door-close" class="rl-button" type="button">Close</button>
+            <button id="door-stop" class="rl-button" type="button" hidden>Stop</button>
+            <button id="door-clear" class="rl-button" type="button" hidden>Clear the fault</button>
+          </div>
+          <p id="door-close-why" class="small"></p>
+          <div id="door-ask" class="dr-ask" hidden>
+            <p id="door-ask-words"></p>
+            <div class="dr-buttons">
+              <button id="door-ask-yes" class="rl-button" type="button">Yes, open it</button>
+              <button id="door-ask-no" class="rl-button" type="button">Cancel</button>
+            </div>
+          </div>
+          <p id="door-status" class="small" aria-live="polite"></p>
+          <p id="door-load" class="small" aria-live="polite"></p>
+        </section>
       </div>
 
       <div id="page-health" class="tab" hidden>

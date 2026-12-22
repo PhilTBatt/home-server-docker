@@ -30,6 +30,7 @@ const opens: Record<string, string> = {
   "deals/alert.ts": "the listing, or Deals",
   "devices/devices.ts": "Every device",
   "disruptions/disruptions.ts": "Travel, at Now",
+  "door/notes.ts": "My room",
   "expiry/checker.ts": "Security",
   "imagewatch/watch.ts": "Updates",
   "inbox/routes.ts": "Jarvis's inbox",
