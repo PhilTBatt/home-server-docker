@@ -20,7 +20,8 @@ import { jarvisTakes } from "./modules/talk/routes.js";
 import { sessionsReaders } from "./modules/auth/routes.js";
 import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { leftoverFilesIn } from "./modules/privacy/leftover.js";
 import { createLoginSessions, sessionKey, SessionsNotSaved, tokenFingerprint } from "./modules/auth/sessions.js";
 import type { Devices, DevicesPage } from "./modules/devices/devices.js";
 import type { Explorer, ExplorerPage } from "./modules/explorer/explorer.js";
@@ -3347,11 +3348,11 @@ test("with HOUSE_MAP on, the hub's token draws rooms and places devices, the wal
   assert.deepEqual([shown.guest, shown.home], [true, null]);
 });
 
-test("with HOUSE_MAP and PRIVACY on, the house map is on what the hub knows about me and only the phone's login forgets it, which empties the plan; with HOUSE_MAP off it isn't listed", async () => {
+test("with HOUSE_MAP and PRIVACY on, the house map is on what the hub knows about me and only the phone's login forgets it, which empties the plan; with HOUSE_MAP off it's listed as switched off until its file is forgotten", async () => {
   const { tracker } = standDevices();
   const houseMapFile = join(await mkdtemp(join(tmpdir(), "app-house-privacy-")), "house-map.json");
   const privacy = { on: true as const, forget: true };
-  const app = await buildRealApp({ logger: false, config: { ...devicesOn, houseMap: { on: true as const }, privacy }, devices: tracker, houseMapFile });
+  const app = await buildRealApp({ logger: false, config: { ...devicesOn, houseMap: { on: true as const }, privacy }, devices: tracker, houseMapFile , privacyFiles: { ...leftoverFilesIn(dirname(houseMapFile)), houseMap: houseMapFile } });
   assert.equal((await app.inject({ method: "PUT", url: "/house-map/rooms", headers: goodHeader, payload: { rooms: [{ name: "Lounge", x: 0, y: 0, width: 10, height: 8 }] } })).statusCode, 200);
   assert.equal((await app.inject({ method: "PUT", url: "/house-map/devices/0123456789ab", headers: goodHeader, payload: { x: 2, y: 3 } })).statusCode, 200);
   const rows = (await app.inject({ method: "GET", url: "/privacy", headers: goodHeader })).json().stores as { id: string; title: string; place: string; read: string; items: number | null; unit: string; oldest: string | null; forget: string }[];
@@ -3364,8 +3365,12 @@ test("with HOUSE_MAP and PRIVACY on, the house map is on what the hub knows abou
   assert.deepEqual(JSON.parse(await readFile(houseMapFile, "utf8")), { rooms: [], placed: {} });
   const page = (await app.inject({ method: "GET", url: "/house-map", headers: goodHeader })).json();
   assert.deepEqual([page.rooms, page.placed, page.counts.placed, page.counts.waiting], [[], [], 0, devicesShown.devices.length]);
-  const off = await buildRealApp({ logger: false, config: { ...devicesOn, privacy }, devices: tracker, houseMapFile });
-  assert.ok(!((await off.inject({ method: "GET", url: "/privacy", headers: goodHeader })).json().stores as { id: string }[]).some((one) => one.id === "house-map"));
+  const off = await buildRealApp({ logger: false, config: { ...devicesOn, privacy }, devices: tracker, houseMapFile , privacyFiles: { ...leftoverFilesIn(dirname(houseMapFile)), houseMap: houseMapFile } });
+  const houseRows = async () => ((await off.inject({ method: "GET", url: "/privacy", headers: goodHeader })).json().stores as { id: string; title: string }[]).filter((one) => one.id === "house-map").map((one) => one.title);
+  assert.deepEqual(await houseRows(), ["Your house map (switched off)"], "its file is still there, so it's listed as switched off");
+  assert.equal((await off.inject({ method: "POST", url: "/privacy/house-map/forget", cookies: goodCookie, payload: { yes: "house-map" } })).statusCode, 200);
+  await assert.rejects(readFile(houseMapFile, "utf8"), /ENOENT/);
+  assert.deepEqual(await houseRows(), [], "with nothing left it isn't listed");
 });
 
 test("with ROOM_TWIN off every /room-twin route is a 404, and the room page isn't listed or opened", async () => {

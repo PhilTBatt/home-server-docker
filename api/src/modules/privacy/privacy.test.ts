@@ -10,6 +10,7 @@ import { createDogLog } from "../dogs/log.js";
 import { createJarvisLogDesk, readReport } from "./jarvis.js";
 import { forgetOff, forgetShape, noStore, notForgotten, notInGuest, phoneOnly, privacyOff, reportByJarvis, reportShape, stillWaiting, cantForget } from "./routes.js";
 import { bytesOn, createPrivacyStores, StoreRefused, type PersonalStore } from "./stores.js";
+import type { LeftoverFiles } from "./leftover.js";
 import { diaryNoForget, footballNoForget, guidesNoForget, personalStores } from "./setup.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
@@ -17,6 +18,8 @@ const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const phone = { hub_token: "test-token-0123456789abcdef0123456789" };
 const wall = { wall_token: fewest.WALL_TOKEN };
 const at = new Date("2026-11-30T12:00:00.000Z");
+
+const leftIn = (dir: string): LeftoverFiles => ({ events: join(dir, "events"), patterns: join(dir, "patterns.json"), playTime: join(dir, "sessions.json"), devices: join(dir, "devices.json"), football: join(dir, "watched.json"), dealGuides: join(dir, "guides.json"), deckbuilder: join(dir, "deckbuilder"), location: join(dir, "location"), commute: join(dir, "commute.json"), dayTally: join(dir, "daymap"), party: join(dir, "party.json"), deliveries: join(dir, "deliveries.json"), shared: join(dir, "shared.json"), lists: join(dir, "lists.json"), houseMap: join(dir, "house-map.json"), platforms: join(dir, "platforms.json"), claudePages: join(dir, "pages") });
 
 async function appWith(env: Record<string, string>, options: { guest?: boolean; stores?: PersonalStore[] } = {}) {
   const config = readConfig({ ...fewest, ...env });
@@ -27,7 +30,7 @@ async function appWith(env: Record<string, string>, options: { guest?: boolean; 
   const dogFile = join(dir, "dogs.json");
   const dogLog = createDogLog({ file: dogFile });
   const lines: string[] = [];
-  const app = await buildApp({ logger: false, config, modes, dogLog, privacyJarvis: createJarvisLogDesk(), privacyFiles: { dogs: dogFile }, personalStores: options.stores });
+  const app = await buildApp({ logger: false, config, modes, dogLog, privacyJarvis: createJarvisLogDesk(), privacyFiles: { ...leftIn(dir), dogs: dogFile }, personalStores: options.stores });
   return { app, dogLog, dogFile, modes, lines };
 }
 

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtemp, readFile, stat, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { leftoverFilesIn } from "../privacy/leftover.js";
 import { Writable } from "node:stream";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
@@ -38,7 +39,7 @@ async function appWith(env: Record<string, string>, options: { guest?: boolean; 
   if (options.guest === true) await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
   const file = join(await mkdtemp(join(tmpdir(), "c-page-review-")), "page-review.json");
   if (options.text !== undefined) await writeFile(file, options.text);
-  const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, modes, pageReviewFile: file });
+  const app = await buildApp({ logger: options.stream === undefined ? false : ({ ...quietLogger, stream: options.stream } as QuietLogger & { stream: Writable }), config, modes, pageReviewFile: file, privacyFiles: { ...leftoverFilesIn(dirname(file)), pageReview: file } });
   return { app, file, modes };
 }
 
@@ -51,7 +52,7 @@ test("sorting the wall's pages is there with the wall, whatever a line left for 
   }
 });
 
-test("without the wall every /page-review route is a 404, the features list has no pageReview, the privacy page has no entry and a file on disk is never read", async () => {
+test("without the wall every /page-review route is a 404, the features list has no pageReview, the privacy page lists a file left on disk as switched off and it is never read", async () => {
   const text = JSON.stringify({ pages: { weather: { pile: "finished", note: null, at } } });
   const { app, file } = await appWith({ PRIVACY: "on", WALL_TOKEN: "" }, { text });
   for (const [method, url] of [["GET", "/page-review"], ["GET", "/page-review/todo"], ["POST", "/page-review/show"], ["POST", "/page-review/pile"], ["DELETE", "/page-review"], ["DELETE", "/page-review/weather"]] as const) {
@@ -61,7 +62,7 @@ test("without the wall every /page-review route is a 404, the features list has 
     }
   }
   assert.ok(!("pageReview" in (await app.inject({ url: "/system/features", headers: hub })).json()));
-  assert.ok(!((await app.inject({ url: "/privacy", headers: hub })).json().stores as { id: string }[]).some((one) => one.id === "page-review"));
+  assert.deepEqual(((await app.inject({ url: "/privacy", headers: hub })).json().stores as { id: string; title: string; items: number }[]).filter((one) => one.id === "page-review").map((one) => [one.title, one.items]), [["Your page review (switched off)", 1]]);
   assert.equal(await readFile(file, "utf8"), text);
   let reads = 0;
   const unread = await buildApp({ logger: false, config: readConfig({ ...fewest, WALL_TOKEN: "" }), pageReview: createPageReview({ read: async () => { reads += 1; return text; } }) });

@@ -1,4 +1,5 @@
-import { readdir, stat } from "node:fs/promises";
+import { lstatSync, readdirSync } from "node:fs";
+import { readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 export const storePlaces = ["disk", "memory", "brain", "jarvis"] as const;
@@ -34,6 +35,7 @@ export type StoreRow = {
 export type ForgetResult = { done: ForgetDone; row: StoreRow } | { refused: "unknown" | "no forget" | "waiting" | "failed" };
 export type PrivacyStores = {
   add(store: PersonalStore): void;
+  has(id: string): boolean;
   ids(): string[];
   list(now: Date): Promise<StoreRow[]>;
   forget(id: string, now: Date): Promise<ForgetResult>;
@@ -88,6 +90,66 @@ export async function bytesOn(paths: readonly string[]): Promise<number | null> 
   return total;
 }
 
+export type Leftover = { id: string; title: string; paths: readonly string[]; holds?: string; forget?: () => Promise<void>; noForget?: string };
+export const leftTitle = (title: string) => `${title} (switched off)`;
+export const leftHolds = "What it saved while it was switched on, still on the server's disk: nothing reads or trims it while it's off";
+export const leftKept = "Until you forget it here, or switch it back on and its own limits apply again";
+
+function filesIn(path: string): string[] {
+  try {
+    const found = lstatSync(path);
+    if (found.isFile()) return found.size > 0 ? [path] : [];
+    if (!found.isDirectory()) return [];
+    return readdirSync(path)
+      .map((name) => join(path, name))
+      .filter((one) => {
+        try {
+          const inside = lstatSync(one);
+          return inside.isFile() && inside.size > 0;
+        } catch {
+          return false;
+        }
+      });
+  } catch {
+    return [];
+  }
+}
+
+function sizeOf(file: string): number {
+  try {
+    return lstatSync(file).size;
+  } catch {
+    return 0;
+  }
+}
+
+export const leftOn = (paths: readonly string[]): string[] => paths.flatMap((path) => [...filesIn(path), ...filesIn(`${path}.bad`)]);
+
+export function leftoverStore(left: Leftover): PersonalStore {
+  const forget = left.forget;
+  return {
+    id: left.id,
+    title: leftTitle(left.title),
+    holds: left.holds ?? leftHolds,
+    kept: leftKept,
+    place: "disk",
+    async count() {
+      const files = leftOn(left.paths);
+      return { items: files.length, unit: "files", bytes: files.reduce((sum, file) => sum + sizeOf(file), 0), oldest: null };
+    },
+    ...(left.noForget !== undefined
+      ? { noForget: left.noForget }
+      : {
+          async forget() {
+            if (forget !== undefined) await forget();
+            else for (const file of leftOn(left.paths)) await rm(file, { force: true });
+            return "forgot" as const;
+          },
+        }),
+    shown: () => leftOn(left.paths).length > 0,
+  };
+}
+
 function within<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([work, new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("slow")), ms)))]).finally(() => clearTimeout(timer));
@@ -124,6 +186,7 @@ export function createPrivacyStores(options: { forgetOn: boolean; waitMs?: numbe
       if (stores.length >= mostStores) throw new StoreRefused(`at most ${mostStores} stores`);
       stores.push(store);
     },
+    has: (id) => stores.some((one) => one.id === id),
     ids: () => stores.filter((store) => store.shown?.() !== false).map((store) => store.id),
     list: (now) => Promise.all(stores.filter((store) => store.shown?.() !== false).map((store) => rowOf(store, now))),
     forget(id, now) {
