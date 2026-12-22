@@ -23,14 +23,14 @@ import { probeHues, ScopePanel } from "./scope-panel.js";
 import { TiltBox, type TiltState } from "./tilt-box.js";
 import { CircuitsSheet } from "./circuits-sheet.js";
 import { CloseIcon, LessonIcon } from "./icons.js";
-import { Inspector, type InspectorActions } from "./inspector.js";
+import { Inspector, isSensor, SensorControls, type InspectorActions } from "./inspector.js";
 import { NeedsSheet } from "./needs-sheet.js";
 import type { Decoration } from "./part-shapes.js";
 import { TopBar, type SaveStatus } from "./top-bar.js";
-import { lessonById, lessons, modeLine, type Lesson, type LessonStep } from "../lessons.js";
+import { lessonById, lessons, modeLine, pretend, type Lesson, type LessonStep } from "../lessons.js";
 import { doneWith, fed, fromLessonKept, isFinished, lessonAfter, startRun, ticked, toLessonKept, type LessonKept, type LessonRun } from "../lesson-run.js";
 import { GuideSheet, LessonsSheet, LessonStrip, SourcesSheet } from "./lesson-strip.js";
-import { PretendModes, PretendPad, PretendWall } from "./pretend.js";
+import { PretendHub, PretendModes, PretendPad, PretendWall } from "./pretend.js";
 import { PhotoCheckSheet, PhotoMarks, usePhotoCheck } from "./photo-check.js";
 import { marksBox, type Mark } from "../photo-check.js";
 import { AddPart, Tray, type TrayMarks } from "./tray.js";
@@ -882,6 +882,8 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       <PretendWall controller={controller} shut={panelShut} onShut={panelOnShut}>
         {hasImu && !onCode ? <TiltBox tilt={tilt} motion={snap.motion} wired={snap.wiring.imu !== null} onPhone={phoneTo} onPad={padTo} compact /> : null}
       </PretendWall>
+    ) : pretend[lesson.id] !== undefined ? (
+      <PretendHub controller={controller} shut={panelShut} onShut={panelOnShut} says={pretend[lesson.id] ?? ""} />
     ) : null;
   const codePanel = (
     <CodePanel code={circuit.code} onCode={(text) => setState((before) => setCode(before, text))} controller={controller} snap={snap} canUndo={!readOnly && canUndo(state)} canRedo={!readOnly && canRedo(state)} onUndo={undoNow} onRedo={redoNow} typing={typing} extra={tiltBox} />
@@ -1121,6 +1123,8 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
             extra={
               readingPart?.kind === "imu" ? (
                 tiltBox
+              ) : readingPart !== undefined && isSensor(readingPart) ? (
+                <SensorControls part={readingPart} onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))} />
               ) : readingPart?.kind === "buzzer" ? (
                 <button
                   type="button"

@@ -20,6 +20,8 @@ const engine = await bundled("./src/circuits/pico-engine.ts");
 const model = await bundled("./src/circuits/model.ts");
 const running = await bundled("./src/circuits/runner.ts");
 const course = await bundled("./src/circuits/lessons.ts");
+const loop = await bundled("./src/circuits/run-loop.ts");
+const boards = await bundled("./src/circuits/board-files.ts");
 const bootrom = readFileSync(new URL("bootrom-b1.bin", folder));
 const firmware = readFileSync(new URL("micropython-rp2-pico-v1.29.0.bin", folder));
 const notes = readFileSync(new URL("../docs/circuits.md", import.meta.url), "utf8");
@@ -65,6 +67,20 @@ function bench(lesson, extra = {}) {
   const state = { events: [], text: "", part: "", wand: [], strips: [], error: null, picoRunning: false, frame: null, last: null, running: false, time: 0, reached: 0 };
   let taken = 0;
   let wires = wiring(circuit);
+  let sensed = loop.wiringOf(circuit);
+  let sensorsSent = "";
+  function plugSensors() {
+    if (pico === null) return;
+    const awake = sensed.sensors.filter((/** @type {any} */ one) => {
+      const power = state.frame === null ? undefined : state.frame.parts.find((/** @type {any} */ part) => part.id === one.part);
+      return power !== undefined && Math.abs(power.volts) >= 2.3;
+    });
+    const key = JSON.stringify([awake, sensed.air]);
+    if (key === sensorsSent) return;
+    sensorsSent = key;
+    pico.setSensors(awake.map((/** @type {any} */ one) => ({ kind: one.kind, sda: one.sda, scl: one.scl, high: one.high })));
+    pico.setAir(sensed.air);
+  }
   if (pico !== null) {
     pico.boot();
     while (pico.state() !== "ready") pico.advance(0.005);
@@ -72,6 +88,8 @@ function bench(lesson, extra = {}) {
   }
   function plug() {
     wires = wiring(circuit);
+    sensed = loop.wiringOf(circuit);
+    plugSensors();
     if (pico === null) return;
     pico.setStrips(wires.strips.filter((/** @type {any} */ strip) => strip.gpio !== null).map((/** @type {any} */ strip) => strip.gpio));
     pico.setImu(wires.imu !== null && wires.imu.sda !== null && wires.imu.scl !== null ? { sda: wires.imu.sda, scl: wires.imu.scl, drift: extra.drift ?? false, seed: 7 } : null);
@@ -154,6 +172,7 @@ function bench(lesson, extra = {}) {
         state.error = null;
         state.strips = [];
         for (const wired of wires.strips) runner.setStrip(wired.id, null);
+        pico.setFiles(boards.boardFilesFor(circuit.code));
         pico.run(circuit.code);
       }
       api.go(0.05);
@@ -194,6 +213,10 @@ function bench(lesson, extra = {}) {
     mend(id) {
       runner.mend(id);
     },
+    /** @param {number} reply */
+    hub(reply) {
+      pico.setHubReply(reply);
+    },
     /** @param {string} name */
     mode(name) {
       api.line(course.modeLine(name));
@@ -223,10 +246,12 @@ function bench(lesson, extra = {}) {
         if (pico !== null) {
           for (const pin of frame.pins) {
             if (wires.imu !== null && (pin.gpio === wires.imu.sda || pin.gpio === wires.imu.scl)) continue;
+            if (sensed.sensors.some((/** @type {any} */ one) => pin.gpio === one.sda || pin.gpio === one.scl)) continue;
             pico.setInput(pin.gpio, pin.mode === "in" ? (pin.level >= 0.5 ? 1 : 0) : null);
             if (pin.gpio >= 26 && pin.gpio <= 28) pico.setAdc(pin.gpio - 26, Math.max(0, pin.volts));
           }
         }
+        plugSensors();
         look();
       }
     },
@@ -903,10 +928,181 @@ const solutions = {
   },
 };
 
-test("there are thirteen lessons, in order, each with a circuit that passes the model's own check", () => {
-  assert.equal(course.lessons.length, 13);
-  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 13 }, (_, index) => index + 1));
-  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 13);
+const airSketch = `from machine import I2C, Pin
+import time
+import sht40
+
+i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+air = sht40.SHT40(i2c)
+
+while True:
+    temp, humidity = air.read()
+    print("air", temp, humidity)
+    time.sleep(1)
+`;
+
+const lightSketch = `from machine import I2C, Pin
+import time
+import bh1750
+import sht40
+
+i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+air = sht40.SHT40(i2c)
+light = bh1750.BH1750(i2c)
+pir = Pin(15, Pin.IN)
+
+while True:
+    temp, humidity = air.read()
+    print("air", temp, humidity)
+    print("light", light.lux())
+    print("motion", pir.value() == 1)
+    time.sleep(1)
+`;
+
+const roomNoWatch = `from machine import I2C, Pin
+import bh1750
+import hub_link
+import sht40
+
+i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+air = sht40.SHT40(i2c)
+light = bh1750.BH1750(i2c)
+pir = Pin(15, Pin.IN)
+
+def read():
+    temp, humidity = air.read()
+    return {"temp": temp, "humidity": humidity, "motion": pir.value() == 1, "light": light.lux()}
+
+hub_link.run("room", read)
+`;
+
+Object.assign(solutions, {
+  "room-sensors": {
+    steps: [
+      (/** @type {any} */ r) => {
+        r.play();
+        r.go(1.5);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "connect", from: "b6", to: "b34", colour: "blue" }]);
+        assert.equal(r.circuit.wires.some((/** @type {any} */ wire) => wire.id === "w6"), true);
+        r.play();
+        r.go(2.5);
+      },
+      (/** @type {any} */ r) => {
+        r.code(airSketch);
+        r.go(2.5);
+      },
+      (/** @type {any} */ r) => {
+        r.edit([{ op: "set", id: "sht1", value: 26.5 }]);
+        r.go(2.5);
+      },
+      (/** @type {any} */ r) => {
+        r.code(lightSketch);
+        r.go(3);
+      },
+      (/** @type {any} */ r) => {
+        r.code(roomNoWatch);
+        r.go(4);
+      },
+      (/** @type {any} */ r) => {
+        r.code(boards.boardPrograms.room);
+        r.go(4);
+        assert.equal(r.state.reached, 5);
+        r.edit([{ op: "set", id: "pir1", set: 1 }]);
+        r.go(6);
+      },
+    ],
+  },
+  "filament-sensor": {
+    steps: [
+      (/** @type {any} */ r) => {
+        r.play();
+        r.go(2.5);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "connect", from: "d3", to: "d32", colour: "black" }]);
+        r.play();
+        r.go(2.5);
+      },
+      (/** @type {any} */ r) => {
+        r.code(airSketch);
+        r.go(2.5);
+      },
+      (/** @type {any} */ r) => {
+        r.code(boards.boardPrograms["filament-box"]);
+        r.go(4);
+      },
+      (/** @type {any} */ r) => {
+        r.edit([{ op: "set", id: "sht1", set: 0.12 }]);
+        r.go(1);
+        assert.equal(r.state.reached, 3);
+        r.play();
+        r.go(4);
+      },
+    ],
+  },
+  "door-sensor": {
+    steps: [
+      (/** @type {any} */ r) => {
+        r.play();
+        r.go(1.2);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "connect", from: "b31", to: "b18", colour: "black" }]);
+        r.go(1.2);
+      },
+      (/** @type {any} */ r) => {
+        r.edit([{ op: "set", id: "reed1", set: 0 }]);
+        r.go(1.2);
+      },
+      (/** @type {any} */ r) => {
+        r.code(boards.boardPrograms["room-door"]);
+        r.go(4);
+      },
+      (/** @type {any} */ r) => {
+        r.edit([{ op: "set", id: "reed1", set: 1 }]);
+        r.go(6);
+        assert.equal(r.state.reached, 3);
+        r.edit([{ op: "set", id: "reed1", set: 0 }]);
+        r.go(6);
+      },
+    ],
+  },
+  "window-sensor": {
+    steps: [
+      (/** @type {any} */ r) => {
+        r.play();
+        r.go(4);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "connect", from: "b19", to: "b30", colour: "green" }, { op: "connect", from: "b18", to: "b31", colour: "black" }]);
+        r.play();
+        r.go(4);
+      },
+      (/** @type {any} */ r) => {
+        r.hub(401);
+        r.edit([{ op: "set", id: "reed1", set: 0 }]);
+        r.go(6);
+      },
+      (/** @type {any} */ r) => {
+        r.hub(0);
+        r.go(8);
+        assert.equal(r.state.reached, 2);
+        r.play();
+        r.go(4);
+      },
+      (/** @type {any} */ r) => {
+        r.edit([{ op: "set", id: "reed1", set: 1 }]);
+        r.go(7);
+        assert.equal(r.state.reached, 3);
+        r.edit([{ op: "disconnect", id: "w2" }]);
+        r.go(7);
+      },
+    ],
+  },
+});
+
+test("there are seventeen lessons, in order, each with a circuit that passes the model's own check", () => {
+  assert.equal(course.lessons.length, 17);
+  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 17 }, (_, index) => index + 1));
+  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 17);
   for (const lesson of course.lessons) {
     const read = model.readCircuit(JSON.parse(JSON.stringify(lesson.start)));
     assert.deepEqual(read, { circuit: lesson.start }, lesson.id);
@@ -917,7 +1113,7 @@ test("there are thirteen lessons, in order, each with a circuit that passes the 
     assert.ok(solutions[lesson.id] !== undefined && solutions[lesson.id].steps.length === lesson.steps.length, lesson.id);
   }
   assert.equal(course.lessonById("nope"), null);
-  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13]);
+  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13, 14, 15, 16, 17]);
 });
 
 for (const lesson of course.lessons) {
@@ -966,6 +1162,25 @@ test("the guides' code runs on the simulated Pico without an error", () => {
   assert.ok(reader(lightsWith({})).includes("sys.stdin.read(1)"));
   assert.equal(reader(lights.guide.code), reader(lightsWith({})));
   assert.equal(lights.start.parts.some((/** @type {any} */ part) => part.kind === "pot"), false);
+});
+
+test("each sensor board's guide carries its own program and every step to the real board, each with its done when", () => {
+  const programs = { "room-sensors": "room", "filament-sensor": "filament-box", "door-sensor": "room-door", "window-sensor": "room-window" };
+  for (const [id, board] of Object.entries(programs)) {
+    const guide = course.lessonById(id).guide;
+    assert.equal(guide.code, boards.boardPrograms[board], id);
+    assert.ok(guide.code.includes(`hub_link.run("${board}"`), id);
+    for (const list of [guide.parts, guide.wiring, guide.meter, guide.checks, guide.setup, guide.trouble, guide.notCovered, guide.safety, guide.unconfirmed]) assert.ok(list.length >= 3, id);
+    for (const line of guide.setup) assert.ok(/^(On the laptop|On the Pico 2 W|On the Pico|In Thonny|Where it will live|A case): /.test(line) && line.includes("Done when: "), `${id}: ${line}`);
+    assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("RPI_PICO2_W-20260824-v1.29.0.uf2")), id);
+    assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("BOOTSEL")), id);
+    assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("secrets.py") && line.includes("nowhere on the laptop or in the repo")), id);
+    const last = guide.setup[guide.setup.length - 1];
+    assert.ok(last.includes('search the models page for "Pico 2 W case"'), id);
+    const scad = /hub\/circuits\/boards\/cases\/([a-z-]+\.scad)/.exec(last);
+    assert.ok(scad !== null && readFileSync(new URL(`./circuits/boards/cases/${scad[1]}`, import.meta.url), "utf8").includes("board_length"), id);
+    assert.ok(guide.parts.some((/** @type {any} */ part) => part.what.includes("Pico 2 W")), id);
+  }
 });
 
 test("wand, pad and mode lines are read strictly", () => {
@@ -1026,5 +1241,5 @@ test("the words are Jarvis's: short, no school, and every source is linked in th
     }
   }
   for (const text of Object.values(course.pretend)) assert.equal(banned.test(text), false);
-  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove"]);
+  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove", "room-sensors", "filament-sensor", "door-sensor", "window-sensor"]);
 });

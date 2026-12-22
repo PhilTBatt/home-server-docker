@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { catalogue, ledColours, wireColours, type Circuit, type Field, type LedColour, type Part, type Wire, type WireColour } from "../model.js";
+import { catalogue, humidityOf, ledColours, luxOf, wireColours, type Circuit, type Field, type LedColour, type Part, type Wire, type WireColour } from "../model.js";
 import { holePoint } from "../geometry.js";
 import { canSwap, turnSpot, type Selection } from "../store.js";
 import { partTitle, trimmed, valueSaid, valueWords } from "../words.js";
@@ -102,12 +102,58 @@ function chipsFor(part: Part): readonly number[] {
   return catalogue[part.kind].values ?? [];
 }
 
+const twoWayWords: Readonly<Record<string, { label: string; off: string; on: string }>> = {
+  pir: { label: "Whether anything is moving", off: "Nothing moving", on: "Movement" },
+  reed: { label: "Whether the door is open", off: "Open", on: "Shut" },
+};
+
+export function isSensor(part: Part): boolean {
+  return part.kind === "sht" || part.kind === "lux" || part.kind === "pir" || part.kind === "reed";
+}
+
+export function SensorControls({ part, onSet }: { part: Part; onSet: (field: Field, value: number, merge: boolean) => void }) {
+  const words = twoWayWords[part.kind];
+  return (
+    <div class="cs-controls">
+      {part.kind === "sht" ? (
+        <label class="cs-slider">
+          <span>-10 °C</span>
+          <input type="range" min="-10" max="50" step="0.5" aria-label="Temperature in the room" value={part.value ?? 21} onInput={(event) => onSet("value", Number((event.target as HTMLInputElement).value), true)} />
+          <span>
+            <strong>{trimmed(part.value ?? 21)} °C</strong>
+          </span>
+        </label>
+      ) : null}
+      {part.kind === "sht" || part.kind === "lux" ? (
+        <label class="cs-slider">
+          <span>{part.kind === "sht" ? "dry" : "dark"}</span>
+          <input type="range" min="0" max="100" step="1" aria-label={part.kind === "sht" ? "Humidity in the room" : "How much light falls on it"} value={Math.round((part.set ?? 0) * 100)} onInput={(event) => onSet("set", Number((event.target as HTMLInputElement).value) / 100, true)} />
+          <span>
+            <strong>{part.kind === "sht" ? `${humidityOf(part.set ?? 0)} %` : `${luxOf(part.set ?? 0)} lux`}</strong>
+          </span>
+        </label>
+      ) : null}
+      {words !== undefined ? (
+        <div class="cs-units cs-wide" role="group" aria-label={words.label}>
+          <button type="button" class="cs-unit" aria-pressed={part.set === 1 ? "false" : "true"} onClick={() => onSet("set", 0, false)}>
+            {words.off}
+          </button>
+          <button type="button" class="cs-unit" aria-pressed={part.set === 1 ? "true" : "false"} onClick={() => onSet("set", 1, false)}>
+            {words.on}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function PartControls({ part, circuit, actions }: { part: Part; circuit: Circuit; actions: InspectorActions }) {
   const fields = catalogue[part.kind].fields;
   const turning = turnSpot(circuit, part.id);
   const free = catalogue[part.kind].range !== undefined;
   const aFirst = part.kind === "switch" ? holePoint(part.at[0] as string).x < holePoint(part.at[2] as string).x : true;
   const leftSet = aFirst ? 0 : 1;
+  if (isSensor(part)) return <SensorControls part={part} onSet={(field, value, merge) => actions.setField(part.id, field, value, merge)} />;
   return (
     <div class="cs-controls">
       {fields.includes("value") && part.value !== undefined ? (
@@ -229,7 +275,7 @@ export function Inspector({ circuit, selected, brief, actions, onSize }: { circu
   const shortId = part !== undefined ? part.id : (wire as Wire).id;
   const where = part !== undefined ? (part.at.length <= 3 ? part.at.join(" · ") : `${part.at[0]} to ${part.at[part.at.length - 1]}`) : `${(wire as Wire).colour}, ${(wire as Wire).from} to ${(wire as Wire).to}`;
   const short = brief && part !== undefined;
-  const summary = part === undefined ? "" : part.value !== undefined ? valueWords(part.kind, part.value) : part.colour !== undefined ? part.colour : part.count !== undefined ? `${part.count} LEDs` : part.kind === "switch" ? "slide" : part.set !== undefined ? `${Math.round(part.set * 100)} %` : "";
+  const summary = part === undefined ? "" : part.value !== undefined ? valueWords(part.kind, part.value) : part.colour !== undefined ? part.colour : part.count !== undefined ? `${part.count} LEDs` : part.kind === "switch" ? "slide" : part.kind === "pir" ? (part.set === 1 ? "movement" : "still") : part.kind === "reed" ? (part.set === 1 ? "shut" : "open") : part.kind === "lux" ? `${luxOf(part.set ?? 0)} lux` : part.set !== undefined ? `${Math.round(part.set * 100)} %` : "";
   const turning = part !== undefined && turnSpot(circuit, part.id).problem === null;
   return (
     <section ref={onSize} class={`cs-inspector${short ? " cs-brief" : ""}`} aria-label={title}>

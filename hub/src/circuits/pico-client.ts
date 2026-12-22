@@ -1,5 +1,5 @@
 import { gpioCount } from "./pico-protocol.js";
-import type { ImuSetting, Motion, PicoCommand, PicoError, PicoEvent, PicoFault, PicoFrame, PicoState, PinReport } from "./pico-protocol.js";
+import type { Air, I2cSensor, ImuSetting, Motion, PicoCommand, PicoError, PicoEvent, PicoFault, PicoFrame, PicoState, PinReport } from "./pico-protocol.js";
 
 export type PicoHandlers = {
   onState?: (state: PicoState) => void;
@@ -23,6 +23,10 @@ export type PicoClient = {
   setImu(imu: ImuSetting | null): void;
   setMotion(motion: Motion): void;
   setStrips(gpios: readonly number[]): void;
+  setSensors(sensors: readonly I2cSensor[]): void;
+  setAir(air: Air): void;
+  setFiles(files: Readonly<Record<string, string>> | null): void;
+  setHubReply(reply: number): void;
   pins(): readonly PinReport[];
   state(): PicoState;
   close(): void;
@@ -78,6 +82,10 @@ export async function startPico(handlers: PicoHandlers, place: PicoPlace = {}): 
     setImu: (imu) => send({ type: "imu", imu }),
     setMotion: (motion) => send({ type: "motion", motion }),
     setStrips: (gpios) => send({ type: "strips", gpios: [...gpios] }),
+    setSensors: (sensors) => send({ type: "sensors", sensors: [...sensors] }),
+    setAir: (air) => send({ type: "air", air }),
+    setFiles: (files) => send({ type: "files", files: files === null ? null : { ...files } }),
+    setHubReply: (reply) => send({ type: "hub", reply }),
     pins: () => pins,
     state: () => state,
     close: () => worker.terminate(),

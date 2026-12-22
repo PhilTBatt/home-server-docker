@@ -222,7 +222,7 @@ test("names follow the hub's rule, free names count up, and code is cleaned the 
 });
 
 test("every starter is a valid circuit, electrically sensible, with a name the hub will take", () => {
-  assert.deepEqual(starters.map((/** @type {any} */ one) => one.name), ["One LED", "Two LEDs, one switch", "Light-up button", "Dimmer", "Charge a capacitor", "Transistor switch", "Pico blink", "Button and LED", "Fading LED", "Rainbow strip", "Tilt sensor", "Night light"]);
+  assert.deepEqual(starters.map((/** @type {any} */ one) => one.name), ["One LED", "Two LEDs, one switch", "Light-up button", "Dimmer", "Charge a capacitor", "Transistor switch", "Pico blink", "Button and LED", "Fading LED", "Rainbow strip", "Tilt sensor", "Night light", "Room sensor board", "Filament box board", "Door board", "Window board"]);
   let batteries = 0;
   for (const starter of starters) {
     const read = model.readCircuit(starter.circuit);

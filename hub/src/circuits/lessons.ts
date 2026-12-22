@@ -1,4 +1,6 @@
-import { footprint } from "./model.js";
+import { boardPrograms, hubPosts, type HubPost } from "./board-files.js";
+import { footprint, humidityOf, luxOf, picoPins, stripOf } from "./model.js";
+import { boardParts, boardWires } from "./starters.js";
 import type { Board, Circuit, Hole, LedColour, Part, Wire, WireColour } from "./model.js";
 import type { PinReport } from "./pico-protocol.js";
 import type { PartReading, RunFrame } from "./runner.js";
@@ -736,6 +738,246 @@ while True:
         print("gesture hold-start")
     time.sleep_ms(STEP)
 `;
+
+const scanCode = `from machine import I2C, Pin
+import time
+
+i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+
+while True:
+    print("found", [hex(address) for address in i2c.scan()])
+    time.sleep(1)
+`;
+
+const reedCode = `from machine import Pin
+import time
+
+reed = Pin(14, Pin.IN, Pin.PULL_UP)
+
+while True:
+    time.sleep_ms(500)
+    print("open", reed.value() == 1)
+`;
+
+function boardStart(id: string, without: readonly string[], code: string, tweak: (part: Part) => Part = (part) => part): Circuit {
+  return {
+    v: 1,
+    board: "full",
+    parts: (boardParts[id] ?? []).map((one) => tweak({ ...one, at: [...one.at] })),
+    wires: (boardWires[id] ?? []).filter((wire) => !without.includes(wire.id)).map((wire) => ({ ...wire })),
+    code,
+  };
+}
+
+function postsOf(seen: Seen): HubPost[] {
+  return seen.pico === null ? [] : hubPosts(seen.pico.text.replace(/\r/g, ""));
+}
+
+function readingsOf(post: HubPost | undefined, board: string): Record<string, unknown> | null {
+  if (post === undefined || typeof post.body !== "object" || post.body === null) return null;
+  const body = post.body as Record<string, unknown>;
+  const readings = body.readings;
+  if (body.v !== 1 || body.board !== board || typeof body.uptime !== "number" || typeof readings !== "object" || readings === null) return null;
+  return readings as Record<string, unknown>;
+}
+
+function taken(seen: Seen, board: string, keys: readonly string[], test: (readings: Record<string, unknown>) => boolean = () => true): boolean {
+  if (!coding(seen)) return false;
+  return postsOf(seen).some((post) => {
+    const readings = readingsOf(post, board);
+    return post.status === 204 && readings !== null && Object.keys(readings).sort().join() === [...keys].sort().join() && test(readings);
+  });
+}
+
+function lastTaken(seen: Seen, board: string): Record<string, unknown> | null {
+  const posts = postsOf(seen);
+  const last = posts[posts.length - 1];
+  return coding(seen) && last !== undefined && last.status === 204 ? readingsOf(last, board) : null;
+}
+
+function found(seen: Seen, wanted: string): boolean {
+  const lines = linesOf(seen).filter((line) => line.startsWith("found "));
+  return coding(seen) && lines[lines.length - 1] === `found ${wanted}`;
+}
+
+function airLine(seen: Seen, test: (temp: number, humidity: number) => boolean = () => true): boolean {
+  const sensor = part(seen, "sht1");
+  if (!coding(seen) || sensor === null) return false;
+  const lines = linesOf(seen).filter((line) => line.startsWith("air "));
+  const air = numbersAfter(lines[lines.length - 1] ?? "", "air", 2);
+  if (air === null) return false;
+  const [temp, humidity] = air as [number, number];
+  return Math.abs(temp - (sensor.value ?? 0)) <= 0.2 && Math.abs(humidity - humidityOf(sensor.set ?? 0)) <= 0.5 && test(temp, humidity);
+}
+
+function lastLine(seen: Seen, word: string): string | null {
+  const lines = linesOf(seen).filter((line) => line.startsWith(`${word} `));
+  return lines.length === 0 ? null : (lines[lines.length - 1] as string).slice(word.length + 1);
+}
+
+function joinedToGround(seen: Seen, hole: Hole): boolean {
+  const nets = new Map<string, string>();
+  const find = (strip: string): string => {
+    let top = strip;
+    while (nets.has(top)) top = nets.get(top) as string;
+    return top;
+  };
+  for (const wire of seen.circuit.wires) {
+    const a = find(stripOf(wire.from));
+    const b = find(stripOf(wire.to));
+    if (a !== b) nets.set(a, b);
+  }
+  const board = part(seen, "pico1");
+  if (board === null) return false;
+  return picoPins.some((pin) => pin.role === "gnd" && find(stripOf(board.at[pin.pin - 1] as Hole)) === find(stripOf(hole)));
+}
+
+const sensorHub = "The hub is pretend, and so is the Wi-Fi: a simulated Pico has no radio. Each post is shown here and goes nowhere.";
+const pico2w = { title: "The Pi Hut: Raspberry Pi Pico 2 W", url: "https://thepihut.com/products/raspberry-pi-pico-2-w" };
+const firmware2w = { title: "MicroPython download: Raspberry Pi Pico 2 W", url: "https://micropython.org/download/RPI_PICO2_W/" };
+const sht40Board = { title: "The Pi Hut: Adafruit Sensirion SHT40", url: "https://thepihut.com/products/adafruit-sensirion-sht40-temperature-humidity-sensor-stemma-qt-qwiic" };
+const bh1750Board = { title: "The Pi Hut: Adafruit BH1750 light sensor", url: "https://thepihut.com/products/adafruit-bh1750-light-sensor-stemma-qt-qwiic" };
+const miniPir = { title: "The Pi Hut: breadboard-friendly mini PIR motion sensor", url: "https://thepihut.com/products/breadboard-friendly-mini-pir-motion-sensor-with-3-pin-header" };
+const doorContact = { title: "The Pi Hut: magnetic contact switch (door sensor)", url: "https://thepihut.com/collections/adafruit-sensors/products/magnetic-contact-switch-door-sensor" };
+const dryFilament = { title: "Bambu Lab wiki: drying filament", url: "https://wiki.bambulab.com/en/filament-acc/filament/dry-filament" };
+const sensorSources = [pico2w, firmware2w, quickRef, pinDocs, meter, picoMicroPython, picoSeries, bootDocs, thonny, thonnyPico];
+
+function sensorSetup(program: string, files: readonly string[], scad: string): string[] {
+  return [
+    "On the laptop: from micropython.org/download/RPI_PICO2_W get RPI_PICO2_W-20260824-v1.29.0.uf2. It is MicroPython v1.29.0, the version the studio runs, built for the Pico 2 W. Done when: the file is in Downloads.",
+    "On the Pico 2 W: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RP2350 appears on the laptop.",
+    "On the laptop: drag the .uf2 file onto the RP2350 drive. Done when: the drive goes away by itself. This is needed once per board.",
+    "On the laptop: install Thonny from thonny.org. In Run, Select interpreter, choose the MicroPython entry for the Raspberry Pi Pico and the Pico's port. Done when: the shell at the bottom shows >>>.",
+    `On the laptop: get the files from the hub's repo, folder hub/circuits/boards, or in a browser from the hub's own address followed by /circuits/boards/ and the name: ${files.join(", ")} and ${program}. Done when: they are in one folder on the laptop.`,
+    `In Thonny: open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico) under its own name, except ${program}, which is saved as main.py. Done when: View, Files shows ${files.join(", ")} and main.py on the Pico.`,
+    "In Thonny: open secrets.example.py, put in your Wi-Fi's name and password, the hub's address and this board's own token from the hub, and save it onto the Pico as secrets.py. Done when: secrets.py is on the Pico and nowhere on the laptop or in the repo.",
+    "On the Pico: with main.py open, press Run. Done when: the shell prints joined Wi-Fi, the LED gives one short flash, and the hub shows the board's reading.",
+    "Where it will live: unplug it from the laptop and feed it from any USB charger. main.py starts by itself. Done when: readings keep arriving with the laptop shut.",
+    `A case: search the models page for "Pico 2 W case", or start from this board's own box in the model designer, hub/circuits/boards/cases/${scad}. Done when: the board sits in it with its USB socket reachable.`,
+  ];
+}
+
+const sensorTrouble = [
+  "The shell says ImportError: no module named requests: with the Pico on Wi-Fi, type import mip and then mip.install(\"requests\") in the shell, once.",
+  "It prints joining Wi-Fi over and over: the name or password in secrets.py is wrong, or the board is out of range. A Pico 2 W joins 2.4 GHz networks only.",
+  "It prints no answer from the hub: check the hub's address in secrets.py from the laptop's browser first. The board waits 10 s, then 20, up to 5 minutes.",
+  "The LED blinks slowly, a second on and a second off: the hub refused this board's token. Fix the token in secrets.py. The board asks again every 5 minutes.",
+  "Thonny loses the board a few seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang. Press Stop again once it is back.",
+  "It prints sensor not answering: a wire is off or SDA and SCL are swapped. With the program stopped, i2c.scan() in the shell should list 68 for the SHT40 and 35 for the BH1750.",
+];
+
+const sensorNotCovered = [
+  "Wi-Fi. The studio's network and requests are stand-ins that always join and only print the post. The real ones take seconds and can fail.",
+  "The Pico 2 W itself. The studio simulates the original Pico (RP2040). This code uses nothing that differs between them, but it has not run on a real Pico 2 W.",
+  "The hub's side. The pretend hub answers 204, 401 or 500 as you tell it, and checks only the address and the token's shape.",
+  "A sensor's warm-up, drift and placement. A real SHT40 near a warm Pico reads high, and a PIR takes up to a minute to settle after power-up.",
+];
+
+const sensorSafety = [
+  "Everything here runs from USB's 5 V and the Pico's 3.3 V. Nothing in this build touches mains.",
+  "Wire with the USB lead out. Check the meter's three readings before the first power-up.",
+  "A sensor's pins go to 3V3(OUT), never VBUS, unless its own board says it takes 5 V: the Pico's pins are not 5 V tolerant.",
+  "secrets.py holds your Wi-Fi password and the board's token. It lives on the board only. Never put it in the repo or send it to anyone.",
+];
+
+const sensorUnconfirmed = [
+  "Whether requests is built into the Pico 2 W firmware (the quick reference says to use it; if it is missing, the fix is above).",
+  "The SHT40 and BH1750 formulas, written from memory of the datasheets. Check the first readings against a thermometer and a bright window.",
+  "The pin order on your breakout boards. Go by the names printed on the board, not by position.",
+  "That the watchdog allows 8 seconds on a Pico 2 W as it does on the original Pico.",
+  "Thonny's menu words for the Pico.",
+];
+
+function sensorGuide(title: string, intro: string, parts: { what: string; count: number; note?: string }[], wiring: string[], checks: string[], board: string, program: string, files: readonly string[], scad: string): BuildGuide {
+  return {
+    title,
+    intro,
+    parts: [{ what: "Raspberry Pi Pico 2 W with header pins fitted", count: 1, note: "The W matters: it is the one with Wi-Fi." }, ...parts, { what: "Breadboard and jumper wires", count: 1, note: "Sensor boards have pins, so some wires need a socket end." }, { what: "Micro-USB lead that carries data, and a USB charger", count: 1 }],
+    wiring,
+    meter: meterPrimer,
+    checks,
+    setup: sensorSetup(program, files, scad),
+    code: boardPrograms[board] ?? "",
+    trouble: sensorTrouble,
+    notCovered: sensorNotCovered,
+    safety: sensorSafety,
+    unconfirmed: sensorUnconfirmed,
+  };
+}
+
+const roomGuide = sensorGuide(
+  "The real room board",
+  "A Pico 2 W on a shelf in your room with three sensors, fed by a USB charger. It joins your Wi-Fi and posts to the hub once a minute, and at once when something moves.",
+  [
+    { what: "Adafruit SHT40 temperature and humidity sensor", count: 1, note: "Its header comes loose: solder it, or use a STEMMA QT to jumper lead." },
+    { what: "Adafruit BH1750 light sensor", count: 1, note: "The same: solder the header or use a STEMMA QT lead." },
+    { what: "Mini PIR motion sensor, 3 pins", count: 1 },
+  ],
+  [
+    "Pico 3V3(OUT), pin 36, to the breadboard's plus rail. A Pico GND pin to the minus rail.",
+    "SHT40 VIN to the plus rail, GND to the minus rail.",
+    "SHT40 SDA to GP4 (pin 6), SCL to GP5 (pin 7).",
+    "BH1750 VIN to the plus rail, GND to the minus rail, SDA to the SHT40's SDA, SCL to the SHT40's SCL. Leave ADDR alone.",
+    "PIR: the marked pin to the plus rail, the middle pin to GP15 (pin 20), the last pin to the minus rail.",
+    "Keep the SHT40 a hand's width from the Pico, which runs warm, and the PIR facing the room.",
+  ],
+  [
+    "Continuity, power off: the plus rail to the minus rail must not beep.",
+    "Continuity: GP4 to both SDA pins beeps, GP5 to both SCL pins beeps, and GP4 to GP5 does not.",
+    "DC volts, powered: plus rail to minus rail reads 3.2 to 3.4 V.",
+  ],
+  "room",
+  "room.py",
+  ["hub_link.py", "sht40.py", "bh1750.py"],
+  "room.scad",
+);
+
+const filamentGuide = sensorGuide(
+  "The real filament box board",
+  "A Pico 2 W outside the dry box with the SHT40 inside it, on four thin wires through the lid's seal. It posts the box's temperature and humidity once a minute.",
+  [{ what: "Adafruit SHT40 temperature and humidity sensor", count: 1, note: "Its header comes loose: solder it, or use a STEMMA QT to jumper lead." }],
+  [
+    "SHT40 VIN to 3V3(OUT), pin 36.",
+    "SHT40 GND to a Pico GND pin.",
+    "SHT40 SDA to GP4 (pin 6), SCL to GP5 (pin 7).",
+    "Keep the Pico outside the box: it is warm, and warmth inside would make the humidity read low.",
+  ],
+  [
+    "Continuity, power off: VIN to GND on the sensor must not beep.",
+    "Continuity: GP4 to SDA beeps, GP5 to SCL beeps, and GP4 to GP5 does not.",
+    "DC volts, powered: VIN to GND on the sensor reads 3.2 to 3.4 V.",
+  ],
+  "filament-box",
+  "filament_box.py",
+  ["hub_link.py", "sht40.py"],
+  "filament-box.scad",
+);
+
+function reedGuide(title: string, where: string, board: string, program: string, scad: string): BuildGuide {
+  return sensorGuide(
+    title,
+    `A Pico 2 W by the ${where} with a magnet switch: the switch on the frame, the magnet on the part that moves, within about a centimetre when shut. It posts open or shut the moment it changes.`,
+    [{ what: "Magnetic contact switch (wired door sensor), normally open", count: 1, note: "Any wired alarm door contact is the same part." }],
+    [
+      "One of the switch's wires to GP14 (pin 19).",
+      "The other to the GND next to it (pin 18). Either way round: a switch has no plus.",
+      `Fix the switch to the frame and the magnet to the ${where}, lined up and nearly touching when shut.`,
+      "No resistor: the code turns on the Pico's own pull-up.",
+    ],
+    [
+      "Continuity across the switch's two wires: beeps with the magnet beside it, silent with it away.",
+      "Continuity, magnet away: GP14 to GND must not beep.",
+      "DC volts, powered and running, magnet away: GP14 to GND reads about 3.3 V. Magnet near: 0 V.",
+    ],
+    board,
+    program,
+    ["hub_link.py"],
+    scad,
+  );
+}
+
+const doorGuide = reedGuide("The real door board", "door", "room-door", "door.py", "room-door.scad");
+const windowGuide = reedGuide("The real window board", "window", "room-window", "window.py", "room-window.scad");
 
 function allPixels(seen: Seen, id: string, test: (pixel: readonly number[]) => boolean): boolean {
   const pixels = pixelsOf(seen, id);
@@ -1766,12 +2008,190 @@ export const lessons: readonly Lesson[] = [
     sources: [mpuSpec, mpuRegisters, gy521, filterArticle, i2cDocs, picoSheet, stripPower, aaWiki, pullUps, meter, ...setupSources],
     guide: gloveGuide,
   },
+  {
+    id: "room-sensors",
+    number: 14,
+    title: "Build the room board",
+    about: "Temperature, humidity, light and motion from one Pico, posted to the hub.",
+    board: "full",
+    start: boardStart("room", ["w6"], scanCode),
+    steps: [
+      {
+        id: "bus",
+        say: "Two of these sensors share I2C: SCL, the clock, and SDA, the data. Yellow SCL is in. Run the code: it calls every address and nobody answers. Then wire SDA, from GP4 in column 6 to the SHT40's SDA in column 34, and run it again.",
+        hint: "A wire from b6 to b34. The light sensor's SDA already follows on from column 34.",
+        points: { hole: "b34" },
+        done: (seen) => found(seen, "['0x23', '0x44']"),
+      },
+      {
+        id: "air",
+        say: "0x44 is the SHT40. To ask it: write the byte 0xFD, wait 10 ms, read 6 bytes: two numbers, each with a check byte. sht40.py does that. In the loop, print air, then the temperature and the humidity it gives.",
+        hint: "import sht40 at the top. Before the loop: air = sht40.SHT40(i2c). In the loop: temp, humidity = air.read() and then print(\"air\", temp, humidity)",
+        points: { part: "sht1" },
+        done: (seen) => airLine(seen),
+      },
+      {
+        id: "warm",
+        say: "The studio's room is yours to change. While it runs, tap the sensor and slide the temperature past 25 °C. The next reading follows it.",
+        points: { part: "sht1" },
+        done: (seen) => airLine(seen, (temp) => temp >= 25),
+      },
+      {
+        id: "light",
+        say: "0x23 is the BH1750: write 0x20, wait 180 ms, read two bytes, divide by 1.2 for lux. bh1750.py does it. The PIR needs no bus: OUT, on GP15, is high while it sees movement. Print light and the lux, then motion and True or False.",
+        hint: "import bh1750. Before the loop: light = bh1750.BH1750(i2c) and pir = Pin(15, Pin.IN). In the loop: print(\"light\", light.lux()) and print(\"motion\", pir.value() == 1)",
+        points: { part: "lux1" },
+        done: (seen) => {
+          const lux = Number(lastLine(seen, "light"));
+          const wanted = luxOf(part(seen, "lux1")?.set ?? 0);
+          return coding(seen) && Number.isFinite(lux) && Math.abs(lux - wanted) <= Math.max(1, wanted * 0.02) && lastLine(seen, "motion") === (part(seen, "pir1")?.set === 1 ? "True" : "False");
+        },
+      },
+      {
+        id: "post",
+        say: "Now the hub. hub_link.py joins the Wi-Fi named in secrets.py, then every 60 s posts what read() returns, with this board's own token. Swap the loop for a read() that returns temp, humidity, motion and light, and hand it over: hub_link.run(\"room\", read).",
+        hint: "import hub_link. def read(): temp, humidity = air.read() then return {\"temp\": temp, \"humidity\": humidity, \"motion\": pir.value() == 1, \"light\": light.lux()}. Last line: hub_link.run(\"room\", read)",
+        done: (seen) => taken(seen, "room", ["temp", "humidity", "motion", "light"], (readings) => typeof readings.temp === "number" && typeof readings.humidity === "number" && typeof readings.motion === "boolean" && typeof readings.light === "number"),
+      },
+      {
+        id: "motion",
+        say: "Movement can't wait a minute. Give run() a third thing, a function that says whether anything is moving: when its answer changes, the board posts at once, at most once every 5 s. Then tap the PIR and pick Movement.",
+        hint: "def moving(): return pir.value() == 1. Then hub_link.run(\"room\", read, moving). Run it, wait for the first post, then pick Movement on the PIR.",
+        points: { part: "pir1" },
+        done: (seen) => part(seen, "pir1")?.set === 1 && lastTaken(seen, "room")?.motion === true && postsOf(seen).length >= 2,
+      },
+    ],
+    after: "That is the whole board: read, join, post, and post early when something changes. The Room sensor board starter is this, finished. The build guide puts it on a real Pico 2 W, where the Wi-Fi and the hub are real.",
+    sources: [sht40Board, bh1750Board, miniPir, i2cDocs, ...sensorSources],
+    guide: roomGuide,
+  },
+  {
+    id: "filament-sensor",
+    number: 15,
+    title: "Build the filament box board",
+    about: "How dry the filament box is, once a minute.",
+    board: "full",
+    start: boardStart("filament-box", ["w2"], scanCode, (one) => (one.kind === "sht" ? { ...one, set: 0.55 } : one)),
+    steps: [
+      {
+        id: "ground",
+        say: "The SHT40 has 3.3 V, clock and data, and no way back: its GND goes nowhere, so no current flows and it stays asleep. Run the code: the scan finds nobody. Then wire a Pico GND, column 3, to the sensor's GND in column 32, and run it again.",
+        hint: "A wire from d3 to d32. 0x44 is the SHT40's address.",
+        points: { hole: "d32" },
+        done: (seen) => found(seen, "['0x44']"),
+      },
+      {
+        id: "air",
+        say: "Ask it for a reading: sht40.py writes 0xFD, waits 10 ms and reads back temperature and humidity, each with a check byte. In the loop, print air, then the two numbers.",
+        hint: "import sht40 at the top. Before the loop: air = sht40.SHT40(i2c). In the loop: temp, humidity = air.read() and then print(\"air\", temp, humidity)",
+        points: { part: "sht1" },
+        done: (seen) => airLine(seen),
+      },
+      {
+        id: "post",
+        say: "Send it to the hub. Swap the loop for a read() that returns temp and humidity, and hand it to hub_link.run(\"filament-box\", read). It joins the Wi-Fi, posts at once, then every 60 s. Nothing here changes in a hurry, so there is nothing to watch.",
+        hint: "import hub_link. def read(): temp, humidity = air.read() then return {\"temp\": temp, \"humidity\": humidity}. Last line: hub_link.run(\"filament-box\", read)",
+        done: (seen) => taken(seen, "filament-box", ["temp", "humidity"]),
+      },
+      {
+        id: "dry",
+        say: "Filament keeps best under 20 % humidity. This box is at 55 %. Put the lid on with fresh drying beads: tap the sensor and slide the humidity under 20 %. The next post, within a minute, carries it.",
+        hint: "Play again posts at once instead of waiting for the minute.",
+        points: { part: "sht1" },
+        done: (seen) => {
+          const last = lastTaken(seen, "filament-box");
+          return last !== null && typeof last.humidity === "number" && last.humidity < 20 && humidityOf(part(seen, "sht1")?.set ?? 1) < 20;
+        },
+      },
+    ],
+    after: "The hub does the judging: the board only reports. Under 20 % is dry, and the hub can tell you when the box needs its beads dried. The build guide puts it on a real Pico 2 W.",
+    sources: [sht40Board, dryFilament, i2cDocs, ...sensorSources],
+    guide: filamentGuide,
+  },
+  {
+    id: "door-sensor",
+    number: 16,
+    title: "Build the door board",
+    about: "A magnet switch that tells the hub the moment the door opens.",
+    board: "full",
+    start: boardStart("room-door", ["w2"], reedCode),
+    steps: [
+      {
+        id: "ground",
+        say: "A reed switch is two springy contacts in glass, and a magnet pulls them together. One lead is on GP14, held high by the Pico's own pull-up as in lesson 4. The other goes nowhere, so the door reads open whatever the magnet does. Wire it to GND, column 18.",
+        hint: "A wire from b31 to b18. Then run: the door is shut, so it should print open False.",
+        points: { hole: "b31" },
+        done: (seen) => coding(seen) && part(seen, "reed1")?.set === 1 && lastLine(seen, "open") === "False",
+      },
+      {
+        id: "open",
+        say: "Shut, the switch joins GP14 to GND and the pin reads 0. Open, the pull-up wins and it reads 1. Open the door: tap the contact while it runs and pick Open.",
+        points: { part: "reed1" },
+        done: (seen) => coding(seen) && part(seen, "reed1")?.set === 0 && lastLine(seen, "open") === "True",
+      },
+      {
+        id: "post",
+        say: "Tell the hub. Swap the loop for is_open(), which is reed.value() == 1, and a read() that returns open. Then hub_link.run(\"room-door\", read, is_open): it joins the Wi-Fi, posts every 60 s, and watches is_open for a change.",
+        hint: "import hub_link. def is_open(): return reed.value() == 1. def read(): return {\"open\": is_open()}. Last line: hub_link.run(\"room-door\", read, is_open)",
+        done: (seen) => taken(seen, "room-door", ["open"], (readings) => typeof readings.open === "boolean"),
+      },
+      {
+        id: "at-once",
+        say: "A door can't wait for the minute to come round. When is_open() changes and stays changed for two looks, the board posts at once, at most once every 5 s. Shut the door and open it, and watch a post go for each.",
+        points: { part: "reed1" },
+        done: (seen) => taken(seen, "room-door", ["open"], (readings) => readings.open === true) && taken(seen, "room-door", ["open"], (readings) => readings.open === false) && postsOf(seen).length >= 3,
+      },
+    ],
+    after: "Two looks 100 ms apart is the debounce from lesson 5, done in code. The Door board starter is this, finished. The build guide puts it on a real Pico 2 W by the door.",
+    sources: [doorContact, pullUps, debouncing, ...sensorSources],
+    guide: doorGuide,
+  },
+  {
+    id: "window-sensor",
+    number: 17,
+    title: "Build the window board, and break it",
+    about: "The door board again, built from bare, then refused and broken on purpose.",
+    board: "full",
+    start: boardStart("room-window", ["w1", "w2"], boardPrograms["room-window"] ?? ""),
+    steps: [
+      {
+        id: "wire",
+        say: "The same board as the door, with its own name, from bare. The contact's leads are in columns 30 and 31. Wire one to GP14, column 19, and the other to GND, column 18. Either way round: a switch has no plus. Then run it.",
+        hint: "Wires from b19 to b30 and from b18 to b31. The window is shut, so the first post should say open false.",
+        points: { part: "reed1" },
+        done: (seen) => part(seen, "reed1")?.set === 1 && lastTaken(seen, "room-window")?.open === false,
+      },
+      {
+        id: "refused",
+        say: "Each board has its own token, so one lost board can be shut out alone. On the pretend hub pick Wrong token, then open the window. The hub answers 401, the Pico's LED blinks slowly, and the board waits 5 minutes before it asks again.",
+        done: (seen) => coding(seen) && postsOf(seen).some((post) => post.status === 401),
+      },
+      {
+        id: "back",
+        say: "A refused board is not coming back by itself any time soon, and it should not hammer the hub. Pick Hub says yes, then press Play to restart the board, as pulling its plug would. It joins and posts at once.",
+        done: (seen) => lastTaken(seen, "room-window") !== null && !postsOf(seen).some((post) => post.status === 401),
+      },
+      {
+        id: "broken",
+        say: "Now shut the window and break the board: bin the wire to GND. The pull-up wins, and the board says open with the window shut. A broken wire reads as open, never as shut: the safe way to be wrong.",
+        hint: "Tap the wire that runs to column 18 and bin it. The post follows within 5 s.",
+        done: (seen) => part(seen, "reed1")?.set === 1 && !joinedToGround(seen, part(seen, "reed1")?.at[0] as Hole) && !joinedToGround(seen, part(seen, "reed1")?.at[1] as Hole) && lastTaken(seen, "room-window")?.open === true,
+      },
+    ],
+    after: "Other answers are treated as a hub having a bad moment: the board waits 10 s, then 20, doubling up to 5 minutes. The build guide puts it on a real Pico 2 W by the window.",
+    sources: [doorContact, pullUps, ...sensorSources],
+    guide: windowGuide,
+  },
 ];
 
 export const pretend: Readonly<Record<string, string>> = {
   pad: "The hub panel is pretend. It reads the lines the pad prints and nothing more. No real Jarvis is muted.",
   lights: "The hub panel is pretend. Its buttons send mode lines to the Pico over USB serial, as the real hub would.",
   glove: "The wall is pretend, and so is the link to it. It moves from the lines the code prints.",
+  "room-sensors": sensorHub,
+  "filament-sensor": sensorHub,
+  "door-sensor": sensorHub,
+  "window-sensor": sensorHub,
 };
 
 export function lessonById(id: string): Lesson | null {

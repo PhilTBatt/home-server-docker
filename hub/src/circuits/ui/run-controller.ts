@@ -1,5 +1,6 @@
 import { stripOf, type Circuit } from "../model.js";
 import { emptySerial, serialAdd, serialMark, type Serial } from "../code-edit.js";
+import { boardFilesFor } from "../board-files.js";
 import { startPico, type PicoClient } from "../pico-client.js";
 import type { Motion, PicoError, PicoState, PinReport } from "../pico-protocol.js";
 import { stillMotion } from "../pico-protocol.js";
@@ -56,6 +57,7 @@ export type RunController = {
   sendSerial(text: string): boolean;
   clearSerial(): void;
   setMotion(motion: Motion): void;
+  setHubReply(reply: number): void;
   setProbe(slot: 0 | 1, probe: Probe | null): void;
   setBase(seconds: number): void;
   onTrace(listener: () => void): () => void;
@@ -91,6 +93,7 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
   let circuit = start;
   let runner = createRunner(circuit);
   let wiring = wiringOf(circuit);
+  let hubReply = 0;
   const cosim = createCosim();
   const trace = createTrace();
   const listeners = new Set<() => void>();
@@ -310,6 +313,8 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
           if (snap.running && circuit.code.trim() !== "") controller.runCode();
           return;
         }
+        made.setFiles(boardFilesFor(code));
+        made.setHubReply(hubReply);
         made.run(code);
         if (!snap.running) made.pause(true);
         starting = true;
@@ -490,6 +495,7 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
       client.pause(false);
       held = false;
       clock.resumed(performance.now());
+      client.setFiles(boardFilesFor(code));
       client.run(code);
       starting = true;
       pico({ status: "running", ranCode: code, error: null, note: null, serial: serialMark(snap.pico.serial, Date.now()) });
@@ -507,6 +513,10 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
     },
     clearSerial() {
       pico({ serial: emptySerial });
+    },
+    setHubReply(reply) {
+      hubReply = reply;
+      client?.setHubReply(reply);
     },
     setMotion(motion) {
       const now = performance.now();

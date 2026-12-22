@@ -1,7 +1,7 @@
 import { GPIOPinState, Simulator, USBCDC } from "rp2040js";
 import type { RP2040, RPI2C } from "rp2040js";
-import { adcChannels, adcFullVolts, gpioCount, stillMotion } from "./pico-protocol.js";
-import type { ImuSetting, Motion, PicoError, PicoEvent, PicoState, PinPull, PinReport, PinUse, StripFrame } from "./pico-protocol.js";
+import { adcChannels, adcFullVolts, gpioCount, stillAir, stillMotion } from "./pico-protocol.js";
+import type { Air, I2cSensor, ImuSetting, Motion, PicoError, PicoEvent, PicoState, PinPull, PinReport, PinUse, StripFrame } from "./pico-protocol.js";
 
 export type PicoOptions = {
   bootrom: Uint8Array;
@@ -23,6 +23,10 @@ export type Pico = {
   setImu(imu: ImuSetting | null): void;
   setMotion(motion: Motion): void;
   setStrips(gpios: readonly number[]): void;
+  setSensors(sensors: readonly I2cSensor[]): void;
+  setAir(air: Air): void;
+  setFiles(files: Readonly<Record<string, string>> | null): void;
+  setHubReply(reply: number): void;
   turn(): number;
   advance(seconds: number): void;
   time(): number;
@@ -35,7 +39,13 @@ export const serialCaps = { perFrame: 4096, perSecond: 16384, trace: 8192, sendM
 export const stripTiming = { oneAboveNanos: 600, resetNanos: 50000, maxBits: 24 * 1024 };
 export const imuFacts = { address: 0x68, whoAmI: 0x68, sleepAtReset: 0x40, temperatureRaw: Math.round((25 - 36.53) * 340), gyroNoise: 0.05, accelNoise: 0.004 };
 
+export const climateFacts = { address: 0x44, measure: { 0xfd: 8.3e6, 0xf6: 4.5e6, 0xe0: 1.6e6 } as Readonly<Record<number, number>>, serial: 0x89, reset: 0x94 };
+export const lightFacts = { address: 0x23, addressHigh: 0x5c, perLux: 1.2, slowNanos: 120e6, fastNanos: 16e6 };
+export const fileRules = { name: /^[a-z_][a-z0-9_]{0,23}\.py$/, most: 8, chars: 48000 };
+export const hubScratch = 0x4005800c;
+
 const cycleNanos = 8;
+const readMode = 1;
 const flashStart = 0x10000000;
 const rawBanner = "raw REPL; CTRL-B to exit\r\n>";
 const accelPerG = [16384, 8192, 4096, 2048];
@@ -75,14 +85,110 @@ export function imuBias(seed: number): [number, number, number] {
   return [one(), one(), one()];
 }
 
-type Imu = {
-  reset(): void;
-  configure(setting: ImuSetting): void;
-  move(motion: Motion): void;
-  begin(): void;
-  write(byte: number): void;
-  read(): number;
-};
+type Device = { begin(reading: boolean): boolean; write(byte: number): void; read(): number };
+type Imu = Device & { reset(): void; configure(setting: ImuSetting): void; move(motion: Motion): void };
+type Climate = Device & { reset(): void; set(air: Air): void };
+type Light = Device & { reset(): void; set(air: Air): void };
+
+export function sensirionCrc(high: number, low: number): number {
+  let value = 0xff;
+  for (const byte of [high, low]) {
+    value ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) value = ((value & 0x80) !== 0 ? (value << 1) ^ 0x31 : value << 1) & 0xff;
+  }
+  return value;
+}
+
+function createClimate(nanos: () => number): Climate {
+  let air: Air = stillAir;
+  let frame: number[] = [];
+  let readyAt = Infinity;
+  let at = 0;
+  const word = (value: number): number[] => {
+    const raw = Math.max(0, Math.min(65535, Math.round(value)));
+    return [raw >> 8, raw & 0xff, sensirionCrc(raw >> 8, raw & 0xff)];
+  };
+  return {
+    reset() {
+      frame = [];
+      readyAt = Infinity;
+    },
+    set(next) {
+      air = next;
+    },
+    begin(reading) {
+      if (!reading) return true;
+      if (nanos() < readyAt) return false;
+      at = 0;
+      return true;
+    },
+    write(byte) {
+      const wait = climateFacts.measure[byte];
+      if (wait !== undefined) {
+        frame = [...word(((air.temp + 45) / 175) * 65535), ...word(((air.humidity + 6) / 125) * 65535)];
+        readyAt = nanos() + wait;
+      } else if (byte === climateFacts.serial) {
+        frame = [...word(0x0f4a), ...word(0x2c01)];
+        readyAt = nanos();
+      } else if (byte === climateFacts.reset) {
+        frame = [];
+        readyAt = Infinity;
+      }
+    },
+    read() {
+      const value = frame[at] ?? 0xff;
+      at += 1;
+      return value;
+    },
+  };
+}
+
+function createLight(nanos: () => number): Light {
+  let air: Air = stillAir;
+  let mode = 0;
+  let startedAt = 0;
+  let counts = 0;
+  let out: number[] = [];
+  let at = 0;
+  const measure = (): void => {
+    if (mode === 0) return;
+    const fast = (mode & 0x03) === 0x03;
+    if (nanos() - startedAt < (fast ? lightFacts.fastNanos : lightFacts.slowNanos)) return;
+    const scale = (mode & 0x03) === 0x01 ? 2 : 1;
+    counts = Math.max(0, Math.min(65535, Math.round(air.lux * lightFacts.perLux * scale)));
+    if ((mode & 0x20) !== 0) mode = 0;
+  };
+  return {
+    reset() {
+      mode = 0;
+      counts = 0;
+    },
+    set(next) {
+      air = next;
+    },
+    begin(reading) {
+      if (reading) {
+        measure();
+        out = [counts >> 8, counts & 0xff];
+        at = 0;
+      }
+      return true;
+    },
+    write(byte) {
+      if (byte === 0x00) mode = 0;
+      else if (byte === 0x07) counts = 0;
+      else if ([0x10, 0x11, 0x13, 0x20, 0x21, 0x23].includes(byte)) {
+        mode = byte;
+        startedAt = nanos();
+      }
+    },
+    read() {
+      const value = out[at] ?? 0xff;
+      at += 1;
+      return value;
+    },
+  };
+}
 
 function createImu(): Imu {
   const registers = new Uint8Array(128);
@@ -132,6 +238,7 @@ function createImu(): Imu {
     begin() {
       first = true;
       sample();
+      return true;
     },
     write(byte) {
       if (first) {
@@ -158,7 +265,8 @@ function createImu(): Imu {
 
 type Wire = { sda(high: boolean): void; scl(high: boolean): void; release(): void };
 
-function createWire(imu: Imu, address: () => number, drive: (low: boolean) => void): Wire {
+function createWire(find: (address: number) => Device | null, drive: (low: boolean) => void): Wire {
+  let device: Device | null = null;
   let sdaHigh = true;
   let sclHigh = true;
   let phase: "idle" | "address" | "write" | "read" | "deaf" = "idle";
@@ -184,9 +292,10 @@ function createWire(imu: Imu, address: () => number, drive: (low: boolean) => vo
   const fall = (): void => {
     if (phase === "address") {
       if (count === 8) {
-        if (shift >> 1 === address()) {
-          next = (shift & 1) === 1 ? "read" : "write";
-          imu.begin();
+        const found = find(shift >> 1);
+        next = (shift & 1) === 1 ? "read" : "write";
+        if (found !== null && found.begin(next === "read")) {
+          device = found;
           drive(true);
         } else phase = "deaf";
       } else if (count === 9) {
@@ -194,13 +303,13 @@ function createWire(imu: Imu, address: () => number, drive: (low: boolean) => vo
         shift = 0;
         phase = next;
         if (phase === "read") {
-          out = imu.read();
+          out = device?.read() ?? 0xff;
           drive((out & 0x80) === 0);
         } else drive(false);
       }
     } else if (phase === "write") {
       if (count === 8) {
-        imu.write(shift);
+        device?.write(shift);
         drive(true);
       } else if (count === 9) {
         count = 0;
@@ -211,7 +320,7 @@ function createWire(imu: Imu, address: () => number, drive: (low: boolean) => vo
       if (count < 8) drive(((out >> (7 - count)) & 1) === 0);
       else if (count === 8) drive(false);
       else if (acked) {
-        out = imu.read();
+        out = device?.read() ?? 0xff;
         count = 0;
         drive((out & 0x80) === 0);
       } else {
@@ -260,6 +369,39 @@ export function readTrace(trace: string): PicoError | null {
 }
 
 type Strip = { bits: number[]; riseAt: number; fallAt: number };
+type Bus = { sda: number; scl: number; seats: { address: number; device: Device }[]; low: boolean; wire: Wire };
+
+export function installer(files: Readonly<Record<string, string>> | null): string | null {
+  if (files === null || typeof files !== "object") return null;
+  const names = Object.keys(files);
+  if (names.length === 0 || names.length > fileRules.most) return null;
+  let chars = 0;
+  const lines = [
+    "import sys",
+    "class _Module:",
+    "    def __init__(self, names):",
+    "        self.names = names",
+    "    def __getattr__(self, name):",
+    "        try:",
+    "            return self.names[name]",
+    "        except KeyError:",
+    "            raise AttributeError(name)",
+    "def _put(name, text):",
+    '    names = {"__name__": name}',
+    "    exec(text, names)",
+    "    sys.modules[name] = _Module(names)",
+  ];
+  for (const name of names) {
+    const body = files[name];
+    if (!fileRules.name.test(name) || typeof body !== "string") return null;
+    chars += body.length;
+    lines.push(`_put(${JSON.stringify(name.slice(0, -3))}, ${JSON.stringify(body.replace(/\r\n?/g, "\n")).replace(/[\u007f-\uffff]/g, (one) => `\\u${one.charCodeAt(0).toString(16).padStart(4, "0")}`)})`);
+  }
+  if (chars > fileRules.chars) return null;
+  lines.push("del _put");
+  return `${lines.join("\n")}\n`;
+}
+
 type Phase = "boot" | "interrupt" | "enter" | "reset" | "hello" | "paste" | "ack" | "out" | "err" | "tail" | "prompt";
 
 export function createPico(options: PicoOptions): Pico {
@@ -299,17 +441,17 @@ export function createPico(options: PicoOptions): Pico {
   const adcVolts = new Float64Array(adcChannels);
 
   const imu = createImu();
+  const climate = createClimate(() => nanos());
+  const light = createLight(() => nanos());
   let imuSetting: ImuSetting | null = null;
-  let slaveLow = false;
-  const wire = createWire(
-    imu,
-    () => (imuSetting?.ad0 === true ? imuFacts.address + 1 : imuFacts.address),
-    (low) => {
-      if (low === slaveLow) return;
-      slaveLow = low;
-      if (imuSetting !== null) refresh(imuSetting.sda);
-    },
-  );
+  let sensors: I2cSensor[] = [];
+  let buses: Bus[] = [];
+  let hubReply = 0;
+  let files: Uint8Array | null = null;
+  let installed = false;
+  let installing = false;
+  let calm: (() => void) | null = null;
+  let feed: Uint8Array | null = null;
 
   const strips = new Map<number, Strip>();
   let stripFrames = new Map<number, Uint8Array>();
@@ -396,16 +538,17 @@ export function createPico(options: PicoOptions): Pico {
         if (known === null) paceCredit -= 1;
       }
     }
-    if (phase === "paste" && pending !== null && outbox.length === 0) {
-      while (free > 0 && pasteWindow > 0 && pasteAt < pending.length) {
-        cdc.sendSerialByte(pending[pasteAt] ?? 0);
+    if (phase === "paste" && feed !== null && outbox.length === 0) {
+      while (free > 0 && pasteWindow > 0 && pasteAt < feed.length) {
+        cdc.sendSerialByte(feed[pasteAt] ?? 0);
         pasteAt += 1;
         pasteWindow -= 1;
         free -= 1;
       }
-      if (pasteAt >= pending.length && free > 0) {
+      if (pasteAt >= feed.length && free > 0) {
         cdc.sendSerialByte(4);
-        pending = null;
+        feed = null;
+        if (!installing) pending = null;
         phase = "ack";
       }
     }
@@ -440,6 +583,8 @@ export function createPico(options: PicoOptions): Pico {
   function arrived(): void {
     deadline = Infinity;
     if (pending !== null) {
+      installing = files !== null && !installed;
+      feed = installing ? files : pending;
       send([5, 65, 1]);
       phase = "hello";
       hello = [];
@@ -452,10 +597,27 @@ export function createPico(options: PicoOptions): Pico {
 
   function finish(): void {
     const error = readTrace(new TextDecoder("utf-8").decode(new Uint8Array(trace)));
+    if (installing) {
+      installing = false;
+      trace = [];
+      installed = error === null;
+      if (error === null && pending !== null) {
+        arrived();
+        return;
+      }
+      const lost = pending !== null;
+      pending = null;
+      deadline = Infinity;
+      phase = "prompt";
+      if (lost) emit({ type: "fault", reason: "load", message: "The Pico would not take the board's files." });
+      setState("ready");
+      return;
+    }
     const stopped = stopAsked;
     stopAsked = false;
     deadline = Infinity;
     trace = [];
+    calm?.();
     phase = "prompt";
     report(lastReport);
     const clean = stopped && error !== null && error.message.startsWith("KeyboardInterrupt");
@@ -472,7 +634,7 @@ export function createPico(options: PicoOptions): Pico {
         if (phase === "out" && byte === 4) break;
         plain.push(byte);
       }
-      pushText(plain);
+      if (!installing) pushText(plain);
       if (index >= bytes.length) return;
       phase = "err";
       bytes = bytes.subarray(index + 1);
@@ -501,6 +663,8 @@ export function createPico(options: PicoOptions): Pico {
         hello.push(byte);
         if (hello.length === 2 && (hello[0] !== 82 || hello[1] !== 1)) {
           pending = null;
+          feed = null;
+          installing = false;
           phase = "prompt";
           emit({ type: "fault", reason: "load", message: "The Pico would not take the program." });
           setState("ready");
@@ -514,15 +678,18 @@ export function createPico(options: PicoOptions): Pico {
         if (byte === 1) pasteWindow += pasteStep;
         else if (byte === 4) {
           send([4]);
-          pending = null;
+          feed = null;
+          if (!installing) pending = null;
           phase = "ack";
         }
       } else if (phase === "ack") {
         if (byte === 4) {
           phase = "out";
-          inbox = [];
-          decoder = new TextDecoder("utf-8");
-          setState("running");
+          if (!installing) {
+            inbox = [];
+            decoder = new TextDecoder("utf-8");
+            setState("running");
+          }
           receive(bytes.subarray(index + 1));
           return;
         }
@@ -544,11 +711,12 @@ export function createPico(options: PicoOptions): Pico {
     if (pin === undefined) return;
     const value = pin.value;
     const outside = external[gpio] ?? null;
+    const data = buses.find((bus) => bus.sda === gpio);
     let next: boolean;
     if (value === GPIOPinState.High) next = true;
     else if (value === GPIOPinState.Low) next = false;
-    else if (imuSetting !== null && gpio === imuSetting.sda) next = !slaveLow;
-    else if (imuSetting !== null && gpio === imuSetting.scl) next = true;
+    else if (data !== undefined) next = !data.low;
+    else if (buses.some((bus) => bus.scl === gpio)) next = true;
     else if (outside !== null) next = outside === 1;
     else if (value === GPIOPinState.InputPullUp) next = true;
     else if (value === GPIOPinState.InputBusKeeper) next = inputs[gpio] === true;
@@ -625,29 +793,63 @@ export function createPico(options: PicoOptions): Pico {
     if (pin === undefined) return;
     pin.addListener((value) => {
       refresh(gpio);
-      if (imuSetting === null) return;
-      if (gpio === imuSetting.sda) wire.sda(value !== GPIOPinState.Low);
-      else if (gpio === imuSetting.scl) wire.scl(value !== GPIOPinState.Low);
+      for (const bus of buses) {
+        if (gpio === bus.sda) bus.wire.sda(value !== GPIOPinState.Low);
+        else if (gpio === bus.scl) bus.wire.scl(value !== GPIOPinState.Low);
+      }
     });
   }
 
-  function onBus(bus: number): boolean {
-    if (imuSetting === null || mcu === null) return false;
-    const sda = mcu.gpio[imuSetting.sda];
-    const scl = mcu.gpio[imuSetting.scl];
+  function rebus(): void {
+    const old = buses;
+    for (const bus of old) bus.wire.release();
+    const next: Bus[] = [];
+    const seat = (sda: number, scl: number, address: number, device: Device): void => {
+      let bus = next.find((one) => one.sda === sda && one.scl === scl);
+      if (bus === undefined) {
+        const made: Bus = { sda, scl, seats: [], low: false, wire: { sda() {}, scl() {}, release() {} } };
+        made.wire = createWire(
+          (wanted) => made.seats.find((one) => one.address === wanted)?.device ?? null,
+          (low) => {
+            if (low === made.low) return;
+            made.low = low;
+            refresh(made.sda);
+          },
+        );
+        next.push(made);
+        bus = made;
+      }
+      bus.seats.push({ address, device });
+    };
+    if (imuSetting !== null) seat(imuSetting.sda, imuSetting.scl, imuSetting.ad0 === true ? imuFacts.address + 1 : imuFacts.address, imu);
+    for (const one of sensors) seat(one.sda, one.scl, one.kind === "sht40" ? climateFacts.address : one.high === true ? lightFacts.addressHigh : lightFacts.address, one.kind === "sht40" ? climate : light);
+    buses = next;
+    for (const bus of [...old, ...next]) {
+      refresh(bus.sda);
+      refresh(bus.scl);
+    }
+  }
+
+  function onBus(port: number, bus: Bus): boolean {
+    if (mcu === null) return false;
+    const sda = mcu.gpio[bus.sda];
+    const scl = mcu.gpio[bus.scl];
     if (sda === undefined || scl === undefined) return false;
     if (sda.functionSelect !== 3 || scl.functionSelect !== 3) return false;
-    if (imuSetting.sda % 2 !== 0 || imuSetting.scl % 2 !== 1) return false;
-    return ((imuSetting.sda >> 1) & 1) === bus && ((imuSetting.scl >> 1) & 1) === bus;
+    if (bus.sda % 2 !== 0 || bus.scl % 2 !== 1) return false;
+    return ((bus.sda >> 1) & 1) === port && ((bus.scl >> 1) & 1) === port;
   }
 
   function attach(bus: number, port: RPI2C): void {
     let talking = false;
+    let device: Device | null = null;
     port.onStart = () => port.completeStart();
-    port.onConnect = (address) => {
-      const wanted = imuSetting?.ad0 === true ? imuFacts.address + 1 : imuFacts.address;
-      talking = onBus(bus) && address === wanted;
-      if (talking) imu.begin();
+    port.onConnect = (address, mode) => {
+      device = null;
+      for (const one of buses) {
+        if (device === null && onBus(bus, one)) device = one.seats.find((seated) => seated.address === address)?.device ?? null;
+      }
+      talking = device !== null && device.begin(mode === readMode);
       port.completeConnect(talking);
       if (!talking && (port.intRaw & transmitEmpty) === 0) {
         port.intRaw |= transmitEmpty;
@@ -655,10 +857,10 @@ export function createPico(options: PicoOptions): Pico {
       }
     };
     port.onWriteByte = (value) => {
-      if (talking) imu.write(value);
+      if (talking) device?.write(value);
       port.completeWrite(talking);
     };
-    port.onReadByte = () => port.completeRead(talking ? imu.read() : 0xff);
+    port.onReadByte = () => port.completeRead(talking ? (device?.read() ?? 0xff) : 0xff);
     port.onStop = () => {
       talking = false;
       port.completeStop();
@@ -680,6 +882,10 @@ export function createPico(options: PicoOptions): Pico {
     mcu.logger = quiet;
     mcu.loadBootrom(bootWords);
     mcu.flash.set(options.firmware, 0);
+    mcu.writeUint32(hubScratch, hubReply);
+    installed = false;
+    installing = false;
+    feed = null;
     const chip = mcu;
     const sio = chip.sio;
     const read = sio.readUint32.bind(sio);
@@ -710,6 +916,10 @@ export function createPico(options: PicoOptions): Pico {
     for (const part of Object.values(chip.peripherals)) {
       if ("onWatchdogTrigger" in part) {
         const dog = part as unknown as { onWatchdogTrigger: () => void; alarm: { enable: boolean }; timer: { enable: boolean } };
+        calm = () => {
+          dog.alarm.enable = false;
+          dog.timer.enable = false;
+        };
         dog.onWatchdogTrigger = () => {
           dog.alarm.enable = false;
           dog.timer.enable = false;
@@ -744,8 +954,12 @@ export function createPico(options: PicoOptions): Pico {
     }
     stripFrames = new Map();
     imu.reset();
-    slaveLow = false;
-    wire.release();
+    climate.reset();
+    light.reset();
+    for (const bus of buses) {
+      bus.low = false;
+      bus.wire.release();
+    }
     for (let gpio = 0; gpio < gpioCount; gpio += 1) watch(gpio);
     for (let gpio = 0; gpio < gpioCount; gpio += 1) refresh(gpio);
     applyAdc();
@@ -782,12 +996,14 @@ export function createPico(options: PicoOptions): Pico {
     if (rebooted) {
       rebooted = false;
       const wasRunning = current === "running";
+      const keep = wasRunning ? null : pending;
       pending = null;
       if (wasRunning) {
         report(lastReport);
         emit({ type: "ended", error: null, stopped: false });
       }
       boot();
+      pending = keep;
       return;
     }
     if (restartWith !== undefined) {
@@ -891,6 +1107,8 @@ export function createPico(options: PicoOptions): Pico {
   function interrupt(): void {
     outbox = [];
     send([13, 3, 3]);
+    calm?.();
+    installed = false;
     phase = "interrupt";
     sendAt = nanos() + interruptGapNanos;
     deadline = nanos() + linkPatienceNanos;
@@ -948,18 +1166,35 @@ export function createPico(options: PicoOptions): Pico {
     },
     setImu(setting) {
       const old = imuSetting;
-      wire.release();
       imuSetting = setting;
       if (setting !== null) imu.configure(setting);
       if (old === null || setting === null || old.sda !== setting.sda || old.scl !== setting.scl) imu.reset();
-      if (old !== null) {
-        refresh(old.sda);
-        refresh(old.scl);
-      }
-      if (setting !== null) {
-        refresh(setting.sda);
-        refresh(setting.scl);
-      }
+      rebus();
+    },
+    setSensors(next) {
+      const good = (Array.isArray(next) ? next : []).filter(
+        (one) => (one.kind === "sht40" || one.kind === "bh1750") && Number.isInteger(one.sda) && Number.isInteger(one.scl) && one.sda >= 0 && one.sda < gpioCount && one.scl >= 0 && one.scl < gpioCount && one.sda !== one.scl,
+      );
+      const had = new Set(sensors.map((one) => `${one.kind} ${one.sda} ${one.scl}`));
+      sensors = good.filter((one, index) => good.findIndex((other) => other.kind === one.kind) === index).map((one) => ({ kind: one.kind, sda: one.sda, scl: one.scl, high: one.high === true }));
+      if (!sensors.some((one) => one.kind === "sht40" && had.has(`sht40 ${one.sda} ${one.scl}`))) climate.reset();
+      if (!sensors.some((one) => one.kind === "bh1750" && had.has(`bh1750 ${one.sda} ${one.scl}`))) light.reset();
+      rebus();
+    },
+    setAir(air) {
+      if (typeof air !== "object" || air === null || !Number.isFinite(air.temp) || !Number.isFinite(air.humidity) || !Number.isFinite(air.lux)) return;
+      const next = { temp: Math.max(-40, Math.min(125, air.temp)), humidity: Math.max(0, Math.min(100, air.humidity)), lux: Math.max(0, Math.min(54612, air.lux)) };
+      climate.set(next);
+      light.set(next);
+    },
+    setFiles(next) {
+      const text = installer(next);
+      files = text === null ? null : encoder.encode(text);
+    },
+    setHubReply(reply) {
+      if (!Number.isInteger(reply) || reply < 0 || reply > 599) return;
+      hubReply = reply;
+      mcu?.writeUint32(hubScratch, hubReply);
     },
     setMotion(motion) {
       imu.move(motion);

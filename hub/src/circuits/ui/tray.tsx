@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { kinds, type Kind, type Part } from "../model.js";
+import { catalogue, kinds, type Kind, type Part } from "../model.js";
 import { bodyBox, bodyOf, partBounds } from "../geometry.js";
 import { shortNames } from "../words.js";
 import { PlusIcon, TickIcon } from "./icons.js";
@@ -9,7 +9,7 @@ export type TrayMarks = Readonly<Partial<Record<Kind, "sure" | "guess" | "none">
 
 export function PartIcon({ kind }: { kind: Kind }) {
   const part = trayParts[kind] as Part;
-  const loose = part.kind === "battery" || part.kind === "supply" || part.kind === "motor" || part.kind === "strip";
+  const loose = catalogue[part.kind].footprint === "lead";
   const box = loose ? bodyBox(bodyOf(part, { x: 0, y: 0 })) : partBounds(part);
   const pad = 3;
   return (

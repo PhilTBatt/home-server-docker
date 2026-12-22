@@ -127,6 +127,8 @@ function clamp(value: number, least: number, most: number): number {
   return Math.min(most, Math.max(least, value));
 }
 
+export const breakouts: readonly Part["kind"][] = ["imu", "sht", "lux", "pir"];
+
 export function bodyOf(part: Part, spot?: Point): Body {
   const points = part.at.map(holePoint);
   const first = points[0] as Point;
@@ -153,6 +155,10 @@ export function bodyOf(part: Part, spot?: Point): Body {
     const left = Math.min(first.x, last.x);
     return { shape: "box", x: left - 11, y: first.y - 64, width: 7 * pitch + 22, height: 74 };
   }
+  if (kind === "sht" || kind === "lux" || kind === "pir") {
+    const left = Math.min(first.x, last.x);
+    return { shape: "box", x: left - 11, y: first.y - 44, width: (points.length - 1) * pitch + 22, height: 54 };
+  }
   if (kind === "pico") {
     const xs = points.map((point) => point.x);
     const left = Math.min(...xs);
@@ -163,6 +169,7 @@ export function bodyOf(part: Part, spot?: Point): Body {
   if (kind === "motor") return { shape: "round", x: centre.x, y: centre.y, r: 21 };
   if (kind === "battery") return { shape: "box", x: centre.x - 32, y: centre.y - 19, width: 64, height: 38 };
   if (kind === "supply") return { shape: "box", x: centre.x - 30, y: centre.y - 17, width: 60, height: 34 };
+  if (kind === "reed") return { shape: "box", x: centre.x - 30, y: centre.y - 11, width: 60, height: 22 };
   return { shape: "box", x: centre.x - 42, y: centre.y - 12, width: 84, height: 24 };
 }
 
@@ -278,7 +285,7 @@ export function hitTest(point: Point, circuit: Circuit, reach: number): Hit {
   if (onHole && hole !== null && occupant !== undefined) return occupantHit(circuit, hole, occupant);
   if (wire !== null && wireDistance <= 3.5) return { what: "wire", id: wire.id };
   const under = partAt(point, circuit, 0);
-  if (under !== null && onHole && hole !== null && occupant === undefined && circuit.parts.some((part) => part.id === under && part.kind === "imu")) return { what: "hole", hole };
+  if (under !== null && onHole && hole !== null && occupant === undefined && circuit.parts.some((part) => part.id === under && breakouts.includes(part.kind))) return { what: "hole", hole };
   if (under !== null) return { what: "part", id: under };
   if (onHole && hole !== null) return { what: "hole", hole };
   const near = partAt(point, circuit, reach * 0.6);
@@ -301,7 +308,7 @@ export function coveredHoles(circuit: Circuit): Hole[] {
   const boxes: Box[] = [];
   const own = new Set<string>();
   for (const part of circuit.parts) {
-    if (part.kind !== "imu") continue;
+    if (!breakouts.includes(part.kind)) continue;
     const body = bodyOf(part);
     if (body.shape === "box") boxes.push(body);
     for (const hole of part.at) own.add(hole);

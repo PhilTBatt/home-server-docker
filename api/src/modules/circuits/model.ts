@@ -26,7 +26,11 @@ export type Kind =
   | "ldr"
   | "pico"
   | "strip"
-  | "imu";
+  | "imu"
+  | "sht"
+  | "lux"
+  | "pir"
+  | "reed";
 export type WireColour = "red" | "black" | "blue" | "green" | "yellow" | "orange" | "white" | "purple";
 export type LedColour = "red" | "yellow" | "green" | "blue" | "white";
 export type Field = "value" | "colour" | "set" | "count";
@@ -73,6 +77,10 @@ export const kinds: readonly Kind[] = [
   "pico",
   "strip",
   "imu",
+  "sht",
+  "lux",
+  "pir",
+  "reed",
 ];
 
 export const wireColours: readonly WireColour[] = ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"];
@@ -98,7 +106,14 @@ export const catalogue: Readonly<Record<Kind, CatalogueEntry>> = {
   pico: { prefix: "pico", name: "Raspberry Pi Pico", legs: picoLegs, footprint: "dip", fields: [], defaults: {} },
   strip: { prefix: "px", name: "LED strip (WS2812B)", legs: ["v", "d", "g"], footprint: "lead", fields: ["count"], defaults: { count: 8 } },
   imu: { prefix: "imu", name: "Motion sensor (MPU-6050)", legs: ["vcc", "gnd", "scl", "sda", "xda", "xcl", "ad0", "int"], footprint: "row", fields: [], defaults: {} },
+  sht: { prefix: "sht", name: "Temperature and humidity sensor (SHT40)", legs: ["vin", "3vo", "gnd", "scl", "sda"], footprint: "row", fields: ["value", "set"], defaults: { value: 21, set: 0.45 }, range: [-10, 50] },
+  lux: { prefix: "lux", name: "Light sensor (BH1750)", legs: ["vin", "3vo", "gnd", "scl", "sda", "addr"], footprint: "row", fields: ["set"], defaults: { set: 0.5 } },
+  pir: { prefix: "pir", name: "PIR motion sensor", legs: ["vcc", "out", "gnd"], footprint: "row", fields: ["set"], defaults: { set: 0 } },
+  reed: { prefix: "reed", name: "Door contact (reed switch)", legs: ["a", "b"], footprint: "lead", fields: ["set"], defaults: { set: 1 } },
 };
+
+export const oneOnly: readonly Kind[] = ["pico", "imu", "sht", "lux"];
+export const twoWay: readonly Kind[] = ["switch", "pir", "reed"];
 
 export type PicoPin = { pin: number; name: string; gpio: number | null; role: "gpio" | "gnd" | "power" | "run" | "adcref" };
 
@@ -158,6 +173,8 @@ export const picoElectrics = {
 export const supplyElectrics = { volts: 5, ohms: 0.1 } as const;
 export const stripElectrics = { volts: 5, idleAmpsEach: 0.001, fullAmpsEach: 0.06 } as const;
 export const imuElectrics = { loadOhms: 825, pullOhms: 4700 } as const;
+export const breakoutElectrics = { loadOhms: 10000, pullOhms: 10000, regulatorOhms: 10 } as const;
+export const pirElectrics = { loadOhms: 33000, outOhms: 1000 } as const;
 
 export function batteryOhms(volts: number): number {
   return volts === 9 ? 1.7 : (volts / 1.5) * 0.15;
@@ -166,6 +183,14 @@ export function batteryOhms(volts: number): number {
 export function ldrOhms(light: number): number {
   const lux = 0.01 * 10 ** (5 * Math.min(1, Math.max(0, light)));
   return Math.min(1e6, 15000 * (lux / 10) ** -0.7);
+}
+
+export function luxOf(light: number): number {
+  return Math.round(10 ** (4.5 * Math.min(1, Math.max(0, light)))) - 1;
+}
+
+export function humidityOf(set: number): number {
+  return Math.round(Math.min(1, Math.max(0, set)) * 100);
 }
 
 const rails: readonly string[] = ["tp", "tn", "bp", "bn"];
@@ -282,7 +307,7 @@ function fieldProblem(kind: Kind, part: Record<string, unknown>): string | null 
   if (entry.fields.includes("set")) {
     const set = part.set;
     if (typeof set !== "number" || !Number.isFinite(set)) return `needs "set" to be a number`;
-    if (kind === "switch" ? set !== 0 && set !== 1 : set < 0 || set > 1) return kind === "switch" ? `needs "set" to be 0 or 1` : `needs "set" between 0 and 1`;
+    if (twoWay.includes(kind) ? set !== 0 && set !== 1 : set < 0 || set > 1) return twoWay.includes(kind) ? `needs "set" to be 0 or 1` : `needs "set" between 0 and 1`;
   }
   if (entry.fields.includes("count")) {
     const count = part.count;
@@ -336,7 +361,7 @@ export function readCircuit(value: unknown): { circuit: Circuit } | { problem: s
     if (oddPart !== null) return { problem: `Part ${id} can't have "${oddPart}" in it.` };
     if (ids.has(id)) return { problem: `Two things are called ${id}.` };
     ids.add(id);
-    if ((known === "pico" || known === "imu") && once.has(known)) return { problem: `A circuit can hold only one ${entry.name}.` };
+    if (oneOnly.includes(known) && once.has(known)) return { problem: `A circuit can hold only one ${entry.name}.` };
     once.add(known);
     const at = raw.at;
     if (!Array.isArray(at) || at.length !== entry.legs.length) return { problem: `Part ${id} needs ${entry.legs.length} legs.` };
@@ -631,6 +656,17 @@ export function netlistOf(circuit: Circuit, live: Live = {}): Netlist {
       for (const [index, name] of [[4, "xda"], [5, "xcl"], [6, "ad0"], [7, "int"]] as const) {
         elements.push({ type: "r", id: `${id}.${name}`, a: leg(index), b: leg(1), ohms: openOhms });
       }
+    } else if (part.kind === "sht" || part.kind === "lux") {
+      elements.push({ type: "r", id, a: leg(0), b: leg(2), ohms: breakoutElectrics.loadOhms });
+      elements.push({ type: "r", id: `${id}.3vo`, a: leg(0), b: leg(1), ohms: breakoutElectrics.regulatorOhms });
+      elements.push({ type: "r", id: `${id}.scl`, a: leg(0), b: leg(3), ohms: breakoutElectrics.pullOhms });
+      elements.push({ type: "r", id: `${id}.sda`, a: leg(0), b: leg(4), ohms: breakoutElectrics.pullOhms });
+      if (part.kind === "lux") elements.push({ type: "r", id: `${id}.addr`, a: leg(5), b: leg(2), ohms: openOhms });
+    } else if (part.kind === "pir") {
+      elements.push({ type: "r", id, a: leg(0), b: leg(2), ohms: pirElectrics.loadOhms });
+      elements.push({ type: "r", id: `${id}.out`, a: set === 1 ? leg(0) : leg(2), b: leg(1), ohms: pirElectrics.outOhms });
+    } else if (part.kind === "reed") {
+      elements.push({ type: "r", id, a: leg(0), b: leg(1), ohms: set === 1 ? contactOhms : openOhms });
     } else {
       const inside = nodes;
       nodes += 1;

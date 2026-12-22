@@ -48,6 +48,8 @@ function fakePico() {
     setImu: (imu) => sent.push(["imu", imu]),
     /** @param {number[]} gpios */
     setStrips: (gpios) => sent.push(["strips", gpios]),
+    setSensors: () => {},
+    setAir: () => {},
   };
 }
 
@@ -80,7 +82,7 @@ test("the wiring finds which pins stand alone, which drive a strip (straight or 
   assert.equal(alone(2), false);
   assert.equal(alone(15), true);
   assert.equal(wiring.gpios.length, 26);
-  assert.deepEqual(loop.wiringOf({ v: 1, board: "half", parts: [], wires: [], code: "" }), { pico: null, gpios: [], strips: [], imu: null });
+  assert.deepEqual(loop.wiringOf({ v: 1, board: "half", parts: [], wires: [], code: "" }), { pico: null, gpios: [], strips: [], imu: null, sensors: [], air: { temp: 21, humidity: 45, lux: 150 } });
 });
 
 test("each frame the runner gets the Pico's pins, and the Pico gets inputs only when they change: null where only the pin's own pull sets it, the runner's level where something outside does", () => {

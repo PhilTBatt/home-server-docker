@@ -4,6 +4,8 @@ export type PinUse = "gpio" | "pwm" | "i2c" | "pio" | "spi" | "uart" | "none";
 export type PinReport = { gpio: number; mode: PinMode; pull: PinPull; level: 0 | 1; duty: number; edges: number; use: PinUse };
 export type Motion = { ax: number; ay: number; az: number; gx: number; gy: number; gz: number };
 export type ImuSetting = { sda: number; scl: number; ad0?: boolean; drift?: boolean; seed?: number };
+export type I2cSensor = { kind: "sht40" | "bh1750"; sda: number; scl: number; high?: boolean };
+export type Air = { temp: number; humidity: number; lux: number };
 export type StripFrame = { gpio: number; pixels: Uint8Array };
 export type PicoError = { line: number | null; message: string; trace: string };
 export type PicoState = "off" | "booting" | "ready" | "loading" | "running";
@@ -27,8 +29,14 @@ export type PicoCommand =
   | { type: "adc"; channel: number; volts: number }
   | { type: "imu"; imu: ImuSetting | null }
   | { type: "motion"; motion: Motion }
-  | { type: "strips"; gpios: number[] };
+  | { type: "strips"; gpios: number[] }
+  | { type: "sensors"; sensors: I2cSensor[] }
+  | { type: "air"; air: Air }
+  | { type: "files"; files: Record<string, string> | null }
+  | { type: "hub"; reply: number };
 export const gpioCount = 30;
 export const adcChannels = 3;
 export const adcFullVolts = 3.3;
 export const stillMotion: Motion = { ax: 0, ay: 0, az: 1, gx: 0, gy: 0, gz: 0 };
+export const stillAir: Air = { temp: 21, humidity: 45, lux: 150 };
+export const hubReplies = { fine: 0, unreachable: 1 } as const;

@@ -1,4 +1,4 @@
-import { applyOps, catalogue, columnsOf, emptyCircuit, footprint, limits, readCircuit, stripOf, taken, nextId, type Board, type Circuit, type Field, type Hole, type Kind, type LedColour, type Op, type Part, type Turn, type Wire, type WireColour } from "./model.js";
+import { applyOps, catalogue, columnsOf, emptyCircuit, footprint, limits, oneOnly, readCircuit, stripOf, taken, nextId, type Board, type Circuit, type Field, type Hole, type Kind, type LedColour, type Op, type Part, type Turn, type Wire, type WireColour } from "./model.js";
 import { holeNamed, rowNames, splitHole, stripName, type Hit } from "./geometry.js";
 import { capitalised, labelNames, ohmsWords, faradsWords, partLabel, valueWords } from "./words.js";
 import { retryAfter, retryDelay } from "../studio/autosave.js";
@@ -67,7 +67,8 @@ export function hintOf(state: StudioState): string | null {
     if (shape === "lead") return kind === "battery" || kind === "supply" ? `Tap a hole on a + or − rail for the ${name}'s leads` : `Tap a hole for the ${name}'s first lead`;
     if (shape === "button") return "Tap a hole in row e: the button straddles the middle gap";
     if (shape === "dip") return "Tap where the Pico's pin 1 (GP0, USB end) goes";
-    if (kind === "imu") return "Tap a hole for the sensor's VCC pin";
+    if (kind === "imu" || kind === "pir") return "Tap a hole for the sensor's VCC pin";
+    if (kind === "sht" || kind === "lux") return "Tap a hole for the sensor's VIN pin";
     return `Tap a hole for the ${name}'s first leg`;
   }
   if (state.wireFrom !== null) return `Tap the hole for the wire's other end (from ${state.wireFrom})`;
@@ -133,7 +134,7 @@ function candidates(kind: Kind, board: Board, hole: Hole): (Hole[] | null)[] | s
 
 export function placement(circuit: Circuit, kind: Kind, hole: Hole, ignore: readonly Hole[] = []): Spot {
   if (circuit.parts.length >= limits.parts) return { at: null, problem: `The board's full: ${limits.parts} parts is the most` };
-  if ((kind === "pico" || kind === "imu") && circuit.parts.some((part) => part.kind === kind)) return { at: null, problem: kind === "pico" ? "There's already a Pico on the board" : "There's already a motion sensor on the board" };
+  if (oneOnly.includes(kind) && circuit.parts.some((part) => part.kind === kind)) return { at: null, problem: kind === "pico" ? "There's already a Pico on the board" : kind === "imu" ? "There's already a motion sensor on the board" : `There's already a ${labelNames[kind]} on the board` };
   const options = candidates(kind, circuit.board, hole);
   if (typeof options === "string") return { at: null, problem: options };
   const free = freeOf(circuit, ignore);

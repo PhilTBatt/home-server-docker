@@ -95,7 +95,7 @@ const lamp: Circuit = made(
 test("the format's fixed numbers are the contract's", () => {
   assert.equal(circuitVersion, 1);
   assert.deepEqual(limits, { parts: 60, wires: 160, codeChars: 12000, jsonBytes: 65536 });
-  assert.equal(kinds.length, 17);
+  assert.equal(kinds.length, 21);
   assert.deepEqual([...kinds].sort(), Object.keys(catalogue).sort());
   assert.deepEqual(emptyCircuit(), { v: 1, board: "half", parts: [], wires: [], code: "" });
   assert.equal(emptyCircuit("full").board, "full");
@@ -869,7 +869,7 @@ test("every element's id leads back to its part or wire", () => {
     const anchor = kind === "button" ? `e${26 + index * 2}` : `${["a", "b", "c", "d", "g", "h", "i", "j"][index % 8]}${26 + Math.floor(index / 8) * 9}`;
     return { op: "add", kind, at: footprint(kind, "full", anchor, 0) as string[] } as Op;
   });
-  assert.equal(spread.length, 16);
+  assert.equal(spread.length, 20);
   const built = changed(start, [...spread, { op: "connect", from: "tp1", to: "a1" }, { op: "connect", from: "tn1", to: "tn2" }]);
   const netlist = netlistOf(built.circuit, { pressed: ["btn1"], pins: { 0: { mode: "out", level: 1 } } });
   const owners = new Set([...built.circuit.parts.map((part) => part.id), ...built.circuit.wires.map((wire) => wire.id)]);

@@ -19,6 +19,10 @@ export const shortNames: Readonly<Record<Kind, string>> = {
   pico: "Pico",
   strip: "LED strip",
   imu: "Motion",
+  sht: "Temp + humidity",
+  lux: "Light (lux)",
+  pir: "PIR",
+  reed: "Door contact",
 };
 
 export const labelNames: Readonly<Record<Kind, string>> = {
@@ -39,6 +43,10 @@ export const labelNames: Readonly<Record<Kind, string>> = {
   pico: "Pico",
   strip: "LED strip",
   imu: "motion sensor",
+  sht: "temperature sensor",
+  lux: "lux sensor",
+  pir: "PIR sensor",
+  reed: "door contact",
 };
 
 export function partLabel(part: Part): string {
@@ -67,6 +75,10 @@ export const plainNames: Readonly<Record<Kind, string>> = {
   pico: "Raspberry Pi Pico",
   strip: "LED strip (WS2812B)",
   imu: "motion sensor (MPU-6050)",
+  sht: "temperature and humidity sensor (SHT40)",
+  lux: "light sensor (BH1750)",
+  pir: "mini PIR motion sensor",
+  reed: "magnetic door contact (reed switch)",
 };
 
 export function trimmed(value: number): string {
@@ -89,6 +101,7 @@ export function valueWords(kind: Kind, value: number): string {
   if (kind === "battery") return `${trimmed(value)} V`;
   if (kind === "supply") return `${trimmed(value)} A`;
   if (kind === "capacitor") return faradsWords(value);
+  if (kind === "sht") return `${trimmed(value)} °C`;
   return ohmsWords(value);
 }
 
@@ -96,6 +109,7 @@ export function valueSaid(kind: Kind, value: number): string {
   const amount = (scaled: number, unit: string): string => `${trimmed(scaled)} ${unit}${trimmed(scaled) === "1" ? "" : "s"}`;
   if (kind === "battery") return amount(value, "volt");
   if (kind === "supply") return `up to ${amount(value, "amp")}`;
+  if (kind === "sht") return amount(value, "degree");
   if (kind === "capacitor") {
     if (value >= 1e-6) return amount(value * 1e6, "microfarad");
     if (value >= 1e-9) return amount(value * 1e9, "nanofarad");
@@ -114,6 +128,7 @@ export function needWords(kind: Kind, fields: { value?: number; colour?: string;
   const name = plainNames[kind];
   if (kind === "battery" && fields.value !== undefined) return fields.value === 9 ? "9 V battery (PP3) with a clip" : `${trimmed(fields.value)} V battery pack (${trimmed(fields.value / 1.5)} × AA)`;
   if (kind === "supply") return "USB 5 V supply";
+  if (kind === "sht") return name;
   if (kind === "strip") return `LED strip (WS2812B), ${fields.count ?? 1} LEDs or more`;
   if (fields.value !== undefined) return `${valueWords(kind, fields.value)} ${name}`;
   if (fields.colour !== undefined) return `${fields.colour} ${name}`;
@@ -172,12 +187,13 @@ const legNames: Readonly<Partial<Record<Kind, Readonly<Record<string, string>>>>
   nmos: { g: "gate", d: "drain", s: "source" },
   pot: { w: "wiper" },
   strip: { v: "5 V lead", d: "data lead", g: "ground lead" },
+  reed: { a: "first lead", b: "second lead" },
 };
 
 export function legSaid(part: Part, leg: number): string {
   const name = catalogue[part.kind].legs[leg];
   if (part.kind === "pico") return `pin ${leg + 1}${picoPins[leg] === undefined ? "" : ` (${picoPins[leg].name})`}`;
-  if (part.kind === "imu") return `pin ${(name ?? String(leg + 1)).toUpperCase()}`;
+  if (part.kind === "imu" || part.kind === "sht" || part.kind === "lux" || part.kind === "pir") return `pin ${(name ?? String(leg + 1)).toUpperCase()}`;
   return (name === undefined ? undefined : legNames[part.kind]?.[name]) ?? `leg ${leg + 1}`;
 }
 

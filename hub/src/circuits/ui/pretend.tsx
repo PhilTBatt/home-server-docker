@@ -2,6 +2,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { gestureNames, hubModes, parseWandLine, pretend } from "../lessons.js";
 import { aimToward, gestureWords, modeFrom, padFrom, quietPad, splitLines, wallPoint, type PadView, type WallAim } from "../lesson-run.js";
+import { hubPosts, type HubPost } from "../board-files.js";
+import { hubReplies } from "../pico-protocol.js";
 import { DownIcon, UpIcon } from "./icons.js";
 import { useSnapshot } from "./run-bar.js";
 import { useStill } from "./run-layer.js";
@@ -89,6 +91,61 @@ export function PretendModes({ controller, shut, onShut, chosen, onMode }: Prete
       </div>
       <p class="cs-pad-state" role="status">
         {said}
+      </p>
+    </Panel>
+  );
+}
+
+const hubAnswers: readonly { name: string; reply: number }[] = [
+  { name: "Hub says yes", reply: hubReplies.fine },
+  { name: "Wrong token", reply: 401 },
+  { name: "Hub broken", reply: 500 },
+  { name: "Hub not there", reply: hubReplies.unreachable },
+];
+
+export function PretendHub({ controller, shut, onShut, says }: PretendProps & { says: string }) {
+  const [last, setLast] = useState<HubPost | null>(null);
+  const [count, setCount] = useState(0);
+  const [reply, setReply] = useState<number>(hubReplies.fine);
+  useLines(
+    controller,
+    (lines) => {
+      const posts = hubPosts(lines.join("\n"));
+      const newest = posts[posts.length - 1];
+      if (newest !== undefined) {
+        setLast(newest);
+        setCount((before) => before + posts.length);
+      } else {
+        const status = hubPosts(`would post: null\n${lines.join("\n")}`)[0]?.status ?? null;
+        if (status !== null) setLast((before) => (before === null || before.status !== null ? before : { ...before, status }));
+      }
+    },
+    () => {
+      setLast(null);
+      setCount(0);
+    },
+  );
+  const answer = last === null ? "" : last.status === null ? " No answer came back." : last.status === 204 ? " The hub took it (204)." : last.status === 401 ? " The hub refused the token (401)." : ` The hub answered ${last.status}.`;
+  return (
+    <Panel title="Pretend hub" says={says} shut={shut} onShut={onShut}>
+      <div class="cs-modes" role="group" aria-label="How the pretend hub answers the board's next post">
+        {hubAnswers.map((one) => (
+          <button
+            key={one.name}
+            type="button"
+            class="cs-pill cs-mode"
+            aria-pressed={reply === one.reply ? "true" : "false"}
+            onClick={() => {
+              setReply(one.reply);
+              controller.setHubReply(one.reply);
+            }}
+          >
+            {one.name}
+          </button>
+        ))}
+      </div>
+      <p class="cs-pad-state" role="status">
+        {last === null ? "Nothing posted yet" : `Post ${count}: ${JSON.stringify(last.body)}.${answer}`}
       </p>
     </Panel>
   );

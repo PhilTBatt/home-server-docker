@@ -9,7 +9,7 @@ export type Worded = { kind: "label"; node: SymbolNode };
 export type PartOptions = { at: Spot; turn?: number; color?: string; label?: string | number };
 export type TextOptions = { size?: number; color?: string; anchor?: string };
 export type ChipPin = { key: string; label: string };
-export type ChipOptions = { at: Spot; name: string; top: ChipPin; bottom: ChipPin; sides: readonly ChipPin[]; color?: string };
+export type ChipOptions = { at: Spot; name: string; top: ChipPin; bottom: ChipPin; sides: readonly ChipPin[]; color?: string; least?: number };
 export type PicoRow = { legs: readonly string[]; label: string; y: number };
 export type PicoOptions = { at: Spot; height: number; rows: readonly PicoRow[]; color?: string; width?: number };
 
@@ -345,7 +345,7 @@ export function open(at: Spot, toward: Spot, o: { color?: string } = {}): { kind
 }
 
 function chipShape(o: ChipOptions): { width: number; height: number; left: number; top: number } {
-  const width = Math.max(120, Math.ceil(textWidth(o.name, 20)) + 28);
+  const width = Math.max(o.least ?? 120, Math.ceil(textWidth(o.name, 20)) + 28);
   const rows = o.sides.length;
   const height = 70 + 28 * Math.max(0, rows - 1) + (rows > 0 ? 14 : 0) + 34;
   return { width, height, left: round(o.at[0] - width / 2), top: o.at[1] + stubLength };
@@ -387,6 +387,18 @@ export function stripChip(at: Spot, count: number, color?: string): ChipOptions 
 export function imuChip(at: Spot, shown: readonly string[] = [], color?: string): ChipOptions {
   const sides = catalogue.imu.legs.filter((leg) => leg !== "vcc" && leg !== "gnd" && (leg === "scl" || leg === "sda" || shown.includes(leg)));
   return { at, name: "MPU-6050", top: { key: "vcc", label: "VCC" }, bottom: { key: "gnd", label: "GND" }, sides: sides.map((leg) => ({ key: leg, label: leg.toUpperCase() })), ...(color === undefined ? {} : { color }) };
+}
+
+export const breakoutChips: Readonly<Record<string, { name: string; top: string; always: readonly string[]; least?: number }>> = {
+  sht: { name: "SHT40", top: "vin", always: ["scl", "sda"], least: 84 },
+  lux: { name: "Light", top: "vin", always: ["scl", "sda"], least: 84 },
+  pir: { name: "PIR", top: "vcc", always: ["out"], least: 64 },
+};
+
+export function breakoutChip(kind: "sht" | "lux" | "pir", at: Spot, shown: readonly string[] = [], color?: string): ChipOptions {
+  const facts = breakoutChips[kind] as { name: string; top: string; always: readonly string[]; least?: number };
+  const sides = catalogue[kind].legs.filter((leg) => leg !== facts.top && leg !== "gnd" && (facts.always.includes(leg) || shown.includes(leg)));
+  return { at, name: facts.name, top: { key: facts.top, label: facts.top.toUpperCase() }, bottom: { key: "gnd", label: "GND" }, sides: sides.map((leg) => ({ key: leg, label: leg.toUpperCase() })), ...(facts.least === undefined ? {} : { least: facts.least }), ...(color === undefined ? {} : { color }) };
 }
 
 export function strip(o: { at: Spot; count?: number; color?: string }): Drawn {
@@ -484,6 +496,10 @@ export const symbolNames: Readonly<Record<Kind, string>> = {
   pico: "pico",
   strip: "strip",
   imu: "imu",
+  sht: "sht",
+  lux: "lux",
+  pir: "pir",
+  reed: "switch",
 };
 
 function basics(o: KindOptions): PartOptions {
@@ -524,6 +540,12 @@ export function symbolFor(kind: Kind, o: KindOptions): KindSymbol {
     const options = stripChip(o.at, o.count ?? 8, o.color);
     const drawn = chip("strip", options);
     return { symbol: "strip", drawn, pins: drawn.pins, bounds: chipBounds(options) };
+  }
+  if (kind === "reed") return plain("switch", toggle({ ...base, closed: o.set === 1 }));
+  if (kind === "sht" || kind === "lux" || kind === "pir") {
+    const options = breakoutChip(kind, o.at, o.shown ?? catalogue[kind].legs, o.color);
+    const drawn = chip(kind, options);
+    return { symbol: kind, drawn, pins: drawn.pins, bounds: chipBounds(options) };
   }
   if (kind === "imu") {
     const options = imuChip(o.at, o.shown ?? catalogue.imu.legs, o.color);

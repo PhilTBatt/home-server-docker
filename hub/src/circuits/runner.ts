@@ -1,4 +1,4 @@
-import { buzzer, catalogue, ldrOhms, models, netlistOf, openOhms, picoElectrics, picoPins, stripElectrics, stripOf } from "./model.js";
+import { buzzer, catalogue, humidityOf, ldrOhms, luxOf, models, netlistOf, openOhms, picoElectrics, picoPins, stripElectrics, stripOf } from "./model.js";
 import type { Circuit, Element, Kind, Live, MotorModel, Netlist, Part, PinDrive } from "./model.js";
 import type { PinReport } from "./pico-protocol.js";
 import { ledLimit, pinLevel, ratings } from "./ratings.js";
@@ -6,6 +6,7 @@ import type { RatingId } from "./ratings.js";
 import { createSim, solverConstants } from "./solver.js";
 import type { Sim, Solved, Unsolved } from "./solver.js";
 import { ampsWords, ohmsWords, percentWords, voltsWords, wattsWords } from "./units.js";
+import { trimmed } from "./words.js";
 
 export type PartState = "ok" | "off" | "lit" | "burnt" | "smoking" | "pressed" | "spinning" | "sounding";
 export type FaultKind = "led-burnt" | "resistor-hot" | "short" | "pin-over" | "supply-limited" | "reversed-cap" | "transistor-over";
@@ -105,6 +106,10 @@ const nouns: Readonly<Record<Kind, string>> = {
   pico: "Pico",
   strip: "LED strip",
   imu: "motion sensor",
+  sht: "temperature and humidity sensor",
+  lux: "light sensor",
+  pir: "PIR sensor",
+  reed: "door contact",
 };
 
 function mid(part: Part): string {
@@ -1263,6 +1268,24 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
         reading.amps = load + clock + data;
         reading.watts = watt(id) + watt(`${id}.scl`) + watt(`${id}.sda`);
         into.splice(0, 2, load + clock + data, -load - others.reduce((sum, one) => sum + one, 0), -clock, -data, ...others);
+      } else if (part.kind === "sht" || part.kind === "lux") {
+        const regulator = amp(`${id}.3vo`);
+        const clock = amp(`${id}.scl`);
+        const data = amp(`${id}.sda`);
+        const address = part.kind === "lux" ? amp(`${id}.addr`) : 0;
+        const load = reading.amps;
+        reading.volts = first - voltsOf(at[2]);
+        reading.amps = load + regulator + clock + data;
+        reading.watts = watt(id) + watt(`${id}.3vo`) + watt(`${id}.scl`) + watt(`${id}.sda`);
+        into.splice(0, 2, load + regulator + clock + data, -regulator, -load - address, -clock, -data, ...(part.kind === "lux" ? [address] : []));
+      } else if (part.kind === "pir") {
+        const out = amp(`${id}.out`);
+        const load = reading.amps;
+        const high = part.set === 1;
+        reading.volts = first - voltsOf(at[2]);
+        reading.amps = load + (high ? out : 0);
+        reading.watts = watt(id) + watt(`${id}.out`);
+        into.splice(0, 2, load + (high ? out : 0), -out, -load + (high ? 0 : out));
       } else if (part.kind === "pico") {
         const ground = voltsOf(at[2]);
         const rail = voltsOf(at[35]);
@@ -1626,6 +1649,16 @@ export function plainReading(circuit: Circuit, frame: RunFrame, partId: string):
     else if (reading.state === "lit") lines.push(`This strip is lit and drawing ${ampsWords(amps)}. ${ratings.stripAmpsEach.words}`);
     else lines.push(`This strip has power but no colours yet. It's idling on ${ampsWords(amps)}.`);
     if (amps > ratings.breadboardAmps.value) lines.push(`That's a lot to send through a breadboard. ${ratings.breadboardAmps.words} Feed the strip straight from the supply.`);
+  } else if (part.kind === "sht") {
+    lines.push(volts > 2 ? `This sensor has ${voltsWords(volts)} and would answer ${trimmed(part.value ?? 0)} °C and ${humidityOf(part.set ?? 0)} % humidity.` : `This sensor has ${voltsWords(volts)}, which isn't enough to wake it.`);
+  } else if (part.kind === "lux") {
+    lines.push(volts > 2 ? `This light sensor has ${voltsWords(volts)} and would answer ${luxOf(part.set ?? 0)} lux.` : `This light sensor has ${voltsWords(volts)}, which isn't enough to wake it.`);
+  } else if (part.kind === "pir") {
+    if (volts <= 2) lines.push(`This PIR sensor has ${voltsWords(volts)}, which isn't enough to wake it.`);
+    else lines.push(part.set === 1 ? "This PIR sensor sees movement, so its OUT pin is high." : "This PIR sensor sees nothing moving, so its OUT pin is low.");
+  } else if (part.kind === "reed") {
+    if (part.set === 1) lines.push(amps > runnerRules.nothingAmps ? `This door contact is shut: the magnet joins its two leads and ${ampsWords(amps)} is passing.` : "This door contact is shut: the magnet joins its two leads, but nothing is flowing through it.");
+    else lines.push(`This door contact is open: the magnet is away, so it's a gap. There's ${voltsWords(Math.abs(volts))} waiting across it.`);
   } else if (part.kind === "imu") {
     lines.push(volts > 2 ? `This motion sensor has ${voltsWords(volts)} and is drawing ${ampsWords(amps)}.` : `This motion sensor has ${voltsWords(volts)}, which isn't enough to wake it.`);
   } else {
@@ -1713,6 +1746,8 @@ function tracesOf(circuit: Circuit, frame: RunFrame, skip: string): { edges: Map
       join(part, at[0], at[2], null);
       join(part, at[1], at[3], null);
       join(part, at[0], at[1], reading?.state === "pressed" ? null : `${name} isn't pressed.`);
+    } else if (part.kind === "reed") {
+      join(part, at[0], at[1], part.set === 1 ? null : `${name} is open.`);
     } else if (part.kind === "switch") {
       const joined = part.set === 1 ? 2 : 0;
       join(part, at[1], at[joined], null);

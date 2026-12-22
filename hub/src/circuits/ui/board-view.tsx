@@ -5,6 +5,7 @@ import {
   aimRelease,
   between,
   boardBox,
+  breakouts,
   clampView,
   clearHit,
   coveredHoles,
@@ -387,7 +388,7 @@ function focusBox(circuit: Circuit, focus: readonly string[], spots: ReadonlyMap
 
 function order(part: Part): number {
   const shape = catalogue[part.kind].footprint;
-  if (part.kind === "pico" || part.kind === "imu") return 0;
+  if (part.kind === "pico" || breakouts.includes(part.kind)) return 0;
   return shape === "lead" ? 2 : 1;
 }
 
@@ -425,9 +426,9 @@ function ringsAt(holes: readonly Hole[], hue: string) {
 function pinOn(circuit: Circuit, hole: Hole): string | null {
   const strip = stripOf(hole);
   for (const part of circuit.parts) {
-    if (part.kind !== "pico" && part.kind !== "imu") continue;
+    if (part.kind !== "pico" && !breakouts.includes(part.kind)) continue;
     const leg = part.at.findIndex((one) => stripOf(one) === strip);
-    if (leg >= 0) return part.kind === "pico" ? (picoPins[leg]?.name ?? null) : (catalogue.imu.legs[leg] ?? "").toUpperCase();
+    if (leg >= 0) return part.kind === "pico" ? (picoPins[leg]?.name ?? null) : (catalogue[part.kind].legs[leg] ?? "").toUpperCase();
   }
   return null;
 }

@@ -586,6 +586,28 @@ function imu(make: Maker, part: Part): void {
   make.add(part.id, "print", "decal", high(middle, print), [21, 0, 15.6], "#ffffff", "matte", { text: dot(minus(row.centre, middle), right) < 0 ? "imu-a" : "imu-b", spots: [corner(-10.5, -7.8), corner(10.5, -7.8), corner(-10.5, 7.8)] });
 }
 
+function breakout(make: Maker, part: Part): void {
+  const row = rowOf(make, part);
+  const inward: Vec = [0, 0, row.centre[2] < 0 ? 1 : -1];
+  const turn = yaw(row.along);
+  const under = boardTop + 2.6;
+  const deck = under + 1.2;
+  const long = (part.at.length - 1) * 2.54 + 2.8;
+  const deep = 10.6;
+  const middle = plus(row.centre, times(inward, deep / 2 - 1.6));
+  const spot = (forward: number, across: number, y: number): Vec => plus(plus(high(middle, y), times(row.along, forward)), times(inward, across));
+  make.add(part.id, "body", "box", high(middle, under + 0.6), [long, 1.2, deep], part.kind === "pir" ? "#1f6b46" : "#1d1f24", "gloss", { turn });
+  make.add(part.id, "header", "box", high(row.centre, boardTop + 0.1 + 1.25), [long - 0.6, 2.5, 2.5], ink, "matte", { turn });
+  pins(make, part, row.spots, deck);
+  if (part.kind === "pir") {
+    make.add(part.id, "can", "cylinder", spot(0, 1.4, deck + 1.6), [7.4, 3.2, 7.4], "#d9dee3", "metal");
+    make.add(part.id, "dome", "sphere", spot(0, 1.4, deck + 3.2), [7.2, 7.2, 7.2], part.set === 1 ? "#ffe2b0" : "#f3f1ea", "gloss");
+  } else {
+    make.add(part.id, "chip", "box", spot(0, 1.6, deck + 0.3), part.kind === "sht" ? [1.5, 0.6, 1.5] : [3, 0.6, 1.6], part.kind === "sht" ? "#e9ecef" : "#e9e2cf", "gloss", { turn });
+    for (const forward of [-3.4, 3.4]) make.add(part.id, "bit", "box", spot(forward, 2.6, deck + 0.25), [1, 0.5, 0.6], "#b08a5a", "matte", { turn });
+  }
+}
+
 type Slot = { part: Part; width: number; depth: number; x: number; z: number; far: 1 | -1 };
 
 function stripRows(board: Board, count: number): { each: number; rows: number } {
@@ -598,6 +620,7 @@ function footprintOf(board: Board, part: Part): { width: number; depth: number }
   if (part.kind === "battery") return (part.value ?? 9) >= 9 ? { width: 55.5, depth: 26.5 } : { width: 60, depth: Math.round((part.value ?? 3) / 1.5) * 15.2 + 2.4 };
   if (part.kind === "supply") return { width: 18, depth: 53 };
   if (part.kind === "motor") return { width: 44, depth: 22 };
+  if (part.kind === "reed") return { width: 46, depth: 14 };
   const strip = stripRows(board, part.count ?? 1);
   const room = stripRoom(strip.rows);
   return { width: Math.min(part.count ?? 1, strip.each) * 6.94 + 3 + room.before + room.after, depth: strip.rows * 11.5 };
@@ -740,6 +763,17 @@ function motor(make: Maker, slot: Slot): void {
   lead(make, part, 1, [x - 21.4, 11, z + 5], wireHex.black as string);
 }
 
+function reed(make: Maker, slot: Slot): void {
+  const part = slot.part;
+  const x = slot.x;
+  const z = slot.z;
+  const shut = part.set === 1;
+  make.add(part.id, "body", "box", [x - 9, 4, z], [27, 8, 13], "#eef0f2", "gloss");
+  make.add(part.id, "magnet", "box", [x + (shut ? 13 : 18), 4, z], [9, 8, 13], shut ? "#cfd4da" : "#8b939c", "gloss");
+  lead(make, part, 0, [x - 22.5, 4, z - 3], wireHex.white as string);
+  lead(make, part, 1, [x - 22.5, 4, z + 3], wireHex.white as string);
+}
+
 export const pixelPitch = 6.94;
 export const stripRowGap = 11.5;
 
@@ -819,9 +853,12 @@ const onBoard: Partial<Record<Part["kind"], (make: Maker, part: Part) => void>> 
   nmos: powerTransistor,
   pico,
   imu,
+  sht: breakout,
+  lux: breakout,
+  pir: breakout,
 };
 
-const offBoard: Partial<Record<Part["kind"], (make: Maker, slot: Slot) => void>> = { battery, supply, motor, strip };
+const offBoard: Partial<Record<Part["kind"], (make: Maker, slot: Slot) => void>> = { battery, supply, motor, strip, reed };
 
 export function sceneOf(circuit: Circuit): Solid[] {
   const make = maker(circuit.board);

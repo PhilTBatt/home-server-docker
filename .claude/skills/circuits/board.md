@@ -24,6 +24,10 @@ All from `hub/src/circuits/model.ts` (the format, the catalogue and the Pico's p
 | `pico` | `pico1` | `p1` to `p40` | across the gap (below) | none; one per circuit |
 | `strip` (WS2812B) | `px1` | `v d g` (5 V, data, ground) | leads | `count` LEDs, 1 to 60 (8) |
 | `imu` (MPU-6050 on a GY-521) | `imu1` | `vcc gnd scl sda xda xcl ad0 int` | row | none; one per circuit |
+| `sht` (SHT40 temperature and humidity) | `sht1` | `vin 3vo gnd scl sda` | row | `value` degrees C, -10 to 50 (21); `set` 0 to 1, the humidity (0.45); one per circuit |
+| `lux` (BH1750 light sensor) | `lux1` | `vin 3vo gnd scl sda addr` | row | `set` 0 to 1, the light, 0 dark to about 31,600 lux (0.5); one per circuit |
+| `pir` (mini PIR) | `pir1` | `vcc out gnd` | row | `set` 0 or 1: 1 is movement, `out` high (0) |
+| `reed` (door contact) | `reed1` | `a b` | leads | `set` 0 or 1: 1 is shut, the leads joined (1) |
 
 **Footprints**
 - **Bends:** any two different holes at most 12 apart, counted on the grid. Columns count one each. Rows sit at `tp` 0, `tn` 1, `a` to `e` 3 to 7, `f` to `j` 10 to 14, `bp` 16 and `bn` 17. So `a30` to `j30` (11) fits, and `tp3` to `j3` (14) doesn't.

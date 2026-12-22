@@ -1,8 +1,66 @@
-import { footprint, type Circuit, type Hole } from "./model.js";
+import { boardPrograms } from "./board-files.js";
+import { footprint, type Circuit, type Hole, type Part, type Wire } from "./model.js";
 
 export type Starter = { id: string; name: string; about: string; circuit: Circuit };
 
 const picoAt = footprint("pico", "full", "c1", 0) as Hole[];
+
+export const boardParts: Readonly<Record<string, readonly Part[]>> = {
+  room: [
+    { id: "pico1", kind: "pico", at: [...picoAt] },
+    { id: "lux1", kind: "lux", at: ["a37", "a38", "a39", "a40", "a41", "a42"], set: 0.5 },
+    { id: "sht1", kind: "sht", at: ["a30", "a31", "a32", "a33", "a34"], value: 21, set: 0.45 },
+    { id: "pir1", kind: "pir", at: ["a46", "a47", "a48"], set: 0 },
+  ],
+  "filament-box": [
+    { id: "pico1", kind: "pico", at: [...picoAt] },
+    { id: "sht1", kind: "sht", at: ["a30", "a31", "a32", "a33", "a34"], value: 21, set: 0.15 },
+  ],
+  "room-door": [
+    { id: "pico1", kind: "pico", at: [...picoAt] },
+    { id: "reed1", kind: "reed", at: ["a30", "a31"], set: 1 },
+  ],
+  "room-window": [
+    { id: "pico1", kind: "pico", at: [...picoAt] },
+    { id: "reed1", kind: "reed", at: ["a30", "a31"], set: 1 },
+  ],
+};
+
+export const boardWires: Readonly<Record<string, readonly Wire[]>> = {
+  room: [
+    { id: "w1", from: "j5", to: "bp5", colour: "red" },
+    { id: "w2", from: "j3", to: "bn3", colour: "black" },
+    { id: "w3", from: "e30", to: "bp30", colour: "red" },
+    { id: "w4", from: "e32", to: "bn32", colour: "black" },
+    { id: "w5", from: "b7", to: "b33", colour: "yellow" },
+    { id: "w6", from: "b6", to: "b34", colour: "blue" },
+    { id: "w7", from: "e37", to: "bp37", colour: "red" },
+    { id: "w8", from: "e39", to: "bn39", colour: "black" },
+    { id: "w9", from: "c33", to: "c40", colour: "yellow" },
+    { id: "w10", from: "c34", to: "c41", colour: "blue" },
+    { id: "w11", from: "e46", to: "bp46", colour: "red" },
+    { id: "w12", from: "e48", to: "bn48", colour: "black" },
+    { id: "w13", from: "d20", to: "d47", colour: "green" },
+  ],
+  "filament-box": [
+    { id: "w1", from: "j5", to: "e30", colour: "red" },
+    { id: "w2", from: "d3", to: "d32", colour: "black" },
+    { id: "w3", from: "b7", to: "b33", colour: "yellow" },
+    { id: "w4", from: "e6", to: "e34", colour: "blue" },
+  ],
+  "room-door": [
+    { id: "w1", from: "b19", to: "b30", colour: "yellow" },
+    { id: "w2", from: "b18", to: "b31", colour: "black" },
+  ],
+  "room-window": [
+    { id: "w1", from: "b19", to: "b30", colour: "green" },
+    { id: "w2", from: "b18", to: "b31", colour: "black" },
+  ],
+};
+
+function board(id: string): Circuit {
+  return { v: 1, board: "full", parts: (boardParts[id] ?? []).map((part) => ({ ...part, at: [...part.at] })), wires: (boardWires[id] ?? []).map((wire) => ({ ...wire })), code: boardPrograms[id] ?? "" };
+}
 const picoNearEnd = footprint("pico", "full", "c3", 0) as Hole[];
 
 const blinkCode = `from machine import Pin
@@ -367,5 +425,29 @@ export const starters: readonly Starter[] = [
       ],
       code: nightCode,
     },
+  },
+  {
+    id: "room-board",
+    name: "Room sensor board",
+    about: "An SHT40, a BH1750 and a mini PIR on one Pico. It would post temperature, humidity, light and motion to the hub: here it prints them.",
+    circuit: board("room"),
+  },
+  {
+    id: "filament-box-board",
+    name: "Filament box board",
+    about: "An SHT40 on GP4 and GP5 reads the box's temperature and humidity once a minute and prints what it would post to the hub.",
+    circuit: board("filament-box"),
+  },
+  {
+    id: "door-board",
+    name: "Door board",
+    about: "A magnet switch between GP14 and GND, read through the Pico's own pull-up. Open or shut is posted the moment it changes.",
+    circuit: board("room-door"),
+  },
+  {
+    id: "window-board",
+    name: "Window board",
+    about: "The door board again for the window, with its own name. A broken wire reads as open, never as shut.",
+    circuit: board("room-window"),
   },
 ];

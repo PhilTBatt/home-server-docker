@@ -73,6 +73,8 @@ function bench(circuit, motion = { ax: 0, ay: 0, az: 1, gx: 0, gy: 0, gz: 0 }) {
     setAdc: (/** @type {number} */ channel, /** @type {number} */ volts) => pico.setAdc(channel, volts),
     setImu: (/** @type {any} */ imu) => pico.setImu(imu),
     setStrips: (/** @type {number[]} */ gpios) => pico.setStrips(gpios),
+    setSensors: (/** @type {any[]} */ sensors) => pico.setSensors(sensors),
+    setAir: (/** @type {any} */ air) => pico.setAir(air),
   };
   const state = { text: "", error: /** @type {string | null} */ (null), running: false, frame: /** @type {RunFrame} */ (runner.frame()), time: 0, pins, faults: /** @type {string[]} */ ([]) };
   let taken = heard.length;

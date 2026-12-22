@@ -52,4 +52,8 @@ scope.onmessage = (event) => {
   else if (command.type === "imu") pico.setImu(command.imu);
   else if (command.type === "motion") pico.setMotion(command.motion);
   else if (command.type === "strips") pico.setStrips(command.gpios);
+  else if (command.type === "sensors") pico.setSensors(command.sensors);
+  else if (command.type === "air") pico.setAir(command.air);
+  else if (command.type === "files") pico.setFiles(command.files);
+  else if (command.type === "hub") pico.setHubReply(command.reply);
 };

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { picoPins, type Hole, type LedColour, type Part, type WireColour } from "../model.js";
+import { catalogue, picoPins, type Hole, type LedColour, type Part, type WireColour } from "../model.js";
 import { bodyOf, coveredHoles, holePoint, resistorBands, type Point } from "../geometry.js";
 import { valueWords } from "../words.js";
 
@@ -450,6 +450,70 @@ function Imu({ part }: { part: Part }) {
   );
 }
 
+const breakoutLooks: Readonly<Record<string, { fill: string; edge: string; word: string }>> = {
+  sht: { fill: "#23262c", edge: "#0a0b0d", word: "SHT40" },
+  lux: { fill: "#23262c", edge: "#0a0b0d", word: "BH1750" },
+  pir: { fill: "#1f6b46", edge: "#134a30", word: "PIR" },
+};
+
+function Breakout({ part }: { part: Part }) {
+  const body = bodyOf(part);
+  const look = breakoutLooks[part.kind];
+  if (body.shape !== "box" || look === undefined) return null;
+  const points = part.at.map(holePoint);
+  const row = (points[0] as Point).y;
+  const centre = body.x + body.width / 2;
+  const names = catalogue[part.kind].legs;
+  const moving = part.kind === "pir" && part.set === 1;
+  return (
+    <g>
+      <rect x={body.x} y={body.y} width={body.width} height={body.height} rx="3.5" fill={look.fill} stroke={look.edge} stroke-width="1" />
+      {part.kind === "pir" ? (
+        <g>
+          <circle cx={centre} cy={body.y + 17} r="13" fill={moving ? "#ffe2b0" : "#f3f1ea"} stroke={moving ? "#e08a1e" : "#b9b6aa"} stroke-width={moving ? 2 : 1} />
+          <circle cx={centre} cy={body.y + 17} r="6" fill="none" stroke="#b9b6aa" stroke-width="0.8" />
+        </g>
+      ) : (
+        <g>
+          <rect x={centre - 7} y={body.y + 5} width="14" height="11" rx="1.2" fill={part.kind === "lux" ? "#e9e2cf" : "#f4f5f6"} stroke="#000" stroke-width="0.7" />
+          <text class="cs-pin-label" x={centre} y={body.y + 24} text-anchor="middle" font-size="5.6" fill="#eaf2ff">
+            {look.word}
+          </text>
+        </g>
+      )}
+      <rect x={body.x + 3} y={row - 6} width={body.width - 6} height="12" rx="1.5" fill="#17191d" />
+      {points.map((point) => (
+        <circle cx={point.x} cy={point.y} r="3.1" fill="#d8b24a" stroke="#8f7426" stroke-width="0.6" />
+      ))}
+      <g class="cs-pin-label" font-size="4.2" fill="#eaf2ff">
+        {points.map((point, index) => (
+          <text transform={`translate(${point.x + 1.5} ${row - 6.1}) rotate(-90)`} text-anchor="start">
+            {(names[index] ?? "").toUpperCase()}
+          </text>
+        ))}
+      </g>
+    </g>
+  );
+}
+
+function Reed({ part, spot, bare }: { part: Part; spot: Point; bare: boolean }) {
+  const points = part.at.map(holePoint);
+  const down = (points[0] as Point).y > spot.y;
+  const starts = leadStarts({ x: spot.x - 13, y: spot.y }, 9, 2, down, 11);
+  const shut = part.set === 1;
+  return (
+    <g>
+      {bare ? null : <Lead from={starts[0] as Point} to={points[0] as Point} hue={wireHues.white} />}
+      {bare ? null : <Lead from={starts[1] as Point} to={points[1] as Point} hue={wireHues.white} />}
+      <rect x={spot.x - 30} y={spot.y - 11} width="34" height="22" rx="3" fill="#eef0f2" stroke="#9aa2ab" stroke-width="1" />
+      <rect x={spot.x + (shut ? 6 : 16)} y={spot.y - 11} width="14" height="22" rx="3" fill={shut ? "#cfd4da" : "#8b939c"} stroke="#6f7780" stroke-width="1" />
+      <text class="cs-part-word" x={spot.x - 13} y={spot.y + 3} text-anchor="middle" font-size="8" fill="#30343a">
+        {shut ? "shut" : "open"}
+      </text>
+    </g>
+  );
+}
+
 export function leadStartsOf(part: Part, spot: Point): Point[] {
   const first = holePoint(part.at[0] as Hole);
   const down = first.y > spot.y;
@@ -457,6 +521,7 @@ export function leadStartsOf(part: Part, spot: Point): Point[] {
   if (part.kind === "supply") return leadStarts(spot, 12, 2, down, 15);
   if (part.kind === "motor") return leadStarts(spot, 9, 2, down, 19);
   if (part.kind === "strip") return leadStarts({ x: spot.x - 26, y: spot.y }, 9, 3, down, 10);
+  if (part.kind === "reed") return leadStarts({ x: spot.x - 13, y: spot.y }, 9, 2, down, 11);
   return [];
 }
 
@@ -624,6 +689,10 @@ export function PartShape({ part, spot, decoration = null, bare = false, crowd =
       <Pico part={part} decoration={decoration} />
     ) : kind === "imu" ? (
       <Imu part={part} />
+    ) : kind === "sht" || kind === "lux" || kind === "pir" ? (
+      <Breakout part={part} />
+    ) : kind === "reed" ? (
+      <Reed part={part} spot={at} bare={bare} />
     ) : kind === "battery" ? (
       <Battery part={part} spot={at} bare={bare} />
     ) : kind === "supply" ? (
@@ -672,4 +741,8 @@ export const trayParts: Readonly<Record<string, Part>> = {
   pico: { id: "pico1", kind: "pico", at: [...Array.from({ length: 20 }, (_, index) => `c${index + 1}`), ...Array.from({ length: 20 }, (_, index) => `h${20 - index}`)] },
   strip: { id: "px1", kind: "strip", at: ["tp1", "tp2", "tp3"], count: 8 },
   imu: { id: "imu1", kind: "imu", at: ["e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8"] },
+  sht: { id: "sht1", kind: "sht", at: ["e1", "e2", "e3", "e4", "e5"], value: 21, set: 0.45 },
+  lux: { id: "lux1", kind: "lux", at: ["e1", "e2", "e3", "e4", "e5", "e6"], set: 0.5 },
+  pir: { id: "pir1", kind: "pir", at: ["e1", "e2", "e3"], set: 0 },
+  reed: { id: "reed1", kind: "reed", at: ["tp1", "tp2"], set: 1 },
 };
