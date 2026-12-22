@@ -591,6 +591,19 @@ test("\"what can I say?\" from the phone is a code word there too, asked about f
   await chat.end();
 });
 
+test("a phone request in the two minutes after which wire is never labelled as the wire's answer: it is asked about as what it says", { timeout: 5_000 }, async () => {
+  const acted: string[] = [];
+  const set: string[] = [];
+  const buildWalk = { wordIn: (said: string) => ({ kind: "pick" as const, colour: "yellow" as const, said }), known: () => true, asking: () => true, close: () => {}, act: async (word: { kind: string }) => (acted.push(word.kind), { say: "Walk-through." }) };
+  const chat = phoneChat({ words: true, heard: "Turn the lights off.", answers: ["yes"], extra: { buildWalk, lights: async (word) => (set.push(word.kind), { say: "The lights are set." }) } });
+  await chat.record();
+  const asks = chat.calls.filter((call) => call[0] === "ask").map((call) => String(call[2]));
+  assert.equal(asks.length, 1);
+  assert.ok(!asks[0].includes("wire"), asks[0]);
+  assert.deepEqual([acted, set.length, chat.asked], [[], 1, []]);
+  await chat.end();
+});
+
 test("the build list's words from the phone are asked about there first, then run and answered there", { timeout: 5_000 }, async () => {
   const built: string[] = [];
   const chat = phoneChat({ words: true, built, heard: "Add a light for the desk to the build list.", answers: ["yes"] });

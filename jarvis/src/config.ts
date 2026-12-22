@@ -150,6 +150,7 @@ export type Config = {
   pageMoves?: true;
   lists?: true;
   lights?: true;
+  printer?: true;
   pageReview?: true;
   pageSets?: "on";
   lockdown?: true;

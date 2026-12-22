@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { hubAbilityNames, whatHeCanDo } from "./abilities.js";
 import { designChangingSay, designDaySay, designDoes, designGuestSay, designLockedSay, designBusySay, designStartedSay, designWordIn, onDesignWord } from "./design-words.js";
 import { hubNeverTools, hubReadTools } from "./hub-tools.js";
-import { designBody, designDesk, designLine, designLook, designModel, designNote, designSystem, designTokenNote, designTokens, readDesign, readDesignAnswer, readDesignRequest, watchDesigns, type Design, type DesignDesk, type Designed, type DesignLine, type DesignRequest } from "./model-design.js";
+import { designBody, designDesk, designLine, designLook, designModel, designNote, designSystem, designTokenNote, designTokens, mostScadChars, mostWrittenScadChars, readDesign, readDesignAnswer, readDesignRequest, watchDesigns, type Design, type DesignDesk, type Designed, type DesignLine, type DesignRequest } from "./model-design.js";
 import { phraseWays } from "./phrase-ways.js";
 import { matchers, phrases } from "./phrases.js";
 import { pricesPerMTok } from "./prices.js";
@@ -65,6 +65,21 @@ test("what the hub hands over is checked before any of it goes to Claude", () =>
   assert.deepEqual(readDesignRequest(request), request);
   assert.deepEqual(readDesignRequest(change), change);
   for (const bad of [null, { ...request, work: "nope" }, { ...request, kind: "delete" }, { ...request, request: "" }, { ...request, request: "x".repeat(401) }, { ...request, design: hook }, { ...change, design: null }, { ...change, design: { ...hook, scad: 'import("a.stl");' } }, { ...change, remix: { title: "x", author: null } }, { ...change, remix: { title: "x", author: 5, licence: "CC BY" } }, { ...request, extra: 1 }]) assert.equal(readDesignRequest(bad), null, JSON.stringify(bad).slice(0, 70));
+});
+
+test("a file Claude writes has to fit in one answer: it is told a size that does, and a change to a design too big to come back whole is never sent or paid for", async () => {
+  assert.ok(mostWrittenScadChars * 2 <= designTokens * 5 && mostWrittenScadChars <= mostScadChars);
+  assert.ok(designSystem.includes(`The file is at most ${mostWrittenScadChars} characters.`));
+  const api = await standIn([() => said(JSON.stringify(hook)), () => said(JSON.stringify(hook))]);
+  try {
+    const look = designLook({ apiKey: "sk-test-key", url: api.url, prices: pricesPerMTok[designModel] });
+    const big = await look({ ...change, design: { ...hook, scad: `${hook.scad}\n${"cube(1);\n".repeat(mostWrittenScadChars / 8)}` } }, new AbortController().signal);
+    assert.deepEqual([big.answer, big.failed, big.numbers.tries, big.numbers.costEstimateUsd, api.seen.length], [null, "bad-answer", 0, null, 0]);
+    assert.deepEqual((await look(change, new AbortController().signal)).answer, hook);
+    assert.equal(api.seen.length, 1);
+  } finally {
+    await api.close();
+  }
 });
 
 test("Claude is asked once with the API key, and the answer's cost is worked out from its token counts and counted in the day's spend", async () => {
@@ -211,6 +226,8 @@ test("design me a thing starts a design, and make it something is a change; ever
   assert.deepEqual(designWordIn("That looks good. Make it 5 mm taller."), { kind: "change", words: "make it 5 mm taller" });
   assert.deepEqual(designWordIn("give it a rounder edge"), { kind: "change", words: "give it a rounder edge" });
   assert.deepEqual(designWordIn("change the design so the hole is bigger"), { kind: "change", words: "change the design so the hole is bigger" });
+  for (const said of ["make it a bit louder", "Make it rain.", "give it a rest", "Give it a minute.", "make it stop", "make it so", "Make it brighter", "add it to my list", "change it to something else"]) assert.equal(designWordIn(said), null, said);
+  for (const said of ["make it thicker", "make it a bit wider", "give it a 4 mm hole", "add it a lip", "change it so the base is flat", "make the design nicer"]) assert.equal(designWordIn(said)?.kind, "change", said);
   for (const not of ["design me it", "design", "what's a good design for a hook", "I like the design", "make a cup of tea", "make me a playlist", "turn it round", "turn it off", `design me ${"x".repeat(401)}`]) assert.equal(designWordIn(not), null, not);
   assert.equal(designDoes({ kind: "new", words: "a hook" }), 'ask Claude to design "a hook" as a model to print');
 });

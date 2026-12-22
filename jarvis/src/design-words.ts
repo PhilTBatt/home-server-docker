@@ -16,6 +16,7 @@ export const designDaySay = "Today's designs are used up. The sliders on your ph
 const starting = /^(?:can you |could you |will you |please )?(?:design|make|model|draw up) (?:me |us )?(?:a |an |some )?(?:3d )?(?:model|design|part) (?:for|of) (.+)$/;
 const designing = /^(?:can you |could you |will you |please )?design (?:me |us )?(.+)$/;
 const changing = /^make (?:it|the design|the model|the part) (.+)$|^(?:give|add) (?:it|the design|the model|the part) (.+)$|^(?:change|alter) (?:it|the design|the model|the part) (?:so|to) (.+)$/;
+const shaping = /\d|\b(?:mm|cm|millimetres?|centimetres?|half|twice|double|size|taller|shorter|wider|narrower|thicker|thinner|longer|deeper|shallower|bigger|smaller|larger|slimmer|chunkier|stronger|sturdier|tighter|looser|rounder|round|rounded|square|squarer|flat|flatter|hollow|solid|holes?|slots?|edges?|corners?|walls?|base|lid|lip|rim|gap|hook|handle|chamfer|fillet|radius|diameter|width|height|depth|length|thickness|clearance|angle)\b/;
 const pronouns = /^(?:it|that|this|them|something|one|anything|a thing)$/;
 
 function alone(said: string): DesignWord | null {
@@ -28,7 +29,7 @@ function alone(said: string): DesignWord | null {
   const change = changing.exec(request);
   if (change !== null) {
     const words = request.replace(/\s+/g, " ").trim();
-    return [...words].length > designWordsMost || /^make it (?:stop|quieter|louder|so|quiet|loud|warmer|cooler|brighter|darker)$/.test(words) ? null : { kind: "change", words };
+    return [...words].length > designWordsMost || (/^\S+ it /.test(words) && !shaping.test(words.replace(/^\S+ it /, ""))) ? null : { kind: "change", words };
   }
   return null;
 }

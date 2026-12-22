@@ -5,13 +5,16 @@ import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubW
 export type SceneWord = { kind: "set"; id: string; name: string };
 
 const name = "[a-z0-9]+(?: [a-z0-9]+){0,2}";
+const also: Readonly<Record<string, string>> = { movie: "film", movies: "film", films: "film", "film night": "film", "movie night": "film", games: "gaming", game: "gaming", "a game": "gaming", sleep: "bed", sleeping: "bed", bedtime: "bed", "going to bed": "bed" };
+export const builtInScenes: readonly string[] = ["gaming", "film", "bed"];
+const builtIn = [...builtInScenes, ...Object.keys(also)].join("|");
 const patterns: readonly RegExp[] = [
   new RegExp(`^(?:set |put on |put |start |do )?(?:the )?scene (${name})$`),
   new RegExp(`^(?:set |put |get )?(?:the |my )?room (?:to|for|into) (?:a |an |the )?(${name})$`),
-  new RegExp(`^(?:set |put on |put |start |do )?(?:the )?(${name}) (?:scene|lights)$`),
-  /^(?:set |put on |start )?(?:the )?(film|movie) (?:mode|time|night)$/,
+  new RegExp(`^(?:set |put on |put |start |do )?(?:the )?(${builtIn}) (?:scene|lights)$`),
+  /^(?:set |put on |start )(?:the )?(film|movie) (?:mode|time|night)$/,
+  /^(film|movie) mode$/,
 ];
-const also: Readonly<Record<string, string>> = { movie: "film", movies: "film", films: "film", "film night": "film", "movie night": "film", games: "gaming", game: "gaming", "a game": "gaming", sleep: "bed", sleeping: "bed", bedtime: "bed", "going to bed": "bed" };
 const notNames = /\b(?:on|off|up|down|the|my|all|what|which|how|is|are|party|fairy|printer|ceiling|lamp|led|strip|christmas|traffic|room|turn|switch|dim|make)\b/;
 export const mostSceneNameChars = 24;
 

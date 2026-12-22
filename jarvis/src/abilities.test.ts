@@ -10,7 +10,7 @@ const on: AbilityConfig = { hubActions: true, web: "auto", wallPages: "on", brai
 const everything = new Set(hubAbilityNames);
 
 test("he only says he can do what's switched on, here and at the hub", () => {
-  assert.deepEqual(whatHeCanDo(off, new Set()), ["how the server's doing: its health, alerts, backups, updates and what's running", "the weather", "which patches are waiting and what went in last, and putting things on his build list", "his print list: things to 3D print, adding to it, reading it and ticking them off as made", "walking him through building a sensor board, more light strips or the door opener a step at a time, with the wiring on the wall: next step, go back, show me where the yellow wire goes"]);
+  assert.deepEqual(whatHeCanDo(off, new Set()), ["how the server's doing: its health, alerts, backups, updates and what's running", "the weather", "which patches are waiting and what went in last, and putting things on his build list", "his print list: things to 3D print, adding to it, reading it and ticking them off as made", "walking him through building a sensor board, light strips or the door opener, with the wiring on the wall"]);
   assert.deepEqual(whatHeCanDo(off, null), whatHeCanDo(off, new Set()), "with the hub unread, nothing is guessed");
   const all = whatHeCanDo(on, everything);
   assert.ok(all.length > 35, String(all.length));
@@ -28,7 +28,7 @@ test("he only says he can do what's switched on, here and at the hub", () => {
 test("they're words he can say out loud, with no setting, tool or file in them", () => {
   for (const one of whatHeCanDo(on, everything)) assert.ok(!/[A-Z]{2,}_|_|`|"|\.(?:md|ts|env)\b/.test(one), one);
   const fact = abilitiesFact(whatHeCanDo(on, everything));
-  assert.ok(fact.length < 3_500, String(fact.length));
+  assert.ok(fact.length < 3_400, String(fact.length));
   assert.ok(fact.includes("never read the whole list out") && fact.includes("Never say the name of a tool, a setting or a file out loud"));
 });
 

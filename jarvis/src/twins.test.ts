@@ -18,9 +18,9 @@ const allOn = readHubFeatures(Object.fromEntries(hubFeatureNames.map((name) => [
 const only = (key: HubFeature): HubFeatures => ({ ...allOff, [key]: true });
 const onAt = (config: Config): string[] => twins.filter((twin) => Boolean(config[twin.field])).map((twin) => twin.hub);
 
-test("each of the 19 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
+test("each of the 20 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
   const config = readConfig(his);
-  assert.equal(twins.length, 19);
+  assert.equal(twins.length, 20);
   assert.deepEqual(onAt(config), [], "none of them is read from his settings");
   assert.deepEqual(onAt(withHub(config, allOff)), []);
   assert.deepEqual(onAt(withHub(config, allOn)), followedNames);
@@ -114,7 +114,7 @@ test("his words follow too: each phrase is listed only while every one of the hu
   const listed = (hub: HubFeatures) => phrasesNow(offeredBy(withHub(readConfig(his), hub))).map((view) => view.id);
   const everyOne = listed(allOn);
   const none = listed(allOff);
-  for (const [key, ids] of [["lists", ["list-add", "list-read", "list-remove", "list-clear"]], ["wallPins", ["keep-up", "let-go"]], ["trackpad", ["up-a-level"]], ["lockdown", ["lockdown", "lockdown-yes"]], ["morning", ["morning-up"]], ["dogLog", ["dogs-fed"]]] as const) {
+  for (const [key, ids] of [["printer", ["printer-status", "printer-what", "printer-when", "printer-light", "printer-needs"]], ["lights", ["lights-power", "room-scene"]], ["lists", ["list-add", "list-read", "list-remove", "list-clear"]], ["wallPins", ["keep-up", "let-go"]], ["trackpad", ["up-a-level"]], ["lockdown", ["lockdown", "lockdown-yes"]], ["morning", ["morning-up"]], ["dogLog", ["dogs-fed"]]] as const) {
     for (const id of ids) {
       assert.ok(everyOne.includes(id), id);
       assert.ok(!none.includes(id), id);
@@ -144,7 +144,7 @@ test("every chat is built from the hub's answer as it is then, the things he say
   const jarvis = source("jarvis.ts");
   const open = jarvis.slice(jarvis.indexOf("  const open = ("), jarvis.indexOf("  const chats = await setUpChats("));
   assert.ok(open.includes("const his = followed();") && open.includes("const parts: HubParts = {") && open.includes("      ...parts,\n"));
-  for (const wired of ["lists: his.lists === true ? listWords : undefined,", "pins: his.wallPins === true ? pinned : undefined,", "later: his.later === true,", "tapAnswers: his.phone ? tapAnswers : undefined,", "thinking: his.phone ? thinking : undefined,", "photos: his.phone ? photos : undefined,", "dogWords: his.dogLog === true,", "codeWords: guest ? undefined : { note:", "lockdown: his.lockdown !== true ||", "hub: guest ? undefined : hubNow,"]) assert.ok(open.includes(wired), wired);
+  for (const wired of ["lists: his.lists === true ? listWords : undefined,", "pins: his.wallPins === true ? pinned : undefined,", "later: his.later === true,", "tapAnswers: his.phone ? tapAnswers : undefined,", "thinking: his.phone ? thinking : undefined,", "photos: his.phone ? photos : undefined,", "dogWords: his.dogLog === true,", "lights: his.lights === true ? (word, signal) => lightAction(", "scenes: his.lights === true ? (word, signal) => sceneAction(", "wakeLight: his.lights === true && !guest ?", "printer: his.printer === true ? (word, signal) => onPrinterWord(", "codeWords: guest ? undefined : { note:", "lockdown: his.lockdown !== true ||", "hub: guest ? undefined : hubNow,"]) assert.ok(open.includes(wired), wired);
   for (const watched of ["trains: config.hubToken !== null ? watchTrainChanges(", "sessions: config.hubToken !== null ? watchSessions(", "achievements: config.hubToken !== null ? watchAchievements(", "recap: config.hubToken !== null ? watchSundayRecap(", "disruptions: config.hubToken !== null ? watchDisruptions(", "morning: config.hubToken !== null ? officeMorning(", 'phone: follows.includes("talk") && config.hubToken !== null ? { news: watchPhone(', "lockdownWatch = config.hubToken !== null ? watchLockdown(", "config.hubToken !== null ? lockedHelper(helper, () => lockdownWatch?.shut() ?? true) : helper", "hubSwitches?.again(closing.signal)", "if (researcher !== undefined && atStart.lockdown !== true) warn(", "off: () => lockdownWatch?.off() ?? false, shut: () => lockdownWatch?.shut() ?? true, guest: () => guestNow, outside:"]) assert.ok(jarvis.includes(watched), watched);
   assert.equal(jarvis.match(/shut: \(\) => lockdownWatch\?\.shut\(\) \?\? true/g)?.length, 3, "his pages, page-making mode and research");
   for (const twin of twins) assert.ok(!new RegExp(`\\bconfig\\.${twin.field}\\b`).test(jarvis), `${twin.field} is only ever read with the hub's answer in it`);

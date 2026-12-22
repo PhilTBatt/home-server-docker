@@ -122,7 +122,7 @@ test("his tools: two reads, pause and stop only after a yes and never put back, 
   for (const tool of [...printerYesTools, ...printerNoYesTools]) assert.ok(!readOnly.includes(tool) && withActions.includes(tool), tool);
   for (const tool of [...withActions, ...hubReadTools, ...hubActionTools, ...hubNoYesTools, ...changingTools]) assert.doesNotMatch(tool, /start_print|resume|print_speed|printer_speed|print_file|send_print|upload_print|camera/, tool);
   for (const phrase of phrases.filter((one) => one.matcher === "printerWordIn")) {
-    assert.deepEqual(phrase.hub, ["printer"], phrase.id);
+    assert.deepEqual(phrase.hub, ["PRINTER"], phrase.id);
     for (const said of phrase.says) assert.doesNotMatch(said, /pause|stop|start|resume|speed|cancel/, said);
   }
   assert.match(readFileSync(new URL("../src/abilities.ts", import.meta.url), "utf8"), /pausing or stopping a print once he's said yes", hub: \["printer"\] \}/);
@@ -144,5 +144,5 @@ test("what does the printer need: the due jobs, then what's due soon, from the h
   assert.equal(printerSaid({ kind: "needs" }, readPrinter({ live: false, printer: null, upkeep: { due: ["Wash the build plate"], soon: [] } }) as PrinterSeen, now), "It's time to wash the build plate. The steps are on the Workshop page.", "upkeep is the hub's own count, so it's said with the printer off at the plug");
   assert.deepEqual(readUpkeep({ due: ["Wash the build plate"], soon: [] }), { due: ["Wash the build plate"], soon: [] });
   const phrase = phrases.find((one) => one.id === "printer-needs");
-  assert.deepEqual([phrase?.kind, phrase?.says, phrase?.hub], ["needs", needsWords, ["printer"]]);
+  assert.deepEqual([phrase?.kind, phrase?.says, phrase?.hub], ["needs", needsWords, ["PRINTER"]]);
 });

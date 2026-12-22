@@ -1561,6 +1561,19 @@ test("the print list's words are his own code's, before any list called print, t
   await without.end();
 });
 
+test("a print list item's text may be words from outside, so reading, ticking, removing and showing its model are said as outside words, and adding his own aren't", async () => {
+  const said: [string, boolean][] = [];
+  const chat = modeChat({ modes: true, printList: true, modelPage: true, extra: { said: (line, outside) => void said.push([line, outside === true]) } });
+  await chat.say("Add a hook to the print list.");
+  await chat.say("What's on the print list?");
+  await chat.say("Tick the hook off the print list.");
+  await chat.say("Take the hook off the print list.");
+  await chat.say("Show me the model for the hook.");
+  await chat.say("Turn it round.");
+  assert.deepEqual(said.map((one) => one[1]), [false, true, true, true, true, false]);
+  await chat.end();
+});
+
 test("the model's turning words are his only while the wall's model page is open, otherwise they go to Claude, and a guest gets nothing of them", async () => {
   const open = modeChat({ modes: true, printList: true, modelPage: true, himself: true });
   await open.say("Turn it round.");
@@ -3116,6 +3129,53 @@ test("nothing goes on Recent in a guest chat, while the hub's in guest mode, or 
   assert.equal(recentHeld({ guest: true, mode: "normal", switching: "normal" }), true);
   assert.equal(recentHeld({ guest: false, mode: "guest", switching: null }), true);
   assert.equal(recentHeld({ guest: false, mode: "normal", switching: "guest" }), true);
+});
+
+test("say that again and go back are the walk-through's only straight after one of its lines: after anything else they are his own and the wall's, and its own words always work", async () => {
+  const walk = { open: true };
+  const chat = modeChat({ modes: true, pages: true, walk, himself: true, extra: { sayAgain: true } });
+  await chat.say("Next step.");
+  await chat.say("Say that again.");
+  await chat.say("Go back.");
+  await chat.say("Repeat that.");
+  assert.deepEqual(chat.phone.slice(-4), ["walk next", "walk again", "walk back", "walk again"], "the walk-through is the thing in hand");
+  await chat.say("How long do I boil an egg for?");
+  const asked = chat.asked.length;
+  const walked = chat.phone.filter((one) => one.startsWith("walk ")).length;
+  await chat.say("Say that again.");
+  await chat.say("Say it again.");
+  await chat.say("Repeat that.");
+  assert.equal(chat.phone.filter((one) => one.startsWith("walk ")).length, walked, "after Claude's answer the words are his own again");
+  await chat.say("Go back.");
+  assert.equal(chat.phone.at(-1), "back", "and go back is the wall's");
+  assert.equal(chat.asked.length, asked);
+  await chat.say("Repeat the step.");
+  await chat.say("Go back a step.");
+  assert.deepEqual(chat.phone.slice(-2), ["walk again", "walk back"], "words only a walk-through has are taken whatever came before");
+  await chat.say("Say that again.");
+  assert.equal(chat.phone.at(-1), "walk again");
+  await chat.say("What time is it?");
+  await chat.say("Say that again.");
+  assert.equal(chat.phone.filter((one) => one.startsWith("walk ")).length, walked + 3, "a line of his own in between hands the words back too");
+  await chat.say("Stop the walk-through.");
+  await chat.say("Go back.");
+  assert.deepEqual(chat.phone.slice(-2), ["walk stop", "back"], "a closed walk-through holds nothing");
+  await chat.end();
+});
+
+test("after which wire, only the reply heard straight after is taken as the pick: a new request in that window is what it says", async () => {
+  const picked: string[] = [];
+  const set: string[] = [];
+  let asking = false;
+  const buildWalk = { wordIn: (said: string) => walkWordIn(said) ?? (asking ? { kind: "pick" as const, colour: "yellow" as const, said } : null), known: () => true, asking: () => asking, close: () => {}, act: async (word: WalkWord) => (picked.push(word.kind), (asking = word.kind === "show"), { say: word.kind === "show" ? "There are two yellow wires. Which one?" : "Walk-through." }) };
+  const chat = modeChat({ modes: true, extra: { buildWalk, lights: async (word) => (set.push(word.kind), { say: "The lights are set." }) } });
+  await chat.say("Show me where the yellow wire goes.");
+  await chat.sayFollow("The second one.");
+  assert.deepEqual(picked, ["show", "pick"]);
+  await chat.say("Show me where the yellow wire goes.");
+  await chat.say("Turn the lights off.");
+  assert.deepEqual([picked, set.length, asking], [["show", "pick", "show"], 1, true], "said with his name, it's a new request");
+  await chat.end();
 });
 
 test("next step and go back are a walk-through's only while one is open: with none, go back still closes the page, next still moves the slideshow and next step goes to Claude", async () => {

@@ -73,7 +73,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: The hub can colour more than one light strip now, and what you set on a strip by hand stays until the mode changes.
 - 2026-12-22 LIGHTS: Once the wake-up light is switched on, your room's lights fade up over twenty minutes before your alarm on the mornings I wake you, and dim for half an hour before bedtime. Touch a light and the fade stops.
 - 2026-12-22 LIGHTS: Ask me when's my wake-up light, and I say when the lights next fade up and when they dim. It's on your phone's My room page too.
-- 2026-12-22 JARVIS_HUB_TOOLS: Say room to gaming, set the room for a film, or scene bed, and I set the lights, and the TV and music if the scene has them. Gaming mode and bedtime still only change the mode.
+- 2026-12-22 LIGHTS: Say room to gaming, set the room for a film, or scene bed, and I set the lights, and the TV and music if the scene has them. Gaming mode and bedtime still only change the mode.
 - 2026-12-22: On your phone's My room page you can make your own scenes: each light as it is now, a TV on or off, and a Spotify playlist to play. Tap one to set it. Anything that isn't switched on is skipped and said.
 - 2026-12-22: Once your room's door has its opener and it's switched on, ask me to open or close it for the dogs. I ask first, the hub watches the doorway the whole time it closes, and it opens again if anything is there.
 - 2026-12-22: Your phone's My room page gets a Door card once the door is on: Open, Close, Stop and the doorway's sensor. Away from home it asks before opening and won't close, and a fault is yours alone to clear.

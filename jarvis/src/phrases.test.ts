@@ -96,6 +96,21 @@ test("ids are short and unique, every switch is one Jarvis reads, and every hub 
   }
 });
 
+test("the hub's own reader takes the whole list, with everything on and with everything it follows off, and every hub name on it is a setting's name as the reader wants", async () => {
+  const reader = (await import(new URL("../../api/src/modules/phrases/phrases.ts", import.meta.url).href)) as { readPhrases(body: unknown): unknown[] | null };
+  const names = [...[...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => found[1]), ...followedNames];
+  const pattern = new RegExp(/isNames\(hub, \/(.+?)\/\)/.exec(hubPhrases)?.[1] ?? "$^");
+  for (const phrase of phrases) for (const name of phrase.hub ?? []) assert.match(name, pattern, phrase.id);
+  for (const hubOn of ["on", "off"]) {
+    const shown = phrasesNow(Object.fromEntries(names.map((name) => [name, name === "JARVIS_EARS" ? "wake" : followedNames.includes(name) && name !== "TALK" ? hubOn : "on"])));
+    assert.ok(shown.length > 100, String(shown.length));
+    assert.equal(reader.readPhrases({ phrases: shown })?.length, shown.length, `with what he follows ${hubOn}`);
+  }
+  const printer = phrases.filter((phrase) => phrase.matcher === "printerWordIn");
+  assert.ok(printer.length >= 4 && printer.every((phrase) => phrase.hub?.includes("PRINTER") === true));
+  assert.equal(reader.readPhrases({ phrases: phrasesNow({ JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: "on" }, [{ ...printer[0], hub: ["printer"] }]) }), null, "a name in lower case loses the whole list");
+});
+
 test("with everything on, the list fits what the hub takes", () => {
   const most = (name: string) => Number(new RegExp(`export const ${name} = (\\d+);`).exec(hubPhrases)?.[1]);
   const all = Object.fromEntries([...[...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => found[1]), ...followedNames].map((name) => [name, name === "JARVIS_EARS" ? "wake" : "on"]));
