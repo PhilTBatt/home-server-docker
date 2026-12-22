@@ -6334,6 +6334,144 @@ dialog::backdrop {
   min-height: 44px;
 }
 
+.models-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.models-filters[hidden],
+.models-extras[hidden] {
+  display: none;
+}
+
+.models-chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  font-size: 0.875rem;
+}
+
+.models-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.models-results {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.models-row {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.models-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 88px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.models-picture {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--line);
+}
+
+.models-no-picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.models-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.models-title,
+.models-by,
+.models-facts,
+.models-line {
+  display: block;
+}
+
+.models-title {
+  font-weight: 600;
+}
+
+.models-by,
+.models-facts {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.models-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.models-licence,
+.models-source {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.models-source {
+  color: var(--muted);
+}
+
+.models-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.models-extras > button,
+.models-extras > .button-link,
+#model-sheet-add {
+  min-height: 44px;
+  align-self: flex-start;
+}
+
+.models-extras > .button-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
 .lpl-form {
   display: flex;
   flex-direction: column;

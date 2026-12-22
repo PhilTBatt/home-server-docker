@@ -83,7 +83,7 @@ test("in guest mode the card says it's hidden and shows nothing else", () => {
 
 test("the card is on the Workshop page only while the printer's switch is on, read every few seconds while it's open, hidden from guests, and drawn as text", () => {
   const page = pages.find((one) => one.id === "workshop");
-  assert.deepEqual(page?.views[0].cards, ["printlist-card", "printer-card"]);
+  assert.deepEqual(page?.views[0].cards, ["printlist-card", "printer-card", "models-card"]);
   assert.deepEqual([cardRules["printer-card"]({ printer: true }), cardRules["printer-card"]({}), guestCards.includes("printer-card")], [true, false, true]);
   assert.deepEqual(wiringProblems("printer-card", "printer", "loadPrinter"), []);
   assert.equal(printerEveryMs, 5_000);

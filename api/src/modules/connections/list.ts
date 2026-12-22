@@ -24,6 +24,8 @@ export const connectionList: readonly Connection[] = [
   { id: "openmeteo", name: "Open-Meteo", hosts: ["api.open-meteo.com"], switches: ["FORECAST_LATITUDE", "FORECAST_LONGITUDE"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("openmeteo") },
   { id: "metoffice", name: "Met Office", hosts: ["metoffice.gov.uk"], switches: ["FORECAST_SOURCE"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("metoffice"), limit: { most: metOfficeLimitPerDay, per: "day" }, expiry: ["met office", "metoffice"] },
   { id: "ebay", name: "eBay", hosts: ["ebay.com", "ebay.co.uk"], switches: ["DEALS"], on: (config) => config.features.deals },
+  { id: "printables", name: "Printables (model search)", hosts: ["printables.com"], switches: ["MODELS"], on: (config) => config.models?.on === true },
+  { id: "thingiverse", name: "Thingiverse (model search)", hosts: ["thingiverse.com"], switches: ["MODELS", "THINGIVERSE_TOKEN"], on: (config) => config.models?.on === true && config.models.thingiverseToken !== null },
   { id: "hotukdeals", name: "HotUKDeals feed", hosts: ["hotukdeals.com"], switches: ["DEALS"], on: (config) => config.features.deals },
   { id: "bins", name: "Bin days (Leeds open data)", hosts: ["opendata.leeds.gov.uk"], switches: ["BINS_HOUSE", "BINS_STREET", "BINS_POSTCODE"], on: (config) => config.bins !== undefined },
   { id: "planes", name: "Planes (adsb.lol)", hosts: ["adsb.lol"], switches: ["PLANES"], on: (config) => config.planes !== undefined, limit: { most: planesLimitPerDay, per: "day" } },

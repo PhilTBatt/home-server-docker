@@ -14,6 +14,7 @@ import { isTimelinePage, timelineView } from "./wall-timeline.js";
 import { isRoadmapPage, roadmapView } from "./wall-roadmap.js";
 import { isSharedPage, sharedView } from "./wall-shared.js";
 import { isPrinterPage, platePictureAddress, printerWallView } from "./wall-printer.js";
+import { isModelsPage, modelsView } from "./wall-models.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
 import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPcDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
@@ -139,6 +140,7 @@ export const fullPages = ["rem-shown", "pt-shown", "fb-shown", "cm-shown", "pj-s
 fullPages.push("ns-shown");
 fullPages.push("rm-shown");
 fullPages.push("sh-shown");
+fullPages.push("mdl-shown");
 fullPages.push("ccw-shown");
 fullPages.push("wpc-shown");
 fullPages.push("prw-shown");
@@ -811,6 +813,7 @@ function showCard(now) {
   const roadmapShown = showRoadmap(open, now);
   const sharedShown = showShared(open, now);
   const printerShown = showPrinter(open, now);
+  const modelsShown = showModels(open, now);
   const pagesShown = showPageMap(open, now);
   const trainsShown = showTrains(open, now);
   const todayShown = showToday(open, now);
@@ -860,7 +863,7 @@ function showCard(now) {
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || printerShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || printerShown || modelsShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1570,6 +1573,53 @@ function sharedRow(row) {
   if (row.words !== "") one.append(line("sh-item-words", row.words));
   one.append(line("sh-item-meta", row.meta));
   return one;
+}
+
+/**
+ * @param {import("./wall-models.js").ModelsCardView} card
+ * @returns {HTMLElement}
+ */
+function modelsCard(card) {
+  const one = made("li", "mdl-card");
+  if (card.picture === null) one.append(line("mdl-picture mdl-letter", card.letter));
+  else {
+    const picture = /** @type {HTMLImageElement} */ (made("img", "mdl-picture"));
+    picture.alt = "";
+    picture.src = card.picture;
+    one.append(picture);
+  }
+  const words = made("div", "mdl-words");
+  const chips = made("div", "mdl-chips");
+  chips.append(line("mdl-licence", card.licence), line("mdl-source", card.source));
+  words.append(line("mdl-name", card.title), line("mdl-author", card.by), chips, line("mdl-facts", card.facts));
+  one.append(words);
+  return one;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showModels(open, now) {
+  const box = byId("models");
+  const got = open?.page.id === "models" ? detailsShown(detail, "models", Date.now()) : null;
+  const shown = open !== null && isModelsPage(got);
+  stage.classList.toggle("mdl-shown", shown);
+  box.hidden = !shown;
+  if (open === null || !isModelsPage(got)) return false;
+  setText(byId("mdl-by"), byLine(open.page.by) || "On the wall");
+  byId("mdl-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = modelsView(got);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("mdl-quiet", view.tone === "quiet");
+  setText(byId("mdl-headline"), view.headline);
+  setText(byId("mdl-sub"), view.sub);
+  byId("mdl-cards").replaceChildren(...view.cards.map(modelsCard));
+  setText(byId("mdl-note"), view.note);
+  return true;
 }
 
 /**

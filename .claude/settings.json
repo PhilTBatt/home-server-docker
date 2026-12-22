@@ -54,6 +54,7 @@
       "mcp__hub__clear_map",
       "mcp__hub__play_library",
       "mcp__hub__search_youtube",
+      "mcp__hub__search_models",
       "mcp__hub__set_deckbuilder_card",
       "mcp__hub__set_leave_plan",
       "mcp__hub__clear_leave_plan",

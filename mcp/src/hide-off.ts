@@ -3,7 +3,7 @@ import type { ApiGet } from "./api.js";
 export const switchboardFeatures = ["expiryAlerts", "watchers", "modes", "reminders", "chores", "sessions", "events", "catchUp", "spotify", "morning", "deals", "trainAlerts", "wall", "findPhone"] as const;
 export type SwitchboardFeature = (typeof switchboardFeatures)[number];
 
-export const listedWhileOn = ["countdowns", "dogLog", "parts", "deckbuilder", "deck", "explain", "devices", "explorer", "houseMap", "roomTwin", "football", "playTime", "projects", "deliveries", "library", "libraryPlay", "libraryYoutube", "connections", "goodnight", "recap", "wrapped", "diagnostics", "labNotebook", "bins", "stationBoards", "trainExplorer", "trainJourneys", "disruptions", "trainShare", "railRadar", "reach", "party", "imageUpdates", "houseSounds", "commute", "search", "routines", "lists", "lights", "scenes", "door", "pageReview", "calendar", "mail", "forecastHere", "location", "dayMap", "tvs", "canvas", "canvasPages", "libraryWall", "stationBoardsWall", "trainDiagram", "leavePlan", "phoneInbox", "phrases", "privacy", "remindersLater", "timings", "spend", "patterns", "teach"] as const;
+export const listedWhileOn = ["countdowns", "dogLog", "parts", "deckbuilder", "deck", "explain", "devices", "explorer", "houseMap", "roomTwin", "football", "playTime", "projects", "deliveries", "library", "libraryPlay", "libraryYoutube", "connections", "goodnight", "recap", "wrapped", "diagnostics", "labNotebook", "bins", "stationBoards", "trainExplorer", "trainJourneys", "disruptions", "trainShare", "railRadar", "reach", "party", "imageUpdates", "houseSounds", "commute", "search", "routines", "lists", "lights", "scenes", "door", "pageReview", "calendar", "mail", "forecastHere", "location", "dayMap", "tvs", "canvas", "canvasPages", "libraryWall", "stationBoardsWall", "trainDiagram", "leavePlan", "phoneInbox", "phrases", "privacy", "remindersLater", "timings", "spend", "patterns", "teach", "models"] as const;
 export type ListedWhileOn = (typeof listedWhileOn)[number];
 
 export type ToolFeature = SwitchboardFeature | ListedWhileOn;
@@ -111,6 +111,7 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   get_deliveries: "deliveries",
   get_library_shelves: "library",
   search_library: "library",
+  search_models: "models",
   get_library_title: "library",
   play_library: "libraryPlay",
   get_youtube: "libraryYoutube",

@@ -195,6 +195,14 @@ export const howGroups: readonly HowGroup[] = [
     tools: ["get_deckbuilder", "get_deckbuilder_run", "get_deck", "get_steam", "get_xbox", "get_play_time", "get_friends_online", "get_city_growth", "get_deal_status", "get_deal_searches", "get_deal_page", "get_deal_matches", "get_deal_listing", "get_deal_hidden"],
   },
   {
+    id: "models",
+    name: "Models to print",
+    says: "Finds a 3D model on Printables or Thingiverse, with links he finds on MakerWorld, shown on the phone and the wall",
+    hubTools: true,
+    switches: [],
+    tools: ["search_models"],
+  },
+  {
     id: "build",
     name: "Claude Code",
     says: "Waiting sessions, what's new, explaining and teaching a patch, the roadmap, projects, GitHub and what you can say",

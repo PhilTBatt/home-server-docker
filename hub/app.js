@@ -32,6 +32,7 @@ import { loadWake, showWakeCard } from "./room-wake.js";
 import { loadScenes, showScenesCard } from "./room-scenes.js";
 import { loadDoor, showDoorCard } from "./room-door.js";
 import { loadPrinter, printerEveryMs, showPrinterCard } from "./printer-card.js";
+import { loadModels, showModelsCard } from "./models-card.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
 import { loadCantDo, showCantDo } from "./cantdo-card.js";
@@ -221,6 +222,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [dayMap]
  * @property {boolean} [wrapped]
  * @property {boolean} [labNotebook]
+ * @property {boolean} [models]
  * @property {boolean} [wand]
  * @property {boolean} [touch]
  * @property {boolean} [hands]
@@ -2794,6 +2796,7 @@ function showHome(features) {
   showScenesCard(features.scenes === true, sheets);
   showDoorCard(features.door === true);
   showPrinterCard(features.printer === true, sheets);
+  showModelsCard(features.models === true, sheets, () => loadPrintList());
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   tvsCard.hidden = features.tvs !== true;
@@ -2925,6 +2928,7 @@ const cardLoads = {
   "notebook-card": { every: slowEveryMs, load: () => notebookTab.shown() },
   "printlist-card": { every: 0, load: () => loadPrintList() },
   "printer-card": { every: printerEveryMs, load: () => loadPrinter() },
+  "models-card": { every: 0, load: () => loadModels() },
   "uses-card": { every: slowEveryMs, load: () => uses.load(knownFeatures ?? {}, levels.allGone()) },
 };
 

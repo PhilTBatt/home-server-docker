@@ -49,6 +49,7 @@ const ownPages = {
   mission: { from: ["wall-mission", "pasted"], shows: "msn-shown" },
   notebook: { from: ["wall-notebook", "page"], shows: "nbw-shown" },
   shared: { from: ["wall-shared", "page"], shows: "sh-shown" },
+  models: { from: ["wall-models", "page"], shows: "mdl-shown" },
   circuit: { from: ["wall-circuit", "page"], shows: "ccw-shown" },
   printer: { from: ["wall-printer", "page"], shows: "prw-shown" },
 };

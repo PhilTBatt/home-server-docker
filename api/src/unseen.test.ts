@@ -17,6 +17,7 @@ import { tidyText as networkText } from "./modules/network/network.js";
 import { searchTitle } from "./modules/search/search.js";
 import { printTitle } from "./modules/printlist/printlist.js";
 import { printName } from "./modules/printer/state.js";
+import { modelTitle } from "./modules/models/text.js";
 import { text as railText } from "./modules/trains/board.js";
 import { sharedWords } from "./modules/shared/shared.js";
 import { tidyText as talkText } from "./modules/talk/desk.js";
@@ -109,6 +110,7 @@ test("every reader of outside text that reaches Jarvis's tools strips hidden pay
     ["search everything's titles", (text) => searchTitle(text)],
     ["a linked model's title on the print list", (text) => printTitle(text)],
     ["the printer's file and print names", (text) => printName(text)],
+    ["a found model's title, author and words", (text) => modelTitle(text)],
   ];
   for (const [name, read] of readers) {
     const out = read(`Quiz${payload} night`) ?? "";

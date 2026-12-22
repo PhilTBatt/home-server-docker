@@ -1142,6 +1142,45 @@
             <button id="printer-sheet-yes" class="primary" type="button"></button>
           </dialog>
         </section>
+        <section id="models-card" class="card" aria-labelledby="models-heading" hidden>
+          <div class="lists-head">
+            <h2 id="models-heading" class="card-label">Models</h2>
+            <span id="models-count" class="lists-count"></span>
+          </div>
+          <p id="models-guest" class="small" hidden>Model searches are hidden while the hub's in guest mode.</p>
+          <form id="models-form" class="lists-form">
+            <label for="models-text">Find a model to print</label>
+            <div class="lists-add-row">
+              <input id="models-text" maxlength="80" autocomplete="off" enterkeyhint="search" placeholder="A cable clip">
+              <button id="models-find" type="submit">Find</button>
+            </div>
+          </form>
+          <div id="models-filters" class="models-filters" hidden></div>
+          <p id="models-notes" class="small" hidden></p>
+          <p id="models-empty" class="small" hidden>Search to find something to print</p>
+          <ul id="models-results" class="models-results"></ul>
+          <div id="models-extras" class="models-extras" hidden>
+            <a id="models-makerworld" class="button-link" target="_blank" rel="noopener noreferrer">Search MakerWorld</a>
+            <p class="small">MakerWorld doesn't let the hub look, so this opens its own search in your browser. Jarvis can add links he finds when you ask him by voice.</p>
+            <button id="models-design" type="button">Ask Claude to design it</button>
+            <p class="small">The designer isn't built yet, so this puts it on the print list as a design to ask for.</p>
+          </div>
+          <p id="models-status" class="small" aria-live="polite"></p>
+          <dialog id="model-sheet" class="sheet" aria-labelledby="model-sheet-title">
+            <div class="sheet-top">
+              <h2 id="model-sheet-title"></h2>
+              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+            </div>
+            <p id="model-sheet-by" class="small"></p>
+            <p><span id="model-sheet-licence" class="models-licence"></span> <span id="model-sheet-means" class="small"></span></p>
+            <p id="model-sheet-facts" class="small"></p>
+            <p id="model-sheet-about"></p>
+            <a id="model-sheet-open" class="button-link primary" target="_blank" rel="noopener noreferrer">Open its page</a>
+            <p id="model-sheet-how" class="small"></p>
+            <button id="model-sheet-add" type="button">Add to the print list</button>
+            <p id="model-sheet-status" class="small" aria-live="polite"></p>
+          </dialog>
+        </section>
       </div>
       <div id="page-room" class="tab" hidden>
         <header class="page-top">

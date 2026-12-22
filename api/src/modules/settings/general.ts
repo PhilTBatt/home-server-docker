@@ -10,6 +10,7 @@ export const keyRows: readonly KeyRow[] = [
   { id: "planes", name: "planes overhead", settings: ["PLANES_KEY"] },
   { id: "metoffice", name: "the Met Office forecast", settings: ["METOFFICE_API_KEY"] },
   { id: "ebay", name: "eBay", settings: ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET"] },
+  { id: "thingiverse", name: "Thingiverse", settings: ["THINGIVERSE_TOKEN"] },
   { id: "github", name: "GitHub", settings: ["GITHUB_TOKEN"] },
   { id: "github-catch-up", name: "GitHub, for where was I", settings: ["CATCH_UP_GITHUB_TOKEN"] },
   { id: "github-projects", name: "GitHub, for projects", settings: ["PROJECTS_GITHUB_TOKEN"] },

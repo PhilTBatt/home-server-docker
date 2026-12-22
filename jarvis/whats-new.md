@@ -81,6 +81,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: There's a kit for moving the hub to a new server. It checks the new machine, copies everything over, starts it there, compares the two, then walks you through the switch, with a way back at every step. Only you can run it.
 - 2026-12-22: Once the printer's switched on, the Workshop page on your phone has a Printer card: what it's doing, when it'll be done, layers, temperatures, filament and any fault in plain words. Say show me the printer for the wall.
 - 2026-12-22: The Printer card on your phone can pause, resume and stop a print, switch its light and change its speed, and start one: send it the sliced file, pick a plate, and answer whether the plate is clear. I can't start a print.
+- 2026-12-22: Once model search is switched on, ask me to find a model for a cable clip. I search Printables, tell you the best few with who made them and their licence, and they are on the Workshop page and on the wall when you say show me the models.
 
 ## Already told
 

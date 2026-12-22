@@ -2495,6 +2495,22 @@ In plain words: the hub talks to a Bambu Lab A1 itself, over your home network, 
 - The hub is the only thing that should talk to the printer's local MQTT: don't point Home Assistant or another tool at it too. `docker compose logs api` has a line when the connection comes up or drops, never an address, a serial or a code.
 - In the lab (`LAB=on`) the hub talks to a stand-in printer inside the API instead of opening a connection: it's bound to the cloud and prints a made-up job over and over, so the card and the wall page have something to show.
 
+### Finding models to print (`MODELS`)
+In plain words: type "cable clip" into the Models card on the Workshop page, or say "find me a model for a cable clip", and the hub asks Printables (and Thingiverse, if you give it a token) and shows what came back: picture, title, author, the licence as a short chip, likes and downloads, print time and filament where the site gives them, and which site it's from. Tap one for more and a link to its page. It's off until `MODELS=on` in `api/.env`, because the words you search for go to those sites (record 0313, security-sensitive).
+
+- `MODELS` (`off` unless `on`, a desk setting): off, every `/models` route is a 404, the card isn't on the phone, the wall has no Models page and Claude isn't offered the tool.
+- `THINGIVERSE_TOKEN` (optional): an app token from Thingiverse's developer page. Without it Thingiverse isn't asked. If Thingiverse puts a bot check in front of its API, the card says so, the hub leaves it alone for an hour, and Printables still answers.
+- What the hub never does: download a model (Printables needs you signed in, in a browser: open the model's page, download it there, then give the file to the hub), fetch anything at all from MakerWorld (its terms forbid it), or try to get round anyone's bot check.
+- MakerWorld is links only. The card has **Search MakerWorld**, which opens MakerWorld's own search in your browser. When you ask Jarvis and he has a web look-up, he can add MakerWorld pages he found: a title and a link, no picture.
+- **Ask Claude to design it** is the last card. The designer isn't built yet, so it puts "design: cable clip" on the print list.
+- **Add to the print list** in a model's sheet adds its title and links the item to the model.
+- By voice: "find me a model for a cable clip" goes to Claude, who searches with `search_models`, says the top few with their authors and licences, and can open the wall's page; "show me the models" opens that page yourself. Claude Code has the same tool and asks before each search.
+- Polite by design: one question to Printables at a time with two seconds between, the same search again within ten minutes asks nothing, a User-Agent that says it's a home hub, an 8 second limit, no redirects followed. Printables' API is unofficial and can change: when the hub can't read a reply the card says "Printables didn't answer in a way the hub understands".
+- Pictures come through the hub (`GET /models/pictures/<key>`), fetched only from `media.printables.com` and `cdn.thingiverse.com`, at most 2 MB each, kept in `api/data/model-pictures/` (up to 400, oldest dropped first).
+- Private: the last search is hidden in guest mode (searching is a 409), every route is a 423 while the hub's locked down, the wall's page is one of the private pages, and "Your last model search" is on the privacy page with Forget.
+- The API: `GET /models` (the last search), `POST /models/search` (`{ query }`), `GET /models/details/<ref>`, `POST /models/links` (`{ query, links: [{ title, link }] }`, Jarvis's token or the hub's only) and the picture route, which the wall's token may also read.
+- Not checked against the real sites yet: the field names for licence, print time, weight and author on Printables, and Thingiverse's reply. A missing field leaves a gap on the card.
+
 ### Lists by voice (`LISTS`)
 In plain words: say "add milk to the shopping list" and it's on your phone; tick things off there as you shop, or say "take milk off the shopping list". "What's on the shopping list?" reads it out.
 

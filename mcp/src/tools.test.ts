@@ -14,6 +14,7 @@ import { reachPath, reachReadTools } from "./reach-tools.js";
 import { leavePlanActionTools, leavePlanReadTools } from "./leave-plan-tools.js";
 import { listActionTools, listReadTools } from "./list-tools.js";
 import { printListActionTools, printListReadTools } from "./print-list-tools.js";
+import { modelsReadTools } from "./models-tools.js";
 import { circuitActionTools, circuitReadTools } from "./circuit-tools.js";
 import { pcActionTools, pcReadTools } from "./pc-tools.js";
 import { lightActionTools, lightReadTools } from "./lights-tools.js";
@@ -229,7 +230,7 @@ test("offers each tool once, the read tools first and in readPaths' order, every
   assert.ok(firstAction > 0);
   for (const name of names.filter((one) => /^(?:get|search)_/.test(one))) assert.ok(names.indexOf(name) < firstAction, `${name} is a read tool, so it comes before the actions`);
   assert.deepEqual(names.slice(firstAction, firstAction + Object.keys(actions).length), Object.keys(actions), "the hub's actions together, in order");
-  for (const name of [catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...listReadTools, ...printListReadTools, ...printListActionTools, ...circuitReadTools, ...circuitActionTools, ...pcReadTools, ...pcActionTools, ...lightReadTools, ...lightActionTools, ...sceneReadTools, ...sceneActionTools, ...doorReadTools, ...doorActionTools, ...trainLinesReadTools, ...spotifyPlaybackTools, ...spotifyChangeTools, ...leavePlanActionTools]) assert.ok(names.includes(name), name);
+  for (const name of [catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...listReadTools, ...printListReadTools, ...modelsReadTools, ...printListActionTools, ...circuitReadTools, ...circuitActionTools, ...pcReadTools, ...pcActionTools, ...lightReadTools, ...lightActionTools, ...sceneReadTools, ...sceneActionTools, ...doorReadTools, ...doorActionTools, ...trainLinesReadTools, ...spotifyPlaybackTools, ...spotifyChangeTools, ...leavePlanActionTools]) assert.ok(names.includes(name), name);
 });
 
 test("every tool has a description for Claude to read", async () => {
@@ -365,7 +366,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...listReadTools, ...printListReadTools, ...circuitReadTools, ...pcReadTools, ...lightReadTools, ...sceneReadTools, ...doorReadTools, ...trainLinesReadTools, "get_wall_pin", "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...listReadTools, ...printListReadTools, ...modelsReadTools, ...circuitReadTools, ...pcReadTools, ...lightReadTools, ...sceneReadTools, ...doorReadTools, ...trainLinesReadTools, "get_wall_pin", "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {
