@@ -32,7 +32,7 @@ export const openPageNames: Readonly<Record<string, string>> = { home: "Home", m
 
 export const openTiles = ["status", "health", "train", "reminders", "calendar", "weather", "bins", "inbox", "deliveries", "countdowns", "email", "say", "today", "travel", "lists", "jarvis", "day"] as const;
 
-export const openSheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "upkeep-sheet", "printer-past-sheet", "design-sheet"] as const;
+export const openSheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "printer-timing-sheet", "upkeep-sheet", "printer-past-sheet", "design-sheet"] as const;
 
 export const openCards = [
   "ring", "morning-card", "nfc-card", "mode", "train-card", "reminders-card", "lists-section", "here-card", "board-card", "calendar-card", "mail-card", "deliveries-card", "daymap-card", "today-card", "playtime-card", "commute-card", "wrapped-card", "projector-card", "tvs-card", "cast-card", "phrases-card", "routines-card", "changes-card", "bins-card", "countdowns-card", "inbox-card", "shared-card", "trackpad-card", "deckbuilder-card", "txc-card", "jny-card", "tsh-card", "lpl-card", "canvas-card", "parts-card", "spotify-card", "downloads-card", "lib-card", "library-card", "wand-card", "health-card",

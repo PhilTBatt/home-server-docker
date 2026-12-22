@@ -27,6 +27,9 @@ import { createPrinterLink, openWith, trustAgain, type LinkLog, type OpenWire, t
 import { createPrintFiles, manifestName, type PrintFiles, type Taken } from "./prints.js";
 import { pastPrintsStore, printFilesStore, printFramesStore, printLapsesStore, printerUpkeepStore } from "./privacy.js";
 import { createUpkeep, upkeepFileName, type Upkeep } from "./upkeep.js";
+import { planPrint, type DayFacts } from "./print-timing.js";
+import { createQuiet, quietFileName, type Quiet } from "./quiet.js";
+import { speed as speedCommand } from "./commands.js";
 import { printerUpkeepRoutes } from "./upkeep-routes.js";
 import { printerRoutes, type PrinterWatch } from "./routes.js";
 import { sliced as slicedEnding } from "./commands.js";
@@ -38,8 +41,8 @@ export const printerFolder = "printer";
 export const pinFileName = "pin.json";
 export const tickEveryMs = 1_000;
 
-export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; watcher?: PrintWatch; prints: Prints; power: Power | null; costs: PrintCosts; upkeep: Upkeep; upkeepFile: string; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
-export type PartsOptions = { settings: NonNullable<Config["printer"]>; shut: () => boolean; lab?: boolean; dir?: string; log?: LinkLog; now?: () => number; open?: OpenWire; openCamera?: OpenWire; newId?: () => string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; pin?: Pin; changed?: () => void; run?: Runner; watch?: WatchSettings; plug?: Plug };
+export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; watcher?: PrintWatch; prints: Prints; power: Power | null; costs: PrintCosts; upkeep: Upkeep; upkeepFile: string; quiet: Quiet | null; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
+export type PartsOptions = { settings: NonNullable<Config["printer"]>; shut: () => boolean; lab?: boolean; dir?: string; log?: LinkLog; now?: () => number; open?: OpenWire; openCamera?: OpenWire; newId?: () => string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; pin?: Pin; changed?: () => void; run?: Runner; watch?: WatchSettings; plug?: Plug; mode?: () => string; day?: () => DayFacts };
 
 export function printerDir(dir: string = dataDir): string {
   return join(dir, printerFolder);
@@ -90,7 +93,22 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
   const costs = createPrintCosts({ pencePerKwh: plugConfig?.pencePerKwh ?? null });
   const upkeepFile = join(printerDir(options.dir), upkeepFileName);
   const upkeep = createUpkeep({ file: upkeepFile, now, hours: () => prints.hours(), send: options.send, log: (event) => options.log?.warn?.({ printer: { event: `upkeep: ${event}` } }, "printer upkeep") });
-  const loading = Promise.all([prints.load().catch(() => undefined).then(() => upkeep.load().catch(() => undefined)), power?.load().catch(() => undefined)]).then(() => undefined);
+  const quiet = link === null ? null : createQuiet({
+    file: join(printerDir(options.dir), quietFileName),
+    now,
+    bedtime: () => options.mode?.() === "bedtime",
+    facts: () => {
+      const view = link.view();
+      return { live: view.live, state: view.printer?.state ?? null, speed: view.printer?.speed ?? null, standing: view.mode.speed.state, print: prints.current()?.id ?? null };
+    },
+    send: async (to) => {
+      const built = speedCommand(to);
+      return built.ok && (await link.send(built.command)).ok;
+    },
+    refusedWhy: () => link.view().mode.speed.why,
+    log: (event) => options.log?.info?.({ printer: { event: `quiet: ${event}` } }, "printer quiet"),
+  });
+  const loading = Promise.all([prints.load().catch(() => undefined).then(() => upkeep.load().catch(() => undefined)), power?.load().catch(() => undefined), quiet?.load().catch(() => undefined)]).then(() => undefined);
   prints.onStart(() => void options.events?.post("print.started", {}));
   prints.onEnd((record) => {
     if (record.result === "finished") options.events?.post("print.finished", { minutes: Math.min(1000, record.minutes ?? 0) });
@@ -131,7 +149,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
 
   function facts() {
     const record = endedNow();
-    return { waiting: options.settings.waiting, link: link === null ? null : link.view(), plate: plateId(), camera: camera === null ? null : { ...camera.view(), last: record === null || !record.frame || record.endedAt === null ? null : { id: record.id, at: record.endedAt } }, ended: record === null || record.endedAt === null ? null : { result: record.result, at: record.endedAt }, power: power?.view() ?? null, upkeep: upkeep.brief() };
+    return { waiting: options.settings.waiting, link: link === null ? null : link.view(), plate: plateId(), camera: camera === null ? null : { ...camera.view(), last: record === null || !record.frame || record.endedAt === null ? null : { id: record.id, at: record.endedAt } }, ended: record === null || record.endedAt === null ? null : { result: record.result, at: record.endedAt }, power: power?.view() ?? null, upkeep: upkeep.brief(), quiet: quiet?.view() ?? null };
   }
 
   function tick(): void {
@@ -142,6 +160,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     watcher?.tick();
     power?.tick();
     upkeep.tick();
+    quiet?.tick();
   }
 
   return {
@@ -155,12 +174,13 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     costs,
     upkeep,
     upkeepFile,
+    quiet,
     printsFile: join(printerDir(options.dir), historyName),
     ready: () => loading,
     tick,
     files,
     filesManifest: join(printerDir(options.dir), manifestName),
-    control: { link, files, starter, facts },
+    control: { link, files, starter, facts, quiet, timing: (minutes) => (options.day === undefined ? null : planPrint(now(), minutes, options.day())) },
     receiveSliced: (data, title) => files.receive(data, title),
     start() {
       void files.running().catch(() => null);

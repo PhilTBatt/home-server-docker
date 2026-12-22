@@ -3,6 +3,7 @@ import { clearLoad, sayLoad } from "./load-line.js";
 import { openLapse } from "./printer-lapse.js";
 import { readPrintWatch } from "./printer-watch.js";
 import { costFacts, isCost, isPower, showPower, wirePower } from "./printer-power.js";
+import { isQuiet, isTiming, quietView, timingView } from "./print-timing.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -13,7 +14,7 @@ import { costFacts, isCost, isPower, showPower, wirePower } from "./printer-powe
  * @typedef {{ state: "works" | "refused" | "unknown", why: string | null }} Standing
  * @typedef {{ kind: string, line: string, settings: string[] }} NotLive
  * @typedef {{ state: string, word: string, tone: "ok" | "quiet" | "amber" | "red", stage: string | null, percent: number | null, layer: number | null, layers: number | null, minutesLeft: number | null, doneAt: string | null, doneClock: string | null, nozzle: Heat, bed: Heat, heating: boolean, name: string | null, file: string | null, external: (Spool & { active: boolean }) | null, ams: { id: number, trays: Tray[] }[], light: "on" | "off" | null, speed: string | null, firmware: string | null, errors: Fault[], lastReportAt: string | null }} Printer
- * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null, endedClock: string | null, power?: import("./printer-power.js").Power | null, upkeep?: { due: string[], soon: string[] } | null }} PrinterReply
+ * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null, endedClock: string | null, power?: import("./printer-power.js").Power | null, upkeep?: { due: string[], soon: string[] } | null, quiet?: import("./print-timing.js").Quiet | null }} PrinterReply
  * @typedef {{ state: "live" | "waiting" | "off" | "quiet" | "certificate", line: string | null, at: string | null, last: { id: string, at: string, clock: string } | null }} CardCamera
  * @typedef {{ id: string, name: string | null, title: string | null, plate: number | null, startedAt: string, endedAt: string | null, result: "running" | "finished" | "failed" | "stopped" | "unknown", minutes: number | null, layer: number | null, layers: number | null, percent: number | null, estimateMinutes: number | null, grams: number | null, filaments: { type: string | null, colour: string | null, grams: number | null }[], loaded: { type: string | null, colour: string | null } | null, errors: { code: string, text: string }[], frame: boolean, hot: boolean, startedClock: string, endedClock: string | null, cost?: import("./printer-power.js").PrintCost | null }} PastPrint
  * @typedef {{ guest?: true, hours: number, prints: PastPrint[] }} PastReply
@@ -184,7 +185,7 @@ export function isPrinterReply(reply) {
   if (!isObject(reply.can) || !["watch", "light", "control", "speed", "start"].every((key) => isStanding(/** @type {Record<string, unknown>} */ (reply.can)[key]))) return false;
   if (!(reply.plate === null || (typeof reply.plate === "string" && /^[0-9a-f]{8,64}$/.test(reply.plate)))) return false;
   if (!isCardCamera(reply.camera) || !(reply.endedClock === null || (typeof reply.endedClock === "string" && /^\d{2}:\d{2}$/.test(reply.endedClock)))) return false;
-  if (!isPower(reply.power)) return false;
+  if (!isPower(reply.power) || !isQuiet(reply.quiet)) return false;
   return reply.printer === null || isPrinter(reply.printer);
 }
 
@@ -575,6 +576,13 @@ function showControls(reply) {
   speed.disabled = view.speed.off;
   part("printer-control-why").textContent = view.why.join(" · ");
   part("printer-control-why").hidden = view.why.length === 0;
+  const quiet = quietView(reply.guest === true ? null : reply.quiet);
+  const tick = /** @type {HTMLInputElement} */ (part("printer-quiet"));
+  part("printer-quiet-row").hidden = !quiet.shown;
+  if (document.activeElement !== tick) tick.checked = quiet.on;
+  tick.disabled = quiet.off;
+  part("printer-quiet-why").textContent = quiet.why;
+  part("printer-quiet-why").hidden = !quiet.shown || quiet.why === "";
 }
 
 /**
@@ -734,7 +742,7 @@ function showFiles() {
       print.setAttribute("aria-label", `Print plate ${plate.plate} of ${file.title}`);
       print.setAttribute("aria-haspopup", "dialog");
       print.disabled = why !== "";
-      print.addEventListener("click", () => void askToStart(print, file, plate.plate));
+      print.addEventListener("click", () => void timeFirst(print, file, plate));
       item.append(print);
       return item;
     }));
@@ -833,12 +841,70 @@ async function uploadFile(input) {
   await loadPrintFiles();
 }
 
+let remindersOn = false;
+
+/**
+ * @param {HTMLButtonElement} button
+ * @param {PrintFile} file
+ * @param {FilePlate} plate
+ */
+async function timeFirst(button, file, plate) {
+  const status = part("printer-status");
+  if (cardSheets === null || plate.minutes === null || plate.minutes < 1) return askToStart(button, file, plate.plate, "");
+  button.disabled = true;
+  /** @type {unknown} */
+  let reply = null;
+  try {
+    const response = await fetch(`/api/printer/timing?minutes=${Math.round(plate.minutes)}`);
+    reply = response.ok ? await response.json().catch(() => null) : null;
+  } catch {
+    reply = null;
+  }
+  button.disabled = false;
+  if (!isTiming(reply)) return askToStart(button, file, plate.plate, "");
+  const view = timingView(reply, { title: file.title, reminders: remindersOn, quiet: shownReply?.guest === true ? null : shownReply?.quiet, now: Date.now() });
+  if (!view.sheet) return askToStart(button, file, plate.plate, view.done);
+  const sheet = /** @type {HTMLDialogElement} */ (part("printer-timing-sheet"));
+  part("printer-timing-title").textContent = view.title;
+  part("printer-timing-line").textContent = view.line;
+  const tick = /** @type {HTMLInputElement} */ (part("printer-timing-quiet"));
+  part("printer-timing-quiet-row").hidden = !view.quiet.shown;
+  tick.checked = view.quiet.on;
+  tick.disabled = view.quiet.off;
+  part("printer-timing-quiet-why").textContent = view.quiet.why;
+  part("printer-timing-quiet-why").hidden = !view.quiet.shown || view.quiet.why === "";
+  const remind = /** @type {HTMLButtonElement} */ (part("printer-timing-remind"));
+  remind.hidden = view.remind === null;
+  remind.textContent = view.remind?.label ?? "";
+  remind.onclick = view.remind === null ? null : () => {
+    const ask = view.remind;
+    if (ask === null) return;
+    remind.disabled = true;
+    void fetch("/api/reminders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: ask.text, at: ask.at }) }).then(async (response) => {
+      /** @type {unknown} */
+      const said = await response.json().catch(() => null);
+      status.textContent = response.ok ? `${ask.label.replace("Remind me", "I'll remind you")}. Nothing starts until you tap Print then.` : `Couldn't set the reminder: ${errorText(said, response.status)}.`;
+    }).catch(() => {
+      status.textContent = "Couldn't reach the API.";
+    }).finally(() => {
+      remind.disabled = false;
+      sheet.close();
+    });
+  };
+  part("printer-timing-now").onclick = () => {
+    sheet.close();
+    void askToStart(button, file, plate.plate, view.done);
+  };
+  cardSheets.open(sheet, button);
+}
+
 /**
  * @param {HTMLButtonElement} button
  * @param {PrintFile} file
  * @param {number} plate
+ * @param {string} done
  */
-async function askToStart(button, file, plate) {
+async function askToStart(button, file, plate, done) {
   const status = part("printer-status");
   if (cardSheets === null) return;
   button.disabled = true;
@@ -860,6 +926,7 @@ async function askToStart(button, file, plate) {
       /** @type {HTMLDialogElement} */ (part("printer-sheet")).close();
       if (started) await loadPrintFiles();
     });
+    if (done !== "") part("printer-sheet-words").textContent = `${startAskView(reply).words} ${done}.`;
   } catch {
     status.textContent = "Couldn't reach the API.";
   } finally {
@@ -939,9 +1006,11 @@ let wired = false;
 /**
  * @param {boolean} on
  * @param {Sheets} sheets
+ * @param {boolean} [reminders]
  */
-export function showPrinterCard(on, sheets) {
+export function showPrinterCard(on, sheets, reminders = false) {
   part("printer-card").hidden = !on;
+  remindersOn = reminders;
   if (wired || !on) return;
   wired = true;
   cardSheets = sheets;
@@ -965,6 +1034,14 @@ export function showPrinterCard(on, sheets) {
     speed.blur();
     void send("/api/printer/speed", { speed: value }, `Speed set to ${value}.`, "Couldn't change the speed", speed);
   });
+  for (const id of ["printer-quiet", "printer-timing-quiet"]) {
+    const tick = /** @type {HTMLInputElement} */ (part(id));
+    tick.addEventListener("change", () => {
+      const ticked = tick.checked;
+      tick.blur();
+      void send("/api/printer/quiet", { on: ticked }, ticked ? "The hub will set silent speed when bedtime starts during a print, and put it back after." : "The hub will leave the speed alone at bedtime.", "Couldn't keep that", null);
+    });
+  }
   wirePower({ send, ask: (from, ask, yes) => askFirst(sheets, from, ask, yes), close: () => /** @type {HTMLDialogElement} */ (part("printer-sheet")).close() });
   const input = /** @type {HTMLInputElement} */ (part("printer-file"));
   input.addEventListener("change", () => void uploadFile(input));

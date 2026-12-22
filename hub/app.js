@@ -2803,7 +2803,7 @@ function showHome(features) {
   showWakeCard(features.lights === true);
   showScenesCard(features.scenes === true, sheets);
   showDoorCard(features.door === true);
-  showPrinterCard(features.printer === true, sheets);
+  showPrinterCard(features.printer === true, sheets, features.reminders === true);
   showModelsCard(features.models === true, sheets, () => loadPrintList(), { on: designOn, open: (request, button) => openDesign({ request, button }) });
   showSensorsCard(features.sensors === true, sheets);
   showGuideCard();

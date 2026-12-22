@@ -6,6 +6,7 @@ import type { EventSink } from "../events/feed.js";
 import type { Notification } from "../notify/notifier.js";
 import type { LinkLog } from "./link.js";
 import type { Plug, PlugConfig } from "./plug-settings.js";
+import type { DayFacts } from "./print-timing.js";
 import { readPrinterSettings } from "./settings.js";
 import { createPrinterParts, type PrinterParts } from "./setup.js";
 import { createStandIn, standInFtps, type StandIn, type StandInFtps, type StandInMode } from "./stand-in.js";
@@ -40,7 +41,7 @@ export function rigSettings(plug?: PlugConfig): NonNullable<Config["printer"]> {
 
 export const rigKey = "q83vEiNcZ4n0IXz3q7fK1b5rT6yU8oP0aS2dF4gH6jk=";
 
-export function printerRig(mode: StandInMode = "developer", extra: { accessCode?: string; dir?: string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; watch?: WatchSettings; newId?: () => string; plug?: Plug; plugConfig?: PlugConfig; clock?: { now: number } } = {}): PrinterRig {
+export function printerRig(mode: StandInMode = "developer", extra: { accessCode?: string; dir?: string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; watch?: WatchSettings; newId?: () => string; plug?: Plug; plugConfig?: PlugConfig; clock?: { now: number }; mode?: () => string; day?: () => DayFacts } = {}): PrinterRig {
   const time = extra.clock ?? { now: rigStart };
   const standIn = createStandIn({ serial: rigSerial, accessCode: extra.accessCode ?? rigCode, mode });
   const logs: string[] = [];
@@ -61,6 +62,8 @@ export function printerRig(mode: StandInMode = "developer", extra: { accessCode?
   const parts = createPrinterParts({
     settings: rigSettings(extra.plugConfig),
     plug: extra.plug,
+    mode: extra.mode,
+    day: extra.day,
     shut: () => facts.shut,
     now: () => time.now,
     log,

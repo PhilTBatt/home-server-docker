@@ -6,6 +6,8 @@ import { idPattern, mostBytes, mostFileBytes, mostFiles, type PrintFile, type Pr
 import { phoneTap, printerCallers, printerFromPhone, printerGuest, printerLocked, printerOff } from "./routes.js";
 import type { Starter } from "./start.js";
 import { printerCard, type Facts } from "./view.js";
+import type { PrintTiming } from "./print-timing.js";
+import type { Quiet } from "./quiet.js";
 
 export const controlBodyLimit = 1024;
 export const lightShape = { error: "Send { on: true } or { on: false }" };
@@ -20,8 +22,12 @@ export const yesShape = { error: "Send { challenge }, from POST /printer/start/a
 export const forPhoneOrJarvis = { error: "That's for the phone's own login from the hub's own page, the hub's token or Jarvis's" };
 export const sentCodes: Record<string, number> = { off: 404, shut: 423, offline: 503, refused: 409, unanswered: 504, busy: 429, "nothing to send": 409 };
 export const fileNameHeader = "x-file-name";
+export const minutesShape = { error: "Give minutes: a whole number from 1 to 100000, the plate's time from the slicer" };
+export const quietShape = { error: "Send { on: true } or { on: false }" };
+export const timingUnknown = { error: "The hub can't work out when that would finish" };
+export const quietNotKept = { error: "The hub couldn't keep that" };
 
-export type PrinterControl = { link: PrinterLink | null; files: PrintFiles; starter: Starter | null; facts(): Facts };
+export type PrinterControl = { link: PrinterLink | null; files: PrintFiles; starter: Starter | null; facts(): Facts; quiet?: Quiet | null; timing?(minutes: number): PrintTiming | null };
 export type ControlOptions = { on: boolean; control?: PrinterControl; guest: () => boolean; locked: () => boolean; origins: readonly string[]; who: (request: FastifyRequest) => Promise<string>; now?: () => number };
 
 type Who = "phone" | "voice" | "reader";
@@ -113,7 +119,28 @@ export const printerControlRoutes: FastifyPluginAsync<ControlOptions> = async (a
     if (built === null || !built.ok) return reply.code(400).send(speedShape);
     const state = stateNow();
     if (state !== null && state !== "printing" && state !== "preparing" && state !== "paused") return reply.code(409).send(nothingPrinting);
+    control?.quiet?.byHand();
     return answer(reply, control?.link ?? null, built.command);
+  });
+
+  app.get<{ Querystring: { minutes?: string } }>("/timing", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    if (refused(request, reply, "reader") || control === undefined) return reply;
+    const text = request.query.minutes ?? "";
+    if (!/^[1-9]\d{0,5}$/.test(text) || Number(text) > 100_000) return reply.code(400).send(minutesShape);
+    const timing = control.timing?.(Number(text)) ?? null;
+    return timing === null ? reply.code(503).send(timingUnknown) : timing;
+  });
+
+  app.post("/quiet", { bodyLimit: controlBodyLimit }, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    if (refused(request, reply, "phone") || control === undefined) return reply;
+    const body = fieldsOf(request.body, ["on"]);
+    if (body === null || typeof body.on !== "boolean") return reply.code(400).send(quietShape);
+    const quiet = control.quiet ?? null;
+    if (quiet === null) return reply.code(503).send({ error: "The hub isn't connected to the printer" });
+    if (!(await quiet.set(body.on))) return reply.code(500).send(quietNotKept);
+    return { quiet: quiet.view() };
   });
 
   app.get("/files", async (request, reply) => {

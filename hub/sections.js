@@ -159,7 +159,7 @@ export const tabIds = ["home", "media", "wall", "more"];
 /** @type {Record<string, string>} */
 export const movedHashes = { server: "more", wand: "wall", deck: "wall" };
 
-export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "upkeep-sheet", "printer-past-sheet", "design-sheet"];
+export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "printer-timing-sheet", "upkeep-sheet", "printer-past-sheet", "design-sheet"];
 
 /** @type {string[]} */
 export const openIds = [

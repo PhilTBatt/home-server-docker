@@ -73,7 +73,7 @@ test("with the hub's token or Jarvis's, no route starts or resumes a print, chan
     rig.standIn.step();
     await rig.tick(1000);
   }
-  const allowed = new Set(["GET /printer", "GET /printer/plate", "GET /printer/prints", "GET /printer/news", "GET /printer/files", "GET /printer/files/:id/plates/:plate", "GET /printer/upkeep", "POST /printer/light", "POST /printer/pause", "POST /printer/stop"]);
+  const allowed = new Set(["GET /printer", "GET /printer/plate", "GET /printer/prints", "GET /printer/news", "GET /printer/files", "GET /printer/files/:id/plates/:plate", "GET /printer/upkeep", "GET /printer/timing", "POST /printer/light", "POST /printer/pause", "POST /printer/stop"]);
   for (const headers of [hub, jarvis]) {
     for (const { method, url } of routes) {
       const path = url.replace(":id", "0123456789ab").replace(":plate", "1");

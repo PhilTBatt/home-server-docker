@@ -80,7 +80,7 @@ test("in guest mode the card and the page are blank, and neither they nor any ot
   await rig.tick(1000);
   const facts = rig.parts.watch.facts();
   const guestCard = printerCard(facts, rig.now(), true);
-  assert.deepEqual(guestCard, { at: new Date(rig.now()).toISOString(), guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: nothingKnown(), plate: null, camera: null, endedClock: null, power: null, upkeep: null });
+  assert.deepEqual(guestCard, { at: new Date(rig.now()).toISOString(), guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: nothingKnown(), plate: null, camera: null, endedClock: null, power: null, upkeep: null, quiet: null });
   assert.deepEqual(printerWallPage(facts, true), { kind: "printer", guest: true, live: false, why: null, tone: "quiet", word: "", stage: null, percent: null, layer: null, layers: null, doneClock: null, minutesLeft: null, name: null, temps: [], errors: [], plate: null, camera: null, endedClock: null });
   const failing = printerRig("developer", { accessCode: "Wrong123" });
   await failing.tick();

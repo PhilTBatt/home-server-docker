@@ -84,6 +84,7 @@ import { createTally } from "./modules/wall/security.js";
 import { createConnectionStatus, watchFetches } from "./modules/connections/status.js";
 import { startLab } from "./modules/lab/fetch.js";
 import { createPrinterParts } from "./modules/printer/setup.js";
+import { printDay } from "./modules/printer/day.js";
 import { createLocation, locationPruneMs, pruneTrail } from "./modules/location/location.js";
 import { createLocationStore } from "./modules/location/store.js";
 import { defaultKeepDays } from "./modules/location/settings.js";
@@ -289,7 +290,7 @@ const patterns = config.patterns?.on === true && events !== undefined
     })
   : undefined;
 
-const printer = config.printer === undefined ? undefined : createPrinterParts({ settings: config.printer, watch: config.printWatch?.settings, shut, lab: inLab, events, send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), quiet: () => quietModes.includes(modes?.view().mode ?? "normal"), log: { info: (fields, message) => app.log.info(fields, message), warn: (fields, message) => app.log.warn(fields, message) } });
+const printer = config.printer === undefined ? undefined : createPrinterParts({ settings: config.printer, watch: config.printWatch?.settings, shut, lab: inLab, events, mode: () => modes?.view().mode ?? "normal", day: () => printDay(config, office), send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), quiet: () => quietModes.includes(modes?.view().mode ?? "normal"), log: { info: (fields, message) => app.log.info(fields, message), warn: (fields, message) => app.log.warn(fields, message) } });
 const tally = config.lockdown?.suggest === true ? createTally(new Date()) : undefined;
 const suggester = lockdown !== undefined && tally !== undefined ? createSuggester({ lockdown, tally: (now) => tally.view(now), send: (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.warn({ lockdown: facts }, line) }) : undefined;
 

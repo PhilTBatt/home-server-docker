@@ -105,6 +105,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Once the printer's smart plug is switched on, the hub turns the printer off after a finished print has cooled, never mid-print, and each past print shows what its electricity cost. Ask me if the printer's on and what it's drawing.
 - 2026-12-22: Once the printer's switched on, the Workshop page has an Upkeep card: each maintenance job, when it's due and its steps, with Done and Snooze a week. Your phone is pinged when one's due.
 - 2026-12-22 JARVIS_HUB_TOOLS: Ask me what does the printer need and I tell you which upkeep jobs are due or due soon.
+- 2026-12-22: When you tap Print on a plate, your phone says when it'll be done, and if that's while you're asleep or out it suggests a start time that ends it when you're up, with a reminder if you want one. Nothing starts by itself.
+- 2026-12-22: The Printer card has a Quiet at bedtime tick. In Developer Mode the printer drops to its silent speed when bedtime starts during a print, and goes back to the speed it was when bedtime ends.
 
 ## Already told
 
