@@ -88,7 +88,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -114,7 +114,9 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     options.pins?.tick(now());
     return desk.view(now());
   };
-  const withShow = <T extends object>(view: T) => ({ ...view, ...(show === undefined ? {} : { show: show.view(gone, now()) }), ...(options.pins === undefined ? {} : { pin: options.pins.view(now()) }) });
+  const presenceNow = () => (wasLocked ? null : (options.presence?.() ?? null));
+  const presenceKey = () => JSON.stringify(presenceNow());
+  const withShow = <T extends object>(view: T) => ({ ...view, ...(show === undefined ? {} : { show: show.view(gone, now()) }), ...(options.pins === undefined ? {} : { pin: options.pins.view(now()) }), ...(presenceNow() === null ? {} : { presence: presenceNow() }) });
   const shownView = () => {
     const view = deskNow();
     const privateNow = privateIds.filter(hidden);
@@ -301,7 +303,8 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const signal = AbortSignal.any([gone.signal, closing.signal]);
     const privateBefore = held === undefined ? privateKey() : privateIds.filter((id) => held.split(",").includes(id)).join(",");
     const started = Date.now();
-    while (!signal.aborted && deskNow().seq === Number(after) && privateKey() === privateBefore && Date.now() - started < waitMs) {
+    const presenceBefore = presenceKey();
+    while (!signal.aborted && deskNow().seq === Number(after) && privateKey() === privateBefore && presenceKey() === presenceBefore && Date.now() - started < waitMs) {
       await desk.waitForChange(Number(after), Math.min(privacyCheckMs, waitMs - (Date.now() - started)), signal);
     }
     return reply.header("cache-control", "no-store").send(shownView());

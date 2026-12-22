@@ -18,7 +18,8 @@ const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour
 /**
  * @typedef {{ at: string, temp: number | null, humidity: number | null }} Step
  * @typedef {{ id: string, name: string, role: string, heardAt: string | null, quiet: boolean, temp: number | null, humidity: number | null, light: number | null, motion: { now: boolean, lastAt: string | null } | null, open: { now: boolean, since: string } | null, trend: Step[] }} Board
- * @typedef {{ boards: Board[], roles: string[], most: number, quietAfterMinutes: number, guest?: boolean }} SensorsReply
+ * @typedef {{ id: string, name: string, on: boolean, setting: string, detail: string }} Automation
+ * @typedef {{ boards: Board[], roles: string[], most: number, quietAfterMinutes: number, automations?: Automation[], guest?: boolean }} SensorsReply
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void }} Sheets
  */
 
@@ -64,6 +65,24 @@ export function isBoard(value) {
 }
 
 /**
+ * @param {unknown} value
+ * @returns {value is Automation}
+ */
+export function isAutomation(value) {
+  if (!isObject(value) || Object.keys(value).sort().join(",") !== "detail,id,name,on,setting") return false;
+  if (typeof value.id !== "string" || !/^[A-Za-z]{1,20}$/.test(value.id) || typeof value.on !== "boolean" || typeof value.setting !== "string" || !/^[A-Z][A-Z0-9_]{1,40}$/.test(value.setting)) return false;
+  return [value.name, value.detail].every((words) => typeof words === "string" && words !== "" && words.length <= 120 && !hidden.test(words));
+}
+
+/**
+ * @param {Automation} rule
+ * @returns {string}
+ */
+export function automationLine(rule) {
+  return rule.on ? `On. ${rule.detail}.` : `Off. ${rule.detail}. Its switch is ${rule.setting} in api/.env on the server.`;
+}
+
+/**
  * @param {unknown} reply
  * @returns {reply is SensorsReply}
  */
@@ -72,6 +91,7 @@ export function isSensorsReply(reply) {
   if (new Set(reply.boards.map((board) => board.id)).size !== reply.boards.length) return false;
   if (!Array.isArray(reply.roles) || !reply.roles.every((role) => sensorRoles.includes(role))) return false;
   if (typeof reply.most !== "number" || typeof reply.quietAfterMinutes !== "number") return false;
+  if (reply.automations !== undefined && !(Array.isArray(reply.automations) && reply.automations.length <= 6 && reply.automations.every(isAutomation))) return false;
   return reply.guest === undefined || reply.guest === true;
 }
 
@@ -304,6 +324,22 @@ function showSensors(reply, now) {
   part("sensors-guest").hidden = !guest;
   part("sensors-add").hidden = guest || none || reply.boards.length >= reply.most;
   part("sensors-list").replaceChildren(...reply.boards.map((board) => boardRow(board, now)));
+  const rules = guest ? [] : (reply.automations ?? []);
+  part("sensors-rules").hidden = rules.length === 0;
+  part("sensors-rules-list").replaceChildren(
+    ...rules.map((rule) => {
+      const row = document.createElement("li");
+      row.className = "rl-light";
+      const name = document.createElement("h3");
+      name.className = "rl-name";
+      name.textContent = rule.name;
+      const line = document.createElement("p");
+      line.className = "small rl-line";
+      line.textContent = automationLine(rule);
+      row.append(name, line);
+      return row;
+    }),
+  );
 }
 
 export async function loadSensors() {

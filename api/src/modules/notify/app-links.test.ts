@@ -38,6 +38,7 @@ const opens: Record<string, string> = {
   "lockdown/suggest.ts": "Security",
   "memwatch/use.ts": "Health",
   "modes/modes.ts": "Home, since it's several at once",
+  "sensors/window-cold.ts": "My room",
   "notify/batch.ts": "Home, since it's several at once",
   "notify/daily.ts": "Health",
   "notify/notifier.ts": "Health",

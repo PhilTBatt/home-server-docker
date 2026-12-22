@@ -9,6 +9,7 @@ import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import { hashOf, tokenPattern } from "./boards.js";
 import { boardAsk, boardFast, boardRefused, boardShape, boardsFromPhone, boardTaken, boardUnknown, sensorsCallers, sensorsGuest, sensorsLocked, sensorsOff } from "./routes.js";
+import { automationsView } from "./settings.js";
 import { boardPostRoute, loadedSensors } from "./setup.js";
 
 const fewest = { ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), MODES: "on", WALL: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef01", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", NTFY_TOPIC: "test-topic" };
@@ -55,7 +56,7 @@ test("with SENSORS off every route is a 404 that says so, a board gets a 401, an
 
 test("a board is added on the phone and its token is shown once: no list, reply or file ever carries it again", async () => {
   const { app, files } = await appWith();
-  assert.deepEqual((await app.inject({ method: "GET", url: "/sensors", cookies: phone })).json(), { boards: [], roles: ["room", "door", "window", "filament", "other"], most: 16, quietAfterMinutes: 5 });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/sensors", cookies: phone })).json(), { boards: [], roles: ["room", "door", "window", "filament", "other"], most: 16, quietAfterMinutes: 5, automations: automationsView(undefined) });
   const added = await app.inject({ method: "POST", url: "/sensors/boards", cookies: phone, headers: page, payload: { id: "room", name: "  My room ", role: "room" } });
   assert.equal(added.statusCode, 201);
   const { token, board: made } = added.json();
@@ -199,7 +200,7 @@ test("in guest mode readings keep arriving and nothing is shown: the phone's lis
   const token = await add("room", "My room", "room");
   await modes.set({ mode: "guest", by: "phone", until: null }, new Date());
   assert.equal((await app.inject({ method: "POST", url: "/sensors/readings", headers: board(token), payload: post("room", { temp: 21, humidity: 40 }) })).statusCode, 204);
-  for (const who of [{ cookies: phone }, { headers: hub }, { headers: jarvis }]) assert.deepEqual((await app.inject({ method: "GET", url: "/sensors", ...who })).json(), { boards: [], roles: ["room", "door", "window", "filament", "other"], most: 16, quietAfterMinutes: 5, guest: true });
+  for (const who of [{ cookies: phone }, { headers: hub }, { headers: jarvis }]) assert.deepEqual((await app.inject({ method: "GET", url: "/sensors", ...who })).json(), { boards: [], roles: ["room", "door", "window", "filament", "other"], most: 16, quietAfterMinutes: 5, automations: [], guest: true });
   for (const [method, url, payload] of [["POST", "/sensors/boards", { id: "door", name: "Door", role: "door" }], ["POST", "/sensors/boards/room/token", undefined], ["DELETE", "/sensors/boards/room", undefined]] as const) {
     const reply = await app.inject({ method, url, cookies: phone, headers: page, payload });
     assert.deepEqual([reply.statusCode, reply.json()], [409, sensorsGuest], url);

@@ -4,6 +4,7 @@ import { fromOwnPage } from "../settings/flip.js";
 import { boardIdPattern, boardRoles, isBoardRole, mostBoards, mostNameChars, tidyName, type Boards } from "./boards.js";
 import { mostPostBytes, readPost } from "./reader.js";
 import { quietAfterMs, type Sensors } from "./sensors.js";
+import { automationsView, type SensorRuleSettings } from "./settings.js";
 
 export const sensorsOff = { error: "The sensor boards are switched off: set SENSORS to on in api/.env" };
 export const boardRefused = { error: "Unauthorized" };
@@ -19,7 +20,7 @@ export const boardsFull = { error: `The hub keeps up to ${mostBoards} boards: re
 export const boardUnknown = { error: "There's no board with that id" };
 export const boardNotSaved = { error: "The hub couldn't save that, so nothing was changed" };
 
-export type SensorsOptions = { parts?: { boards: Boards; sensors: Sensors }; origins: readonly string[]; guest?: () => boolean; locked?: () => boolean; now?: () => Date };
+export type SensorsOptions = { parts?: { boards: Boards; sensors: Sensors }; rules?: SensorRuleSettings; origins: readonly string[]; guest?: () => boolean; locked?: () => boolean; now?: () => Date };
 
 export const sensorsRoutes: FastifyPluginAsync<SensorsOptions> = async (app, options) => {
   const parts = options.parts;
@@ -49,8 +50,8 @@ export const sensorsRoutes: FastifyPluginAsync<SensorsOptions> = async (app, opt
     if (parts === undefined) return reply.code(404).send(sensorsOff);
     if (!reads(request.caller)) return reply.code(403).send(sensorsCallers);
     if (locked()) return reply.code(423).send(sensorsLocked);
-    if (guest()) return { boards: [], roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000, guest: true };
-    return { boards: parts.sensors.view(now()), roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000 };
+    if (guest()) return { boards: [], roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000, automations: [], guest: true };
+    return { boards: parts.sensors.view(now()), roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000, automations: automationsView(options.rules) };
   });
 
   const refusedChange = (caller: string, headers: Readonly<Record<string, string | string[] | undefined>>) => {

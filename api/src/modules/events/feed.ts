@@ -34,6 +34,10 @@ export const eventKinds = {
   "place.left": "owner",
   "sound.heard": "home",
   "door.moved": "owner",
+  "room.stirred": "owner",
+  "room.emptied": "owner",
+  "door.lit": "owner",
+  "window.cold": "owner",
 } as const satisfies Record<string, Audience>;
 export type EventKind = keyof typeof eventKinds;
 
@@ -97,6 +101,10 @@ const factShapes: Record<EventKind, Record<string, FactKind>> = {
   "place.left": {},
   "sound.heard": { label: "word" },
   "door.moved": { what: "word", by: "word" },
+  "room.stirred": {},
+  "room.emptied": {},
+  "door.lit": { count: "count" },
+  "window.cold": {},
 };
 
 const rank: Record<Audience, number> = { room: 0, home: 1, owner: 2 };
@@ -213,6 +221,14 @@ export function titleFor(kind: EventKind, facts: Facts): string {
       return facts.label === "doorbell" ? "Jarvis heard the doorbell" : facts.label === "knocking" ? "Jarvis heard knocking" : facts.label === "alarm" ? "Jarvis heard an alarm" : facts.label === "dog" ? "Jarvis heard a dog" : "Jarvis heard beeping";
     case "door.moved":
       return doorTitle(String(facts.what), String(facts.by));
+    case "room.stirred":
+      return "Movement in your room woke the wall";
+    case "room.emptied":
+      return "Your room went still, so the wall rested";
+    case "door.lit":
+      return "Your door opened after dark, so the lights came on";
+    case "window.cold":
+      return "Your window was open while it was cold out";
   }
 }
 

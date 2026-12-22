@@ -87,6 +87,9 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Once your sensor boards are built and switched on, ask me how warm your room is, whether your window or door is open, or how damp the filament box is.
 - 2026-12-22: Your phone's My room page has a Sensors card once they're switched on. Add a board there and it shows the token to copy onto the board, once. Each board shows what it last said and when.
 - 2026-12-22: Say show me the sensors, and the wall shows your room's temperature and humidity, the door and window, and the filament box. Guests don't see it.
+- 2026-12-22: Your room's sensor can wake the wall when you walk in and rest it when the room's been still a while. It has its own switch, off to begin with, and never rests the wall over a page you opened.
+- 2026-12-22: Your door can turn the room's lights on when it opens after dark, if they're all off. It has its own switch, off to begin with, and it leaves you alone in bedtime mode.
+- 2026-12-22: Your phone can get one ping when the window's been open ten minutes and it's cold outside. It has its own switch, off to begin with.
 
 ## Already told
 

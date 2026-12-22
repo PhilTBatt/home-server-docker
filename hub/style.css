@@ -6578,6 +6578,14 @@ dialog::backdrop {
   display: none;
 }
 
+.rs-rules {
+  margin-top: 20px;
+}
+
+.rs-rules[hidden] {
+  display: none;
+}
+
 .rs-lines {
   width: 100%;
   min-height: 88px;

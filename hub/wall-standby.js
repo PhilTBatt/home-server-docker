@@ -1,10 +1,11 @@
 // @ts-check
+import { emptyRestMs } from "./wall-presence.js";
 
 export const wakingMs = 2500;
 const idle = ["waiting", "done"];
 
 /**
- * @typedef {{ jarvisSeq: number | null, activity: string | null, opened: string | null, movedAt: number, mode: string | null, playing: string | null, morningOn: boolean, timerSoon: boolean, fitting: boolean, arrived?: number | null }} Signs
+ * @typedef {{ jarvisSeq: number | null, activity: string | null, opened: string | null, movedAt: number, mode: string | null, playing: string | null, morningOn: boolean, timerSoon: boolean, fitting: boolean, arrived?: number | null, moved?: number, empty?: boolean }} Signs
  * @typedef {{ minutes: number | null, lastSignAt: number, now: number, signs: Signs }} RestAsk
  */
 
@@ -13,7 +14,7 @@ const idle = ["waiting", "done"];
  * @returns {string}
  */
 export function signKey(signs) {
-  return JSON.stringify([signs.jarvisSeq, signs.activity, signs.opened, signs.movedAt, signs.mode, signs.playing, signs.morningOn, signs.fitting, signs.timerSoon, signs.arrived ?? null]);
+  return JSON.stringify([signs.jarvisSeq, signs.activity, signs.opened, signs.movedAt, signs.mode, signs.playing, signs.morningOn, signs.fitting, signs.timerSoon, signs.arrived ?? null, ...(signs.moved === undefined ? [] : [signs.moved])]);
 }
 
 /**
@@ -30,8 +31,9 @@ export function busy(activity) {
  */
 export function restingNow(ask) {
   const { minutes, signs } = ask;
-  if (minutes === null || signs.morningOn || signs.opened !== null || signs.playing !== null || signs.timerSoon || signs.fitting || busy(signs.activity)) return false;
-  return ask.now - ask.lastSignAt >= minutes * 60_000;
+  if (signs.morningOn || signs.opened !== null || signs.playing !== null || signs.timerSoon || signs.fitting || busy(signs.activity)) return false;
+  if (signs.empty === true && ask.now - ask.lastSignAt >= emptyRestMs) return true;
+  return minutes !== null && ask.now - ask.lastSignAt >= minutes * 60_000;
 }
 
 /**

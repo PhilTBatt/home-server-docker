@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { boardAsk, guestSays, heardLine, isBoard, isSensorsReply, neverHeardSays, readingsLine, secretsLines, sensorWhen, trendPoints } from "./room-sensors.js";
+import { automationLine, boardAsk, guestSays, isAutomation, heardLine, isBoard, isSensorsReply, neverHeardSays, readingsLine, secretsLines, sensorWhen, trendPoints } from "./room-sensors.js";
 import { guestCards, pageOf, sheets } from "./sections.js";
 
 const fromTheApi = {
@@ -16,6 +16,11 @@ const fromTheApi = {
   roles: ["room", "door", "window", "filament", "other"],
   most: 16,
   quietAfterMinutes: 5,
+  automations: [
+    { id: "wall", name: "Movement wakes the wall", on: true, setting: "SENSORS_WAKE_WALL", detail: "The wall rests once the room has been still for 20 minutes" },
+    { id: "doorLights", name: "The door lights the room after dark", on: false, setting: "SENSORS_DOOR_LIGHTS", detail: "Only when the room's lights are all off, never in bedtime or away mode" },
+    { id: "windowPing", name: "A ping when the window's open and it's cold", on: false, setting: "SENSORS_WINDOW_PING", detail: "Open for 10 minutes while it's colder than 8\u00b0C outside, once an opening" },
+  ],
 };
 
 const token = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO_-";
@@ -62,6 +67,26 @@ test("the Sensors card is on My room only while the sensors are on, with each bo
   assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelectorAll("polyline").length), [1, 0, 0]);
   assert.deepEqual(rows[0].querySelectorAll("button").map((/** @type {any} */ one) => one.getAttribute("aria-label")), ["Give My room a new token", "Remove My room"]);
   assert.deepEqual([page.shown("sensors-empty"), page.shown("sensors-guest"), page.shown("sensors-add")], [false, false, true]);
+});
+
+test("the three things the sensors do by themselves are listed with whether each is on, and the switch to set for one that's off; nothing here flips one", async () => {
+  const page = await openPage({ features: { sensors: true }, replies: pageReplies() });
+  await page.open("room");
+  assert.equal(page.shown("sensors-rules"), true);
+  const rows = page.byId("sensors-rules-list").children;
+  assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelector(".rl-name").textContent), ["Movement wakes the wall", "The door lights the room after dark", "A ping when the window's open and it's cold"]);
+  assert.equal(rows[0].querySelector(".rl-line").textContent, "On. The wall rests once the room has been still for 20 minutes.");
+  assert.equal(rows[1].querySelector(".rl-line").textContent, "Off. Only when the room's lights are all off, never in bedtime or away mode. Its switch is SENSORS_DOOR_LIGHTS in api/.env on the server.");
+  assert.equal(page.byId("sensors-rules").querySelectorAll("button, input, a").length, 0);
+  assert.equal(automationLine(fromTheApi.automations[2]).startsWith("Off. Open for 10 minutes"), true);
+  const [rule] = fromTheApi.automations;
+  for (const odd of [null, { ...rule, on: "yes" }, { ...rule, setting: "rm -rf" }, { ...rule, name: "a\u202eb" }, { ...rule, detail: "d".repeat(121) }, { ...rule, extra: 1 }, { ...rule, id: "wall rule" }]) assert.equal(isAutomation(odd), false, JSON.stringify(odd)?.slice(0, 60));
+  assert.equal(isSensorsReply({ ...fromTheApi, automations: [{ ...rule, on: 1 }] }), false);
+  const { automations: _none, ...older } = fromTheApi;
+  assert.equal(isSensorsReply(older), true, "a reply without the list is still read");
+  const guest = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { ...fromTheApi, boards: [], automations: [], guest: true } } });
+  await guest.open("room");
+  assert.equal(guest.shown("sensors-rules"), false);
 });
 
 test("with no boards it says so and points at the circuit studio's lessons; guests see nothing; a failed read says why and can be tried again", async () => {
@@ -145,6 +170,6 @@ test("everything from the hub is drawn as text, and the token never goes into th
   assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|console\.|location\.(?:hash|search|href)/);
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.ok(card.includes('for (const id of ["sensors-add", "sensors-first"])'));
-  for (const id of ["sensors-card", "sensors-empty", "sensors-guest", "sensors-list", "sensors-add", "sensors-status", "sensors-load", "sensors-sheet", "sensors-form", "sensors-id", "sensors-name", "sensors-role", "sensors-go", "sensors-token", "sensors-lines", "sensors-copy", "sensors-copied"]) assert.ok(html.includes(`id="${id}"`) && card.includes(`part("${id}")`), id);
+  for (const id of ["sensors-card", "sensors-empty", "sensors-guest", "sensors-list", "sensors-add", "sensors-status", "sensors-load", "sensors-rules", "sensors-rules-list", "sensors-sheet", "sensors-form", "sensors-id", "sensors-name", "sensors-role", "sensors-go", "sensors-token", "sensors-lines", "sensors-copy", "sensors-copied"]) assert.ok(html.includes(`id="${id}"`) && card.includes(`part("${id}")`), id);
   assert.equal(featuresOf("all").sensors, true);
 });
