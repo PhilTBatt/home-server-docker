@@ -125,7 +125,7 @@ export const howGroups: readonly HowGroup[] = [
     says: "Reminders, countdowns, lists, routines, do it later (always asks first), snooze anything he said, and habits he spots",
     hubTools: true,
     switches: ["JARVIS_REMINDER_YES"],
-    tools: ["get_reminders", "set_reminder", "snooze_reminder", "cancel_reminder", "get_countdowns", "set_countdown", "cancel_countdown", "get_routines", "save_routine", "remove_routine", "set_later", "get_patterns", "offer_pattern", "accept_pattern", "get_lists", "add_to_list", "remove_from_list", "clear_list"],
+    tools: ["get_reminders", "set_reminder", "snooze_reminder", "cancel_reminder", "get_countdowns", "set_countdown", "cancel_countdown", "get_routines", "save_routine", "remove_routine", "set_later", "get_patterns", "offer_pattern", "accept_pattern", "get_lists", "add_to_list", "remove_from_list", "clear_list", "get_print_list", "add_to_print_list"],
   },
   {
     id: "day",

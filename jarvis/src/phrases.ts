@@ -9,6 +9,7 @@ import { findingsWords, researchWordIn, type ResearchWord } from "./research-wor
 import { louderWords, quieterWords, quietOffWords, quietOnWords, tellWords, volumeWordIn, type VolumeWord } from "./volumes.js";
 import { away, awake, back, bedtime, coding, gaming, guestOff, guestOn, modeWordIn, normal, type Mode, type ModeWord } from "./modes.js";
 import { buildNextWords, buildWordIn, offWords, waitingWords, wentWords } from "./build-list.js";
+import { printWordIn, type PrintWord } from "./print-list.js";
 import { goingIn, officeWordIn, stayingHome } from "./office-days.js";
 import { dayOffUndoWords, dayOffWordIn, dayOffWords, notGoingIn, workAnswerIn } from "./day-off.js";
 import { alarmAnswerIn, alarmOffIn } from "./morning.js";
@@ -98,6 +99,7 @@ export const matchers = {
   spokenModeWord: { run: (said) => modesTried.map((mode) => modeWordIn(said, mode, true)).find((word) => word !== null) ?? null, kinds: { "set mode": true, "guest on": true, "guest off": true, away: true, "bedtime at": true, "mode for": true, "mode until": true } satisfies Record<ModeWord["kind"], boolean> },
   officeWordIn: { run: (said) => { const word = officeWordIn(said); return word === null ? null : { kind: word.office ? "office" : "home", when: word.when }; }, kinds: { office: true, home: true } },
   buildWordIn: { run: (said) => buildWordIn(said), kinds: { waiting: true, went: true, next: true, add: true, off: true } satisfies Record<NonNullable<ReturnType<typeof buildWordIn>>["kind"], boolean> },
+  printWordIn: { run: (said) => printWordIn(said), kinds: { add: true, read: true, remove: true, tick: true } satisfies Record<PrintWord["kind"], boolean> },
   startWordOf: { run: (said) => startWordIn(said, routineExamples), kinds: { next: true, due: true, skip: true, run: true } satisfies Record<StartWord["kind"], boolean> },
   dayOffWordIn: { run: (said) => { const word = dayOffWordIn(said); return word === null ? null : { kind: word.off ? "off" : "back", when: word.when }; }, kinds: { off: true, back: true } },
   volumeWordIn: { run: (said) => volumeWordIn(said), kinds: { step: true, set: true, quiet: true, tell: true } satisfies Record<VolumeWord["kind"], boolean> },
@@ -178,6 +180,10 @@ export const phrases: readonly Phrase[] = [
   { id: "build-next", matcher: "buildWordIn", kind: "next", does: "say what's next on the build list and what you've asked for", says: buildNextWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "build-add", matcher: "buildWordIn", kind: "add", does: "put something on the build list for a chat to pick up", says: ["add a light for the desk to the build list", "put bin day on the wall on the build list"], parts: "add [anything] to the build list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "build-off", matcher: "buildWordIn", kind: "off", does: "take the last thing you asked for off the build list", says: offWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "print-add", matcher: "printWordIn", kind: "add", does: "put one thing to make on the print list", says: ["add a hook for the hallway to the print list", "put a cable clip on the print list"], parts: "add [anything] to the print list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "print-read", matcher: "printWordIn", kind: "read", does: "read out what's still to make on the print list: the first six, then how many more", says: ["what's on the print list?", "read me the print list", "what's left on the print list?"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "print-tick", matcher: "printWordIn", kind: "tick", does: "tick one thing on the print list as made", says: ["tick the hook off the print list", "mark the hook as printed on the print list"], parts: "tick [a thing] off the print list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "print-remove", matcher: "printWordIn", kind: "remove", does: "take one thing off the print list for good", says: ["take the hook off the print list", "remove the hook from the print list"], parts: "take [a thing] off the print list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "routine-next", matcher: "startWordOf", kind: "next", does: "say which routine starts itself next, and when", says: nextRoutineWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["ROUTINES"] },
   { id: "routines-due", matcher: "startWordOf", kind: "due", does: "say the next three routines due to start themselves, and any skipped today", says: dueRoutineWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["ROUTINES"] },
   { id: "routine-skip", matcher: "startWordOf", kind: "skip", does: "stop a routine starting itself once", says: [...skipNextWords, ...notTodayWords, ...routineExamples.flatMap((one) => [`skip ${one.name} today`, `skip ${one.name}`, `don't run ${one.name} tomorrow`])], parts: "skip [a routine's name] [today or tomorrow], skip my next routine, or not today", phone: "asks first", typed: "to Claude", when: "not today only while a routine is due today and he hasn't just asked you something else", switches: ["JARVIS_HUB_TOOLS"], hub: ["ROUTINES"] },

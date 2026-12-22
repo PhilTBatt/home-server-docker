@@ -67,6 +67,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-19: Say show me my PC, and the wall shows the build open on your phone in 3D with its side off, what it's still missing and what it has cost so far. In the PC studio, the In 3D tab turns and zooms it.
 - 2026-12-19: Photograph the inside of your PC, or one part's label, in the PC studio and Claude says what looks different from your build. It's off until you switch it on, because the photo goes to Claude and costs a little.
 - 2026-12-22 PRIVACY: Switch a part of the hub off and what it had saved still shows on the privacy card on your phone, marked switched off, with a Forget that clears it. Before, it stayed on the server unseen.
+- 2026-12-22: There's a Workshop page on your phone, under More, with a list of things to print. Add one there, tick it when it's made, or say add a hook for the hallway to the print list, and ask me what's on the print list.
 
 ## Already told
 

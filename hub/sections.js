@@ -83,11 +83,13 @@ export const cardRules = {
   "projects-card": (on) => on.projects === true,
   "notebook-card": (on) => on.labNotebook === true,
   "uses-card": always,
+  "printlist-card": always,
 };
 
 export const guestCards = [
   "inbox-card", "shared-card", "changes-card", "lists-section", "bins-card", "deliveries-card", "here-card", "daymap-card", "wrapped-card", "routines-card", "notebook-card", "projects-card", "home-devices", "home-explorer", "house-map", "privacy", "canvas-card", "uses-card",
   "cantdo-card",
+  "printlist-card",
 ];
 
 /** @type {Page[]} */
@@ -108,6 +110,7 @@ export const pages = [
   { id: "projects", tab: "more", place: "things", name: "Projects", about: "What you're building", icon: "folder", tone: "accent", views: [{ id: "list", name: "Projects", cards: ["projects-card"] }, { id: "cards", name: "Card game data", cards: ["deckbuilder-card"] }, { id: "catch-up", name: "Where was I?", cards: ["catch-up"] }] },
   { id: "notebook", tab: "more", place: "things", name: "Lab notebook", about: "Boards, prints and tests", icon: "flask", tone: "mint", views: [{ id: "all", name: "Lab notebook", cards: ["notebook-card"] }] },
   { id: "parts", tab: "more", place: "things", name: "Parts drawer", about: "What you've got in", icon: "chip", tone: "blue", views: [{ id: "all", name: "Parts drawer", cards: ["parts-card"] }] },
+  { id: "workshop", tab: "more", place: "things", name: "Workshop", about: "Things to make and print", icon: "printer", tone: "warm", views: [{ id: "all", name: "Workshop", cards: ["printlist-card"] }] },
   { id: "circuits", tab: "more", place: "things", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [], file: "circuits.html" },
   { id: "pc", tab: "more", place: "things", name: "PC studio", about: "Plan a PC, check it fits, learn to build it", icon: "chip", tone: "accent", views: [], file: "pc.html" },
   { id: "health", tab: "more", place: "server", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card"] }] },

@@ -58,6 +58,7 @@ const routes = {
   "expiry": ["/api/expiry"],
   "privacy": ["/api/privacy"],
   "uses-card": ["/api/opens"],
+  "printlist-card": ["/api/print-list"],
   "image-updates": ["/api/image-updates"],
   "lib-card": ["/api/library", "/api/library/youtube"],
   "library-card": ["/api/media/library"],

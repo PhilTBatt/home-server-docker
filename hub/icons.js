@@ -25,6 +25,13 @@ const drawings = {
   warning: [["path", { d: "M12 4 2.5 20h19zM12 10v4M12 17v.5" }]],
   bars: [["path", { d: "M5 20V11M12 20V4M19 20v-6" }]],
   train: [["rect", { x: 5, y: 3, width: 14, height: 14, rx: 3 }], ["path", { d: "M5 11h14M8 21l2-4M16 21l-2-4" }]],
+  printer: [["path", { d: "M5 21V4h14v17M3 21h18M5 9h14M12 9v3M9 21v-4h6v4" }]],
+  cube: [["path", { d: "M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" }]],
+  bulb: [["path", { d: "M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2V17h-5v-.5c0-.8-.4-1.5-1-2z" }]],
+  door: [["path", { d: "M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M3 21h18M14.5 12v.5" }]],
+  thermometer: [["path", { d: "M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0zM12 9v8" }]],
+  spool: [["circle", { cx: 12, cy: 12, r: 9 }], ["circle", { cx: 12, cy: 12, r: 3 }], ["path", { d: "M12 3v6M12 15v6" }]],
+  wrench: [["path", { d: "M15 5a4 4 0 0 0-4.6 5.4L4 16.8a1.7 1.7 0 0 0 0 2.4l.8.8a1.7 1.7 0 0 0 2.4 0l6.4-6.4A4 4 0 0 0 19 9l-3 1-2-2z" }]],
 };
 
 /**

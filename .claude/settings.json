@@ -60,6 +60,7 @@
       "mcp__hub__add_to_list",
       "mcp__hub__remove_from_list",
       "mcp__hub__clear_list",
+      "mcp__hub__add_to_print_list",
       "mcp__hub__change_circuit",
       "mcp__hub__change_pc_build"
     ],

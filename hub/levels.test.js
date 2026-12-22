@@ -151,7 +151,7 @@ test("the leave nudge's link says he's on his way once, whether the app was open
 
 test("a section's tile and page are there exactly while one of its cards is on, and a link to one that's off lands on its tab", async () => {
   const sections = pages.filter((one) => !isTab(one.id));
-  const always = ["circuits", "health", "pc", "security", "settings", "uses"];
+  const always = ["circuits", "health", "pc", "security", "settings", "uses", "workshop"];
   const none = await openPage({ features: featuresOf("none"), replies: pageReplies() });
   assert.deepEqual(tiles(none).sort(), always);
   const all = await openPage({ features: featuresOf("all"), replies: pageReplies() });

@@ -46,7 +46,7 @@ export function bringsOutsideText(name: string): boolean {
   return name !== toolSearch && !isLookUpTool(name) && !isPhraseTool(name) && name !== pageToolName && name !== sdkPageTool && name !== researchToolName && name !== sdkResearchTool && !brainToolNames.includes(name);
 }
 
-export const ownWordsTools: readonly string[] = ["get_status", "get_features", "get_mode", "get_forecast", "get_office_days", "get_tvs", "get_wall_pin", "get_page_sets", "set_reminder", "snooze_reminder", "set_countdown", "add_to_list", "get_circuit", "change_circuit", "stop_phone_ring", "run_chore", "open_wall_page", "open_wall_page_for", "wall_back", "start_slideshow", "control_slideshow", "get_spotify_search", "get_spotify_playing", "spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat"];
+export const ownWordsTools: readonly string[] = ["get_status", "get_features", "get_mode", "get_forecast", "get_office_days", "get_tvs", "get_wall_pin", "get_page_sets", "set_reminder", "snooze_reminder", "set_countdown", "add_to_list", "add_to_print_list", "get_circuit", "change_circuit", "stop_phone_ring", "run_chore", "open_wall_page", "open_wall_page_for", "wall_back", "start_slideshow", "control_slideshow", "get_spotify_search", "get_spotify_playing", "spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat"];
 
 export function bringsOthersWords(name: string): boolean {
   return isLookUpTool(name) || (bringsOutsideText(name) && !ownWordsTools.includes(name));

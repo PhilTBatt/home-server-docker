@@ -5268,6 +5268,21 @@ dialog::backdrop {
   min-height: 44px;
 }
 
+.printlist-what,
+.printlist-more {
+  display: block;
+}
+
+.printlist-more {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.printlist-made .printlist-what {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 .shared-list {
   list-style: none;
   margin: 0;

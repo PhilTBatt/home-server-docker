@@ -26,6 +26,7 @@ import { loadPhrases, showPhrases } from "./phrases-card.js";
 import { loadRoutines, showRoutines } from "./routines-card.js";
 import { loadCountdowns, showCountdowns } from "./countdowns-card.js";
 import { loadLists, showListsSection } from "./lists-section.js";
+import { loadPrintList, showPrintListCard } from "./printlist-card.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
 import { loadCantDo, showCantDo } from "./cantdo-card.js";
@@ -2782,6 +2783,7 @@ function showHome(features) {
   trainCard.hidden = !features.trains;
   remindersCard.hidden = features.reminders !== true;
   showListsSection(features.lists === true);
+  showPrintListCard();
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   tvsCard.hidden = features.tvs !== true;
@@ -2907,6 +2909,7 @@ const cardLoads = {
   "watchers": { every: 0, load: () => loadWatchers() },
   "projects-card": { every: slowEveryMs, load: () => projectsTab.shown(), busy: () => projectsTab.busy() },
   "notebook-card": { every: slowEveryMs, load: () => notebookTab.shown() },
+  "printlist-card": { every: 0, load: () => loadPrintList() },
   "uses-card": { every: slowEveryMs, load: () => uses.load(knownFeatures ?? {}, levels.allGone()) },
 };
 

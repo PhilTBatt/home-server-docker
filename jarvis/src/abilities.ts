@@ -44,6 +44,7 @@ const abilities: readonly Ability[] = [
   { says: "a look back over his day or week", hub: ["recap"] },
   { says: "running the server's own jobs, like its tests", hub: ["chores"], needs: (config) => config.hubActions },
   { says: "which patches are waiting and what went in last, and putting things on his build list" },
+  { says: "his print list: things to 3D print, adding to it, reading it and ticking them off as made" },
   { says: "teaching him the last patch", needs: (config) => config.teach === true },
   { says: "saving a note to his brain", hub: ["memoryUpload"] },
   { says: "looking at a photo he sends from his phone and answering about it", hub: ["talkPhoto"], needs: (config) => config.phone },

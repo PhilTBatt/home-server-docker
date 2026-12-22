@@ -1061,6 +1061,29 @@
         </section>
       </div>
 
+      <div id="page-workshop" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Workshop</h1>
+        </header>
+        <section id="printlist-card" class="card" aria-labelledby="printlist-heading" hidden>
+          <div class="lists-head">
+            <h2 id="printlist-heading" class="card-label">To print</h2>
+            <span id="printlist-count" class="lists-count"></span>
+          </div>
+          <p id="printlist-guest" class="small" hidden>Your print list is hidden while the hub's in guest mode.</p>
+          <p id="printlist-empty" class="small" hidden>Nothing to print yet</p>
+          <ul id="printlist-rows" class="lists-rows"></ul>
+          <form id="printlist-form" class="lists-form">
+            <label for="printlist-text">Add something to print</label>
+            <div class="lists-add-row">
+              <input id="printlist-text" maxlength="80" autocomplete="off" placeholder="A hook for the hallway">
+              <button id="printlist-add" type="submit">Add</button>
+            </div>
+          </form>
+          <p id="printlist-status" class="small" aria-live="polite"></p>
+        </section>
+      </div>
       <div id="page-health" class="tab" hidden>
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
