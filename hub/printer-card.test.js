@@ -200,9 +200,9 @@ test("past prints: a list with each one's picture, how it ended and when, and a 
   const row = pastRow(print);
   assert.deepEqual([row.name, row.result, row.bad, row.picture], ["hallway-hook", "Finished", false, "/api/printer/prints/0123456789ab/frame"]);
   assert.match(row.when, /^\d{1,2} [A-Z][a-z]{2}, 09:00 · 2 h$/);
-  assert.deepEqual(row.facts.slice(1), ["Started at 07:00 and took 2 h", "The slicer said 1 h 55 min", "Layer 150 of 150", "From Hallway hook, plate 1", "Filament: PLA #161616 12.3 g (12.3 g in all)"]);
+  assert.deepEqual(row.facts.slice(1), ["Started at 07:00 and took 2 h", "The slicer said 1 h 55 min", "Layer 150 of 150", "From Hallway hook, plate 1", "Filament: PLA #161616 12.3 g (12.3 g in all)", "Electricity: 5.7p (212 Wh at 27p a kWh)", "Filament cost: not known yet"]);
   assert.match(row.facts[0], /^Finished at 09:00 on \d{1,2} [A-Z][a-z]{2}$/);
-  const failed = pastRow({ ...print, result: "failed", frame: false, name: null, title: null, plate: null, filaments: [], estimateMinutes: null, grams: null, layer: 12, errors: [{ code: "0300-4006", text: "The print stopped because the nozzle is clogged." }] });
+  const failed = pastRow({ ...print, result: "failed", cost: null, frame: false, name: null, title: null, plate: null, filaments: [], estimateMinutes: null, grams: null, layer: 12, errors: [{ code: "0300-4006", text: "The print stopped because the nozzle is clogged." }] });
   assert.deepEqual([failed.name, failed.result, failed.bad, failed.picture, failed.facts.at(-1), failed.facts.at(-2)], [namelessPrint, "Failed", true, null, "The print stopped because the nozzle is clogged. (0300-4006)", "Filament: PLA #161616"]);
   assert.deepEqual([resultWords.stopped, resultWords.running, tookWords(0), pastShownFirst], ["Stopped", "Printing now", "under a minute", 5]);
   const ended = printerCardView({ ...good, endedClock: "14:35", printer: { ...good.printer, state: "finished", word: "Finished", doneClock: null, minutesLeft: null } });

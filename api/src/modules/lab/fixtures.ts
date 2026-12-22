@@ -1,4 +1,6 @@
 import { labDoor, pretendOpenerHost, pretendSensorHost } from "../door/stand-in.js";
+import { createStandInPlug } from "../printer/plug-stand-in.js";
+
 export type StandinAsk = { method: string; host: string; path: string; query: URLSearchParams; body: string };
 
 export type StandinAnswer = { status: number; body?: unknown; text?: string };
@@ -137,6 +139,17 @@ function designer(ask: StandinAsk): StandinAnswer {
   return notInLab;
 }
 
+export const labPlugHost = "192.168.1.42";
+export const labPlugWatts = 85;
+const plugClock = { now: 0 };
+const labPlug = createStandInPlug({ now: () => plugClock.now, idleWatts: labPlugWatts });
+
+function printerPlug(ask: StandinAsk, now: Date): StandinAnswer {
+  plugClock.now = Math.max(plugClock.now, now.getTime());
+  const reply = labPlug.answer({ method: ask.method, path: ask.path, query: ask.query });
+  return reply.status === 404 ? notInLab : { status: reply.status, body: reply.body };
+}
+
 export const fixtures: Record<string, Fixture> = {
   "raildata.org.uk": board,
   "api.open-meteo.com": openMeteo,
@@ -149,6 +162,7 @@ export const fixtures: Record<string, Fixture> = {
   [pretendOpenerHost]: labDoor,
   [pretendSensorHost]: labDoor,
   openscad: designer,
+  [labPlugHost]: printerPlug,
 };
 
 export function fixtureFor(host: string): Fixture | null {

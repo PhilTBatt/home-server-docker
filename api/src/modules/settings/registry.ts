@@ -106,6 +106,7 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "SENSORS_WINDOW_PING", name: "a ping when your window's open in the cold", category: "house", phone: "desk" },
   { key: "MODEL_DESIGN", name: "designing 3D models with Claude", category: "house", phone: "desk" },
   { key: "PRINT_WATCH", name: "Jarvis watching prints for failures, by Claude", category: "house", phone: "desk" },
+  { key: "PRINTER_PLUG", name: "the printer's smart plug", category: "house", phone: "desk" },
   { key: "NETWORK_ADGUARD", name: "AdGuard on the network page", category: "house", phone: "both" },
   { key: "NETWORK_TAILSCALE", name: "Tailscale on the network page", category: "house", phone: "off-only" },
   { key: "DAILY_SUMMARY", name: "the 08:00 summary to your phone", category: "watching", phone: "both" },

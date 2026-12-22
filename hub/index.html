@@ -1130,6 +1130,20 @@
             <ul id="printer-can" class="printer-can" aria-label="What the printer takes from the hub" hidden></ul>
             <p id="printer-firmware" class="small" hidden></p>
           </div>
+          <div id="printer-power" class="printer-power" hidden>
+            <h3 class="printer-sub">Power</h3>
+            <p id="printer-power-now" class="printer-temps"></p>
+            <p id="printer-power-line" class="small" hidden></p>
+            <div class="printer-buttons">
+              <button id="printer-power-on" type="button">On</button>
+              <button id="printer-power-off" type="button" aria-haspopup="dialog">Off</button>
+            </div>
+            <p id="printer-power-why" class="small" hidden></p>
+            <div id="printer-power-ticks" class="printer-ticks">
+              <label class="printer-tick"><input id="printer-power-auto" type="checkbox"> Turn off after prints</label>
+              <label class="printer-tick"><input id="printer-power-keep" type="checkbox"> Leave it on this time</label>
+            </div>
+          </div>
           <div id="printer-start" class="printer-start" hidden>
             <h3 class="printer-sub">Print a file</h3>
             <p id="printer-start-why" class="small" hidden></p>

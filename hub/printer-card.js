@@ -2,6 +2,7 @@
 import { clearLoad, sayLoad } from "./load-line.js";
 import { openLapse } from "./printer-lapse.js";
 import { readPrintWatch } from "./printer-watch.js";
+import { costFacts, isCost, isPower, showPower, wirePower } from "./printer-power.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -12,9 +13,9 @@ import { readPrintWatch } from "./printer-watch.js";
  * @typedef {{ state: "works" | "refused" | "unknown", why: string | null }} Standing
  * @typedef {{ kind: string, line: string, settings: string[] }} NotLive
  * @typedef {{ state: string, word: string, tone: "ok" | "quiet" | "amber" | "red", stage: string | null, percent: number | null, layer: number | null, layers: number | null, minutesLeft: number | null, doneAt: string | null, doneClock: string | null, nozzle: Heat, bed: Heat, heating: boolean, name: string | null, file: string | null, external: (Spool & { active: boolean }) | null, ams: { id: number, trays: Tray[] }[], light: "on" | "off" | null, speed: string | null, firmware: string | null, errors: Fault[], lastReportAt: string | null }} Printer
- * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null, endedClock: string | null }} PrinterReply
+ * @typedef {{ at: string, guest?: true, live: boolean, why: NotLive | null, trust: "none" | "new" | "kept" | "changed" | "unreadable", named: boolean | null, printer: Printer | null, can: Record<"watch" | "light" | "control" | "speed" | "start", Standing>, plate: string | null, camera: CardCamera | null, endedClock: string | null, power?: import("./printer-power.js").Power | null }} PrinterReply
  * @typedef {{ state: "live" | "waiting" | "off" | "quiet" | "certificate", line: string | null, at: string | null, last: { id: string, at: string, clock: string } | null }} CardCamera
- * @typedef {{ id: string, name: string | null, title: string | null, plate: number | null, startedAt: string, endedAt: string | null, result: "running" | "finished" | "failed" | "stopped" | "unknown", minutes: number | null, layer: number | null, layers: number | null, percent: number | null, estimateMinutes: number | null, grams: number | null, filaments: { type: string | null, colour: string | null, grams: number | null }[], loaded: { type: string | null, colour: string | null } | null, errors: { code: string, text: string }[], frame: boolean, hot: boolean, startedClock: string, endedClock: string | null }} PastPrint
+ * @typedef {{ id: string, name: string | null, title: string | null, plate: number | null, startedAt: string, endedAt: string | null, result: "running" | "finished" | "failed" | "stopped" | "unknown", minutes: number | null, layer: number | null, layers: number | null, percent: number | null, estimateMinutes: number | null, grams: number | null, filaments: { type: string | null, colour: string | null, grams: number | null }[], loaded: { type: string | null, colour: string | null } | null, errors: { code: string, text: string }[], frame: boolean, hot: boolean, startedClock: string, endedClock: string | null, cost?: import("./printer-power.js").PrintCost | null }} PastPrint
  * @typedef {{ guest?: true, hours: number, prints: PastPrint[] }} PastReply
  * @typedef {{ id: string, name: string, result: string, bad: boolean, when: string, picture: string | null, facts: string[] }} PastRow
  * @typedef {{ shown: boolean, watch: boolean, words: string, last: string | null, lastWords: string }} CameraView
@@ -183,6 +184,7 @@ export function isPrinterReply(reply) {
   if (!isObject(reply.can) || !["watch", "light", "control", "speed", "start"].every((key) => isStanding(/** @type {Record<string, unknown>} */ (reply.can)[key]))) return false;
   if (!(reply.plate === null || (typeof reply.plate === "string" && /^[0-9a-f]{8,64}$/.test(reply.plate)))) return false;
   if (!isCardCamera(reply.camera) || !(reply.endedClock === null || (typeof reply.endedClock === "string" && /^\d{2}:\d{2}$/.test(reply.endedClock)))) return false;
+  if (!isPower(reply.power)) return false;
   return reply.printer === null || isPrinter(reply.printer);
 }
 
@@ -485,6 +487,7 @@ export function showPrinter(reply) {
   }));
   part("printer-can").hidden = view.can.length === 0;
   showControls(reply);
+  showPower(reply);
   shownReply = reply;
   showCamera();
   showFiles();
@@ -586,7 +589,7 @@ function isPastPrint(value) {
   if (!numberOrNone(value.plate, 1, 36) || !numberOrNone(value.minutes, 0, 100_000) || !numberOrNone(value.layer, 0, 100_000) || !numberOrNone(value.layers, 0, 100_000) || !numberOrNone(value.percent, 0, 100) || !numberOrNone(value.estimateMinutes, 0, 100_000) || !numberOrNone(value.grams, 0, 100_000)) return false;
   const spool = (/** @type {unknown} */ one) => isObject(one) && wordsOrNone(one.type, 24) && (one.colour === null || (typeof one.colour === "string" && /^#[0-9A-F]{6}$/.test(one.colour)));
   if (!Array.isArray(value.filaments) || value.filaments.length > 16 || !value.filaments.every((one) => spool(one) && numberOrNone(one.grams, 0, 100_000))) return false;
-  if (!(value.loaded === null || spool(value.loaded))) return false;
+  if (!(value.loaded === null || spool(value.loaded)) || !isCost(value.cost)) return false;
   return Array.isArray(value.errors) && value.errors.length <= 5 && value.errors.every((one) => isObject(one) && typeof one.code === "string" && /^[0-9A-F]{4}(-[0-9A-F]{4}){1,3}$/.test(one.code) && typeof one.text === "string" && one.text !== "" && one.text.length <= 200 && !hiddenCharacters.test(one.text));
 }
 
@@ -626,6 +629,7 @@ export function pastRow(print) {
     print.layers === null || print.layers === 0 ? "" : `Layer ${Math.min(print.layer ?? 0, print.layers)} of ${print.layers}`,
     print.title === null ? "" : `From ${print.title}${print.plate === null ? "" : `, plate ${print.plate}`}`,
     filament === "" ? "" : `Filament: ${filament}${print.grams === null ? "" : ` (${print.grams} g in all)`}`,
+    ...costFacts(print.cost),
     ...print.errors.map((fault) => `${fault.text} (${fault.code})`),
   ].filter((one) => one !== "");
   return { id: print.id, name: print.name ?? namelessPrint, result: resultWords[print.result], bad: print.result === "failed", when: `${day}, ${print.endedClock ?? print.startedClock}${print.minutes === null ? "" : ` · ${tookWords(print.minutes)}`}`, picture: print.frame ? `/api/printer/prints/${print.id}/frame` : null, facts };
@@ -961,6 +965,7 @@ export function showPrinterCard(on, sheets) {
     speed.blur();
     void send("/api/printer/speed", { speed: value }, `Speed set to ${value}.`, "Couldn't change the speed", speed);
   });
+  wirePower({ send, ask: (from, ask, yes) => askFirst(sheets, from, ask, yes), close: () => /** @type {HTMLDialogElement} */ (part("printer-sheet")).close() });
   const input = /** @type {HTMLInputElement} */ (part("printer-file"));
   input.addEventListener("change", () => void uploadFile(input));
   part("printer-sheet-yes").addEventListener("click", () => {

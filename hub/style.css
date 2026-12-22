@@ -5509,6 +5509,35 @@ dialog::backdrop {
   margin-top: 4px;
 }
 
+.printer-power {
+  display: block;
+  margin: 12px 0;
+}
+
+.printer-power[hidden],
+.printer-ticks[hidden] {
+  display: none;
+}
+
+.printer-ticks {
+  display: flex;
+  flex-direction: column;
+}
+
+.printer-tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+
+.printer-tick input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
 .printer-files,
 .printer-plates {
   list-style: none;

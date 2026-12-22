@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { fromOwnPage } from "../settings/flip.js";
 import { frameIdPattern } from "./frames.js";
+import type { PrintCost, PrintCosts } from "./cost.js";
 import type { PrintRecord, Prints } from "./history.js";
 import { clockOf, printerCard, type Facts } from "./view.js";
 
@@ -30,12 +31,13 @@ export type PrinterWatch = {
   lastFrame?(): Promise<{ jpeg: Buffer; at: number; id: string } | null>;
   prints?: Prints;
   printFrame?(id: string): Promise<Buffer | null>;
+  costs?: PrintCosts;
 };
-export type PastPrint = PrintRecord & { startedClock: string; endedClock: string | null };
+export type PastPrint = PrintRecord & { startedClock: string; endedClock: string | null; cost: PrintCost | null };
 export type PastPrints = { at: string; guest?: true; hours: number; prints: PastPrint[] };
 
-export function pastPrints(records: readonly PrintRecord[], hours: number, now: number): PastPrints {
-  return { at: new Date(now).toISOString(), hours, prints: records.map((one) => ({ ...one, startedClock: clockOf(one.startedAt), endedClock: one.endedAt === null ? null : clockOf(one.endedAt) })) };
+export function pastPrints(records: readonly PrintRecord[], hours: number, now: number, costs?: PrintCosts): PastPrints {
+  return { at: new Date(now).toISOString(), hours, prints: records.map((one) => ({ ...one, startedClock: clockOf(one.startedAt), endedClock: one.endedAt === null ? null : clockOf(one.endedAt), cost: costs?.of(one) ?? null })) };
 }
 export type PrinterRouteOptions = { on: boolean; watch?: PrinterWatch; guest: () => boolean; locked: () => boolean; origins: readonly string[]; now?: () => number };
 
@@ -95,7 +97,7 @@ export const printerRoutes: FastifyPluginAsync<PrinterRouteOptions> = async (app
     reply.header("cache-control", "no-store");
     if (watch?.prints === undefined) return reply.code(404).send(printerOff);
     if (options.guest()) return { at: new Date(now()).toISOString(), guest: true, hours: 0, prints: [] } satisfies PastPrints;
-    return pastPrints(await watch.prints.list(), watch.prints.hours(), now());
+    return pastPrints(await watch.prints.list(), watch.prints.hours(), now(), watch.costs);
   });
 
   app.get<{ Params: { id: string } }>("/prints/:id/frame", async (request, reply) => {

@@ -18,6 +18,11 @@ import { createPrintWatch, type PrintWatch, type WatchSettings } from "./watch.j
 import { createPrintHistory, historyName, type PrintRecord, type Prints, type SlicedFacts } from "./history.js";
 import { printNotification } from "./ping.js";
 import { createFtps, type Runner } from "./ftps.js";
+import { createPrintCosts, type PrintCosts } from "./cost.js";
+import type { Plug } from "./plug-settings.js";
+import { createPower, powerFileName, type Power } from "./power.js";
+import { printerPowerRoutes } from "./power-routes.js";
+import { createShellyPlug } from "./shelly.js";
 import { createPrinterLink, openWith, trustAgain, type LinkLog, type OpenWire, type PrinterLink } from "./link.js";
 import { createPrintFiles, manifestName, type PrintFiles, type Taken } from "./prints.js";
 import { pastPrintsStore, printFilesStore, printFramesStore, printLapsesStore } from "./privacy.js";
@@ -31,8 +36,8 @@ export const printerFolder = "printer";
 export const pinFileName = "pin.json";
 export const tickEveryMs = 1_000;
 
-export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; watcher?: PrintWatch; prints: Prints; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
-export type PartsOptions = { settings: NonNullable<Config["printer"]>; shut: () => boolean; lab?: boolean; dir?: string; log?: LinkLog; now?: () => number; open?: OpenWire; openCamera?: OpenWire; newId?: () => string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; pin?: Pin; changed?: () => void; run?: Runner; watch?: WatchSettings };
+export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; watcher?: PrintWatch; prints: Prints; power: Power | null; costs: PrintCosts; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
+export type PartsOptions = { settings: NonNullable<Config["printer"]>; shut: () => boolean; lab?: boolean; dir?: string; log?: LinkLog; now?: () => number; open?: OpenWire; openCamera?: OpenWire; newId?: () => string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; pin?: Pin; changed?: () => void; run?: Runner; watch?: WatchSettings; plug?: Plug };
 
 export function printerDir(dir: string = dataDir): string {
   return join(dir, printerFolder);
@@ -78,12 +83,15 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
   }
 
   const prints = createPrintHistory({ dir: printerDir(options.dir), frames, now, newId: options.newId, sliced: slicedFor, quiet: options.quiet, log: (event) => options.log?.warn?.({ printer: { event: `past prints: ${event}` } }, "printer history") });
-  const loading = prints.load().catch(() => undefined);
+  const plugConfig = options.settings.plug;
+  const power = plugConfig === undefined ? null : createPower({ plug: options.plug ?? (plugConfig.settings === null ? null : createShellyPlug({ settings: plugConfig.settings })), config: plugConfig, file: join(printerDir(options.dir), powerFileName), now, shut: options.shut, link: () => link?.view() ?? null, prints, events: options.events, log: (event) => options.log?.info?.({ printer: { event: `power: ${event}` } }, "printer power") });
+  const costs = createPrintCosts({ pencePerKwh: plugConfig?.pencePerKwh ?? null });
+  const loading = Promise.all([prints.load().catch(() => undefined), power?.load().catch(() => undefined)]).then(() => undefined);
   prints.onStart(() => void options.events?.post("print.started", {}));
   prints.onEnd((record) => {
     if (record.result === "finished") options.events?.post("print.finished", { minutes: Math.min(1000, record.minutes ?? 0) });
     if (record.result === "failed") options.events?.post("print.failed", {});
-    const note = printNotification(record);
+    const note = power === null ? printNotification(record) : power.failedNote(printNotification(record), record);
     if (note !== null) void options.send?.(note).catch(() => undefined);
   });
 
@@ -119,7 +127,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
 
   function facts() {
     const record = endedNow();
-    return { waiting: options.settings.waiting, link: link === null ? null : link.view(), plate: plateId(), camera: camera === null ? null : { ...camera.view(), last: record === null || !record.frame || record.endedAt === null ? null : { id: record.id, at: record.endedAt } }, ended: record === null || record.endedAt === null ? null : { result: record.result, at: record.endedAt } };
+    return { waiting: options.settings.waiting, link: link === null ? null : link.view(), plate: plateId(), camera: camera === null ? null : { ...camera.view(), last: record === null || !record.frame || record.endedAt === null ? null : { id: record.id, at: record.endedAt } }, ended: record === null || record.endedAt === null ? null : { result: record.result, at: record.endedAt }, power: power?.view() ?? null };
   }
 
   function tick(): void {
@@ -128,6 +136,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     prints.watch(link?.view().printer ?? null, () => camera?.latest()?.jpeg ?? null);
     camera?.tick();
     watcher?.tick();
+    power?.tick();
   }
 
   return {
@@ -137,6 +146,8 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     lapses,
     watcher,
     prints,
+    power,
+    costs,
     printsFile: join(printerDir(options.dir), historyName),
     ready: () => loading,
     tick,
@@ -171,6 +182,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
         return jpeg === null ? null : { jpeg, at: Date.parse(record.endedAt), id: record.id };
       },
       prints,
+      costs,
       printFrame: (id) => frames.read(id),
       async plate() {
         const found = plateNow();
@@ -204,6 +216,7 @@ export function setUpPrinter(app: FastifyInstance, wiring: PrinterWiring): Print
   app.register(printerControlRoutes, { prefix: wiring.prefix, on: parts !== undefined, control: parts?.control, guest: wiring.guest, locked: wiring.locked, origins, who: async (request) => (await wiring.phoneLogin?.(request)) ?? "login" });
   app.register(watchRoutes, { prefix: wiring.prefix, on: parts !== undefined, watcher: wiring.config.printWatch === undefined ? undefined : parts?.watcher, guest: wiring.guest, locked: wiring.locked });
   app.register(lapseRoutes, { prefix: wiring.prefix, on: parts !== undefined, watch: parts, guest: wiring.guest, locked: wiring.locked });
+  app.register(printerPowerRoutes, { prefix: wiring.prefix, on: parts !== undefined, power: parts?.power ?? null, guest: wiring.guest, locked: wiring.locked, origins });
   if (parts === undefined) return { wallPage: undefined, stores: [], receiveSliced: undefined };
   app.addHook("onClose", async () => parts.stop());
   return { wallPage: async () => printerWallPage(parts.watch.facts(), wiring.guest()), lapsePage: async () => lapseWallPage(parts, wiring.guest()), stores: [printFilesStore(parts.files, parts.filesManifest), printFramesStore(parts.frames), pastPrintsStore(parts.prints, parts.printsFile, () => parts.lapses.tidy(new Set(parts.prints.current() === null ? [] : [(parts.prints.current() as PrintRecord).id]))), printLapsesStore(parts.lapses)], receiveSliced: parts.receiveSliced };

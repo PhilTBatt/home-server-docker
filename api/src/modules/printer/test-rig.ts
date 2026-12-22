@@ -5,6 +5,7 @@ import type { Config } from "../../config.js";
 import type { EventSink } from "../events/feed.js";
 import type { Notification } from "../notify/notifier.js";
 import type { LinkLog } from "./link.js";
+import type { Plug, PlugConfig } from "./plug-settings.js";
 import { readPrinterSettings } from "./settings.js";
 import { createPrinterParts, type PrinterParts } from "./setup.js";
 import { createStandIn, standInFtps, type StandIn, type StandInFtps, type StandInMode } from "./stand-in.js";
@@ -32,15 +33,15 @@ export async function settled(): Promise<void> {
   for (let turns = 0; turns < 3; turns++) await new Promise((resolve) => setImmediate(resolve));
 }
 
-export function rigSettings(): NonNullable<Config["printer"]> {
+export function rigSettings(plug?: PlugConfig): NonNullable<Config["printer"]> {
   const read = readPrinterSettings(rigEnv);
-  return { on: true, settings: read.settings, waiting: read.missing };
+  return { on: true, settings: read.settings, waiting: read.missing, ...(plug === undefined ? {} : { plug }) };
 }
 
 export const rigKey = "q83vEiNcZ4n0IXz3q7fK1b5rT6yU8oP0aS2dF4gH6jk=";
 
-export function printerRig(mode: StandInMode = "developer", extra: { accessCode?: string; dir?: string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; watch?: WatchSettings; newId?: () => string } = {}): PrinterRig {
-  let clock = rigStart;
+export function printerRig(mode: StandInMode = "developer", extra: { accessCode?: string; dir?: string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; watch?: WatchSettings; newId?: () => string; plug?: Plug; plugConfig?: PlugConfig; clock?: { now: number } } = {}): PrinterRig {
+  const time = extra.clock ?? { now: rigStart };
   const standIn = createStandIn({ serial: rigSerial, accessCode: extra.accessCode ?? rigCode, mode });
   const logs: string[] = [];
   const facts: PrinterRig["facts"] = { shut: false, fail: null, pinned: "a".repeat(64), key: rigKey, forgets: 0, forgetFails: false, cameraFail: null };
@@ -58,9 +59,10 @@ export function printerRig(mode: StandInMode = "developer", extra: { accessCode?
     },
   };
   const parts = createPrinterParts({
-    settings: rigSettings(),
+    settings: rigSettings(extra.plugConfig),
+    plug: extra.plug,
     shut: () => facts.shut,
-    now: () => clock,
+    now: () => time.now,
     log,
     pin,
     run: (args, input) => ftps.run(args, input),
@@ -73,7 +75,7 @@ export function printerRig(mode: StandInMode = "developer", extra: { accessCode?
     open: async (events) => (facts.fail !== null ? { ok: false, why: facts.fail } : { ok: true, wire: standIn.connect(events), first: false, named: true }),
   });
   const tick = async (ms = 0) => {
-    clock += ms;
+    time.now += ms;
     parts.tick();
     await settled();
   };
@@ -83,7 +85,7 @@ export function printerRig(mode: StandInMode = "developer", extra: { accessCode?
     ftps,
     logs,
     facts,
-    now: () => clock,
+    now: () => time.now,
     tick,
     async run(ms, every = 1000) {
       for (let passed = 0; passed < ms; passed += every) await tick(every);
