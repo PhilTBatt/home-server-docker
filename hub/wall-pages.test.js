@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { isPageMap, mapBottom, mapMost, pageGroups, pageMapView, panelTop } from "./wall-pages.js";
+import { compactColumns, compactTileHeight, denseColumns, isPageMap, mapBottom, mapMost, pageGroups, pageMapView, panelTop } from "./wall-pages.js";
 
 /** @returns {import("./wall-pages.js").PageMap} */
 function map() {
@@ -69,7 +69,7 @@ test("finding the phone is around the house and what happened today is Jarvis's,
   assert.deepEqual(pageGroups.find((group) => group.name === "Jarvis")?.ids, ["how", "brain", "timeline", "today", "modes", "mum", "showoff", "pages", "sets"]);
 });
 
-test("with every page switched on and every kept page used, the map is still drawn and fits above the key, four to a row in two columns, with room for more", () => {
+test("with every page switched on and every kept page used, the map is still drawn and fits above the key, four to a row in two columns, and five to a row once four no longer fit, with room for more", () => {
   const listed = [...readFileSync(new URL("../api/src/modules/wall/pages.ts", import.meta.url), "utf8").matchAll(/\{ id: "([a-z]+)", title: "/g)].map((found) => found[1]);
   const kept = pageGroups.find((group) => group.name === "Pages Jarvis made")?.ids.filter((id) => id !== "built") ?? [];
   assert.ok(listed.length > 40 && kept.length === 12, `${listed.length} pages and ${kept.length} kept`);
@@ -80,6 +80,10 @@ test("with every page switched on and every kept page used, the map is still dra
     assert.equal(isPageMap(all), true, `${ids.length} pages are drawn`);
     const view = pageMapView(all);
     assert.ok(view.panels.every((panel) => panel.compact && !panel.wide), "too many for the board's rows, so the panels go compact");
+    assert.ok(view.panels.every((panel) => panel.dense === view.panels[0].dense), "every panel has the same number of tiles to a row");
+    const across = view.panels[0].dense ? denseColumns : compactColumns;
+    for (const panel of view.panels) assert.ok(panel.height >= 42 + Math.ceil(panel.tiles.length / across) * compactTileHeight, `${panel.name} is tall enough for its rows of ${across}`);
+    if (extra > 0) assert.ok(view.panels[0].dense, "a full map goes five to a row");
     assert.deepEqual(view.panels.flatMap((panel) => panel.tiles.map((tile) => tile.id)).sort(), [...ids].sort(), "every page has its tile");
     assert.ok(Math.max(...view.panels.map((panel) => panel.y + panel.height)) <= mapBottom, `the key and note stay clear with ${ids.length} pages`);
     for (const x of [32, 656]) {
@@ -90,7 +94,12 @@ test("with every page switched on and every kept page used, the map is still dra
   const tooMany = { kind: /** @type {const} */ ("pages"), pages: Array.from({ length: mapMost + 1 }, (_, i) => ({ id: `p${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`, title: "A page", say: null, full: true, private: false })), guest: false, hidden: 0 };
   assert.equal(isPageMap(tooMany), false);
   assert.equal(isPageMap({ ...tooMany, pages: tooMany.pages.slice(0, mapMost) }), true);
-  assert.ok(pageMapView(map()).panels.every((panel) => !panel.compact), "a map that fits the board's rows keeps them");
+  assert.ok(mapMost - listed.length - kept.length >= 12, "there's room for a dozen more pages");
+  assert.ok(pageMapView(map()).panels.every((panel) => !panel.compact && !panel.dense), "a map that fits the board's rows keeps them");
+  const few = [...listed, ...kept].slice(0, 60);
+  const fewer = pageMapView({ kind: "pages", pages: few.map((id) => ({ id, title: `The ${id} page`, say: null, full: true, private: false })), guest: false, hidden: 0 });
+  assert.ok(fewer.panels.every((panel) => panel.compact && !panel.dense), "while four to a row fits, it stays four to a row");
+  assert.ok(Math.max(...fewer.panels.map((panel) => panel.y + panel.height)) <= mapBottom);
 });
 
 /**

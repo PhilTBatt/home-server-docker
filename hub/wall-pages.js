@@ -14,12 +14,13 @@ export const panelGap = 12;
 export const wideGroup = "Pages Jarvis made";
 export const wideColumns = 7;
 export const wideTileHeight = 40;
-export const mapMost = 78;
+export const mapMost = 100;
 export const mapBottom = 640;
 export const compactColumns = 4;
 export const compactTileHeight = 34;
 export const compactTileGap = 4;
 export const compactGap = 8;
+export const denseColumns = 5;
 export const folderTones = { folderday: "yellow", folderserver: "mint", folderjarvis: "accent", folderhouse: "purple", foldersettings: "blue" };
 export const mostFolders = 8;
 export const mostSections = 8;
@@ -30,7 +31,7 @@ export const mostSections = 8;
  * @typedef {{ id: string, title: string, say: string | null, count: number, sections: FolderSection[] }} FolderTile
  * @typedef {{ kind: "pages", pages: MapTile[], guest: boolean, hidden: number, folders?: FolderTile[], open?: string | null }} PageMap
  * @typedef {{ id: string, title: string, say: string, status: string, kind: "full" | "card", private: boolean, here: boolean }} TileView
- * @typedef {{ name: string, tone: string, count: string, x: number, y: number, height: number, wide: boolean, compact: boolean, tiles: TileView[] }} PanelView
+ * @typedef {{ name: string, tone: string, count: string, x: number, y: number, height: number, wide: boolean, compact: boolean, dense: boolean, tiles: TileView[] }} PanelView
  * @typedef {{ panels: PanelView[], summary: string, note: string }} PageMapView
  */
 
@@ -146,20 +147,49 @@ function laidOut(groups) {
     const wide = row.length === 1 && row[0].name === wideGroup;
     const tallest = Math.max(...row.map((group) => heightOf(group.tiles.length, wide)));
     row.forEach((group, k) => {
-      panels.push({ wide, compact: false, name: group.name, tone: group.tone, count: counted(group.tiles.length, "page", "pages"), x: k === 0 ? 32 : 656, y: top, height: heightOf(group.tiles.length, wide), tiles: group.tiles });
+      panels.push({ wide, compact: false, dense: false, name: group.name, tone: group.tone, count: counted(group.tiles.length, "page", "pages"), x: k === 0 ? 32 : 656, y: top, height: heightOf(group.tiles.length, wide), tiles: group.tiles });
     });
     top += tallest + panelGap;
   }
   if (panels.every((panel) => panel.y + panel.height <= mapBottom)) return panels;
-  const compactHeight = (/** @type {number} */ count) => 42 + Math.ceil(count / compactColumns) * compactTileHeight + (Math.ceil(count / compactColumns) - 1) * compactTileGap;
+  const four = packed(groups, compactColumns);
+  if (four.every((panel) => panel.y + panel.height <= mapBottom)) return four;
+  return packed(groups, denseColumns);
+}
+
+/**
+ * @param {{ name: string, tone: string, tiles: TileView[] }[]} groups
+ * @param {number} across
+ * @returns {PanelView[]}
+ */
+function packed(groups, across) {
+  const heights = groups.map((group) => 42 + Math.ceil(group.tiles.length / across) * compactTileHeight + (Math.ceil(group.tiles.length / across) - 1) * compactTileGap);
+  const sides = groups.length <= 12 ? bestSides(heights) : heights.map((_, i) => i % 2);
   const columns = [panelTop, panelTop];
-  return groups.map((group) => {
-    const k = columns[1] < columns[0] ? 1 : 0;
-    const height = compactHeight(group.tiles.length);
-    const panel = { wide: false, compact: true, name: group.name, tone: group.tone, count: counted(group.tiles.length, "page", "pages"), x: k === 0 ? 32 : 656, y: columns[k], height, tiles: group.tiles };
-    columns[k] += height + compactGap;
+  return groups.map((group, i) => {
+    const k = sides[i];
+    const panel = { wide: false, compact: true, dense: across !== compactColumns, name: group.name, tone: group.tone, count: counted(group.tiles.length, "page", "pages"), x: k === 0 ? 32 : 656, y: columns[k], height: heights[i], tiles: group.tiles };
+    columns[k] += heights[i] + compactGap;
     return panel;
   });
+}
+
+/**
+ * @param {number[]} heights
+ * @returns {number[]}
+ */
+function bestSides(heights) {
+  let best = heights.map(() => 0);
+  let least = Infinity;
+  for (let mask = 0; mask < 2 ** Math.max(0, heights.length - 1); mask += 1) {
+    const sides = heights.map((_, i) => (i === 0 ? 0 : (mask >> (i - 1)) & 1));
+    const tall = Math.max(...[0, 1].map((k) => heights.reduce((sum, height, i) => (sides[i] === k ? sum + height + compactGap : sum), 0)));
+    if (tall < least) {
+      least = tall;
+      best = sides;
+    }
+  }
+  return best;
 }
 
 /**

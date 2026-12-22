@@ -39,6 +39,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | opens, deck | `hub-pages.md` |
 | circuits | `circuits.md`, then `docs/circuits.md` |
 | pc | `pc.md`, then `docs/pc.md` |
+| workshop (big files, ZIPs, uploads) | `workshop.md` |
 | wand, and the hand pages in `hub/` | `wall-control.md`, `hands.md`, then `docs/hands.md` |
 | canvas, and the pages Claude and Jarvis make | `cards-and-pages.md` |
 | events, spend, timings, memory | `events-and-logs.md` |

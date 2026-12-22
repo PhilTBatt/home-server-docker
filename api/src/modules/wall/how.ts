@@ -55,7 +55,7 @@ export const wordRules: readonly Rule[] = [
   { id: "guest", when: ["JARVIS_EARS", listening] },
 ];
 
-export const mostHowGroups = 24;
+export const mostHowGroups = 48;
 export const mostGroupName = 24;
 export const mostGroupSays = 120;
 

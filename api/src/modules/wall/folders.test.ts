@@ -36,7 +36,7 @@ test("the five folders, in order, with the sections Phil chose", () => {
       ["Your day", ["Trains", "Weather", "Plans", "Mail", "Me", "Fun"]],
       ["Server", ["Health", "Security", "Code"]],
       ["Jarvis", ["Jarvis"]],
-      ["Around the house", ["Devices", "House", "Media", "Extras"]],
+      ["Around the house", ["Devices", "House", "Media", "Extras", "Workshop"]],
       ["Settings", ["Switches", "Volumes", "Routines", "Scheduled", "What the hub knows"]],
     ],
   );

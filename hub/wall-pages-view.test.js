@@ -46,7 +46,7 @@ function plain(view) {
   let lit = 0;
   return view.panels.map((panel) => ({
     tag: "section",
-    class: `pm-panel t-${panel.tone}${panel.wide ? " pm-wide" : ""}${panel.compact ? " pm-compact" : ""}`,
+    class: `pm-panel t-${panel.tone}${panel.wide ? " pm-wide" : ""}${panel.compact ? " pm-compact" : ""}${panel.dense ? " pm-dense" : ""}`,
     label: panel.name,
     style: { left: `${panel.x}px`, top: `${panel.y}px`, height: `${panel.height}px` },
     children: [

@@ -42,7 +42,7 @@ export type PrivacyStores = {
 };
 
 export const storeIdPattern = /^[a-z][a-z0-9-]{1,30}$/;
-export const mostStores = 40;
+export const mostStores = 64;
 export const countWaitMs = 3_000;
 const plainText = /^[\x20-\x7E]{1,240}$/;
 

@@ -131,6 +131,7 @@ export const wallFolders: readonly WallFolder[] = [
       { name: "House", say: [], ids: ["house", "room"] },
       { name: "Media", say: ["show me the media pages"], ids: ["media", "library"] },
       { name: "Extras", say: ["show me the extras pages"], ids: ["football", "deals", "dealwatch", "shared"] },
+      { name: "Workshop", say: ["show me the workshop pages"], ids: [] },
     ],
   },
   {

@@ -9600,6 +9600,14 @@ body.looking-up .jarvis .sun {
   display: none;
 }
 
+.pm-dense .pm-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.pm-dense .pm-tile {
+  padding: 2px 6px;
+}
+
 .ml-note {
   position: absolute;
   left: 56px;

@@ -62,12 +62,14 @@ function isRow(row) {
   return row.why === null || isPlain(row.why);
 }
 
+export const mostStores = 64;
+
 /**
  * @param {unknown} reply
  * @returns {PrivacyList | null}
  */
 export function privacyFrom(reply) {
-  if (!isObject(reply) || typeof reply.forget !== "boolean" || !Array.isArray(reply.stores) || reply.stores.length > 40 || !reply.stores.every(isRow)) return null;
+  if (!isObject(reply) || typeof reply.forget !== "boolean" || !Array.isArray(reply.stores) || reply.stores.length > mostStores || !reply.stores.every(isRow)) return null;
   const ids = reply.stores.map((row) => row.id);
   if (new Set(ids).size !== ids.length) return null;
   return /** @type {PrivacyList} */ (reply);

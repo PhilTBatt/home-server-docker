@@ -13,7 +13,8 @@ export const timingIds = ["wake", "recording", "whisper", "claude", "sentence", 
 export const timingSteps = { wake: "wake", recording: "stop", whisper: "whisper", claude: "claude", sentence: "sentences", kokoro: "voice", playback: "speakers" };
 export const mostTimedAnswers = 20;
 export const mostTimingMs = 600_000;
-export const mostHowGroups = 24;
+export const mostHowGroups = 48;
+export const mostGroupsShown = 24;
 export const mostGroupName = 24;
 export const mostGroupSays = 120;
 export const howFlipMs = 30_000;
@@ -126,6 +127,29 @@ export function isGroups(groups) {
  */
 export function listingNow(groups, shownMs) {
   return groups > 0 && Math.floor(Math.max(0, shownMs) / howFlipMs) % 2 === 1;
+}
+
+/**
+ * @param {number} groups
+ * @param {number} shownMs
+ * @returns {number}
+ */
+export function groupsTurn(groups, shownMs) {
+  const sheets = Math.max(1, Math.ceil(groups / mostGroupsShown));
+  return Math.floor(Math.floor(Math.max(0, shownMs) / howFlipMs) / 2) % sheets;
+}
+
+/**
+ * @template T
+ * @param {T[]} groups
+ * @param {number} turn
+ * @returns {T[]}
+ */
+export function groupsShown(groups, turn) {
+  const sheets = Math.max(1, Math.ceil(groups.length / mostGroupsShown));
+  const each = Math.ceil(groups.length / sheets);
+  const sheet = Number.isInteger(turn) && turn >= 0 ? turn % sheets : 0;
+  return groups.slice(sheet * each, (sheet + 1) * each);
 }
 
 /**

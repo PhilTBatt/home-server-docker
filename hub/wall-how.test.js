@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { agoWords, howFlipMs, howView, isGroups, isHowPage, isTimings, listingNow, liveOf, mostGroupName, mostGroupSays, mostHowGroups, reachIds, secsOf, stepIds, timingIds, timingsOf, timingSteps, unaskedOf, wordIds } from "./wall-how.js";
+import { agoWords, groupsShown, groupsTurn, mostGroupsShown, howFlipMs, howView, isGroups, isHowPage, isTimings, listingNow, liveOf, mostGroupName, mostGroupSays, mostHowGroups, reachIds, secsOf, stepIds, timingIds, timingsOf, timingSteps, unaskedOf, wordIds } from "./wall-how.js";
 
 /**
  * @typedef {import("./wall-how.js").Part} Part
@@ -334,6 +334,7 @@ test("the groups of everything he has are checked too: at most a page's worth, p
   assert.equal(isHowPage({ ...page(), groups }), true);
   assert.equal(isHowPage(page()), true);
   assert.equal(isGroups([]), true);
+  assert.equal(isGroups(Array.from({ length: mostHowGroups }, (_, i) => ({ ...groups[0], id: `g${"abcdefghijklmnopqrstuvwxyz"[i % 26]}${"abcdefghijklmnopqrstuvwxyz"[Math.floor(i / 26)]}` }))), true);
   const one = groups[0];
   for (const bad of [
     "voice",
@@ -345,7 +346,7 @@ test("the groups of everything he has are checked too: at most a page's worth, p
     [{ ...one, says: "x".repeat(mostGroupSays + 1) }],
     [{ ...one, says: 5 }],
     [{ ...one, state: "blocked" }],
-    Array.from({ length: mostHowGroups + 1 }, (_, i) => ({ ...one, id: `g${"abcdefghijklmnopqrstuvwxyz"[i]}` })),
+    Array.from({ length: mostHowGroups + 1 }, (_, i) => ({ ...one, id: `g${"abcdefghijklmnopqrstuvwxyz"[i % 26]}${"abcdefghijklmnopqrstuvwxyz"[Math.floor(i / 26)]}` })),
   ])
     assert.equal(isHowPage({ ...page(), groups: bad }), false, JSON.stringify(bad).slice(0, 60));
 });
@@ -355,6 +356,35 @@ test("the page turns from the drawing to the groups every half minute, starting 
   assert.deepEqual([0, howFlipMs - 1, howFlipMs, howFlipMs * 2 - 1, howFlipMs * 2, howFlipMs * 3].map((ms) => listingNow(2, ms)), [false, false, true, true, false, true]);
   assert.equal(listingNow(0, howFlipMs), false);
   assert.equal(listingNow(2, -5), false);
+});
+
+test("more groups than one screen holds are shown a screenful at a time, shared out evenly, a different screenful each time the page turns to them, and every group gets its turn", () => {
+  assert.equal(mostGroupsShown, 24);
+  assert.match(readFileSync(new URL("../api/src/modules/wall/how.ts", import.meta.url), "utf8"), new RegExp(`export const mostHowGroups = ${mostHowGroups};`), "the wall takes as many groups as the hub may send");
+  assert.ok(mostHowGroups >= 28 + 8 && mostHowGroups % mostGroupsShown === 0, "room for eight more groups than today, in whole screens");
+  const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
+  const grid = /\.hw-groups \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  const across = Number(/grid-template-columns: repeat\((\d+), 1fr\)/.exec(grid)?.[1]);
+  const [top, bottom, gap] = [/top: (\d+)px/, /bottom: (\d+)px/, /gap: (\d+)px/].map((one) => Number(one.exec(grid)?.[1]));
+  const tall = Math.ceil(fontSizeOf(css, ".hw-group-name") * 1.3) + 3 + Math.ceil(3 * fontSizeOf(css, ".hw-group-says") * 1.3);
+  const rows = Math.ceil(mostGroupsShown / across);
+  assert.ok(rows * tall + (rows - 1) * gap <= 720 - top - bottom, `${rows} rows of ${tall}px fit the page`);
+  for (const count of [0, 1, 20, 24, 25, 28, 47, mostHowGroups]) {
+    const all = Array.from({ length: count }, (_, i) => i);
+    const sheets = Math.max(1, Math.ceil(count / mostGroupsShown));
+    const seen = Array.from({ length: sheets }, (_, turn) => groupsShown(all, turn));
+    assert.deepEqual(seen.flat(), all, `${count} groups are each shown once, in order`);
+    for (const sheet of seen) assert.ok(sheet.length <= mostGroupsShown, `${count}: a screen holds at most ${mostGroupsShown}`);
+    assert.ok(Math.max(...seen.map((sheet) => sheet.length)) - Math.min(...seen.map((sheet) => sheet.length)) <= 1, `${count} are shared out evenly`);
+    assert.deepEqual(groupsShown(all, sheets), groupsShown(all, 0), "past the last screen it starts again");
+    for (const bad of [-1, 0.5, Number.NaN]) assert.deepEqual(groupsShown(all, bad), groupsShown(all, 0));
+  }
+  assert.deepEqual([0, howFlipMs, howFlipMs * 2 - 1, howFlipMs * 2, howFlipMs * 3, howFlipMs * 4, howFlipMs * 5].map((ms) => groupsTurn(28, ms)), [0, 0, 0, 1, 1, 0, 0], "the first listing shows the first screen, the next the second");
+  assert.deepEqual([0, howFlipMs, howFlipMs * 3, howFlipMs * 5, -5].map((ms) => groupsTurn(24, ms)), [0, 0, 0, 0, 0], "one screen's worth never turns");
+  assert.equal(groupsTurn(0, howFlipMs * 3), 0);
+  const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
+  assert.match(wall, /groupsShown\(view\.groups, turn\)\.map/, "the wall draws only the screenful whose turn it is");
+  assert.match(wall, /JSON\.stringify\(\[details, pose, mode, turn\]\)/, "and draws again when the turn changes");
 });
 
 test("the view passes the groups' words and states on as they are, and none without them", () => {

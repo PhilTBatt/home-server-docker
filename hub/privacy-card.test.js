@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { forgetAnswer, forgetQuestion, howMuch, privacyFrom, privacySummary, showPrivacy, sizeWords } from "./privacy-card.js";
+import { forgetAnswer, forgetQuestion, howMuch, mostStores, privacyFrom, privacySummary, showPrivacy, sizeWords } from "./privacy-card.js";
 import { wiringProblems } from "./card-wiring.js";
 
 const fixture = {"forget":true,"stores":[{"id":"dogs","title":"The dog log","holds":"When the dogs were fed and walked, and whether it was logged by phone or by voice","kept":"8 days, at most 100 entries","place":"disk","read":"ok","items":2,"unit":"entries","bytes":120,"oldest":"2026-11-29T08:00:00.000Z","forget":"yes","why":null},{"id":"diary","title":"The diary","holds":"Each morning, a note of yesterday's events counted by kind, sent to the brain's inbox","kept":"In the brain until you file or delete it; the hub keeps only the last day it wrote","place":"brain","read":"ok","items":null,"unit":"notes","bytes":null,"oldest":null,"forget":"no","why":"The diary's notes are in the brain's inbox, and the hub never deletes a note there: file or delete them in the brain yourself"},{"id":"jarvis-answers","title":"Jarvis's answer log","holds":"A line per answer: its times, cost, rating and whether it was spoken, typed or from the phone; never the words","kept":"Until it's forgotten: the log isn't trimmed (jarvis/data/answers.jsonl)","place":"jarvis","read":"ok","items":null,"unit":"lines","bytes":null,"oldest":null,"forget":"waiting","why":"Asked: Jarvis forgets it at his next report"}]};
@@ -9,6 +9,13 @@ const dayOf = (/** @type {string} */ at) => at.slice(0, 10);
 const typed = privacyFrom(fixture);
 if (typed === null) throw new Error("the fixture must be accepted");
 const rows = typed.stores;
+
+test("the card takes as many stores as the hub may list, and one more is refused whole", () => {
+  assert.match(readFileSync(new URL("../api/src/modules/privacy/stores.ts", import.meta.url), "utf8"), new RegExp(`export const mostStores = ${mostStores};`), "the card's most is the hub's most");
+  const many = (/** @type {number} */ count) => ({ forget: true, stores: Array.from({ length: count }, (_, i) => ({ ...fixture.stores[0], id: `store-${i}` })) });
+  assert.equal(privacyFrom(many(mostStores))?.stores.length, mostStores);
+  assert.equal(privacyFrom(many(mostStores + 1)), null);
+});
 
 test("the API's GET /privacy reply is accepted as it is, and anything odd is refused whole", () => {
   assert.deepEqual(privacyFrom(fixture), fixture);

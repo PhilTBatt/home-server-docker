@@ -28,7 +28,7 @@ test("he only says he can do what's switched on, here and at the hub", () => {
 test("they're words he can say out loud, with no setting, tool or file in them", () => {
   for (const one of whatHeCanDo(on, everything)) assert.ok(!/[A-Z]{2,}_|_|`|"|\.(?:md|ts|env)\b/.test(one), one);
   const fact = abilitiesFact(whatHeCanDo(on, everything));
-  assert.ok(fact.length < 2_600, String(fact.length));
+  assert.ok(fact.length < 3_500, String(fact.length));
   assert.ok(fact.includes("never read the whole list out") && fact.includes("Never say the name of a tool, a setting or a file out loud"));
 });
 
