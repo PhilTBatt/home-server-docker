@@ -27,8 +27,9 @@ export const heading = "Your circuit";
  * @typedef {{ id: string, volts: number, amps: number, watts: number, state: PartState, light?: number, rgb?: number[] }} FramePart
  * @typedef {{ id: string, rev: number, running: boolean, speed: number | null, parts: FramePart[], wires: { id: string, amps: number }[], faults: { part: string, kind: FaultKind }[], pins: { gpio: number, mode: "in" | "out", level: number }[] }} CircuitFrame
  * @typedef {{ v: 1, board: "half" | "full", parts: { id: string }[], wires: { id: string }[], code: "" }} WallCircuit
- * @typedef {{ kind: "circuit", guest: boolean, name: string | null, circuit: WallCircuit | null, frame: CircuitFrame | null, running: boolean, heard: number | null }} CircuitPage
- * @typedef {{ state: "guest" | "none" | "shown", title: string, line: string, note: string, faults: string[], circuit: WallCircuit | null, frame: CircuitFrame | null, running: boolean, moving: boolean }} CircuitView
+ * @typedef {{ step: number, of: number, say: string, done: string, show: "board" | "diagram" | "words", flash: { what: "wire" | "part", id: string } | null, key: number }} GuideStep
+ * @typedef {{ kind: "circuit", guest: boolean, name: string | null, circuit: WallCircuit | null, frame: CircuitFrame | null, running: boolean, heard: number | null, guide?: GuideStep }} CircuitPage
+ * @typedef {{ state: "guest" | "none" | "shown", title: string, line: string, note: string, faults: string[], circuit: WallCircuit | null, frame: CircuitFrame | null, running: boolean, moving: boolean, guide?: GuideStep }} CircuitView
  */
 
 const partId = /^[a-z]{1,4}[1-9][0-9]{0,2}$/;
@@ -112,9 +113,36 @@ function isWallCircuit(value) {
 
 /**
  * @param {unknown} value
+ * @returns {value is GuideStep}
+ */
+export function isGuideStep(value) {
+  if (!isObject(value) || keysOf(value) !== "done,flash,key,of,say,show,step") return false;
+  if (!within(value.of, 1, 40) || !Number.isInteger(value.of) || !within(value.step, 1, value.of) || !Number.isInteger(value.step)) return false;
+  if (typeof value.say !== "string" || value.say.length < 1 || value.say.length > 300 || typeof value.done !== "string" || value.done.length > 160) return false;
+  if (value.show !== "board" && value.show !== "diagram" && value.show !== "words") return false;
+  if (!within(value.key, 0, 1e9) || !Number.isInteger(value.key)) return false;
+  const flash = value.flash;
+  if (flash === null) return true;
+  if (!isObject(flash) || keysOf(flash) !== "id,what" || typeof flash.id !== "string") return false;
+  return value.show !== "words" && ((flash.what === "wire" && wireId.test(flash.id)) || (flash.what === "part" && partId.test(flash.id)));
+}
+
+/**
+ * @param {Record<string, unknown>} value
+ * @returns {boolean}
+ */
+function isGuidePage(value) {
+  if (value.guest !== false || value.frame !== null || value.running !== false || value.heard !== null || !isGuideStep(value.guide)) return false;
+  if (typeof value.name !== "string" || value.name.length < 1 || value.name.length > 40) return false;
+  return value.guide.show === "words" ? value.circuit === null : isWallCircuit(value.circuit);
+}
+
+/**
+ * @param {unknown} value
  * @returns {value is CircuitPage}
  */
 export function isCircuitPage(value) {
+  if (isObject(value) && keysOf(value) === "circuit,frame,guest,guide,heard,kind,name,running" && value.kind === "circuit") return isGuidePage(value);
   if (!isObject(value) || keysOf(value) !== "circuit,frame,guest,heard,kind,name,running" || value.kind !== "circuit") return false;
   if (typeof value.guest !== "boolean" || typeof value.running !== "boolean") return false;
   if (value.heard !== null && !within(value.heard, 0, 60_000)) return false;
@@ -136,10 +164,19 @@ export function circuitRunning(details) {
 
 /**
  * @param {unknown} details
+ * @returns {boolean}
+ */
+export function circuitGuided(details) {
+  return isCircuitPage(details) && details.guide !== undefined;
+}
+
+/**
+ * @param {unknown} details
  * @param {number} readAt
  * @returns {number | null}
  */
 export function circuitHeldUntil(details, readAt) {
+  if (circuitGuided(details)) return readAt + heldAfterQuietMs;
   return isCircuitPage(details) && details.frame !== null && details.heard !== null ? readAt - details.heard + heldAfterQuietMs : null;
 }
 
@@ -158,6 +195,7 @@ function counted(count, one) {
  * @returns {CircuitView}
  */
 export function circuitView(page, options = {}) {
+  if (page.guide !== undefined && page.name !== null) return { state: "shown", title: page.name, line: `Step ${page.guide.step} of ${page.guide.of}`, note: "", faults: [], circuit: page.circuit, frame: null, running: false, moving: options.still !== true, guide: page.guide };
   if (page.guest) return { state: "guest", title: heading, line: guestLine, note: "", faults: [], circuit: null, frame: null, running: false, moving: false };
   if (page.circuit === null || page.name === null) return { state: "none", title: heading, line: nothingOpenLine, note: "", faults: [], circuit: null, frame: null, running: false, moving: false };
   const frame = page.frame;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { detailEvery, detailPages, heldOpen, pageLeftMs, pageLongestMs, pageShownMs, phoneEveryMs, stillOpen } from "./wall-cards.js";
-import { badCircuitLine, circuitEveryMs, circuitHeldUntil, heldAfterQuietMs, circuitRunning, circuitView, faultKinds, faultWords, guestLine, isCircuitFrame, isCircuitPage, nothingOpenLine, partStates, staleAfterMs } from "./wall-circuit.js";
+import { badCircuitLine, circuitEveryMs, circuitGuided, circuitHeldUntil, heldAfterQuietMs, circuitRunning, circuitView, faultKinds, faultWords, guestLine, isCircuitFrame, isCircuitPage, nothingOpenLine, partStates, staleAfterMs } from "./wall-circuit.js";
 import { pageGroups } from "./wall-pages.js";
 
 const circuit = {
@@ -179,4 +179,50 @@ test("the wall holds the page from each read of it, only while the circuit page 
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   assert.match(wall, /if \(id === "circuit" && got !== undefined && got !== null && pages\.opened\?\.page\.id === "circuit"\) pages\.opened = heldOpen\(pages\.opened, circuitHeldUntil\(got\.details, Date\.now\(\)\), Date\.now\(\)\);/);
   assert.match(wall, /byId\("ccw-left"\)\.style\.transform = `scaleX\(\$\{Math\.min\(1, pageLeftMs\(open, now\) \/ Math\.min\(pageLengthMs\(open\), heldAfterQuietMs\)\)\}\)`;/);
+});
+
+const stepShown = { step: 2, of: 7, say: "Example words.", done: "Example done.", show: "board", flash: { what: "wire", id: "w1" }, key: 4 };
+const guidedPage = { kind: "circuit", guest: false, name: "Example board", circuit, frame: null, running: false, heard: null, guide: stepShown };
+
+test("a walk-through's page is taken only in exactly its shape: a step, its words, what to show and at most one wire or part to pulse", () => {
+  assert.equal(isCircuitPage(guidedPage), true);
+  assert.equal(isCircuitPage({ ...guidedPage, guide: { ...stepShown, flash: null } }), true);
+  assert.equal(isCircuitPage({ ...guidedPage, guide: { ...stepShown, flash: { what: "part", id: "r1" } } }), true);
+  assert.equal(isCircuitPage({ ...guidedPage, guide: { ...stepShown, show: "diagram" } }), true);
+  assert.equal(isCircuitPage({ ...guidedPage, circuit: null, guide: { ...stepShown, show: "words", flash: null } }), true);
+  for (const wrong of [
+    { ...guidedPage, guest: true },
+    { ...guidedPage, frame },
+    { ...guidedPage, running: true },
+    { ...guidedPage, heard: 5 },
+    { ...guidedPage, name: null },
+    { ...guidedPage, name: "x".repeat(41) },
+    { ...guidedPage, circuit: null },
+    { ...guidedPage, guide: null },
+    { ...guidedPage, guide: { ...stepShown, extra: 1 } },
+    { ...guidedPage, guide: { ...stepShown, step: 0 } },
+    { ...guidedPage, guide: { ...stepShown, step: 8 } },
+    { ...guidedPage, guide: { ...stepShown, step: 1.5 } },
+    { ...guidedPage, guide: { ...stepShown, of: 41 } },
+    { ...guidedPage, guide: { ...stepShown, say: "" } },
+    { ...guidedPage, guide: { ...stepShown, say: "x".repeat(301) } },
+    { ...guidedPage, guide: { ...stepShown, done: 3 } },
+    { ...guidedPage, guide: { ...stepShown, show: "video" } },
+    { ...guidedPage, guide: { ...stepShown, key: -1 } },
+    { ...guidedPage, guide: { ...stepShown, flash: { what: "hole", id: "a1" } } },
+    { ...guidedPage, guide: { ...stepShown, flash: { what: "wire", id: "<b>" } } },
+    { ...guidedPage, guide: { ...stepShown, flash: { what: "wire", id: "w1", more: 1 } } },
+    { ...guidedPage, guide: { ...stepShown, show: "words" } },
+    { ...guidedPage, circuit: null, guide: { ...stepShown, show: "words" } },
+  ]) assert.equal(isCircuitPage(wrong), false, JSON.stringify(wrong).slice(0, 160));
+});
+
+test("a walk-through is read every 1.5 seconds so a step said aloud shows at once, and holds the page while it is open", () => {
+  assert.equal(circuitGuided(guidedPage), true);
+  assert.equal(circuitGuided(page), false);
+  assert.equal(circuitGuided(null), false);
+  assert.equal(detailEvery("circuit", guidedPage), circuitEveryMs);
+  assert.equal(circuitHeldUntil(guidedPage, 1_000_000), 1_000_000 + heldAfterQuietMs);
+  const view = circuitView(/** @type {any} */ (guidedPage));
+  assert.deepEqual([view.title, view.line, view.guide], ["Example board", "Step 2 of 7", stepShown]);
 });

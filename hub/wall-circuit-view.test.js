@@ -21,9 +21,9 @@ async function views() {
   return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 }
 
-const pure = ["CircuitBoard", "Faults", "Stale", "WallBoard"];
+const pure = ["CircuitBoard", "Faults", "Stale", "WallBoard", "GuideCard", "GuideBoard"];
 const screen = { width: 1896, height: 996 };
-const held = ["Unscaled", "BoardView", "CurrentDots"];
+const held = ["Unscaled", "BoardView", "CurrentDots", "DiagramView"];
 
 /**
  * @param {unknown} node
@@ -242,4 +242,65 @@ test("the wall draws the circuit only through Preact, redrawn once for each read
   assert.match(body, /if \(drawer === null\) return true;\n  const key = `\$\{still \? "still" : "moving"\} \$\{detail\.at\}`;/);
   assert.match(body, /loaded\.forgetCircuit\(body\)/);
   assert.match(body, /stage\.classList\.toggle\("ccw-shown", shown\)/);
+});
+
+const step = { step: 3, of: 9, say: "Example words for the step.", done: "Example done.", show: "board", flash: { what: "wire", id: "w2" }, key: 7 };
+const guided = /** @type {CircuitPage} */ (/** @type {unknown} */ ({ kind: "circuit", guest: false, name: "Example board", circuit, frame: null, running: false, heard: null, guide: step }));
+
+/**
+ * @param {Tree[]} shown
+ * @param {string} name
+ * @returns {Tree[]}
+ */
+function all(shown, name) {
+  return shown.flatMap((one) => [...(one.class === name || one.tag === name ? [one] : []), ...all(one.children ?? [], name)]);
+}
+
+test("a walk-through's step is its number and words, large, beside the board with the step's wire pulsing, and no controls", async () => {
+  const { CircuitBoard, guideMarks } = /** @type {any} */ (await views());
+  const view = circuitView(guided);
+  assert.deepEqual([view.state, view.title, view.line, view.faults, view.frame, view.moving], ["shown", "Example board", "Step 3 of 9", [], null, true]);
+  const shown = tree(CircuitBoard({ view }));
+  assert.equal(shown[0].class, "ccw-guide ccw-guide-board");
+  assert.deepEqual(all(shown, "ccw-guide-step")[0].text, "3");
+  assert.deepEqual(all(shown, "ccw-guide-say")[0].text, "Example words for the step.");
+  assert.equal(all(shown, "ccw-guide-done").length, 1);
+  assert.equal(all(shown, "button").length + all(shown, "input").length + all(shown, "a").length, 0, "nothing to press");
+  const board = all(shown, "BoardView")[0];
+  assert.ok(board);
+  assert.equal(board.props?.readOnly, true);
+  assert.equal(all(shown, "CurrentDots").length, 0, "nothing is running in a walk-through");
+  const overlay = /** @type {(context: unknown) => unknown} */ (board.props?.overlay);
+  const drawn = tree(overlay({ holePoint: (/** @type {string} */ hole) => ({ x: hole.length, y: 1 }), spots: new Map() }));
+  const pulse = all(drawn, "ccw-guide-pulse")[0];
+  assert.ok(pulse, "the pulse is drawn over the board");
+  assert.deepEqual((pulse.children ?? []).map((one) => one.tag), ["path", "circle", "circle"], "the wire's own path and a ring at each end");
+  assert.equal(all(drawn, "ccw-guide-mark").length, 1, "a steady outline stays under the pulse");
+  const quiet = all(tree(CircuitBoard({ view: circuitView(guided, { still: true }) })), "BoardView")[0];
+  const stillDrawn = tree(/** @type {(context: unknown) => unknown} */ (quiet.props?.overlay)({ holePoint: () => ({ x: 1, y: 1 }), spots: new Map() }));
+  assert.deepEqual([all(stillDrawn, "ccw-guide-pulse").length, all(stillDrawn, "ccw-guide-still").length, all(stillDrawn, "ccw-guide-mark").length], [0, 1, 1], "with low power or reduced motion the wire is lit and doesn't pulse");
+  assert.deepEqual(guideMarks(circuit, { what: "wire", id: "w2" }).holes, ["b13", "tn13"]);
+  assert.deepEqual(guideMarks(circuit, { what: "part", id: "led1" }), { path: null, holes: ["c9", "c13"] });
+  assert.deepEqual(guideMarks(circuit, { what: "wire", id: "w9" }), { path: null, holes: [] });
+  assert.deepEqual(guideMarks(circuit, null), { path: null, holes: [] });
+});
+
+test("a step with a drawing uses the studio's diagram, and a step with only words is the words alone, larger", async () => {
+  const { CircuitBoard } = await views();
+  const drawn = tree(CircuitBoard({ view: circuitView(/** @type {CircuitPage} */ (/** @type {unknown} */ ({ ...guided, guide: { ...step, show: "diagram", flash: null } }))) }));
+  assert.equal(drawn[0].class, "ccw-guide ccw-guide-diagram");
+  assert.equal(all(drawn, "DiagramView").length, 1);
+  assert.equal(all(drawn, "BoardView").length, 0);
+  const words = tree(CircuitBoard({ view: circuitView(/** @type {CircuitPage} */ (/** @type {unknown} */ ({ ...guided, circuit: null, guide: { ...step, show: "words", flash: null } }))) }));
+  assert.equal(words[0].class, "ccw-guide ccw-guide-words");
+  assert.equal(all(words, "ccw-guide-board").length, 0);
+  assert.equal(all(words, "ccw-guide-say")[0].text, "Example words for the step.");
+});
+
+test("the pulse borrows the wall's own glow, its still twin has none, and the diagram's own button is hidden on the wall", () => {
+  const css = readFileSync(new URL("./wall-circuit.css", import.meta.url), "utf8");
+  assert.match(css, /\.ccw-guide-pulse \{\s*animation: glow [^;]+ infinite;/);
+  assert.match(css, /\.ccw-guide-still \{\s*opacity: 0\.6;\s*\}/);
+  assert.match(readFileSync(new URL("./wall.css", import.meta.url), "utf8"), /@keyframes glow \{/);
+  assert.match(css, /\.ccw-guide-board \.cs-dg-fit,\s*\.ccw-guide-board \.cs-dg-empty \{\s*display: none;/);
 });

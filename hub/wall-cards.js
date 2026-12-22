@@ -1,7 +1,7 @@
 // @ts-check
 import { leavesText, trainState } from "./wall-logic.js";
 import { diagnosticsEveryMs, diagnosticsRunning } from "./wall-diagnostics.js";
-import { circuitEveryMs, circuitRunning } from "./wall-circuit.js";
+import { circuitEveryMs, circuitGuided, circuitRunning } from "./wall-circuit.js";
 import { printerBusy, printerEveryMs, printerIdleEveryMs } from "./wall-printer.js";
 import { reachWorking } from "./wall-reach.js";
 
@@ -290,7 +290,7 @@ export const detailKeptMs = 2 * detailEveryMs;
 export function detailEvery(id, details) {
   if (id === "diagnostics" && diagnosticsRunning(details)) return diagnosticsEveryMs;
   if (id === "reach" && reachWorking(details)) return phoneEveryMs;
-  if (id === "circuit") return circuitRunning(details) ? circuitEveryMs : phoneEveryMs;
+  if (id === "circuit") return circuitRunning(details) || circuitGuided(details) ? circuitEveryMs : phoneEveryMs;
   if (id === "printer") return printerBusy(details) ? printerEveryMs : printerIdleEveryMs;
   return id === "phone" || id === "models" || id === "model" || id === "built" || id === "map" || id === "trainrun" || id === "traindiagram" || id === "trainmap" ? phoneEveryMs : detailEveryMs;
 }

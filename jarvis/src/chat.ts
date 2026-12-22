@@ -58,6 +58,7 @@ import { alarmAnswerIn, alarmAnswers, alarmAskSay, alarmLeftSay, alarmOffIn, ala
 import { buildDoes, buildWordIn, type BuildWord } from "./build-list.js";
 import { printDoes, printWordIn, type PrintWord } from "./print-list.js";
 import { modelDoes, modelWordIn, type ModelWord } from "./model-words.js";
+import { walkDoes, type BuildWalk } from "./build-walk.js";
 import { officeDoes, officeWordIn, saidDay, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
 import { lockAskSay, lockCancelledSay, lockdownAskMs, lockdownHearingMs, lockdownWordIn, lockGuestNote, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote, lockYesIn, type LockdownWord } from "./lockdown.js";
@@ -397,6 +398,7 @@ export type ChatDeps = {
   buildList?: (word: BuildWord, signal: AbortSignal) => Promise<CodeWordReply>;
   printList?: (word: PrintWord, signal: AbortSignal) => Promise<CodeWordReply>;
   modelPage?: (word: ModelWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
+  buildWalk?: BuildWalk;
   lockdown?: (word: LockdownWord, signal: AbortSignal) => Promise<CodeWordReply>;
   lockdownYes?: { needed(signal: AbortSignal): Promise<boolean>; ms?: number };
   tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
@@ -2010,6 +2012,18 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
       return "go";
     }
   }
+  const walkWord = state.questions === null && deps.buildWalk !== undefined ? deps.buildWalk.wordIn(sent.heard.text) : null;
+  if (walkWord !== null && deps.buildWalk !== undefined && (walkWord.kind === "start" || !(state.guest || heldForGuest(state)))) {
+    const walkReply = state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.buildWalk.act(walkWord, deps.closing ?? new AbortController().signal);
+    if (walkReply !== null) {
+      counted(sent.heard, state);
+      state.turn++;
+      await hush(deps, state);
+      await sayLine(deps, state, walkReply);
+      if (deps.buildWalk.asking() && voiced(sent.heard)) openFollow(deps, state);
+      return "go";
+    }
+  }
   const asked = state.dayAsk;
   const startWord = state.questions === null ? startWordOf(deps, state, sent.heard.text, sent.heard.follow === true) : null;
   if (startWord !== null && deps.starts !== undefined) {
@@ -3013,6 +3027,7 @@ function dropLockdown(deps: ChatDeps, state: ChatState): void {
 async function closeOpen(deps: ChatDeps, state: ChatState): Promise<void> {
   state.turn++;
   state.dayAsk = null;
+  deps.buildWalk?.close();
   dropLockdown(deps, state);
   await settle(deps, state);
   await finishQuestions(deps, state, true);
@@ -3472,6 +3487,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (printWord !== null) return { does: printDoes(printWord) };
   const modelWord = deps.modelPage === undefined ? null : modelWordIn(text);
   if (modelWord !== null) return { does: modelDoes(modelWord) };
+  const walkWord = deps.buildWalk === undefined ? null : deps.buildWalk.wordIn(text);
+  if (walkWord !== null && (walkWord.kind === "start" || deps.buildWalk?.known() === true)) return { does: walkDoes(walkWord) };
   const startWord = startWordOf(deps, state, text);
   if (startWord !== null) return { does: startsDo(startWord, new Date(nowMs(deps))) };
   const dayAnswer = dayAnswerOf(deps, state, text);

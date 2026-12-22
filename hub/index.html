@@ -1355,6 +1355,25 @@
             </div>
           </dialog>
         </section>
+        <section id="guide-card" class="card" aria-labelledby="guide-heading" hidden>
+          <h2 id="guide-heading" class="card-label">Build walk-through</h2>
+          <p id="guide-state" class="small" aria-live="polite"></p>
+          <div id="guide-none" hidden>
+            <div id="guide-list" class="dr-buttons gd-list"></div>
+          </div>
+          <div id="guide-open" hidden>
+            <p id="guide-say" class="gd-say" aria-live="polite"></p>
+            <p id="guide-done" class="small"></p>
+            <p id="guide-wall" class="small"></p>
+            <div class="dr-buttons">
+              <button id="guide-back" class="rl-button" type="button">Back</button>
+              <button id="guide-next" class="rl-button" type="button">Next</button>
+              <button id="guide-stop" class="rl-button" type="button">Stop</button>
+            </div>
+          </div>
+          <p id="guide-status" class="small" aria-live="polite"></p>
+          <p id="guide-load" class="small" aria-live="polite"></p>
+        </section>
       </div>
 
       <div id="page-health" class="tab" hidden>

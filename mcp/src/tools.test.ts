@@ -122,6 +122,7 @@ const readPaths: Record<string, string> = {
   get_commute: "/commute",
   get_diagnostics: "/diagnostics",
   get_page_review: "/page-review/todo",
+  get_build_guide: "/guides",
 };
 
 const catchUpTool = "get_catch_up";

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { walkWordIn, type WalkWord } from "./build-walk.js";
 import { fullLengthNote, recentHeld, ringGoing, ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
 import { stoppedNote } from "./interrupt.js";
 import { notMeAlreadySay, notMeDroppedSay, notMeFollowNothingSay, notMeFollowSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, wakeNothingSay, wakeUnjudgedSay, type Marked, type WakeNumbers, type WakeWhy } from "./wake-why.js";
@@ -147,7 +148,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }, 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?: boolean; modelPage?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean; answerFails?: string[]; extra?: Partial<ChatDeps> } = {}) {
+function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?: boolean; modelPage?: boolean; walk?: { open: boolean }; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean; answerFails?: string[]; extra?: Partial<ChatDeps> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -237,6 +238,7 @@ function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?:
     ...(options.review === true ? { pageReview: { wordIn: reviewWordIn, act: async (word: ReviewWord) => (phone.push(`review ${word}`), { say: `Review: ${word}.` }) } } : {}),
     ...(options.modelPage === undefined ? {} : { modelPage: async (word: ModelWord) => (phone.push(`model ${word.kind === "step" ? word.step : word.words}`), word.kind === "step" && options.modelPage !== true ? null : { say: "Model." }) }),
     ...(options.printList === true ? { printList: async (word: PrintWord) => (phone.push(`print ${word.kind}${word.kind === "read" ? "" : ` ${word.words}`}`), { say: word.kind === "read" ? "On the print list: a hook." : "Print list." }) } : {}),
+    ...(options.walk === undefined ? {} : { buildWalk: { wordIn: walkWordIn, known: () => options.walk?.open === true, asking: () => false, close: () => {}, act: async (word: WalkWord) => (word.kind === "start" || options.walk?.open === true ? (phone.push(`walk ${word.kind === "move" ? word.to : word.kind}`), { say: "Walk-through." }) : null) } }),
     ...(options.buildList === true ? { buildList: async (word: BuildWord) => (phone.push(`build ${word.kind}${word.kind === "add" ? ` ${word.words}` : ""}`), { say: "Build list." }) } : {}),
     ...(options.office === true ? { officeDays: async (word: { when: string; office: boolean }) => (phone.push(`${word.office ? "in" : "home"} ${word.when}`), { say: word.office ? "Got it, an office day." : "Got it, a home day." }) } : {}),
     ...(options.routines === undefined ? {} : { routines: { list: () => options.routines ?? [] } }),
@@ -3112,4 +3114,33 @@ test("nothing goes on Recent in a guest chat, while the hub's in guest mode, or 
   assert.equal(recentHeld({ guest: true, mode: "normal", switching: "normal" }), true);
   assert.equal(recentHeld({ guest: false, mode: "guest", switching: null }), true);
   assert.equal(recentHeld({ guest: false, mode: "normal", switching: "guest" }), true);
+});
+
+test("next step and go back are a walk-through's only while one is open: with none, go back still closes the page, next still moves the slideshow and next step goes to Claude", async () => {
+  const walk = { open: false };
+  const chat = modeChat({ modes: true, pages: true, sets: { running: true }, walk, himself: true });
+  await chat.say("Next step.");
+  assert.ok(String(chat.asked.at(-1)).endsWith("Next step."), "nothing is open, so it is Claude's as before");
+  await chat.say("Go back.");
+  assert.ok(chat.phone.at(-1) === "back" || chat.phone.at(-1) === "control back", "the wall's own go back");
+  await chat.say("Next.");
+  assert.equal(chat.phone.at(-1), "control next", "the slideshow's own next");
+  assert.ok(!chat.phone.some((one) => one.startsWith("walk ")));
+  await chat.say("Walk me through the room board.");
+  assert.equal(chat.phone.at(-1), "walk start");
+  walk.open = true;
+  const asked = chat.asked.length;
+  await chat.say("Next step.");
+  await chat.say("Go back.");
+  await chat.say("Show me where the yellow wire goes.");
+  assert.deepEqual(chat.phone.slice(-3), ["walk next", "walk back", "walk show"]);
+  assert.equal(chat.asked.length, asked, "none of them reached Claude");
+  await chat.say("Next.");
+  assert.equal(chat.phone.at(-1), "control next", "plain next stays the slideshow's even with one open");
+  await chat.type("/guest");
+  await chat.say("Walk me through the room board.");
+  assert.equal(chat.spoken.at(-1), notInGuestSay);
+  await chat.say("Next step.");
+  assert.notEqual(chat.phone.at(-1), "walk next", "a guest's words never move it");
+  await chat.end();
 });

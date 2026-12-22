@@ -24,11 +24,11 @@ function sent(page) {
   return page.asks.filter((one) => one.method === "POST" && one.path === "/api/lights/set").map((one) => (typeof one.body === "string" ? one.body : JSON.stringify(one.body)));
 }
 
-test("My room is a page under More's things with the Lights card, and it's there only while the lights are on", async () => {
+test("My room is a page under More's things with the Lights card, and the card is there only while the lights are on", async () => {
   assert.deepEqual([pageOf("room")?.place, pageOf("room")?.name, pageOf("room")?.views[0].cards[0]], ["things", "My room", "lights-card"]);
   const off = await openPage({ features: featuresOf("few"), replies: pageReplies() });
-  await off.click("tab-button-more");
-  assert.equal(off.byId("page-more").textContent.includes("My room"), false);
+  await off.open("room");
+  assert.deepEqual([off.shown("page-room"), off.shown("lights-card"), off.asked("/api/lights")], [true, false, 0], "My room is always there for its walk-throughs; the Lights card is not");
   const page = await openPage({ features: { lights: true }, replies: pageReplies() });
   await page.open("room");
   assert.deepEqual([page.shown("page-room"), page.shown("lights-card"), page.asked("/api/lights")], [true, true, 1]);

@@ -51,7 +51,7 @@ test("a board's line is what it last said in plain words, with when it was heard
 });
 
 test("the Sensors card is on My room only while the sensors are on, with each board's name, readings, when it was heard and a small trend", async () => {
-  assert.deepEqual(pageOf("room")?.views[0].cards, ["lights-card", "wake-card", "scenes-card", "door-card", "sensors-card"]);
+  assert.deepEqual(pageOf("room")?.views[0].cards, ["lights-card", "wake-card", "scenes-card", "door-card", "sensors-card", "guide-card"]);
   const off = await openPage({ features: { lights: true }, replies: pageReplies() });
   await off.open("room");
   assert.deepEqual([off.shown("sensors-card"), off.asked("/api/sensors")], [false, 0]);

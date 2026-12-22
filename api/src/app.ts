@@ -361,6 +361,9 @@ import { modelWallPage } from "./modules/modellibrary/wall-page.js";
 import { createPcStore, type PcStore } from "./modules/pc/store.js";
 import { pcPhotoRoutes } from "./modules/pc/photo-routes.js";
 import { circuitPage, keepCircuitUp } from "./modules/wall/circuit.js";
+import { guideRoutes } from "./modules/guides/routes.js";
+import { guidePage } from "./modules/guides/wall.js";
+import { createWalk } from "./modules/guides/walk.js";
 import { noPrices, pcPrices, pcWallPage } from "./modules/wall/pc.js";
 import { gameOpenRoutes, gameWallRead, games } from "./modules/games/routes.js";
 import type { OfficeDays } from "./modules/office/days.js";
@@ -905,7 +908,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       return partyWallPage(await partyPage(party, partyClient, at), at);
     },
     notebook: notebook === undefined ? undefined : async () => notebookPage(await notebook.list(), guestNow()),
-    circuit: async () => keepCircuitUp(desk, guestNow() ? circuitPage(null, null, true) : circuitPage(await circuitStore.opened(), circuitLive.get(), false, circuitLive.age()), options.wallNow?.() ?? Date.now()),
+    circuit: async () => guidePage(guideWalk, desk, options.wallNow?.() ?? Date.now()) ?? keepCircuitUp(desk, guestNow() ? circuitPage(null, null, true) : circuitPage(await circuitStore.opened(), circuitLive.get(), false, circuitLive.age()), options.wallNow?.() ?? Date.now()),
     model: features.wall ? async () => modelWallPage(modelLibrary, modelViews, guestNow()) : undefined,
     models: features.wall && modelParts !== undefined ? async () => modelsWallPage(modelParts.models.last(), guestNow()) : undefined,
     sensors: sensorsKept === undefined ? undefined : async () => sensorsWallPage(guestNow() ? [] : sensorsKept.sensors.view(new Date())),
@@ -1107,6 +1110,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(circuitRoutes, { prefix: "/circuits", store: circuitStore, live: circuitLive, photo: { on: options.config.circuitsPhotoCheck?.on === true, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow() } });
   const pcBuilds = options.pc ?? createPcStore({ file: options.pcFile, note: (facts, line) => app.log.warn({ pc: facts }, line) });
   app.register(pcRoutes, { prefix: "/pc", store: pcBuilds });
+  const guideWalk = createWalk({ locked: () => lockdownStore?.locked() === true });
+  app.register(guideRoutes, { prefix: "/guides", walk: guideWalk, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const room = options.config.room?.lights === undefined || options.config.room.lights === null ? undefined : (options.room ?? roomParts(options.config).room);
   app.register(lightsRoutes, { prefix: "/lights", room });
   app.register(wakeRoutes, { prefix: "/wake-light", lights: room !== undefined, wake: options.config.room?.wake === undefined || options.config.room.wake === null ? undefined : options.wakeLight, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });

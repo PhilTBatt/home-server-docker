@@ -282,3 +282,101 @@
     animation: none;
   }
 }
+
+.ccw-guide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 18px;
+}
+
+.ccw-guide-words {
+  flex: none;
+  width: 400px;
+  padding: 18px 8px 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ccw-guide-words p {
+  margin: 0;
+}
+
+.ccw-guide.ccw-guide-words .ccw-guide-words {
+  width: auto;
+  flex: 1;
+  padding: 60px 140px 0;
+}
+
+.ccw-guide-count {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-family: var(--heading);
+  color: var(--accent);
+}
+
+.ccw-guide-step {
+  font-size: 96px;
+  font-weight: 600;
+  line-height: 0.9;
+}
+
+.ccw-guide-of {
+  font-size: 26px;
+  color: var(--muted);
+}
+
+.ccw-guide-say {
+  font-family: var(--heading);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.22;
+  color: var(--text);
+}
+
+.ccw-guide.ccw-guide-words .ccw-guide-say {
+  font-size: 44px;
+}
+
+.ccw-guide-done {
+  font-size: 22px;
+  line-height: 1.3;
+  color: var(--mint);
+}
+
+.ccw-guide-hint {
+  margin-top: auto;
+  padding-bottom: 14px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.ccw-guide-board {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.ccw-guide-board .cs-dg {
+  position: absolute;
+  inset: 0;
+}
+
+.ccw-guide-board .cs-dg-svg {
+  display: block;
+}
+
+.ccw-guide-board .cs-dg-fit,
+.ccw-guide-board .cs-dg-empty {
+  display: none;
+}
+
+.ccw-guide-pulse {
+  animation: glow 1.3s ease-in-out infinite;
+}
+
+.ccw-guide-still {
+  opacity: 0.6;
+}

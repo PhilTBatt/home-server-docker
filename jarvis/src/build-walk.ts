@@ -1,0 +1,116 @@
+import { errorOf, hubAsk, reasonOf, requestIn, type CodeWordReply } from "./code-words.js";
+import { hubApiUrl } from "./hub-tools.js";
+import { failed, hubErrorWhy, hubSilentWhy } from "./manner.js";
+
+export const walkColours = ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"] as const;
+export type WalkColour = (typeof walkColours)[number];
+export type WalkMove = "next" | "back" | "again" | "where";
+export type WalkWord = { kind: "start"; name: string } | { kind: "move"; to: WalkMove } | { kind: "show"; colour: WalkColour } | { kind: "pick"; colour: WalkColour; said: string } | { kind: "stop" };
+
+export const walkStartWords = ["walk me through the room board", "let's build the door sensor", "walk me through the doorway board", "take me through the filament box board", "help me build the window sensor", "walk me through the led strips", "walk me through the door opener"];
+export const walkNextWords = ["next step", "the next step", "what's the next step", "what is the next step", "on to the next step", "next step please", "that step's done", "that step is done"];
+export const walkBackWords = ["go back", "go back a step", "back a step", "previous step", "the previous step", "the step before", "go back one step"];
+export const walkAgainWords = ["say that again", "say it again", "repeat that", "repeat the step", "say the step again", "read that step again"];
+export const walkWhereWords = ["where am i", "where am i up to", "which step am i on", "what step am i on", "where are we"];
+export const walkStopWords = ["stop the walk through", "stop the walkthrough", "end the walk through", "end the walkthrough", "close the walk through", "close the walkthrough", "finish the walk through", "that's the build done"];
+export const walkShowWords = ["show me where the yellow wire goes", "where does the red wire go", "show me the green wire", "which is the white wire", "where's the black wire"];
+export const walkAskMs = 120_000;
+export const walkFailedSay = "I couldn't reach the walk-through.";
+export const walkGuestSay = "A walk-through starts from your phone while guests are here.";
+export const walkLockedSay = "The house is locked down, so there's no walk-through.";
+
+const starting = /^(?:walk me through|take me through|talk me through|guide me through|let's build|lets build|let us build|help me build|help me wire(?: up)?|let's wire(?: up)?|start the walk ?through for)(?: building| wiring(?: up)?)? (?:the |my |a |an |some |more )?((?:[a-z]+ ){0,3}(?:board|boards|sensor|sensors|strip|strips|opener|operator|beam))$/;
+const showing = new RegExp(`^(?:show me |point to |highlight |light up )?(?:where(?: does|'s| is| do)? |which(?: one)?(?: is|'s) |where )?the (${walkColours.join("|")}) (?:wire|one|lead|jumper)(?: goes| go| is| again| on the wall)?$`);
+
+export function walkWordIn(said: string): WalkWord | null {
+  const request = requestIn(said);
+  const start = starting.exec(request);
+  if (start !== null) return { kind: "start", name: (start[1] as string).replace(/^(?:the|my) /, "") };
+  if (walkNextWords.includes(request)) return { kind: "move", to: "next" };
+  if (walkBackWords.includes(request)) return { kind: "move", to: "back" };
+  if (walkAgainWords.includes(request)) return { kind: "move", to: "again" };
+  if (walkWhereWords.includes(request)) return { kind: "move", to: "where" };
+  if (walkStopWords.includes(request)) return { kind: "stop" };
+  const show = showing.exec(request);
+  return show === null ? null : { kind: "show", colour: show[1] as WalkColour };
+}
+
+function words(fields: Record<string, unknown>): string | null {
+  return typeof fields.say === "string" && fields.say.length > 0 && fields.say.length <= 600 ? fields.say.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ") : null;
+}
+
+export type BuildWalk = {
+  wordIn(said: string): WalkWord | null;
+  known(): boolean;
+  asking(): boolean;
+  act(word: WalkWord, signal: AbortSignal): Promise<CodeWordReply | null>;
+  close(): void;
+};
+
+export function createBuildWalk(token: string, deps: { now?: () => number; url?: string; opened?: (signal: AbortSignal) => Promise<void> } = {}): BuildWalk {
+  const now = deps.now ?? (() => Date.now());
+  const url = deps.url ?? hubApiUrl;
+  const headers = { Authorization: `Bearer ${token}`, "content-type": "application/json" };
+  let open = false;
+  let asking: { colour: WalkColour; at: number } | null = null;
+
+  async function send(path: string, method: "POST" | "DELETE", body: unknown, signal: AbortSignal): Promise<{ status: number; fields: Record<string, unknown> }> {
+    return hubAsk(path, body === undefined ? { method, headers: { Authorization: headers.Authorization } } : { method, headers, body: JSON.stringify(body) }, signal, url);
+  }
+
+  return {
+    wordIn(said) {
+      const word = walkWordIn(said);
+      if (word !== null) return word;
+      return asking !== null && now() - asking.at <= walkAskMs && /[a-z0-9]/i.test(said) ? { kind: "pick", colour: asking.colour, said: said.replace(/\s+/g, " ").trim().slice(0, 80) } : null;
+    },
+    known: () => open,
+    asking: () => asking !== null,
+    async act(word, signal) {
+      asking = null;
+      try {
+        if (word.kind === "start") {
+          const { status, fields } = await send("/guides/open", "POST", { guide: word.name }, signal);
+          const say = words(fields);
+          if (status === 201 && say !== null) {
+            open = true;
+            await deps.opened?.(signal).catch(() => undefined);
+            return { say };
+          }
+          if (status === 404) return { say: "I've no walk-through by that name. I have the room, filament box, door, window and doorway boards, the light strips and the door opener." };
+          if (status === 409) return { say: walkGuestSay };
+          if (status === 423) return { say: walkLockedSay };
+          return { say: failed(walkFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
+        }
+        const asked = word.kind === "stop" ? await send("/guides/open", "DELETE", undefined, signal) : word.kind === "move" ? await send("/guides/open/move", "POST", { to: word.to }, signal) : await send("/guides/open/show", "POST", { colour: word.colour, ...(word.kind === "pick" ? { pick: word.said } : {}) }, signal);
+        if (asked.status === 404) {
+          open = false;
+          return null;
+        }
+        if (asked.status === 423) {
+          open = false;
+          return { say: walkLockedSay };
+        }
+        const say = words(asked.fields);
+        if (asked.status !== 200 || say === null) return open ? { say: failed(walkFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(asked.fields, asked.status)}` } : null;
+        open = word.kind !== "stop";
+        const again = typeof asked.fields.ask === "object" && asked.fields.ask !== null;
+        if (word.kind === "pick" && again) return null;
+        if (word.kind === "show" && again) asking = { colour: word.colour, at: now() };
+        return { say };
+      } catch (error) {
+        return open || word.kind === "start" ? { say: failed(walkFailedSay, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` } : null;
+      }
+    },
+    close() {
+      asking = null;
+    },
+  };
+}
+
+export function walkDoes(word: WalkWord): string {
+  if (word.kind === "start") return `start walking you through the ${word.name}`;
+  if (word.kind === "stop") return "close the build walk-through";
+  if (word.kind === "move") return { next: "move the walk-through on a step", back: "take the walk-through back a step", again: "say the walk-through's step again", where: "say which step of the walk-through you're on" }[word.to];
+  return `show where the ${word.colour} wire goes`;
+}

@@ -57,6 +57,7 @@ import { recentToHub, tellRecent, type RecentTeller } from "./recent.js";
 import { onBuildWord } from "./build-list.js";
 import { onPrintWord } from "./print-list.js";
 import { onModelWord } from "./model-words.js";
+import { createBuildWalk } from "./build-walk.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { createDayOff } from "./day-off.js";
 import { createLooking } from "./looking.js";
@@ -553,6 +554,7 @@ try {
     buildList: config.hubToken === null ? undefined : (word, signal) => onBuildWord(config.hubToken, word, signal),
     printList: config.hubToken === null ? undefined : (word, signal) => onPrintWord(config.hubToken, word, signal),
     modelPage: config.hubToken === null ? undefined : (word, signal) => onModelWord(config.hubToken, word, signal),
+    buildWalk: config.hubToken === null ? undefined : createBuildWalk(config.hubToken, { opened: async (signal) => void (await openWallPage(config.hubToken, "circuit", signal, undefined, "jarvis")) }),
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
     setPhrase: isSetPhrase,

@@ -1,10 +1,11 @@
 import { render, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { CircuitFrame, CircuitView } from "../wall-circuit.js";
+import type { CircuitFrame, CircuitView, GuideStep } from "../wall-circuit.js";
 import { badCircuitLine } from "../wall-circuit.js";
-import { bodyBox, bodyOf, boardBox, fitBox, fitView, holePoint, isOffBoard, mostPitchPx, pitch, type Point, type Size } from "./circuits/geometry.js";
+import { bodyBox, bodyOf, boardBox, fitBox, fitView, holePoint, isOffBoard, mostPitchPx, pitch, wirePath, type Point, type Size } from "./circuits/geometry.js";
 import { picoPins, readCircuit, stripOf, type Circuit, type Part } from "./circuits/model.js";
 import { BoardView, type OverlayContext } from "./circuits/ui/board-view.js";
+import { DiagramView } from "./circuits/ui/diagram-view.js";
 import { PartShape } from "./circuits/ui/part-shapes.js";
 import { CurrentDots, decorationsOf } from "./circuits/ui/run-layer.js";
 import { ampsWords } from "./circuits/units.js";
@@ -262,7 +263,66 @@ export function Stale({ view }: { view: CircuitView }) {
   );
 }
 
+export function guideMarks(circuit: Circuit, flash: { what: "wire" | "part"; id: string } | null): { path: string | null; holes: string[] } {
+  if (flash === null) return { path: null, holes: [] };
+  if (flash.what === "wire") {
+    const wire = circuit.wires.find((one) => one.id === flash.id);
+    return wire === undefined ? { path: null, holes: [] } : { path: wirePath(wire), holes: [wire.from, wire.to] };
+  }
+  const part = circuit.parts.find((one) => one.id === flash.id);
+  if (part === undefined) return { path: null, holes: [] };
+  return { path: null, holes: part.kind === "pico" ? [part.at[0] as string, part.at[19] as string, part.at[20] as string, part.at[39] as string] : [...part.at] };
+}
+
+export function GuideBoard({ circuit, guide, size, moving }: { circuit: Circuit; guide: GuideStep; size: Size; moving: boolean }) {
+  const layout = layoutFor(circuit, size);
+  const cover = coverOf(layout, circuit, size);
+  const leads = layout.sides ? circuit.parts.filter(isOffBoard) : [];
+  const marks = guideMarks(layout.shown, guide.flash);
+  const overlay = (context: OverlayContext) => (
+    <g>
+      {leads.map((part) => (
+        <PartShape key={part.id} part={part} spot={layout.spots.get(part.id)} />
+      ))}
+      <g class="ccw-guide-mark" pointer-events="none">
+        {marks.path === null ? null : <path d={marks.path} fill="none" stroke="#ffd166" stroke-width="3" stroke-linecap="round" />}
+        {marks.holes.map((hole) => {
+          const at = context.holePoint(hole);
+          return <circle key={hole} cx={at.x} cy={at.y} r="11" fill="none" stroke="#ffd166" stroke-width="2.6" />;
+        })}
+      </g>
+      <g key={guide.key} class={moving ? "ccw-guide-pulse" : "ccw-guide-still"} pointer-events="none">
+        {marks.path === null ? null : <path d={marks.path} fill="none" stroke="#ffd166" stroke-width="13" stroke-linecap="round" />}
+        {marks.holes.map((hole) => {
+          const at = context.holePoint(hole);
+          return <circle key={hole} cx={at.x} cy={at.y} r="11" fill="#ffd166" />;
+        })}
+      </g>
+    </g>
+  );
+  return <BoardView circuit={layout.shown} readOnly cover={cover} fitKey={`${guide.show} ${circuit.parts.length} ${circuit.wires.length} ${cover.left} ${cover.right}`} label="The board for this step" overlay={overlay} />;
+}
+
+export function GuideCard({ view, guide }: { view: CircuitView; guide: GuideStep }) {
+  const circuit = guide.show === "words" ? null : checked(view.circuit);
+  return (
+    <div class={`ccw-guide ccw-guide-${circuit === null ? "words" : guide.show}`}>
+      <div class="ccw-guide-words">
+        <p class="ccw-guide-count">
+          <span class="ccw-guide-step">{guide.step}</span>
+          <span class="ccw-guide-of">of {guide.of}</span>
+        </p>
+        <p class="ccw-guide-say">{guide.say}</p>
+        {guide.done === "" ? null : <p class="ccw-guide-done">Done when: {guide.done}</p>}
+        <p class="ccw-guide-hint">Say next step, go back, or show me where a wire goes.</p>
+      </div>
+      {circuit === null ? null : <div class="ccw-guide-board">{guide.show === "diagram" ? <DiagramView circuit={circuit} label="A drawing for this step" /> : <Unscaled>{(size) => <GuideBoard circuit={circuit} guide={guide} size={size} moving={view.moving} />}</Unscaled>}</div>}
+    </div>
+  );
+}
+
 export function CircuitBoard({ view }: { view: CircuitView }) {
+  if (view.guide !== undefined) return <GuideCard view={view} guide={view.guide} />;
   if (view.state !== "shown") return <p class="ccw-empty">{view.line}</p>;
   const circuit = checked(view.circuit);
   if (circuit === null) return <p class="ccw-empty">{badCircuitLine}</p>;

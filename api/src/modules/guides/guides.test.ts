@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readCircuit, wireColours, type Part, type Wire } from "../circuits/model.js";
+import { starters } from "../circuits/starters.js";
+import { diagrams, doneMost, endName, guideById, guideNamed, guides, mainsLine, sayMost, shownFor, wireLabel, wiresOf } from "./guides.js";
+
+test("there is a walk-through for each sensor board, the light strips and the door opener, each with its own names", () => {
+  assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "strips", "door-opener"]);
+  assert.deepEqual(guides.map((guide) => guide.starter), ["room-board", "filament-box-board", "door-board", "window-board", "doorway-board", null, null]);
+  const names = guides.flatMap((guide) => guide.names);
+  assert.equal(new Set(names).size, names.length, "no name starts two walk-throughs");
+  for (const guide of guides) {
+    assert.equal(guideById(guide.id), guide);
+    for (const name of guide.names) {
+      assert.match(name, /^[a-z]+(?: [a-z]+){0,3}$/);
+      assert.equal(guideNamed(`the ${name}`), guide, name);
+    }
+    assert.ok(guide.steps.length >= 5 && guide.steps.length <= 24, guide.id);
+    assert.equal(new Set(guide.steps.map((step) => step.id)).size, guide.steps.length, guide.id);
+  }
+  assert.equal(guideNamed("The Room Board."), guideById("room"));
+  assert.equal(guideNamed("kettle"), null);
+});
+
+test("a board's walk-through takes its wiring from the starter: every wire it shows is there, named by its colour and both holes, and every wire and part is shown once", () => {
+  for (const guide of guides) {
+    if (guide.starter === null) continue;
+    const starter = starters.find((one) => one.id === guide.starter);
+    assert.ok(starter, guide.id);
+    const wires = guide.steps.flatMap((step) => (step.wire === undefined ? [] : [step.wire]));
+    assert.deepEqual([...wires].sort(), starter.circuit.wires.map((wire) => wire.id).sort(), `${guide.id} places every wire once`);
+    const parts = guide.steps.flatMap((step) => (step.part === undefined ? [] : [step.part]));
+    assert.deepEqual([...parts].sort(), starter.circuit.parts.map((part) => part.id).sort(), `${guide.id} places every part once`);
+    for (const step of guide.steps) {
+      assert.ok(step.wire === undefined || step.part === undefined, `${guide.id} ${step.id} shows one thing`);
+      if (step.wire === undefined) continue;
+      const wire: Wire | undefined = starter.circuit.wires.find((one) => one.id === step.wire);
+      assert.ok(wire, `${guide.id} ${step.id}`);
+      assert.ok(step.say.toLowerCase().includes(wire.colour) && step.say.includes(wire.from) && step.say.includes(wire.to), `${guide.id} ${step.id} says ${wire.colour} from ${wire.from} to ${wire.to}`);
+      const placed = guide.steps.findIndex((one) => one.id === step.id);
+      for (const hole of [wire.from, wire.to]) {
+        const part: Part | undefined = starter.circuit.parts.find((one) => one.at.some((at) => at.slice(1) === hole.slice(1) && /^[a-j]/.test(hole) && (/^[a-e]/.test(at) === /^[a-e]/.test(hole))));
+        if (part !== undefined) assert.ok(guide.steps.findIndex((one) => one.part === part.id) < placed, `${guide.id} ${step.id}: ${part.id} is placed before a wire reaches it`);
+      }
+    }
+  }
+});
+
+test("every step that shows something names a starter or a drawing that exists, and what it lights is in it", () => {
+  for (const [id, drawn] of Object.entries(diagrams)) {
+    assert.deepEqual(readCircuit(JSON.parse(JSON.stringify(drawn.circuit))), { circuit: drawn.circuit }, id);
+    assert.equal(starters.some((one) => one.id === id), false);
+  }
+  for (const guide of guides) {
+    for (const step of guide.steps) {
+      const shown = shownFor(guide, step);
+      if (step.show === undefined && guide.starter === null) {
+        assert.equal(shown, null);
+        assert.ok(step.wire === undefined && step.part === undefined, `${guide.id} ${step.id} has nothing to light`);
+        continue;
+      }
+      assert.ok(shown !== null, `${guide.id} ${step.id}`);
+      assert.equal(shown.circuit.code, "", "no program goes to the wall");
+      if (step.wire !== undefined) assert.ok(shown.circuit.wires.some((wire) => wire.id === step.wire), `${guide.id} ${step.id}`);
+      if (step.part !== undefined) assert.ok(shown.circuit.parts.some((part) => part.id === step.part), `${guide.id} ${step.id}`);
+    }
+  }
+});
+
+test("every colour on every board resolves: each wire has a label, and two wires of a colour never share one", () => {
+  const shownOnes = new Map(guides.flatMap((guide) => guide.steps.flatMap((step) => { const shown = shownFor(guide, step); return shown === null ? [] : [[shown.name, shown.circuit] as const]; })));
+  assert.deepEqual([...shownOnes.keys()].sort(), ["Door board", "Doorway board", "Filament box board", "Power into a strip", "Room sensor board", "The relay as a dry contact", "Window board"]);
+  for (const [name, circuit] of shownOnes) {
+    for (const colour of wireColours) {
+      const found = wiresOf(circuit, colour);
+      const labels = found.map((wire) => wireLabel(circuit, wire));
+      assert.equal(new Set(labels).size, labels.length, `${name} ${colour}: ${labels.join("; ")}`);
+      for (const label of labels) {
+        assert.match(label, /^the one (?:from .+ to .+|at [a-z]+\d+)$/);
+        assert.equal(label.includes("a part"), false, `${name} ${colour}: every end has a name`);
+      }
+    }
+  }
+  const room = (starters.find((one) => one.id === "room-board") as (typeof starters)[number]).circuit;
+  assert.equal(endName(room, "b7"), "pin 5");
+  assert.equal(endName(room, "j5"), "3V3");
+  assert.equal(endName(room, "j3"), "ground");
+  assert.equal(endName(room, "bp30"), "the plus rail");
+  assert.equal(endName(room, "b33"), "the temperature sensor");
+  assert.equal(endName(room, "a60"), "a60");
+});
+
+test("the words are the butler's: short, plain, British, with no exclamation, apology or filler, and each step says what done looks like", () => {
+  const banned = /!|\b(?:sorry|apolog|certainly|of course|understood|very good|awesome|great job|well done|simply|just)\b|\bcolor\b|\bcenter\b|\bgrey out\b|\bsir\b/i;
+  for (const guide of guides) {
+    assert.equal(banned.test(guide.title), false);
+    for (const step of guide.steps) {
+      for (const text of [step.say, step.done]) {
+        assert.equal(banned.test(text), false, `${guide.id} ${step.id}: ${text}`);
+        assert.match(text, /^[A-Z0-9].*[.?]$/, `${guide.id} ${step.id}`);
+        assert.equal(/[\u0000-\u001f<>{}`]/.test(text), false);
+      }
+      assert.ok(step.say.length <= sayMost, `${guide.id} ${step.id} says ${step.say.length} characters`);
+      assert.ok(step.done.length <= doneMost, `${guide.id} ${step.id}`);
+    }
+  }
+});
+
+test("no walk-through tells him to wire mains: where a product needs it, it says the plug-in supply or an electrician", () => {
+  const wiring = /\b(?:wire|connect|strip|cut|join|screw|terminal)[a-z]*\b[^.]*\b(?:mains|230|240|live|neutral)\b|\b(?:mains|230|240|live|neutral)\b[^.]*\b(?:wire|connect|join|screw)[a-z]*\b/i;
+  for (const guide of guides) {
+    for (const step of guide.steps) {
+      const told = step.say.split(/(?<=\.)\s+/).filter((sentence) => wiring.test(sentence));
+      for (const sentence of told) assert.match(sentence, /Never wire it yourself|put it down|Nothing in this build touches mains/, `${guide.id} ${step.id}: ${sentence}`);
+    }
+  }
+  for (const id of ["strips", "door-opener"]) {
+    const guide = guideById(id);
+    assert.ok(guide?.steps.some((step) => step.say.includes(mainsLine)), id);
+  }
+  assert.equal(mainsLine, "use the plug-in supply or get an electrician");
+});
+
+test("the door opener's walk-through holds the relay as a dry contact, the operator's own sensor first, and ends with the test by hand", () => {
+  const guide = guideById("door-opener");
+  assert.ok(guide);
+  const ids = guide.steps.map((step) => step.id);
+  assert.ok(ids.indexOf("own-sensor") < ids.indexOf("relay") && ids.indexOf("hold") < ids.indexOf("relay") && ids.indexOf("relay") < ids.indexOf("board") && ids.indexOf("board") < ids.indexOf("test-stop"));
+  assert.deepEqual(ids.slice(-8), ["test-stop", "test-own", "test-refused", "test-mid", "test-board", "test-held", "test-quiet", "ready"]);
+  const first = guide.steps[ids.indexOf("test-stop")];
+  assert.match(first?.say ?? "", /rolled-up duvet or a big cushion\. Never a hand, and never a dog\./);
+  assert.match(guide.steps[ids.indexOf("relay")]?.say ?? "", /dry contact.*across the operator's push-button input.*nothing else/);
+  assert.match(guide.steps[ids.indexOf("own-sensor")]?.say ?? "", /must work with the hub off/);
+  assert.match(guide.steps[ids.indexOf("mount")]?.say ?? "", /maker's manual/);
+});

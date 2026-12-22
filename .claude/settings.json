@@ -105,6 +105,7 @@
       "mcp__hub__get_phrases",
       "mcp__hub__get_last_patch",
       "mcp__hub__get_roadmap",
+      "mcp__hub__get_build_guide",
       "mcp__hub__get_patterns",
       "mcp__hub__get_app_opens",
       "mcp__hub__get_deck",

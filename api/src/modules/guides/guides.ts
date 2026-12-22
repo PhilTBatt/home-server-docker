@@ -1,0 +1,241 @@
+import { picoPins, stripOf, type Circuit, type Hole, type Part, type Wire, type WireColour } from "../circuits/model.js";
+import { starters } from "../circuits/starters.js";
+
+export type GuideStep = { id: string; say: string; done: string; wire?: string; part?: string; show?: string };
+export type Guide = { id: string; title: string; names: readonly string[]; starter: string | null; steps: readonly GuideStep[] };
+export type Shown = { kind: "board" | "diagram"; name: string; circuit: Circuit };
+
+export const sayMost = 260;
+export const doneMost = 140;
+export const mainsLine = "use the plug-in supply or get an electrician";
+
+export const diagrams: Readonly<Record<string, { name: string; circuit: Circuit }>> = {
+  "strip-power": {
+    name: "Power into a strip",
+    circuit: {
+      v: 1,
+      board: "half",
+      parts: [
+        { id: "usb1", kind: "supply", at: ["tp1", "tn1"], value: 3 },
+        { id: "px1", kind: "strip", at: ["a10", "a11", "a12"], count: 60 },
+      ],
+      wires: [
+        { id: "w1", from: "tp10", to: "b10", colour: "red" },
+        { id: "w2", from: "tn12", to: "b12", colour: "black" },
+      ],
+      code: "",
+    },
+  },
+  "dry-contact": {
+    name: "The relay as a dry contact",
+    circuit: {
+      v: 1,
+      board: "half",
+      parts: [
+        { id: "sw1", kind: "switch", at: ["c5", "c6", "c7"], set: 1 },
+        { id: "btn1", kind: "button", at: ["e12", "e14", "f12", "f14"] },
+      ],
+      wires: [
+        { id: "w1", from: "a6", to: "a12", colour: "white" },
+        { id: "w2", from: "a7", to: "a14", colour: "blue" },
+      ],
+      code: "",
+    },
+  },
+};
+
+const boardSteps = {
+  pico: (): GuideStep => ({ id: "pico", say: "Seat the Pico across the middle gap at the left end of the board, pin 1 in c1 and its USB socket pointing off the end.", done: "All forty pins are in and none is bent under.", part: "pico1" }),
+  check: (): GuideStep => ({ id: "check", say: "Before any power, put the meter on continuity. 3V3 to ground must not beep, and each wire you fitted should beep end to end.", done: "No beep from 3V3 to ground." }),
+};
+
+function run(program: string, sign: string): GuideStep {
+  return { id: "run", say: `Plug in the USB lead and try it in the circuit studio first: the starter carries ${program}. On the real board it is saved as main.py.`, done: sign };
+}
+
+export const guides: readonly Guide[] = [
+  {
+    id: "room",
+    title: "The room board",
+    names: ["room board", "room sensor", "room sensor board", "room sensors"],
+    starter: "room-board",
+    steps: [
+      boardSteps.pico(),
+      { id: "power", say: "Red wire from j5, the Pico's 3V3 pin, to bp5 on the bottom plus rail.", done: "The plus rail is fed from 3V3, never from VBUS.", wire: "w1" },
+      { id: "ground", say: "Black wire from j3, a ground pin, to bn3 on the minus rail.", done: "The minus rail is ground.", wire: "w2" },
+      { id: "air", say: "The temperature sensor goes in a30 to a34, VIN in column 30.", done: "Five pins in five columns, VIN first.", part: "sht1" },
+      { id: "air-power", say: "Red wire from e30, the sensor's VIN, to bp30 on the plus rail.", done: "VIN is on the plus rail.", wire: "w3" },
+      { id: "air-ground", say: "Black wire from e32, the sensor's ground, to bn32 on the minus rail.", done: "Ground is on the minus rail.", wire: "w4" },
+      { id: "clock", say: "Yellow wire from b7, which is GP5, to b33, the sensor's SCL. Yellow is the clock.", done: "GP5 meets SCL.", wire: "w5" },
+      { id: "data", say: "Blue wire from b6, which is GP4, to b34, the sensor's SDA. Blue is the data.", done: "GP4 meets SDA.", wire: "w6" },
+      { id: "light", say: "The light sensor goes in a37 to a42, VIN in column 37.", done: "Six pins in, ADDR left alone.", part: "lux1" },
+      { id: "light-power", say: "Red wire from e37, the light sensor's VIN, to bp37.", done: "VIN is on the plus rail.", wire: "w7" },
+      { id: "light-ground", say: "Black wire from e39, its ground, to bn39.", done: "Ground is on the minus rail.", wire: "w8" },
+      { id: "light-clock", say: "A second yellow wire carries the clock on: from c33 to c40, SCL to SCL.", done: "Both sensors share the clock.", wire: "w9" },
+      { id: "light-data", say: "A second blue wire carries the data on: from c34 to c41, SDA to SDA.", done: "Both sensors share the data line.", wire: "w10" },
+      { id: "motion", say: "The motion sensor goes in a46 to a48, its marked pin in column 46.", done: "Three pins in, the dome facing the room.", part: "pir1" },
+      { id: "motion-power", say: "Red wire from e46 to bp46.", done: "The motion sensor has 3.3 volts.", wire: "w11" },
+      { id: "motion-ground", say: "Black wire from e48 to bn48.", done: "Its ground is on the minus rail.", wire: "w12" },
+      { id: "motion-out", say: "Green wire from d20, which is GP15, to d47, the motion sensor's middle pin.", done: "GP15 meets OUT.", wire: "w13" },
+      boardSteps.check(),
+      run("the room program", "It joins the Wi-Fi and posts temperature, humidity, motion and light."),
+    ],
+  },
+  {
+    id: "filament-box",
+    title: "The filament box board",
+    names: ["filament box board", "filament box sensor", "filament board", "filament sensor", "filament box"],
+    starter: "filament-box-board",
+    steps: [
+      boardSteps.pico(),
+      { id: "air", say: "The temperature sensor goes in a30 to a34, VIN in column 30. On the real one it sits inside the box on four thin wires.", done: "Five pins in, VIN first.", part: "sht1" },
+      { id: "power", say: "Red wire from j5, the Pico's 3V3 pin, to e30, the sensor's VIN.", done: "VIN has 3.3 volts.", wire: "w1" },
+      { id: "ground", say: "Black wire from d3, a ground pin, to d32, the sensor's ground.", done: "The sensor is grounded.", wire: "w2" },
+      { id: "clock", say: "Yellow wire from b7, which is GP5, to b33, the sensor's SCL.", done: "GP5 meets SCL.", wire: "w3" },
+      { id: "data", say: "Blue wire from e6, which is GP4, to e34, the sensor's SDA.", done: "GP4 meets SDA.", wire: "w4" },
+      boardSteps.check(),
+      run("the filament box program", "It posts the box's temperature and humidity once a minute."),
+      { id: "place", say: "Keep the Pico outside the box. It runs warm, and warmth inside would make the humidity read low.", done: "Only the sensor is in with the filament." },
+    ],
+  },
+  {
+    id: "door",
+    title: "The door board",
+    names: ["door board", "door sensor", "door sensor board"],
+    starter: "door-board",
+    steps: [
+      boardSteps.pico(),
+      { id: "contact", say: "The door contact's two leads go in a30 and a31. Either way round: a switch has no plus.", done: "Two leads in two columns.", part: "reed1" },
+      { id: "signal", say: "Yellow wire from b19, which is GP14, to b30, the contact's first lead.", done: "GP14 meets the contact.", wire: "w1" },
+      { id: "ground", say: "Black wire from b18, the ground pin beside it, to b31, the other lead.", done: "The contact closes GP14 to ground.", wire: "w2" },
+      boardSteps.check(),
+      run("the door program", "It posts open or shut the moment the magnet moves."),
+      { id: "fix", say: "Fix the switch to the frame and the magnet to the door, nearly touching when shut.", done: "Shut reads shut, and a centimetre ajar reads open." },
+    ],
+  },
+  {
+    id: "window",
+    title: "The window board",
+    names: ["window board", "window sensor", "window sensor board"],
+    starter: "window-board",
+    steps: [
+      boardSteps.pico(),
+      { id: "contact", say: "The window contact's two leads go in a30 and a31, either way round.", done: "Two leads in two columns.", part: "reed1" },
+      { id: "signal", say: "Green wire from b19, which is GP14, to b30, the contact's first lead.", done: "GP14 meets the contact.", wire: "w1" },
+      { id: "ground", say: "Black wire from b18, the ground pin beside it, to b31, the other lead.", done: "The contact closes GP14 to ground.", wire: "w2" },
+      boardSteps.check(),
+      run("the window program", "It posts open or shut the moment the magnet moves."),
+      { id: "fix", say: "Fix the switch to the frame and the magnet to the part that opens, nearly touching when shut.", done: "A broken wire reads open, never shut." },
+    ],
+  },
+  {
+    id: "doorway",
+    title: "The doorway board",
+    names: ["doorway board", "doorway sensor", "doorway sensor board", "door beam", "beam board"],
+    starter: "doorway-board",
+    steps: [
+      boardSteps.pico(),
+      { id: "contact", say: "The shut contact's two leads go in a30 and a31, either way round.", done: "Two leads in two columns.", part: "reed1" },
+      { id: "contact-signal", say: "Yellow wire from b19, which is GP14, to b30, the contact's first lead.", done: "GP14 meets the contact.", wire: "w1" },
+      { id: "contact-ground", say: "Black wire from b18, a ground pin, to b31, the contact's other lead.", done: "Shut closes GP14 to ground, so a cut wire reads not shut.", wire: "w2" },
+      { id: "beam", say: "The beam pair has five leads, in a36 to a40: the sender's red and black, then the receiver's red, white and black.", done: "Five leads in five columns, in that order.", part: "beam1" },
+      { id: "sender", say: "Orange wire from j20, which is GP16, to e36, the sender's red lead. The Pico feeds the sender itself so it can darken it.", done: "GP16 meets the sender.", wire: "w3" },
+      { id: "sender-ground", say: "Purple wire from j18, a ground pin, to e37, the sender's black lead.", done: "The sender is grounded.", wire: "w4" },
+      { id: "receiver-power", say: "Red wire from j5, the Pico's 3V3 pin, to e38, the receiver's red lead.", done: "The receiver has 3.3 volts.", wire: "w5" },
+      { id: "receiver-signal", say: "White wire from j19, which is GP17, to e39, the receiver's white lead. That is its answer.", done: "GP17 meets the answer lead.", wire: "w6" },
+      { id: "receiver-ground", say: "Green wire from j13, a ground pin, to e40, the receiver's black lead.", done: "The receiver is grounded.", wire: "w7" },
+      boardSteps.check(),
+      run("the doorway program", "It prints beam proven, then answering on port 80."),
+      { id: "mount", say: "Mount the sender and receiver facing each other across the doorway at dog height, on the frame, and the contact where the door meets the frame.", done: "Clear reads clear, and a cushion in the beam reads not clear." },
+      { id: "hand", say: "The test by hand comes before the dogs do. It is the last part of the door opener walk-through.", done: "You know where the test is." },
+    ],
+  },
+  {
+    id: "strips",
+    title: "More light strips",
+    names: ["led strips", "led strip", "light strips", "light strip", "wled strips", "wled strip", "strips", "new strip", "new light strip"],
+    starter: null,
+    steps: [
+      { id: "kit", say: "Lay out the kit: the strip, the controller with WLED on it, and the plug-in 5 volt supply. Nothing is plugged in yet.", done: "Three things on the desk, and the supply unplugged." },
+      { id: "mains", say: `Nothing in this build touches mains. If a supply has bare mains terminals, put it down: ${mainsLine}.`, done: "The supply has a moulded plug and a low-voltage lead." },
+      { id: "arrows", say: "Find the arrows printed on the strip. Data only travels the way they point, so the controller goes at the end the arrows leave from.", done: "You know which end is the start.", show: "strip-power", part: "px1" },
+      { id: "power", say: "Supply plus to the controller's plus input and minus to its ground, in its screw terminals. Red is plus.", done: "The controller is fed, with nothing switched on.", show: "strip-power", wire: "w1" },
+      { id: "strip", say: "The strip's 5 volt wire to the controller's plus output, ground to ground, and its data wire to the output marked data.", done: "Three wires, each under its own screw.", show: "strip-power", part: "px1" },
+      { id: "inject", say: "For a run near five metres, feed 5 volts and ground into the far end as well, from the same supply. Power only: the data wire stays where it is.", done: "Both ends of the strip have power.", show: "strip-power", wire: "w2" },
+      { id: "flash", say: "If the controller came blank, flash WLED onto it from the WLED web installer, in Chrome on the laptop over USB, with the strip's supply unplugged.", done: "The controller shows a WLED access point." },
+      { id: "limit", say: "Plug the supply in. Join the WLED access point on your phone and give it your Wi-Fi. In LED preferences set the LED count, and the maximum current to a little under what the supply gives.", done: "The strip lights, and its brightness is capped." },
+      { id: "hub", say: "Give the strip a fixed address on the router, then add it to the hub's list of strips. The README's section on your room's lights has the line.", done: "The strip is on the My room page." },
+      { id: "try", say: "Ask me to turn the new strip on.", done: "It follows." },
+    ],
+  },
+  {
+    id: "door-opener",
+    title: "The door opener",
+    names: ["door opener", "opener", "door operator"],
+    starter: null,
+    steps: [
+      { id: "swing", say: "Before anything is fixed, check the door swings with one finger and stays put at any angle. An opener can't cure a sticking door.", done: "The door moves freely over its whole swing." },
+      { id: "mount", say: "Mount the operator and its arm exactly as the maker's manual shows for your hinge side and the way the door opens. I can't see your door, so the manual wins.", done: "The operator is fixed, and the door still moves by hand with the power off." },
+      { id: "mains", say: `The operator runs from the mains. Use the lead and plug it came with. If it has bare tails or no UK plug, ${mainsLine}. Never wire it yourself.`, done: "It is plugged into a socket by its own lead." },
+      { id: "own-sensor", say: "Wire the operator's own safety sensor to its closing-side safety input, as the manual shows. That is the first line of safety, and it must work with the hub off.", done: "The operator won't close with its own sensor blocked." },
+      { id: "force", say: "Set the closing force and closing speed as low as will still shut the door, and the hold-open time to its shortest.", done: "The door closes gently and stops on a light touch." },
+      { id: "hold", say: "Hold the operator's own push button in. The door must stay open for as long as you hold it. If it doesn't, stop here: the relay wiring that follows is wrong for this operator.", done: "Held means open, for as long as it is held." },
+      { id: "relay", say: "The relay is a dry contact. Its two contact terminals go across the operator's push-button input, like a second button, and nothing else. It is fed by its own plug-in low-voltage supply.", done: "Two wires from the relay's contacts to the button input.", show: "dry-contact", part: "sw1" },
+      { id: "relay-setup", say: "In the relay's own page, turn auto-off and auto-on off, and set its state after a power cut to on. A power cut then ends with the door open.", done: "The relay holds until it is told to let go." },
+      { id: "board", say: "Now the hub's own doorway board: the beam across the doorway at dog height and the contact on the frame. Ask me to walk you through the doorway board for its wiring, then come back.", done: "The hub's door card shows the doorway clear and the door's contact.", show: "doorway-board", part: "beam1" },
+      { id: "test-stop", say: "The test by hand, with a rolled-up duvet or a big cushion. Never a hand, and never a dog. Hub's door switch off: start a close from the operator's own button with the duvet in the doorway.", done: "The door stops and goes back on a light touch." },
+      { id: "test-own", say: "Again, with the duvet breaking the operator's own sensor before the door reaches it.", done: "The door doesn't close at all." },
+      { id: "test-refused", say: "Now switch the door on in the hub. With the duvet in the hub's beam, tap Close on the phone.", done: "The close is refused." },
+      { id: "test-mid", say: "Tap Close with the doorway clear, then put the duvet in the beam.", done: "The door goes back, and the card says the doorway wasn't clear." },
+      { id: "test-board", say: "Tap Close, then pull the doorway board's USB lead.", done: "The door goes back, the card shows a fault, and your phone is pinged." },
+      { id: "test-held", say: "Tap Close and hold the door from shutting with the duvet, clear of both beams.", done: "The operator's own stop sends it back, or the hub opens it with a fault at the time limit." },
+      { id: "test-quiet", say: "Tap Close, then switch the router's Wi-Fi off for a moment. Then once more, stopping the hub's API instead.", done: "Both times the door goes back by itself within about two seconds." },
+      { id: "ready", say: "Only when every one of those did what it should is the door ready for the dogs. Repeat them after any change to the force, the speed or the wiring.", done: "Every test passed, today." },
+    ],
+  },
+];
+
+export function guideById(id: string): Guide | null {
+  return guides.find((guide) => guide.id === id) ?? null;
+}
+
+export function guideNamed(name: string): Guide | null {
+  const plain = name.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/ {2,}/g, " ").trim().replace(/^(?:the|my|a|an) /, "");
+  return guides.find((guide) => guide.id === plain || guide.names.includes(plain)) ?? null;
+}
+
+export function shownFor(guide: Guide, step: GuideStep): Shown | null {
+  const name = step.show ?? guide.starter;
+  if (name === null) return null;
+  const drawn = diagrams[name];
+  if (drawn !== undefined) return { kind: "diagram", name: drawn.name, circuit: drawn.circuit };
+  const starter = starters.find((one) => one.id === name);
+  return starter === undefined ? null : { kind: "board", name: starter.name, circuit: { ...starter.circuit, code: "" } };
+}
+
+const partNames: Readonly<Partial<Record<Part["kind"], string>>> = { sht: "the temperature sensor", lux: "the light sensor", pir: "the motion sensor", reed: "the contact", beam: "the beam", strip: "the strip", supply: "the supply", switch: "the relay", button: "the button", resistor: "the resistor" };
+
+export function endName(circuit: Circuit, hole: Hole): string {
+  const strip = stripOf(hole);
+  if (strip === "tp" || strip === "bp") return "the plus rail";
+  if (strip === "tn" || strip === "bn") return "the minus rail";
+  for (const part of circuit.parts) {
+    const leg = part.at.findIndex((at) => stripOf(at) === strip);
+    if (leg < 0) continue;
+    if (part.kind !== "pico") return partNames[part.kind] ?? "a part";
+    const pin = picoPins[leg];
+    if (pin === undefined) continue;
+    return pin.role === "gnd" ? "ground" : pin.gpio !== null ? `pin ${pin.gpio}` : pin.name === "3V3(OUT)" ? "3V3" : pin.name;
+  }
+  return hole;
+}
+
+export function wireLabel(circuit: Circuit, wire: Wire): string {
+  const from = endName(circuit, wire.from);
+  const to = endName(circuit, wire.to);
+  return from === to ? `the one at ${wire.from}` : `the one from ${from} to ${to}`;
+}
+
+export function wiresOf(circuit: Circuit, colour: WireColour): Wire[] {
+  return circuit.wires.filter((wire) => wire.colour === colour);
+}

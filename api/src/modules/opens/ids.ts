@@ -46,6 +46,7 @@ export const openCards = [
   "printer-card",
   "models-card",
   "modellib-card",
+  "guide-card",
 ] as const;
 
 export const openPlaces: readonly string[] = [...Object.entries(openPages).flatMap(([page, views]) => [page, ...views.map((view) => `${page}/${view}`)]), ...openTiles.map((tile) => `tile:${tile}`)];
