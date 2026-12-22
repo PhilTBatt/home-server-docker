@@ -9,6 +9,7 @@ import { readPrinterSettings } from "./settings.js";
 import { createPrinterParts, type PrinterParts } from "./setup.js";
 import { createStandIn, standInFtps, type StandIn, type StandInFtps, type StandInMode } from "./stand-in.js";
 import type { Pin } from "./tls.js";
+import type { WatchSettings } from "./watch.js";
 
 export const rigHost = "192.168.47.203";
 export const rigSerial = "03919ZTESTSERIAL";
@@ -38,7 +39,7 @@ export function rigSettings(): NonNullable<Config["printer"]> {
 
 export const rigKey = "q83vEiNcZ4n0IXz3q7fK1b5rT6yU8oP0aS2dF4gH6jk=";
 
-export function printerRig(mode: StandInMode = "developer", extra: { accessCode?: string; dir?: string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean } = {}): PrinterRig {
+export function printerRig(mode: StandInMode = "developer", extra: { accessCode?: string; dir?: string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; watch?: WatchSettings; newId?: () => string } = {}): PrinterRig {
   let clock = rigStart;
   const standIn = createStandIn({ serial: rigSerial, accessCode: extra.accessCode ?? rigCode, mode });
   const logs: string[] = [];
@@ -67,6 +68,7 @@ export function printerRig(mode: StandInMode = "developer", extra: { accessCode?
     events: extra.events,
     send: extra.send,
     quiet: extra.quiet,
+    watch: extra.watch,
     openCamera: async (events) => (facts.cameraFail !== null ? { ok: false, why: facts.cameraFail } : { ok: true, wire: standIn.camera(events), first: false, named: true }),
     open: async (events) => (facts.fail !== null ? { ok: false, why: facts.fail } : { ok: true, wire: standIn.connect(events), first: false, named: true }),
   });

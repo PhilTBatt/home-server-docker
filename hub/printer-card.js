@@ -1,6 +1,7 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
 import { openLapse } from "./printer-lapse.js";
+import { readPrintWatch } from "./printer-watch.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -866,7 +867,7 @@ async function askToStart(button, file, plate) {
 export async function loadPrinter() {
   const status = part("printer-status");
   try {
-    const [response, filesResponse, pastResponse] = await Promise.all([fetch("/api/printer"), fetch("/api/printer/files"), fetch("/api/printer/prints")]);
+    const [response, filesResponse, pastResponse, watchResponse] = await Promise.all([fetch("/api/printer"), fetch("/api/printer/files"), fetch("/api/printer/prints"), fetch("/api/printer/watch")]);
     /** @type {unknown} */
     const past = await pastResponse.json().catch(() => null);
     /** @type {unknown} */
@@ -886,6 +887,7 @@ export async function loadPrinter() {
     shownPast = past;
     showPrinter(reply);
     showPast();
+    void readPrintWatch(watchResponse);
     return true;
   } catch {
     sayLoad(status, "Couldn't reach the API.");

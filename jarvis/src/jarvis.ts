@@ -135,6 +135,7 @@ import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type Tim
 import { privacyToHub, watchPrivacy, type PrivacyWatch } from "./privacy.js";
 import { watchWiring, wiringDesk, wiringLook, wiringModel } from "./wiring-check.js";
 import { pcPhotoDesk, pcPhotoLook, pcPhotoModel, watchPcPhotos } from "./pc-photo-check.js";
+import { printWatchDesk, printWatchLook, printWatchModel, watchPrintLooks } from "./print-watch.js";
 import { createSpendBook, rebuildFrom, spendLine, spendToHub, warnedFile, watchSpend, type SpendWatch } from "./spend.js";
 import { askHubForPatterns, offerHubPattern, watchPatterns, withPatternLine, type PatternWatch } from "./patterns.js";
 
@@ -431,6 +432,7 @@ try {
   let guestNow = false;
   if (config.hubToken !== null) void watchPcPhotos({ desk: pcPhotoDesk(config.hubToken), look: pcPhotoLook({ apiKey: config.apiKey, prices: pricesPerMTok[pcPhotoModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchDesigns({ desk: designDesk(config.hubToken), look: designLook({ apiKey: config.apiKey, prices: pricesPerMTok[designModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
+  if (config.hubToken !== null) void watchPrintLooks({ desk: printWatchDesk(config.hubToken), look: printWatchLook({ apiKey: config.apiKey, prices: pricesPerMTok[printWatchModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   let morningLoud = false;
   const speaking = speaker === null || config.speaksOn === undefined || config.hubToken === null ? speaker : speakingOnWall(speaker, { where: config.speaksOn, send: hubClips(config.hubToken), stop: hubStops(config.hubToken), guest: () => guestNow, server: () => morningLoud, note: noteLine });
   if (speaking !== null && config.speaksOn !== undefined) process.stdout.write(`${wallVoiceLine(config.speaksOn)}\n`);

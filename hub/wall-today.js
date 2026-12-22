@@ -52,6 +52,7 @@ export const sources = {
   "print.started": { name: "The printer", tone: "warm" },
   "print.finished": { name: "The printer", tone: "warm" },
   "print.failed": { name: "The printer", tone: "warm" },
+  "print.watch.paused": { name: "The printer", tone: "warm" },
 };
 const other = { name: "Other", tone: "grey" };
 

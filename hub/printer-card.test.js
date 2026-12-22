@@ -88,7 +88,7 @@ test("the card is on the Workshop page only while the printer's switch is on, re
   assert.deepEqual([cardRules["printer-card"]({ printer: true }), cardRules["printer-card"]({}), guestCards.includes("printer-card")], [true, false, true]);
   assert.deepEqual(wiringProblems("printer-card", "printer", "loadPrinter"), []);
   assert.equal(printerEveryMs, 5_000);
-  assert.match(readFileSync(new URL("./printer-card.js", import.meta.url), "utf8"), /await Promise\.all\(\[fetch\("\/api\/printer"\), fetch\("\/api\/printer\/files"\), fetch\("\/api\/printer\/prints"\)\]\)/, "the card is one read: the printer and the files it could print");
+  assert.match(readFileSync(new URL("./printer-card.js", import.meta.url), "utf8"), /await Promise\.all\(\[fetch\("\/api\/printer"\), fetch\("\/api\/printer\/files"\), fetch\("\/api\/printer\/prints"\), fetch\("\/api\/printer\/watch"\)\]\)/, "the card is one read: the printer and the files it could print");
   const card = readFileSync(new URL("./printer-card.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|outerHTML/);

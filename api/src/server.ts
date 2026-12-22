@@ -289,7 +289,7 @@ const patterns = config.patterns?.on === true && events !== undefined
     })
   : undefined;
 
-const printer = config.printer === undefined ? undefined : createPrinterParts({ settings: config.printer, shut, lab: inLab, events, send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), quiet: () => quietModes.includes(modes?.view().mode ?? "normal"), log: { info: (fields, message) => app.log.info(fields, message), warn: (fields, message) => app.log.warn(fields, message) } });
+const printer = config.printer === undefined ? undefined : createPrinterParts({ settings: config.printer, watch: config.printWatch?.settings, shut, lab: inLab, events, send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), quiet: () => quietModes.includes(modes?.view().mode ?? "normal"), log: { info: (fields, message) => app.log.info(fields, message), warn: (fields, message) => app.log.warn(fields, message) } });
 const tally = config.lockdown?.suggest === true ? createTally(new Date()) : undefined;
 const suggester = lockdown !== undefined && tally !== undefined ? createSuggester({ lockdown, tally: (now) => tally.view(now), send: (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.warn({ lockdown: facts }, line) }) : undefined;
 

@@ -101,6 +101,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Once designing is switched on, tap Design something with Claude on the Workshop page and say what you need. Claude writes the part, you slide its sizes, then save it or download the STL for Bambu Studio.
 - 2026-12-22 JARVIS_HUB_TOOLS: Once designing is switched on, say design me a hook for the hallway and I have Claude write it, then put it on the wall. Say make it 5 mm taller straight after and it changes.
 - 2026-12-22: Each print now leaves a timelapse, a picture a layer. Tap a past print on your phone to play it, scrub it or save it as a video, or say show me the timelapse for the wall.
+- 2026-12-22: I can watch a print for you: every few minutes I look at the camera, and if it's plainly failed twice running I pause it where the printer allows and ping your phone. It costs a little each look, so it starts off.
 
 ## Already told
 

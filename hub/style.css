@@ -5359,6 +5359,19 @@ dialog::backdrop {
   background: var(--raised);
 }
 
+.printer-watch {
+  margin: 8px 0 0;
+}
+
+.printer-watch[hidden] {
+  display: none;
+}
+
+.printer-watch-bad {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .printer-lapse {
   margin-top: 8px;
 }

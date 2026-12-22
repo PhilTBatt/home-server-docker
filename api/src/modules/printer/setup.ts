@@ -12,6 +12,9 @@ import type { Notification } from "../notify/notifier.js";
 import { createLastFrames, type LastFrames } from "./frames.js";
 import { lapseRoutes, lapseWallPage, type LapseWallPage } from "./lapse-routes.js";
 import { createLapses, type Lapses } from "./timelapse.js";
+import { pause } from "./commands.js";
+import { watchRoutes } from "./watch-routes.js";
+import { createPrintWatch, type PrintWatch, type WatchSettings } from "./watch.js";
 import { createPrintHistory, historyName, type PrintRecord, type Prints, type SlicedFacts } from "./history.js";
 import { printNotification } from "./ping.js";
 import { createFtps, type Runner } from "./ftps.js";
@@ -28,8 +31,8 @@ export const printerFolder = "printer";
 export const pinFileName = "pin.json";
 export const tickEveryMs = 1_000;
 
-export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; prints: Prints; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
-export type PartsOptions = { settings: NonNullable<Config["printer"]>; shut: () => boolean; lab?: boolean; dir?: string; log?: LinkLog; now?: () => number; open?: OpenWire; openCamera?: OpenWire; newId?: () => string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; pin?: Pin; changed?: () => void; run?: Runner };
+export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; watcher?: PrintWatch; prints: Prints; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
+export type PartsOptions = { settings: NonNullable<Config["printer"]>; shut: () => boolean; lab?: boolean; dir?: string; log?: LinkLog; now?: () => number; open?: OpenWire; openCamera?: OpenWire; newId?: () => string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; pin?: Pin; changed?: () => void; run?: Runner; watch?: WatchSettings };
 
 export function printerDir(dir: string = dataDir): string {
   return join(dir, printerFolder);
@@ -89,6 +92,23 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
   prints.onLayer((record, layer) => void lapses.layer(record.id, layer, record.layers, camera?.latest() ?? null).catch(() => undefined));
   prints.onEnd((record) => void (async () => lapses.close(record.id, record.frame ? await frames.read(record.id) : null))().catch(() => undefined).then(lapseTidy));
 
+  const watcher = options.watch === undefined || link === null ? undefined : createPrintWatch({
+    settings: options.watch,
+    now,
+    print: () => {
+      const record = prints.current();
+      const seen = link.view().printer;
+      return record === null ? null : seen === null || !link.view().live ? { id: record.id, state: "unknown", layer: null, layers: null } : { id: record.id, state: seen.state, layer: seen.layer, layers: seen.layers };
+    },
+    frame: () => camera?.latest() ?? null,
+    control: () => (link.view().live ? link.view().mode.control.state : null),
+    pause: async () => (await link.send(pause())).ok,
+    ping: (note) => void options.send?.(note).catch(() => undefined),
+    event: (kind) => void options.events?.post(kind, {}),
+    shut: options.shut,
+    log: (event) => options.log?.info?.({ printer: { event: `watch: ${event}` } }, "printer watch"),
+  });
+
   function endedNow(): PrintRecord | null {
     const printer = link?.view().printer ?? null;
     if (printer === null || (printer.state !== "finished" && printer.state !== "failed")) return null;
@@ -107,6 +127,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     link?.tick();
     prints.watch(link?.view().printer ?? null, () => camera?.latest()?.jpeg ?? null);
     camera?.tick();
+    watcher?.tick();
   }
 
   return {
@@ -114,6 +135,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     camera,
     frames,
     lapses,
+    watcher,
     prints,
     printsFile: join(printerDir(options.dir), historyName),
     ready: () => loading,
@@ -176,10 +198,11 @@ export type PrinterWiring = { prefix: string; config: Config; parts?: PrinterPar
 export type PrinterSetUp = { wallPage: (() => Promise<PrinterWallPage>) | undefined; lapsePage?: () => Promise<LapseWallPage>; stores: PersonalStore[]; receiveSliced: PrinterParts["receiveSliced"] | undefined };
 
 export function setUpPrinter(app: FastifyInstance, wiring: PrinterWiring): PrinterSetUp {
-  const parts = wiring.config.printer === undefined ? undefined : (wiring.parts ?? createPrinterParts({ settings: wiring.config.printer, shut: wiring.locked }));
+  const parts = wiring.config.printer === undefined ? undefined : (wiring.parts ?? createPrinterParts({ settings: wiring.config.printer, shut: wiring.locked, watch: wiring.config.printWatch?.settings }));
   const origins = ownOrigins(wiring.config.hubHostname);
   app.register(printerRoutes, { prefix: wiring.prefix, on: parts !== undefined, watch: parts?.watch, guest: wiring.guest, locked: wiring.locked, origins });
   app.register(printerControlRoutes, { prefix: wiring.prefix, on: parts !== undefined, control: parts?.control, guest: wiring.guest, locked: wiring.locked, origins, who: async (request) => (await wiring.phoneLogin?.(request)) ?? "login" });
+  app.register(watchRoutes, { prefix: wiring.prefix, on: parts !== undefined, watcher: wiring.config.printWatch === undefined ? undefined : parts?.watcher, guest: wiring.guest, locked: wiring.locked });
   app.register(lapseRoutes, { prefix: wiring.prefix, on: parts !== undefined, watch: parts, guest: wiring.guest, locked: wiring.locked });
   if (parts === undefined) return { wallPage: undefined, stores: [], receiveSliced: undefined };
   app.addHook("onClose", async () => parts.stop());
