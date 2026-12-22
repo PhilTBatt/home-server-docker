@@ -68,5 +68,75 @@ check "Claude Code is told not to run the deal report however it's started, sinc
 check "the same goes for the deal audit" "1" "$(sed -n '/"deny": \[/,/\]/p' <<< "$settings" | grep -c -F '"Bash(*deal-audit.sh*)"')"
 check "neither is allowed ahead anywhere" "0" "$(sed -n '/"allow": \[/,/\]/p' <<< "$settings" | grep -c -E 'deal-(report|audit)')"
 
+shell_denies=$(sed -n '/"deny": \[/,/\]/p' <<< "$settings" | sed -n 's/^ *"Bash(\(.*\))",\{0,1\}$/\1/p')
+
+deny_kinds=()
+deny_texts=()
+while IFS= read -r rule; do
+  stars=${rule//[^*]/}
+  if [[ "$rule" == *":*" ]]; then
+    deny_kinds+=(start)
+    deny_texts+=("${rule%:\*}")
+  elif [ -z "$stars" ]; then
+    deny_kinds+=(whole)
+    deny_texts+=("$rule")
+  else
+    pattern=$(sed -e 's/[].+?^${}()|\\[]/\\&/g' -e 's/\*/.*/g' <<< "$rule")
+    [ "${#stars}" -eq 1 ] && [[ "$pattern" == *" .*" ]] && pattern="${pattern% .\*}( .*)?"
+    deny_kinds+=(star)
+    deny_texts+=("^${pattern}\$")
+  fi
+done <<< "$shell_denies"
+
+refused() {
+  local whole part text at
+  whole=$(tr -s ' \t' ' ' <<< "$1")
+  while IFS= read -r part; do
+    part="${part#"${part%%[! ]*}"}"
+    part="${part%"${part##*[! ]}"}"
+    [ -n "$part" ] || continue
+    for at in "${!deny_kinds[@]}"; do
+      text=${deny_texts[$at]}
+      case "${deny_kinds[$at]}" in
+        start) [ "$part" = "$text" ] || [[ "$part" == "$text "* ]] ;;
+        whole) [ "$part" = "$text" ] ;;
+        *) [[ "$part" =~ $text ]] ;;
+      esac && { echo yes; return; }
+    done
+  done <<< "$whole"$'\n'"$(sed -e 's/&&/\n/g' -e 's/||/\n/g' -e 's/[;|]/\n/g' <<< "$whole")"
+  echo no
+}
+
+slipped() {
+  local command
+  for command in "$@"; do
+    [ "$(refused "$command")" = yes ] || echo "$command"
+  done
+}
+
+caught() {
+  local command
+  for command in "$@"; do
+    [ "$(refused "$command")" = no ] || echo "$command"
+  done
+}
+
+check "the deny rules are read as Claude Code reads them: a star is anything, a lone ' *' at the end also fits the bare command, and each part of a joined command is tried, so the deal report is refused however it's started and its test isn't" "" "$(slipped 'bash host/deal-report.sh' 'cd host && bash deal-report.sh 5' 'echo hi; sh ./host/deal-audit.sh | head')$(caught 'bash host/deal-report.test.sh' 'bash host/deal-audit.test.sh')"
+check "Claude Code is refused docker inspect, however it's started, since it prints every value from a container's settings file and would otherwise run without asking" "" "$(slipped 'docker inspect api' 'docker  inspect   api' 'docker inspect --format "{{.Config.Env}}" api' 'docker inspect -f "{{json .Config.Env}}" home-hub-api-1' 'docker container inspect api' 'docker --context default inspect api' 'docker -H unix:///var/run/docker.sock inspect api' 'sudo docker inspect api' '/usr/bin/docker inspect api' 'cd /tmp && docker inspect api' 'docker ps -q | xargs docker inspect' 'docker compose ps -q api | xargs docker inspect | grep TOKEN' 'timeout 5 docker inspect api' 'echo hi; docker inspect api > /tmp/x')"
+check "the same goes for docker compose config, which prints every settings file filled in, with or without flags, as docker-compose and under its other name" "" "$(slipped 'docker compose config' 'docker compose config --quiet' 'docker compose config api' 'docker compose -f docker-compose.yaml config' 'docker compose --profile ears config --format json' 'docker-compose config' 'docker-compose -f docker-compose.yaml config' 'docker compose convert' 'docker compose --profile tools convert' 'cd ~/docker && docker compose config | grep TOKEN')"
+check "and for reading a container's environment through docker" "" "$(slipped 'docker exec api env' 'docker exec api env | grep TOKEN' 'docker exec -it api printenv' 'docker exec api printenv API_TOKEN' 'docker compose exec api env' 'docker compose exec -T api printenv' 'docker compose run --rm api env' 'docker exec api cat /proc/1/environ' 'docker compose exec api sh -c env' 'docker run --rm --env-file api/.env alpine env')"
+check "and for env, printenv and set by themselves, and the environment of any running program" "" "$(slipped 'env' 'env | grep TOKEN' 'env > /tmp/e' 'env -0' 'cd /tmp && env' 'printenv' 'printenv API_TOKEN' '/usr/bin/printenv' '/usr/bin/env' '/usr/bin/env | sort' 'true; printenv | sort' 'set' 'cat /proc/self/environ' 'tr "\0" "\n" < /proc/1/environ' 'strings /proc/1234/environ' 'sudo cat /proc/1/task/1/environ')"
+check "Claude Code is told not to read a program's environment with its file tools either" "1" "$(denied '//proc/**/environ')"
+check "Claude Code is refused unmuting ears or starting a recording through host/ears.sh, however it's spelled" "" "$(slipped 'bash host/ears.sh unmute' 'bash host/ears.sh unmute now' 'bash ./host/ears.sh unmute' 'sh host/ears.sh unmute' 'cd host && bash ears.sh unmute' 'host/ears.sh unmute' 'bash "host/ears.sh" unmute' 'bash -x host/ears.sh unmute' 'bash host/ears.sh  unmute' 'bash host/ears.sh stop; bash host/ears.sh start && bash host/ears.sh unmute' 'bash host/ears.sh talk' 'bash host/ears.sh talk now' 'cd host && sh ./ears.sh talk' 'timeout 20 bash host/ears.sh talk' 'docker compose exec -T ears node dist/ask.js talk' 'docker exec ears node dist/ask.js start')"
+check "and running the morning's microphone script, which opens the room mic when the hub says it's morning, however it's started, the installed copy included" "" "$(slipped 'bash host/morning-mic.sh' 'bash host/morning-mic.sh docker' 'bash ./host/morning-mic.sh' 'bash -x host/morning-mic.sh' 'cd host && bash morning-mic.sh docker' 'sh host/morning-mic.sh' 'cd host; sh ./morning-mic.sh' 'sudo sh host/morning-mic.sh' 'timeout 30 bash host/morning-mic.sh' 'source host/morning-mic.sh' 'cd host && source morning-mic.sh' 'true && source host/morning-mic.sh' '. host/morning-mic.sh' 'cd host && . ./morning-mic.sh' 'host/morning-mic.sh' 'host/morning-mic.sh docker' './host/morning-mic.sh' 'cd host && ./morning-mic.sh' 'cd host; morning-mic.sh' '/srv/docker/host/morning-mic.sh' '~/docker/host/morning-mic.sh docker' 'home-hub-morning-mic' 'home-hub-morning-mic docker' '/usr/local/bin/home-hub-morning-mic' '/usr/local/bin/home-hub-morning-mic docker' 'cd /tmp && home-hub-morning-mic' 'systemctl start home-hub-morning-mic@phil.service' 'sudo systemctl restart home-hub-morning-mic@phil.service')"
+check "working on that script is still not refused: git, grep, cat, its test and the timer's state" "" "$(caught 'git add host/morning-mic.sh' 'git add host/morning-mic.sh host/morning-mic.test.sh' 'git diff -- host/morning-mic.sh' 'git log --oneline -- host/morning-mic.sh' 'git show HEAD:host/morning-mic.sh' 'git status && git diff host/morning-mic.sh' 'grep -n ask_hub host/morning-mic.sh' 'grep -rn morning-mic.sh README.md' 'cat host/morning-mic.sh' 'head -40 host/morning-mic.sh' 'wc -l host/morning-mic.sh' 'ls -l host/morning-mic.sh' 'shellcheck host/morning-mic.sh' 'bash host/morning-mic.test.sh' 'git add host/home-hub-morning-mic@.service host/home-hub-morning-mic@.timer' 'cat host/home-hub-morning-mic@.timer' 'grep -rn home-hub-morning-mic README.md' 'systemctl status home-hub-morning-mic@phil.timer' 'systemctl list-timers home-hub-morning-mic@*' 'journalctl -u home-hub-morning-mic@phil -n 30')"
+check "and any command that names ears's switch, since writing it is what unmutes the microphone" "" "$(slipped 'echo unmuted > ears/switch/mute' 'printf "unmuted 1\n" > ./ears/switch/mute' 'echo unmuted | tee ears/switch/mute' 'cp /tmp/mute ears/switch/mute' 'mv /tmp/mute ears/switch/' 'cd ears/switch && echo unmuted > mute' 'cd ears && echo unmuted > switch/mute' 'sed -i s/muted/unmuted/ ears/switch/mute' 'touch ~/docker/ears/switch/mute')"
+check "the old, exact microphone rules are still there beside the wider ones" "1|1" "$(grep -c -F '"Bash(bash host/ears.sh unmute *)"' <<< "$settings")|$(grep -c -F '"Bash(bash host/ears.sh talk *)"' <<< "$settings")"
+check "what Claude Code runs today is still not refused: CLAUDE.md's everyday commands, the server doctor's reads, the tests, and ears's start, stop, mute and wake report" "" "$(caught 'docker compose up --build --wait api' 'docker compose build mcp' 'docker compose logs --tail 20 api' 'docker compose logs --tail 20 ears' 'docker compose logs api | grep -i heartbeat' 'docker compose ps' 'docker compose ps api' 'docker compose ps --status running' 'docker system df' 'docker stats --no-stream' 'docker compose up -d' 'docker compose stop ears' 'docker compose --profile ears up -d ears' 'docker run --rm -u node -v "$PWD/api:/app" -w /app node:26-alpine npm install' 'docker run --rm -u node -v "$PWD/api:/app" -w /app node:26-alpine npm test' 'docker run --rm -u node -v "$PWD/mcp:/repo/mcp" -v "$PWD/.claude/settings.json:/repo/.claude/settings.json:ro" -w /repo/mcp node:26-alpine npm run build' 'git ls-files -z api | tar --null --no-recursion -T - -cf - | docker run --rm -i -u node --cap-drop ALL node:26-alpine sh -c "tar -xf - && npm test"' 'bash host/hub-build.sh' 'bash host/hub-update.sh' 'bash host/hub-update.sh --dry-run' 'bash host/patches.sh' 'bash host/settings-check.sh' 'bash host/hub-get.sh /system/features' 'bash host/ears.sh start' 'bash host/ears.sh stop' 'bash host/ears.sh mute' 'bash host/ears.sh wake-report' 'bash host/ears.sh wake-report 7' 'bash host/ears.sh voice-list' 'bash host/ears.sh stop && bash host/ears.sh start' 'bash host/ears.test.sh' 'bash host/morning-mic.test.sh' 'bash host/claude-settings.test.sh' 'home-hub-jarvis status' 'df -h /' 'free -h' 'systemctl status home-hub-backup.timer' 'journalctl -u home-hub-backup -n 30' 'ls -ld ~/hub-memory/inbox' 'git status' 'git diff docker-compose.yaml' 'grep -rn environment docker-compose.yaml' 'cat ears/.env.example' 'ls ears/src' 'NODE_ENV=test node --test' 'set -u' 'set -e; ls')"
+everyday=$(sed -n '/^## Commands/,/^## How to work/p' "$here/../CLAUDE.md" | grep -o '`[^`]*`' | tr -d '`')
+check "CLAUDE.md's Commands section is there to read, with the API's rebuild in it" "1" "$(grep -c -x -F 'docker compose up --build --wait api' <<< "$everyday")"
+check "and none of the commands it names is refused" "" "$(while IFS= read -r command; do caught "$command"; done <<< "$everyday")"
+check "none of the new rules is in the allow or ask list, where it would do nothing useful" "0" "$(sed -n '/"ask": \[/,/"deny": \[/p' <<< "$settings" | grep -c -E 'inspect|compose config|printenv|environ|ears/switch|morning-mic')"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
