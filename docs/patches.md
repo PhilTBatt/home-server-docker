@@ -107,11 +107,11 @@ A run of the script as it was before patch 546 left a note with less in it. That
 $p = "$HOME\Downloads\patches"
 New-Item -ItemType Directory -Force $p | Out-Null
 Move-Item "$HOME\Downloads\batch-*.zip" $p -Force -ErrorAction SilentlyContinue
-ssh phil@192.168.0.200 "mkdir -p docker/patches docker/patches/done && ls docker/patches docker/patches/done" | Set-Variable have
-Get-ChildItem "$p\batch-*.zip" | Where-Object { $have -notcontains $_.Name } | ForEach-Object { scp $_.FullName phil@192.168.0.200:docker/patches/ }
-ssh -t phil@192.168.0.200 "cd docker && bash host/patches.sh list && bash host/patches.sh apply"
+ssh your-server "mkdir -p docker/patches docker/patches/done && ls docker/patches docker/patches/done" | Set-Variable have
+Get-ChildItem "$p\batch-*.zip" | Where-Object { $have -notcontains $_.Name } | ForEach-Object { scp $_.FullName your-server:docker/patches/ }
+ssh -t your-server "cd docker && bash host/patches.sh list && bash host/patches.sh apply"
 ```
-`ssh -t` gives the script a terminal, so it can ask its one question.
+`ssh -t` gives the script a terminal, so it can ask its one question. `your-server` is your server's hostname, as `hostname` prints it on the server.
 
 ## How it was checked
 - `bash host/patches.test.sh` makes throwaway repos, a pretend GitHub and a pretend chat's clone, and puts the script through each case: a batch from an old commit, the same batch twice, batches in the wrong order with and without `needs`, a patch that doesn't give the tested tree, a bad settings line, a failing test, a hub that doesn't come back, stopped at each step of an apply, an undo and the way back, a lost connection and a Ctrl+C in the tests and in the rebuild, a run of the version before this one cut off, hand-made changes before, during and after, a full disk, low memory, a page a batch leaves with nothing to open it, a second run, and zips that try to leave their folder, bring a script, aren't zips or claim their own number. Each guard was taken out once to see a test fail.

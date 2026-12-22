@@ -27,6 +27,8 @@ check "CLAUDE.md keeps work out of this repo" "1" "$(grep -c -x -F -- '- Anythin
 check "CLAUDE.md doesn't give the server's hostname or username" "0" "$(grep -c -e 'hostname `' -e 'user `' "$repo/CLAUDE.md")"
 check "CLAUDE.md says where the server's details live" "1" "$(count 'Its address, hostname and username live in `CLAUDE.local.md` (git-ignored' "$repo/CLAUDE.md")"
 check "CLAUDE.local.md is git-ignored" "1" "$(grep -c -x -F 'CLAUDE.local.md' "$repo/.gitignore")"
+login_at_private_address='(^|[^a-z])(ssh|scp)[^a-z].*[a-z0-9._-]+@(10|192\.168|172\.(1[6-9]|2[0-9]|3[01])|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\.[0-9]'
+check "no ssh or scp line in the docs, the README, CLAUDE.md or Claude's notes names a login at a private address" "0" "$(git -C "$repo" grep -I -i -E -e "$login_at_private_address" -- docs README.md CLAUDE.md .claude | wc -l | tr -d ' ')"
 
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
