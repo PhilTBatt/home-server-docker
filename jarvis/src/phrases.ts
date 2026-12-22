@@ -16,6 +16,7 @@ import { printWordIn, type PrintWord } from "./print-list.js";
 import { modelStepWords, modelWordIn, type ModelWord } from "./model-words.js";
 import { walkAgainWords, walkBackWords, walkNextWords, walkShowWords, walkStartWords, walkStopWords, walkWhereWords, walkWordIn, type WalkWord } from "./build-walk.js";
 import { lightOffWords, lightOnWords, printerWordIn, statusWords, whatWords as printingWords, whenWords, type PrinterWord } from "./printer-words.js";
+import { designWordIn, type DesignWord } from "./design-words.js";
 import { goingIn, officeWordIn, stayingHome } from "./office-days.js";
 import { dayOffUndoWords, dayOffWordIn, dayOffWords, notGoingIn, workAnswerIn } from "./day-off.js";
 import { alarmAnswerIn, alarmOffIn } from "./morning.js";
@@ -109,6 +110,7 @@ export const matchers = {
   modelWordIn: { run: (said) => modelWordIn(said), kinds: { step: true, show: true } satisfies Record<ModelWord["kind"], boolean> },
   "buildWalk.wordIn": { run: (said) => { const word = walkWordIn(said); return word === null ? null : word.kind === "move" ? { kind: word.to } : { kind: word.kind }; }, kinds: { start: true, next: true, back: true, again: true, where: true, show: true, stop: true, pick: false } satisfies Record<Exclude<WalkWord["kind"], "move"> | Extract<WalkWord, { kind: "move" }>["to"], boolean> },
   printerWordIn: { run: (said) => printerWordIn(said), kinds: { status: true, what: true, when: true, light: true } satisfies Record<PrinterWord["kind"], boolean> },
+  designWordIn: { run: (said) => designWordIn(said), kinds: { new: true, change: true } satisfies Record<DesignWord["kind"], boolean> },
   startWordOf: { run: (said) => startWordIn(said, routineExamples), kinds: { next: true, due: true, skip: true, run: true } satisfies Record<StartWord["kind"], boolean> },
   dayOffWordIn: { run: (said) => { const word = dayOffWordIn(said); return word === null ? null : { kind: word.off ? "off" : "back", when: word.when }; }, kinds: { off: true, back: true } },
   volumeWordIn: { run: (said) => volumeWordIn(said), kinds: { step: true, set: true, quiet: true, tell: true } satisfies Record<VolumeWord["kind"], boolean> },
@@ -209,6 +211,8 @@ export const phrases: readonly Phrase[] = [
   { id: "printer-what", matcher: "printerWordIn", kind: "what", does: "say what the printer is printing", says: printingWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["printer"] },
   { id: "printer-when", matcher: "printerWordIn", kind: "when", does: "say when the print will be done", says: whenWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["printer"] },
   { id: "printer-light", matcher: "printerWordIn", kind: "light", does: "switch the printer's light on or off", says: [...lightOnWords, ...lightOffWords], phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["printer"] },
+  { id: "design-new", matcher: "designWordIn", kind: "new", does: "have Claude design a part to print", says: ["design me a hook for the hallway", "design a model for a cable clip"], parts: "design me [a thing]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
+  { id: "design-change", matcher: "designWordIn", kind: "change", does: "change the open design", says: ["make it 5 mm taller", "make it thicker", "give it a rounder edge"], parts: "make it [a change]", phone: "to Claude", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "routine-next", matcher: "startWordOf", kind: "next", does: "say which routine starts itself next, and when", says: nextRoutineWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["ROUTINES"] },
   { id: "routines-due", matcher: "startWordOf", kind: "due", does: "say the next three routines due to start themselves, and any skipped today", says: dueRoutineWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["ROUTINES"] },
   { id: "routine-skip", matcher: "startWordOf", kind: "skip", does: "stop a routine starting itself once", says: [...skipNextWords, ...notTodayWords, ...routineExamples.flatMap((one) => [`skip ${one.name} today`, `skip ${one.name}`, `don't run ${one.name} tomorrow`])], parts: "skip [a routine's name] [today or tomorrow], skip my next routine, or not today", phone: "asks first", typed: "to Claude", when: "not today only while a routine is due today and he hasn't just asked you something else", switches: ["JARVIS_HUB_TOOLS"], hub: ["ROUTINES"] },

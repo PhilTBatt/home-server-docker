@@ -1,0 +1,7 @@
+[
+  { "file": "room.scad", "title": "Room board case" },
+  { "file": "filament-box.scad", "title": "Filament box board case" },
+  { "file": "room-door.scad", "title": "Room door board case" },
+  { "file": "room-window.scad", "title": "Room window board case" },
+  { "file": "doorway.scad", "title": "Doorway board case" }
+]

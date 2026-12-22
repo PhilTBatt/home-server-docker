@@ -61,6 +61,7 @@ import { printDoes, printWordIn, type PrintWord } from "./print-list.js";
 import { modelDoes, modelWordIn, type ModelWord } from "./model-words.js";
 import { walkDoes, type BuildWalk } from "./build-walk.js";
 import { printerDoes, printerWordIn, type PrinterWord } from "./printer-words.js";
+import { designDoes, designWordIn, type DesignWord } from "./design-words.js";
 import { officeDoes, officeWordIn, saidDay, type OfficeWord } from "./office-days.js";
 import { chainableKinds, chainParts, isBackPart, modeForBoundsSay, modeForSay, modeLongestSeconds, modeShortestSeconds, moreReply, moreWordIn, type MoreOptions, type MoreWord, type VoiceMoreActions } from "./voice-more.js";
 import { lockAskSay, lockCancelledSay, lockdownAskMs, lockdownHearingMs, lockdownWordIn, lockGuestNote, lockNoAnswerNote, lockNoAnswerSay, lockTypedNote, lockYesIn, type LockdownWord } from "./lockdown.js";
@@ -402,6 +403,7 @@ export type ChatDeps = {
   modelPage?: (word: ModelWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
   buildWalk?: BuildWalk;
   printer?: (word: PrinterWord, signal: AbortSignal) => Promise<CodeWordReply>;
+  design?: (word: DesignWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
   lockdown?: (word: LockdownWord, signal: AbortSignal) => Promise<CodeWordReply>;
   lockdownYes?: { needed(signal: AbortSignal): Promise<boolean>; ms?: number };
   tvs?: (word: TvWord, signal: AbortSignal) => Promise<CodeWordReply>;
@@ -2037,6 +2039,17 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
       return "go";
     }
   }
+  const designWord = state.questions === null && deps.design !== undefined && !state.guest && !heldForGuest(state) ? designWordIn(sent.heard.text) : null;
+  if (designWord !== null && deps.design !== undefined) {
+    const designReply = await deps.design(designWord, deps.closing ?? new AbortController().signal);
+    if (designReply !== null) {
+      counted(sent.heard, state);
+      state.turn++;
+      await hush(deps, state);
+      await sayLine(deps, state, designReply);
+      return "go";
+    }
+  }
   const asked = state.dayAsk;
   const startWord = state.questions === null ? startWordOf(deps, state, sent.heard.text, sent.heard.follow === true) : null;
   if (startWord !== null && deps.starts !== undefined) {
@@ -3504,6 +3517,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (modelWord !== null) return { does: modelDoes(modelWord) };
   const walkWord = deps.buildWalk === undefined ? null : deps.buildWalk.wordIn(text);
   if (walkWord !== null && (walkWord.kind === "start" || deps.buildWalk?.known() === true)) return { does: walkDoes(walkWord) };
+  const designWord = deps.design === undefined ? null : designWordIn(text);
+  if (designWord !== null && designWord.kind === "new") return { does: designDoes(designWord) };
   const startWord = startWordOf(deps, state, text);
   if (startWord !== null) return { does: startsDo(startWord, new Date(nowMs(deps))) };
   const dayAnswer = dayAnswerOf(deps, state, text);

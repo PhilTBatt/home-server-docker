@@ -483,8 +483,9 @@ test("every wire in the board starters keeps its id and colour, for the build wa
 });
 
 test("each board has a case to start from: a plain parametric box with its sizes named at the top", () => {
-  const cases = readdirSync(new URL("cases/", folder)).sort();
-  assert.deepEqual(cases, ["doorway.scad", "filament-box.scad", "room-door.scad", "room-window.scad", "room.scad"]);
+  const kept = readdirSync(new URL("cases/", folder)).sort();
+  assert.deepEqual(kept, ["doorway.scad", "filament-box.scad", "index.json", "room-door.scad", "room-window.scad", "room.scad"]);
+  const cases = kept.filter((name) => name.endsWith(".scad"));
   for (const name of cases) {
     const text = onDisk(`cases/${name}`);
     const top = text.slice(0, text.indexOf("\n\n"));

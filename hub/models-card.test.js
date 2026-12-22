@@ -142,11 +142,12 @@ test("a card opens a sheet with its details, a link to its own site and a button
   assert.match(page.text("model-sheet-how"), /never opens MakerWorld itself/);
 });
 
-test("Ask Claude to design it is never a dead end: it puts the design on the print list and says so", async () => {
+test("with the designer off, the design button is hidden and adding it to the print list as a design to ask for still works and says so", async () => {
   /** @type {unknown[]} */
   const sent = [];
   const page = await workshop({ "POST /api/print-list": (/** @type {any} */ ask) => { sent.push(ask.body); return replied(201, { item: { id: "0000000f", text: ask.body.text, at: found.at, note: null, done: null, model: null }, items: 4, again: false }); } });
-  page.byId("models-design").click();
+  assert.deepEqual([page.shown("models-design"), page.shown("models-design-about"), page.shown("models-design-list")], [false, false, true]);
+  page.byId("models-design-list").click();
   await page.settle();
   assert.deepEqual(sent, [{ text: "design: cable clip" }]);
   assert.equal(page.text("models-status"), "On the print list, as a design to ask Claude for.");

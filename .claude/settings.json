@@ -65,6 +65,7 @@
       "mcp__hub__pause_print",
       "mcp__hub__stop_print",
       "mcp__hub__set_printer_light",
+      "mcp__hub__design_model",
       "mcp__hub__change_circuit",
       "mcp__hub__change_pc_build",
       "mcp__hub__set_lights",

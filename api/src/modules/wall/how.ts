@@ -203,6 +203,14 @@ export const howGroups: readonly HowGroup[] = [
     tools: ["search_models"],
   },
   {
+    id: "design",
+    name: "Designing a model",
+    says: "Has Claude write a part with sizes to slide, which the hub makes into a file to print in a locked-down container",
+    hubTools: true,
+    switches: [],
+    tools: ["get_design"],
+  },
+  {
     id: "build",
     name: "Claude Code",
     says: "Waiting sessions, what's new, explaining and teaching a patch, the roadmap, projects, GitHub and what you can say",

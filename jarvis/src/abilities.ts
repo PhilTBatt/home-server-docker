@@ -53,6 +53,7 @@ const abilities: readonly Ability[] = [
   { says: "showing a 3D model from his library on the wall and turning it when he says turn it round or zoom in", hub: ["wall"] },
   { says: "walking him through building a sensor board, more light strips or the door opener a step at a time, with the wiring on the wall: next step, go back, show me where the yellow wire goes" },
   { says: "his 3D printer: how a print is doing, what's printing, when it will be done, its light, and pausing or stopping a print once he's said yes", hub: ["printer"] },
+  { says: "designing a part to 3D print when he says design me something, and changing it when he says make it taller", hub: ["modelDesign"] },
   { says: "teaching him the last patch", needs: (config) => config.teach === true },
   { says: "saving a note to his brain", hub: ["memoryUpload"] },
   { says: "looking at a photo he sends from his phone and answering about it", hub: ["talkPhoto"], needs: (config) => config.phone },

@@ -262,6 +262,7 @@ services:
     networks:
       - default
       - jarvis
+      - designer
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health',{headers:{authorization:'Bearer '+process.env.API_TOKEN}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 1m
@@ -458,6 +459,33 @@ services:
       start_period: 1m
       start_interval: 2s
 
+  openscad:
+    build: ./openscad
+    container_name: openscad
+    restart: unless-stopped
+    user: node
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.5
+    pids_limit: 64
+    tmpfs:
+      - /scratch:size=96m,mode=0700,uid=1000,gid=1000,noexec,nosuid,nodev
+    networks:
+      - designer
+    healthcheck:
+      test: ["CMD", "node", "/app/server.mjs", "health"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
 networks:
   jarvis:
   speech:
@@ -465,6 +493,10 @@ networks:
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
   ears:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  designer:
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated

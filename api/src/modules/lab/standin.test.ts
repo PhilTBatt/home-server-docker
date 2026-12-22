@@ -15,7 +15,8 @@ import { readSearches } from "../deals/searches.js";
 import { readScoutText } from "../devices/scout.js";
 import { labFetch, labTargetHeader } from "./fetch.js";
 import { answer, countsPath, serveStandin, writeScout, type Counts } from "./standin.js";
-import { fixtureFor, labGames, labPlace } from "./fixtures.js";
+import { createRenderer } from "../design/render.js";
+import { fixtureFor, labGames, labPlace, labStl } from "./fixtures.js";
 
 const now = new Date("2026-11-30T09:00:00Z");
 
@@ -86,6 +87,17 @@ test("ntfy, Healthchecks and eBay answer through the API's own senders while fet
     assert.equal(counts.answered["ntfy.sh"], 1);
     assert.equal(counts.answered["hc-ping.com"], 1);
     assert.ok((counts.answered["api.ebay.com"] ?? 0) >= 2);
+  });
+});
+
+test("the designer's stand-in answers its health and gives the same small model for any render, so the lab needs no OpenSCAD container", async () => {
+  await withStandin(async (lab, _base, counts) => {
+    const renderer = createRenderer({ fetcher: lab });
+    assert.equal(await renderer.running(), true);
+    const made = await renderer.render("width = 30;\ncube(width);", { width: 40 });
+    assert.ok("stl" in made);
+    assert.equal(made.stl.toString("latin1"), labStl);
+    assert.equal(counts.answered.openscad, 2);
   });
 });
 

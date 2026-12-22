@@ -36,6 +36,7 @@ import { foundChoices, lastModelRef, loadModels, showModelsCard } from "./models
 import { libraryModelFor, loadModelLibrary, openLibraryModel, showModelLibraryCard } from "./modellib-card.js";
 import { loadSensors, showSensorsCard } from "./room-sensors.js";
 import { loadGuide, showGuideCard } from "./room-guide.js";
+import { designOn, openDesign, remixChips, showDesignSheet } from "./design-sheet.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
 import { loadCantDo, showCantDo } from "./cantdo-card.js";
@@ -226,6 +227,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [wrapped]
  * @property {boolean} [labNotebook]
  * @property {boolean} [models]
+ * @property {boolean} [modelDesign]
  * @property {boolean} [wand]
  * @property {boolean} [touch]
  * @property {boolean} [hands]
@@ -2794,13 +2796,14 @@ function showHome(features) {
   remindersCard.hidden = features.reminders !== true;
   showListsSection(features.lists === true);
   showPrintListCard((link) => libraryModelFor(link), (model, from) => openLibraryModel(/** @type {any} */ (model), from));
-  showModelLibraryCard(sheets, { found: foundChoices, cameFrom: lastModelRef, printListChanged: () => loadPrintList(), modelsChanged: () => redrawPrintList() });
+  showDesignSheet(features.modelDesign === true, sheets, { saved: () => loadModelLibrary() });
+  showModelLibraryCard(sheets, { found: foundChoices, cameFrom: lastModelRef, printListChanged: () => loadPrintList(), modelsChanged: () => redrawPrintList(), design: { on: designOn, chips: remixChips, open: openDesign } });
   showLightsCard(features.lights === true);
   showWakeCard(features.lights === true);
   showScenesCard(features.scenes === true, sheets);
   showDoorCard(features.door === true);
   showPrinterCard(features.printer === true, sheets);
-  showModelsCard(features.models === true, sheets, () => loadPrintList());
+  showModelsCard(features.models === true, sheets, () => loadPrintList(), { on: designOn, open: (request, button) => openDesign({ request, button }) });
   showSensorsCard(features.sensors === true, sheets);
   showGuideCard();
   spotifyCard.hidden = features.spotify !== true;

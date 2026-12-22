@@ -23,6 +23,7 @@ import { registerDoorActions, registerDoorReads } from "./door-tools.js";
 import { registerModelsReads } from "./models-tools.js";
 import { registerSensorReads } from "./sensors-tools.js";
 import { registerPrinterActions, registerPrinterReads } from "./printer-tools.js";
+import { registerDesignActions, registerDesignReads } from "./design-tools.js";
 import { registerCircuitActions, registerCircuitReads } from "./circuit-tools.js";
 import { registerPcActions, registerPcReads } from "./pc-tools.js";
 import { registerTrainLinesTools } from "./train-lines-tools.js";
@@ -1222,6 +1223,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerPrintListReads(server, get);
   registerModelsReads(server, post);
   registerPrinterReads(server, get);
+  registerDesignReads(server, get);
   registerCircuitReads(server, get);
   registerPcReads(server, get);
   registerLightReads(server, get);
@@ -1451,6 +1453,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerListActions(server, post, remove);
   registerPrintListActions(server, post);
   registerPrinterActions(server, post);
+  registerDesignActions(server, post);
   registerCircuitActions(server, get, post);
   registerPcActions(server, get, post);
   registerLightActions(server, post);

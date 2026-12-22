@@ -320,6 +320,9 @@ function showFound() {
   const maker = /** @type {HTMLAnchorElement} */ (part("models-makerworld"));
   maker.href = found.sources.makerworld.search;
   part("models-design").textContent = `Ask Claude to design “${found.query}”`;
+  const designing = designer?.on() === true;
+  part("models-design").hidden = !designing;
+  part("models-design-about").hidden = !designing;
 }
 
 /**
@@ -413,21 +416,28 @@ export function foundChoices() {
 }
 
 let wired = false;
+/** @type {{ on(): boolean, open(request: string, button: HTMLElement): unknown } | null} */
+let designer = null;
 
 /**
  * @param {boolean} on
  * @param {Sheets} opener
  * @param {() => unknown} [listChanged]
+ * @param {{ on(): boolean, open(request: string, button: HTMLElement): unknown } | null} [design]
  */
-export function showModelsCard(on, opener, listChanged = () => {}) {
+export function showModelsCard(on, opener, listChanged = () => {}, design = null) {
   part("models-card").hidden = !on;
   sheets = opener;
+  designer = design;
   if (wired || !on) return;
   wired = true;
   part("models-form").addEventListener("submit", (event) => void search(/** @type {SubmitEvent} */ (event)));
-  part("models-design").addEventListener("click", async () => {
+  part("models-design").addEventListener("click", () => {
+    if (shown !== null) void designer?.open(shown.query, part("models-design"));
+  });
+  part("models-design-list").addEventListener("click", async () => {
     if (shown === null) return;
-    const button = /** @type {HTMLButtonElement} */ (part("models-design"));
+    const button = /** @type {HTMLButtonElement} */ (part("models-design-list"));
     button.disabled = true;
     if (await toPrintList(shown.design, null, part("models-status"))) await listChanged();
     button.disabled = false;

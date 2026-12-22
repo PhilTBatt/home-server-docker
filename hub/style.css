@@ -6687,6 +6687,84 @@ dialog::backdrop {
   line-height: 1.35;
 }
 
+.design-text {
+  width: 100%;
+  min-height: 88px;
+}
+
+#design-ask,
+#design-start,
+#design-starter,
+#modellib-design,
+#models-design-list {
+  min-height: 44px;
+}
+
+#design-starter {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#design-made[hidden],
+#design-starters[hidden],
+.design-chips[hidden],
+.design-error[hidden] {
+  display: none;
+}
+
+.design-name {
+  margin: 12px 0 4px;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.design-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.design-chips > li {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--line);
+  font-size: 0.85rem;
+}
+
+.design-error {
+  max-height: 160px;
+  margin: 6px 0;
+  padding: 10px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--line);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.design-sizes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.design-size {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9rem;
+}
+
+.design-size > input {
+  width: 100%;
+  min-height: 44px;
+}
+
 .lpl-form {
   display: flex;
   flex-direction: column;

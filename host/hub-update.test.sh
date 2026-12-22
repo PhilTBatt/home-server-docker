@@ -977,5 +977,41 @@ check "a file named like a git pathspec, added beside one .gitignore keeps out, 
 check_has "the kept-out file is still named" "GitHub's new commits add files your .gitignore keeps out, which would replace your own copies (settings like .env):
   api/.env" "$output"
 
+designer_repos() {
+  fresh_repos
+  mkdir -p "$work/laptop/openscad"
+  echo one > "$work/laptop/openscad/server.mjs"
+  echo one > "$work/laptop/openscad/Dockerfile"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m "the designer"
+  git -C "$work/laptop" push -q 2> /dev/null
+  git -C "$work/server" pull -q 2> /dev/null
+}
+
+designer_repos
+change openscad/server.mjs
+output=$(ANSWERS='y\n' update)
+check "a change to the designer's script builds its image and starts the new one, and leaves the API alone" "0|docker compose build openscad
+docker compose up -d openscad" "$?|$(docker_log)"
+
+designer_repos
+change openscad/server.mjs
+output=$(update < /dev/null)
+check "the designer's script runs in a container the compose file starts, so its change is asked about, and with no one to answer nothing runs" "1|" "$?|$(docker_log)"
+
+designer_repos
+change openscad/Dockerfile docker-compose.yaml api/src/server.ts
+ANSWERS='y\n' update > /dev/null
+check "with the compose file and the API changed too, the designer is built before anything running is touched and started with the rest" "docker compose build api
+docker compose build openscad
+docker compose up -d
+docker compose up -d openscad
+docker compose up --wait api" "$(docker_log)"
+
+designer_repos
+change openscad/server.mjs
+output=$(DOCKER_FAIL="compose build openscad" ANSWERS='y\n' update)
+check "if the designer's image can't be built, it stops there and the running one is left" "1|docker compose build openscad" "$?|$(docker_log)"
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

@@ -60,6 +60,8 @@ import { onPrintWord } from "./print-list.js";
 import { onModelWord } from "./model-words.js";
 import { createBuildWalk } from "./build-walk.js";
 import { onPrinterWord } from "./printer-words.js";
+import { onDesignWord } from "./design-words.js";
+import { designDesk, designLook, designModel, watchDesigns } from "./model-design.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { createDayOff } from "./day-off.js";
 import { createLooking } from "./looking.js";
@@ -428,6 +430,7 @@ try {
   if (lostVoice(config, started.mode) && config.hubToken !== null) void tellNoVoice(config.hubToken, new Date(), closing.signal).then(noteLine);
   let guestNow = false;
   if (config.hubToken !== null) void watchPcPhotos({ desk: pcPhotoDesk(config.hubToken), look: pcPhotoLook({ apiKey: config.apiKey, prices: pricesPerMTok[pcPhotoModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
+  if (config.hubToken !== null) void watchDesigns({ desk: designDesk(config.hubToken), look: designLook({ apiKey: config.apiKey, prices: pricesPerMTok[designModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   let morningLoud = false;
   const speaking = speaker === null || config.speaksOn === undefined || config.hubToken === null ? speaker : speakingOnWall(speaker, { where: config.speaksOn, send: hubClips(config.hubToken), stop: hubStops(config.hubToken), guest: () => guestNow, server: () => morningLoud, note: noteLine });
   if (speaking !== null && config.speaksOn !== undefined) process.stdout.write(`${wallVoiceLine(config.speaksOn)}\n`);
@@ -559,6 +562,7 @@ try {
     modelPage: config.hubToken === null ? undefined : (word, signal) => onModelWord(config.hubToken, word, signal),
     buildWalk: config.hubToken === null ? undefined : createBuildWalk(config.hubToken, { opened: async (signal) => void (await openWallPage(config.hubToken, "circuit", signal, undefined, "jarvis")) }),
     printer: config.hubToken === null ? undefined : (word, signal) => onPrinterWord(config.hubToken, word, signal),
+    design: config.hubToken === null ? undefined : (word, signal) => onDesignWord(config.hubToken, word, signal),
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
     setPhrase: isSetPhrase,

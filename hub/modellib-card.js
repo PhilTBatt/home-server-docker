@@ -6,6 +6,7 @@ export const libraryFileMost = 100 * 1024 * 1024;
 export const no3dWords = "This phone can't draw 3D, so here's the model's picture instead.";
 export const no3dNoPictureWords = "This phone can't draw 3D, and this model has no picture yet.";
 export const viewerHook = "hubModelViewer";
+export const sheetSwapMs = 120;
 
 /**
  * @returns {Promise<any>}
@@ -16,11 +17,11 @@ export function loadViewer() {
 }
 
 /**
- * @typedef {{ id: string, title: string, author: string | null, licence: string, source: string | null, ref: string | null, origin: string, added: string, type: "3mf" | "stl", sliced: boolean, plates: number[], bytes: number, picture: "plate" | "made" | null }} LibraryModel
+ * @typedef {{ id: string, title: string, author: string | null, licence: string, source: string | null, ref: string | null, origin: string, added: string, remixOf?: string | null, type: "3mf" | "stl", sliced: boolean, plates: number[], bytes: number, picture: "plate" | "made" | null }} LibraryModel
  * @typedef {{ guest: boolean, models: LibraryModel[], room: { bytes: number, mostBytes: number, models: number, mostModels: number, full: boolean } | null }} LibraryReply
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void }} Sheets
  * @typedef {{ ref: string, title: string, source: string }} FoundChoice
- * @typedef {{ found?: () => FoundChoice[], cameFrom?: () => string | null, printListChanged?: () => unknown, modelsChanged?: () => unknown }} Links
+ * @typedef {{ found?: () => FoundChoice[], cameFrom?: () => string | null, printListChanged?: () => unknown, modelsChanged?: () => unknown, design?: { on(): boolean, chips(licence: string): string[], open(how: { from?: LibraryModel, reopen?: LibraryModel, button: HTMLElement | null }): unknown } }} Links
  */
 
 /**
@@ -196,6 +197,19 @@ export function openLibraryModel(model, from) {
   if (model.source !== null) source.href = model.source;
   else source.removeAttribute("href");
   showPicture(model);
+  const designing = links.design?.on() === true;
+  part("modellib-remix").hidden = !designing;
+  part("modellib-reopen").hidden = !designing || model.origin !== "designed";
+  const rules = part("modellib-sheet-rules");
+  const chips = typeof model.remixOf === "string" ? (links.design?.chips(model.licence) ?? []) : [];
+  rules.hidden = chips.length === 0;
+  rules.replaceChildren(
+    ...chips.map((words) => {
+      const chip = document.createElement("li");
+      chip.textContent = words;
+      return chip;
+    }),
+  );
   /** @type {HTMLButtonElement} */ (part("modellib-3d")).disabled = false;
   const which = /** @type {HTMLSelectElement} */ (part("modellib-which"));
   const choices = links.found?.() ?? [];
@@ -369,6 +383,7 @@ function showLibrary(reply) {
       const line = made("span", "models-line");
       line.append(made("span", "models-licence", model.licence));
       if (model.sliced) line.append(made("span", "models-source", "Sliced"));
+      if (model.origin === "designed") line.append(made("span", "models-source", typeof model.remixOf === "string" ? "Remix" : "Designed"));
       words.append(made("span", "models-title", model.title), made("span", "models-by", creditWords(model)), line, made("span", "models-facts", fileWords(model)));
       open.append(words);
       open.addEventListener("click", () => openLibraryModel(model, open));
@@ -450,6 +465,14 @@ export function showModelLibraryCard(opener, more = {}) {
   part("modellib-wall").addEventListener("click", () => void toWall());
   part("modellib-list").addEventListener("click", () => void toPrintList());
   part("modellib-delete").addEventListener("click", () => void remove());
+  for (const [id, how] of /** @type {const} */ ([["modellib-remix", "from"], ["modellib-reopen", "reopen"]])) {
+    part(id).addEventListener("click", () => {
+      const model = opened;
+      if (model === null) return;
+      /** @type {HTMLDialogElement} */ (part("modellib-sheet")).close();
+      setTimeout(() => void links.design?.open({ [how]: model, button: null }), sheetSwapMs);
+    });
+  }
   part("modellib-sheet").addEventListener("close", () => {
     if (/** @type {HTMLDialogElement} */ (part("modellib-sheet")).open) return;
     stopDrawing();

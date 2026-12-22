@@ -19,7 +19,7 @@ test("the deckbuilder's read tools are his only while it's on, and never among t
 });
 
 test("changing a card is never his, even with the hub's actions on: it isn't an action he knows, and it's refused by name in every hub chat", () => {
-  assert.deepEqual(hubNeverTools, ["set_deckbuilder_card"]);
+  assert.deepEqual(hubNeverTools, ["set_deckbuilder_card", "design_model"]);
   assert.ok(!isHubAction("set_deckbuilder_card"));
   assert.ok(![...hubActionTools, ...hubNoYesTools, ...hubReadTools].includes("set_deckbuilder_card"));
   for (const server of [hub, { ...hub, actions: true }, { ...hub, actions: true, deckbuilder: true }]) {

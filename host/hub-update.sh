@@ -82,8 +82,10 @@ to_start_ears() {
 
 steps=()
 if grep -q '^api/' <<< "$changed"; then steps+=("docker compose build api"); fi
+if grep -q '^openscad/' <<< "$changed"; then steps+=("docker compose build openscad"); fi
 if grep -q -e '^api/' -e '^docker-compose\.yaml$' <<< "$changed" && git cat-file -e "$after:host/settings-check.sh" 2> /dev/null && git cat-file -e "$after:api/src/check-settings.ts" 2> /dev/null; then steps+=("bash host/settings-check.sh hub"); fi
 if grep -q '^docker-compose\.yaml$' <<< "$changed"; then steps+=("docker compose up -d"); fi
+if grep -q '^openscad/' <<< "$changed"; then steps+=("docker compose up -d openscad"); fi
 if grep -q '^api/' <<< "$changed"; then steps+=("docker compose up --wait api"); fi
 if grep -q '^caddy/Caddyfile$' <<< "$changed"; then steps+=("docker compose restart caddy"); fi
 if grep -q '^mcp/' <<< "$changed"; then steps+=("$(npm_in mcp ci)" "$(mcp_test)" "docker compose build mcp"); fi

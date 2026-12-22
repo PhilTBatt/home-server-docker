@@ -42,6 +42,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | workshop (big files, ZIPs, uploads) | `workshop.md` |
 | printer | `printer.md` |
 | models (finding models to print) | `models.md` |
+| design (Claude designs a model; the OpenSCAD container in `openscad/`) | `models.md`, `server.md` |
 | wand, and the hand pages in `hub/` | `wall-control.md`, `hands.md`, then `docs/hands.md` |
 | canvas, and the pages Claude and Jarvis make | `cards-and-pages.md` |
 | events, spend, timings, memory | `events-and-logs.md` |

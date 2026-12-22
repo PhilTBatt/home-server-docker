@@ -129,6 +129,14 @@ function healthchecks(): StandinAnswer {
   return { status: 200, text: "OK" };
 }
 
+export const labStl = ["solid lab-block", ...[[0, 0, 0, 20, 10, 0, 20, 0, 0], [0, 0, 0, 0, 10, 0, 20, 10, 0], [0, 0, 5, 20, 0, 5, 20, 10, 5], [0, 0, 5, 20, 10, 5, 0, 10, 5], [0, 0, 0, 20, 0, 0, 20, 0, 5], [0, 0, 0, 20, 0, 5, 0, 0, 5], [0, 10, 0, 20, 10, 5, 20, 10, 0], [0, 10, 0, 0, 10, 5, 20, 10, 5], [0, 0, 0, 0, 0, 5, 0, 10, 5], [0, 0, 0, 0, 10, 5, 0, 10, 0], [20, 0, 0, 20, 10, 5, 20, 0, 5], [20, 0, 0, 20, 10, 0, 20, 10, 5]].map((p) => ` facet normal 0 0 0\n  outer loop\n   vertex ${p[0]} ${p[1]} ${p[2]}\n   vertex ${p[3]} ${p[4]} ${p[5]}\n   vertex ${p[6]} ${p[7]} ${p[8]}\n  endloop\n endfacet`), "endsolid lab-block", ""].join("\n");
+
+function designer(ask: StandinAsk): StandinAnswer {
+  if (ask.method === "GET" && ask.path === "/health") return { status: 200, body: { ok: true } };
+  if (ask.method === "POST" && ask.path === "/render") return { status: 200, text: labStl };
+  return notInLab;
+}
+
 export const fixtures: Record<string, Fixture> = {
   "raildata.org.uk": board,
   "api.open-meteo.com": openMeteo,
@@ -140,6 +148,7 @@ export const fixtures: Record<string, Fixture> = {
   "hc-ping.com": healthchecks,
   [pretendOpenerHost]: labDoor,
   [pretendSensorHost]: labDoor,
+  openscad: designer,
 };
 
 export function fixtureFor(host: string): Fixture | null {

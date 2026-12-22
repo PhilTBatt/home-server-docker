@@ -47,6 +47,7 @@ const shownSources = {
   pcPhotoCheck: (config: Config) => config.pcPhotoCheck?.on === true,
   printer: (config: Config) => config.printer?.on === true,
   models: (config: Config) => config.models?.on === true,
+  modelDesign: (config: Config) => config.modelDesign?.on === true,
   talkPhoto: (config: Config) => config.talkPhoto?.on === true,
   trackpad: (config: Config) => config.wall.trackpad === true,
   hands: (config: Config) => config.features.wall && config.wall.wand && config.wall.hands === true,
