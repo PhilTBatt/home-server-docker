@@ -130,6 +130,16 @@ function bench(start, extra = {}) {
     posts() {
       return files.hubPosts(state.text.replace(/\r/g, ""));
     },
+    circuit() {
+      return circuit;
+    },
+    /** @param {any} next */
+    swap(next) {
+      circuit = next;
+      runner.setCircuit(circuit);
+      wiring = loop.wiringOf(circuit);
+      cosim.wire(port, wiring, state.frame);
+    },
     lines() {
       return state.text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "");
     },
@@ -158,16 +168,18 @@ test("the board files in the studio are the files in the repo, byte for byte, wi
   for (const [name, text] of Object.entries(files.boardShared)) assert.equal(text, onDisk(name), name);
   assert.equal(files.boardSim["network.py"], onDisk("sim/network.py"));
   assert.equal(files.boardSim["requests.py"], onDisk("sim/requests.py"));
+  assert.equal(files.boardSim["socket.py"], onDisk("sim/socket.py"));
   assert.equal(files.boardSim["secrets.py"], onDisk("secrets.example.py"));
-  assert.deepEqual(Object.keys(files.boardPrograms), ["room", "filament-box", "room-door", "room-window"]);
+  assert.deepEqual(Object.keys(files.boardPrograms), ["room", "filament-box", "room-door", "room-window", "doorway"]);
   for (const [board, name] of Object.entries(files.boardProgramFiles)) {
     assert.equal(files.boardPrograms[board], onDisk(/** @type {string} */ (name)), board);
-    assert.ok(files.boardPrograms[board].includes(`hub_link.run("${board}"`), board);
+    if (board === "doorway") assert.ok(!files.boardPrograms[board].includes("requests") && !files.boardPrograms[board].includes("secrets.") && files.boardPrograms[board].includes('asked[1] == b"/doorway"'), "the doorway board is asked and posts nothing");
+    else assert.ok(files.boardPrograms[board].includes(`hub_link.run("${board}"`), board);
     assert.match(board, /^[a-z0-9-]{1,24}$/);
     assert.ok(files.boardPrograms[board].length <= model.limits.codeChars);
   }
   const python = [...readdirSync(folder), ...readdirSync(new URL("sim/", folder)).map((name) => `sim/${name}`)].filter((name) => name.endsWith(".py"));
-  assert.deepEqual(python.sort(), ["bh1750.py", "door.py", "filament_box.py", "hub_link.py", "room.py", "secrets.example.py", "sht40.py", "sim/network.py", "sim/requests.py", "window.py"]);
+  assert.deepEqual(python.sort(), ["bh1750.py", "door.py", "doorway.py", "filament_box.py", "hub_link.py", "room.py", "secrets.example.py", "sht40.py", "sim/network.py", "sim/requests.py", "sim/socket.py", "window.py"]);
   for (const name of python) assert.equal(/(^|\s)#/.test(onDisk(name)), false, `${name} has no comments`);
   assert.equal(existsSync(new URL("secrets.py", folder)), false, "secrets.py lives on the board, never in the repo");
   assert.equal(onDisk("secrets.example.py"), 'WIFI_NAME = "example-wifi"\nWIFI_PASSWORD = "example-wifi-password"\nHUB = "https://hub.home"\nTOKEN = "example-board-token"\n');
@@ -178,7 +190,7 @@ test("the board files in the studio are the files in the repo, byte for byte, wi
 
 test("only code that imports a board file gets the files, and the installer refuses odd names", () => {
   assert.equal(files.boardFilesFor('from machine import Pin\nprint("hub_link")\n'), null);
-  assert.deepEqual(Object.keys(files.boardFilesFor("import hub_link\n")).sort(), ["bh1750.py", "hub_link.py", "network.py", "requests.py", "secrets.py", "sht40.py"]);
+  assert.deepEqual(Object.keys(files.boardFilesFor("import hub_link\n")).sort(), ["bh1750.py", "hub_link.py", "network.py", "requests.py", "secrets.py", "sht40.py", "socket.py"]);
   assert.ok(files.boardFilesFor("    from sht40 import SHT40\n") !== null);
   assert.equal(engine.installer(null), null);
   assert.equal(engine.installer({}), null);
@@ -187,7 +199,7 @@ test("only code that imports a board file gets the files, and the installer refu
   assert.equal(engine.installer({ "big.py": "x".repeat(engine.fileRules.chars + 1) }), null);
   const made = engine.installer({ "b.py": "import a\n", "a.py": 'x = "é"\r\n' });
   assert.ok(made.endsWith('    sys.modules[name] = _Module(names)\n_put("b", "import a\\n")\n_put("a", "x = \\"\\u00e9\\"\\n")\ndel _put\n'), made);
-  assert.deepEqual(Object.keys(files.boardFilesFor("import hub_link\n")), ["secrets.py", "network.py", "requests.py", "sht40.py", "bh1750.py", "hub_link.py"], "each file after the ones it imports");
+  assert.deepEqual(Object.keys(files.boardFilesFor("import hub_link\n")), ["secrets.py", "network.py", "requests.py", "socket.py", "sht40.py", "bh1750.py", "hub_link.py"], "each file after the ones it imports");
 });
 
 test("the contract in the notes is the one the firmware keeps", () => {
@@ -421,7 +433,7 @@ test("the new parts read cleanly, solve without faults and wire to the pins the 
   }
   const two = model.applyOps(starter("filament-box-board"), [{ op: "add", kind: "sht", at: ["a40", "a41", "a42", "a43", "a44"] }]);
   assert.match(two.problem, /only one/);
-  for (const kind of ["pir", "reed"]) {
+  for (const kind of ["pir", "reed", "beam"]) {
     const at = model.footprint(kind, "full", "a50", 0);
     assert.match(model.applyOps(model.emptyCircuit("full"), [{ op: "add", kind, at, set: 0.5 }]).problem, /0 or 1/, kind);
     assert.ok("circuit" in model.applyOps(model.emptyCircuit("full"), [{ op: "add", kind, at, set: 1 }]), kind);
@@ -464,14 +476,15 @@ test("every wire in the board starters keeps its id and colour, for the build wa
   assert.deepEqual(wires("filament-box-board"), ["w1 red j5-e30", "w2 black d3-d32", "w3 yellow b7-b33", "w4 blue e6-e34"]);
   assert.deepEqual(wires("door-board"), ["w1 yellow b19-b30", "w2 black b18-b31"]);
   assert.deepEqual(wires("window-board"), ["w1 green b19-b30", "w2 black b18-b31"]);
-  for (const id of ["filament-box", "room-door", "room-window"]) assert.equal(new Set(boardWires[id].map((/** @type {any} */ wire) => wire.colour)).size, boardWires[id].length, `${id}: one colour a wire`);
+  assert.deepEqual(wires("doorway-board"), ["w1 yellow b19-b30", "w2 black b18-b31", "w3 orange j20-e36", "w4 purple j18-e37", "w5 red j5-e38", "w6 white j19-e39", "w7 green j13-e40"]);
+  for (const id of ["filament-box", "room-door", "room-window", "doorway"]) assert.equal(new Set(boardWires[id].map((/** @type {any} */ wire) => wire.colour)).size, boardWires[id].length, `${id}: one colour a wire`);
   const use = { red: "3V3", black: "GND", yellow: "SCL", blue: "SDA", green: "OUT" };
   assert.deepEqual([...new Set(boardWires.room.map((/** @type {any} */ wire) => wire.colour))].sort(), Object.keys(use).sort(), "the room board has more wires than colours, so a colour is a job");
 });
 
 test("each board has a case to start from: a plain parametric box with its sizes named at the top", () => {
   const cases = readdirSync(new URL("cases/", folder)).sort();
-  assert.deepEqual(cases, ["filament-box.scad", "room-door.scad", "room-window.scad", "room.scad"]);
+  assert.deepEqual(cases, ["doorway.scad", "filament-box.scad", "room-door.scad", "room-window.scad", "room.scad"]);
   for (const name of cases) {
     const text = onDisk(`cases/${name}`);
     const top = text.slice(0, text.indexOf("\n\n"));
@@ -481,4 +494,106 @@ test("each board has a case to start from: a plain parametric box with its sizes
     assert.equal((text.match(/[{(\[]/g) ?? []).length, (text.match(/[})\]]/g) ?? []).length, `${name}'s brackets balance`);
     assert.ok(text.includes("module base()") && text.includes("module top()"));
   }
+});
+
+/** @param {any} run @param {number} ask @param {number} [wait] */
+function asked(run, ask, wait = 0.4) {
+  const before = files.boardSaid(run.state.text.replace(/\r/g, "")).length;
+  run.pico.askBoard(ask);
+  run.go(wait);
+  const said = files.boardSaid(run.state.text.replace(/\r/g, ""));
+  assert.equal(said.length, before + 1, `one answer to one question: ${run.lines().slice(-3).join(" | ")}`);
+  return said[said.length - 1];
+}
+
+/** @param {any} run @param {string} id */
+function cut(run, id) {
+  const made = model.applyOps(run.circuit(), [{ op: "disconnect", id }]);
+  assert.ok("circuit" in made, made.problem);
+  run.swap(made.circuit);
+}
+
+function doorway() {
+  const run = bench(starter("doorway-board"));
+  assert.ok(run.until(() => run.state.text.includes("beam proven") && run.state.text.includes("answering on port 80"), 6), `joined, listening and proven: ${run.lines().join(" | ")}`);
+  return run;
+}
+
+test("the doorway board answers GET /doorway with clear and shut read from its pins as the beam and the contact change", () => {
+  const run = doorway();
+  assert.equal(run.state.error, null);
+  assert.deepEqual(asked(run, 1), { status: 200, body: { clear: true, shut: true } });
+  assert.ok(run.state.text.includes('board said: 200 {"clear": true, "shut": true}'), "the exact JSON the hub's door reads");
+  run.set("beam1", { set: 0 });
+  run.go(0.2);
+  assert.deepEqual(asked(run, 1).body, { clear: false, shut: true }, "something in the doorway");
+  run.set("beam1", { set: 1 });
+  run.go(2.5);
+  assert.deepEqual(asked(run, 1).body, { clear: true, shut: true }, "clear again, once the beam is proven again");
+  run.set("reed1", { set: 0 });
+  run.go(0.2);
+  assert.deepEqual(asked(run, 1).body, { clear: true, shut: false }, "the door ajar");
+  run.set("reed1", { set: 1 });
+  run.go(0.2);
+  assert.deepEqual(asked(run, 1).body, { clear: true, shut: true });
+  assert.equal(run.state.text.includes("would post"), false, "it posts nothing to the hub");
+});
+
+test("the doorway board answers only GET /doorway: anything else, or a caller that says nothing, is a 404, and it goes on answering", () => {
+  const run = doorway();
+  for (const ask of [2, 3, 4, 5]) assert.deepEqual(asked(run, ask, 0.7), { status: 404, body: {} }, `question ${ask}`);
+  assert.deepEqual(asked(run, 1), { status: 200, body: { clear: true, shut: true } });
+  run.go(12);
+  assert.equal(run.state.error, null, "the watchdog was fed all the while");
+  assert.equal(run.state.ended, false);
+  assert.deepEqual(asked(run, 1), { status: 200, body: { clear: true, shut: true } });
+});
+
+test("a cut wire, a dark sender or a receiver with no power never reads as clear or as shut", () => {
+  for (const [wire, why, wanted] of /** @type {[string, string, any][]} */ ([
+    ["w3", "the sender's feed", { clear: false, shut: true }],
+    ["w4", "the sender's ground", { clear: false, shut: true }],
+    ["w5", "the receiver's power", { clear: false, shut: true }],
+    ["w6", "the receiver's answer", { clear: false, shut: true }],
+    ["w7", "the receiver's ground", { clear: false, shut: true }],
+    ["w1", "the contact's lead to GP14", { clear: true, shut: false }],
+    ["w2", "the contact's ground", { clear: true, shut: false }],
+  ])) {
+    const run = doorway();
+    assert.deepEqual(asked(run, 1).body, { clear: true, shut: true }, `whole, before ${why} is cut`);
+    cut(run, wire);
+    run.go(1.6);
+    assert.deepEqual(asked(run, 1).body, wanted, why);
+    if (wire === "w5" || wire === "w6" || wire === "w7") assert.ok(run.state.text.includes("the receiver sees light with the sender dark"), `${why}: caught by darkening the sender`);
+  }
+});
+
+test("without its check the same faults would read clear: the receiver alone can't tell a cut wire from an empty doorway", () => {
+  const circuit = /** @type {any} */ (model.applyOps(starter("doorway-board"), [{ op: "disconnect", id: "w7" }, { op: "set", id: "beam1", set: 0 }])).circuit;
+  const runner = running.createRunner(circuit);
+  runner.setPins(Array.from({ length: 30 }, (_, gpio) => ({ gpio, mode: gpio === 16 ? "out" : "in", pull: gpio === 17 || gpio === 14 ? "up" : "none", level: gpio === 16 ? 1 : 0, duty: 0, edges: 0, use: "gpio" })));
+  const eye = runner.tick(1 / 60).pins.find((/** @type {any} */ one) => one.gpio === 17);
+  assert.ok(eye.volts > 3.2, "blocked, yet the pin reads high with the receiver's ground gone");
+  const code = files.boardPrograms.doorway;
+  assert.match(code, /def clear\(\):\n    if proven is None or time\.ticks_diff\(time\.ticks_ms\(\), proven\) >= PROVEN_FOR:\n        return False\n    return lamp\.value\(\) == 1 and eye\.value\(\) == 1\n/);
+  assert.match(code, /hub_link\.guard\(\)/);
+  assert.match(files.boardShared["hub_link.py"], /def guard\(\):\n    global dog\n    dog = machine\.WDT\(timeout=8000\)/);
+  assert.match(code, /door\.setblocking\(False\)/);
+  assert.match(code, /door\.listen\(1\)/);
+});
+
+test("the beam's sender is fed from a pin within its limit, and the receiver's answer follows the light", () => {
+  const runner = running.createRunner(starter("doorway-board"));
+  const pins = (/** @type {number} */ lamp) => Array.from({ length: 30 }, (_, gpio) => ({ gpio, mode: gpio === 16 ? "out" : "in", pull: gpio === 17 || gpio === 14 ? "up" : "none", level: gpio === 16 ? lamp : 0, duty: 0, edges: 0, use: "gpio" }));
+  runner.setPins(pins(1));
+  let frame = runner.tick(1 / 60);
+  const pin = (/** @type {number} */ gpio) => frame.pins.find((/** @type {any} */ one) => one.gpio === gpio);
+  assert.ok(pin(16).amps > 0.005 && pin(16).amps < 0.012, `the sender takes ${pin(16).amps} A`);
+  assert.ok(pin(17).volts > 3.2);
+  assert.deepEqual(frame.faults, []);
+  assert.equal(frame.parts.find((/** @type {any} */ one) => one.id === "beam1").state, "lit");
+  runner.setPins(pins(0));
+  frame = runner.tick(1 / 60);
+  assert.ok(pin(17).volts < 0.3, "dark sender, low answer");
+  assert.equal(frame.parts.find((/** @type {any} */ one) => one.id === "beam1").state, "off");
 });

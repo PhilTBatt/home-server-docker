@@ -120,3 +120,8 @@ def run(board, read, watch=None):
                 due = hold
                 backoff = min(backoff * 2, BACKOFF_MOST)
         time.sleep_ms(STEP_MS)
+
+
+def guard():
+    global dog
+    dog = machine.WDT(timeout=8000)

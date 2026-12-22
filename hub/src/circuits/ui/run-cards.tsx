@@ -13,7 +13,7 @@ export type Target = { what: "part"; id: string } | { what: "strip"; hole: strin
 
 const whyWords: Readonly<Record<string, string>> = { led: "Why isn't it lighting?", strip: "Why isn't it lighting?", motor: "Why isn't it spinning?", buzzer: "Why isn't it sounding?" };
 const mendable: readonly string[] = ["led-burnt", "resistor-hot"];
-const editNouns: Readonly<Record<string, string>> = { battery: "battery", supply: "supply", resistor: "resistor", pot: "pot", led: "LED", capacitor: "capacitor", button: "button", switch: "switch", diode: "diode", npn: "transistor", nmos: "MOSFET", motor: "motor", buzzer: "buzzer", ldr: "light sensor", pico: "Pico", strip: "LED strip", imu: "motion sensor", sht: "sensor", lux: "light sensor", pir: "PIR sensor", reed: "door contact" };
+const editNouns: Readonly<Record<string, string>> = { battery: "battery", supply: "supply", resistor: "resistor", pot: "pot", led: "LED", capacitor: "capacitor", button: "button", switch: "switch", diode: "diode", npn: "transistor", nmos: "MOSFET", motor: "motor", buzzer: "buzzer", ldr: "light sensor", pico: "Pico", strip: "LED strip", imu: "motion sensor", sht: "sensor", lux: "light sensor", pir: "PIR sensor", reed: "door contact", beam: "break beam" };
 export const kitOhms: readonly number[] = [100, 150, 220, 330, 470, 680, 1000, 1500, 2200, 3300, 4700, 10000, 22000, 47000, 100000];
 const minus = "−";
 
@@ -30,6 +30,7 @@ export function howWords(part: Part, pressed: boolean): string | null {
   if (part.kind === "lux") return `Slide the light below and ${part.id} reads it next time the code asks.`;
   if (part.kind === "pir") return `Pick Movement below and ${part.id}'s OUT pin goes high.`;
   if (part.kind === "reed") return `Pick Open or Shut below: shut, the magnet joins ${part.id}'s two leads.`;
+  if (part.kind === "beam") return `Pick Clear or Something in the way below: clear, ${part.id}'s receiver sees the sender's light.`;
   return null;
 }
 

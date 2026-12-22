@@ -476,6 +476,10 @@ export type KindOptions = {
   simple?: "a" | "b";
 };
 
+export function beamChip(at: Spot, set: number, color?: string): ChipOptions {
+  return { at, name: set === 1 ? "Beam clear" : "Beam broken", top: { key: "vcc", label: "V+" }, bottom: { key: "gnd", label: "GND" }, sides: [{ key: "led", label: "LED+" }, { key: "ledgnd", label: "LED−" }, { key: "out", label: "OUT" }], ...(color === undefined ? {} : { color }) };
+}
+
 export type KindSymbol = { symbol: string; drawn: Drawn; pins: Record<string, Spot>; bounds: Bounds };
 
 export const symbolNames: Readonly<Record<Kind, string>> = {
@@ -500,6 +504,7 @@ export const symbolNames: Readonly<Record<Kind, string>> = {
   lux: "lux",
   pir: "pir",
   reed: "switch",
+  beam: "beam",
 };
 
 function basics(o: KindOptions): PartOptions {
@@ -542,6 +547,11 @@ export function symbolFor(kind: Kind, o: KindOptions): KindSymbol {
     return { symbol: "strip", drawn, pins: drawn.pins, bounds: chipBounds(options) };
   }
   if (kind === "reed") return plain("switch", toggle({ ...base, closed: o.set === 1 }));
+  if (kind === "beam") {
+    const options = beamChip(o.at, o.set ?? 1, o.color);
+    const drawn = chip("beam", options);
+    return { symbol: "beam", drawn, pins: drawn.pins, bounds: chipBounds(options) };
+  }
   if (kind === "sht" || kind === "lux" || kind === "pir") {
     const options = breakoutChip(kind, o.at, o.shown ?? catalogue[kind].legs, o.color);
     const drawn = chip(kind, options);

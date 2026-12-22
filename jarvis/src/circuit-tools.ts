@@ -1,6 +1,6 @@
 export const circuitReadTools = ["get_circuit"];
 export const circuitNoYesTools = ["change_circuit"];
-export const circuitKinds = ["battery", "supply", "resistor", "pot", "led", "capacitor", "button", "switch", "diode", "npn", "nmos", "motor", "buzzer", "ldr", "pico", "strip", "imu", "sht", "lux", "pir", "reed"];
+export const circuitKinds = ["battery", "supply", "resistor", "pot", "led", "capacitor", "button", "switch", "diode", "npn", "nmos", "motor", "buzzer", "ldr", "pico", "strip", "imu", "sht", "lux", "pir", "reed", "beam"];
 export const circuitLedColours = ["red", "yellow", "green", "blue", "white"];
 export const circuitWireColours = ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"];
 export const circuitOps = ["add", "set", "move", "connect", "disconnect", "remove"];
@@ -12,7 +12,7 @@ export const circuitOddChange = "change the open circuit in a way the hub won't 
 
 export type CircuitGate = { spoke(own: boolean): void; saw(tool?: string): void; asks(): boolean; fresh(startOutside: boolean): void };
 
-const kindWords: Record<string, string> = { battery: "a battery", supply: "a USB supply", resistor: "a resistor", pot: "a potentiometer", led: "an LED", capacitor: "a capacitor", button: "a button", switch: "a slide switch", diode: "a diode", npn: "an NPN transistor", nmos: "a MOSFET", motor: "a motor", buzzer: "a buzzer", ldr: "a light sensor", pico: "a Pico", strip: "an LED strip", imu: "a motion sensor", sht: "a temperature and humidity sensor", lux: "a lux sensor", pir: "a PIR sensor", reed: "a door contact" };
+const kindWords: Record<string, string> = { battery: "a battery", supply: "a USB supply", resistor: "a resistor", pot: "a potentiometer", led: "an LED", capacitor: "a capacitor", button: "a button", switch: "a slide switch", diode: "a diode", npn: "an NPN transistor", nmos: "a MOSFET", motor: "a motor", buzzer: "a buzzer", ldr: "a light sensor", pico: "a Pico", strip: "an LED strip", imu: "a motion sensor", sht: "a temperature and humidity sensor", lux: "a lux sensor", pir: "a PIR sensor", reed: "a door contact", beam: "a break beam" };
 const holePattern = /^(?:[a-j]|tp|tn|bp|bn)(?:[1-9]|[1-5][0-9]|6[0-3])$/;
 const partPattern = /^[a-z]{1,4}[1-9][0-9]{0,2}$/;
 const wirePattern = /^w[1-9][0-9]{0,2}$/;

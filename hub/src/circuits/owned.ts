@@ -39,6 +39,7 @@ const kindWords: Readonly<Record<NeedKind, RegExp>> = {
   lux: /\bbh ?1750\b|\bgy-? ?302\b|\blux\b|\blight sensors?\b/,
   pir: /\bpir\b|\bam312\b|\bhc-? ?sr501\b|\bmotion sensors?\b/,
   reed: /\breed\b|\bdoor (sensor|contact|switch)(es|s)?\b|\bmagnetic (contact|switch)(es|s)?\b/,
+  beam: /\bbreak ?beams?\b|\bbeam sensors?\b|\binfra-?red (pair|barrier)s?\b|\bir (pair|barrier)s?\b/,
   breadboard: /\bbread ?boards?\b/,
   wires: /\bjumpers?\b|\bdupont\b|\bhook-? ?up wires?\b|\bjump wires?\b|\bwires?\b/,
 };
@@ -69,6 +70,7 @@ const sureWords: Readonly<Partial<Record<NeedKind, RegExp>>> = {
   lux: /\bbh ?1750\b/,
   pir: /\bpir\b|\bam312\b/,
   reed: /\breed\b|\bdoor (sensor|contact)s?\b|\bmagnetic contacts?\b/,
+  beam: /\bbreak ?beams?\b/,
   wires: /\bjumpers?\b|\bdupont\b|\bjump wires?\b/,
   supply: /\busb\b/,
   buzzer: /\bbuzzers?\b/,

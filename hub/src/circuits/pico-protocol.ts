@@ -33,10 +33,12 @@ export type PicoCommand =
   | { type: "sensors"; sensors: I2cSensor[] }
   | { type: "air"; air: Air }
   | { type: "files"; files: Record<string, string> | null }
-  | { type: "hub"; reply: number };
+  | { type: "hub"; reply: number }
+  | { type: "ask"; ask: number };
 export const gpioCount = 30;
 export const adcChannels = 3;
 export const adcFullVolts = 3.3;
 export const stillMotion: Motion = { ax: 0, ay: 0, az: 1, gx: 0, gy: 0, gz: 0 };
 export const stillAir: Air = { temp: 21, humidity: 45, lux: 150 };
 export const hubReplies = { fine: 0, unreachable: 1 } as const;
+export const boardAsks = { doorway: 1, elsewhere: 2, post: 3, silent: 4, near: 5 } as const;

@@ -621,6 +621,7 @@ function footprintOf(board: Board, part: Part): { width: number; depth: number }
   if (part.kind === "supply") return { width: 18, depth: 53 };
   if (part.kind === "motor") return { width: 44, depth: 22 };
   if (part.kind === "reed") return { width: 46, depth: 14 };
+  if (part.kind === "beam") return { width: 60, depth: 14 };
   const strip = stripRows(board, part.count ?? 1);
   const room = stripRoom(strip.rows);
   return { width: Math.min(part.count ?? 1, strip.each) * 6.94 + 3 + room.before + room.after, depth: strip.rows * 11.5 };
@@ -774,6 +775,22 @@ function reed(make: Maker, slot: Slot): void {
   lead(make, part, 1, [x - 22.5, 4, z + 3], wireHex.white as string);
 }
 
+function beam(make: Maker, slot: Slot): void {
+  const part = slot.part;
+  const x = slot.x;
+  const z = slot.z;
+  make.add(part.id, "sender", "box", [x - 22, 5, z], [14, 10, 12], "#23262b", "gloss");
+  make.add(part.id, "receiver", "box", [x + 22, 5, z], [14, 10, 12], "#23262b", "gloss");
+  make.add(part.id, "lamp", "sphere", [x - 15, 5, z], [3, 3, 3], "#7a2030", "gloss");
+  make.add(part.id, "eye", "sphere", [x + 15, 5, z], [3, 3, 3], "#15171a", "gloss");
+  if (part.set !== 1) make.add(part.id, "block", "box", [x, 6, z], [5, 12, 12], "#8b939c", "matte");
+  lead(make, part, 0, [x - 29, 5, z - 3], wireHex.red as string);
+  lead(make, part, 1, [x - 29, 5, z + 3], wireHex.black as string);
+  lead(make, part, 2, [x + 29, 5, z - 4], wireHex.red as string);
+  lead(make, part, 3, [x + 29, 5, z], wireHex.white as string);
+  lead(make, part, 4, [x + 29, 5, z + 4], wireHex.black as string);
+}
+
 export const pixelPitch = 6.94;
 export const stripRowGap = 11.5;
 
@@ -858,7 +875,7 @@ const onBoard: Partial<Record<Part["kind"], (make: Maker, part: Part) => void>> 
   pir: breakout,
 };
 
-const offBoard: Partial<Record<Part["kind"], (make: Maker, slot: Slot) => void>> = { battery, supply, motor, strip, reed };
+const offBoard: Partial<Record<Part["kind"], (make: Maker, slot: Slot) => void>> = { battery, supply, motor, strip, reed, beam };
 
 export function sceneOf(circuit: Circuit): Solid[] {
   const make = maker(circuit.board);

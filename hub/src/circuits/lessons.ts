@@ -1,4 +1,4 @@
-import { boardPrograms, hubPosts, type HubPost } from "./board-files.js";
+import { boardPrograms, boardSaid, hubPosts, type BoardSaid, type HubPost } from "./board-files.js";
 import { footprint, humidityOf, luxOf, picoPins, stripOf } from "./model.js";
 import { boardParts, boardWires } from "./starters.js";
 import type { Board, Circuit, Hole, LedColour, Part, Wire, WireColour } from "./model.js";
@@ -975,6 +975,109 @@ function reedGuide(title: string, where: string, board: string, program: string,
     scad,
   );
 }
+
+const breakBeam = { title: "Adafruit: IR breakbeam sensors", url: "https://learn.adafruit.com/ir-breakbeam-sensors" };
+
+function lastSaid(seen: Seen): BoardSaid | null {
+  if (!coding(seen)) return null;
+  const said = boardSaid(seen.pico.text.replace(/\r/g, ""));
+  return said[said.length - 1] ?? null;
+}
+
+function doorwaySaid(seen: Seen): { clear: boolean; shut: boolean } | null {
+  const last = lastSaid(seen);
+  if (last === null || last.status !== 200 || typeof last.body !== "object" || last.body === null) return null;
+  const { clear, shut } = last.body as Record<string, unknown>;
+  return typeof clear === "boolean" && typeof shut === "boolean" ? { clear, shut } : null;
+}
+
+function caughtThenAsked(seen: Seen): boolean {
+  if (seen.pico === null) return false;
+  const caught = seen.pico.text.lastIndexOf("the receiver sees light with the sender dark");
+  return caught >= 0 && seen.pico.text.lastIndexOf("board said: ") > caught;
+}
+
+export const doorwayHandTest: readonly string[] = [
+  "At the door, the hub's door switch off: start a close from the opener's own button with a rolled-up duvet or a big cushion in the doorway, never a hand or a dog. Done when: the door stops and goes back on a light touch.",
+  "At the door, the hub's door switch off: do it again with the duvet breaking the opener's own beam before the door reaches it. Done when: the door doesn't close at all.",
+  "On the phone, the door switched on: tap Close with the duvet in this board's beam. Done when: the close is refused.",
+  "On the phone: tap Close with the doorway clear, then put the duvet in the beam. Done when: the door goes back and the card says the doorway wasn't clear.",
+  "At the board: tap Close, then pull this board's USB lead. Done when: the door goes back, the card shows a fault and the phone is pinged.",
+  "At the board, powered again: pull the receiver's black lead with the doorway clear, wait two seconds and tap Close. Done when: the close is refused, because the board caught its own receiver lying.",
+  "At the door: tap Close and hold the door from shutting with the duvet clear of both beams. Done when: the opener's own stop sends it back, and if it still isn't shut by the time limit the hub opens it with a fault.",
+  "At the router: tap Close, then switch the Wi-Fi off for a moment. Done when: the door goes back by itself within about two seconds.",
+  "On the server: tap Close, then stop the hub's API. Done when: the door goes back by itself within about two seconds. Only when every one of these does what it says is the door ready for daily use.",
+];
+
+const doorwayGuide: BuildGuide = {
+  title: "The real doorway board",
+  intro: "A Pico 2 W by the door frame with an infrared beam across the doorway at dog height and a magnet contact that says shut. The hub asks it before and all through a close. It is the hub's second line: the opener's own stop and its own sensor come first.",
+  parts: [
+    { what: "Raspberry Pi Pico 2 W with header pins fitted", count: 1, note: "The W matters: it is the one with Wi-Fi." },
+    { what: "Infrared break beam pair, 5 mm, 3.3 V: a sender with two leads and a receiver with three", count: 1, note: "The receiver's answer lead is white or yellow. Open collector: it only ever pulls low." },
+    { what: "Magnetic contact switch (wired door sensor), normally open", count: 1, note: "Any wired alarm door contact is the same part." },
+    { what: "Breadboard and jumper wires", count: 1, note: "The beam's leads are thin: twist and tin them, or use screw terminals." },
+    { what: "Micro-USB lead that carries data, and a USB charger", count: 1 },
+  ],
+  wiring: [
+    "Sender: red lead to GP16 (pin 21), black lead to a Pico GND pin. The Pico feeds the sender itself so it can turn it off to check the receiver.",
+    "Receiver: red lead to 3V3(OUT) (pin 36), black lead to a Pico GND pin, white lead to GP17 (pin 22).",
+    "Contact: one wire to GP14 (pin 19), the other to the GND next to it (pin 18). Either way round.",
+    "No resistors: the code turns on the Pico's own pull-ups, and the sender has its resistor built in.",
+    "Mount the sender and receiver facing each other across the doorway, 150 to 250 mm off the floor, on the frame and not on the door. Shade the receiver from a window: sunlight has infrared in it.",
+    "Fix the contact to the frame and its magnet to the door's closing edge, nearly touching when the door is fully shut and well apart when it is ajar.",
+  ],
+  meter: meterPrimer,
+  checks: [
+    "Continuity, power off: 3V3(OUT) to GND must not beep.",
+    "Continuity across the contact's two wires: beeps with the magnet beside it, silent with it away.",
+    "DC volts, powered and running: GP17 to GND reads about 3.3 V with the doorway clear and about 0 V with a hand in the beam.",
+    "DC volts, powered and running: GP16 to GND reads about 3 V, dipping for a moment once a second.",
+  ],
+  setup: [
+    "On the laptop: from micropython.org/download/RPI_PICO2_W get RPI_PICO2_W-20260824-v1.29.0.uf2. It is MicroPython v1.29.0, the version the studio runs, built for the Pico 2 W. Done when: the file is in Downloads.",
+    "On the Pico 2 W: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RP2350 appears on the laptop.",
+    "On the laptop: drag the .uf2 file onto the RP2350 drive. Done when: the drive goes away by itself. This is needed once per board.",
+    "On the laptop: install Thonny from thonny.org. In Run, Select interpreter, choose the MicroPython entry for the Raspberry Pi Pico and the Pico's port. Done when: the shell at the bottom shows >>>.",
+    "On the laptop: get the files from the hub's repo, folder hub/circuits/boards, or in a browser from the hub's own address followed by /circuits/boards/ and the name: hub_link.py and doorway.py. Done when: they are in one folder on the laptop.",
+    "In Thonny: open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico), hub_link.py under its own name and doorway.py as main.py. Done when: View, Files shows hub_link.py and main.py on the Pico.",
+    "In Thonny: open secrets.example.py, put in your Wi-Fi's name and password, and save it onto the Pico as secrets.py. This board posts nothing, so its hub address and token lines can stay as they are. Done when: secrets.py is on the Pico and nowhere on the laptop or in the repo.",
+    "On the Pico: with main.py open, press Run. Done when: the shell prints joined Wi-Fi, then beam proven, then answering on port 80.",
+    "On the router: give the board a fixed address on your home network (a reserved address for its MAC), and put that address in the hub's setting for the door's sensor. Done when: a browser on the laptop shows clear and shut at that address followed by /doorway.",
+    "Where it will live: unplug it from the laptop and feed it from a USB charger by the door. main.py starts by itself. Done when: the browser still gets an answer with the laptop's lead out.",
+    "A case: search the models page for \"Pico 2 W case\", or start from this board's own box in the model designer, hub/circuits/boards/cases/doorway.scad. Done when: the board sits in it with its USB socket reachable and the five beam leads out through the slot.",
+    ...doorwayHandTest,
+  ],
+  code: boardPrograms.doorway ?? "",
+  trouble: [
+    "It never prints beam proven: the receiver isn't seeing the sender. Line them up, check the sender's red lead is on GP16, and shade the receiver from daylight.",
+    "It prints the receiver sees light with the sender dark: the white or black lead is off, the receiver has lost its 3.3 V, or daylight is reaching it. The board answers not clear until it is put right.",
+    "The hub says the sensor is silent: check the board's address from the laptop's browser, and that it is the one in the hub's setting.",
+    "It prints joining Wi-Fi over and over: the name or password in secrets.py is wrong, or the board is out of range. A Pico 2 W joins 2.4 GHz networks only.",
+    "Shut never reads true: the magnet is too far from the contact when the door is shut. A close then ends in a fault with the door open, which is the safe way to fail.",
+    "Thonny loses the board a few seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang. Press Stop again once it is back.",
+  ],
+  notCovered: [
+    "Wi-Fi and the socket. The studio's network and socket are stand-ins: the pretend hub's question is handed straight to the program. The real ones take time and can fail, which the hub reads as not clear.",
+    "The Pico 2 W itself. The studio simulates the original Pico (RP2040). This code uses nothing that differs between them, but it has not run on a real Pico 2 W.",
+    "The beam's reach and aim. The studio's beam is clear or broken. A real one fades with distance and misalignment, and a tail or a paw beyond the one line isn't seen.",
+    "The door. Nothing here moves it or stops it: the opener's own obstacle stop and its own sensor are the first line, and they are tested by hand.",
+  ],
+  safety: [
+    "Everything on this board runs from USB's 5 V and the Pico's 3.3 V. Nothing in this build touches mains, and it is never wired into the opener.",
+    "This board is the hub's second line. Wire the opener's own safety sensor to the opener first, and test that with the hub off.",
+    "Test with a rolled-up duvet or a big cushion. Never a hand, and never a dog.",
+    "Repeat the whole test by hand after any change to the opener's force, speed or wiring, or to this board.",
+    "secrets.py holds your Wi-Fi password. It lives on the board only. Never put it in the repo or send it to anyone.",
+  ],
+  unconfirmed: [
+    "That a Pico pin can feed the sender well enough to reach across the doorway. The beam's page gives about 9 mA at 3.3 V, inside a pin's 12 mA, but the reach at that current isn't stated.",
+    "How fast the real receiver answers when the sender goes dark. The code allows it a quarter of a second, far longer than it should need.",
+    "The lead colours on your beam pair. Go by the seller's page: the sender has two leads and the receiver three.",
+    "That the watchdog allows 8 seconds on a Pico 2 W as it does on the original Pico, and that sockets behave on it as the MicroPython documents say.",
+    "Whether requests is built into the Pico 2 W firmware: hub_link imports it even though this board never posts.",
+  ],
+};
 
 const doorGuide = reedGuide("The real door board", "door", "room-door", "door.py", "room-door.scad");
 const windowGuide = reedGuide("The real window board", "window", "room-window", "window.py", "room-window.scad");
@@ -2182,7 +2285,52 @@ export const lessons: readonly Lesson[] = [
     sources: [doorContact, pullUps, ...sensorSources],
     guide: windowGuide,
   },
+  {
+    id: "doorway-sensor",
+    number: 18,
+    title: "Build the doorway board, and try to fool it",
+    about: "A beam across the doorway and a contact on the frame, for the door that must never close on a dog.",
+    board: "full",
+    start: boardStart("doorway", ["w2", "w6"], boardPrograms.doorway ?? ""),
+    steps: [
+      {
+        id: "ask",
+        say: "This board never tells: it is asked. While the door closes the hub fetches /doorway from it five times a second. Two wires are missing here. Run it, give it two seconds to join, then tap Ask the board on the pretend hub.",
+        hint: "Play, wait for answering on port 80 in the output, then Ask the board. The doorway is clear and the door is shut, yet it should answer clear false and shut false.",
+        done: (seen) => part(seen, "beam1")?.set === 1 && part(seen, "reed1")?.set === 1 && doorwaySaid(seen)?.clear === false && doorwaySaid(seen)?.shut === false,
+      },
+      {
+        id: "wire",
+        say: "A missing wire read as the safe answer both times. The receiver's white lead is its answer, in column 39: wire it to GP17. The contact's second lead, column 31, goes to GND. Then ask again.",
+        hint: "Wires from j19 to e39 and from b18 to b31. Give the board two seconds to prove its beam, then Ask the board: clear true, shut true.",
+        points: { hole: "e39" },
+        done: (seen) => doorwaySaid(seen)?.clear === true && doorwaySaid(seen)?.shut === true,
+      },
+      {
+        id: "block",
+        say: "The receiver lets its white lead go while it sees the sender's light, and pulls it low when it doesn't. Put something in the doorway: tap the beam, pick Something in the way, and ask.",
+        points: { part: "beam1" },
+        done: (seen) => part(seen, "beam1")?.set === 0 && doorwaySaid(seen)?.clear === false,
+      },
+      {
+        id: "fool",
+        say: "Clear the doorway. Now a fault a plain beam can't see: bin the green wire, the receiver's ground. It can no longer pull low, so the pin reads 1 whatever is there. But once a second the board darkens its sender, and a receiver that still sees light is lying. Ask.",
+        hint: "Pick Clear on the beam, tap the green wire from column 40 and bin it. Wait for the output to say the receiver sees light with the sender dark, then Ask the board: clear false.",
+        done: (seen) => part(seen, "beam1")?.set === 1 && !joinedToGround(seen, part(seen, "beam1")?.at[4] as Hole) && caughtThenAsked(seen) && doorwaySaid(seen)?.clear === false,
+      },
+      {
+        id: "elsewhere",
+        say: "It answers one question and nothing else, one caller at a time, and it has no way to move the door. Tap Ask for another page.",
+        done: (seen) => lastSaid(seen)?.status === 404,
+      },
+    ],
+    after: "The hub treats silence the same way: no answer within 0.4 s counts as not clear. The Doorway board starter is this, finished. The build guide puts it on a real Pico 2 W and ends with the test by hand, which comes before the dogs go near the door.",
+    sources: [breakBeam, doorContact, pullUps, ...sensorSources],
+    guide: doorwayGuide,
+  },
 ];
+
+export const askerLesson = "doorway-sensor";
 
 export const pretend: Readonly<Record<string, string>> = {
   pad: "The hub panel is pretend. It reads the lines the pad prints and nothing more. No real Jarvis is muted.",
@@ -2192,6 +2340,7 @@ export const pretend: Readonly<Record<string, string>> = {
   "filament-sensor": sensorHub,
   "door-sensor": sensorHub,
   "window-sensor": sensorHub,
+  "doorway-sensor": "The hub is pretend, and so is the Wi-Fi. Its buttons ask the board the way the hub's door does, and the board's answer is shown here.",
 };
 
 export function lessonById(id: string): Lesson | null {

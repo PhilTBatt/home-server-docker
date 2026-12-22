@@ -105,10 +105,11 @@ function chipsFor(part: Part): readonly number[] {
 const twoWayWords: Readonly<Record<string, { label: string; off: string; on: string }>> = {
   pir: { label: "Whether anything is moving", off: "Nothing moving", on: "Movement" },
   reed: { label: "Whether the door is open", off: "Open", on: "Shut" },
+  beam: { label: "Whether the doorway is clear", off: "Something in the way", on: "Clear" },
 };
 
 export function isSensor(part: Part): boolean {
-  return part.kind === "sht" || part.kind === "lux" || part.kind === "pir" || part.kind === "reed";
+  return part.kind === "sht" || part.kind === "lux" || part.kind === "pir" || part.kind === "reed" || part.kind === "beam";
 }
 
 export function SensorControls({ part, onSet }: { part: Part; onSet: (field: Field, value: number, merge: boolean) => void }) {
@@ -275,7 +276,7 @@ export function Inspector({ circuit, selected, brief, actions, onSize }: { circu
   const shortId = part !== undefined ? part.id : (wire as Wire).id;
   const where = part !== undefined ? (part.at.length <= 3 ? part.at.join(" · ") : `${part.at[0]} to ${part.at[part.at.length - 1]}`) : `${(wire as Wire).colour}, ${(wire as Wire).from} to ${(wire as Wire).to}`;
   const short = brief && part !== undefined;
-  const summary = part === undefined ? "" : part.value !== undefined ? valueWords(part.kind, part.value) : part.colour !== undefined ? part.colour : part.count !== undefined ? `${part.count} LEDs` : part.kind === "switch" ? "slide" : part.kind === "pir" ? (part.set === 1 ? "movement" : "still") : part.kind === "reed" ? (part.set === 1 ? "shut" : "open") : part.kind === "lux" ? `${luxOf(part.set ?? 0)} lux` : part.set !== undefined ? `${Math.round(part.set * 100)} %` : "";
+  const summary = part === undefined ? "" : part.value !== undefined ? valueWords(part.kind, part.value) : part.colour !== undefined ? part.colour : part.count !== undefined ? `${part.count} LEDs` : part.kind === "switch" ? "slide" : part.kind === "pir" ? (part.set === 1 ? "movement" : "still") : part.kind === "reed" ? (part.set === 1 ? "shut" : "open") : part.kind === "beam" ? (part.set === 1 ? "clear" : "broken") : part.kind === "lux" ? `${luxOf(part.set ?? 0)} lux` : part.set !== undefined ? `${Math.round(part.set * 100)} %` : "";
   const turning = part !== undefined && turnSpot(circuit, part.id).problem === null;
   return (
     <section ref={onSize} class={`cs-inspector${short ? " cs-brief" : ""}`} aria-label={title}>

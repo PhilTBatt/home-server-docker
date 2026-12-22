@@ -27,10 +27,10 @@ import { Inspector, isSensor, SensorControls, type InspectorActions } from "./in
 import { NeedsSheet } from "./needs-sheet.js";
 import type { Decoration } from "./part-shapes.js";
 import { TopBar, type SaveStatus } from "./top-bar.js";
-import { lessonById, lessons, modeLine, pretend, type Lesson, type LessonStep } from "../lessons.js";
+import { askerLesson, lessonById, lessons, modeLine, pretend, type Lesson, type LessonStep } from "../lessons.js";
 import { doneWith, fed, fromLessonKept, isFinished, lessonAfter, startRun, ticked, toLessonKept, type LessonKept, type LessonRun } from "../lesson-run.js";
 import { GuideSheet, LessonsSheet, LessonStrip, SourcesSheet } from "./lesson-strip.js";
-import { PretendHub, PretendModes, PretendPad, PretendWall } from "./pretend.js";
+import { PretendAsker, PretendHub, PretendModes, PretendPad, PretendWall } from "./pretend.js";
 import { PhotoCheckSheet, PhotoMarks, usePhotoCheck } from "./photo-check.js";
 import { marksBox, type Mark } from "../photo-check.js";
 import { AddPart, Tray, type TrayMarks } from "./tray.js";
@@ -882,6 +882,8 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       <PretendWall controller={controller} shut={panelShut} onShut={panelOnShut}>
         {hasImu && !onCode ? <TiltBox tilt={tilt} motion={snap.motion} wired={snap.wiring.imu !== null} onPhone={phoneTo} onPad={padTo} compact /> : null}
       </PretendWall>
+    ) : lesson.id === askerLesson ? (
+      <PretendAsker controller={controller} shut={panelShut} onShut={panelOnShut} says={pretend[lesson.id] ?? ""} />
     ) : pretend[lesson.id] !== undefined ? (
       <PretendHub controller={controller} shut={panelShut} onShut={panelOnShut} says={pretend[lesson.id] ?? ""} />
     ) : null;

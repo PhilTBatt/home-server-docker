@@ -217,6 +217,11 @@ function bench(lesson, extra = {}) {
     hub(reply) {
       pico.setHubReply(reply);
     },
+    /** @param {number} ask */
+    ask(ask) {
+      pico.askBoard(ask);
+      api.go(0.5);
+    },
     /** @param {string} name */
     mode(name) {
       api.line(course.modeLine(name));
@@ -1097,12 +1102,53 @@ Object.assign(solutions, {
       },
     ],
   },
+  "doorway-sensor": {
+    steps: [
+      (/** @type {any} */ r) => {
+        r.play();
+        r.go(3);
+        assert.equal(r.state.reached, 0, "nothing is done until the board is asked");
+        r.ask(1);
+      },
+      (/** @type {any} */ r) => {
+        r.edit([{ op: "connect", from: "j19", to: "e39", colour: "white" }]);
+        r.go(2.5);
+        r.ask(1);
+        assert.equal(r.state.reached, 1, "clear, but the contact still has no ground");
+        r.edit([{ op: "connect", from: "b18", to: "b31", colour: "black" }]);
+        r.go(0.3);
+        r.ask(1);
+      },
+      (/** @type {any} */ r) => {
+        r.edit([{ op: "set", id: "beam1", set: 0 }]);
+        r.go(0.3);
+        assert.equal(r.state.reached, 2, "the board has to be asked again");
+        r.ask(1);
+      },
+      (/** @type {any} */ r) => {
+        r.edit([{ op: "set", id: "beam1", set: 1 }]);
+        r.go(2.5);
+        r.ask(1);
+        assert.equal(r.state.reached, 3, "clear again, and nothing is broken yet");
+        r.edit([{ op: "disconnect", id: "w7" }]);
+        r.go(0.1);
+        assert.equal(r.state.reached, 3, "an old answer doesn't count");
+        r.go(1.6);
+        r.ask(1);
+      },
+      (/** @type {any} */ r) => {
+        r.ask(1);
+        assert.equal(r.state.reached, 4);
+        r.ask(2);
+      },
+    ],
+  },
 });
 
-test("there are seventeen lessons, in order, each with a circuit that passes the model's own check", () => {
-  assert.equal(course.lessons.length, 17);
-  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 17 }, (_, index) => index + 1));
-  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 17);
+test("there are eighteen lessons, in order, each with a circuit that passes the model's own check", () => {
+  assert.equal(course.lessons.length, 18);
+  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 18 }, (_, index) => index + 1));
+  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 18);
   for (const lesson of course.lessons) {
     const read = model.readCircuit(JSON.parse(JSON.stringify(lesson.start)));
     assert.deepEqual(read, { circuit: lesson.start }, lesson.id);
@@ -1113,7 +1159,7 @@ test("there are seventeen lessons, in order, each with a circuit that passes the
     assert.ok(solutions[lesson.id] !== undefined && solutions[lesson.id].steps.length === lesson.steps.length, lesson.id);
   }
   assert.equal(course.lessonById("nope"), null);
-  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13, 14, 15, 16, 17]);
+  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13, 14, 15, 16, 17, 18]);
 });
 
 for (const lesson of course.lessons) {
@@ -1183,6 +1229,24 @@ test("each sensor board's guide carries its own program and every step to the re
   }
 });
 
+test("the doorway board's guide ends with the test by hand, done with a duvet or a cushion and never a hand or a dog", () => {
+  const guide = course.lessonById("doorway-sensor").guide;
+  assert.equal(guide.code, boards.boardPrograms.doorway);
+  for (const list of [guide.parts, guide.wiring, guide.meter, guide.checks, guide.setup, guide.trouble, guide.notCovered, guide.safety, guide.unconfirmed]) assert.ok(list.length >= 3);
+  for (const line of guide.setup) assert.ok(/^(On the laptop|On the Pico 2 W|On the Pico|In Thonny|On the router|Where it will live|A case|At the door|At the board|At the router|On the phone|On the server)[^:]*: /.test(line) && line.includes("Done when: "), line);
+  const hand = course.doorwayHandTest;
+  assert.equal(hand.length, 9);
+  assert.deepEqual(guide.setup.slice(-hand.length), [...hand], "the test by hand is the last of the steps");
+  assert.ok(/rolled-up duvet or a big cushion in the doorway, never a hand or a dog/.test(hand[0]), hand[0]);
+  assert.ok(hand[0].includes("switch off") && hand[1].includes("switch off"), "the opener's own safety is tested with the hub out of it, first");
+  assert.ok(/Only when every one of these does what it says/.test(hand[hand.length - 1]));
+  assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("secrets.py") && line.includes("nowhere on the laptop or in the repo")));
+  assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("hub/circuits/boards/cases/doorway.scad")));
+  assert.ok(guide.safety.some((/** @type {string} */ line) => /mains/.test(line)) && guide.safety.some((/** @type {string} */ line) => /Never a hand, and never a dog/.test(line)));
+  const all = [...guide.wiring, ...guide.setup, ...guide.safety].join(" ");
+  assert.equal(/\b(neutral|230 ?V|240 ?V|consumer unit|fuse ?box)\b/i.test(all), false, "nothing here wires mains");
+});
+
 test("wand, pad and mode lines are read strictly", () => {
   assert.deepEqual(course.parseWandLine("move 0.12 -0.40"), { kind: "move", x: 0.12, y: -0.4 });
   assert.deepEqual(course.parseWandLine("move -0.00 1\r"), { kind: "move", x: 0, y: 1 });
@@ -1241,5 +1305,5 @@ test("the words are Jarvis's: short, no school, and every source is linked in th
     }
   }
   for (const text of Object.values(course.pretend)) assert.equal(banned.test(text), false);
-  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove", "room-sensors", "filament-sensor", "door-sensor", "window-sensor"]);
+  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove", "room-sensors", "filament-sensor", "door-sensor", "window-sensor", "doorway-sensor"]);
 });

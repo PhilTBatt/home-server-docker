@@ -23,6 +23,7 @@ export const shortNames: Readonly<Record<Kind, string>> = {
   lux: "Light (lux)",
   pir: "PIR",
   reed: "Door contact",
+  beam: "Break beam",
 };
 
 export const labelNames: Readonly<Record<Kind, string>> = {
@@ -47,6 +48,7 @@ export const labelNames: Readonly<Record<Kind, string>> = {
   lux: "lux sensor",
   pir: "PIR sensor",
   reed: "door contact",
+  beam: "break beam",
 };
 
 export function partLabel(part: Part): string {
@@ -79,6 +81,7 @@ export const plainNames: Readonly<Record<Kind, string>> = {
   lux: "light sensor (BH1750)",
   pir: "mini PIR motion sensor",
   reed: "magnetic door contact (reed switch)",
+  beam: "infrared break beam pair (a sender and a receiver)",
 };
 
 export function trimmed(value: number): string {
@@ -188,6 +191,7 @@ const legNames: Readonly<Partial<Record<Kind, Readonly<Record<string, string>>>>
   pot: { w: "wiper" },
   strip: { v: "5 V lead", d: "data lead", g: "ground lead" },
   reed: { a: "first lead", b: "second lead" },
+  beam: { led: "sender's red lead", ledgnd: "sender's black lead", vcc: "receiver's red lead", out: "receiver's white lead", gnd: "receiver's black lead" },
 };
 
 export function legSaid(part: Part, leg: number): string {

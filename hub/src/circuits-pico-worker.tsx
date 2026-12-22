@@ -56,4 +56,5 @@ scope.onmessage = (event) => {
   else if (command.type === "air") pico.setAir(command.air);
   else if (command.type === "files") pico.setFiles(command.files);
   else if (command.type === "hub") pico.setHubReply(command.reply);
+  else if (command.type === "ask") pico.askBoard(command.ask);
 };

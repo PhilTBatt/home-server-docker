@@ -58,6 +58,7 @@ export type RunController = {
   clearSerial(): void;
   setMotion(motion: Motion): void;
   setHubReply(reply: number): void;
+  askBoard(ask: number): void;
   setProbe(slot: 0 | 1, probe: Probe | null): void;
   setBase(seconds: number): void;
   onTrace(listener: () => void): () => void;
@@ -517,6 +518,9 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
     setHubReply(reply) {
       hubReply = reply;
       client?.setHubReply(reply);
+    },
+    askBoard(ask) {
+      client?.askBoard(ask);
     },
     setMotion(motion) {
       const now = performance.now();

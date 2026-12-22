@@ -90,6 +90,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Your room's sensor can wake the wall when you walk in and rest it when the room's been still a while. It has its own switch, off to begin with, and never rests the wall over a page you opened.
 - 2026-12-22: Your door can turn the room's lights on when it opens after dark, if they're all off. It has its own switch, off to begin with, and it leaves you alone in bedtime mode.
 - 2026-12-22: Your phone can get one ping when the window's been open ten minutes and it's cold outside. It has its own switch, off to begin with.
+- 2026-12-22: The circuit studio has the door's doorway board to try: a beam across the doorway and a contact that says shut. A new lesson builds it, tries to fool it with a cut wire, and ends with the test by hand before the dogs go near.
 
 ## Already told
 

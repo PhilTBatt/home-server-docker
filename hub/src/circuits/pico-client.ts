@@ -27,6 +27,7 @@ export type PicoClient = {
   setAir(air: Air): void;
   setFiles(files: Readonly<Record<string, string>> | null): void;
   setHubReply(reply: number): void;
+  askBoard(ask: number): void;
   pins(): readonly PinReport[];
   state(): PicoState;
   close(): void;
@@ -86,6 +87,7 @@ export async function startPico(handlers: PicoHandlers, place: PicoPlace = {}): 
     setAir: (air) => send({ type: "air", air }),
     setFiles: (files) => send({ type: "files", files: files === null ? null : { ...files } }),
     setHubReply: (reply) => send({ type: "hub", reply }),
+    askBoard: (ask) => send({ type: "ask", ask }),
     pins: () => pins,
     state: () => state,
     close: () => worker.terminate(),

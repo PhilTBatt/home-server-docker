@@ -30,7 +30,8 @@ export type Kind =
   | "sht"
   | "lux"
   | "pir"
-  | "reed";
+  | "reed"
+  | "beam";
 export type WireColour = "red" | "black" | "blue" | "green" | "yellow" | "orange" | "white" | "purple";
 export type LedColour = "red" | "yellow" | "green" | "blue" | "white";
 export type Field = "value" | "colour" | "set" | "count";
@@ -81,6 +82,7 @@ export const kinds: readonly Kind[] = [
   "lux",
   "pir",
   "reed",
+  "beam",
 ];
 
 export const wireColours: readonly WireColour[] = ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"];
@@ -110,10 +112,11 @@ export const catalogue: Readonly<Record<Kind, CatalogueEntry>> = {
   lux: { prefix: "lux", name: "Light sensor (BH1750)", legs: ["vin", "3vo", "gnd", "scl", "sda", "addr"], footprint: "row", fields: ["set"], defaults: { set: 0.5 } },
   pir: { prefix: "pir", name: "PIR motion sensor", legs: ["vcc", "out", "gnd"], footprint: "row", fields: ["set"], defaults: { set: 0 } },
   reed: { prefix: "reed", name: "Door contact (reed switch)", legs: ["a", "b"], footprint: "lead", fields: ["set"], defaults: { set: 1 } },
+  beam: { prefix: "beam", name: "Infrared break beam (sender and receiver)", legs: ["led", "ledgnd", "vcc", "out", "gnd"], footprint: "lead", fields: ["set"], defaults: { set: 1 } },
 };
 
 export const oneOnly: readonly Kind[] = ["pico", "imu", "sht", "lux"];
-export const twoWay: readonly Kind[] = ["switch", "pir", "reed"];
+export const twoWay: readonly Kind[] = ["switch", "pir", "reed", "beam"];
 
 export type PicoPin = { pin: number; name: string; gpio: number | null; role: "gpio" | "gnd" | "power" | "run" | "adcref" };
 
@@ -175,6 +178,7 @@ export const stripElectrics = { volts: 5, idleAmpsEach: 0.001, fullAmpsEach: 0.0
 export const imuElectrics = { loadOhms: 825, pullOhms: 4700 } as const;
 export const breakoutElectrics = { loadOhms: 10000, pullOhms: 10000, regulatorOhms: 10 } as const;
 export const pirElectrics = { loadOhms: 33000, outOhms: 1000 } as const;
+export const beamElectrics = { senderOhms: 180, loadOhms: 10000, stageOhms: 10000 } as const;
 
 export function batteryOhms(volts: number): number {
   return volts === 9 ? 1.7 : (volts / 1.5) * 0.15;
@@ -667,6 +671,20 @@ export function netlistOf(circuit: Circuit, live: Live = {}): Netlist {
       elements.push({ type: "r", id: `${id}.out`, a: set === 1 ? leg(0) : leg(2), b: leg(1), ohms: pirElectrics.outOhms });
     } else if (part.kind === "reed") {
       elements.push({ type: "r", id, a: leg(0), b: leg(1), ohms: set === 1 ? contactOhms : openOhms });
+    } else if (part.kind === "beam") {
+      const lamp = nodes;
+      const seen = nodes + 1;
+      const stage = nodes + 2;
+      const drive = nodes + 3;
+      nodes += 4;
+      elements.push({ type: "r", id, a: leg(0), b: lamp, ohms: beamElectrics.senderOhms });
+      elements.push({ type: "d", id: `${id}.lamp`, a: lamp, k: seen, model: models.diode });
+      if (set === 1) elements.push({ type: "q", id: `${id}.eye`, c: stage, b: seen, e: leg(1), model: models.npn });
+      else elements.push({ type: "d", id: `${id}.eye`, a: seen, k: leg(1), model: models.diode });
+      elements.push({ type: "r", id: `${id}.load`, a: leg(2), b: leg(4), ohms: beamElectrics.loadOhms });
+      elements.push({ type: "r", id: `${id}.stage`, a: leg(2), b: stage, ohms: beamElectrics.stageOhms });
+      elements.push({ type: "r", id: `${id}.drive`, a: stage, b: drive, ohms: beamElectrics.stageOhms });
+      elements.push({ type: "q", id: `${id}.out`, c: leg(3), b: drive, e: leg(4), model: models.npn });
     } else {
       const inside = nodes;
       nodes += 1;

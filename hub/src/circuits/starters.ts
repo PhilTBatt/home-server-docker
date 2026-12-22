@@ -24,6 +24,11 @@ export const boardParts: Readonly<Record<string, readonly Part[]>> = {
     { id: "pico1", kind: "pico", at: [...picoAt] },
     { id: "reed1", kind: "reed", at: ["a30", "a31"], set: 1 },
   ],
+  doorway: [
+    { id: "pico1", kind: "pico", at: [...picoAt] },
+    { id: "reed1", kind: "reed", at: ["a30", "a31"], set: 1 },
+    { id: "beam1", kind: "beam", at: ["a36", "a37", "a38", "a39", "a40"], set: 1 },
+  ],
 };
 
 export const boardWires: Readonly<Record<string, readonly Wire[]>> = {
@@ -55,6 +60,15 @@ export const boardWires: Readonly<Record<string, readonly Wire[]>> = {
   "room-window": [
     { id: "w1", from: "b19", to: "b30", colour: "green" },
     { id: "w2", from: "b18", to: "b31", colour: "black" },
+  ],
+  doorway: [
+    { id: "w1", from: "b19", to: "b30", colour: "yellow" },
+    { id: "w2", from: "b18", to: "b31", colour: "black" },
+    { id: "w3", from: "j20", to: "e36", colour: "orange" },
+    { id: "w4", from: "j18", to: "e37", colour: "purple" },
+    { id: "w5", from: "j5", to: "e38", colour: "red" },
+    { id: "w6", from: "j19", to: "e39", colour: "white" },
+    { id: "w7", from: "j13", to: "e40", colour: "green" },
   ],
 };
 
@@ -449,5 +463,11 @@ export const starters: readonly Starter[] = [
     name: "Window board",
     about: "The door board again for the window, with its own name. A broken wire reads as open, never as shut.",
     circuit: board("room-window"),
+  },
+  {
+    id: "doorway-board",
+    name: "Doorway board",
+    about: "A beam across the doorway and a contact on the frame, for the door. The hub asks it, and a cut wire reads as not clear.",
+    circuit: board("doorway"),
   },
 ];

@@ -514,6 +514,31 @@ function Reed({ part, spot, bare }: { part: Part; spot: Point; bare: boolean }) 
   );
 }
 
+function Beam({ part, spot, bare }: { part: Part; spot: Point; bare: boolean }) {
+  const points = part.at.map(holePoint);
+  const down = (points[0] as Point).y > spot.y;
+  const starts = leadStarts(spot, 36, 5, down, 13);
+  const hues = [wireHues.red, wireHues.black, wireHues.red, wireHues.white, wireHues.black];
+  const clear = part.set === 1;
+  return (
+    <g>
+      {bare ? null : starts.map((start, index) => <Lead key={index} from={start} to={points[index] as Point} hue={hues[index] as string} />)}
+      <rect x={spot.x - 46} y={spot.y - 13} width="30" height="26" rx="4" fill="#23262b" stroke="#6f7780" stroke-width="1" />
+      <rect x={spot.x + 16} y={spot.y - 13} width="30" height="26" rx="4" fill="#23262b" stroke="#6f7780" stroke-width="1" />
+      <circle cx={spot.x - 20} cy={spot.y} r="3.2" fill="#7a2030" />
+      <circle cx={spot.x + 20} cy={spot.y} r="3.2" fill="#15171a" stroke="#6f7780" stroke-width="0.8" />
+      <path d={clear ? `M${spot.x - 16} ${spot.y}H${spot.x + 16}` : `M${spot.x - 16} ${spot.y}H${spot.x - 4}`} stroke="#e2586a" stroke-width="1.6" stroke-dasharray="3 2.4" fill="none" />
+      {clear ? null : <rect x={spot.x - 4} y={spot.y - 10} width="8" height="20" rx="2" fill="#8b939c" stroke="#4d545c" stroke-width="1" />}
+      <text class="cs-part-word" x={spot.x - 31} y={spot.y - 4} text-anchor="middle" font-size="7" fill="#dfe4ea">
+        send
+      </text>
+      <text class="cs-part-word" x={spot.x + 31} y={spot.y - 4} text-anchor="middle" font-size="7" fill="#dfe4ea">
+        {clear ? "clear" : "broken"}
+      </text>
+    </g>
+  );
+}
+
 export function leadStartsOf(part: Part, spot: Point): Point[] {
   const first = holePoint(part.at[0] as Hole);
   const down = first.y > spot.y;
@@ -522,6 +547,7 @@ export function leadStartsOf(part: Part, spot: Point): Point[] {
   if (part.kind === "motor") return leadStarts(spot, 9, 2, down, 19);
   if (part.kind === "strip") return leadStarts({ x: spot.x - 26, y: spot.y }, 9, 3, down, 10);
   if (part.kind === "reed") return leadStarts({ x: spot.x - 13, y: spot.y }, 9, 2, down, 11);
+  if (part.kind === "beam") return leadStarts(spot, 36, 5, down, 13);
   return [];
 }
 
@@ -693,6 +719,8 @@ export function PartShape({ part, spot, decoration = null, bare = false, crowd =
       <Breakout part={part} />
     ) : kind === "reed" ? (
       <Reed part={part} spot={at} bare={bare} />
+    ) : kind === "beam" ? (
+      <Beam part={part} spot={at} bare={bare} />
     ) : kind === "battery" ? (
       <Battery part={part} spot={at} bare={bare} />
     ) : kind === "supply" ? (
@@ -745,4 +773,5 @@ export const trayParts: Readonly<Record<string, Part>> = {
   lux: { id: "lux1", kind: "lux", at: ["e1", "e2", "e3", "e4", "e5", "e6"], set: 0.5 },
   pir: { id: "pir1", kind: "pir", at: ["e1", "e2", "e3"], set: 0 },
   reed: { id: "reed1", kind: "reed", at: ["tp1", "tp2"], set: 1 },
+  beam: { id: "beam1", kind: "beam", at: ["tp1", "tp2", "tp3", "tp4", "tp5"], set: 1 },
 };

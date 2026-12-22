@@ -110,6 +110,7 @@ const nouns: Readonly<Record<Kind, string>> = {
   lux: "light sensor",
   pir: "PIR sensor",
   reed: "door contact",
+  beam: "break beam",
 };
 
 function mid(part: Part): string {
@@ -1286,6 +1287,17 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
         reading.amps = load + (high ? out : 0);
         reading.watts = watt(id) + watt(`${id}.out`);
         into.splice(0, 2, load + (high ? out : 0), -out, -load + (high ? 0 : out));
+      } else if (part.kind === "beam") {
+        const sent = reading.amps;
+        const load = amp(`${id}.load`);
+        const stage = amp(`${id}.stage`);
+        const drive = amp(`${id}.drive`);
+        const sink = amp(`${id}.out`);
+        reading.volts = voltsOf(at[2]) - voltsOf(at[4]);
+        reading.amps = load + stage;
+        reading.watts = watt(id) + watt(`${id}.lamp`) + watt(`${id}.eye`) + watt(`${id}.load`) + watt(`${id}.stage`) + watt(`${id}.drive`) + watt(`${id}.out`);
+        reading.state = sent > runnerRules.onAmps ? "lit" : "off";
+        into.splice(0, 2, sent, -sent - (stage - drive), load + stage, sink, -load - drive - sink);
       } else if (part.kind === "pico") {
         const ground = voltsOf(at[2]);
         const rail = voltsOf(at[35]);
@@ -1659,6 +1671,11 @@ export function plainReading(circuit: Circuit, frame: RunFrame, partId: string):
   } else if (part.kind === "reed") {
     if (part.set === 1) lines.push(amps > runnerRules.nothingAmps ? `This door contact is shut: the magnet joins its two leads and ${ampsWords(amps)} is passing.` : "This door contact is shut: the magnet joins its two leads, but nothing is flowing through it.");
     else lines.push(`This door contact is open: the magnet is away, so it's a gap. There's ${voltsWords(Math.abs(volts))} waiting across it.`);
+  } else if (part.kind === "beam") {
+    const lit = reading.state === "lit";
+    if (volts <= 2) lines.push(`This break beam's receiver has ${voltsWords(volts)}, which isn't enough to wake it, so its white lead is let go and says nothing true.`);
+    else if (!lit) lines.push("This break beam's sender is dark, so the receiver sees nothing and pulls its white lead low.");
+    else lines.push(part.set === 1 ? "This break beam is clear: the receiver sees the sender's light and lets its white lead go, so a pull-up reads it high." : "This break beam is broken: something is in the way, so the receiver pulls its white lead low.");
   } else if (part.kind === "imu") {
     lines.push(volts > 2 ? `This motion sensor has ${voltsWords(volts)} and is drawing ${ampsWords(amps)}.` : `This motion sensor has ${voltsWords(volts)}, which isn't enough to wake it.`);
   } else {

@@ -2,8 +2,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { gestureNames, hubModes, parseWandLine, pretend } from "../lessons.js";
 import { aimToward, gestureWords, modeFrom, padFrom, quietPad, splitLines, wallPoint, type PadView, type WallAim } from "../lesson-run.js";
-import { hubPosts, type HubPost } from "../board-files.js";
-import { hubReplies } from "../pico-protocol.js";
+import { boardSaid, hubPosts, type BoardSaid, type HubPost } from "../board-files.js";
+import { boardAsks, hubReplies } from "../pico-protocol.js";
 import { DownIcon, UpIcon } from "./icons.js";
 import { useSnapshot } from "./run-bar.js";
 import { useStill } from "./run-layer.js";
@@ -146,6 +146,53 @@ export function PretendHub({ controller, shut, onShut, says }: PretendProps & { 
       </div>
       <p class="cs-pad-state" role="status">
         {last === null ? "Nothing posted yet" : `Post ${count}: ${JSON.stringify(last.body)}.${answer}`}
+      </p>
+    </Panel>
+  );
+}
+
+const boardQuestions: readonly { name: string; ask: number }[] = [
+  { name: "Ask the board", ask: boardAsks.doorway },
+  { name: "Ask for another page", ask: boardAsks.elsewhere },
+];
+
+export function saidWords(said: BoardSaid | null, count: number): string {
+  if (said === null) return "Nothing asked yet";
+  if (said.status !== 200) return `Answer ${count}: ${said.status}, nothing there.`;
+  const body = typeof said.body === "object" && said.body !== null ? (said.body as Record<string, unknown>) : {};
+  if (typeof body.clear !== "boolean" || typeof body.shut !== "boolean") return `Answer ${count}: ${said.status}, but not a reading.`;
+  return `Answer ${count}: the doorway is ${body.clear ? "clear" : "not clear"} and the door is ${body.shut ? "shut" : "not shut"}.`;
+}
+
+export function PretendAsker({ controller, shut, onShut, says }: PretendProps & { says: string }) {
+  const [last, setLast] = useState<BoardSaid | null>(null);
+  const [count, setCount] = useState(0);
+  const running = useSnapshot(controller).pico.status === "running";
+  useLines(
+    controller,
+    (lines) => {
+      const said = boardSaid(lines.join("\n"));
+      const newest = said[said.length - 1];
+      if (newest === undefined) return;
+      setLast(newest);
+      setCount((before) => before + said.length);
+    },
+    () => {
+      setLast(null);
+      setCount(0);
+    },
+  );
+  return (
+    <Panel title="Pretend hub" says={says} shut={shut} onShut={onShut}>
+      <div class="cs-modes" role="group" aria-label="Questions the pretend hub can ask the board">
+        {boardQuestions.map((one) => (
+          <button key={one.name} type="button" class="cs-pill cs-mode" disabled={!running} onClick={() => controller.askBoard(one.ask)}>
+            {one.name}
+          </button>
+        ))}
+      </div>
+      <p class="cs-pad-state" role="status">
+        {running ? saidWords(last, count) : "Run the code first: the board answers only while its program runs."}
       </p>
     </Panel>
   );

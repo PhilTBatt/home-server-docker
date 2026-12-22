@@ -27,6 +27,7 @@ export type Pico = {
   setAir(air: Air): void;
   setFiles(files: Readonly<Record<string, string>> | null): void;
   setHubReply(reply: number): void;
+  askBoard(ask: number): void;
   turn(): number;
   advance(seconds: number): void;
   time(): number;
@@ -43,6 +44,7 @@ export const climateFacts = { address: 0x44, measure: { 0xfd: 8.3e6, 0xf6: 4.5e6
 export const lightFacts = { address: 0x23, addressHigh: 0x5c, perLux: 1.2, slowNanos: 120e6, fastNanos: 16e6 };
 export const fileRules = { name: /^[a-z_][a-z0-9_]{0,23}\.py$/, most: 8, chars: 48000 };
 export const hubScratch = 0x4005800c;
+export const askScratch = 0x40058010;
 
 const cycleNanos = 8;
 const readMode = 1;
@@ -883,6 +885,7 @@ export function createPico(options: PicoOptions): Pico {
     mcu.loadBootrom(bootWords);
     mcu.flash.set(options.firmware, 0);
     mcu.writeUint32(hubScratch, hubReply);
+    mcu.writeUint32(askScratch, 0);
     installed = false;
     installing = false;
     feed = null;
@@ -1195,6 +1198,10 @@ export function createPico(options: PicoOptions): Pico {
       if (!Number.isInteger(reply) || reply < 0 || reply > 599) return;
       hubReply = reply;
       mcu?.writeUint32(hubScratch, hubReply);
+    },
+    askBoard(ask) {
+      if (!Number.isInteger(ask) || ask < 1 || ask > 9) return;
+      mcu?.writeUint32(askScratch, ask);
     },
     setMotion(motion) {
       imu.move(motion);

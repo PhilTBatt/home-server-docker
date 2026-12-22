@@ -44,7 +44,7 @@ const labelGap = 8;
 const labelSize = 22;
 const lineGap = 24;
 const twoLegged: ReadonlySet<Kind> = new Set<Kind>(["battery", "supply", "resistor", "led", "capacitor", "button", "diode", "motor", "buzzer", "ldr", "reed"]);
-const chips: ReadonlySet<Kind> = new Set<Kind>(["strip", "imu", "sht", "lux", "pir"]);
+const chips: ReadonlySet<Kind> = new Set<Kind>(["strip", "imu", "sht", "lux", "pir", "beam"]);
 
 function upper(id: string): string {
   return id.toUpperCase();
@@ -104,6 +104,7 @@ function rawPins(part: Part): { key: string; legs: string[]; hole: string }[] {
     lux: ["vin", "3vo", "gnd", "scl", "sda", "addr"],
     pir: ["vcc", "out", "gnd"],
     reed: ["a", "b"],
+    beam: ["led", "ledgnd", "vcc", "out", "gnd"],
   };
   return (legs[part.kind] ?? []).map((leg, index) => ({ key: leg, legs: [leg], hole: at[index] ?? "" }));
 }
@@ -118,8 +119,9 @@ const roles: Readonly<Record<string, Readonly<Record<string, Role>>>> = {
   sht: { vin: "up", gnd: "down" },
   lux: { vin: "up", gnd: "down" },
   pir: { vcc: "up", gnd: "down" },
+  beam: { vcc: "up", gnd: "down" },
 };
-const axisKeys: Readonly<Record<string, string>> = { pot: "a", switch: "c", npn: "c", nmos: "d", strip: "v", imu: "vcc", sht: "vin", lux: "vin", pir: "vcc" };
+const axisKeys: Readonly<Record<string, string>> = { pot: "a", switch: "c", npn: "c", nmos: "d", strip: "v", imu: "vcc", sht: "vin", lux: "vin", pir: "vcc", beam: "vcc" };
 
 function drawUnit(unit: Unit, at: Spot, live: Live | undefined): { made: KindSymbol; extra: SymbolNode[]; words: Bounds[] } {
   const part = unit.part;

@@ -170,6 +170,7 @@ export function bodyOf(part: Part, spot?: Point): Body {
   if (kind === "battery") return { shape: "box", x: centre.x - 32, y: centre.y - 19, width: 64, height: 38 };
   if (kind === "supply") return { shape: "box", x: centre.x - 30, y: centre.y - 17, width: 60, height: 34 };
   if (kind === "reed") return { shape: "box", x: centre.x - 30, y: centre.y - 11, width: 60, height: 22 };
+  if (kind === "beam") return { shape: "box", x: centre.x - 46, y: centre.y - 13, width: 92, height: 26 };
   return { shape: "box", x: centre.x - 42, y: centre.y - 12, width: 84, height: 24 };
 }
 
