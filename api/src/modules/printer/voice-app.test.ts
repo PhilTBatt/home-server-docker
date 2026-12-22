@@ -61,7 +61,7 @@ test("Jarvis's and Claude Code's printer tools are two reads, pause, stop and th
 test("with the hub's token or Jarvis's, no route starts or resumes a print, changes its speed, takes a file or shows the camera, even in Developer Mode with a file ready; pause, stop and the light are all they reach", async () => {
   const { app, rig } = await hubWith("developer");
   const routes: { method: string; url: string }[] = [];
-  for (const file of ["api/src/modules/printer/routes.ts", "api/src/modules/printer/control-routes.ts"]) {
+  for (const file of ["api/src/modules/printer/routes.ts", "api/src/modules/printer/control-routes.ts", "api/src/modules/printer/lapse-routes.ts"]) {
     const text = await source(file);
     for (const found of text.matchAll(/\bapp\.(get|post|delete|put|patch)(?:<[^(]*>)?\(\s*"([^"]*)"/g)) routes.push({ method: found[1].toUpperCase(), url: `/printer${found[2] === "/" ? "" : found[2]}` });
     assert.equal([...text.matchAll(/\bapp\.(?:get|post|delete|put|patch|route|all)\b/g)].length, [...text.matchAll(/\bapp\.(get|post|delete|put|patch)(?:<[^(]*>)?\(\s*"([^"]*)"/g)].length, `${file}: every route is one this test can read`);

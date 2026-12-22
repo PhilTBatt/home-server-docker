@@ -18,7 +18,7 @@ export const noLastPicture = { error: "The hub hasn't kept a last picture of a p
 export const noSuchPrint = { error: "The hub has no picture for that print" };
 export const afterWrong = { error: "after must be a whole number from 0" };
 export const cameraCallers = { error: "The printer's camera and its pictures are shown on the phone and the wall only: never to Jarvis, Claude Code or the hub's token" };
-export const printerWallReads: ReadonlySet<string> = new Set(["GET /printer/plate", "GET /printer/camera", "GET /printer/camera/last"]);
+export const printerWallReads: ReadonlySet<string> = new Set(["GET /printer/plate", "GET /printer/camera", "GET /printer/camera/last", "GET /printer/lapse", "GET /printer/lapses/:id/frames/:layer"]);
 export const cameraRoutes: ReadonlySet<string> = new Set(["GET /printer/camera", "GET /printer/camera/last"]);
 
 export type PlatePicture = { id: string; png: Buffer };

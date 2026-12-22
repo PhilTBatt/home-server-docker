@@ -39,6 +39,7 @@ export const pageAbout: Readonly<Record<string, string>> = {
   models: "Models found: what the last search of the model sites brought back, each with its picture, author, licence and where it's from.",
   sensors: "The sensors: how warm and how damp your room is, whether its door and window are open and since when, and how damp the filament box is, from your own sensor boards.",
   pc: "Your PC: the build open in the PC studio on your phone, in 3D with the side panel off, what it's still missing and what it has cost so far.",
+  timelapse: "The last print's timelapse: one camera picture for each layer, played in a loop, with the file's name and when it ended.",
   printer: "The 3D printer: what it's doing, how far through the print it is, when it'll be done and the layer it's on, and what's wrong in plain words when something fails.",
 };
 

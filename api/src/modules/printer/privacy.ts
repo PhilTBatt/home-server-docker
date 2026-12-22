@@ -2,6 +2,7 @@ import { bytesOn, type PersonalStore } from "../privacy/stores.js";
 import { mostPrints, type Prints } from "./history.js";
 import { mostFrames, mostFramesBytes, type LastFrames } from "./frames.js";
 import { mostBytes, mostFileBytes, mostFiles, type PrintFiles } from "./prints.js";
+import { mostLapseBytes, mostLapseFrames, type Lapses } from "./timelapse.js";
 
 export function printFilesStore(files: PrintFiles, manifest: string): PersonalStore {
   return {
@@ -39,7 +40,7 @@ export function printFramesStore(frames: LastFrames): PersonalStore {
   };
 }
 
-export function pastPrintsStore(prints: Prints, file: string): PersonalStore {
+export function pastPrintsStore(prints: Prints, file: string, after?: () => Promise<unknown>): PersonalStore {
   return {
     id: "past-prints",
     title: "Past prints",
@@ -52,6 +53,25 @@ export function pastPrintsStore(prints: Prints, file: string): PersonalStore {
     },
     async forget() {
       await prints.forget();
+      await after?.();
+      return "forgot";
+    },
+  };
+}
+
+export function printLapsesStore(lapses: Lapses): PersonalStore {
+  return {
+    id: "print-lapses",
+    title: "Print timelapses",
+    holds: "A picture from the printer's camera for each layer of a print, played back as a timelapse. They show the printer and whatever of your room is behind it, only while a print was running, with no sound",
+    kept: `Until you forget them, at most ${mostLapseFrames} pictures a print and ${mostLapseBytes / (1024 * 1024 * 1024)} GB in all, the oldest print's going first and never the one that's printing; forgetting past prints forgets theirs too`,
+    place: "disk",
+    async count() {
+      const held = await lapses.kept().catch(() => null);
+      return { items: held?.items ?? null, unit: "timelapses", bytes: held?.bytes ?? null, oldest: held?.oldest ?? null };
+    },
+    async forget() {
+      await lapses.forget();
       return "forgot";
     },
   };

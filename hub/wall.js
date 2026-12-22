@@ -16,6 +16,8 @@ import { isSharedPage, sharedView } from "./wall-shared.js";
 import { cameraPlan, isPrinterPage, platePictureAddress, printerWallView } from "./wall-printer.js";
 import { isModelsPage, modelsView } from "./wall-models.js";
 import { isModelPage, modelView } from "./wall-model.js";
+import { createFlipbook, isLapse, lapseEveryMs as flipEveryMs } from "./lapse.js";
+import { isLapsePage, lapseWallView } from "./wall-lapse.js";
 import { isPageMap, pageMapView } from "./wall-pages.js";
 import { createPreactPages, isDevicesMapDrawer, isGamingDrawer, isMorningDrawer, isCityDrawer, isGrowthDrawer, isLibraryDrawer, isFootballDrawer, isDealWatchDrawer, isConnectionsDrawer, isHouseMapDrawer, isMumDrawer, isGoodnightDrawer, isTrainRunDrawer, isDeparturesDrawer, isDiagnosticsDrawer, isNotebookDrawer, isCircuitDrawer, isPcDrawer, isModelDrawer, isPartyDrawer, isCanvasDrawer, isPageMapDrawer, isProjectDrawer, isProjectsDrawer, isSetsDrawer, isSweepDrawer, isTrainDrawer, isWindowDrawer, isRingTagDrawer, isRoomDrawer, isGeoDrawer, isTramRadarDrawer, isRailRadarDrawer, isReachDrawer, isTrainLinesDrawer } from "./wall-preact.js";
 import { isSetsPage, leftShare, placeOf, setChooserView, setShowView, showOf, stillsKey } from "./wall-sets.js";
@@ -149,6 +151,7 @@ fullPages.push("ccw-shown");
 fullPages.push("wpc-shown");
 fullPages.push("prw-shown");
 fullPages.push("wsn-shown");
+fullPages.push("lps-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
 fullPages.push("cg-shown");
@@ -820,6 +823,7 @@ function showCard(now) {
   const printerShown = showPrinter(open, now);
   const modelsShown = showModels(open, now);
   const modelShown = showModel(open, now);
+  const lapseShown = showLapse(open, now);
   const pagesShown = showPageMap(open, now);
   const trainsShown = showTrains(open, now);
   const todayShown = showToday(open, now);
@@ -870,7 +874,7 @@ function showCard(now) {
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || sensorsShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || printerShown || modelsShown || modelShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || sensorsShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || printerShown || lapseShown || modelsShown || modelShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1737,6 +1741,89 @@ function showShared(open, now) {
   return true;
 }
 
+const wallLapse = { key: "", book: /** @type {import("./lapse.js").Flipbook | null} */ (null), asked: "", found: /** @type {import("./lapse.js").Lapse | null} */ (null) };
+
+/**
+ * @param {HTMLElement | null} holder
+ * @param {{ id: string, frames: number[], fps: number } | null} play
+ * @param {string} className
+ */
+function playWallLapse(holder, play, className) {
+  const key = holder === null || play === null ? "" : `${holder.id} ${play.id} ${play.frames.length}`;
+  if (key === wallLapse.key) return;
+  wallLapse.book?.stop();
+  wallLapse.book = null;
+  wallLapse.key = key;
+  if (holder === null || play === null) return;
+  wallLapse.book = createFlipbook({
+    id: play.id,
+    frames: play.frames,
+    everyMs: () => flipEveryMs(play.fps, document.body.classList.contains("low-power")),
+    loop: true,
+    makeImage: () => {
+      const picture = document.createElement("img");
+      picture.className = className;
+      picture.alt = "";
+      return picture;
+    },
+    show: (picture) => {
+      if (wallLapse.key !== key) return;
+      holder.replaceChildren(picture);
+      holder.hidden = false;
+    },
+    later: (run, ms) => setTimeout(run, ms),
+    cancel: (timer) => clearTimeout(timer),
+  });
+  wallLapse.book.play();
+}
+
+/**
+ * @param {string | null} last
+ */
+function followPrinterLapse(last) {
+  if (last === null) {
+    wallLapse.asked = "";
+    wallLapse.found = null;
+    if (wallLapse.key.startsWith("prw-")) playWallLapse(null, null, "");
+    return;
+  }
+  if (wallLapse.found !== null && wallLapse.found.id === last) return playWallLapse(byId("prw-camera-picture"), wallLapse.found, "prw-picture");
+  if (wallLapse.asked === last) return;
+  wallLapse.asked = last;
+  void fetch("/api/printer/lapse", { cache: "no-store" })
+    .then(async (response) => (response.ok ? (await response.json())?.lapse : null))
+    .then((lapse) => {
+      if (wallLapse.asked === last && isLapse(lapse) && lapse.id === last) wallLapse.found = lapse;
+    })
+    .catch(() => undefined);
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showLapse(open, now) {
+  const box = byId("timelapse");
+  const got = open?.page.id === "timelapse" ? detailsShown(detail, "timelapse", Date.now()) : null;
+  const shown = open !== null && isLapsePage(got);
+  stage.classList.toggle("lps-shown", shown);
+  box.hidden = !shown;
+  if (open === null || !isLapsePage(got)) {
+    if (wallLapse.key.startsWith("lps-")) playWallLapse(null, null, "");
+    return false;
+  }
+  setText(byId("lps-by"), byLine(open.page.by) || "On the wall");
+  byId("lps-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = lapseWallView(got);
+  box.classList.toggle("lps-none", view.play === null);
+  setText(byId("lps-name"), view.title);
+  setText(byId("lps-sub"), view.sub);
+  if (view.play === null) byId("lps-picture").hidden = true;
+  playWallLapse(view.play === null ? null : byId("lps-picture"), view.play, "lps-frame");
+  return true;
+}
+
 /**
  * @param {import("./wall-printer.js").WallFault} fault
  * @returns {HTMLElement}
@@ -1820,6 +1907,7 @@ function showPrinter(open, now) {
   stage.classList.toggle("prw-shown", shown);
   box.hidden = !shown;
   if (!shown && printerCameraAsked !== "") showPrinterCamera({ kind: "none" }, false);
+  followPrinterLapse(open !== null && isPrinterPage(got) && cameraPlan(got, Date.now()).kind === "last" ? (got.camera?.last ?? null) : null);
   if (open === null || !isPrinterPage(got)) return false;
   setText(byId("prw-by"), byLine(open.page.by) || "On the wall");
   byId("prw-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;

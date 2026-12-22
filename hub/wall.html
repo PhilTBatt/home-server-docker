@@ -54,6 +54,7 @@
     <link rel="stylesheet" href="wall-pc.css">
     <link rel="stylesheet" href="wall-printer.css">
     <link rel="stylesheet" href="wall-sensors.css">
+    <link rel="stylesheet" href="wall-lapse.css">
     <link rel="stylesheet" href="wall-hands.css">
     <link rel="stylesheet" href="wall-server3d.css">
     <script type="module" src="wall.js"></script>
@@ -321,6 +322,13 @@
         <div id="wsn-big" class="wsn-big" hidden><span id="wsn-temp" class="wsn-temp"></span><span id="wsn-humidity" class="wsn-humidity"></span><span id="wsn-label" class="wsn-label"></span></div>
         <ul id="wsn-tiles" class="wsn-tiles"></ul>
         <span class="wsn-time" aria-hidden="true"><span id="wsn-left" class="wsn-left"></span></span>
+      </section>
+
+      <section id="timelapse" class="lps-page" aria-label="The last print's timelapse" hidden>
+        <div class="lps-top"><span id="lps-by" class="lps-by"></span><span class="lps-title">Timelapse</span></div>
+        <span id="lps-picture" class="lps-picture" hidden></span>
+        <div class="lps-name"><span id="lps-name"></span><span id="lps-sub" class="lps-sub"></span></div>
+        <span class="lps-time" aria-hidden="true"><span id="lps-left" class="lps-left"></span></span>
       </section>
 
       <section id="roadmap" class="rm-page" aria-label="The build list" hidden>

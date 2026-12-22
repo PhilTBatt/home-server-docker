@@ -882,6 +882,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const printerRead = readChoice("PRINTER", ["off", "on"] as const, false) === "on" ? readPrinterSettings(env) : null;
   if (printerRead !== null) notAllowed.push(...printerRead.notAllowed);
   if (printerRead !== null && !wall.privatePages.includes("printer")) wall.privatePages.push("printer");
+  if (printerRead !== null && !wall.privatePages.includes("timelapse")) wall.privatePages.push("timelapse");
   const remindersLaterOn = readChoice("REMINDERS_LATER", ["off", "on"] as const, false) === "on";
   if (remindersLaterOn && !features.reminders) notAllowed.push("REMINDERS_LATER (on needs NTFY_TOPIC set too, for reminders)");
   const watchersActOn = readChoice("WATCHERS_ACT", ["off", "on"] as const, false) === "on";

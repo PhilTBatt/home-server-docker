@@ -1,5 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { openLapse } from "./printer-lapse.js";
 
 /**
  * @typedef {ReturnType<typeof import("./sheets.js").createSheets>} Sheets
@@ -685,6 +686,7 @@ function openPast(from, view) {
   }
   part("printer-past-facts").replaceChildren(...view.facts.map((fact) => made("li", "small", fact)));
   cardSheets?.open(/** @type {HTMLDialogElement} */ (part("printer-past-sheet")), from);
+  void openLapse(view.id, holder);
 }
 
 function showFiles() {

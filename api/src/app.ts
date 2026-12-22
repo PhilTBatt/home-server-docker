@@ -1018,6 +1018,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const printerSet = setUpPrinter(app, { prefix: "/printer", config: options.config, parts: options.printer, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, phoneLogin });
   pageDetails.printer = printerSet.wallPage;
   slicedTaker.take = printerSet.receiveSliced;
+  pageDetails.timelapse = printerSet.lapsePage;
   const trainShare = trainExplorer === undefined || options.config.trainShare === undefined ? undefined : createTrainShare(trainExplorer, { view: options.config.trainShare.view, taps: shareTaps, ways: boardWaysFor({ trains: options.config.trains, alerts: options.config.trainAlerts, home: options.config.trainWatch?.home ?? null }), log: (facts) => app.log.info({ trainShare: facts }, "share my train") });
   app.register(trainShareRoutes, { prefix: "/train-share", share: trainShare, guest: () => guestNow() });
   const railStations = options.config.railStations === undefined ? undefined : (options.railStations ?? createRailStations({ settings: options.config.railStations }));

@@ -91,6 +91,7 @@ export const wallPages: readonly WallPage[] = [
   { id: "model", title: "A model in 3D", say: ["show me the model", "put the model on the wall", "show me my model"] },
   { id: "models", title: "Models found", say: ["show me the models", "show me the models you found", "show me the model search"] },
   { id: "sensors", title: "Sensors", say: ["show me the sensors", "show me the sensor boards", "show me my sensors", "put the sensors on the wall"] },
+  { id: "timelapse", title: "The last print's timelapse", say: ["show me the timelapse", "show me the print timelapse", "show me the last timelapse", "put the timelapse on the wall"] },
 ];
 
 export type FolderSection = { name: string; say: readonly string[]; ids: readonly string[] };
@@ -135,7 +136,7 @@ export const wallFolders: readonly WallFolder[] = [
       { name: "House", say: [], ids: ["house", "room", "sensors"] },
       { name: "Media", say: ["show me the media pages"], ids: ["media", "library"] },
       { name: "Extras", say: ["show me the extras pages"], ids: ["football", "deals", "dealwatch", "shared"] },
-      { name: "Workshop", say: ["show me the workshop pages"], ids: ["printer", "models", "model"] },
+      { name: "Workshop", say: ["show me the workshop pages"], ids: ["printer", "models", "model", "timelapse"] },
     ],
   },
   {
@@ -153,8 +154,8 @@ export const wallFolders: readonly WallFolder[] = [
 ];
 
 export const pageIds: readonly string[] = wallPages.map((page) => page.id);
-export const openOnlyPages: readonly string[] = ["brain", "roadmap", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "showoff", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit", "pc", "printer", "models", "sensors"];
-export const outsideTextPages: readonly string[] = ["shared", "printer", "models", "model"];
+export const openOnlyPages: readonly string[] = ["brain", "roadmap", "network", "media", "weather", "github", "built", "modes", "remember", "memory", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "showoff", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit", "pc", "printer", "models", "sensors", "timelapse"];
+export const outsideTextPages: readonly string[] = ["shared", "printer", "models", "model", "timelapse"];
 export const cardOnlyPages: readonly string[] = ["canvas", "claudepage"];
 export const takesWordsFrom: Readonly<Record<string, string>> = { remember: "reminder" };
 

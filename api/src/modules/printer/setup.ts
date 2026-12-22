@@ -10,12 +10,14 @@ import { printerControlRoutes, type PrinterControl } from "./control-routes.js";
 import type { EventSink } from "../events/feed.js";
 import type { Notification } from "../notify/notifier.js";
 import { createLastFrames, type LastFrames } from "./frames.js";
+import { lapseRoutes, lapseWallPage, type LapseWallPage } from "./lapse-routes.js";
+import { createLapses, type Lapses } from "./timelapse.js";
 import { createPrintHistory, historyName, type PrintRecord, type Prints, type SlicedFacts } from "./history.js";
 import { printNotification } from "./ping.js";
 import { createFtps, type Runner } from "./ftps.js";
 import { createPrinterLink, openWith, trustAgain, type LinkLog, type OpenWire, type PrinterLink } from "./link.js";
 import { createPrintFiles, manifestName, type PrintFiles, type Taken } from "./prints.js";
-import { pastPrintsStore, printFilesStore, printFramesStore } from "./privacy.js";
+import { pastPrintsStore, printFilesStore, printFramesStore, printLapsesStore } from "./privacy.js";
 import { printerRoutes, type PrinterWatch } from "./routes.js";
 import { sliced as slicedEnding } from "./commands.js";
 import { createStarter } from "./start.js";
@@ -26,7 +28,7 @@ export const printerFolder = "printer";
 export const pinFileName = "pin.json";
 export const tickEveryMs = 1_000;
 
-export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; prints: Prints; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
+export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; prints: Prints; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
 export type PartsOptions = { settings: NonNullable<Config["printer"]>; shut: () => boolean; lab?: boolean; dir?: string; log?: LinkLog; now?: () => number; open?: OpenWire; openCamera?: OpenWire; newId?: () => string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; pin?: Pin; changed?: () => void; run?: Runner };
 
 export function printerDir(dir: string = dataDir): string {
@@ -82,6 +84,11 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     if (note !== null) void options.send?.(note).catch(() => undefined);
   });
 
+  const lapses = createLapses({ dir: printerDir(options.dir), now });
+  const lapseTidy = () => prints.list().then((list) => lapses.tidy(new Set(list.map((one) => one.id)))).catch(() => []);
+  prints.onLayer((record, layer) => void lapses.layer(record.id, layer, record.layers, camera?.latest() ?? null).catch(() => undefined));
+  prints.onEnd((record) => void (async () => lapses.close(record.id, record.frame ? await frames.read(record.id) : null))().catch(() => undefined).then(lapseTidy));
+
   function endedNow(): PrintRecord | null {
     const printer = link?.view().printer ?? null;
     if (printer === null || (printer.state !== "finished" && printer.state !== "failed")) return null;
@@ -106,6 +113,7 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
     link,
     camera,
     frames,
+    lapses,
     prints,
     printsFile: join(printerDir(options.dir), historyName),
     ready: () => loading,
@@ -165,14 +173,15 @@ export function createPrinterParts(options: PartsOptions): PrinterParts {
 }
 
 export type PrinterWiring = { prefix: string; config: Config; parts?: PrinterParts; guest: () => boolean; locked: () => boolean; phoneLogin?: (request: FastifyRequest) => Promise<string | null> };
-export type PrinterSetUp = { wallPage: (() => Promise<PrinterWallPage>) | undefined; stores: PersonalStore[]; receiveSliced: PrinterParts["receiveSliced"] | undefined };
+export type PrinterSetUp = { wallPage: (() => Promise<PrinterWallPage>) | undefined; lapsePage?: () => Promise<LapseWallPage>; stores: PersonalStore[]; receiveSliced: PrinterParts["receiveSliced"] | undefined };
 
 export function setUpPrinter(app: FastifyInstance, wiring: PrinterWiring): PrinterSetUp {
   const parts = wiring.config.printer === undefined ? undefined : (wiring.parts ?? createPrinterParts({ settings: wiring.config.printer, shut: wiring.locked }));
   const origins = ownOrigins(wiring.config.hubHostname);
   app.register(printerRoutes, { prefix: wiring.prefix, on: parts !== undefined, watch: parts?.watch, guest: wiring.guest, locked: wiring.locked, origins });
   app.register(printerControlRoutes, { prefix: wiring.prefix, on: parts !== undefined, control: parts?.control, guest: wiring.guest, locked: wiring.locked, origins, who: async (request) => (await wiring.phoneLogin?.(request)) ?? "login" });
+  app.register(lapseRoutes, { prefix: wiring.prefix, on: parts !== undefined, watch: parts, guest: wiring.guest, locked: wiring.locked });
   if (parts === undefined) return { wallPage: undefined, stores: [], receiveSliced: undefined };
   app.addHook("onClose", async () => parts.stop());
-  return { wallPage: async () => printerWallPage(parts.watch.facts(), wiring.guest()), stores: [printFilesStore(parts.files, parts.filesManifest), printFramesStore(parts.frames), pastPrintsStore(parts.prints, parts.printsFile)], receiveSliced: parts.receiveSliced };
+  return { wallPage: async () => printerWallPage(parts.watch.facts(), wiring.guest()), lapsePage: async () => lapseWallPage(parts, wiring.guest()), stores: [printFilesStore(parts.files, parts.filesManifest), printFramesStore(parts.frames), pastPrintsStore(parts.prints, parts.printsFile, () => parts.lapses.tidy(new Set(parts.prints.current() === null ? [] : [(parts.prints.current() as PrintRecord).id]))), printLapsesStore(parts.lapses)], receiveSliced: parts.receiveSliced };
 }

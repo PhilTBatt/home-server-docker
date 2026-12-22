@@ -1150,6 +1150,16 @@
               <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
             </div>
             <span id="printer-past-picture" class="printer-camera-picture"></span>
+            <div id="printer-lapse" class="printer-lapse" hidden>
+              <label class="small" for="printer-lapse-scrub">Timelapse</label>
+              <input id="printer-lapse-scrub" class="printer-lapse-scrub" type="range" min="0" max="1" step="1" value="0">
+              <p id="printer-lapse-count" class="small"></p>
+              <div class="printer-buttons">
+                <button id="printer-lapse-play" type="button">Play</button>
+                <button id="printer-lapse-save" type="button">Save as video</button>
+              </div>
+              <p id="printer-lapse-line" class="small" aria-live="polite"></p>
+            </div>
             <ul id="printer-past-facts" class="printer-past-facts"></ul>
           </dialog>
           <dialog id="printer-sheet" class="sheet" aria-labelledby="printer-sheet-title">

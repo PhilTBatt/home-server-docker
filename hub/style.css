@@ -5359,6 +5359,22 @@ dialog::backdrop {
   background: var(--raised);
 }
 
+.printer-lapse {
+  margin-top: 8px;
+}
+
+.printer-lapse[hidden] {
+  display: none;
+}
+
+.printer-lapse-scrub {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 .printer-bar-fill {
   display: block;
   height: 100%;
