@@ -821,6 +821,17 @@ check "Claude Code's files come first, then host scripts, then compose and the C
 
 fresh_repos
 mkdir -p "$work/laptop/host"
+echo one > "$work/laptop/host/move.sh"
+git -C "$work/laptop" add -A
+git -C "$work/laptop" commit -q -m move > /dev/null
+git -C "$work/laptop" push -q 2>/dev/null
+git -C "$work/server" pull -q 2>/dev/null
+change host/move.sh
+output=$(ANSWERS='y\n' update)
+check_has "the server kit is shown, and says there's nothing to install" "host/move.sh: nothing to install or do" "$output"
+
+fresh_repos
+mkdir -p "$work/laptop/host"
 echo one > "$work/laptop/host/runner.test.sh"
 git -C "$work/laptop" add -A
 git -C "$work/laptop" commit -q -m test > /dev/null

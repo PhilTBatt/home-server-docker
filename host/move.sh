@@ -12,13 +12,14 @@ data=(api/data jarvis/data deals expiry spotify google projector piper/voices wh
 hub_ports_tcp=(53 80 443 6881 8090 8096)
 hub_ports_udp=(53 6881)
 margin_kb=$((20 * 1024 * 1024))
-keys=(new first checked copied handed started compared jellyfin switch back wipe old_name old_address old_tail)
+keys=(new first checked copied handed started compared jellyfin switch live back wipe old_name old_address old_tail)
 per_machine=(jarvis/.env ears/.env)
 trial_out=(kuma qbittorrent sonarr radarr seerr)
 private=(api/data jarvis/data jarvis-logs deals expiry spotify google projector ears/voice ears/switch ears/report ears/hear-test.txt adguard/conf adguard/work caddy/data caddy/config caddy/root.crt hub/caddy-root.crt hub/circuits/boards/secrets.py kuma/data beszel/data beszel/agent_data jellyfin/config jellyfin/cache media-stack/config homepage/config/logs chores/requests chores/results hub/map/tiles patches wall-images move/staging)
 private_home=(hub-memory .claude .claude.json .config/gh .git-credentials .config/git/credentials .netrc .bash_history)
 private_system=(etc/home-hub var/lib/home-hub var/log/wifi-watchdog)
 backup_words="a backup exists"
+time_shape="[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
 declare -A state=()
 declare -A seen=()
 kept=()
@@ -127,6 +128,7 @@ name_new() {
       state[started]=""
       state[compared]=""
       state[jellyfin]=""
+      state[live]=""
       state[wipe]=""
       rm -f "$store/check" "$store/sent" "$store/wipe.list"
     fi
@@ -563,7 +565,7 @@ archive_lines() {
   local folders
   folders=$(system_folders)
   [ -s "$staging/not-mine.list" ] && say "$1( umask 077; sudo tar --numeric-owner -C \"\$HOME\" --null -T move/staging/not-mine.list -cpf - > move/staging/not-mine.tar )"
-  [ -n "$folders" ] && say "$1( umask 077; sudo tar --numeric-owner -C ${sysroot:-/} --exclude=var/lib/home-hub/backup-stopped -cpf - $folders > move/staging/system.tar )"
+  [ -n "$folders" ] && say "$1( umask 077; sudo tar --numeric-owner -C ${sysroot:-/} --exclude=var/lib/home-hub/backup-stopped --exclude=var/lib/home-hub/backup-last-run --exclude=var/lib/home-hub/backup-last-success -cpf - $folders > move/staging/system.tar )"
   return 0
 }
 
@@ -840,6 +842,14 @@ suite_lines() {
   awk '/^### Running the tests on the server$/ { on = 1; next } on && /^```$/ { if (inside) exit; inside = 1; next } inside' README.md
 }
 
+their_time() {
+  on_new "date -u +%Y-%m-%dT%H:%M:%SZ" 2> /dev/null | head -n 1 | grep -xE "$time_shape"
+}
+
+their_backup() {
+  on_new 'cat "${HOME_HUB_MOVE_ROOT:-}/var/lib/home-hub/backup-last-success"' 2> /dev/null | head -n 1 | grep -xE "$time_shape"
+}
+
 on_trial() {
   there "bash host/hub-get.sh /system/features" 2> /dev/null | grep -qE '"trial":true'
 }
@@ -1068,7 +1078,7 @@ forward() {
       say "   c. Try it: sudo home-hub-backup --dry-run, then the first real one: sudo home-hub-backup"
       say "   d. Every night from now on: sudo systemctl enable --now home-hub-backup.timer"
       say "   e. Make a missing backup loud. grep -c BACKUP_EXPECTED api/.env says whether the line is there (0 or 1, never its value). If 0: [ -z \"\$(tail -c 1 api/.env)\" ] || echo >> api/.env; echo 'BACKUP_EXPECTED=on' >> api/.env. If 1, change it to on in your editor. Then: bash host/settings-check.sh hub && docker compose up -d --wait api"
-      say "   Done when, there: systemctl is-enabled home-hub-backup.timer prints enabled, and cat /var/lib/home-hub/backup-last-success prints a time."
+      say "   Done when, there: systemctl is-enabled home-hub-backup.timer prints enabled, and cat /var/lib/home-hub/backup-last-success prints a time after ${state[live]:-the start in step 8} (that machine's own clock, in UTC): a backup made before it became the server doesn't count."
       ;;
   esac
 }
@@ -1146,8 +1156,13 @@ proved() {
       say "   Not yet: the hub doesn't answer on the new server."
       ;;
     9)
-      if [ "$(on_new "systemctl is-enabled home-hub-backup.timer" 2> /dev/null | plain)" = enabled ] && on_new '[ -s "${HOME_HUB_MOVE_ROOT:-}/var/lib/home-hub/backup-last-success" ]' 2> /dev/null; then return 0; fi
-      say "   Not yet: the timer isn't on there, or no backup has finished."
+      if [ -z "${state[live]}" ]; then
+        state[live]=$(their_time)
+        save_state
+      fi
+      their=$(their_backup)
+      if [ "$(on_new "systemctl is-enabled home-hub-backup.timer" 2> /dev/null | plain)" = enabled ] && [ -n "${state[live]}" ] && [ -n "$their" ] && [[ "$their" > "${state[live]}" ]]; then return 0; fi
+      say "   Not yet: the timer isn't on there, or no backup has finished there since it became the server (${state[live]:-its clock could not be read}; its last one: ${their:-none})."
       ;;
   esac
   return 1
@@ -1195,6 +1210,7 @@ switch() {
       proved "$step" "$answer" && break
     done
     state[switch]=$step
+    [ "$step" != 8 ] || state[live]=$(their_time)
     save_state
     note switch "$step"
     say "   Step $step is done and checked."
@@ -1286,7 +1302,7 @@ emptied() {
 }
 
 wipe() {
-  local answer last settings folders home system
+  local answer settings folders home system own
   by_hand
   [ -n "${state[new]}" ] || stop "No move has started, so this machine is the server and nothing here may be deleted."
   name_new ""
@@ -1300,14 +1316,18 @@ wipe() {
   folders=$(left_folders)
   home=$(left_home)
   system=$(left_system)
+  if [ -z "$settings$folders$home$system" ]; then
+    say "Nothing of the house that this script knows of is left on this laptop: no settings file, sign-in, voiceprint, trail, note or data."
+    say "Next: change the tokens and passwords on the new server if you haven't, then $lab_plan. A fresh Ubuntu that erases the disk is still the surest, since deleted files can be read off a disk. Last of all, on this laptop: rm -rf move"
+    return 0
+  fi
+  reach || exit 1
+  proved 8 > /dev/null || stop "The hub doesn't answer as the server on the new machine, so nothing here should be deleted yet. bash host/move.sh status says where the move is."
+  proved 9 > /dev/null || stop "The backups aren't running on the new server (the timer is off, or none has finished since it became the server), and they are the only way back once this machine is emptied. See step 9 of the switch and docs/restore.md."
   if [ "${state[wipe]}" != shown ]; then
-    reach || exit 1
-    proved 8 > /dev/null || stop "The hub doesn't answer as the server on the new machine, so nothing here should be deleted yet. bash host/move.sh status says where the move is."
-    proved 9 > /dev/null || stop "The backups aren't running on the new server (the timer is off, or none has finished), and they are the only way back once this machine is emptied. See step 9 of the switch and docs/restore.md."
-    last=$(on_new 'cat "${HOME_HUB_MOVE_ROOT:-}/var/lib/home-hub/backup-last-success"' 2> /dev/null | head -n 1 | plain)
     say "Emptying this old laptop, so it can become the lab. The lab runs Claude Code with nobody watching (record 0161), so nothing of the house may be on it: no settings file, sign-in, voiceprint, trail or note."
     say "Once you have done what this prints, bash host/move.sh back can't make this laptop the server again. The only way back is a restore from a backup (docs/restore.md)."
-    say "The new server says its last good backup finished at ${last:-(it did not say)}. Look for yourself, there: sudo restic snapshots --repo <the place> --password-file /etc/home-hub/restic-password lists it, and a copy of that password must be somewhere that isn't either machine."
+    say "The new server says its last good backup finished at $(their_backup). Look for yourself, there: sudo restic snapshots --repo <the place> --password-file /etc/home-hub/restic-password lists it, and a copy of that password must be somewhere that isn't either machine."
     printf 'Type these three words to see the commands (%s), or anything else to leave it: ' "$backup_words" >&2
     IFS= read -r answer || answer=""
     if [ "$answer" != "$backup_words" ]; then
@@ -1324,34 +1344,34 @@ wipe() {
     save_state
     note wipe shown
   fi
-  if [ -z "$settings$folders$home$system" ]; then
-    say "Nothing of the house that this script knows of is left on this laptop: no settings file, sign-in, voiceprint, trail, note or data."
-    say "Next: change the tokens and passwords on the new server if you haven't, then $lab_plan. A fresh Ubuntu that erases the disk is still the surest, since deleted files can be read off a disk. Last of all: rm -rf move"
-    return 0
-  fi
   say ""
-  say "This script deletes nothing. These are for you to run, on this old laptop and never on the new server, in ~/$rel, in this order:"
+  own="[ -f ~/$rel/move/state ] && [ ! -e ~/$rel/move/new-side ] && cd ~/$rel &&"
+  say "This script deletes nothing. These are for you to run, on this old laptop and never on the new server, in this order."
+  say "  This old laptop: $(hostname | plain), at $(addresses | paste -sd' ' -)"
+  say "  The new server:  ${state[old_name]}, at ${state[new]#*@}"
+  say "  The start of each line looks for this laptop's own notes of the move, so pasted anywhere else it does nothing. Leave none of it off."
   say "  1. The old containers, with their logs, their own storage and the images built here (first, because it reads the settings files):"
-  say "     docker compose down --remove-orphans --volumes --rmi local"
+  say "     $own docker compose down --remove-orphans --volumes --rmi local"
   if [ -n "$settings" ]; then
     say "  2. Every settings file:"
-    say "     rm -f$(named "" <<< "$settings")"
+    say "     $own rm -f$(named "" <<< "$settings")"
   fi
   if [ -n "$folders" ]; then
     say "  3. The sign-ins, the voiceprints, the location trail and everything else the hub kept (sudo, because some of it is root's own), then the repo's own files that sat among it:"
-    say "     sudo rm -rf$(named "" <<< "$folders")"
-    say "     git checkout -- ."
-  fi
-  if [ -n "$home" ]; then
-    say "  4. The brain's notes, Claude Code's sign-in and history, and this machine's own keys and logins:"
-    say "     cd ~ && rm -rf$(named "" <<< "$home") && cd ~/$rel"
+    say "     $own sudo rm -rf$(named "" <<< "$folders")"
+    say "     $own git checkout -- ."
   fi
   if [ -n "$system" ]; then
-    say "  5. What the backup and the hub kept outside this folder, restic's cache and the system's own log:"
-    say "     sudo rm -rf$(named "$sysroot/" <<< "$system") /root/.cache/restic"
-    say "     sudo journalctl --rotate && sudo journalctl --vacuum-time=1s"
+    say "  4. What the backup and the hub kept outside this folder, restic's cache and the system's own log:"
+    say "     $own sudo rm -rf$(named "$sysroot/" <<< "$system") /root/.cache/restic"
+    say "     $own sudo journalctl --rotate && sudo journalctl --vacuum-time=1s"
   fi
-  say "  6. Its place on the tailnet (last, in case that is how you are connected): sudo tailscale logout, then remove it on the admin console's Machines page."
+  if [ -n "$home" ]; then
+    say "  5. The brain's notes, Claude Code's sign-in and history, and this machine's own keys and logins (after the rest: without its key this laptop can't ask the new server anything, and wipe asks it every time before it prints this list):"
+    say "     $own cd ~ && rm -rf$(named "" <<< "$home") && cd ~/$rel"
+  fi
+  say "  6. Its place on the tailnet (last, in case that is how you are connected), then remove it on the admin console's Machines page:"
+  say "     $own sudo tailscale logout"
   say "  The films in the media folder aren't in this: delete them yourself if you want the room."
   say "Done when: bash host/move.sh wipe says nothing of the house is left. Then follow $lab_plan; a fresh Ubuntu that erases the disk is still the surest, since deleted files can be read off a disk."
   say ""
@@ -1579,6 +1599,7 @@ back() {
   fi
   state[switch]=0
   state[back]=0
+  state[live]=""
   state[wipe]=""
   rm -f "$store/wipe.list"
   state[new]=${state[first]}

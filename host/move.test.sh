@@ -328,6 +328,7 @@ done
 mkdir -p "$old/root/etc/home-hub" "$old/root/var/lib/home-hub"
 printf 'RESTIC_REPOSITORY=%s\n' "$secret" > "$old/root/etc/home-hub/backup.env"
 printf '2026-12-01T03:30:00Z ok\n' > "$old/root/var/lib/home-hub/backup-last-run"
+printf '2026-12-01T03:30:00Z\n' > "$old/root/var/lib/home-hub/backup-last-success"
 printf 'jellyfin\n' > "$old/root/var/lib/home-hub/backup-stopped"
 printf '#!/bin/bash\n' > "$old/root/usr/local/bin/home-hub-jarvis"
 printf '#!/bin/bash\n' > "$old/root/usr/local/sbin/home-hub-backup"
@@ -508,7 +509,7 @@ check "the media isn't copied unless asked, and its folders are made" "yes|no" "
 check "the installed commands and units are staged, not installed" "home-hub-jarvis|home-hub-backup|home-hub-backup.timer home-hub-digest@.timer home-hub-jarvis@.service|" "$(ls "$copy/move/staging/host/bin")|$(ls "$copy/move/staging/host/sbin")|$(ls "$copy/move/staging/host/units" | paste -sd' ' -)|$(ls "$new/root/usr/local/bin")"
 check "what was switched on here is listed for the switch" "home-hub-digest@me.timer home-hub-jarvis@me.service" "$(paste -sd' ' "$repo/move/enabled.list")"
 check_has "the sudo install lines are printed" "sudo install -m 755 move/staging/host/bin/* /usr/local/bin/" "$output"
-check_has "root's own files are left for you, with the archive line" "sudo tar --numeric-owner -C $old/root --exclude=var/lib/home-hub/backup-stopped -cpf - etc/home-hub var/lib/home-hub > move/staging/system.tar" "$output"
+check_has "root's own files are left for you, with the archive line" "sudo tar --numeric-owner -C $old/root --exclude=var/lib/home-hub/backup-stopped --exclude=var/lib/home-hub/backup-last-run --exclude=var/lib/home-hub/backup-last-success -cpf - etc/home-hub var/lib/home-hub > move/staging/system.tar" "$output"
 check "the copy itself ran nothing with sudo" "" "$(cat "$work/sudo-by-the-script" 2> /dev/null)"
 check "the state file is yours alone" "600" "$(stat -c %a "$repo/move/state")"
 if [ "$strangers" = yes ]; then
@@ -799,12 +800,20 @@ check_has "it says what a backup holds and that restic encrypts it" "restic encr
 check_has "who can read one" "Only root on the server can read that file, and anyone who has the password and the place can read everything" "$output"
 check_has "and where they go" "on a drive that stays in the house, or a place outside it, which only ever sees the encrypted files" "$output"
 check_has "it isn't done until the timer is on and a backup has finished" "the timer isn't on there, or no backup has finished" "$output"
+check "the old laptop's own backup times never reach the new server" "" "$(ls "$new/root/var/lib/home-hub" | grep backup)"
+check "the time the new server took over is kept, by its own clock" "yes" "$([[ "$(where live)" =~ ^20[0-9-]+T[0-9:]+Z$ ]] && echo yes || echo no)"
 output=$(typed "a backup exists\n" wipe)
 check_has "what to delete here isn't printed before the switch is finished" "The switch isn't finished" "$output"
 printf 'home-hub-backup.timer\n' > "$new/facts/enabled"
 output=$(typed "done\n" switch)
 check "the timer alone isn't enough" "8" "$(where switch)"
-printf '2026-12-22T03:30:00Z\n' > "$new/root/var/lib/home-hub/backup-last-success"
+for early in "2026-12-01T03:30:00Z" "$(where live)" "tomorrow"; do
+  printf '%s\n' "$early" > "$new/root/var/lib/home-hub/backup-last-success"
+  output=$(typed "done\n" switch)
+  check "nor is a backup from before the new server took over ($early)" "8" "$(where switch)"
+done
+backed=$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)
+printf '%s\n' "$backed" > "$new/root/var/lib/home-hub/backup-last-success"
 output=$(typed "done\n" switch)
 check "with a backup done, the switch is finished" "0|10" "$?|$(where switch)"
 check_has "it points at the lab plan for the old laptop" "docs/plans/lab-plan.md" "$output"
@@ -847,17 +856,17 @@ for words in "done" "yes" "a backup"; do
   check "nor for any words but the ones asked for ($words)" "1|" "$?|$(where wipe)"
   check_lacks "nothing is printed to run" "rm -rf" "$output"
 done
-check_has "it says when the last good backup finished" "finished at 2026-12-22T03:30:00Z" "$output"
+check_has "it says when the last good backup finished" "finished at $backed" "$output"
 check_has "and that back can't undo this" "bash host/move.sh back can't make this laptop the server again" "$output"
 wiping=$(typed "a backup exists\n" wipe)
 check "with the words typed, the commands are printed" "0|shown" "$?|$(where wipe)"
 check "and nothing at all was deleted or changed by the script" "$before_old" "$(listing "$old/home")"
 check_has "the containers go first" "docker compose down --remove-orphans --volumes --rmi local" "$wiping"
-check_has "every settings file is in the command" "     rm -f .env api/.env api/.env.switch.1 ears/.env jarvis/.env
+check_has "every settings file is in the command" " rm -f .env api/.env api/.env.switch.1 ears/.env jarvis/.env
 " "$wiping"
-check_has "so are the sign-ins, the voiceprints, the trail and all the data, bar a folder with only the repo's own file in it" "     sudo rm -rf api/data jarvis/data spotify ears/voice ears/switch adguard/conf caddy/data jellyfin/config jellyfin/cache move/staging
+check_has "so are the sign-ins, the voiceprints, the trail and all the data, bar a folder with only the repo's own file in it" " sudo rm -rf api/data jarvis/data spotify ears/voice ears/switch adguard/conf caddy/data jellyfin/config jellyfin/cache move/staging
 " "$wiping"
-check_has "the notes, Claude Code's files and this machine's keys" "rm -rf hub-memory .claude .claude.json .ssh/id_ed25519 && cd" "$wiping"
+check_has "the notes, Claude Code's files and this machine's keys" "cd ~ && rm -rf hub-memory .claude .claude.json .ssh/id_ed25519 && cd" "$wiping"
 check_has "and what the backup kept outside" "sudo rm -rf $old/root/etc/home-hub $old/root/var/lib/home-hub /root/.cache/restic" "$wiping"
 check_has "the tokens to change are listed by name only" "     api/.env: API_TOKEN
 " "$wiping"
@@ -865,6 +874,37 @@ check_has "from every settings file" "     jarvis/.env: JARVIS_KEY
 " "$wiping"
 check_lacks "never a setting that isn't a secret" "JARVIS_SOUND_CARD" "$wiping"
 check_has "with what no settings file holds" "Spotify and Google: disconnect the hub on their own pages" "$wiping"
+check_has "this machine's own name and address are above the list" "This old laptop: lab, at 192.0.2.30
+" "$wiping"
+check_has "beside the new server's" "The new server:  hub, at 192.0.2.10
+" "$wiping"
+check_has "its keys go after everything that still needs the new server's word" "5. The brain's notes" "$wiping"
+to_run=$(sed -n '/^This script deletes nothing/,/^Done when/p' <<< "$wiping" | grep '^     ')
+check "eight lines are printed to run, and each one looks for this laptop's own notes first" "8|8" "$(wc -l <<< "$to_run")|$(grep -c '^     \[ -f ~/docker/move/state \] && \[ ! -e ~/docker/move/new-side \] && cd ~/docker && ' <<< "$to_run")"
+mkdir -p "$new/home/elsewhere"
+before=$(listing "$new/home")
+before_root=$(listing "$new/root")
+: > "$work/sudo-there"
+calls=$(wc -l < "$work/calls-docker")
+while IFS= read -r line; do
+  as_new env SUDO_LOG="$work/sudo-there" bash -c "$line"
+  as_new env SUDO_LOG="$work/sudo-there" bash -c "cd ~/elsewhere && $line"
+done <<< "$to_run"
+check "pasted on the new server by mistake, not one of them does anything" "$before|$before_root||$calls" "$(listing "$new/home")|$(listing "$new/root")|$(cat "$work/sudo-there")|$(wc -l < "$work/calls-docker")"
+printf 'switch=10\n' > "$copy/move/state"
+while IFS= read -r line; do as_new env SUDO_LOG="$work/sudo-there" bash -c "$line"; done <<< "$to_run"
+rm "$copy/move/state"
+check "nor even with the old laptop's notes copied there" "$before|" "$(listing "$new/home")|$(cat "$work/sudo-there")"
+mv "$new/root/var/lib/home-hub/backup-last-success" "$work/last-success"
+output=$(typed "" wipe)
+check "shown once, the list still isn't printed again without a backup on the new server" "1" "$?"
+check_lacks "not a line of it" "rm -rf" "$output"
+mv "$work/last-success" "$new/root/var/lib/home-hub/backup-last-success"
+printf 'adguard\n' > "$new/facts/running"
+output=$(typed "" wipe)
+check_has "nor while the hub doesn't answer there" "The hub doesn't answer as the server" "$output"
+check_lacks "not a line of it either" "rm -rf" "$output"
+printf 'adguard\napi\ncaddy\n' > "$new/facts/running"
 check_has "status says it is next" "bash host/move.sh wipe says what to delete here" "$(plain status)"
 mv "$repo/spotify" "$work/spotify-kept"
 output=$(typed "done\n" back)
@@ -910,7 +950,7 @@ check "which doesn't count while the new one is running too" "6" "$(where back)"
 : > "$new/facts/running"
 output=$(typed "done\n" back)
 check "with only this one running, this machine is the server again" "0|0|0|$first" "$?|$(where switch)|$(where back)|$(where new)"
-check "and the list of what to delete is forgotten with it" "|no" "$(where wipe)|$([ -e "$repo/move/wipe.list" ] && echo yes || echo no)"
+check "and the list of what to delete is forgotten with it, and when the new one took over" "||no" "$(where live)|$(where wipe)|$([ -e "$repo/move/wipe.list" ] && echo yes || echo no)"
 check_has "in those words" "This machine is the server again" "$output"
 output=$(typed "" back)
 check "run again, the way back has nothing to undo" "0" "$?"
@@ -952,10 +992,19 @@ check_has "and this machine's address" "Back 6." "$output"
 
 sed -i 's/^switch=.*/switch=10/; s/^compared=.*/compared=ok/; s/^wipe=.*/wipe=shown/' "$repo/move/state"
 : > "$old/facts/running"
+printf 'adguard\napi\ncaddy\n' > "$new/facts/running"
+printf 'home-hub-backup.timer\n' > "$new/facts/enabled"
+rm -f "$new/facts/trial"
+fact old addresses 192.0.2.30
+printf '2026-12-01T03:30:00Z\n' > "$new/root/var/lib/home-hub/backup-last-success"
+output=$(typed "" wipe)
+check "with no note of when the new server took over, it counts from now and an older backup isn't enough" "1|yes" "$?|$([ -n "$(where live)" ] && echo yes || echo no)"
+printf '%s\n' "$backed" > "$new/root/var/lib/home-hub/backup-last-success"
+output=$(typed "" wipe)
 output=$(typed "" wipe)
 while IFS= read -r line; do
   (cd "$repo" && as_old env SUDO_LOG=/dev/null bash -c "$line")
-done < <(grep -E '^     (rm -f|sudo rm -rf|git checkout|cd ~ && rm -rf) ?' <<< "$output" | sed -e 's/^ *//' -e 's| /root/.cache/restic$||')
+done < <(grep -E '^     \[ -f .* && (rm -f|sudo rm -rf|git checkout|cd ~ && rm -rf) ?' <<< "$output" | sed -e 's/^ *//' -e 's| /root/.cache/restic$||')
 output=$(typed "" wipe)
 check_has "once the printed commands are run, nothing of the house is left" "Nothing of the house that this script knows of is left" "$output"
 check "not one file holds the planted secret" "" "$(grep -rl -F "$secret" "$old/home" "$old/root" 2> /dev/null)"

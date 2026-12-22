@@ -163,6 +163,8 @@ by_hand() {
     echo "  $1: sudo install -m 644 $1 /etc/docker/daemon.json, then sudo systemctl restart docker (this restarts every container)"
   elif [ -n "$(destination "$1")" ]; then
     echo "  $1: $(install_command "$1")"
+  elif [ "$1" = host/move.sh ]; then
+    echo "  $1: nothing to install or do. You run it from this folder when the new server is here"
   else
     echo "  $1: install it by hand, as its step says"
   fi
