@@ -86,9 +86,8 @@ test("steps without a board show words or a small drawing, and a step may borrow
   assert.equal(walk.circuit(), null);
   const steps = guideById("door-opener")?.steps ?? [];
   for (let turn = 0; turn < steps.findIndex((step) => step.id === "relay"); turn += 1) walk.move("next");
-  assert.deepEqual([walk.open()?.show, walk.open()?.flash], [{ kind: "diagram", name: "The relay as a dry contact" }, { what: "part", id: "sw1" }]);
-  walk.move("next");
-  walk.move("next");
+  assert.deepEqual([walk.open()?.show, walk.open()?.flash], [{ kind: "diagram", name: "The small relay's resting contact" }, { what: "part", id: "sw1" }]);
+  for (let turn = steps.findIndex((step) => step.id === "relay"); turn < steps.findIndex((step) => step.id === "board"); turn += 1) walk.move("next");
   assert.deepEqual([walk.open()?.id, walk.open()?.show, walk.circuit()?.parts.some((part) => part.kind === "beam")], ["board", { kind: "board", name: "Doorway board" }, true]);
 });
 

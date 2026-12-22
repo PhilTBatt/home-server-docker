@@ -60,7 +60,7 @@ export function createHoldRelay(deps: RelayDeps): Opener {
   }
 
   async function hold(): Promise<boolean> {
-    const reply = await ask("/rpc/Switch.Set?id=0&on=true");
+    const reply = await ask("/rpc/Switch.Set?id=0&on=false");
     if (reply === null || typeof reply.was_on !== "boolean") return false;
     released = false;
     return true;
@@ -70,15 +70,15 @@ export function createHoldRelay(deps: RelayDeps): Opener {
     open: hold,
     stop: hold,
     async close(leaseMs): Promise<CloseReply> {
-      const reply = await ask(leaseMs === null ? "/rpc/Switch.Set?id=0&on=false" : `/rpc/Switch.Set?id=0&on=false&toggle_after=${Math.max(1, Math.round(leaseMs / 1000))}`);
+      const reply = await ask(leaseMs === null ? "/rpc/Switch.Set?id=0&on=true" : `/rpc/Switch.Set?id=0&on=true&toggle_after=${Math.max(1, Math.round(leaseMs / 1000))}`);
       if (reply === null || typeof reply.was_on !== "boolean") return "silent";
-      if (reply.was_on && released) return "reopened";
+      if (!reply.was_on && released) return "reopened";
       released = true;
       return "ok";
     },
     async state() {
       const reply = await ask("/rpc/Switch.GetStatus?id=0");
-      return reply === null || typeof reply.output !== "boolean" ? null : { holding: reply.output };
+      return reply === null || typeof reply.output !== "boolean" ? null : { holding: !reply.output };
     },
   };
 }

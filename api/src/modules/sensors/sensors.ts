@@ -199,7 +199,9 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
         const one = held.get(board.id);
         const last = one?.last ?? null;
         const from = now.getTime() - keptMs;
-        return { id: board.id, name: board.name, role: board.role, heardAt: last?.at ?? null, quiet: last === null || now.getTime() - Date.parse(last.at) > quietAfterMs, temp: last?.temp ?? null, humidity: last?.humidity ?? null, light: last?.light ?? null, motion: last?.motion ?? null, open: last?.open ?? null, trend: (one?.steps ?? []).filter((step) => Date.parse(step.at) >= from) };
+        const quiet = last === null || now.getTime() - Date.parse(last.at) > quietAfterMs;
+        const said = quiet ? null : last;
+        return { id: board.id, name: board.name, role: board.role, heardAt: last?.at ?? null, quiet, temp: said?.temp ?? null, humidity: said?.humidity ?? null, light: said?.light ?? null, motion: said?.motion ?? null, open: said?.open ?? null, trend: (one?.steps ?? []).filter((step) => Date.parse(step.at) >= from) };
       });
     },
     tick: (now) => inTurn(async () => {

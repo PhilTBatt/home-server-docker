@@ -16,6 +16,7 @@ export type Config = {
   hideOff?: true;
   mapMarks?: true;
   morning?: true;
+  doorClose?: true;
 };
 
 export const mostOnlyTools = 300;
@@ -47,6 +48,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const hideOff = env.MCP_HIDE_OFF?.trim() || "off";
   const mapMarks = env.MCP_MAP_MARKS?.trim() || "off";
   const morning = env.MCP_MORNING?.trim() || "off";
+  const doorClose = env.MCP_DOOR_CLOSE?.trim() || "off";
   const problems: string[] = [];
 
   if (apiToken === "") problems.push("Missing setting: API_TOKEN");
@@ -68,7 +70,8 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   if (hideOff !== "on" && hideOff !== "off") problems.push("MCP_HIDE_OFF must be on or off");
   if (mapMarks !== "on" && mapMarks !== "off") problems.push("MCP_MAP_MARKS must be on or off");
   if (morning !== "on" && morning !== "off") problems.push("MCP_MORNING must be on or off");
+  if (doorClose !== "on" && doorClose !== "off") problems.push("MCP_DOOR_CLOSE must be on or off");
   if (problems.length > 0) throw new Error(problems.join(". "));
 
-  return { apiToken, actions: actions === "on", wallPages: wallPages === "on", builtPages: wallPages === "on" && builtPages === "on", pageSets: wallPages === "on" && pageSets === "on", ...(wallPages === "on" && voiceMore === "on" ? { voiceMore: true as const } : {}), ...(lockdown === "on" ? { lockdown: true as const } : {}), places: places === "on", ...(canvas === "on" || canvas === "jarvis" ? { canvas } : {}), ...(pictures === "on" && canvas === "on" ? { pictures: true as const } : {}), ...(hearing === "on" ? { hearing: true as const } : {}), ...(pages === "on" && canvas === "on" ? { pages: true as const } : {}), ...(only.length === 0 ? {} : { only: new Set(only) }), ...(first.length === 0 ? {} : { first: new Set(first) }), ...(hideOff === "on" ? { hideOff: true as const } : {}), ...(wallPages === "on" && mapMarks === "on" ? { mapMarks: true as const } : {}), ...(morning === "on" ? { morning: true as const } : {}) };
+  return { apiToken, actions: actions === "on", wallPages: wallPages === "on", builtPages: wallPages === "on" && builtPages === "on", pageSets: wallPages === "on" && pageSets === "on", ...(wallPages === "on" && voiceMore === "on" ? { voiceMore: true as const } : {}), ...(lockdown === "on" ? { lockdown: true as const } : {}), places: places === "on", ...(canvas === "on" || canvas === "jarvis" ? { canvas } : {}), ...(pictures === "on" && canvas === "on" ? { pictures: true as const } : {}), ...(hearing === "on" ? { hearing: true as const } : {}), ...(pages === "on" && canvas === "on" ? { pages: true as const } : {}), ...(only.length === 0 ? {} : { only: new Set(only) }), ...(first.length === 0 ? {} : { first: new Set(first) }), ...(hideOff === "on" ? { hideOff: true as const } : {}), ...(wallPages === "on" && mapMarks === "on" ? { mapMarks: true as const } : {}), ...(morning === "on" ? { morning: true as const } : {}), ...(doorClose === "on" ? { doorClose: true as const } : {}) };
 }

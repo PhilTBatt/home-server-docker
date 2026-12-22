@@ -17,34 +17,53 @@ function world(password?: string) {
   return { door, now, wait: (ms: number) => void (at += ms) };
 }
 
-test("the relay holds the opener's contact to open and to stop, lets it go on a lease to close, and reads its state", async () => {
+test("the relay's resting contact holds the opener: off to open and to stop, on with a timer to close, and its state reads the other way round", async () => {
   const w = world();
   const relay = createHoldRelay({ host: pretendOpenerHost, fetcher: w.door.fetcher });
   assert.deepEqual(await relay.state(), { holding: true });
-  assert.equal(await relay.close(2000), "ok");
-  assert.equal(await relay.close(2000), "ok");
-  assert.deepEqual([await relay.state(), w.door.relayOn()], [{ holding: false }, false]);
-  w.wait(2000);
-  assert.equal(w.door.relayOn(), true);
-  assert.equal(await relay.close(2000), "reopened");
+  assert.equal(await relay.close(1000), "ok");
+  assert.equal(await relay.close(1000), "ok");
+  assert.deepEqual([await relay.state(), w.door.held()], [{ holding: false }, false]);
+  w.wait(1000);
+  assert.equal(w.door.held(), true);
+  assert.equal(await relay.close(1000), "reopened");
   assert.equal(await relay.stop(), true);
   assert.equal(await relay.close(1400), "ok");
   assert.equal(await relay.close(null), "ok");
   w.wait(60_000);
-  assert.deepEqual([w.door.relayOn(), w.door.position()], [false, 0]);
+  assert.deepEqual([w.door.held(), w.door.position()], [false, 0]);
   assert.equal(await relay.open(), true);
-  assert.deepEqual(w.door.asked.map((one) => one.slice(pretendOpenerHost.length)), ["/rpc/Switch.GetStatus?id=0", "/rpc/Switch.Set?id=0&on=false&toggle_after=2", "/rpc/Switch.Set?id=0&on=false&toggle_after=2", "/rpc/Switch.GetStatus?id=0", "/rpc/Switch.Set?id=0&on=false&toggle_after=2", "/rpc/Switch.Set?id=0&on=true", "/rpc/Switch.Set?id=0&on=false&toggle_after=1", "/rpc/Switch.Set?id=0&on=false", "/rpc/Switch.Set?id=0&on=true"]);
+  assert.deepEqual(w.door.asked.map((one) => one.slice(pretendOpenerHost.length)), ["/rpc/Switch.GetStatus?id=0", "/rpc/Switch.Set?id=0&on=true&toggle_after=1", "/rpc/Switch.Set?id=0&on=true&toggle_after=1", "/rpc/Switch.GetStatus?id=0", "/rpc/Switch.Set?id=0&on=true&toggle_after=1", "/rpc/Switch.Set?id=0&on=false", "/rpc/Switch.Set?id=0&on=true&toggle_after=1", "/rpc/Switch.Set?id=0&on=true", "/rpc/Switch.Set?id=0&on=false"]);
+});
+
+test("a relay box that loses its power has its resting contact holding the door, comes back off, and its next lease says it was taken away", async () => {
+  const w = world();
+  const relay = createHoldRelay({ host: pretendOpenerHost, fetcher: w.door.fetcher });
+  assert.equal(w.door.held(), true, "a relay box fresh out of the packet is off, which holds");
+  for (const leaseMs of [1000, null]) {
+    await relay.open();
+    assert.equal(await relay.close(leaseMs), "ok");
+    assert.equal(w.door.held(), false);
+    w.door.relayPower(false);
+    assert.deepEqual([w.door.held(), await relay.state(), await relay.close(1000)], [true, null, "silent"]);
+    w.wait(60_000);
+    w.door.relayPower(true);
+    assert.deepEqual([w.door.held(), await relay.state(), w.door.position()], [true, { holding: true }, 1]);
+    assert.equal(await relay.close(1000), "reopened");
+    w.wait(1000);
+    assert.equal(w.door.held(), true);
+  }
 });
 
 test("a relay that is gone, hangs, redirects, answers with something else or is too long counts as silent, never as done", async () => {
   const w = world();
   const relay = createHoldRelay({ host: pretendOpenerHost, fetcher: w.door.fetcher, timeoutMs: 60 });
   w.door.openerGone(true);
-  assert.deepEqual([await relay.open(), await relay.stop(), await relay.close(2000), await relay.state()], [false, false, "silent", null]);
+  assert.deepEqual([await relay.open(), await relay.stop(), await relay.close(1000), await relay.state()], [false, false, "silent", null]);
   w.door.openerGone(false);
   w.door.openerHangs(true);
   const began = Date.now();
-  assert.deepEqual([await relay.close(2000), await relay.open()], ["silent", false]);
+  assert.deepEqual([await relay.close(1000), await relay.open()], ["silent", false]);
   assert.ok(Date.now() - began < 2000);
   for (const body of ["{}", "[]", '{"was_on":"false"}', '{"was_on":1}', "not json", `{"was_on":false,"x":"${"a".repeat(5000)}"}`]) {
     const odd = createHoldRelay({ host: pretendOpenerHost, fetcher: async () => new Response(body, { status: 200 }) });
@@ -66,13 +85,13 @@ test("a relay with a password is answered with SHA-256 digest auth, and the pass
     return w.door.fetcher(input, init);
   };
   const relay = createHoldRelay({ host: pretendOpenerHost, password: "made-up-password-1", fetcher });
-  assert.equal(await relay.close(2000), "ok");
-  assert.equal(w.door.relayOn(), false);
+  assert.equal(await relay.close(1000), "ok");
+  assert.equal(w.door.held(), false);
   assert.equal(sent.length, 2);
-  assert.match(sent[1], /^Digest username="admin", realm="shelly1g4-000000000000", nonce="n1", uri="\/rpc\/Switch\.Set\?id=0&on=false&toggle_after=2", algorithm=SHA-256, qop=auth, nc=00000001, cnonce="[0-9a-f]{16}", response="[0-9a-f]{64}"$/);
+  assert.match(sent[1], /^Digest username="admin", realm="shelly1g4-000000000000", nonce="n1", uri="\/rpc\/Switch\.Set\?id=0&on=true&toggle_after=1", algorithm=SHA-256, qop=auth, nc=00000001, cnonce="[0-9a-f]{16}", response="[0-9a-f]{64}"$/);
   assert.ok(!sent.join(" ").includes("made-up-password-1"));
   const wrong = createHoldRelay({ host: pretendOpenerHost, password: "another-password-2", fetcher: w.door.fetcher });
-  assert.deepEqual([await wrong.open(), w.door.relayOn()], [false, false]);
+  assert.deepEqual([await wrong.open(), w.door.held()], [false, false]);
   const none = createHoldRelay({ host: pretendOpenerHost, fetcher: w.door.fetcher });
   assert.equal(await none.open(), false);
   assert.equal(digestParts('Digest qop="auth", realm="x", nonce="n", algorithm=MD5'), null);
@@ -109,7 +128,7 @@ test("the pretend opener has an obstacle stop of its own: with something in the 
   assert.equal(w.door.position(), 0.5);
   w.door.dog(true);
   w.wait(1000);
-  assert.deepEqual([w.door.position(), w.door.ownStops() > 0, w.door.relayOn()], [0.75, true, false]);
+  assert.deepEqual([w.door.position(), w.door.ownStops() > 0, w.door.held()], [0.75, true, false]);
 });
 
 test("DOOR's settings: both addresses are needed, private and different, the password and the travel time are checked, and nothing is read while it's off", () => {

@@ -58,7 +58,7 @@ function earsDone(id: number, text: string, voice?: EarsVoice): EarsAnswer {
 
 const report: SpeechReport = { firstSentenceMs: null, firstSoundMadeMs: null, firstSoundMs: null, longestSilenceMs: null, spoken: 0, failed: 0, failedMaking: 0, failedPlaying: 0, left: 0, requests: 0, requestedSentences: 0, problem: null, gaveUp: false, tooLong: false, stopped: false };
 
-function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?: "yes" | "hold"; quietAfter?: number; busy?: boolean } = {}) {
+function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?: "yes" | "hold"; quietAfter?: number; busy?: boolean; tool?: string } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const spoken: string[] = [];
@@ -79,7 +79,7 @@ function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?:
   const talk: Talk = { check: async () => "Ears: ready", start: async () => ({ ok: true, id: 20 }), send: async () => ({ ok: false, why: "unused" }), drop: async () => null };
   const session: AgentSession = {
     async ask(_question: string, listener: AnswerListener = {}) {
-      const yes = (await listener.confirm?.("scan_library", {})) === true;
+      const yes = (await listener.confirm?.(options.tool ?? "scan_library", {})) === true;
       answers.push(yes);
       const text = yes ? "Scanning." : "I haven't scanned it.";
       listener.text?.(text);
@@ -112,6 +112,7 @@ function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?:
         signal.addEventListener("abort", () => resolve(null), { once: true });
       });
     },
+    ...(options.tool === undefined ? {} : { voices: { other: "answer" as const } }),
     ...(options.switchedOn === false
       ? {}
       : {
@@ -181,6 +182,16 @@ test("too short twice, another voice, voice ID off and a no are each not done, w
     await until(() => chat.answers.length === 1, "the answer");
     assert.deepEqual(chat.answers, [false]);
     assert.ok(chat.output().includes(shown), chat.output());
+    await chat.finish();
+  }
+});
+
+test("a close of the door asked in a voice that isn't his is refused before any question is put; opening it, or his own voice, still asks", { timeout: 5_000 }, async () => {
+  for (const [tool, voice, asked, done] of [["close_door", stranger, 0, false], ["close_door", phil, 1, true], ["open_door", stranger, 1, true]] as const) {
+    const chat = yesChat({ yeses: [heard("Yes, go ahead.", phil)], tool });
+    await chat.say("Close the door.", voice);
+    await until(() => chat.answers.length === 1, "the answer");
+    assert.deepEqual([chat.answers, chat.prompts.length], [[done], asked], `${tool} ${String(voice.owner)}`);
     await chat.finish();
   }
 });

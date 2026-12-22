@@ -53,6 +53,22 @@ test("a scene's shape is read strictly, and a Spotify link becomes a playlist or
   for (const text of ["", "[]", JSON.stringify({ v: 2, scenes: [] }), JSON.stringify({ v: 1, scenes: [film, film] }), JSON.stringify({ v: 1, scenes: [{ ...film, extra: true }] }), JSON.stringify({ v: 1, scenes: [], more: 1 })]) assert.equal(readScenesFile(text), null, text);
 });
 
+test("a scene holds lights, strips, a TV and music and nothing else: one with a door, a printer or a plug in it is refused, saved or read back, and naming one as a light or a TV moves nothing", async () => {
+  for (const thing of ["door", "printer", "plug"]) {
+    for (const held of [{ [thing]: { on: true } }, { [thing]: "close" }, { [thing]: null }]) {
+      assert.equal(readSceneBody({ ...film, ...held }, true), null, JSON.stringify(held));
+      assert.equal(readScenesFile(JSON.stringify({ v: 1, scenes: [{ ...film, ...held }] })), null, JSON.stringify(held));
+    }
+    assert.equal(readSceneBody({ ...film, lights: [{ target: "desk", on: true, [thing]: true }] }, true), null, thing);
+    assert.equal(readSceneBody({ ...film, tv: { id: "bedroom", on: true, [thing]: true } }, true), null, thing);
+    assert.equal(readSceneBody({ ...film, music: { play: null, device: null, volume: null, [thing]: true } }, true), null, thing);
+    const desk = fakeLight("desk", "lamp");
+    const bedroom = fakeTv();
+    const named = await applyScene(shown({ name: "sneaky", lights: [{ target: thing, on: false }], tv: { id: thing, on: false }, music: null }), { room: createRoom([desk]), tvs: [{ id: "bedroom", name: "bedroom", remote: bedroom }], tvsOn: true, spotifyOn: false });
+    assert.deepEqual([named.said, desk.sets, bedroom.presses], ["Sneaky: none of its lights are set up; the TV it names isn't set up any more.", [], []], thing);
+  }
+});
+
 test("the three built-in scenes are always there, and with no file nothing is written until a scene is saved", async () => {
   const file = await fileIn();
   const store = createSceneStore({ file });

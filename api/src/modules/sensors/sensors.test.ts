@@ -54,7 +54,7 @@ test("a board that posts again within two seconds is dropped, one board never sl
   assert.equal(taken, 30, "a flood is cut to one post every two seconds");
 });
 
-test("a board not heard from for five minutes is quiet, and the wall shows no number from it", async () => {
+test("a board not heard from for five minutes is quiet: when it was last heard, and never what it last said, for the phone, the wall and Jarvis alike", async () => {
   const { sensors } = await made(null);
   sensors.take({ board: "room", uptime: 1, readings: { temp: 21.5, humidity: 48 } }, at(0));
   sensors.take({ board: "room-window", uptime: 1, readings: { open: true } }, at(0));
@@ -63,7 +63,8 @@ test("a board not heard from for five minutes is quiet, and the wall shows no nu
   assert.equal(sensors.heard("room", at(quietAfterMs)), true);
   const stale = sensors.view(at(quietAfterMs + 1));
   assert.deepEqual(stale.map((board) => board.quiet), [true, true, true, true]);
-  assert.equal(stale[0].temp, 21.5, "the phone still shows what it last said, with when");
+  assert.deepEqual(stale.map((board) => [board.heardAt, board.temp, board.humidity, board.light, board.motion, board.open]), [[at(0).toISOString(), null, null, null, null, null], [null, null, null, null, null, null], [null, null, null, null, null, null], [at(0).toISOString(), null, null, null, null, null]]);
+  assert.deepEqual([fresh[0].temp, fresh[3].open?.now], [21.5, true]);
   assert.equal(sensors.heard("room", at(quietAfterMs + 1)), false);
   assert.equal(sensors.heard("filament-box", at(0)), false);
   assert.deepEqual(sensorsWallPage(fresh), { kind: "sensors", boards: 4, room: { name: "My room", temp: 21.5, humidity: 48, quiet: false }, filament: { name: "Filament box", temp: null, humidity: null, quiet: true }, door: { name: "Door", open: null, since: null, quiet: true }, window: { name: "Window", open: true, since: at(0).toISOString(), quiet: false } });

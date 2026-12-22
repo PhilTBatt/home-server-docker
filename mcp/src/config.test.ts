@@ -87,6 +87,13 @@ test("MCP_CANVAS is off unless it's on, or jarvis for Jarvis's copy, and anythin
   for (const value of ["yes", "On", "claude"]) assert.throws(() => readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_CANVAS: value }), { message: "MCP_CANVAS must be on, off or jarvis" }, value);
 });
 
+test("MCP_DOOR_CLOSE is off unless it's on, and anything else stops start-up", () => {
+  assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "on", MCP_DOOR_CLOSE: " on " }).doorClose, true);
+  assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "on" }).doorClose, undefined);
+  assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "on", MCP_DOOR_CLOSE: "off" }).doorClose, undefined);
+  assert.throws(() => readConfig({ API_TOKEN: token, MCP_ACTIONS: "on", MCP_DOOR_CLOSE: "yes" }), { message: "MCP_DOOR_CLOSE must be on or off" });
+});
+
 test("MCP_MORNING is off unless it's on, and anything else stops start-up", () => {
   assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off", MCP_MORNING: " on " }).morning, true);
   assert.equal(readConfig({ API_TOKEN: token, MCP_ACTIONS: "off" }).morning, undefined);

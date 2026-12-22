@@ -19,7 +19,7 @@ import { registerListActions, registerListReads } from "./list-tools.js";
 import { registerPrintListActions, registerPrintListReads } from "./print-list-tools.js";
 import { registerLightActions, registerLightReads } from "./lights-tools.js";
 import { registerSceneActions, registerSceneReads } from "./scene-tools.js";
-import { registerDoorActions, registerDoorReads } from "./door-tools.js";
+import { registerDoorActions, registerDoorReads, stopDoorTool } from "./door-tools.js";
 import { registerModelsReads } from "./models-tools.js";
 import { registerSensorReads } from "./sensors-tools.js";
 import { registerPrinterActions, registerPrinterReads } from "./printer-tools.js";
@@ -458,8 +458,8 @@ export const morningTools = [
 ] as const;
 
 export const lockdownTool = "get_lockdown";
-export const lockedToolWhy = "The hub is locked down, so its tools are paused for Claude Code and Jarvis until Phil undoes it from his phone. Only get_lockdown works, and nothing here can undo it.";
-export const lockUnknownWhy = "The hub couldn't be asked whether it's locked down, so its tools are paused for Claude Code and Jarvis until it answers. Only get_lockdown works: try again in a minute, and say the hub isn't answering rather than that it's locked down.";
+export const lockedToolWhy = "The hub is locked down, so its tools are paused for Claude Code and Jarvis until Phil undoes it from his phone. Only get_lockdown works (and stop_door, which stops a moving door), and nothing here can undo it.";
+export const lockUnknownWhy = "The hub couldn't be asked whether it's locked down, so its tools are paused for Claude Code and Jarvis until it answers. Only get_lockdown works (and stop_door, which stops a moving door): try again in a minute, and say the hub isn't answering rather than that it's locked down.";
 export type LockState = "open" | "locked" | "unknown";
 export type LockdownCheck = () => Promise<LockState>;
 
@@ -479,7 +479,7 @@ export function lockdownCheck(get: ApiGet): LockdownCheck {
 function gatedTools(server: McpServer, check: LockdownCheck): void {
   const register = server.registerTool.bind(server) as (name: string, config: unknown, handler: (...args: unknown[]) => unknown) => unknown;
   const gated = (name: string, config: unknown, handler: (...args: unknown[]) => unknown) =>
-    register(name, config, name === lockdownTool ? handler : async (...args: unknown[]) => {
+    register(name, config, name === lockdownTool || name === stopDoorTool.name ? handler : async (...args: unknown[]) => {
       const state = await check();
       if (state === "open") return handler(...args);
       return { content: [{ type: "text" as const, text: state === "locked" ? lockedToolWhy : lockUnknownWhy }], isError: true };
@@ -1054,10 +1054,10 @@ function firstTools(server: McpServer, first: ReadonlySet<string>): void {
   server.registerTool = marked as unknown as typeof server.registerTool;
 }
 
-export type ServerOptions = { wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; first?: ReadonlySet<string>; hidden?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean; hearingFolder?: string };
+export type ServerOptions = { wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: LockdownCheck; places?: boolean; canvas?: CanvasTools; pictureFolder?: string; pages?: boolean; only?: ReadonlySet<string>; first?: ReadonlySet<string>; hidden?: ReadonlySet<string>; mapMarks?: boolean; morning?: boolean; doorClose?: boolean; hearingFolder?: string };
 
 export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGet: ApiGet, remove: ApiDelete, options: ServerOptions = {}): McpServer {
-  const { wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown, places = false, canvas = "off", pictureFolder, pages = false, only, first, hidden, mapMarks = false, morning = false, hearingFolder } = options;
+  const { wallPages = false, builtPages = false, pageSets = false, voiceMore = false, lockdown, places = false, canvas = "off", pictureFolder, pages = false, only, first, hidden, mapMarks = false, morning = false, doorClose = false, hearingFolder } = options;
   const server = new McpServer({ name: "home-hub", version: "1.0.0" });
   if (first !== undefined) firstTools(server, first);
   if (only !== undefined) onlyTools(server, only);
@@ -1458,7 +1458,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerPcActions(server, get, post);
   registerLightActions(server, post);
   registerSceneActions(server, post);
-  registerDoorActions(server, post);
+  registerDoorActions(server, post, doorClose);
   if (!wallPages) registerSlideshow(server, post, "claude");
   if (!wallPages) registerPinActions(server, post);
   if (!wallPages) registerMapTools(server, post, "claude", places);

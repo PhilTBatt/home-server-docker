@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { pageReplies } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { capture, isScene, isScenesReply, lookWords, sceneAsk, sceneLine, scenesGuestSays, scenesLockedSays } from "./room-scenes.js";
+import { capture, isScene, isScenesReply, loadScenes, lookWords, sceneAsk, sceneLine, scenesGuestSays, scenesLockedSays } from "./room-scenes.js";
 import { cardRules, guestCards, pageOf, sheets } from "./sections.js";
 
 const fromTheApi = {
@@ -124,6 +124,9 @@ test("guest mode, lockdown, a bad reply and no answer each say so", async () => 
   assert.deepEqual([guest.shown("scenes-guest"), guest.text("scenes-guest"), guest.shown("scenes-new"), guest.byId("scenes-list").children.length], [true, scenesGuestSays, false, 0]);
   const locked = await opened({ "/api/scenes": () => replied(423, { error: "locked" }) });
   assert.deepEqual([locked.text("scenes-status"), locked.byId("scenes-card").querySelector(".try-again")], [scenesLockedSays, null]);
+  locked.replies["/api/scenes"] = fromTheApi;
+  await loadScenes();
+  assert.deepEqual([locked.text("scenes-status"), locked.byId("scenes-list").children.length > 0], ["", true], "the lockdown line goes when the scenes come back");
   for (const [reply, says] of /** @type {[unknown, string][]} */ ([[{ ...fromTheApi, scenes: [{ id: "x", name: "<b>x</b>" }] }, "Couldn't read the API's reply."], [() => replied(500, { error: "starting" }), "Couldn't load the scenes: starting."], [offline, "Couldn't reach the API."]])) {
     const page = await opened({ "/api/scenes": reply });
     assert.equal(page.text("scenes-load"), says);

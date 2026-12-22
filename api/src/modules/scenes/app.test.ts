@@ -62,7 +62,7 @@ test("the built-in scenes are listed, and one is set by the phone, the hub's tok
   assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: hub })).json().scenes, true);
 });
 
-test("only the phone makes, changes and removes a scene: the hub's token and Jarvis's are refused", async () => {
+test("only the phone makes, changes and removes a scene: the hub's token, Jarvis's, the wall's and no token are refused, and one with a door, a printer or a plug in it is refused from the phone too", async () => {
   const { app } = await appWith(lit);
   for (const who of [hub, jarvis]) {
     for (const [method, url] of [["POST", "/scenes"], ["PUT", "/scenes/film"], ["DELETE", "/scenes/film"]] as const) {
@@ -70,6 +70,10 @@ test("only the phone makes, changes and removes a scene: the hub's token and Jar
       assert.deepEqual([reply.statusCode, reply.json()], [403, scenesPhoneOnly], `${method} ${url}`);
     }
   }
+  for (const who of [{ headers: wall }, {}]) {
+    for (const [method, url] of [["POST", "/scenes"], ["PUT", "/scenes/film"], ["DELETE", "/scenes/film"]] as const) assert.equal((await app.inject({ method, url, ...who, ...(method === "DELETE" ? {} : { payload: mine }) })).statusCode, 401, `${method} ${url}`);
+  }
+  for (const thing of ["door", "printer", "plug"]) assert.deepEqual((await app.inject({ method: "POST", url: "/scenes", cookies: phone, payload: { ...mine, [thing]: { on: false } } })).json(), scenesShape, thing);
   const made = await app.inject({ method: "POST", url: "/scenes", cookies: phone, payload: mine });
   assert.deepEqual([made.statusCode, made.json().scene], [201, { ...mine, id: "reading", builtIn: false, changed: false }]);
   assert.deepEqual((await app.inject({ method: "POST", url: "/scenes", cookies: phone, payload: mine })).json(), scenesTaken);

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { automationLine, boardAsk, guestSays, isAutomation, heardLine, isBoard, isSensorsReply, neverHeardSays, readingsLine, secretsLines, sensorWhen, trendPoints } from "./room-sensors.js";
+import { automationLine, boardAsk, guestSays, isAutomation, heardLine, isBoard, isSensorsReply, neverHeardSays, readingsLine, secretsLines, sensorWhen, trendPoints, whereLine } from "./room-sensors.js";
 import { guestCards, pageOf, sheets } from "./sections.js";
 
 const fromTheApi = {
@@ -38,8 +38,9 @@ test("a board's line is what it last said in plain words, with when it was heard
   const [room, windowBoard, box] = fromTheApi.boards;
   assert.equal(readingsLine(room, now), "21.5\u00b0C \u00b7 48% humidity \u00b7 310 lux \u00b7 last moved 08:41");
   assert.equal(heardLine(room, now), "Heard 08:59");
-  assert.equal(readingsLine(windowBoard, now), "Open since 13 Dec, 20:50");
-  assert.equal(heardLine(windowBoard, now), "Not heard from since 13 Dec, 21:05. This is what it last said.");
+  assert.equal(readingsLine({ ...windowBoard, quiet: false }, now), "Open since 13 Dec, 20:50");
+  assert.equal(readingsLine(windowBoard, now), "", "a silent board is shown as silent, never as its last value");
+  assert.equal(heardLine(windowBoard, now), "Not heard from since 13 Dec, 21:05. It shows no reading until it is.");
   assert.deepEqual([readingsLine(box, now), heardLine(box, now)], ["", neverHeardSays]);
   assert.equal(readingsLine({ ...room, motion: { now: true, lastAt: room.heardAt } }, now).endsWith("movement now"), true);
   assert.equal(sensorWhen("2026-12-14T08:41:00.000Z", now), "08:41");
@@ -62,6 +63,7 @@ test("the Sensors card is on My room only while the sensors are on, with each bo
   assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelector(".rl-name").textContent), ["My room", "Window", "Filament box"]);
   assert.match(rows[0].querySelector(".rs-readings").textContent, /^21\.5\u00b0C \u00b7 48% humidity \u00b7 310 lux \u00b7 last moved /);
   assert.match(rows[1].querySelector(".rl-line").textContent, /^Not heard from since /);
+  assert.equal(rows[1].querySelector(".rs-readings").textContent, "");
   assert.equal(rows[1].querySelector(".rl-line").classList.contains("rs-quiet"), true);
   assert.equal(rows[2].querySelector(".rl-line").textContent, neverHeardSays);
   assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelectorAll("polyline").length), [1, 0, 0]);
@@ -140,6 +142,7 @@ test("adding a board shows its token once in the sheet as the two lines for secr
   assert.deepEqual([page.byId("sensors-sheet").open, page.shown("sensors-form"), page.shown("sensors-token")], [true, false, true]);
   assert.equal(page.byId("sensors-lines").value, `HUB = "https://hub.home"\nTOKEN = "${token}"`);
   assert.equal(page.text("sensors-sheet-title"), "The door's token");
+  assert.equal(page.text("sensors-where"), "The board has to find the hub by this name on your Wi-Fi. Lost it? Give the board a new token here.");
   await page.click("sensors-copy");
   assert.deepEqual(copied, [`HUB = "https://hub.home"\nTOKEN = "${token}"`]);
   assert.match(page.text("sensors-copied"), /^Copied\./);
@@ -147,6 +150,20 @@ test("adding a board shows its token once in the sheet as the two lines for secr
   await page.settle();
   assert.deepEqual([page.byId("sensors-lines").value, page.byId("sensors-token").hidden, page.byId("sensors-form").hidden, page.text("sensors-sheet-title")], ["", true, false, "Add a board"]);
   assert.equal(page.byId("page-room").textContent.includes(token), false, "the token is nowhere on the page once the sheet is shut");
+});
+
+test("a token shown while the phone is on another name for the hub says a board on the Wi-Fi may not find that name, and gives the home one", async () => {
+  assert.equal(whereLine("https://server.example.ts.net"), 'This phone reached the hub at https://server.example.ts.net, which a board on your Wi-Fi may not find: if the board can\'t, change its HUB line to "https://hub.home". Lost it? Give the board a new token here.');
+  const page = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { ...fromTheApi, boards: [] }, "POST /api/sensors/boards": () => replied(201, { board: { id: "room-door", name: "The door", role: "door" }, token }) } });
+  await page.open("room");
+  await page.click("sensors-first");
+  page.byId("sensors-id").value = "room-door";
+  page.byId("sensors-name").value = "The door";
+  page.byId("sensors-role").value = "door";
+  window.location.origin = "https://server.example.ts.net";
+  page.byId("sensors-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.shown("sensors-token"), page.text("sensors-where")], [true, whereLine("https://server.example.ts.net")]);
 });
 
 test("a new token and Remove each ask first, say what stops working, and send one small ask", async () => {

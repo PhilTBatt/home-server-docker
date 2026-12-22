@@ -6,7 +6,7 @@ import { offline, openPage, replied } from "./page-rig.js";
 import { isGuideReply, isOpenGuide, lockedSays, noneSays, openEveryMs, stepLine, wallLine } from "./room-guide.js";
 import { pageOf } from "./sections.js";
 
-const fromTheApi = { open: null, next: null, guides: [{ id: "room", title: "The room board", steps: 19 }, { id: "door-opener", title: "The door opener", steps: 17 }] };
+const fromTheApi = { open: null, next: null, guides: [{ id: "room", title: "The room board", steps: 19 }, { id: "door-opener", title: "The door opener", steps: 21 }] };
 const step = { guide: "room", title: "The room board", step: 2, of: 19, id: "power", say: "Red wire from j5, the Pico's 3V3 pin, to bp5 on the bottom plus rail.", done: "The plus rail is fed from 3V3, never from VBUS.", show: { kind: "board", name: "Room sensor board" }, flash: { what: "wire", id: "w1" }, key: 3, colours: ["red", "black"] };
 
 /**
@@ -33,7 +33,7 @@ test("the walk-through card is on My room with no switch: with none open it list
   assert.deepEqual([page.shown("page-room"), page.shown("guide-card"), page.shown("guide-none"), page.shown("guide-open"), page.asked("/api/guides")], [true, true, true, false, 1]);
   assert.equal(page.text("guide-state"), noneSays);
   const picks = page.byId("guide-list").children;
-  assert.deepEqual([...picks].map((/** @type {any} */ one) => [one.tagName, one.textContent, one.dataset.guide]), [["BUTTON", "The room board · 19 steps", "room"], ["BUTTON", "The door opener · 17 steps", "door-opener"]]);
+  assert.deepEqual([...picks].map((/** @type {any} */ one) => [one.tagName, one.textContent, one.dataset.guide]), [["BUTTON", "The room board · 19 steps", "room"], ["BUTTON", "The door opener · 21 steps", "door-opener"]]);
 });
 
 test("tapping one starts it, and the open step shows its words, what done looks like and Back, Next and Stop, each sending one ask", async () => {

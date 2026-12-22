@@ -231,7 +231,7 @@ try {
   if (config.hubToken !== null) checkHubServer(hubServerFile);
   const circuitGate = config.hubToken !== null && config.hubActions ? createCircuitGate() : undefined;
   const pcGate = config.hubToken !== null && config.hubActions ? createPcGate() : undefined;
-  const hubBase = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(circuitGate === undefined ? {} : { circuitGate }), ...(pcGate === undefined ? {} : { pcGate }) };
+  const hubBase = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(config.hubActions ? { doorClose: true } : {}), ...(circuitGate === undefined ? {} : { circuitGate }), ...(pcGate === undefined ? {} : { pcGate }) };
   const pageToken = config.hubToken;
   const pageWords = config.wallPages === "off" || pageToken === null ? undefined : keepPageWords((signal) => wallPageList(pageToken, signal), warn);
   closing.signal.addEventListener("abort", () => pageWords?.stop(), { once: true });

@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { awayAsks, clearAsks, closeLine, doorStateLine, doorwayLine, faultLine, isDoorReply, lockedSays } from "./room-door.js";
+import { awayAsks, clearAsks, closeLine, doorStateLine, doorwayLine, faultLine, isDoorReply, lockedSays, movingEveryMs } from "./room-door.js";
 import { pageOf } from "./sections.js";
 
-const fromTheApi = { state: "open", stopped: null, fault: null, doorway: { clear: true, shut: false, at: "2026-12-14T09:00:00.000Z" }, answering: true, closeWhy: null, away: false };
+const fromTheApi = { state: "open", stopped: null, fault: null, doorway: { clear: true, shut: false, at: "2026-12-14T09:00:00.000Z" }, answering: true, closeWhy: null, moving: false, away: false };
 
 /**
  * @param {Record<string, unknown>} door
@@ -40,12 +40,12 @@ test("the Door card is on My room beside the lights, there only while the door i
 });
 
 test("at home Open and Close each send one ask and read the door again, and Stop is there while it moves", async () => {
-  const page = await roomWith({ state: "closed", closeWhy: "closed" }, { "POST /api/door/open": { ...fromTheApi, state: "opening" }, "POST /api/door/close": { ...fromTheApi, state: "checking" }, "POST /api/door/stop": { ...fromTheApi, state: "stopped", stopped: "asked" } });
+  const page = await roomWith({ state: "closed", closeWhy: "closed" }, { "POST /api/door/open": { ...fromTheApi, state: "opening", moving: true }, "POST /api/door/close": { ...fromTheApi, state: "checking", moving: true }, "POST /api/door/stop": { ...fromTheApi, state: "stopped", stopped: "asked" } });
   assert.deepEqual([page.byId("door-open").disabled, page.byId("door-close").disabled, page.text("door-state")], [false, true, "Closed"]);
-  page.replies["/api/door"] = { ...fromTheApi, state: "opening", closeWhy: null };
+  page.replies["/api/door"] = { ...fromTheApi, state: "opening", moving: true, closeWhy: null };
   await page.click("door-open");
   assert.deepEqual([sent(page), page.text("door-status"), page.text("door-state"), page.shown("door-stop"), page.asked("/api/door")], [["/api/door/open {}"], "Opening.", "Opening", true, 2]);
-  page.replies["/api/door"] = { ...fromTheApi, state: "checking", closeWhy: "moving" };
+  page.replies["/api/door"] = { ...fromTheApi, state: "checking", moving: true, closeWhy: "moving" };
   await page.click("door-close");
   assert.deepEqual([sent(page).at(-1), page.text("door-status"), page.text("door-state"), page.shown("door-stop"), page.byId("door-close").disabled], ["/api/door/close {}", "Checking the doorway, then closing.", "Closing: checking the doorway", true, true]);
   page.replies["/api/door"] = { ...fromTheApi, state: "stopped", stopped: "asked" };
@@ -77,7 +77,7 @@ test("Close is off, with the reason, while the doorway isn't clear, its sensor o
 });
 
 test("away from home, Open asks first: Cancel sends nothing, and Yes asks the hub for a yes and opens with it", async () => {
-  const page = await roomWith({ state: "closed", closeWhy: "closed", away: true }, { "POST /api/door/open/ask": { challenge: "0123456789abcdef0123456789abcdef", until: "2026-12-14T09:02:00.000Z" }, "POST /api/door/open": { ...fromTheApi, state: "opening", away: true } });
+  const page = await roomWith({ state: "closed", closeWhy: "closed", away: true }, { "POST /api/door/open/ask": { challenge: "0123456789abcdef0123456789abcdef", until: "2026-12-14T09:02:00.000Z" }, "POST /api/door/open": { ...fromTheApi, state: "opening", moving: true, away: true } });
   await page.click("door-open");
   assert.deepEqual([page.shown("door-ask"), page.text("door-ask-words"), page.text("door-ask-yes"), sent(page)], [true, awayAsks, "Yes, open it", []]);
   await page.click("door-ask-no");
@@ -109,16 +109,64 @@ test("in lockdown the card says so and offers nothing; a reply it can't read, a 
   assert.deepEqual([locked.text("door-state"), locked.shown("door-buttons"), locked.text("door-load")], [lockedSays, false, ""]);
   for (const [reply, says] of /** @type {[unknown, string][]} */ ([[{ ...fromTheApi, state: "<b>ajar</b>" }, "Couldn't read the API's reply."], [() => replied(500, { error: "starting" }), "Couldn't load the door: starting."], [offline, "Couldn't reach the API."]])) {
     const page = await roomWith({}, { "/api/door": reply });
-    assert.deepEqual([page.text("door-load"), page.shown("door-buttons"), page.text("door-state")], [says, false, ""]);
+    assert.deepEqual([page.text("door-load"), page.shown("door-open"), page.shown("door-close"), page.shown("door-stop"), page.text("door-state")], [says, false, false, true, ""], "nothing is known, so only Stop is offered");
     assert.notEqual(page.byId("door-card").querySelector(".try-again"), null, says);
   }
 });
 
+test("a read that fails while the door is moving keeps Stop on the card and keeps asking every second, until a read says it has stopped moving", async () => {
+  for (const moving of ["checking", "closing", "opening"]) {
+    for (const [reply, says] of /** @type {[unknown, string][]} */ ([[offline, "Couldn't reach the API."], [() => replied(502, { error: "starting" }), "Couldn't load the door: starting."], [{ state: "ajar" }, "Couldn't read the API's reply."]])) {
+      const page = await roomWith({ state: moving, moving: true, closeWhy: moving === "opening" ? null : "moving" }, { "POST /api/door/stop": { ...fromTheApi, state: "stopped", stopped: "asked" } });
+      assert.deepEqual([page.shown("door-stop"), page.asked("/api/door")], [true, 1]);
+      page.replies["/api/door"] = reply;
+      await page.pass(movingEveryMs);
+      assert.deepEqual([page.asked("/api/door"), page.text("door-load"), page.shown("door-buttons"), page.shown("door-stop"), page.text("door-state")], [2, says, true, true, doorStateLine({ ...fromTheApi, state: moving })], `${moving}: ${says}`);
+      await page.pass(movingEveryMs);
+      assert.deepEqual([page.asked("/api/door"), page.shown("door-stop")], [3, true], `${moving}: ${says}`);
+      page.replies["/api/door"] = { ...fromTheApi, state: "stopped", stopped: "asked" };
+      await page.click("door-stop");
+      assert.deepEqual([sent(page), page.shown("door-stop"), page.text("door-load"), page.text("door-state")], [["/api/door/stop {}"], false, "", "Stopped: it was told to stop"], `${moving}: ${says}`);
+    }
+  }
+  const still = await roomWith({});
+  still.replies["/api/door"] = offline;
+  await still.click("door-close");
+  assert.deepEqual([still.shown("door-open"), still.shown("door-close"), still.shown("door-stop"), still.text("door-state")], [false, false, true, ""]);
+});
+
+test("after a restart the door's place isn't known: Open is the only button, and the card says why", async () => {
+  const page = await roomWith({ state: "unknown", closeWhy: "unknown", doorway: { clear: true, shut: true, at: fromTheApi.doorway.at } });
+  assert.deepEqual([page.text("door-state"), page.shown("door-open"), page.byId("door-open").disabled, page.shown("door-close"), page.shown("door-stop"), page.shown("door-clear")], ["Not known until you open it", true, false, false, false, false]);
+  assert.match(page.text("door-close-why"), /^The hub doesn't know where the door is yet, as after a restart\. Open it first/);
+  page.replies["/api/door"] = { ...fromTheApi, state: "opening", moving: true };
+  page.replies["POST /api/door/open"] = { ...fromTheApi, state: "opening", moving: true };
+  await page.click("door-open");
+  assert.deepEqual([page.shown("door-close"), page.shown("door-stop")], [true, true]);
+});
+
+test("in a lockdown the card still shows Stop while the door is moving, and nothing else, and asks every second until it isn't", async () => {
+  const page = await roomWith({}, { "/api/door": () => replied(423, { error: "locked", moving: true }), "POST /api/door/stop": { state: "stopped" } });
+  const buttons = () => ["door-open", "door-close", "door-stop", "door-clear", "door-ask", "door-fault"].map((id) => page.shown(id));
+  assert.deepEqual([page.text("door-state"), page.text("door-doorway"), buttons()], [lockedSays, "", [false, false, true, false, false, false]]);
+  await page.pass(movingEveryMs);
+  assert.equal(page.asked("/api/door"), 2);
+  page.replies["/api/door"] = () => replied(423, { error: "locked" });
+  await page.click("door-stop");
+  assert.deepEqual([sent(page), page.text("door-status"), page.shown("door-buttons"), page.text("door-state")], [["/api/door/stop {}"], "Stopped.", false, lockedSays]);
+});
+
+test("a door the hub closed that is coming down by itself has Stop too", async () => {
+  const page = await roomWith({ state: "closed", closeWhy: "closed", moving: true });
+  assert.deepEqual([page.text("door-state"), page.shown("door-stop")], ["Not shut: something else opened it", true]);
+});
+
 test("the reply is read strictly, and each state has its own plain words", () => {
   assert.equal(isDoorReply(fromTheApi), true);
-  for (const bad of [{ ...fromTheApi, state: "ajar" }, { ...fromTheApi, stopped: "bored" }, { ...fromTheApi, fault: { why: "bored", at: fromTheApi.doorway.at } }, { ...fromTheApi, fault: { why: "sensor", at: "soon" } }, { ...fromTheApi, doorway: { clear: "yes", shut: false, at: null } }, { ...fromTheApi, doorway: { clear: true, at: null } }, { ...fromTheApi, doorway: null }, { ...fromTheApi, answering: "yes" }, { ...fromTheApi, closeWhy: "tired" }, { ...fromTheApi, away: "no" }, null, []]) assert.equal(isDoorReply(bad), false, JSON.stringify(bad));
+  for (const bad of [{ ...fromTheApi, state: "ajar" }, { ...fromTheApi, stopped: "bored" }, { ...fromTheApi, fault: { why: "bored", at: fromTheApi.doorway.at } }, { ...fromTheApi, fault: { why: "sensor", at: "soon" } }, { ...fromTheApi, doorway: { clear: "yes", shut: false, at: null } }, { ...fromTheApi, doorway: { clear: true, at: null } }, { ...fromTheApi, doorway: null }, { ...fromTheApi, answering: "yes" }, { ...fromTheApi, closeWhy: "tired" }, { ...fromTheApi, moving: "yes" }, { ...fromTheApi, moving: undefined }, { ...fromTheApi, away: "no" }, null, []]) assert.equal(isDoorReply(bad), false, JSON.stringify(bad));
   const door = /** @type {any} */ (fromTheApi);
-  assert.deepEqual(["unknown", "open", "opening", "checking", "closing", "closed"].map((state) => doorStateLine({ ...door, state })), ["Not answering", "Open", "Opening", "Closing: checking the doorway", "Closing", "Closed"]);
+  assert.deepEqual(["unknown", "open", "opening", "checking", "closing", "closed"].map((state) => doorStateLine({ ...door, state })), ["Not known until you open it", "Open", "Opening", "Closing: checking the doorway", "Closing", "Closed"]);
+  assert.equal(doorStateLine({ ...door, state: "unknown", answering: false }), "Not answering");
   assert.equal(doorStateLine({ ...door, state: "stopped", stopped: "doorway" }), "Stopped: the doorway wasn't clear");
   assert.deepEqual([doorwayLine({ ...door, doorway: { clear: null, shut: null, at: null } }), faultLine(door), closeLine(door), closeLine({ ...door, away: true, closeWhy: "locked" })], ["Doorway sensor: not answering", "", "", "The hub is locked down."]);
 });

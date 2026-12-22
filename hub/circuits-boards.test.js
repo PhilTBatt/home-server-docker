@@ -188,6 +188,27 @@ test("the board files in the studio are the files in the repo, byte for byte, wi
   assert.equal(ignore.some((line) => line.includes("secrets.example")), false);
 });
 
+/**
+ * @param {string} text
+ * @returns {string[]}
+ */
+function secretsIn(text) {
+  const named = [...text.matchAll(/\b\w*(?:SSID|WIFI|WLAN|PASS|KEY|TOKEN|SECRET)\w*\s*=\s*(["'])(.*?)\1/gi)].map((found) => found[2]).filter((value) => !["example-wifi", "example-wifi-password", "example-board-token"].includes(value));
+  const joined = [...text.matchAll(/\.connect\(([^)]*)\)/g)].map((found) => found[1]).filter((given) => /["']/.test(given));
+  const bearer = [...text.matchAll(/Bearer\s+[A-Za-z0-9_-]+/g)].map((found) => found[0]);
+  const long = [...text.matchAll(/[A-Za-z0-9_+/=-]{24,}/g)].map((found) => found[0]).filter((word) => /\d/.test(word) && /[A-Za-z]/.test(word));
+  const homes = [...text.matchAll(/\b(?:10\.\d+|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+\b/g)].map((found) => found[0]);
+  return [...named, ...joined, ...bearer, ...long, ...homes];
+}
+
+test("no file for the boards, or the studio's copy of it, holds a network name, a password, a token or a home address: only the example's made-up ones", () => {
+  const every = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map((one) => `${one.parentPath}/${one.name}`);
+  assert.ok(every.length >= 18 && every.some((name) => name.endsWith("secrets.example.py")) && every.some((name) => name.endsWith("doorway.scad")), `${every.length} files`);
+  for (const name of every) assert.deepEqual(secretsIn(readFileSync(name, "utf8")), [], name);
+  for (const text of [...Object.values(files.boardShared), ...Object.values(files.boardSim), ...Object.values(files.boardPrograms)]) assert.deepEqual(secretsIn(text), []);
+  for (const planted of ['WIFI_NAME = "our house"', "WIFI_PASSWORD = 'made up words'", 'TOKEN = "abc"', 'ssid = "our house"', 'wlan.connect("our house", secrets.WIFI_PASSWORD)', 'headers = {"Authorization": "Bearer abc123"}', "note = 'abcdefghijklmnopqrstuvwxyz0123456789_ABCDEF'", 'HUB = "https://192.168.1.10"']) assert.notDeepEqual(secretsIn(planted), [], planted);
+});
+
 test("only code that imports a board file gets the files, and the installer refuses odd names", () => {
   assert.equal(files.boardFilesFor('from machine import Pin\nprint("hub_link")\n'), null);
   assert.deepEqual(Object.keys(files.boardFilesFor("import hub_link\n")).sort(), ["bh1750.py", "hub_link.py", "network.py", "requests.py", "secrets.py", "sht40.py", "socket.py"]);

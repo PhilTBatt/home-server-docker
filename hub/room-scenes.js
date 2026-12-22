@@ -277,6 +277,7 @@ async function openSheet(scene, from) {
  */
 function showScenes(reply) {
   latest = reply;
+  if (part("scenes-status").textContent === scenesLockedSays) part("scenes-status").textContent = "";
   const guest = reply.guest === true;
   part("scenes-guest").hidden = !guest;
   part("scenes-new").hidden = guest;

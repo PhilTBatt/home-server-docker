@@ -46,7 +46,7 @@ test("get_sensors asks GET /sensors and says what quiet means, that it only read
   const tools = await listTools();
   const tool = tools.find((one) => one.name === "get_sensors");
   assert.equal(tool?.description, getSensorsTool.description);
-  for (const words of [/hasn't been heard from for 5 minutes/, /never give its numbers as now/, /how warm or damp his room is/, /whether his door or window is open/, /It only reads/, /guest true in guest mode/, /423 in lockdown/, /SENSORS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/hasn't been heard from for 5 minutes/, /its readings are then all null/, /never give a number from trend as now/, /how warm or damp his room is/, /whether his door or window is open/, /It only reads/, /guest true in guest mode/, /423 in lockdown/, /SENSORS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
   await callTool("get_sensors", {});
   assert.deepEqual(api.calls, ["GET /sensors"]);
   assert.deepEqual(sensorReadTools, ["get_sensors"]);

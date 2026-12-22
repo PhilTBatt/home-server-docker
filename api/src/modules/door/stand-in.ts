@@ -9,7 +9,7 @@ export type PretendAnswer = { status: number; body?: unknown; headers?: Record<s
 export type PretendDoor = {
   answer(host: string, path: string, query: URLSearchParams, at: number, authorization?: string): PretendAnswer | "gone";
   fetcher: typeof fetch;
-  relayOn(): boolean;
+  held(): boolean;
   position(): number;
   dog(here: boolean): void;
   pushedOpen(): void;
@@ -17,6 +17,7 @@ export type PretendDoor = {
   sensorSays(body: unknown): void;
   openerGone(gone: boolean): void;
   openerHangs(hangs: boolean): void;
+  relayPower(on: boolean): void;
   ownStops(): number;
   asked: string[];
 };
@@ -25,7 +26,7 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
   const opener = options.opener ?? pretendOpenerHost;
   const sensor = options.sensor ?? pretendSensorHost;
   const travelMs = options.travelMs ?? 4000;
-  let on = true;
+  let on = false;
   let leaseUntil: number | null = null;
   let position = 1;
   let last: number | null = null;
@@ -34,6 +35,7 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
   let sensorBody: unknown;
   let openerGone = false;
   let openerHangs = false;
+  let powered = true;
   let ownStops = 0;
   let nonce = 0;
   const asked: string[] = [];
@@ -43,17 +45,17 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
     let from = last ?? at;
     while (from < at) {
       if (leaseUntil !== null && leaseUntil <= from) {
-        on = true;
+        on = false;
         leaseUntil = null;
       }
       const to = leaseUntil !== null && leaseUntil < at ? leaseUntil : at;
-      const blocked = !on && position > 0 && dogNow(from);
+      const blocked = on && position > 0 && dogNow(from);
       if (blocked && position < 1) ownStops++;
-      position = Math.min(1, Math.max(0, position + ((on || blocked ? 1 : -1) * (to - from)) / travelMs));
+      position = Math.min(1, Math.max(0, position + ((!on || blocked ? 1 : -1) * (to - from)) / travelMs));
       from = to;
     }
     if (leaseUntil !== null && leaseUntil <= at) {
-      on = true;
+      on = false;
       leaseUntil = null;
     }
     last = at;
@@ -92,7 +94,7 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
       return { status: 200, body: sensorBody === undefined ? { clear: !dogNow(at), shut: position === 0 } : sensorBody };
     }
     if (host !== opener) return { status: 404, body: {} };
-    if (openerGone) return "gone";
+    if (openerGone || !powered) return "gone";
     return relay(path, query, at, authorization);
   }
 
@@ -110,7 +112,7 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
       if (reply === "gone") throw new TypeError("fetch failed");
       return new Response(JSON.stringify(reply.body ?? {}), { status: reply.status, headers: { "content-type": "application/json", ...reply.headers } });
     },
-    relayOn: () => (advance(options.now().getTime()), on),
+    held: () => (advance(options.now().getTime()), !on),
     position: () => (advance(options.now().getTime()), position),
     dog: (here) => {
       advance(options.now().getTime());
@@ -124,6 +126,12 @@ export function pretendDoor(options: { now: () => Date; opener?: string; sensor?
     sensorSays: (body) => void (sensorBody = body),
     openerGone: (gone) => void (openerGone = gone),
     openerHangs: (hangs) => void (openerHangs = hangs),
+    relayPower: (up) => {
+      advance(options.now().getTime());
+      powered = up;
+      on = false;
+      leaseUntil = null;
+    },
     ownStops: () => ownStops,
     asked,
   };

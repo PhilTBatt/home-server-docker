@@ -111,6 +111,7 @@ export function sensorWhen(at, now) {
  * @returns {string}
  */
 export function readingsLine(board, now) {
+  if (board.quiet) return "";
   const parts = [];
   if (board.temp !== null) parts.push(`${board.temp.toFixed(1)}\u00b0C`);
   if (board.humidity !== null) parts.push(`${Math.round(board.humidity)}% humidity`);
@@ -127,7 +128,7 @@ export function readingsLine(board, now) {
  */
 export function heardLine(board, now) {
   if (board.heardAt === null) return neverHeardSays;
-  return board.quiet ? `Not heard from since ${sensorWhen(board.heardAt, now)}. This is what it last said.` : `Heard ${sensorWhen(board.heardAt, now)}`;
+  return board.quiet ? `Not heard from since ${sensorWhen(board.heardAt, now)}. It shows no reading until it is.` : `Heard ${sensorWhen(board.heardAt, now)}`;
 }
 
 /**
@@ -143,6 +144,18 @@ export function trendPoints(trend) {
   const first = Date.parse(temps[0].at);
   const width = Math.max(1, Date.parse(temps[temps.length - 1].at) - first);
   return temps.map((step) => `${(((Date.parse(step.at) - first) / width) * 100).toFixed(1)},${(22 - ((Number(step.temp) - low) / span) * 20).toFixed(1)}`).join(" ");
+}
+
+export const homeOrigin = "https://hub.home";
+
+/**
+ * @param {string} origin
+ * @returns {string}
+ */
+export function whereLine(origin) {
+  const lost = "Lost it? Give the board a new token here.";
+  if (origin === homeOrigin) return `The board has to find the hub by this name on your Wi-Fi. ${lost}`;
+  return `This phone reached the hub at ${origin}, which a board on your Wi-Fi may not find: if the board can't, change its HUB line to "${homeOrigin}". ${lost}`;
 }
 
 /**
@@ -218,6 +231,7 @@ function showToken(token, name, from) {
   part("sensors-sheet-title").textContent = `${name}'s token`;
   /** @type {HTMLTextAreaElement} */ (part("sensors-lines")).value = secretsLines(window.location.origin, token);
   part("sensors-copied").textContent = "";
+  part("sensors-where").textContent = whereLine(window.location.origin);
   const sheet = /** @type {HTMLDialogElement} */ (part("sensors-sheet"));
   if (!sheet.open) sheets?.open(sheet, from);
 }

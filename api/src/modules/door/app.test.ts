@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { buildApp } from "../../app.js";
 import { readConfig, switchKeys } from "../../config.js";
@@ -9,8 +10,9 @@ import { checkFacts, eventKinds, titleFor, type EventSink, type Facts } from "..
 import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 import type { Notification } from "../notify/notifier.js";
-import { pollMs, settleMs, watchMsOf } from "./machine.js";
-import { doorAway, doorAwayClose, doorAwayMode, doorCallers, doorClearShape, doorFaulted, doorGuest, doorLocked, doorNoFault, doorNoSensor, doorNotClear, doorOff, doorPhoneOnly, doorSessions, doorShape, doorShut, doorSilent, doorStill, doorWrongYes } from "./routes.js";
+import { loadedSensors } from "../sensors/setup.js";
+import { idleEveryMs, pollMs, settleMs, watchMsOf } from "./machine.js";
+import { doorAway, doorAwayClose, doorAwayMode, doorAwayOpen, doorCallers, doorClearShape, doorCloseHub, doorElsewhere, doorFaulted, doorGuest, doorLocked, doorNoFault, doorNoSensor, doorNotClear, doorNotKnown, doorOff, doorPhoneOnly, doorSessions, doorShape, doorShut, doorSilent, doorStill, doorWrongYes } from "./routes.js";
 import { doorParts } from "./setup.js";
 import { pretendDoor } from "./stand-in.js";
 
@@ -23,9 +25,9 @@ const atHome = { ...own, "x-forwarded-for": "192.168.1.23" };
 const away = { ...own, "x-forwarded-for": "100.101.102.103" };
 const on = { DOOR: "on", DOOR_OPENER: "192.168.1.60", DOOR_SENSOR: "192.168.1.61", DOOR_TRAVEL_SECONDS: "4" };
 
-async function appWith(settings: Record<string, string>, more: { guest?: boolean; awayMode?: boolean; locked?: boolean; sessions?: boolean } = {}) {
+async function appWith(settings: Record<string, string>, more: { guest?: boolean; awayMode?: boolean; locked?: boolean; sessions?: boolean; send?: (notification: Notification) => Promise<void>; lastPingMs?: number; fresh?: true; boards?: true } = {}) {
   const config = readConfig({ ...fewest, ...settings, ...(more.locked === true ? { LOCKDOWN: "on" } : {}), ...(more.sessions === true ? { LOGIN_SESSIONS: "on" } : {}) });
-  let at = Date.parse("2026-12-22T10:00:00.000Z");
+  let at = Date.parse("2026-12-22T10:00:00.000Z") - 4000 - idleEveryMs;
   const now = () => new Date(at);
   const world = pretendDoor({ now, travelMs: 4000 });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
@@ -42,9 +44,11 @@ async function appWith(settings: Record<string, string>, more: { guest?: boolean
     },
   };
   const sent: Notification[] = [];
-  const door = doorParts(config, { dir: await mkdtemp(join(tmpdir(), "door-")), now, fetcher: world.fetcher, locked: () => lockdown?.locked() === true, events, send: async (notification) => void sent.push(notification) });
+  const door = doorParts(config, { dir: await mkdtemp(join(tmpdir(), "door-")), now, fetcher: world.fetcher, locked: () => lockdown?.locked() === true, events, send: more.send ?? (async (notification) => void sent.push(notification)), lastPingMs: more.lastPingMs });
   await door?.door.load();
-  const app = await buildApp({ logger: false, config, modes, lockdown, door });
+  const files = { boards: join(await mkdtemp(join(tmpdir(), "door-boards-")), "boards.json"), readings: null };
+  const sensors = more.boards === true ? await loadedSensors(config, { files }) : undefined;
+  const app = await buildApp({ logger: false, config, modes, lockdown, door, ...(sensors === undefined ? {} : { sensors }) });
   const login = async () => {
     if (more.sessions !== true) return { cookie: `hub_token=${fewest.API_TOKEN}` };
     const reply = await app.inject({ method: "POST", url: "/auth/login", payload: { token: fewest.API_TOKEN } });
@@ -56,7 +60,13 @@ async function appWith(settings: Record<string, string>, more: { guest?: boolean
       await door?.door.tick();
     }
   };
-  return { app, world, lockdown, posted, sent, login, run, door: door?.door };
+  if (more.fresh !== true && door !== undefined) {
+    assert.equal(await door.door.open("phone"), "opening");
+    await run(4000 + idleEveryMs);
+    posted.length = 0;
+    world.asked.length = 0;
+  }
+  return { app, world, lockdown, posted, sent, login, run, now, door: door?.door };
 }
 
 const routes = [["GET", "/door"], ["POST", "/door/open"], ["POST", "/door/open/ask"], ["POST", "/door/close"], ["POST", "/door/stop"], ["POST", "/door/fault/clear"]] as const;
@@ -87,21 +97,21 @@ test("at home the phone opens and closes it, reads its state with the doorway's,
   const phone = { ...(await login()), ...atHome };
   await run(pollMs);
   const read = await app.inject({ url: "/door", headers: phone });
-  assert.deepEqual([read.statusCode, read.headers["cache-control"], read.json()], [200, "no-store", { state: "open", stopped: null, fault: null, doorway: { clear: true, shut: false, at: "2026-12-22T10:00:00.200Z" }, answering: true, closeWhy: null, away: false }]);
+  assert.deepEqual([read.statusCode, read.headers["cache-control"], read.json()], [200, "no-store", { state: "open", stopped: null, fault: null, doorway: { clear: true, shut: false, at: "2026-12-22T10:00:00.200Z" }, answering: true, closeWhy: null, moving: false, away: false }]);
   const close = await app.inject({ method: "POST", url: "/door/close", headers: phone, payload: {} });
   assert.deepEqual([close.statusCode, close.json().state], [200, "checking"]);
   await run(settleMs);
-  assert.deepEqual([(await app.inject({ url: "/door", headers: phone })).json().state, world.relayOn()], ["closing", false]);
+  assert.deepEqual([(await app.inject({ url: "/door", headers: phone })).json().state, world.held()], ["closing", false]);
   const stop = await app.inject({ method: "POST", url: "/door/stop", headers: phone });
-  assert.deepEqual([stop.statusCode, stop.json().state, stop.json().stopped, world.relayOn()], [200, "stopped", "asked", true]);
+  assert.deepEqual([stop.statusCode, stop.json().state, stop.json().stopped, world.held()], [200, "stopped", "asked", true]);
   assert.deepEqual([(await app.inject({ method: "POST", url: "/door/stop", headers: phone })).statusCode, (await app.inject({ method: "POST", url: "/door/stop", headers: phone })).json()], [409, doorStill]);
   await app.inject({ method: "POST", url: "/door/close", headers: phone });
   await run(settleMs + watchMsOf(4000));
-  assert.deepEqual([(await app.inject({ url: "/door", headers: phone })).json().state, world.relayOn()], ["closed", false]);
+  assert.deepEqual([(await app.inject({ url: "/door", headers: phone })).json().state, world.held()], ["closed", false]);
   const again = await app.inject({ method: "POST", url: "/door/close", headers: phone });
   assert.deepEqual([again.statusCode, again.json()], [409, doorShut]);
   const open = await app.inject({ method: "POST", url: "/door/open", headers: phone, payload: {} });
-  assert.deepEqual([open.statusCode, open.json().state, world.relayOn()], [200, "opening", true]);
+  assert.deepEqual([open.statusCode, open.json().state, world.held()], [200, "opening", true]);
   assert.deepEqual(posted.map((event) => [event.kind, event.audience, event.facts.what, event.facts.by, event.title]), [
     ["door.moved", "owner", "closing", "phone", "The door started closing, from the phone"],
     ["door.moved", "owner", "stopped", "asked", "The door stopped: it was told to stop"],
@@ -126,7 +136,7 @@ test("a close is refused while the doorway isn't clear or its sensor is silent, 
   world.openerGone(true);
   const gone = await app.inject({ method: "POST", url: "/door/open", headers: phone });
   assert.deepEqual([gone.statusCode, gone.json()], [502, doorSilent]);
-  assert.deepEqual(world.asked.filter((one) => one.includes("on=false")), []);
+  assert.deepEqual(world.asked.filter((one) => one.includes("on=true")), []);
 });
 
 test("away from home the phone can't close it at all, and opens it only with a yes asked from the same login, good once and for two minutes", async () => {
@@ -135,7 +145,7 @@ test("away from home the phone can't close it at all, and opens it only with a y
   const phone = { ...cookie, ...away };
   await app.inject({ method: "POST", url: "/door/close", headers: { ...cookie, ...atHome } });
   await run(settleMs + watchMsOf(4000));
-  assert.equal(world.relayOn(), false);
+  assert.equal(world.held(), false);
   assert.equal((await app.inject({ url: "/door", headers: phone })).json().away, true);
   for (const headers of [phone, { ...cookie, ...own }, { ...cookie, ...own, "x-forwarded-for": "192.168.1.23, 8.8.8.8" }]) {
     const close = await app.inject({ method: "POST", url: "/door/close", headers });
@@ -143,7 +153,7 @@ test("away from home the phone can't close it at all, and opens it only with a y
     const open = await app.inject({ method: "POST", url: "/door/open", headers });
     assert.deepEqual([open.statusCode, open.json()], [409, doorAway]);
   }
-  assert.equal(world.relayOn(), false);
+  assert.equal(world.held(), false);
   const guess = await app.inject({ method: "POST", url: "/door/open", headers: phone, payload: { challenge: "0".repeat(32) } });
   assert.deepEqual([guess.statusCode, guess.json()], [403, doorWrongYes]);
   const asked = await app.inject({ method: "POST", url: "/door/open/ask", headers: phone });
@@ -154,7 +164,7 @@ test("away from home the phone can't close it at all, and opens it only with a y
   assert.equal((await app.inject({ method: "POST", url: "/door/open", headers: phone, payload: { challenge: asked.json().challenge } })).statusCode, 403, "a yes shown to another login is spent");
   const fresh = (await app.inject({ method: "POST", url: "/door/open/ask", headers: phone })).json().challenge;
   const open = await app.inject({ method: "POST", url: "/door/open", headers: phone, payload: { challenge: fresh } });
-  assert.deepEqual([open.statusCode, open.json().state, world.relayOn()], [200, "opening", true]);
+  assert.deepEqual([open.statusCode, open.json().state, world.held()], [200, "opening", true]);
   assert.deepEqual([posted.at(-1)?.facts.by, posted.at(-1)?.title], ["away", "The door was opened, from the phone, from away, after a yes"]);
   const replay = await app.inject({ method: "POST", url: "/door/open", headers: phone, payload: { challenge: fresh } });
   assert.deepEqual([replay.statusCode, replay.json()], [403, doorWrongYes]);
@@ -177,7 +187,7 @@ test("without logins per device an away yes can't be tied to a login, so opening
   assert.deepEqual(world.asked.filter((one) => one.includes("Switch.Set")), []);
 });
 
-test("Jarvis's token and the hub's open, close and stop it by voice or a tool, but never close it in away mode", async () => {
+test("Jarvis's token opens, closes and stops it, the hub's token opens and stops it, and neither opens or closes it in away mode", async () => {
   const { app, world, run, posted } = await appWith(on);
   const close = await app.inject({ method: "POST", url: "/door/close", headers: jarvis });
   assert.deepEqual([close.statusCode, close.json().state, close.json().away], [200, "checking", false]);
@@ -189,10 +199,92 @@ test("Jarvis's token and the hub's open, close and stop it by voice or a tool, b
   const gone = await appWith(on, { awayMode: true });
   for (const headers of [jarvis, hub]) {
     const refused = await gone.app.inject({ method: "POST", url: "/door/close", headers });
-    assert.deepEqual([refused.statusCode, refused.json()], [403, doorAwayMode]);
+    assert.deepEqual([refused.statusCode, refused.json()], [403, headers === hub ? doorCloseHub : doorAwayMode]);
+    for (const payload of [undefined, {}, { challenge: "0".repeat(32) }]) {
+      const opened = await gone.app.inject({ method: "POST", url: "/door/open", headers, ...(payload === undefined ? {} : { payload }) });
+      assert.deepEqual([opened.statusCode, opened.json()], [403, doorAwayOpen], JSON.stringify(payload));
+    }
+    assert.equal((await gone.app.inject({ method: "POST", url: "/door/stop", headers })).statusCode, 409);
   }
   assert.deepEqual(gone.world.asked.filter((one) => one.includes("Switch.Set")), []);
-  assert.equal(world.relayOn(), true);
+  assert.equal(world.held(), true);
+});
+
+test("who may close it: the phone's login at home from the hub's own page, and Jarvis's own token; every other caller is refused, says why, and nothing reaches the relay", async () => {
+  const { app, world, login, door } = await appWith({ ...on, SENSORS: "on" }, { boards: true });
+  const cookie = await login();
+  const added = await app.inject({ method: "POST", url: "/sensors/boards", headers: { ...cookie, ...own }, payload: { id: "room", name: "My room", role: "room" } });
+  assert.equal(added.statusCode, 201, added.body);
+  const board = { authorization: `Bearer ${added.json().token as string}`, "x-forwarded-proto": "https" };
+  const refused: [string, Record<string, string>, number, unknown][] = [
+    ["the login from another site", { ...cookie, ...atHome, origin: "https://evil.example", "sec-fetch-site": "cross-site" }, 403, doorElsewhere],
+    ["the login from a page on another of the hub's names", { ...cookie, ...atHome, "sec-fetch-site": "same-site" }, 403, doorElsewhere],
+    ["the login from no page at all", { ...cookie, "x-forwarded-for": "192.168.1.23" }, 403, doorElsewhere],
+    ["the login from away", { ...cookie, ...away }, 403, doorAwayClose],
+    ["the hub's token", hub, 403, doorCloseHub],
+    ["the hub's token dressed as the phone's page", { ...hub, ...atHome }, 403, doorCloseHub],
+    ["the wall's token", wall, 401, null],
+    ["a board's token", board, 401, null],
+    ["no credential", {}, 401, null],
+  ];
+  for (const [who, headers, status, says] of refused) {
+    const reply = await app.inject({ method: "POST", url: "/door/close", headers, payload: {} });
+    assert.equal(reply.statusCode, status, who);
+    if (says !== null) assert.deepEqual(reply.json(), says, who);
+    assert.equal(door?.view().state, "open", who);
+  }
+  assert.deepEqual(world.asked.filter((one) => one.includes("Switch.Set")), []);
+  assert.match(doorCloseHub.error, /Claude Code can't, and Jarvis can't while he has no token of his own/);
+  for (const headers of [jarvis, { ...cookie, ...atHome }]) {
+    const reply = await app.inject({ method: "POST", url: "/door/close", headers });
+    assert.deepEqual([reply.statusCode, reply.json().state], [200, "checking"]);
+    assert.equal((await app.inject({ method: "POST", url: "/door/stop", headers })).statusCode, 200);
+  }
+});
+
+test("after a restart the phone is told the door's place isn't known, a close is refused for everyone, and an open makes it known", async () => {
+  const { app, world, login, run } = await appWith(on, { fresh: true });
+  const phone = { ...(await login()), ...atHome };
+  await run(pollMs);
+  const read = (await app.inject({ url: "/door", headers: phone })).json();
+  assert.deepEqual([read.state, read.closeWhy, read.moving], ["unknown", "unknown", false]);
+  for (const headers of [phone, jarvis]) {
+    const close = await app.inject({ method: "POST", url: "/door/close", headers });
+    assert.deepEqual([close.statusCode, close.json()], [409, doorNotKnown]);
+  }
+  assert.deepEqual(world.asked.filter((one) => one.includes("on=true")), []);
+  assert.equal((await app.inject({ method: "POST", url: "/door/open", headers: phone })).statusCode, 200);
+  await run(4000);
+  assert.equal((await app.inject({ method: "POST", url: "/door/close", headers: phone })).statusCode, 200);
+});
+
+test("a stop is never refused: in guest mode, in a lockdown, from away and from any page, and it says as little as those modes allow", async () => {
+  for (const more of [{}, { guest: true }, { awayMode: true }, { locked: true }]) {
+    const headersOf = async (login: () => Promise<{ cookie: string }>) => [{ ...(await login()), ...away }, { ...(await login()), origin: "https://evil.example" }, jarvis, hub];
+    for (let who = 0; who < 4; who++) {
+      const { app, world, login, lockdown, run, door } = await appWith(on, { ...more, sessions: true });
+      const headers = (await headersOf(login))[who];
+      await door?.close("phone");
+      await run(settleMs + pollMs);
+      assert.equal(world.held(), false);
+      await lockdown?.lock("phone", new Date());
+      const stop = await app.inject({ method: "POST", url: "/door/stop", headers });
+      assert.deepEqual([stop.statusCode, stop.json().state, world.held()], [200, "stopped", true], `${JSON.stringify(more)} ${who}`);
+      if ("locked" in more || ("guest" in more && who > 1)) assert.deepEqual(stop.json(), { state: "stopped" });
+    }
+  }
+});
+
+test("in a lockdown the phone's login is told only that the door is moving, while it is, so its card can offer Stop; nobody else is", async () => {
+  const { app, login, lockdown, run, door } = await appWith(on, { locked: true, sessions: true });
+  const phone = { ...(await login()), ...atHome };
+  await door?.open("phone");
+  await lockdown?.lock("phone", new Date());
+  const moving = await app.inject({ url: "/door", headers: phone });
+  assert.deepEqual([moving.statusCode, moving.headers["cache-control"], moving.json()], [423, "no-store", { ...doorLocked, moving: true }]);
+  for (const headers of [jarvis, hub]) assert.deepEqual((await app.inject({ url: "/door", headers })).json(), doorLocked);
+  await run(4000 + pollMs);
+  assert.deepEqual((await app.inject({ url: "/door", headers: phone })).json(), doorLocked);
 });
 
 test("in guest mode only the phone's login opens or closes it: Jarvis's token and the hub's are refused and read nothing, though they may still stop it", async () => {
@@ -200,7 +292,7 @@ test("in guest mode only the phone's login opens or closes it: Jarvis's token an
   for (const headers of [jarvis, hub]) {
     for (const [method, url] of [["GET", "/door"], ["POST", "/door/open"], ["POST", "/door/close"]] as const) {
       const reply = await app.inject({ method, url, headers });
-      assert.deepEqual([reply.statusCode, reply.json()], [409, doorGuest], url);
+      assert.deepEqual([reply.statusCode, reply.json()], headers === hub && url === "/door/close" ? [403, doorCloseHub] : [409, doorGuest], url);
     }
   }
   assert.deepEqual(world.asked.filter((one) => one.includes("Switch.Set")), []);
@@ -208,9 +300,9 @@ test("in guest mode only the phone's login opens or closes it: Jarvis's token an
   assert.equal((await app.inject({ url: "/door", headers: phone })).statusCode, 200);
   assert.equal((await app.inject({ method: "POST", url: "/door/close", headers: phone })).statusCode, 200);
   await run(settleMs);
-  assert.equal(world.relayOn(), false);
+  assert.equal(world.held(), false);
   const stop = await app.inject({ method: "POST", url: "/door/stop", headers: jarvis });
-  assert.deepEqual([stop.statusCode, stop.json(), world.relayOn()], [200, { state: "stopped" }, true]);
+  assert.deepEqual([stop.statusCode, stop.json(), world.held()], [200, { state: "stopped" }, true]);
 });
 
 test("in lockdown nothing opens or closes and nothing is read, for anyone; a close under way is stopped", async () => {
@@ -218,16 +310,16 @@ test("in lockdown nothing opens or closes and nothing is read, for anyone; a clo
   const phone = { ...(await login()), ...atHome };
   assert.equal((await app.inject({ method: "POST", url: "/door/close", headers: phone })).statusCode, 200);
   await run(settleMs);
-  assert.equal(world.relayOn(), false);
+  assert.equal(world.held(), false);
   await lockdown?.lock("phone", new Date());
   await run(pollMs);
-  assert.deepEqual([world.relayOn(), door?.view().state, door?.view().stopped, door?.view().fault], [true, "stopped", "lockdown", null]);
+  assert.deepEqual([world.held(), door?.view().state, door?.view().stopped, door?.view().fault], [true, "stopped", "lockdown", null]);
   const sent = world.asked.length;
   for (const headers of [phone, hub, jarvis]) {
     for (const [method, url] of [["GET", "/door"], ["POST", "/door/open"], ["POST", "/door/open/ask"], ["POST", "/door/close"], ["POST", "/door/fault/clear"]] as const) {
       if (url !== "/door" && url !== "/door/open" && url !== "/door/close" && headers !== phone) continue;
       const reply = await app.inject({ method, url, headers, ...(url === "/door/fault/clear" ? { payload: { yes: "clear" } } : {}) });
-      assert.deepEqual([reply.statusCode, reply.json()], [423, doorLocked], url);
+      assert.deepEqual([reply.statusCode, reply.json()], headers === hub && url === "/door/close" ? [403, doorCloseHub] : [423, doorLocked], url);
     }
   }
   assert.equal(world.asked.length, sent);
@@ -242,7 +334,7 @@ test("a fault pings the phone urgently, refuses every close, and is cleared only
   await run(settleMs + pollMs);
   world.sensorGone(true);
   await run(pollMs);
-  assert.equal(world.relayOn(), true);
+  assert.equal(world.held(), true);
   assert.deepEqual(sent.map((note) => [note.title, note.urgent, note.unbatched, note.priority, note.click]), [["The door stopped with a fault", true, true, 5, "https://hub.home/#room"]]);
   assert.match(sent[0].message, /the doorway sensor stopped answering while the door was closing/);
   assert.deepEqual(posted.slice(-2).map((event) => event.title), ["The door stopped: the doorway sensor stopped answering", "The door has a fault: the doorway sensor stopped answering"]);
@@ -251,8 +343,9 @@ test("a fault pings the phone urgently, refuses every close, and is cleared only
   assert.deepEqual([read.state, read.stopped, read.fault.why, read.closeWhy], ["stopped", "sensor", "sensor", "fault"]);
   for (const headers of [phone, jarvis, hub]) {
     const refused = await app.inject({ method: "POST", url: "/door/close", headers });
-    assert.deepEqual([refused.statusCode, refused.json()], [409, doorFaulted]);
+    assert.deepEqual([refused.statusCode, refused.json()], headers === hub ? [403, doorCloseHub] : [409, doorFaulted]);
   }
+  for (const headers of [wall, { authorization: "Bearer abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO01" }, {}]) assert.equal((await app.inject({ method: "POST", url: "/door/fault/clear", headers, payload: { yes: "clear" } })).statusCode, 401);
   for (const headers of [jarvis, hub, { ...hub, ...own }, { cookie: phone.cookie }, { ...phone, origin: "https://evil.example" }, { ...phone, "sec-fetch-site": "cross-site" }]) {
     const refused = await app.inject({ method: "POST", url: "/door/fault/clear", headers, payload: { yes: "clear" } });
     assert.deepEqual([refused.statusCode, refused.json()], [403, doorPhoneOnly]);
@@ -262,6 +355,50 @@ test("a fault pings the phone urgently, refuses every close, and is cleared only
   assert.deepEqual([cleared.statusCode, cleared.json().fault, posted.at(-1)?.title], [200, null, "The door's fault was cleared from the phone"]);
   assert.equal((await app.inject({ method: "POST", url: "/door/close", headers: phone })).statusCode, 200);
   assert.equal(sent.length, 1);
+});
+
+test("a hub told to stop mid-close waits for the fault's ping to leave before it says it's done, but not for ever", async () => {
+  let leave = () => {};
+  const pings: string[] = [];
+  const slow = await appWith(on, {
+    send: (notification) =>
+      new Promise((done) => {
+        leave = () => {
+          pings.push(notification.title);
+          done();
+        };
+      }),
+  });
+  const phone = { ...(await slow.login()), ...atHome };
+  await slow.app.inject({ method: "POST", url: "/door/close", headers: phone });
+  await slow.run(settleMs + pollMs);
+  let ended = false;
+  const ending = slow.door?.shutDown().then(() => void (ended = true));
+  await new Promise((done) => setTimeout(done, 50));
+  assert.deepEqual([ended, slow.door?.view().fault?.why, slow.world.held()], [false, "shutdown", true]);
+  leave();
+  await ending;
+  assert.deepEqual([ended, pings], [true, ["The door stopped with a fault"]]);
+  const stuck = await appWith(on, { send: () => new Promise(() => {}), lastPingMs: 30 });
+  await stuck.app.inject({ method: "POST", url: "/door/close", headers: { ...(await stuck.login()), ...atHome } });
+  await stuck.run(settleMs + pollMs);
+  await stuck.door?.shutDown();
+  assert.equal(stuck.door?.view().fault?.why, "shutdown");
+});
+
+test("nothing in the hub closes the door but its own route: no routine, watcher, scene, schedule, light or sensor rule is ever given it", async () => {
+  const src = fileURLToPath(new URL("../../../src/", import.meta.url));
+  const files = (await readdir(src, { recursive: true })).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
+  assert.ok(files.length > 400, `${files.length} files`);
+  const holds: string[] = [];
+  for (const name of files) {
+    const text = await readFile(join(src, name), "utf8");
+    const given = /from "[^"]*\/door\/(?:machine|setup|routes|relay|stand-in)\.js"/.test(text);
+    const closes = name.startsWith("modules/door/") && /\bdoor\.close\(/.test(text);
+    if (given || closes) holds.push(name);
+  }
+  assert.deepEqual(holds.sort(), ["app.ts", "modules/door/routes.ts", "modules/lab/fixtures.ts", "server.ts"]);
+  assert.doesNotMatch(await readFile(join(src, "server.ts"), "utf8"), /door\.close\(|door\.door\.close\(/);
 });
 
 test("the callers line is what any other credential is told", async () => {

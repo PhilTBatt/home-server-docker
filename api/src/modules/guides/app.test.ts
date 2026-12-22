@@ -80,7 +80,7 @@ test("an open walk-through takes the wall's circuit page: the starter's board, t
   const page = (await app.inject({ url: "/wall/pages/circuit", headers: wall })).json().details;
   assert.deepEqual(Object.keys(page).sort(), ["circuit", "frame", "guest", "guide", "heard", "kind", "name", "running"]);
   assert.deepEqual([page.kind, page.guest, page.name, page.frame, page.running, page.heard], ["circuit", false, "The doorway board", null, false, null]);
-  assert.deepEqual({ ...page.guide, say: "", done: "", key: 0 }, { step: 1, of: 14, say: "", done: "", show: "board", flash: { what: "wire", id: "w6" }, key: 0 });
+  assert.deepEqual({ ...page.guide, say: "", done: "", key: 0 }, { step: 1, of: 18, say: "", done: "", show: "board", flash: { what: "wire", id: "w6" }, key: 0 });
   assert.deepEqual([page.circuit.code, page.circuit.wires.length, page.circuit.parts.map((part: { kind: string }) => part.kind)], ["", 7, ["pico", "reed", "beam"]]);
   await app.inject({ method: "POST", url: "/guides/open", headers: hub, payload: { guide: "strips" } });
   const words = (await app.inject({ url: "/wall/pages/circuit", headers: wall })).json().details;

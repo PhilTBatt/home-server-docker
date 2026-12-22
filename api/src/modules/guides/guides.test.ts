@@ -69,7 +69,7 @@ test("every step that shows something names a starter or a drawing that exists, 
 
 test("every colour on every board resolves: each wire has a label, and two wires of a colour never share one", () => {
   const shownOnes = new Map(guides.flatMap((guide) => guide.steps.flatMap((step) => { const shown = shownFor(guide, step); return shown === null ? [] : [[shown.name, shown.circuit] as const]; })));
-  assert.deepEqual([...shownOnes.keys()].sort(), ["Door board", "Doorway board", "Filament box board", "Power into a strip", "Room sensor board", "The relay as a dry contact", "Window board"]);
+  assert.deepEqual([...shownOnes.keys()].sort(), ["Door board", "Doorway board", "Filament box board", "Power into a strip", "Room sensor board", "The small relay's resting contact", "Window board"]);
   for (const [name, circuit] of shownOnes) {
     for (const colour of wireColours) {
       const found = wiresOf(circuit, colour);
@@ -121,15 +121,31 @@ test("no walk-through tells him to wire mains: where a product needs it, it says
   assert.equal(mainsLine, "use the plug-in supply or get an electrician");
 });
 
-test("the door opener's walk-through holds the relay as a dry contact, the operator's own sensor first, and ends with the test by hand", () => {
+test("the door opener's walk-through wires the resting contact that holds the door open with no power, the operator's own sensor first, and ends with the test by hand", () => {
   const guide = guideById("door-opener");
   assert.ok(guide);
   const ids = guide.steps.map((step) => step.id);
-  assert.ok(ids.indexOf("own-sensor") < ids.indexOf("relay") && ids.indexOf("hold") < ids.indexOf("relay") && ids.indexOf("relay") < ids.indexOf("board") && ids.indexOf("board") < ids.indexOf("test-stop"));
-  assert.deepEqual(ids.slice(-8), ["test-stop", "test-own", "test-refused", "test-mid", "test-board", "test-held", "test-quiet", "ready"]);
+  assert.ok(ids.indexOf("own-sensor") < ids.indexOf("relay") && ids.indexOf("hold") < ids.indexOf("relay") && ids.indexOf("coil") < ids.indexOf("relay") && ids.indexOf("relay") < ids.indexOf("test-power") && ids.indexOf("test-power") < ids.indexOf("board") && ids.indexOf("board") < ids.indexOf("test-stop"));
+  assert.deepEqual(ids.slice(-9), ["test-stop", "test-own", "test-refused", "test-mid", "test-board", "test-held", "test-quiet", "test-dark", "ready"]);
   const first = guide.steps[ids.indexOf("test-stop")];
   assert.match(first?.say ?? "", /rolled-up duvet or a big cushion\. Never a hand, and never a dog\./);
-  assert.match(guide.steps[ids.indexOf("relay")]?.say ?? "", /dry contact.*across the operator's push-button input.*nothing else/);
+  assert.match(guide.steps[ids.indexOf("relay")]?.say ?? "", /common and normally closed contacts go across the operator's push-button input.*nothing else\. Never its normally open one/);
+  assert.match(guide.steps[ids.indexOf("relay-setup")]?.say ?? "", /auto-off and auto-on off, set its state after a power cut to off.*password/);
+  assert.match(guide.steps[ids.indexOf("test-power")]?.say ?? "", /A cut wire to the button input would still let it go: only the operator's own stop covers that/);
   assert.match(guide.steps[ids.indexOf("own-sensor")]?.say ?? "", /must work with the hub off/);
   assert.match(guide.steps[ids.indexOf("mount")]?.say ?? "", /maker's manual/);
+});
+
+test("at the door the doorway board's bench beam is swapped for a 12 volt pair, its output measured before it meets the Pico, and 12 volts never touches a pin", () => {
+  const steps = guideById("doorway")?.steps ?? [];
+  const ids = steps.map((step) => step.id);
+  assert.deepEqual(ids.slice(ids.indexOf("run")), ["run", "swap", "swap-emitter", "swap-check", "swap-receiver", "mount", "hand"]);
+  const say = (id: string) => steps[ids.indexOf(id)]?.say ?? "";
+  assert.match(say("swap"), /half a metre.*76 centimetres.*12 volt pair rated for 5 metres/);
+  assert.match(say("swap-emitter"), /collector of a PN2222A.*1 kilohm to GP16/);
+  assert.match(say("swap-check"), /its output to nothing yet.*under 0\.6 with it broken/);
+  const coloursOf = (step: string) => (starters.find((one) => one.id === "doorway-board")?.circuit.wires ?? []).filter((wire) => steps.some((one) => one.id === step && one.wire === wire.id)).map((wire) => wire.colour);
+  for (const step of ["sender", "sender-ground"]) assert.match(say("swap-emitter"), new RegExp(`\\b${coloursOf(step)[0]}\\b`, "i"), step);
+  for (const step of ["receiver-power", "receiver-signal", "receiver-ground"]) assert.match(say("swap-check"), new RegExp(`\\b${coloursOf(step)[0]}\\b`, "i"), step);
+  assert.match(say("swap-receiver"), /^Only then the output goes to GP17 through 1 kilohm.*Plus 12 volts never touches a Pico pin\./);
 });

@@ -11,7 +11,7 @@ type Tool = { name: string; description?: string; inputSchema?: unknown; annotat
 type Reply = { id: number; result?: { tools?: Tool[]; content?: Array<{ type: string; text: string }>; isError?: boolean }; error?: { message: string } };
 
 const claudeCode: ServerOptions = { places: true, canvas: "on", pages: true };
-const jarvisSide: ServerOptions = { wallPages: true, builtPages: true, pageSets: true, voiceMore: true, places: true, canvas: "jarvis", mapMarks: true, morning: true };
+const jarvisSide: ServerOptions = { wallPages: true, builtPages: true, pageSets: true, voiceMore: true, places: true, canvas: "jarvis", mapMarks: true, morning: true, doorClose: true };
 
 async function served(options: ServerOptions, actions = true) {
   const calls: string[] = [];

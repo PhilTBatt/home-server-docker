@@ -3,13 +3,13 @@ import { clearLoad, sayLoad } from "./load-line.js";
 
 export const doorStates = ["unknown", "open", "opening", "checking", "closing", "closed", "stopped"];
 export const doorWhys = ["doorway", "asked", "lockdown", "sensor", "opener", "slow", "lease", "restart", "shutdown", "file"];
-export const closeWhys = ["locked", "fault", "moving", "closed", "sensor", "doorway", "opener"];
+export const closeWhys = ["locked", "fault", "moving", "closed", "sensor", "doorway", "opener", "unknown"];
 export const movingEveryMs = 1000;
 export const awayAsks = "You're away. Open the door?";
 export const clearAsks = "Check the doorway and the dogs first. Clear the fault?";
 export const lockedSays = "The hub is locked down, so the door doesn't open or close.";
 
-const stateWords = { unknown: "Not answering", open: "Open", opening: "Opening", checking: "Closing: checking the doorway", closing: "Closing", closed: "Closed", stopped: "Stopped" };
+const stateWords = { unknown: "Not known until you open it", open: "Open", opening: "Opening", checking: "Closing: checking the doorway", closing: "Closing", closed: "Closed", stopped: "Stopped" };
 const whyWords = {
   doorway: "the doorway wasn't clear",
   asked: "it was told to stop",
@@ -30,6 +30,7 @@ const closeWords = {
   sensor: "Close is off: the doorway sensor isn't answering.",
   doorway: "Close is off: the doorway isn't clear.",
   opener: "Close is off: the opener isn't answering.",
+  unknown: "The hub doesn't know where the door is yet, as after a restart. Open it first, then you can close it.",
 };
 
 /**
@@ -40,6 +41,7 @@ const closeWords = {
  * @property {{ clear: boolean | null, shut: boolean | null, at: string | null }} doorway
  * @property {boolean | null} answering
  * @property {string | null} closeWhy
+ * @property {boolean} moving
  * @property {boolean} away
  */
 
@@ -70,7 +72,7 @@ export function isDoorReply(reply) {
   if (!isObject(reply.doorway) || (reply.doorway.clear !== null && typeof reply.doorway.clear !== "boolean") || (reply.doorway.shut !== null && typeof reply.doorway.shut !== "boolean") || (reply.doorway.at !== null && !isTime(reply.doorway.at))) return false;
   if (reply.answering !== null && typeof reply.answering !== "boolean") return false;
   if (reply.closeWhy !== null && (typeof reply.closeWhy !== "string" || !closeWhys.includes(reply.closeWhy))) return false;
-  return typeof reply.away === "boolean";
+  return typeof reply.moving === "boolean" && typeof reply.away === "boolean";
 }
 
 /**
@@ -78,6 +80,8 @@ export function isDoorReply(reply) {
  * @returns {string}
  */
 export function doorStateLine(door) {
+  if (door.state === "unknown" && door.answering === false) return "Not answering";
+  if (door.state === "closed" && door.moving) return "Not shut: something else opened it";
   const words = stateWords[/** @type {keyof typeof stateWords} */ (door.state)];
   if (door.state !== "stopped" || door.stopped === null) return words;
   return `${words}: ${whyWords[/** @type {keyof typeof whyWords} */ (door.stopped)]}`;
@@ -110,14 +114,6 @@ export function closeLine(door) {
 }
 
 /**
- * @param {DoorReply} door
- * @returns {boolean}
- */
-export function doorMoving(door) {
-  return door.state === "opening" || door.state === "checking" || door.state === "closing";
-}
-
-/**
  * @param {string} id
  * @returns {HTMLElement}
  */
@@ -137,8 +133,9 @@ let again = null;
 /**
  * @param {DoorReply | null} door
  * @param {boolean} locked
+ * @param {boolean} [stopOnly]
  */
-function showDoor(door, locked) {
+function showDoor(door, locked, stopOnly = false) {
   last = door;
   const none = door === null;
   part("door-state").textContent = locked ? lockedSays : none ? "" : doorStateLine(door);
@@ -146,11 +143,13 @@ function showDoor(door, locked) {
   part("door-fault").textContent = none ? "" : faultLine(door);
   part("door-fault").hidden = none || door.fault === null;
   part("door-close-why").textContent = none ? "" : closeLine(door);
-  const moving = !none && doorMoving(door);
+  const moving = none ? locked && stopOnly : door.moving;
   /** @type {HTMLButtonElement} */ (part("door-open")).disabled = none || door.state === "open" || door.state === "opening";
   /** @type {HTMLButtonElement} */ (part("door-close")).disabled = none || door.away || door.closeWhy !== null;
-  part("door-buttons").hidden = none;
-  part("door-stop").hidden = !moving;
+  part("door-open").hidden = none;
+  part("door-close").hidden = none || door.state === "unknown";
+  part("door-buttons").hidden = none && !stopOnly;
+  part("door-stop").hidden = !moving && !stopOnly;
   part("door-clear").hidden = none || door.fault === null || asking === "clear";
   if (none) asking = null;
   part("door-ask").hidden = asking === null;
@@ -232,6 +231,16 @@ function tapClear() {
   if (last !== null) showDoor(last, false);
 }
 
+/**
+ * @param {HTMLElement} status
+ * @param {string} words
+ */
+function readFailed(status, words) {
+  if (last !== null && last.moving) showDoor(last, false);
+  else showDoor(null, false, true);
+  sayLoad(status, words);
+}
+
 export async function loadDoor() {
   const status = part("door-load");
   try {
@@ -240,25 +249,22 @@ export async function loadDoor() {
     const reply = await response.json().catch(() => null);
     if (response.status === 423) {
       clearLoad(status);
-      showDoor(null, true);
+      showDoor(null, true, isObject(reply) && reply.moving === true);
       return true;
     }
     if (!response.ok) {
-      showDoor(null, false);
-      sayLoad(status, `Couldn't load the door: ${whyNot(response, reply)}.`.replace(/\.\.$/, "."));
+      readFailed(status, `Couldn't load the door: ${whyNot(response, reply)}.`.replace(/\.\.$/, "."));
       return false;
     }
     if (!isDoorReply(reply)) {
-      showDoor(null, false);
-      sayLoad(status, "Couldn't read the API's reply.");
+      readFailed(status, "Couldn't read the API's reply.");
       return false;
     }
     clearLoad(status);
     showDoor(reply, false);
     return true;
   } catch {
-    showDoor(null, false);
-    sayLoad(status, "Couldn't reach the API.");
+    readFailed(status, "Couldn't reach the API.");
     return false;
   }
 }

@@ -142,8 +142,19 @@ test("when the hub can't be asked, every other tool is refused before it asks an
   assert.deepEqual(api.calls, []);
   assert.equal((await call(lockdownTool)).result?.isError, undefined);
   assert.deepEqual(api.calls, ["GET /lockdown"]);
-  assert.equal(lockUnknownWhy, "The hub couldn't be asked whether it's locked down, so its tools are paused for Claude Code and Jarvis until it answers. Only get_lockdown works: try again in a minute, and say the hub isn't answering rather than that it's locked down.");
+  assert.equal(lockUnknownWhy, "The hub couldn't be asked whether it's locked down, so its tools are paused for Claude Code and Jarvis until it answers. Only get_lockdown works (and stop_door, which stops a moving door): try again in a minute, and say the hub isn't answering rather than that it's locked down.");
   assert.notEqual(lockUnknownWhy, lockedToolWhy);
+});
+
+test("stop_door is never refused: locked, or with the lockdown unreadable, it goes straight to the hub without asking first, while the door's other tools stay shut", async () => {
+  for (const state of ["locked", "unknown", "open"] as const) {
+    const { call, api } = await connect(() => state);
+    assert.equal((await call("stop_door")).result?.isError, undefined, state);
+    assert.deepEqual(api.calls, ["POST /door/stop"], state);
+    if (state === "open") continue;
+    for (const name of ["open_door", "get_door"]) assert.equal((await call(name)).result?.isError, true, `${name} ${state}`);
+    assert.deepEqual(api.calls, ["POST /door/stop"], state);
+  }
 });
 
 test("MCP_LOCKDOWN is off unless on, and anything else is refused", () => {

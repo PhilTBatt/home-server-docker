@@ -1235,16 +1235,31 @@ test("the doorway board's guide ends with the test by hand, done with a duvet or
   for (const list of [guide.parts, guide.wiring, guide.meter, guide.checks, guide.setup, guide.trouble, guide.notCovered, guide.safety, guide.unconfirmed]) assert.ok(list.length >= 3);
   for (const line of guide.setup) assert.ok(/^(On the laptop|On the Pico 2 W|On the Pico|In Thonny|On the router|Where it will live|A case|At the door|At the board|At the router|On the phone|On the server)[^:]*: /.test(line) && line.includes("Done when: "), line);
   const hand = course.doorwayHandTest;
-  assert.equal(hand.length, 9);
+  assert.equal(hand.length, 10);
   assert.deepEqual(guide.setup.slice(-hand.length), [...hand], "the test by hand is the last of the steps");
   assert.ok(/rolled-up duvet or a big cushion in the doorway, never a hand or a dog/.test(hand[0]), hand[0]);
   assert.ok(hand[0].includes("switch off") && hand[1].includes("switch off"), "the opener's own safety is tested with the hub out of it, first");
+  assert.ok(hand.some((/** @type {string} */ line) => /pull the plug of the relays' 12 V supply while the door is moving, and once more with the door shut\. Done when: both times the door opens and stays open/.test(line)));
   assert.ok(/Only when every one of these does what it says/.test(hand[hand.length - 1]));
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("secrets.py") && line.includes("nowhere on the laptop or in the repo")));
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("hub/circuits/boards/cases/doorway.scad")));
   assert.ok(guide.safety.some((/** @type {string} */ line) => /mains/.test(line)) && guide.safety.some((/** @type {string} */ line) => /Never a hand, and never a dog/.test(line)));
   const all = [...guide.wiring, ...guide.setup, ...guide.safety].join(" ");
   assert.equal(/\b(neutral|230 ?V|240 ?V|consumer unit|fuse ?box)\b/i.test(all), false, "nothing here wires mains");
+});
+
+test("the doorway board's guide keeps the small beam for the bench and puts a 12 V pair at the door, measured before it meets the Pico, and says nobody has built it", () => {
+  const guide = course.lessonById("doorway-sensor").guide;
+  const has = (/** @type {string[]} */ list, /** @type {RegExp} */ words) => assert.ok(list.some((line) => words.test(line)), String(words));
+  has(guide.parts.map((/** @type {any} */ part) => `${part.what} ${part.note ?? ""}`), /For the bench and this lesson\. Its sellers give it about 50 cm, and that is at 5 V/);
+  has(guide.parts.map((/** @type {any} */ part) => `${part.what} ${part.note ?? ""}`), /rated for 5 m.*pull its output low when the beam is broken/);
+  has(guide.wiring, /collector of the PN2222A.*base through 1 kΩ to GP16/);
+  has(guide.wiring, /\+12 V never touches the Pico/);
+  has(guide.checks, /before the receiver's output goes near the Pico.*Above 3\.3 V means it has a pull-up of its own/);
+  has(guide.notCovered, /The 12 V pair at the door\..*nobody has built it/);
+  has(guide.unconfirmed, /76 cm wide.*None of it has been tried/);
+  const steps = guide.setup.map((/** @type {string} */ line) => /10 kΩ out and run the receiver's output/.test(line));
+  assert.ok(steps.indexOf(true) > guide.setup.findIndex((/** @type {string} */ line) => /the meter check on the receiver's output/.test(line)));
 });
 
 test("wand, pad and mode lines are read strictly", () => {

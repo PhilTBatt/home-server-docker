@@ -11,12 +11,16 @@ export const doorLocked = { error: "The hub is locked down, so the door doesn't 
 export const doorGuest = { error: "In guest mode only the phone opens or closes the door" };
 export const doorAway = { error: "You're away, so opening the door needs your yes on the phone", away: true };
 export const doorAwayClose = { error: "The door only closes when you're at home: nobody is there to see the doorway" };
-export const doorAwayMode = { error: "The hub is in away mode, so the door isn't closed by voice or by a tool" };
+export const doorAwayMode = { error: "The hub is in away mode, so the door isn't closed by voice" };
+export const doorAwayOpen = { error: "The hub is in away mode, so the door isn't opened by voice or by a tool: only the phone opens it then, with your yes" };
 export const doorPhoneOnly = { error: "Only the phone's login can do that: Jarvis, the wall and Claude Code never can" };
 export const doorSessions = { error: "Opening the door from away needs logins per device: set LOGIN_SESSIONS=on in api/.env and log in on the phone again" };
 export const doorWrongYes = { error: "That yes has run out or doesn't match: ask again from the phone" };
 export const doorShape = { error: "Send an empty JSON object, or { challenge } from POST /door/open/ask when you're away" };
 export const doorClearShape = { error: "Send { \"yes\": \"clear\" }" };
+export const doorCloseHub = { error: "The hub's own token never closes the door, so Claude Code can't, and Jarvis can't while he has no token of his own (JARVIS_API_TOKEN): close it from the phone at home" };
+export const doorElsewhere = { error: "That didn't come from the hub's own page, so the door wasn't closed" };
+export const doorNotKnown = { error: "The hub doesn't know where the door is yet, as after a restart: open it first, then it can be closed" };
 export const doorSilent = { error: "The door's opener didn't answer" };
 export const doorNotClear = { error: "The doorway isn't clear, so the door stays open" };
 export const doorNoSensor = { error: "The doorway sensor isn't answering, so the door stays open" };
@@ -48,7 +52,7 @@ export const doorRoutes: FastifyPluginAsync<DoorOptions> = async (app, options) 
   app.get("/", async (request, reply) => {
     if (door === undefined) return reply.code(404).send(doorOff);
     if (!allowed(request.caller)) return reply.code(403).send(doorCallers);
-    if (locked()) return reply.code(423).send(doorLocked);
+    if (locked()) return reply.code(423).header("cache-control", "no-store").send(request.caller === "login" && door.view().moving ? { ...doorLocked, moving: true } : doorLocked);
     if (guest() && request.caller !== "login") return reply.code(409).send(doorGuest);
     return reply.header("cache-control", "no-store").send(shown(request, door.view()));
   });
@@ -69,6 +73,7 @@ export const doorRoutes: FastifyPluginAsync<DoorOptions> = async (app, options) 
     if (guest() && request.caller !== "login") return reply.code(409).send(doorGuest);
     const fields = fieldsOf(request.body);
     if (fields === null || Object.keys(fields).some((key) => key !== "challenge") || (fields.challenge !== undefined && typeof fields.challenge !== "string")) return reply.code(400).send(doorShape);
+    if (request.caller !== "login" && away(request)) return reply.code(403).send(doorAwayOpen);
     const remote = request.caller === "login" && away(request);
     if (remote) {
       if (fields.challenge === undefined) return reply.code(409).send(doorAway);
@@ -86,7 +91,9 @@ export const doorRoutes: FastifyPluginAsync<DoorOptions> = async (app, options) 
 
   app.post("/close", { bodyLimit: doorBodyLimit }, async (request, reply) => {
     if (door === undefined) return reply.code(404).send(doorOff);
+    if (request.caller === "hub") return reply.code(403).send(doorCloseHub);
     if (!allowed(request.caller)) return reply.code(403).send(doorCallers);
+    if (request.caller === "login" && !fromOwnPage(request.headers, options.origins, true)) return reply.code(403).send(doorElsewhere);
     if (locked()) return reply.code(423).send(doorLocked);
     if (guest() && request.caller !== "login") return reply.code(409).send(doorGuest);
     if (away(request)) return reply.code(403).send(request.caller === "login" ? doorAwayClose : doorAwayMode);
@@ -96,6 +103,7 @@ export const doorRoutes: FastifyPluginAsync<DoorOptions> = async (app, options) 
     if (closed === "closed") return reply.code(409).send(doorShut);
     if (closed === "doorway") return reply.code(409).send(doorNotClear);
     if (closed === "sensor") return reply.code(409).send(doorNoSensor);
+    if (closed === "unknown") return reply.code(409).send(doorNotKnown);
     if (closed === "opener") return reply.code(502).send(doorSilent);
     app.log.info({ door: { asked: "close" } }, "the door was asked to close");
     return shown(request, door.view());
@@ -107,7 +115,7 @@ export const doorRoutes: FastifyPluginAsync<DoorOptions> = async (app, options) 
     const stopped = await door.stop();
     if (stopped === "still") return reply.code(409).send(doorStill);
     app.log.info({ door: { asked: "stop" } }, "the door was stopped");
-    return guest() && request.caller !== "login" ? { state: "stopped" } : shown(request, door.view());
+    return locked() || (guest() && request.caller !== "login") ? { state: "stopped" } : shown(request, door.view());
   });
 
   app.post("/fault/clear", { bodyLimit: doorBodyLimit }, async (request, reply) => {
