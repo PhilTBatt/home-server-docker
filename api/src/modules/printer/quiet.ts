@@ -1,15 +1,17 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
-import type { Speed } from "./commands.js";
+import { speedNames, type Speed } from "./commands.js";
+import { frameIdPattern } from "./frames.js";
 import type { Standing } from "./mode.js";
 import type { PrintState } from "./state.js";
 
 export type QuietFacts = { bedtime: boolean; live: boolean; state: PrintState | null; speed: Speed | null; standing: Standing; print: string | null };
 export type QuietStep = { send: Speed } | null;
-export type QuietFile = { v: 1; on: boolean | null; worked: boolean };
+export type QuietNight = { print: string; before: Speed | null };
+export type QuietFile = { v: 1; on: boolean | null; worked: boolean; night: QuietNight | null };
 export type QuietView = { on: boolean; chosen: boolean; can: boolean; why: string | null; holding: boolean };
-export type QuietRule = { tick(now: number, facts: QuietFacts, on: boolean): QuietStep; sent(ok: boolean, now: number): void; byHand(): void; holding(): { print: string; before: Speed } | null };
+export type QuietRule = { tick(now: number, facts: QuietFacts, on: boolean): QuietStep; sent(ok: boolean, now: number): void; byHand(): void; holding(): { print: string; before: Speed } | null; night(): QuietNight | null; restore(night: QuietNight): void };
 export type Quiet = { load(): Promise<void>; tick(): void; view(): QuietView; set(on: boolean): Promise<boolean>; byHand(): void; settled(): Promise<void> };
 export type QuietOptions = { file: string; now: () => number; bedtime: () => boolean; facts: () => Omit<QuietFacts, "bedtime">; send: (speed: Speed) => Promise<boolean>; refusedWhy: () => string | null; log?: (event: string) => void; save?: (file: string, text: string) => Promise<void> };
 
@@ -30,6 +32,12 @@ export function createQuietRule(): QuietRule {
 
   return {
     holding: () => (held === null ? null : { print: held.print, before: held.before }),
+    night: () => (doneFor === null ? null : { print: doneFor, before: held?.before ?? null }),
+    restore(night) {
+      doneFor = night.print;
+      held = night.before === null ? null : { print: night.print, before: night.before, sentAt: 0, confirmed: true };
+      wasBedtime = true;
+    },
     byHand() {
       if (held !== null) doneFor = held.print;
       if (waiting !== null) doneFor = waiting.print;
@@ -68,6 +76,7 @@ export function createQuietRule(): QuietRule {
           else if (now - held.sentAt > confirmMs || now < held.sentAt) held = null;
           return null;
         }
+        if (facts.speed === null) return null;
         if (facts.speed !== quietSpeed) {
           held = null;
           return null;
@@ -106,14 +115,19 @@ export function readQuietFile(text: string): QuietFile | null {
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const fields = value as Record<string, unknown>;
-  if (Object.keys(fields).length !== 3 || fields.v !== 1 || !(fields.on === null || typeof fields.on === "boolean") || typeof fields.worked !== "boolean") return null;
-  return { v: 1, on: fields.on, worked: fields.worked };
+  if (Object.keys(fields).length !== 3 + (Object.hasOwn(fields, "night") ? 1 : 0) || fields.v !== 1 || !(fields.on === null || typeof fields.on === "boolean") || typeof fields.worked !== "boolean") return null;
+  const night = fields.night ?? null;
+  if (night === null) return { v: 1, on: fields.on, worked: fields.worked, night: null };
+  if (typeof night !== "object" || Array.isArray(night)) return null;
+  const { print, before, ...rest } = night as Record<string, unknown>;
+  if (Object.keys(rest).length !== 0 || typeof print !== "string" || !frameIdPattern.test(print) || !(before === null || speedNames.includes(before as Speed))) return null;
+  return { v: 1, on: fields.on, worked: fields.worked, night: { print, before: before as Speed | null } };
 }
 
 export function createQuiet(options: QuietOptions): Quiet {
   const save = options.save ?? saveAtomically;
   const rule = createQuietRule();
-  let kept: QuietFile = { v: 1, on: null, worked: false };
+  let kept: QuietFile = { v: 1, on: null, worked: false, night: null };
   let turn: Promise<unknown> = Promise.resolve();
 
   function inTurn<T>(work: () => Promise<T>): Promise<T> {
@@ -133,6 +147,13 @@ export function createQuiet(options: QuietOptions): Quiet {
     }
   }
 
+  function nightChanged(): boolean {
+    const night = rule.night();
+    if (night?.print === kept.night?.print && night?.before === kept.night?.before) return false;
+    kept = { ...kept, night };
+    return true;
+  }
+
   const on = () => kept.on ?? kept.worked;
 
   return {
@@ -147,7 +168,8 @@ export function createQuiet(options: QuietOptions): Quiet {
         }
         const found = text === null ? null : readQuietFile(text);
         if (found === null) options.log?.("unreadable");
-        kept = found ?? { v: 1, on: false, worked: false };
+        kept = found ?? { v: 1, on: false, worked: false, night: null };
+        if (kept.night !== null) rule.restore(kept.night);
       });
     },
     tick() {
@@ -157,11 +179,13 @@ export function createQuiet(options: QuietOptions): Quiet {
         void inTurn(persist);
       }
       const step = rule.tick(options.now(), { ...facts, bedtime: options.bedtime() }, on());
+      if (nightChanged()) void inTurn(persist);
       if (step === null) return;
       const back = step.send !== quietSpeed;
       void inTurn(async () => {
         const ok = await options.send(step.send).catch(() => false);
         rule.sent(ok, options.now());
+        if (nightChanged()) await persist();
         options.log?.(back ? (ok ? "bedtime ended: speed put back" : "speed not put back") : ok ? "bedtime: speed set to silent" : "silent not taken");
       });
     },
@@ -172,10 +196,10 @@ export function createQuiet(options: QuietOptions): Quiet {
     byHand: () => rule.byHand(),
     set: (next) =>
       inTurn(async () => {
-        const before = kept;
+        const before = kept.on;
         kept = { ...kept, on: next };
         if (await persist()) return true;
-        kept = before;
+        kept = { ...kept, on: before };
         return false;
       }),
     settled: () => inTurn(async () => undefined),

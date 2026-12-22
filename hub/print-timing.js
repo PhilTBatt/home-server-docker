@@ -2,7 +2,7 @@
 
 /**
  * @typedef {{ startAt: string, startClock: string, doneAt: string, doneClock: string, why: "up" | "home", line: string }} Suggestion
- * @typedef {{ minutes: number, doneAt: string, doneClock: string, lands: "up" | "asleep" | "out", line: string, overnight: boolean, suggest: Suggestion | null }} Timing
+ * @typedef {{ minutes: number, doneAt: string, doneClock: string, lands: "up" | "asleep" | "out", line: string, overnight: boolean, suggest: Suggestion | null, quiet: { later: boolean, line: string, suggest: Suggestion | null } | null }} Timing
  * @typedef {{ on: boolean, chosen: boolean, can: boolean, why: string | null, holding: boolean }} Quiet
  * @typedef {{ sheet: boolean, title: string, line: string, suggest: string, remind: { label: string, at: string, text: string } | null, quiet: { shown: boolean, on: boolean, off: boolean, why: string }, done: string }} TimingView
  */
@@ -40,6 +40,15 @@ function when(value) {
 }
 
 /**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isSuggestion(value) {
+  if (value === null) return true;
+  return isObject(value) && when(value.startAt) && when(value.doneAt) && typeof value.startClock === "string" && clock.test(value.startClock) && typeof value.doneClock === "string" && clock.test(value.doneClock) && (value.why === "up" || value.why === "home") && words(value.line);
+}
+
+/**
  * @param {unknown} reply
  * @returns {reply is Timing}
  */
@@ -47,9 +56,8 @@ export function isTiming(reply) {
   if (!isObject(reply) || typeof reply.minutes !== "number" || !Number.isInteger(reply.minutes) || reply.minutes < 1 || reply.minutes > 100_000) return false;
   if (!when(reply.doneAt) || typeof reply.doneClock !== "string" || !clock.test(reply.doneClock) || !words(reply.line) || typeof reply.overnight !== "boolean") return false;
   if (reply.lands !== "up" && reply.lands !== "asleep" && reply.lands !== "out") return false;
-  const suggest = reply.suggest;
-  if (suggest === null) return true;
-  return isObject(suggest) && when(suggest.startAt) && when(suggest.doneAt) && typeof suggest.startClock === "string" && clock.test(suggest.startClock) && typeof suggest.doneClock === "string" && clock.test(suggest.doneClock) && (suggest.why === "up" || suggest.why === "home") && words(suggest.line);
+  const quiet = reply.quiet;
+  return isSuggestion(reply.suggest) && (quiet === null || (isObject(quiet) && typeof quiet.later === "boolean" && words(quiet.line) && isSuggestion(quiet.suggest)));
 }
 
 /**
@@ -85,16 +93,17 @@ export function quietView(quiet) {
  * @returns {TimingView}
  */
 export function timingView(timing, more) {
-  const suggest = timing.suggest;
   const quiet = quietView(more.quiet);
-  const later = suggest !== null && Date.parse(suggest.startAt) > more.now;
+  const slowed = quiet.on ? timing.quiet : null;
+  const suggest = slowed === null ? timing.suggest : slowed.suggest;
+  const remindable = suggest !== null && Date.parse(suggest.startAt) > more.now;
   return {
     sheet: suggest !== null || timing.overnight,
-    title: timing.line,
-    line: suggest === null ? (timing.lands === "up" ? "It runs through the night." : "The hub can't see a start time that ends it while you're up.") : `${suggest.line}.`,
+    title: slowed === null ? timing.line : slowed.line,
+    line: suggest === null ? (timing.lands === "up" ? (timing.overnight ? "It runs through the night." : "") : "The hub can't see a start time that ends it while you're up.") : `${suggest.line}.`,
     suggest: suggest === null ? "" : suggest.line,
-    remind: suggest !== null && later && more.reminders ? { label: `Remind me at ${suggest.startClock}`, at: suggest.startAt, text: reminderText(more.title) } : null,
-    quiet: { ...quiet, shown: quiet.shown && timing.overnight },
-    done: `Done about ${timing.doneClock}`,
+    remind: suggest !== null && remindable && more.reminders ? { label: `Remind me at ${suggest.startClock}`, at: suggest.startAt, text: reminderText(more.title) } : null,
+    quiet: { ...quiet, shown: quiet.shown && (timing.overnight || slowed !== null) },
+    done: slowed?.later === true ? slowed.line : `Done about ${timing.doneClock}`,
   };
 }

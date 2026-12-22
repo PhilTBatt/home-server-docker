@@ -37,7 +37,7 @@ export type PastPrint = PrintRecord & { startedClock: string; endedClock: string
 export type PastPrints = { at: string; guest?: true; hours: number; prints: PastPrint[] };
 
 export function pastPrints(records: readonly PrintRecord[], hours: number, now: number, costs?: PrintCosts): PastPrints {
-  return { at: new Date(now).toISOString(), hours, prints: records.map((one) => ({ ...one, startedClock: clockOf(one.startedAt), endedClock: one.endedAt === null ? null : clockOf(one.endedAt), cost: costs?.of(one) ?? null })) };
+  return { at: new Date(now).toISOString(), hours, prints: records.map((one) => ({ ...one, startedClock: clockOf(one.startedAt), endedClock: one.endedAt === null || one.unseenEnd === true ? null : clockOf(one.endedAt), cost: costs?.of(one) ?? null })) };
 }
 export type PrinterRouteOptions = { on: boolean; watch?: PrinterWatch; guest: () => boolean; locked: () => boolean; origins: readonly string[]; now?: () => number };
 

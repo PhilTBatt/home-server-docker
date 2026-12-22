@@ -9,7 +9,7 @@ import type { Plug, PlugConfig, PlugReading } from "./plug-settings.js";
 import { busyStates, createPowerRule, offByHand, type Dropped, type RuleFacts, type Waiting } from "./power-rule.js";
 import { clockOf } from "./view.js";
 
-export type PowerFile = { v: 1; auto: boolean; keepOnce: boolean; meter: { id: string; wh: number } | null };
+export type PowerFile = { v: 1; auto: boolean; keepOnce: boolean; cooling: boolean; meter: { id: string; wh: number } | null };
 export type PowerOff = { allowed: boolean; why: string | null; confirm: "hot" | "unseen" | null };
 export type PowerView = { waiting: readonly string[]; on: boolean | null; watts: number | null; problem: string | null; auto: boolean; keepOnce: boolean; coolBelow: number; line: string | null; last: string | null; off: PowerOff };
 export type Turned = { ok: true } | { ok: false; code: number; line: string; confirm?: "hot" | "unseen" };
@@ -39,6 +39,8 @@ export const lines = {
   odd: "The plug answered with something the hub can't read",
   notSet: "The plug didn't switch",
   notKept: "The hub couldn't keep that",
+  restarted: "Left on: the hub restarted before the print cooled",
+  unseenEnd: "Left on: the print ended while the hub couldn't see it",
   leftOnAfterFail: " The printer's power has been left on so you can look.",
 };
 export const waitingLines: Record<Waiting, (below: number) => string> = {
@@ -71,11 +73,13 @@ export function readPowerFile(text: string): PowerFile | null {
   } catch {
     return null;
   }
-  if (!isObject(value) || Object.keys(value).length !== 4 || value.v !== 1 || typeof value.auto !== "boolean" || typeof value.keepOnce !== "boolean") return null;
+  if (!isObject(value) || Object.keys(value).length !== 4 + (Object.hasOwn(value, "cooling") ? 1 : 0) || value.v !== 1 || typeof value.auto !== "boolean" || typeof value.keepOnce !== "boolean") return null;
+  const cooling = value.cooling ?? false;
+  if (typeof cooling !== "boolean") return null;
   const meter = value.meter;
-  if (meter === null) return { v: 1, auto: value.auto, keepOnce: value.keepOnce, meter: null };
+  if (meter === null) return { v: 1, auto: value.auto, keepOnce: value.keepOnce, cooling, meter: null };
   if (!isObject(meter) || Object.keys(meter).length !== 2 || typeof meter.id !== "string" || !/^[0-9a-f]{12}$/.test(meter.id) || typeof meter.wh !== "number" || !Number.isFinite(meter.wh) || meter.wh < 0) return null;
-  return { v: 1, auto: value.auto, keepOnce: value.keepOnce, meter: { id: meter.id, wh: meter.wh } };
+  return { v: 1, auto: value.auto, keepOnce: value.keepOnce, cooling, meter: { id: meter.id, wh: meter.wh } };
 }
 
 export function energyBetween(start: number, end: number): number | null {
@@ -88,7 +92,7 @@ export function createPower(options: PowerOptions): Power {
   const plug = options.plug;
   const save = options.save ?? saveAtomically;
   const rule = createPowerRule({ coolBelow: options.config.coolBelow });
-  let kept: PowerFile = { v: 1, auto: true, keepOnce: false, meter: null };
+  let kept: PowerFile = { v: 1, auto: true, keepOnce: false, cooling: false, meter: null };
   let reading: { at: number; value: PlugReading } | null = null;
   let readAt: number | null = null;
   let fails = 0;
@@ -115,6 +119,13 @@ export function createPower(options: PowerOptions): Power {
       options.log?.("not kept");
       return false;
     }
+  }
+
+  function keepCooling(): void {
+    const cooling = rule.view().armed;
+    if (cooling === kept.cooling) return;
+    kept = { ...kept, cooling };
+    void inTurn(persist);
   }
 
   function fresh(): PlugReading | null {
@@ -187,19 +198,21 @@ export function createPower(options: PowerOptions): Power {
   options.prints.onStart((record) => {
     rule.started();
     last = null;
+    keepCooling();
     void inTurn(async () => {
-      const value = await sure();
+      const value = record.joined === true ? null : await sure();
       kept = { ...kept, meter: value === null ? null : { id: record.id, wh: value.energyWh } };
       await persist();
     });
   });
 
   options.prints.onEnd((record) => {
-    const outcome = rule.ended(record.result === "running" ? "unknown" : record.result, record.minutes !== null, now(), { auto: kept.auto, keepOnce: kept.keepOnce });
-    last = outcome === "failed" ? "Left on: the print failed, so the hub leaves the power alone until you turn it off" : outcome === "kept" ? droppedLines.kept : null;
+    const outcome = rule.ended(record.result === "running" ? "unknown" : record.result, record.unseenEnd !== true, now(), { auto: kept.auto, keepOnce: kept.keepOnce });
+    last = outcome === "failed" ? "Left on: the print failed, so the hub leaves the power alone until you turn it off" : outcome === "kept" ? droppedLines.kept : outcome === "ignored" && record.result === "finished" && kept.auto ? lines.unseenEnd : null;
+    keepCooling();
     void inTurn(async () => {
       const meter = kept.meter;
-      const value = meter !== null && meter.id === record.id ? await sure() : null;
+      const value = meter !== null && meter.id === record.id && record.unseenEnd !== true ? await sure() : null;
       if (meter !== null && value !== null) await options.prints.note(record.id, { energyWh: energyBetween(meter.wh, value.energyWh) });
       kept = { ...kept, meter: null, keepOnce: record.result === "finished" || record.result === "failed" || record.result === "stopped" ? false : kept.keepOnce };
       await persist();
@@ -224,7 +237,10 @@ export function createPower(options: PowerOptions): Power {
         }
         const found = text === null ? null : readPowerFile(text);
         if (found === null) options.log?.("unreadable");
-        kept = found ?? { v: 1, auto: false, keepOnce: false, meter: null };
+        kept = { ...(found ?? { v: 1, auto: false, keepOnce: false, meter: null }), cooling: false };
+        if (found?.cooling !== true) return;
+        last = lines.restarted;
+        await persist();
       });
     },
     tick() {
@@ -239,6 +255,7 @@ export function createPower(options: PowerOptions): Power {
       if (rule.tick(now(), facts()) !== "cut") {
         const after = rule.view();
         if (before.armed && !after.armed && after.dropped !== null) last = droppedLines[after.dropped] ?? last;
+        keepCooling();
         return;
       }
       cutting = true;
@@ -247,6 +264,7 @@ export function createPower(options: PowerOptions): Power {
         .then((done) => {
           if (!done) return;
           rule.done();
+          keepCooling();
           last = `Turned off by the hub at ${clockOf(new Date(now()).toISOString())}, once the print had cooled`;
         })
         .finally(() => {
@@ -258,7 +276,7 @@ export function createPower(options: PowerOptions): Power {
       const view = rule.view();
       const hand = offByHand(facts(), options.config.coolBelow, null);
       const off: PowerOff = hand.ok ? { allowed: true, why: null, confirm: null } : hand.why === "printing" ? { allowed: false, why: hand.line, confirm: null } : { allowed: true, why: hand.line, confirm: hand.confirm };
-      return { waiting: options.config.waiting, on: value?.on ?? null, watts: value === null ? null : value.watts, problem: problem(), auto: kept.auto, keepOnce: kept.keepOnce, coolBelow: options.config.coolBelow, line: view.armed && view.why !== null ? waitingLines[view.why](options.config.coolBelow) : null, last: view.armed ? null : last, off };
+      return { waiting: options.config.waiting, on: value?.on ?? null, watts: value === null ? null : value.watts, problem: problem(), auto: kept.auto, keepOnce: kept.keepOnce, coolBelow: options.config.coolBelow, line: view.armed && view.why !== null ? waitingLines[view.why](options.config.coolBelow) : null, last: view.armed || ((last === lines.restarted || last === lines.unseenEnd) && value?.on !== true) ? null : last, off };
     },
     async turn(on, confirm) {
       if (plug === null) return { ok: false, code: 503, line: lines.waitingFor(options.config.waiting) };
@@ -269,6 +287,7 @@ export function createPower(options: PowerOptions): Power {
       }
       if (!(await set(on, "phone", () => on || offByHand(facts(), options.config.coolBelow, confirm).ok))) return { ok: false, code: 502, line: lines.notSet };
       if (!on) rule.done();
+      keepCooling();
       last = null;
       return { ok: true };
     },
@@ -283,7 +302,7 @@ export function createPower(options: PowerOptions): Power {
         if (on && rule.view().armed) {
           rule.keep();
           last = droppedLines.kept;
-          kept = { ...kept, keepOnce: false };
+          kept = { ...kept, keepOnce: false, cooling: false };
         }
         return persist();
       }),

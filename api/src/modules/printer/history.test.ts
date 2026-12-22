@@ -7,12 +7,15 @@ import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
 import { cameraPicture, fullReport, printScript } from "./fixtures.js";
 import { createLastFrames, framesFolder } from "./frames.js";
-import { createPrintHistory, historyName, mostPrints, renameMs, readHistory, readRecord, type PrintRecord, type Prints } from "./history.js";
+import { createPrintHistory, historyName, mostPrints, printedMinutes, renameMs, readHistory, readRecord, type PrintRecord, type Prints } from "./history.js";
 import { printNotification, tookWords } from "./ping.js";
 import { pastPrintsStore } from "./privacy.js";
+import { pastPrints } from "./routes.js";
 import { heldLog } from "./setup.js";
 import { createPrinterState, type PrinterView } from "./state.js";
-import { liveRig, type PrinterRig } from "./test-rig.js";
+import { slicedOf } from "./test-files.js";
+import { liveRig, printerRig, settled, type PrinterRig } from "./test-rig.js";
+import { printerCard, printerWallPage } from "./view.js";
 
 type Bench = { prints: Prints; dir: string; clock: { now: number }; say(report: Record<string, unknown>): PrinterView; step(report: Record<string, unknown>, ms?: number, frame?: Buffer | null): Promise<void>; started: PrintRecord[]; layers: number[]; ended: PrintRecord[]; logs: string[]; again(): Promise<Bench> };
 
@@ -150,6 +153,119 @@ test("the hub restarting in the middle of a print carries on with the same recor
   })()).again();
   await idle.step({});
   assert.deepEqual((await idle.prints.list()).map((one) => one.result), ["unknown"]);
+});
+
+const hook = async (name: string | null) => (name === "hook" ? { title: "Hallway hook", plate: 2, minutes: 90, grams: 12.3, filaments: [] } : null);
+
+test("a print whose end nobody was watching says so: no time taken, no news, and only the slicer's own time in the print hours, or none", async () => {
+  for (const [name, hours] of [["hook", 1.5], ["other", 0]] as const) {
+    const on = await bench(undefined, undefined, hook);
+    const script = printScript("finish", name, 3);
+    for (const report of script.slice(0, -1)) await on.step(report);
+    on.clock.now += 9 * 60 * 60_000;
+    on.prints.watch(on.say(script[script.length - 1]), () => cameraPicture(1), false);
+    await on.prints.settled();
+    const [record] = await on.prints.list();
+    assert.deepEqual([record.result, record.minutes, record.unseenEnd, record.joined, record.frame, on.ended.length, on.prints.news(0).news, on.prints.hours()], ["finished", null, true, undefined, false, 1, [], hours], name);
+    assert.deepEqual(readHistory(await readFile(join(on.dir, historyName), "utf8"))?.prints[0], record);
+    const seen = await bench(undefined, undefined, hook);
+    await run(seen, name);
+    assert.deepEqual([(await seen.prints.list())[0].minutes, "unseenEnd" in (await seen.prints.list())[0]], [script.length - 1, false]);
+  }
+  assert.deepEqual([{ result: "failed", minutes: null, estimateMinutes: 90, percent: 40 }, { result: "unknown", minutes: null, estimateMinutes: 90, percent: null }, { result: "failed", minutes: null, estimateMinutes: null, percent: 40 }, { result: "stopped", minutes: 7, estimateMinutes: 90, percent: 40 }].map((one) => printedMinutes(one as Parameters<typeof printedMinutes>[0])), [36, 0, 0, 7], "one that didn't finish counts the share it had reached");
+});
+
+test("a print the hub joined part way says so and gives no time taken; one it meets at the start doesn't", async () => {
+  const script = printScript("finish", "hook", 6);
+  const middle = script.findIndex((one) => one.layer_num === 3);
+  const on = await bench(undefined, undefined, hook);
+  for (const report of script.slice(0, middle)) on.say(report);
+  for (const report of script.slice(middle)) await on.step(report);
+  const [record] = await on.prints.list();
+  assert.deepEqual([record.joined, record.unseenEnd, record.result, record.minutes, on.prints.hours(), on.prints.news(0).news.map((one) => [one.kind, one.minutes])], [true, undefined, "finished", null, 1.5, [["finished", null]]]);
+  assert.equal(readHistory(await readFile(join(on.dir, historyName), "utf8"))?.prints[0].joined, true);
+  for (const odd of [{ ...record, joined: false }, { ...record, unseenEnd: "yes" }, { ...record, joined: null }]) assert.equal(readRecord(odd), null);
+  const first = await bench();
+  const layer = script.findIndex((one) => one.layer_num === 1);
+  for (const report of script.slice(0, layer)) first.say(report);
+  await first.step({ ...script[layer], mc_percent: 1 });
+  assert.deepEqual([first.prints.current()?.layer, "joined" in (first.prints.current() ?? {})], [1, false]);
+});
+
+async function lostAt(more: { shut?: boolean; forMs: number; endAt?: number }) {
+  const sent: Notification[] = [];
+  const rig = await liveRig("cloud", { dir: await mkdtemp(join(tmpdir(), "print-lost-")), send: async (note) => void sent.push(note) });
+  rig.standIn.startPrint("hallway-hook", "finish", 4);
+  for (let steps = 0; steps < 8; steps++) {
+    rig.standIn.step();
+    await rig.tick(20_000);
+  }
+  assert.equal(rig.parts.prints.current()?.result, "running");
+  if (more.shut === true) rig.facts.shut = true;
+  else {
+    rig.facts.fail = "no route";
+    rig.standIn.dropAll();
+  }
+  await rig.tick(1000);
+  if (more.endAt === undefined) while (rig.standIn.step()) continue;
+  await rig.run(more.forMs, 10_000);
+  rig.facts.shut = false;
+  rig.facts.fail = null;
+  for (let passed = 0; passed < 6 * 60_000; passed += 5000) {
+    if (passed === more.endAt) while (rig.standIn.step()) continue;
+    rig.standIn.say({ wifi_signal: `-${40 + ((passed / 5000) % 9)}dBm` });
+    await rig.tick(5000);
+  }
+  await rig.parts.prints.settled();
+  const [record] = await rig.parts.prints.list();
+  return { rig, sent, record };
+}
+
+test("a print that ended while the line was down, or in a lockdown, isn't given the time the hub came back: no time taken, a ping that only says it finished, and no Finished at on the card", async () => {
+  for (const shut of [false, true]) {
+    const { rig, sent, record } = await lostAt({ shut, forMs: 9 * 60 * 60_000 });
+    assert.deepEqual([record.result, record.minutes, record.unseenEnd, sent.map((note) => note.message), rig.parts.prints.news(0).news, rig.parts.prints.hours()], ["finished", null, true, ["hallway-hook has finished."], [], 0], shut ? "locked down" : "line down");
+    assert.deepEqual([printerCard(rig.parts.watch.facts(), rig.now(), false).endedClock, printerWallPage(rig.parts.watch.facts(), false).endedClock, pastPrints([record], 0, rig.now()).prints[0].endedClock], [null, null, null]);
+    rig.parts.stop();
+  }
+});
+
+test("a short drop, or an end the hub sees for itself just after a longer one, still gives the time", async () => {
+  const short = await lostAt({ forMs: 40_000 });
+  assert.deepEqual([short.record.result, short.record.unseenEnd, typeof short.record.minutes, short.sent.length], ["finished", undefined, "number", 1]);
+  short.rig.parts.stop();
+  const after = await lostAt({ forMs: 30 * 60_000, endAt: 4 * 60_000 });
+  assert.deepEqual([after.record.result, after.record.unseenEnd, typeof after.record.minutes], ["finished", undefined, "number"]);
+  after.rig.parts.stop();
+});
+
+test("the hub's file facts reach a print even when the printer reports it before answering the start", async () => {
+  const rig = printerRig("developer", { dir: await mkdtemp(join(tmpdir(), "print-early-")) });
+  await rig.parts.ready();
+  for (let turns = 0; turns < 3; turns++) await rig.tick(1000);
+  const taken = await rig.parts.receiveSliced(slicedOf([{ plate: 1 }]), "Early bird");
+  const starter = rig.parts.control.starter;
+  assert.ok(taken.ok && starter !== null);
+  const asked = await starter.ask("login a", taken.file.id, 1);
+  assert.ok(asked.ok);
+  rig.standIn.mute(true);
+  const starting = starter.start("login a", asked.challenge);
+  for (let turns = 0; !rig.standIn.seen().commands.includes("project_file"); turns++) {
+    assert.ok(turns < 2000, "the start was never sent");
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  }
+  rig.standIn.mute(false);
+  rig.standIn.say({ ...printScript("finish", "Early_bird", 3)[0] });
+  await rig.tick(1000);
+  await rig.tick(1000);
+  await rig.parts.prints.settled();
+  const record = rig.parts.prints.current();
+  assert.deepEqual([record?.name, record?.title, record?.plate, record?.estimateMinutes, record?.grams], ["Early_bird", "Early bird", 1, 91, 12.3]);
+  for (let id = 10_000; id < 10_050; id++) rig.standIn.raw({ print: { command: "project_file", sequence_id: String(id), result: "success" } });
+  assert.equal((await starting).ok, true);
+  await settled();
+  assert.equal((await rig.parts.files.running())?.id, taken.file.id);
+  rig.parts.stop();
 });
 
 test("when the hub holds the sliced file, the record takes its title, plate, estimate and filament; the printer's own loaded spool is kept either way", async () => {

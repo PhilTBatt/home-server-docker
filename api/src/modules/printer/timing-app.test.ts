@@ -14,7 +14,7 @@ import { homeAfterMinutes, printDay } from "./day.js";
 import { needsDeveloper } from "./mode.js";
 import type { DayFacts } from "./print-timing.js";
 import { printerFromPhone, printerGuest, printerLocked } from "./routes.js";
-import { liveRig, rigEnv, worked, type PrinterRig } from "./test-rig.js";
+import { liveRig, printerRig, rigEnv, worked, type PrinterRig } from "./test-rig.js";
 import type { StandInMode } from "./stand-in.js";
 
 const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
@@ -53,15 +53,38 @@ async function pass(rig: PrinterRig, seconds: number): Promise<void> {
   }
 }
 
+test("an API restart during bedtime still puts the speed back in the morning", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "timing-restart-"));
+  const world = { mode: "normal" };
+  const clock = { now: Date.parse("2026-12-29T22:00:00.000Z") };
+  const rig = await liveRig("developer", { dir, clock, mode: () => world.mode });
+  await printing(rig);
+  await rig.parts.quiet?.set(true);
+  world.mode = "bedtime";
+  await pass(rig, 10);
+  assert.deepEqual([speedNow(rig), rig.parts.quiet?.view().holding], ["silent", true]);
+  rig.parts.stop();
+  const back = printerRig("developer", { dir, clock, mode: () => world.mode });
+  back.standIn.say(rig.standIn.report());
+  await back.parts.ready();
+  await pass(back, 60);
+  assert.deepEqual([back.parts.prints.current()?.name, speedNow(back), back.parts.quiet?.view().holding, speeds(back)], ["long-part", "silent", true, 0]);
+  world.mode = "normal";
+  await pass(back, 10);
+  assert.deepEqual([speeds(back), speedNow(back)], [1, "standard"]);
+  back.parts.stop();
+});
+
 const speeds = (rig: PrinterRig) => rig.standIn.seen().commands.filter((one) => one === "print_speed").length;
 const speedNow = (rig: PrinterRig) => rig.parts.watch.facts().link?.printer?.speed;
 
 test("the phone asks when a plate would finish before it asks about the plate: the finish time, and a start time when that lands in his sleep", async () => {
   const { app } = await hubWith("developer");
   const short = (await app.inject({ url: "/printer/timing?minutes=95", cookies: phone })).json();
-  assert.deepEqual({ ...short, doneAt: String(short.doneAt).slice(0, 16) }, { minutes: 95, doneAt: "2026-12-29T20:35", doneClock: "20:35", lands: "up", line: "Done about 20:35", overnight: false, suggest: null });
+  assert.deepEqual({ ...short, doneAt: String(short.doneAt).slice(0, 16) }, { minutes: 95, doneAt: "2026-12-29T20:35", doneClock: "20:35", lands: "up", line: "Done about 20:35", overnight: false, suggest: null, quiet: null });
   const long = (await app.inject({ url: "/printer/timing?minutes=600", headers: jarvis })).json();
   assert.deepEqual([long.doneClock, long.lands, long.line, long.overnight, long.suggest.line], ["05:00", "asleep", "Done about 05:00, while you're asleep", true, "Start at 22:30 and it's done at 08:30, when you're up"]);
+  assert.deepEqual([long.quiet.later, long.quiet.line, long.quiet.suggest.line], [true, "Done some time after 05:00, as Quiet slows it at bedtime", "Start at 08:30 and it's done at 18:30, when you're up"]);
   for (const bad of ["", "?minutes=0", "?minutes=abc", "?minutes=1.5", "?minutes=-5", "?minutes=100001", "?minutes=1e3", "?minutes=0600"]) assert.deepEqual([(await app.inject({ url: `/printer/timing${bad}`, headers: hub })).statusCode, (await app.inject({ url: `/printer/timing${bad}`, headers: hub })).json()], [400, minutesShape], bad);
   assert.equal((await app.inject({ url: "/printer/timing?minutes=95" })).statusCode, 401);
   assert.equal((await app.inject({ method: "POST", url: "/mode", headers: hub, payload: { mode: "guest", by: "phone" } })).json().mode, "guest");
@@ -93,7 +116,7 @@ test("Quiet at bedtime: in Developer Mode the hub sets silent when bedtime start
   await pass(rig, 5);
   const card = (await app.inject({ url: "/printer", cookies: phone })).json();
   assert.deepEqual(card.quiet, { on: true, chosen: false, can: true, why: null, holding: false }, "on by itself once the speed control is known to work");
-  assert.deepEqual(JSON.parse(await readFile(join(rig.parts.printsFile, "..", "quiet.json"), "utf8")), { v: 1, on: null, worked: true });
+  assert.deepEqual(JSON.parse(await readFile(join(rig.parts.printsFile, "..", "quiet.json"), "utf8")), { v: 1, on: null, worked: true, night: null });
   const before = speeds(rig);
   await pass(rig, 30);
   assert.equal(speeds(rig), before, "nothing before bedtime");

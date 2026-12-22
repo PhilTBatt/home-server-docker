@@ -111,6 +111,12 @@ test("a start the printer refuses or never answers takes the file off the printe
   assert.deepEqual(rig.parts.watch.facts().link?.mode.start, { state: "unknown", why: null });
   assert.doesNotMatch(lines.unanswered, /Developer/);
   assert.equal(await rig.parts.files.running(), null, "nothing is marked as printing");
+  rig.standIn.mute(false);
+  await rig.parts.files.setRunning({ id, plate: 2, sendAs: "Hallway_hook.gcode.3mf", at: new Date(rig.now()).toISOString(), picture: false });
+  const again = (await starter.ask("login a", id, 1)) as Asked;
+  rig.standIn.mute(true);
+  await finish(rig, starter.start("login a", again.challenge));
+  assert.equal((await rig.parts.files.running())?.plate, 2, "what it held before is put back");
   const cloud = await rigWith("cloud");
   cloud.rig.ftps.answer = 0;
   const asked = (await starterOf(cloud.rig).ask("login a", cloud.id, 1)) as Asked;

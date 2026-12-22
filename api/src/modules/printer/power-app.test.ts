@@ -241,6 +241,65 @@ test("while the next print is being sent from the phone the power stays on, by i
   on.rig.parts.stop();
 });
 
+test("a restart while a finished print cools leaves the power on, and the card says that's why until the plug is switched or the next print starts", async () => {
+  const on = await bench();
+  await print(on, "hook");
+  await wait(on, 60_000);
+  assert.equal(on.rig.parts.power?.view().line, waitingLines.hot(defaultCoolBelow));
+  on.rig.parts.stop();
+  const back = await bench({ dir: on.dir });
+  await wait(back, 20 * 60_000);
+  assert.deepEqual([back.rig.parts.power?.view().on, back.rig.parts.power?.view().line, back.rig.parts.power?.view().last, back.plug.seen.sets], [true, null, lines.restarted, []]);
+  assert.equal(readPowerFile(await readFile(join(on.dir, printerFolder, powerFileName), "utf8"))?.cooling, false);
+  assert.deepEqual(await back.rig.parts.power?.turn(false, null), { ok: true });
+  assert.equal(back.rig.parts.power?.view().last, null);
+  back.rig.parts.stop();
+  const done = await bench();
+  await print(done, "hook");
+  done.rig.standIn.say(cold);
+  await wait(done, coolForMs + 60_000);
+  assert.deepEqual(done.plug.seen.sets, [false]);
+  done.rig.parts.stop();
+  const after = await bench({ dir: done.dir });
+  await wait(after, 60_000);
+  assert.deepEqual([after.rig.parts.power?.view().on, after.rig.parts.power?.view().last], [true, null], "nothing was waiting, so there's nothing to say");
+  after.rig.parts.stop();
+});
+
+test("a print the hub joined part way has no electricity figure but is still turned off after; one that ended out of sight has none either, and the power is left on with the reason", async () => {
+  const joined = await bench();
+  await wait(joined, 20_000);
+  joined.rig.facts.fail = "no route";
+  joined.rig.standIn.dropAll();
+  joined.rig.standIn.startPrint("hook", "finish", 6);
+  for (let steps = 0; steps < 8; steps++) joined.rig.standIn.step();
+  await wait(joined, 6 * 60_000);
+  joined.rig.facts.fail = null;
+  await wait(joined, 2 * 60_000);
+  assert.equal(joined.rig.parts.prints.current()?.joined, true);
+  while (joined.rig.standIn.step()) await wait(joined, 60_000);
+  joined.rig.standIn.say(cold);
+  await wait(joined, coolForMs + 60_000);
+  const [first] = await joined.rig.parts.prints.list();
+  assert.deepEqual([first.result, first.minutes, first.energyWh, joined.plug.seen.sets], ["finished", null, null, [false]]);
+  joined.rig.parts.stop();
+
+  const unseen = await bench();
+  await wait(unseen, 20_000);
+  unseen.rig.standIn.startPrint("hook", "finish", 4);
+  await wait(unseen, 60_000);
+  unseen.rig.facts.fail = "no route";
+  unseen.rig.standIn.dropAll();
+  while (unseen.rig.standIn.step()) continue;
+  unseen.rig.standIn.say(cold);
+  await wait(unseen, 60 * 60_000, 30_000);
+  unseen.rig.facts.fail = null;
+  await wait(unseen, 20 * 60_000);
+  const [second] = await unseen.rig.parts.prints.list();
+  assert.deepEqual([second.result, second.unseenEnd, second.energyWh, unseen.plug.seen.sets, unseen.rig.parts.power?.view().last], ["finished", true, null, [], lines.unseenEnd]);
+  unseen.rig.parts.stop();
+});
+
 test("unticked it's left on; leave it on this time covers one print only; a plug that won't switch is tried again", async () => {
   const on = await bench();
   assert.equal(await on.rig.parts.power?.setAuto(false), true);
@@ -252,7 +311,7 @@ test("unticked it's left on; leave it on this time covers one print only; a plug
   await wait(on, 15 * 60_000);
   assert.deepEqual(on.plug.seen.sets, [], "ticking it afterwards doesn't reach back to a print that already ended");
   assert.equal(await on.rig.parts.power?.setKeep(true), true);
-  assert.deepEqual(readPowerFile(await readFile(join(on.dir, printerFolder, powerFileName), "utf8")), { v: 1, auto: true, keepOnce: true, meter: null });
+  assert.deepEqual(readPowerFile(await readFile(join(on.dir, printerFolder, powerFileName), "utf8")), { v: 1, auto: true, keepOnce: true, cooling: false, meter: null });
   await print(on, "two");
   on.rig.standIn.say(cold);
   await wait(on, 15 * 60_000);

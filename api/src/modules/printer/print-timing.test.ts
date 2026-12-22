@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dayFacts, planPrint, runsOvernight, wakeAt, whereAt, type DayFacts } from "./print-timing.js";
+import { dayFacts, inBedtime, planPrint, runsOvernight, wakeAt, whereAt, type DayFacts } from "./print-timing.js";
 
 const officeDays = ["tue", "thu"];
 const facts: DayFacts = { bedtimeFrom: 23 * 60, bedtimeUntil: 8 * 60 + 30, morningAt: 6 * 60 + 45, morningDays: ["tue", "thu"], out: { from: 7 * 60 + 30, to: 18 * 60 }, officeDay: (_day, weekday) => officeDays.includes(weekday) };
@@ -31,7 +31,7 @@ test("out is office hours on an office day, only when the hub knows them", () =>
 });
 
 test("a print that ends while he's up just says when", () => {
-  assert.deepEqual(plan("2026-12-30T10:00:00Z", 95), { minutes: 95, doneAt: "2026-12-30T11:35:00.000Z", doneClock: "11:35", lands: "up", line: "Done about 11:35", overnight: false, suggest: null });
+  assert.deepEqual(plan("2026-12-30T10:00:00Z", 95), { minutes: 95, doneAt: "2026-12-30T11:35:00.000Z", doneClock: "11:35", lands: "up", line: "Done about 11:35", overnight: false, suggest: null, quiet: null });
   const through = plan("2026-12-29T20:00:00Z", 14 * 60);
   assert.deepEqual([through?.lands, through?.doneClock, through?.overnight, through?.suggest], ["up", "10:00", true, null], "it runs through the night but he's up when it ends");
 });
@@ -68,6 +68,32 @@ test("a print that would end while he's out at the office is timed for when he's
   assert.equal(plan("2026-12-29T07:00:00Z", 4 * 60, { ...facts, out: null })?.lands, "up", "office hours the hub doesn't know aren't guessed");
 });
 
+test("when Quiet would slow it at bedtime no finish time is promised: it says later than that, and suggests a start that keeps the whole print clear of bedtime", () => {
+  const home: DayFacts = { ...facts, bedtimeFrom: 30, bedtimeUntil: 7 * 60, morningAt: null, out: null };
+  assert.deepEqual(["2026-12-30T00:29:00Z", "2026-12-30T00:30:00Z", "2026-12-30T06:59:00Z", "2026-12-30T07:00:00Z"].map((when) => inBedtime(at(when), home)), [false, true, true, false]);
+  assert.deepEqual([inBedtime(at("2026-12-29T23:30:00Z"), facts), inBedtime(at("2026-12-29T12:00:00Z"), facts), inBedtime(at("2026-12-29T03:00:00Z"), { ...facts, bedtimeUntil: null })], [true, false, false]);
+  const ten = plan("2026-12-29T19:00:00Z", 10 * 60, home);
+  assert.equal(ten?.suggest?.line, "Start at 21:00 and it's done at 07:00, when you're up", "without Quiet");
+  assert.deepEqual([ten?.quiet?.later, ten?.quiet?.line, ten?.quiet?.suggest?.line], [true, "Done some time after 05:00, as Quiet slows it at bedtime", "Start at 07:00 and it's done at 17:00, when you're up"], "after bedtime, with the plain line");
+  const five = plan("2026-12-29T21:00:00Z", 5 * 60, home);
+  assert.deepEqual([five?.doneClock, five?.quiet?.suggest?.startClock], ["02:00", "07:00"]);
+  const through = plan("2026-12-29T20:00:00Z", 14 * 60, home);
+  assert.deepEqual([through?.lands, through?.suggest, through?.quiet?.later, through?.quiet?.suggest?.line], ["up", null, true, "Start at 07:00 and it's done at 21:00, when you're up"], "it would end while he's up, but nobody can say when");
+  const office = plan("2026-12-29T14:00:00Z", 8 * 60, { ...home, out: { from: 13 * 60, to: 23 * 60 } });
+  assert.deepEqual([office?.lands, office?.quiet === null, office?.suggest?.startClock], ["out", false, "23:00"]);
+  assert.deepEqual([office?.quiet?.later, office?.quiet?.line, office?.quiet?.suggest?.startClock], [false, "Done about 22:00, while you're out", "07:00"], "tonight's run misses bedtime but the suggested one wouldn't");
+  const long = plan("2026-12-29T19:00:00Z", 30 * 60, home);
+  assert.deepEqual([long?.doneClock, long?.lands, long?.suggest?.line, long?.quiet?.suggest?.line], ["01:00", "asleep", "Start at 07:00 and it's done at 13:00, when you're up", "Start at 07:00 and it's done some time after 13:00, as Quiet slows it at bedtime"], "too long to miss bedtime whenever it starts");
+  for (const one of [ten, five, through, office]) {
+    const suggest = one?.quiet?.suggest;
+    assert.ok(suggest !== null && suggest !== undefined);
+    for (let when = Date.parse(suggest.startAt); when <= Date.parse(suggest.doneAt); when += 60_000) assert.ok(!inBedtime(when, home), suggest.line);
+  }
+  assert.equal(plan("2026-12-30T10:00:00Z", 60, home)?.quiet, null);
+  assert.equal(plan("2026-12-29T19:00:00Z", 600, { ...home, bedtimeFrom: null })?.quiet, null, "with no bedtime set there's nothing to say");
+  assert.equal(plan("2026-12-29T19:00:00Z", 100_000, home)?.quiet?.later, true);
+});
+
 test("the clocks changing: times are London's on both sides of the change, and the print's length is real minutes", () => {
   const spring = plan("2027-03-27T18:00:00Z", 9 * 60);
   assert.deepEqual([spring?.doneAt, spring?.doneClock, spring?.lands], ["2027-03-28T03:00:00.000Z", "04:00", "asleep"], "the night the clocks go forward: nine hours on from 18:00 is 04:00");
@@ -81,7 +107,7 @@ test("the clocks changing: times are London's on both sides of the change, and t
 
 test("with nothing known about his day there's a finish time and no suggestion; nonsense gets nothing", () => {
   const bare = dayFacts({ modes: null, morning: null, leave: null, back: null, officeDay: null });
-  assert.deepEqual(planPrint(at("2026-12-29T19:00:00Z"), 520, bare), { minutes: 520, doneAt: "2026-12-30T03:40:00.000Z", doneClock: "03:40", lands: "up", line: "Done about 03:40", overnight: false, suggest: null });
+  assert.deepEqual(planPrint(at("2026-12-29T19:00:00Z"), 520, bare), { minutes: 520, doneAt: "2026-12-30T03:40:00.000Z", doneClock: "03:40", lands: "up", line: "Done about 03:40", overnight: false, suggest: null, quiet: null });
   for (const minutes of [0, -5, Number.NaN, Number.POSITIVE_INFINITY, 100_001]) assert.equal(planPrint(at("2026-12-29T19:00:00Z"), minutes, facts), null, String(minutes));
   assert.equal(planPrint(Number.NaN, 60, facts), null);
   const never: DayFacts = { ...facts, bedtimeFrom: 12 * 60, bedtimeUntil: 11 * 60 + 59, morningAt: null };

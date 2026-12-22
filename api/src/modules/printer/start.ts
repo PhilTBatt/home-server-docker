@@ -158,8 +158,11 @@ export function createStarter(options: StarterOptions): Starter {
           return refusal(...uploadLines[sent]);
         }
         link.uploadResult(true);
+        const before = await files.running().catch(() => null);
+        await files.setRunning({ id: picked.file.id, plate: picked.plate.plate, sendAs: picked.file.sendAs, at: new Date(now()).toISOString(), picture: picked.plate.picture }).catch(() => undefined);
         const answer = await link.send(built.command);
         if (!answer.ok) {
+          await files.setRunning(before).catch(() => undefined);
           await ftps.remove(picked.file.sendAs).catch(() => false);
           options.note?.(`start ${answer.why}`);
           if (answer.why === "refused") return refusal(409, lines.startRefused);
@@ -167,7 +170,6 @@ export function createStarter(options: StarterOptions): Starter {
           if (answer.why === "unanswered") return refusal(504, lines.unanswered);
           return refusal(503, answer.line);
         }
-        await files.setRunning({ id: picked.file.id, plate: picked.plate.plate, sendAs: picked.file.sendAs, at: new Date(now()).toISOString(), picture: picked.plate.picture }).catch(() => undefined);
         options.note?.("started");
         return { ok: true, file: picked.file.title, plate: picked.plate.plate };
       } finally {

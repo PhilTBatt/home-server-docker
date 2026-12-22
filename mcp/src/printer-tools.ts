@@ -19,7 +19,7 @@ export const getPrinterTool = {
 
 export const getPrintsTool = {
   name: "get_prints",
-  description: `Phil's past prints, newest first, with hours (the total hours printed): each print's name, title and plate (when the hub held the sliced file), startedAt, endedAt, startedClock and endedClock, result (running, finished, failed, stopped by hand, or unknown when the hub missed the end), minutes it took, layer and layers, estimateMinutes and grams from the slicer, filaments, loaded (the filament the printer had in), errors (code and plain-English text) and frame (whether a last picture is kept; the picture itself is only on the phone). ${data} Use it for "what did I print last week?" or "how long did the phone stand take?". In guest mode prints is empty and guest is true. ${off}`,
+  description: `Phil's past prints, newest first, with hours (the total hours printed): each print's name, title and plate (when the hub held the sliced file), startedAt, endedAt, startedClock and endedClock, result (running, finished, failed, stopped by hand, or unknown when the hub missed the end), minutes it took (null when the hub didn't see all of it: joined is true when it was already printing when the hub first saw it, unseenEnd when it ended while the hub couldn't see it, and endedAt is then only when the hub found out), layer and layers, estimateMinutes and grams from the slicer, filaments, loaded (the filament the printer had in), errors (code and plain-English text) and frame (whether a last picture is kept; the picture itself is only on the phone). ${data} Use it for "what did I print last week?" or "how long did the phone stand take?". In guest mode prints is empty and guest is true. ${off}`,
 };
 
 export const pausePrintTool = {

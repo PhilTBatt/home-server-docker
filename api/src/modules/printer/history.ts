@@ -29,6 +29,8 @@ export type PrintRecord = {
   frame: boolean;
   hot: boolean;
   energyWh: number | null;
+  joined?: true;
+  unseenEnd?: true;
 };
 export type SlicedFacts = { title: string; plate: number; minutes: number | null; grams: number | null; filaments: PrintFilament[] };
 export type PrintNewsItem = { seq: number; kind: "finished" | "failed"; name: string | null; minutes: number | null; at: string };
@@ -36,7 +38,7 @@ export type PrintNews = { seq: number; quiet: boolean; news: PrintNewsItem[] };
 export type Listener<T extends unknown[]> = (...args: T) => void;
 export type Prints = {
   load(): Promise<void>;
-  watch(view: PrinterView | null, frame?: () => Buffer | null): void;
+  watch(view: PrinterView | null, frame?: () => Buffer | null, watching?: boolean): void;
   settled(): Promise<void>;
   current(): PrintRecord | null;
   last(): PrintRecord | null;
@@ -88,10 +90,11 @@ function colour(value: unknown): value is string | null {
 }
 
 export function readRecord(value: unknown): PrintRecord | null {
-  if (!isObject(value) || Object.keys(value).length !== 18 + (Object.hasOwn(value, "energyWh") ? 1 : 0)) return null;
+  if (!isObject(value) || Object.keys(value).length !== 18 + ["energyWh", "joined", "unseenEnd"].filter((key) => Object.hasOwn(value, key)).length) return null;
   const { id, name, title, plate, startedAt, endedAt, result, minutes, layer, layers, percent, estimateMinutes, grams, filaments, loaded, errors, frame, hot } = value;
   const energyWh = value.energyWh ?? null;
   if (!count(energyWh, mostPrintWh, false)) return null;
+  if ((Object.hasOwn(value, "joined") && value.joined !== true) || (Object.hasOwn(value, "unseenEnd") && value.unseenEnd !== true)) return null;
   if (typeof id !== "string" || !frameIdPattern.test(id) || !words(name, mostName) || !words(title, mostName) || !count(plate, 36) || plate === 0) return null;
   if (!time(startedAt) || !(endedAt === null || time(endedAt)) || typeof result !== "string" || !results.includes(result) || (result === "running") !== (endedAt === null)) return null;
   if (!count(minutes, mostMinutes) || !count(layer, 100_000) || !count(layers, 100_000) || !count(percent, 100) || !count(estimateMinutes, mostMinutes) || !count(grams, 100_000, false)) return null;
@@ -108,7 +111,7 @@ export function readRecord(value: unknown): PrintRecord | null {
   }
   if (!(loaded === null || (isObject(loaded) && Object.keys(loaded).length === 2 && words(loaded.type, mostType) && colour(loaded.colour)))) return null;
   const spool = loaded === null ? null : { type: (loaded as Record<string, unknown>).type as string | null, colour: (loaded as Record<string, unknown>).colour as string | null };
-  return { id, name, title, plate, startedAt, endedAt, result: result as PrintRecord["result"], minutes, layer, layers, percent, estimateMinutes, grams, filaments: spools, loaded: spool, errors: faults, frame, hot, energyWh };
+  return { id, name, title, plate, startedAt, endedAt, result: result as PrintRecord["result"], minutes, layer, layers, percent, estimateMinutes, grams, filaments: spools, loaded: spool, errors: faults, frame, hot, energyWh, ...(value.joined === true ? { joined: true as const } : {}), ...(value.unseenEnd === true ? { unseenEnd: true as const } : {}) };
 }
 
 export function readHistory(text: string, most: number = mostPrints): HistoryFile | null {
@@ -134,6 +137,16 @@ function loadedOf(view: PrinterView): PrintRecord["loaded"] {
   if (view.external?.active === true) return { type: view.external.type, colour: view.external.colour };
   for (const unit of view.ams) for (const tray of unit.trays) if (tray.active && !tray.empty) return { type: tray.type, colour: tray.colour };
   return null;
+}
+
+function partWay(view: PrinterView): boolean {
+  return view.state !== "preparing" && ((view.layer ?? 0) > 1 || (view.percent ?? 0) > 1);
+}
+
+export function printedMinutes(record: Pick<PrintRecord, "result" | "minutes" | "estimateMinutes" | "percent">): number {
+  if (record.minutes !== null) return record.minutes;
+  if (record.estimateMinutes === null) return 0;
+  return record.result === "finished" ? record.estimateMinutes : Math.round((record.estimateMinutes * (record.percent ?? 0)) / 100);
 }
 
 function busyState(state: PrinterView["state"]): boolean {
@@ -189,7 +202,7 @@ export function createPrintHistory(options: HistoryOptions): Prints {
   }
 
   function open(view: PrinterView, at: number): void {
-    const record: PrintRecord = { id: (options.newId ?? (() => randomBytes(6).toString("hex")))(), name: view.name ?? view.file, title: null, plate: null, startedAt: new Date(at).toISOString(), endedAt: null, result: "running", minutes: null, layer: view.layer, layers: view.layers, percent: view.percent, estimateMinutes: null, grams: null, filaments: [], loaded: loadedOf(view), errors: [], frame: false, hot: false, energyWh: null };
+    const record: PrintRecord = { id: (options.newId ?? (() => randomBytes(6).toString("hex")))(), name: view.name ?? view.file, title: null, plate: null, startedAt: new Date(at).toISOString(), endedAt: null, result: "running", minutes: null, layer: view.layer, layers: view.layers, percent: view.percent, estimateMinutes: null, grams: null, filaments: [], loaded: loadedOf(view), errors: [], frame: false, hot: false, energyWh: null, ...(partWay(view) ? { joined: true as const } : {}) };
     if (!frameIdPattern.test(record.id)) return;
     running = record;
     preparing = view.state === "preparing";
@@ -210,7 +223,8 @@ export function createPrintHistory(options: HistoryOptions): Prints {
   function close(record: PrintRecord, result: PastResult, view: PrinterView | null, at: number, sure: boolean, jpeg: Buffer | null): void {
     record.result = result;
     record.endedAt = new Date(at).toISOString();
-    record.minutes = sure ? Math.min(mostMinutes, Math.max(0, Math.round((at - Date.parse(record.startedAt)) / 60_000))) : null;
+    if (!sure) record.unseenEnd = true;
+    record.minutes = sure && record.joined !== true ? Math.min(mostMinutes, Math.max(0, Math.round((at - Date.parse(record.startedAt)) / 60_000))) : null;
     if (view !== null) {
       record.layer = view.layer ?? record.layer;
       record.layers = view.layers ?? record.layers;
@@ -220,7 +234,7 @@ export function createPrintHistory(options: HistoryOptions): Prints {
     }
     running = null;
     ended = record;
-    minutes += record.minutes ?? 0;
+    minutes += printedMinutes(record);
     if (sure && (result === "finished" || result === "failed")) news = [...news, { seq: ++seq, kind: result, name: record.name, minutes: record.minutes, at: record.endedAt }].slice(-newsKept);
     void inTurn(async () => {
       if (jpeg !== null) record.frame = (await options.frames.keep(record.id, jpeg, at).catch(() => null)) !== null;
@@ -244,7 +258,7 @@ export function createPrintHistory(options: HistoryOptions): Prints {
           minutes = read?.minutes ?? 0;
           const open = prints.filter((one) => one.result === "running");
           running = open[0] ?? null;
-          for (const stale of open.slice(1)) Object.assign(stale, { result: "unknown", endedAt: new Date(now()).toISOString() });
+          for (const stale of open.slice(1)) Object.assign(stale, { result: "unknown", endedAt: new Date(now()).toISOString(), unseenEnd: true });
           ended = running === null ? (prints.find((one) => one.result !== "running") ?? null) : null;
           if (unreadable || (text !== null && read === null)) options.log?.("unreadable");
         } finally {
@@ -252,13 +266,13 @@ export function createPrintHistory(options: HistoryOptions): Prints {
         }
       });
     },
-    watch(view, frame) {
+    watch(view, frame, watching = true) {
       if (!loaded || view === null || view.state === "unknown") return;
       const at = now();
       const busy = busyState(view.state);
       const done = view.state === "finished" || view.state === "failed";
       const name = view.name ?? view.file;
-      const sure = !first;
+      const sure = !first && watching;
       first = false;
       if (running !== null) {
         const renamed = busy && name !== null && running.name !== null && name !== running.name && openedAt !== null && (preparing || at - openedAt < renameMs);

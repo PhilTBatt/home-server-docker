@@ -41,6 +41,7 @@ export const printerFolder = "printer";
 export const pinFileName = "pin.json";
 export const tickEveryMs = 1_000;
 export const heldLogMost = 50;
+export const unwatchedMs = 2 * 60_000;
 
 export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; watcher?: PrintWatch; prints: Prints; power: Power | null; costs: PrintCosts; upkeep: Upkeep; upkeepFile: string; quiet: Quiet | null; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
 export type PartsOptions = { settings: NonNullable<Config["printer"]>; shut: () => boolean; lab?: boolean; dir?: string; log?: LinkLog; now?: () => number; open?: OpenWire; openCamera?: OpenWire; newId?: () => string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; pin?: Pin; changed?: () => void; run?: Runner; watch?: WatchSettings; plug?: Plug; mode?: () => string; day?: () => DayFacts };
@@ -93,6 +94,8 @@ export function createPrinterParts(options: PartsOptions & { connect?: Connect }
   const starter = link === null || ftps === null ? null : createStarter({ link, files, ftps, now, note: (event) => options.log?.info?.({ printer: { event: `start: ${event}` } }, "printer start") });
   let timer: NodeJS.Timeout | null = null;
   let lastLiveAt: number | null = null;
+  let watchedAt: number | null = null;
+  let unwatched = 0;
 
   function seen(): LinkView | null {
     const view = link?.view() ?? null;
@@ -143,7 +146,7 @@ export function createPrinterParts(options: PartsOptions & { connect?: Connect }
     bedtime: () => options.mode?.() === "bedtime",
     facts: () => {
       const view = seen() ?? link.view();
-      return { live: view.live, state: view.printer?.state ?? null, speed: view.printer?.speed ?? null, standing: view.mode.speed.state, print: prints.current()?.id ?? null };
+      return { live: view.live && link.knowsState(), state: view.printer?.state ?? null, speed: view.printer?.speed ?? null, standing: view.mode.speed.state, print: prints.current()?.id ?? null };
     },
     send: async (to) => {
       const built = speedCommand(to);
@@ -194,13 +197,24 @@ export function createPrinterParts(options: PartsOptions & { connect?: Connect }
 
   function facts() {
     const record = endedNow();
-    return { waiting: options.settings.waiting, link: seen(), plate: plateId(), camera: camera === null ? null : { ...camera.view(), last: record === null || !record.frame || record.endedAt === null ? null : { id: record.id, at: record.endedAt } }, ended: record === null || record.endedAt === null ? null : { result: record.result, at: record.endedAt }, power: power?.view() ?? null, upkeep: upkeep.brief(), quiet: quiet?.view() ?? null };
+    const ended = record === null || record.endedAt === null || record.unseenEnd === true ? null : { result: record.result, at: record.endedAt };
+    return { waiting: options.settings.waiting, link: seen(), plate: plateId(), camera: camera === null ? null : { ...camera.view(), last: record === null || !record.frame || record.endedAt === null ? null : { id: record.id, at: record.endedAt } }, ended, power: power?.view() ?? null, upkeep: upkeep.brief(), quiet: quiet?.view() ?? null };
+  }
+
+  function watchPrints(): void {
+    const view = link?.view();
+    if (options.shut() || view?.live !== true || view.printer === null || view.printer.state === "unknown") return;
+    const at = now();
+    if (watchedAt !== null) unwatched = Math.max(unwatched, at - watchedAt);
+    watchedAt = at;
+    prints.watch(view.printer, () => camera?.latest()?.jpeg ?? null, unwatched <= unwatchedMs);
+    if (link?.knowsState() === true) unwatched = 0;
   }
 
   function tick(): void {
     lab?.tick(now());
     link?.tick();
-    prints.watch(linkedNow() ? (link?.view().printer ?? null) : null, () => camera?.latest()?.jpeg ?? null);
+    watchPrints();
     camera?.tick();
     watcher?.tick();
     power?.tick();

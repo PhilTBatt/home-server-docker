@@ -1104,7 +1104,10 @@
               <p class="printer-big"><span id="printer-word" class="printer-word"></span><span id="printer-percent" class="printer-percent"></span></p>
               <p id="printer-stage" class="small" hidden></p>
               <p id="printer-done" class="printer-done" hidden></p>
-              <p id="printer-name" class="small" hidden></p>
+              <div class="printer-plate">
+                <span id="printer-plate" hidden></span>
+                <p id="printer-name" class="small" hidden></p>
+              </div>
               <p id="printer-layers" class="printer-layers" hidden></p>
               <span id="printer-bar" class="printer-bar" aria-hidden="true" hidden><span id="printer-bar-fill" class="printer-bar-fill"></span></span>
               <p id="printer-watch" class="small printer-watch" aria-live="polite" hidden></p>
@@ -1160,12 +1163,14 @@
               <button id="printer-start-again" class="plain" type="button" hidden>Try again</button>
               <label for="printer-file">Send a sliced file from Bambu Studio (.gcode.3mf)</label>
               <input id="printer-file" type="file" accept=".3mf">
+              <p id="printer-files-failed" class="small" hidden></p>
               <ul id="printer-files" class="printer-files"></ul>
               <p id="printer-files-none" class="small" hidden>No sliced files on the hub yet</p>
             </div>
             <div id="printer-past-box" class="printer-past-box" hidden>
               <h3 class="printer-sub">Past prints</h3>
               <p id="printer-past-hours" class="small" hidden></p>
+              <p id="printer-past-failed" class="small" hidden></p>
               <ul id="printer-past" class="printer-past"></ul>
               <p id="printer-past-none" class="small" hidden>No prints yet</p>
               <button id="printer-past-more" class="plain" type="button" hidden></button>

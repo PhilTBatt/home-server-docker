@@ -37,8 +37,8 @@ test("the line sits on the Printer card above the camera, is read with the card,
   const own = readFileSync(new URL("./printer-watch.js", import.meta.url), "utf8");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
-  assert.match(card, /showPast\(\);\n    void readPrintWatch\(watchResponse\);\n    return true;/);
-  assert.match(card, /fetch\("\/api\/printer\/prints"\), fetch\("\/api\/printer\/watch"\)\]\);/);
+  assert.match(card, /showPast\(\);\n    const watch = \(await lists\)\[2\];\n    if \(watch !== null\) void readPrintWatch\(watch\);\n    return true;/);
+  assert.match(card, /read\("\/api\/printer\/prints"\), fetch\("\/api\/printer\/watch"\)\.catch\(\(\) => null\)\]\);/);
   assert.match(html, /<p id="printer-watch" class="small printer-watch" aria-live="polite" hidden><\/p>\n\s*<span id="printer-watch-picture" class="printer-camera-picture"><\/span>\n\s*<div id="printer-camera"/);
   assert.doesNotMatch(own, /innerHTML|insertAdjacentHTML|outerHTML|method:|POST|blob:|data:/);
   assert.doesNotMatch(own, /fetch\(/, "it reads the answer the card already asked for");

@@ -26,7 +26,7 @@ export async function lapseOf(watch: LapseWatch, record: PrintRecord | null): Pr
   if (record === null) return null;
   const frames = await watch.lapses.frames(record.id).catch(() => []);
   if (frames.length < lapseFewest) return null;
-  const clock = record.endedAt === null ? "" : clockOf(record.endedAt);
+  const clock = record.endedAt === null || record.unseenEnd === true ? "" : clockOf(record.endedAt);
   return { id: record.id, frames, fps: lapseFps, name: record.name, result: record.result, endedClock: clock === "" ? null : clock };
 }
 
