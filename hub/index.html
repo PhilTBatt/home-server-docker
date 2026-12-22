@@ -1309,6 +1309,48 @@
           <p id="door-status" class="small" aria-live="polite"></p>
           <p id="door-load" class="small" aria-live="polite"></p>
         </section>
+        <section id="sensors-card" class="card" aria-labelledby="sensors-heading" hidden>
+          <h2 id="sensors-heading" class="card-label">Sensors</h2>
+          <div id="sensors-empty" hidden>
+            <p>No boards yet.</p>
+            <p class="small">A board is a Pico you build yourself. <a href="#circuits">Lessons 14 to 17 in the circuit studio</a> build the four of them. Add one here to get the token it posts with.</p>
+            <button id="sensors-first" class="plain" type="button" aria-haspopup="dialog">Add a board</button>
+          </div>
+          <p id="sensors-guest" class="small" hidden>Hidden while the hub's in guest mode.</p>
+          <ul id="sensors-list" class="rl-list"></ul>
+          <button id="sensors-add" class="rl-button rs-add" type="button" aria-haspopup="dialog" hidden>Add a board</button>
+          <p id="sensors-status" class="small" aria-live="polite"></p>
+          <p id="sensors-load" class="small" aria-live="polite"></p>
+          <dialog id="sensors-sheet" class="sheet" aria-labelledby="sensors-sheet-title">
+            <div class="sheet-top">
+              <h2 id="sensors-sheet-title">Add a board</h2>
+              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+            </div>
+            <form id="sensors-form">
+              <label for="sensors-id">Its id, as in the board's program</label>
+              <input id="sensors-id" type="text" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="room">
+              <label for="sensors-name">Your name for it</label>
+              <input id="sensors-name" type="text" maxlength="40" autocomplete="off" placeholder="My room">
+              <label for="sensors-role">What it's for</label>
+              <select id="sensors-role">
+                <option value="room">A room's air, movement and light</option>
+                <option value="door">A door</option>
+                <option value="window">A window</option>
+                <option value="filament">The filament box</option>
+                <option value="other">Something else</option>
+              </select>
+              <p id="sensors-form-status" class="small" aria-live="polite"></p>
+              <button id="sensors-go" class="primary" type="submit">Add it and show its token</button>
+            </form>
+            <div id="sensors-token" hidden>
+              <p>These two lines go in the board's secrets.py, over the two that are there. The token is shown this once: the hub keeps only a fingerprint of it.</p>
+              <textarea id="sensors-lines" class="rs-lines" rows="3" readonly spellcheck="false" aria-label="The two lines for secrets.py"></textarea>
+              <button id="sensors-copy" class="primary" type="button">Copy the two lines</button>
+              <p id="sensors-copied" class="small" aria-live="polite"></p>
+              <p class="small">The board has to find the hub by this name on your Wi-Fi. Lost it? Give the board a new token here.</p>
+            </div>
+          </dialog>
+        </section>
       </div>
 
       <div id="page-health" class="tab" hidden>

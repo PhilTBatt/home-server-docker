@@ -85,6 +85,7 @@ import { isProjectsPage } from "./wall-projects.js";
 import { isNotebookPage, notebookView } from "./wall-notebook.js";
 import { circuitHeldUntil, circuitView, heldAfterQuietMs, isCircuitPage } from "./wall-circuit.js";
 import { isPcPage, pcView } from "./wall-pc.js";
+import { isSensorsPage, sensorsView } from "./wall-sensors.js";
 import { isPartyPage, partyView } from "./wall-party.js";
 import { applyTap, captionRoom, cardMostHeight, cardView as canvasView, fitClasses, fitFor, frameMostHeight, guestDrops, isShownCard, newCardState, sentNote, shrunkUnderCaption, tapTargets, valueSize, wallSizes } from "./canvas-card.js";
 import { calendarView, readCalendarPage } from "./wall-calendar.js";
@@ -146,6 +147,7 @@ fullPages.push("wmd-shown");
 fullPages.push("ccw-shown");
 fullPages.push("wpc-shown");
 fullPages.push("prw-shown");
+fullPages.push("wsn-shown");
 fullPages.push("ps-shown", "ps-on");
 fullPages.push("tn-shown");
 fullPages.push("cg-shown");
@@ -863,10 +865,11 @@ function showCard(now) {
   const notebookShown = showNotebook(open, now);
   const circuitShown = showCircuit(open, now);
   const pcShown = showPc(open, now);
+  const sensorsShown = showSensors(open, now);
   const partyShown = showParty(open, now);
   const claudePageShown = showClaudePage(open, now);
   const canvasShown = showCanvas(open, now);
-  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || printerShown || modelsShown || modelShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
+  if (setsShown || trainsShown || memoryShown || notebookShown || partyShown || canvasShown || claudePageShown || circuitShown || pcShown || sensorsShown || dayMapShown || missionShown || libraryShown || footballShown || dealsShown || diagnosticsShown || connectionsShown || radarShown || reachShown || linesShown || commuteOn || wrappedShownNow || playtimeShown || mapShown || tramsShown || boardShown || securityShown || healthShown || codeShown || howShown || brainShown || timelineShown || roadmapShown || sharedShown || printerShown || modelsShown || modelShown || pagesShown || todayShown || phoneShown || networkShown || mediaShown || weatherShown || githubShown || devicesShown || explorerShown || houseShown || roomShown || geoShown || builtShown || modesShown || wifiShown || skyShown || windowShown || mumShown || goodnightShown || departuresShown || trainrunShown || projectsShown || calendarShown || mailShown || growthShown || rememberShown) {
     card.hidden = true;
     card.classList.add("shut");
     return;
@@ -1560,6 +1563,43 @@ function showTimeline(open, now) {
       note.textContent = mark.note;
       text.append(when, title, note);
       one.append(dot, text);
+      return one;
+    }),
+  );
+  return true;
+}
+
+/**
+ * @param {import("./wall-cards.js").Opened | null} open
+ * @param {number} now
+ * @returns {boolean}
+ */
+function showSensors(open, now) {
+  const box = byId("sensors");
+  const got = open?.page.id === "sensors" ? detailsShown(detail, "sensors", Date.now()) : null;
+  const shown = open !== null && isSensorsPage(got);
+  stage.classList.toggle("wsn-shown", shown);
+  box.hidden = !shown;
+  if (open === null || !isSensorsPage(got)) return false;
+  setText(byId("wsn-by"), byLine(open.page.by) || "On the wall");
+  byId("wsn-left").style.transform = `scaleX(${pageLeftMs(open, now) / pageLengthMs(open)})`;
+  const view = sensorsView(got, now);
+  const key = JSON.stringify(view);
+  if (box.dataset.shown === key) return true;
+  box.dataset.shown = key;
+  box.classList.toggle("wsn-quiet", view.tone === "quiet");
+  setText(byId("wsn-headline"), view.headline);
+  setText(byId("wsn-sub"), view.sub);
+  const big = byId("wsn-big");
+  big.hidden = view.big === null;
+  big.classList.toggle("wsn-silent", view.big?.quiet === true);
+  setText(byId("wsn-temp"), view.big?.temp ?? "");
+  setText(byId("wsn-humidity"), view.big?.humidity ?? "");
+  setText(byId("wsn-label"), view.big?.label ?? "");
+  byId("wsn-tiles").replaceChildren(
+    ...view.tiles.map((tile) => {
+      const one = made("li", `wsn-tile${tile.tone === "warm" ? " wsn-warm" : tile.tone === "quiet" ? " wsn-silent" : ""}`);
+      one.append(line("wsn-tile-label", tile.label), line("wsn-tile-value", tile.value), line("wsn-tile-sub", tile.sub));
       return one;
     }),
   );

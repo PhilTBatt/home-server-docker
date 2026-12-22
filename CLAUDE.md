@@ -29,7 +29,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | lists, routines, watchers, search, patterns | `lists-and-watchers.md` |
 | talk, phone, inbox, shared, changes, recent, cantdo | `phone.md` |
 | settings, chores, sessions | `settings-and-chores.md` |
-| projector, screens, network, whohome, wled, devices, explorer, housemap, roomtwin, wifi | `house.md` |
+| projector, screens, network, whohome, wled, devices, explorer, housemap, roomtwin, wifi, sensors | `house.md` |
 | spotify, mediapage, library | `media.md` |
 | steam, xbox, games, playtime, achievements, friends, football, party, deckbuilder | `games.md` |
 | deals, parts | `deals-and-parts.md` |

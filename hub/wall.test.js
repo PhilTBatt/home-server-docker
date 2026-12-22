@@ -52,6 +52,7 @@ const ownPages = {
   models: { from: ["wall-models", "page"], shows: "mdl-shown" },
   circuit: { from: ["wall-circuit", "page"], shows: "ccw-shown" },
   printer: { from: ["wall-printer", "page"], shows: "prw-shown" },
+  sensors: { from: ["wall-sensors", "page"], shows: "wsn-shown" },
 };
 
 /** @type {Record<string, { from: [string, string], shows: string }>} */

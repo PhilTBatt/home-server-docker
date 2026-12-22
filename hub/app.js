@@ -34,6 +34,7 @@ import { loadDoor, showDoorCard } from "./room-door.js";
 import { loadPrinter, printerEveryMs, showPrinterCard } from "./printer-card.js";
 import { foundChoices, lastModelRef, loadModels, showModelsCard } from "./models-card.js";
 import { libraryModelFor, loadModelLibrary, openLibraryModel, showModelLibraryCard } from "./modellib-card.js";
+import { loadSensors, showSensorsCard } from "./room-sensors.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
 import { loadCantDo, showCantDo } from "./cantdo-card.js";
@@ -2799,6 +2800,7 @@ function showHome(features) {
   showDoorCard(features.door === true);
   showPrinterCard(features.printer === true, sheets);
   showModelsCard(features.models === true, sheets, () => loadPrintList());
+  showSensorsCard(features.sensors === true, sheets);
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   tvsCard.hidden = features.tvs !== true;
@@ -2878,6 +2880,7 @@ const cardLoads = {
   "wake-card": { every: 0, load: () => loadWake() },
   "scenes-card": { every: 0, load: () => loadScenes() },
   "door-card": { every: leastEveryMs, load: () => loadDoor() },
+  "sensors-card": { every: 60_000, load: () => loadSensors() },
   "here-card": { every: hereEveryMs, load: () => loadHere() },
   "calendar-card": { every: calendarEveryMs, load: () => loadCalendar() },
   "mail-card": { every: mailEveryMs, load: () => loadMail() },

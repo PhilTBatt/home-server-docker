@@ -170,7 +170,7 @@ test("the board files in the studio are the files in the repo, byte for byte, wi
   assert.deepEqual(python.sort(), ["bh1750.py", "door.py", "filament_box.py", "hub_link.py", "room.py", "secrets.example.py", "sht40.py", "sim/network.py", "sim/requests.py", "window.py"]);
   for (const name of python) assert.equal(/(^|\s)#/.test(onDisk(name)), false, `${name} has no comments`);
   assert.equal(existsSync(new URL("secrets.py", folder)), false, "secrets.py lives on the board, never in the repo");
-  assert.equal(onDisk("secrets.example.py"), 'WIFI_NAME = "example-wifi"\nWIFI_PASSWORD = "example-wifi-password"\nHUB = "http://192.0.2.10"\nTOKEN = "example-board-token"\n');
+  assert.equal(onDisk("secrets.example.py"), 'WIFI_NAME = "example-wifi"\nWIFI_PASSWORD = "example-wifi-password"\nHUB = "https://hub.home"\nTOKEN = "example-board-token"\n');
   const ignore = readFileSync(new URL("../.gitignore", import.meta.url), "utf8").split("\n");
   assert.ok(ignore.includes("hub/circuits/boards/secrets.py"));
   assert.equal(ignore.some((line) => line.includes("secrets.example")), false);

@@ -1,0 +1,150 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { featuresOf, pageReplies } from "./page-replies.js";
+import { offline, openPage, replied } from "./page-rig.js";
+import { boardAsk, guestSays, heardLine, isBoard, isSensorsReply, neverHeardSays, readingsLine, secretsLines, sensorWhen, trendPoints } from "./room-sensors.js";
+import { guestCards, pageOf, sheets } from "./sections.js";
+
+const fromTheApi = {
+  boards: [
+    { id: "room", name: "My room", role: "room", heardAt: "2026-12-14T08:59:30.000Z", quiet: false, temp: 21.5, humidity: 48.2, light: 310, motion: { now: false, lastAt: "2026-12-14T08:41:00.000Z" }, open: null, trend: [{ at: "2026-12-14T08:00:00.000Z", temp: 20, humidity: 50 }, { at: "2026-12-14T08:15:00.000Z", temp: 21, humidity: 49 }, { at: "2026-12-14T08:30:00.000Z", temp: 22, humidity: 48 }] },
+    { id: "room-window", name: "Window", role: "window", heardAt: "2026-12-13T21:05:00.000Z", quiet: true, temp: null, humidity: null, light: null, motion: null, open: { now: true, since: "2026-12-13T20:50:00.000Z" }, trend: [] },
+    { id: "filament-box", name: "Filament box", role: "filament", heardAt: null, quiet: true, temp: null, humidity: null, light: null, motion: null, open: null, trend: [] },
+  ],
+  roles: ["room", "door", "window", "filament", "other"],
+  most: 16,
+  quietAfterMinutes: 5,
+};
+
+const token = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO_-";
+const now = Date.parse("2026-12-14T09:00:00.000Z");
+
+test("the phone takes only a sensors reply of the hub's own shape, and names with characters nobody can see are refused", () => {
+  assert.equal(isSensorsReply(fromTheApi), true);
+  assert.equal(isSensorsReply({ ...fromTheApi, boards: [], guest: true }), true);
+  const [room] = fromTheApi.boards;
+  for (const odd of [null, [], {}, { ...fromTheApi, boards: "none" }, { ...fromTheApi, boards: [room, room] }, { ...fromTheApi, guest: false }, { ...fromTheApi, boards: Array.from({ length: 17 }, (_, i) => ({ ...room, id: `b${i}` })) }]) assert.equal(isSensorsReply(odd), false, JSON.stringify(odd)?.slice(0, 60));
+  for (const bad of [{ ...room, token: "x" }, { ...room, id: "Room" }, { ...room, name: "a\u202eb" }, { ...room, name: "" }, { ...room, name: "n".repeat(41) }, { ...room, role: "garage" }, { ...room, temp: 99 }, { ...room, humidity: "48" }, { ...room, light: -1 }, { ...room, heardAt: "today" }, { ...room, motion: { now: "yes", lastAt: null } }, { ...room, open: { now: true, since: "noon" } }, { ...room, trend: [{ at: "x", temp: 1, humidity: 1 }] }, { ...room, quiet: 0 }]) assert.equal(isBoard(bad), false, JSON.stringify(bad).slice(0, 80));
+});
+
+test("a board's line is what it last said in plain words, with when it was heard, and a quiet one says since when", () => {
+  const [room, windowBoard, box] = fromTheApi.boards;
+  assert.equal(readingsLine(room, now), "21.5\u00b0C \u00b7 48% humidity \u00b7 310 lux \u00b7 last moved 08:41");
+  assert.equal(heardLine(room, now), "Heard 08:59");
+  assert.equal(readingsLine(windowBoard, now), "Open since 13 Dec, 20:50");
+  assert.equal(heardLine(windowBoard, now), "Not heard from since 13 Dec, 21:05. This is what it last said.");
+  assert.deepEqual([readingsLine(box, now), heardLine(box, now)], ["", neverHeardSays]);
+  assert.equal(readingsLine({ ...room, motion: { now: true, lastAt: room.heardAt } }, now).endsWith("movement now"), true);
+  assert.equal(sensorWhen("2026-12-14T08:41:00.000Z", now), "08:41");
+  assert.equal(trendPoints(room.trend), "0.0,22.0 50.0,12.0 100.0,2.0");
+  assert.equal(trendPoints(room.trend.slice(0, 1)), "");
+  assert.equal(secretsLines("https://hub.home", token), `HUB = "https://hub.home"\nTOKEN = "${token}"`);
+  assert.deepEqual(boardAsk(" Room-Door ", "  The   door ", "door"), { id: "room-door", name: "The door", role: "door" });
+  for (const [id, name, role] of [["", "x", "room"], ["room box", "x", "room"], ["r".repeat(25), "x", "room"], ["room", " ", "room"], ["room", "n".repeat(41), "room"], ["room", "x", "garage"]]) assert.equal(typeof boardAsk(id, name, role), "string", `${id}|${name}|${role}`);
+});
+
+test("the Sensors card is on My room only while the sensors are on, with each board's name, readings, when it was heard and a small trend", async () => {
+  assert.deepEqual(pageOf("room")?.views[0].cards, ["lights-card", "wake-card", "scenes-card", "door-card", "sensors-card"]);
+  const off = await openPage({ features: { lights: true }, replies: pageReplies() });
+  await off.open("room");
+  assert.deepEqual([off.shown("sensors-card"), off.asked("/api/sensors")], [false, 0]);
+  const page = await openPage({ features: { sensors: true }, replies: pageReplies() });
+  await page.open("room");
+  assert.deepEqual([page.shown("page-room"), page.shown("sensors-card"), page.shown("lights-card"), page.asked("/api/sensors")], [true, true, false, 1]);
+  const rows = page.byId("sensors-list").children;
+  assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelector(".rl-name").textContent), ["My room", "Window", "Filament box"]);
+  assert.match(rows[0].querySelector(".rs-readings").textContent, /^21\.5\u00b0C \u00b7 48% humidity \u00b7 310 lux \u00b7 last moved /);
+  assert.match(rows[1].querySelector(".rl-line").textContent, /^Not heard from since /);
+  assert.equal(rows[1].querySelector(".rl-line").classList.contains("rs-quiet"), true);
+  assert.equal(rows[2].querySelector(".rl-line").textContent, neverHeardSays);
+  assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelectorAll("polyline").length), [1, 0, 0]);
+  assert.deepEqual(rows[0].querySelectorAll("button").map((/** @type {any} */ one) => one.getAttribute("aria-label")), ["Give My room a new token", "Remove My room"]);
+  assert.deepEqual([page.shown("sensors-empty"), page.shown("sensors-guest"), page.shown("sensors-add")], [false, false, true]);
+});
+
+test("with no boards it says so and points at the circuit studio's lessons; guests see nothing; a failed read says why and can be tried again", async () => {
+  const none = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { ...fromTheApi, boards: [] } } });
+  await none.open("room");
+  assert.deepEqual([none.shown("sensors-empty"), none.shown("sensors-add"), none.shown("sensors-guest")], [true, false, false]);
+  assert.match(none.byId("sensors-empty").textContent, /No boards yet\./);
+  assert.equal(none.byId("sensors-empty").querySelector("a").getAttribute("href"), "#circuits");
+  const guest = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { ...fromTheApi, boards: [], guest: true } } });
+  await guest.open("room");
+  assert.deepEqual([guest.shown("sensors-guest"), guest.text("sensors-guest"), guest.shown("sensors-empty"), guest.shown("sensors-add"), guest.byId("sensors-list").children.length], [true, guestSays, false, false, 0]);
+  assert.ok(guestCards.includes("sensors-card"));
+  const locked = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": () => replied(423, { error: "The hub is locked down" }) } });
+  await locked.open("room");
+  assert.equal(locked.text("sensors-load"), "Couldn't load the sensors: The hub is locked down.");
+  const away = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": offline } });
+  await away.open("room");
+  assert.equal(away.text("sensors-load"), "Couldn't reach the API.");
+  const odd = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { boards: [{ id: "room", token }] } } });
+  await odd.open("room");
+  assert.equal(odd.text("sensors-load"), "Couldn't read the API's reply.");
+});
+
+test("adding a board shows its token once in the sheet as the two lines for secrets.py, with a copy button, and closing the sheet forgets it", async () => {
+  /** @type {string[]} */
+  const copied = [];
+  const page = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "/api/sensors": { ...fromTheApi, boards: [] } }, around: { navigator: { vibrate: () => true, clipboard: { writeText: async (/** @type {string} */ text) => void copied.push(text) } } } });
+  await page.open("room");
+  await page.click("sensors-first");
+  assert.ok(sheets.includes("sensors-sheet"));
+  assert.deepEqual([page.byId("sensors-sheet").open, page.shown("sensors-form"), page.shown("sensors-token")], [true, true, false]);
+  const add = async () => {
+    page.byId("sensors-form").requestSubmit();
+    await page.settle();
+  };
+  await add();
+  assert.match(page.text("sensors-form-status"), /^The id is 1 to 24/);
+  page.byId("sensors-id").value = "Room-Door";
+  page.byId("sensors-name").value = " The door ";
+  page.byId("sensors-role").value = "door";
+  page.replies["POST /api/sensors/boards"] = () => replied(409, { error: "There's already a board with that id" });
+  await add();
+  assert.equal(page.text("sensors-form-status"), "Couldn't add it: There's already a board with that id.");
+  page.replies["POST /api/sensors/boards"] = () => replied(201, { board: { id: "room-door", name: "The door", role: "door" }, token: "<b>not a token</b>" });
+  await add();
+  assert.equal(page.text("sensors-form-status"), "Couldn't add it: the hub's reply wasn't a token.");
+  assert.equal(page.shown("sensors-token"), false);
+  page.replies["POST /api/sensors/boards"] = () => replied(201, { board: { id: "room-door", name: "The door", role: "door" }, token });
+  await add();
+  assert.deepEqual(page.asks.filter((one) => one.method === "POST").map((one) => [one.path, one.body]), Array(3).fill(["/api/sensors/boards", { id: "room-door", name: "The door", role: "door" }]));
+  assert.deepEqual([page.byId("sensors-sheet").open, page.shown("sensors-form"), page.shown("sensors-token")], [true, false, true]);
+  assert.equal(page.byId("sensors-lines").value, `HUB = "https://hub.home"\nTOKEN = "${token}"`);
+  assert.equal(page.text("sensors-sheet-title"), "The door's token");
+  await page.click("sensors-copy");
+  assert.deepEqual(copied, [`HUB = "https://hub.home"\nTOKEN = "${token}"`]);
+  assert.match(page.text("sensors-copied"), /^Copied\./);
+  page.byId("sensors-sheet").close();
+  await page.settle();
+  assert.deepEqual([page.byId("sensors-lines").value, page.byId("sensors-token").hidden, page.byId("sensors-form").hidden, page.text("sensors-sheet-title")], ["", true, false, "Add a board"]);
+  assert.equal(page.byId("page-room").textContent.includes(token), false, "the token is nowhere on the page once the sheet is shut");
+});
+
+test("a new token and Remove each ask first, say what stops working, and send one small ask", async () => {
+  const page = await openPage({ features: { sensors: true }, replies: { ...pageReplies(), "POST /api/sensors/boards/room/token": { board: {}, token }, "DELETE /api/sensors/boards/room-window": { removed: "room-window" } } });
+  await page.open("room");
+  await page.click(page.byId("sensors-list").children[0].querySelectorAll("button")[0]);
+  assert.match(page.view.confirmed[0], /^Give My room a new token\? Its old one stops working at once/);
+  assert.deepEqual([page.byId("sensors-sheet").open, page.shown("sensors-token"), page.byId("sensors-lines").value.includes(token)], [true, true, true]);
+  page.byId("sensors-sheet").close();
+  await page.settle();
+  await page.click(page.byId("sensors-list").children[1].querySelectorAll("button")[1]);
+  assert.match(page.view.confirmed[1], /^Remove Window\? Its token stops working at once and its readings are forgotten\.$/);
+  assert.equal(page.text("sensors-status"), "Removed.");
+  page.view.confirms = false;
+  await page.click(page.byId("sensors-list").children[0].querySelectorAll("button")[1]);
+  assert.deepEqual(page.asks.filter((one) => one.method !== "GET").map((one) => `${one.method} ${one.path}`), ["POST /api/sensors/boards/room/token", "DELETE /api/sensors/boards/room-window"], "a no sends nothing");
+});
+
+test("everything from the hub is drawn as text, and the token never goes into the address, storage or a log", () => {
+  const card = readFileSync(new URL("./room-sensors.js", import.meta.url), "utf8");
+  assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|console\.|location\.(?:hash|search|href)/);
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.ok(card.includes('for (const id of ["sensors-add", "sensors-first"])'));
+  for (const id of ["sensors-card", "sensors-empty", "sensors-guest", "sensors-list", "sensors-add", "sensors-status", "sensors-load", "sensors-sheet", "sensors-form", "sensors-id", "sensors-name", "sensors-role", "sensors-go", "sensors-token", "sensors-lines", "sensors-copy", "sensors-copied"]) assert.ok(html.includes(`id="${id}"`) && card.includes(`part("${id}")`), id);
+  assert.equal(featuresOf("all").sensors, true);
+});

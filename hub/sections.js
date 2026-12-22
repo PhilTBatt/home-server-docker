@@ -91,11 +91,12 @@ export const cardRules = {
   "printer-card": (on) => on.printer === true,
   "models-card": (on) => on.models === true,
   "modellib-card": always,
+  "sensors-card": (on) => on.sensors === true,
 };
 
 export const guestCards = [
   "inbox-card", "shared-card", "changes-card", "lists-section", "bins-card", "deliveries-card", "here-card", "daymap-card", "wrapped-card", "routines-card", "notebook-card", "projects-card", "home-devices", "home-explorer", "house-map", "privacy", "canvas-card", "uses-card",
-  "cantdo-card",
+  "cantdo-card", "sensors-card",
   "printlist-card",
   "wake-card",
   "scenes-card",
@@ -125,7 +126,7 @@ export const pages = [
   { id: "workshop", tab: "more", place: "things", name: "Workshop", about: "Things to make and print", icon: "printer", tone: "warm", views: [{ id: "all", name: "Workshop", cards: ["printlist-card", "printer-card", "modellib-card", "models-card"] }] },
   { id: "circuits", tab: "more", place: "things", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [], file: "circuits.html" },
   { id: "pc", tab: "more", place: "things", name: "PC studio", about: "Plan a PC, check it fits, learn to build it", icon: "chip", tone: "accent", views: [], file: "pc.html" },
-  { id: "room", tab: "more", place: "things", name: "My room", about: "Lights, the wake-up light and scenes", icon: "bolt", tone: "warm", views: [{ id: "all", name: "My room", cards: ["lights-card", "wake-card", "scenes-card", "door-card"] }] },
+  { id: "room", tab: "more", place: "things", name: "My room", about: "Lights, the wake-up light and scenes", icon: "bolt", tone: "warm", views: [{ id: "all", name: "My room", cards: ["lights-card", "wake-card", "scenes-card", "door-card", "sensors-card"] }] },
   { id: "health", tab: "more", place: "server", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card"] }] },
   { id: "house", tab: "more", place: "server", name: "Around the house", about: "What's on the network", icon: "network", tone: "mint", views: [{ id: "devices", name: "Devices", cards: ["home-devices"] }, { id: "explorer", name: "Out there", cards: ["home-explorer"] }, { id: "map", name: "House map", cards: ["house-map"] }, { id: "room", name: "3D room", cards: ["room-twin-card"] }] },
   { id: "security", tab: "more", place: "server", name: "Security", about: "Lockdown, and who's logged in", icon: "shield", tone: "blue", inside: ["privacy"], views: [{ id: "all", name: "Security", cards: ["lockdown-card", "devices", "expiry"] }] },
@@ -156,7 +157,7 @@ export const tabIds = ["home", "media", "wall", "more"];
 /** @type {Record<string, string>} */
 export const movedHashes = { server: "more", wand: "wall", deck: "wall" };
 
-export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet"];
+export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet"];
 
 /** @type {string[]} */
 export const openIds = [

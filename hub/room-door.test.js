@@ -26,7 +26,7 @@ function sent(page) {
 }
 
 test("the Door card is on My room beside the lights, there only while the door is switched on", async () => {
-  assert.deepEqual(pageOf("room")?.views[0].cards, ["lights-card", "wake-card", "scenes-card", "door-card"]);
+  assert.deepEqual(pageOf("room")?.views[0].cards, ["lights-card", "wake-card", "scenes-card", "door-card", "sensors-card"]);
   const off = await openPage({ features: featuresOf("few"), replies: pageReplies() });
   await off.click("tab-button-more");
   assert.equal(off.byId("page-more").textContent.includes("My room"), false);

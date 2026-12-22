@@ -53,6 +53,7 @@
     <link rel="stylesheet" href="wall-circuit.css">
     <link rel="stylesheet" href="wall-pc.css">
     <link rel="stylesheet" href="wall-printer.css">
+    <link rel="stylesheet" href="wall-sensors.css">
     <link rel="stylesheet" href="wall-hands.css">
     <link rel="stylesheet" href="wall-server3d.css">
     <script type="module" src="wall.js"></script>
@@ -312,6 +313,14 @@
         <ol id="mdl-cards" class="mdl-cards"></ol>
         <p id="mdl-note" class="mdl-note"></p>
         <span class="mdl-time" aria-hidden="true"><span id="mdl-left" class="mdl-left"></span></span>
+      </section>
+
+      <section id="sensors" class="wsn-page" aria-label="Sensors" hidden>
+        <div class="wsn-top"><span id="wsn-by" class="wsn-by"></span><span class="wsn-title">Sensors</span></div>
+        <div class="wsn-head"><span id="wsn-headline" class="wsn-headline"></span><span id="wsn-sub" class="wsn-sub"></span></div>
+        <div id="wsn-big" class="wsn-big" hidden><span id="wsn-temp" class="wsn-temp"></span><span id="wsn-humidity" class="wsn-humidity"></span><span id="wsn-label" class="wsn-label"></span></div>
+        <ul id="wsn-tiles" class="wsn-tiles"></ul>
+        <span class="wsn-time" aria-hidden="true"><span id="wsn-left" class="wsn-left"></span></span>
       </section>
 
       <section id="roadmap" class="rm-page" aria-label="The build list" hidden>

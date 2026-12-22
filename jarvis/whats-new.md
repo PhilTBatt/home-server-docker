@@ -84,6 +84,9 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Once model search is switched on, ask me to find a model for a cable clip. I search Printables, tell you the best few with who made them and their licence, and they are on the Workshop page and on the wall when you say show me the models.
 - 2026-12-22: Your models are kept on the Workshop page now. Add a 3MF or STL there, or share one to Home Hub from your downloads, and tap See it in 3D to turn it with a finger. Each keeps its author and licence.
 - 2026-12-22 JARVIS_HUB_TOOLS: Say show me the model and it is on the wall in 3D. Then turn it round, turn it left, tip it up, zoom in or next plate moves it. Show me the model for the hook finds the one linked on your print list.
+- 2026-12-22: Once your sensor boards are built and switched on, ask me how warm your room is, whether your window or door is open, or how damp the filament box is.
+- 2026-12-22: Your phone's My room page has a Sensors card once they're switched on. Add a board there and it shows the token to copy onto the board, once. Each board shows what it last said and when.
+- 2026-12-22: Say show me the sensors, and the wall shows your room's temperature and humidity, the door and window, and the filament box. Guests don't see it.
 
 ## Already told
 

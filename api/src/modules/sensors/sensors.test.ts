@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createBoards } from "./boards.js";
+import { sensorsWallPage } from "./page.js";
+import { sensorsStore } from "./privacy.js";
+import { createSensors, gapMs, keptMs, mostSteps, quietAfterMs, readKept, stepMs, type Reading } from "./sensors.js";
+
+const start = Date.parse("2026-12-22T10:00:00.000Z");
+const at = (ms: number) => new Date(start + ms);
+
+async function made(file?: string | null) {
+  const dir = await mkdtemp(join(tmpdir(), "sensors-"));
+  const boards = createBoards({ file: join(dir, "sensor-boards.json") });
+  await boards.load();
+  for (const [id, name, role] of [["room", "My room", "room"], ["filament-box", "Filament box", "filament"], ["room-door", "Door", "door"], ["room-window", "Window", "window"]] as const) await boards.add({ id, name, role }, at(0));
+  const readings = file === undefined ? join(dir, "sensor-readings.json") : file;
+  const sensors = createSensors({ boards, file: readings });
+  await sensors.load();
+  return { dir, boards, sensors, readings };
+}
+
+test("the latest reading of each board is kept: numbers as sent, when something last moved, and since when a door has been open or shut", async () => {
+  const { sensors } = await made(null);
+  assert.equal(sensors.latest("room"), null);
+  assert.equal(sensors.take({ board: "room", uptime: 5, readings: { temp: 21.5, humidity: 48, motion: true, light: 300 } }, at(0)), "taken");
+  assert.deepEqual(sensors.latest("room"), { board: "room", at: at(0).toISOString(), temp: 21.5, humidity: 48, light: 300, motion: { now: true, lastAt: at(0).toISOString() }, open: null });
+  sensors.take({ board: "room", uptime: 65, readings: { temp: 21.6, humidity: 47, motion: false, light: 2 } }, at(60_000));
+  assert.deepEqual(sensors.latest("room")?.motion, { now: false, lastAt: at(0).toISOString() }, "still says when it last moved");
+  sensors.take({ board: "room-door", uptime: 1, readings: { open: false } }, at(0));
+  sensors.take({ board: "room-door", uptime: 61, readings: { open: false } }, at(60_000));
+  assert.deepEqual(sensors.latest("room-door")?.open, { now: false, since: at(0).toISOString() });
+  sensors.take({ board: "room-door", uptime: 70, readings: { open: true } }, at(70_000));
+  sensors.take({ board: "room-door", uptime: 130, readings: { open: true } }, at(130_000));
+  assert.deepEqual(sensors.latest("room-door")?.open, { now: true, since: at(70_000).toISOString() });
+  assert.equal(sensors.first("door")?.board, "room-door");
+  assert.equal(sensors.first("window"), null);
+  assert.equal(sensors.take({ board: "garage", uptime: 1, readings: { open: true } }, at(0)), "unknown");
+});
+
+test("a board that posts again within two seconds is dropped, one board never slows another, and a later post is taken", async () => {
+  const { sensors } = await made(null);
+  assert.equal(gapMs, 2000);
+  assert.equal(sensors.take({ board: "room-door", uptime: 1, readings: { open: false } }, at(0)), "taken");
+  assert.equal(sensors.take({ board: "room-door", uptime: 1, readings: { open: true } }, at(500)), "fast");
+  assert.equal(sensors.take({ board: "room-door", uptime: 1, readings: { open: true } }, at(1999)), "fast");
+  assert.equal(sensors.latest("room-door")?.open?.now, false, "a dropped post changes nothing");
+  assert.equal(sensors.take({ board: "room-window", uptime: 1, readings: { open: true } }, at(500)), "taken");
+  assert.equal(sensors.take({ board: "room-door", uptime: 3, readings: { open: true } }, at(2000)), "taken");
+  let taken = 0;
+  for (let ms = 10_000; ms < 70_000; ms += 100) if (sensors.take({ board: "room", uptime: 1, readings: { temp: 20 } }, at(ms)) === "taken") taken++;
+  assert.equal(taken, 30, "a flood is cut to one post every two seconds");
+});
+
+test("a board not heard from for five minutes is quiet, and the wall shows no number from it", async () => {
+  const { sensors } = await made(null);
+  sensors.take({ board: "room", uptime: 1, readings: { temp: 21.5, humidity: 48 } }, at(0));
+  sensors.take({ board: "room-window", uptime: 1, readings: { open: true } }, at(0));
+  const fresh = sensors.view(at(quietAfterMs));
+  assert.deepEqual(fresh.map((board) => [board.id, board.quiet, board.heardAt]), [["room", false, at(0).toISOString()], ["filament-box", true, null], ["room-door", true, null], ["room-window", false, at(0).toISOString()]]);
+  assert.equal(sensors.heard("room", at(quietAfterMs)), true);
+  const stale = sensors.view(at(quietAfterMs + 1));
+  assert.deepEqual(stale.map((board) => board.quiet), [true, true, true, true]);
+  assert.equal(stale[0].temp, 21.5, "the phone still shows what it last said, with when");
+  assert.equal(sensors.heard("room", at(quietAfterMs + 1)), false);
+  assert.equal(sensors.heard("filament-box", at(0)), false);
+  assert.deepEqual(sensorsWallPage(fresh), { kind: "sensors", boards: 4, room: { name: "My room", temp: 21.5, humidity: 48, quiet: false }, filament: { name: "Filament box", temp: null, humidity: null, quiet: true }, door: { name: "Door", open: null, since: null, quiet: true }, window: { name: "Window", open: true, since: at(0).toISOString(), quiet: false } });
+  assert.deepEqual(sensorsWallPage(stale).room, { name: "My room", temp: null, humidity: null, quiet: true });
+  assert.deepEqual(sensorsWallPage([]), { kind: "sensors", boards: 0, room: null, filament: null, door: null, window: null });
+});
+
+test("whoever subscribes hears every reading taken, with what changed, until it unsubscribes; one that throws stops nobody else", async () => {
+  const { sensors } = await made(null);
+  const heard: Reading[] = [];
+  sensors.onReading(() => {
+    throw new Error("broken listener");
+  });
+  const stop = sensors.onReading((reading) => heard.push(reading));
+  sensors.take({ board: "room-door", uptime: 1, readings: { open: false } }, at(0));
+  sensors.take({ board: "room-door", uptime: 9, readings: { open: true } }, at(8000));
+  sensors.take({ board: "room-door", uptime: 9, readings: { open: false } }, at(8500));
+  sensors.take({ board: "room-door", uptime: 69, readings: { open: true } }, at(68_000));
+  sensors.take({ board: "room", uptime: 1, readings: { temp: 20, motion: true } }, at(0));
+  sensors.take({ board: "room", uptime: 61, readings: { temp: 20, motion: true } }, at(60_000));
+  assert.deepEqual(heard.map((one) => [one.board, one.role, one.at.getTime() - start, one.changed.open, one.changed.motion, one.latest.open?.now ?? null]), [["room-door", "door", 0, true, false, false], ["room-door", "door", 8000, true, false, true], ["room-door", "door", 68_000, false, false, true], ["room", "room", 0, false, true, null], ["room", "room", 60_000, false, false, null]]);
+  stop();
+  sensors.take({ board: "room", uptime: 121, readings: { temp: 20 } }, at(120_000));
+  assert.equal(heard.length, 5);
+});
+
+test("temperature and humidity are kept as one average every quarter of an hour for two days, in a private file, and come back after a restart", async () => {
+  const { sensors, boards, readings } = await made();
+  assert.ok(typeof readings === "string");
+  for (let minute = 0; minute < 45; minute++) sensors.take({ board: "room", uptime: minute * 60, readings: { temp: minute < 15 ? 20 : minute < 30 ? 22 : 24, humidity: 50, motion: false } }, at(minute * 60_000));
+  sensors.take({ board: "room-door", uptime: 1, readings: { open: true } }, at(0));
+  await sensors.tick(at(45 * 60_000));
+  assert.deepEqual(sensors.view(at(45 * 60_000))[0].trend, [{ at: at(0).toISOString(), temp: 20, humidity: 50 }, { at: at(stepMs).toISOString(), temp: 22, humidity: 50 }, { at: at(2 * stepMs).toISOString(), temp: 24, humidity: 50 }]);
+  assert.equal((await stat(readings)).mode & 0o777, 0o600);
+  const again = createSensors({ boards, file: readings });
+  await again.load();
+  assert.equal(again.view(at(45 * 60_000))[0].trend.length, 3);
+  assert.deepEqual(again.latest("room-door")?.open, { now: true, since: at(0).toISOString() }, "a door's since-when survives a restart");
+  assert.equal(again.take({ board: "room", uptime: 1, readings: { temp: 20 } }, at(45 * 60_000)), "taken");
+  assert.equal(mostSteps, 192);
+  await sensors.tick(at(keptMs + 20 * 60_000));
+  assert.deepEqual(sensors.view(at(keptMs + 20 * 60_000))[0].trend.map((step) => step.temp), [24], "steps older than two days are dropped");
+  assert.deepEqual(sensors.view(at(keptMs + 60 * 60_000))[0].trend, []);
+});
+
+test("a door or window board keeps no history, a damaged readings file starts again from nothing, and readings for a removed board go with it", async () => {
+  const { sensors, boards, readings, dir } = await made();
+  assert.ok(typeof readings === "string");
+  sensors.take({ board: "room-window", uptime: 1, readings: { open: true } }, at(0));
+  sensors.take({ board: "room", uptime: 1, readings: { temp: 20 } }, at(0));
+  await sensors.tick(at(stepMs));
+  assert.deepEqual(sensors.view(at(stepMs))[3].trend, []);
+  await boards.remove("room");
+  assert.equal(sensors.latest("room"), null);
+  await sensors.tick(at(stepMs + 1000));
+  assert.equal((await readFile(readings, "utf8")).includes('"room":'), false);
+  const bad = join(dir, "bad.json");
+  for (const text of ["{ not json", JSON.stringify({ v: 1, boards: { room: { last: null, steps: [{ at: "today", temp: 1, humidity: 1 }] } } }), JSON.stringify({ v: 1, boards: { "Room!": { last: null, steps: [] } } }), JSON.stringify({ v: 1, boards: { room: { last: { board: "other", at: at(0).toISOString(), temp: 999, humidity: null, light: null, motion: null, open: null }, steps: [] } } })]) {
+    assert.equal(readKept(text), null, text.slice(0, 60));
+    await writeFile(bad, text);
+    const notes: string[] = [];
+    const fresh = createSensors({ boards, file: bad, note: (facts) => notes.push(facts.event) });
+    await fresh.load();
+    assert.deepEqual([fresh.kept(), notes], [{ items: 0, oldest: null }, ["bad store"]]);
+  }
+});
+
+test("Forget empties the readings in memory and on disk and keeps the boards and their tokens", async () => {
+  const { sensors, boards, readings } = await made();
+  assert.ok(typeof readings === "string");
+  const token = await boards.reissue("room", at(0));
+  sensors.take({ board: "room", uptime: 1, readings: { temp: 20, humidity: 50 } }, at(0));
+  sensors.take({ board: "room", uptime: 901, readings: { temp: 20, humidity: 50 } }, at(stepMs));
+  await sensors.tick(at(stepMs));
+  const store = sensorsStore({ boards, sensors }, { readings, boards: undefined });
+  const before = await store.count(at(stepMs));
+  assert.deepEqual([before.items, before.unit, before.oldest], [2, "readings", at(0).toISOString()]);
+  assert.equal(await store.forget?.(at(stepMs)), "forgot");
+  assert.deepEqual(sensors.kept(), { items: 0, oldest: null });
+  await assert.rejects(stat(readings));
+  await sensors.tick(at(stepMs + 60_000));
+  await assert.rejects(stat(readings), "nothing in memory writes it back");
+  assert.equal(boards.whose(token), "room");
+  for (const words of [store.title, store.holds, store.kept]) assert.match(words, /^[\x20-\x7E]{1,240}$/);
+});

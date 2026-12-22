@@ -71,7 +71,7 @@ const behindSwitches: { id: string; without?: Record<string, string>; private?: 
   { id: "model", private: true },
 ];
 const alwaysThere = ["server", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages"];
-const ownSwitch = ["network", "media", "github", "memory", "wifi", "devices", "explorer", "calendar", "mail", "daymap", "wrapped", "mission", "room", "canvas", "claudepage", "map", "trams", "railradar", "reach", "traindiagram", "trainmap", "shared"];
+const ownSwitch = ["network", "media", "github", "memory", "wifi", "devices", "explorer", "calendar", "mail", "daymap", "wrapped", "mission", "room", "canvas", "claudepage", "map", "trams", "railradar", "reach", "traindiagram", "trainmap", "shared", "sensors"];
 
 const switchedOffWords = [["GET", "/page-review", pageReviewOff], ["GET", "/city/growth", growthOff], ["POST", "/library/show", wallOff]] as const;
 const wallPagesOff = [["/stations/show", { station: "GGG" }, stationWallOff], ["/train-explorer/show", { from: "XAC", at: "12:33" }, explorerWallOff]] as const;

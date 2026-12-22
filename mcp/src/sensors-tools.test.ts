@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
+import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
+import { buildServer } from "./tools.js";
+import { toolFeatures } from "./hide-off.js";
+import { getSensorsTool, sensorReadTools } from "./sensors-tools.js";
+
+type Reply = { id: number; result?: unknown; error?: { code: number; message: string } };
+type ToolInfo = { name: string; description?: string };
+type CallResult = { content: Array<{ type: string; text: string }>; isError?: boolean };
+
+function fakeApi() {
+  const calls: string[] = [];
+  const get: ApiGet = async (path) => (calls.push(`GET ${path}`), { ok: true });
+  const post: ApiPost = async (path, body) => (calls.push(body === undefined ? `POST ${path}` : `POST ${path} ${JSON.stringify(body)}`), { done: true });
+  const remove: ApiDelete = async (path) => (calls.push(`DELETE ${path}`), {});
+  return { get, post, remove, calls };
+}
+
+async function connect(api: ReturnType<typeof fakeApi>, actions = true) {
+  const [client, serverSide] = InMemoryTransport.createLinkedPair();
+  const waiting = new Map<number, (reply: Reply) => void>();
+  client.onmessage = (message) => waiting.get((message as Reply).id)?.(message as Reply);
+  await buildServer(api.get, api.post, actions, api.get, api.remove).connect(serverSide);
+  await client.start();
+  let nextId = 1;
+  const request = (method: string, params: Record<string, unknown> = {}) => {
+    const id = nextId++;
+    return new Promise<Reply>((resolve) => {
+      waiting.set(id, resolve);
+      void client.send({ jsonrpc: "2.0", id, method, params });
+    });
+  };
+  await request("initialize", { protocolVersion: LATEST_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "test", version: "1.0.0" } });
+  await client.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  return {
+    listTools: async () => ((await request("tools/list")).result as { tools: ToolInfo[] }).tools,
+    callTool: (name: string, args: Record<string, unknown> = {}) => request("tools/call", { name, arguments: args }),
+  };
+}
+
+test("get_sensors asks GET /sensors and says what quiet means, that it only reads, that it's private, its switch and its 404, and nothing lets a tool add a board or see a token", async () => {
+  const api = fakeApi();
+  const { listTools, callTool } = await connect(api);
+  const tools = await listTools();
+  const tool = tools.find((one) => one.name === "get_sensors");
+  assert.equal(tool?.description, getSensorsTool.description);
+  for (const words of [/hasn't been heard from for 5 minutes/, /never give its numbers as now/, /how warm or damp his room is/, /whether his door or window is open/, /It only reads/, /guest true in guest mode/, /423 in lockdown/, /SENSORS, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  await callTool("get_sensors", {});
+  assert.deepEqual(api.calls, ["GET /sensors"]);
+  assert.deepEqual(sensorReadTools, ["get_sensors"]);
+  assert.equal(toolFeatures.get_sensors, "sensors", "hidden while the hub's sensors are off");
+  assert.deepEqual(tools.map((one) => one.name).filter((name) => /sensor/.test(name)), ["get_sensors"], "no tool adds, removes or re-tokens a board");
+  assert.ok(getSensorsTool.description.length <= 1500);
+});

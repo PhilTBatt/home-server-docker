@@ -1,6 +1,6 @@
 import { isAuthorized } from "./token.js";
 
-export type Caller = "hub" | "jarvis" | "login" | "wall" | "deckbuilder" | "location" | "none";
+export type Caller = "hub" | "jarvis" | "login" | "wall" | "deckbuilder" | "location" | "board" | "none";
 
 declare module "fastify" {
   interface FastifyRequest {

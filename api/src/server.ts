@@ -71,6 +71,8 @@ import { wakeLightFor } from "./modules/wakelight/setup.js";
 import { wakeTickMs } from "./modules/wakelight/wake.js";
 import { doorParts, startDoor } from "./modules/door/setup.js";
 import { labWiz } from "./modules/lab/bulbs.js";
+import { startLabBoards } from "./modules/lab/boards.js";
+import { keepSaving, lateNotes, loadedSensors } from "./modules/sensors/setup.js";
 import { createJarvisDesk } from "./modules/wall/jarvis.js";
 import { createLockdown, lockdownPath } from "./modules/lockdown/lockdown.js";
 import { gatedFetch } from "./modules/lockdown/gate.js";
@@ -294,8 +296,13 @@ const location = config.location === undefined ? undefined : createLocation(conf
 
 const dayTally = config.dayMap === undefined || location === undefined ? undefined : createDayTally({ log: (facts) => app.log.warn({ dayMap: facts }, "the day map's counts") });
 
-const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, printer, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, wakeLight, door, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
+const sensorNotes = lateNotes();
+const sensors = await loadedSensors(config, { note: sensorNotes.note });
+const app = await buildApp({ logger: loggerOf(config.quietLogs?.on === true), config, printer, sensors, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, wakeLight, door, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
+sensorNotes.to((facts, line) => app.log.warn({ sensors: facts }, line));
+keepSaving(sensors);
+await startLabBoards(config.lab, sensors, async (headers, payload) => (await app.inject({ method: "POST", url: "/sensors/readings", headers, payload: payload as object })).statusCode, { log: (facts) => app.log.info({ labBoards: facts }, "the lab's pretend boards posted") });
 app.log.info({ features: config.features }, "feature switches");
 const builtIn = builtInLine(process.env);
 if (builtIn !== null) app.log.info(builtIn);

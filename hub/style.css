@@ -6546,6 +6546,46 @@ dialog::backdrop {
   display: none;
 }
 
+.rs-readings {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.rs-quiet {
+  color: var(--warm);
+}
+
+.rs-trend {
+  display: block;
+  width: 100%;
+  height: 32px;
+  margin-top: 8px;
+}
+
+.rs-trend polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.7;
+}
+
+.rs-add {
+  margin-top: 12px;
+}
+
+.rs-add[hidden] {
+  display: none;
+}
+
+.rs-lines {
+  width: 100%;
+  min-height: 88px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
 .lpl-form {
   display: flex;
   flex-direction: column;
