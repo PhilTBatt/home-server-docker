@@ -23,6 +23,7 @@ export const lines = {
   noFile: "The hub doesn't have that file any more",
   noPlate: "That file has no such plate",
   notLive: "The hub isn't connected to the printer",
+  notHeard: "The hub has only just got back to the printer, which hasn't said yet whether it's idle: try again in a few minutes",
   busy: "The printer's busy: a print can only be started while it's idle",
   refused: `${needsDeveloper}, so the hub can't start a print`,
   mayBeRefused: `${mayNeedDeveloper}. Try again in a minute`,
@@ -75,8 +76,9 @@ export function filamentPlan(plate: Plate, printer: Pick<PrinterView, "ams" | "e
   return { useAms: true, mapping, words: used.join(", ") };
 }
 
-export function canStartNow(view: LinkView): Refusal | null {
+export function canStartNow(view: LinkView, knowsState: boolean): Refusal | null {
   if (!view.live || view.printer === null) return refusal(503, lines.notLive);
+  if (!knowsState) return refusal(503, lines.notHeard);
   if (view.mode.start.state === "refused") return refusal(409, view.mode.start.why === mayNeedDeveloper ? lines.mayBeRefused : lines.refused);
   if (view.printer.state !== "idle" && view.printer.state !== "finished" && view.printer.state !== "failed") return refusal(409, lines.busy);
   return null;
@@ -104,7 +106,7 @@ export function createStarter(options: StarterOptions): Starter {
     const found = file.plates.find((one) => one.plate === plate);
     if (found === undefined) return refusal(404, lines.noPlate);
     const view = link.view();
-    const not = canStartNow(view);
+    const not = canStartNow(view, link.knowsState());
     if (not !== null) return not;
     const plan = filamentPlan(found, view.printer as PrinterView);
     if ("line" in plan) return refusal(409, plan.line);

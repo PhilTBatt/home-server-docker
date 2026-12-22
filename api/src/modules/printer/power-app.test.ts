@@ -19,7 +19,8 @@ import { byHandLines, coolForMs, giveUpMs } from "./power-rule.js";
 import { energyBetween, lines, powerFileName, readPowerFile, waitingLines } from "./power.js";
 import { printerFromPhone, printerGuest, printerLocked } from "./routes.js";
 import { printerFolder } from "./setup.js";
-import { liveRig, rigEnv, rigStart, type PrinterRig } from "./test-rig.js";
+import { slicedOf } from "./test-files.js";
+import { liveRig, rigEnv, rigStart, worked, type PrinterRig } from "./test-rig.js";
 
 const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
 const hub = { authorization: `Bearer ${fewest.API_TOKEN}` };
@@ -49,6 +50,13 @@ async function wait(on: Bench, ms: number, every = 5000): Promise<void> {
     await on.rig.parts.prints.settled();
     await on.rig.parts.power?.settled();
     await on.rig.parts.prints.settled();
+  }
+}
+
+async function waitUntil(met: () => boolean): Promise<void> {
+  for (let turns = 0; !met(); turns++) {
+    assert.ok(turns < 2000, "it never happened");
+    await new Promise((resolve) => setTimeout(resolve, 2));
   }
 }
 
@@ -151,6 +159,86 @@ test("it never cuts mid-print, with a heater on, when the link is down, while lo
   assert.deepEqual(late.plug.seen.sets, [], "seen cool only hours later, it's left on");
   assert.match(late.rig.parts.power?.view().last ?? "", /^Left on: the hub couldn't see the printer cool down/);
   late.rig.parts.stop();
+});
+
+async function cooledJustReconnected(): Promise<Bench> {
+  const on = await bench();
+  await print(on, "hook");
+  assert.equal(await on.rig.parts.power?.setAuto(false), true);
+  on.rig.standIn.say(cold);
+  await wait(on, giveUpMs + 60_000, 30_000);
+  on.rig.standIn.dropAll();
+  await wait(on, 20_000);
+  assert.deepEqual([on.rig.parts.link?.knowsState(), on.rig.parts.power?.view().off], [true, { allowed: true, why: null, confirm: null }], "the full report came with the reconnect, so it's known to be cool and idle");
+  await wait(on, 30_000);
+  return on;
+}
+
+test("just after a reconnect what the printer said before the drop isn't taken as now: off isn't simply allowed until it has spoken again", async () => {
+  for (const [meanwhile, line] of [[{ gcode_state: "RUNNING", nozzle_temper: 219, nozzle_target_temper: 220 }, byHandLines.printing], [{ upgrade_state: { status: "FLASHING", progress: "10" } }, byHandLines.updating]] as const) {
+    const on = await cooledJustReconnected();
+    on.rig.standIn.dropAll();
+    on.rig.standIn.say(meanwhile);
+    await wait(on, 20_000);
+    assert.deepEqual([on.rig.parts.link?.view().live, on.rig.parts.link?.view().printer?.state, on.rig.parts.link?.view().printer?.updating, on.rig.parts.link?.knowsState()], [true, "finished", false, false], "the line is back with only the old state to show");
+    assert.deepEqual(on.rig.parts.power?.view().off, { allowed: true, why: byHandLines.unseen, confirm: "unseen" });
+    for (const confirm of [null, "hot"]) assert.deepEqual(await on.rig.parts.power?.turn(false, confirm), { ok: false, code: 409, line: byHandLines.unseen, confirm: "unseen" });
+    await wait(on, 5 * 60_000);
+    for (const confirm of [null, "hot", "unseen"]) assert.deepEqual(await on.rig.parts.power?.turn(false, confirm), { ok: false, code: 409, line }, "the full report has come");
+    assert.deepEqual(on.plug.seen.sets, []);
+    on.rig.parts.stop();
+  }
+  const state = await cooledJustReconnected();
+  state.rig.standIn.dropAll();
+  state.rig.standIn.say({ upgrade_state: { status: "FLASHING", progress: "10" } });
+  await wait(state, 20_000);
+  state.rig.standIn.say({ gcode_state: "FINISH" });
+  await wait(state, 5_000);
+  assert.deepEqual([state.rig.parts.link?.knowsState(), await state.rig.parts.power?.turn(false, null)], [true, { ok: false, code: 409, line: byHandLines.unseen, confirm: "unseen" }], "its state alone doesn't say it isn't updating");
+  state.rig.parts.stop();
+});
+
+test("a print that was going when the line dropped still counts as going when it comes back, until the printer says otherwise", async () => {
+  const on = await cooledJustReconnected();
+  on.rig.standIn.startPrint("next", "finish", 30);
+  for (let steps = 0; steps < 6; steps++) on.rig.standIn.step();
+  await wait(on, 10_000);
+  on.rig.standIn.dropAll();
+  await wait(on, 20_000);
+  assert.equal(on.rig.parts.link?.knowsState(), false);
+  for (const confirm of [null, "hot", "unseen"]) assert.deepEqual(await on.rig.parts.power?.turn(false, confirm), { ok: false, code: 409, line: byHandLines.printing });
+  on.rig.parts.stop();
+});
+
+test("while the next print is being sent from the phone the power stays on, by itself and by hand, however long the file takes", async () => {
+  const on = await bench();
+  await print(on, "hook");
+  on.rig.standIn.say(cold);
+  await wait(on, 60_000);
+  assert.equal(on.rig.parts.power?.view().line, waitingLines.cooling(defaultCoolBelow));
+  const taken = await on.rig.parts.receiveSliced(slicedOf([{ plate: 1 }]), "Next one");
+  const starter = on.rig.parts.control.starter;
+  assert.ok(taken.ok && starter !== null);
+  const send = on.rig.ftps.run;
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  on.rig.ftps.run = async (args, input) => {
+    await arrived;
+    return send(args, input);
+  };
+  const asked = await starter.ask("login a", taken.file.id, 1);
+  assert.ok(asked.ok);
+  const starting = starter.start("login a", asked.challenge);
+  await waitUntil(() => starter.sending());
+  await wait(on, 5 * 60_000);
+  assert.deepEqual([starter.sending(), on.rig.parts.watch.facts().link?.printer?.state, on.plug.seen.sets], [true, "finished", []], "it still says finished and cool all this while");
+  assert.deepEqual(on.rig.parts.power?.view().off, { allowed: false, why: byHandLines.sending, confirm: null });
+  for (const confirm of [null, "hot", "unseen"]) assert.deepEqual(await on.rig.parts.power?.turn(false, confirm), { ok: false, code: 409, line: byHandLines.sending });
+  arrive();
+  assert.equal((await worked(on.rig, starting)).ok, true);
+  await wait(on, 10_000);
+  assert.deepEqual([on.rig.parts.prints.current()?.name, on.plug.seen.sets], ["Next_one", []]);
+  on.rig.parts.stop();
 });
 
 test("unticked it's left on; leave it on this time covers one print only; a plug that won't switch is tried again", async () => {

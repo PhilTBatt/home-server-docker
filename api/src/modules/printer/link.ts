@@ -14,6 +14,7 @@ export type LinkLog = { info?: (fields: Record<string, unknown>, message: string
 export type LinkView = { phase: LinkPhase; live: boolean; problem: string | null; trust: Trust | null; printer: PrinterView | null; mode: ModeView };
 export type NotSent = "off" | "shut" | "offline" | "refused" | "may be refused" | "failed" | "unanswered" | "busy" | "nothing to send";
 export type Sent = { ok: true; sure: boolean } | { ok: false; why: NotSent; line: string };
+export type ReportField = "gcode_state" | "upgrade_state" | "nozzle_temper" | "nozzle_target_temper" | "bed_temper" | "bed_target_temper";
 export type LinkOptions = {
   settings: PrinterSettings;
   open: OpenWire;
@@ -31,6 +32,7 @@ export type PrinterLink = {
   view(): LinkView;
   send(command: Command, from?: "phone"): Promise<Sent>;
   knowsState(): boolean;
+  heard(field: ReportField): boolean;
   probe(capability: "light" | "speed"): Promise<Sent>;
   uploadResult(accepted: boolean): void;
   retryNow(): void;
@@ -52,6 +54,7 @@ export const mostPending = 8;
 export const firstSequence = 10_000;
 export const mostWhy = 120;
 export const verifyWord = "verify";
+export const reportFields: readonly ReportField[] = ["gcode_state", "upgrade_state", "nozzle_temper", "nozzle_target_temper", "bed_temper", "bed_target_temper"];
 export const neverRefused: readonly string[] = ["pause", "stop"];
 
 export const subscriptionRefused = "the printer refused to send its reports";
@@ -127,7 +130,7 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
   let probed = false;
   let verificationSeen: boolean | null = null;
   let ended = false;
-  let stateHeard = false;
+  let sinceOpened = new Set<ReportField>();
   let lastFailed: { capability: Capability; at: number } | null = null;
 
   function changed(): void {
@@ -237,7 +240,7 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
         return;
       }
       counts.reports += 1;
-      stateHeard = stateHeard || Object.hasOwn(message.print, "gcode_state");
+      for (const field of reportFields) if (Object.hasOwn(message.print, field)) sinceOpened.add(field);
       lastReportAt = at;
       mode.watching();
       const refusedNow = state.view(at).errors.some((fault) => fault.code === verificationFailed);
@@ -266,7 +269,7 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
     probed = false;
     verificationSeen = null;
     lastFailed = null;
-    stateHeard = false;
+    sinceOpened = new Set();
     mode.reset();
     const events: WireEvents = {
       data: (chunk) => {
@@ -350,10 +353,13 @@ export function createPrinterLink(options: LinkOptions): PrinterLink {
     return again === null || !again.ok ? Promise.resolve(notSent("nothing to send")) : send(again.command);
   }
 
+  const heardField = (field: ReportField) => phase === "live" && sinceOpened.has(field);
+
   return {
     send,
     probe,
-    knowsState: () => phase === "live" && stateHeard,
+    knowsState: () => heardField("gcode_state"),
+    heard: heardField,
     counts: () => ({ ...counts }),
     uploadResult: (accepted) => {
       mode.uploadResult(accepted);

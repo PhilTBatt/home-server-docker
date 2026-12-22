@@ -1,7 +1,7 @@
 import type { PastResult } from "./history.js";
 import type { Heat, PrintState } from "./state.js";
 
-export type RuleFacts = { live: boolean; state: PrintState | null; nozzle: Heat | null; bed: Heat | null; updating: boolean | null; reportAt: number | null; plugOn: boolean | null; auto: boolean };
+export type RuleFacts = { live: boolean; sending: boolean; state: PrintState | null; nozzle: Heat | null; bed: Heat | null; updating: boolean | null; reportAt: number | null; plugOn: boolean | null; auto: boolean };
 export type Waiting = "plug" | "unseen" | "stale" | "state" | "updating" | "heater" | "hot" | "cooling";
 export type Ended = "armed" | "failed" | "kept" | "unticked" | "ignored";
 export type Dropped = "busy" | "off" | "unticked" | "kept" | "gave up" | "cut";
@@ -24,6 +24,7 @@ export const busyStates: readonly PrintState[] = ["preparing", "printing", "paus
 export const restStates: readonly PrintState[] = ["finished", "idle"];
 export const byHandLines = {
   printing: "The printer is in the middle of a print, so the hub won't cut its power. Stop the print first",
+  sending: "The hub is sending the printer its next print, so it won't cut its power",
   updating: "The printer is updating itself, so the hub won't cut its power. Wait until it's done",
   hot: (below: number) => `The printer is still hot (over ${below}°) or a heater is on. Cutting the power also stops the fan that cools the nozzle`,
   unseen: "The hub can't see the printer just now, so it can't tell whether it's printing or hot",
@@ -85,6 +86,7 @@ export function createPowerRule(options: RuleOptions): PowerRule {
     },
     tick(now, facts) {
       if (armedAt === null) return "wait";
+      if (facts.sending) return drop("busy");
       if (!facts.auto) return drop("unticked");
       if (now - armedAt > giveUp || now < armedAt) return drop("gave up");
       if (facts.plugOn === null) return wait("plug");
@@ -105,7 +107,8 @@ export function createPowerRule(options: RuleOptions): PowerRule {
   };
 }
 
-export function offByHand(facts: Pick<RuleFacts, "live" | "state" | "nozzle" | "bed" | "updating">, coolBelow: number, confirm: unknown): ByHand {
+export function offByHand(facts: Pick<RuleFacts, "live" | "sending" | "state" | "nozzle" | "bed" | "updating">, coolBelow: number, confirm: unknown): ByHand {
+  if (facts.sending) return { ok: false, why: "printing", line: byHandLines.sending };
   if (facts.live && facts.updating === true) return { ok: false, why: "printing", line: byHandLines.updating };
   if (!facts.live || facts.state === null || facts.state === "unknown" || (facts.updating === null && !busyStates.includes(facts.state))) return confirm === "unseen" ? { ok: true } : { ok: false, why: "confirm", confirm: "unseen", line: byHandLines.unseen };
   if (busyStates.includes(facts.state)) return { ok: false, why: "printing", line: byHandLines.printing };

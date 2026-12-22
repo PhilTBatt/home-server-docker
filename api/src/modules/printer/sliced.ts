@@ -35,6 +35,12 @@ export const lines: Record<SlicedWhy, string> = {
 export type PlateCheck = { md5: string; refusal: string | null };
 export const heatUnread = "One of that plate's heating instructions can't be read, so the hub won't start it: slice it again for the A1";
 
+export const heatTuning = "That plate asks the printer to tune a heater (M303), which the hub won't start: slice it again for the A1";
+const heatCommand = /^(?:N[ \t]*(?:\d+[ \t]*)?)?M[ \t]*0*(?:(104|109|140|190|303)|620[ \t]*\.[ \t]*0*(?:1|10))(?!\d)/i;
+const onlyOpening = /^(?:N[ \t]*(?:\d+[ \t]*)?)?(?:M[ \t]*\d*[ \t]*(?:\.[ \t]*\d*)?)?$/i;
+const ordinaryHeat = /[SR]([^A-Z]*)([EX][+-]?\d)?/gi;
+const bambuHeat = /T([^A-Z]*)([EX][+-]?\d)?/gi;
+
 export function tooHot(what: "nozzle" | "bed", degrees: number): string {
   return `That plate heats the ${what} to ${degrees}°, above the A1's limit of ${what === "nozzle" ? a1MostNozzle : a1MostBed}°, so the hub won't start it: slice it again for the A1 with your filament's own settings`;
 }
@@ -190,12 +196,15 @@ export async function platePicture(path: string, plate: number): Promise<Buffer 
 }
 
 export function heatRefusal(line: string): string | null {
-  const command = /^(?:N\d+[ \t]*)?M0*(104|109|140|190)(?!\d)/i.exec(line);
-  if (command === null) return null;
+  const command = heatCommand.exec(line);
+  const full = line.length >= mostHeatLine;
+  if (command === null) return full && onlyOpening.test(line) ? heatUnread : null;
+  if (command[1] === "303") return heatTuning;
   const end = /[;\r\n]/.exec(line);
-  if (end === null && line.length >= mostHeatLine) return heatUnread;
-  const what = command[1] === "104" || command[1] === "109" ? "nozzle" : "bed";
-  for (const [, value, power] of line.slice(command[0].length, end?.index).matchAll(/[SR]([^A-Z]*)([EX][+-]?\d)?/gi)) {
+  if (end === null && full) return heatUnread;
+  const bambu = command[1] === undefined;
+  const what = command[1] === "140" || command[1] === "190" ? "bed" : "nozzle";
+  for (const [, value, power] of line.slice(command[0].length, end?.index).matchAll(bambu ? bambuHeat : ordinaryHeat)) {
     const words = value.split("*")[0].trim();
     if (!/^\d{1,5}(\.\d{0,6})?$/.test(words) || (power !== undefined && !/\s$/.test(value))) return heatUnread;
     if (Number(words) > (what === "nozzle" ? a1MostNozzle : a1MostBed)) return tooHot(what, Number(words));

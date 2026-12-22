@@ -4,7 +4,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { a1Models, a1MostBed, a1MostNozzle, attributes, checkedAtOnce, checkGcode, checkPlate, gcodeMost, heatRefusal, heatUnread, isPng, lines, mostHeatLine, mostInfoTag, platePicture, readSliced, readSliceInfo, sliceInfoMost, tooHot } from "./sliced.js";
+import { a1Models, a1MostBed, a1MostNozzle, attributes, checkedAtOnce, checkGcode, checkPlate, gcodeMost, heatRefusal, heatTuning, heatUnread, isPng, lines, mostHeatLine, mostInfoTag, platePicture, readSliced, readSliceInfo, sliceInfoMost, tooHot } from "./sliced.js";
 import { gcodeOf, pngOf, sliceInfoOf, slicedOf, zipOf } from "./test-files.js";
 
 const dir = await mkdtemp(join(tmpdir(), "sliced-"));
@@ -104,6 +104,20 @@ test("a plate that heats the nozzle or the bed above the A1's own limits is refu
   assert.equal(await refusalOf(`${"G1 X1 Y1\n".repeat(checkedAtOnce / 9)}M104 S400\n`), tooHot("nozzle", 400), "across the edge of what's read at once");
   for (const line of [tooHot("nozzle", 320), tooHot("bed", 101), heatUnread]) assert.doesNotMatch(line, /[<>{}\n]/);
   assert.equal((await checkPlate(await onDisk(slicedOf([{ plate: 1, gcode: "G28\nM109 S400\n" }])), 1))?.refusal, tooHot("nozzle", 400));
+});
+
+test("heat set in Bambu's own filament-change commands is held to the nozzle's limit too, tuning a heater is refused, and a command pushed out of what's read isn't let through", async () => {
+  const refusalOf = async (gcode: string) => (await checkGcode(Buffer.from(gcode, "latin1"))).refusal;
+  const real = "M620 S1A\nM204 S9000\nM620.1 E F523.843 T240\nT1\nM620.1 E F548 T300\nM620.10 A0 F299\nM620.10 A1 F299.339 L200 H0.4 T240\nM620.11 S1 I0 E-18 F523\nM621 S1A\nM620.6 I1 W1\nM303\u0031 S900\nM1002 judge_flag T900\nM73 P0 R91\nN12 G1 X1\n";
+  assert.equal(await refusalOf(real), null, "a filament change the A1's own slicer writes is fine");
+  for (const line of ["M620.1 E F523 T500", "M620.10 A1 F299 L200 H0.4 T500", "m620.1 t500", "M620.1T500", "N9 M620.1 T 500", "M 104 S500", "N 12 M\t109 S500", "M620 .1 T500"]) assert.equal(await refusalOf(`G28\n${line}\nG28\n`), tooHot("nozzle", 500), line);
+  for (const line of ["M303 E0 S200 C8", "M303", "m 303 S90"]) assert.equal(await refusalOf(`G28\n${line}\n`), heatTuning, line);
+  for (const line of ["M620.1 T", "M620.10 T1e3", `N${"1".repeat(mostHeatLine)} M104 S400`, `M${"0".repeat(mostHeatLine)}104 S400`, `N1${" ".repeat(mostHeatLine)}M104 S400`, `N1 M${" ".repeat(mostHeatLine)}104 S400`, `N${"1".repeat(mostHeatLine - 5)} M104 S400`]) assert.equal(await refusalOf(`G28\n${line}\nG28\n`), heatUnread, line.replace(/(.)\1{20,}/g, "$1..."));
+  assert.equal(await refusalOf(`N${"1".repeat(100)} G1 X1\nM${"0".repeat(20)}106 S255\n`), null);
+  const started = performance.now();
+  for (const crafted of [`N${" ".repeat(250)}\n`, `N${"1".repeat(250)}\n`, `M${"0".repeat(250)}\n`, `M${" ".repeat(250)}\n`]) await refusalOf(crafted.repeat(20_000));
+  assert.ok(performance.now() - started < 3000, `${Math.round(performance.now() - started)} ms`);
+  assert.doesNotMatch(heatTuning, /[<>{}\n]/);
 });
 
 test("a big plate is checked a piece at a time, with the hub's other work getting its turn between pieces, and the checksum is still the whole plate's", async () => {

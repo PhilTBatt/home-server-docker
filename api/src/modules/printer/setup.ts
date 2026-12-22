@@ -133,7 +133,7 @@ export function createPrinterParts(options: PartsOptions & { connect?: Connect }
 
   const prints = createPrintHistory({ dir: printerDir(options.dir), frames, now, newId: options.newId, sliced: slicedFor, quiet: options.quiet, log: (event) => options.log?.warn?.({ printer: { event: `past prints: ${event}` } }, "printer history") });
   const plugConfig = options.settings.plug;
-  const power = plugConfig === undefined ? null : createPower({ plug: options.plug ?? (plugConfig.settings === null ? null : createShellyPlug({ settings: plugConfig.settings })), config: plugConfig, file: join(printerDir(options.dir), powerFileName), now, shut: options.shut, link: seen, prints, events: options.events, log: (event) => options.log?.info?.({ printer: { event: `power: ${event}` } }, "printer power") });
+  const power = plugConfig === undefined ? null : createPower({ plug: options.plug ?? (plugConfig.settings === null ? null : createShellyPlug({ settings: plugConfig.settings })), config: plugConfig, file: join(printerDir(options.dir), powerFileName), now, shut: options.shut, link: seen, heard: (field) => link?.heard(field) === true, sending: () => starter?.sending() === true, prints, events: options.events, log: (event) => options.log?.info?.({ printer: { event: `power: ${event}` } }, "printer power") });
   const costs = createPrintCosts({ pencePerKwh: plugConfig?.pencePerKwh ?? null });
   const upkeepFile = join(printerDir(options.dir), upkeepFileName);
   const upkeep = createUpkeep({ file: upkeepFile, now, hours: () => prints.hours(), send: options.send, log: (event) => options.log?.warn?.({ printer: { event: `upkeep: ${event}` } }, "printer upkeep") });

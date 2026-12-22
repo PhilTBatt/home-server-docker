@@ -8,7 +8,7 @@ const minute = 60_000;
 const ticked = { auto: true, keepOnce: false };
 
 function cooled(at: number, more: Partial<RuleFacts> = {}): RuleFacts {
-  return { live: true, state: "finished", nozzle: { now: 31, target: 0 }, bed: { now: 29, target: 0 }, updating: false, reportAt: at, plugOn: true, auto: true, ...more };
+  return { live: true, sending: false, state: "finished", nozzle: { now: 31, target: 0 }, bed: { now: 29, target: 0 }, updating: false, reportAt: at, plugOn: true, auto: true, ...more };
 }
 
 function armed(below = 45) {
@@ -102,6 +102,15 @@ test("it never cuts while the printer is updating itself, or hasn't said whether
   assert.equal(runs(during, start + coolForMs + 1000, coolForMs - 2000, (at) => cooled(at)).cutAt, null, "and the cool minutes are counted afresh after it");
   for (const confirm of [null, "hot", "unseen"]) assert.deepEqual(offByHand(cooled(start, { updating: true }), 45, confirm), { ok: false, why: "printing", line: byHandLines.updating });
   assert.deepEqual(offByHand(cooled(start, { updating: null }), 45, null), { ok: false, why: "confirm", confirm: "unseen", line: byHandLines.unseen });
+});
+
+test("while the hub is sending the next print nothing cuts the power: the wait is dropped, and off by hand is refused whatever else is known", () => {
+  const rule = armed();
+  assert.equal(runs(rule, start, coolForMs - 1000, (at) => cooled(at)).cutAt, null);
+  assert.equal(rule.tick(start + coolForMs, cooled(start + coolForMs, { sending: true })), "wait");
+  assert.deepEqual([rule.view().armed, rule.view().dropped], [false, "busy"]);
+  assert.equal(runs(rule, start + coolForMs + 1000, 20 * minute, (at) => cooled(at)).cutAt, null);
+  for (const facts of [{}, { live: false }, { state: null }] as Partial<RuleFacts>[]) for (const confirm of [null, "hot", "unseen"]) assert.deepEqual(offByHand(cooled(start, { ...facts, sending: true }), 45, confirm), { ok: false, why: "printing", line: byHandLines.sending });
 });
 
 test("a failed print never arms it, nor does a stopped one, one whose end the hub missed, or one it isn't sure of", () => {

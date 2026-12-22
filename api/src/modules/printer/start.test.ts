@@ -79,7 +79,7 @@ test("asking is refused in plain words when the file or plate isn't there, the p
   idle.rig.standIn.dropAll();
   await idle.rig.tick(1000);
   assert.deepEqual(await starterOf(idle.rig).ask("login a", idle.id, 1), { ok: false, code: 503, line: lines.notLive });
-  assert.deepEqual(canStartNow({ phase: "live", live: true, problem: null, trust: null, printer: null, mode: nothingKnown() }), { ok: false, code: 503, line: lines.notLive });
+  assert.deepEqual(canStartNow({ phase: "live", live: true, problem: null, trust: null, printer: null, mode: nothingKnown() }, true), { ok: false, code: 503, line: lines.notLive });
 });
 
 test("bound to the cloud the printer refuses the file's login: that alone says starting isn't possible, greys it out, and nothing is started", async () => {
@@ -94,6 +94,9 @@ test("bound to the cloud the printer refuses the file's login: that alone says s
   rig.standIn.setMode("developer");
   await rig.run(4000);
   assert.equal(rig.parts.watch.facts().link?.mode.start.state, "unknown", "a reconnect forgets it");
+  assert.deepEqual(await starter.ask("login a", id, 1), { ok: false, code: 503, line: lines.notHeard }, "what it said before the drop isn't taken as what it's doing now");
+  rig.standIn.say({ gcode_state: "IDLE" });
+  await rig.tick(1000);
   assert.equal(((await starter.ask("login a", id, 1)) as Asked).ok, true);
 });
 

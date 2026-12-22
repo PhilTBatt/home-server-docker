@@ -4,9 +4,9 @@ import { saveAtomically } from "../auth/sessions.js";
 import type { EventSink } from "../events/feed.js";
 import type { Notification } from "../notify/notifier.js";
 import type { PrintRecord, Prints } from "./history.js";
-import type { LinkView } from "./link.js";
+import type { LinkView, ReportField } from "./link.js";
 import type { Plug, PlugConfig, PlugReading } from "./plug-settings.js";
-import { createPowerRule, offByHand, type Dropped, type RuleFacts, type Waiting } from "./power-rule.js";
+import { busyStates, createPowerRule, offByHand, type Dropped, type RuleFacts, type Waiting } from "./power-rule.js";
 import { clockOf } from "./view.js";
 
 export type PowerFile = { v: 1; auto: boolean; keepOnce: boolean; meter: { id: string; wh: number } | null };
@@ -23,7 +23,7 @@ export type Power = {
   failedNote(note: Notification | null, record: Pick<PrintRecord, "result">): Notification | null;
   settled(): Promise<void>;
 };
-export type PowerOptions = { plug: Plug | null; config: PlugConfig; file: string; now: () => number; shut: () => boolean; link: () => LinkView | null; prints: Prints; events?: EventSink; log?: (event: string) => void; save?: (file: string, text: string) => Promise<void> };
+export type PowerOptions = { plug: Plug | null; config: PlugConfig; file: string; now: () => number; shut: () => boolean; link: () => LinkView | null; heard: (field: ReportField) => boolean; sending: () => boolean; prints: Prints; events?: EventSink; log?: (event: string) => void; save?: (file: string, text: string) => Promise<void> };
 
 export const powerFileName = "power.json";
 export const readEveryMs = 10_000;
@@ -157,7 +157,11 @@ export function createPower(options: PowerOptions): Power {
     const link = options.link();
     const printer = link?.printer ?? null;
     const reportAt = printer?.lastReportAt === null || printer === null ? null : Date.parse(printer.lastReportAt);
-    return { live: link?.live === true && !options.shut(), state: printer?.state ?? null, nozzle: printer?.nozzle ?? null, bed: printer?.bed ?? null, updating: printer?.updating ?? null, reportAt: reportAt !== null && Number.isFinite(reportAt) ? reportAt : null, plugOn: fresh()?.on ?? null, auto: kept.auto };
+    const state = printer !== null && (options.heard("gcode_state") || busyStates.includes(printer.state)) ? printer.state : null;
+    const updating = options.heard("upgrade_state") || printer?.updating === true ? (printer?.updating ?? null) : null;
+    const nozzle = options.heard("nozzle_temper") && options.heard("nozzle_target_temper") ? (printer?.nozzle ?? null) : null;
+    const bed = options.heard("bed_temper") && options.heard("bed_target_temper") ? (printer?.bed ?? null) : null;
+    return { live: link?.live === true && !options.shut(), sending: options.sending(), state, nozzle, bed, updating, reportAt: reportAt !== null && Number.isFinite(reportAt) ? reportAt : null, plugOn: fresh()?.on ?? null, auto: kept.auto };
   }
 
   async function set(on: boolean, by: "hub" | "phone", still: () => boolean): Promise<boolean> {
