@@ -63,7 +63,20 @@ exit 0
 FAKE
 cat > "$work/bin/date" << 'FAKE'
 #!/bin/bash
-echo "${DATE_NS:-1764488700000000000}"
+case "$*" in
+  "+%F %H %s")
+    echo "date ${TZ:-} $*" >> "$LOG"
+    [ -n "${DATE_FAIL:-}" ] && exit 1
+    echo "${DATE_DAY-2026-11-30} ${DATE_HOUR:-06} ${DATE_S:-1764485100}"
+    ;;
+  *) echo "${DATE_NS:-1764488700000000000}" ;;
+esac
+FAKE
+real_mv=$(command -v mv)
+cat > "$work/bin/mv" << FAKE
+#!/bin/bash
+[ -n "\${MV_FAIL:-}" ] && [[ "\$*" == *"\$MV_FAIL" ]] && exit 1
+exec "$real_mv" "\$@"
 FAKE
 chmod +x "$work/bin/"*
 
@@ -326,6 +339,304 @@ check "a reply it can't read opens nothing" "muted" "$(cat "$repo/ears/switch/mu
 fresh
 out=$(env HOME="$home" HOME_HUB_DIR="$work/nowhere" PATH="$work/bin:$PATH" LOG="$work/log" WORK="$work" bash "$script" 2>&1)
 check "with no Home Hub folder it says so and stops" "There's no Home Hub folder at $work/nowhere." "$out"
+
+since="$home/.local/state/home-hub/morning-mic-since"
+
+fresh
+run speaking
+check_has "the day and the time are the server's own, read for London" "date Europe/London +%F %H %s" "$(cat "$work/log")"
+check "the morning keeps when it first opened the mic today, by the server's clock" "2026-11-30 1764485100" "$(cat "$since")"
+
+fresh
+run speaking 2026-12-01
+check "a hub that names a day that isn't the server's own opens nothing" "muted" "$switch"
+check "and nothing is kept" "" "$held"
+check "and it says why" "The hub's day isn't the server's own, so the morning leaves the room mic muted." "$out"
+run speaking
+check "while the server's own day opens it as before" "unmuted morning-1764488700000000000" "$switch"
+run speaking 2026-12-01
+check "and a hub that then names another day gets it muted, not kept open" "muted" "$switch"
+
+fresh
+run speaking
+printf 'muted\n' > "$repo/ears/switch/mute"
+run speaking
+check "Phil mutes it by hand during the morning" "2026-11-30 left" "$held"
+for other in 2026-12-01 2026-12-02 2031-01-01 2026-11-29; do
+  run speaking "$other"
+  check "and a hub that names another day ($other) can't open it again" "muted" "$switch"
+  check "the note stays his, under the server's own day" "2026-11-30 left" "$held"
+done
+run speaking
+check "nor can the hub by going back to today" "muted" "$switch"
+
+fresh
+run speaking
+DATE_DAY=2026-12-01
+export DATE_DAY
+run speaking 2026-12-01
+unset DATE_DAY
+check "a mic left open from the day before is muted and opened for the new day, by the server's date" "2026-12-01 open unmuted morning-1764488700000000000" "$held"
+
+fresh
+DATE_S=$((1764485100 + 2))
+export DATE_S
+run speaking
+DATE_S=$((1764485100 + 59 * 60 + 59))
+run speaking
+check "a minute short of the hour it's still open" "unmuted morning-1764488700000000000" "$switch"
+check "quietly" "" "$out"
+DATE_S=$((1764485100 + 60 * 60))
+run speaking
+check "an hour after it opened, by the timer's minutes, it's muted though the hub still says speaking" "muted" "$switch"
+check "and the day is left" "2026-11-30 left" "$held"
+check "and it says why" "The room mic has been open for the morning's hour, so it's muted and stays muted today, though the hub still says it's morning." "$out"
+DATE_S=$((1764485100 + 61 * 60))
+run snoozed
+check "and it isn't opened again that day, whatever the hub answers" "muted" "$switch"
+check "quietly" "" "$out"
+rm -f "$state"
+DATE_S=$((1764485100 + 90 * 60))
+run speaking
+check "even with the day's note gone, the hour that's used up stays used up" "muted" "$switch"
+check "and nothing is kept" "" "$held"
+unset DATE_S
+
+fresh
+run speaking
+EARS_HEALTH="200 idle"
+export EARS_HEALTH
+unreachable
+unset EARS_HEALTH
+DATE_S=$((1764485100 + 30 * 60))
+export DATE_S
+run speaking
+check "a morning paused and opened again keeps counting from when it first opened" "2026-11-30 1764485100" "$(cat "$since")"
+DATE_S=$((1764485100 + 60 * 60))
+run speaking
+check "so it's muted an hour after the first opening, not the second" "muted" "$switch"
+unset DATE_S
+
+fresh
+run speaking
+EARS_HEALTH="200 idle"
+export EARS_HEALTH
+unreachable
+unset EARS_HEALTH
+DATE_S=$((1764485100 + 60 * 60))
+export DATE_S
+run speaking
+check "a paused morning isn't opened again once the hour has gone" "muted" "$switch"
+unset DATE_S
+
+fresh
+run speaking
+run up
+check "once he's up the day's hour is closed" "2026-11-30 done" "$(cat "$since")"
+run speaking
+check "so a hub that says speaking again after I'm up opens nothing" "muted" "$switch"
+check "and keeps nothing" "" "$held"
+fresh
+run speaking
+run over
+run speaking
+check "nor after the morning ran out" "muted" "$switch"
+
+fresh
+run speaking
+printf '2026-11-30 soon\n' > "$since"
+run speaking
+check "a note of the opening time that can't be read counts as the hour used up" "muted" "$switch"
+fresh
+run speaking
+DATE_S=$((1764485100 - 120))
+export DATE_S
+run speaking
+unset DATE_S
+check "and so does a clock that's gone backwards" "muted" "$switch"
+
+for hour in 00 02 12 13 23; do
+  fresh
+  DATE_HOUR=$hour
+  export DATE_HOUR
+  run speaking
+  check "at $hour o'clock the timer couldn't mute it an hour later, so nothing opens" "muted" "$switch"
+  check "and nothing is kept" "" "$held$(cat "$since" 2> /dev/null)"
+  check "and it says why" "It's outside the hours the morning can open the room mic and still mute it after, so it's left muted." "$out"
+done
+for hour in 03 08 11; do
+  fresh
+  DATE_HOUR=$hour
+  run speaking
+  check "at $hour o'clock it opens" "unmuted morning-1764488700000000000" "$switch"
+done
+DATE_HOUR=12
+run speaking
+check "a mic opened before twelve is muted once it's twelve, when no real morning is still on" "muted" "$switch"
+unset DATE_HOUR
+check_has "the timer's last run is 12:59, an hour after the last minute it can open" "OnCalendar=*-*-* 03..12:*:00 Europe/London" "$(cat "$here/home-hub-morning-mic@.timer")"
+
+fresh
+DATE_FAIL=1
+export DATE_FAIL
+run speaking
+check "if the server's own clock can't be read, nothing opens" "muted" "$switch"
+check "and it says why" "Couldn't read the server's own clock, so the morning leaves the room mic muted." "$out"
+unset DATE_FAIL
+for odd in "" "30/11/2026" "2026-11-30; touch x"; do
+  fresh
+  DATE_DAY="$odd"
+  export DATE_DAY
+  run speaking
+  check "nor with a date it can't read ($odd)" "muted" "$switch"
+  unset DATE_DAY
+done
+fresh
+run speaking
+DATE_FAIL=1
+export DATE_FAIL
+run speaking
+unset DATE_FAIL
+check "and a mic it opened is muted when the clock can't be read" "muted" "$switch"
+
+fresh
+MV_FAIL=/morning-mic-since
+export MV_FAIL
+run speaking
+unset MV_FAIL
+check "if it can't note when it opened, it doesn't open" "muted" "$switch"
+check_has "and it says so" "Couldn't keep a note of when the morning opened the room mic" "$out"
+check "and it fails, so systemd shows it" "1" "$code"
+check "no half-written note is left behind" "" "$(ls -A "$home/.local/state/home-hub")"
+
+fresh
+mkdir -p "$home/.local/state/home-hub/morning-mic-since"
+run speaking
+check "a note of the opening time that's a folder opens nothing" "muted" "$switch"
+check "and it says why" "The note of when the room mic opened in $home/.local/state/home-hub can't be read, so the morning leaves it muted." "$out"
+
+fresh
+mkdir -p "$home/.local/state/home-hub"
+echo keep > "$work/elsewhere"
+ln -s "$work/elsewhere" "$since"
+run speaking
+check "one that's a link to another file opens nothing" "muted" "$switch"
+check "and the other file is untouched" "keep" "$(cat "$work/elsewhere")"
+rm -f "$since"
+ln -s "$work/nowhere-at-all" "$since"
+run speaking
+check "nor does a link to nothing" "muted" "$switch"
+rm -f "$work/elsewhere"
+
+fresh
+run speaking
+check "the opening time is written whole, with nothing half-written beside it" "morning-mic morning-mic-since" "$(ls -A "$home/.local/state/home-hub" | tr '\n' ' ' | sed 's/ $//')"
+rm -f "$since"
+DATE_S=$((1764485100 + 5 * 60))
+export DATE_S
+run speaking
+check "if the note of when it opened goes while it's open, it's muted the next minute, not kept open till twelve" "muted" "$switch"
+check "and the day is left" "2026-11-30 left" "$held"
+check "and it says why" "The note of when the room mic opened this morning is gone or can't be read, so it's muted and stays muted today." "$out"
+run speaking
+check "and it isn't opened again" "muted" "$switch"
+check "quietly" "" "$out"
+unset DATE_S
+
+fresh
+run speaking
+printf '2026-11-29 1764398700\n' > "$since"
+run speaking
+check "a note of the opening time from another day, beside one that says it's open today, mutes it too" "muted" "$switch"
+fresh
+run speaking
+: > "$since"
+run speaking
+check "and so does one cut off empty" "muted" "$switch"
+check "leaving the day" "2026-11-30 left" "$held"
+
+fresh
+run speaking
+EARS_HEALTH="200 idle"
+export EARS_HEALTH
+unreachable
+unset EARS_HEALTH
+rm -f "$since"
+run speaking
+check "a paused morning whose opening time has gone isn't opened again" "muted" "$switch"
+
+fresh
+run speaking
+run up
+: > "$since"
+run speaking
+check "a done mark cut off empty still stops a second opening that day" "muted" "$switch"
+check "and nothing is kept" "" "$held"
+
+fresh
+run speaking
+MV_FAIL=/morning-mic-since
+export MV_FAIL
+run up
+unset MV_FAIL
+check "if the done mark can't be written, the mic is still muted" "muted" "$switch"
+check "and the day is left instead" "2026-11-30 left" "$held"
+check_has "and it says so" "Couldn't keep a note in $home/.local/state/home-hub that the morning's over" "$out"
+run speaking
+check "so it isn't opened again that day" "muted" "$switch"
+
+fresh
+run speaking
+rm -f "$state"
+run over
+check "a mic the morning opened whose note has gone is muted once the morning's over" "muted" "$switch"
+check "and it says why" "The room mic was open from the morning with no note of it, so it's muted and stays muted today." "$out"
+fresh
+run speaking
+rm -f "$state"
+run speaking
+check "and while the hub still says speaking" "muted" "$switch"
+check "with the day left, so it isn't opened again" "2026-11-30 left" "$held"
+run speaking
+check "the next minute either" "muted" "$switch"
+fresh
+run speaking
+rm -f "$state"
+unreachable
+check "and when the hub can't be asked" "muted" "$switch"
+fresh
+run speaking
+rm -f "$state"
+DATE_FAIL=1
+export DATE_FAIL
+run speaking
+unset DATE_FAIL
+check "and when the clock can't be read" "muted" "$switch"
+fresh
+run speaking
+printf '2026-11-30 open unmuted morning-1\n' > "$state"
+run speaking
+check "and when the note names a different opening of the morning's" "muted" "$switch"
+fresh
+run speaking
+printf '2026-11-30 left\n' > "$state"
+run over
+check "and when the note says left" "muted" "$switch"
+
+fresh "unmuted 1764400000000000000"
+EARS_HEALTH="200 idle"
+export EARS_HEALTH
+run over
+check "a mic Phil unmuted by hand, with no note, is never muted by that" "unmuted 1764400000000000000" "$switch"
+check "quietly" "" "$out"
+unreachable
+check "nor when the hub can't be asked" "unmuted 1764400000000000000" "$switch"
+unset EARS_HEALTH
+for his in "unmuted" "unmuted morning" "unmuted morning-12x" "unmuted morning-12 3" "unmuted 1764400000000000000 morning-12"; do
+  fresh "$his"
+  run over
+  check "only the morning's own text counts ($his)" "$his" "$switch"
+done
 
 unit="$here/home-hub-morning-mic@.service"
 timer="$here/home-hub-morning-mic@.timer"

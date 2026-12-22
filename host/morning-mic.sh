@@ -5,6 +5,8 @@ set -u
 dir=${HOME_HUB_DIR:-$HOME/docker}
 state_dir="$HOME/.local/state/home-hub"
 state="$state_dir/morning-mic"
+since="$state_dir/morning-mic-since"
+open_minutes=60
 
 if ! cd "$dir" 2> /dev/null; then
   echo "There's no Home Hub folder at $dir." >&2
@@ -67,6 +69,39 @@ keep() {
   mkdir -p "$state_dir" && printf '%s\n' "$1" > "$state"
 }
 
+keep_since() {
+  local part
+  mkdir -p "$state_dir" || return 1
+  part=$(mktemp "$state_dir/.morning-mic-since.XXXXXX" 2> /dev/null) || return 1
+  if printf '%s\n' "$1" > "$part" && mv -f "$part" "$since"; then
+    return 0
+  fi
+  rm -f "$part"
+  return 1
+}
+
+today=""
+hour=""
+now=""
+read -r today hour now <<< "$(TZ=Europe/London date '+%F %H %s' 2> /dev/null)"
+if ! [[ "$today" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$hour" =~ ^[0-9]{2}$ && "$now" =~ ^[0-9]{1,12}$ ]]; then
+  today=""
+  hour=""
+  now=""
+fi
+
+since_day=""
+since_at=""
+if [ -f "$since" ]; then
+  read -r since_day since_at < "$since"
+fi
+spent=no
+if [ -n "$today" ] && [ "$since_day" = "$today" ]; then
+  if ! [[ "$since_at" =~ ^[0-9]{1,12}$ ]] || [ "$((10#$now / 60 - 10#$since_at / 60))" -ge "$open_minutes" ] || [ "$((10#$now))" -lt "$((10#$since_at))" ]; then
+    spent=yes
+  fi
+fi
+
 held_day=""
 held_what=""
 held_switch=""
@@ -74,6 +109,33 @@ if [ -f "$state" ]; then
   read -r held_day held_what held_switch < "$state"
 fi
 switch_now=$(head -n 1 ears/switch/mute 2> /dev/null)
+
+lost=no
+unread=no
+if [ -e "$since" ] || [ -L "$since" ]; then
+  if ! [[ "$since_day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+    spent=yes
+    lost=yes
+    unread=yes
+  fi
+fi
+if [ -n "$today" ] && [ "$held_day" = "$today" ] && [ -n "$held_what" ] && [ "$since_day" != "$today" ]; then
+  spent=yes
+  lost=yes
+fi
+
+if [[ "$switch_now" =~ ^unmuted\ morning-[0-9]{1,30}$ ]] && { [ "$held_what" != open ] || [ "$held_switch" != "$switch_now" ]; }; then
+  if ! write_switch muted; then
+    echo "Couldn't write ears/switch/mute to mute a room mic the morning left open with no note of it, so it's tried again in a minute. Mute it now with: bash host/ears.sh mute" >&2
+    exit 1
+  fi
+  switch_now=muted
+  held_day=$today
+  held_what=left
+  held_switch=""
+  [ -n "$today" ] && keep "$today left"
+  echo "The room mic was open from the morning with no note of it, so it's muted and stays muted today." >&2
+fi
 
 ask_hub || phase=""
 case "$phase" in
@@ -84,8 +146,35 @@ if [ "$waking" = yes ] && locked_down; then
   waking=no
   echo "The hub is locked down, or couldn't say it isn't, so the morning leaves the room mic muted."
 fi
+overran=no
+closed=yes
+if [ "$waking" = yes ]; then
+  if [ -z "$today" ]; then
+    waking=no
+    echo "Couldn't read the server's own clock, so the morning leaves the room mic muted." >&2
+  elif [ "$day" != "$today" ]; then
+    waking=no
+    echo "The hub's day isn't the server's own, so the morning leaves the room mic muted." >&2
+  elif [ "$spent" = yes ]; then
+    waking=no
+    overran=yes
+    if [ "$unread" = yes ] && [ "$held_what" != open ]; then
+      echo "The note of when the room mic opened in $state_dir can't be read, so the morning leaves it muted." >&2
+    fi
+  elif [ "$((10#$hour))" -lt 3 ] || [ "$((10#$hour))" -ge 12 ]; then
+    waking=no
+    echo "It's outside the hours the morning can open the room mic and still mute it after, so it's left muted." >&2
+  fi
+fi
+if [ -n "$today" ] && [ "$since_day" = "$today" ] && [ "$spent" = no ] && { [ "$phase" = up ] || [ "$phase" = over ]; }; then
+  if ! keep_since "$today done"; then
+    closed=no
+    echo "Couldn't keep a note in $state_dir that the morning's over, so the room mic is left muted today." >&2
+    [ "$held_what" = open ] || keep "$today left"
+  fi
+fi
 
-if [ "$held_what" = open ] && { [ "$waking" = no ] || [ "$held_day" != "$day" ]; }; then
+if [ "$held_what" = open ] && { [ "$waking" = no ] || [ "$held_day" != "$today" ]; }; then
   after=""
   if [ -z "$phase" ]; then
     case "$(ears_state 5)" in
@@ -100,6 +189,16 @@ if [ "$held_what" = open ] && { [ "$waking" = no ] || [ "$held_day" != "$day" ];
     if [ -n "$after" ]; then
       keep "$after"
       echo "Couldn't ask the hub about the morning, so the room mic is muted for now$([ "$after" = "$held_day paused" ] && echo ", and opened again if the morning's still on")."
+    elif [ "$overran" = yes ]; then
+      keep "$today left"
+      if [ "$lost" = yes ]; then
+        echo "The note of when the room mic opened this morning is gone or can't be read, so it's muted and stays muted today." >&2
+      else
+        echo "The room mic has been open for the morning's hour, so it's muted and stays muted today, though the hub still says it's morning." >&2
+      fi
+    elif [ "$closed" = no ]; then
+      keep "$today left"
+      echo "Muted the room mic again after the morning."
     else
       rm -f "$state"
       echo "Muted the room mic again after the morning."
@@ -113,13 +212,13 @@ fi
 
 [ "$waking" = yes ] || exit 0
 
-if [ "$held_day" = "$day" ] && [ "$held_what" = left ]; then
+if [ "$held_day" = "$today" ] && [ "$held_what" = left ]; then
   exit 0
 fi
 
-if [ "$held_day" = "$day" ] && [ "$held_what" = open ]; then
+if [ "$held_day" = "$today" ] && [ "$held_what" = open ]; then
   if [ "$switch_now" != "$held_switch" ]; then
-    keep "$day left"
+    keep "$today left"
     echo "The room mic was changed by hand during the morning, so the morning leaves it as it is."
   fi
   exit 0
@@ -132,7 +231,11 @@ case "$(ears_state)" in
       echo "Couldn't make a new mute switch for the morning, so the room mic stays muted." >&2
       exit 1
     fi
-    if ! keep "$day open $says"; then
+    if [ "$since_day" != "$today" ] && ! keep_since "$today $now"; then
+      echo "Couldn't keep a note of when the morning opened the room mic in $state_dir, so it stays muted." >&2
+      exit 1
+    fi
+    if ! keep "$today open $says"; then
       echo "Couldn't keep a note of the morning in $state_dir, so the room mic stays muted." >&2
       exit 1
     fi
@@ -145,7 +248,7 @@ case "$(ears_state)" in
     fi
     ;;
   idle | recording | working)
-    keep "$day left"
+    keep "$today left"
     echo "The room mic was already listening, so the morning leaves it as it is."
     ;;
   stopped) ;;

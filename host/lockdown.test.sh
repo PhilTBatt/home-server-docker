@@ -71,7 +71,10 @@ exit 0
 FAKE
 cat > "$work/bin/date" << 'FAKE'
 #!/bin/bash
-echo 1764488700000000000
+case "$*" in
+  "+%F %H %s") echo "2026-11-30 06 1764485100" ;;
+  *) echo 1764488700000000000 ;;
+esac
 FAKE
 chmod +x "$work/bin/"*
 
