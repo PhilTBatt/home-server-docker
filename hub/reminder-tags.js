@@ -75,8 +75,8 @@ export function reminderTime(when, now) {
 }
 
 /**
- * @typedef {{ text: string, at: string | null, snoozedTo: string | null, kind?: string }} TimedReminder
- * @typedef {{ text: string, time: string, sub: string, soon: boolean, tag: string, tone: string, cancel: string | null }} ReminderRow
+ * @typedef {{ text: string, at: string | null, snoozedTo: string | null, kind?: string, id?: string, email?: boolean }} TimedReminder
+ * @typedef {{ text: string, time: string, sub: string, soon: boolean, tag: string, tone: string, cancel: string | null, email?: string }} ReminderRow
  * @typedef {{ title: string, rows: ReminderRow[] }} ReminderGroup
  */
 
@@ -98,13 +98,13 @@ export function reminderGroups(reminders, now) {
   const timed = reminders
     .flatMap((one) => {
       const at = one.snoozedTo ?? one.at;
-      return one.kind === "ask" || at === null ? [] : [{ text: one.text, when: new Date(at) }];
+      return one.kind === "ask" || at === null ? [] : [{ text: one.text, when: new Date(at), ...(one.email === true && typeof one.id === "string" ? { email: one.id } : {}) }];
     })
     .sort((a, b) => a.when.getTime() - b.when.getTime());
-  for (const { text, when } of timed) {
+  for (const { text, when, ...email } of timed) {
     const ahead = day(when) - day(now);
     const soon = when.getTime() - now.getTime() < soonMs;
-    const row = { text, sub: "", soon, tag: "", tone: "", cancel: null };
+    const row = { text, sub: "", soon, tag: "", tone: "", cancel: null, ...email };
     if (ahead === 0) groups.Today.push({ ...row, time: clock(when) });
     else if (ahead > 0 && ahead < dateFromDays) groups["This week"].push({ ...row, time: weekday(when), sub: clock(when) });
     else groups[ahead < 0 ? "Earlier" : "Later"].push({ ...row, time: date(when), sub: `${weekday(when)} ${clock(when)}` });

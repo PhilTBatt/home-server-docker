@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmod, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { googleAccountIds, googleRedirectUri, isGoogleAccountId, type GoogleAccountId, type GoogleSettings } from "./settings.js";
+import { googleAccountIds, googleRedirectUri, hasScope, isGoogleAccountId, type GoogleAccountId, type GoogleSettings } from "./settings.js";
 
 export const authorizeUrl = "https://accounts.google.com/o/oauth2/v2/auth";
 export const tokenHost = "oauth2.googleapis.com";
@@ -325,7 +325,7 @@ export function createGoogleAuth(options: AuthOptions): GoogleAuth {
   }
 
   function missingFrom(scopes: string[]): string[] {
-    return wanted.filter((scope) => !scopes.includes(scope));
+    return wanted.filter((scope) => !hasScope(scopes, scope));
   }
 
   return {

@@ -28,6 +28,7 @@ const extraWords = /** @type {Readonly<Record<string, string>>} */ ({
   "jarvis/say": "phrases commands what can i say",
   "jarvis/routines": "nfc tags",
   "jarvis/claude": "cards pages canvas",
+  "calendar/email": "gmail inbox mail important spam unsubscribe stop senders archive reply",
   "day/map": "where location",
   "day/timeline": "events today history",
   "day/play": "games steam",

@@ -558,9 +558,120 @@
         <div id="view-calendar-email" class="stack view" hidden>
           <section id="mail-card" class="stack" aria-labelledby="mail-heading" hidden>
             <h2 id="mail-heading" class="unseen">Email</h2>
+            <p id="email-hidden" class="small" hidden></p>
+            <div id="email-reader" class="stack" hidden>
+              <p id="email-problem" class="calendar-problem" aria-live="polite" hidden></p>
+              <div id="email-notes" hidden></div>
+              <div id="email-needs" hidden></div>
+              <ul id="email-drafts" class="rows" hidden></ul>
+              <div id="email-look" class="card" hidden>
+                <h3 class="card-label">Look through my email</h3>
+                <p id="email-look-line" aria-live="polite"></p>
+                <progress id="email-look-bar" class="email-bar" max="1" value="0" aria-label="How far it's got" hidden></progress>
+                <p id="email-look-why" class="calendar-problem" hidden></p>
+                <div id="email-look-presses" class="email-acts"></div>
+              </div>
+              <div id="email-worth" class="stack" hidden>
+                <h3 class="quiet-label">Worth a look</h3>
+                <p id="email-none" class="small" hidden></p>
+                <p id="email-count" class="small" hidden></p>
+                <div class="rows">
+                  <ul id="email-list" class="rows-in"></ul>
+                  <button id="email-more" class="see-all" type="button" hidden></button>
+                </div>
+              </div>
+              <details id="email-looked" class="fold" hidden>
+                <summary><span class="fold-words"><span class="fold-name">Looked through my email</span><span id="email-looked-when" class="fold-sub"></span></span></summary>
+                <div class="stack">
+                  <p id="email-looked-line" class="small"></p>
+                  <div id="email-looked-presses" class="email-acts"></div>
+                </div>
+              </details>
+              <div id="email-warned" class="stack" hidden>
+                <h3 class="quiet-label">Not who they say they are</h3>
+                <ul id="email-warned-list" class="rows"></ul>
+              </div>
+              <details id="email-senders" class="fold" hidden>
+                <summary><span class="fold-words"><span class="fold-name">Who fills my inbox</span><span class="fold-sub">And making them stop</span></span></summary>
+                <div class="stack">
+                  <p id="email-senders-status" class="small" aria-live="polite"></p>
+                  <ul id="email-senders-list" class="rows"></ul>
+                  <h3 id="email-stopped-name" class="quiet-label" hidden>Stopped</h3>
+                  <ul id="email-stopped-list" class="rows"></ul>
+                </div>
+              </details>
+              <details id="email-lately" class="fold" hidden>
+                <summary><span class="fold-words"><span class="fold-name">Read lately</span><span class="fold-sub">The last ones you opened here</span></span></summary>
+                <div class="stack">
+                  <p id="email-lately-status" class="small" aria-live="polite"></p>
+                  <ul id="email-lately-list" class="rows"></ul>
+                </div>
+              </details>
+              <details id="email-undo" class="fold" hidden>
+                <summary><span class="fold-words"><span class="fold-name">Undo</span><span class="fold-sub">Archived, stopped, done or not important, last 30 days</span></span></summary>
+                <div class="rows">
+                  <ul id="email-undo-list" class="rows-in"></ul>
+                  <button id="email-undo-more" class="see-all" type="button" hidden></button>
+                </div>
+              </details>
+              <h3 id="email-unread" class="quiet-label">Unread in the inbox</h3>
+            </div>
             <button id="mail-account" class="pick" type="button" aria-haspopup="dialog" aria-label="Which Google account" hidden></button>
             <div id="mail-list" class="mail-list" aria-live="polite"></div>
-            <p class="small"><a class="sign-in-link" href="google.html">Google sign-in</a> &middot; unread in the inbox, read-only</p>
+            <p id="mail-foot" class="small"><a class="sign-in-link" href="google.html">Google sign-in</a><span id="mail-foot-words"> &middot; unread in the inbox, read-only</span></p>
+            <dialog id="email-sheet" class="sheet" aria-labelledby="email-sheet-title">
+              <div class="sheet-top">
+                <h2 id="email-sheet-title">Email</h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <div class="stack">
+                <div id="email-remind" class="stack" hidden>
+                  <p id="email-remind-what" class="email-clip"></p>
+                  <div id="email-remind-times" class="options"></div>
+                  <form id="email-remind-form" hidden>
+                    <label for="email-remind-at">Pick a time</label>
+                    <input id="email-remind-at" type="datetime-local" required>
+                    <button id="email-remind-set" class="primary" type="submit">Set it</button>
+                  </form>
+                </div>
+                <div id="email-open" class="stack" hidden></div>
+                <form id="email-want" class="stack" hidden>
+                  <p id="email-want-to" class="email-address"></p>
+                  <p id="email-want-note" class="calendar-problem" hidden></p>
+                  <div>
+                    <label for="email-want-words">What do you want to say?</label>
+                    <textarea id="email-want-words" class="email-write" maxlength="600" rows="4" required></textarea>
+                  </div>
+                  <p class="small">Claude writes it out from this and the email it answers. You read it before anything's sent.</p>
+                  <button id="email-want-write" class="primary" type="submit">Write it</button>
+                  <button id="email-want-back" class="plain" type="button">Back to the email</button>
+                </form>
+                <form id="email-draft" class="stack" hidden>
+                  <p id="email-draft-to" class="email-address"></p>
+                  <p id="email-draft-subject" class="small"></p>
+                  <div id="email-draft-notes" class="stack"></div>
+                  <div>
+                    <label for="email-draft-words">Your reply: change anything you like</label>
+                    <textarea id="email-draft-words" class="email-write" maxlength="4000" rows="9" required></textarea>
+                  </div>
+                  <button id="email-draft-check" class="primary" type="submit">Check it</button>
+                  <div class="email-acts">
+                    <button id="email-draft-back" type="button">See the email</button>
+                    <button id="email-draft-drop" type="button">Throw it away</button>
+                  </div>
+                </form>
+                <div id="email-final" class="stack" hidden>
+                  <p id="email-final-line" class="small"></p>
+                  <dl id="email-final-heads" class="email-heads"></dl>
+                  <p id="email-final-words" class="read-words email-final-words"></p>
+                  <button id="email-send" class="primary" type="button">Send</button>
+                  <button id="email-went" class="primary" type="button" hidden>See if it went</button>
+                  <div id="email-final-gmail" class="email-acts"></div>
+                  <button id="email-change" class="plain" type="button">Change it</button>
+                </div>
+                <p id="email-sheet-status" class="small" aria-live="polite"></p>
+              </div>
+            </dialog>
           </section>
         </div>
       </div>
@@ -2052,6 +2163,10 @@
       </dialog>
 
       <div class="bottom">
+        <div id="undo-line" class="undo-line" role="status" hidden>
+          <span class="undo-words"></span>
+          <button class="undo-press" type="button">Undo</button>
+        </div>
         <section id="talk-sheet" class="talk-sheet" aria-label="Talking to Jarvis" hidden>
           <div id="think" class="think" aria-label="Thinking out loud" hidden>
             <p id="think-time" class="think-time"></p>
@@ -2094,6 +2209,7 @@
             <input id="photo-in-take" type="file" accept="image/*" capture="environment" aria-label="Take a photo" hidden>
             <input id="photo-in-pick" type="file" accept="image/*" aria-label="Pick a photo" hidden>
             <button id="talk-not-me" type="button" hidden>That wasn't me</button>
+            <button id="talk-open" type="button" hidden>Open it</button>
             <button id="talk-play" type="button" hidden>Play again</button>
             <button id="talk-recent" type="button" aria-haspopup="dialog" hidden>Recent</button>
             <button id="talk-close" class="plain" type="button">Close</button>

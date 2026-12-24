@@ -79,7 +79,7 @@ test("with LIBRARY_YOUTUBE_SUBS on the app hands the Google sign-in's subscripti
   assert.deepEqual([shelf.statusCode, shelf.json().subscriptions, reads], [200, { state: "ok", why: null, channels: 0, at: "2026-11-30T20:00:00.000Z" }, 1]);
   const accounts = (await app.inject({ method: "GET", url: "/google/accounts", headers: hub })).json();
   assert.deepEqual(accounts.accounts.map((one: { signedIn: boolean }) => one.signedIn), [false, false]);
-  const start = (await app.inject({ method: "POST", url: "/google/sign-in", headers: hub, payload: { account: "a" } })).json();
+  const start = (await app.inject({ method: "POST", url: "/google/sign-in", headers: { cookie: `hub_token=${apiToken}`, origin: "https://hub.home" }, payload: { account: "a" } })).json();
   assert.equal(new URL(start.url).searchParams.get("scope"), "https://www.googleapis.com/auth/youtube.readonly");
   await app.close();
 });

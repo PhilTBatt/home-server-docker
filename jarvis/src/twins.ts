@@ -4,7 +4,7 @@ import type { HubServer } from "./hub-tools.js";
 import { switchesOf } from "./switches.js";
 
 type Need = "actions" | "ears" | "log";
-export type Twin = { hub: string; was: string; key: HubFeature; field: keyof Config; needs?: Need };
+export type Twin = { hub: string; was?: string; key: HubFeature; field: keyof Config; needs?: Need };
 
 export const twins: readonly Twin[] = [
   { hub: "MORNING", was: "JARVIS_MORNING", key: "morning", field: "morning" },
@@ -27,6 +27,7 @@ export const twins: readonly Twin[] = [
   { hub: "DOG_LOG", was: "JARVIS_DOG_LOG", key: "dogLog", field: "dogLog" },
   { hub: "LIGHTS", was: "JARVIS_LIGHTS", key: "lights", field: "lights" },
   { hub: "PRINTER", was: "JARVIS_PRINTER", key: "printer", field: "printer" },
+  { hub: "EMAIL_READER", key: "emailReader", field: "emailReader" },
 ];
 
 type Needed = Pick<Config, "hubToken" | "hubActions" | "ears" | "log">;
@@ -67,6 +68,7 @@ export function withHub(config: Config, hub: HubFeatures | null): Config {
     dogLog: on("dogLog"),
     lights: on("lights"),
     printer: on("printer"),
+    emailReader: on("emailReader"),
   };
 }
 
@@ -82,10 +84,14 @@ export function offeredBy(his: Config): Record<string, string> {
   return { ...switchesOf(his), ...followedSwitches(his) };
 }
 
+export function emailOff(his: Pick<Config, "emailReader">): readonly string[] {
+  return his.emailReader === true ? [] : ["EMAIL_READER"];
+}
+
 export const followedNames: readonly string[] = twins.map((twin) => twin.hub);
 
 export function followedLine(env: Record<string, string | undefined>): string | null {
-  const left = twins.filter((twin) => (env[twin.was]?.trim() ?? "") !== "");
+  const left = twins.filter((twin) => twin.was !== undefined && (env[twin.was]?.trim() ?? "") !== "");
   if (left.length === 0) return null;
   return `${left.length === 1 ? "This follows the hub's own switch now, so this line in jarvis/.env does nothing. It" : "These follow the hub's own switches now, so these lines in jarvis/.env do nothing. They"} can go once you're sure you won't undo this: ${left.map((twin) => `${twin.was} (${twin.hub})`).join(", ")}`;
 }

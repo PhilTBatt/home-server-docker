@@ -7,6 +7,7 @@ export const appLinks = {
   watching: `${app}#lists/watching`,
   inbox: `${app}#jarvis/inbox`,
   claudePages: `${app}#jarvis/claude`,
+  email: `${app}#calendar/email`,
   downloads: `${app}#media/downloads`,
   deals: `${app}#deals/best`,
   dealsByType: `${app}#deals/type`,

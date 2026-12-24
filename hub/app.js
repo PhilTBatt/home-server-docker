@@ -16,6 +16,8 @@ import { isMailReply, mailCard, mailTabNote, mailTabWords, mailUnread } from "./
 import { isDealPageReply, worthCard } from "./deals-worth.js";
 import { hereCard, isHereReply } from "./here-card.js";
 import { createDayMapCard } from "./daymap-card.js";
+import { createEmailPage } from "./email-page.js";
+import { emailLinkIn } from "./email-view.js";
 import { todayFirst, todayRows, todayWords } from "./today.js";
 import { explainCard } from "./explain-card.js";
 import { lockdownCard, securityLine } from "./lockdown-card.js";
@@ -90,7 +92,7 @@ import { letSheetsMove, rollTo } from "./motion.js";
 import { createSeeAll } from "./see-all.js";
 import { createSheets } from "./sheets.js";
 import { changeLine, laterTrains, trainStateText } from "./train-rows.js";
-import { cardOn, cardRules, guestCards, pageOf, tiles } from "./sections.js";
+import { cardOn, cardRules, guestCardsOn, pageOf, tiles } from "./sections.js";
 import { forgetTile, onTileRead, tileFailed, tileRead } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
@@ -222,6 +224,7 @@ import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWa
  * @property {boolean} [projects]
  * @property {boolean} [calendar]
  * @property {boolean} [mail]
+ * @property {boolean} [emailReader]
  * @property {boolean} [library]
  * @property {boolean} [libraryPlay]
  * @property {boolean} [libraryPhone]
@@ -654,6 +657,7 @@ const leaveText = byId("leave-line");
 const leaveGo = /** @type {HTMLButtonElement} */ (byId("leave-go"));
 const leaveAsked = { onMyWay: wantsOnMyWay(location.hash) };
 const shortcutAsked = { go: shortcutIn(location.hash) };
+/** @type {{ id: string | null, key: string | null }} */ const emailAsked = { id: emailLinkIn(location.hash), key: null };
 const remindersCard = byId("reminders-card");
 const remindersList = byId("reminders-list");
 const remindersStatus = byId("reminders-status");
@@ -696,6 +700,8 @@ const talkAsking = byId("talk-asking");
 const talkQuestion = byId("talk-question");
 const talkYes = /** @type {HTMLButtonElement} */ (byId("talk-yes"));
 const talkNo = /** @type {HTMLButtonElement} */ (byId("talk-no"));
+/** @type {{ key: string | null }} */ const talkEmail = { key: null };
+const talkOpen = /** @type {HTMLButtonElement} */ (byId("talk-open"));
 const talkPlay = /** @type {HTMLButtonElement} */ (byId("talk-play"));
 const talkNotMe = /** @type {HTMLButtonElement} */ (byId("talk-not-me"));
 const talkClose = byId("talk-close");
@@ -757,6 +763,7 @@ const kept = createKept({
   caches: globalThis.caches,
   guest: () => (knownFeatures === null || keptOnly ? null : knownFeatures.modes !== true ? false : modeSeen === null ? null : modeSeen === "guest"),
   loggedIn: () => !dashboard.hidden,
+  locked: emailLocked,
 });
 const homeTiles = createHomeTiles(byId("home-tiles"), (tile) => openTile(tile.id, { page: tile.page, view: tile.view }));
 letSheetsMove();
@@ -769,6 +776,15 @@ const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFea
 const uses = createUses(byId("uses-card"));
 const libraryCard = createLibraryCard({ features: () => knownFeatures, over: levels.over });
 wireLogSomething(sheets, { brain: canSendToBrain, saved: () => showNewestLogged() });
+const emailPage = createEmailPage({
+  sheets,
+  again: () => {
+    loadedAt.delete("mail-card");
+    return loadCard("mail-card", true);
+  },
+  showing: () => !document.hidden && !dashboard.hidden && levels.now().page === "calendar" && levels.now().view === "email",
+  clearToday: clearMail,
+});
 /** @type {number | undefined} */ let refreshTimer;
 /** @type {Set<string>} */ const openDealSections = new Set();
 /** @type {Map<string, "counting" | string[]>} */ const dealCuts = new Map();
@@ -795,6 +811,7 @@ function showView(loggedIn) {
   if (!loggedIn) void kept.forget();
   if (!loggedIn) levels.leaveOvers();
   if (!loggedIn) stopScan();
+  if (!loggedIn) void emailPage.load(false);
   if (!loggedIn) wandTab(false);
 
   if (loggedIn) {
@@ -1950,7 +1967,8 @@ function guestsChanged() {
     sheets.closeRead();
     /** @type {HTMLDialogElement} */ (byId("routines-sheet")).close();
     projectsTab.close();
-    for (const card of guestCards) if (cardLoads[card].busy?.() !== true) hush(card);
+    if (knownFeatures?.emailReader === true) emailPage.hide("guest");
+    for (const card of guestCardsOn(knownFeatures ?? {})) if (cardLoads[card].busy?.() !== true) hush(card);
   }
   for (const card of [...loadedAt.keys()]) if (card !== "mode" && card !== "nfc-card") loadedAt.delete(card);
   dayMapCard.again();
@@ -2775,10 +2793,31 @@ function linkArrived(hash) {
   const step = onMyWayStep(hash, !dashboard.hidden);
   if (step === "send") sayOnMyWay(onMyWayLate);
   if (step === "later") leaveAsked.onMyWay = true;
+  emailAsked.id = emailLinkIn(hash) ?? emailAsked.id;
+  if (emailAsked.id !== null) setTimeout(() => void openAskedEmail(), 0);
   const go = shortcutIn(hash);
   if (go === null) return;
   shortcutAsked.go = go;
   if (!dashboard.hidden && knownFeatures !== null) setTimeout(takeShortcut, 0);
+}
+
+async function openAskedEmail() {
+  const { id, key } = emailAsked;
+  if ((id === null && key === null) || dashboard.hidden || knownFeatures?.emailReader !== true || !emailPage.there()) return;
+  emailAsked.id = null;
+  emailAsked.key = null;
+  mailBox.hidden = false;
+  if (key !== null) await emailPage.open(key);
+  else if (id !== null) await emailPage.reminded(id);
+}
+
+/**
+ * @param {{ id: string } | { key: string }} asked
+ */
+function toEmail(asked) {
+  Object.assign(emailAsked, { id: null, key: null, ...asked });
+  levels.down({ page: "calendar", view: "email" });
+  void openAskedEmail();
 }
 
 function takeShortcut() {
@@ -3089,7 +3128,7 @@ async function readCard(id, one, tapped) {
   askingAgain(host, false);
   cardsRead.add(id);
   waiting(card, false);
-  if (turn !== guestTurns && guestCards.includes(id)) {
+  if (turn !== guestTurns && guestCardsOn(knownFeatures ?? {}).includes(id)) {
     if (modeSeen === "guest") hush(id);
     loadedAt.delete(id);
     return loadCard(id, tapped);
@@ -3473,8 +3512,36 @@ async function loadWrapped() {
   byId("wrapped-note").textContent = view.waiting;
 }
 
+/**
+ * @param {string | null} hidden
+ */
+function clearMail(hidden) {
+  mailReply = null;
+  mailAccount.hidden = true;
+  mailAccount.textContent = "";
+  mailList.replaceChildren();
+  levels.label("calendar/email", null);
+  if (hidden !== null) tileRead("mail-card", { hidden });
+}
+
+/**
+ * @param {boolean} locked
+ */
+function emailLocked(locked) {
+  if (knownFeatures?.mail !== true || knownFeatures.emailReader !== true) return;
+  if (locked) return emailPage.hide("locked");
+  loadedAt.delete("mail-card");
+  refreshHome();
+}
+
 async function loadMail() {
   if (knownFeatures?.mail !== true) return;
+  const may = await emailPage.load(knownFeatures.emailReader === true);
+  if (may === "open") void openAskedEmail();
+  if (may !== "open") {
+    mailBox.hidden = false;
+    return may === "hidden" ? undefined : false;
+  }
   /** @type {Response} */
   let response;
   /** @type {unknown} */
@@ -3528,7 +3595,7 @@ function drawMail() {
       when.className = "row-sub";
       when.textContent = one.when;
       item.append(what, when);
-      return item;
+      return emailPage.doorTo(view.chosen, one.id, item);
     }),
   );
   if (view.more !== "") list.append(wordsIn("li", "row small", view.more));
@@ -3961,6 +4028,15 @@ function reminderRow(one) {
   if (one.sub !== "") words.append(wordsIn("span", "row-sub", one.sub));
   if (one.tag !== "") words.append(wordsIn("span", `reminder-tag reminder-tag-${one.tone}`, one.tag));
   item.append(words);
+  const { email } = one;
+  if (email !== undefined && knownFeatures?.emailReader === true) {
+    const open = document.createElement("button");
+    open.type = "button";
+    open.textContent = "Open";
+    open.setAttribute("aria-label", `Open: ${one.text}`);
+    open.addEventListener("click", () => toEmail({ id: email }));
+    item.append(open);
+  }
   const id = one.cancel;
   if (id !== null) {
     const cancel = document.createElement("button");
@@ -4259,6 +4335,8 @@ function clearTalk() {
   talkAnswer.hidden = true;
   talkAsking.hidden = true;
   talkPlay.hidden = true;
+  talkOpen.hidden = true;
+  talkEmail.key = null;
 }
 
 function wakeSound() {
@@ -4528,6 +4606,18 @@ function showTalkView(view) {
   talkStatus.textContent = statusWith(talking.late, view.state, words[view.state]);
 }
 
+/**
+ * @param {string} id
+ * @param {string} answer
+ */
+async function offerEmail(id, answer) {
+  if (knownFeatures?.emailReader !== true) return;
+  const key = await emailPage.answerKey(answer);
+  if (key === null || talking.id !== id || talkSheet.hidden) return;
+  talkEmail.key = key;
+  talkOpen.hidden = false;
+}
+
 function readChangesAgain() {
   if (levels.now().page !== "jarvis") return;
   loadedAt.delete("changes-card");
@@ -4563,6 +4653,7 @@ async function pollTalk() {
   if ((view.state === "answered" || view.state === "failed") && talking.settled !== id) {
     talking.settled = id;
     setTimeout(readChangesAgain, changesSettleMs);
+    if (view.state === "answered" && view.text !== null) void offerEmail(id, view.text);
   }
   talking.coming = view.voiceComing;
   if (talking.live) showPlay();
@@ -4795,11 +4886,18 @@ talkPlay.addEventListener("click", async () => {
 talkNotMe.addEventListener("click", sendNotMe);
 talkThink.addEventListener("click", () => think.start());
 for (const id of ["talk-recent", "recent-open"]) byId(id).addEventListener("click", () => recentSheet.open(byId(id)));
-talkClose.addEventListener("click", () => {
+function closeTalk() {
   think.close();
   photoIn.forget();
   clearTalk();
   talkSheet.hidden = true;
+}
+talkClose.addEventListener("click", closeTalk);
+talkOpen.addEventListener("click", () => {
+  const { key } = talkEmail;
+  if (key === null) return;
+  closeTalk();
+  toEmail({ key });
 });
 
 mailAccount.addEventListener("click", () => {

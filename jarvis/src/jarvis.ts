@@ -64,6 +64,9 @@ import { onDesignWord } from "./design-words.js";
 import { forgeDesk, forgeLook, forgeModel, watchForge } from "./forge-ideas.js";
 import { forgeGateOn } from "./forge-tools.js";
 import { designDesk, designLook, designModel, watchDesigns } from "./model-design.js";
+import { emailModel } from "./email-asks.js";
+import { emailDesk, emailLook, watchEmail } from "./email-desk.js";
+import { emailMorning, onEmailWord } from "./email-words.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { createDayOff } from "./day-off.js";
 import { createLooking } from "./looking.js";
@@ -77,7 +80,7 @@ import { lightAction } from "./light-words.js";
 import { wakeLightAsk } from "./wake-light-words.js";
 import { sceneAction } from "./scene-words.js";
 import { pageReviewWords } from "./page-review.js";
-import { dayGatherer } from "./day.js";
+import { dayWiring } from "./day.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
 import { setVolume } from "./sound-card.js";
 import { warmSaid } from "./said-properly.js";
@@ -138,7 +141,7 @@ import { phraseServer } from "./phrase-tool-sdk.js";
 import { changesThings, isSetPhrase, phraseList, wayOf } from "./phrase-ways.js";
 import { brainToHub, tellBrain, type BrainTeller } from "./brain-map.js";
 import { factsTold, featuresFirstMs, featuresLine, hubFeaturesReader, keptFeatures, watchHubFeatures } from "./hub-features.js";
-import { canFollow, followedLine, hubWith, offeredBy, withHub } from "./twins.js";
+import { canFollow, emailOff, followedLine, hubWith, offeredBy, withHub } from "./twins.js";
 import { hubSwitchedOn, whatHeCanDo } from "./abilities.js";
 import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type TimingsWatch } from "./answer-timings.js";
 import { privacyToHub, watchPrivacy, type PrivacyWatch } from "./privacy.js";
@@ -295,6 +298,7 @@ try {
     const hubOn = guest ? false : config.engine === "api" ? hubTools !== undefined : hub !== undefined;
     const atHub = hubSwitches?.latest() ?? null;
     const his = followed();
+    const noEmail = emailOff(his);
     const hubNow = hub === undefined ? undefined : hubWith(hub, his);
     const phrasesShown = config.hubToken === null ? [] : phrasesNow(offeredBy(his));
     phrasesTeller?.now(phrasesShown);
@@ -316,9 +320,11 @@ try {
       lockdownYes: his.lockdown !== true || lockdownWatch === undefined || config.hubToken === null ? undefined : { needed: lockYesNeeded(hubLockdownAsk(config.hubToken)) },
       thinking: his.phone ? thinking : undefined,
       photos: his.phone ? photos : undefined,
+      email: his.emailReader === true ? (word, signal) => onEmailWord(config.hubToken, word, signal, { locked: () => lockdownWatch?.locked() === true }) : undefined,
+      setPhrase: (said) => isSetPhrase(said, noEmail),
     };
     const setPhrases = guest || hubNow === undefined || !config.hubActions ? undefined : phraseList(offeredBy(his), allowedHubTools(hubNow));
-    const phraseTool = setPhrases === undefined ? undefined : createPhraseTool(phraseToolDescription, wayOf, changesThings);
+    const phraseTool = setPhrases === undefined ? undefined : createPhraseTool(phraseToolDescription, (said) => wayOf(said, noEmail), (said) => changesThings(said, noEmail));
     const wired = factsWiring(his, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, wallPageTabs: tabsToSay(pageWords?.current()), ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined, ...(setPhrases === undefined ? {} : { setPhrases }), abilities: whatHeCanDo(his, atTheHub), follows });
     const facts = liveFacts(wired.input);
     const relevant = wired.relevant;
@@ -488,6 +494,7 @@ try {
   const pageModeToken = config.hubToken;
   const modeMaker = pageMaker;
   pageMode = pageModeOn && follow !== undefined && wake !== undefined && modeMaker !== undefined && pageModeToken !== null ? createPageMode({ maker: modeMaker, read: draftFromHub(pageModeToken), replace: replaceOnHub(pageModeToken), listen: () => follow.ask(pageListenMs), glow: () => glowState({ wall: withDip(shown?.chat, dipWatch?.chat) }, "listening", { held: true }), now: () => Date.now(), web: modeMaker.web, shut: () => lockdownWatch?.shut() ?? true, note: noteLine }) : undefined;
+  if (config.hubToken !== null) void watchEmail({ desk: emailDesk(config.hubToken), look: emailLook({ apiKey: config.apiKey, prices: pricesPerMTok[emailModel] }), record: recordAside, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : (lockdownWatch?.shut() ?? true) ? "locked" : null) });
   if (hubSwitches !== undefined) process.stdout.write(`${featuresLine(hubSwitches.latest(), hubSwitches.answered())}\n`);
   const listWords = listsWords({ token: config.hubToken });
   const pinned = config.hubToken === null ? undefined : pinWords(config.hubToken, () => pageWords?.current() ?? null, config.pageSets !== undefined);
@@ -570,7 +577,7 @@ try {
     aloud: true,
     ...(config.morningListen === undefined ? {} : { morningListen: config.morningListen }),
     missed: { hubTools: config.hubToken !== null },
-    ...(config.daySummary === true && config.hubToken !== null ? { day: { gather: dayGatherer(config.hubToken) } } : {}),
+    ...(config.daySummary === true && config.hubToken !== null ? { day: dayWiring(config.hubToken, emailMorning(config.hubToken), closing.signal, () => followed().emailReader === true) } : {}),
     cantDo: cantDoTeller?.store ?? cantDoStore(),
     sayAgain: true,
     journal: true,
@@ -594,7 +601,6 @@ try {
     design: config.hubToken === null ? undefined : (word, signal) => onDesignWord(config.hubToken, word, signal),
     officeDays: config.officeDays === true && config.hubToken !== null ? (word, signal) => setOfficeDay(config.hubToken, word, signal) : undefined,
     dayOff: config.dayOff === true && config.hubToken !== null ? createDayOff(config.hubToken) : undefined,
-    setPhrase: isSetPhrase,
     looking: config.hubToken !== null ? createLooking(config.hubToken) : undefined,
     routines: routineList,
     starts: routineList === undefined || config.hubToken === null ? undefined : { words: createStartWords(config.hubToken, routineList, { places: config.places === true }), news: watchStarts({ token: config.hubToken, signal: closing.signal, fresh: () => void routineList.list(), places: config.places === true }) },

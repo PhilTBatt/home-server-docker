@@ -277,7 +277,7 @@ test("the app gives Spotify the same login lookup and guest check as Google", as
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../../../src/app.ts", import.meta.url), "utf8");
   assert.match(source, /app\.register\(spotify, \{ prefix: "\/spotify", features: options\.config\.features, spotify: spotifyParts, guest: \(\) => guestNow\(\), sessionOf: signInSession \}\);/);
-  assert.match(source, /app\.register\(googleRoutes, \{ prefix: "\/google", auth: googleParts\?\.auth, guest: guestNow, sessionOf: signInSession \}\);/);
+  assert.match(source, /app\.register\(googleRoutes, \{ prefix: "\/google", auth: googleParts\?\.auth, origins: ownOrigins\(options\.config\.hubHostname\), guest: guestNow, sessionOf: signInSession \}\);/);
   assert.equal(source.split("const signInSession = ").length - 1, 1);
 });
 
