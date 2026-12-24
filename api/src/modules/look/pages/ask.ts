@@ -9,6 +9,7 @@ export type AskMade = { waiting: number; kept: number };
 export type AskParts = {
   phrases?: (now: Date) => PhrasesView;
   switches: (now: Date) => JarvisSwitchesView | null;
+  running?: () => boolean | null;
   pages: (guest: boolean) => readonly ListedPage[];
   hub: () => Promise<ReadonlySet<HubNeed>>;
   off?: () => readonly string[];
@@ -21,6 +22,7 @@ export type AskTile = { head: string; say: string; thing: ShowThing | null; open
 export type AskDraw = { kind: "ask"; example: string; grey: boolean; tiles: AskTile[] };
 
 export const quietWords = "He isn’t running, so nothing here will work until he’s started.";
+export const soonWords = "I’ve only just started, and he hasn’t told me what he can do yet. It can take five minutes.";
 const tones: Readonly<Record<AskTab, LookTone>> = { ask: "jarvis", doit: "watch", findout: "civic", makeme: "media" };
 
 export function hisNeeds(view: JarvisSwitchesView | null): Set<HisNeed> | null {
@@ -31,7 +33,7 @@ export function hisNeeds(view: JarvisSwitchesView | null): Set<HisNeed> | null {
   return new Set(needs.filter(([, key]) => on(key)).map(([need]) => need));
 }
 
-export type AskFacts = { can: AskCan; pages: readonly ListedPage[]; guestPages: number; most: string | null; made: AskMade | null; restarts: boolean };
+export type AskFacts = { can: AskCan; pages: readonly ListedPage[]; guestPages: number; most: string | null; made: AskMade | null; restarts: boolean; running?: boolean | null };
 
 export function tilesOf(facts: AskFacts): AskTile[] {
   return showTiles
@@ -47,14 +49,15 @@ function example(tiles: readonly AskTile[], top: string | null): string {
 export function askBodies(facts: AskFacts): Record<AskTab, LookBody | null> {
   const { can } = facts;
   const { guest } = can;
-  const awake = can.told !== null && can.his !== null;
+  const awake = can.told !== null && can.his !== null && facts.running !== false;
+  const soon = facts.running === true || facts.running === null;
   const his = (need: HisNeed) => can.his?.has(need) === true;
   const told = (id: string) => can.told?.has(id) === true;
-  const state: LookState = awake ? "ok" : "off";
+  const state: LookState = awake ? "ok" : soon ? "waiting" : "off";
   const body = (tab: AskTab, tiles: AskTile[], words: { kick: string; big: string; sub: string; rows: [string, string | null][] }): LookBody | null => {
     if (tiles.length === 0) return null;
     const draw: AskDraw = { kind: "ask", example: example(tiles, topFor(tab, can)), grey: !awake, tiles };
-    return awake ? bodyOf({ ...words, tone: tones[tab], draw }) : bodyOf({ kick: words.kick, big: "He’s not listening just now", sub: quietWords, rows: [], tone: "stone", state, draw });
+    return awake ? bodyOf({ ...words, tone: tones[tab], draw }) : bodyOf({ kick: words.kick, big: soon ? "Give him a minute" : "He’s not listening just now", sub: soon ? soonWords : quietWords, rows: [], tone: "stone", state, draw });
   };
   const saying = (tab: AskTab): AskTile[] => linesFor(tab, can).map((line) => ({ head: line.head, say: said(line.say), thing: null, open: null }));
   const waiting = facts.made?.waiting ?? 0;
@@ -99,7 +102,7 @@ export function askLook(parts: AskParts): LookReader {
     const [hub, names, most, made] = await Promise.all([within(parts.hub()), within(Promise.resolve(parts.names())), ask.guest ? null : within(parts.most?.(ask.now)), ask.guest ? null : within(parts.made?.(ask.now))]);
     const real = names ?? none;
     const can: AskCan = { told, his: hisNeeds(parts.switches(ask.now)), hub: hub ?? new Set(), names: ask.guest ? { light: real.light === null ? null : "lights", tv: null, app: null } : real, guest: ask.guest };
-    const bodies = askBodies({ can, pages: parts.pages(ask.guest), guestPages: parts.pages(true).length, most, made, restarts: can.hub.has("restart") });
+    const bodies = askBodies({ can, pages: parts.pages(ask.guest), guestPages: parts.pages(true).length, most, made, restarts: can.hub.has("restart"), ...(parts.running === undefined ? {} : { running: parts.running() }) });
     const tab = (id: AskTab, name: string): LookTab | null => (bodies[id] === null ? null : { id, name, body: bodies[id] });
     return pageOf({ id: "ask", title: "Ask Jarvis", under: ask.guest ? "Say “Hey Jarvis”, then one of these" : "Say it, or type it on your phone", now: ask.now, guest: ask.guest, tabs: [tab("ask", "Show me"), tab("doit", "Do it"), tab("findout", "Find out"), tab("makeme", "Make me")] });
   };

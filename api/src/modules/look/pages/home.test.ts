@@ -204,6 +204,8 @@ test("the server only offers a restart when the hub can really do it, and an app
   const unwell = await server({ containers: async () => containers([], ["sonarr"]), canRestart: () => true });
   assert.deepEqual([unwell.big, unwell.sub, unwell.rows[0]], ["1 not well", "Sonarr.", ["Running", `${always.length} of ${always.length}`]]);
   assert.equal((await server({ containers: async () => containers() })).big, "All good");
+  const jarvisToo = { ...containers(["jellyfin"]), containers: [...containers(["jellyfin"]).containers, { ...containers().containers[0], name: "jarvis" }, { ...containers().containers[0], name: "whisper" }] };
+  assert.deepEqual((await server({ containers: async () => jarvisToo })).rows[0], ["Running", `${always.length + 1} of ${always.length + 2}`], "the parts that only sometimes run count while they're up, as on The server");
   assert.equal((await server({ containers: async () => containers(), problems: async () => [{ code: "disk-low", message: "Disk is low: 9 of 100 GB free." }] })).big, "Disk\u2019s nearly full");
   assert.equal((await homeLook({ containers: async () => ({ ...containers(), source: { state: "off", why: null } }) })(ask)).home.tabs.some((tab) => tab.id === "server"), false);
 });

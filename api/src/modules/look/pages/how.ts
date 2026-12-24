@@ -8,6 +8,7 @@ import type { LookBody, LookReader, LookTone } from "../types.js";
 export type HowParts = {
   how: (now: Date) => HowPage;
   switches: (now: Date) => JarvisSwitchesView | null;
+  running?: () => boolean | null;
   timed?: boolean;
   brain?: (now: Date) => BrainPage;
   whisperMb?: () => Promise<number | null>;
@@ -23,6 +24,7 @@ export type BrainDraw = { kind: "brain"; folders: BrainFolderDraw[]; links: { a:
 export const mostBrainDots = 90;
 export const mostStrands = 6;
 export const builtWords = "Jarvis isn’t running, so this is how he’s built.";
+export const soonBuiltWords = "He hasn’t told me how he’s set up yet, so this is how he’s built.";
 const folderNames: Readonly<Record<string, string>> = { me: "You", projects: "Projects", knowledge: "Things to know", ideas: "Ideas", work: "Work" };
 const folderTones: Readonly<Record<string, LookTone>> = { me: "jarvis", projects: "media", knowledge: "watch", ideas: "next", work: "civic" };
 const spareTones: readonly LookTone[] = ["field", "bad", "stone", "soft"];
@@ -54,7 +56,7 @@ function listed(words: readonly string[]): string {
   return words.join(", ");
 }
 
-export type HowFacts = { page: HowPage; switches: ReadonlyMap<string, string> | null; timed: boolean; talk: boolean; music: boolean; whisperMb: number | null };
+export type HowFacts = { page: HowPage; switches: ReadonlyMap<string, string> | null; timed: boolean; talk: boolean; music: boolean; whisperMb: number | null; running?: boolean | null };
 
 function stateOf(page: HowPage, id: string): "on" | "off" | "untold" {
   const step = page.steps.find((one) => one.id === id);
@@ -105,9 +107,10 @@ export function howBodies(facts: HowFacts): Record<"how" | "listens" | "thinks" 
   const times = page.told ? timesOf(page.timings) : timesOf(null);
   const balls = wireOf(facts);
   const built = !page.told;
+  const plain = facts.running === true || facts.running === null ? soonBuiltWords : builtWords;
   const draw = (lit: number[], waves: HowDraw["waves"]): HowDraw => ({ kind: "wire", balls, lit, waves, built });
   const sub = (words: string, timed: boolean) => {
-    if (built) return builtWords;
+    if (built) return plain;
     if (!facts.timed) return `${words}${timed ? " His times show once TIMINGS is on." : ""}`;
     return timed && times.stale ? `${words} The times are from earlier.` : words;
   };
@@ -119,11 +122,11 @@ export function howBodies(facts: HowFacts): Record<"how" | "listens" | "thinks" 
   const persona = facts.switches?.get("JARVIS_PERSONA") ?? null;
   const deaf = page.told && stateOf(page, "whisper") === "off";
   return {
-    how: bodyOf({ kick: "You talk", big: talk.big, sub: built ? builtWords : sub(talk.sub, true), tone: "next", rows: talk.rows, draw: draw([0, 1], "in") }),
+    how: bodyOf({ kick: "You talk", big: talk.big, sub: built ? plain : sub(talk.sub, true), tone: "next", rows: talk.rows, draw: draw([0, 1], "in") }),
     listens: bodyOf({
       kick: "Whisper",
       big: "Sound to words",
-      sub: deaf ? "It’s switched off, so nothing you say is turned into words." : built ? builtWords : sub("Done on your own server. The sound never leaves the house.", true),
+      sub: deaf ? "It’s switched off, so nothing you say is turned into words." : built ? plain : sub("Done on your own server. The sound never leaves the house.", true),
       tone: "jarvis",
       rows: deaf ? [] : [["Takes", secondsOf(times.of("whisper"))], ["Memory", memoryOf(facts.whisperMb)], ["Whole wait", secondsOf(times.wait)]],
       draw: draw([2], null),
@@ -174,7 +177,7 @@ export function howLook(parts: HowParts): LookReader {
     const page = parts.how(ask.now);
     const told = parts.switches(ask.now);
     const [whisperMb, music] = await Promise.all([within(parts.whisperMb?.()), within(parts.music?.())]);
-    const facts: HowFacts = { page, switches: told === null ? null : new Map(told.switches), timed: parts.timed === true, talk: parts.talk === true, music: music === true, whisperMb };
+    const facts: HowFacts = { page, switches: told === null ? null : new Map(told.switches), timed: parts.timed === true, talk: parts.talk === true, music: music === true, whisperMb, ...(parts.running === undefined ? {} : { running: parts.running() }) };
     const bodies = howBodies(facts);
     const brainUp = ask.tab === "brain" && !ask.guest && parts.brain !== undefined;
     const readBrain = (): LookBody => {

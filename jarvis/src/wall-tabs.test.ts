@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, test } from "node:test";
-import { bareTabIn, codeWordIn, mostWallPages, movePage, nextTabWords, noOtherTabSay, notRingingSay, openWallPage, pagePutUp, plainTitle, previousTabWords, readWallPages, tabsToSay, tabTitlesTaken, wallNamed, wallNames, wallPageNow, type WallPageWords } from "./code-words.js";
+import { bareTabIn, codeWordIn, fewStationsSay, mostWallPages, movePage, nextTabWords, noOtherTabSay, notRingingSay, openWallPage, pagePutUp, plainTitle, previousTabWords, readWallPages, tabsToSay, tabTitlesTaken, wallNamed, wallNames, wallPageNow, type WallPageWords } from "./code-words.js";
 import { withTabs } from "./live-facts.js";
 import { matchers, phrases, type MatcherName } from "./phrases.js";
 import { pinWordIn } from "./pin-words.js";
@@ -180,6 +180,9 @@ test("a tab opens by its id and is put back by it, and the phone's page says wha
   const silent = await hub(() => ({ status: 409, body: { error: "It isn't ringing. Say find my phone" } }));
   assert.deepEqual(await openWallPage(token, "phone", signal, silent.url), { say: notRingingSay });
   assert.deepEqual(await openPageFor(token, "phone", 60, signal, silent.url), { say: notRingingSay });
+  const few = await hub(() => ({ status: 404, body: { error: "You haven't picked that many stations: press the star under a station's board on your phone" } }));
+  assert.deepEqual(await openWallPage(token, "stationfour", signal, few.url), { say: fewStationsSay });
+  assert.deepEqual(await openPageFor(token, "stationfour", 60, signal, few.url), { say: fewStationsSay });
   const ringing = await hub(() => ({ status: 200, body: { open: "phone", seconds: 10 } }));
   assert.deepEqual(await openWallPage(token, "phone", signal, ringing.url), { say: "It's on the wall." }, "nothing to undo: it goes by itself");
   const binned = await hub(() => ({ status: 409, body: { error: "That page is in the bin" } }));

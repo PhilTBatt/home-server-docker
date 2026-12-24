@@ -54,7 +54,7 @@ function github(overrides: Partial<Record<string, Handler>> = {}, repos = names.
     asked.push(`${url.pathname}${url.search}`);
     headers.push(request.headers);
     const path = url.pathname;
-    const kind = path === "/user" ? "user" : path === "/user/repos" ? "repos" : path.endsWith("/languages") ? "languages" : path.endsWith("/pulls") ? "pulls" : path.endsWith("/actions/runs") ? "runs" : /\/actions\/(?:workflows|runs)\//.test(path) ? "scan" : path.endsWith("/stats/commit_activity") ? "stats" : "";
+    const kind = path === "/user" ? "user" : path === "/user/repos" ? "repos" : path.endsWith("/languages") ? "languages" : path.endsWith("/pulls") ? "pulls" : path.endsWith("/actions/runs") ? "runs" : /\/actions\/(?:workflows$|workflows\/|runs\/)/.test(path) ? "scan" : path.endsWith("/stats/commit_activity") ? "stats" : "";
     const handler = handlers[kind];
     if (handler === undefined) return json(response, 404, { message: "Not Found" });
     handler(request, response, url);
@@ -463,6 +463,7 @@ function scanStand(jobs: unknown, runs: unknown = { workflow_runs: [{ id: 77, na
   const stand = github({
     scan: (_request, response, url) => {
       if (state.broken) return json(response, 500, {});
+      if (url.pathname.endsWith("/actions/workflows")) return json(response, 200, { workflows: url.pathname.includes("/alpha/") ? [{ id: 1, path: ".github/workflows/safety.yaml" }] : [{ id: 2, path: ".github/workflows/test.yaml" }] });
       if (url.pathname.endsWith("/alpha/actions/workflows/safety.yaml/runs")) return json(response, 200, state.runs);
       if (url.pathname.endsWith("/alpha/actions/runs/77/jobs")) return json(response, 200, state.jobs);
       return json(response, 404, { message: "Not Found" });
@@ -481,7 +482,8 @@ test("the secret scan is its own job's result and time, never the other check's 
     const reader = createGithub({ on: true, token }, { folder, fetcher: stand.fetcher, scan: true, now: () => at });
     assert.deepEqual((await reader.refresh()).scan, { state: "passed", at: "2026-12-20T10:01:00.000Z", repos: 1 });
     assert.ok(stand.asked.some((path) => path.endsWith("/alpha/actions/workflows/safety.yaml/runs?per_page=1&status=completed&branch=main")), stand.asked.join(" "));
-    const beta = () => stand.asked.filter((path) => path.includes("/beta/actions/workflows/")).length;
+    const beta = () => stand.asked.filter((path) => path.includes("/beta/actions/workflows")).length;
+    assert.ok(!stand.asked.some((path) => path.includes("/beta/actions/workflows/")), "a repo without it is never asked for what it hasn't got, since that answer makes GitHub look broken on Settings");
     assert.equal(beta(), 1);
     stand.state.jobs = secretsJob("failure");
     at += 3_600_000;

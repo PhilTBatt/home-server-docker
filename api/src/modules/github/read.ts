@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { githubHost, githubVersion, readCapped, readRepos, waitUntil } from "../catchup/github.js";
 import { isObject } from "../network/ask.js";
 import { tidyText } from "../network/network.js";
-import { keptScan, readScanJob, readScanRun, scanMissingMs, scanWorkflow, worstScan, type RepoScan } from "./secret-scan.js";
+import { hasScan, keptScan, readScanJob, readScanRun, scanMissingMs, scanWorkflow, worstScan, type RepoScan } from "./secret-scan.js";
 import { githubEveryMs } from "./settings.js";
 import { githubCaps, githubLimits, type Github, type GithubDetail, type GithubLanguage, type GithubPull, type GithubPulls, type GithubRead, type GithubRepo, type GithubRun, type GithubSettings, type GithubWeek, type GithubYear, type RunConclusion, type RunStatus } from "./types.js";
 
@@ -343,6 +343,7 @@ export function createGithub(settings: GithubSettings, options: GithubOptions = 
   const bytesOf = new Map<string, [string, number][]>();
   const noScan = new Map<string, number>();
   const scans = new Map<string, RepoScan>();
+  const scanning = new Set<string>();
 
   const ask = async (path: string, query: Record<string, string>, round: Round): Promise<Answer> => {
     if (pausedUntil !== null && now() < pausedUntil) throw new GithubAskFailed(githubWhys.waiting);
@@ -431,6 +432,14 @@ export function createGithub(settings: GithubSettings, options: GithubOptions = 
     noScan.delete(key);
     const base = `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/actions`;
     try {
+      if (!scanning.has(key)) {
+        if (!hasScan((await ask(`${base}/workflows`, { per_page: "100" }, round)).body)) {
+          noScan.set(key, now());
+          scans.delete(key);
+          return null;
+        }
+        scanning.add(key);
+      }
       const run = readScanRun((await ask(`${base}/workflows/${scanWorkflow}/runs`, { per_page: "1", status: "completed", branch: repo.defaultBranch }, round)).body);
       const scan = run === null ? null : readScanJob((await ask(`${base}/runs/${run}/jobs`, { per_page: "100" }, round)).body);
       if (scan === null) scans.delete(key);
@@ -439,6 +448,7 @@ export function createGithub(settings: GithubSettings, options: GithubOptions = 
     } catch (error) {
       if (error instanceof GithubAskFailed && error.status === 404) {
         noScan.set(key, now());
+        scanning.delete(key);
         scans.delete(key);
         return null;
       }

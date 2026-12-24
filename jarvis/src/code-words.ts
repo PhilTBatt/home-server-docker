@@ -412,6 +412,11 @@ export const notRingingSay = "It isn't ringing. Say find my phone.";
 export function notRinging(status: number, fields: Record<string, unknown>): boolean {
   return status === 409 && typeof fields.error === "string" && fields.error.startsWith("It isn't ringing");
 }
+export const fewStationsSay = "You haven't picked that many stations. Press the star under one on your phone.";
+
+export function fewStations(status: number, fields: Record<string, unknown>): boolean {
+  return status === 404 && typeof fields.error === "string" && fields.error.startsWith("You haven't picked that many stations");
+}
 const pageFailed = "I couldn't put that on the wall.";
 const backFailed = "I couldn't reach the wall.";
 
@@ -425,6 +430,7 @@ export async function openWallPage(token: string | null, id: string, signal: Abo
     const { status, fields } = await hubPost("/wall/page", { page: id, by }, token, signal, url);
     if (status === 200) return { say: by === "wand" ? pageShownSay : (pageHellos[id] ?? pageShownSay), ...(id === phonePageId ? {} : { did: pagePutUp(id) }) };
     if (notRinging(status, fields)) return { say: notRingingSay };
+    if (fewStations(status, fields)) return { say: fewStationsSay };
     if (status === 403) return { say: pagePrivateSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: failed(pageFailed, offInHubWhy), note: wallOffNote };
     return { say: failed(pageFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };

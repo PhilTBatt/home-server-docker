@@ -1,5 +1,5 @@
 import { musicUndoMs, type Did } from "./undo.js";
-import { backWords, errorOf, hubAsk, hubOffNote, pagePrivateSay, notRinging, notRingingSay, pagePutUp, phonePageId, plainTitle, reasonOf, requestIn, wallNamed, wallNames, wallOffNote, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
+import { backWords, errorOf, hubAsk, hubOffNote, pagePrivateSay, fewStations, fewStationsSay, notRinging, notRingingSay, pagePutUp, phonePageId, plainTitle, reasonOf, requestIn, wallNamed, wallNames, wallOffNote, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
@@ -180,6 +180,7 @@ export async function openPageFor(token: string | null, id: string, seconds: num
     const { status, fields } = await hubPost("/wall/page", { page: id, by, seconds }, token, signal, url);
     if (status === 200) return { say: `It's on the wall for ${secondsSaid(typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds) ? fields.seconds : seconds)}.`, ...(id === phonePageId ? {} : { did: pagePutUp(id, seconds * 1000) }) };
     if (notRinging(status, fields)) return { say: notRingingSay };
+    if (fewStations(status, fields)) return { say: fewStationsSay };
     if (status === 403) return { say: pagePrivateSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: failed(pageFailed, offInHubWhy), note: wallOffNote };
     return { say: failed(pageFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };

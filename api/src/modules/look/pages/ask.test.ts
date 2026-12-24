@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Phrase, PhrasesView } from "../../phrases/phrases.js";
 import { askLines, filled, lightToSay, linesFor, mostTiles, type AskCan, type HubNeed } from "../asks.js";
 import type { LookAsk, LookBody, LookPage } from "../types.js";
-import { askLook, type AskDraw, type AskParts } from "./ask.js";
+import { askLook, quietWords, soonWords, type AskDraw, type AskParts } from "./ask.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask = (more: Partial<LookAsk> = {}): LookAsk => ({ tab: null, guest: false, now, picked: null, ...more });
@@ -73,6 +73,16 @@ test("a page that isn't there has no picture, and with none of them there's no S
   const none = await read(parts({ pages: () => [pages[0]] }));
   assert.deepEqual(none.tabs.map((tab) => tab.id), ["doit", "findout", "makeme"]);
   assert.equal(none.opens, "doit");
+});
+
+test("the hub says he isn't running only when he isn't: just after it starts it says he hasn't told it yet", async () => {
+  for (const running of [true, null]) {
+    const page = await read(parts({ running: () => running }, null));
+    for (const tab of page.tabs) assert.deepEqual([body(page, tab.id).state, body(page, tab.id).big, body(page, tab.id).sub, draw(page, tab.id).grey], ["waiting", "Give him a minute", soonWords, true], tab.id);
+    assert.equal(body(await read(parts({ running: () => running })), "ask").state, "ok");
+  }
+  const stopped = await read(parts({ running: () => false }));
+  assert.deepEqual([body(stopped, "ask").state, body(stopped, "ask").sub, draw(stopped, "ask").grey], ["off", quietWords, true]);
 });
 
 test("when he isn't running or his list is old, everything is greyed and nothing says it works", async () => {

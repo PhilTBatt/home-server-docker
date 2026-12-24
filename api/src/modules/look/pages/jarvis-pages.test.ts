@@ -13,7 +13,7 @@ const wall = { authorization: `Bearer ${fewest.WALL_TOKEN}` };
 async function appWith(settings: Record<string, string> = {}) {
   const config = readConfig({ ...fewest, GUEST_WIFI: "on", WIFI_SSID: "MadeUpWiFi", WIFI_PASSWORD: "a-made-up-pass", ...settings });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
-  const app = await buildApp({ logger: false, config, modes });
+  const app = await buildApp({ logger: false, config, modes, startedAt: new Date(Date.now() - 60 * 60_000) });
   const open = async (page: string) => assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page, by: "words" } })).statusCode, 200, page);
   const look = async (page: string, tab?: string) => {
     const reply = await app.inject({ method: "GET", url: `/wall/look/${page}${tab === undefined ? "" : `?tab=${tab}`}`, headers: wall });
@@ -72,6 +72,7 @@ test("Ask Jarvis is greyed until he's sent what he can do, and a guest's list ha
   const phrase = (id: string) => ({ id, does: "x", says: ["x"], parts: null, room: true, phone: null, typed: "to Claude", when: null, switches: [], hub: [] });
   assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches: { JARVIS_HUB_TOOLS: "on", JARVIS_WEB: "ask" } } })).statusCode, 200);
   assert.equal((await app.inject({ method: "POST", url: "/phrases", headers: jarvis, payload: { phrases: ["page", "time", "date", "server-check", "quiz", "trains"].map(phrase) } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis", headers: jarvis, payload: { activity: "waiting", muted: false, heard: null, said: null } })).statusCode, 200);
   const usual = (await look("ask")).page;
   assert.ok(["doit", "findout"].every((id) => usual.tabs.some((tab) => tab.id === id)) && usual.tabs.every((tab) => tab.body?.state === "ok"));
   await modes.set({ mode: "guest", by: "phone", until: null }, new Date());

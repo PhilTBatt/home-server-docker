@@ -8,7 +8,7 @@ import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
 import { cardOnlyPages, hiddenLook, isPageBy, isPageSeconds, isPrivate, isPrivateTab, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, privateIdsOf, privateNames, resolvePage, shownMsOf, tabsOf, usualShownMs, wallPages, type PageBy } from "./pages.js";
 import { barTabOf, homePage, isUp, listedTabs, nameOf, nameThere, oldPagesOf, openingTab, pageOf, placeHidden, tabThere, titleOfPlace, titleOfTab, type OpenPlace, type PageParts } from "./places.js";
-import { homeTabs, phoneMoment } from "./tabs.js";
+import { homeTabs, phoneMoment, stationTabs } from "./tabs.js";
 import { ringKeptMs, type Ringing } from "./phone-page.js";
 import { answeredBodyLimit, type Answered } from "./answered.js";
 import { atTheTop, beside, moveCallers, movePhrases, moveShape, noOtherTab, nothingBesideAt, nothingOpen, readMove, sideTarget, tabMoves, titleOfTarget, trackpadOff, upTarget, type Move } from "./moves.js";
@@ -64,6 +64,7 @@ export const pageSecondsWrong = { error: `seconds must be a whole number from ${
 export const privateInGuest = { error: "That page is private, so it isn't shown while the hub is in guest mode" };
 export const noPageDetails = { error: "That page has nothing more than its card on the wall yet, or what it shows is switched off" };
 export const answeredOff = { error: "How many questions Jarvis answered isn't taken while the show-off tour is off: it needs WALL_TOKEN in api/.env" };
+export const noSuchStation = { error: "You haven't picked that many stations: press the star under a station's board on your phone" };
 export const pageSwitchedOff = { error: "That page is switched off, so it isn't opened on the wall" };
 export const pageBinned = { error: "That page is binned in page review, so it isn't opened on the wall. Un-bin it from the phone's page review." };
 export const pageByCardOnly = { error: "That page opens only when Claude Code or Jarvis sends a card, never by its name" };
@@ -99,7 +100,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -402,6 +403,11 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if (hidden(name)) {
       app.log.info({ page: { id: name, by: body.by, refused: "private in guest mode" } }, "a private page wasn't opened on the wall, in guest mode");
       return { code: 403, body: privateInGuest };
+    }
+    const nth = (stationTabs as readonly string[]).indexOf(name);
+    if (nth > 0 && options.stationsPicked !== undefined && nth >= (options.mode?.() === "guest" ? 0 : await options.stationsPicked())) {
+      app.log.info({ page: { id: name, by: body.by, refused: "not picked" } }, "a station that hasn't been picked wasn't opened on the wall");
+      return { code: 404, body: noSuchStation };
     }
     if (keptId !== null && !(await (options.built as BuiltPages).openKept(keptId))) return { code: 400, body: noSuchPage };
     if (projectRef !== null && !(options.projectPages as ProjectPages).open(projectRef)) {

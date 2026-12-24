@@ -5,6 +5,7 @@ import { clockMinutes, clockText, londonNow } from "../../trains/alerts.js";
 import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, within } from "../parts.js";
 import { filled, said, stationAsks } from "../asks.js";
 import type { LookBody, LookReader, LookTab, LookTone } from "../types.js";
+import { stationTabs } from "../../wall/tabs.js";
 
 export type LastSearch = (ask: { from: string; to: string; day: string; by: string; after: null; change: null; via: null }) => Promise<{ options: readonly { departs: string; departsMs: number }[] }>;
 export type LastTrain = (from: string, to: string, now: Date) => Promise<string | null>;
@@ -18,7 +19,7 @@ export type DeparturesParts = {
 export type BoardLine = { time: string; to: string; plat: string | null; state: string; tone: LookTone };
 export type HomeTrains = { to: string; trains: StationDeparture[]; last: string | null };
 
-export const favouriteTabs = ["departures", "stationtwo", "stationthree", "stationfour"] as const;
+export const favouriteTabs = stationTabs;
 export const anyTab = "anystation";
 export const linesShown = 7;
 export const soonMinutes = 60;

@@ -397,6 +397,21 @@ test("in guest mode the picture carries no reminder text: the orbit's reminder n
   assert.equal(normal.items.find((one) => one.key === "reminder")?.note, "Call the bank");
 });
 
+test("in guest mode the picture has nothing about his trains, and the board isn't even asked", async () => {
+  let asked = 0;
+  const trains = async () => {
+    asked += 1;
+    return everything.trains?.() ?? null;
+  };
+  const mode = (name: "guest" | "normal") => () => ({ mode: name, since: "2026-11-30T06:00:00Z", until: null, by: "phone" as const, held: 0 });
+  const usual = await buildPicture({ ...everything, trains, mode: mode("normal") }, { speaking: "wobble", trainAlerts: null }, morning);
+  assert.ok(usual.train !== null && usual.items.some((one) => one.key === "train"));
+  const guest = await buildPicture({ ...everything, trains, mode: mode("guest") }, { speaking: "wobble", trainAlerts: null }, morning);
+  assert.equal(asked, 1);
+  assert.equal(guest.train, null);
+  assert.ok(!guest.items.some((one) => one.key === "train") && !JSON.stringify(guest).includes("07:14"));
+});
+
 test("the backup's last night is the London day before, on the 25-hour day and after the 23-hour one", () => {
   const note = (time: string, now: string) => backupItem({ lastRun: { time, problem: null }, lastSuccess: null }, new Date(now)).note;
   assert.equal(note("2026-10-24T03:00:00Z", "2026-10-25T23:30:00Z"), "last night");

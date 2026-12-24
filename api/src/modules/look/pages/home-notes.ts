@@ -10,7 +10,6 @@ import type { Problem } from "../../system/alerts.js";
 import type { BackupState } from "../../system/backup.js";
 import { londonNow } from "../../trains/alerts.js";
 import { containerTiles } from "../../wall/container-states.js";
-import { serverNodes } from "../../wall/server-map.js";
 import type { WallTrainWatch } from "../../watchers/train-card.js";
 import { clockOf, cut } from "../parts.js";
 import type { LookNote } from "../types.js";
@@ -65,8 +64,7 @@ export function sinceWhen(ids: readonly string[], events: readonly StoppedEvent[
 export function serverSeen(read: BeszelRead | null, events: readonly StoppedEvent[] = []): ServerSeen | null {
   if (read === null || read.source.state === "failed") return { state: "failed" };
   if (read.source.state === "off") return null;
-  const always = new Set(serverNodes.filter((node) => node.container === "always").map((node) => node.id));
-  const tiles = [...containerTiles(read)].filter(([id]) => always.has(id));
+  const tiles = [...containerTiles(read)].filter(([, tile]) => tile.state !== "off");
   const down = tiles.filter(([, tile]) => tile.state === "problem" && tile.line === "Not running").map(([id]) => id);
   const unwell = tiles.filter(([, tile]) => tile.state === "problem" && tile.line !== "Not running").map(([id]) => id);
   const memory = read.host?.memoryPct ?? null;

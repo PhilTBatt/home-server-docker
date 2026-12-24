@@ -14,7 +14,7 @@ const nothingUp: BeszelRead = { source: { state: "ok", why: null }, host: null, 
 test("the app hands Home its real readers, and a backup that failed and a waiting session are notes", async () => {
   const sessions = createSessions();
   sessions.set("lab", "waiting", new Date());
-  const app = await buildApp({ logger: false, config: readConfig(base), sessions, beszel: { read: async () => nothingUp }, wallSources: { problems: async () => [], backup: async () => ({ lastRun: { time: new Date().toISOString(), problem: "a private reason" }, lastSuccess: null }) } });
+  const app = await buildApp({ logger: false, startedAt: new Date(Date.now() - 60 * 60_000), config: readConfig(base), sessions, beszel: { read: async () => nothingUp }, wallSources: { problems: async () => [], backup: async () => ({ lastRun: { time: new Date().toISOString(), problem: "a private reason" }, lastSuccess: null }) } });
   const answer = await app.inject({ method: "GET", url: "/wall/look/home", cookies: { wall_token: wallToken } });
   await app.close();
   assert.equal(answer.statusCode, 200);
@@ -24,4 +24,11 @@ test("the app hands Home its real readers, and a backup that failed and a waitin
   assert.equal(home.home.tabs[0].body?.sub.includes("Say"), false);
   assert.deepEqual(home.notes.map((note) => note.tab), ["server", "backup", "claude", "jarvis"]);
   assert.equal(answer.body.includes("a private reason"), false);
+});
+
+test("a hub that's only just started doesn't say Jarvis isn't running before he's had time to tell it", async () => {
+  const app = await buildApp({ logger: false, config: readConfig(base) });
+  const answer = await app.inject({ method: "GET", url: "/wall/look/home", cookies: { wall_token: wallToken } });
+  await app.close();
+  assert.ok(!(answer.json() as LookHome).notes.some((note) => note.tab === "jarvis"));
 });

@@ -244,7 +244,7 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
   const view = sources.mode?.() ?? null;
   const mode = view?.mode ?? null;
   const homeDay = sources.officeDay !== undefined && !sources.officeDay(now);
-  const trainsRead = homeDay ? undefined : sources.trains;
+  const trainsRead = homeDay || mode === "guest" ? undefined : sources.trains;
   const morningNow = sources.morning?.(now) ?? null;
   const morningOn = morningShown(morningNow?.phase ?? null);
   const [doctor, problems, backup, trains, playing, notes, calendar, friends] = await Promise.all([

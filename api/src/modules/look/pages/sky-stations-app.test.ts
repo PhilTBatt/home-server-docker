@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { buildApp } from "../../../app.js";
 import { readConfig } from "../../../config.js";
 import type { Modes } from "../../modes/modes.js";
+import { noSuchStation } from "../../wall/routes.js";
 import { createStationBoards } from "../../stations/board.js";
 import type { LookPage } from "../types.js";
 
@@ -31,7 +32,13 @@ test("Night sky and Departures answer the wall once they're open, his favourites
   assert.equal(picked.statusCode, 200);
   assert.equal((await app.inject({ method: "PUT", url: "/stations/favourites", cookies: wall, payload: { stations: ["XAA"] } })).statusCode, 401, "never the wall");
   assert.deepEqual((await ask("departures")).json<LookPage>().tabs.map((tab) => [tab.id, tab.name]), [["departures", "Lakeside"], ["anystation", "Another station"]]);
+  const second = async () => app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "stationtwo", by: "words" } });
+  const refused = await second();
+  assert.deepEqual([refused.statusCode, refused.json()], [404, noSuchStation], "a station he hasn't picked isn't opened, so he isn't told it's up");
+  assert.equal((await app.inject({ method: "PUT", url: "/stations/favourites", headers: hub, payload: { stations: ["XCC", "XBB"] } })).statusCode, 200);
+  assert.equal((await second()).statusCode, 200);
   mode = "guest";
+  assert.equal((await second()).statusCode, 404);
   await open("departures");
   const guest = await ask("departures");
   assert.equal(guest.statusCode, 200);

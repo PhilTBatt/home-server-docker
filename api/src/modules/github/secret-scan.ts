@@ -15,6 +15,10 @@ function timeOf(value: unknown): string | null {
   return Number.isNaN(at) ? null : new Date(at).toISOString();
 }
 
+export function hasScan(body: unknown): boolean {
+  return isObject(body) && Array.isArray(body.workflows) && body.workflows.some((one: unknown) => isObject(one) && one.path === `.github/workflows/${scanWorkflow}`);
+}
+
 export function readScanRun(body: unknown): number | null {
   if (!isObject(body) || !Array.isArray(body.workflow_runs)) return null;
   const run: unknown = body.workflow_runs[0];

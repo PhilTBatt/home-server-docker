@@ -5,7 +5,7 @@ import type { TimingsSummary } from "../../timings/timings.js";
 import { brainPage, type BrainMap } from "../../wall/brain.js";
 import { howPage } from "../../wall/how.js";
 import type { LookAsk, LookBody, LookPage } from "../types.js";
-import { dotsOf, folderName, howLook, memoryOf, secondsOf, type BrainDraw, type HowDraw, type HowParts } from "./how.js";
+import { builtWords, dotsOf, folderName, howLook, memoryOf, secondsOf, soonBuiltWords, type BrainDraw, type HowDraw, type HowParts } from "./how.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask = (more: Partial<LookAsk> = {}): LookAsk => ({ tab: null, guest: false, now, picked: null, ...more });
@@ -78,6 +78,8 @@ test("his voice, the web and the music are said only as they are", async () => {
 test("no time is ever made up: he isn't running, timings are off, none yet, or they're old", async () => {
   const untold = await read(parts(null));
   assert.equal(body(untold, "listens").sub, "Jarvis isn’t running, so this is how he’s built.");
+  for (const running of [true, null]) assert.equal(body(await read(parts(null, { running: () => running })), "listens").sub, soonBuiltWords);
+  assert.equal(body(await read(parts(null, { running: () => false })), "listens").sub, builtWords);
   const draw = body(untold, "listens").draw as HowDraw;
   assert.deepEqual([draw.built, draw.balls.every((ball) => ball.time === null && !ball.off)], [true, true]);
   assert.ok(!/\d\u00a0s/.test(JSON.stringify(untold)));

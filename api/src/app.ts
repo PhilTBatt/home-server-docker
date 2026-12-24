@@ -137,7 +137,7 @@ import { events, wallReach } from "./modules/events/routes.js";
 import { updateJobOf, watchedServices } from "./modules/imagewatch/images.js";
 import { createLastNight } from "./modules/morning/last-night.js";
 import { mostPerDay, type EventFeed } from "./modules/events/feed.js";
-import { createJarvisDesk, type JarvisDesk } from "./modules/wall/jarvis.js";
+import { createJarvisDesk, runningMs, type JarvisDesk } from "./modules/wall/jarvis.js";
 import { wand } from "./modules/wand/routes.js";
 import { wallVoice } from "./modules/wall/voice-routes.js";
 import type { WallVoice } from "./modules/wall/voice.js";
@@ -1165,7 +1165,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(search, { prefix: "/search", on: options.config.search?.on === true, readers: searchReaders, guest: () => guestNow() });
   const startEnv = options.config.settings?.startEnv;
   app.register(settingsRoutes, { prefix: "/settings", general: generalFacts, waiting: waitingGroup(options.config), jarvisVolumes, seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, check: startEnv === undefined ? undefined : (changes) => startCheck(startEnv, changes), origins: ownOrigins(options.config.hubHostname), chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow(), startedAt: Date.now() });
-  app.register(wall, { prefix: "/wall", features: options.config.features, presence: sensorsKept === undefined || options.wallPresence === undefined ? undefined : () => (options.wallPresence as Pick<WallPresence, "view">).view(new Date()), settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, jarvisVolumes, answered, brainMaps, tally, ...(options.wallNow === undefined ? {} : { now: options.wallNow }), locked: () => lockdownStore?.locked() === true, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, binned: binnedPage, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined, ringing: features.findPhone ? () => ringingNow(phoneWatch.view(), options.config.phone) : undefined, tabsThere: (page) => wallLook.tabsThere(page), tabAt: (page) => wallLook.opensAt(page), dealPick, oldBench: () => oldBenchPages[bench.up()] });
+  app.register(wall, { prefix: "/wall", features: options.config.features, presence: sensorsKept === undefined || options.wallPresence === undefined ? undefined : () => (options.wallPresence as Pick<WallPresence, "view">).view(new Date()), settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, jarvisVolumes, answered, brainMaps, tally, ...(options.wallNow === undefined ? {} : { now: options.wallNow }), locked: () => lockdownStore?.locked() === true, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, binned: binnedPage, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined, ringing: features.findPhone ? () => ringingNow(phoneWatch.view(), options.config.phone) : undefined, tabsThere: (page) => wallLook.tabsThere(page), stationsPicked: stationBoards === undefined ? undefined : async () => (await favouritesNow(stationBoards, stationFavourites, ownStations)).list.length, tabAt: (page) => wallLook.opensAt(page), dealPick, oldBench: () => oldBenchPages[bench.up()] });
   phoneWatch.onChange(() => desk.stir());
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
   const pagesWiring = claudePagesStore === undefined ? undefined : { store: claudePagesStore, hidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(claudePageId), ...(options.config.canvas?.jarvisPages === true ? { fromJarvis: true as const, locked: () => lockdownStore?.locked() === true } : {}), ...(folderPick === undefined ? {} : { folders: true as const }), reportsLocked: () => lockdownStore?.locked() === true, ...(options.config.ntfyTopic === "" && options.reportPing === undefined ? {} : { reportPing: options.reportPing ?? ((notification: Notification) => sendToNtfy(options.config.ntfyTopic, notification)) }) };
@@ -1346,6 +1346,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   }));
   const homePrinter = printerSet.parts;
   const lookWakes = shown.morning === undefined ? undefined : (now: Date) => wakesTomorrow((shown.morning as (now: Date) => MorningView)(now), options.config.morning.days, now);
+  const jarvisUp = (): boolean | null => (desk.view(Date.now()).running ? true : Date.now() - startedAt.getTime() < runningMs ? null : false);
   const lookParts: LookParts = {
     home: {
       calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2),
@@ -1370,7 +1371,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       countdowns: countdownStore === undefined ? undefined : async (now) => (await countdownStore.view(now)).countdowns,
       disruption: disruptionWatch === undefined ? undefined : (now, guest) => disruptionWatch.card(now, guest),
       watched: options.config.watchTrains === true && watching !== undefined ? (now, guest) => wallTrainWatches(watching, guest, now) : undefined,
-      jarvis: () => desk.view(Date.now()),
+      jarvis: () => ({ running: jarvisUp() !== false }),
       goodnight: goodnightRead,
       wakeAt: lookWakes,
       morning: lookMorning,
@@ -1469,6 +1470,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     how: {
       how: (at) => howPage(features, jarvisSwitches.view(at.getTime()), timingsStore?.summary(at)),
       switches: (at) => jarvisSwitches.view(at.getTime()),
+      running: jarvisUp,
       timed: timingsStore !== undefined,
       brain: (at) => brainPage(brainMaps.view(at.getTime()), at),
       whisperMb: beszelRead === undefined ? undefined : async () => (await beszelRead()).containers.find((one) => one.name === "whisper")?.memoryMB ?? null,
@@ -1478,6 +1480,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     ask: {
       phrases: phrasesStore === undefined ? undefined : (at) => phrasesStore.view(at),
       switches: (at) => jarvisSwitches.view(at.getTime()),
+      running: jarvisUp,
       pages: (guest) => lookListed(guest).groups.flatMap((group) => group.pages),
       hub: async () => {
         const has: [HubNeed, boolean][] = [

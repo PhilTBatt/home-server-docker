@@ -114,4 +114,5 @@ export const retiredPages: readonly RetiredPage[] = [
 ];
 
 export const phoneMoment = "phone";
+export const stationTabs = ["departures", "stationtwo", "stationthree", "stationfour"] as const;
 export const alwaysPrivate: readonly string[] = ["daymap", "security", "train", "games", "printer", "overnight", "health", "memory", "network", "growth", "code", "brain", "reminder", "connections", "switches", "pages"];

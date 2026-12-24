@@ -7,7 +7,7 @@ import { createReminders } from "../../reminders/reminders.js";
 import { createJarvisDesk } from "../../wall/jarvis.js";
 import { retiredPages, wallTabs } from "../../wall/tabs.js";
 import { wallPages } from "../../wall/pages.js";
-import { pageSwitchedOff } from "../../wall/routes.js";
+import { noSuchStation, pageSwitchedOff } from "../../wall/routes.js";
 
 const env = { ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), MODES: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off" };
 const everything = {
@@ -37,7 +37,7 @@ test("with everything on, every main page and While you slept opens by name and 
   }
   for (const tab of wallTabs) {
     const reply = await open(tab.id);
-    if (reply.statusCode !== 200) assert.deepEqual([tab.id, reply.statusCode, reply.json()], [tab.id, 404, pageSwitchedOff]);
+    if (reply.statusCode !== 200) assert.deepEqual([tab.id, reply.statusCode, reply.json()], [tab.id, 404, ["stationtwo", "stationthree", "stationfour"].includes(tab.id) ? noSuchStation : pageSwitchedOff]);
   }
   await app.close();
 });
