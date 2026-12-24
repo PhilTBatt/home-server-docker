@@ -1237,8 +1237,6 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const thingReads: ThingReads = {
     circuit: async () => (await circuitStore.list()).circuits,
     pc: async () => (await pcBuilds.list()).builds,
-    design: () => forgeDesigns.things(),
-    robot: () => robotSet.store.things(),
     model: async () => (await modelLibrary.list()).map((one) => ({ id: one.id, name: one.title, changed: one.added })),
     print: async () => {
       await workshopLogSet.parts.ready();
