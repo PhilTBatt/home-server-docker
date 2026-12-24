@@ -1379,6 +1379,14 @@ function onTheServer(line, settings) {
   assert.match(line, /need to be on in api\/\.env, then docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);
 }
 
+/** @param {string} line */
+function caseIn(line) {
+  const name = /on the phone, More, Workshop, Models, Design something with Claude, then pick (.+) under Start from a board case \(needs MODEL_DESIGN on\)/.exec(line)?.[1];
+  const listed = JSON.parse(readFileSync(new URL("./circuits/boards/cases/index.json", import.meta.url), "utf8")).find((/** @type {any} */ one) => one.title === name);
+  assert.ok(listed, line);
+  return listed.file;
+}
+
 test("each sensor board's guide carries its own program and every step to the real board, each with its done when", () => {
   const programs = { "room-sensors": "room", "filament-sensor": "filament-box", "door-sensor": "room-door", "window-sensor": "room-window" };
   const gadgets = { "room-sensors": ["Room box", " (Room sensors is ticked already)"], "filament-sensor": ["Filament box", ""], "door-sensor": ["Door board", ""], "window-sensor": ["Window board", ""] };
@@ -1400,8 +1408,7 @@ test("each sensor board's guide carries its own program and every step to the re
     assert.ok(guide.trouble.some((/** @type {string} */ line) => line.includes("secrets.py") && line.includes("Add it again there")), "a board set up by hand is dealt with, out of the steps");
     const last = guide.setup[guide.setup.length - 1];
     assert.ok(last.includes('search the models page for "Pico 2 W case"'), id);
-    const scad = /hub\/circuits\/boards\/cases\/([a-z-]+\.scad)/.exec(last);
-    assert.ok(scad !== null && readFileSync(new URL(`./circuits/boards/cases/${scad[1]}`, import.meta.url), "utf8").includes("board_length"), id);
+    assert.ok(readFileSync(new URL(`./circuits/boards/cases/${caseIn(last)}`, import.meta.url), "utf8").includes("board_length"), id);
     assert.ok(guide.parts.some((/** @type {any} */ part) => part.what.includes("Pico 2 W")), id);
   }
 });
@@ -1420,7 +1427,8 @@ test("the doorway board's guide ends with the test by hand, done with a duvet or
   assert.ok(/Only when every one of these does what it says/.test(hand[hand.length - 1]));
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("secrets.py") && line.includes("nowhere on the laptop or in the repo")));
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("set up by hand, not on the Gadgets page") && line.includes("holds no token and has no updates over Wi-Fi")));
-  assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("hub/circuits/boards/cases/doorway.scad")));
+  assert.equal(caseIn(guide.setup.find((/** @type {string} */ line) => line.startsWith("A case: "))), "doorway.scad");
+  assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("gadget_link.py, doorway.py and secrets.example.py. Done when: all three")), "every file a later step opens is fetched");
   assert.ok(guide.safety.some((/** @type {string} */ line) => /mains/.test(line)) && guide.safety.some((/** @type {string} */ line) => /Never a hand, and never a dog/.test(line)));
   const all = [...guide.wiring, ...guide.setup, ...guide.safety].join(" ");
   assert.equal(/\b(neutral|230 ?V|240 ?V|consumer unit|fuse ?box)\b/i.test(all), false, "nothing here wires mains");
@@ -1438,6 +1446,22 @@ test("the doorway board's guide keeps the small beam for the bench and puts a 12
   has(guide.unconfirmed, /76 cm wide.*None of it has been tried/);
   const steps = guide.setup.map((/** @type {string} */ line) => /10 kΩ out and run the receiver's output/.test(line));
   assert.ok(steps.indexOf(true) > guide.setup.findIndex((/** @type {string} */ line) => /the meter check on the receiver's output/.test(line)));
+});
+
+test("the older guides say when to pull every lead before a wire is moved, and never lead 5 V or 12 V to a Pico pin", () => {
+  const guide = (/** @type {string} */ id) => course.lessonById(id).guide;
+  assert.match(course.doorwayHandTest[5], /^At the board, both supplies off: take the receiver's output wire off GP17\. Put both on.*Then turn both supplies off again and put the wire back\.$/);
+  assert.ok(guide("doorway-sensor").setup.some((/** @type {string} */ line) => /12 V supply off:.*output going through the 10 kΩ to 3V3\(OUT\) and nowhere else\. Done when: with both supplies on/.test(line)));
+  const lights = guide("lights").checks;
+  const alone = lights.findIndex((/** @type {string} */ line) => line.includes("plug in the supply alone"));
+  assert.equal(lights[alone + 1], "Unplug the supply again. Only then connect the strip, ground first, and plug the supply in last.");
+  const glove = guide("glove");
+  assert.ok(glove.wiring.some((/** @type {string} */ line) => line.startsWith("GY-521 VCC to 3V3(OUT), pin 36")));
+  assert.doesNotMatch(JSON.stringify(glove), /GY-521 VCC to (?:VBUS|VSYS)|use VBUS/);
+  assert.match(glove.trouble.join(" "), /Take the USB lead out and the cells out of the holder first, then re-solder it/);
+  assert.doesNotMatch(readFileSync(new URL("./src/circuits/starters.ts", import.meta.url), "utf8"), /VBUS on a real GY-521/);
+  assert.match(guide("room-sensors").wiring.join(" "), /Read the three names on yours before it goes in: the order differs between makers/);
+  assert.match(readFileSync(new URL("./src/circuits/ui/lesson-strip.tsx", import.meta.url), "utf8"), />Wiring, in this order, with every lead out</);
 });
 
 test("every guide names Thonny's menus as Thonny 5 does, and the ones that end in a set-up file say its red Connection lost is right, never to press Stop, and to look at the Gadgets page", () => {

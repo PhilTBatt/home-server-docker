@@ -106,6 +106,12 @@ test("the words are the butler's: short, plain, British, with no exclamation, ap
   }
 });
 
+test("a supply whose leads aren't red and black is measured before it meets a light strip's controller, and a motion sensor goes in by the names on it", () => {
+  const say = (guide: string, id: string) => guideById(guide)?.steps.find((step) => step.id === id)?.say ?? "";
+  assert.match(say("strips", "power"), /If the leads aren't red and black, find plus with the meter first, then unplug the supply again/);
+  for (const guide of ["room", "room-box"]) assert.match(say(guide, "motion"), /Check the names on yours first: the order differs between makers\./, guide);
+});
+
 test("running the set-up file says beforehand that Thonny's red Connection lost is right and that Stop halts the Pico", () => {
   const setups = guides.flatMap((guide) => guide.steps.filter((step) => /set-up file in Thonny/.test(step.say)).map((step) => ({ id: guide.id, say: step.say })));
   assert.deepEqual(setups.map((one) => one.id), ["shortcut-pad", "controller"]);
@@ -131,7 +137,7 @@ test("a gadget's set-up file is made in the laptop's browser, where it runs, and
 });
 
 test("every step has a short name for the wall's step bar, sixteen characters at most and said once in its walk-through, and a wire's starts with its own colour", () => {
-  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 149);
+  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 150);
   for (const guide of guides) {
     const names = guide.steps.map((step) => step.short);
     assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length, `${guide.id} says each short name once`);
@@ -182,10 +188,10 @@ test("at the door the doorway board's bench beam is swapped for a 12 volt pair, 
   assert.deepEqual(ids.slice(ids.indexOf("run")), ["run", "swap", "swap-emitter", "swap-check", "swap-receiver", "mount", "hand"]);
   const say = (id: string) => steps[ids.indexOf(id)]?.say ?? "";
   assert.match(say("swap"), /half a metre.*76 centimetres.*12 volt pair rated for 5 metres/);
-  assert.match(say("swap-emitter"), /collector of a PN2222A.*1 kilohm to GP16/);
-  assert.match(say("swap-check"), /its output to nothing yet.*under 0\.6 with it broken/);
+  assert.match(say("swap-emitter"), /^Pull the board's USB lead and the 12 volt plug first\..*PN2222A's collector.*1 kilohm to GP16\. The supply's ground joins a Pico ground pin\.$/);
+  assert.match(say("swap-check"), /^Still unplugged: .*output through 10 kilohms to 3V3 and nowhere else\. Then plug both in and measure.*under 0\.6 broken\.$/);
   const coloursOf = (step: string) => (starters.find((one) => one.id === "doorway-board")?.circuit.wires ?? []).filter((wire) => steps.some((one) => one.id === step && one.wire === wire.id)).map((wire) => wire.colour);
   for (const step of ["sender", "sender-ground"]) assert.match(say("swap-emitter"), new RegExp(`\\b${coloursOf(step)[0]}\\b`, "i"), step);
   for (const step of ["receiver-power", "receiver-signal", "receiver-ground"]) assert.match(say("swap-check"), new RegExp(`\\b${coloursOf(step)[0]}\\b`, "i"), step);
-  assert.match(say("swap-receiver"), /^Only then the output goes to GP17 through 1 kilohm.*Plus 12 volts never touches a Pico pin\./);
+  assert.match(say("swap-receiver"), /^Only if that was right: pull both plugs, .*1 kilohm to GP17\. Plus 12 volts never touches a Pico pin\. Then plug both in\.$/);
 });

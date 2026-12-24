@@ -130,7 +130,7 @@ export function GuideSheet({ guide, onClose }: { guide: BuildGuide; onClose: () 
       </section>
       <section class="cs-guide-part" data-jump="wiring">
         <div class="cs-guide-tick-top">
-          <h3 class="cs-guide-head">Wiring, in this order</h3>
+          <h3 class="cs-guide-head">Wiring, in this order, with every lead out</h3>
           <span class="cs-guide-count">
             {wiresTicked} of {guide.wiring.length} done
           </span>
