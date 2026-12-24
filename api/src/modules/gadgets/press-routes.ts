@@ -4,6 +4,7 @@ import type { Cable } from "./cable.js";
 import { kindButtons, kindDefaults, type ButtonSet } from "./defaults.js";
 import { gadgetIdPattern, type Gadget, type Gadgets } from "./gadgets.js";
 import { barredFor, barredSaid, benchSaid, moves, neverWords, readRef, type Runners } from "./moves.js";
+import { ownPad, padUnknown, type PadOptions } from "./pad-routes.js";
 import { pressShape, readPress, type Presses } from "./presses.js";
 import type { RefusedWords } from "./refused-words.js";
 import { buttonLabels } from "./tags.js";
@@ -33,8 +34,8 @@ export function movesView(runners: Runners) {
   return { moves: moves.map((move) => ({ id: move.id, name: move.name, suits: move.suits, ...(move.takes === undefined ? {} : { takes: move.takes }), group: move.group, there: runners.there(move.group), ...(move.notFor === undefined ? {} : { notFor: move.notFor }) })), never: neverWords };
 }
 
-export const pressRoutes: FastifyPluginAsync<PressOptions> = async (app, options) => {
-  const { gadgets, presses, saved } = options;
+export const pressRoutes: FastifyPluginAsync<PressOptions & PadOptions> = async (app, options) => {
+  const { gadgets, pads, presses, saved } = options;
   const found = (id: string) => (gadgetIdPattern.test(id) ? gadgets.find(id) : null);
 
   app.post("/presses", { bodyLimit: 1024, logLevel: "warn" }, async (request, reply) => {
@@ -69,7 +70,7 @@ export const pressRoutes: FastifyPluginAsync<PressOptions> = async (app, options
     return reply.header("cache-control", "no-store").send({ ...heard, heardAt: presses.heard(gadget.id).heardAt });
   });
 
-  app.put<{ Params: { id: string; button: string } }>("/:id/buttons/:button", { bodyLimit: 1024, logLevel: "warn" }, async (request, reply) => {
+  app.put<{ Params: { id: string; button: string }; Querystring: { pad?: unknown } }>("/:id/buttons/:button", { bodyLimit: 1024, logLevel: "warn" }, async (request, reply) => {
     const refused = refusedTap(options, request.caller, request.headers);
     if (refused !== null) return reply.code(refused.code).send(refused.body);
     const gadget = found(request.params.id);
@@ -79,32 +80,38 @@ export const pressRoutes: FastifyPluginAsync<PressOptions> = async (app, options
     if (set === null) return reply.code(400).send(buttonShape);
     const barred = Object.values(set).find((ref) => barredFor(gadget.kind, ref.move, request.params.button));
     if (barred !== undefined) return reply.code(400).send({ error: barredSaid(gadget.kind, barred.move) });
-    const done = await saved.set(gadget.id, request.params.button, set);
+    const pad = ownPad(pads, gadget, request.query.pad);
+    if (pad === undefined) return reply.code(404).send(padUnknown);
+    const done = pad === null ? await saved.set(gadget.id, request.params.button, set) : await pads.set(gadget.id, pad, request.params.button, set);
     if (done === "full") return reply.code(409).send(buttonsFull);
     if (done === "not saved") return reply.code(500).send(gadgetNotSaved);
     return { button: request.params.button, set, changed: true };
   });
 
-  app.delete<{ Params: { id: string; button: string } }>("/:id/buttons/:button", { logLevel: "warn" }, async (request, reply) => {
+  app.delete<{ Params: { id: string; button: string }; Querystring: { pad?: unknown } }>("/:id/buttons/:button", { logLevel: "warn" }, async (request, reply) => {
     const refused = refusedTap(options, request.caller, request.headers);
     if (refused !== null) return reply.code(refused.code).send(refused.body);
     const gadget = found(request.params.id);
     if (gadget === null) return reply.code(404).send(gadgetUnknown);
     if (!buttonPattern.test(request.params.button)) return reply.code(400).send(buttonUnknown);
-    if ((await saved.clear(gadget.id, request.params.button)) === "not saved") return reply.code(500).send(gadgetNotSaved);
+    const pad = ownPad(pads, gadget, request.query.pad);
+    if (pad === undefined) return reply.code(404).send(padUnknown);
+    if ((pad === null ? await saved.clear(gadget.id, request.params.button) : await pads.clear(gadget.id, pad, request.params.button)) === "not saved") return reply.code(500).send(gadgetNotSaved);
     return { button: request.params.button, set: kindDefaults[gadget.kind].buttons[request.params.button] ?? null, changed: false };
   });
 
-  app.delete<{ Params: { id: string } }>("/:id/buttons", async (request, reply) => {
+  app.delete<{ Params: { id: string }; Querystring: { pad?: unknown } }>("/:id/buttons", async (request, reply) => {
     const refused = refusedTap(options, request.caller, request.headers);
     if (refused !== null) return reply.code(refused.code).send(refused.body);
     const gadget = found(request.params.id);
     if (gadget === null) return reply.code(404).send(gadgetUnknown);
-    if ((await saved.clear(gadget.id)) === "not saved") return reply.code(500).send(gadgetNotSaved);
-    return { buttons: presses.buttonsOf(gadget), changed: [] };
+    const pad = ownPad(pads, gadget, request.query.pad);
+    if (pad === undefined) return reply.code(404).send(padUnknown);
+    if ((pad === null ? await saved.clear(gadget.id) : await pads.clear(gadget.id, pad)) === "not saved") return reply.code(500).send(gadgetNotSaved);
+    return { buttons: kindDefaults[gadget.kind].buttons, changed: [] };
   });
 };
 
 export function shownGadget(presses: Presses, saved: SavedButtons) {
-  return (gadget: Parameters<Presses["buttonsOf"]>[0]) => ({ ...gadget, ...presses.heard(gadget.id), buttons: presses.buttonsOf(gadget), changed: Object.keys(saved.of(gadget.id)), defaults: kindDefaults[gadget.kind].buttons, inMenu: kindDefaults[gadget.kind].inMenu, names: kindButtons[gadget.kind], labels: buttonLabels([...presses.heard(gadget.id).seen, ...Object.keys(saved.of(gadget.id))]) });
+  return (gadget: Parameters<Presses["buttonsOf"]>[0]) => ({ ...gadget, ...presses.heard(gadget.id), buttons: presses.buttonsOf(gadget), changed: Object.keys(saved.of(gadget.id)), defaults: kindDefaults[gadget.kind].buttons, inMenu: kindDefaults[gadget.kind].inMenu, names: kindButtons[gadget.kind], labels: buttonLabels([...presses.heard(gadget.id).seen, ...Object.keys(saved.of(gadget.id))]), ...presses.padsOf(gadget) });
 }

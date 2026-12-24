@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { backlogMs, buttonName, drawings, goneFromWall, goneSays, guestSays, heardLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, neverHeardSays, noGadgetsSays, nothingSays, offered, padShapes, pagesFrom, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote } from "./gadgets-card.js";
+import { backlogMs, buttonName, controllersOf, drawings, eachItsOwnSays, goneFromWall, goneSays, guestSays, heardLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, neverHeardSays, noGadgetsSays, notPressedSays, nothingSays, notToldSays, offered, padShapes, padsFullSays, pagesFrom, plainSays, quietSays, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote } from "./gadgets-card.js";
 import { iconNames } from "./icons.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
@@ -61,6 +61,9 @@ const asking = { ask: "abcdefghijklmnopqrstuv", code: "0482", kind: "pad", name:
 const token = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO_-";
 const now = Date.parse("2026-12-14T08:05:00.000Z");
 const choices = { pages: [{ id: "train", name: "Your trains" }], scenes: [{ id: "film", name: "film" }] };
+const byCable = { id: "0a1b2c3d", name: "Example USB pad", connected: 1, heardAt: "2026-12-14T08:04:30.000Z", seen: ["a"], changed: ["view"], buttons: { ...defaults, view: { press: { move: "open-page", with: "train" } } } };
+const byAir = { id: "4e5f6a7b", name: "Example Bluetooth pad", connected: 0, heardAt: "2026-12-13T21:05:00.000Z", seen: [], changed: [], buttons: defaults };
+const several = { ...pad, heardAt: "2026-12-14T08:04:30.000Z", from: "Example USB pad", told: true, plugged: 1, plain: false, padsFull: false, pads: [byCable, byAir] };
 const live = (/** @type {number} */ seq, /** @type {[string, string][]} */ presses, heardAt = "2026-12-14T08:05:01.000Z") => ({ seq, presses: presses.map(([button, action], at) => ({ seq: seq - presses.length + at + 1, button, action, at: heardAt })), heardAt });
 const opened = async (/** @type {Record<string, unknown>} */ more = {}) => {
   const page = await openPage({ replies: { ...pageReplies(), ...more } });
@@ -482,4 +485,93 @@ test("everything from the hub and from a pad is drawn as text, and a token never
   assert.equal(row(page).querySelector(".rl-name").textContent, sly);
   assert.equal(page.byId("page-gadgets").querySelectorAll("img").length, 0);
   assert.equal(page.text("gadgets-asking-name"), `${sly}, a game pad, is asking to join.`);
+});
+
+test("each controller has a card of its own: whether it's connected, when it was last heard, its own drawing and its own buttons, under one Game pad that says how many are in", async () => {
+  const page = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [several] } });
+  const names = page.byId("gadgets-list").children.map((/** @type {any} */ one) => [one.querySelector(".rl-name").textContent, one.querySelector(".rl-line").textContent, one.querySelectorAll("svg").length]);
+  assert.deepEqual(names, [["Game pad", "1 controller connected now.", 0], ["Example USB pad", "Connected. Heard just now.", 1], ["Example Bluetooth pad", "Not connected. Last heard 13 Dec, 21:05.", 1]]);
+  const said = row(page).querySelectorAll("p").map((/** @type {any} */ one) => one.textContent);
+  assert.deepEqual(said.slice(1), [eachItsOwnSays, "A new one starts with the 2 buttons you changed before each had its own."]);
+  const acts = (/** @type {number} */ at) => row(page, at).querySelectorAll(".gp-acts button").map((/** @type {any} */ one) => one.textContent);
+  assert.deepEqual([acts(0), acts(1), acts(2)], [["Start new ones from default", "Remove"], ["All buttons back to default"], ["Forget"]], "only one that's unplugged can be forgotten");
+  assert.deepEqual([row(page, 1).querySelectorAll(".gp-changed").length, row(page, 2).querySelectorAll(".gp-changed").length], [1, 0]);
+  assert.deepEqual([row(page, 1).querySelector("svg").getAttribute("aria-label"), row(page, 2).querySelector("svg").getAttribute("aria-label")], ["Example USB pad's buttons", "Example Bluetooth pad's buttons"]);
+  const [cable, air] = controllersOf(several);
+  assert.deepEqual([cable.id, cable.pad, cable.pads], ["pad-1", byCable.id, undefined]);
+  assert.equal(heardLine({ ...cable, connected: 2 }, now), "Connected, 2 of them. Heard just now.");
+  assert.equal(heardLine({ ...air, heardAt: null }, now), `Not connected. ${notPressedSays}`);
+  assert.equal(heardLine({ ...cable, told: null, connected: 0 }, now), "Heard just now", "with nothing said by the service the page claims neither");
+  assert.deepEqual([heardLine({ ...several, plugged: 0 }, now), heardLine({ ...several, plugged: 2 }, now), heardLine({ ...several, told: false }, now), heardLine({ ...several, told: null }, now)], ["No controller is connected now.", "2 controllers connected now.", quietSays, notToldSays]);
+  assert.deepEqual([heardLine({ ...several, pads: [], plugged: 0 }, now), heardLine({ ...several, pads: [], plugged: 1 }, now), heardLine({ ...several, pads: [], told: null }, now)], ["Not connected. Heard just now.", "Connected. Heard just now.", "Heard just now, as Example USB pad"]);
+  const named = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...several, buttons: defaults, changed: [] }] } });
+  assert.ok(row(named, 1).textContent.includes("Open a page: Your trains \u00b7 changed"), "a page set on one controller alone is asked for by name");
+  const full = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...several, padsFull: true, changed: [] }] } });
+  assert.ok(row(full).textContent.includes(padsFullSays));
+  assert.deepEqual(row(full).querySelectorAll(".gp-acts button").map((/** @type {any} */ one) => one.textContent), ["Remove"]);
+  const plain = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...several, plugged: 2, plain: true }] } });
+  assert.deepEqual([row(plain).querySelectorAll("svg").length, row(plain).querySelector(".rl-line").textContent, row(plain).textContent.includes(plainSays)], [1, "2 controllers connected now.", true], "a controller with no name keeps the Game pad's own drawing and buttons");
+  assert.deepEqual(row(plain).querySelectorAll(".gp-acts button").map((/** @type {any} */ one) => one.textContent), ["All buttons back to default", "Remove"]);
+});
+
+test("a controller's press lights its own card and no other's, and unplugging it changes its line within one read", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  const page = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [several] }, "/api/gadgets/pad-1/live": () => new Promise((done) => void waiting.push(done)) });
+  await page.pass(liveStartMs);
+  const answer = async (/** @type {unknown} */ reply) => {
+    /** @type {(reply: unknown) => void} */ (waiting.shift())(replied(200, reply));
+    await page.settle();
+    await page.pass(200);
+  };
+  const from = (/** @type {number} */ seq, /** @type {[string, string, string?][]} */ presses) => ({ seq, heardAt: "2026-12-14T08:05:01.000Z", presses: presses.map(([button, action, one], at) => ({ seq: seq - presses.length + at + 1, button, action, at: "2026-12-14T08:05:01.000Z", ...(one === undefined ? {} : { pad: one }) })) });
+  await answer(from(1, []));
+  const lit = () => [0, 1, 2].map((at) => row(page, at).querySelectorAll(".gp-lit").length);
+  await answer(from(2, [["a", "down", byAir.id]]));
+  assert.deepEqual(lit(), [0, 0, 2]);
+  assert.equal(row(page, 2).querySelector(".rl-line").textContent, "Not connected. Heard just now.");
+  await answer(from(4, [["a", "up", byAir.id], ["b", "down", byCable.id]]));
+  assert.deepEqual(lit(), [0, 2, 0]);
+  const reads = page.asked("/api/gadgets");
+  await answer(from(6, [["a", "down", "99999999"]]));
+  assert.equal(page.asked("/api/gadgets"), reads + 1, "one nobody has seen before is read in");
+  page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [{ ...several, plugged: 0, pads: [{ ...byCable, connected: 0 }, byAir] }] };
+  await page.pass(6_000);
+  assert.deepEqual([row(page).querySelector(".rl-line").textContent, row(page, 1).querySelector(".rl-line").textContent.startsWith("Not connected.")], ["No controller is connected now.", true]);
+});
+
+test("saving, one back to default and all back to default name the controller they're for, Forget asks first, and Start new ones from default leaves the ones here alone", async () => {
+  const at = "/api/gadgets/pad-1/buttons";
+  const page = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [several] }, [`PUT ${at}/lt`]: {}, [`DELETE ${at}/view`]: {}, [`DELETE ${at}`]: {}, [`DELETE /api/gadgets/pad-1/pads/${byAir.id}`]: {}, [`PUT ${at}/lt?pad=${byAir.id}`]: {}, [`DELETE ${at}/view?pad=${byCable.id}`]: {}, [`DELETE ${at}?pad=${byCable.id}`]: {} });
+  const key = (/** @type {number} */ card, /** @type {string} */ name) => row(page, card).querySelectorAll(".gp-key").find((/** @type {any} */ one) => one.getAttribute("aria-label").startsWith(`${buttonName("pad", name)}:`));
+  await page.click(key(2, "lt"));
+  assert.match(page.text("gadgets-usual"), /^On Example Bluetooth pad\. Default: /);
+  page.byId("gadgets-press").value = "home";
+  page.byId("gadgets-form").requestSubmit();
+  await page.settle();
+  assert.equal(page.text("gadgets-status"), "Left trigger on Example Bluetooth pad: Home.");
+  await page.click(key(1, "view"));
+  await page.click("gadgets-one-default");
+  await page.click(row(page, 1).querySelector(".gp-acts button"));
+  assert.match(page.view.confirmed[0], /^Put every button on Example USB pad back to its default\?/);
+  await page.click(row(page, 2).querySelector(".gp-acts button"));
+  assert.equal(page.view.confirmed[1], "Forget Example Bluetooth pad? Its button changes go, and it starts afresh if it's plugged in again.");
+  assert.equal(page.text("gadgets-status"), "Forgot Example Bluetooth pad.");
+  await page.click(row(page).querySelectorAll(".gp-acts button")[0]);
+  assert.equal(page.view.confirmed[2], "Start new controllers from the default buttons? The ones already here keep theirs.");
+  page.view.confirms = false;
+  await page.click(row(page, 2).querySelector(".gp-acts button"));
+  await page.click(row(page).querySelectorAll(".gp-acts button")[1]);
+  assert.match(page.view.confirmed[4], /every controller's button changes are forgotten\.$/);
+  assert.deepEqual(page.asks.filter((one) => one.method !== "GET").map((one) => `${one.method} ${one.path}`), [`PUT ${at}/lt?pad=${byAir.id}`, `DELETE ${at}/view?pad=${byCable.id}`, `DELETE ${at}?pad=${byCable.id}`, `DELETE /api/gadgets/pad-1/pads/${byAir.id}`, `DELETE ${at}`]);
+});
+
+test("a controller's name is drawn as text, and a list of controllers of the wrong shape is refused whole", async () => {
+  const sly = "<img src=x onerror=alert(1)>";
+  const page = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...several, pads: [{ ...byCable, name: sly }] }] } });
+  assert.equal(row(page, 1).querySelector(".rl-name").textContent, sly);
+  assert.equal(page.byId("page-gadgets").querySelectorAll("img").length, 0);
+  assert.equal(isGadget(several), true);
+  for (const bad of [{ pads: "none" }, { pads: [byCable, byCable] }, { pads: [{ ...byCable, id: "pad-1" }] }, { pads: [{ ...byCable, name: "a\u202eb" }] }, { pads: [{ ...byCable, name: "n".repeat(61) }] }, { pads: [{ ...byCable, connected: -1 }] }, { pads: [{ ...byCable, heardAt: "today" }] }, { told: "yes" }, { plugged: 1.5 }, { plain: 1 }, { padsFull: undefined }]) assert.equal(isGadget({ ...several, ...bad }), false, JSON.stringify(bad).slice(0, 80));
+  assert.equal(isLiveReply({ seq: 1, heardAt: null, presses: [{ button: "a", action: "down", pad: "not an id" }] }), false);
 });
