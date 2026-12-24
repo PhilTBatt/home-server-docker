@@ -14,7 +14,6 @@ import { correctWordWays, forgetWordWays, saidWordIn, teachWordWays, type SaidHe
 import { louderWords, quieterWords, quietOffWords, quietOnWords, tellWords, volumeWordIn, type VolumeWord } from "./volumes.js";
 import { away, awake, back, bedtime, coding, gaming, guestOff, guestOn, modeWordIn, normal, type Mode, type ModeWord } from "./modes.js";
 import { buildNextWords, buildWordIn, offWords, waitingWords, wentWords } from "./build-list.js";
-import { favouriteAddWords, favouriteReadWords, favouriteRemoveWords, favouriteWordIn, type FavouriteWord } from "./favourite-words.js";
 import { printWordIn, type PrintWord } from "./print-list.js";
 import { modelStepWords, modelWordIn, type ModelWord } from "./model-words.js";
 import { walkAgainWords, walkApartWords, walkBackWords, walkNextWords, walkShowWords, walkStartWords, walkStepWords, walkStopWords, walkTogetherWords, walkWhereWords, walkWordIn, type WalkWord } from "./build-walk.js";
@@ -109,7 +108,6 @@ export const matchers = {
   spokenModeWord: { run: (said) => modesTried.map((mode) => modeWordIn(said, mode, true)).find((word) => word !== null) ?? null, kinds: { "set mode": true, "guest on": true, "guest off": true, away: true, "bedtime at": true, "mode for": true, "mode until": true } satisfies Record<ModeWord["kind"], boolean> },
   officeWordIn: { run: (said) => { const word = officeWordIn(said); return word === null ? null : { kind: word.office ? "office" : "home", when: word.when }; }, kinds: { office: true, home: true } },
   buildWordIn: { run: (said) => buildWordIn(said), kinds: { waiting: true, went: true, next: true, add: true, off: true } satisfies Record<NonNullable<ReturnType<typeof buildWordIn>>["kind"], boolean> },
-  favouriteWordIn: { run: (said) => favouriteWordIn(said), kinds: { add: true, remove: true, read: true } satisfies Record<FavouriteWord["kind"], boolean> },
   printWordIn: { run: (said) => printWordIn(said), kinds: { add: true, read: true, remove: true, tick: true } satisfies Record<PrintWord["kind"], boolean> },
   modelWordIn: { run: (said) => modelWordIn(said), kinds: { step: true, show: true } satisfies Record<ModelWord["kind"], boolean> },
   "buildWalk.wordIn": { run: (said) => { const word = walkWordIn(said); return word === null ? null : word.kind === "move" ? { kind: word.to } : { kind: word.kind }; }, kinds: { start: true, next: true, back: true, again: true, where: true, step: true, apart: true, together: true, show: true, stop: true, pick: false } satisfies Record<Exclude<WalkWord["kind"], "move"> | Extract<WalkWord, { kind: "move" }>["to"], boolean> },
@@ -202,9 +200,6 @@ export const phrases: readonly Phrase[] = [
   { id: "build-next", matcher: "buildWordIn", kind: "next", does: "say what's next on the build list and what you've asked for", says: buildNextWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "build-add", matcher: "buildWordIn", kind: "add", does: "put something on the build list for a chat to pick up", says: ["add a light for the desk to the build list", "put bin day on the wall on the build list"], parts: "add [anything] to the build list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "build-off", matcher: "buildWordIn", kind: "off", does: "take the last thing you asked for off the build list", says: offWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
-  { id: "favourite-add", matcher: "favouriteWordIn", kind: "add", does: "make the page that's on the wall a favourite, so it comes first on the map of pages", says: favouriteAddWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
-  { id: "favourite-remove", matcher: "favouriteWordIn", kind: "remove", does: "take the page that's on the wall off your favourites", says: favouriteRemoveWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
-  { id: "favourite-read", matcher: "favouriteWordIn", kind: "read", does: "tell you your favourite pages, in order", says: favouriteReadWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
   { id: "print-add", matcher: "printWordIn", kind: "add", does: "put one thing to make on the print list", says: ["add a hook for the hallway to the print list", "put a cable clip on the print list"], parts: "add [anything] to the print list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "print-read", matcher: "printWordIn", kind: "read", does: "read out what's still to make on the print list: the first six, then how many more", says: ["what's on the print list?", "read me the print list", "what's left on the print list?"], phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },
   { id: "print-tick", matcher: "printWordIn", kind: "tick", does: "tick one thing on the print list as made", says: ["tick the hook off the print list", "mark the hook as printed on the print list"], parts: "tick [a thing] off the print list", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"] },

@@ -223,7 +223,6 @@ function eachReply() {
     "/api/talk/answers": { taps: true, key: null, answers: [] },
     "/api/wand/state": { seq: 1, pointing: null },
     "/api/wall/pages": { pages: [{ id: "train", title: "Your trains", private: false }, { id: "weather", title: "The weather", private: false }, { id: "mail", title: "Your email", private: true }] },
-    "/api/wall/favourites": { most: 12, read: true, starred: ["weather"], favourites: [{ id: "weather", title: "The weather" }], folders: [{ id: "folderday", title: "Your day", pages: [{ id: "train", title: "Your trains" }, { id: "weather", title: "The weather" }, { id: "mail", title: "Your email" }] }] },
     "/api/wall/pair/open": { open: false, seconds: 0, refused: 0 },
     "/api/projector": fixture("projector-card", "paired"),
     "/api/projector/tvs": fixture("tvs-card", "view"),

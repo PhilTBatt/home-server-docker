@@ -98,7 +98,7 @@ import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
 import { backOnline, cardWaitMs, createKept, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
 import { createUses } from "./uses-card.js";
-import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, starLabel, starRequest, starredRows, starsFrom, starsPath, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
+import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
 /**
  * @typedef {object} Download
  * @property {string} name
@@ -4972,8 +4972,8 @@ const wandNoTiltMs = 1500;
 const wandDialLeast = 0.02;
 const wandDialStep = 0.125;
 /** @typedef {{ requestPermission?: () => Promise<string> }} AskingSensor */
-/** @type {{ shown: boolean, on: boolean | null, allowed: boolean, listening: boolean, aiming: boolean, asking: boolean, centre: import("./wand.js").Centre | null, raw: import("./wand.js").Point | null, smooth: import("./wand.js").Point | null, smoothAt: number, sent: import("./wand.js").Point | null, twisting: boolean, flicking: boolean, moving: boolean, centreOnce: ((event: DeviceOrientationEvent) => void) | null, stateTimer: number | undefined, moveTimer: number | undefined, tiltTimer: number | undefined, tilted: boolean, state: import("./wand.js").WandState | null, pages: import("./wand.js").WallPageChoice[], stars: { starred: string[], can: string[], read: boolean } | null, dropped: number, starring: boolean, chosen: string | null, dial: number, dialFrom: number | null, gestures: ReturnType<typeof createWandGestures>, backoff: ReturnType<typeof createBackoff>, throttle: ReturnType<typeof createThrottle>, seq: ReturnType<typeof createSeq> }} */
-const wand = { shown: false, on: null, allowed: false, listening: false, aiming: false, asking: false, centre: null, raw: null, smooth: null, smoothAt: 0, sent: null, twisting: false, flicking: false, moving: false, centreOnce: null, stateTimer: undefined, moveTimer: undefined, tiltTimer: undefined, tilted: false, state: null, pages: [], stars: null, dropped: 0, starring: false, chosen: null, dial: 0, dialFrom: null, gestures: createWandGestures(), backoff: createBackoff(), throttle: createThrottle(movesPerSecond), seq: createSeq() };
+/** @type {{ shown: boolean, on: boolean | null, allowed: boolean, listening: boolean, aiming: boolean, asking: boolean, centre: import("./wand.js").Centre | null, raw: import("./wand.js").Point | null, smooth: import("./wand.js").Point | null, smoothAt: number, sent: import("./wand.js").Point | null, twisting: boolean, flicking: boolean, moving: boolean, centreOnce: ((event: DeviceOrientationEvent) => void) | null, stateTimer: number | undefined, moveTimer: number | undefined, tiltTimer: number | undefined, tilted: boolean, state: import("./wand.js").WandState | null, pages: import("./wand.js").WallPageChoice[], chosen: string | null, dial: number, dialFrom: number | null, gestures: ReturnType<typeof createWandGestures>, backoff: ReturnType<typeof createBackoff>, throttle: ReturnType<typeof createThrottle>, seq: ReturnType<typeof createSeq> }} */
+const wand = { shown: false, on: null, allowed: false, listening: false, aiming: false, asking: false, centre: null, raw: null, smooth: null, smoothAt: 0, sent: null, twisting: false, flicking: false, moving: false, centreOnce: null, stateTimer: undefined, moveTimer: undefined, tiltTimer: undefined, tilted: false, state: null, pages: [], chosen: null, dial: 0, dialFrom: null, gestures: createWandGestures(), backoff: createBackoff(), throttle: createThrottle(movesPerSecond), seq: createSeq() };
 
 /**
  * @returns {number}
@@ -5052,7 +5052,7 @@ async function loadWandState() {
 }
 
 async function loadWandPages() {
-  const [got, stars] = await Promise.all([fetchReply("/api/wall/pages", "Couldn't get the wall's pages"), fetchReply(starsPath, "Couldn't get your favourites")]);
+  const got = await fetchReply("/api/wall/pages", "Couldn't get the wall's pages");
   wandPages.replaceChildren();
   if ("text" in got) {
     wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: got.text }));
@@ -5064,17 +5064,8 @@ async function loadWandPages() {
     return;
   }
   wand.pages = read.pages;
-  wand.stars = "reply" in stars ? starsFrom(stars.reply) : null;
   if (wand.chosen !== null && !read.pages.some((page) => page.id === wand.chosen)) wand.chosen = null;
-  wand.dropped = read.dropped;
-  drawWandPages();
-  wandSend.disabled = wand.chosen === null;
-}
-
-function drawWandPages() {
-  const stars = wand.stars;
-  const rows = starredRows(wand.pages, stars === null ? [] : stars.starred).map((page) => {
-    const row = Object.assign(document.createElement("span"), { className: "wand-row" });
+  for (const page of read.pages) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "wand-page";
@@ -5083,44 +5074,10 @@ function drawWandPages() {
     button.textContent = page.title;
     if (page.private) button.append(Object.assign(document.createElement("span"), { className: "wand-private", textContent: "private" }));
     button.addEventListener("click", () => chooseWandPage(page.id));
-    row.append(button);
-    if (stars !== null && stars.read && stars.can.includes(page.id)) {
-      const starred = stars.starred.includes(page.id);
-      const star = document.createElement("button");
-      star.type = "button";
-      star.className = "wand-star";
-      star.dataset.star = page.id;
-      star.setAttribute("aria-pressed", String(starred));
-      star.setAttribute("aria-label", starLabel(page.title, starred));
-      star.textContent = starred ? "\u2605" : "\u2606";
-      star.addEventListener("click", () => void starWandPage(page.id, !starred));
-      row.append(star);
-    }
-    return row;
-  });
-  wandPages.replaceChildren(...rows);
-  if (wand.dropped > 0) wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: `${wand.dropped} couldn't be read.` }));
-  if (stars !== null && !stars.read) wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: "Your favourites couldn't be read, so none can be picked just now." }));
-}
-
-/**
- * @param {string} id
- * @param {boolean} on
- */
-async function starWandPage(id, on) {
-  if (wand.starring || wand.stars === null) return;
-  wand.starring = true;
-  const ask = starRequest(id, on);
-  const got = await fetchReply(ask.path, on ? "Couldn't make it a favourite" : "Couldn't take it off your favourites", ask.init);
-  wand.starring = false;
-  if ("text" in got) {
-    wandSendStatus.textContent = got.text;
-    return;
+    wandPages.append(button);
   }
-  wandSendStatus.textContent = "";
-  const before = wand.stars.starred.filter((one) => one !== id);
-  wand.stars = { ...wand.stars, starred: on ? [...before, id] : before };
-  drawWandPages();
+  if (read.dropped > 0) wandPages.append(Object.assign(document.createElement("p"), { className: "small", textContent: `${read.dropped} couldn't be read.` }));
+  wandSend.disabled = wand.chosen === null;
 }
 
 /**

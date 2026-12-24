@@ -21,7 +21,7 @@ export type SettingsParts = {
 
 export type LinkCell = { name: string; line: string; state: "ok" | "bad" | "look" | "waiting" };
 export type SwitchCell = { name: string; line: string; share: number };
-export type PagesCell = { name: string; tone: LookTone; pages: { name: string; open: string; star?: true }[] };
+export type PagesCell = { name: string; tone: LookTone; pages: { name: string; open: string }[] };
 
 export const mostLinks = 18;
 const theNames: Readonly<Record<string, string>> = { trains: "The trains", tfgm: "The trams", planes: "The planes", bins: "The bin days", ntfy: "Phone alerts", naptan: "Station places", youtube: "YouTube’s pictures", ghcr: "GitHub’s images", spotifycovers: "Album covers" };
@@ -136,7 +136,7 @@ export function wifiBody(page: WifiPage | null): LookBody {
 const numberWords = ["None", "One", "Two", "Three", "Four", "Five", "Six"];
 
 export function pagesBody(view: ListedView, most: string | null): LookBody {
-  const cells: PagesCell[] = view.groups.map((group) => ({ name: group.name, tone: group.tone, pages: group.pages.map((page) => ({ name: page.title, open: page.id, ...(page.star === true ? { star: true as const } : {}) })) }));
+  const cells: PagesCell[] = view.groups.map((group) => ({ name: group.name, tone: group.tone, pages: group.pages.map((page) => ({ name: page.title, open: page.id })) }));
   return bodyOf({
     kick: "Every page",
     big: `${view.there}\u00a0${view.there === 1 ? "page" : "pages"}`,

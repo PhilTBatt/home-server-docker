@@ -1,4 +1,3 @@
-import { starredFirst } from "../wall/favourites.js";
 import { wallPages } from "../wall/pages.js";
 import type { OpenedRow } from "../opens/opens.js";
 import type { LookTone } from "./types.js";
@@ -22,13 +21,10 @@ export const listedGroups: readonly ListedGroup[] = groupsOf.map(({ name, tone, 
 export const listedPages: readonly ListedPage[] = listedGroups.flatMap((group) => group.pages);
 export const comesUpItself = ["Good morning", "Leave now", "Jarvis talking", "Where’s my phone?"] as const;
 
-export type ListedView = { groups: { name: string; tone: LookTone; pages: (ListedPage & { star?: true })[] }[]; there: number; off: number };
+export type ListedView = { groups: { name: string; tone: LookTone; pages: ListedPage[] }[]; there: number; off: number };
 
-export function listedNow(there: (id: string) => boolean, hidden: (id: string) => boolean, starred: readonly string[] = []): ListedView {
-  const usual = listedGroups.map((group) => ({ name: group.name, tone: group.tone, pages: group.pages.length === 0 ? [{ id: "home", title: homeTitle }] : group.pages.filter((page) => there(page.id) && !hidden(page.id)) })).filter((group) => group.pages.length > 0);
-  const mine = starredFirst(usual.flatMap((group) => group.pages), starred).filter((page) => starred.includes(page.id));
-  const leads = (group: (typeof usual)[number]) => mine.findIndex((page) => group.pages.includes(page));
-  const groups = [...usual.filter((group) => leads(group) >= 0).sort((one, other) => leads(one) - leads(other)), ...usual.filter((group) => leads(group) < 0)].map((group) => ({ ...group, pages: starredFirst(group.pages, starred).map((page) => (mine.includes(page) ? { ...page, star: true as const } : page)) }));
+export function listedNow(there: (id: string) => boolean, hidden: (id: string) => boolean): ListedView {
+  const groups = listedGroups.map((group) => ({ name: group.name, tone: group.tone, pages: group.pages.length === 0 ? [{ id: "home", title: homeTitle }] : group.pages.filter((page) => there(page.id) && !hidden(page.id)) })).filter((group) => group.pages.length > 0);
   return { groups, there: groups.reduce((sum, group) => sum + group.pages.length, 0), off: listedPages.filter((page) => !there(page.id)).length };
 }
 
