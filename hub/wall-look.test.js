@@ -189,5 +189,5 @@ test("both fonts are the hub's own files with their licences beside them, and th
     assert.ok(fonts.includes(name), name);
     assert.match(readFileSync(new URL(`./fonts/${name}`, import.meta.url), "utf8"), /SIL OPEN FONT LICENSE Version 1\.1/i);
   }
-  for (const file of readdirSync(new URL("./", import.meta.url)).filter((one) => /^wall-look.*\.js$/.test(one))) assert.doesNotMatch(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), /["'`]https?:\/\//, file);
+  for (const file of readdirSync(new URL("./", import.meta.url)).filter((one) => /^wall-look.*\.js$/.test(one) && !one.endsWith(".test.js"))) assert.doesNotMatch(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), /["'`]https?:\/\//, file);
 });

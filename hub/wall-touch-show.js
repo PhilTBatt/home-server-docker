@@ -64,7 +64,7 @@ export function startTouch(options) {
 
   const show = () => {
     const room = options.room();
-    const view = touchView({ on: touchOn(options.picture()), refused, failed, felt: Date.now() - feltAt < feltMs ? felt : null, zoomable: room.zoomable, touched });
+    const view = touchView({ on: touchOn(options.picture()), refused, failed, felt: Date.now() - feltAt < feltMs ? felt : null, zoomable: room.zoomable, touched, look: room.look, turns: room.ring !== null });
     options.note.textContent = noteWords(view.note);
     options.note.hidden = view.note === "";
     const views = options.views();

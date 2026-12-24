@@ -70,7 +70,7 @@ paths:
 - Which look a page gets is `facing` in `hub/wall-look-places.js`, from one table of old pages (`oldPlaces`). In the old look `pages.opened.page.id` is the old page's id and `page.asked` what the hub said. A page whose answer has `none: true` (no reader on the hub) keeps its old drawing.
 - What's up is `momentOf` in `hub/wall-look.js`, tested in order. Moments that come from the screen itself are `talkPage`, `ringPage`, `timerHome` and `standbyPage`.
 - `wall-look-feed.js` gives the same object back when an answer hasn't changed, so nothing redraws, and drops everything on lockdown and whenever guests come or go. Never keep a page's words anywhere else.
-- `look.turns: true` on a drawing lets a twist, a hand's stretch and a finger round it turn it (`f.spin`, `f.look`). A spot with `open: "<page or tab id>"` is a button only on the phone's copy, which posts it to `/wall/page`.
+- `look.turns: true` on a drawing lets a twist and a finger round it turn it (`f.spin`), and `look.zooms: true` lets a pinch and a hand's stretch bring it nearer (`f.look.zoom`, 1 to 3). A spot with `open: "<page or tab id>"` is a button only on the phone's copy, which posts it to `/wall/page`.
 - `pen.again()` asks for one more frame, for a picture that loads late.
 - `hub/wall-look-canvas-rig.js` is the stand-in canvas and clock for tests; `openWall({ picture: { look: "new" }, looks: {...} })` in `wall-rig.js` runs the real page in the new look.
 ## Weather, Your trains and Calendar

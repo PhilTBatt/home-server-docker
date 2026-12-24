@@ -2,12 +2,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
-import { full } from "./wall-look-fixtures/home.js";
 import { barWide } from "./wall-look.js";
 import { isLookDrawer } from "./wall-preact.js";
 
 /** @typedef {{ type: any, key?: string, props: Record<string, any> }} Node */
 /** @typedef {{ tag: string, props: Record<string, any>, inside: Tree[], text: string }} Tree */
+
+/** @param {string} id @param {string} name @param {any} [body] */
+const tabbed = (id, name, body = {}) => ({ id, name, body: { state: "ok", tone: "watch", kick: name, big: name, sub: "", rows: [], draw: null, ...body } });
+const full = {
+  home: { kind: "look", id: "home", title: "Home", under: "Tuesday evening", bar: "tabs", at: "", opens: "next", guest: false, tabs: [tabbed("next", "Five-a-side", { kick: "Next, 19:00", big: "Leave in 16 min", sub: "It’s dry till nine.", rows: [["Coming", "9 of 10"], ["Ends", "20:00"], ["Last week", "won 7–5"]] }), tabbed("outside", "Outside"), tabbed("train", "Train"), tabbed("server", "Server"), tabbed("print", "Print")] },
+  notes: [{ tone: "bad", what: "An app’s stopped", since: "Since 17:52" }, { tone: "next", what: "Bins go out tonight", since: "Green one" }],
+};
 
 const built = await build({ entryPoints: [new URL("./src/wall-look-view.tsx", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: new URL(".", import.meta.url).pathname });
 const views = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
@@ -96,7 +102,7 @@ test("a page with one tab has only its button, a moment that's over in seconds s
 
 test("notes, his words and a forecast's credit are there when they're given, his words above everything but the title and clock", () => {
   const frame = drawn({ notes: full.notes, caption: { text: "Dry, sir.", colour: "#5FD8F0", hint: "Say “yes”" }, body: { ...full.home.tabs[0].body, credit: "Forecast: somebody" } });
-  assert.deepEqual(all(frame, "lk-note").map((one) => one.inside.map((part) => part.text)), [["Jellyfin’s stopped", "Since 17:52"], ["Bins go out tonight", "Green one"]]);
+  assert.deepEqual(all(frame, "lk-note").map((one) => one.inside.map((part) => part.text)), [["An app’s stopped", "Since 17:52"], ["Bins go out tonight", "Green one"]]);
   assert.equal(all(frame, "lk-caption-text")[0].text, "Dry, sir.Say “yes”");
   assert.equal(all(frame, "lk-credit")[0].text, "Forecast: somebody");
   assert.equal(all(frame, "lk-wide").length, 0, "the title gives his words room");

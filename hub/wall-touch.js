@@ -5,7 +5,7 @@ import { letterbox } from "./wall-fit.js";
 /**
  * @typedef {{ x: number, y: number }} Spot
  * @typedef {{ cx: number, cy: number, rx: number, ry: number }} Ring
- * @typedef {{ ring: Ring | null, count: number, zoomable: boolean }} Room
+ * @typedef {{ ring: Ring | null, count: number, zoomable: boolean, look?: boolean }} Room
  * @typedef {{ kind: "tap" | "hold-start", x: number, y: number } | { kind: "hold-end" } | { kind: "twist", turns: number } | { kind: "swipe", way: "next" | "back" } | { kind: "pinch", zoom: number, x: number, y: number }} Touch
  * @typedef {{ path: string, body: Record<string, unknown> }} Sent
  * @typedef {"idle" | "press" | "ring" | "held" | "spin" | "slide" | "pinch" | "done"} Mode
@@ -194,7 +194,7 @@ export function createTouchReader() {
         start = spot;
         startAt = at;
         carried = 0;
-        mode = room.ring !== null && room.count > 1 && !room.zoomable && onRing(spot, room.ring) ? "ring" : "press";
+        mode = room.ring !== null && room.count > 1 && (!room.zoomable || room.look === true) && onRing(spot, room.ring) ? "ring" : "press";
         if (room.ring !== null) angle = ringAngle(spot, room.ring);
         return [];
       }
@@ -351,14 +351,14 @@ export function feltWords(felt) {
 }
 
 /**
- * @param {{ on: boolean, refused: boolean, failed: boolean, felt: Felt | null, zoomable: boolean, touched?: boolean }} given
+ * @param {{ on: boolean, refused: boolean, failed: boolean, felt: Felt | null, zoomable: boolean, touched?: boolean, look?: boolean, turns?: boolean }} given
  * @returns {TouchView}
  */
 export function touchView(given) {
   const note = given.refused ? "login" : !given.on ? "off" : given.failed ? "failed" : "";
   const hints = given.touched === true || note !== "" ? [] : [
     { word: "Tap", does: "open" },
-    { word: "Drag the orbit", does: "spin" },
+    ...(given.look !== true ? [{ word: "Drag the orbit", does: "spin" }] : given.turns === true ? [{ word: "Drag round it", does: "turn" }] : []),
     { word: "Swipe", does: "next page" },
     ...(given.zoomable ? [{ word: "Pinch", does: "zoom" }] : []),
     { word: "Long-press", does: "point it out" },

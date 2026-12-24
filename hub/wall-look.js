@@ -10,6 +10,7 @@
 export const lookScale = 2 / 3;
 export const homeTabMs = 120_000;
 export const captionMost = 70;
+export const captionLine = 34;
 export const captionPartMs = 4_500;
 export const changeMs = 1_300;
 export const barWide = 1728;

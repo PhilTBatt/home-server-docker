@@ -36,6 +36,7 @@ export const edgeGap = 8;
 export const stageSize = { width: 1280, height: 720 };
 export const cardBox = { left: 700, top: 96, width: 520, height: 420 };
 export const fitChip = { left: 1080, top: 640, width: 160, height: 44 };
+export const lookFitChip = { left: 1064, top: 600, width: 152, height: 28 };
 
 /** @type {Record<string, [number, number]>} */
 export const arrowSteps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };

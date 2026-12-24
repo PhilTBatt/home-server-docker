@@ -248,6 +248,7 @@ test("his words are split, what was heard is quoted, and how to answer is said w
   const colour = "#5FD8F0";
   assert.deepEqual((await put({ said: { text: "Dry, sir.", ageMs: 0, colour } })).caption, { text: "Dry, sir.", colour, hint: null });
   assert.deepEqual((await put({ said: { text: "what’s on", ageMs: 0, colour, quoted: true, hint: "Say “yes”" } })).caption, { text: "“what’s on”", colour, hint: "Say “yes”" });
+  assert.equal((await put({ said: { text: "Restart the media server and the print watcher, sir?", ageMs: 0, colour, hint: "Say “yes”" } })).caption.text, "Restart the media server and the", "one line of it, so how to answer always fits under");
   assert.deepEqual((await put({ said: { text: "", ageMs: 0, colour, hint: "Say “yes”" } })).caption, { text: "", colour, hint: "Say “yes”" });
   assert.equal((await put({ said: { text: "", ageMs: 0, colour } })).caption, null);
 });

@@ -297,6 +297,24 @@ test("the phone's Wall tab offers Touch the wall only when the hub's features sa
   assert.ok(app.includes('byId("touch-wall").hidden = features.touch !== true;'));
 });
 
+test("in the new look a finger round a thing that turns turns it, two fingers bring it nearer, and the hints say so and nothing of the orbit", () => {
+  const round = { cx: 833, cy: 360, rx: 230, ry: 230 };
+  /** @type {import("./wall-touch.js").Room} */
+  const thing = { ring: round, count: 24, zoomable: true, look: true };
+  const reader = createTouchReader();
+  reader.down(1, { x: 833 + 230, y: 360 }, 0, thing);
+  const turned = reader.move(1, { x: 833, y: 360 + 230 }, 60, thing);
+  assert.deepEqual(turned.map((one) => one.kind), ["twist"]);
+  const near = createTouchReader();
+  near.down(1, { x: 700, y: 360 }, 0, thing);
+  near.down(2, { x: 900, y: 360 }, 10, thing);
+  assert.deepEqual(near.move(2, { x: 1100, y: 360 }, 60, thing).map((one) => one.kind), ["pinch"]);
+  const words = (/** @type {boolean} */ turns, zoomable = turns) => touchView({ on: true, refused: false, failed: false, felt: null, zoomable, turns, look: true }).hints.map((one) => one.word);
+  assert.deepEqual(words(true), ["Tap", "Drag round it", "Swipe", "Pinch", "Long-press"]);
+  assert.deepEqual(words(true, false), ["Tap", "Drag round it", "Swipe", "Long-press"]);
+  assert.deepEqual(words(false), ["Tap", "Swipe", "Long-press"]);
+});
+
 test("the hints go once a touch has been made, and with only two on the orbit a short drag still spins it", () => {
   assert.deepEqual(touchView({ on: true, refused: false, failed: false, felt: null, zoomable: false, touched: true }).hints, []);
   assert.deepEqual(touchView({ on: false, refused: false, failed: false, felt: null, zoomable: false }).hints, [], "no hints under a note");

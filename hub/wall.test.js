@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { fixture } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
 import { replied } from "./page-rig.js";
+import { lookFitChip } from "./wall-cards.js";
 import { gettingNote, notBuiltNote } from "./wall-retry.js";
 import { oldPlaces } from "./wall-look-places.js";
 import * as drawnHome from "./wall-look-fixtures/home.js";
@@ -839,6 +840,7 @@ test("in the new look the remote's left and right go along the tabs, up brings t
   assert.equal(frameNow(wall)?.tab.id, "next");
   await wall.key("ArrowUp");
   assert.equal(wall.shown("pointer"), true);
+  assert.ok(lookFitChip.top + lookFitChip.height < 632, "the fit chip is clear of the tabs and the button");
   await wall.key("ArrowRight");
   assert.equal(frameNow(wall)?.tab.id, "next", "while the pointer's up the arrows move it");
   await wall.see(() => wall.hub.open("server", "server", { tab: "memory" }));

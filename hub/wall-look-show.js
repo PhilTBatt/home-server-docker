@@ -2,7 +2,7 @@
 import { lookTall, lookWide, lookColours } from "./wall-look-pen.js";
 import { createStage } from "./wall-look-stage.js";
 import { createLookFeed } from "./wall-look-feed.js";
-import { barTabs, captionNow, homeTabNow, keepStep, keptStep, lookScale, spotTargets, tabBeside, tabOf } from "./wall-look.js";
+import { barTabs, captionLine, captionNow, homeTabNow, keepStep, keptStep, lookScale, spotTargets, tabBeside, tabOf } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").Look} Look */
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
@@ -251,7 +251,7 @@ export function createLookShow(parts) {
         more: open.more,
         flip: open.flip,
         notes: now.notes.filter((note) => !(now.key === "home" && note.tab === face.id)).slice(0, 2),
-        caption: at.said === null || (at.said.text === "" && !at.said.hint) ? null : { text: quoted(captionNow(at.said.text, at.said.ageMs), at.said.quoted === true), colour: at.said.colour, hint: at.said.hint ?? null },
+        caption: at.said === null || (at.said.text === "" && !at.said.hint) ? null : { text: quoted(captionNow(at.said.text, at.said.ageMs, at.said.hint ? captionLine : undefined), at.said.quoted === true), colour: at.said.colour, hint: at.said.hint ?? null },
         moves: !quiet,
         dim: at.dim,
         bare: at.moment === "ringing" || at.moment === "talk",
@@ -307,8 +307,8 @@ export function createLookShow(parts) {
     /** @param {string} id @returns {boolean} */
     none: (id) => feed.page(id).none,
     ready: () => views !== null,
-    /** @returns {boolean} */
-    turns: () => shown && up !== null && drawings.get(up.page.id)?.turns === true,
+    /** @param {"turns" | "zooms"} how @returns {boolean} */
+    can: (how) => shown && up !== null && drawings.get(up.page.id)?.[how] === true,
     /** @returns {boolean} */
     back() {
       if (myHome === null || up?.key !== "home") return false;

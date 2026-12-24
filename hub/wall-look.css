@@ -73,6 +73,19 @@
   z-index: 45;
 }
 
+#stage.lk-on > .fit-chip {
+  left: 1064px;
+  top: 600px;
+  width: 152px;
+  height: 28px;
+  font-size: 13px;
+  background: #090a12;
+}
+
+#stage.lk-on ~ .fit-open {
+  bottom: 14vh;
+}
+
 #stage.lk-on.ps-on > #look {
   transform: translate(32px, 72px) scale(0.64);
   transform-origin: 0 0;
@@ -471,7 +484,7 @@
 }
 
 .lk-caption-say.lk-after {
-  margin-left: 14px;
+  display: block;
 }
 
 .lk-moves .lk-words {

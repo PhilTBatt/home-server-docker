@@ -30,6 +30,7 @@ import { isLookDrawer } from "./wall-preact.js";
  */
 
 export const openingMs = 6_000;
+const fullTurn = Math.PI * 2;
 export const pageAskPath = "/api/wall/page";
 
 /** @param {string} id @returns {HTMLElement} */
@@ -116,14 +117,23 @@ export function createWallLook(parts) {
   let morningWas = "";
   let backs = -1;
 
+  /** @param {number} turns @returns {boolean} */
+  const spinTo = (turns) => {
+    if (!covering) return false;
+    spin = turns * fullTurn;
+    turned = heldTurn({ yaw: spin, pitch: 0, zoom });
+    wake();
+    return true;
+  };
+
   /** @param {Opened} opened @returns {{ id: string, tab?: string | null, what?: string | null }} */
   const asked = (opened) => opened.page.asked ?? opened.page;
 
   return {
-    /** @param {WallPicture} picture @returns {WallPicture} */
-    trimmed(picture) {
+    /** @param {WallPicture} picture */
+    took(picture) {
       look = lookFor({ picture, asked: parts.search, kept });
-      return look === "old" ? picture : { ...picture, weatherTop: "off", sky: undefined };
+      if (look === "new") Object.assign(picture, { weatherTop: "off", sky: false });
     },
     look: () => look,
     /**
@@ -212,15 +222,12 @@ export function createWallLook(parts) {
     targets: () => (covering ? show.targets() : []),
     /** @param {{ kind: string, key: string }} target @returns {boolean} */
     tap: (target) => covering && show.tap(target),
-    turns: () => covering && show.turns(),
+    turns: () => covering && show.can("turns"),
+    zooms: () => covering && show.can("zooms"),
+    turned: () => ({ spin: spin / fullTurn, zoom: zoom === 1 ? null : { zoom, x: 0, y: 0 } }),
     /** @param {number} turns */
-    twist(turns) {
-      if (!covering) return false;
-      spin += turns * Math.PI * 2;
-      turned = heldTurn({ yaw: spin, pitch: 0, zoom });
-      wake();
-      return true;
-    },
+    twist: (turns) => spinTo(spin / fullTurn + turns),
+    spinTo,
     /** @param {number | null} to */
     pinch(to) {
       if (!covering) return false;

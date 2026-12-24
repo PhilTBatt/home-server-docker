@@ -1,7 +1,7 @@
 // @ts-check
 import { fitKey, letterbox, matrixFor, moveCorner, readFit, writeFit } from "./wall-fit.js";
 import { calmPicture, flatTransform, overlayZoom, profileFor, screenClasses, screenIdFrom, screenKey, usesCorners } from "./wall-screen.js";
-import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, heldOpen, isPageView, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, openKey, readCounts, readStarted, reopenedFor, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainView, wordsRoom } from "./wall-cards.js";
+import { bubbleAround, bubbleFor, byLine, cardFor, cornerStep, detailPages, detailsDue, detailsShown, fitChip, guestUnseen, framesASecond, fromHub, heldOpen, isPageView, lookFitChip, isTrainDetails, itemBox, movePointer, nextCorner, nextDetails, openHere, openKey, readCounts, readStarted, reopenedFor, pageLeftMs, pageLengthMs, pointerIdleMs, pointerShown, privateOf, stillOpen, trailMs, trailOf, trainView, wordsRoom } from "./wall-cards.js";
 import { morningPage, morningView } from "./wall-morning.js";
 import { isServerMap } from "./wall-map.js";
 import { flipShownMs, isSwitchboard, switchboardView } from "./wall-switches.js";
@@ -2846,7 +2846,7 @@ function targets() {
   if (!castShade.hidden) return list;
   if (newLook.covers()) {
     list.push(...newLook.targets());
-    if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
+    if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: lookFitChip });
     return lockedTargets(list, state.picture, state.jarvis);
   }
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
@@ -4408,7 +4408,7 @@ function showZoom() {
  * @returns {import("./wall-touch.js").Room}
  */
 function touchRoom() {
-  if (newLook.covers()) return { ring: newLook.turns() ? turnRing : null, count: turnRing.count, zoomable: newLook.turns() };
+  if (newLook.covers()) return { ring: newLook.turns() ? turnRing : null, count: turnRing.count, zoomable: newLook.zooms(), look: true };
   const open = pages.opened?.page.id ?? null;
   const full = fullPages.some((name) => stage.classList.contains(name));
   const ringShown = pages.opened === null && !full && !document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !state.resting;
@@ -5556,6 +5556,7 @@ async function followPicture(signal) {
       const sent = await response.json();
       if (!isPicture(sent)) throw new Error("the hub's reply wasn't a picture");
       const picture = calmPicture(sent, profileFor(sent, screenId));
+      newLook.took(picture);
       const look = modeLook(picture);
       const shownItems = lookedPicture(picture, look, pages.privateNow).items;
       const arrived = state.picture !== null && lookChanged(modeLook(state.picture), look) ? [] : arrivalsBetween(state.lastItems, shownItems);
@@ -5563,7 +5564,7 @@ async function followPicture(signal) {
       const lowBefore = isLowPower(state.picture);
       const profileBefore = JSON.stringify(profileNow());
       const backBefore = { sky: state.picture?.sky === true, bedtime: state.picture !== null && bedtimeLook(modeLook(state.picture)) };
-      state.picture = newLook.trimmed(picture);
+      state.picture = picture;
       Object.assign(detail, guestUnseen(detail, picture.mode));
       if (guestDrops(canvasNow.card, picture.mode)) dropCanvasCard();
       if (backWakes(backBefore, { sky: picture.sky === true, bedtime: bedtimeLook(look) })) nightBack.wake.abort();
@@ -6360,8 +6361,8 @@ const handsControl = touching
       opened: () => pages.opened?.page.id ?? null,
       room: touchRoom,
       privateNow: () => pages.privateNow,
-      spin: () => ({ spin: wand.spin, busy: wand.spinning !== null }),
-      zoom: () => zoomFor(zoomed, pages.opened?.page.id ?? null),
+      spin: () => (newLook.covers() ? { spin: newLook.turned().spin, busy: false } : { spin: wand.spin, busy: wand.spinning !== null }),
+      zoom: () => (newLook.covers() ? newLook.turned().zoom : zoomFor(zoomed, pages.opened?.page.id ?? null)),
       openItem: (key) => {
         const item = state.picture?.items.find((one) => one.key === key);
         const next = item === undefined ? null : openHere(item, pages.privateNow, Date.now());
@@ -6373,11 +6374,13 @@ const handsControl = touching
         render();
       },
       setSpin: (spin) => {
+        if (newLook.spinTo(spin)) return;
         wand.spin = spin;
         if (state.picture !== null) showOrbit(wand.orbitRing ?? state.picture, wand.orbitAway, wand.orbitAccent);
         drawPointer(Date.now());
       },
       setZoom: (zoom) => {
+        if (newLook.pinch(zoom === null ? null : zoom.zoom)) return;
         const open = pages.opened?.page.id ?? null;
         zoomed = zoom === null || open === null ? null : { page: open, zoom: zoom.zoom, x: zoom.x, y: zoom.y };
         showZoom();
