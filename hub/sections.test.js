@@ -76,7 +76,7 @@ test("a route settles on a view that's on: its own, else its page's first, else 
 test("a page that opens on its own goes back to the page of the app its door is on", () => {
   const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
   const doors = new Map(page.querySelectorAll("a").map((one) => [(one.getAttribute("href") ?? "").replace(/^\//, ""), one]));
-  const backs = { "hands.html": "./hands.html", "wall.html?touch=1": "./wall.html", "page-review.html": "./page-review.html", "room.html": "./room.html", "switches.html": "./switches.html", "settings.html": "./settings.html", "google.html": "./google.html", "spotify.html": "./spotify.html", "tiny.html": "./tiny.html" };
+  const backs = { "hands.html": "./hands.html", "wall.html?touch=1": "./wall.html", "page-review.html": "./page-review.html", "room.html": "./room.html", "switches.html": "./switches.html", "settings.html": "./settings.html", "google.html": "./google.html", "spotify.html": "./spotify.html" };
   assert.deepEqual([...doors.keys()].filter((href) => /^[a-z-]+\.html/.test(href)).sort(), Object.keys(backs).sort(), "a new one goes in this list, with the file that holds its link back");
   for (const [name, file] of Object.entries(backs)) {
     const links = [...read(file).matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1] ?? "");

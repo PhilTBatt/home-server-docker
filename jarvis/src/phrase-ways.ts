@@ -6,7 +6,7 @@ export const phraseWays = {
   tools: ["list-remove", "reminder-cancel", "reminder-stop", "that-phone"],
   after: ["teach", "quiz", "brain-questions", "server-explain", "research-findings", "email-important", "email-question", "email-reply"],
   never: ["lockdown", "lockdown-undo", "routine", "routine-run-after-all", "guest-on", "guest-off", "stop-listening", "forget-page", "cant-do-clear", "list-clear", "review-bin", "keep-page", "conversation", "page-mode"],
-  none: ["tab-name", "say-that-word", "walk-next", "walk-back", "walk-again", "walk-where", "walk-step", "walk-apart", "walk-together", "walk-show", "walk-stop", "quiz-stop", "not-going", "work-off", "work-home", "alarm-yes", "alarm-no", "lockdown-yes", "two-at-once", "stop-ring", "misheard", "wake-what", "wake-heard", "not-me", "page-mode-done", "page-mode-cancel", "page-mode-keep", "conversation-end", "stop", "never-mind", "time", "date", "look-up", "what-did-i-miss", "hows-my-day", "looking-at", "no-i-meant", "how-could-you-improve"],
+  none: ["tab-name""say-that-word", "walk-next", "walk-back", "walk-again", "walk-where", "walk-step", "walk-apart", "walk-together", "walk-show", "walk-stop", "quiz-stop", "not-going", "work-off", "work-home", "alarm-yes", "alarm-no", "lockdown-yes", "two-at-once", "stop-ring", "misheard", "wake-what", "wake-heard", "not-me", "page-mode-done", "page-mode-cancel", "page-mode-keep", "conversation-end", "stop", "never-mind", "time", "date", "look-up", "what-did-i-miss", "hows-my-day", "looking-at", "no-i-meant", "how-could-you-improve"],
 } as const satisfies Record<string, readonly string[]>;
 export type PhraseWay = keyof typeof phraseWays;
 

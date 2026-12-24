@@ -145,12 +145,6 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 		import hands_{$HANDS:off}
 		import forge_engine
 		import robots_page
-		@tiny path /tiny/*
-		header @tiny Content-Security-Policy "frame-ancestors 'none'" "frame-ancestors 'self'"
-		header @tiny X-Frame-Options SAMEORIGIN
-		header @tiny Access-Control-Allow-Origin *
-		@tiny_holder path /tiny.html
-		header @tiny_holder Content-Security-Policy "frame-src " "frame-src 'self' "
 		root * /srv/hub
 		file_server {
 			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json
