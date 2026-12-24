@@ -11,7 +11,7 @@ import { howLook, type HowParts } from "./how.js";
 import { libraryLook, type LibraryParts } from "./library.js";
 import { musicLook, type MusicParts } from "./music.js";
 import { overnightLook, type OvernightParts } from "./overnight.js";
-import { printerLook, type PrinterParts } from "./printer.js";
+import { printerLook, type PrinterLookParts } from "./printer.js";
 import { securityLook, type SecurityParts } from "./security.js";
 import { serverLook, type ServerParts } from "./server.js";
 import { settingsLook, type SettingsParts } from "./settings.js";
@@ -34,7 +34,7 @@ export type LookParts = {
   games: GamesParts;
   music: MusicParts;
   bench: BenchParts;
-  printer: PrinterParts;
+  printer: PrinterLookParts;
   sky: SkyParts;
   dealwatch: DealwatchParts;
   settings: SettingsParts;

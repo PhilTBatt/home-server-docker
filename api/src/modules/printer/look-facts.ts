@@ -17,7 +17,7 @@ export const watchedFromStartMs = 2 * 60_000;
 export type ShapeFacts = { key: string; state: ShapeState; from: "gcode" | "mesh" | null; size: [number, number, number] | null; pieces: number | null; bed: string | null };
 export type WatchFacts = { state: WatchState; everyMinutes: number; at: string | null; verdict: Verdict | null; kind: FailKind | null; looks: number; worried: number; since: string | null };
 export type NowFacts = { state: PrintState; stopped: boolean; tone: Tone; word: string; stage: string | null; name: string | null; percent: number | null; layer: number | null; layers: number | null; minutesLeft: number | null; doneClock: string | null; nozzle: Heat; bed: Heat; speed: string | null; errors: string[] };
-export type EndedFacts = { id: string; result: PrintRecord["result"]; name: string | null; at: string; clock: string | null; minutes: number | null; pence: number | null; grams: number | null; layer: number | null; layers: number | null };
+export type EndedFacts = { id: string; result: PrintRecord["result"]; name: string | null; at: string; clock: string | null; minutes: number | null; pence: number | null; grams: number | null; layer: number | null; layers: number | null; fault: string | null };
 export type CameraFacts = { live: boolean; line: string | null; at: string | null; last: { id: string; clock: string } | null };
 export type PrinterFacts = {
   live: boolean;
@@ -80,7 +80,7 @@ export async function printerFacts(parts: PrinterFactParts): Promise<PrinterFact
   const past = busy || last === null || last.result === "running" || last.endedAt === null ? null : last;
   const record = running ?? past;
   const card = cardCamera(facts);
-  const kept = past !== null && past.frame && past.endedAt !== null && clockOf(past.endedAt) !== "" ? { id: past.id, clock: clockOf(past.endedAt) } : null;
+  const kept = past === null || card?.last == null ? null : { id: card.last.id, clock: card.last.clock };
 
   const spools = parts.stock?.spools() ?? [];
   const place = seen === null ? null : activePosition(seen);
@@ -106,11 +106,11 @@ export async function printerFacts(parts: PrinterFactParts): Promise<PrinterFact
     why: notLive(facts)?.kind ?? null,
     heardAt: seen?.lastReportAt ?? null,
     now: seen === null ? null : nowOf(seen, record?.title ?? null),
-    ended: past === null || past.endedAt === null ? null : { id: past.id, result: past.result, name: past.title ?? past.name, at: past.endedAt, clock: past.unseenEnd === true || clockOf(past.endedAt) === "" ? null : clockOf(past.endedAt), minutes: past.minutes, pence: printer.costs.of(past)?.totalPence ?? null, grams: past.grams, layer: past.layer, layers: past.layers },
+    ended: past === null || past.endedAt === null ? null : { id: past.id, result: past.result, name: past.title ?? past.name, at: past.endedAt, clock: past.unseenEnd === true || clockOf(past.endedAt) === "" ? null : clockOf(past.endedAt), minutes: past.minutes, pence: printer.costs.of(past)?.totalPence ?? null, grams: past.grams, layer: past.layer, layers: past.layers, fault: past.errors[0]?.text ?? null },
     grams: record?.grams ?? null,
     spool: on === undefined || left === null ? null : { type: on.type, left },
     loaded: type === null ? null : { type, left: holds === undefined ? null : Math.round(holds.gramsLeft) },
-camera: !busy || card === null ? (kept === null ? null : { live: false, line: null, at: null, last: kept }) : { live: card.state === "live", line: card.line, at: card.at, last: null },
+    camera: !busy || card === null ? (kept === null ? null : { live: false, line: null, at: null, last: kept }) : { live: card.state === "live", line: card.line, at: card.at, last: null },
     watch: view === undefined || running === null ? null : { state: view.state, everyMinutes: view.everyMinutes, at: view.last?.at ?? null, verdict: view.last?.verdict ?? null, kind: view.last?.kind ?? null, looks: counts?.looks ?? 0, worried: counts?.worried ?? 0, since: counts === null || (Date.parse(counts.since) - Date.parse(running.startedAt) < watchedFromStartMs && running.joined !== true) ? null : counts.since },
     lapse: past === null || frames.length < lapseFewest ? null : { id: past.id, frames, fps: lapseFps },
     lapseCount: frames.length,

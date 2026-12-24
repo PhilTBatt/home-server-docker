@@ -89,7 +89,7 @@ export function createStage(context, parts, firstStep = 0) {
     }
     pen.scatter = 0;
     if (one.look === null && one.body.draw !== null && one.body.state !== "failed" && parts.now() - Math.max(changedAt, startedAt) < loadingMs) return;
-    if (one.body.state === "failed" || broken.has(sceneKey(one)) || (one.body.draw !== null && !canPaint(one))) {
+    if (one.body.state === "failed" || broken.has(sceneKey(one)) || (one.look !== null && one.body.draw !== null && !canPaint(one))) {
       pen.bare = true;
       try {
         if (one.look?.bare) one.look.bare(pen, f);
@@ -218,6 +218,10 @@ export function createStage(context, parts, firstStep = 0) {
   const wake = () => {
     unrest();
     if (frame === 0 && scene !== null && parts.visible()) frame = parts.ask(loop);
+  };
+  pen.again = () => {
+    owed = true;
+    wake();
   };
 
   pen.again = () => { owed = true; wake(); };

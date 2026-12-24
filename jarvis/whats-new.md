@@ -121,6 +121,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: The server page on the wall has one city with everything in it: what's stopped and since when, its health, the memory, who's on the Wi-Fi, how it was built and your code, a tower for each day.
 - 2026-12-23: With the network up on the wall, say show me what's blocked, and the picture turns over into where your lookups went.
 - 2026-12-23: Security on the wall is four walls round the server. One that can't be checked is grey, and never counted as up.
+- 2026-12-23 PRINTER: Say show me the printer, and the wall draws the very thing you're printing, growing layer by layer, with the camera, the plate from above and the models you've got ready beside it.
 
 ## Already told
 
