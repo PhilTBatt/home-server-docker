@@ -138,8 +138,8 @@ test("a PC and a case each have their steps, a guest's PC has no name, and a mod
 test("nothing on it says what to say and lists what can be built; a hub that can't read it says so and draws nothing", async () => {
   const empty = await page(none);
   const body = empty.tabs[0]?.body as LookBody;
-  assert.deepEqual([body.state, body.big, body.sub, body.rows[0], empty.tabs.length], ["empty", "Nothing on it", "Say “walk me through the door board”, or open a circuit on your phone.", ["Things to build", "7"], 1]);
-  assert.equal((body.draw as { walks: unknown[] }).walks.length, 7);
+  assert.deepEqual([body.state, body.big, body.sub, body.rows[0], empty.tabs.length], ["empty", "Nothing on it", "Say “walk me through the door board”, or open a circuit on your phone.", ["Things to build", "8"], 1]);
+  assert.equal((body.draw as { walks: unknown[] }).walks.length, 8);
   fits(body, "none");
   const failed = (await page(null)).tabs[0]?.body as LookBody;
   assert.deepEqual([failed.state, failed.big, failed.draw], ["failed", "From the workbench", null]);

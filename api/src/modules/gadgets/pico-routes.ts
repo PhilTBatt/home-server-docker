@@ -4,6 +4,7 @@ import { mostPostBytes, readPost } from "../sensors/reader.js";
 import { boardFast, boardRefused, boardShape, sensorsOff } from "../sensors/routes.js";
 import type { SensorParts } from "../sensors/setup.js";
 import { gadgetIdPattern, mostGadgets, type Gadget, type Gadgets } from "./gadgets.js";
+import { gadgetOptions } from "./options.js";
 import { gadgetParts, isPicoKind, kindNames, kindParts, manifestOf, picoKinds, programTexts, readParts, readRoot, type SavedParts } from "./pico.js";
 import { readSetupAsk, secretsText, setupName, setupText } from "./pico-setup.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsFull, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
@@ -48,7 +49,7 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     if (!options.on) return reply.code(404).send(picoOff);
     if (request.caller !== "login" && request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(gadgetsCallers);
     if (options.locked()) return reply.code(423).send(gadgetsLocked);
-    return { kinds: picoKinds.map((id) => ({ id, name: kindNames[id], parts: kindParts[id] })), parts: gadgetParts.map((part) => ({ id: part.id, name: part.name, kinds: part.kinds })), rootThere: (await root()) !== null };
+    return { kinds: picoKinds.map((id) => ({ id, name: kindNames[id], parts: kindParts[id] })), parts: gadgetParts.map((part) => ({ id: part.id, name: part.name, kinds: part.kinds })), options: gadgetOptions, rootThere: (await root()) !== null };
   });
 
   app.post("/pico", { bodyLimit: 1024 }, async (request, reply) => {

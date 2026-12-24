@@ -35,6 +35,7 @@ test("the words: starting names a board, the strips or the opener; the rest are 
   assert.deepEqual(walkWordIn("help me build the filament box board please"), { kind: "start", name: "filament box board" });
   assert.deepEqual(walkWordIn("Walk me through the LED strips."), { kind: "start", name: "led strips" });
   assert.deepEqual(walkWordIn("walk me through the door opener"), { kind: "start", name: "door opener" });
+  assert.deepEqual(walkWordIn("Walk me through the shortcut pad."), { kind: "start", name: "shortcut pad" });
   assert.deepEqual(walkWordIn("walk me through the room board's case"), { kind: "start", name: "room board's case" });
   assert.deepEqual(walkWordIn("Walk me through building my PC."), { kind: "start", name: "pc" });
   for (const said of ["help me build a pc", "walk me through the case for a new pc", "just in case"]) assert.equal(walkWordIn(said), null, said);
@@ -133,7 +134,7 @@ test("a guest's hub, a lockdown, an unknown name and a silent hub each get one p
   assert.deepEqual(await walk.act({ kind: "start", name: "room board" }, signal), { say: walkLockedSay });
   assert.deepEqual(await walk.act({ kind: "move", to: "next" }, signal), { say: walkLockedSay });
   status = 404;
-  assert.match((await walk.act({ kind: "start", name: "kettle board" }, signal))?.say ?? "", /^I've no walk-through by that name\. I have the room, filament box, door, window and doorway boards, the light strips and the door opener, and a case for each board\.$/);
+  assert.match((await walk.act({ kind: "start", name: "kettle board" }, signal))?.say ?? "", /^I've no walk-through by that name\. I have the room, filament box, door, window and doorway boards, the light strips, the door opener and the shortcut pad, and a case for each board\.$/);
   status = 500;
   assert.match((await walk.act({ kind: "start", name: "room board" }, signal))?.say ?? "", new RegExp(`^${walkFailedSay.replace(".", "\\.")}`));
   await fake.close();

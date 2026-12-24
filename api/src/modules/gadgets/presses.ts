@@ -3,6 +3,7 @@ import { buttonPattern, type SavedButtons } from "./buttons.js";
 import { kindDefaults, type ButtonSet } from "./defaults.js";
 import type { Gadget } from "./gadgets.js";
 import { holdAfterMs, isNever, moveOf, neverSaid, type MoveEntry, type MoveRef, type RunAsk, type RunDone, type Runners, type Why } from "./moves.js";
+import { createTurns, type Levels } from "./turns.js";
 
 export const mostAgoMs = 1500;
 export const aliveEveryMs = 1000;
@@ -16,13 +17,13 @@ export const mostFroms = 8;
 export const pressActions = ["down", "up", "held", "again", "alive", "turn"] as const;
 export type PressAction = (typeof pressActions)[number];
 export type Press = { boot: string; n: number; ago: number; button: string; action: PressAction; from?: string; steps?: number };
-export type PressReply = { ok: boolean; why?: Why; did: string | null; said: string; again: number | null; hold: number | null; holding: boolean };
+export type PressReply = { ok: boolean; why?: Why; did: string | null; said: string; again: number | null; hold: number | null; holding: boolean; level?: number };
 export type LiveEntry = { seq: number; button: string; action: PressAction; at: string };
 export type Heard = { heardAt: string | null; from: string | null; seen: string[] };
 export const pressShape = { error: `Send exactly { boot, n, ago, button, action } and from or steps if there are any: boot 8 to 32 of a to z and 0 to 9, n a whole number that only goes up, ago whole milliseconds, button up to 24 of a to z, 0 to 9 and dashes, action one of ${pressActions.join(", ")}, steps -20 to 20 with turn only` };
 export const lockedSaid = "The hub is locked down, so buttons wait until that's undone";
 export const nothingSet = "Nothing is set for that button";
-export const turnSaid = "Turning a dial isn't here yet";
+export const turnSaid = "Nothing is set for turning that";
 export const moveGone = "What that button was set to isn't on the list any more";
 
 const bootPattern = /^[a-z0-9]{8,32}$/;
@@ -72,7 +73,7 @@ export type Presses = {
   takeOver(first: (press: { gadget: Gadget; button: string }) => ButtonSet | null): void;
 };
 
-export function createPresses(options: { saved: SavedButtons; runners: Runners; locked: () => boolean; now?: () => number; later?: (ms: number, work: () => void) => () => void; note?: (facts: { did: string | null; ok: boolean; why?: Why; kind: string }) => void }): Presses {
+export function createPresses(options: { saved: SavedButtons; runners: Runners; locked: () => boolean; levels?: () => Levels; now?: () => number; later?: (ms: number, work: () => void) => () => void; note?: (facts: { did: string | null; ok: boolean; why?: Why; kind: string }) => void }): Presses {
   const now = options.now ?? (() => Date.now());
   const later = options.later ?? ((ms: number, work: () => void) => {
     const timer = setTimeout(work, ms);
@@ -123,6 +124,7 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
       return { done: { ok: false, why: "failed", said: `${move.name} didn't work` }, move };
     }
   };
+  const turns = createTurns({ run, levels: options.levels ?? (() => ({})), now, later });
   const replyOf = (ran: { done: RunDone; move: MoveEntry | null }, ref: MoveRef, more: Partial<PressReply> = {}): PressReply => {
     options.note?.({ did: ran.move?.id ?? null, ok: ran.done.ok, ...(ran.done.ok ? {} : { why: ran.done.why }), kind: ran.move?.group ?? "none" });
     return ran.done.ok ? quiet({ did: ran.move?.id ?? ref.move, said: ran.done.said, ...more }) : refused(ran.done.why, ran.done.said, ran.move?.id ?? null);
@@ -183,8 +185,14 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
       if (late) return refused("late", "");
       if (options.locked()) return refused("locked", lockedSaid);
       const set = setFor(gadget, button);
+      if (press.action === "turn") {
+        if (set?.turn === undefined) return refused("nothing there", set === null || (set.press === undefined && set.hold === undefined) ? nothingSet : turnSaid);
+        const turned = await turns.turn(gadget, button, set.turn, press.steps ?? 0);
+        const more = turned.level === undefined ? {} : { level: turned.level };
+        if (turned.told) return replyOf(turned, set.turn, more);
+        return quiet({ did: turned.move?.id ?? null, said: turned.done.said, ...more });
+      }
       if (set === null || (set.press === undefined && set.hold === undefined)) return refused("nothing there", nothingSet);
-      if (press.action === "turn") return refused("nothing there", turnSaid);
       if (press.action === "down") {
         if (set.hold !== undefined) {
           if (isNever(set.hold.move)) return refused("never", neverSaid);

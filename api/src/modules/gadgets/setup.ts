@@ -4,7 +4,7 @@ import type { WallDoes } from "../wall/routes.js";
 import { createSavedButtons, type SavedButtons } from "./buttons.js";
 import type { ButtonSet } from "./defaults.js";
 import { createGadgets, type Gadget, type Gadgets, type GadgetsNote } from "./gadgets.js";
-import { houseRunner, type HouseAsk } from "./house-moves.js";
+import { houseLevels, houseRunner, type HouseAsk } from "./house-moves.js";
 import { createRunners, type MoveGroup, type Runner } from "./moves.js";
 import { createPairing, type Pairing } from "./pairing.js";
 import { setUpPico, type PicoWiring } from "./pico-wiring.js";
@@ -53,7 +53,8 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
   };
   runners.register("wall", wallRunner(() => wallDoes, { tabs: wiring.tabs, guest: wiring.guest }));
   runners.register("house", houseRunner(ask, { guest: wiring.guest, now: clock === undefined ? undefined : () => clock().getTime() }));
-  const presses = createPresses({ saved, runners, locked: wiring.locked, now: clock === undefined ? undefined : () => clock().getTime(), later: wiring.parts?.later, note: (facts) => app.log.info({ gadgets: { event: "press", ...facts } }, "a gadget's button did something") });
+  const levels = houseLevels(ask, { guest: wiring.guest });
+  const presses = createPresses({ saved, runners, locked: wiring.locked, levels: () => levels, now: clock === undefined ? undefined : () => clock().getTime(), later: wiring.parts?.later, note: (facts) => app.log.info({ gadgets: { event: "press", ...facts } }, "a gadget's button did something") });
   gadgets.watch((id) => {
     presses.forget(id);
     void saved.clear(id);
