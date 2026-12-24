@@ -36,6 +36,7 @@ export const lookColours = {
 /** @type {[number, number, number, number, string, number][]} */
 const pools = [[1350, 260, 900, 0.7, "#33287A", 0.42], [1560, 980, 820, 0.55, "#0F5560", 0.4], [420, 1000, 760, 0.6, "#5A2E3C", 0.42]];
 const grainMask = 4095;
+const sheetsHeld = 4;
 const turn = Math.PI * 2;
 
 /** @param {number} seed @returns {() => number} */
@@ -97,10 +98,8 @@ export class Pen {
     this.fy = 0;
     /** @type {Uint32Array | null} */
     this.pixels = null;
-    /** @type {HTMLCanvasElement | null} */
-    this.grainCanvas = null;
-    /** @type {CanvasRenderingContext2D | null} */
-    this.grainContext = null;
+    /** @type {{ canvas: HTMLCanvasElement, context: CanvasRenderingContext2D, wide: number, tall: number }[]} */
+    this.sheets = [];
     /** @type {ImageData | null} */
     this.image = null;
     this.dirty = [lookWide, lookTall, 0, 0];
@@ -283,10 +282,7 @@ export class Pen {
 
   buffer() {
     if (this.pixels !== null) return;
-    const s = this.makeCanvas(lookWide, lookTall);
-    this.grainCanvas = s;
-    this.grainContext = /** @type {CanvasRenderingContext2D} */ (s.getContext("2d"));
-    this.image = this.grainContext.createImageData(lookWide, lookTall);
+    this.image = this.k.createImageData(lookWide, lookTall);
     this.pixels = new Uint32Array(this.image.data.buffer);
   }
 
@@ -311,10 +307,22 @@ export class Pen {
     if (size > 2) p[o + 2] = p[o + 1922] = p[o + 3840] = p[o + 3841] = p[o + 3842] = c;
   }
 
+  /** @param {number} w @param {number} h @returns {{ canvas: HTMLCanvasElement, context: CanvasRenderingContext2D }} */
+  sheet(w, h) {
+    const wide = Math.min(lookWide, Math.ceil(w / 256) * 256);
+    const tall = Math.min(lookTall, Math.ceil(h / 256) * 256);
+    const had = this.sheets.find((one) => one.wide === wide && one.tall === tall);
+    if (had !== undefined) return had;
+    const canvas = this.makeCanvas(wide, tall);
+    const made = { canvas, context: /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")), wide, tall };
+    this.sheets = [made, ...this.sheets].slice(0, sheetsHeld);
+    return made;
+  }
+
   /** @param {number} [a] */
   settle(a = 1) {
     const d = this.dirty;
-    if (this.pixels === null || this.grainContext === null || this.image === null || this.grainCanvas === null || d[2] <= d[0]) return;
+    if (this.pixels === null || this.image === null || d[2] <= d[0]) return;
     const x = Math.max(0, d[0] | 0);
     const y = Math.max(0, d[1] | 0);
     const X = Math.min(lookWide, Math.ceil(d[2]) + 3);
@@ -322,9 +330,10 @@ export class Pen {
     const w = X - x;
     const h = Y - y;
     if (w > 0 && h > 0) {
-      this.grainContext.putImageData(this.image, 0, 0, x, y, w, h);
+      const { canvas, context } = this.sheet(w, h);
+      context.putImageData(this.image, -x, -y, x, y, w, h);
       this.k.globalAlpha = a;
-      this.k.drawImage(this.grainCanvas, x, y, w, h, x, y, w, h);
+      this.k.drawImage(canvas, 0, 0, w, h, x, y, w, h);
       this.k.globalAlpha = 1;
       for (let i = y; i < Y; i++) this.pixels.fill(0, i * lookWide + x, i * lookWide + X);
     }

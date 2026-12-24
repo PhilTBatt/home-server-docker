@@ -147,3 +147,16 @@ export function plainClock(pen, x, y, size, title, clock, share, c, a) {
   pen.clockRing(x, y, size, share * g, c, g, clock);
   if (title !== "") pen.text(pen.clip(title, 620, 44, 700), x, y + size + 70, 44, "#F6F4F0", g, "center", 700);
 }
+
+/** @type {WeakMap<object, number>} */
+const seenAt = new WeakMap();
+
+/** @param {object} draw @param {number} t @returns {number} */
+export function sinceSeen(draw, t) {
+  const first = seenAt.get(draw);
+  if (first === undefined || t < first) {
+    seenAt.set(draw, t);
+    return 0;
+  }
+  return t - first;
+}

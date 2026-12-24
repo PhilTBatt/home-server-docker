@@ -138,3 +138,9 @@ paths:
 - Notes are in `home-notes.ts`. A note's `tab` is its kind (`noteKinds`), which is how the guest rules hide it and how Home leaves out a note its open tab already says. `server`, `train` and `print` are both kinds and tabs. All of them are sent, worst first; the screen shows two.
 - `cut` in `parts.ts` keeps no-break spaces: "16 min" must never break over two lines.
 - For a guest the readers for the private parts aren't even asked. Test a new part there first.
+- `hub/wall-look-home.js` seats one to five things by how many there are. A tab whose `state` is `failed` keeps its seat in grey with "No answer". A guest's page is one drawing, `thing: "cards"`, whichever tab is up.
+
+## The moments the screen puts together itself
+- `talkPage(jarvis, now)`, `ringPage(ringing, now)` and `timerHome(home, timer, now)` are pure: they turn what the long poll and the picture already say into a `LookPage` on the screen, because the hub's 30 second read would be too late. `sinceMs` is how long ago it was read. Null (or the same object back) means nothing to show.
+- A ring that runs down smoothly between reads uses `sinceSeen(draw, t)` in `wall-look-things.js`: each new read brings a new `draw`, which starts it again from the real number.
+- Grains go through a small canvas the size of what changed (`Pen.sheet`). Copying the whole 1920 by 1080 for every ball cost five times as much.

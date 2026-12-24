@@ -823,6 +823,7 @@ A drawn wall with real words over it, on when `WALL_LOOK` says so (above). Every
 - A part that can't be read says so on its own tab and the rest carry on. A part that's switched off has no tab.
 - **Guests** get outside, the moon and "Busy" with a time: no titles, no trains, no server, no print, and no notes but a timer with no words.
 - **At bedtime** it's one line about tomorrow and nothing moves.
+- **A timer's last minute** is the big thing on Home, counting down, then "Time's up" for ten seconds.
 ### Good morning and Leave now, in the new look
 **Good morning** comes up on the days and at the time you're woken (`MORNING`, `MORNING_AT`, `MORNING_DAYS`), and now stays for 20 minutes after you say or tap "I'm up". Going back, opening any page or the time to leave puts it away for that morning. The old look still ends it the moment you're up.
 - **Today**: the day (office or home), the weather and how your train's running, then when to leave, the warmest hour and the rain. The hills carry up to six things: your train in, what's in your calendar and your usual train home ("Train, usually", once you've got the same one on three of your last ten evenings). A home day has your reminders instead of trains. "Take an umbrella" is there when rain's 50% or more in the next 14 hours.

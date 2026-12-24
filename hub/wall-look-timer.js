@@ -1,11 +1,57 @@
 // @ts-check
+import { barTabs } from "./wall-look.js";
+
+/** @typedef {import("./wall-look.js").LookHome} LookHome */
+
+export const lastMinuteMs = 60_000;
+export const overKeptMs = 10_000;
+export const homeTabsMost = 5;
+const clocks = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** @param {number} ms @returns {string} */
+export function setFor(ms) {
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 60) return `${seconds}\u00a0seconds`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}\u00a0minute${minutes === 1 ? "" : "s"}`;
+  return minutes % 60 === 0 ? `${minutes / 60}\u00a0h` : `${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** @param {string} text @returns {string} */
+function named(text) {
+  const words = text.replace(/\s+/g, " ").replace(/'/g, "’").trim();
+  return words === "" || /^timer$/i.test(words) ? "Timer" : words.length > 34 ? `${words.slice(0, 33).trimEnd()}…` : words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 /**
- * @param {import("./wall-look.js").LookHome} home
- * @param {{ text: string, due: string, from: string } | null} _timer
- * @param {number} _now
- * @returns {import("./wall-look.js").LookHome}
+ * @param {LookHome} home
+ * @param {{ text: string, due: string, from: string } | null} timer
+ * @param {number} now
+ * @returns {LookHome}
  */
-export function timerHome(home, _timer, _now) {
-  return home;
+export function timerHome(home, timer, now) {
+  if (timer === null || typeof timer.due !== "string") return home;
+  const due = Date.parse(timer.due);
+  const left = due - now;
+  if (!Number.isFinite(due) || left > lastMinuteMs || left <= -overKeptMs) return home;
+  const over = left <= 0;
+  const seconds = Math.max(0, Math.ceil(left / 1000));
+  const long = due - Date.parse(timer.from);
+  const goes = clocks.format(new Date(due));
+  /** @type {import("./wall-look-pen.js").LookTab} */
+  const tab = {
+    id: "timer",
+    name: "Timer",
+    body: {
+      kick: named(timer.text ?? ""),
+      big: over ? "Time’s up" : `${seconds}\u00a0second${seconds === 1 ? "" : "s"}`,
+      sub: over ? "" : "Nearly there.",
+      rows: [["Goes off", goes], ...(Number.isFinite(long) && long > 0 ? [/** @type {[string, string]} */ (["Set for", setFor(long)])] : [])],
+      state: "ok",
+      tone: over ? "bad" : "next",
+      draw: { thing: "timer", label: over ? "0" : String(seconds), left: Math.max(0, left) / 1000, tone: over ? "bad" : "next" },
+    },
+  };
+  const others = barTabs(home.home).filter((one) => one.id !== "timer").slice(0, homeTabsMost - 1);
+  return { ...home, home: { ...home.home, opens: "timer", tabs: [tab, ...others] }, notes: home.notes.filter((note) => !(note.tab === "timer" && note.since.endsWith(goes))) };
 }

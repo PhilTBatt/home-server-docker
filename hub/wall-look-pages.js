@@ -9,6 +9,7 @@ export const lookPages = {
   calendar: () => import("./wall-look-calendar.js"),
   server: () => import("./wall-look-server.js"),
   security: () => import("./wall-look-security.js"),
+  night: () => import("./wall-look-night.js"),
   printer: () => import("./wall-look-printer.js"),
   dealwatch: () => import("./wall-look-deals.js"),
   games: () => import("./wall-look-games.js"),
