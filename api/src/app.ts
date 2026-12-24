@@ -1309,8 +1309,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       bedtimeFrom: options.config.modes.bedtimeFrom,
       alertsHeld: options.config.notifyBatch?.on === true && options.batcher !== undefined ? () => (options.batcher as Batcher).view().count : undefined,
     },
-    music: {
-    },
+    music: { music: musicNow, says: () => ({ moves: jarvisHas("JARVIS_HUB_ACTIONS"), adds: jarvisHas("JARVIS_HUB_ACTIONS") }) },
     bench: {
     },
     printer: {

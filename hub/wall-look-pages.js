@@ -13,4 +13,5 @@ export const lookPages = {
   dealwatch: () => import("./wall-look-deals.js"),
   games: () => import("./wall-look-games.js"),
   library: () => import("./wall-look-library.js"),
+  music: () => import("./wall-look-music.js"),
 };

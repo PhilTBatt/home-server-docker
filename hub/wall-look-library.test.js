@@ -81,6 +81,7 @@ test("a picture is asked for once, drawn when it's here, tried again a minute af
   ask("two");
   assert.equal(made.length, 3);
   assert.equal(pictures.get("https://example.org/x", () => told++), null);
+  assert.equal(made.length, 3, "an address that isn't the hub's is never even asked for");
   for (let i = 0; i < 100; i++) ask(`more-${i}`);
   assert.equal(pictures.size(), mostPictures);
 });

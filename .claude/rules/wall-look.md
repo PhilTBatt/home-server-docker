@@ -10,6 +10,8 @@ paths:
   - "api/src/modules/look/**"
   - "api/src/modules/wall/tabs.ts"
   - "api/src/modules/wall/pages.ts"
+  - "api/src/modules/wall/using.ts"
+  - "jarvis/src/using.ts"
 ---
 
 # The wall's new look
