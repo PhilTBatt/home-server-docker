@@ -198,6 +198,7 @@ services:
       LOCATION_LAN: ${LOCATION_LAN:-}
       HANDS: ${HANDS:-off}
       TRIAL: ${TRIAL:-off}
+      ADMIN_REACH: ${ADMIN_REACH:-lan}
     mem_limit: ${API_MEM_LIMIT:-0}
     volumes:
       - /var/log/wifi-watchdog:/var/log/wifi-watchdog:ro

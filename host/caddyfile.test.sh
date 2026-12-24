@@ -257,8 +257,8 @@ check "only those eight sites import it, so the TV keeps Jellyfin and Seerr and 
 for name in jellyfin requests; do
   check "$name.home has no admin guard" "0" "$(site "http://$name.home" | grep -c 'admin_')"
 done
-check "Caddy gets ADMIN_REACH from the top-level .env, lan unless it's set" "1" "$(grep -cxF '      ADMIN_REACH: ${ADMIN_REACH:-lan}' "$repo/docker-compose.yaml")"
-check "and no other service is given it" "caddy" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /ADMIN_REACH/ { print name }' "$repo/docker-compose.yaml")"
+check "Caddy gets ADMIN_REACH from the top-level .env, lan unless it's set, and the API is told the same" "2" "$(grep -cxF '      ADMIN_REACH: ${ADMIN_REACH:-lan}' "$repo/docker-compose.yaml")"
+check "and no other service is given it" "caddy api" "$(awk '/^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1) } /ADMIN_REACH/ { print name }' "$repo/docker-compose.yaml" | paste -sd ' ')"
 if [ -z "${CADDYFILE_TEST_NO_COMPOSE:-}" ] && docker compose version > /dev/null 2>&1; then
   try=$(mktemp -d)
   cp -r "$repo/docker-compose.yaml" "$repo/compose" "$try/"
