@@ -64,7 +64,7 @@ test("in the new look a bumper moves the tab, Y goes home, a set button opens a 
   assert.equal((await send("y")).did, "home");
   assert.equal(await openOn(app), null);
   assert.deepEqual(await send("a"), { ok: true, did: "pick", said: "Picked what's highlighted", again: null, hold: null, holding: false });
-  assert.deepEqual([(await send("rt")).hold > 0, (await send("rt", "held")).why], [true, "nothing there"]);
+  assert.deepEqual([(await send("rt")).hold > 0, (await send("rt", "held")).why], [true, "switched off"]);
   const again = await app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(token), payload: { boot: "bootbootboot", n: 1, ago: 5, button: "y", action: "down" } });
   assert.deepEqual([again.statusCode, again.json().why], [200, "repeat"]);
   await app.close();
@@ -122,7 +122,7 @@ test("only a gadget's own token sends presses, a wrong shape is a 400, and the m
   assert.deepEqual([bad.statusCode, bad.json()], [400, pressShape]);
   for (const who of [{ headers: hub }, { headers: jarvis }, { cookies: phone }]) {
     const listed = (await app.inject({ url: "/gadgets/moves", ...who })).json();
-    assert.deepEqual(Object.fromEntries(listed.moves.map((move: { group: string; there: boolean }) => [move.group, move.there])), { wall: true, house: true, tv: true, jarvis: false });
+    assert.deepEqual(Object.fromEntries(listed.moves.map((move: { group: string; there: boolean }) => [move.group, move.there])), { wall: true, house: true, tv: true, jarvis: true });
     assert.deepEqual(Object.keys(listed.moves[0]).sort(), ["group", "id", "name", "suits", "there"]);
     assert.ok(listed.never.includes("door"));
   }

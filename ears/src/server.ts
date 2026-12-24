@@ -25,6 +25,10 @@ export const notAsking = "ears isn't waiting on that question any more: you spok
 
 export const mutedByHubWhy = "the hub is locked down, so Jarvis asked ears to mute itself. Unmute it on the server with bash host/ears.sh unmute once the lockdown is undone";
 
+export const mutedByButtonWhy = "a button on one of your gadgets muted it. Unmute it on the server with bash host/ears.sh unmute";
+
+export const endShape = "end must be the number of the talk-button recording to end, from 1";
+
 export const noSuchWake = "ears no longer has that wake: it keeps the last few wake-word recordings since it started, and one still being recorded or turned into text can't be looked at yet";
 
 export const alreadyMarked = "that wake was already marked as false";
@@ -100,6 +104,18 @@ export function earsHandler(ears: Ears, token: string, wake?: WakeApi, timing = 
       const started = wake.follow(within);
       return started.ok ? send(response, 200, { ...started.view, lastId: ears.lastId(), id: started.id }) : send(response, 409, { error: started.error, ...wake.full() });
     }
+    if (wake !== undefined && path === "/wake/talk" && query.has("end")) {
+      const end = whole(query.get("end"), 1);
+      if (end === null) return send(response, 400, { error: endShape });
+      const held = ears.current();
+      if (held === null || held.id !== end || held.by !== "button") return send(response, 200, { sent: false, gone: true, ...wake.full() });
+      if (!held.claimed || !ears.speechHeard()) {
+        const dropped = await ears.cancel(end);
+        return dropped.ok ? send(response, 200, { sent: false, dropped: true, ...wake.full() }) : send(response, 409, { error: dropped.error, ...wake.full() });
+      }
+      const sent = await ears.stop(end);
+      return sent.ok ? send(response, 200, { sent: true, seconds: sent.seconds, ...sent.view, lastId: ears.lastId() }) : send(response, 409, { error: sent.error, ...wake.full() });
+    }
     if (wake !== undefined && path === "/wake/talk") {
       if (ears.view().state === "working" || ears.stopping()) return send(response, 409, { error: stillSending, ...wake.full() });
       const current = ears.current();
@@ -147,7 +163,7 @@ export function earsHandler(ears: Ears, token: string, wake?: WakeApi, timing = 
     const known = () => ({ ...ears.view(), lastId: ears.lastId() });
     if (path === "/state") return send(response, 200, known());
     if (path === "/mute") {
-      await ears.mute(mutedByHubWhy);
+      await ears.mute(query.get("by") === "button" ? mutedByButtonWhy : mutedByHubWhy);
       return send(response, 200, known());
     }
     if (path === "/recording/start") {
