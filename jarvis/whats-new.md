@@ -173,6 +173,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24 JARVIS_HUB_TOOLS: With a page on the wall, say make this a favourite and it comes first on the map of pages. Take this off my favourites undoes it. On your phone, tap the star by a page under Wall, then Wand.
 - 2026-12-24 JARVIS_HUB_TOOLS: Once hold to talk is switched on, hold the right trigger on your controller, speak, and let go to send. It uses the room's microphone and does nothing while I'm muted. Whoever is holding the pad can use it.
 - 2026-12-24 JARVIS_HUB_TOOLS: A button on a gadget can stop me talking, mute me, or turn me up or down a step. Nothing on a button unmutes me: that's still done on the server.
+- 2026-12-24: There's a Gadgets page on your phone, under More. It draws your game pad, lights each button as you press it, and a tap on one chooses what a press does and what a hold does. Back to default undoes it.
 
 ## Already told
 

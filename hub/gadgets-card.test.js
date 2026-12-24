@@ -1,0 +1,485 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { backlogMs, buttonName, drawings, goneFromWall, goneSays, guestSays, heardLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, neverHeardSays, noGadgetsSays, nothingSays, offered, padShapes, pagesFrom, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote } from "./gadgets-card.js";
+import { iconNames } from "./icons.js";
+import { pageEvent } from "./page-dom.js";
+import { pageReplies } from "./page-replies.js";
+import { offline, openPage, replied } from "./page-rig.js";
+import { cardRules, guestCards, pageOf, pages, sheets } from "./sections.js";
+
+const defaults = {
+  "dpad-left": { press: { move: "previous-page" } },
+  "stick-left": { press: { move: "previous-page" } },
+  "dpad-right": { press: { move: "next-page" } },
+  "stick-right": { press: { move: "next-page" } },
+  "dpad-up": { press: { move: "menu-up" } },
+  "dpad-down": { press: { move: "menu-down" } },
+  a: { press: { move: "pick" } },
+  b: { press: { move: "close" } },
+  y: { press: { move: "home" } },
+  rt: { press: { move: "talk" }, hold: { move: "talk" } },
+};
+
+const names = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "view", "menu", "xbox", "ls", "rs", "share", "dpad-up", "dpad-down", "dpad-left", "dpad-right", "stick-up", "stick-down", "stick-left", "stick-right", "rstick-up", "rstick-down", "rstick-left", "rstick-right"];
+
+const fromTheApi = {
+  gadgets: [
+    { id: "pad-1", name: "Game pad", kind: "pad", addedAt: "2026-12-13T19:00:00.000Z", tokenAt: "2026-12-13T19:00:00.000Z", heardAt: "2026-12-14T08:04:30.000Z", from: "Example Controller", seen: ["a", "dpad-right", "key-13a"], buttons: { ...defaults, view: { press: { move: "open-page", with: "train" } }, x: {} }, changed: ["view", "x"], defaults, inMenu: { b: { press: { move: "menu-close" } } }, names },
+  ],
+  kinds: ["pad"],
+  most: 16,
+  asking: null,
+};
+
+const table = {
+  moves: [
+    { id: "next-page", name: "Next page", suits: ["press"], group: "wall", there: true },
+    { id: "previous-page", name: "Previous page", suits: ["press"], group: "wall", there: true },
+    { id: "close", name: "Back", suits: ["press", "hold"], group: "wall", there: true },
+    { id: "home", name: "Home", suits: ["press", "hold"], group: "wall", there: true },
+    { id: "open-page", name: "Open a page", suits: ["press", "hold"], takes: "page", group: "wall", there: true },
+    { id: "pick", name: "Pick what's highlighted", suits: ["press"], group: "tv", there: false },
+    { id: "menu-up", name: "Menu: up", suits: ["press"], group: "tv", there: false },
+    { id: "menu-down", name: "Menu: down", suits: ["press"], group: "tv", there: false },
+    { id: "menu-close", name: "Close the menu", suits: ["press"], group: "tv", there: false },
+    { id: "scene", name: "Set a room scene", suits: ["press", "hold"], takes: "scene", group: "house", there: true },
+    { id: "lights-off", name: "Lights off", suits: ["press", "hold"], group: "house", there: true },
+    { id: "lights-dim", name: "Dim the lights to", suits: ["press", "hold", "dial"], takes: "percent", group: "house", there: true },
+    { id: "timer", name: "Start a timer", suits: ["press", "hold"], takes: "minutes", group: "house", there: true },
+    { id: "talk", name: "Hold to talk", suits: ["press", "hold"], group: "jarvis", there: true },
+    { id: "louder", name: "Jarvis louder", suits: ["press", "dial"], group: "jarvis", there: true },
+  ],
+  never: ["door", "print", "unmute"],
+};
+
+const [pad] = fromTheApi.gadgets;
+const narrowestDrawing = 258;
+const desk = { ...pad, id: "shortcuts-1", name: "Desk keys", kind: "shortcuts", names: ["k1", "k2"], buttons: { k1: { press: { move: "home" } } }, defaults: {}, inMenu: {}, changed: ["k1"], seen: [] };
+const asking = { ask: "abcdefghijklmnopqrstuv", code: "0482", kind: "pad", name: "Game pad", seconds: 97, allowed: false };
+const token = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO_-";
+const now = Date.parse("2026-12-14T08:05:00.000Z");
+const choices = { pages: [{ id: "train", name: "Your trains" }], scenes: [{ id: "film", name: "film" }] };
+const live = (/** @type {number} */ seq, /** @type {[string, string][]} */ presses, heardAt = "2026-12-14T08:05:01.000Z") => ({ seq, presses: presses.map(([button, action], at) => ({ seq: seq - presses.length + at + 1, button, action, at: heardAt })), heardAt });
+const opened = async (/** @type {Record<string, unknown>} */ more = {}) => {
+  const page = await openPage({ replies: { ...pageReplies(), ...more } });
+  await page.open("gadgets");
+  return page;
+};
+const row = (/** @type {Awaited<ReturnType<typeof openPage>>} */ page, at = 0) => page.byId("gadgets-list").children[at];
+const keyOf = (/** @type {Awaited<ReturnType<typeof openPage>>} */ page, /** @type {string} */ name) => row(page).querySelectorAll(".gp-key").find((/** @type {any} */ one) => one.getAttribute("aria-label").startsWith(`${buttonName("pad", name)}:`));
+const listed = (/** @type {Awaited<ReturnType<typeof openPage>>} */ page) => row(page).querySelector(".gp-list").querySelectorAll(".option").map((/** @type {any} */ one) => [one.querySelector(".option-name").textContent, one.querySelector(".option-note").textContent]);
+
+test("the phone takes only a gadgets reply, a list of moves and a live answer of the hub's own shapes, and names nobody can read are refused", () => {
+  assert.equal(isGadgetsReply(fromTheApi), true);
+  assert.equal(isGadgetsReply({ ...fromTheApi, asking }), true);
+  assert.equal(isGadgetsReply({ guest: true, gadgets: [], kinds: ["pad"], most: 16, asking: null }), true);
+  assert.equal(isGadgetsReply({ ...fromTheApi, gadgets: [{ ...pad, kind: "shortcuts", screen: { lines: 2 } }] }), true, "a later kind of gadget, with more of its own, is still read");
+  for (const odd of [null, [], {}, { ...fromTheApi, gadgets: "none" }, { ...fromTheApi, gadgets: [pad, pad] }, { ...fromTheApi, guest: false }, { ...fromTheApi, asking: { ...asking, code: "12345" } }, { ...fromTheApi, gadgets: Array.from({ length: 17 }, (_, at) => ({ ...pad, id: `pad-${at}` })) }]) assert.equal(isGadgetsReply(odd), false, JSON.stringify(odd)?.slice(0, 60));
+  for (const bad of [{ ...pad, id: "Pad 1" }, { ...pad, name: "a\u202eb" }, { ...pad, name: "" }, { ...pad, name: "n".repeat(41) }, { ...pad, from: "f".repeat(61) }, { ...pad, from: "a\u0007b" }, { ...pad, heardAt: "today" }, { ...pad, seen: ["A"] }, { ...pad, buttons: { a: { press: { move: "<b>" } } } }, { ...pad, buttons: { a: { tap: { move: "home" } } } }, { ...pad, changed: "view" }, { ...pad, kind: "Pad!" }]) assert.equal(isGadget(bad), false, JSON.stringify(bad).slice(0, 80));
+  for (const bad of [{ ...asking, ask: "short" }, { ...asking, code: "48 2" }, { ...asking, name: "a\u200bb" }, { ...asking, allowed: "yes" }]) assert.equal(isAsking(bad), false, JSON.stringify(bad));
+  assert.deepEqual([isButtonSet({}), isButtonSet({ press: { move: "home" } }), isButtonSet({ hold: { move: "timer", with: 10 } }), isButtonSet({ press: { move: "home", extra: 1 } }), isButtonSet({ press: { move: "open-page", with: "a\u202eb" } })], [true, true, true, false, false]);
+  assert.equal(isMovesReply(table), true);
+  for (const odd of [null, { moves: [] }, { ...table, never: ["Door!"] }, { ...table, moves: [{ ...table.moves[0], name: "a\u202eb" }] }, { ...table, moves: [{ ...table.moves[0], suits: ["shake"] }] }, { ...table, moves: [{ ...table.moves[0], there: "yes" }] }]) assert.equal(isMovesReply(odd), false, JSON.stringify(odd)?.slice(0, 60));
+  assert.equal(isLiveReply(live(3, [["a", "down"]])), true);
+  for (const odd of [null, { seq: -1, presses: [], heardAt: null }, { seq: 1, presses: [{ button: "<a>", action: "down" }], heardAt: null }, { seq: 1, presses: "none", heardAt: null }, { seq: 1, presses: [], heardAt: "now" }]) assert.equal(isLiveReply(odd), false, JSON.stringify(odd));
+});
+
+test("the drawing has every button the pad service names, each once and each named in plain words, and nothing it doesn't", () => {
+  const service = readFileSync(new URL("../api/src/modules/gadgets/defaults.ts", import.meta.url), "utf8");
+  const sent = JSON.parse(/export const padButtons = (\[[^\]]+\])/.exec(service)?.[1] ?? "[]");
+  assert.ok(sent.length >= 26);
+  assert.deepEqual(padShapes.map((shape) => shape.button).sort(), [...sent].sort());
+  assert.deepEqual([...names].sort(), [...sent].sort(), "the fixture is the service's list too");
+  assert.equal(drawings.pad, padShapes);
+  const plain = sent.map((/** @type {string} */ one) => buttonName("pad", one));
+  assert.equal(new Set(plain).size, sent.length);
+  for (const name of plain) assert.doesNotMatch(name, /^Button /, name);
+  assert.deepEqual([buttonName("pad", "xbox"), buttonName("pad", "ls"), buttonName("pad", "rstick-left"), buttonName("pad", "menu"), buttonName("pad", "key-13a"), buttonName("shortcuts", "a")], ["Middle button", "Left stick, pressed in", "Right stick left", "Menu button (three lines)", "Button key-13a", "Button a"]);
+  const card = readFileSync(new URL("./gadgets-card.js", import.meta.url), "utf8");
+  assert.doesNotMatch(card, /xbox\.com|microsoft|<image|href/i, "the drawing is the page's own shapes, with nobody's artwork or logo");
+});
+
+test("what a button does is said in plain words, with the page's own name, and a button set to something that's gone says so", () => {
+  assert.equal(setWords(undefined, table.moves, choices), nothingSays);
+  assert.equal(setWords({}, table.moves, choices), nothingSays);
+  assert.equal(setWords({ press: { move: "next-page" } }, table.moves, choices), "Next page");
+  assert.equal(setWords({ press: { move: "talk" }, hold: { move: "talk" } }, table.moves, choices), "Hold to talk");
+  assert.equal(setWords({ press: { move: "home" }, hold: { move: "lights-off" } }, table.moves, choices), "Press: Home \u00b7 Hold: Lights off");
+  assert.equal(setWords({ hold: { move: "timer", with: 10 } }, table.moves, choices), "Hold: Start a timer: 10 minutes");
+  assert.equal(refWords({ move: "timer", with: 1 }, table.moves, choices), "Start a timer: 1 minute");
+  assert.equal(refWords({ move: "open-page", with: "train" }, table.moves, choices), "Open a page: Your trains");
+  assert.equal(refWords({ move: "open-page", with: "sky" }, table.moves, choices), `Open a page: sky (${goneFromWall})`);
+  assert.equal(refWords({ move: "open-page", with: "sky" }, table.moves, { pages: [], scenes: [] }), "Open a page: sky", "with no list of pages to hand nothing is called gone");
+  assert.equal(refWords({ move: "scene", with: "film" }, table.moves, choices), "Set a room scene: film");
+  assert.equal(refWords({ move: "lights-dim", with: 40 }, table.moves, choices), "Dim the lights to 40%");
+  assert.equal(refWords({ move: "open-the-door" }, table.moves, choices), goneSays);
+  assert.deepEqual([sameSet({ press: { move: "home" } }, { press: { move: "home" } }), sameSet({}, undefined), sameSet({ press: { move: "timer", with: 5 } }, { press: { move: "timer", with: 6 } }), sameSet({ press: { move: "home" } }, { hold: { move: "home" } })], [true, true, false, false]);
+  assert.equal(heardLine(pad, now), "Heard just now, as Example Controller");
+  assert.equal(heardLine({ ...pad, from: null, heardAt: "2026-12-14T07:30:00.000Z" }, now), "Last heard 07:30");
+  assert.equal(heardLine({ ...pad, heardAt: "2026-12-13T21:05:00.000Z" }, now), "Last heard 13 Dec, 21:05, as Example Controller");
+  assert.equal(heardLine({ ...pad, heardAt: null }, now), neverHeardSays);
+});
+
+test("only moves that suit a press are offered for a press and only ones that suit a hold for a hold, never one on the never-list or one whose extra choice the page can't ask for", () => {
+  const more = [...table.moves, { id: "open-door", name: "Open the door", suits: ["press", "hold"], group: "house", there: true }, { id: "unmute", name: "Unmute", suits: ["press"], group: "jarvis", there: true }, { id: "playlist", name: "Play a playlist", suits: ["press"], takes: "playlist", group: "house", there: true }];
+  const press = offered(more, table.never, "press").map((move) => move.id);
+  const hold = offered(more, table.never, "hold").map((move) => move.id);
+  assert.deepEqual(press, table.moves.map((move) => move.id));
+  assert.deepEqual(hold, ["close", "home", "open-page", "scene", "lights-off", "lights-dim", "timer", "talk"]);
+  assert.equal(offered(more, [], "press").some((move) => move.id === "open-door"), true, "it's the hub's never-list that takes it out");
+  assert.deepEqual(refFrom("", "", "", table.moves), null);
+  assert.deepEqual(refFrom("home", "train", "7", table.moves), { move: "home" });
+  assert.deepEqual(refFrom("open-page", "train", "", table.moves), { move: "open-page", with: "train" });
+  assert.deepEqual(refFrom("scene", "film", "", table.moves), { move: "scene", with: "film" });
+  assert.deepEqual(refFrom("timer", "", " 25 ", table.moves), { move: "timer", with: 25 });
+  assert.deepEqual(refFrom("lights-dim", "", "0", table.moves), { move: "lights-dim", with: 0 });
+  for (const [move, choice, number] of [["open-page", "", ""], ["open-page", "Not A Page", ""], ["scene", "", ""], ["timer", "", "0"], ["timer", "", "181"], ["timer", "", "ten"], ["lights-dim", "", "101"], ["lights-dim", "", "-5"], ["unmute", "", ""]]) assert.equal(typeof refFrom(move, choice, number, table.moves), "string", `${move}|${choice}|${number}`);
+  assert.deepEqual(pagesFrom(pageReplies()["/api/wall/pages"]).map((one) => one.id), ["train", "weather", "mail"]);
+  assert.deepEqual(pagesFrom({ pages: [{ id: "train", title: "Your trains", listed: false }, { id: "Bad Id", title: "x" }, { id: "sky", title: "a\u202eb" }, { id: "sky", title: "The sky" }] }), [{ id: "sky", name: "The sky" }]);
+  assert.deepEqual(scenesFrom({ scenes: [{ id: "film", name: "film" }, { id: "Not One", name: "x" }, { id: "reading", name: "" }] }), [{ id: "film", name: "film" }]);
+  assert.deepEqual([pagesFrom(null), scenesFrom({ scenes: "none" })], [[], []]);
+});
+
+test("the list under the drawing has the buttons that do something, the ones he's changed, and any the pad has sent that the drawing hasn't got; a gadget with no drawing lists them all", () => {
+  assert.deepEqual(listedButtons(pad), ["a", "b", "x", "y", "rt", "view", "dpad-up", "dpad-down", "dpad-left", "dpad-right", "stick-left", "stick-right", "key-13a"]);
+  assert.deepEqual(listedButtons({ ...pad, kind: "shortcuts", names: ["k1", "k2"], buttons: {}, changed: [], seen: ["k2", "dial-1"] }), ["k1", "k2", "dial-1"]);
+  assert.deepEqual(spareButtons(pad), ["lb", "rb", "lt", "menu", "xbox", "ls", "rs", "share", "stick-up", "stick-down", "rstick-up", "rstick-down", "rstick-left", "rstick-right"]);
+  assert.deepEqual([...listedButtons(pad), ...spareButtons(pad)].filter((one) => one !== "key-13a").sort(), [...names].sort(), "every button of the pad's is in one list or the other, so each has a row big enough to tap");
+  assert.deepEqual(spareButtons({ ...pad, kind: "shortcuts", names: ["k1", "k2"], buttons: {}, changed: [], seen: [] }), []);
+});
+
+test("Gadgets is a page under More with your things, always there, with a picture that's been drawn; it's on no tile, and the card empties for guests", async () => {
+  const mine = pageOf("gadgets");
+  assert.deepEqual([mine?.tab, mine?.place, mine?.name, mine?.views.map((view) => view.cards)], ["more", "things", "Gadgets", [["gadgets-card"]]]);
+  assert.ok(iconNames.includes(mine?.icon ?? ""));
+  assert.equal(pages.filter((one) => one.place === "home" || one.place === "tab").some((one) => one.views.some((view) => view.cards.includes("gadgets-card"))), false);
+  assert.equal(cardRules["gadgets-card"]({}), true);
+  assert.ok(guestCards.includes("gadgets-card") && sheets.includes("gadgets-sheet"));
+  const page = await openPage({ replies: pageReplies() });
+  assert.equal(page.asked("/api/gadgets"), 0, "nothing's asked until the page is open");
+  await page.open("gadgets");
+  assert.deepEqual([page.shown("page-gadgets"), page.shown("gadgets-card"), page.asked("/api/gadgets"), page.asked("/api/gadgets/moves")], [true, true, 1, 1]);
+});
+
+test("a gadget is shown with its name, when it was last heard, the drawing with every button, and what each button does", async () => {
+  const page = await opened();
+  assert.equal(row(page).querySelector(".rl-name").textContent, "Game pad");
+  assert.equal(row(page).querySelector(".rl-line").textContent, "Heard just now, as Example Controller");
+  assert.equal(row(page).querySelectorAll(".gp-key").length, 26);
+  assert.equal(row(page).querySelectorAll("svg").length, 1);
+  assert.equal(keyOf(page, "a").getAttribute("aria-label"), "A: Pick what's highlighted");
+  assert.equal(keyOf(page, "lt").getAttribute("aria-label"), `Left trigger: ${nothingSays}`);
+  assert.equal(keyOf(page, "view").getAttribute("aria-label"), "View button (two squares): Open a page: Your trains");
+  assert.deepEqual(row(page).querySelectorAll(".gp-changed").length, 2);
+  assert.deepEqual(listed(page), [
+    ["A", "Pick what's highlighted"], ["B", "Back"], ["X", `${nothingSays} \u00b7 changed`], ["Y", "Home"], ["Right trigger", "Hold to talk"], ["View button (two squares)", "Open a page: Your trains \u00b7 changed"],
+    ["D-pad up", "Menu: up"], ["D-pad down", "Menu: down"], ["D-pad left", "Previous page"], ["D-pad right", "Next page"], ["Left stick left", "Previous page"], ["Left stick right", "Next page"], ["Button key-13a", nothingSays],
+  ]);
+  const spare = row(page).querySelector(".gp-spare");
+  assert.deepEqual([spare.querySelector(".fold-name").textContent, spare.querySelector(".fold-sub").textContent, spare.querySelectorAll(".option").length, spare.open], [spareSays, "14 to give a job to", 14, false]);
+  assert.deepEqual(spare.querySelectorAll(".option").slice(0, 3).map((/** @type {any} */ one) => [one.querySelector(".option-name").textContent, one.querySelector(".option-note").textContent]), [["Left bumper", nothingSays], ["Right bumper", nothingSays], ["Left trigger", nothingSays]]);
+  assert.deepEqual(row(page).querySelectorAll(".gp-acts button").map((/** @type {any} */ one) => [one.textContent, one.getAttribute("aria-label")]), [["All buttons back to default", "Put every button on Game pad back to its default"], ["Remove", "Remove Game pad"]]);
+  assert.deepEqual(joinsAgain, ["pad"], "the pad service keeps its token in a file of its own, so a new one is Remove and joining again");
+  assert.deepEqual([page.shown("gadgets-empty"), page.shown("gadgets-guest"), page.shown("gadgets-asking")], [false, false, false]);
+  const plain = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...pad, buttons: defaults, changed: [] }] } });
+  assert.deepEqual(row(plain).querySelectorAll(".gp-acts button").map((/** @type {any} */ one) => one.textContent), ["Remove"], "with nothing changed there's nothing to put back");
+  const other = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [desk] } });
+  assert.deepEqual([row(other).querySelectorAll("svg").length, listed(other), row(other).querySelector(".gp-spare")], [0, [["Button k1", "Home \u00b7 changed"], ["Button k2", nothingSays]], null], "a kind with no drawing yet still lists its buttons");
+  assert.deepEqual(row(other).querySelectorAll(".gp-acts button").map((/** @type {any} */ one) => one.textContent), ["All buttons back to default", "New token", "Remove"], "a gadget that keeps its own token can be given a new one");
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  const letter = Number(/\n\.gp-letter \{[^}]*?font-size: ([\d.]+)px;/.exec(css)?.[1]);
+  const wide = Number(/viewBox: "0 0 (\d+) \d+"/.exec(readFileSync(new URL("./gadgets-card.js", import.meta.url), "utf8"))?.[1]);
+  assert.ok((letter * narrowestDrawing) / wide >= 12, `the drawing's letters come out at ${(letter * narrowestDrawing) / wide}px on a phone 320 px wide`);
+});
+
+test("a real press lights its button in the drawing and in the list until it's let go, what was pressed before the page opened lights nothing, and a button never seen before joins the list", async () => {
+  /** @type {((reply: unknown) => void)[]} */
+  const waiting = [];
+  /** @type {string[]} */
+  const asked = [];
+  const page = await opened({ "/api/gadgets/pad-1/live": (/** @type {{ path: string }} */ ask) => new Promise((done) => {
+    asked.push(ask.path);
+    waiting.push(done);
+  }) });
+  assert.equal(asked.length, 0);
+  await page.pass(liveStartMs);
+  assert.deepEqual(asked, ["/api/gadgets/pad-1/live"]);
+  /** @type {(reply: unknown) => Promise<void>} */
+  const answer = async (reply) => {
+    /** @type {(reply: unknown) => void} */ (waiting.shift())(replied(200, reply));
+    await page.settle();
+    await page.pass(200);
+  };
+  await answer(live(7, [["b", "down"], ["b", "up"], ["y", "down"]]));
+  assert.equal(row(page).querySelectorAll(".gp-lit").length, 0, "an answer that came at once is what was pressed earlier");
+  assert.equal(asked.at(-1), "/api/gadgets/pad-1/live?after=7");
+  await answer(live(8, [["a", "down"]]));
+  assert.equal(keyOf(page, "a").classList.contains("gp-lit"), true);
+  assert.deepEqual(row(page).querySelectorAll(".gp-list .gp-lit").map((/** @type {any} */ one) => one.querySelector(".option-name").textContent), ["A"]);
+  assert.equal(row(page).querySelectorAll(".gp-lit").length, 2);
+  await answer(live(10, [["a", "up"], ["lt", "down"]]));
+  assert.deepEqual([keyOf(page, "a").classList.contains("gp-lit"), keyOf(page, "lt").classList.contains("gp-lit")], [false, true]);
+  await page.pass(litForMs);
+  assert.equal(row(page).querySelectorAll(".gp-lit").length, 0, "a let-go that never arrived doesn't leave it lit");
+  page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [{ ...pad, seen: [...pad.seen, "axis-7-plus"] }] };
+  const before = page.asked("/api/gadgets");
+  await answer(live(12, [["y", "down"], ["axis-7-plus", "down"]]));
+  assert.equal(page.asked("/api/gadgets"), before + 1, "the list is read again for a button it hadn't got");
+  assert.deepEqual(listed(page).at(-1), ["Button axis-7-plus", nothingSays]);
+  assert.equal(keyOf(page, "y").classList.contains("gp-lit"), true, "what's held stays lit when the list is drawn again");
+  assert.deepEqual(row(page).querySelectorAll(".gp-list .gp-lit").map((/** @type {any} */ one) => one.querySelector(".option-name").textContent), ["Y", "Button axis-7-plus"]);
+  assert.equal(backlogMs > 0 && backlogMs < 25_000, true);
+});
+
+test("the page stops listening when it's left, when the phone's screen goes off, in guest mode, and when the hub refuses, and starts again when it's back", async () => {
+  /** @type {AbortSignal[]} */
+  const signals = [];
+  const hanging = (/** @type {unknown} */ _ask, /** @type {AbortSignal} */ signal) => new Promise((_done, failed) => {
+    signals.push(signal);
+    signal.addEventListener("abort", () => failed(new DOMException("stopped", "AbortError")));
+  });
+  const page = await opened({ "/api/gadgets/pad-1/live": hanging });
+  await page.pass(liveStartMs);
+  assert.deepEqual([signals.length, signals[0].aborted], [1, false]);
+  await page.back();
+  assert.equal(signals[0].aborted, true, "leaving the page ends the wait");
+  await page.pass(30_000);
+  assert.equal(signals.length, 1, "and nothing's asked while it's away");
+  await page.open("gadgets");
+  await page.pass(6_000);
+  assert.equal(signals.length, 2);
+  await page.hide(true);
+  assert.equal(signals[1].aborted, true, "the screen going off ends it too");
+  await page.pass(30_000);
+  assert.equal(signals.length, 2);
+  await page.hide(false);
+  await page.pass(6_000);
+  assert.equal(signals.length, 3);
+  page.replies["/api/gadgets"] = { guest: true, gadgets: [], kinds: ["pad"], most: 16, asking: null };
+  await page.pass(6_000);
+  assert.equal(signals[2].aborted, true, "guests arriving ends it");
+  assert.deepEqual([page.shown("gadgets-guest"), page.text("gadgets-guest"), page.byId("gadgets-list").children.length], [true, guestSays, 0]);
+  const refused = await opened({ "/api/gadgets/pad-1/live": () => replied(423, { error: "locked" }) });
+  await refused.pass(liveStartMs);
+  assert.equal(refused.asked("/api/gadgets/pad-1/live"), 1);
+  await refused.pass(4_000);
+  assert.equal(refused.asked("/api/gadgets/pad-1/live"), 1, "a refusal isn't asked again and again");
+});
+
+test("coming straight back after the screen went off starts the listening and the re-reads again, even inside the app's own five seconds", async () => {
+  let waits = 0;
+  const page = await opened({ "/api/gadgets/pad-1/live": (/** @type {unknown} */ _ask, /** @type {AbortSignal} */ signal) => new Promise((_done, failed) => {
+    waits += 1;
+    signal.addEventListener("abort", () => failed(new DOMException("stopped", "AbortError")));
+  }) });
+  await page.pass(liveStartMs);
+  assert.equal(waits, 1);
+  const reads = page.asked("/api/gadgets");
+  await page.hide(true);
+  await page.hide(false);
+  await page.pass(liveStartMs);
+  assert.equal(waits, 2, "a press lights again at once");
+  await page.pass(12_000);
+  assert.ok(page.asked("/api/gadgets") >= reads + 2, "and the list is read every few seconds again");
+  assert.equal(waits, 2, "with one wait per gadget, never two");
+  await page.back();
+  await page.hide(true);
+  await page.hide(false);
+  const away = page.asked("/api/gadgets");
+  await page.pass(12_000);
+  assert.deepEqual([waits, page.asked("/api/gadgets")], [2, away], "on another page the screen coming on starts nothing");
+});
+
+test("a list drawn again keeps the fold of spare buttons open and the button he was on, and a saved page the wall hasn't got is named as gone with the wall's pages to pick from", async () => {
+  const page = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...pad, buttons: { ...pad.buttons, view: { press: { move: "open-page", with: "pong" } } } }] }, "/api/scenes": { scenes: [{ id: "gaming", name: "gaming" }] } });
+  const spare = () => row(page).querySelector(".gp-spare");
+  const first = spare();
+  await page.click(first.querySelector("summary"));
+  assert.equal(first.open, true);
+  const lt = first.querySelectorAll(".option")[2];
+  await page.click(lt);
+  assert.equal(page.text("gadgets-sheet-title"), "Left trigger");
+  page.byId("gadgets-sheet").close();
+  lt.focus();
+  assert.equal(page.view.document.activeElement === lt, true);
+  await page.pass(6_000);
+  assert.equal(spare() === first, false, "the sheet fetched the scenes, so the list was drawn again");
+  assert.equal(spare().open, true, "and the fold he opened is still open");
+  assert.equal(page.view.document.activeElement === spare().querySelectorAll(".option")[2], true, "with the button he was on still the one in hand");
+  assert.deepEqual(listed(page)[5], ["View button (two squares)", `Open a page: pong (${goneFromWall}) \u00b7 changed`]);
+  await page.click(row(page).querySelectorAll(".gp-list .option")[5]);
+  const choice = page.byId("gadgets-press-choice");
+  assert.deepEqual(choice.querySelectorAll("option").map((/** @type {any} */ one) => [one.value, one.textContent]), [["pong", `pong (${goneFromWall})`], ["train", "Your trains"], ["weather", "The weather"], ["mail", "Your email"]]);
+  assert.equal(choice.value, "pong");
+});
+
+test("a shape in the drawing opens its sheet on Enter and on Space, and no other key", async () => {
+  for (const [key, opens] of /** @type {[string, boolean][]} */ ([["Enter", true], [" ", true], ["a", false], ["Tab", false]])) {
+    const page = await opened();
+    const event = Object.assign(pageEvent("keydown"), { key });
+    keyOf(page, "lt").dispatchEvent(event);
+    await page.settle();
+    assert.deepEqual([page.byId("gadgets-sheet").open, event.defaultPrevented], [opens, opens], JSON.stringify(key));
+  }
+});
+
+test("tapping a button opens a sheet with what a press does and what a hold does, each from the moves that suit it, and saving sends that one button", async () => {
+  const page = await opened({ "/api/scenes": { scenes: [{ id: "film", name: "film" }, { id: "gaming", name: "gaming" }] }, "PUT /api/gadgets/pad-1/buttons/lt": { button: "lt", set: {}, changed: true } });
+  await page.click(keyOf(page, "lt"));
+  assert.deepEqual([page.byId("gadgets-sheet").open, page.shown("gadgets-form"), page.shown("gadgets-token"), page.text("gadgets-sheet-title")], [true, true, false, "Left trigger"]);
+  assert.equal(page.text("gadgets-usual"), `Default: ${nothingSays}.`);
+  assert.equal(page.shown("gadgets-one-default"), false);
+  const options = (/** @type {string} */ id) => page.byId(id).querySelectorAll("option").map((/** @type {any} */ one) => one.textContent);
+  assert.deepEqual(options("gadgets-press"), [nothingSays, "Next page", "Previous page", "Back", "Home", "Open a page", "Pick what's highlighted (isn't here yet)", "Menu: up (isn't here yet)", "Menu: down (isn't here yet)", "Close the menu (isn't here yet)", "Set a room scene", "Lights off", "Dim the lights to", "Start a timer", "Hold to talk", "Jarvis louder"]);
+  assert.deepEqual(options("gadgets-hold"), ["Nothing more", "Back", "Home", "Open a page", "Set a room scene", "Lights off", "Dim the lights to", "Start a timer", "Hold to talk"]);
+  assert.deepEqual(page.byId("gadgets-press").querySelectorAll("optgroup").map((/** @type {any} */ one) => one.label), ["The wall", "The menu on the TV", "The house", "Jarvis"]);
+  assert.deepEqual([page.byId("gadgets-press").value, page.byId("gadgets-hold").value, page.shown("gadgets-press-with"), page.shown("gadgets-hold-with")], ["", "", false, false]);
+  const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  assert.match(style, /\ninput,\nselect,\ntextarea \{\n  display: block;/, "a form's boxes set their own display, which beats the hidden attribute");
+  assert.match(style, /\n\.gp-with > \[hidden\] \{\n  display: none;\n\}/);
+  for (const how of ["press", "hold"]) assert.equal(page.byId(`gadgets-${how}-choice`).parentElement.classList.contains("gp-with") && page.byId(`gadgets-${how}-number`).parentElement.classList.contains("gp-with"), true, how);
+  const pick = async (/** @type {string} */ id, /** @type {string} */ value) => {
+    page.byId(id).value = value;
+    page.byId(id).dispatchEvent(pageEvent("change"));
+    await page.settle();
+  };
+  const save = async () => {
+    page.byId("gadgets-form").requestSubmit();
+    await page.settle();
+  };
+  await pick("gadgets-press", "open-page");
+  assert.deepEqual([page.shown("gadgets-press-choice"), page.shown("gadgets-press-number"), page.text("gadgets-press-choice-label"), options("gadgets-press-choice")], [true, false, "Which page", ["Your trains", "The weather", "Your email"]]);
+  await pick("gadgets-press-choice", "weather");
+  await pick("gadgets-hold", "timer");
+  assert.deepEqual([page.shown("gadgets-hold-choice"), page.shown("gadgets-hold-number"), page.text("gadgets-hold-number-label"), page.byId("gadgets-hold-number").value], [false, true, "How many minutes (1 to 180)", "10"]);
+  page.byId("gadgets-hold-number").value = "999";
+  await save();
+  assert.equal(page.text("gadgets-form-status"), "Minutes are a whole number from 1 to 180.");
+  assert.equal(page.asks.some((one) => one.method === "PUT"), false);
+  page.byId("gadgets-hold-number").value = "25";
+  page.replies["PUT /api/gadgets/pad-1/buttons/lt"] = () => replied(409, { error: "The hub's in guest mode, so gadgets wait until that's off" });
+  await save();
+  assert.deepEqual([page.text("gadgets-form-status"), page.byId("gadgets-sheet").open], ["Couldn't save it: The hub's in guest mode, so gadgets wait until that's off.", true]);
+  page.replies["PUT /api/gadgets/pad-1/buttons/lt"] = { button: "lt", set: {}, changed: true };
+  await save();
+  assert.deepEqual(page.asks.filter((one) => one.method !== "GET").map((one) => [one.method, one.path, one.body]).at(-1), ["PUT", "/api/gadgets/pad-1/buttons/lt", { press: { move: "open-page", with: "weather" }, hold: { move: "timer", with: 25 } }]);
+  assert.deepEqual([page.byId("gadgets-sheet").open, page.text("gadgets-status")], [false, "Left trigger on Game pad: Press: Open a page: The weather \u00b7 Hold: Start a timer: 25 minutes."]);
+  await page.click(row(page).querySelector(".gp-spare").querySelectorAll(".option")[2]);
+  assert.equal(page.text("gadgets-sheet-title"), "Left trigger", "a button that does nothing yet has a row of its own to tap, under the fold");
+  await pick("gadgets-press", "scene");
+  assert.deepEqual([page.text("gadgets-press-choice-label"), options("gadgets-press-choice")], ["Which scene", ["film", "gaming"]]);
+  await pick("gadgets-press", "lights-dim");
+  assert.deepEqual([page.text("gadgets-press-number-label"), page.byId("gadgets-press-number").value], ["What percent (0 to 100)", "50"]);
+  await pick("gadgets-press", "");
+  await save();
+  assert.deepEqual(page.asks.filter((one) => one.method !== "GET").map((one) => [one.method, one.path, one.body]).at(-1), ["DELETE", "/api/gadgets/pad-1/buttons/lt", null], "set to what it does anyway, it's put back rather than kept as a change");
+});
+
+test("a changed button opens with what it's set to, says its default and what it does while the TV's menu is up, and Does nothing and Back to default are each one tap", async () => {
+  const page = await opened({ "PUT /api/gadgets/pad-1/buttons/b": { button: "b", set: {}, changed: true }, "DELETE /api/gadgets/pad-1/buttons/view": { button: "view", set: null, changed: false } });
+  const viewRow = row(page).querySelectorAll(".gp-list .option")[5];
+  await page.click(viewRow);
+  assert.deepEqual([page.text("gadgets-sheet-title"), page.byId("gadgets-press").value, page.byId("gadgets-press-choice").value, page.byId("gadgets-hold").value], ["View button (two squares)", "open-page", "train", ""]);
+  assert.equal(page.text("gadgets-usual"), `You've changed this one. Its default: ${nothingSays}.`);
+  assert.equal(page.shown("gadgets-one-default"), true);
+  assert.equal(page.text("gadgets-one-default"), "Back to default");
+  await page.click("gadgets-one-default");
+  assert.deepEqual(page.asks.filter((one) => one.method !== "GET").map((one) => `${one.method} ${one.path}`), ["DELETE /api/gadgets/pad-1/buttons/view"]);
+  assert.deepEqual([page.byId("gadgets-sheet").open, page.text("gadgets-status")], [false, `View button (two squares) on Game pad is back to its default: ${nothingSays}.`]);
+  await page.click(keyOf(page, "b"));
+  assert.equal(page.text("gadgets-usual"), "Default: Back. While the menu is up on the TV: Close the menu.");
+  assert.deepEqual([page.byId("gadgets-press").value, page.shown("gadgets-one-default")], ["close", false]);
+  page.byId("gadgets-press").value = "";
+  page.byId("gadgets-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual(page.asks.filter((one) => one.method !== "GET").map((one) => [one.method, one.path, one.body]).at(-1), ["PUT", "/api/gadgets/pad-1/buttons/b", {}], "Does nothing is kept as a change of its own");
+  assert.equal(page.text("gadgets-status"), `B on Game pad: ${nothingSays}.`);
+  await page.click(keyOf(page, "rt"));
+  assert.deepEqual([page.byId("gadgets-press").value, page.byId("gadgets-hold").value], ["talk", "talk"]);
+});
+
+test("All buttons back to default, a new token and Remove each ask first, say what's lost, and send one small ask; a no sends nothing", async () => {
+  /** @type {string[]} */
+  const copied = [];
+  const page = await openPage({ replies: { ...pageReplies(), "/api/gadgets": { ...fromTheApi, gadgets: [desk] }, "DELETE /api/gadgets/shortcuts-1/buttons": { buttons: {}, changed: [] }, "POST /api/gadgets/shortcuts-1/token": { gadget: desk, token }, "DELETE /api/gadgets/shortcuts-1": { removed: "shortcuts-1" } }, around: { navigator: { vibrate: () => true, clipboard: { writeText: async (/** @type {string} */ text) => void copied.push(text) } } } });
+  await page.open("gadgets");
+  const acts = () => row(page).querySelectorAll(".gp-acts button");
+  await page.click(acts()[0]);
+  assert.equal(page.view.confirmed[0], "Put every button on Desk keys back to its default? The one you changed is forgotten.");
+  assert.equal(page.text("gadgets-status"), "Every button on Desk keys is back to its default.");
+  await page.click(acts()[1]);
+  assert.match(page.view.confirmed[1], /^Give Desk keys a new token\? Its old one stops working at once/);
+  assert.deepEqual([page.byId("gadgets-sheet").open, page.shown("gadgets-token"), page.shown("gadgets-form"), page.byId("gadgets-lines").value, page.text("gadgets-sheet-title")], [true, true, false, token, "Desk keys's token"]);
+  assert.equal(page.text("gadgets-where"), tokenNote);
+  await page.click("gadgets-copy");
+  assert.deepEqual([copied, page.text("gadgets-copied")], [[token], "Copied."]);
+  page.byId("gadgets-sheet").close();
+  await page.settle();
+  assert.deepEqual([page.byId("gadgets-lines").value, page.byId("gadgets-token").hidden, page.byId("gadgets-form").hidden], ["", true, false]);
+  assert.equal(page.byId("page-gadgets").textContent.includes(token), false, "the token is nowhere on the page once the sheet is shut");
+  await page.click(acts()[2]);
+  assert.equal(page.view.confirmed[2], "Remove Desk keys? Its token stops working at once and its button changes are forgotten.");
+  assert.equal(page.text("gadgets-status"), "Removed Desk keys.");
+  page.view.confirms = false;
+  for (const one of acts()) await page.click(one);
+  assert.deepEqual(page.asks.filter((one) => one.method !== "GET").map((one) => `${one.method} ${one.path}`), ["DELETE /api/gadgets/shortcuts-1/buttons", "POST /api/gadgets/shortcuts-1/token", "DELETE /api/gadgets/shortcuts-1"]);
+  const odd = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [desk] }, "POST /api/gadgets/shortcuts-1/token": { gadget: desk, token: "<b>not a token</b>" } });
+  await odd.click(row(odd).querySelectorAll(".gp-acts button")[1]);
+  assert.deepEqual([odd.text("gadgets-status"), odd.byId("gadgets-sheet").open], ["Couldn't do that: the hub's reply wasn't a token.", false]);
+});
+
+test("something asking to join shows its code and an Allow button, the tap sends only the ask, and once allowed the button goes", async () => {
+  const page = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [], asking }, "POST /api/gadgets/pair/allow": { allowed: true } });
+  assert.deepEqual([page.shown("gadgets-asking"), page.text("gadgets-code"), page.text("gadgets-asking-name"), page.shown("gadgets-allow"), page.text("gadgets-allow")], [true, "0482", "Game pad, a game pad, is asking to join.", true, "Allow"]);
+  assert.match(page.text("gadgets-asking-how"), /^Check this is the code in the terminal on the server\. If it is, tap Allow\./);
+  assert.equal(page.shown("gadgets-empty"), true, "how one is added stays up beside the ask");
+  assert.equal(page.view.confirmed.length, 0);
+  page.replies["/api/gadgets"] = { ...fromTheApi, gadgets: [], asking: { ...asking, allowed: true } };
+  await page.click("gadgets-allow");
+  assert.deepEqual(page.asks.filter((one) => one.method !== "GET").map((one) => [one.method, one.path, one.body]), [["POST", "/api/gadgets/pair/allow", { ask: asking.ask, code: asking.code, kind: asking.kind, name: asking.name }]]);
+  assert.deepEqual([page.shown("gadgets-allow"), page.text("gadgets-asking-how")], [false, "Allowed. The terminal on the server says Joined in a moment."]);
+  assert.match(page.text("gadgets-status"), /^Allowed\./);
+  page.replies["/api/gadgets"] = fromTheApi;
+  await page.pass(6_000);
+  assert.deepEqual([page.shown("gadgets-asking"), page.byId("gadgets-list").children.length], [false, 1]);
+  const refused = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [], asking }, "POST /api/gadgets/pair/allow": () => replied(404, { error: "Nothing is waiting to join under that ask" }) });
+  await refused.click("gadgets-allow");
+  assert.equal(refused.text("gadgets-status"), "Couldn't allow it: Nothing is waiting to join under that ask.");
+  const unknown = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [], asking: { ...asking, kind: "roombox" } } });
+  assert.equal(unknown.text("gadgets-asking-name"), "Game pad, a gadget, is asking to join.");
+});
+
+test("with no gadget it says how one is added; guests see nothing; locked down or out of reach it says why and can be tried again", async () => {
+  const none = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [] } });
+  assert.deepEqual([none.shown("gadgets-empty"), none.shown("gadgets-guest"), none.shown("gadgets-asking"), none.byId("gadgets-list").children.length], [true, false, false, 0]);
+  assert.ok(none.text("gadgets-empty").startsWith(noGadgetsSays));
+  assert.ok(none.text("gadgets-empty").includes(`on the server run ${joinCommand}.`));
+  assert.equal(none.asked("/api/gadgets/pad-1/live"), 0);
+  const guest = await opened({ "/api/gadgets": { guest: true, gadgets: [], kinds: ["pad"], most: 16, asking: null } });
+  assert.deepEqual([guest.shown("gadgets-guest"), guest.text("gadgets-guest"), guest.shown("gadgets-empty"), guest.byId("gadgets-list").children.length, guest.byId("gadgets-card").querySelector(".try-again") === null], [true, guestSays, false, 0, true]);
+  const locked = await opened({ "/api/gadgets": () => replied(423, { error: "The hub is locked down, so gadgets wait until that's undone" }) });
+  assert.equal(locked.text("gadgets-load"), "Couldn't load the gadgets: The hub is locked down, so gadgets wait until that's undone.");
+  assert.notEqual(locked.byId("gadgets-card").querySelector(".try-again"), null);
+  const away = await opened({ "/api/gadgets/moves": offline });
+  assert.equal(away.text("gadgets-load"), "Couldn't reach the API.");
+  assert.notEqual(away.byId("gadgets-card").querySelector(".try-again"), null);
+  away.replies["/api/gadgets/moves"] = table;
+  await away.click(away.byId("gadgets-card").querySelector(".try-again"));
+  assert.deepEqual([away.text("gadgets-load"), away.byId("gadgets-card").querySelector(".try-again") === null, away.byId("gadgets-list").children.length], ["", true, 1]);
+  const odd = await opened({ "/api/gadgets": { gadgets: [{ id: "pad-1", token }] } });
+  assert.equal(odd.text("gadgets-load"), "Couldn't read the API's reply.");
+});
+
+test("everything from the hub and from a pad is drawn as text, and a token never goes into the address, storage or a log", async () => {
+  const card = readFileSync(new URL("./gadgets-card.js", import.meta.url), "utf8");
+  assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|console\.|location\.(?:hash|search|href)/);
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  for (const id of ["gadgets-card", "gadgets-asking", "gadgets-code", "gadgets-allow", "gadgets-empty", "gadgets-guest", "gadgets-list", "gadgets-status", "gadgets-load", "gadgets-sheet", "gadgets-form", "gadgets-usual", "gadgets-save", "gadgets-one-default", "gadgets-token", "gadgets-lines", "gadgets-copy", "gadgets-copied", "gadgets-where"]) assert.ok(html.includes(`id="${id}"`) && card.includes(`part("${id}")`), id);
+  const sly = "<img src=x onerror=alert(1)>";
+  const page = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...pad, name: sly, from: sly }], asking: { ...asking, name: sly } } });
+  assert.equal(row(page).querySelector(".rl-name").textContent, sly);
+  assert.equal(page.byId("page-gadgets").querySelectorAll("img").length, 0);
+  assert.equal(page.text("gadgets-asking-name"), `${sly}, a game pad, is asking to join.`);
+});
