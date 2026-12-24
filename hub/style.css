@@ -2574,6 +2574,27 @@ dialog::backdrop {
   color: var(--muted);
 }
 
+.wand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.wand-star {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-radius: 22px;
+  border-color: transparent;
+  background: none;
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+
+.wand-star[aria-pressed="true"] {
+  color: var(--accent);
+}
+
 .home-explorer {
   list-style: none;
   padding: 0;

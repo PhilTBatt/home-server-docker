@@ -24,12 +24,15 @@ export const denseColumns = 5;
 export const folderTones = { folderday: "yellow", folderserver: "mint", folderjarvis: "accent", folderhouse: "purple", foldersettings: "blue" };
 export const mostFolders = 8;
 export const mostSections = 8;
+export const favouritesName = "Favourites";
+export const favouritesTone = "yellow";
+export const mostFavourites = 12;
 
 /**
- * @typedef {{ id: string, title: string, say: string | null, full: boolean, private: boolean, section?: string }} MapTile
+ * @typedef {{ id: string, title: string, say: string | null, full: boolean, private: boolean, section?: string, favourite?: true }} MapTile
  * @typedef {{ name: string, say: string | null, count: number }} FolderSection
  * @typedef {{ id: string, title: string, say: string | null, count: number, sections: FolderSection[] }} FolderTile
- * @typedef {{ kind: "pages", pages: MapTile[], guest: boolean, hidden: number, folders?: FolderTile[], open?: string | null }} PageMap
+ * @typedef {{ kind: "pages", pages: MapTile[], guest: boolean, hidden: number, folders?: FolderTile[], open?: string | null, favourites?: MapTile[] }} PageMap
  * @typedef {{ id: string, title: string, say: string, status: string, kind: "full" | "card", private: boolean, here: boolean }} TileView
  * @typedef {{ name: string, tone: string, count: string, x: number, y: number, height: number, wide: boolean, compact: boolean, dense: boolean, tiles: TileView[] }} PanelView
  * @typedef {{ panels: PanelView[], summary: string, note: string }} PageMapView
@@ -76,6 +79,14 @@ function isFolderTile(value) {
 }
 
 /**
+ * @param {unknown} page
+ * @returns {page is Record<string, unknown>}
+ */
+function isTile(page) {
+  return isObject(page) && typeof page.id === "string" && /^[a-z]{1,20}$/.test(page.id) && typeof page.title === "string" && page.title.length > 0 && page.title.length <= 60 && (page.say === null || (typeof page.say === "string" && page.say.length <= 60)) && typeof page.full === "boolean" && typeof page.private === "boolean";
+}
+
+/**
  * @param {Record<string, unknown>} value
  * @returns {boolean}
  */
@@ -103,7 +114,8 @@ export function isPageMap(value) {
     value.hidden >= 0 &&
     Array.isArray(value.pages) &&
     value.pages.length <= mapMost &&
-    value.pages.every((page) => isObject(page) && typeof page.id === "string" && /^[a-z]{1,20}$/.test(page.id) && typeof page.title === "string" && page.title.length > 0 && page.title.length <= 60 && (page.say === null || (typeof page.say === "string" && page.say.length <= 60)) && typeof page.full === "boolean" && typeof page.private === "boolean")
+    value.pages.every((page) => isTile(page) && (page.favourite === undefined || page.favourite === true)) &&
+    (value.favourites === undefined || (value.open === null && Array.isArray(value.favourites) && value.favourites.length > 0 && value.favourites.length <= mostFavourites && value.favourites.every((page) => isTile(page) && page.section === undefined)))
   );
 }
 
@@ -211,7 +223,9 @@ function folderView(map, folders) {
   const guestPart = map.guest && map.hidden > 0 ? [`${counted(map.hidden, "private page", "private pages")} not shown`] : [];
   if (open === null) {
     const shown = folders.filter((folder) => folder.count > 0);
-    const panels = laidOut(shown.map((folder) => ({ name: folder.title, tone: toneOf(folder.id), tiles: folder.sections.filter((section) => section.count > 0).map((section, i) => ({ id: `${folder.id}${i}`, title: section.name, say: quoted(section.say), status: counted(section.count, "page", "pages"), kind: /** @type {const} */ ("full"), private: false, here: false })) }))).map((panel, i) => ({ ...panel, count: counted(shown[i].count, "page", "pages") }));
+    const starred = map.favourites ?? [];
+    const lead = starred.length === 0 ? [] : [{ name: favouritesName, tone: favouritesTone, tiles: starred.map(tileOf) }];
+    const panels = laidOut([...lead, ...shown.map((folder) => ({ name: folder.title, tone: toneOf(folder.id), tiles: folder.sections.filter((section) => section.count > 0).map((section, i) => ({ id: `${folder.id}${i}`, title: section.name, say: quoted(section.say), status: counted(section.count, "page", "pages"), kind: /** @type {const} */ ("full"), private: false, here: false })) }))]).map((panel, i) => (i < lead.length ? panel : { ...panel, count: counted(shown[i - lead.length].count, "page", "pages") }));
     const total = folders.reduce((sum, folder) => sum + folder.count, 0);
     return { panels, summary: [counted(shown.length, "folder", "folders"), counted(total, "page", "pages"), ...guestPart].join(" \u00b7 "), note: "Every page on the wall, in folders, with the first words that open each folder. Say them to open one, and back to close it; \u201cshow me the pages\u201d comes back here." };
   }
@@ -227,7 +241,9 @@ function folderView(map, folders) {
 export function pageMapView(map) {
   if (map.folders !== undefined) return folderView(map, map.folders);
   const known = new Set(pageGroups.flatMap((group) => group.ids));
-  const groups = [...pageGroups.map((group) => ({ ...group, pages: group.ids.flatMap((id) => map.pages.filter((page) => page.id === id)) })), { name: "Other", tone: "blue", pages: map.pages.filter((page) => !known.has(page.id)) }].filter((group) => group.pages.length > 0);
+  const starred = map.pages.filter((page) => page.favourite === true);
+  const rest = map.pages.filter((page) => page.favourite !== true);
+  const groups = [{ name: favouritesName, tone: favouritesTone, pages: starred }, ...pageGroups.map((group) => ({ ...group, pages: group.ids.flatMap((id) => rest.filter((page) => page.id === id)) })), { name: "Other", tone: "blue", pages: rest.filter((page) => !known.has(page.id)) }].filter((group) => group.pages.length > 0);
   return { panels: laidOut(groups.map((group) => ({ name: group.name, tone: group.tone, tiles: group.pages.map(tileOf) }))), ...words(map) };
 }
 

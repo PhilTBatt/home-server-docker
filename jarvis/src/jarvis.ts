@@ -56,6 +56,7 @@ import { morningWiring, type MorningDeps } from "./morning.js";
 import { changesToHub, fileJournal, putBackThrough, tellChanges, type ChangesTeller } from "./changes-told.js";
 import { recentToHub, tellRecent, type RecentTeller } from "./recent.js";
 import { onBuildWord } from "./build-list.js";
+import { onFavouriteWord } from "./favourite-words.js";
 import { onPrintWord } from "./print-list.js";
 import { onModelWord } from "./model-words.js";
 import { createBuildWalk } from "./build-walk.js";
@@ -595,6 +596,7 @@ try {
     morning: config.hubToken !== null ? officeMorning(morningWiring({ token: config.hubToken, signal: closing.signal, speaker, volume: config.volume, setVolume: soundCard === null ? null : (level) => setVolume(soundCard, level), onServer: (on) => (morningLoud = on), usual: () => levels.answers }), config.officeDays === true ? config.hubToken : null) : undefined,
     ...(config.hubToken === null ? {} : { journalStore: fileJournal(undefined, noteLine), changesTold: (changes) => changesTeller?.tell(changes), putBack: putBackThrough(config.hubToken), recent: (said) => recentTeller?.tell(said) }),
     buildList: config.hubToken === null ? undefined : (word, signal) => onBuildWord(config.hubToken, word, signal),
+    favouritePages: config.hubToken === null ? undefined : (word, signal) => onFavouriteWord(config.hubToken, word, signal),
     printList: config.hubToken === null ? undefined : (word, signal) => onPrintWord(config.hubToken, word, signal),
     modelPage: config.hubToken === null ? undefined : (word, signal) => onModelWord(config.hubToken, word, signal),
     buildWalk: config.hubToken === null ? undefined : createBuildWalk(config.hubToken),
