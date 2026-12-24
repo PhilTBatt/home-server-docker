@@ -229,7 +229,7 @@ test("GET /stations/board gives any station's board by code or listed name, and 
   assert.equal((await app.inject({ method: "GET", url: "/stations/board?station=Beta%20Town" })).statusCode, 502, "the stand-in answers GGG's board, which isn't BBB's");
   assert.deepEqual(asked, ["https://api1.raildata.org.uk/test-board/GGG?numRows=10", "https://api1.raildata.org.uk/test-board/BBB?numRows=10"]);
   const list = await app.inject({ method: "GET", url: "/stations" });
-  assert.deepEqual(list.json(), { names: [{ name: "Alpha", crs: "AAA" }, { name: "Beta Town", crs: "BBB" }], home: true, wall: false });
+  assert.deepEqual(list.json(), { names: [{ name: "Alpha", crs: "AAA" }, { name: "Beta Town", crs: "BBB" }], home: true, wall: false, favourites: { chosen: false, most: 4, list: [] } });
 });
 
 test("a failed or refused board is a 502 or a 429 with the reason in plain words", async () => {

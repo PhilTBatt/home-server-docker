@@ -12,3 +12,17 @@
 .board-input {
   text-transform: uppercase;
 }
+
+.board-keep {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.board-keep[hidden] {
+  display: none;
+}
+
+.board-tab-button {
+  flex: none;
+}

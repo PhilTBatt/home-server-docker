@@ -8,6 +8,8 @@ import { createSeeAll } from "./see-all.js";
  * @typedef {{ station: string, name: string, at: string, departures: StationDeparture[], buses: number, messages: string[], platforms: boolean | null }} StationBoardReply
  * @typedef {{ time: string, destination: string, platform: string, status: string, late: boolean, reason: string }} PhoneBoardLine
  * @typedef {{ title: string, made: string, lines: PhoneBoardLine[], notes: string[], empty: string | null }} PhoneBoard
+ * @typedef {{ crs: string, name: string }} Favourite
+ * @typedef {{ chosen: boolean, most: number, list: Favourite[] }} Favourites
  */
 
 export const mostAskedChars = 60;
@@ -70,6 +72,49 @@ export function namesFrom(reply) {
 }
 
 /**
+ * @param {unknown} reply
+ * @returns {Favourites | null}
+ */
+export function favouritesFrom(reply) {
+  const found = isObject(reply) ? reply.favourites : null;
+  if (!isObject(found) || typeof found.chosen !== "boolean" || typeof found.most !== "number" || !Array.isArray(found.list) || found.list.length > 10) return null;
+  const list = found.list.flatMap((one) => (isObject(one) && typeof one.crs === "string" && /^[A-Z]{3}$/.test(one.crs) && typeof one.name === "string" && isText(one.name, 40) ? [{ crs: one.crs, name: one.name }] : []));
+  return list.length === found.list.length ? { chosen: found.chosen, most: found.most, list } : null;
+}
+
+/**
+ * @param {Favourites} now
+ * @param {string} crs
+ * @returns {{ stations: string[] } | { full: string }}
+ */
+export function starPressed(now, crs) {
+  const codes = now.list.map((one) => one.crs);
+  if (codes.includes(crs)) return { stations: codes.filter((one) => one !== crs) };
+  return codes.length >= now.most ? { full: `${now.most === 4 ? "Four" : now.most} is the most. Take one off first: press the magnifying glass at the top, and they're under Tabs on the wall.` } : { stations: [...codes, crs] };
+}
+
+/**
+ * @param {Favourites} now
+ * @param {string} crs
+ * @returns {string[]}
+ */
+export function movedUp(now, crs) {
+  const codes = now.list.map((one) => one.crs);
+  const at = codes.indexOf(crs);
+  if (at > 0) [codes[at - 1], codes[at]] = [codes[at], codes[at - 1]];
+  return codes;
+}
+
+/**
+ * @param {Favourites} now
+ * @returns {string}
+ */
+export function tabsNote(now) {
+  if (!now.chosen) return now.list.length === 0 ? "None yet. Show a station's board, then press the star under it." : "You haven't picked any, so these are your own train's stations. Press the star under a board to add one.";
+  return now.list.length >= now.most ? "In this order. Four is the most." : "In this order. Press the star under a board to add one.";
+}
+
+/**
  * @param {string} typed
  * @returns {string | null}
  */
@@ -125,6 +170,12 @@ let names = [];
 let board = null;
 /** @type {string | null} */
 let asked = null;
+/** @type {string | null} */
+let shownCrs = null;
+/** @type {Favourites | null} */
+let favourites = null;
+let wallOn = false;
+let keeping = false;
 /** @type {ReturnType<typeof createSeeAll> | null} */
 let seeAll = null;
 
@@ -180,6 +231,76 @@ function draw() {
   part("board-shown").hidden = false;
 }
 
+function drawKept() {
+  const starred = favourites !== null && favourites.list.some((one) => one.crs === shownCrs);
+  const star = /** @type {HTMLButtonElement} */ (part("board-star"));
+  star.hidden = favourites === null;
+  star.setAttribute("aria-pressed", String(starred));
+  star.textContent = starred ? "★ A tab on the wall" : "☆ Keep as a tab on the wall";
+  star.disabled = keeping;
+  part("board-wall").hidden = !wallOn;
+  part("board-keep").hidden = shownCrs === null || (favourites === null && !wallOn);
+  part("board-tabs").hidden = favourites === null;
+  if (favourites === null) return;
+  const now = favourites;
+  part("board-tabs-note").textContent = tabsNote(now);
+  part("board-tabs-list").replaceChildren(...now.list.map((one, i) => {
+    const item = made("li", "", "row");
+    const words = made("span", "", "row-words");
+    words.append(made("span", one.name, "row-name"));
+    item.append(words);
+    /** @type {[string, string, () => string[]][]} */
+    const actions = [["Up", `Move ${one.name} up`, () => movedUp(now, one.crs)], ["Remove", `Remove ${one.name}`, () => now.list.map((each) => each.crs).filter((crs) => crs !== one.crs)]];
+    for (const [label, spoken, next] of i === 0 ? actions.slice(1) : actions) {
+      const button = /** @type {HTMLButtonElement} */ (made("button", label, "board-tab-button"));
+      button.type = "button";
+      button.disabled = keeping;
+      button.setAttribute("aria-label", spoken);
+      button.addEventListener("click", () => void keep(next(), "board-tabs-status"));
+      item.append(button);
+    }
+    return item;
+  }));
+}
+
+/**
+ * @param {string[]} stations
+ * @param {string} where
+ */
+async function keep(stations, where) {
+  if (keeping) return;
+  keeping = true;
+  drawKept();
+  part(where).textContent = "Saving...";
+  try {
+    const response = await fetch("/api/stations/favourites", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stations }) });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    const next = response.status === 200 ? favouritesFrom(reply) : null;
+    if (next !== null) favourites = next;
+    part(where).textContent = next === null ? boardError(reply, response.status) : "";
+  } catch {
+    part(where).textContent = "The hub didn't answer, so nothing was changed.";
+  } finally {
+    keeping = false;
+    drawKept();
+  }
+}
+
+async function putOnWall() {
+  const station = shownCrs;
+  if (station === null) return;
+  part("board-keep-status").textContent = "Asking the wall...";
+  try {
+    const response = await fetch("/api/stations/show", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ station, by: "words" }) });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    part("board-keep-status").textContent = response.status === 200 ? "It's on the wall." : boardError(reply, response.status);
+  } catch {
+    part("board-keep-status").textContent = "The hub didn't answer.";
+  }
+}
+
 function drawNames() {
   const pick = part("board-names");
   pick.hidden = names.length === 0;
@@ -208,9 +329,12 @@ async function loadBoard(station) {
     say("");
     board = phoneBoard(reply);
     asked = station;
+    shownCrs = reply.station;
+    part("board-keep-status").textContent = "";
     seeAll?.fewer();
     draw();
     drawNames();
+    drawKept();
     return true;
   } catch {
     say("The hub didn't answer.");
@@ -235,8 +359,11 @@ export async function loadBoardNames() {
       return false;
     }
     names = namesFrom(reply);
+    favourites = favouritesFrom(reply);
+    wallOn = isObject(reply) && reply.wall === true;
     clearLoad(part("board-status"));
     drawNames();
+    drawKept();
     return unread === null ? true : loadBoard(unread);
   } catch {
     sayLoad(part("board-status"), "Couldn't reach the API.");
@@ -270,8 +397,16 @@ export function showBoardCard(on, sheets, tell) {
     chosen: names.find((name) => name.toLowerCase() === asked?.toLowerCase()) ?? null,
     picked: (name) => void pickBoard(name),
   }));
+  part("board-star").addEventListener("click", () => {
+    if (favourites === null || shownCrs === null) return;
+    const next = starPressed(favourites, shownCrs);
+    if ("full" in next) part("board-keep-status").textContent = next.full;
+    else void keep(next.stations, "board-keep-status");
+  });
+  part("board-wall").addEventListener("click", () => void putOnWall());
   part("board-search").addEventListener("click", () => {
     problem.textContent = "";
+    part("board-tabs-status").textContent = "";
     sheets.open(sheet, part("board-search"));
   });
   part("board-form").addEventListener("submit", (event) => {

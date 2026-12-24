@@ -1,3 +1,4 @@
+import { clockMinutes, londonNow } from "../trains/alerts.js";
 import { askBoard, boardMs, messagesOf, onTime, text } from "../trains/board.js";
 import { crsPattern, plainStationName, type StationBoardSettings, type StationName } from "./settings.js";
 
@@ -19,13 +20,26 @@ export type StationBoards = {
   shown: (guest: boolean) => string | null;
   hold: () => (() => void) | null;
   home: () => string | null;
+  whole: (crs: string) => Promise<BoardRead>;
+  towards: (crs: string, to: string) => Promise<BoardRead>;
+  nameOf: (crs: string) => string | null;
+  worked: (crs: string) => number | null;
+  back: () => number | null;
+  recent: () => AskedStation[];
 };
+
+export type AskedStation = { crs: string; name: string; at: number | null; next: string | null };
 
 export const stationBoardRows = 10;
 export const stationKeptMs = 30_000;
 export const mostStationsKept = 8;
 export const mostAsksAnHour = 240;
 export const shownKeptMs = 15 * 60_000;
+export const wholeBoardRows = 60;
+export const wholeRestMs = 3_600_000;
+export const towardsKeptMs = 2 * 60_000;
+export const mostRecent = 3;
+export const mostNamesKept = 60;
 export const mostAskedChars = 60;
 
 export function resolveStation(asked: string, names: readonly StationName[]): StationAsk {
@@ -88,18 +102,36 @@ export function stationBoardUrl(boardUrl: string, crs: string, rows = stationBoa
   return `${boardUrl}/${crs}?numRows=${rows}`;
 }
 
+export function stationTowardsUrl(boardUrl: string, crs: string, to: string): string {
+  if (!crsPattern.test(to)) throw new Error("a station code is three capital letters");
+  return `${stationBoardUrl(boardUrl, crs)}&filterCrs=${to}&filterType=to`;
+}
+
 export function createStationBoards(settings: StationBoardSettings, deps: { fetcher?: typeof fetch; clock?: () => number; log?: StationBoardsLog; ms?: number } = {}): StationBoards {
   const clock = deps.clock ?? (() => Date.now());
   const log = deps.log ?? (() => {});
   const kept = new Map<string, { at: number; answer: Promise<BoardRead> }>();
+  const wholeKept = new Map<string, { at: number; answer: Promise<BoardRead> }>();
+  const towardsKept = new Map<string, { at: number; answer: Promise<BoardRead> }>();
+  const learnt = new Map<string, { name: string; at: number; next: string | null }>();
+  const recent = new Map<string, { at: number; day: string }>();
   let asks: number[] = [];
   let shownStation: { crs: string; at: number } | null = null;
+  let wholeRests = 0;
 
-  async function ask(crs: string, at: number): Promise<BoardRead> {
+  const learn = (crs: string, board: StationBoard, at: number, everything: boolean) => {
+    const before = learnt.get(crs);
+    learnt.delete(crs);
+    learnt.set(crs, { name: board.name, at, next: everything ? (board.departures.find((one) => !one.cancelled)?.due ?? null) : (before?.next ?? null) });
+    while (learnt.size > mostNamesKept) learnt.delete(learnt.keys().next().value as string);
+  };
+
+  async function ask(crs: string, at: number, url: string, rows: number, everything: boolean): Promise<BoardRead> {
     const started = performance.now();
     try {
-      const body = await askBoard({ url: stationBoardUrl(settings.boardUrl, crs), key: settings.key, name: "the board", setting: "TRAINS_BOARD_URL" }, undefined, deps.fetcher ?? fetch, deps.ms ?? boardMs);
-      const board = readStationBoard(body, crs, new Date(at));
+      const body = await askBoard({ url, key: settings.key, name: "the board", setting: "TRAINS_BOARD_URL" }, undefined, deps.fetcher ?? fetch, deps.ms ?? boardMs);
+      const board = readStationBoard(body, crs, new Date(at), rows);
+      learn(crs, board, at, everything);
       log({ outcome: "ok", ms: Math.round(performance.now() - started), trains: board.departures.length, messages: board.messages.length, kept: kept.size, asksThisHour: asks.length }, "read a station's departure board");
       return { board };
     } catch (error) {
@@ -107,6 +139,27 @@ export function createStationBoards(settings: StationBoardSettings, deps: { fetc
       return { why: "failed", error: error instanceof Error ? error.message : "no reason given" };
     }
   }
+
+  const asksNow = (at: number) => (asks = asks.filter((one) => one <= at && at - one < 3_600_000));
+
+  const keptRead = (store: typeof kept, key: string, keptMs: number, fresh: (at: number) => Promise<BoardRead>): Promise<BoardRead> => {
+    const at = clock();
+    const held = store.get(key);
+    if (held !== undefined && at >= held.at && at - held.at < keptMs) return held.answer;
+    if (asksNow(at).length >= mostAsksAnHour) {
+      log({ outcome: "busy", asksThisHour: asks.length }, "read a station's departure board");
+      return Promise.resolve({ why: "busy", error: `the hub has already asked for ${mostAsksAnHour} boards in the last hour, so try again later` });
+    }
+    asks.push(at);
+    const answer = fresh(at);
+    store.delete(key);
+    store.set(key, { at, answer });
+    for (const [code, one] of store) if (store.size > mostStationsKept || at < one.at || at - one.at >= keptMs) if (code !== key) store.delete(code);
+    return answer;
+  };
+
+  const notACode = (): Promise<BoardRead> => Promise.resolve({ why: "failed", error: "a station code is three capital letters" });
+  const read = (crs: string) => (crsPattern.test(crs) ? keptRead(kept, crs, stationKeptMs, (at) => ask(crs, at, stationBoardUrl(settings.boardUrl, crs), stationBoardRows, true)) : notACode());
 
   const shownNow = () => {
     const at = clock();
@@ -117,25 +170,37 @@ export function createStationBoards(settings: StationBoardSettings, deps: { fetc
   return {
     names: () => settings.names.map((one) => ({ ...one })),
     resolve: (asked) => resolveStation(asked, settings.names),
-    read: (crs) => {
-      if (!crsPattern.test(crs)) return Promise.resolve({ why: "failed", error: "a station code is three capital letters" });
-      const at = clock();
-      const held = kept.get(crs);
-      if (held !== undefined && at >= held.at && at - held.at < stationKeptMs) return held.answer;
-      asks = asks.filter((one) => one <= at && at - one < 3_600_000);
-      if (asks.length >= mostAsksAnHour) {
-        log({ outcome: "busy", asksThisHour: asks.length }, "read a station's departure board");
-        return Promise.resolve({ why: "busy", error: `the hub has already asked for ${mostAsksAnHour} boards in the last hour, so try again later` });
-      }
-      asks.push(at);
-      const answer = ask(crs, at);
-      kept.delete(crs);
-      kept.set(crs, { at, answer });
-      for (const [code, one] of kept) if (kept.size > mostStationsKept || at < one.at || at - one.at >= stationKeptMs) if (code !== crs) kept.delete(code);
-      return answer;
+    read,
+    whole: async (crs) => {
+      if (!crsPattern.test(crs)) return notACode();
+      if (clock() < wholeRests) return read(crs);
+      const found = await keptRead(wholeKept, crs, stationKeptMs, (at) => ask(crs, at, stationBoardUrl(settings.boardUrl, crs, wholeBoardRows), wholeBoardRows, true));
+      if ("board" in found || found.why === "busy") return found;
+      const plain = await read(crs);
+      if ("board" in plain) wholeRests = clock() + wholeRestMs;
+      return plain;
+    },
+    towards: (crs, to) => (crsPattern.test(crs) && crsPattern.test(to) ? keptRead(towardsKept, `${crs} ${to}`, towardsKeptMs, (at) => ask(crs, at, stationTowardsUrl(settings.boardUrl, crs, to), stationBoardRows, false)) : notACode()),
+    nameOf: (crs) => learnt.get(crs)?.name ?? settings.names.find((one) => one.crs === crs)?.name ?? null,
+    worked: (crs) => learnt.get(crs)?.at ?? null,
+    back: () => (asksNow(clock()).length < mostAsksAnHour ? null : asks[0] + 3_600_000),
+    recent: () => {
+      const { day, minutes } = londonNow(new Date(clock()));
+      for (const [crs, one] of recent) if (one.day !== day) recent.delete(crs);
+      const asked = [...recent].sort((a, b) => b[1].at - a[1].at).map(([crs, one]) => ({ crs, at: one.at as number | null }));
+      const others = settings.names.filter((one) => !asked.some((each) => each.crs === one.crs)).map((one) => ({ crs: one.crs, at: null }));
+      return [...asked, ...others].slice(0, mostRecent).map(({ crs, at }) => {
+        const known = learnt.get(crs);
+        const next = known?.next ?? null;
+        const ahead = next === null ? -1 : ((clockMinutes(next) ?? 0) - minutes + 1440) % 1440;
+        return { crs, name: settings.names.find((one) => one.crs === crs)?.name ?? known?.name ?? crs, at, next: known !== undefined && clock() - known.at < shownKeptMs && ahead >= 0 && ahead <= 120 ? next : null };
+      });
     },
     show: (crs) => {
-      if (crsPattern.test(crs)) shownStation = { crs, at: clock() };
+      if (!crsPattern.test(crs)) return;
+      const at = clock();
+      shownStation = { crs, at };
+      recent.set(crs, { at, day: londonNow(new Date(at)).day });
     },
     shown: (guest) => shownNow()?.crs ?? (guest || settings.home === "" ? null : settings.home),
     hold: () => {

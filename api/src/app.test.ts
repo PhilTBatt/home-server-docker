@@ -3685,7 +3685,7 @@ test("with STATION_BOARDS off /stations is a 404 and the departures page isn't l
   const settings = { key: "test-rail-key", boardUrl: "https://api1.raildata.org.uk/test-board", names: [{ name: "Gamma Town", crs: "GGG" }], home: "AAA" };
   const noWall = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, wall: false }, stationBoards: settings }, stationBoards: createStationBoards(settings, { fetcher }) });
   assert.equal((await noWall.inject({ method: "POST", url: "/stations/show", headers: goodHeader, payload: { station: "GGG" } })).statusCode, 404, "no wall, no page");
-  assert.deepEqual((await noWall.inject({ method: "GET", url: "/stations", headers: goodHeader })).json(), { names: [{ name: "Gamma Town", crs: "GGG" }], home: true, wall: false });
+  assert.deepEqual((await noWall.inject({ method: "GET", url: "/stations", headers: goodHeader })).json(), { names: [{ name: "Gamma Town", crs: "GGG" }], home: true, wall: false, favourites: { chosen: false, most: 4, list: [{ crs: "AAA", name: "AAA" }, { crs: "BBB", name: "BBB" }] } });
   const on = await buildRealApp({ logger: false, config: { ...config, stationBoards: settings }, stationBoards: createStationBoards(settings, { fetcher }) });
   const features = (await on.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json();
   assert.deepEqual([features.stationBoards, features.stationBoardsWall], [true, true]);

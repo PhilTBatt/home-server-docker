@@ -1,11 +1,18 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { pageBinned } from "../wall/routes.js";
 import { mostAskedChars, type StationAsk, type StationBoards } from "./board.js";
+import { favouritesNow, FavouritesFileBad, readFavouritesAsk, type OwnStations, type StationFavourite, type StationFavourites } from "./favourites.js";
 
 export const stationBoardsOff = { error: "Station boards are switched off: they need RAIL_DATA_KEY and TRAINS_BOARD_URL in api/.env" };
 export const stationWallOff = { error: "The wall's departures page needs WALL_TOKEN in api/.env" };
 export const stationPrivateNow = { error: "The departures page is private while guests are here" };
 export const badStationShow = { error: "Send { station, by }: station a three-letter station code or one of the names in STATION_BOARD_NAMES, by jarvis or words" };
+
+export const badFavourites = { error: "Send { stations }: up to four different three-letter station codes, in the order you want them" };
+export const tooManyFavourites = { error: "Four is the most" };
+export const favouritesNotYours = { error: "Only your phone, or the hub's own token, picks your favourite stations" };
+export const favouritesFileBad = { error: "The file with your favourite stations can't be read, so nothing was changed. Fix or remove api/data/station-favourites.json" };
+export const favouritesNotSaved = { error: "Your favourite stations couldn't be saved, so nothing was changed" };
 
 export type StationShowBy = "jarvis" | "words";
 
@@ -26,12 +33,35 @@ function unknownStation(reply: FastifyReply, asked: Extract<StationAsk, { why: "
   return reply.code(400).send({ error: "That isn't a three-letter station code or one of the names in STATION_BOARD_NAMES", names: asked.names });
 }
 
-export const stationRoutes: FastifyPluginAsync<{ boards?: StationBoards; openWall?: (by: StationShowBy) => "opened" | "private" | "binned" }> = async (app, options) => {
+export const stationRoutes: FastifyPluginAsync<{ boards?: StationBoards; openWall?: (by: StationShowBy) => "opened" | "private" | "binned"; favourites?: StationFavourites; own?: OwnStations }> = async (app, options) => {
   const boards = options.boards;
 
   app.get("/", async (_request, reply) => {
     if (boards === undefined) return reply.code(404).send(stationBoardsOff);
-    return reply.headers(noStore).send({ names: boards.names(), home: boards.home() !== null, wall: options.openWall !== undefined });
+    return reply.headers(noStore).send({ names: boards.names(), home: boards.home() !== null, wall: options.openWall !== undefined, favourites: await favouritesNow(boards, options.favourites, options.own) });
+  });
+
+  app.put("/favourites", { bodyLimit: 256, logLevel: "warn" }, async (request, reply) => {
+    if (request.caller !== "login" && request.caller !== "hub") return reply.code(403).send(favouritesNotYours);
+    const { favourites } = options;
+    if (boards === undefined || favourites === undefined) return reply.code(404).send(stationBoardsOff);
+    const asked = readFavouritesAsk(request.body);
+    if (asked === "too many") return reply.code(409).send(tooManyFavourites);
+    if (asked === null) return reply.code(400).send(badFavourites);
+    try {
+      const before = await favourites.list();
+      const next: StationFavourite[] = [];
+      for (const crs of asked) {
+        const had = before.find((one) => one.crs === crs);
+        const read = had === undefined ? await boards.read(crs) : null;
+        if (read !== null && !("board" in read)) return reply.code(read.why === "busy" ? 429 : 502).send({ error: `Nothing was changed, because that station's board didn't answer: ${read.error}` });
+        next.push(had ?? { crs, name: (read as { board: { name: string } }).board.name });
+      }
+      await favourites.set(next);
+    } catch (error) {
+      return reply.code(500).send(error instanceof FavouritesFileBad ? favouritesFileBad : favouritesNotSaved);
+    }
+    return reply.headers(noStore).send({ favourites: await favouritesNow(boards, favourites, options.own) });
   });
 
   app.get<{ Querystring: { station?: string } }>("/board", { logLevel: "warn" }, async (request, reply) => {

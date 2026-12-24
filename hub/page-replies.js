@@ -93,7 +93,7 @@ export function pageReplies() {
     "/api/trains": { to: "Bravo Junction", departures: [{ due: "08:31", expected: "On time", cancelled: false, platform: "2" }, { due: "08:47", expected: "08:52", cancelled: false, platform: "2" }, { due: "09:01", expected: "On time", cancelled: false, platform: "1" }] },
     "/api/trains/leave": { ...fixture("leave-card", "real"), day: "2026-12-14", usual: "08:31", train: "08:31", expected: "08:31", leaveAt: "08:17" },
     "/api/commute": fixture("wall-commute", "fromTheApi"),
-    "/api/stations": { names: ["home", "work"], station: "Gamma" },
+    "/api/stations": { names: [{ name: "home", crs: "AAA" }, { name: "work", crs: "BBB" }], home: true, wall: true, favourites: { chosen: true, most: 4, list: [{ crs: "AAA", name: "Alpha" }, { crs: "BBB", name: "Beta Town" }] } },
     "/api/stations/board": fixture("board-card", "fixture"),
     "/api/reminders": { reminders: [
       { id: "0000000a", text: "Take the parcel back", kind: "reminder", at: away(3 * hour), snoozedTo: null, firedAt: null },

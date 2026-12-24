@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { wiringProblems } from "./card-wiring.js";
-import { boardError, isStationBoard, namesFrom, phoneBoard, stationAsked } from "./board-card.js";
+import { boardError, favouritesFrom, isStationBoard, movedUp, namesFrom, phoneBoard, starPressed, stationAsked, tabsNote } from "./board-card.js";
+import { featuresOf, pageReplies } from "./page-replies.js";
+import { offline, openPage, replied } from "./page-rig.js";
 
 const fixture = {"station":"GGG","name":"Gamma","at":"2026-11-22T07:50:12.000Z","departures":[{"due":"08:14","expected":"On time","platform":"16","destination":"Delta","via":"via Epsilon","operator":"Made Up Rail","cancelled":false,"reason":null},{"due":"08:20","expected":"08:31","platform":null,"destination":"Zeta & Eta","via":null,"operator":null,"cancelled":false,"reason":"a fault"},{"due":"08:25","expected":"Cancelled","platform":null,"destination":"Theta","via":null,"operator":null,"cancelled":true,"reason":"a shortage of staff"},{"due":"08:30","expected":"On time","platform":"2","destination":null,"via":null,"operator":null,"cancelled":false,"reason":null}],"buses":2,"messages":["Disruption between Gamma & Delta."],"platforms":true};
 
@@ -55,4 +57,59 @@ test("the card is on the phone page, shown only with stationBoards in the featur
   assert.doesNotMatch(others, /\.board-/);
   const css = readFileSync(new URL("./board-card.css", import.meta.url), "utf8");
   for (const name of [...css.matchAll(/\.([a-z][a-z0-9-]*)/g)].map((match) => match[1])) assert.match(name, /^board-/, name);
+});
+
+const two = { chosen: true, most: 4, list: [{ crs: "AAA", name: "Alpha" }, { crs: "BBB", name: "Beta Town" }] };
+
+test("his favourites are taken only whole, and an older hub with none just has no star", () => {
+  assert.deepEqual(favouritesFrom({ names: [], favourites: two }), two);
+  for (const bad of [null, {}, { favourites: null }, { favourites: { ...two, list: [{ crs: "aaa", name: "x" }] } }, { favourites: { ...two, chosen: 1 } }, { favourites: { ...two, list: [{ crs: "AAA" }] } }]) assert.equal(favouritesFrom(bad), null, JSON.stringify(bad));
+});
+
+test("the star adds a station at the end or takes it off, and says four is the most on a fifth", () => {
+  assert.deepEqual(starPressed(two, "GGG"), { stations: ["AAA", "BBB", "GGG"] });
+  assert.deepEqual(starPressed(two, "AAA"), { stations: ["BBB"] });
+  const four = { ...two, list: ["AAA", "BBB", "CCC", "DDD"].map((crs) => ({ crs, name: crs })) };
+  const fifth = starPressed(four, "GGG");
+  assert.ok("full" in fifth && fifth.full.startsWith("Four is the most"));
+  assert.deepEqual(starPressed(four, "DDD"), { stations: ["AAA", "BBB", "CCC"] });
+  assert.deepEqual(movedUp(two, "BBB"), ["BBB", "AAA"]);
+  assert.deepEqual(movedUp(two, "AAA"), ["AAA", "BBB"]);
+  assert.match(tabsNote({ ...two, chosen: false }), /own train's stations/);
+  assert.match(tabsNote(four), /Four is the most/);
+  assert.match(tabsNote({ chosen: false, most: 4, list: [] }), /None yet/);
+});
+
+test("on the phone: the star and the wall button sit under the board, a press saves the whole list, and the list is under the station box", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: {
+    ...pageReplies(),
+    "PUT /api/stations/favourites": (/** @type {{ body: any }} */ ask) => ({ favourites: { chosen: true, most: 4, list: ask.body.stations.map((/** @type {string} */ crs) => ({ crs, name: `Station ${crs}` })) } }),
+    "POST /api/stations/show": { shown: "GGG", name: "Gamma", trains: 4, seconds: 120 },
+  } });
+  await page.open("travel/boards");
+  assert.equal(page.shown("board-keep"), false, "no board, no star");
+  page.byId("board-station").value = "ggg";
+  page.byId("board-go").click();
+  await page.settle();
+  assert.ok(page.shown("board-star") && page.shown("board-wall"));
+  assert.equal(page.text("board-star"), "☆ Keep as a tab on the wall");
+  await page.click("board-star");
+  assert.deepEqual(page.asks.filter((one) => one.method === "PUT").map((one) => one.body), [{ stations: ["AAA", "BBB", "GGG"] }]);
+  assert.equal(page.text("board-star"), "★ A tab on the wall");
+  assert.equal(page.byId("board-star").getAttribute("aria-pressed"), "true");
+  await page.click("board-wall");
+  assert.deepEqual(page.asks.filter((one) => one.path === "/api/stations/show").map((one) => one.body), [{ station: "GGG", by: "words" }]);
+  assert.equal(page.text("board-keep-status"), "It's on the wall.");
+  await page.click("board-search");
+  const items = () => page.byId("board-tabs-list").querySelectorAll("li").map((/** @type {any} */ item) => item.textContent);
+  assert.deepEqual(items(), ["Station AAARemove", "Station BBBUpRemove", "Station GGGUpRemove"]);
+  await page.click(page.byId("board-tabs-list").querySelectorAll("button")[3]);
+  assert.deepEqual(page.asks.filter((one) => one.method === "PUT").at(-1)?.body, { stations: ["AAA", "GGG", "BBB"] });
+  page.replies["PUT /api/stations/favourites"] = replied(409, { error: "Four is the most" });
+  await page.click(page.byId("board-tabs-list").querySelectorAll("button")[0]);
+  assert.equal(page.text("board-tabs-status"), "Four is the most");
+  assert.equal(items().length, 3);
+  page.replies["PUT /api/stations/favourites"] = offline;
+  await page.click(page.byId("board-tabs-list").querySelectorAll("button")[0]);
+  assert.equal(page.text("board-tabs-status"), "The hub didn't answer, so nothing was changed.");
 });

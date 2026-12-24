@@ -333,6 +333,11 @@
                 <summary><span class="fold-words"><span id="board-notices-count" class="fold-name"></span><span id="board-notices-first" class="fold-sub"></span></span></summary>
                 <div id="board-notes"></div>
               </details>
+              <div id="board-keep" class="board-keep" hidden>
+                <button id="board-star" type="button" aria-pressed="false">☆ Keep as a tab on the wall</button>
+                <button id="board-wall" type="button">Show it on the wall</button>
+              </div>
+              <p id="board-keep-status" class="small" aria-live="polite"></p>
             </div>
             <dialog id="board-sheet" class="sheet" aria-labelledby="board-sheet-title">
               <div class="sheet-top">
@@ -345,6 +350,14 @@
                 <p id="board-form-status" class="small" aria-live="polite"></p>
                 <button id="board-go" class="primary" type="submit">Show the board</button>
               </form>
+              <div id="board-tabs" class="stack" hidden>
+                <h3 class="quiet-label">Tabs on the wall</h3>
+                <p id="board-tabs-note" class="small"></p>
+                <div class="rows">
+                  <ol id="board-tabs-list" class="rows-in"></ol>
+                </div>
+                <p id="board-tabs-status" class="small" aria-live="polite"></p>
+              </div>
             </dialog>
           </section>
         </div>
