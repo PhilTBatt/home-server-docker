@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { build } from "esbuild";
 import { buttonName, eachKeySays, goneFromSpotify, heardLine, isGadget, kindsEveryMs, listedButtons, litForMs, litLeastMs, liveStartMs, noNameSays, noPlaylistsSays, noTagsSays, nothingFittedSays, nothingSays, offered, picoTokenNote, playlistsEach, playlistsFrom, refFrom, refWords, saidForMs, sameSet, setWords, spareButtons, spotifyOffSays, tagsOf, tapOneSays, turnWords } from "./gadgets-card.js";
-import { boardLine, buildLessons, guideLine, isHomeAddress, isPicoReply, isPicoSide, isUpdate, lastHeard, lookAgainSays, notHeardSays, notSetUpSays, offSays, onForMs, programLine, readingsOffSays, restartSays, setupAsk, setupName, soonSays, unsavedSays, updateView } from "./gadgets-pico.js";
+import { boardLine, buildLessons, guideLine, isHomeAddress, isPicoReply, isPicoSide, isUpdate, lampOffSays, lastHeard, lookAgainSays, notHeardSays, notSetUpSays, offSays, onForMs, programLine, readingsOffSays, restartSays, setupAsk, setupName, soonSays, unsavedSays, updateView } from "./gadgets-pico.js";
 import { drawnWide, leastTap, picoDrawing, plainTag } from "./gadgets-shapes.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
@@ -537,6 +537,19 @@ test("a room box says where its readings are, or by name which switch they wait 
   assert.match(readingsOffSays, /set SENSORS to on in api\/\.env/);
   const told = await withThese([roomBox], { "/api/gadgets/pico": { ...kinds, sensors: false } });
   assert.ok(row(told).textContent.includes(readingsOffSays), "the hub's own word for it is the one that counts");
+});
+
+test("a gadget with the lamp fitted says where the lamp is, or by name which switch it waits for, and one without says nothing of it", async () => {
+  const told = (/** @type {boolean} */ lights) => ({ "/api/gadgets/pico": { ...kinds, sensors: true, lights } });
+  const page = await withThese([roomBox, { ...roomBox, id: "roombox-2", parts: ["sensors"] }], told(false));
+  assert.match(lampOffSays, /set LIGHTS to on in api\/\.env on the server, then in ~\/docker run docker compose up -d --wait api\./);
+  assert.deepEqual([0, 1].map((one) => row(page, one).textContent.includes(lampOffSays)), [true, false]);
+  const links = () => row(page).querySelectorAll("a").map((/** @type {any} */ one) => one.getAttribute("href") ?? one.href);
+  assert.deepEqual(links(), ["#room/sensors"]);
+  Object.assign(page.replies, told(true));
+  await page.pass(kindsEveryMs + 6_000);
+  assert.deepEqual([row(page).textContent.includes(lampOffSays), links()], [false, ["#room/sensors", "#room/lights"]], "switched on while the page is open, the line changes with it");
+  assert.equal(isPicoReply({ ...kinds, lights: "yes" }), false);
 });
 
 test("a sensor board set up the old way has the hub's own line and one button that adds it again as a gadget and opens its set-up; one with no kind has the line alone", async () => {

@@ -1,6 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
-import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, updateBox, wirePico } from "./gadgets-pico.js";
+import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, updateBox, wirePico } from "./gadgets-pico.js";
 import { isDial, isFitted, isTag, picoButtonName, picoDrawing } from "./gadgets-shapes.js";
 import { emptyBoards, leaveOut, readSensors, sensorWhen, wireBoards } from "./room-sensors.js";
 
@@ -1065,6 +1065,7 @@ function picoWords(gadget, now, off) {
   const row = [...small([programLine(gadget, now), boardLine(gadget)].filter((line) => line !== "").join(" ")), ...(box === null ? [] : [box])];
   const under = optionRows(gadget);
   if (sendsReadings(picoRead?.reply ?? null, gadget)) under.push(readingsLine(picoRead?.reply?.sensors ?? boardsOn));
+  under.push(...lampLines(picoRead?.reply ?? null, gadget));
   return { row, under };
 }
 
@@ -1178,7 +1179,7 @@ function showGadgets(reply, now) {
     part("gadgets-asking-how").textContent = asking.allowed ? "Allowed. The terminal on the server says Joined in a moment." : "Check this is the code in the terminal on the server. If it is, tap Allow. If you didn't just run the join command, leave it: it goes by itself in two minutes.";
     part("gadgets-allow").hidden = asking.allowed;
   }
-  const key = JSON.stringify([reply.gadgets.map(steady), moves, choices, picoRead?.off ?? null, picoRead?.reply?.options ?? null, picoRead?.reply?.parts ?? null, boardsOn]);
+  const key = JSON.stringify([reply.gadgets.map(steady), moves, choices, picoRead?.off ?? null, picoRead?.reply?.options ?? null, picoRead?.reply?.parts ?? null, picoRead?.reply?.sensors ?? null, picoRead?.reply?.lights ?? null, boardsOn]);
   gadgets = reply.gadgets;
   leaveOut(gadgets.map((gadget) => gadget.id), on ? (picoRead?.reply?.boards ?? []) : [], on);
   if (key !== drawnKey) {

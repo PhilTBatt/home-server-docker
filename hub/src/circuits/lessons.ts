@@ -844,34 +844,45 @@ const doorContact = { title: "The Pi Hut: magnetic contact switch (door sensor)"
 const dryFilament = { title: "Bambu Lab wiki: drying filament", url: "https://wiki.bambulab.com/en/filament-acc/filament/dry-filament" };
 const sensorSources = [pico2w, firmware2w, quickRef, pinDocs, meter, picoMicroPython, picoSeries, bootDocs, thonny, thonnyPico];
 
-function sensorSetup(program: string, files: readonly string[], scad: string): string[] {
+const boardFirst: readonly string[] = [
+  "On the laptop: from micropython.org/download/RPI_PICO2_W get RPI_PICO2_W-20260824-v1.29.0.uf2. It is MicroPython v1.29.0, the version the studio runs, built for the Pico 2 W. Done when: the file is in Downloads.",
+  "On the Pico 2 W: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RP2350 appears on the laptop.",
+  "On the laptop: drag the .uf2 file onto the RP2350 drive. Done when: the drive goes away by itself. This is needed once per board.",
+  "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
+];
+
+type BoardGadget = { kind: string; ticked?: string; shows: string };
+
+function sensorSetup(gadget: BoardGadget, scad: string): string[] {
   return [
-    "On the laptop: from micropython.org/download/RPI_PICO2_W get RPI_PICO2_W-20260824-v1.29.0.uf2. It is MicroPython v1.29.0, the version the studio runs, built for the Pico 2 W. Done when: the file is in Downloads.",
-    "On the Pico 2 W: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RP2350 appears on the laptop.",
-    "On the laptop: drag the .uf2 file onto the RP2350 drive. Done when: the drive goes away by itself. This is needed once per board.",
-    "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
-    `On the laptop: get the files from the hub's repo, folder hub/circuits/boards, or in a browser from the hub's own address followed by /circuits/boards/ and the name: ${files.join(", ")} and ${program}. Done when: they are in one folder on the laptop.`,
-    `In Thonny: open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico) under its own name, except ${program}, which is saved as main.py. Done when: View, Files shows ${files.join(", ")} and main.py on the Pico.`,
-    "In Thonny: open secrets.example.py, put in your Wi-Fi's name and password, the server's own name and its address at home, this board's own token from the hub, and the hub's root certificate as one line of letters (on the server, in the hub's folder: openssl x509 -in caddy/root.crt -outform DER | base64 -w0), and save it onto the Pico as secrets.py. Done when: secrets.py is on the Pico and nowhere on the laptop or in the repo.",
-    "On the Pico: with main.py open, press Run. Done when: the shell prints joined Wi-Fi, the LED gives one short flash, and the hub shows the board's reading.",
-    "Where it will live: unplug it from the laptop and feed it from any USB charger. main.py starts by itself. Done when: readings keep arriving with the laptop shut.",
+    ...boardFirst,
+    "On the server, in ~/docker, once for all your boards: PICO_GADGETS and SENSORS need to be on in api/.env, then docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
+    `On the laptop: open the hub's Gadgets page, tap Add a gadget, pick ${gadget.kind}${gadget.ticked === undefined ? "" : ` (${gadget.ticked} is ticked already)`} and tap Add it. Then make its set-up file: type the Wi-Fi's name and password and the server's address at home, and save it. Done when: gadget-setup.py is in the laptop's Downloads.`,
+    "In Thonny: open gadget-setup.py and press Run, once. That is the only file this board needs. Done when: the shell prints Set up. Restarting. Straight after, Thonny says Connection lost in red: that is the Pico restarting, not a fault. Don't press Stop, which halts the Pico: close Thonny and leave the lead in.",
+    "On the laptop: delete gadget-setup.py. It holds your Wi-Fi password and the board's token. Done when: it is nowhere on the laptop or in the repo.",
+    `On the phone: give it two or three minutes. The board fetches its own program from the hub by itself and restarts once more. Then look at the Gadgets page. Done when: the ${gadget.kind.toLowerCase()} says Heard just now, and the version it runs is the newest. If it says Update ready instead, the set-up file was made more than fifteen minutes before it ran: tap Update now and it fetches the files then.`,
+    `On the phone: open My room, then Sensors. Done when: the ${gadget.kind.toLowerCase()} is there and shows ${gadget.shows}.`,
+    "Where it will live: unplug it from the laptop and feed it from any USB charger. It starts by itself, and from now on a new version of its program comes over the Wi-Fi: the Gadgets page says Update ready and you tap it. Done when: readings keep arriving with the laptop shut.",
     `A case: search the models page for "Pico 2 W case", or start from this board's own box in the model designer, hub/circuits/boards/cases/${scad}. Done when: the board sits in it with its USB socket reachable.`,
   ];
 }
 
 const sensorTrouble = [
-  "It prints not my hub: the certificate in secrets.py isn't the one your hub shows, or the board's clock is wrong. Make ROOT again from the hub's root certificate. The board never sends its token until that check passes.",
-  "It prints joining Wi-Fi over and over: the name or password in secrets.py is wrong, or the board is out of range. A Pico 2 W joins 2.4 GHz networks only.",
-  "It prints no answer from the hub, or Can't find the hub: check SERVER and ADDRESS in secrets.py, the server's own name and its address at home. The board tries the name, the name with .local, then the address, and waits 10 s, then 20, up to 5 minutes.",
-  "The LED blinks slowly, a second on and a second off: the hub refused this board's token. Fix the token in secrets.py. The board asks again every 5 minutes.",
-  "Thonny loses the board a few seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang. Press Stop again once it is back.",
-  "It prints sensor not answering: a wire is off or SDA and SCL are swapped. With the program stopped, i2c.scan() in the shell should list 68 for the SHT40 and 35 for the BH1750.",
+  "The Gadgets page never says Heard just now: the Wi-Fi's name or password, or the server's address at home, was wrong in the set-up file, or the board is out of range. A Pico 2 W joins 2.4 GHz networks only. Make a new set-up file on the Gadgets page and run that one.",
+  "It was heard and has gone quiet: it has lost its power or its Wi-Fi, and tries again by itself, or a newer set-up file was made for it, which stops the older one's token. Run the newest file.",
+  "It prints not my hub: the certificate the set-up file carried isn't the one your hub shows, or the board's clock is wrong. Make a new set-up file on the Gadgets page and run it. The board never sends its token until that check passes.",
+  "Thonny loses the board about 8 seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang, and nothing can switch it off. Type what you need straight after Stop, or press Stop again once it is back. For a new set-up file the same: Stop, then Run straight after. Nothing on the Pico changes until the shell says wrote.",
+  "The hub has this board already, set up by hand with its own lines in secrets.py: the Gadgets page lists it as having no updates over Wi-Fi. Add it again there, not as a new one: it keeps its name and its past readings, and works as it is until its set-up file has run.",
 ];
+
+const sensorBus = "It says Heard just now, yet My room has no reading from it: a wire is off or SDA and SCL are swapped. Open Thonny, press Stop, then straight away type from machine import I2C, Pin; I2C(0, sda=Pin(4), scl=Pin(5)).scan() in the shell: it should list";
+const reedTrouble = "It says open with the magnet beside the switch: one of the two wires is off, or the magnet is too far away. A broken wire reads as open, never as shut.";
 
 const sensorNotCovered = [
   "Wi-Fi and the encrypted connection. The studio's network, socket and ssl are stand-ins that always join, check nothing and only print the post. The real ones take seconds and can fail.",
   "The Pico 2 W itself. The studio simulates the original Pico (RP2040). This code uses nothing that differs between them, but it has not run on a real Pico 2 W.",
   "The hub's side. The pretend hub answers 204, 401 or 500 as you tell it, and checks only the address and the token's shape.",
+  "The set-up file and updates over Wi-Fi. In the studio this program runs by itself. On the real board your gadgets' own program reads the same sensors and does the posting.",
   "A sensor's warm-up, drift and placement. A real SHT40 near a warm Pico reads high, and a PIR takes up to a minute to settle after power-up.",
 ];
 
@@ -879,7 +890,7 @@ const sensorSafety = [
   "Everything here runs from USB's 5 V and the Pico's 3.3 V. Nothing in this build touches mains.",
   "Wire with the USB lead out. Check the meter's three readings before the first power-up.",
   "A sensor's pins go to 3V3(OUT), never VBUS, unless its own board says it takes 5 V: the Pico's pins are not 5 V tolerant.",
-  "secrets.py holds your Wi-Fi password and the board's token. It lives on the board only. Never put it in the repo or send it to anyone.",
+  "gadget-setup.py holds your Wi-Fi password and the board's token. Delete it from the laptop once it has run. Never put it in the repo or send it to anyone.",
 ];
 
 const sensorUnconfirmed = [
@@ -890,7 +901,7 @@ const sensorUnconfirmed = [
   "Thonny's menu words: read in the source of Thonny 5.0.1, not seen on a screen. Another version may word them differently.",
 ];
 
-function sensorGuide(title: string, intro: string, parts: { what: string; count: number; note?: string }[], wiring: string[], checks: string[], board: string, program: string, files: readonly string[], scad: string): BuildGuide {
+function sensorGuide(title: string, intro: string, parts: { what: string; count: number; note?: string }[], wiring: string[], checks: string[], board: string, gadget: BoardGadget, trouble: readonly string[], scad: string): BuildGuide {
   return {
     title,
     intro,
@@ -898,9 +909,9 @@ function sensorGuide(title: string, intro: string, parts: { what: string; count:
     wiring,
     meter: meterPrimer,
     checks,
-    setup: sensorSetup(program, files, scad),
+    setup: sensorSetup(gadget, scad),
     code: boardPrograms[board] ?? "",
-    trouble: sensorTrouble,
+    trouble: [...trouble, ...sensorTrouble],
     notCovered: sensorNotCovered,
     safety: sensorSafety,
     unconfirmed: sensorUnconfirmed,
@@ -929,15 +940,15 @@ const roomGuide = sensorGuide(
     "DC volts, powered: plus rail to minus rail reads 3.2 to 3.4 V.",
   ],
   "room",
-  "room.py",
-  ["gadget_link.py", "room_sensors.py", "sht40.py", "bh1750.py"],
+  { kind: "Room box", ticked: "Room sensors", shows: "a temperature, humidity, light and whether anything moved" },
+  [`${sensorBus} 68 for the SHT40 and 35 for the BH1750.`],
   "room.scad",
 );
 
 const filamentGuide = sensorGuide(
   "The real filament box board",
   "A Pico 2 W outside the dry box with the SHT40 inside it, on four thin wires through the lid's seal. It posts the box's temperature and humidity once a minute.",
-  [{ what: "Adafruit SHT40 temperature and humidity sensor", count: 1, note: "Its header comes loose: solder it, or use a STEMMA QT to jumper lead." }],
+  [{ what: "Adafruit SHT40 temperature and humidity sensor", count: 1, note: "Its header comes loose: solder it, or use a STEMMA QT to jumper lead. A BME280 does as well, on the same four wires, and adds the air pressure: the board finds out which one it has." }],
   [
     "SHT40 VIN to 3V3(OUT), pin 36.",
     "SHT40 GND to a Pico GND pin.",
@@ -950,12 +961,12 @@ const filamentGuide = sensorGuide(
     "DC volts, powered: VIN to GND on the sensor reads 3.2 to 3.4 V.",
   ],
   "filament-box",
-  "filament_box.py",
-  ["gadget_link.py", "room_sensors.py", "sht40.py"],
+  { kind: "Filament box", shows: "a temperature and a humidity" },
+  [`${sensorBus} 68 for an SHT40, or 119 for a BME280 (118 with ADDR on GND).`],
   "filament-box.scad",
 );
 
-function reedGuide(title: string, where: string, board: string, program: string, scad: string): BuildGuide {
+function reedGuide(title: string, where: string, board: string, scad: string): BuildGuide {
   return sensorGuide(
     title,
     `A Pico 2 W by the ${where} with a magnet switch: the switch on the frame, the magnet on the part that moves, within about a centimetre when shut. It posts open or shut the moment it changes.`,
@@ -972,8 +983,8 @@ function reedGuide(title: string, where: string, board: string, program: string,
       "DC volts, powered and running, magnet away: GP14 to GND reads about 3.3 V. Magnet near: 0 V.",
     ],
     board,
-    program,
-    ["gadget_link.py"],
+    { kind: `${where === "door" ? "Door" : "Window"} board`, shows: "Shut, and Open the moment you move the magnet away" },
+    [reedTrouble],
     scad,
   );
 }
@@ -1036,7 +1047,7 @@ const controllerGuide: BuildGuide = {
     "Powered, once it has been set up and has fetched its screen's files: the screen lights within a second or two and says Starting, then what's on the wall, or No Wi-Fi if it can't join in about ten seconds.",
   ],
   setup: [
-    ...sensorSetup("", [], "").slice(0, 4),
+    ...boardFirst,
     "On the Pico 2 W: unplug it and fit the screen board, as the wiring steps say. Done when: it sits level with the USB ends together.",
     "On the server, in ~/docker: PICO_GADGETS needs to be on in api/.env, then docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
     "On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Controller and tap Add it. Then make its set-up file: type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup.py. Done when: the file is in the laptop's Downloads. It holds the Wi-Fi password and this gadget's token.",
@@ -1152,7 +1163,7 @@ const doorwayGuide: BuildGuide = {
     "On the laptop: drag the .uf2 file onto the RP2350 drive. Done when: the drive goes away by itself. This is needed once per board.",
     "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
     "On the laptop: get the files from the hub's repo, folder hub/circuits/boards, or in a browser from the hub's own address followed by /circuits/boards/ and the name: gadget_link.py and doorway.py. Done when: they are in one folder on the laptop.",
-    "In Thonny: open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico), gadget_link.py under its own name and doorway.py as main.py. Done when: View, Files shows gadget_link.py and main.py on the Pico.",
+    "In Thonny: this board is set up by hand, not on the Gadgets page. It is asked by the hub, holds no token and has no updates over Wi-Fi, so its program only changes with a USB lead in it. Open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico), gadget_link.py under its own name and doorway.py as main.py. Done when: View, Files shows gadget_link.py and main.py on the Pico.",
     "In Thonny: open secrets.example.py, put in your Wi-Fi's name and password, and save it onto the Pico as secrets.py. This board posts nothing, so every other line can stay as it is. Done when: secrets.py is on the Pico and nowhere on the laptop or in the repo.",
     "On the Pico: with main.py open, press Run. Done when: the shell prints joined Wi-Fi, then beam proven, then answering on port 80.",
     "On the router: give the board a fixed address on your home network (a reserved address for its MAC), and put that address in the hub's setting for the door's sensor. Done when: a browser on the laptop shows clear and shut at that address followed by /doorway.",
@@ -1198,8 +1209,8 @@ const doorwayGuide: BuildGuide = {
   ],
 };
 
-const doorGuide = reedGuide("The real door board", "door", "room-door", "door.py", "room-door.scad");
-const windowGuide = reedGuide("The real window board", "window", "room-window", "window.py", "room-window.scad");
+const doorGuide = reedGuide("The real door board", "door", "room-door", "room-door.scad");
+const windowGuide = reedGuide("The real window board", "window", "room-window", "room-window.scad");
 
 function allPixels(seen: Seen, id: string, test: (pixel: readonly number[]) => boolean): boolean {
   const pixels = pixelsOf(seen, id);
@@ -2517,7 +2528,7 @@ export const lessons: readonly Lesson[] = [
         done: (seen) => part(seen, "reed1")?.set === 1 && !joinedToGround(seen, part(seen, "reed1")?.at[0] as Hole) && !joinedToGround(seen, part(seen, "reed1")?.at[1] as Hole) && lastTaken(seen, "room-window")?.open === true,
       },
     ],
-    after: "Other answers are treated as a hub having a bad moment: the board waits 10 s, then 20, doubling up to 5 minutes. The build guide puts it on a real Pico 2 W by the window.",
+    after: "Other answers are treated as a hub having a bad moment: the board waits 10 s, then 20, doubling up to 5 minutes. The line if __name__ == \"__main__\" means only when this file is run by itself, as here. The build guide puts it on a real Pico 2 W by the window, where the gadget program imports the file and does the posting.",
     sources: [doorContact, pullUps, ...sensorSources],
     guide: windowGuide,
   },

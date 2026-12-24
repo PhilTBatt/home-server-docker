@@ -12,6 +12,8 @@ import { defaultDryHumidity, defaultLowGrams, filamentForms, readFilamentSetting
 import { createStock, mostSpools, penceFor, readEdit, readFields, readStock, shares, stockFileName, type Spool, type SpoolFields } from "./stock.js";
 import { activePosition, filamentView, positionsOf } from "./view.js";
 import type { PrinterView } from "../printer/state.js";
+import { createBoards, type BoardRole } from "../sensors/boards.js";
+import { createSensors } from "../sensors/sensors.js";
 
 const start = Date.parse("2026-12-30T10:00:00.000Z");
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "off", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
@@ -311,6 +313,20 @@ test("the slot the printer drew from decides: with no spool marked on it the pri
   assert.equal(stock.uncounted()[0].print, "0123456789ad");
 });
 
+test("the filament box is read by what the board is for, whatever its id: a gadget set up on the phone, the old board, or the old id added as something else", async () => {
+  for (const [id, role, humidity] of [["filamentbox-1", "filament", 31], ["filament-box", "filament", 32], ["filament-box", "other", 33], ["room-window", "window", null]] as [string, BoardRole, number | null][]) {
+    const dir = await mkdtemp(join(tmpdir(), "filament-box-"));
+    const boards = createBoards({ file: join(dir, "sensor-boards.json") });
+    await boards.load();
+    await boards.add({ id, name: "Box", role }, new Date(start));
+    const sensors = createSensors({ boards, file: null });
+    assert.equal(sensors.take({ board: id, uptime: 1, readings: { temp: 21, humidity: humidity ?? 34 } }, new Date(start)), "taken");
+    const parts = createFilamentParts({ settings: { dryHumidity: 20, lowGrams: 250 }, printer: { costs: createPrintCosts({ pencePerKwh: 27 }), link: null, prints: { current: () => null, onStart: () => undefined, onLayer: () => () => undefined, onEnd: () => undefined } as never }, sensors: { sensors }, shut: () => false, dir, dealsDir: null, now: () => start });
+    await parts.ready();
+    assert.deepEqual([parts.view().box?.humidity, parts.view().box?.state], humidity === null ? [null, "no sensor"] : [humidity, "damp"], `${id} as ${role}`);
+  }
+});
+
 test("wired to the printer: the loaded spool is noted at a print's start, its grams taken at the end, the print's filament cost reaches the printer's own cost sum, and the box and out-timer ping once each", async () => {
   const dir = await mkdtemp(join(tmpdir(), "filament-parts-"));
   const clock = { now: start };
@@ -322,7 +338,7 @@ test("wired to the printer: the loaded spool is noted at a print's start, its gr
   const parts = createFilamentParts({
     settings: { dryHumidity: 20, lowGrams: 250 },
     printer: { costs, link: { view: () => ({ printer: printerWith({ external: { type: "PETG", colour: "#FFFFFF", bambu: false, remain: "unknown", active: true } }) }) } as never, prints: { current: () => null, onStart: (listener: (record: PrintRecord) => void) => void starts.push(listener), onLayer: () => () => undefined, onEnd: (listener: (record: PrintRecord) => void) => void ends.push(listener) } as never },
-    sensors: { sensors: { latest: (board: string) => (board !== boxBoard || facts.humidity === null ? null : { board, at: new Date(clock.now).toISOString(), temp: 21.5, humidity: facts.humidity, light: null, motion: null, open: null }) } as never },
+    sensors: { sensors: { first: () => null, latest: (board: string) => (board !== boxBoard || facts.humidity === null ? null : { board, at: new Date(clock.now).toISOString(), temp: 21.5, humidity: facts.humidity, light: null, motion: null, open: null }) } as never },
     shut: () => facts.shut,
     dir,
     dealsDir: null,
