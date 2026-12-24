@@ -39,6 +39,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | opens, deck | `hub-pages.md` |
 | circuits, guides, bench | `circuits.md`, then `docs/circuits.md` |
 | pc | `pc.md`, then `docs/pc.md` |
+| forge (the Design studio) | `forge.md`, then `docs/forge.md` |
 | workshop (big files, ZIPs, uploads) | `workshop.md` |
 | printer | `printer.md`, `printer-prints.md` |
 | filament (the stock of spools, the filament box, filament deals) | `workshop.md` |

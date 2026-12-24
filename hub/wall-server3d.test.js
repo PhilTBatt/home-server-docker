@@ -345,7 +345,7 @@ test("three.js stays in a chunk of its own that only the room pages and the serv
     return direct(file).some((one) => reaches(one, seen));
   };
   const users = files.filter((file) => !file.name.startsWith("chunk-") && reaches(file)).map((file) => file.name).sort();
-  assert.deepEqual(users, ["room-twin.js", "wall-room-view.js", "wall-server3d-view.js"], "no other page loads it up front");
+  assert.deepEqual(users, ["forge.js", "room-twin.js", "wall-room-view.js", "wall-server3d-view.js"], "no other page loads it up front");
   const mine = files.find((file) => file.name === "wall-server3d-view.js");
   assert.ok(mine !== undefined && mine.text.length < 30_000, `${mine?.text.length} bytes`);
   const hands = files.find((file) => file.name === "wall-hands-view.js");

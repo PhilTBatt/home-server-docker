@@ -25,7 +25,7 @@ const table: Readonly<Record<Exclude<UsingId, "hub">, readonly string[]>> = {
   games: ["get_steam", "get_xbox", "get_play_time", "get_friends_online", "get_football", "get_party", "party_playing", "get_deckbuilder", "get_deckbuilder_run"],
   deals: ["get_deal_status", "get_deal_searches", "get_deal_page", "get_deal_matches", "get_deal_listing", "get_deal_hidden"],
   printer: ["get_printer", "get_prints", "get_filament", "get_workshop_log", "pause_print", "stop_print", "set_printer_light"],
-  models: ["search_models", "get_design", "get_making", "add_to_project"],
+  models: ["search_models", "get_design", "get_making", "add_to_project", "get_studio_design", "change_studio_design", "show_studio_design"],
   circuit: ["get_circuit", "change_circuit"],
   pc: ["get_pc_build", "change_pc_build", "get_build_guide"],
   parts: ["get_parts"],
