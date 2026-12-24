@@ -56,6 +56,7 @@ export const trialParts: Readonly<Record<Optional, "kept" | "off">> = {
   goodnight: "off",
   diagnostics: "kept",
   wled: "off",
+  jarvisLight: "off",
   room: "off",
   door: "off",
   sensors: "off", picoGadgets: "off",

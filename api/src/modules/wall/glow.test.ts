@@ -6,7 +6,8 @@ import { createEventFeed, eventKinds, type EventKind } from "../events/feed.js";
 import { lockedPicture } from "../lockdown/gate.js";
 import { modeNames } from "../modes/modes.js";
 import { looks } from "../wled/lights.js";
-import { eventMoments, glowTable, modeHex, momentColours, momentFor, momentKinds, momentOf } from "./glow.js";
+import { activityStates, eventMoments, glowStateOf, glowTable, modeHex, momentColours, momentFor, momentKinds, momentOf, stateTable } from "./glow.js";
+import { activities } from "./jarvis.js";
 import { buildPicture, type WallSources } from "./picture.js";
 
 const at = new Date("2026-12-03T19:23:18.000Z");
@@ -126,6 +127,13 @@ test("the table pasted in hub/wall-glow.test.js is this code's real table", () =
   const table = glowTable();
   table.colours.alert = "#000000";
   assert.equal(momentColours.alert, modeHex.gaming, "a copy, so a reader can't change the moments");
+});
+
+test("Jarvis's states pasted in hub/wall-glow.test.js are this code's real states, each from an activity he really reports", () => {
+  assert.equal(JSON.stringify(stateTable()), '{"states":["listening","thinking","speaking"],"colour":"#5FD4F4","activities":{"heard":"listening","listening":"listening","thinking":"thinking","looking":"thinking","speaking":"speaking"}}');
+  for (const activity of Object.keys(activityStates)) assert.ok((activities as readonly string[]).includes(activity), activity);
+  assert.deepEqual(activities.map(glowStateOf), [null, "listening", "listening", "thinking", "thinking", "speaking", null, null]);
+  for (const odd of ["toString", "constructor", "__proto__", ""]) assert.equal(glowStateOf(odd), null, odd);
 });
 
 test("the feed answers pasted in hub/wall-glow.test.js are the feed's real answers", async () => {
