@@ -4,7 +4,7 @@ import type { LibraryShelves, LibraryTitle, Session, ShelfItem } from "../../lib
 import type { Coming, Download, MediaPage, NewItem, Request } from "../../mediapage/types.js";
 import { totalsOf } from "../../mediapage/page.js";
 import type { LookAsk, LookPage } from "../types.js";
-import { episodesAfter, libraryLook, plainName, type LibraryParts } from "./library.js";
+import { episodesAfter, everythingBody, libraryLook, shownBody, plainName, type LibraryParts } from "./library.js";
 
 const now = new Date("2026-05-12T19:32:00Z");
 const ok = { state: "ok" as const, why: null };
@@ -167,6 +167,12 @@ test("guests lose Carry on, Downloads, who asked and what isn't watched, and not
   assert.deepEqual(page.tabs.map((tab) => tab.id), ["media", "everything"]);
   assert.equal(page.opens, "media");
   assert.doesNotMatch(JSON.stringify(page), /Ocean|Secret|asked for|Not watched|surprise|You’ve seen/);
+  const helps = { finds: true, plays: true };
+  assert.match(JSON.stringify(everythingBody(shelves(), false, helps).rows), /Not watched.*surprise/);
+  assert.doesNotMatch(JSON.stringify(everythingBody(shelves(), true, helps).rows), /Not watched|surprise/, "even if the library had said how many");
+  const film = { ...series, type: "film" as const, progress: 0.4 };
+  const share = (guest: boolean) => (shownBody(film, guest, helps).draw as { posters: { share: number | null }[] }).posters[0].share;
+  assert.deepEqual([share(false), share(true)], [0.4, null], "nor how far into a film he is");
 });
 
 test("a source that doesn't answer blanks only its own tabs, with when it last worked", async () => {

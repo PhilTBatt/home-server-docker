@@ -89,6 +89,14 @@ test("a guest gets the times and nothing that says what they are", async () => {
     assert.deepEqual(daysIn(read)[1].list.map((one) => [one.time, one.title, one.tone]), [["09:30", "Busy", "soft"], ["12:30", "Busy", "soft"], ["15:00", "Busy", "soft"]]);
   }
   assert.equal(told, 0);
+  const off: CalendarEvent = { ...allDay("Quokka leave", "2026-12-23"), kind: "out-of-office" };
+  const guest = await page({ calendar: calendar(readOf([...events, off]), monthRead([...events, off, timed("Quokka lunch", "2026-12-21T12:00", "2026-12-21T13:00")])), reminders: () => list }, { guest: true, tab: "month" });
+  assert.equal(daysIn(guest)[1].off, false, "a day off isn't marked");
+  assert.equal(bodyIn(guest, "month").sub, "Only the times show while guests are here.");
+  const picks = (bodyIn(guest, "month").draw as { picks: Record<string, { sub: string }> }).picks;
+  assert.equal(picks["2026-12-21"].sub, "Been and gone.");
+  assert.equal(bodyIn(guest, "tuesday").tone, "jarvis", "nor does its colour say what kind of day it is");
+  assert.doesNotMatch(JSON.stringify(guest), /Quokka|Reminders/);
 });
 
 test("one account that can't be read is said, and none at all says why, with the last good week if there's one", async () => {

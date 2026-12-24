@@ -13,6 +13,8 @@ export const mostKeptPages = 4;
 /** @type {Record<string, number>} */
 export const quickPages = { bench: 1_500, printer: 4_000, music: 10_000, train: 15_000 };
 
+export const neverKept = ["settings"];
+
 /** @param {string} id @param {string | null} tab @returns {string} */
 export function lookAddress(id, tab) {
   return `/api/wall/look/${id}${tab === null ? "" : `?tab=${tab}`}`;
@@ -93,6 +95,7 @@ export function createLookFeed(ask, now, heard) {
     follow(want) {
       const at = now();
       if (want.home && !home.asking && at - home.askedAt >= (at - home.gotAt < homeEveryMs * 2 || home.value === null ? (home.value === null ? askAgainMs : homeEveryMs) : askAgainMs)) void askHome();
+      if (openId !== null && openId !== want.id && neverKept.includes(openId)) kept.delete(openId);
       if (want.id === null) {
         open = null;
         openId = null;

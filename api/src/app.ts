@@ -144,7 +144,7 @@ import { loudness } from "./modules/wall/loudness-routes.js";
 import type { LoudnessStore } from "./modules/wall/loudness.js";
 import type { Wand } from "./modules/wand/wand.js";
 import { createTrainSeen, trainPageMore } from "./modules/wall/page-data.js";
-import { serverMapPage } from "./modules/wall/server-map.js";
+import { guestServerMap, serverMapPage } from "./modules/wall/server-map.js";
 import { createJarvisSwitches, switchboardPage } from "./modules/wall/switchboard.js";
 import { createJarvisVolumes } from "./modules/wall/jarvis-volumes.js";
 import { createTally, readBootTime, securityPage, type Tally } from "./modules/wall/security.js";
@@ -923,7 +923,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const pageDetails: Partial<Record<string, () => Promise<unknown>>> = {
     sets: features.wall && options.config.wall.pageSets === true ? async () => setsPage(pageDetails, options.config.wall.privatePages, guestNow(), binnedPage) : undefined,
     train: trainsShown === undefined ? undefined : async () => trainPageMore(await trainsShown(), trainSeen, londonNow(new Date()).day),
-    server: doctorShown === undefined ? undefined : async () => serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null), options.config.hubHostname, options.config.wall.city === true),
+    server: doctorShown === undefined ? undefined : async () => guestNow() ? guestServerMap(options.config.hubHostname, options.config.wall.city === true) : serverMapPage(await doctorShown().catch(() => null), beszelRead === undefined ? undefined : await beszelRead().catch(() => null), options.config.hubHostname, options.config.wall.city === true),
     switches: async () => switchboardPage(features, byHand, jarvisSwitches.view(Date.now()), options.config.settings === undefined || guestNow() ? undefined : settingsPage(options.config.settings.seen, features, null), options.config.settings?.flip === true),
     how: async () => howPage(features, jarvisSwitches.view(Date.now()), timingsStore?.summary(new Date())),
     brain: async () => brainPage(brainMaps.view(Date.now()), new Date()),
@@ -1556,7 +1556,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     overnight: lookMorningParts,
   };
   const wallLook = createLook(lookPages(lookParts), lookHome(lookParts), (facts, line) => app.log.warn(facts, line));
-  app.register(lookRoutes, { prefix: "/wall/look", look: wallLook, on: features.wall, guest: () => guestNow(), hides: () => hiddenLook(options.config.wall.privatePages, wallMode?.() ?? null, binnedPage), open: () => {
+  app.register(lookRoutes, { prefix: "/wall/look", look: wallLook, on: features.wall, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, hides: () => hiddenLook(options.config.wall.privatePages, wallMode?.() ?? null, binnedPage), open: () => {
     const open = desk.view(Date.now()).page;
     return open === null || open.ageMs >= shownMsOf(open) ? null : open.id;
   }, picked: () => {

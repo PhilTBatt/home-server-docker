@@ -10,7 +10,7 @@ import type { MyTrain } from "../../trains/my-train.js";
 import { serverNodes } from "../../wall/server-map.js";
 import type { LookAsk, LookBody, LookHome } from "../types.js";
 import { homeNotes, listWords, serverSeen, sinceWhen, type HomeNotesRead } from "./home-notes.js";
-import { homeLook as readerOf, lengthWords, moonWords, opensAt, pickNext, printTab, scoreRow, trainTab, underOf, whereLine, type HomeOuting, type HomeParts, type HomePrint, type HomeTrain } from "./home.js";
+import { homeLook as readerOf, lengthWords, moonWords, nightPage, opensAt, pickNext, printTab, scoreRow, trainTab, underOf, whereLine, type HomeOuting, type HomeParts, type HomePrint, type HomeTrain } from "./home.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask: LookAsk = { tab: null, guest: false, now, picked: null };
@@ -246,6 +246,19 @@ test("guests get times and Busy, three cards, and nothing private at all", async
 test("a guest's sky without a temperature still reads as a sentence", async () => {
   const home = await homeLook({ forecast: () => forecast(() => true, { temp: null }) })({ ...ask, guest: true });
   assert.match(bodies(home).outside.sub, /^It\u2019s raining outside\./);
+});
+
+test("a guest's Home asks nothing private at all, and neither a second event, an all-day one nor tomorrow's says what it is", async () => {
+  const asked: string[] = [];
+  const nosy = Object.fromEntries((["outing", "score", "train", "containers", "problems", "backup", "printer", "bins", "countdowns", "goodnight", "morning", "leave", "sessions", "parcels", "disruption", "watched", "jarvis"] as const).map((name) => [name, () => { asked.push(name); throw new Error("not for guests"); }])) as unknown as HomeParts;
+  const guest = async (today: CalendarEvent[], tomorrow: CalendarEvent[]) => homeLook({ ...nosy, calendar: async () => calendar(today, tomorrow) })({ ...ask, guest: true });
+  const busy = await guest([event("Quokka lunch", "12T18:00", "12T19:00"), event("Quokka dinner", "12T20:00", "12T21:00")], []);
+  const quiet = await guest([event("Quokka day", "12T00:00", "13T00:00", { allDay: true })], [event("Quokka breakfast", "13T08:00", "13T09:00")]);
+  assert.deepEqual([bodies(busy).next.kick, bodies(quiet).next.big], ["Next, 19:00", "Nothing else today"]);
+  for (const home of [busy, quiet]) assert.doesNotMatch(JSON.stringify(home), /Quokka/);
+  assert.deepEqual(asked, []);
+  const night = nightPage(goodnight, null, null, now, "", true).tabs[0].body;
+  assert.deepEqual([night?.big, night?.sub, night?.rows], ["Sleep well", "", []]);
 });
 
 test("a guest's page with nothing to show still says hello", async () => {

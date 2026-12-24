@@ -6,7 +6,7 @@ import { look } from "./wall-look-train.js";
 import * as fixtures from "./wall-look-fixtures/train.js";
 import { drawn, onTop, outsideArea } from "./wall-look-fixtures/drawn.js";
 
-const names = ["Stonebridge", "Mill Lane", "Fernhill", "Lakeside", "Harrow Green", "Priory Road", "Elmfield Parkway and Airport", "Quarry Bank", "Ashdown", "City Piccadilly Low Level"];
+const names = ["Stonebridge", "Mill Lane", "Fernhill", "Lakeside", "Harrow Green", "Priory Road", "Elmfield Parkway and Airport", "Quarry Bank", "Ashdown", "City Stonebridge Low Level"];
 /** @param {number} count @param {number} on @param {number | null} at */
 const lineOf = (count, on, at) => ({ at, mark: at === null ? null : { head: "It’s here now", under: "Three stops away" }, stops: Array.from({ length: count }, (_, i) => ({ name: names[i % names.length], time: "18:51", gone: at !== null && i < at, off: false, me: i === on ? "on" : i === count - 1 ? "off" : null, you: i === on })) });
 /** @param {any[]} lines */

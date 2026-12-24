@@ -134,3 +134,7 @@ export function serverMapPage(report: DoctorReport | null, beszel?: BeszelRead |
   }
   return { kind: "server", host, nodes, links: serverLinks.map((link) => ({ ...link })), chips, watched: nodes.filter((node) => node.state !== "unchecked" && node.state !== "off").length, ...(city ? { city: cityFacts(beszel) } : {}) };
 }
+
+export function guestServerMap(host = hubHostnameDefault, city = false): ServerMap {
+  return { ...serverMapPage(null, undefined, host, city), chips: [] };
+}

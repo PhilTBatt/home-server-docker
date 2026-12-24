@@ -4,6 +4,7 @@ import { findListed, listing } from "../wall/test-list.js";
 import { buildApp } from "../../app.js";
 import type { Config } from "../../config.js";
 import type { Modes } from "../modes/modes.js";
+import { createJarvisDesk } from "../wall/jarvis.js";
 import { pageSwitchedOff } from "../wall/routes.js";
 
 const config: Config = {
@@ -86,4 +87,24 @@ test("with GUEST_WIFI on but MODES off, the page isn't there, since it only show
   const app = await buildApp({ logger: false, config: { ...config, guestWifi: wifi, features: { ...config.features, modes: false } } });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
   assert.equal(findListed(listed, "wifi"), undefined);
+});
+
+test("the new look's Settings gives the code only in guest mode, only with Settings open, and drops it the moment guest mode ends", async () => {
+  const { held, modes } = modesAt("normal");
+  const jarvisDesk = createJarvisDesk();
+  const app = await buildApp({ logger: false, config: { ...config, guestWifi: wifi }, modes, jarvisDesk });
+  const look = async (tab = "") => app.inject({ method: "GET", url: `/wall/look/settings${tab}`, cookies: { wall_token: wallToken } });
+  const code = (reply: { json(): { tabs: { id: string; body: { draw: { kind?: string } | null } | null }[] } }) => reply.json().tabs.find((one) => one.id === "wifi")?.body?.draw?.kind ?? null;
+  assert.equal((await look()).statusCode, 404);
+  jarvisDesk.openPage("settings", "words", Date.now());
+  assert.deepEqual([(await look()).statusCode, code(await look()), code(await look("?tab=wifi"))], [200, null, null]);
+  held.mode = "guest";
+  jarvisDesk.openPage("settings", "words", Date.now());
+  const shown = await look();
+  assert.deepEqual([shown.statusCode, code(shown), shown.headers["cache-control"]], [200, "code", "no-store"]);
+  assert.ok(!shown.body.includes(wifi.password));
+  assert.equal(code(await look("?tab=settings")), "code");
+  held.mode = "normal";
+  assert.deepEqual([code(await look()), code(await look("?tab=wifi"))], [null, null]);
+  await app.close();
 });

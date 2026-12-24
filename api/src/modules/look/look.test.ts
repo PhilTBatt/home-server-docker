@@ -3,7 +3,7 @@ import { test } from "node:test";
 import fastify from "fastify";
 import { createLook, hidesNothing, type LookHides } from "./look.js";
 import { bodyOf, cut, emptyBody, failedBody, pageOf, rowsOf, within } from "./parts.js";
-import { lookRoutes } from "./routes.js";
+import { lookLocked, lookNotForJarvis, lookRoutes } from "./routes.js";
 import type { LookAsk, LookHome, LookPage } from "./types.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
@@ -100,5 +100,26 @@ test("a page is read only while it's open, home always, and private ones are ref
   assert.equal((await app.inject("/look/house")).statusCode, 404);
   hides = hiding({ page: () => true });
   assert.equal((await app.inject("/look/sky")).statusCode, 403);
+  await app.close();
+});
+
+test("Jarvis's token reads no page at all, nobody reads one in a lockdown, and nothing is read for either", async () => {
+  const app = fastify();
+  let caller = "jarvis";
+  let locked = false;
+  let reads = 0;
+  app.decorateRequest("caller", "none");
+  app.addHook("onRequest", async (request) => void (request.caller = caller as typeof request.caller));
+  await app.register(lookRoutes, { prefix: "/look", look: createLook({ sky: async () => (reads++, made("sky", ["sky"])) }, async () => (reads++, homeOf(["next"]))), on: true, guest: () => false, hides: () => hidesNothing, locked: () => locked, open: () => "sky" });
+  for (const url of ["/look/home", "/look/sky"]) assert.deepEqual([(await app.inject(url)).statusCode, (await app.inject(url)).json()], [403, lookNotForJarvis], url);
+  caller = "login";
+  locked = true;
+  for (const url of ["/look/home", "/look/sky"]) assert.deepEqual([(await app.inject(url)).statusCode, (await app.inject(url)).json()], [423, lookLocked], url);
+  assert.equal(reads, 0);
+  locked = false;
+  for (const who of ["wall", "login", "hub"]) {
+    caller = who;
+    for (const url of ["/look/home", "/look/sky"]) assert.equal((await app.inject(url)).statusCode, 200, `${who} ${url}`);
+  }
   await app.close();
 });

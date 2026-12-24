@@ -6,7 +6,7 @@ import type { RepoScan } from "../../github/secret-scan.js";
 import { backupGraceMs, lastGoodTime, type BackupState } from "../../system/backup.js";
 import type { UpdatesRead } from "../../updates/types.js";
 import { countWord, whenWords } from "../apps.js";
-import { hiddenLook } from "../../wall/pages.js";
+import { hiddenLook, withForcedPrivate } from "../../wall/pages.js";
 import { daysBetween } from "../media-words.js";
 import { bodyOf, clockOf, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader, LookTab, LookTone } from "../types.js";
@@ -33,7 +33,7 @@ export const guestPages: Readonly<Record<string, string>> = { daymap: "your day"
 const lookIds = ["daymap", "calendar", "weather", "train", "departures", "server", "security", "how", "ask", "library", "games", "music", "bench", "printer", "sky", "dealwatch", "settings"];
 
 export function guestSight(has: (id: string) => boolean, on: boolean, privatePages: readonly string[]): GuestSight {
-  const hides = hiddenLook(privatePages, "guest");
+  const hides = hiddenLook(withForcedPrivate(privatePages), "guest");
   const there = lookIds.filter(has);
   const hidden = there.filter(hides.page);
   return { on, sees: 1 + there.length - hidden.length, pages: 1 + there.length, hidden: Object.keys(guestPages).filter((id) => hidden.includes(id)).map((id) => guestPages[id]) };

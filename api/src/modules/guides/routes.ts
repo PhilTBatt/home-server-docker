@@ -17,7 +17,9 @@ export type GuideOptions = { walk: Walk; guest: () => boolean; locked: () => boo
 export const guideRoutes: FastifyPluginAsync<GuideOptions> = async (app, options) => {
   const { walk } = options;
   const shut = (): boolean => options.locked();
-  const shown = (open: WalkView | null): WalkView | null => (open !== null && options.guest() && open.guide.startsWith("pc-") ? { ...open, title: guestTitle, show: { ...open.show, name: guestTitle } } : open);
+  const nameless = (open: WalkView): boolean => options.guest() && open.guide.startsWith("pc-");
+  const shown = (open: WalkView | null): WalkView | null => (open !== null && nameless(open) ? { ...open, title: guestTitle, show: { ...open.show, name: guestTitle } } : open);
+  const spoken = ({ view, say }: Moved): string => (nameless(view) && say.startsWith(view.title) ? `${guestTitle}${say.slice(view.title.length)}` : say);
 
   app.get("/", async (_request, reply) => {
     if (shut()) return reply.code(423).send({ error: lockedSay });
@@ -42,7 +44,7 @@ export const guideRoutes: FastifyPluginAsync<GuideOptions> = async (app, options
     const started = walk.start(body.guide) ?? (await options.others?.(body.guide)) ?? null;
     if (started === null) return reply.code(404).send({ error: "There's no walk-through by that name", guides: walk.list() });
     options.openWall?.(request.caller);
-    return reply.code(201).send({ open: shown(started.view), say: started.say });
+    return reply.code(201).send({ open: shown(started.view), say: spoken(started) });
   });
 
   app.post<{ Body: unknown }>("/open/move", async (request, reply) => {
@@ -51,7 +53,7 @@ export const guideRoutes: FastifyPluginAsync<GuideOptions> = async (app, options
     if (typeof body.to !== "string" || !(moves as readonly string[]).includes(body.to)) return reply.code(400).send({ error: "Send to: next, back, again, where, step, apart or together" });
     if (body.to === "step" ? !isStepNumber(body.step) : body.step !== undefined) return reply.code(400).send({ error: `step is a whole number from 0 (the parts) to ${mostSteps}, sent only with to: step` });
     const moved = walk.move(body.to as Move, body.step as number | undefined);
-    if (moved !== null) return { open: shown(moved.view), say: moved.say };
+    if (moved !== null) return { open: shown(moved.view), say: spoken(moved) };
     const other = (await options.elsewhere?.({ to: body.to as Move, ...(body.step === undefined ? {} : { step: body.step as number }) }, request.caller)) ?? null;
     return other === null ? reply.code(404).send({ error: nothingOpen }) : { open: shown(walk.open()), say: other.say, stop: other.stop };
   });

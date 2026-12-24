@@ -16,6 +16,7 @@ export const benchMissing = { error: "There's nothing like that to put on the wo
 export const benchWalking = { error: "A walk-through is open on the workbench. Stop that first, then try again" };
 export const benchOwnPage = { error: "Only your phone's own page turns the workbench freely; anything else sends { step }" };
 export const benchNotUp = { error: "The wall isn't showing the workbench, so there's nothing to turn" };
+export const benchNotForJarvis = { error: "A model's names are words from outside the house, so what's on the workbench now goes to the phone and the wall, never to Jarvis's token" };
 export const benchLooksBusy = { error: "Too many turns: at most 30 a second" };
 export const benchAfterWrong = { error: "after must be -1 or a whole number, the rev of the last answer" };
 export const benchSays: Readonly<Record<Opened, string>> = { opened: "It's on the wall.", private: "It's ready, but the workbench is private while guests are here.", binned: "It's ready, but you've put the workbench page away.", off: "It's ready. The wall is switched off." };
@@ -36,10 +37,12 @@ export const benchRoutes: FastifyPluginAsync<BenchRouteOptions> = async (app, op
   const { bench, look } = options;
   const now = options.now ?? (() => Date.now());
 
-  app.get("/", quiet, async (_request, reply) => {
+  app.get("/", quiet, async (request, reply) => {
     if (options.locked()) return reply.code(423).send(benchLocked);
     const { rev: _rev, key: _key, ...turned } = look.view();
-    return reply.header("cache-control", "no-store").send({ ...(await bench.view(options.guest())), look: turned });
+    const up = await bench.view(options.guest());
+    if (request.caller === "jarvis" && up.what === "model") return reply.code(403).send(benchNotForJarvis);
+    return reply.header("cache-control", "no-store").send({ ...up, look: turned });
   });
 
   app.post("/show", { bodyLimit: 256 }, async (request, reply) => {

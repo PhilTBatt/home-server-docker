@@ -235,3 +235,10 @@ test("guest mode and a lockdown refuse it at the route, and with CHORES off it's
   assert.deepEqual([(await off.built.inject({ method: "GET", url: "/restart", headers: hub })).json(), (await off.built.inject({ method: "POST", url: "/restart", headers: hub, payload: { apps: ["jellyfin"] } })).json()], [restartOff, restartOff]);
   await off.built.close();
 });
+
+test("a runner that knows some of the apps is never asked for one it doesn't", async () => {
+  const { restarts, state, canPath } = await setUp("gone");
+  await writeFile(canPath, JSON.stringify({ at: stamp(start), restart: ["jellyfin"] }));
+  assert.deepEqual(await restarts.ask(["jellyfin", "sonarr"]), { refused: restartWhys.notSetUp, status: 409 });
+  assert.deepEqual([restarts.canRestart(["jellyfin"]), restarts.canRestart(["jellyfin", "sonarr"]), state.ran], [true, false, []]);
+});

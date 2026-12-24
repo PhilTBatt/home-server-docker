@@ -4,6 +4,7 @@ import { KM_PER_AU, Observer, ObserverVector } from "astronomy-engine";
 import { dayOfYearEpoch, madeUpOrbit, madeUpPlace, madeUpStationFile } from "./made-up-orbit.js";
 import { brightness, nextPass, passLowest, passOf, passSun, stationEye, sunlit } from "./passes.js";
 import { createSpaceStation, fetchStationPath, fileIsFresh, mostStationBytes, stationEveryMs, stationFileUrl, stationRetryMs, stationStaleMs } from "./station.js";
+import { skyTonight } from "./tonight.js";
 import { placeAt, readEpoch, readStationFile, StationFileBad, unverifiedShapes } from "./station-file.js";
 
 const home = { latitude: 48.5, longitude: 20.5 };
@@ -225,4 +226,13 @@ test("the shape is marked as not yet seen for real, with why", () => {
   assert.ok(unverifiedShapes.length >= 3);
   for (const one of unverifiedShapes) assert.ok(one.what.length > 0 && one.why.length > 20, one.what);
   assert.equal(dayOfYearEpoch(Date.parse("2026-01-01T00:00:00Z")), "2026-001T00:00:00.000");
+});
+
+test("the place is rounded to 2 decimal places before the station or tonight's sky is worked out", () => {
+  const near = { latitude: 48.504, longitude: 20.504 };
+  const at = Date.parse("2026-12-22T21:00:00Z");
+  assert.equal(stationEye(near).sunAlt(at), stationEye(home).sunAlt(at));
+  assert.deepEqual(stationEye(near).look([7000, 0, 0], at), stationEye(home).look([7000, 0, 0], at));
+  assert.deepEqual(skyTonight(near, new Date(at), null), skyTonight(home, new Date(at), null));
+  assert.notEqual(stationEye({ latitude: 48.52, longitude: 20.5 }).sunAlt(at), stationEye(home).sunAlt(at));
 });

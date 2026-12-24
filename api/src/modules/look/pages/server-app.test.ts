@@ -36,4 +36,7 @@ test("on the real hub The server and Security open for him, and a guest gets onl
   const plain = await look("server");
   assert.deepEqual((plain.json() as LookPage).tabs.map((tab) => [tab.id, tab.body?.big]), [["server", "21 buildings"]]);
   assert.doesNotMatch(plain.body, /down|Jellyfin/);
+  const old = (await app.inject({ method: "GET", url: "/wall/pages/server", cookies: { wall_token: wallToken } })).json().details as { nodes: { state: string; id: string }[]; chips: unknown[]; city: unknown };
+  const says = [...new Set(old.nodes.map((node) => node.state))];
+  assert.deepEqual([says.includes("problem"), old.chips, old.city], [false, [], { use: [], disk: null }], "the old city says no more to a guest");
 });

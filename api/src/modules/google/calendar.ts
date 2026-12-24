@@ -291,9 +291,10 @@ export function createCalendar(options: CalendarOptions): Calendar {
       return { ...rest, days: byDay(events, rest.today, calendarDaysMost) };
     },
     held() {
-      const reads = [week.held(), month.held()].filter((one) => one !== null);
-      if (reads.length === 0) return null;
-      return { events: Math.max(...reads.map((one) => one.events.length)), at: reads[0].at };
+      const reads = [week.held(), month.held(), lastGood?.read ?? null].filter((one) => one !== null);
+      const days = lastDays.reduce((sum, one) => sum + one.day.events.length, 0);
+      if (reads.length === 0) return days === 0 ? null : { events: days, at: null };
+      return { events: Math.max(days, ...reads.map((one) => one.events.length)), at: reads[0].at };
     },
     forget() {
       week.forget();

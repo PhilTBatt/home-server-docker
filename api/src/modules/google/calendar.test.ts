@@ -283,3 +283,13 @@ test("the last good week is kept for when Google stops answering, with its own t
   calendar.forget?.();
   assert.equal(await calendar.last?.(), null);
 });
+
+test("what's kept past its five minutes, the last good week and yesterday, still counts as held until it's forgotten", async () => {
+  const { calendar, clock } = await setUp(() => ({ status: 200, body: { items: [timed("Dentist", "2026-11-30T09:30:00Z", "2026-11-30T10:00:00Z")] } }));
+  await calendar.read();
+  clock.at += 24 * 3_600_000;
+  assert.match(JSON.stringify(await calendar.yesterday?.()), /Dentist/);
+  assert.ok((calendar.held?.()?.events ?? 0) > 0);
+  calendar.forget?.();
+  assert.deepEqual([calendar.held?.(), await calendar.yesterday?.(), await calendar.last?.()], [null, null, null]);
+});

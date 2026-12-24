@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { withForcedPrivate } from "../../wall/pages.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookAsk, LookBody } from "../types.js";
-import { withForcedPrivate } from "../../wall/pages.js";
 import { guestSight, loginsOf, securityLook, wallsBig, wallsLine, wallsOf, type SecurityFacts, type SecurityParts, type WallId } from "./security.js";
 
 const now = new Date("2026-05-12T17:20:00Z");

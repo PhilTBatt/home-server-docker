@@ -221,8 +221,8 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
     stores.push({
       id: "calendar",
       title: "Calendar",
-      holds: "The next days' events as last read from Google: titles, times and places; Google keeps the real thing",
-      kept: "In memory for 5 minutes (1 after a failed read), never on disk",
+      holds: "This week's, this month's and yesterday's events as last read from Google: titles, times, places, colours, and how many are coming, never who; Google keeps the real thing",
+      kept: "In memory only, never on disk: read again after 5 minutes (15 for the month), with the last good week and yesterday's day kept until newer ones replace them or the hub restarts",
       place: "memory",
       async count() {
         const now = held();
@@ -303,7 +303,7 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
     stores.push({
       id: "commute",
       title: "Commute stats",
-      holds: "Each office-day journey: the train planned and taken, minutes late, the change made or missed and minutes lost",
+      holds: "Each office-day journey: the train planned and taken, its platform and how long the ride took, minutes late, the change made or missed and minutes lost",
       kept: `${commuteDays} days, at most ${commuteMost} journeys`,
       place: "disk",
       async count() {
