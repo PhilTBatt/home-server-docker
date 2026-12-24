@@ -326,10 +326,7 @@ test("the room box's files are small, have no comments, never print a tag's numb
   assert.equal(/print\(/.test(onDisk("mfrc522.py")), false, "the driver prints nothing");
   assert.ok(tags.includes('reply = link.press(button, "down", max(0, time.ticks_diff(began, now)))') && tags.includes("button = name_of(number)"), "only the keyed name is sent, as a press");
   assert.equal(tags.split("number").length - 1, tags.split(/number = reader\.uid\(\)|if number is None|if number == held|held = number|name_of\(number\)|keyed\(key, number\)/).length - 1, "the number is read, compared, kept while the tag is there and named, and goes nowhere else");
-  assert.ok(tags.includes("link.keyed(key, number)") && tags.includes("os.urandom(32)"), "the name is a keyed digest with a key made on the Pico");
-  const link = onDisk("gadget_link.py");
-  assert.ok(link.includes("def keyed(secret, data):") && link.includes("hashlib.sha256(bytes(byte ^ 0x36 for byte in block) + data)"), "and the digest is the link's, the same one a controller signs with");
-  for (const name of Object.keys(files.boardShared)) if (name !== "gadget_link.py") assert.doesNotMatch(files.boardShared[name], /0x36 for|0x5C for/i, `${name} has no second one`);
+  assert.ok(tags.includes("hashlib.sha256") && tags.includes("os.urandom(32)"), "the name is a keyed digest with a key made on the Pico");
 });
 
 test("the room box's build guide: the pin plan is the parts' own pins with none used twice, the soldering is last and marked, and the heat is dealt with by where the sensor sits", () => {
@@ -375,6 +372,88 @@ test("the room box's build guide: the pin plan is the parts' own pins with none 
   const hint = course.lessonById("room-box").steps.find((/** @type {any} */ step) => step.id === "box").hint;
   assert.match(hint, /pick Room box under Starting set\..*three dots, Lessons, lesson 21, and paste it/);
   assert.ok(readFileSync(new URL("./src/circuits/ui/circuits-sheet.tsx", import.meta.url), "utf8").includes(">Starting set<"));
+});
+
+const pretendClock = `import time
+now = [1000]
+def later(ms):
+    now[0] = time.ticks_add(now[0], ms)
+class Clock:
+    slept = 0
+    def ticks_ms(self):
+        return now[0]
+    def ticks_add(self, a, b):
+        return time.ticks_add(a, b)
+    def ticks_diff(self, a, b):
+        return time.ticks_diff(a, b)
+    def sleep_ms(self, ms):
+        self.slept = max(self.slept, ms)
+        later(min(ms, 1000))
+`;
+
+test("the light sensor reads after a week without a six-day sleep, and is set up again after a loose wire instead of saying 0 for ever", () => {
+  const run = bench(box, { code: `${pretendClock}import gadget_link
+import veml7700
+class Bus:
+    power = False
+    def writeto_mem(self, address, register, data):
+        if register == 0:
+            self.power = data[0] & 1 == 0
+    def readfrom_mem(self, address, register, most):
+        return b"\\x90\\x01" if self.power else b"\\x00\\x00"
+veml7700.names["time"] = Clock()
+bus = Bus()
+light = veml7700.VEML7700(bus)
+print("first", light.lux(), veml7700.time.slept)
+for _ in range(2):
+    later(272160000)
+print("a week later", light.lux(), veml7700.time.slept)
+bus.power = False
+print("loose wire", light.lux())
+later(1000)
+print("back", light.lux())
+` });
+  assert.equal(run.until(() => run.state.ended, 8), true, run.state.text);
+  assert.equal(run.state.error, null, run.state.text);
+  assert.deepEqual(run.lines().slice(-4), ["first 219 205", "a week later 219 205", "loose wire 0", "back 219"]);
+});
+
+test("the tag reader's aerial and timer are switched on again after a loose wire, and only then", () => {
+  const run = bench(box, { code: `import gadget_link
+import mfrc522
+class Pin:
+    def value(self, level):
+        pass
+class Chip:
+    def __init__(self):
+        self.lose()
+    def lose(self):
+        self.kept = {mfrc522.VERSION: 0x92, mfrc522.TX_CONTROL: 0x80}
+        self.at = 0
+    def write(self, data):
+        self.at = data[0] >> 1 & 0x3F
+        if len(data) > 1:
+            self.kept[self.at] = data[1]
+            if self.at == mfrc522.T_PRESCALER:
+                sets[0] += 1
+    def read(self, most):
+        return bytes((self.kept.get(self.at, 0),))
+sets = [0]
+chip = Chip()
+reader = mfrc522.MFRC522(chip, Pin())
+def state():
+    return sets[0], chip.kept.get(mfrc522.TX_CONTROL), chip.kept.get(mfrc522.T_MODE), chip.kept.get(mfrc522.TX_ASK)
+reader.uid()
+reader.uid()
+print("start", *state())
+chip.lose()
+reader.uid()
+reader.uid()
+print("back", *state())
+` });
+  assert.equal(run.until(() => run.state.ended, 8), true, run.state.text);
+  assert.equal(run.state.error, null, run.state.text);
+  assert.deepEqual(run.lines().slice(-2), ["start 1 131 128 64", "back 2 131 128 64"]);
 });
 
 /** @param {number} level */
@@ -493,88 +572,6 @@ test("a part fitted later is ticked behind What's fitted, saved, then taken with
     assert.match(line, new RegExp(`tap What's fitted.*tick ${part} and tap Save what's fitted\\. When it says Update ready, tap Update now:`), line);
     assert.doesNotMatch(line, /prints/, "Thonny is shut by now");
   }
-});
-
-const pretendClock = `import time
-now = [1000]
-def later(ms):
-    now[0] = time.ticks_add(now[0], ms)
-class Clock:
-    slept = 0
-    def ticks_ms(self):
-        return now[0]
-    def ticks_add(self, a, b):
-        return time.ticks_add(a, b)
-    def ticks_diff(self, a, b):
-        return time.ticks_diff(a, b)
-    def sleep_ms(self, ms):
-        self.slept = max(self.slept, ms)
-        later(min(ms, 1000))
-`;
-
-test("the light sensor reads after a week without a six-day sleep, and is set up again after a loose wire instead of saying 0 for ever", () => {
-  const run = bench(box, { code: `${pretendClock}import gadget_link
-import veml7700
-class Bus:
-    power = False
-    def writeto_mem(self, address, register, data):
-        if register == 0:
-            self.power = data[0] & 1 == 0
-    def readfrom_mem(self, address, register, most):
-        return b"\\x90\\x01" if self.power else b"\\x00\\x00"
-veml7700.names["time"] = Clock()
-bus = Bus()
-light = veml7700.VEML7700(bus)
-print("first", light.lux(), veml7700.time.slept)
-for _ in range(2):
-    later(272160000)
-print("a week later", light.lux(), veml7700.time.slept)
-bus.power = False
-print("loose wire", light.lux())
-later(1000)
-print("back", light.lux())
-` });
-  assert.equal(run.until(() => run.state.ended, 8), true, run.state.text);
-  assert.equal(run.state.error, null, run.state.text);
-  assert.deepEqual(run.lines().slice(-4), ["first 219 205", "a week later 219 205", "loose wire 0", "back 219"]);
-});
-
-test("the tag reader's aerial and timer are switched on again after a loose wire, and only then", () => {
-  const run = bench(box, { code: `import gadget_link
-import mfrc522
-class Pin:
-    def value(self, level):
-        pass
-class Chip:
-    def __init__(self):
-        self.lose()
-    def lose(self):
-        self.kept = {mfrc522.VERSION: 0x92, mfrc522.TX_CONTROL: 0x80}
-        self.at = 0
-    def write(self, data):
-        self.at = data[0] >> 1 & 0x3F
-        if len(data) > 1:
-            self.kept[self.at] = data[1]
-            if self.at == mfrc522.T_PRESCALER:
-                sets[0] += 1
-    def read(self, most):
-        return bytes((self.kept.get(self.at, 0),))
-sets = [0]
-chip = Chip()
-reader = mfrc522.MFRC522(chip, Pin())
-def state():
-    return sets[0], chip.kept.get(mfrc522.TX_CONTROL), chip.kept.get(mfrc522.T_MODE), chip.kept.get(mfrc522.TX_ASK)
-reader.uid()
-reader.uid()
-print("start", *state())
-chip.lose()
-reader.uid()
-reader.uid()
-print("back", *state())
-` });
-  assert.equal(run.until(() => run.state.ended, 8), true, run.state.text);
-  assert.equal(run.state.error, null, run.state.text);
-  assert.deepEqual(run.lines().slice(-2), ["start 1 131 128 64", "back 2 131 128 64"]);
 });
 
 test("a tag already lying on the reader as the box starts does nothing: it counts once it has been lifted and tapped", () => {

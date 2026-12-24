@@ -2,7 +2,6 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { PersonalStore } from "../privacy/stores.js";
 import type { WallDoes } from "../wall/routes.js";
 import { createSavedButtons, type SavedButtons } from "./buttons.js";
-import { createCable } from "./cable.js";
 import type { ButtonSet } from "./defaults.js";
 import { createGadgets, type Gadget, type Gadgets, type GadgetsNote } from "./gadgets.js";
 import { houseLevels, houseRunner, type HouseAsk } from "./house-moves.js";
@@ -10,7 +9,6 @@ import type { Lamp } from "./lamp.js";
 import { createRunners, type MoveGroup, type Runner } from "./moves.js";
 import { createPairing, type Pairing } from "./pairing.js";
 import { isPicoKind } from "./pico.js";
-import { picoOff } from "./pico-routes.js";
 import { setUpPico, type PicoWiring } from "./pico-wiring.js";
 import { createPresses, type Presses } from "./presses.js";
 import { pressRoutes, shownGadget } from "./press-routes.js";
@@ -68,17 +66,15 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
   runners.register("house", houseRunner(ask, { guest: wiring.guest, now: clock === undefined ? undefined : () => clock().getTime() }));
   const levels = houseLevels(ask, { guest: wiring.guest });
   const presses = createPresses({ saved, runners, locked: wiring.locked, levels: () => levels, now: clock === undefined ? undefined : () => clock().getTime(), later: wiring.parts?.later, note: (facts) => app.log.info({ gadgets: { event: "press", ...facts } }, "a gadget's button did something") });
-  const cable = createCable({ on: wiring.pico?.on === true, off: picoOff, gadgets, now: clock === undefined ? undefined : () => clock().getTime() });
   gadgets.watch((id) => {
     presses.forget(id);
-    cable.forget(id);
     void saved.clear(id);
   });
   const shared = { gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked };
   const pico = await setUpPico(app, { prefix: wiring.prefix, ...shared, now: clock, file: wiring.parts?.partsFile, root: wiring.parts?.root, screen: () => screenOf }, wiring.pico);
   const refusedWords = createRefusedWords({ hasScreen: (gadget) => isPicoKind(gadget.kind) && pico.saved.of(gadget).some((part) => screenParts.includes(part)), now: clock === undefined ? undefined : () => clock().getTime() });
-  app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, cable, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.shown(gadget) }), mine: pico.mine });
-  app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, cable, waitMs: wiring.parts?.waitMs, refusedWords, screen: (gadget) => (wiring.pico?.on === true ? screenOf?.(gadget) : undefined) });
+  app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.shown(gadget) }), mine: pico.mine });
+  app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, waitMs: wiring.parts?.waitMs, refusedWords, screen: (gadget) => (wiring.pico?.on === true ? screenOf?.(gadget) : undefined) });
   return {
     gadgets,
     presses,

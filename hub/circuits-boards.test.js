@@ -164,7 +164,7 @@ function isPost(post, board, readings, status = 204) {
 }
 
 test("the board files in the studio are the files in the repo, byte for byte, with no comments and no real secrets", () => {
-  assert.deepEqual(Object.keys(files.boardShared), ["gadget_link.py", "sht40.py", "bh1750.py", "part_keypad.py", "part_dial.py", "part_dialtwo.py", "part_oled.py", "part_buzz.py", "st7789.py", "gadget_cable.py", "part_screen.py", "bme280.py", "veml7700.py", "room_sensors.py", "part_sensors.py", "mfrc522.py", "part_tags.py", "part_light.py", "filament_box.py", "part_filament.py", "door.py", "part_door.py", "window.py", "part_window.py"]);
+  assert.deepEqual(Object.keys(files.boardShared), ["gadget_link.py", "sht40.py", "bh1750.py", "part_keypad.py", "part_dial.py", "part_dialtwo.py", "part_oled.py", "part_buzz.py", "st7789.py", "part_screen.py", "bme280.py", "veml7700.py", "room_sensors.py", "part_sensors.py", "mfrc522.py", "part_tags.py", "part_light.py", "filament_box.py", "part_filament.py", "door.py", "part_door.py", "window.py", "part_window.py"]);
   for (const [name, text] of Object.entries(files.boardShared)) assert.equal(text, onDisk(name), name);
   assert.equal(files.boardSim["network.py"], onDisk("sim/network.py"));
   assert.equal(files.boardSim["ssl.py"], onDisk("sim/ssl.py"));
@@ -181,7 +181,7 @@ test("the board files in the studio are the files in the repo, byte for byte, wi
     assert.ok(files.boardPrograms[board].length <= model.limits.codeChars);
   }
   const python = [...readdirSync(folder), ...readdirSync(new URL("sim/", folder)).map((name) => `sim/${name}`)].filter((name) => name.endsWith(".py"));
-  assert.deepEqual(python.sort(), ["bh1750.py", "bme280.py", "door.py", "doorway.py", "filament_box.py", "gadget_boot.py", "gadget_cable.py", "gadget_link.py", "gadget_main.py", "gadget_update.py", "mfrc522.py", "part_buzz.py", "part_dial.py", "part_dialtwo.py", "part_door.py", "part_filament.py", "part_keypad.py", "part_light.py", "part_oled.py", "part_run.py", "part_screen.py", "part_sensors.py", "part_tags.py", "part_window.py", "room.py", "room_sensors.py", "secrets.example.py", "sht40.py", "sim/hub_controller.py", "sim/network.py", "sim/ntptime.py", "sim/socket.py", "sim/ssl.py", "st7789.py", "veml7700.py", "window.py"]);
+  assert.deepEqual(python.sort(), ["bh1750.py", "bme280.py", "door.py", "doorway.py", "filament_box.py", "gadget_boot.py", "gadget_link.py", "gadget_main.py", "gadget_update.py", "mfrc522.py", "part_buzz.py", "part_dial.py", "part_dialtwo.py", "part_door.py", "part_filament.py", "part_keypad.py", "part_light.py", "part_oled.py", "part_run.py", "part_screen.py", "part_sensors.py", "part_tags.py", "part_window.py", "room.py", "room_sensors.py", "secrets.example.py", "sht40.py", "sim/hub_controller.py", "sim/network.py", "sim/ntptime.py", "sim/socket.py", "sim/ssl.py", "st7789.py", "veml7700.py", "window.py"]);
   for (const name of python) assert.equal(/(^|\s)#/.test(onDisk(name)), false, `${name} has no comments`);
   assert.equal(existsSync(new URL("secrets.py", folder)), false, "secrets.py lives on the board, never in the repo");
   assert.equal(onDisk("secrets.example.py"), 'WIFI_NAME = "example-wifi"\nWIFI_PASSWORD = "example-wifi-password"\nHUB = "hub.home"\nSERVER = "your-server"\nADDRESS = "192.0.2.10"\nTOKEN = "example-board-token"\nROOT = "ZXhhbXBsZS1yb290"\nSINCE = 0\n');
@@ -231,10 +231,7 @@ test("the contract in the notes is the one the firmware keeps", () => {
   assert.ok(link.includes('"/sensors/readings"') && link.includes('"%s /api%s HTTP/1.1\\r\\nHost: %s\\r\\nAuthorization: Bearer %s\\r\\n" % (method, path, secrets.HUB, secrets.TOKEN)'));
   assert.ok(link.includes("made.verify_mode = ssl.CERT_REQUIRED") && link.includes("context.wrap_socket(sock, server_hostname=secrets.HUB)"), "the hub's certificate is checked, and the hub is asked for by name");
   assert.equal(link.split("ssl.CERT_").length, 2, "nothing in the link turns the check off");
-  const seal = "seal = hashlib.sha256(secrets.TOKEN.encode()).digest()";
-  assert.equal(link.split(seal).length, 2, "the token's own fingerprint is worked out once, as the key a controller signs with");
-  assert.equal(link.replace(seal, "").split("secrets.TOKEN").length, 2, "the token is written in one place: send, which only ever has the checked connection");
-  assert.equal(link.split("seal").length - 1, link.split(/seal = b""|global cable, seal|seal = hashlib|keyed\(seal,/).length - 1, "and that key only ever signs: it is never sent, printed or kept");
+  assert.equal(link.split("secrets.TOKEN").length, 2, "the token is written in one place: send, which only ever has the checked connection");
   assert.ok(link.includes('{"v": 1, "board": board, "uptime": int(time.time() - started), "readings": readings}'));
   assert.ok(link.includes("machine.WDT(timeout=8000)"));
   for (const words of ["`<hub>/api/sensors/readings`", "every 60 s", "at most one post every 5 s", "`Authorization: Bearer <that board's own token>`", '{"v":1,"board":"<id>","uptime":<s>,"readings":{', "204", "401", "every 5 minutes, never faster", "10 s, then 20, 40, doubling to 5 minutes", "`secrets.py`", "`secrets.example.py`"]) assert.ok(notes.includes(words), `docs/circuits.md says: ${words}`);
@@ -761,7 +758,7 @@ test("a gadget's own program brings the link up first, asks the hub what it is, 
   assert.equal(run.state.error, null, run.state.text);
   assert.equal(run.state.running, true, "the watchdog is fed while the parts take their turns");
   const main = files.gadgetProgram;
-  const up = main.indexOf("    link.start(kept())\n    mine = asked() or kept()\n");
+  const up = main.indexOf("    link.start()\n    mine = asked() or kept()\n");
   assert.ok(up > 0 && up < main.lastIndexOf("    load(mine)\n"), "no part is loaded before the link is up and the hub was asked");
   assert.equal(/^import part_|^from part_/m.test(main), false);
 });

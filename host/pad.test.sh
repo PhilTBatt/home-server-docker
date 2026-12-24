@@ -64,10 +64,9 @@ unit_line() {
   sed -n -E "s/^$1=//p" "$unit"
 }
 check "the service runs as you, never root" "%i" "$(unit_line User)"
-check "it gets the two groups it needs itself, input for pads and dialout for a USB serial port, so your login never needs them" "input dialout" "$(unit_line SupplementaryGroups)"
+check "it gets the input group itself, so your login never needs it" "input" "$(unit_line SupplementaryGroups)"
 check "no device but the ones it's given" "closed" "$(unit_line DevicePolicy)"
-check "and it's given input devices to read and USB serial ports to read and write, and nothing else" "char-input r|char-ttyACM rw" "$(unit_line DeviceAllow | paste -sd '|')"
-check "the driver for USB serial ports is loaded first, because a unit is only given kinds of device Linux already knows when it starts" "modprobe@cdc_acm.service|modprobe@cdc_acm.service" "$(unit_line Wants)|$(unit_line After)"
+check "and it's given input devices only, to read" "char-input r" "$(unit_line DeviceAllow)"
 check "PrivateDevices would hide the pad, so it isn't set" "" "$(unit_line PrivateDevices)"
 check "it keeps no capability at all" "" "$(unit_line CapabilityBoundingSet)$(unit_line AmbientCapabilities)"
 check "the bounding set is there, and empty" "1" "$(grep -c '^CapabilityBoundingSet=$' "$unit")"
@@ -121,23 +120,6 @@ if [ -f "$desk" ]; then
   fi
 fi
 
-lead="$here/../hub/circuits/boards/gadget_cable.py"
-if [ -f "$lead" ]; then
-  pico_ms() {
-    sed -n -E "s/^$1 = ([0-9]+)$/\1/p" "$lead"
-  }
-  service_ms() {
-    sed -n -E "s/^$1 = ([0-9]+)\.([0-9])$/\1\200/p" "$here/pad.py" | sed -E 's/^0+([0-9])/\1/'
-  }
-  longer() {
-    [ -n "$1" ] && [ -n "$2" ] && [ "$1" -ge $(($2 + $3)) ] && echo yes || echo "${1:-unread} ms against ${2:-unread} ms"
-  }
-  check "a press the controller has given up on is never passed to the hub: the service stops passing one on 100 ms before the controller stops waiting to hear it was read" "yes" "$(longer "$(pico_ms GOT)" "$(service_ms GIVEN_UP)" 100)"
-  check "and the controller waits at least half a second longer for the hub's answer than the service does" "yes" "$(longer "$(pico_ms WAIT)" "$(service_ms HUB_WAIT)" 500)"
-  check "for a hold too" "yes" "$(longer "$(pico_ms HELD)" "$(service_ms HELD_WAIT)" 500)"
-  check "the two ends mark their lines the same way" '"@hub "' "$(sed -n -E 's/^MARK = b(.*)$/\1/p' "$lead" "$here/pad.py" | sort -u)"
-fi
-
 mkdir -p "$work/trace/host" "$work/trace/api" "$work/tbin"
 cp "$here/pad.sh" "$work/trace/host/pad.sh"
 touch "$work/trace/host/pad.py"
@@ -162,7 +144,7 @@ fi
 check "the service's code never names the hub's own token setting but to say it's missing or refused" "" "$(grep -n 'API_TOKEN' "$here/pad.py" | grep -v 'print(')"
 check "and reads no settings file" "" "$(grep -n -E '\.env[^i]|\.env$' "$here/pad.py" | grep -v 'print(')"
 check "the only settings it takes from its surroundings are its own three" "HOME_HUB_PAD_HUB HOME_HUB_PAD_ROOT HOME_HUB_PAD_TOKEN" "$(grep -o 'environ.get("[A-Z_]*"' "$here/pad.py" | sed -E 's/.*"([A-Z_]*)"/\1/' | sort -u | tr '\n' ' ' | sed 's/ $//')"
-check "standard library only" "" "$(sed -n -E 's/^(import|from) ([a-z_.]+).*/\2/p' "$here/pad.py" | grep -v -x -E 'fcntl|http\.client|json|os|re|secrets|select|signal|stat|struct|sys|termios|threading|time')"
+check "standard library only" "" "$(sed -n -E 's/^(import|from) ([a-z_.]+).*/\2/p' "$here/pad.py" | grep -v -x -E 'fcntl|http\.client|json|os|re|secrets|select|signal|stat|struct|sys|time')"
 check "no comments in either Python file" "" "$(grep -n -E '^[[:space:]]*#' "$here/pad.py" "$here/pad.test.py" | grep -v ':1:#!/usr/bin/python3$')"
 
 mkdir -p "$work/repo/host" "$work/repo/api" "$work/bin"
