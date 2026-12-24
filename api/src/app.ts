@@ -19,6 +19,8 @@ import { createPhoneWatch } from "./modules/phone/watch.js";
 import { phonePage } from "./modules/wall/phone-page.js";
 import { createLook } from "./modules/look/look.js";
 import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
+import { openedFor } from "./modules/look/pages/train.js";
+import { gameOn } from "./modules/look/pages/weather.js";
 import { lookRoutes } from "./modules/look/routes.js";
 import { boardFor, trains } from "./modules/trains/routes.js";
 import { createMyTrain, hisTrain } from "./modules/trains/my-train.js";
@@ -1227,8 +1229,12 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     },
     weather: {
       read: forecastReader === undefined || !options.config.wall.weather ? undefined : () => forecastReader.read(),
+      football: outings === undefined ? undefined : async (now) => gameOn(await outings.forDay(londonNow(now).day), now),
     },
     train: {
+      read: myTrain === undefined ? undefined : (now, ask) => myTrain.read(now, ask),
+      asked: myTrain === undefined || trainExplorer === undefined ? undefined : (now) => myTrain.asked(now),
+      wanted: (ask) => ask.picked === "trainrun" || openedFor(desk.view(ask.now.getTime()).page?.ageMs ?? null, trainExplorer?.shownAt() ?? null, ask.now),
     },
     departures: {
     },

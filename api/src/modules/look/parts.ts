@@ -22,7 +22,7 @@ export async function within<T>(asked: Promise<T> | T | undefined, ms: number = 
 }
 
 export function cut(words: string, most: number): string {
-  const tidy = words.replace(/\s+/g, " ").trim();
+  const tidy = words.replace(/[^\S\u00a0]+/g, " ").trim();
   if (tidy.length <= most) return tidy;
   const short = tidy.slice(0, most - 1);
   const space = short.lastIndexOf(" ");

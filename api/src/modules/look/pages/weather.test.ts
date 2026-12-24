@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ForecastDay, ForecastHour, ForecastRead } from "../../forecast/types.js";
 import type { LookBody, LookPage } from "../types.js";
-import { weatherLook, type WeatherParts } from "./weather.js";
+import { gameOn, weatherLook, type WeatherParts } from "./weather.js";
 
 const hourMs = 3_600_000;
 const evening = new Date("2026-12-22T18:24:00Z");
@@ -87,4 +87,11 @@ test("an old forecast says when it's from, a failed one with nothing says so, an
 test("yesterday's column goes at midnight, even when the forecast is still the old one", async () => {
   const draw = bodyIn(await page({ read: readOf({ stale: true }) }, { now: new Date("2026-12-23T00:20:00Z") }), "week").draw as { days: { name: string }[] };
   assert.deepEqual(draw.days.map((day) => day.name), ["Wed", "Thu", "Fri", "Sat", "Sun", "Mon"]);
+});
+
+test("the game is the first football still to finish, and nothing else in the day", () => {
+  const at = (clock: string, until: string | null, football = true) => ({ football, at: clock, until, startMs: Date.parse(`2026-12-22T${clock}:00Z`) });
+  assert.deepEqual(gameOn([at("12:30", "13:00", false), at("17:00", "18:00"), at("19:00", "20:30")], evening), { from: new Date("2026-12-22T19:00:00Z"), until: new Date("2026-12-22T20:30:00Z") });
+  assert.deepEqual(gameOn([at("23:30", "00:30")], evening)?.until, new Date("2026-12-23T00:30:00Z"));
+  assert.equal(gameOn([at("12:30", "13:00", false), at("17:00", null)], evening), null);
 });

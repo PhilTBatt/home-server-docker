@@ -1,7 +1,8 @@
-import { aheadOf, covers, dayFrom, dayHours, frostHour, heaviest, hoursBetween, isWindy, likelyChance, nextHours, nightHours, shownChance, staysDry, wetSpell, type Ahead, type AheadHour } from "../../forecast/ahead.js";
+import { aheadOf, covers, dayFrom, dayHours, frostHour, heaviest, hoursBetween, isWindy, likelyChance, minutesOf, nextHours, nightHours, shownChance, staysDry, wetSpell, type Ahead, type AheadHour } from "../../forecast/ahead.js";
 import { capital, isWetSky, wetName } from "../../forecast/words.js";
 import { hereWords, takeWords, tomorrowWords, tonightWords, weekWords, type WeatherWords } from "../../forecast/said.js";
 import type { ForecastRead, Sky } from "../../forecast/types.js";
+import type { Outing } from "../../outings/outings.js";
 import { londonNow } from "../../trains/alerts.js";
 import { bodyOf, failedBody, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader, LookTone } from "../types.js";
@@ -37,6 +38,15 @@ export function skyOnDay(ahead: Ahead, date: string): SkyDraw | null {
 
 export function hoursDraw(hours: AheadHour[]): HourDraw[] {
   return hours.map((hour) => ({ hour: hour.time.slice(0, 2), temp: whole(hour.temp), rain: hour.rainChance !== null && hour.rainChance >= shownChance ? Math.round(hour.rainChance) : null }));
+}
+
+export function gameOn(outings: readonly Pick<Outing, "football" | "startMs" | "at" | "until">[], now: Date): { from: Date; until: Date } | null {
+  for (const one of outings) {
+    if (!one.football) continue;
+    const long = one.until === null ? 60 : (minutesOf(one.until) - minutesOf(one.at) + 1440) % 1440 || 60;
+    if (one.startMs + long * 60_000 > now.getTime()) return { from: new Date(one.startMs), until: new Date(one.startMs + long * 60_000) };
+  }
+  return null;
 }
 
 export function fineFor(ahead: Ahead, from: Date, until: Date): boolean {
