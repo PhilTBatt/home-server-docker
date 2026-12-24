@@ -45,3 +45,9 @@ export function builtInLine(env: Readonly<Record<string, string | undefined>>): 
   const left = builtInHub.filter((name) => (env[name]?.trim() ?? "") !== "");
   return left.length === 0 ? null : `Built in now, so ${left.length === 1 ? "this line in api/.env does nothing. It" : "these lines in api/.env do nothing. They"} can go once you're sure you won't undo this: ${left.join(", ")}`;
 }
+
+const phraseSwitches = { findPhone: "FIND_PHONE", modes: "MODES", trains: "TRAINS", memoryUpload: "MEMORY_UPLOAD", builtPages: "WALL_BUILT_PAGES" } as const;
+
+export function phraseSwitchesOff(on: Record<keyof typeof phraseSwitches, boolean>): string[] {
+  return (Object.keys(phraseSwitches) as (keyof typeof phraseSwitches)[]).filter((part) => !on[part]).map((part) => phraseSwitches[part]);
+}

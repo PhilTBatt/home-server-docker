@@ -338,9 +338,11 @@ test("the wall sizes each item's words by the room its slot has, and the song ti
   assert.match(wallStyle, /\n\.item-note \{[^}]*max-width: 100%;/);
 });
 
-test("every page the wall reads details for is on the hub's list of pages, and every page whose details come only while it's open has them read here, cards from Claude aside", () => {
+test("every page the wall reads details for is a name the hub knows, as a page, a tab or an old name, and every page whose details come only while it's open has them read here, cards from Claude aside", () => {
   const pages = readFileSync(new URL("../api/src/modules/wall/pages.ts", import.meta.url), "utf8");
-  const ids = [...pages.matchAll(/\{ id: "([a-z]+)", title: "/g)].map((found) => found[1]);
+  const tabs = readFileSync(new URL("../api/src/modules/wall/tabs.ts", import.meta.url), "utf8");
+  const ids = [...pages.matchAll(/\{ id: "([a-z]+)", title: "/g), ...tabs.matchAll(/\{ (?:page: "[a-z]+", )?id: "([a-z]+)", /g)].map((found) => found[1]);
+  ids.push(/export const phoneMoment = "([a-z]+)"/.exec(tabs)?.[1] ?? "");
   /** @param {string} name */
   const listed = (name) => [...(new RegExp(`export const ${name}: readonly string\\[\\] = \\[([^\\]]*)\\]`).exec(pages)?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map((found) => found[1]);
   const openOnly = listed("openOnlyPages");

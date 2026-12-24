@@ -72,9 +72,11 @@ test("finding the phone is around the house and what happened today is Jarvis's,
 test("with every page switched on and every kept page used, the map is still drawn and fits above the key, four to a row in two columns, and five to a row once four no longer fit, with room for more", () => {
   const listed = [...readFileSync(new URL("../api/src/modules/wall/pages.ts", import.meta.url), "utf8").matchAll(/\{ id: "([a-z]+)", title: "/g)].map((found) => found[1]);
   const kept = pageGroups.find((group) => group.name === "Pages Jarvis made")?.ids.filter((id) => id !== "built") ?? [];
-  assert.ok(listed.length > 40 && kept.length === 12, `${listed.length} pages and ${kept.length} kept`);
-  for (const extra of [0, mapMost - listed.length - kept.length]) {
-    const ids = [...listed, ...kept, ...Array.from({ length: extra }, (_, i) => `other${String.fromCharCode(97 + i)}`)];
+  assert.ok(listed.length > 30 && kept.length === 12, `${listed.length} pages and ${kept.length} kept`);
+  const named = pageGroups.flatMap((group) => group.ids).filter((id) => !listed.includes(id) && !kept.includes(id));
+  const others = Array.from({ length: mapMost - listed.length - kept.length - named.length }, (_, i) => `other${String.fromCharCode(97 + i)}`);
+  for (const extra of [0, named.length + others.length]) {
+    const ids = [...listed, ...kept, ...[...named, ...others].slice(0, extra)];
     const all = { kind: /** @type {const} */ ("pages"), pages: ids.map((id) => ({ id, title: `The ${id} page`, say: `show me the ${id}`, full: true, private: id === "brain" })), guest: false, hidden: 0 };
     assert.ok(ids.length <= mapMost, `${ids.length} pages`);
     assert.equal(isPageMap(all), true, `${ids.length} pages are drawn`);
@@ -161,11 +163,11 @@ test("an open folder shows only its own pages, a panel for each section with pag
   const view = pageMapView(server);
   assert.deepEqual(view.panels.map((panel) => panel.name), ["Health", "Security", "Code"]);
   assert.ok(view.panels.every((panel) => panel.tone === "mint"));
-  assert.deepEqual(view.panels[0].tiles.map((tile) => tile.id), ["server", "health", "memory", "diagnostics", "alerts", "window"]);
+  assert.deepEqual(view.panels[0].tiles.map((tile) => tile.id), ["server", "diagnostics", "window"]);
   const shown = view.panels.flatMap((panel) => panel.tiles).length;
   assert.equal(view.summary, `Server · ${shown} pages · ${shown} full pages`);
-  const jarvis = pageMapView(folderMapOf("folderjarvis"));
-  assert.equal(jarvis.panels.flatMap((panel) => panel.tiles).find((tile) => tile.id === "pages")?.here, true, "the map of maps is in the Jarvis folder, and says you're here");
+  const settings = pageMapView(folderMapOf("foldersettings"));
+  assert.equal(settings.panels.flatMap((panel) => panel.tiles).find((tile) => tile.id === "settings")?.here, true, "the map of maps is one of Settings' tabs, and says you're here");
   const nothing = pageMapView(folderMapOf("folderday", ["server"]));
   assert.deepEqual(nothing.panels, []);
   assert.match(nothing.note, /^Nothing in this folder is switched on just now\./);

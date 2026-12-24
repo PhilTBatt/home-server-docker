@@ -130,7 +130,8 @@ function counted(count, one, many) {
  * @returns {TileView}
  */
 function tileOf(page) {
-  return { id: page.id, title: page.title, say: quoted(page.say), status: page.id === "pages" ? "You're here" : page.private ? `${page.full ? "Full page" : "Card"} \u00b7 hidden in guest mode` : page.full ? "Full page" : "Card on the main page", kind: page.full ? "full" : "card", private: page.private, here: page.id === "pages" };
+  const here = page.id === "pages" || page.id === "settings";
+  return { id: page.id, title: page.title, say: quoted(page.say), status: here ? "You're here" : page.private ? `${page.full ? "Full page" : "Card"} \u00b7 hidden in guest mode` : page.full ? "Full page" : "Card on the main page", kind: page.full ? "full" : "card", private: page.private, here };
 }
 
 /**

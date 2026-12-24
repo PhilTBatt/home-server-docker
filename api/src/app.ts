@@ -14,6 +14,7 @@ import { createProxyTrust, forwardedHeaders, type ProxyLookup } from "./proxy.js
 import { doctorReads, readStatus, system } from "./modules/system/routes.js";
 import { countWaiting, inboxDays, memory, saveNote } from "./modules/memory/routes.js";
 import type { Config } from "./config.js";
+import { phraseSwitchesOff } from "./built-in.js";
 import { deals } from "./modules/deals/routes.js";
 import { phone } from "./modules/phone/routes.js";
 import { createPhoneWatch } from "./modules/phone/watch.js";
@@ -1495,7 +1496,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
         ];
         return new Set(has.filter(([, on]) => on).map(([need]) => need));
       },
-      off: () => ([["FIND_PHONE", features.findPhone], ["MODES", features.modes], ["TRAINS", features.trains], ["MEMORY_UPLOAD", features.memoryUpload], ["WALL_BUILT_PAGES", builtStore !== undefined || claudePagesStore !== undefined]] as const).filter(([, on]) => !on).map(([name]) => name),
+      off: () => phraseSwitchesOff({ ...features, builtPages: builtStore !== undefined || claudePagesStore !== undefined }),
       names: () => ({ light: lightToSay(room?.lights().map((one) => one.name) ?? []), tv: options.config.projectorTvs?.list[0]?.name ?? null, app: "Jellyfin" }),
       most: lookMost,
       made: async (at) => {
