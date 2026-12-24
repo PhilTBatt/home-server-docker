@@ -1,0 +1,147 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { iconNames } from "./icons.js";
+import { carryView, isLastReply, kindLooks } from "./make-card.js";
+import { createOpenThing, goneWords, noStudioWords, unreachedWords } from "./open-thing.js";
+import { away, featuresOf, pageReplies } from "./page-replies.js";
+import { offline, openPage, replied } from "./page-rig.js";
+import { pages } from "./sections.js";
+
+const hour = 3_600_000;
+const now = Date.parse("2026-12-14T08:05:00.000Z");
+const circuit = { kind: /** @type {const} */ ("circuit"), id: "0a1b2c3d", name: "Night light", changed: away(-2 * hour) };
+
+/**
+ * @param {Awaited<ReturnType<typeof openPage>>} page
+ * @param {string} place
+ * @returns {string[]}
+ */
+const doors = (page, place) => page.page.querySelectorAll(`[data-doors="${place}"] [data-page]`).filter(page.shown).map((/** @type {any} */ one) => one.querySelector(".door-name").textContent);
+
+/**
+ * @param {unknown} last
+ * @param {Record<string, unknown>} [more]
+ */
+const workshop = async (last, more = {}) => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/projects/last": last, ...more } });
+  await page.open("workshop");
+  return page;
+};
+
+test("the Workshop opens on Make: what was last worked on at the top, then the studios, then the parts drawer", async () => {
+  const page = await workshop({ guest: false, last: circuit });
+  assert.deepEqual([page.shown("view-workshop-make"), page.shown("view-workshop-print")], [true, false]);
+  assert.deepEqual([page.text("make-carry-title"), page.text("make-carry-line"), page.byId("make-carry-icon").className], ["Carry on: Night light", "Circuit, changed 2 hours ago", "door-icon tone-yellow"]);
+  assert.deepEqual(doors(page, "workshop").slice(0, 2), ["Circuit studio", "PC studio"]);
+  assert.equal(doors(page, "workshop").at(-1), "Parts drawer");
+  assert.deepEqual(page.byId("segments-workshop").children.map((/** @type {any} */ one) => one.textContent), ["Make", "Print", "Models", "Filament", "Log"]);
+});
+
+test("a page marks itself as a studio with its place alone, and the Workshop draws every one that has a file before the rest", () => {
+  const studios = pages.filter((one) => one.place === "workshop" && one.file !== undefined);
+  assert.ok(studios.length >= 2);
+  assert.ok(studios.every((one) => one.tab === "more" && one.views.length === 0));
+  assert.match(readFileSync(new URL("./index.html", import.meta.url), "utf8"), /id="view-workshop-make"[^]*data-doors="workshop"[^]*id="view-workshop-print"/);
+});
+
+test("the tile on More says it too, and goes back to the tabs' names when there's nothing, or the hub can't say", async () => {
+  const line = (/** @type {any} */ page) => page.page.querySelector('#page-more [data-page="workshop"] .door-line').textContent;
+  const views = "Make \u00b7 Print \u00b7 Models \u00b7 Filament \u00b7 Log";
+  for (const [last, says] of /** @type {const} */ ([[{ guest: false, last: circuit }, "Carry on: Night light"], [{ guest: false, last: null }, views], [{ guest: true, last: null }, views], [offline, views], [() => replied(500, { error: "starting" }), views]])) {
+    const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/projects/last": last } });
+    await page.click("tab-button-more");
+    assert.equal(line(page), says);
+  }
+});
+
+test("with nothing made yet, or guests here, there's no line to carry on with and the studios are still there; a read that failed says so", async () => {
+  for (const last of [{ guest: false, last: null }, { guest: true, last: null }]) {
+    const page = await workshop(last);
+    assert.deepEqual([page.shown("make-carry"), page.text("make-status"), doors(page, "workshop")[0]], [false, "", "Circuit studio"]);
+  }
+  const away = await workshop(offline);
+  assert.deepEqual([away.shown("make-carry"), away.text("make-status")], [false, "Couldn't reach the API."]);
+  assert.match((await workshop({ guest: false, last: { ...circuit, id: "../etc" } })).text("make-status"), /the reply wasn't one this page knows/);
+  assert.match((await workshop(() => replied(423, { error: "locked down" }))).text("make-status"), /locked down/);
+});
+
+test("guests arriving takes the name off the page and off More's tile at once", async () => {
+  const page = await workshop({ guest: false, last: circuit });
+  const line = () => page.page.querySelector('#page-more [data-page="workshop"] .door-line').textContent;
+  assert.equal(line(), "Carry on: Night light");
+  /** @type {(value: unknown) => void} */
+  let answer = () => {};
+  page.replies["/api/projects/last"] = () => new Promise((done) => (answer = done));
+  page.replies["/api/mode"] = { ...page.replies["/api/mode"], mode: "guest" };
+  await page.pass(11_000);
+  assert.deepEqual([page.byId("make-card").classList.contains("hushed"), line().includes("Night light")], [true, false], "before the hub has said another word");
+  answer(replied(200, { guest: true, last: null }));
+  await page.settle();
+  assert.deepEqual([page.byId("make-card").classList.contains("hushed"), page.shown("make-carry"), line().includes("Night light")], [false, false, false]);
+});
+
+test("carrying on with a circuit tells the hub which one, then opens the studio with the Workshop under it", async () => {
+  const page = await workshop({ guest: false, last: circuit }, { "PUT /api/circuits/open": { open: circuit.id } });
+  await page.click("make-carry");
+  await page.settle();
+  assert.deepEqual(page.asks.findLast((one) => one.method === "PUT")?.body, { id: circuit.id });
+  assert.deepEqual(page.view.left, [{ to: `circuits.html?from=app&open=${circuit.id}`, instead: false, back: "/#workshop" }]);
+  await page.click(page.page.querySelector('#page-workshop [data-page="circuits"]'));
+  assert.equal(page.view.left.at(-1)?.to, "circuits.html?from=app", "its tile opens it plainly again");
+});
+
+test("one that's been deleted since says so and stays where it was", async () => {
+  const page = await workshop({ guest: false, last: circuit }, { "PUT /api/circuits/open": () => replied(404, { error: "No circuit with that id" }) });
+  await page.click("make-carry");
+  await page.settle();
+  assert.deepEqual([page.view.left, page.text("make-status")], [[], goneWords]);
+});
+
+test("carrying on with a print that's running goes to the Print tab, and back comes back here", async () => {
+  const page = await workshop({ guest: false, last: { kind: "print", id: "aabbccddeeff", name: "Cable clip", changed: away(-hour), now: true } });
+  assert.equal(page.text("make-carry-line"), "Printing now");
+  await page.click("make-carry");
+  await page.settle();
+  assert.deepEqual([page.shown("view-workshop-print"), page.view.location.hash], [true, "#workshop/print"]);
+  await page.back();
+  assert.deepEqual([page.shown("view-workshop-make"), page.view.location.hash], [true, "#workshop"]);
+});
+
+test("carrying on with a model opens its sheet over the Models tab, and back closes the sheet, then the tab", async () => {
+  const model = /** @type {any} */ (pageReplies()["/api/model-library"]).models[0];
+  const page = await workshop({ guest: false, last: { kind: "model", id: model.id, name: model.title, changed: away(-hour) } });
+  await page.click("make-carry");
+  await page.pass(100);
+  assert.deepEqual([page.byId("modellib-sheet").open, page.shown("view-workshop-models")], [true, true]);
+  await page.back();
+  assert.deepEqual([page.byId("modellib-sheet").open, page.shown("view-workshop-models")], [false, true]);
+  await page.back();
+  assert.equal(page.shown("view-workshop-make"), true);
+});
+
+test("each kind says what it is and when, with a picture and a colour the page has", () => {
+  const style = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+  for (const look of Object.values(kindLooks)) {
+    assert.ok(iconNames.includes(look.icon), look.icon);
+    assert.ok(style.includes(`\n.tone-${look.tone} {\n`), look.tone);
+  }
+  const at = { id: "x1", name: "A thing", changed: away(-2 * hour) };
+  assert.deepEqual(/** @type {const} */ (["pc", "design", "robot", "model", "print"]).map((kind) => carryView({ kind, ...at }, now).line), ["PC build, changed 2 hours ago", "Design, changed 2 hours ago", "Robot, changed 2 hours ago", "Model, added 2 hours ago", "Print, ended 2 hours ago"]);
+});
+
+test("a reply that isn't one is refused: another kind, a bad id, an empty name, a time that isn't one, or a name while guests are here", () => {
+  assert.equal(isLastReply({ guest: false, last: circuit }), true);
+  for (const bad of [null, {}, { guest: false }, { guest: true, last: circuit }, ...[{ kind: "constructor" }, { id: "A" }, { name: " " }, { name: "x".repeat(81) }, { changed: "soon" }, { now: 1 }].map((odd) => ({ guest: false, last: { ...circuit, ...odd } }))]) assert.equal(isLastReply(bad), false, JSON.stringify(bad));
+});
+
+test("a thing whose studio isn't on this hub, or a hub that can't be reached, says so rather than going nowhere", async () => {
+  /** @type {unknown[]} */
+  const went = [];
+  const open = createOpenThing({ go: (route) => went.push(route), studio: (page) => went.push(page), ask: async () => null, visible: async () => true, model: async () => false, print: async () => false });
+  assert.equal(await open({ kind: "design", id: "x1" }), pages.some((one) => one.id === "forge") ? null : noStudioWords);
+  assert.equal(await open({ kind: "pc", id: "x1" }), unreachedWords);
+  assert.equal(await open({ kind: "model", id: "x1" }), goneWords);
+  assert.deepEqual(went.filter((one) => typeof one === "object"), [{ page: "workshop", view: "models" }]);
+});

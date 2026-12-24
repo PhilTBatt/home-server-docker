@@ -19,7 +19,7 @@ const source = readFileSync(new URL("./printlist-card.js", import.meta.url), "ut
  */
 async function workshop(more = {}) {
   const page = await openPage({ features: {}, replies: { ...pageReplies(), ...more } });
-  await page.open("workshop");
+  await page.open("workshop/print");
   return page;
 }
 
@@ -48,9 +48,9 @@ test("what's typed is tidied and capped before it's sent, the count says what's 
   assert.match(printSmall(stand), /^Made \d{1,2} [A-Z][a-z]{2}$/);
 });
 
-test("Workshop is a page under More with its own picture, never a tile on Home, and its first card is To print, there with nothing switched on", () => {
+test("Workshop is a page under More with its own picture, never a tile on Home, and To print is the first card on its Print tab, there with nothing switched on", () => {
   const page = pages.find((one) => one.id === "workshop");
-  assert.deepEqual([page?.tab, page?.place, page?.name, page?.views.length, page?.views[0].cards[0], page?.file], ["more", "things", "Workshop", 4, "printlist-card", undefined]);
+  assert.deepEqual([page?.tab, page?.place, page?.name, page?.views[1].id, page?.views[1].cards[0], page?.file], ["more", "things", "Workshop", "print", "printlist-card", undefined]);
   assert.ok(iconNames.includes(page?.icon ?? ""));
   for (const name of ["printer", "cube", "bulb", "door", "thermometer", "spool", "wrench"]) assert.ok(iconNames.includes(name), name);
   assert.ok(!tiles.some((tile) => tile.page === "workshop" || tile.cards.includes("printlist-card")));

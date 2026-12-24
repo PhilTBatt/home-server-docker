@@ -262,6 +262,7 @@ import { createProjectPages, projectsR9 } from "./modules/wall/projects-r9.js";
 import { projectKey, projectsOn } from "./modules/projects/settings.js";
 import { createBrainSearch, type BrainSearch } from "./modules/projects/brain.js";
 import { projectBrain } from "./modules/projects/brain-routes.js";
+import { lastRoutes, printThing, type ThingReads } from "./modules/projects/things.js";
 import { changesStore, createChanges } from "./modules/changes/changes.js";
 import { changesRoutes } from "./modules/changes/routes.js";
 import { createRecent } from "./modules/recent/recent.js";
@@ -1218,6 +1219,14 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const pcBuilds = options.pc ?? createPcStore({ file: options.pcFile, note: (facts, line) => app.log.warn({ pc: facts }, line) });
   app.register(pcRoutes, { prefix: "/pc", store: pcBuilds });
   const workshopLogSet = setUpWorkshopLog(app, { prefix: "/workshop-log", config: options.config, printer: printerSet.parts, filament: filamentSet.parts, library: modelLibrary, printList, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, dir: options.workshopLogDir });
+  const printsKept = printerSet.parts?.prints;
+  const thingReads: ThingReads = {
+    circuit: async () => (await circuitStore.list()).circuits,
+    pc: async () => (await pcBuilds.list()).builds,
+    model: async () => (await modelLibrary.list()).map((one) => ({ id: one.id, name: one.title, changed: one.added })),
+    ...(printsKept === undefined ? {} : { print: async () => (await printsKept.list()).map(printThing) }),
+  };
+  app.register(lastRoutes, { prefix: "/projects", reads: thingReads, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const guideWalk: Walk = createWalk({ locked: () => lockdownStore?.locked() === true, finished: (guide) => void workshopLogSet.parts.built(guide).catch(() => undefined), changed: () => benchLook.stir() });
   const bench = createBench({
     walk: guideWalk,

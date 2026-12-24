@@ -62,7 +62,7 @@ test("ticking Quiet on the sheet changes what it says at once, the plate questio
   const replies = pageReplies();
   const idle = { ...replies["/api/printer"], quiet: { ...quiet, on: false }, can: { ...replies["/api/printer"].can, start: { state: "works", why: null } }, printer: { ...replies["/api/printer"].printer, state: "idle", word: "Idle" } };
   const page = await openPage({ features: { printer: true }, replies: { ...replies, "/api/printer": idle, "/api/printer/timing": slowed, "/api/printer/timing?minutes=91": slowed } });
-  await page.open("workshop");
+  await page.open("workshop/print");
   page.byId("printer-files").querySelector(".printer-plate-print")?.click();
   await page.settle();
   const tick = page.byId("printer-timing-quiet");

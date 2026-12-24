@@ -38,6 +38,7 @@ function guestReplies() {
     "/api/changes": { ...good["/api/changes"], changes: [], guest: true },
     "/api/cant-do": { ...good["/api/cant-do"], lines: [], guest: true },
     "/api/daymap": { kind: "daymap", guest: true, day: "today" },
+    "/api/projects/last": { guest: true, last: null },
     "/api/routines": () => replied(403, { error: "Routines can't be seen or changed in guest mode" }),
     "/api/notebook": () => replied(403, { error: "The lab notebook is private" }),
     "/api/privacy": () => replied(409, { error: "Not in guest mode" }),
@@ -67,7 +68,8 @@ test("each card whose routes the hub answers differently with guests here is on 
   const found = new Set([...api.matchAll(/prefix: "(\/[a-z/-]+)".*\bguest(?:Now)?(?::|,)/g)].map((one) => one[1]));
   assert.deepEqual([...found].sort(), Object.keys(told).sort(), "a route with no card here only refuses a change, answers what he types, or is another page's");
   const bySetting = ["bins-card", "here-card", "daymap-card"];
-  assert.deepEqual([...guestCards].sort(), [...Object.values(told).filter((card) => card !== null), ...bySetting].sort());
+  const shares = ["make-card"];
+  assert.deepEqual([...guestCards].sort(), [...Object.values(told).filter((card) => card !== null), ...bySetting, ...shares].sort());
   for (const card of guestCards) assert.ok(card in cardRules && pages.some((page) => page.views.some((view) => view.cards.includes(card))), card);
 });
 
@@ -105,7 +107,7 @@ test("switching guest mode on from this phone hides every private card and tile 
   assert.deepEqual([hushed(page).includes("notebook-card"), page.byId("notebook-timeline").children.length], [false, 0], "what it showed before isn't behind the hub's refusal");
   await page.open("jarvis/routines");
   assert.deepEqual([hushed(page).includes("routines-card"), page.byId("routines-list").children.length, page.byId("routines-card").querySelector(".try-again")], [false, 0, null]);
-  await page.open("workshop");
+  await page.open("workshop/print");
   assert.equal(isPrinterReply(guest["/api/printer"]), true, "the guest reply here is one the card takes, as the hub sends it");
   assert.deepEqual([hushed(page).includes("printer-card"), page.shown("printer-guest"), page.shown("printer-now"), page.shown("printer-start"), page.text("printer-status")], [false, true, false, false, ""]);
 });

@@ -255,7 +255,7 @@ test("no id on the phone's page is used twice, so every button and box the scrip
 test("picking a sliced file on the Printer card sends it to the hub; a list that hasn't changed isn't redrawn under his finger; Try again asks the hub to forget the refusal", async () => {
   const replies = pageReplies();
   const page = await openPage({ features: { printer: true }, replies });
-  await page.open("workshop");
+  await page.open("workshop/print");
   const input = page.byId("printer-file");
   assert.equal(input.tagName, "INPUT");
   assert.equal(page.text("printer-name"), "hallway-hook");
@@ -288,7 +288,7 @@ test("the picture of what's printing is beside its name, small and from the hub 
   assert.deepEqual([printerCardView(good).plate, printerCardView({ ...good, plate: "0a1b2c3d01" }).plate, printerCardView({ ...waiting, why: null, guest: true }).plate], ["", "/api/printer/plate?v=0a1b2c3d01", ""]);
   const replies = pageReplies();
   const page = await openPage({ features: { printer: true }, replies });
-  await page.open("workshop");
+  await page.open("workshop/print");
   const holder = page.byId("printer-plate");
   assert.deepEqual([page.shown("printer-plate"), holder.children.length], [false, 0]);
   page.replies["/api/printer"] = { ...replies["/api/printer"], plate: "0a1b2c3d01" };
@@ -312,7 +312,7 @@ test("a list that can't be read says so beside itself and never takes the status
   for (const [path, line, other] of [["/api/printer/files", "printer-files-failed", "printer-past-failed"], ["/api/printer/prints", "printer-past-failed", "printer-files-failed"]]) {
     for (const [how, words] of /** @type {[any, RegExp][]} */ ([[() => replied(500, { error: "the disk is full" }), /: the disk is full\.$/], [{ odd: true }, /^Couldn't read the API's reply/], [offline, /^Couldn't reach the API\.$/]])) {
       const page = await openPage({ features: { printer: true }, replies: { ...pageReplies(), [path]: how } });
-      await page.open("workshop");
+      await page.open("workshop/print");
       assert.deepEqual([page.shown("printer-now"), page.text("printer-word"), page.shown("printer-controls"), page.byId("printer-stop").disabled, page.byId("printer-pause").disabled, page.shown("printer-held")], [true, "Printing", true, false, false, false], path);
       assert.deepEqual([page.shown(line), page.shown(other)], [true, false], path);
       assert.match(page.text(line), words);
@@ -327,7 +327,7 @@ test("a list that can't be read says so beside itself and never takes the status
   }
   for (const seenBefore of [false, true]) {
     const page = await openPage({ features: { printer: true }, replies: { ...pageReplies(), ...(seenBefore ? {} : { "/api/printer": () => replied(500, { error: "starting" }) }) } });
-    await page.open("workshop");
+    await page.open("workshop/print");
     page.replies["/api/printer"] = () => replied(500, { error: "starting" });
     page.replies["POST /api/printer/stop"] = { sent: true, sure: true, card: null };
     page.replies["POST /api/printer/pause"] = { sent: true, sure: true, card: null };
@@ -367,7 +367,7 @@ test("in guest mode and in a lockdown the card shows Pause and Stop and nothing 
   const ways = [["guest", { "/api/printer": guest, "/api/printer/files": { ...good["/api/printer/files"], files: [], guest: true }, "/api/printer/prints": { at: good["/api/printer"].at, guest: true, hours: 0, prints: [] } }], ["locked", Object.fromEntries(["/api/printer", "/api/printer/files", "/api/printer/prints", "/api/printer/watch"].map((path) => [path, locked]))]];
   for (const [how, hidden] of ways) {
     const page = await openPage({ features: { printer: true }, replies: pageReplies() });
-    await page.open("workshop");
+    await page.open("workshop/print");
     assert.deepEqual([page.shown("printer-now"), page.shown("printer-held"), page.shown("printer-guest")], [true, false, false]);
     await page.click(page.byId("printer-past").querySelector("button"));
     assert.equal(page.byId("printer-past-sheet").open, true);
@@ -396,7 +396,7 @@ test("in guest mode and in a lockdown the card shows Pause and Stop and nothing 
 
 test("a Pause that couldn't reach the hub can be tapped again at once", async () => {
   const page = await openPage({ features: { printer: true }, replies: pageReplies() });
-  await page.open("workshop");
+  await page.open("workshop/print");
   for (const path of ["POST /api/printer/pause", "/api/printer", "/api/printer/files", "/api/printer/prints", "/api/printer/watch"]) page.replies[path] = offline;
   await page.click("printer-pause");
   assert.deepEqual([page.text("printer-status"), page.byId("printer-pause").disabled], ["Couldn't reach the API.", false]);

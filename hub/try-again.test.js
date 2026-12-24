@@ -71,6 +71,7 @@ const routes = {
   "upkeep-card": ["/api/printer/upkeep"],
   "filament-card": ["/api/filament"],
   "worklog-card": ["/api/workshop-log"],
+  "make-card": ["/api/projects/last"],
   "image-updates": ["/api/image-updates"],
   "lib-card": ["/api/library", "/api/library/youtube"],
   "library-card": ["/api/media/library"],
