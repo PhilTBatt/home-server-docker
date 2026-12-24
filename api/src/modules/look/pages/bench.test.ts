@@ -70,7 +70,7 @@ test("the parts come first, then a wire's step takes the wire's colour, its pins
   const first = parts.tabs[0]?.body as LookBody;
   assert.deepEqual([first.kick, first.big, first.sub, first.rows], ["Room board", "4 parts", "Pico, light sensor, temperature sensor and motion sensor. Say “next step” to start.", [["Steps", "19"]]]);
   const red = (await page(walkAt("room", 2))).tabs[2]?.body as LookBody;
-  assert.deepEqual([red.kick, red.big, red.tone, red.rows], ["Step 2 of 19", "Red: power", "bad", [["Pin 36", "3.3 volts"], ["Not", "pin 40, that’s 5 volts"], ["Find it", "fifth from the USB, f–j side"]]]);
+  assert.deepEqual([red.kick, red.big, red.tone, red.rows], ["Step 2 of 19", "Red: power", "bad", [["Pin 36", "3.3 volts"], ["Not", "pin 40, that’s 5 volts"], ["Find it", "fifth from the USB, j side"]]]);
   const draw = red.draw as { ends: string[]; lit: { joins: string[] }; placed: { parts: string[]; joins: string[] }; foot: string[] };
   assert.deepEqual([draw.ends, draw.lit.joins, draw.placed, draw.foot], [["Pin 36", "+ rail"], ["w1"], { parts: ["pico1"], joins: ["w1"] }, ["Done when: The plus rail is fed from 3V3, never from VBUS."]]);
   assert.equal(((await page(walkAt("room", 3))).tabs[3]?.body as LookBody).tone, "stone", "a black wire isn't drawn in black words");
@@ -129,7 +129,7 @@ test("a PC and a case each have their steps, a guest's PC has no name, and a mod
   assert.deepEqual([lid.kick, lid.big], ["Step 4 of 5", "Lid on"]);
   const model = made({ what: "model", id: "00000001", title: "Example hook", draw: { by: "words" }, parts: [], joins: [], steps: [], at: 0, flash: null, notes: [["By", "maker_one"]] }, { problem: "It’s too big to draw here. It opens on your phone." });
   const shown = await page(model);
-  assert.deepEqual([shown.tabs.length, shown.tabs[0]?.body?.sub, (shown.tabs[0]?.body?.draw as { say: string }).say], [1, "It’s too big to draw here. It opens on your phone.", "It’s too big to draw here. It opens on your phone."]);
+  assert.deepEqual([shown.tabs.length, shown.tabs[0]?.body?.sub, (shown.tabs[0]?.body?.draw as { say: string }).say], [1, "It’s too big to draw here. It opens on your phone.", "It’s under Your models on your phone."]);
 });
 
 test("nothing on it says what to say and lists what can be built; a hub that can't read it says so and draws nothing", async () => {

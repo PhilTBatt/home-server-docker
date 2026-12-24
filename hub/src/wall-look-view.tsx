@@ -101,11 +101,11 @@ function Steps({ view, acts, tabs }: { view: FrameView; acts: FrameActs; tabs: L
       </div>
       {tabs.map((tab, i) => {
         const place = places[i];
-        const timed = tab.chip !== undefined && place.num;
+        const timed = tab.chip !== undefined && tab.chip.length > 2 && place.num;
         return (
           <button type="button" key={tab.id} data-lk={`tab:${tab.id}`} aria-label={tab.name} aria-current={i === now ? "step" : undefined} class={["lk-step", i <= now ? "lk-reached" : "", i === now ? "lk-now" : ""].join(" ").trim()} style={{ left: `${place.x - place.w / 2}px`, width: `${place.w}px` }} onClick={() => acts.tab(tab.id)}>
             <span class={timed ? "lk-chip lk-timed" : "lk-chip"} style={{ top: `${32 - place.chip / 2}px`, height: `${place.chip}px`, ...(timed ? {} : { width: `${place.chip}px` }), borderRadius: `${Math.round(place.chip * 0.28)}px`, fontSize: `${Math.round(place.chip * 0.54)}px` }}>
-              {timed ? tab.chip : place.num ? String(i + 1) : ""}
+              {place.num ? (tab.chip ?? String(i + 1)) : ""}
             </span>
             {place.label === 0 ? null : (
               <span class="lk-step-name" style={{ width: `${place.w - 14}px`, fontSize: `${place.label}px` }}>

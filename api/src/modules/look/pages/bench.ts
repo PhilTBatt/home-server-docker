@@ -65,16 +65,16 @@ export function fitted(say: string): { sub: string; over: string } {
   return used === 0 ? { sub: cut(say, subMost), over: "" } : { sub, over: all.slice(used).join(" ") };
 }
 
-export function endLabel(circuit: Circuit, hole: string): string {
+export function endLabel(circuit: Circuit, hole: string, flat = false): string {
   const pin = pinAt(circuit, hole);
   if (pin !== null) return `Pin ${pin}`;
   const strip = stripOf(hole);
-  if (strip === "tp" || strip === "bp") return "+ rail";
-  if (strip === "tn" || strip === "bn") return "− rail";
+  if (strip === "tp" || strip === "bp") return flat ? "supply +" : "+ rail";
+  if (strip === "tn" || strip === "bn") return flat ? "supply −" : "− rail";
   for (const part of circuit.parts) {
     const leg = part.at.findIndex((at) => stripOf(at) === strip);
     const name = leg < 0 ? undefined : catalogue[part.kind].legs[leg];
-    if (name !== undefined) return name.length === 1 ? partName(part, true) : name.toUpperCase();
+    if (name !== undefined) return name.length > 1 ? name.toUpperCase() : flat ? `the ${partName(part, true).toLowerCase()}` : partName(part, true);
   }
   return hole;
 }
@@ -129,12 +129,12 @@ export function benchDraw(bench: Bench, foot: readonly string[]): Record<string,
     id: `${bench.what} ${bench.id ?? ""}`,
     key: bench.key,
     ...(draw.by === "circuit" ? { circuit: draw.circuit, frame: draw.frame, stale: bench.heard !== null && bench.heard >= staleMs } : draw.by === "diagram" ? { circuit: draw.circuit } : draw.by === "pc" ? { build: draw.build } : draw.by === "outline" ? { outline: draw.outline } : {}),
-    ...(draw.by === "words" ? { say: curly(bench.problem ?? step?.say ?? listed(bench.parts.map((part) => part.name))) || curly(`${bench.steps.length} steps. Say “next step” to start.`) } : {}),
+    ...(draw.by === "words" ? { say: curly(bench.problem !== undefined ? "It’s under Your models on your phone." : step?.say ?? listed(bench.parts.map((part) => part.name))) || curly(`${bench.steps.length} steps. Say “next step” to start.`) } : {}),
     apart,
     lit,
     placed: placedOf(bench),
-    names: Object.fromEntries((apart ? bench.parts.slice(0, labelsMost) : bench.parts.filter((part) => lit.parts.includes(part.id)).slice(0, 2)).map((part) => [part.id, curly(part.name)])),
-    ends: join === undefined || (draw.by !== "circuit" && draw.by !== "diagram") ? null : [endLabel(draw.circuit, join.from), endLabel(draw.circuit, join.to)],
+    names: Object.fromEntries((draw.by === "diagram" ? bench.parts : apart ? bench.parts.slice(0, labelsMost) : bench.parts.filter((part) => lit.parts.includes(part.id)).slice(0, 2)).map((part) => [part.id, curly(part.name)])),
+    ends: join === undefined || (draw.by !== "circuit" && draw.by !== "diagram") ? null : [endLabel(draw.circuit, join.from, draw.by === "diagram"), endLabel(draw.circuit, join.to, draw.by === "diagram")],
     foot: foot.slice(0, footMost).map(curly),
     listening: bench.can.listening,
     heard: bench.can.heardAt === null ? null : clockOf(bench.can.heardAt),
@@ -168,7 +168,7 @@ function circuitBody(bench: Bench): LookBody {
   const kick = frame?.running === true && !stale ? "Running" : bareName(bench.title);
   const what = listed(bench.parts.map((one) => one.name));
   const sub = faults.length > 0 ? faults.join(" ") : part !== undefined ? [state, partLine(bench, part.id)].filter((one) => one !== "").join(" ") : [state, what === "" ? "" : `${what}.`].filter((one) => one !== "").join(" ");
-  const big = part !== undefined ? part.name : bench.at === 1 && bench.stops.length > 0 ? "Taken apart" : `${bench.parts.length} part${bench.parts.length === 1 ? "" : "s"}`;
+  const big = part !== undefined ? part.name : faults.length > 0 ? "Needs a look" : bench.at === 1 && bench.stops.length > 0 ? "Taken apart" : `${bench.parts.length} part${bench.parts.length === 1 ? "" : "s"}`;
   return bodyOf({ kick, big: curly(big), sub: curly(cut(sub, subMost)), rows: part?.facts ?? bench.notes, tone: faults.length > 0 ? "bad" : frame?.running === true && !stale ? "watch" : "jarvis", draw: benchDraw(bench, []) });
 }
 
@@ -184,7 +184,7 @@ function partLine(bench: Bench, id: string): string {
 function modelBody(bench: Bench): LookBody {
   const pieces = bench.parts.length;
   const part = bench.at >= 2 ? bench.parts.find((one) => one.id === bench.stops[bench.at]?.id) : undefined;
-  const sub = bench.problem !== undefined ? bench.problem : pieces === 1 ? "One piece." : part !== undefined ? `One of ${pieces} pieces, where it sits on the plate.` : `${pieces} pieces: ${listed(bench.parts.map((one) => one.name))}.`;
+  const sub = bench.problem !== undefined ? bench.problem : pieces === 1 ? "One piece." : part !== undefined ? `One of ${pieces} pieces, where it sits on the plate.` : bench.parts.every((one) => /^(?:Piece \d+|\d+ small ones)$/.test(one.name)) ? (bench.at === 0 ? `${pieces} pieces. Say “take it apart”.` : `${pieces} pieces, lifted off the plate.`) : cut(`${pieces} pieces: ${listed(bench.parts.map((one) => one.name))}.`, subMost);
   return bodyOf({ kick: "A model", big: part?.name ?? bench.title, sub: cut(sub, subMost), rows: bench.notes, tone: "media", draw: benchDraw(bench, []) });
 }
 
@@ -207,7 +207,7 @@ export function benchBody(bench: Bench, walks: readonly { title: string; steps: 
 export function benchTabs(bench: Bench, body: LookBody): LookTab[] {
   const names = bench.steps.length > 0 ? ["The parts", ...bench.steps.map((step) => step.short)] : bench.stops.map((stop) => stop.name);
   if (names.length < 2) return [{ id: "bench", name: benchTitle, body }];
-  return names.map((name, index) => ({ id: stepTab(index, bench.at), name: curly(cut(name, 18)), body: index === bench.at ? body : null }));
+  return names.map((name, index) => ({ id: stepTab(index, bench.at), name: curly(cut(name, 18)), ...(bench.steps.length > 0 ? { chip: index === 0 ? "•" : String(index) } : {}), body: index === bench.at ? body : null }));
 }
 
 export function benchLook(parts: BenchParts): LookReader | undefined {

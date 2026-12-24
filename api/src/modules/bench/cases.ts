@@ -87,7 +87,7 @@ export function caseOutline(sizes: CaseSizes): Outline {
   const secondX = long - s.wall - s.sensor_window_from_end - s.sensor_window_length - 1.5 * s.second_window_diameter;
   const lid: OutlineBox[] = [box("lid", 0, 0, top, long, wide, s.lid)];
   if (s.sensor_window_length > 0) lid.push(box("hole", windowX, half - s.sensor_window_width / 2, high, s.sensor_window_length, s.sensor_window_width, 0));
-  if (s.second_window_diameter > 0) lid.push(box("hole", secondX, half - s.second_window_diameter / 2, high, s.second_window_diameter, s.second_window_diameter, 0));
+  if (s.second_window_diameter > 0) lid.push(box("round", secondX, half - s.second_window_diameter / 2, high, s.second_window_diameter, s.second_window_diameter, 0));
   const pieces: OutlinePiece[] = [
     { id: "base", name: "Base", colour: "case", boxes: base, layers: [], high: top },
     { id: "pico", name: "Pico", colour: "board", boxes: pico, layers: [], high: 4 },

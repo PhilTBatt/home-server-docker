@@ -25,7 +25,7 @@ export const labelNames: Readonly<Record<Kind, string>> = {
   beam: "break beam",
 };
 
-const guideNames: Readonly<Partial<Record<Kind, string>>> = { lux: "light sensor", pir: "motion sensor", reed: "contact", beam: "beam pair" };
+const guideNames: Readonly<Partial<Record<Kind, string>>> = { lux: "light sensor", pir: "motion sensor", reed: "contact", beam: "beam pair", switch: "relay", supply: "5 volt supply", strip: "strip" };
 
 function trimmed(value: number): string {
   return String(Number(value.toPrecision(3)));

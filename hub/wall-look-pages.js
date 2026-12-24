@@ -2,6 +2,7 @@
 
 /** @type {Record<string, () => Promise<{ look: import("./wall-look-pen.js").Look }>>} */
 export const lookPages = {
+  bench: () => import(new URL("./dist/wall-look-bench.js", import.meta.url).href),
   home: () => import("./wall-look-home.js"),
   standby: () => import("./wall-look-standby.js"),
   weather: () => import("./wall-look-weather.js"),

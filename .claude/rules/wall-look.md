@@ -4,6 +4,9 @@ paths:
   - "jarvis/src/using.ts"
   - "api/src/modules/network/lookup-kinds.ts"
   - "hub/wall-look*.js"
+  - "hub/wall-bench-turn.js"
+  - "hub/src/wall-look-bench.ts"
+  - "hub/src/bench/**"
   - "hub/wall-look.css"
   - "hub/src/wall-look-view.tsx"
   - "hub/fonts/**"
@@ -162,3 +165,7 @@ paths:
 ## The workbench
 - `api/src/modules/look/pages/bench.ts` turns a `Bench` (`.claude/rules/circuits.md`, the workbench) into the page. Its bar is the thing's own positions: one tab per position, and **the position it's at is always the tab called `bench`**, the only one with a body; the others are `stepaa`, `stepab` and so on, in bar order. A tab's place in `tabs` is the number `POST /guides/open/move` takes as `step` (0 is the parts, or Together). They're never picked on the screen: a tap posts the move, and only from a phone's login.
 - A step's words are never cut: what doesn't fit the panel's 200 letters, and "Done when", go under the drawing (`draw.foot`). A step with nothing to light and no board of its own says its words large, and a step longer than the panel with nothing to light does too, so the 12 volt beam's steps don't borrow the bench board.
+- The drawing is TypeScript, since it needs both studios' `sceneOf`: `hub/src/wall-look-bench.ts` is a build entry of its own (named in both scripts in `hub/package.json`, as the others are only `*.tsx`) and becomes `dist/wall-look-bench.js`. `hub/src/bench/paint.ts` is the pure half: studio millimetres (y up, towards you is z) become the pen's (z up, towards you is y), a case or a model (OpenSCAD's y away from you) has its y turned round, and `hub/wall-look-bench.test.js` holds that nothing is mirrored and every face looks outwards. It never imports `three`.
+- `hub/src/bench/look.ts` keeps the still picture in a canvas of its own and only redraws it when the step, the turn or the zoom changes, so at rest a frame is one copy plus the lit wire and its names. While it's turning or changing it draws quicker (no glow, no tiny parts, every third layer of a model), and the slow drift only runs where a whole picture costs under 9 ms.
+- The stage never sees a step change (the tab is always `bench`), so the drawing glides from one step to the next itself, by `draw.key`.
+- `hub/wall-bench-turn.js` is the wall's half of the phone's pad: one long ask open while the page is, the newest turn for the drawing's `f.look`, and `stepped()` when the walk moves, so the page is read again at once.

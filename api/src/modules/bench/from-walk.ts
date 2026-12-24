@@ -32,10 +32,12 @@ export function pinWords(pin: number): string {
   return found.gpio !== null ? `${found.name} in code` : found.name;
 }
 
+const easyMost = 27;
+
 export function findPin(pin: number): string {
   const from = pin <= 20 ? pin : 41 - pin;
-  const words = `${nth(from)} from the USB, ${pin <= 20 ? "a–e" : "f–j"} side`;
-  return words.length <= valueMost ? words : `${from}th from the USB, ${pin <= 20 ? "a–e" : "f–j"} side`;
+  const words = `${nth(from)} from the USB, ${pin <= 20 ? "a" : "j"} side`;
+  return words.length <= easyMost ? words : `${from}th from the USB, ${pin <= 20 ? "a" : "j"} side`;
 }
 
 function endFact(circuit: Circuit, name: string, hole: Hole): Fact {
