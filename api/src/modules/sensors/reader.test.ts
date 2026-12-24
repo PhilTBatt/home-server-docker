@@ -9,6 +9,8 @@ test("a post in the contract's shape is taken, with only the readings that board
   assert.deepEqual(readPost({ v: 1, board: "room-door", uptime: 0, readings: { open: false } }), { board: "room-door", uptime: 0, readings: { open: false } });
   assert.deepEqual(readPost({ v: 1, board: "filament-box", uptime: mostUptime, readings: { temp: -40, humidity: 100 } }), { board: "filament-box", uptime: mostUptime, readings: { temp: -40, humidity: 100 } });
   assert.deepEqual(readPost({ v: 1, board: "a", uptime: 1, readings: { temp: 85, humidity: 0, light: 100000 } })?.readings, { temp: 85, humidity: 0, light: 100000 });
+  assert.deepEqual(readPost({ v: 1, board: "room-box", uptime: 1, readings: { temp: 21, humidity: 45, pressure: 1013.26, light: 150, motion: false } })?.readings, { temp: 21, humidity: 45, pressure: 1013.3, light: 150, motion: false });
+  assert.deepEqual([readPost({ v: 1, board: "a", uptime: 1, readings: { pressure: 300 } })?.readings, readPost({ v: 1, board: "a", uptime: 1, readings: { pressure: 1100 } })?.readings], [{ pressure: 300 }, { pressure: 1100 }]);
 });
 
 test("anything else is refused whole: a wrong version, an extra key, a number out of range, a word where a number goes", () => {
@@ -17,7 +19,7 @@ test("anything else is refused whole: a wrong version, an extra key, a number ou
     { ...good, v: 2 }, { ...good, v: "1" }, { board: "room", uptime: 1, readings: { temp: 1 } }, { ...good, extra: 1 }, { ...good, token: "x" },
     { ...good, board: "Room" }, { ...good, board: "" }, { ...good, board: "r".repeat(25) }, { ...good, board: "room box" }, { ...good, board: 5 }, { ...good, board: "../x" },
     { ...good, uptime: -1 }, { ...good, uptime: 1.5 }, { ...good, uptime: "120" }, { ...good, uptime: mostUptime + 1 }, { ...good, uptime: Number.NaN },
-    { ...good, readings: {} }, { ...good, readings: null }, { ...good, readings: [] }, { ...good, readings: "warm" }, { ...good, readings: { temp: 20, pressure: 1000 } }, { ...good, readings: { __proto__: null, constructor: 1 } },
+    { ...good, readings: {} }, { ...good, readings: null }, { ...good, readings: [] }, { ...good, readings: "warm" }, { ...good, readings: { temp: 20, co2: 400 } }, { ...good, readings: { pressure: 299.9 } }, { ...good, readings: { pressure: 1100.1 } }, { ...good, readings: { pressure: "1013" } }, { ...good, readings: { __proto__: null, constructor: 1 } },
     { ...good, readings: { temp: -40.1 } }, { ...good, readings: { temp: 85.1 } }, { ...good, readings: { temp: "21" } }, { ...good, readings: { temp: null } }, { ...good, readings: { temp: Number.POSITIVE_INFINITY } }, { ...good, readings: { temp: Number.NaN } }, { ...good, readings: { temp: true } },
     { ...good, readings: { humidity: -0.1 } }, { ...good, readings: { humidity: 100.1 } }, { ...good, readings: { humidity: [50] } },
     { ...good, readings: { light: -1 } }, { ...good, readings: { light: 100000.5 } }, { ...good, readings: { light: "bright" } },

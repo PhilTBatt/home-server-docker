@@ -91,9 +91,9 @@ def hub(method, path, token, body):
             found = sys.modules[name].hub(method, path, json.loads(body) if body else None)
             if found is not None:
                 return found
-    if method == "POST" and path == "/api/sensors/readings":
+    if method == "POST" and path in ("/api/sensors/readings", "/api/gadgets/readings"):
         return 204, None
-    if method == "GET" and path == "/api/gadgets/mine":
+    if method == "GET" and path.split("?")[0] == "/api/gadgets/mine":
         return 200, {"id": "test-1", "name": "Test board", "kind": "test", "parts": getattr(secrets, "PARTS", []), "options": getattr(secrets, "OPTIONS", {}), "version": None}
     if method == "POST" and path == "/api/gadgets/presses":
         return 200, pressed(json.loads(body))

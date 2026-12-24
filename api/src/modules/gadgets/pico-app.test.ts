@@ -117,7 +117,7 @@ test("a gadget fetches only its own files, and sends readings only for itself, o
   const mine = overHttps(box.token);
   const update = await app.inject({ url: "/gadgets/update", headers: mine });
   assert.deepEqual(update.json(), manifestOf(["sensors"]));
-  assert.deepEqual(update.json().files.map((one: { name: string; as: string }) => [one.name, one.as]), [["gadget_link.py", "gadget_link.py"], ["gadget_main.py", "main.py"]]);
+  assert.deepEqual(update.json().files.map((one: { name: string; as: string }) => [one.name, one.as]), [["gadget_link.py", "gadget_link.py"], ["gadget_main.py", "main.py"], ["part_sensors.py", "part_sensors.py"], ["room_sensors.py", "room_sensors.py"], ["bme280.py", "bme280.py"], ["veml7700.py", "veml7700.py"], ["sht40.py", "sht40.py"], ["bh1750.py", "bh1750.py"]]);
   for (const one of update.json().files as { name: string; size: number; sha256: string }[]) {
     const got = await app.inject({ url: `/gadgets/update/${one.name}`, headers: mine });
     assert.equal(got.statusCode, 200);
@@ -126,7 +126,7 @@ test("a gadget fetches only its own files, and sends readings only for itself, o
     assert.equal(got.rawPayload.length, one.size);
     assert.equal(got.body, one.name === "gadget_main.py" ? gadgetProgram : boardShared[one.name]);
   }
-  for (const name of ["secrets.py", "sht40.py", "main.py", "..%2Fgadgets.json"]) assert.deepEqual((await app.inject({ url: `/gadgets/update/${name}`, headers: mine })).json(), fileUnknown, name);
+  for (const name of ["secrets.py", "mfrc522.py", "part_tags.py", "main.py", "..%2Fgadgets.json"]) assert.deepEqual((await app.inject({ url: `/gadgets/update/${name}`, headers: mine })).json(), fileUnknown, name);
   for (const url of ["/gadgets/update", "/gadgets/update/gadget_link.py"]) {
     assert.deepEqual((await app.inject({ url, headers: fromServer(pad.token) })).json(), gadgetOnly, "a pad has no program to fetch");
     assert.deepEqual((await app.inject({ url, headers: hub })).json(), gadgetOnly);

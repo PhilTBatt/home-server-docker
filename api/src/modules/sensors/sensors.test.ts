@@ -26,7 +26,7 @@ test("the latest reading of each board is kept: numbers as sent, when something 
   const { sensors } = await made(null);
   assert.equal(sensors.latest("room"), null);
   assert.equal(sensors.take({ board: "room", uptime: 5, readings: { temp: 21.5, humidity: 48, motion: true, light: 300 } }, at(0)), "taken");
-  assert.deepEqual(sensors.latest("room"), { board: "room", at: at(0).toISOString(), temp: 21.5, humidity: 48, light: 300, motion: { now: true, lastAt: at(0).toISOString() }, open: null });
+  assert.deepEqual(sensors.latest("room"), { board: "room", at: at(0).toISOString(), temp: 21.5, humidity: 48, light: 300, pressure: null, motion: { now: true, lastAt: at(0).toISOString() }, open: null });
   sensors.take({ board: "room", uptime: 65, readings: { temp: 21.6, humidity: 47, motion: false, light: 2 } }, at(60_000));
   assert.deepEqual(sensors.latest("room")?.motion, { now: false, lastAt: at(0).toISOString() }, "still says when it last moved");
   sensors.take({ board: "room-door", uptime: 1, readings: { open: false } }, at(0));
@@ -97,7 +97,7 @@ test("temperature and humidity are kept as one average every quarter of an hour 
   for (let minute = 0; minute < 45; minute++) sensors.take({ board: "room", uptime: minute * 60, readings: { temp: minute < 15 ? 20 : minute < 30 ? 22 : 24, humidity: 50, motion: false } }, at(minute * 60_000));
   sensors.take({ board: "room-door", uptime: 1, readings: { open: true } }, at(0));
   await sensors.tick(at(45 * 60_000));
-  assert.deepEqual(sensors.view(at(45 * 60_000))[0].trend, [{ at: at(0).toISOString(), temp: 20, humidity: 50 }, { at: at(stepMs).toISOString(), temp: 22, humidity: 50 }, { at: at(2 * stepMs).toISOString(), temp: 24, humidity: 50 }]);
+  assert.deepEqual(sensors.view(at(45 * 60_000))[0].trend, [{ at: at(0).toISOString(), temp: 20, humidity: 50, pressure: null }, { at: at(stepMs).toISOString(), temp: 22, humidity: 50, pressure: null }, { at: at(2 * stepMs).toISOString(), temp: 24, humidity: 50, pressure: null }]);
   assert.equal((await stat(readings)).mode & 0o777, 0o600);
   const again = createSensors({ boards, file: readings });
   await again.load();

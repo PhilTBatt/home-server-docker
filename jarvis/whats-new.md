@@ -182,6 +182,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: There's a shortcut pad to build: sixteen keys for pages, scenes, music and a timer, a dial that dims the lights, a small screen that says what a key did, and a buzz. A new lesson in the circuit studio walks you through it.
 - 2026-12-24: Say walk me through the shortcut pad and I take you through building it a step at a time, the buzz motor last. Its lesson in the circuit studio now has the real keypad on the board to press.
 - 2026-12-24: Your controller is ready to build: a Pico with the small screen, a joystick and four buttons that turns the wall's pages, opens the menu and picks from it. Ask me to walk you through the controller. It needs Pico gadgets switched on.
+- 2026-12-24: The room box takes your own sensors: temperature, humidity and now air pressure from the BME280, light from the VEML7700, and the small motion sensor. Its build is a lesson in the circuit studio, and I can walk you through the wiring.
+- 2026-12-24: Tap an NFC tag or the fob on the room box's reader and it sets a scene, or does anything else a button can. A new tag shows on the Gadgets page when you tap it. Its number never leaves the box. The reader needs soldering first.
 
 ## Already told
 

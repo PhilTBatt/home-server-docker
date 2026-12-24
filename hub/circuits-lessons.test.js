@@ -23,6 +23,9 @@ const course = await bundled("./src/circuits/lessons.ts");
 const loop = await bundled("./src/circuits/run-loop.ts");
 const boards = await bundled("./src/circuits/board-files.ts");
 const kit = await bundled("./src/circuits/kit.ts");
+const { starters } = await bundled("./src/circuits/starters.ts");
+/** @param {string} id */
+const starterCode = (id) => starters.find((/** @type {any} */ one) => one.id === id).circuit.code;
 const bootrom = readFileSync(new URL("bootrom-b1.bin", folder));
 const firmware = readFileSync(new URL("micropython-rp2-pico-v1.29.0.bin", folder));
 const notes = readFileSync(new URL("../docs/circuits.md", import.meta.url), "utf8");
@@ -76,11 +79,16 @@ function bench(lesson, extra = {}) {
       const power = state.frame === null ? undefined : state.frame.parts.find((/** @type {any} */ part) => part.id === one.part);
       return power !== undefined && Math.abs(power.volts) >= 2.3;
     });
-    const key = JSON.stringify([awake, sensed.air]);
+    const gadgets = (sensed.gadgets ?? []).filter((/** @type {any} */ one) => {
+      const power = state.frame === null ? undefined : state.frame.parts.find((/** @type {any} */ part) => part.id === one.id);
+      return power === undefined || power.volts >= 2.3;
+    });
+    const key = JSON.stringify([awake, sensed.air, gadgets]);
     if (key === sensorsSent) return;
     sensorsSent = key;
     pico.setSensors(awake.map((/** @type {any} */ one) => ({ kind: one.kind, sda: one.sda, scl: one.scl, high: one.high })));
     pico.setAir(sensed.air);
+    pico.setGadgets(gadgets);
   }
   let gadgetsSent = "";
   function plugGadgets() {
@@ -1237,10 +1245,72 @@ Object.assign(solutions, {
   },
 });
 
-test("there are twenty lessons, in order, each with a circuit that passes the model's own check", () => {
-  assert.equal(course.lessons.length, 20);
-  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 20 }, (_, index) => index + 1));
-  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 20);
+const boxAirSketch = `from machine import I2C, Pin
+import time
+import bme280
+
+i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+air = bme280.BME280(i2c)
+
+while True:
+    print("air", *air.read())
+    time.sleep(1)
+`;
+
+const boxLightSketch = `from machine import I2C, Pin
+import time
+import bme280
+import veml7700
+
+i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
+air = bme280.BME280(i2c)
+light = veml7700.VEML7700(i2c)
+pir = Pin(15, Pin.IN)
+
+while True:
+    print("air", *air.read())
+    print("light", light.lux())
+    print("motion", pir.value() == 1)
+    time.sleep(1)
+`;
+
+Object.assign(solutions, {
+  "room-box": {
+    steps: [
+      (/** @type {any} */ r) => {
+        r.play();
+        r.go(1.5);
+        assert.equal(r.state.reached, 0);
+        r.edit([{ op: "connect", from: "b6", to: "b32", colour: "blue" }]);
+        r.play();
+        r.go(2.5);
+      },
+      (/** @type {any} */ r) => {
+        r.code(boxAirSketch);
+        r.go(2.5);
+      },
+      (/** @type {any} */ r) => {
+        r.code(boxLightSketch);
+        r.go(3);
+      },
+      (/** @type {any} */ r) => {
+        r.code(starterCode("room-box-board"));
+        r.go(6);
+      },
+      (/** @type {any} */ r) => {
+        assert.equal(r.state.reached, 4);
+        r.go(4);
+        r.edit([{ op: "set", id: "pir1", set: 1 }]);
+        r.go(4);
+      },
+    ],
+  },
+});
+
+test("there are twenty-one lessons, in order, each with a circuit that passes the model's own check", () => {
+  assert.equal(course.lessons.length, 21);
+  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 21 }, (_, index) => index + 1));
+  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 21);
   for (const lesson of course.lessons) {
     const read = model.readCircuit(JSON.parse(JSON.stringify(lesson.start)));
     assert.deepEqual(read, { circuit: lesson.start }, lesson.id);
@@ -1251,7 +1321,7 @@ test("there are twenty lessons, in order, each with a circuit that passes the mo
     assert.ok(solutions[lesson.id] !== undefined && solutions[lesson.id].steps.length === lesson.steps.length, lesson.id);
   }
   assert.equal(course.lessonById("nope"), null);
-  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
 });
 
 for (const lesson of course.lessons) {
@@ -1412,5 +1482,5 @@ test("the words are Jarvis's: short, no school, and every source is linked in th
     }
   }
   for (const text of Object.values(course.pretend)) assert.equal(banned.test(text), false);
-  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove", "room-sensors", "filament-sensor", "door-sensor", "window-sensor", "shortcut-pad", "doorway-sensor", "controller"]);
+  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove", "room-sensors", "filament-sensor", "door-sensor", "window-sensor", "shortcut-pad", "doorway-sensor", "controller", "room-box"]);
 });

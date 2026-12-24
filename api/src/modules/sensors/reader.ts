@@ -4,10 +4,11 @@ export const mostPostBytes = 512;
 export const tempRange = [-40, 85] as const;
 export const humidityRange = [0, 100] as const;
 export const lightRange = [0, 100_000] as const;
+export const pressureRange = [300, 1100] as const;
 export const mostUptime = 4_294_967_295;
-export const readingKeys = ["temp", "humidity", "motion", "light", "open"] as const;
+export const readingKeys = ["temp", "humidity", "motion", "light", "open", "pressure"] as const;
 
-export type Readings = { temp?: number; humidity?: number; motion?: boolean; light?: number; open?: boolean };
+export type Readings = { temp?: number; humidity?: number; motion?: boolean; light?: number; open?: boolean; pressure?: number };
 export type Post = { board: string; uptime: number; readings: Readings };
 
 function within(value: unknown, range: readonly [number, number]): value is number {
@@ -30,6 +31,7 @@ export function readPost(body: unknown): Post | null {
     if (key === "temp" && within(value, tempRange)) readings.temp = Math.round(value * 10) / 10;
     else if (key === "humidity" && within(value, humidityRange)) readings.humidity = Math.round(value * 10) / 10;
     else if (key === "light" && within(value, lightRange)) readings.light = Math.round(value);
+    else if (key === "pressure" && within(value, pressureRange)) readings.pressure = Math.round(value * 10) / 10;
     else if (key === "motion" && typeof value === "boolean") readings.motion = value;
     else if (key === "open" && typeof value === "boolean") readings.open = value;
     else return null;

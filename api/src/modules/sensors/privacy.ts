@@ -7,7 +7,7 @@ export function sensorsStore(parts: { boards: Boards; sensors: Sensors }, files:
   return {
     id: "sensors",
     title: "Your sensor boards' readings",
-    holds: "What each sensor board last sent (temperature, humidity, light, last movement, a door or window open or shut and since when) and its temperature and humidity every quarter of an hour. Forgetting keeps the boards and their tokens",
+    holds: "What each sensor board last sent (temperature, humidity, pressure, light, last movement, a door or window open or shut and since when) and temperature, humidity and pressure each quarter hour. Forgetting keeps the boards and their tokens",
     kept: `The last ${keptMs / 3_600_000} hours in ${stepMs / 60_000} minute steps, for up to ${mostBoards} boards (sensor-readings.json); the boards until you remove them on the phone (sensor-boards.json)`,
     place: "disk",
     async count() {

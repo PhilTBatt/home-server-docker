@@ -17,9 +17,9 @@ export const gadgetParts: readonly GadgetPart[] = [
   { id: "dialtwo", name: "Second dial", files: ["part_dialtwo.py", "part_dial.py"], kinds: ["shortcuts", "test"] },
   { id: "oled", name: "Small screen", files: ["part_oled.py"], kinds: ["shortcuts", "test"] },
   { id: "buzz", name: "Buzz motor", files: ["part_buzz.py"], kinds: ["shortcuts", "test"] },
-  { id: "sensors", name: "Room sensors", files: [], kinds: ["roombox", "test"] },
+  { id: "sensors", name: "Room sensors", files: ["part_sensors.py", "room_sensors.py", "bme280.py", "veml7700.py", "sht40.py", "bh1750.py"], kinds: ["roombox", "test"] },
   { id: "light", name: "Light", files: [], kinds: ["roombox", "test"] },
-  { id: "tags", name: "Tag reader", files: [], kinds: ["roombox", "shortcuts", "test"] },
+  { id: "tags", name: "Tag reader", files: ["part_tags.py", "mfrc522.py"], kinds: ["roombox", "shortcuts", "test"] },
 ];
 
 export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", test: "Test board" };
