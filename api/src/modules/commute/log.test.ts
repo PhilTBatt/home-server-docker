@@ -11,14 +11,14 @@ import { personalStores } from "../privacy/setup.js";
 const morning: WaySettings = { way: "morning", start: 7 * 60, end: 8 * 60 + 30, from: 6 * 60 + 45, until: 9 * 60 + 30, walk: null, planned: "07:14", walkTo: 0 };
 const evening: WaySettings = { way: "evening", start: 17 * 60, end: 18 * 60 + 30, from: 16 * 60 + 45, until: 19 * 60 + 30, walk: null, planned: null, walkTo: 0 };
 const london = (clock: string, day = "2026-12-02") => new Date(`${day}T${clock}:00.000Z`);
-const board = (...trains: [string, string][]): Sighting => ({ trains: trains.map(([leaves, expected]) => ({ leaves, expected, cancelled: false, arrives: null, arrivesExpected: null })), connections: null });
+const board = (...trains: [string, string][]): Sighting => ({ trains: trains.map(([leaves, expected]) => ({ leaves, expected, cancelled: false, arrives: null, arrivesExpected: null, platform: null })), connections: null });
 
 async function folder(): Promise<string> {
   return mkdtemp(join(tmpdir(), "b137-commute-"));
 }
 
 function journey(day: string, more: Partial<CommuteJourney> = {}): CommuteJourney {
-  return { day, way: "morning", planned: "07:14", taken: "07:14", by: "usual", late: 0, cancelled: false, change: null, lost: 0, tram: null, trains: [{ due: "07:14", late: 0, cancelled: false }], ...more };
+  return { day, way: "morning", planned: "07:14", taken: "07:14", by: "usual", late: 0, cancelled: false, change: null, lost: 0, platform: null, ride: null, tram: null, trains: [{ due: "07:14", late: 0, cancelled: false }], ...more };
 }
 
 test("a morning's sightings become one journey only once the morning's checks are over, saved to a file only the API can read", async () => {
@@ -131,4 +131,26 @@ test("the journeys are a personal store: counted with the oldest day, and forget
   const view = await commute.view(london("08:00"));
   assert.deepEqual([view.kept, view.today], [{ journeys: 0, from: null }, []]);
   assert.equal(await commute.tick(london("09:31")), 0, "nothing seen before forgetting is recorded after it");
+});
+
+test("a log from before platforms and rides reads as not known, and a wrong one is refused", () => {
+  const { platform: _platform, ride: _ride, ...old } = journey("2026-12-02");
+  assert.deepEqual(readJourney(old), journey("2026-12-02"));
+  assert.deepEqual(readJourney(journey("2026-12-02", { platform: "2", ride: 32 })), journey("2026-12-02", { platform: "2", ride: 32 }));
+  for (const bad of [{ ride: -1 }, { ride: 1.5 }, { ride: 601 }, { platform: "two much" }, { platform: 2 }]) assert.equal(readJourney({ ...journey("2026-12-02"), ...bad }), null, JSON.stringify(bad));
+  const { ride: _only, ...half } = journey("2026-12-02");
+  assert.equal(readJourney(half), null);
+});
+
+test("the ride is asked for once the journey is over, and one that can't be told is kept as not known", async () => {
+  const asked: string[] = [];
+  const file = join(await folder(), "commute.json");
+  const commute = createCommute([morning], { file, ride: async (day, way, leaves) => { asked.push(`${day} ${way} ${leaves}`); return 32; } });
+  commute.see("morning", board(["07:14", "On time"]), london("07:00"));
+  await commute.tick(london("09:31"));
+  assert.deepEqual([asked, (await commute.view(london("09:40"))).journeys[0].ride], [["2026-12-02 morning 07:14"], 32]);
+  const failing = createCommute([morning], { file: join(await folder(), "commute.json"), ride: async () => { throw new Error("no trail"); } });
+  failing.see("morning", board(["07:14", "On time"]), london("07:00"));
+  await failing.tick(london("09:31"));
+  assert.equal((await failing.view(london("09:40"))).journeys[0].ride, null);
 });

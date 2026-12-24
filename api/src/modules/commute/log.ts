@@ -4,7 +4,7 @@ import { saveAtomically } from "../auth/sessions.js";
 import { clockMinutes, londonNow } from "../trains/alerts.js";
 import type { OnBoard } from "../trains/change-watch.js";
 import { monthLines, monthOf, monthStats, type MonthLine, type MonthStats } from "./month.js";
-import { commuteWays, freshSeen, journeyOf, lateFrom, mostMinutesLate, mostTrainsADay, noteSighting, takenBys, type CommuteJourney, type CommuteWay, type Sighting, type TrainDay, type WaySeen, type WaySettings } from "./record.js";
+import { commuteWays, freshSeen, journeyOf, lateFrom, mostMinutesLate, mostTrainsADay, noteSighting, platformOf, takenBys, type CommuteJourney, type CommuteWay, type Sighting, type TrainDay, type WaySeen, type WaySettings } from "./record.js";
 
 export type CommuteView = { at: string; month: string; lateFrom: number; stats: MonthStats; months: MonthLine[]; journeys: CommuteJourney[]; today: { way: CommuteWay; trains: number; tapped: boolean }[]; kept: { journeys: number; from: string | null }; trams: "not counted" };
 export type CommuteNote = (facts: Record<string, string | number | boolean>, line: string) => void;
@@ -49,7 +49,10 @@ function readTrainDay(value: unknown): TrainDay | null {
 }
 
 export function readJourney(value: unknown): CommuteJourney | null {
-  if (!isObject(value) || !keysAre(value, "by,cancelled,change,day,late,lost,planned,taken,trains,tram,way")) return null;
+  if (!isObject(value) || (!keysAre(value, "by,cancelled,change,day,late,lost,planned,platform,ride,taken,trains,tram,way") && !keysAre(value, "by,cancelled,change,day,late,lost,planned,taken,trains,tram,way"))) return null;
+  const platform = value.platform ?? null;
+  const ride = value.ride ?? null;
+  if ((platform !== null && platformOf(platform) === null) || !isMinutes(ride)) return null;
   const way = commuteWays.find((one) => one === value.way);
   if (way === undefined || typeof value.day !== "string" || !dayPattern.test(value.day) || !Number.isFinite(Date.parse(`${value.day}T12:00:00Z`))) return null;
   if (!(value.planned === null || isClock(value.planned)) || !(value.taken === null || isClock(value.taken))) return null;
@@ -69,7 +72,7 @@ export function readJourney(value: unknown): CommuteJourney | null {
     if (train === null) return null;
     trains.push(train);
   }
-  return { day: value.day, way, planned: value.planned, taken: value.taken, by, late: value.late, cancelled: value.cancelled, change, lost: value.lost, tram: null, trains };
+  return { day: value.day, way, planned: value.planned, taken: value.taken, by, late: value.late, cancelled: value.cancelled, change, lost: value.lost, platform: platformOf(platform), ride, tram: null, trains };
 }
 
 export function readCommuteFile(text: string): CommuteJourney[] | null {
@@ -108,7 +111,7 @@ export function readMonth(value: unknown): string | null | undefined {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : undefined;
 }
 
-export function createCommute(ways: WaySettings[], options: { file?: string; note?: CommuteNote; save?: (file: string, text: string) => Promise<void> } = {}): Commute {
+export function createCommute(ways: WaySettings[], options: { file?: string; note?: CommuteNote; ride?: (day: string, way: CommuteWay, leaves: string) => Promise<number | null>; save?: (file: string, text: string) => Promise<void> } = {}): Commute {
   const file = options.file ?? commuteFile;
   const save =
     options.save ??
@@ -169,7 +172,9 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
     seen.delete(way);
     if (settings === undefined || kept === undefined) return false;
     const journey = journeyOf(on, kept, settings);
-    return journey === null ? false : await record(journey, at);
+    if (journey === null) return false;
+    const ride = journey.ride ?? (journey.taken === null || options.ride === undefined ? null : await options.ride(on, way, journey.taken).catch(() => null));
+    return await record({ ...journey, ride: isMinutes(ride) ? ride : null }, at);
   };
   const dayOf = async (at: Date) => {
     const time = londonNow(at);

@@ -4,7 +4,7 @@ import type { FeedAnswer } from "../events/feed.js";
 import type { Location, NamedVisit } from "../location/location.js";
 import { homeId } from "../location/location.js";
 import type { ProjectsRead } from "../projects/types.js";
-import { drawTrail, legsOf, minuteOf, pointAt, type DrawnPoint } from "./draw.js";
+import { drawTrail, legsOf, minuteOf, pointAt, type DrawnPoint, type Leg } from "./draw.js";
 import { hoursKept, type DayTally } from "./tally.js";
 import { unseenCharacters } from "../../unseen.js";
 
@@ -46,8 +46,10 @@ export type DayMapSources = {
   events?: () => FeedAnswer;
   recent?: (after: number) => Promise<number[]>;
 };
+export type DayMapWhole = { view: DayMapView; legs: Leg[]; places: string[] };
 export type DayMap = {
   read(choice: DayChoice): Promise<DayMapView>;
+  whole?(choice: DayChoice): Promise<DayMapWhole>;
   summary(choice: DayChoice): Promise<DaySummary>;
   pollMusic(): Promise<number>;
   start(): void;
@@ -156,40 +158,47 @@ export function createDayMap(sources: DayMapSources, options: { now?: () => numb
     return { at, day, today, midnight, end, until, length, trail, drawing, visits, clipped, legs, games };
   };
 
+  const viewOf = (built: Awaited<ReturnType<typeof build>>): DayMapView => {
+    const { day, today, midnight, until, length, trail, drawing, visits, clipped, legs, games } = built;
+    const stops: DayStop[] = visits.map((visit) => {
+      const from = minuteOf(Math.max(midnight, visit.from), midnight);
+      const spot = pointAt(drawing, from);
+      return { name: shortName(visit.name), home: visit.id === homeId, from, to: visit.to === null || visit.to > until ? null : minuteOf(visit.to, midnight), x: spot?.x ?? null, y: spot?.y ?? null };
+    });
+    const where: StripBand[] = [
+      ...clipped.map((visit) => ({ row: "where" as const, kind: visit.id === homeId ? ("home" as const) : ("place" as const), from: minuteOf(visit.from, midnight), to: minuteOf(visit.to, midnight), label: shortName(visit.name) })),
+      ...legs.map((leg) => ({ row: "where" as const, kind: leg.kind, from: leg.from, to: leg.to, label: null })),
+    ];
+    const doing: StripBand[] = games.map((game) => ({ row: "doing", kind: "gaming", from: minuteOf(game.from, midnight), to: minuteOf(game.to, midnight), label: game.name }));
+    const strip = [...where, ...doing].filter((band) => band.to > band.from).sort((a, b) => a.from - b.from).slice(0, mostBands);
+    const counts = sources.tally.day(day);
+    const commits = commitHours(midnight, until + 1);
+    const modes = modesFor(day, midnight);
+    const away = longestAway(clipped);
+    return {
+      kind: "daymap",
+      guest: false,
+      day,
+      today,
+      length,
+      now: today ? minuteOf(until, midnight) : null,
+      drawing,
+      stops,
+      strip,
+      hours: { jarvis: counts.jarvis, pages: counts.pages, songs: options.music === true ? counts.songs : new Array<number>(hoursKept).fill(0), commits: commits ?? new Array<number>(hoursKept).fill(0) },
+      modes: modes.list,
+      totals: { rideMinutes: Math.round(sum(legs.filter((leg) => leg.kind === "ride").map((leg) => leg.to - leg.from))), walkMetres: sum(legs.filter((leg) => leg.kind === "walk").map((leg) => leg.metres)), away, points: trail.length },
+      sources: { music: options.music === true ? "on" : "off", games: sources.games === undefined ? "off" : "on", commits: commits === null ? "off" : "on", modes: modes.state },
+    };
+  };
+
   return {
     async read(choice) {
+      return viewOf(await build(choice));
+    },
+    async whole(choice) {
       const built = await build(choice);
-      const { day, today, midnight, until, length, trail, drawing, visits, clipped, legs, games } = built;
-      const stops: DayStop[] = visits.map((visit) => {
-        const from = minuteOf(Math.max(midnight, visit.from), midnight);
-        const spot = pointAt(drawing, from);
-        return { name: shortName(visit.name), home: visit.id === homeId, from, to: visit.to === null || visit.to > until ? null : minuteOf(visit.to, midnight), x: spot?.x ?? null, y: spot?.y ?? null };
-      });
-      const where: StripBand[] = [
-        ...clipped.map((visit) => ({ row: "where" as const, kind: visit.id === homeId ? ("home" as const) : ("place" as const), from: minuteOf(visit.from, midnight), to: minuteOf(visit.to, midnight), label: shortName(visit.name) })),
-        ...legs.map((leg) => ({ row: "where" as const, kind: leg.kind, from: leg.from, to: leg.to, label: null })),
-      ];
-      const doing: StripBand[] = games.map((game) => ({ row: "doing", kind: "gaming", from: minuteOf(game.from, midnight), to: minuteOf(game.to, midnight), label: game.name }));
-      const strip = [...where, ...doing].filter((band) => band.to > band.from).sort((a, b) => a.from - b.from).slice(0, mostBands);
-      const counts = sources.tally.day(day);
-      const commits = commitHours(midnight, until + 1);
-      const modes = modesFor(day, midnight);
-      const away = longestAway(clipped);
-      return {
-        kind: "daymap",
-        guest: false,
-        day,
-        today,
-        length,
-        now: today ? minuteOf(until, midnight) : null,
-        drawing,
-        stops,
-        strip,
-        hours: { jarvis: counts.jarvis, pages: counts.pages, songs: options.music === true ? counts.songs : new Array<number>(hoursKept).fill(0), commits: commits ?? new Array<number>(hoursKept).fill(0) },
-        modes: modes.list,
-        totals: { rideMinutes: Math.round(sum(legs.filter((leg) => leg.kind === "ride").map((leg) => leg.to - leg.from))), walkMetres: sum(legs.filter((leg) => leg.kind === "walk").map((leg) => leg.metres)), away, points: trail.length },
-        sources: { music: options.music === true ? "on" : "off", games: sources.games === undefined ? "off" : "on", commits: commits === null ? "off" : "on", modes: modes.state },
-      };
+      return { view: viewOf(built), legs: built.legs, places: built.visits.map((visit) => visit.id) };
     },
     async summary(choice) {
       const built = await build(choice);

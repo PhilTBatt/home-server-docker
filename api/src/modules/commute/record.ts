@@ -8,7 +8,7 @@ export type CommuteWay = (typeof commuteWays)[number];
 export const takenBys = ["tap", "usual"] as const;
 export type TakenBy = (typeof takenBys)[number];
 
-export type SeenTrain = { leaves: string; expected: string; cancelled: boolean; arrives: string | null; arrivesExpected: string | null };
+export type SeenTrain = { leaves: string; expected: string; cancelled: boolean; arrives: string | null; arrivesExpected: string | null; platform: string | null };
 export type SeenConnection = { leaves: string; expected: string; cancelled: boolean; arrives: string; arrivesExpected: string };
 export type Sighting = { trains: SeenTrain[]; connections: SeenConnection[] | null };
 export type WaySettings = { way: CommuteWay; start: number; end: number; from: number; until: number; walk: number | null; planned: string | null; walkTo: number };
@@ -16,20 +16,24 @@ export type Tapped = { minutes: number; leaves: string | null };
 
 export type TrainDay = { due: string; late: number | null; cancelled: boolean };
 export type ChangeDay = { planned: string | null; caught: string | null; made: boolean | null; late: number | null };
-export type CommuteJourney = { day: string; way: CommuteWay; planned: string | null; taken: string | null; by: TakenBy | null; late: number | null; cancelled: boolean; change: ChangeDay | null; lost: number | null; tram: null; trains: TrainDay[] };
+export type CommuteJourney = { day: string; way: CommuteWay; planned: string | null; taken: string | null; by: TakenBy | null; late: number | null; cancelled: boolean; change: ChangeDay | null; lost: number | null; platform: string | null; ride: number | null; tram: null; trains: TrainDay[] };
 export type WaySeen = { trains: Map<string, SeenTrain>; connections: Map<string, SeenConnection> | null; tap: Tapped | null };
 
 export const lateFrom = lateMinutes;
 export const mostTrainsADay = 12;
 export const mostMinutesLate = 600;
 
+export function platformOf(value: unknown): string | null {
+  return typeof value === "string" && /^[A-Za-z0-9]{1,4}$/.test(value) && value.toLowerCase() !== "bus" ? value : null;
+}
+
 export function sightingOfBoard(board: Board): Sighting {
-  return { trains: board.departures.map((one) => ({ leaves: one.due, expected: one.expected, cancelled: one.cancelled, arrives: null, arrivesExpected: null })), connections: null };
+  return { trains: board.departures.map((one) => ({ leaves: one.due, expected: one.expected, cancelled: one.cancelled, arrives: null, arrivesExpected: null, platform: platformOf(one.platform) })), connections: null };
 }
 
 export function sightingOfJourneys(boards: JourneyBoards): Sighting {
   return {
-    trains: boards.arrivals.legs.map((leg) => ({ leaves: leg.leaves, expected: leg.expected, cancelled: leg.cancelled, arrives: leg.arrives, arrivesExpected: leg.arrivesExpected })),
+    trains: boards.arrivals.legs.map((leg) => ({ leaves: leg.leaves, expected: leg.expected, cancelled: leg.cancelled, arrives: leg.arrives, arrivesExpected: leg.arrivesExpected, platform: platformOf(leg.platform) })),
     connections: boards.departures.legs.map((leg) => ({ leaves: leg.leaves, expected: leg.expected, cancelled: leg.cancelled, arrives: leg.arrives, arrivesExpected: leg.arrivesExpected })),
   };
 }
@@ -62,7 +66,7 @@ export function freshSeen(settings: Pick<WaySettings, "walk">): WaySeen {
 }
 
 export function noteSighting(seen: WaySeen, sighting: Sighting, settings: Pick<WaySettings, "start" | "end">): void {
-  for (const train of sighting.trains) if (inWay(train.leaves, settings) && clockMinutes(train.leaves) !== null) seen.trains.set(train.leaves, { ...train });
+  for (const train of sighting.trains) if (inWay(train.leaves, settings) && clockMinutes(train.leaves) !== null) seen.trains.set(train.leaves, { ...train, platform: train.platform ?? seen.trains.get(train.leaves)?.platform ?? null });
   if (seen.connections !== null && sighting.connections !== null) for (const leg of sighting.connections) if (clockMinutes(leg.leaves) !== null && clockMinutes(leg.arrives) !== null) seen.connections.set(leg.leaves, { ...leg });
 }
 
@@ -73,6 +77,13 @@ export function trainLate(train: SeenTrain): number | null {
     if (atChange !== null) return atChange;
   }
   return lateOf(train.leaves, train.expected);
+}
+
+export function rideOf(train: SeenTrain, caught: SeenConnection | null): number | null {
+  if (caught === null || train.cancelled) return null;
+  const left = shownAfter(train.leaves, train.leaves, train.expected);
+  const there = shownAfter(train.leaves, caught.arrives, caught.arrivesExpected);
+  return left === null || there === null || there <= left ? null : there - left;
 }
 
 function leavingAfter(base: string, train: SeenTrain): number | null {
@@ -134,6 +145,7 @@ export function journeyOf(day: string, seen: WaySeen, settings: WaySettings): Co
   const cancelled = plannedTrain?.cancelled === true;
   const late = taken === null ? null : trainLate(taken);
   let change: ChangeDay | null = null;
+  let ride: number | null = null;
   let lost: number | null = taken === null ? null : lateOf(taken.leaves, taken.expected);
   if (seen.connections !== null && settings.walk !== null) {
     const connections = [...seen.connections.values()];
@@ -142,6 +154,7 @@ export function journeyOf(day: string, seen: WaySeen, settings: WaySettings): Co
     const caughtLate = caught === null ? null : lateOf(caught.arrives, caught.arrivesExpected);
     const reached = taken !== null && !taken.cancelled && taken.arrives !== null && taken.arrivesExpected !== null && shownAfter(taken.arrives, taken.arrives, taken.arrivesExpected) !== null;
     const made = link === null || !reached ? null : caught !== null && caught.leaves === link.leaves;
+    ride = taken === null ? null : rideOf(taken, caught);
     change = { planned: link?.leaves ?? null, caught: caught?.leaves ?? null, made, late: caughtLate };
     lost = null;
     if (link !== null && caught !== null) {
@@ -150,7 +163,7 @@ export function journeyOf(day: string, seen: WaySeen, settings: WaySettings): Co
       if (plannedIn !== null && caughtIn !== null) lost = Math.min(Math.max(caughtIn - plannedIn, 0), mostMinutesLate);
     }
   }
-  return { day, way: settings.way, planned: settings.planned, taken: taken?.leaves ?? null, by: picked?.by ?? null, late, cancelled, change, lost, tram: null, trains: days };
+  return { day, way: settings.way, planned: settings.planned, taken: taken?.leaves ?? null, by: picked?.by ?? null, late, cancelled, change, lost, platform: taken?.platform ?? null, ride, tram: null, trains: days };
 }
 
 export function isLate(minutes: number | null): boolean {

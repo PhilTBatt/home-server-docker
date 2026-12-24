@@ -7,7 +7,7 @@ import type { TrailPoint } from "../location/location.js";
 import { createJarvisDesk } from "../wall/jarvis.js";
 import { clock, createDayMap, longestAway, shortName } from "./daymap.js";
 import { asked, talliedDesk } from "./desk.js";
-import { drawHeight, drawTrail, drawWidth, kindOf, legsOf, mostDrawn, pointAt } from "./draw.js";
+import { drawHeight, drawTrail, drawWidth, kindOf, legsOf, mostDrawn, pointAt, rideAround, type Leg } from "./draw.js";
 import { readDayMap } from "./settings.js";
 import { personalStores } from "../privacy/setup.js";
 import { createDayTally, hourOf, readTally, tallyDays, tallyFile } from "./tally.js";
@@ -166,6 +166,23 @@ test("the day map joins the trail, places, legs, games, commits, modes and count
   assert.deepEqual(off.sources, { music: "off", games: "off", commits: "off", modes: "off" });
   assert.equal(off.hours.songs.reduce((a, b) => a + b), 0, "songs aren't shown while DAY_MAP_MUSIC is off");
   assert.equal((await quiet.summary("today")).counts.songs, null);
+});
+
+test("the ride a train belongs to starts about when it left, joins a change of trains, and stops at the first long gap", () => {
+  const ride = (from: number, to: number): Leg => ({ kind: "ride", from, to, metres: 100 });
+  const walk: Leg = { kind: "walk", from: 452, to: 463, metres: 900 };
+  assert.deepEqual(rideAround([walk, ride(466, 480), ride(492, 498), ride(1070, 1100)], 464), { kind: "ride", from: 466, to: 498, metres: 200 });
+  assert.equal(rideAround([ride(400, 420)], 464), null, "one long before isn't it");
+  assert.equal(rideAround([walk], 464), null);
+});
+
+test("the whole day gives the wall's Your day the same map, with each stop's place id and each leg's metres kept inside the hub", async () => {
+  const day = createDayMap({ location: { trail: async (one) => (one === "2026-11-30" ? trailOfDay() : []), visits }, tally: createDayTally({ folder: null, now: () => at(19, 20) }) }, { now: () => at(19, 20) });
+  const whole = await day.whole?.("today");
+  assert.deepEqual(whole?.view, await day.read("today"), "the page the old look draws hasn't changed");
+  assert.equal(whole?.places.length, whole?.view.stops.length);
+  assert.equal(whole?.legs.filter((leg) => leg.kind === "walk").reduce((sum, leg) => sum + leg.metres, 0), whole?.view.totals.walkMetres);
+  assert.doesNotMatch(JSON.stringify(whole), /"(lat|lon)"/);
 });
 
 test("names are tidied and cut at 40 characters; times are London's; the longest stay away from home adds up a place's visits", () => {

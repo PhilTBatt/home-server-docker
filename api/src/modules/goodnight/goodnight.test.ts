@@ -103,7 +103,7 @@ test("an office day tomorrow with the leave settings gives a leave-by time and s
 });
 
 test("the commute log's journeys today replace the usual train, with how late they were", async () => {
-  const journey = (way: "morning" | "evening", planned: string, late: number | null, cancelled = false): CommuteJourney => ({ day: "2026-11-24", way, planned, taken: planned, by: "usual", late, cancelled, change: null, lost: null, tram: null, trains: [] });
+  const journey = (way: "morning" | "evening", planned: string, late: number | null, cancelled = false): CommuteJourney => ({ day: "2026-11-24", way, planned, taken: planned, by: "usual", late, cancelled, change: null, lost: null, platform: null, ride: null, tram: null, trains: [] });
   const commute = async () => ({ journeys: [journey("morning", "07:14", 3), journey("evening", "17:32", 0), { ...journey("morning", "07:14", 0), day: "2026-11-23" }, journey("evening", "18:02", null, true)] }) as unknown as CommuteView;
   const page = await goodnightPage({ office: () => office(true, false), leave, commute }, false, now);
   assert.deepEqual(page.today.items, [

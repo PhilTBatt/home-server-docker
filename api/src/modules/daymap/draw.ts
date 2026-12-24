@@ -17,6 +17,9 @@ export const leastStepUnits = 3;
 export const mostDrawn = 800;
 export const mergeGapMinutes = 10;
 export const leastLegMinutes = 2;
+export const rideEarlyMinutes = 10;
+export const rideLateMinutes = 45;
+export const rideChangeMinutes = 30;
 
 export function minuteOf(at: number, midnight: number): number {
   return Math.round(((at - midnight) / 60_000) * 10) / 10;
@@ -86,6 +89,19 @@ export function legsOf(points: readonly TrailPoint[], midnight: number, inside: 
     } else legs.push({ kind, from, to, metres });
   }
   return legs.filter((leg) => leg.to - leg.from >= leastLegMinutes).map((leg) => ({ ...leg, metres: Math.round(leg.metres) }));
+}
+
+export function rideAround(legs: readonly Leg[], minute: number): Leg | null {
+  const rides = legs.filter((leg) => leg.kind === "ride" && leg.from >= minute - rideEarlyMinutes && leg.from <= minute + rideLateMinutes);
+  const first = rides[0];
+  if (first === undefined) return null;
+  const whole = { ...first };
+  for (const leg of rides.slice(1)) {
+    if (leg.from - whole.to > rideChangeMinutes) break;
+    whole.to = leg.to;
+    whole.metres += leg.metres;
+  }
+  return whole;
 }
 
 export function pointAt(drawn: readonly DrawnPoint[], minute: number): { x: number; y: number } | null {

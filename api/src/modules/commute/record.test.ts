@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { monthLines, monthsBefore, monthStats, reliableLeastDays, reliableOf } from "./month.js";
+import { monthLines, monthsBefore, monthStats, reliableLeastDays, reliableOf, worstOf } from "./month.js";
 import { after, caughtLink, freshSeen, isLate, journeyOf, lateFrom, lateOf, noteSighting, pickTaken, sightingOfBoard, sightingOfJourneys, timetabledLink, type CommuteJourney, type SeenConnection, type SeenTrain, type Sighting, type WaySettings } from "./record.js";
 
 const plain: WaySettings = { way: "morning", start: 7 * 60, end: 8 * 60 + 30, from: 6 * 60 + 45, until: 9 * 60 + 30, walk: null, planned: "07:14", walkTo: 0 };
 const changing: WaySettings = { ...plain, walk: 5 };
 
 function train(leaves: string, expected = "On time", more: Partial<SeenTrain> = {}): SeenTrain {
-  return { leaves, expected, cancelled: false, arrives: null, arrivesExpected: null, ...more };
+  return { leaves, expected, cancelled: false, arrives: null, arrivesExpected: null, platform: null, ...more };
 }
 
 function leg(leaves: string, arrives: string, more: Partial<SeenConnection> = {}): SeenConnection {
@@ -33,14 +33,14 @@ test("late means 5 minutes or more, as Phil said, and a train's lateness is neve
 });
 
 test("a board's departures and a journey's two boards become one shape, with the change's legs only for a journey", () => {
-  assert.deepEqual(sightingOfBoard({ from: "A", to: "B", departures: [{ due: "07:14", expected: "07:20", platform: "2", cancelled: false, reason: null, destination: "Example Town" }], buses: 0, messages: [] }), { trains: [train("07:14", "07:20")], connections: null });
+  assert.deepEqual(sightingOfBoard({ from: "A", to: "B", departures: [{ due: "07:14", expected: "07:20", platform: "2", cancelled: false, reason: null, destination: "Example Town" }], buses: 0, messages: [] }), { trains: [train("07:14", "07:20", { platform: "2" })], connections: null });
   const boards = { arrivals: { from: "A", via: "C", legs: [{ leaves: "07:14", expected: "On time", cancelled: false, bus: false, reason: null, arrives: "07:40", arrivesExpected: "07:42", platform: null }], messages: [] }, departures: { to: "B", legs: [{ leaves: "07:46", expected: "On time", platform: "1", destination: null, arrives: "08:10", arrivesExpected: "On time", cancelled: false, bus: false, reason: null }], messages: [] } };
   assert.deepEqual(sightingOfJourneys(boards), { trains: [train("07:14", "On time", { arrives: "07:40", arrivesExpected: "07:42" })], connections: [leg("07:46", "08:10")] });
 });
 
 test("with no tap, the train taken is the usual one, its lateness the last time the board gave before it left, and only trains in the window are kept", () => {
   const journey = journeyFrom(plain, [{ trains: [train("06:40"), train("07:14", "07:18"), train("07:44")], connections: null }, { trains: [train("07:14", "07:21"), train("07:44")], connections: null }]);
-  assert.deepEqual(journey, { day: "2026-12-02", way: "morning", planned: "07:14", taken: "07:14", by: "usual", late: 7, cancelled: false, change: null, lost: 7, tram: null, trains: [{ due: "07:14", late: 7, cancelled: false }, { due: "07:44", late: 0, cancelled: false }] });
+  assert.deepEqual(journey, { day: "2026-12-02", way: "morning", planned: "07:14", taken: "07:14", by: "usual", late: 7, cancelled: false, change: null, lost: 7, platform: null, ride: null, tram: null, trains: [{ due: "07:14", late: 7, cancelled: false }, { due: "07:44", late: 0, cancelled: false }] });
 });
 
 test("a cancelled usual train is counted as cancelled, and the next one running is taken instead", () => {
@@ -88,7 +88,7 @@ test("trams aren't counted: every journey keeps an empty slot for the tram leg",
 });
 
 function made(day: string, more: Partial<CommuteJourney> = {}): CommuteJourney {
-  return { day, way: "morning", planned: "07:14", taken: "07:14", by: "usual", late: 0, cancelled: false, change: null, lost: 0, tram: null, trains: [{ due: "07:14", late: 0, cancelled: false }], ...more };
+  return { day, way: "morning", planned: "07:14", taken: "07:14", by: "usual", late: 0, cancelled: false, change: null, lost: 0, platform: null, ride: null, tram: null, trains: [{ due: "07:14", late: 0, cancelled: false }], ...more };
 }
 
 test("a month counts trains late, minutes lost, cancellations and changes missed, from that month's journeys only", () => {
@@ -100,7 +100,7 @@ test("a month counts trains late, minutes lost, cancellations and changes missed
     made("2026-12-03", { way: "evening", planned: null, late: 4, lost: 4 }),
   ];
   const stats = monthStats("2026-12", journeys);
-  assert.deepEqual({ ...stats, reliable: null }, { month: "2026-12", journeys: 4, known: 3, trains: 5, late: 2, cancelled: 1, lost: 10, changes: { made: 1, missed: 1 }, reliable: null });
+  assert.deepEqual({ ...stats, reliable: null, worst: null }, { month: "2026-12", journeys: 4, known: 3, trains: 5, late: 2, cancelled: 1, lost: 10, changes: { made: 1, missed: 1 }, reliable: null, worst: null });
   assert.equal(monthStats("2026-10", journeys).changes, null, "no change in a month is null, not 0 of 0");
   assert.deepEqual(monthLines("2026-12", journeys, 2), [{ month: "2026-11", journeys: 1, late: 1, lost: 9 }, { month: "2026-12", journeys: 4, late: 2, lost: 10 }]);
   assert.deepEqual(monthsBefore("2026-02", 3), ["2025-12", "2026-01", "2026-02"]);
@@ -117,4 +117,22 @@ test("the most reliable train is the one most often on time over at least three 
   ];
   assert.deepEqual(reliableOf(journeys), { way: "morning", train: "08:14", days: 3, onTime: 3, averageLate: 0.3 });
   assert.equal(reliableOf(journeys.slice(3)), null, "a train seen on fewer than three days isn't ranked");
+});
+
+test("the worst train needs three days like the best, must have let him down at least once, and is never the only train there is", () => {
+  const day = (date: string, late714: number, late744: number, cancelled = false) => made(date, { trains: [{ due: "07:14", late: late714, cancelled: false }, { due: "07:44", late: late744, cancelled }] });
+  const month = [day("2026-12-01", 0, 9), day("2026-12-02", 1, 0), day("2026-12-03", 0, 7)];
+  assert.deepEqual(worstOf(month), { way: "morning", train: "07:44", days: 3, onTime: 1, averageLate: 5.3 });
+  assert.equal(worstOf(month.slice(0, 2)), null, "two days aren't enough to say");
+  assert.equal(worstOf([day("2026-12-01", 0, 4), day("2026-12-02", 1, 0), day("2026-12-03", 0, 3)]), null, "nothing late, so nothing's the worst");
+  assert.equal(worstOf([made("2026-12-01", { trains: [{ due: "07:14", late: 9, cancelled: false }] }), made("2026-12-02"), made("2026-12-03")]), null, "one train on its own is both, so neither is said");
+  assert.equal(worstOf([day("2026-12-01", 0, 0, true), day("2026-12-02", 0, 0), day("2026-12-03", 0, 0)])?.train, "07:44", "a cancelled one counts");
+});
+
+test("a journey keeps its platform after the board drops it, and its ride only when the arrival was seen", () => {
+  const journey = journeyFrom(plain, [{ trains: [train("07:14", "On time", { platform: "3" })], connections: null }, { trains: [train("07:14", "07:16")], connections: null }]);
+  assert.deepEqual([journey?.platform, journey?.ride], ["3", null], "a plain board never says when it gets in");
+  const joined = journeyFrom(changing, [{ trains: [train("07:14", "07:20", { arrives: "07:40", arrivesExpected: "07:41" })], connections: [leg("07:46", "08:10", { arrivesExpected: "08:12" })] }]);
+  assert.equal(joined?.ride, 52, "07:20 to 08:12");
+  assert.equal(sightingOfBoard({ from: "A", to: "B", departures: [{ due: "07:14", expected: "On time", platform: "Bus", cancelled: false, reason: null, destination: null }], buses: 0, messages: [] }).trains[0].platform, null);
 });

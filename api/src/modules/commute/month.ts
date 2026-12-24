@@ -1,7 +1,7 @@
 import { isLate, type CommuteJourney, type CommuteWay } from "./record.js";
 
 export type Reliable = { way: CommuteWay; train: string; days: number; onTime: number; averageLate: number };
-export type MonthStats = { month: string; journeys: number; known: number; trains: number; late: number; cancelled: number; lost: number; changes: { made: number; missed: number } | null; reliable: Reliable | null };
+export type MonthStats = { month: string; journeys: number; known: number; trains: number; late: number; cancelled: number; lost: number; changes: { made: number; missed: number } | null; reliable: Reliable | null; worst: Reliable | null };
 export type MonthLine = { month: string; journeys: number; late: number; lost: number };
 
 export const reliableLeastDays = 3;
@@ -19,7 +19,7 @@ export function monthsBefore(month: string, count: number): string[] {
   });
 }
 
-export function reliableOf(journeys: readonly CommuteJourney[]): Reliable | null {
+function trainsByDays(journeys: readonly CommuteJourney[]): Reliable[] {
   const groups = new Map<string, { way: CommuteWay; train: string; days: number; onTime: number; lateSum: number }>();
   for (const journey of journeys) {
     for (const train of journey.trains) {
@@ -31,11 +31,22 @@ export function reliableOf(journeys: readonly CommuteJourney[]): Reliable | null
       groups.set(key, group);
     }
   }
-  const ranked = [...groups.values()]
+  return [...groups.values()]
     .filter((group) => group.days >= reliableLeastDays)
     .map((group) => ({ way: group.way, train: group.train, days: group.days, onTime: group.onTime, averageLate: Math.round((group.lateSum / group.days) * 10) / 10 }))
     .sort((a, b) => b.onTime / b.days - a.onTime / a.days || a.averageLate - b.averageLate || b.days - a.days || (a.way === b.way ? 0 : a.way === "morning" ? -1 : 1) || a.train.localeCompare(b.train));
-  return ranked[0] ?? null;
+}
+
+export function reliableOf(journeys: readonly CommuteJourney[]): Reliable | null {
+  return trainsByDays(journeys)[0] ?? null;
+}
+
+export function worstOf(journeys: readonly CommuteJourney[]): Reliable | null {
+  const ranked = trainsByDays(journeys);
+  const last = ranked.at(-1);
+  if (last === undefined || ranked.length < 2) return null;
+  const wentWrong = journeys.some((journey) => journey.way === last.way && journey.trains.some((train) => train.due === last.train && (train.cancelled || isLate(train.late))));
+  return wentWrong ? last : null;
 }
 
 export function monthStats(month: string, all: readonly CommuteJourney[]): MonthStats {
@@ -62,6 +73,7 @@ export function monthStats(month: string, all: readonly CommuteJourney[]): Month
     lost: known.reduce((sum, journey) => sum + (journey.lost ?? 0), 0),
     changes: journeys.some((journey) => journey.change !== null) ? { made: withChange.filter((journey) => journey.change?.made === true).length, missed: withChange.filter((journey) => journey.change?.made === false).length } : null,
     reliable: reliableOf(journeys),
+    worst: worstOf(journeys),
   };
 }
 
