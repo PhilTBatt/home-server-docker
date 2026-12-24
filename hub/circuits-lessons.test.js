@@ -1372,17 +1372,32 @@ test("the guides' code runs on the simulated Pico without an error", () => {
   assert.equal(lights.start.parts.some((/** @type {any} */ part) => part.kind === "pot"), false);
 });
 
+/** @param {string} line @param {string[]} settings */
+function onTheServer(line, settings) {
+  assert.match(line, /^On the server, in ~\/docker/);
+  assert.deepEqual(line.match(/\b[A-Z]+(?:_[A-Z]+)*S\b/g), settings, line);
+  assert.match(line, /need to be on in api\/\.env, then docker compose up -d --wait api\. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows\. Done when: the Gadgets page has Add a gadget on it\.$/);
+}
+
 test("each sensor board's guide carries its own program and every step to the real board, each with its done when", () => {
   const programs = { "room-sensors": "room", "filament-sensor": "filament-box", "door-sensor": "room-door", "window-sensor": "room-window" };
-  for (const [id, board] of Object.entries(programs)) {
+  const gadgets = { "room-sensors": ["Room box", " (Room sensors is ticked already)"], "filament-sensor": ["Filament box", ""], "door-sensor": ["Door board", ""], "window-sensor": ["Window board", ""] };
+  for (const [id, board] of /** @type {[keyof typeof gadgets, string][]} */ (Object.entries(programs))) {
     const guide = course.lessonById(id).guide;
     assert.equal(guide.code, boards.boardPrograms[board], id);
     assert.ok(guide.code.includes(`gadget_link.run("${board}"`), id);
     for (const list of [guide.parts, guide.wiring, guide.meter, guide.checks, guide.setup, guide.trouble, guide.notCovered, guide.safety, guide.unconfirmed]) assert.ok(list.length >= 3, id);
-    for (const line of guide.setup) assert.ok(/^(On the laptop|On the Pico 2 W|On the Pico|In Thonny|Where it will live|A case): /.test(line) && line.includes("Done when: "), `${id}: ${line}`);
+    for (const line of guide.setup) assert.ok(/^(On the laptop|On the Pico 2 W|On the server, in ~\/docker, once for all your boards|On the phone|In Thonny|Where it will live|A case): /.test(line) && line.includes("Done when: "), `${id}: ${line}`);
     assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("RPI_PICO2_W-20260824-v1.29.0.uf2")), id);
     assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("BOOTSEL")), id);
-    assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("secrets.py") && line.includes("nowhere on the laptop or in the repo")), id);
+    assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("delete gadget-setup.py") && line.includes("nowhere on the laptop or in the repo")), id);
+    const [kind, ticked] = gadgets[id];
+    const add = guide.setup.findIndex((/** @type {string} */ line) => line.startsWith("On the laptop: open the hub's Gadgets page, tap Add a gadget, "));
+    assert.ok(guide.setup[add].includes(`pick ${kind}${ticked} and tap Add it. Then make its set-up file`), guide.setup[add]);
+    onTheServer(guide.setup[add - 1], ["PICO_GADGETS", "SENSORS"]);
+    assert.ok(guide.setup[add + 1].startsWith("In Thonny: open gadget-setup.py and press Run, once.") && guide.setup.some((/** @type {string} */ line) => line.includes(`the ${kind.toLowerCase()} says Heard just now`)), "one file, run once, and the phone says when it worked");
+    assert.equal(guide.setup.some((/** @type {string} */ line) => /secrets\.py|main\.py|Save as|openssl|TOKEN/.test(line)), false, `${id}: no file is saved by hand in the steps`);
+    assert.ok(guide.trouble.some((/** @type {string} */ line) => line.includes("secrets.py") && line.includes("Add it again there")), "a board set up by hand is dealt with, out of the steps");
     const last = guide.setup[guide.setup.length - 1];
     assert.ok(last.includes('search the models page for "Pico 2 W case"'), id);
     const scad = /hub\/circuits\/boards\/cases\/([a-z-]+\.scad)/.exec(last);
@@ -1404,6 +1419,7 @@ test("the doorway board's guide ends with the test by hand, done with a duvet or
   assert.ok(hand.some((/** @type {string} */ line) => /pull the plug of the relays' 12 V supply while the door is moving, and once more with the door shut\. Done when: both times the door opens and stays open/.test(line)));
   assert.ok(/Only when every one of these does what it says/.test(hand[hand.length - 1]));
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("secrets.py") && line.includes("nowhere on the laptop or in the repo")));
+  assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("set up by hand, not on the Gadgets page") && line.includes("holds no token and has no updates over Wi-Fi")));
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("hub/circuits/boards/cases/doorway.scad")));
   assert.ok(guide.safety.some((/** @type {string} */ line) => /mains/.test(line)) && guide.safety.some((/** @type {string} */ line) => /Never a hand, and never a dog/.test(line)));
   const all = [...guide.wiring, ...guide.setup, ...guide.safety].join(" ");
@@ -1433,7 +1449,7 @@ test("every guide names Thonny's menus as Thonny 5 does, and the ones that end i
     assert.match(thonny[0], /In Run, Configure interpreter\.\.\., choose MicroPython \(Raspberry Pi Pico\), leave the port on < Try to detect port automatically > and press OK\./, id);
   }
   const setUp = guides.filter((/** @type {any} */ lesson) => lesson.guide.setup.some((/** @type {string} */ line) => line.includes("Set up. Restarting.")));
-  assert.deepEqual(setUp.map((/** @type {any} */ lesson) => lesson.number), [19, 20, 21]);
+  assert.deepEqual(setUp.map((/** @type {any} */ lesson) => lesson.number), [14, 15, 16, 17, 19, 20, 21]);
   for (const { id, guide } of setUp) {
     const at = guide.setup.findIndex((/** @type {string} */ line) => line.includes("Set up. Restarting."));
     assert.match(guide.setup[at], /Set up\. Restarting\. Straight after, Thonny says Connection lost in red: that is the Pico restarting, not a fault\. Don't press Stop, which halts the Pico: close Thonny/, id);

@@ -59,6 +59,14 @@ function pretendPico(app: App, token: string) {
   return { state, ask, during };
 }
 
+test("the phone is told whether the room's lights are on at all, so a lamp that's fitted with LIGHTS off can say why it isn't there", async () => {
+  for (const [settings, lit] of [[on, true], [{ PICO_GADGETS: "on" }, false]] as const) {
+    const { app } = await gadgetsApp(settings);
+    assert.equal((await app.inject({ url: "/gadgets/pico", cookies: phone })).json().lights, lit);
+    await app.close();
+  }
+});
+
 const lights = async (app: App, who: object = { headers: hub }) => (await app.inject({ url: "/lights", ...who })).json();
 
 test("with LIGHTS on and no bulb or strip, the room has no light until a gadget has the light fitted, and then the wooden lamp alone", async () => {

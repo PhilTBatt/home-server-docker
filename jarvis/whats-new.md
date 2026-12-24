@@ -193,6 +193,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: A key on your pad, or a tag, can play one of your Spotify playlists. On the Gadgets page, tap it, choose Play a playlist and pick which one.
 - 2026-12-24: Ask me what your test board is reading, whether it's changing, or the highest in the last ten minutes. I go by what your code prints as a name and a number, like light 412 lux, so the Pico on its own is enough.
 - 2026-12-24: When your Xbox pad can't do something, like hold to talk with me muted, the TV says why for three seconds. And Y goes all the way home now, to Home's first tab. B still just goes back.
+- 2026-12-24: The filament box, door board and window board are gadgets now: add one on your phone, run one set-up file, and updates come over Wi-Fi. One you set up by hand keeps working, and can be added again with its name and readings.
 
 ## Already told
 
