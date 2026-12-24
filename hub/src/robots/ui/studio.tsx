@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { startPico, type PicoClient } from "../../circuits/pico-client.js";
 import { keepIn, readKept, retryDelay, saveAfterMs, saveStatus, useSaveNews } from "../../studio/autosave.js";
@@ -15,13 +16,14 @@ import { BuildTab, summaryWords } from "./build-tab.js";
 import { ChallengesTab } from "./challenges-tab.js";
 import { EvolveTab } from "./evolve-tab.js";
 import { RealTab } from "./real-tab.js";
+import { Sheet } from "./sheet.js";
 import { AddSheet, ModelSheet, SavedSheet, StartersSheet } from "./sheets.js";
 import { Stage, type Tap } from "./stage.js";
 import { TopBar } from "./top-bar.js";
 
 export type TabId = "build" | "brain" | "evolve" | "challenges" | "real";
 export type Doc = { id: string | null; name: string; rev: number };
-export type SheetOpen = { kind: "saved" } | { kind: "starters" } | { kind: "model" } | { kind: "add"; pad: Pad } | null;
+export type SheetOpen = { kind: "saved" } | { kind: "project" } | { kind: "starters" } | { kind: "model" } | { kind: "add"; pad: Pad } | null;
 export type Watch = { robots: Robot[]; label: string; scene: Scene };
 export type Kept = { id: string | null; name: string; rev: number; robot: Robot };
 
@@ -71,7 +73,7 @@ export async function sendToPrint(hub: Pick<Hub, "toPrintList" | "linkPrint">, u
   return `${made.length} ${made.length === 1 ? "part is" : "different parts are"} in the model library and on the print list. Print each as many times as the list says.`;
 }
 
-export function Studio({ open, hub = createHub() }: { open: string | null; hub?: Hub }) {
+export function Studio({ open, hub = createHub(), project }: { open: string | null; hub?: Hub; project?: (doc: Doc) => ComponentChildren }) {
   const [state, setState] = useState<State>(() => store.initial((starters[0] as (typeof starters)[number]).robot));
   const [doc, setDoc] = useState<Doc>({ id: null, name: newName, rev: 0 });
   const [keptName, setKeptName] = useState(newName);
@@ -292,7 +294,7 @@ export function Studio({ open, hub = createHub() }: { open: string | null; hub?:
 
   return (
     <div class="rb-studio">
-      <TopBar name={doc.name} status={status} canUndo={state.past.length > 0 && watch === null} canRedo={state.future.length > 0 && watch === null} menuOpen={menuOpen} onUndo={() => edit(store.undo)} onRedo={() => edit(store.redo)} onName={() => (setMenuOpen(false), setSheet({ kind: "saved" }))} onMenu={setMenuOpen} onNew={() => (setMenuOpen(false), setSheet({ kind: "starters" }))} onWall={onWall} />
+      <TopBar name={doc.name} status={status} canUndo={state.past.length > 0 && watch === null} canRedo={state.future.length > 0 && watch === null} menuOpen={menuOpen} onUndo={() => edit(store.undo)} onRedo={() => edit(store.redo)} onName={() => (setMenuOpen(false), setSheet({ kind: "saved" }))} onMenu={setMenuOpen} onNew={() => (setMenuOpen(false), setSheet({ kind: "starters" }))} onWall={onWall} onProject={project === undefined ? undefined : () => (setMenuOpen(false), setSheet({ kind: "project" }))} />
       <nav class="rb-tabs" role="tablist" aria-label="Robotics studio">
         {tabs.map((one) => (
           <button type="button" role="tab" class={`rb-tab${tab === one.id ? " rb-on" : ""}`} aria-selected={tab === one.id ? "true" : "false"} data-tab={one.id} onClick={() => setTab(one.id)}>
@@ -352,6 +354,11 @@ export function Studio({ open, hub = createHub() }: { open: string | null; hub?:
       {sheet?.kind === "add" ? <AddSheet robot={state.robot} pad={sheet.pad} onAdd={(kind) => (setSheet(null), edit((before) => store.add(before, sheet.pad, kind)))} onClose={() => setSheet(null)} /> : null}
       {sheet?.kind === "starters" ? <StartersSheet onPick={(starter) => fresh(starter.robot)} onEmpty={() => fresh(emptyRobot())} onClose={() => setSheet(null)} /> : null}
       {sheet?.kind === "model" ? <ModelSheet hub={hub} onAdd={(ref, size, grams) => (setSheet(null), edit((before) => store.addModel(before, ref, size, grams)))} onClose={() => setSheet(null)} /> : null}
+      {sheet?.kind === "project" && project !== undefined ? (
+        <Sheet title="Add to a project" onClose={() => setSheet(null)}>
+          {project(doc)}
+        </Sheet>
+      ) : null}
       {sheet?.kind === "saved" ? (
         <SavedSheet
           hub={hub}

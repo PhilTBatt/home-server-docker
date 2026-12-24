@@ -57,7 +57,7 @@ faults() {
   [ "$(block networks "$evolver")" = "- evolver" ] || echo "it's on a network other than its own"
   [ "$(value restart "$evolver")" = "unless-stopped" ] || echo "it doesn't come back as the others do"
   [ "$(grep -A1 '^    healthcheck:$' <<< "$evolver" | tail -n 1)" = '      test: ["CMD", "node", "/app/dist/main.js", "health"]' ] || echo "its healthcheck isn't its own script run directly"
-  [ "$(grep -A4 '^  evolver:$' <<< "$networks" | paste -sd '|')" = "  evolver:|    internal: true|    driver_opts:|      com.docker.network.bridge.gateway_mode_ipv4: isolated" ] || echo "its network has a way out"
+  [ "$(awk '$0 == "  evolver:" {on=1; print; next} on && /^  [^ ]/ {exit} on' <<< "$networks" | paste -sd '|')" = "  evolver:|    internal: true|    driver_opts:|      com.docker.network.bridge.gateway_mode_ipv4: isolated" ] || echo "its network has a way out"
   others=$(awk '/^  [a-z]/ {name=$1} /^    networks:$/ {net=1; next} /^    [a-z]/ {net=0} net && /^      - evolver$/ {print name}' <(sed -n '/^services:$/,/^networks:$/p' "$file") | paste -sd ' ')
   [ "$others" = "api: robots:" ] || echo "its network is shared with more than the API"
 }

@@ -137,15 +137,15 @@ test("Add something asks what sort, then which, leaves out what's in already, an
   await page.open("projects");
   await page.click(page.byId("making-list").children[0]);
   await page.click("making-add");
-  assert.deepEqual(page.byId("pick-options").children.map((/** @type {any} */ one) => one.textContent), ["Circuit", "PC build", "Model", "Print", "To print", "Log entry", "Code"], "no designs or robots until their studios are here");
-  await page.click(page.byId("pick-options").children[2]);
+  assert.deepEqual(page.byId("pick-options").children.map((/** @type {any} */ one) => one.textContent), ["Design", "Robot", "Circuit", "PC build", "Model", "Print", "To print", "Log entry", "Code"], "every sort with a studio behind it");
+  await page.click(page.byId("pick-options").children[4]);
   await page.pass(swapMs + 20);
   assert.deepEqual([page.text("pick-title"), titles(page, "pick-options", ".option-name")], ["Which model?", ["my hook"]]);
   await page.click(page.byId("pick-options").children[0]);
   await page.settle();
   assert.deepEqual([page.asks.findLast((one) => one.path.endsWith("/links"))?.body, page.text("making-sheet-status"), page.text("making-pieces-line")], [{ project: walker.id, kind: "model", id: "000000ab", name: "my hook" }, "my hook is in.", "1 circuit · 2 models"]);
   await page.click("making-add");
-  await page.click(page.byId("pick-options").children[2]);
+  await page.click(page.byId("pick-options").children[4]);
   await page.pass(swapMs + 20);
   assert.equal(page.text("making-sheet-status"), "They're all in this project already.");
 });

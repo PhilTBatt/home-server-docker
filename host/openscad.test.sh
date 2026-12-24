@@ -57,7 +57,7 @@ faults() {
   [ "$(block networks "$designer")" = "- designer" ] || echo "it's on a network other than its own"
   [ "$(value restart "$designer")" = "unless-stopped" ] || echo "it doesn't come back as the others do"
   [ "$(grep -A1 '^    healthcheck:$' <<< "$designer" | tail -n 1)" = '      test: ["CMD", "node", "/app/server.mjs", "health"]' ] || echo "its healthcheck isn't its own script run directly"
-  [ "$(grep -A4 '^  designer:$' <<< "$networks" | paste -sd '|')" = "  designer:|    internal: true|    driver_opts:|      com.docker.network.bridge.gateway_mode_ipv4: isolated" ] || echo "its network has a way out"
+  [ "$(awk '$0 == "  designer:" {on=1; print; next} on && /^  [^ ]/ {exit} on' <<< "$networks" | paste -sd '|')" = "  designer:|    internal: true|    driver_opts:|      com.docker.network.bridge.gateway_mode_ipv4: isolated" ] || echo "its network has a way out"
   others=$(awk '/^  [a-z]/ {name=$1} /^    networks:$/ {net=1; next} /^    [a-z]/ {net=0} net && /^      - designer$/ {print name}' <(sed -n '/^services:$/,/^networks:$/p' "$file") | paste -sd ' ')
   [ "$others" = "api: openscad:" ] || echo "its network is shared with more than the API"
 }
