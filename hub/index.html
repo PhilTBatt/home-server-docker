@@ -880,18 +880,8 @@
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Projects</h1>
-          <button id="making-new" class="round page-action" type="button" aria-label="New project" aria-haspopup="dialog" data-view="making" data-card="making-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
         </header>
         <div id="segments-projects" class="segments" role="group" aria-label="Projects" hidden></div>
-        <div id="view-projects-making" class="stack view" hidden>
-          <div id="making-card" class="stack" hidden>
-            <p id="making-guest" class="small" hidden>What you're making is hidden while the hub's in guest mode.</p>
-            <p id="making-damaged" class="small" hidden></p>
-            <p id="making-empty" class="small" hidden></p>
-            <div id="making-list" class="projects-list"></div>
-            <p id="making-status" class="small" aria-live="polite"></p>
-          </div>
-        </div>
         <div id="view-projects-list" class="stack view" hidden>
           <div id="projects-card" class="stack">
             <p id="projects-status" class="small" aria-live="polite">Loading...</p>
@@ -908,7 +898,6 @@
                 <p id="project-facts" class="small"></p>
                 <p id="project-stale" class="small project-stale" hidden></p>
                 <button id="project-wall" class="projects-wall" type="button" hidden>Show on the wall</button>
-                <button id="project-making" class="projects-wall" type="button" aria-haspopup="dialog">Add to a project</button>
                 <p id="project-wall-status" class="small" aria-live="polite"></p>
               </section>
               <section class="card" aria-labelledby="project-next-heading">
@@ -1046,7 +1035,6 @@
           <button id="notebook-new" class="round page-action" type="button" aria-label="Log something" aria-haspopup="dialog" data-view="log" data-card="worklog-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
         </header>
         <div id="segments-workshop" class="segments" role="group" aria-label="Workshop" hidden></div>
-        <p id="workshop-said" class="page-said" role="status" hidden></p>
         <div id="view-workshop-make" class="stack view" hidden>
           <div id="make-card" class="stack">
             <button id="make-carry" class="card carry-on" type="button" hidden>
@@ -1054,13 +1042,6 @@
               <span class="row-words"><span id="make-carry-title" class="door-name"></span><span id="make-carry-line" class="row-sub"></span></span>
             </button>
             <p id="make-status" class="small" aria-live="polite"></p>
-            <h2 id="make-projects-head" class="card-label" hidden>What you're making</h2>
-            <div id="make-projects" class="stack"></div>
-            <button id="make-all" class="plain" type="button" hidden></button>
-            <p id="make-projects-status" class="small" aria-live="polite"></p>
-            <button id="make-start" class="card carry-on" type="button" aria-haspopup="dialog" hidden>
-              <span class="row-words"><span class="door-name">Start a project</span><span class="row-sub">Keep a thing's circuits, models, prints and notes together</span></span>
-            </button>
           </div>
           <div class="section-tiles" data-doors="workshop"></div>
         </div>
@@ -1459,7 +1440,6 @@
                 <p id="worklog-sheet-status" class="small" aria-live="polite"></p>
                 <button id="worklog-save" class="primary" type="submit">Save</button>
                 <button id="worklog-brain" type="button" hidden>Send to the brain</button>
-                <button id="worklog-project" type="button" aria-haspopup="dialog">Add to a project</button>
                 <button id="worklog-remove" class="plain" type="button">Delete this entry</button>
               </form>
             </dialog>
@@ -1482,7 +1462,6 @@
             <p id="printer-lapse-line" class="small" aria-live="polite"></p>
           </div>
           <ul id="printer-past-facts" class="printer-past-facts"></ul>
-          <button id="printer-past-project" type="button" aria-haspopup="dialog">Add to a project</button>
         </dialog>
         <dialog id="modellib-sheet" class="sheet" aria-labelledby="modellib-sheet-title">
           <div class="sheet-top">
@@ -1501,7 +1480,6 @@
             <button id="modellib-plate" class="modellib-button" type="button" hidden>Next plate</button>
             <button id="modellib-wall" class="modellib-button" type="button">Show it on the wall</button>
             <button id="modellib-list" class="modellib-button" type="button">Add to the print list</button>
-            <button id="modellib-project" class="modellib-button" type="button" aria-haspopup="dialog">Add to a project</button>
             <button id="modellib-reopen" class="modellib-button" type="button" hidden>Open its design</button>
             <button id="modellib-remix" class="modellib-button" type="button" hidden>Change this with Claude</button>
           </div>
@@ -1945,42 +1923,6 @@
           </div>
         </section>
       </div>
-
-      <dialog id="making-sheet" class="sheet" aria-labelledby="making-sheet-title">
-        <div class="sheet-top">
-          <h2 id="making-sheet-title"></h2>
-          <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-        </div>
-        <p id="making-pieces-line" class="small"></p>
-        <ul id="making-pieces" class="rows"></ul>
-        <button id="making-add" class="making-wide" type="button" aria-haspopup="dialog">Add something</button>
-        <form id="making-form" class="parts-form">
-          <label for="making-next">Next step</label>
-          <input id="making-next" maxlength="200" autocomplete="off" placeholder="Order the servos">
-          <label for="making-notes">Notes</label>
-          <textarea id="making-notes" maxlength="4000" rows="5"></textarea>
-          <label for="making-name">Its name</label>
-          <input id="making-name" maxlength="60" autocomplete="off" required>
-          <p id="making-sheet-status" class="small" aria-live="polite"></p>
-          <button id="making-save" class="primary" type="submit">Save</button>
-          <button id="making-delete" class="plain" type="button">Delete this project</button>
-        </form>
-      </dialog>
-
-      <dialog id="addto-sheet" class="sheet" aria-labelledby="addto-title">
-        <div class="sheet-top">
-          <h2 id="addto-title"></h2>
-          <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-        </div>
-        <p id="addto-thing" class="small"></p>
-        <div id="addto-list" class="options"></div>
-        <p id="addto-status" class="small" aria-live="polite"></p>
-        <form id="addto-form" class="parts-form">
-          <label id="addto-label" for="addto-name"></label>
-          <input id="addto-name" maxlength="60" autocomplete="off" placeholder="Desk lamp">
-          <button id="addto-start" class="primary" type="submit">Start it</button>
-        </form>
-      </dialog>
 
       <dialog id="pick-sheet" class="sheet" aria-labelledby="pick-title">
         <div class="sheet-top">

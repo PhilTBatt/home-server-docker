@@ -11,19 +11,18 @@ test("Projects has a view for each of its cards that's on, and none of them asks
     await page.open("projects");
     return { page, names: page.shown("segments-projects") ? page.byId("segments-projects").children.map((/** @type {any} */ one) => one.textContent) : [] };
   };
-  assert.deepEqual((await of({})).names, [], "what he's making is always there");
-  assert.deepEqual((await of({ projects: true })).names, ["Making", "Code"]);
-  assert.deepEqual((await of({ deckbuilder: true })).names, ["Making", "Card game"]);
-  assert.deepEqual((await of({ projects: true, catchUp: true })).names, ["Making", "Code", "Where was I?"]);
+  assert.deepEqual((await of({ projects: true })).names, []);
+  assert.deepEqual((await of({ deckbuilder: true })).names, []);
+  assert.deepEqual((await of({ projects: true, catchUp: true })).names, ["Projects", "Where was I?"]);
   const { page, names } = await of(featuresOf("all"));
-  assert.deepEqual(names, ["Making", "Code", "Card game", "Where was I?"]);
+  assert.deepEqual(names, ["Projects", "Card game data", "Where was I?"]);
   assert.deepEqual([page.asked("/api/deckbuilder"), page.asked("/api/catch-up")], [0, 0]);
   await page.open("projects/catch-up");
   assert.deepEqual([page.asked("/api/catch-up"), page.shown("catch-up"), page.shown("projects-card")], [1, true, false]);
 });
 
 test("a project's own page is a level of its own: back, or All projects, goes to the list", async () => {
-  const page = await openPage({ features: { projects: true }, replies: pageReplies(), hash: "#projects/list" });
+  const page = await openPage({ features: { projects: true }, replies: pageReplies(), hash: "#projects" });
   const at = page.view.history.at;
   for (const way of ["back", "button"]) {
     await page.click(page.byId("projects-list").querySelector("button"));
@@ -42,7 +41,7 @@ test("the card game's data shows five cards and See all, its elements are a drop
   const view = /** @type {any} */ (replies["/api/deckbuilder"]);
   const cards = Array.from({ length: 12 }, (_, at) => ({ ...view.cards[0], id: `card-${at}` }));
   const page = await openPage({ features: { deckbuilder: true }, replies: { ...replies, "/api/deckbuilder": { ...view, cards } } });
-  await page.open("projects/cards");
+  await page.open("projects");
   const shown = () => page.byId("deckbuilder-cards").querySelectorAll(".deckbuilder-card").length;
   assert.deepEqual([shown(), page.text("deckbuilder-all"), page.text("deckbuilder-element")], [cardsFirst, "See all 12 cards", "All elements"]);
   await page.click("deckbuilder-all");
@@ -58,7 +57,7 @@ test("the card game's data shows five cards and See all, its elements are a drop
 
 test("a card is changed in a sheet, which a refresh leaves alone, and which closes only once the hub has taken it", async () => {
   const page = await openPage({ features: { deckbuilder: true }, replies: pageReplies() });
-  await page.open("projects/cards");
+  await page.open("projects");
   const change = page.byId("deckbuilder-cards").querySelector(".deckbuilder-edit-button");
   await page.click(change);
   const name = page.byId("deckbuilder-edit").querySelector("input");

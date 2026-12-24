@@ -5,14 +5,12 @@ import { pageOf } from "./sections.js";
  * @typedef {import("./make-card.js").Thing} Thing
  * @typedef {import("./make-card.js").ThingKind} ThingKind
  * @typedef {import("./sections.js").Route} Route
- * @typedef {"open" | "gone" | "unread"} Opened
- * @typedef {{ go: (route: Route) => void, studio: (page: string, id: string) => void, ask: (url: string, body: unknown) => Promise<number | null>, visible: (page: string) => Promise<boolean>, says: (view: string, words: string) => void, model: (id: string) => Promise<Opened>, print: (id: string) => Promise<Opened>, entry: (id: string) => Promise<Opened>, repo: (key: string) => Promise<Opened> }} Deps
+ * @typedef {{ go: (route: Route) => void, studio: (page: string, id: string) => void, ask: (url: string, body: unknown) => Promise<number | null>, visible: (page: string) => Promise<boolean>, model: (id: string) => Promise<boolean>, print: (id: string) => Promise<boolean> }} Deps
  */
 
 export const goneWords = "That isn't there any more.";
 export const noStudioWords = "The studio it was made in isn't on this hub.";
 export const unreachedWords = "Couldn't reach the API.";
-export const unreadWords = "That couldn't be opened just now. Try again in a moment.";
 
 /** @type {Readonly<Partial<Record<ThingKind, { page: string, asks: string | null }>>>} */
 const studios = {
@@ -28,17 +26,14 @@ const studios = {
  */
 export function createOpenThing(deps) {
   /**
-   * @param {string} page
    * @param {string} view
-   * @param {(() => Promise<Opened>) | null} then
+   * @param {(() => Promise<boolean>) | null} then
    * @returns {Promise<string | null>}
    */
-  const at = async (page, view, then) => {
-    deps.go({ page, view });
-    if (then === null || !(await deps.visible(page))) return null;
-    const how = await then();
-    if (how !== "open") deps.says(view, how === "gone" ? goneWords : unreadWords);
-    return null;
+  const workshop = async (view, then) => {
+    deps.go({ page: "workshop", view });
+    if (then === null || !(await deps.visible("workshop"))) return null;
+    return (await then()) ? null : goneWords;
   };
   return async (thing) => {
     const studio = studios[thing.kind];
@@ -53,10 +48,8 @@ export function createOpenThing(deps) {
       deps.studio(studio.page, thing.id);
       return null;
     }
-    if (thing.kind === "model") return at("workshop", "models", () => deps.model(thing.id));
-    if (thing.kind === "print") return at("workshop", thing.now === true ? "print" : "log", thing.now === true ? null : () => deps.print(thing.id));
-    if (thing.kind === "to-print") return at("workshop", "print", null);
-    if (thing.kind === "log") return at("workshop", "log", () => deps.entry(thing.id));
-    return at("projects", "list", () => deps.repo(thing.id));
+    if (thing.kind === "model") return workshop("models", () => deps.model(thing.id));
+    if (thing.kind === "print") return workshop(thing.now === true ? "print" : "log", thing.now === true ? null : () => deps.print(thing.id));
+    return goneWords;
   };
 }

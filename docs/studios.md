@@ -10,8 +10,6 @@ The circuit studio and the PC studio are two pages of one kind: a standalone Pre
 - `menu.ts`: the ⋯ menu's keys and focus. `icons.tsx`: the common icons.
 - `saved.tsx`: `nameProblem`, `savedOrder`, `RenameRow`, `BinAsk`. `lessons.tsx`: the lesson strip, the lessons and sources sheets, a guide's ticks.
 
-**Share, from `hub/src/projects/`**: `add-to-project.tsx`'s `<AddToProject thing={{ kind, id, name }} />`, which lists what he's making, puts the open thing in one or takes it out, and starts a new one with it (`thing` is `null` while it isn't saved). Show it in the studio's own `Sheet`, titled "Add to a project", from the ⋯ menu, as `hub/src/pc.tsx` does; its `mk-` styles are in `style.css`, which every studio's page loads first. The kind has to be one in `api/src/modules/projects/things.ts`.
-
 **Copy, from the circuit studio**: the top bar (`ui/top-bar.tsx`: its back link has to be in the studio's own file, below), the shell with the save loop (`ui/studio.tsx`: `saveNow` and the effects after it, 409 and 404 handling, `settle` before opening another), the saved list sheet's layout and the guide sheet. Each is tied to its own model and words.
 
 **Files**, for a studio called `x`:

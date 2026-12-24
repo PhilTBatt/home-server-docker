@@ -106,7 +106,7 @@ test("the wall buttons need the wall", async () => {
   assert.match(tab, /listWall\.hidden = !wallOn\(\);/);
   assert.match(tab, /pageWall\.hidden = !wallOn\(\);/);
   const app = readFileSync(`${folder}/app.js`, "utf8");
-  assert.match(app, /createProjectsTab\(\{ over: levels\.over, ideas: \(\) => knownFeatures\?\.memoryUpload === true, wall: \(\) => knownFeatures\?\.wall === true, addTo: \(piece, from\) => void addToProject\(piece, from\) \}\)/);
+  assert.match(app, /createProjectsTab\(\{ over: levels\.over, ideas: \(\) => knownFeatures\?\.memoryUpload === true, wall: \(\) => knownFeatures\?\.wall === true \}\)/);
   const html = readFileSync(`${folder}/index.html`, "utf8");
   assert.match(html, /<div id="projects-r9-head" class="projects-r9-head" hidden>/);
   assert.match(html, /<button id="project-wall" class="projects-wall" type="button" hidden>/);

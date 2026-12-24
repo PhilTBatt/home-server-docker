@@ -3,7 +3,6 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { testPhone, testSessions } from "../auth/test-phone.js";
 import { createCircuitStore } from "../circuits/store.js";
@@ -11,7 +10,7 @@ import { readConfig } from "../../config.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
 import { createModelLibrary } from "../modellibrary/library.js";
 import { createModes } from "../modes/modes.js";
-import { lastCallers, lastLocked, lastRoutes, lastWorkedOn, newestFirst, printThing, thingKinds, thingsOf, workedOnKinds, type Thing, type ThingReads } from "./things.js";
+import { lastCallers, lastLocked, lastWorkedOn, newestFirst, printThing, thingKinds, thingsOf, workedOnKinds, type Thing, type ThingReads } from "./things.js";
 
 const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123" };
 const at = (minute: number) => `2026-12-24T10:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -77,15 +76,4 @@ test("GET /projects/last says it from the real stores to the phone, the hub and 
   locked = true;
   assert.deepEqual([(await read()).statusCode, (await read()).json()], [423, lastLocked]);
   await app.close();
-});
-
-test("the routes refuse the wall and anyone they don't know by themselves, whatever let the request through", async () => {
-  for (const caller of ["wall", "none"] as const) {
-    const app = Fastify();
-    app.decorateRequest("caller", caller);
-    await app.register(lastRoutes, { prefix: "/projects", reads: {}, guest: () => false, locked: () => false });
-    const reply = await app.inject({ url: "/projects/last" });
-    assert.deepEqual([reply.statusCode, reply.json()], [403, lastCallers]);
-    await app.close();
-  }
 });

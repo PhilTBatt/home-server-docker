@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { iconNames } from "./icons.js";
 import { carryView, isLastReply, kindLooks } from "./make-card.js";
-import { createOpenThing, goneWords, noStudioWords, unreachedWords, unreadWords } from "./open-thing.js";
+import { createOpenThing, goneWords, noStudioWords, unreachedWords } from "./open-thing.js";
 import { away, featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
 import { pages } from "./sections.js";
@@ -122,25 +122,7 @@ test("carrying on with a print that's ended opens its entry in the Log, where it
   const none = await workshop({ guest: false, last: { kind: "print", id: "ffffffffffff", name: "Gone", changed: away(-hour) } });
   await none.click("make-carry");
   await none.pass(100);
-  assert.deepEqual([none.shown("workshop-said"), none.text("workshop-said")], [true, goneWords], "at the top of the tab he's landed on, where he can see it");
-  await none.open("workshop/print");
-  assert.equal(none.shown("workshop-said"), false, "and gone once he moves on");
-});
-
-test("a thing that's gone, or a list that can't be read, says so on the tab it takes him to", async () => {
-  const model = { kind: "model", id: "ffffffff", name: "Gone", changed: away(-hour) };
-  const gone = await workshop({ guest: false, last: model });
-  await gone.click("make-carry");
-  await gone.pass(100);
-  assert.deepEqual([gone.shown("workshop-said"), gone.text("workshop-said"), gone.text("make-status")], [true, goneWords, ""]);
-  const unread = await workshop({ guest: false, last: model }, { "/api/model-library": offline });
-  await unread.click("make-carry");
-  await unread.pass(100);
-  assert.deepEqual([unread.shown("workshop-said"), unread.text("workshop-said")], [true, unreadWords]);
-  const past = await workshop({ guest: false, last: { ...model, kind: "print", id: "ffffffffffff" } }, { "/api/printer/prints": offline });
-  await past.click("make-carry");
-  await past.pass(100);
-  assert.equal(past.text("workshop-said"), unreadWords, "it may still be in Past prints");
+  assert.equal(none.text("make-status"), goneWords);
 });
 
 test("carrying on with a model opens its sheet over the Models tab, and back closes the sheet, then the tab", async () => {
@@ -173,11 +155,9 @@ test("a reply that isn't one is refused: another kind, a bad id, an empty name, 
 test("a thing whose studio isn't on this hub, or a hub that can't be reached, says so rather than going nowhere", async () => {
   /** @type {unknown[]} */
   const went = [];
-  /** @type {string[][]} */
-  const said = [];
-  const open = createOpenThing({ go: (route) => went.push(route), studio: (page) => went.push(page), ask: async () => null, visible: async () => true, says: (...words) => said.push(words), entry: async () => "gone", repo: async () => "gone", model: async () => "gone", print: async () => "gone" });
+  const open = createOpenThing({ go: (route) => went.push(route), studio: (page) => went.push(page), ask: async () => null, visible: async () => true, model: async () => false, print: async () => false });
   assert.equal(await open({ kind: "design", id: "x1" }), pages.some((one) => one.id === "forge") ? null : noStudioWords);
   assert.equal(await open({ kind: "pc", id: "x1" }), unreachedWords);
-  assert.deepEqual([await open({ kind: "model", id: "x1" }), said], [null, [["models", goneWords]]]);
+  assert.equal(await open({ kind: "model", id: "x1" }), goneWords);
   assert.deepEqual(went.filter((one) => typeof one === "object"), [{ page: "workshop", view: "models" }]);
 });

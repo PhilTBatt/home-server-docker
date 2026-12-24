@@ -81,7 +81,6 @@ export const cardRules = {
   "deals-worth": (on) => on.dealsPage === true,
   "watchers": (on) => on.watchers === true,
   "projects-card": (on) => on.projects === true,
-  "making-card": always,
   "uses-card": always,
   "printlist-card": always,
   "lights-card": (on) => on.lights === true,
@@ -111,7 +110,6 @@ export const guestCards = [
   "filament-card",
   "worklog-card",
   "make-card",
-  "making-card",
 ];
 
 /** @type {Page[]} */
@@ -129,7 +127,7 @@ export const pages = [
   { id: "jarvis", tab: "home", place: "home", name: "Jarvis", about: "What he's sent, and what to say", icon: "mic", tone: "purple", views: [{ id: "inbox", name: "Inbox", cards: ["changes-card", "inbox-card", "shared-card", "cantdo-card"] }, { id: "say", name: "Say", cards: ["phrases-card"] }, { id: "routines", name: "Routines", cards: ["routines-card", "nfc-card"] }, { id: "claude", name: "Claude", cards: ["canvas-card"] }] },
   { id: "day", tab: "home", place: "home", name: "Your day", about: "Where you've been, and what happened", icon: "clock", tone: "yellow", views: [{ id: "map", name: "Map", cards: ["daymap-card"] }, { id: "timeline", name: "Timeline", cards: ["today-card"] }, { id: "play", name: "Play time", cards: ["playtime-card"] }, { id: "year", name: "Year", cards: ["wrapped-card"] }] },
   { id: "deals", tab: "more", place: "things", name: "Deals", about: "What's cheap now", icon: "tag", tone: "warm", views: [{ id: "best", name: "Best now", cards: ["deals"] }, { id: "type", name: "By type", cards: ["deals-types"] }, { id: "searches", name: "Searches", cards: ["deals-watching"] }, { id: "worth", name: "Worth it", cards: ["deals-worth"] }] },
-  { id: "projects", tab: "more", place: "things", name: "Projects", about: "What you're building", icon: "folder", tone: "accent", views: [{ id: "making", name: "Making", cards: ["making-card"] }, { id: "list", name: "Code", cards: ["projects-card"] }, { id: "cards", name: "Card game", cards: ["deckbuilder-card"] }, { id: "catch-up", name: "Where was I?", cards: ["catch-up"] }] },
+  { id: "projects", tab: "more", place: "things", name: "Projects", about: "What you're building", icon: "folder", tone: "accent", views: [{ id: "list", name: "Projects", cards: ["projects-card"] }, { id: "cards", name: "Card game data", cards: ["deckbuilder-card"] }, { id: "catch-up", name: "Where was I?", cards: ["catch-up"] }] },
   { id: "parts", tab: "more", place: "workshop", name: "Parts drawer", about: "What you've got in", icon: "chip", tone: "blue", views: [{ id: "all", name: "Parts drawer", cards: ["parts-card"] }] },
   { id: "workshop", tab: "more", place: "things", name: "Workshop", about: "Everything you make with", icon: "wrench", tone: "warm", holds: true, views: [{ id: "make", name: "Make", cards: ["make-card"] }, { id: "print", name: "Print", cards: ["printlist-card", "printer-card"] }, { id: "models", name: "Models", cards: ["modellib-card", "models-card"] }, { id: "filament", name: "Filament", cards: ["filament-card", "upkeep-card"] }, { id: "log", name: "Log", cards: ["worklog-card"] }] },
   { id: "circuits", tab: "more", place: "workshop", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [], file: "circuits.html" },
@@ -165,7 +163,7 @@ export const tabIds = ["home", "media", "wall", "more"];
 /** @type {Record<string, string>} */
 export const movedHashes = { server: "more", wand: "wall", deck: "wall", notebook: "workshop/log" };
 
-export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet", "making-sheet", "addto-sheet"];
+export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet"];
 
 /** @type {string[]} */
 export const openIds = [

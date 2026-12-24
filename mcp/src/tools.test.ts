@@ -25,7 +25,6 @@ import { restartActionTools, restartReadTools } from "./restart-tools.js";
 import { doorActionTools, doorReadTools } from "./door-tools.js";
 import { sensorReadTools } from "./sensors-tools.js";
 import { filamentReadTools } from "./filament-tools.js";
-import { makingReadTools } from "./making-tools.js";
 import { workshopLogReadTools } from "./workshop-log-tools.js";
 import { trainLinesReadTools } from "./train-lines-tools.js";
 
@@ -374,7 +373,7 @@ test("an unknown tool is refused without calling the API", async () => {
 test("read-only offers only the read tools, get_catch_up, get_chore, the two listing tools, the five tuning tools, search_media, Spotify's five read tools, get_station_board and get_wrapped, which all only read", async () => {
   const { listTools } = await connect(fakeApi(), false);
   const names = (await listTools()).map((tool) => tool.name);
-  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...listReadTools, ...printListReadTools, "get_five_a_side", ...modelsReadTools, ...printerReadTools, ...designReadTools, ...circuitReadTools, ...pcReadTools, ...lightReadTools, ...sceneReadTools, ...doorReadTools, ...restartReadTools, ...sensorReadTools, ...filamentReadTools, ...workshopLogReadTools, ...makingReadTools, ...trainLinesReadTools, "get_wall_pin", "get_wrapped"]);
+  assert.deepEqual(names, [...Object.keys(readPaths), catchUpTool, recapName, choreTool, matchesTool, listingTool, ...tuningTools, mediaSearchTool, hubSearchTool, ...libraryTools, ...deckbuilderTools, notebookTool, ...spotifyReadTools, ...stationReadTools, ...tramRadarReadTools, ...trainReadTools, ...trainShareTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...listReadTools, ...printListReadTools, "get_five_a_side", ...modelsReadTools, ...printerReadTools, ...designReadTools, ...circuitReadTools, ...pcReadTools, ...lightReadTools, ...sceneReadTools, ...doorReadTools, ...restartReadTools, ...sensorReadTools, ...filamentReadTools, ...workshopLogReadTools, ...trainLinesReadTools, "get_wall_pin", "get_wrapped"]);
 });
 
 for (const [name, { args }] of Object.entries(actions)) {

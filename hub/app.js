@@ -39,10 +39,8 @@ import { loadGuide, showGuideCard } from "./room-guide.js";
 import { designOn, openDesign, remixChips, showDesignSheet } from "./design-sheet.js";
 import { loadUpkeep, showUpkeepCard, upkeepEveryMs } from "./upkeep-card.js";
 import { filamentEveryMs, loadFilament, showFilamentCard } from "./filament-card.js";
-import { canSendToBrain, loadWorklog, openLoggedEntry, openLoggedPrint, showNewestLogged, showWorklogCard, worklogEveryMs } from "./worklog-card.js";
+import { canSendToBrain, loadWorklog, openLoggedPrint, showNewestLogged, showWorklogCard, worklogEveryMs } from "./worklog-card.js";
 import { loadMake, makeEveryMs, showMakeCard } from "./make-card.js";
-import { pieceKinds } from "./making.js";
-import { addToProject, hushMaking, loadMaking, showMakingCard } from "./making-card.js";
 import { createOpenThing } from "./open-thing.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
@@ -765,7 +763,7 @@ const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, link
 const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
 const dayMapCard = createDayMapCard(sheets);
 const recentSheet = createRecentSheet(sheets, (id, words) => followTalk(id, words));
-const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true, addTo: (piece, from) => void addToProject(piece, from) });
+const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true });
 const uses = createUses(byId("uses-card"));
 const libraryCard = createLibraryCard({ features: () => knownFeatures, over: levels.over });
 wireLogSomething(sheets, { brain: canSendToBrain, saved: () => showNewestLogged() });
@@ -1936,7 +1934,6 @@ const sheetsBeside = { "modellib-card": ["modellib-sheet", "design-sheet"], "pri
 function hush(card) {
   if (card === "canvas-card") return hushClaude();
   if (card === "make-card") levels.says("workshop", null);
-  if (card === "making-card") hushMaking();
   const own = /** @type {HTMLDialogElement[]} */ ([...byId(card).querySelectorAll("dialog"), ...(sheetsBeside[card] ?? []).map(byId)]);
   for (const sheet of own) if (sheet.open) sheet.close();
   byId(card).classList.add("hushed");
@@ -2706,7 +2703,6 @@ async function sendOpens(counts) {
 function pageShown(route, move) {
   if (counting && move !== "up" && move !== "still") countShown(route, move);
   if (route.page !== "parts") stopScan();
-  byId("workshop-said").hidden = true;
   if (route.page === "media" && route.view === "watch" && libraryCard.arrived()) loadedAt.delete("lib-card");
   wandTab(route.page === "wall" && route.view === "wand");
   refreshHome();
@@ -2732,27 +2728,13 @@ const openThing = createOpenThing({
   },
   ask: async (url, body) => (await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null))?.status ?? null,
   visible: pageVisible,
-  says: (view, words) => {
-    const line = byId(view !== "list" ? "workshop-said" : levels.now().view === "list" ? "projects-status" : "making-status");
-    line.textContent = words;
-    line.hidden = false;
-  },
   model: async (id) => {
     await loadCard("modellib-card");
-    const read = libraryModelFor(id) !== null || (await loadModelLibrary());
     const model = libraryModelFor(id);
-    if (model === null) return read ? "gone" : "unread";
-    openLibraryModel(model, null);
-    return "open";
+    if (model !== null) openLibraryModel(model, null);
+    return model !== null;
   },
-  entry: (id) => openLoggedEntry(id),
-  repo: (key) => projectsTab.open(key),
-  print: async (id) => {
-    const logged = await openLoggedPrint(id);
-    if (logged === "open") return logged;
-    const past = await openPastPrint(id, byId("worklog-card"));
-    return past === "gone" ? logged : past;
-  },
+  print: async (id) => (await openLoggedPrint(id)) || (await openPastPrint(id, byId("worklog-card"))) !== "gone",
 });
 
 /**
@@ -2873,7 +2855,6 @@ function showHome(features) {
   showFilamentCard(features.printer === true, sheets);
   showWorklogCard(sheets, openPastPrint);
   showMakeCard({ open: openThing, says: (line) => levels.says("workshop", line) });
-  showMakingCard({ sheets, open: openThing, all: () => levels.down({ page: "projects", view: "making" }), kinds: () => pieceKinds.filter((kind) => (kind === "design" ? pageOf("forge") !== null : kind === "robot" ? pageOf("robots") !== null : kind !== "repo" || knownFeatures?.projects === true)) });
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   tvsCard.hidden = features.tvs !== true;
@@ -3011,8 +2992,7 @@ const cardLoads = {
   "upkeep-card": { every: upkeepEveryMs, load: () => loadUpkeep() },
   "filament-card": { every: filamentEveryMs, load: () => loadFilament() },
   "worklog-card": { every: worklogEveryMs, load: () => loadWorklog() },
-  "make-card": { every: makeEveryMs, load: async () => (await Promise.all([loadMake(), loadMaking()])).every(Boolean) },
-  "making-card": { every: makeEveryMs, load: () => loadMaking() },
+  "make-card": { every: makeEveryMs, load: () => loadMake() },
   "uses-card": { every: slowEveryMs, load: () => uses.load(knownFeatures ?? {}, levels.allGone()) },
 };
 

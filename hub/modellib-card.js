@@ -1,7 +1,6 @@
 // @ts-check
 import { wirePad } from "./bench-pad.js";
 import { clearLoad, sayLoad } from "./load-line.js";
-import { addToProject } from "./making-card.js";
 import { printerWords } from "./share-file.js";
 
 export const libraryEmptyWords = "No models yet. Add a 3MF or STL file here, or share one to Home Hub from another app.";
@@ -493,9 +492,6 @@ export function showModelLibraryCard(opener, more = {}) {
   });
   part("modellib-straighten").addEventListener("click", () => void pad.straighten());
   part("modellib-list").addEventListener("click", () => void toPrintList());
-  part("modellib-project").addEventListener("click", () => {
-    if (opened !== null) void addToProject({ kind: "model", id: opened.id, name: opened.title }, part("modellib-project"));
-  });
   part("modellib-delete").addEventListener("click", () => void remove());
   for (const [id, how] of /** @type {const} */ ([["modellib-remix", "from"], ["modellib-reopen", "reopen"]])) {
     part(id).addEventListener("click", () => {
