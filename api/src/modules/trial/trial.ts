@@ -76,8 +76,6 @@ export const trialParts: Readonly<Record<Optional, "kept" | "off">> = {
   filament: "off",
   models: "kept",
   modelDesign: "kept",
-  forgeIdeas: "off",
-  forgePhoto: "off",
   printWatch: "off",
   talkPhoto: "off",
   settings: "kept",

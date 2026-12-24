@@ -61,8 +61,6 @@ import { onModelWord } from "./model-words.js";
 import { createBuildWalk } from "./build-walk.js";
 import { onPrinterWord } from "./printer-words.js";
 import { onDesignWord } from "./design-words.js";
-import { forgeDesk, forgeLook, forgeModel, watchForge } from "./forge-ideas.js";
-import { forgeGateOn } from "./forge-tools.js";
 import { designDesk, designLook, designModel, watchDesigns } from "./model-design.js";
 import { onOfficeDays, setOfficeDay } from "./office-days.js";
 import { createDayOff } from "./day-off.js";
@@ -233,8 +231,7 @@ try {
   if (config.hubToken !== null) checkHubServer(hubServerFile);
   const circuitGate = config.hubToken !== null && config.hubActions ? createCircuitGate() : undefined;
   const pcGate = config.hubToken !== null && config.hubActions ? createPcGate() : undefined;
-  const forgeGate = pcGate === undefined ? undefined : forgeGateOn(pcGate);
-  const hubBase = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(config.hubActions ? { doorClose: true } : {}), ...(circuitGate === undefined ? {} : { circuitGate }), ...(pcGate === undefined ? {} : { pcGate }), ...(forgeGate === undefined ? {} : { forgeGate }) };
+  const hubBase = config.hubToken === null ? undefined : { ...hubServerFor(config.hubToken, config.hubActions, hubServerFile, config.musicYes), ...(config.reminderYes === true ? { reminderYes: true } : {}), ...(config.hubActions ? { doorClose: true } : {}), ...(circuitGate === undefined ? {} : { circuitGate }), ...(pcGate === undefined ? {} : { pcGate }) };
   const pageToken = config.hubToken;
   const pageWords = config.wallPages === "off" || pageToken === null ? undefined : keepPageWords((signal) => wallPageList(pageToken, signal), warn);
   closing.signal.addEventListener("abort", () => pageWords?.stop(), { once: true });
@@ -436,7 +433,6 @@ try {
   let guestNow = false;
   if (config.hubToken !== null) void watchPcPhotos({ desk: pcPhotoDesk(config.hubToken), look: pcPhotoLook({ apiKey: config.apiKey, prices: pricesPerMTok[pcPhotoModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchDesigns({ desk: designDesk(config.hubToken), look: designLook({ apiKey: config.apiKey, prices: pricesPerMTok[designModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
-  if (config.hubToken !== null) void watchForge({ desk: forgeDesk(config.hubToken), look: forgeLook({ apiKey: config.apiKey, prices: pricesPerMTok[forgeModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchPrintLooks({ desk: printWatchDesk(config.hubToken), look: printWatchLook({ apiKey: config.apiKey, prices: pricesPerMTok[printWatchModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   let morningLoud = false;
   const speaking = speaker === null || config.speaksOn === undefined || config.hubToken === null ? speaker : speakingOnWall(speaker, { where: config.speaksOn, send: hubClips(config.hubToken), stop: hubStops(config.hubToken), guest: () => guestNow, server: () => morningLoud, note: noteLine });

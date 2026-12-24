@@ -5,14 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "rm -rf dist/* && esbuild 'src/*.tsx' src/wall-look-bench.ts --bundle --splitting --format=esm --target=es2020 --minify --legal-comments=none --chunk-names=chunk-[hash] --outdir=dist --log-level=warning && mkdir -p dist/hands-wasm && cp node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.js node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.wasm dist/hands-wasm/ && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs node_modules/maplibre-gl/dist/maplibre-gl.css dist/",
-    "postbuild": "cp node_modules/manifold-3d/manifold.js dist/forge-manifold.js && cp node_modules/manifold-3d/manifold.wasm dist/forge-manifold.wasm",
-    "prewatch": "cp node_modules/manifold-3d/manifold.js dist/forge-manifold.js && cp node_modules/manifold-3d/manifold.wasm dist/forge-manifold.wasm",
     "watch": "cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs node_modules/maplibre-gl/dist/maplibre-gl.css dist/ && mkdir -p dist/hands-wasm && cp node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.js node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.wasm dist/hands-wasm/ && esbuild 'src/*.tsx' src/wall-look-bench.ts --bundle --splitting --format=esm --target=es2020 --minify --legal-comments=none --chunk-names=chunk-[hash] --outdir=dist --watch"
   },
   "devDependencies": {
     "@mediapipe/tasks-vision": "1.4.0",
     "esbuild": "0.28.2",
-    "manifold-3d": "4.0.0",
     "maplibre-gl": "6.20.0",
     "pmtiles": "4.5.0",
     "preact": "11.2.0",
