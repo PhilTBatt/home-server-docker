@@ -966,7 +966,7 @@ while True:
 
 const roomNoWatch = `from machine import I2C, Pin
 import bh1750
-import hub_link
+import gadget_link
 import sht40
 
 i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
@@ -978,7 +978,7 @@ def read():
     temp, humidity = air.read()
     return {"temp": temp, "humidity": humidity, "motion": pir.value() == 1, "light": light.lux()}
 
-hub_link.run("room", read)
+gadget_link.run("room", read)
 `;
 
 Object.assign(solutions, {
@@ -1215,7 +1215,7 @@ test("each sensor board's guide carries its own program and every step to the re
   for (const [id, board] of Object.entries(programs)) {
     const guide = course.lessonById(id).guide;
     assert.equal(guide.code, boards.boardPrograms[board], id);
-    assert.ok(guide.code.includes(`hub_link.run("${board}"`), id);
+    assert.ok(guide.code.includes(`gadget_link.run("${board}"`), id);
     for (const list of [guide.parts, guide.wiring, guide.meter, guide.checks, guide.setup, guide.trouble, guide.notCovered, guide.safety, guide.unconfirmed]) assert.ok(list.length >= 3, id);
     for (const line of guide.setup) assert.ok(/^(On the laptop|On the Pico 2 W|On the Pico|In Thonny|Where it will live|A case): /.test(line) && line.includes("Done when: "), `${id}: ${line}`);
     assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("RPI_PICO2_W-20260824-v1.29.0.uf2")), id);

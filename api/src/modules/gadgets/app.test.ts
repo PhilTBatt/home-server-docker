@@ -237,28 +237,41 @@ test("the server's own door needs the proxy's own word: an address nobody forwar
   await app.close();
 });
 
-test("a gadget's token reaches the routes in the one list and no other, found by sending it to every route the API has", async () => {
-  const { app, join: joined } = await gadgetsApp({ SENSORS: "on", WALL_TRACKPAD: "on", LIGHTS: "on", CANVAS: "on", WALL_GAMES: "on" });
-  const { token } = await joined();
-  await app.ready();
-  const routes = routesOf(app.printRoutes({ commonPrefix: false }));
-  assert.ok(routes.length > 300, `only ${routes.length} routes were read from printRoutes`);
-  const urlOf = (path: string) => path.replace(/:[A-Za-z]+/g, "0").replace(/\*/g, "x");
-  const reached: string[] = [];
-  for (const [method, path] of routes) {
-    const url = urlOf(path);
-    const bare = await app.inject({ method: method as never, url });
-    if (bare.statusCode !== 401 || bare.body !== JSON.stringify({ error: "Unauthorized" })) continue;
-    const key = `${method} ${path.replace(/(.)\/$/, "$1")}`;
-    const reply = await app.inject({ method: method as never, url, headers: fromServer(token), ...(method === "GET" || method === "DELETE" ? {} : { payload: {} }) });
-    if (reply.statusCode !== 401) reached.push(key);
-    else assert.equal(reply.body, JSON.stringify({ error: "Unauthorized" }), key);
-    const away = await app.inject({ method: method as never, url, headers: overHttps(token), ...(method === "GET" || method === "DELETE" ? {} : { payload: {} }) });
-    assert.deepEqual([away.statusCode, away.body], [401, JSON.stringify(gadgetRoutes.includes(key) ? doorElsewhere : { error: "Unauthorized" })], `${key} over https from the Wi-Fi`);
+test("a gadget's token reaches the routes in the one list and no other, found by sending it to every route the API has: a pad's through the server's own door only, a Pico gadget's over https with Pico gadgets on, and with them off a pad's alone", async () => {
+  for (const pico of ["on", "off"]) {
+    const { app, gadgets, join: joined } = await gadgetsApp({ SENSORS: "on", WALL_TRACKPAD: "on", LIGHTS: "on", CANVAS: "on", WALL_GAMES: "on", PICO_GADGETS: pico });
+    const { token } = await joined();
+    const built = await gadgets.add({ name: "Room box", kind: "roombox" }, new Date());
+    const builtToken = typeof built === "object" ? built.token : "";
+    assert.notEqual(builtToken, "");
+    await app.ready();
+    const routes = routesOf(app.printRoutes({ commonPrefix: false }));
+    assert.ok(routes.length > 300, `only ${routes.length} routes were read from printRoutes`);
+    const urlOf = (path: string) => path.replace(/:[A-Za-z]+/g, "0").replace(/\*/g, "x");
+    const reached = { "a pad through the server's own door": [] as string[], "a Pico gadget over https": [] as string[], "a Pico gadget through the server's own door": [] as string[] };
+    const doors = { "a pad through the server's own door": fromServer(token), "a Pico gadget over https": overHttps(builtToken), "a Pico gadget through the server's own door": fromServer(builtToken) };
+    for (const [method, path] of routes) {
+      const url = urlOf(path);
+      const bare = await app.inject({ method: method as never, url });
+      if (bare.statusCode !== 401 || bare.body !== JSON.stringify({ error: "Unauthorized" })) continue;
+      const key = `${method} ${path.replace(/(.)\/$/, "$1")}`;
+      const send = (headers: Record<string, string>) => app.inject({ method: method as never, url, headers, ...(method === "GET" || method === "DELETE" ? {} : { payload: {} }) });
+      for (const who of Object.keys(doors) as (keyof typeof doors)[]) {
+        const reply = await send(doors[who]);
+        if (reply.statusCode !== 401) reached[who].push(key);
+        else assert.equal(reply.body, JSON.stringify({ error: "Unauthorized" }), `${key}: ${who}, PICO_GADGETS ${pico}`);
+      }
+      const away = await send(overHttps(token));
+      assert.deepEqual([away.statusCode, away.body], [401, JSON.stringify(gadgetRoutes.includes(key) ? doorElsewhere : { error: "Unauthorized" })], `${key} over https from the Wi-Fi`);
+      const plain = await send({ ...overHttps(builtToken), "x-forwarded-proto": "http" });
+      assert.deepEqual([plain.statusCode, plain.body], [401, JSON.stringify(gadgetRoutes.includes(key) ? doorRefused : { error: "Unauthorized" })], `${key} with a Pico gadget's token over plain http from the Wi-Fi`);
+    }
+    const all = [...gadgetRoutes].sort();
+    assert.deepEqual(reached["a pad through the server's own door"].sort(), all, "a route a gadget's token can reach must be in gadgetRoutes, with a decision record saying why");
+    for (const who of ["a Pico gadget over https", "a Pico gadget through the server's own door"] as const) assert.deepEqual(reached[who].sort(), pico === "on" ? all : [], `${who}, PICO_GADGETS ${pico}`);
+    await app.close();
   }
-  assert.deepEqual([...new Set(reached)].sort(), [...gadgetRoutes].sort(), "a route a gadget's token can reach must be in gadgetRoutes, with a decision record saying why");
   for (const route of gadgetRoutes) assert.match(route, /^(GET|POST) \/gadgets\//, "a gadget's routes are its own module's");
-  await app.close();
 });
 
 test("in guest mode the list is blanked and nothing joins; locked down every gadget route but a gadget's own read says so", async () => {
@@ -266,7 +279,7 @@ test("in guest mode the list is blanked and nothing joins; locked down every gad
   const { token } = await guest.join();
   const waiting = (await guest.app.inject({ method: "POST", url: "/gadgets/pair/ask", headers: hub, payload: { kind: "pad", name: "Second" } })).json();
   await guest.modes.set({ mode: "guest", by: "phone", until: null }, new Date());
-  assert.deepEqual((await guest.app.inject({ url: "/gadgets", cookies: phone })).json(), { guest: true, gadgets: [], kinds: ["pad"], most: mostGadgets, asking: null });
+  assert.deepEqual((await guest.app.inject({ url: "/gadgets", cookies: phone })).json(), { guest: true, gadgets: [], kinds: ["pad", "controller", "shortcuts", "roombox", "test"], most: mostGadgets, asking: null });
   assert.deepEqual((await guest.app.inject({ method: "POST", url: "/gadgets/pair/ask", headers: hub, payload: { kind: "pad", name: "Third" } })).json(), gadgetsGuest);
   for (const [method, url, payload] of [["POST", "/gadgets/pair/allow", { ask: waiting.ask }], ["POST", "/gadgets/pad-1/token", undefined], ["DELETE", "/gadgets/pad-1", undefined]] as const) {
     const reply = await guest.app.inject({ method, url, cookies: phone, headers: page, ...(payload === undefined ? {} : { payload }) });

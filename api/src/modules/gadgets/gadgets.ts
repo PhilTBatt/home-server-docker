@@ -8,7 +8,7 @@ import { hashOf, tidyName, tokenBytes } from "../sensors/boards.js";
 export const gadgetsFile = join(dataDir, "gadgets.json");
 export const mostGadgets = 16;
 export const gadgetIdPattern = /^[a-z0-9-]{1,24}$/;
-export const gadgetKinds = ["pad"] as const;
+export const gadgetKinds = ["pad", "controller", "shortcuts", "roombox", "test"] as const;
 export type GadgetKind = (typeof gadgetKinds)[number];
 const hashPattern = /^[0-9a-f]{64}$/;
 const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;

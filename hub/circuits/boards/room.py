@@ -1,7 +1,7 @@
 from machine import I2C, Pin
 
 import bh1750
-import hub_link
+import gadget_link
 import sht40
 
 i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
@@ -19,4 +19,4 @@ def read():
     return {"temp": temp, "humidity": humidity, "motion": moving(), "light": light.lux()}
 
 
-hub_link.run("room", read, moving)
+gadget_link.run("room", read, moving)
