@@ -41,7 +41,7 @@ export function readLook(body: unknown): LookAsk | { refused: string } {
   return { seq, yaw: yaw % 360, pitch, zoom };
 }
 
-export function createLook(key: () => number): BenchLook {
+export function createBenchLook(key: () => number): BenchLook {
   let held: Look = { ...homeLook };
   let turns = 0;
   let last: { seq: number; at: number } | null = null;

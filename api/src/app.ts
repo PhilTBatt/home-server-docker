@@ -156,6 +156,7 @@ import { pageMap } from "./modules/wall/page-map.js";
 import { createFolderPick, folderMap, guessHome } from "./modules/wall/folders.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
 import { cardOnlyPages, hiddenLook, hiddenNow, isPrivate, openOnlyPages, resolvePage, wallPages, wordsNow, shownMsOf } from "./modules/wall/pages.js";
+import { cardOnlyPages, hiddenNow, openOnlyPages, pageShownMs, wallPages, wordsNow, shownMsOf } from "./modules/wall/pages.js";
 import { rememberPage } from "./modules/wall/remember.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
 import { showMumPage, type TourStop } from "./modules/wall/show-mum.js";
@@ -408,7 +409,7 @@ import { guideRoutes } from "./modules/guides/routes.js";
 import { guidePage } from "./modules/guides/wall.js";
 import { createWalk, type Walk } from "./modules/guides/walk.js";
 import { createBench, heardFrom, oldBenchPages } from "./modules/bench/bench.js";
-import { createLook, type BenchLook } from "./modules/bench/look.js";
+import { createBenchLook, type BenchLook } from "./modules/bench/look.js";
 import { benchLookRoute, benchRoutes, type Opened as BenchOpened } from "./modules/bench/routes.js";
 import { noPrices, pcPrices, pcWallPage, totalOf } from "./modules/wall/pc.js";
 import { gameOpenRoutes, gameWallRead, games } from "./modules/games/routes.js";
@@ -1220,7 +1221,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     heard: heardFrom({ sensors: sensorsKept === undefined ? undefined : (now) => sensorsKept.sensors.view(now), door: options.config.door === undefined || options.door === undefined ? undefined : () => options.door?.door.view().doorway.at ?? null }),
     changed: () => benchLook.stir(),
   });
-  const benchLook: BenchLook = createLook(() => bench.key());
+  const benchLook: BenchLook = createBenchLook(() => bench.key());
   const benchPage = (): string => (wallPages.some((page) => page.id === "bench") ? "bench" : (oldBenchPages[bench.up()] ?? "circuit"));
   const openBench = features.wall ? (by: string): Exclude<BenchOpened, "off"> => {
     const page = benchPage();
@@ -1506,6 +1507,14 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     },
     music: { music: musicNow, says: () => ({ moves: jarvisHas("JARVIS_HUB_ACTIONS"), adds: jarvisHas("JARVIS_HUB_ACTIONS") }) },
     bench: {
+      read: (guest) => bench.view(guest),
+      phoneTurns: () => benchLook.phoneTurns(Date.now()),
+      walks: () => guideWalk.list(),
+      shown: (up) => {
+        const at = Date.now();
+        const until = up.heard !== null ? at - up.heard + pageShownMs : up.at > 0 && up.steps.length > 0 ? at + pageShownMs : null;
+        if (until !== null) desk.keepPage?.("bench", at, until);
+      },
     },
     printer: printerPartsOf({ printer: printerSet.parts, stock: filamentSet.parts?.stock, shapes: shapeSet.shapes, library: modelLibrary, models: modelParts?.models }),
     sky: {

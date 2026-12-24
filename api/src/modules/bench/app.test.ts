@@ -101,7 +101,7 @@ test("a lockdown puts the bench away: every route is refused, the wall's read to
   await phone("/guides/open", { guide: "door" });
   await lockdown.lock("phone", new Date());
   assert.deepEqual([(await phone("/bench")).statusCode, (await phone("/bench")).json()], [423, benchLocked]);
-  for (const payload of [["/bench/show", { what: "circuit" }], ["/bench/look", { reset: true }]] as const) assert.equal((await phone(...payload)).statusCode, 423);
+  for (const [url, payload] of [["/bench/show", { what: "circuit" }], ["/bench/look", { reset: true }]] as const) assert.equal((await phone(url, payload)).statusCode, 423);
   assert.equal((await phone("/guides/open", { guide: "door" })).json().error, lockedSay);
   assert.equal((await as(wall, "/wall/bench/look?after=-1")).statusCode, 423);
   await app.close();

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createLook, freshSeqMs, homeLook, looksASecond, phoneTurnsMs, readLook } from "./look.js";
+import { createBenchLook, freshSeqMs, homeLook, looksASecond, phoneTurnsMs, readLook } from "./look.js";
 
 test("a look is taken only in exactly its shape", () => {
   assert.deepEqual(readLook({ seq: 1, yaw: 360, pitch: 40, zoom: 1.5 }), { seq: 1, yaw: 0, pitch: 40, zoom: 1.5 });
@@ -10,7 +10,7 @@ test("a look is taken only in exactly its shape", () => {
 });
 
 test("the newest turn wins, a late one is dropped, a phone that starts its count again is taken once the old one is stale, and too many are refused", () => {
-  const look = createLook(() => 0);
+  const look = createBenchLook(() => 0);
   assert.deepEqual(look.turn({ seq: 5, yaw: 10, pitch: 30, zoom: 1 }, 1_000), { rev: 1, kept: true });
   assert.deepEqual(look.turn({ seq: 4, yaw: 90, pitch: 30, zoom: 1 }, 1_100), { rev: 1, kept: false });
   assert.deepEqual([look.view().yaw, look.phoneTurns(1_100), look.phoneTurns(1_000 + phoneTurnsMs)], [10, true, false]);
@@ -21,7 +21,7 @@ test("the newest turn wins, a late one is dropped, a phone that starts its count
 });
 
 test("Jarvis's words turn it by steps inside the limits, and straightening puts it back", () => {
-  const look = createLook(() => 0);
+  const look = createBenchLook(() => 0);
   look.step("left");
   assert.equal(look.view().yaw, 315);
   look.step("round");
@@ -38,7 +38,7 @@ test("Jarvis's words turn it by steps inside the limits, and straightening puts 
 
 test("the wall waits for a turn or a step change, whichever is first, and stops waiting when the screen goes", async () => {
   let key = 3;
-  const look = createLook(() => key);
+  const look = createBenchLook(() => key);
   const never = new AbortController().signal;
   assert.deepEqual((await look.wait(-1, 5_000, never)).rev, 3, "a first ask is answered at once");
   const turned = look.wait(3, 5_000, never);
