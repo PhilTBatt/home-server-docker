@@ -265,6 +265,7 @@ services:
       - default
       - jarvis
       - designer
+      - evolver
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health',{headers:{authorization:'Bearer '+process.env.API_TOKEN}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 1m
@@ -488,6 +489,32 @@ services:
       start_period: 30s
       start_interval: 2s
 
+  robots:
+    build: ./robots
+    container_name: robots
+    restart: unless-stopped
+    user: node
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1
+    cpu_shares: 2
+    pids_limit: 32
+    networks:
+      - evolver
+    healthcheck:
+      test: ["CMD", "node", "/app/dist/main.js", "health"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
 networks:
   jarvis:
   speech:
@@ -499,6 +526,10 @@ networks:
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
   designer:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  evolver:
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated

@@ -25,6 +25,8 @@ jarvis-logs/
 piper/voices/
 whisper/models/
 ears/node_modules/
+robots/node_modules/
+robots/dist/
 ears/dist/
 ears/switch/
 ears/voice/

@@ -94,7 +94,7 @@ in_node() {
 }
 
 mcp_tests() {
-  echo "docker run --rm -u node -v $work/server/mcp:/repo/mcp -v $work/server/.claude/settings.json:/repo/.claude/settings.json:ro -v $work/server/.claude/skills/wall:/repo/.claude/skills/wall:ro -v $work/server/api/src/built-in.ts:/repo/api/src/built-in.ts:ro -v $work/server/api/src/config.ts:/repo/api/src/config.ts:ro -v $work/server/api/src/modules/system/shown.ts:/repo/api/src/modules/system/shown.ts:ro -v $work/server/api/src/app.ts:/repo/api/src/app.ts:ro -v $work/server/api/src/unseen.ts:/repo/api/src/unseen.ts:ro -w /repo/mcp node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 npm test"
+  echo "docker run --rm -u node -v $work/server/mcp:/repo/mcp -v $work/server/.claude/settings.json:/repo/.claude/settings.json:ro -v $work/server/.claude/skills/wall:/repo/.claude/skills/wall:ro -v $work/server/api/src/built-in.ts:/repo/api/src/built-in.ts:ro -v $work/server/api/src/config.ts:/repo/api/src/config.ts:ro -v $work/server/api/src/modules/system/shown.ts:/repo/api/src/modules/system/shown.ts:ro -v $work/server/api/src/app.ts:/repo/api/src/app.ts:ro -v $work/server/api/src/unseen.ts:/repo/api/src/unseen.ts:ro -v $work/server/api/src/modules/robots/goals.ts:/repo/api/src/modules/robots/goals.ts:ro -v $work/server/api/src/modules/robots/routes.ts:/repo/api/src/modules/robots/routes.ts:ro -w /repo/mcp node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 npm test"
 }
 
 fresh_repos
@@ -1023,6 +1023,33 @@ designer_repos
 change openscad/server.mjs
 output=$(DOCKER_FAIL="compose build openscad" ANSWERS='y\n' update)
 check "if the designer's image can't be built, it stops there and the running one is left" "1|docker compose build openscad" "$?|$(docker_log)"
+
+evolver_repos() {
+  fresh_repos
+  mkdir -p "$work/laptop/robots/src"
+  echo one > "$work/laptop/robots/src/main.ts"
+  echo one > "$work/laptop/robots/Dockerfile"
+  git -C "$work/laptop" add -A
+  git -C "$work/laptop" commit -q -m "the evolver"
+  git -C "$work/laptop" push -q 2> /dev/null
+  git -C "$work/server" pull -q 2> /dev/null
+}
+
+evolver_repos
+change robots/src/main.ts
+output=$(ANSWERS='y\n' update)
+check "a change to the robot evolver builds its image and starts the new one, and leaves the API alone" "0|docker compose build robots
+docker compose up -d robots" "$?|$(docker_log)"
+
+evolver_repos
+change robots/src/main.ts
+output=$(update < /dev/null)
+check "the evolver runs in a container the compose file starts, so its change is asked about, and with no one to answer nothing runs" "1|" "$?|$(docker_log)"
+
+evolver_repos
+change robots/src/main.ts
+output=$(DOCKER_FAIL="compose build robots" ANSWERS='y\n' update)
+check "if the evolver's image can't be built, it stops there and the running one is left" "1|docker compose build robots" "$?|$(docker_log)"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

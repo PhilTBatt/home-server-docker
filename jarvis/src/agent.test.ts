@@ -1055,7 +1055,7 @@ test("with the hub's tools and the look-up tool, both servers are there, the hub
   const both = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub, web });
   assert.deepEqual(Object.keys(both.mcpServers ?? {}), ["hub", "web"]);
   assert.deepEqual(both.mcpServers?.hub, agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub }).mcpServers?.hub);
-  assert.deepEqual(both.allowedTools?.slice(-2), ["mcp__hub__get_spotify_playlists", "mcp__web__look_up"]);
+  assert.deepEqual(both.allowedTools?.slice(-2), ["mcp__hub__get_robot_run", "mcp__web__look_up"]);
   assert.equal(both.allowedTools?.length, hubReadTools.length + 1);
   assert.equal("hooks" in both, false);
   const acting = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, env: { PATH: "/usr/bin" }, hub: { ...hub, actions: true }, web });

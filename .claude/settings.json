@@ -76,7 +76,9 @@
       "mcp__hub__set_scene",
       "mcp__hub__open_door",
       "mcp__hub__stop_door",
-      "mcp__hub__add_to_project"
+      "mcp__hub__add_to_project",
+      "mcp__hub__start_robot_run",
+      "mcp__hub__stop_robot_run"
     ],
     "allow": [
       "mcp__hub__get_status",

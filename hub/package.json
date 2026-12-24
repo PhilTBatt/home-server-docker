@@ -10,6 +10,7 @@
     "watch": "cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs node_modules/maplibre-gl/dist/maplibre-gl.css dist/ && mkdir -p dist/hands-wasm && cp node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.js node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.wasm dist/hands-wasm/ && esbuild 'src/*.tsx' src/wall-look-bench.ts --bundle --splitting --format=esm --target=es2020 --minify --legal-comments=none --chunk-names=chunk-[hash] --outdir=dist --watch"
   },
   "devDependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "@mediapipe/tasks-vision": "1.4.0",
     "esbuild": "0.28.2",
     "manifold-3d": "4.0.0",
