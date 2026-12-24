@@ -10,7 +10,7 @@ import type { CalendarDay, CalendarEvent } from "../../google/calendar.js";
 import type { GoodnightPage } from "../../goodnight/goodnight.js";
 import type { LeaveView } from "../../trains/leave.js";
 import type { LookAsk, LookPage } from "../types.js";
-import { gapWords, scoreWords, spanWords } from "../day-bits.js";
+import { gapWords, spanWords } from "../day-bits.js";
 import { wakesTomorrow } from "../day-night.js";
 import { beadsOf, thingsOf } from "../day-things.js";
 import { daymapLook, startKey, type DaymapParts } from "./daymap.js";
@@ -94,7 +94,7 @@ test("the map is sent once, named only by his saved places, and nothing on the p
 test("football he hasn't told the score of asks how it went, with how long he was there; with no trail it's only over", async () => {
   assert.deepEqual(plain(said(await read(full("21:40"), "21:40"), "Five-a-side")).slice(1, 3), ["58 min", "How did you get on? Tell me the score. Home by 20:24."]);
   assert.deepEqual(plain(said(await read(full("21:40", { map: undefined }), "21:40"), "Five-a-side")), ["Five-a-side", "All done", "How did you get on? Tell me the score.", [["Ended", "20:00"]]]);
-  assert.deepEqual([scoreWords({ us: 4, them: 6 }), scoreWords({ us: 5, them: 5 })], ["Lost 4–6", "Drew 5–5"]);
+  for (const [us, them, big] of [[4, 6, "Lost 4–6"], [5, 5, "Drew 5–5"]] as const) assert.equal(said(await read(full("21:40", { score: async () => ({ us, them }) }), "21:40"), "Five-a-side")?.[1], big);
 });
 
 test("in the middle of the day it opens at the bit he's in, counts it so far, and what's coming says when to leave", async () => {

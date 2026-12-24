@@ -36,3 +36,10 @@ test("a drawing it can't read is turned down, and the grey outline says nothing"
   assert.equal(look.fits("today", { kind: "hills", beads: Array(7).fill({ time: "", name: "", tone: "" }), cloud: 0, wet: 0, up: null }), false);
   assert.deepEqual(drawn(look, fixtures.full, "today", { a: -1 }).words, []);
 });
+
+test("changing tab keeps the hills up and swaps only what's on them, the old names gone before the new ones come", () => {
+  const early = drawn(look, fixtures.full, "yourtrain", { from: "today", e: 0.2 }).words;
+  const late = drawn(look, fixtures.full, "yourtrain", { from: "today", e: 0.9 }).words;
+  assert.ok(early.includes("Stand-up") && !early.includes("Elmfield") && late.includes("Elmfield") && !late.includes("Stand-up"));
+  for (const e of [0.2, 0.5, 0.8]) drawn(look, fixtures.full, "slept", { from: "yourtrain", e });
+});

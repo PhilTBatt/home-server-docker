@@ -202,20 +202,43 @@ export function stemOf(i, n) {
   return n <= 4 ? 64 + (i % 2) * 70 + (i > 2 ? 84 : 0) : i % 2 === 0 ? 64 : n === 5 ? 196 : 240;
 }
 
+/** @param {Pen} pen @param {number} t @param {HillsDraw} draw @param {number} a */
+function hills(pen, t, draw, a) {
+  if (a <= 0.01) return;
+  sky(pen, t, draw, a);
+  land(pen, t, draw, a);
+  falling(pen, t, draw, a);
+}
+
+/** @param {Pen} pen @param {number} t @param {HillsDraw} draw @param {number} a */
+function beads(pen, t, draw, a) {
+  if (a <= 0.01) return;
+  draw.beads.forEach((bead, i) => {
+    const half = pen.wide(bead.name, 32, 500, true) / 2;
+    const x = Math.max(700 + half, Math.min(1822 - half, 700 + spread(draw.beads.length, i) * 1120));
+    pen.bead((x - 700) / 1120, 2, t, base, stemOf(i, draw.beads.length), ease(a * 1.6 - i * 0.1), bead.time, bead.name, bead.tone, bead.on);
+  });
+}
+
 /** @type {import("./wall-look-pen.js").Look} */
 export const look = {
-  cont: 0,
+  cont: 1,
   fits: (_tab, draw) => draw.kind === "hills" && Array.isArray(draw.beads) && draw.beads.length <= 6 && draw.beads.every((/** @type {any} */ one) => typeof one?.time === "string" && typeof one.name === "string" && typeof one.tone === "string") && typeof draw.cloud === "number" && typeof draw.wet === "number" && (draw.up === null || typeof draw.up === "number"),
   paint(pen, f) {
     const draw = /** @type {HillsDraw} */ (f.draw);
-    sky(pen, f.t, draw, f.a);
-    land(pen, f.t, draw, f.a);
-    falling(pen, f.t, draw, f.a);
-    draw.beads.forEach((bead, i) => {
-      const half = pen.wide(bead.name, 32, 500, true) / 2;
-      const x = Math.max(700 + half, Math.min(1822 - half, 700 + spread(draw.beads.length, i) * 1120));
-      pen.bead((x - 700) / 1120, 2, f.t, base, stemOf(i, draw.beads.length), ease(f.a * 1.6 - i * 0.1), bead.time, bead.name, bead.tone, bead.on);
-    });
+    const was = /** @type {HillsDraw | null} */ (f.from === f.tab ? null : (f.draws[f.from] ?? null));
+    if (was === null || f.e >= 1) {
+      hills(pen, f.t, draw, f.a);
+      beads(pen, f.t, draw, f.a);
+      return;
+    }
+    if (was.night === draw.night) hills(pen, f.t, draw, f.a);
+    else {
+      hills(pen, f.t, was, f.a * (1 - f.e ** 3));
+      hills(pen, f.t, draw, f.a * f.e);
+    }
+    beads(pen, f.t, was, f.a * (1 - ease(f.e * 2)));
+    beads(pen, f.t, draw, f.a * ease(f.e * 2 - 1));
   },
   bare(pen, f) {
     for (let layer = 0; layer < 5; layer += 2) {

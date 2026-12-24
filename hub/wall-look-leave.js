@@ -123,7 +123,8 @@ function way(pen, f, draw) {
   }
   pen.text("Home", 860, 508, 40, lookTheme.ink, a, "center", 700);
   pen.text(pen.clip(`${draw.name}, ${draw.time}`, 560, 40, 700), at[0] > 1540 ? 1540 : at[0], 866, 40, "next", a, "center", 700);
-  pen.text(draw.walk, 1300, 440, 44, lookTheme.ink, a, "center", 700);
+  const middle = pointOn(q, far, whole / 2);
+  pen.text(draw.walk, Math.min(1560, middle[0] + 90 + pen.wide(draw.walk, 44, 700) / 2), Math.min(372, middle[1] - 74), 44, lookTheme.ink, a, "center", 700);
 }
 
 /** @type {import("./wall-look-pen.js").Look} */

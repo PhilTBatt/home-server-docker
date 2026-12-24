@@ -1337,6 +1337,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       },
       changed: (day) => jarvisChanges.view(false, Date.now()).changes.filter((one) => londonNow(new Date(one.at)).day === day).map((one) => one.at),
       football: (event) => isFootball(event.title),
+      score: (day) => fiveASide.on(day),
       leaveBy: outings === undefined ? undefined : async (day) => new Map((await outings.forDay(day)).map((one) => [startKey({ title: one.title, start: new Date(one.startMs).toISOString() }), one.leaveAt])),
       goodnight: goodnightRead,
       wakeAt: shown.morning === undefined ? undefined : (now) => wakesTomorrow((shown.morning as (now: Date) => MorningView)(now), options.config.morning.days, now),

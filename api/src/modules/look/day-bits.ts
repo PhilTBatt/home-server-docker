@@ -3,6 +3,7 @@ import { londonDay, type CalendarDay, type CalendarEvent } from "../google/calen
 import type { CommuteJourney } from "../commute/record.js";
 import type { DayMapWhole } from "../daymap/daymap.js";
 import { rideAround, type Leg } from "../daymap/draw.js";
+import { scoreWords } from "../fiveaside/scores.js";
 import { rainWas, wasWords, type PastHour } from "../forecast/past.js";
 import { capital, numberWords } from "../forecast/words.js";
 import type { LeaveView } from "../trains/leave.js";
@@ -163,10 +164,6 @@ function homeAfter(stays: Stay[], minute: number): string | null {
   return next === undefined || !next.home ? null : `Home by ${clockText(Math.round(next.from))}.`;
 }
 
-export function scoreWords(score: Score): string {
-  return `${score.us > score.them ? "Won" : score.us < score.them ? "Lost" : "Drew"} ${score.us}–${score.them}`;
-}
-
 function eventBit(from: BitsFrom, event: CalendarEvent, stays: Stay[], work: Stay[], legs: readonly Leg[]): DayBit {
   const span = eventMinutes(event, from.midnight);
   const football = from.football(event);
@@ -192,7 +189,7 @@ function eventBit(from: BitsFrom, event: CalendarEvent, stays: Stay[], work: Sta
   const walked: [string, string | null] = ["Walked there", metres < 100 ? null : kmWords(metres)];
   if (football) {
     const rain = rainWas(from.past, at(span.from), at(span.to));
-    return { ...base, words: { kick: title, big: from.score !== null ? scoreWords(from.score) : there === null ? "All done" : spanWords(there), sub: [from.score === null ? "How did you get on? Tell me the score." : null, home].filter(Boolean).join(" "), rows: rowsOf([[`At ${stay === null ? "it" : "the pitch"}`, there === null ? null : `${Math.round(there)}${nbsp}minutes`], walked, ["Rain", rain], ["Ended", there === null ? end : null]]) } };
+    return { ...base, words: { kick: title, big: from.score !== null ? capital(scoreWords(from.score)) : there === null ? "All done" : spanWords(there), sub: [from.score === null ? "How did you get on? Tell me the score." : null, home].filter(Boolean).join(" "), rows: rowsOf([[`At ${stay === null ? "it" : "the pitch"}`, there === null ? null : `${Math.round(there)}${nbsp}minutes`], walked, ["Rain", rain], ["Ended", there === null ? end : null]]) } };
   }
   return { ...base, words: { kick: `${start} to ${end}`, big: title, sub: [stay === null ? null : `You were at ${stay.name.replace(/^The /, "the ")} for ${spanWords(there ?? 0)}.`, home].filter(Boolean).join(" "), rows: rowsOf([["Got there", stay === null ? null : clockText(Math.round(stay.from))], walked, ["Weather", stay === null ? null : wasWords(from.past, at(span.from), at(span.to))]]) } };
 }
