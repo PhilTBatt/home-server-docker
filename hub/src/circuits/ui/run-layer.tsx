@@ -4,9 +4,10 @@ import { catalogue, type Circuit, type Hole, type Part } from "../model.js";
 import { bodyBox, bodyOf, holePoint, pitch, wireBend, type Point } from "../geometry.js";
 import type { OverlayContext } from "./board-view.js";
 import { leadStartsOf, type Decoration } from "./part-shapes.js";
+import { gadgetNotes } from "../gadget-parts.js";
 
 export type FrameLike = {
-  parts: readonly { id: string; amps: number; state: string; light?: number; rgb?: readonly number[] }[];
+  parts: readonly { id: string; amps: number; state: string; light?: number; rgb?: readonly number[]; volts?: number; screen?: string }[];
   wires: readonly { id: string; amps: number }[];
   legs?: readonly { part: string; leg: string; amps: number }[];
   pins?: readonly { gpio: number; level: number; mode?: string }[];
@@ -33,6 +34,7 @@ export function decorationsOf(circuit: Circuit, frame: FrameLike | null): (part:
   if (frame !== null) {
     const kindOf = new Map(circuit.parts.map((part) => [part.id, part.kind] as const));
     const faulty = new Set((frame.faults ?? []).map((fault) => fault.part));
+    for (const note of gadgetNotes(circuit, (id) => frame.parts.find((one) => one.id === id)?.volts)) faulty.add(note.part);
     for (const reading of frame.parts) {
       const kind = kindOf.get(reading.id);
       if (kind === undefined) continue;
@@ -44,6 +46,7 @@ export function decorationsOf(circuit: Circuit, frame: FrameLike | null): (part:
       if (kind === "led" && reading.state !== "burnt" && glowLevel(reading.light) > 0) decoration.glow = glowLevel(reading.light);
       if (kind === "motor" && reading.state === "spinning") decoration.spinning = glowLevel(reading.light);
       if (kind === "strip" && reading.rgb !== undefined && reading.rgb.some((value) => value > 0)) decoration.rgb = reading.rgb;
+      if (kind === "oled" && reading.screen !== undefined) decoration.screen = reading.screen;
       if (kind === "pico") {
         const led = (frame.pins ?? []).find((pin) => pin.gpio === dotRules.picoLed);
         if (led !== undefined && led.mode !== "in" && glowLevel(led.level) > 0) decoration.glow = glowLevel(led.level);

@@ -1,6 +1,7 @@
 import { applyOps, catalogue, columnsOf, emptyCircuit, footprint, limits, oneOnly, readCircuit, stripOf, taken, nextId, type Board, type Circuit, type Field, type Hole, type Kind, type LedColour, type Op, type Part, type Turn, type Wire, type WireColour } from "./model.js";
 import { holeNamed, rowNames, splitHole, stripName, type Hit } from "./geometry.js";
 import { capitalised, labelNames, ohmsWords, faradsWords, partLabel, valueWords } from "./words.js";
+import { isGadget } from "./gadget-parts.js";
 import { retryAfter, retryDelay } from "../studio/autosave.js";
 import { merges, mostSteps, redone, remembered, undone, undoWords, you } from "../studio/history.js";
 
@@ -69,6 +70,7 @@ export function hintOf(state: StudioState): string | null {
     if (shape === "dip") return "Tap where the Pico's pin 1 (GP0, USB end) goes";
     if (kind === "imu" || kind === "pir") return "Tap a hole for the sensor's VCC pin";
     if (kind === "sht" || kind === "lux") return "Tap a hole for the sensor's VIN pin";
+    if (isGadget(kind)) return `Tap a hole for the ${name}'s ${(catalogue[kind].legs[0] ?? "").toUpperCase()} pin`;
     return `Tap a hole for the ${name}'s first leg`;
   }
   if (state.wireFrom !== null) return `Tap the hole for the wire's other end (from ${state.wireFrom})`;

@@ -1,4 +1,5 @@
 import { gpioCount } from "./pico-protocol.js";
+import type { DialMove, Gadget } from "./gadget-devices.js";
 import type { Air, I2cSensor, ImuSetting, Motion, PicoCommand, PicoError, PicoEvent, PicoFault, PicoFrame, PicoState, PinReport } from "./pico-protocol.js";
 
 export type PicoHandlers = {
@@ -25,6 +26,8 @@ export type PicoClient = {
   setStrips(gpios: readonly number[]): void;
   setSensors(sensors: readonly I2cSensor[]): void;
   setAir(air: Air): void;
+  setGadgets(gadgets: readonly Gadget[]): void;
+  moveDial(move: DialMove): void;
   setFiles(files: Readonly<Record<string, string>> | null): void;
   setHubReply(reply: number): void;
   askBoard(ask: number): void;
@@ -85,6 +88,8 @@ export async function startPico(handlers: PicoHandlers, place: PicoPlace = {}): 
     setStrips: (gpios) => send({ type: "strips", gpios: [...gpios] }),
     setSensors: (sensors) => send({ type: "sensors", sensors: [...sensors] }),
     setAir: (air) => send({ type: "air", air }),
+    setGadgets: (gadgets) => send({ type: "gadgets", gadgets: [...gadgets] }),
+    moveDial: (move) => send({ type: "dial", move }),
     setFiles: (files) => send({ type: "files", files: files === null ? null : { ...files } }),
     setHubReply: (reply) => send({ type: "hub", reply }),
     askBoard: (ask) => send({ type: "ask", ask }),

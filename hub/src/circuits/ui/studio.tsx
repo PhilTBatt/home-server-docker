@@ -24,6 +24,8 @@ import { TiltBox, type TiltState } from "./tilt-box.js";
 import { CircuitsSheet } from "./circuits-sheet.js";
 import { CloseIcon, LessonIcon } from "./icons.js";
 import { Inspector, isSensor, SensorControls, type InspectorActions } from "./inspector.js";
+import { GadgetControls } from "./gadget-controls.js";
+import { isGadget } from "../gadget-parts.js";
 import { WallSheet } from "../../bench/wall-sheet.js";
 import { NeedsSheet } from "./needs-sheet.js";
 import type { Decoration } from "./part-shapes.js";
@@ -1135,6 +1137,12 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
             extra={
               readingPart?.kind === "imu" ? (
                 tiltBox
+              ) : readingPart !== undefined && isGadget(readingPart.kind) ? (
+                <GadgetControls
+                  part={readingPart}
+                  onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))}
+                  run={{ screen: frame.parts.find((one) => one.id === readingPart.id)?.screen ?? null, onDial: (move) => controller.moveDial(move) }}
+                />
               ) : readingPart !== undefined && isSensor(readingPart) ? (
                 <SensorControls part={readingPart} onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))} />
               ) : readingPart?.kind === "buzzer" ? (

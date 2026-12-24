@@ -5,6 +5,8 @@ import { canSwap, turnSpot, type Selection } from "../store.js";
 import { partTitle, trimmed, valueSaid, valueWords } from "../words.js";
 import { BinIcon, CloseIcon, DownIcon, MinusIcon, PlusIcon, SwapIcon, TurnIcon } from "./icons.js";
 import { ledHues, wireHues } from "./part-shapes.js";
+import { GadgetControls } from "./gadget-controls.js";
+import { gadgetSummary, isGadget } from "../gadget-parts.js";
 
 export type InspectorActions = {
   setField: (id: string, field: Field, value: number | LedColour, merge?: boolean) => void;
@@ -155,6 +157,7 @@ function PartControls({ part, circuit, actions }: { part: Part; circuit: Circuit
   const aFirst = part.kind === "switch" ? holePoint(part.at[0] as string).x < holePoint(part.at[2] as string).x : true;
   const leftSet = aFirst ? 0 : 1;
   if (isSensor(part)) return <SensorControls part={part} onSet={(field, value, merge) => actions.setField(part.id, field, value, merge)} />;
+  if (isGadget(part.kind)) return <GadgetControls part={part} onSet={(field, value, merge) => actions.setField(part.id, field, value, merge)} />;
   return (
     <div class="cs-controls">
       {fields.includes("value") && part.value !== undefined ? (
@@ -276,7 +279,7 @@ export function Inspector({ circuit, selected, brief, actions, onSize }: { circu
   const shortId = part !== undefined ? part.id : (wire as Wire).id;
   const where = part !== undefined ? (part.at.length <= 3 ? part.at.join(" · ") : `${part.at[0]} to ${part.at[part.at.length - 1]}`) : `${(wire as Wire).colour}, ${(wire as Wire).from} to ${(wire as Wire).to}`;
   const short = brief && part !== undefined;
-  const summary = part === undefined ? "" : part.value !== undefined ? valueWords(part.kind, part.value) : part.colour !== undefined ? part.colour : part.count !== undefined ? `${part.count} LEDs` : part.kind === "switch" ? "slide" : part.kind === "pir" ? (part.set === 1 ? "movement" : "still") : part.kind === "reed" ? (part.set === 1 ? "shut" : "open") : part.kind === "beam" ? (part.set === 1 ? "clear" : "broken") : part.kind === "lux" ? `${luxOf(part.set ?? 0)} lux` : part.set !== undefined ? `${Math.round(part.set * 100)} %` : "";
+  const summary = part === undefined ? "" : isGadget(part.kind) ? gadgetSummary(part) : part.value !== undefined ? valueWords(part.kind, part.value) : part.colour !== undefined ? part.colour : part.count !== undefined ? `${part.count} LEDs` : part.kind === "switch" ? "slide" : part.kind === "pir" ? (part.set === 1 ? "movement" : "still") : part.kind === "reed" ? (part.set === 1 ? "shut" : "open") : part.kind === "beam" ? (part.set === 1 ? "clear" : "broken") : part.kind === "lux" ? `${luxOf(part.set ?? 0)} lux` : part.set !== undefined ? `${Math.round(part.set * 100)} %` : "";
   const turning = part !== undefined && turnSpot(circuit, part.id).problem === null;
   return (
     <section ref={onSize} class={`cs-inspector${short ? " cs-brief" : ""}`} aria-label={title}>

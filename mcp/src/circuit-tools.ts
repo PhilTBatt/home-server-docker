@@ -6,7 +6,7 @@ import { unseenCharacters } from "./unseen.js";
 
 export const circuitReadTools = ["get_circuit"];
 export const circuitActionTools = ["change_circuit"];
-export const circuitKinds = ["battery", "supply", "resistor", "pot", "led", "capacitor", "button", "switch", "diode", "npn", "nmos", "motor", "buzzer", "ldr", "pico", "strip", "imu", "sht", "lux", "pir", "reed", "beam"] as const;
+export const circuitKinds = ["battery", "supply", "resistor", "pot", "led", "capacitor", "button", "switch", "diode", "npn", "nmos", "motor", "buzzer", "ldr", "pico", "strip", "imu", "sht", "lux", "pir", "reed", "beam", "bme", "veml", "oled", "dial"] as const;
 export const circuitLedColours = ["red", "yellow", "green", "blue", "white"] as const;
 export const circuitWireColours = ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"] as const;
 export const circuitOps = ["add", "set", "move", "connect", "disconnect", "remove"] as const;
@@ -18,10 +18,10 @@ const hole = z.string().regex(/^(?:[a-j]|tp|tn|bp|bn)(?:[1-9]|[1-5][0-9]|6[0-3])
 const partId = z.string().regex(/^[a-z]{1,4}[1-9][0-9]{0,2}$/);
 const wireId = z.string().regex(/^w[1-9][0-9]{0,2}$/);
 const fields = {
-  value: z.number().positive().max(1e7).optional().describe("battery volts (3, 4.5, 6 or 9), supply amps (0.5, 1, 2 or 3), resistor ohms (1 to 10000000), pot ohms (100 to 1000000) capacitor farads (0.00000000001 to 0.0047) or the degrees C around an sht (up to 50)"),
+  value: z.number().positive().max(1e7).optional().describe("battery volts (3, 4.5, 6 or 9), supply amps (0.5, 1, 2 or 3), resistor ohms (1 to 10000000), pot ohms (100 to 1000000) capacitor farads (0.00000000001 to 0.0047) or the degrees C around an sht or bme (up to 50), or a dial's address (48 to 55)"),
   colour: z.enum(circuitLedColours).optional().describe("an LED's colour"),
-  set: z.number().min(0).max(1).optional().describe("a pot's wiper, the light on an ldr or lux, or the humidity round an sht, 0 to 1; or a switch's position, a pir seeing movement (1) a reed shut (1) or a beam clear (1), 0 or 1"),
-  count: z.int().min(1).max(60).optional().describe("how many LEDs on a strip"),
+  set: z.number().min(0).max(1).optional().describe("a pot's wiper, the light on an ldr, lux or veml, or the humidity round an sht or bme, 0 to 1; or a switch's position, a pir seeing movement (1) a reed shut (1) a beam clear (1) or an oled being an SH1106 (1), 0 or 1"),
+  count: z.int().min(1).max(60).optional().describe("how many LEDs on a strip, or a bme's air pressure in hPa less 970"),
 };
 const at = z.array(hole).min(1).max(40).describe("The holes its legs go in, in the kind's leg order from get_circuit's description");
 

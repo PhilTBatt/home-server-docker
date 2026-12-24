@@ -2,8 +2,9 @@ import type { ComponentChildren } from "preact";
 import { catalogue, picoPins, type Hole, type LedColour, type Part, type WireColour } from "../model.js";
 import { bodyOf, coveredHoles, holePoint, resistorBands, type Point } from "../geometry.js";
 import { valueWords } from "../words.js";
+import { GadgetShape } from "./gadget-shapes.js";
 
-export type Decoration = { glow?: number; burnt?: boolean; pressed?: boolean; spin?: number; note?: string; rgb?: readonly number[]; smoking?: boolean; sounding?: boolean; spinning?: number; warn?: boolean };
+export type Decoration = { glow?: number; burnt?: boolean; pressed?: boolean; spin?: number; note?: string; rgb?: readonly number[]; smoking?: boolean; sounding?: boolean; spinning?: number; warn?: boolean; screen?: string };
 
 export const wireHues: Readonly<Record<WireColour, string>> = {
   red: "#d9382e",
@@ -717,6 +718,8 @@ export function PartShape({ part, spot, decoration = null, bare = false, crowd =
       <Imu part={part} />
     ) : kind === "sht" || kind === "lux" || kind === "pir" ? (
       <Breakout part={part} />
+    ) : kind === "bme" || kind === "veml" || kind === "oled" || kind === "dial" ? (
+      <GadgetShape part={part} screen={decoration?.screen ?? null} />
     ) : kind === "reed" ? (
       <Reed part={part} spot={at} bare={bare} />
     ) : kind === "beam" ? (
@@ -774,4 +777,8 @@ export const trayParts: Readonly<Record<string, Part>> = {
   pir: { id: "pir1", kind: "pir", at: ["e1", "e2", "e3"], set: 0 },
   reed: { id: "reed1", kind: "reed", at: ["tp1", "tp2"], set: 1 },
   beam: { id: "beam1", kind: "beam", at: ["tp1", "tp2", "tp3", "tp4", "tp5"], set: 1 },
+  bme: { id: "bme1", kind: "bme", at: ["e1", "e2", "e3", "e4", "e5", "e6"], value: 21, set: 0.45, count: 43 },
+  veml: { id: "veml1", kind: "veml", at: ["e1", "e2", "e3", "e4", "e5"], set: 0.5 },
+  oled: { id: "oled1", kind: "oled", at: ["e1", "e2", "e3", "e4"], set: 0 },
+  dial: { id: "dial1", kind: "dial", at: ["e1", "e2", "e3", "e4"], value: 48 },
 };

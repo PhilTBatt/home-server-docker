@@ -127,7 +127,7 @@ function clamp(value: number, least: number, most: number): number {
   return Math.min(most, Math.max(least, value));
 }
 
-export const breakouts: readonly Part["kind"][] = ["imu", "sht", "lux", "pir"];
+export const breakouts: readonly Part["kind"][] = ["imu", "sht", "lux", "pir", "bme", "veml", "oled", "dial"];
 
 export function bodyOf(part: Part, spot?: Point): Body {
   const points = part.at.map(holePoint);
@@ -155,6 +155,9 @@ export function bodyOf(part: Part, spot?: Point): Body {
     const left = Math.min(first.x, last.x);
     return { shape: "box", x: left - 11, y: first.y - 64, width: 7 * pitch + 22, height: 74 };
   }
+  if (kind === "oled") return { shape: "box", x: middle.x - 60, y: first.y - 88, width: 120, height: 98 };
+  if (kind === "dial") return { shape: "box", x: middle.x - 41, y: first.y - 72, width: 82, height: 82 };
+  if (kind === "bme" || kind === "veml") return { shape: "box", x: Math.min(first.x, last.x) - 11, y: first.y - 44, width: (points.length - 1) * pitch + 22, height: 54 };
   if (kind === "sht" || kind === "lux" || kind === "pir") {
     const left = Math.min(first.x, last.x);
     return { shape: "box", x: left - 11, y: first.y - 44, width: (points.length - 1) * pitch + 22, height: 54 };
