@@ -138,7 +138,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: Good morning stays on the wall for twenty minutes after you say I'm up: today on the hills, your train and how far away it is, and what happened while you slept. Say back when you've seen it.
 - 2026-12-23: When something in your calendar is at a place you've saved, the wall counts you down to leaving for it, and draws the way you walked there last time.
 - 2026-12-23: When nothing else is up on the wall you see me listen, think and talk, with a ring for each thing I'm really looking at. When I've answered, the page it came from comes up for a moment.
-- 2026-12-24 JARVIS_HUB_TOOLS: X on the controller is Tell me more. In the wall's new look it presses the page's own button, and in the old look I tell you what's on the wall, as if you'd asked what am I looking at.
 - 2026-12-23: The wall counts down a timer's last minute, big, and when you've asked me to find your phone it shows how long it'll keep ringing.
 - 2026-12-23 JARVIS_HUB_TOOLS: Ask me when you can next see the space station go over. I work it out here from NASA's own path for it, and nothing about where you live is sent.
 - 2026-12-23: You can keep up to four stations as tabs on the wall's departures. On your phone, show a station's board and press the star under it, and the magnifying glass has the list, to reorder or remove.
@@ -171,8 +170,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: The Email page on your phone also shows who fills your inbox and makes them stop, opens an email with its real sender, and pulls out dates and codes. I can write you a reply, and only you can send it.
 - 2026-12-23: There's a tiny AI to watch on your phone. Open Workshop and tap The tiny AI at the bottom: it writes a little dinosaur story and shows what it's thinking at every word, with ten short lessons.
 - 2026-12-24 JARVIS_HUB_TOOLS: With a page on the wall, say make this a favourite and it comes first on the map of pages. Take this off my favourites undoes it. On your phone, tap the star by a page under Wall, then Wand.
-- 2026-12-24 JARVIS_HUB_TOOLS: Once hold to talk is switched on, hold the right trigger on your controller, speak, and let go to send. It uses the room's microphone and does nothing while I'm muted. Whoever is holding the pad can use it.
-- 2026-12-24 JARVIS_HUB_TOOLS: A button on a gadget can stop me talking, mute me, or turn me up or down a step. Nothing on a button unmutes me: that's still done on the server.
 
 ## Already told
 
