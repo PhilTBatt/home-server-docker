@@ -20,6 +20,7 @@ import { createLook } from "./modules/look/look.js";
 import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
 import { lookRoutes } from "./modules/look/routes.js";
 import { boardFor, trains } from "./modules/trains/routes.js";
+import { createMyTrain, hisTrain } from "./modules/trains/my-train.js";
 import type { GuideBook } from "./modules/deals/guides.js";
 import { dealPage, dealWallPage } from "./modules/deals/page.js";
 import type { DealWatcher } from "./modules/deals/watcher.js";
@@ -1013,6 +1014,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   } : undefined;
   app.register(trainExplorerRoutes, { prefix: "/train-explorer", explorer: trainExplorer, guest: () => guestNow(), openWall: openTrainPage });
   const journeySearch = trainExplorer === undefined || explorerSettings?.journeys !== true ? undefined : (options.journeySearch ?? createJourneySearch(trainExplorer.client, { changeMinutes: options.config.trains.journey?.walk, log: (facts) => app.log.info({ trainJourneys: facts }, "the journey search") }));
+  const myTrain = features.trains ? createMyTrain({ out: { settings: options.config.trains, walk: options.config.leave?.nudge === true ? options.config.leave.walk : 0, spare: options.config.leave?.nudge === true ? options.config.leave.spare : 0 }, home: options.config.trainWatch?.home?.trains ?? null, morningEnds: options.config.trainAlerts.end, his: (now) => hisTrain(leaveNudge, now), explorer: trainExplorer, search: journeySearch, log: (facts) => app.log.info({ myTrain: facts }, "his next train") }) : undefined;
   const disruptionWatch = options.config.disruptions === undefined ? undefined : (options.disruptions ?? disruptionsFor(options.config, { board: features.trains ? doctor.trains : undefined, trams: tramSettings === undefined ? undefined : tramsRead, timetable: tramTimetable !== undefined, search: journeySearch, office: officeDays, mode: wallMode, send: (notification) => sendToNtfy(options.config.ntfyTopic, notification), log: (facts, line) => app.log.info({ disruptions: facts }, line) }));
   if (disruptionWatch !== undefined && options.disruptions === undefined) startDisruptions(disruptionWatch, (stop) => app.addHook("onClose", async () => stop()));
   app.register(disruptionRoutes, { prefix: "/disruptions", disruptions: disruptionWatch });

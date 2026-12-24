@@ -9,7 +9,7 @@ export const stationTextPattern = /^[A-Za-z0-9][A-Za-z0-9 '&.,()-]{1,59}$/;
 export type RunAsk = { from: string; at: string; day: string; to: string | null };
 export type StopTimes = { booked: string | null; expected: string | null; actual: boolean; late: number | null };
 export type StopPlatform = { now: string | null; booked: string | null; confirmed: boolean; changed: boolean; usual: string | null };
-export type RunStop = { name: string; code: string | null; arrive: StopTimes | null; depart: StopTimes | null; platform: StopPlatform; cancelled: boolean; status: string | null; asked: "from" | "to" | null; requestStop: boolean };
+export type RunStop = { name: string; code: string | null; arrive: StopTimes | null; depart: StopTimes | null; platform: StopPlatform; cancelled: boolean; status: string | null; asked: "from" | "to" | null; requestStop: boolean; vehicles?: number };
 export const whereKinds = ["waiting", "at", "between", "arrived", "unknown"] as const;
 export type WhereKind = (typeof whereKinds)[number];
 export type RunWhere = { kind: WhereKind; stop: number | null; next: number | null; fraction: number; reported: boolean; words: string };
@@ -104,6 +104,7 @@ export function stopOf(call: RttCall, asked: RunStop["asked"]): RunStop {
     status: call.status === null ? null : call.status.toLowerCase().replace(/_/g, " "),
     asked,
     requestStop: call.requestStop,
+    ...(call.vehicles === null ? {} : { vehicles: call.vehicles }),
   };
 }
 
