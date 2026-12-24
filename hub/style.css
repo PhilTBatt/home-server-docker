@@ -4738,6 +4738,51 @@ dialog::backdrop {
   display: none;
 }
 
+.parts-box {
+  margin: 12px 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.parts-box[hidden] {
+  display: none;
+}
+
+.parts-box-item {
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.parts-box-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.parts-box-tick input {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.parts-box-line {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.parts-box-warn {
+  margin: 4px 0 2px;
+  font-size: 0.8rem;
+  color: var(--warm);
+}
+
 .parts-find,
 .parts-form {
   display: flex;

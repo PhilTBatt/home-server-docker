@@ -1112,6 +1112,20 @@
             <input id="parts-code" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">
             <button type="submit">Look up</button>
           </form>
+          <div id="parts-box" class="parts-box" hidden>
+            <h3 class="parts-form-title">What are these old bits?</h3>
+            <div class="parts-actions">
+              <button id="parts-box-take" type="button">Take a photo</button>
+              <button id="parts-box-pick" type="button">Pick a photo</button>
+            </div>
+            <input id="parts-box-take-file" type="file" accept="image/*" capture="environment" aria-label="Take a photo of old parts" hidden>
+            <input id="parts-box-pick-file" type="file" accept="image/*" aria-label="Pick a photo of old parts" hidden>
+            <canvas id="parts-box-canvas" width="1" height="1" hidden></canvas>
+            <p id="parts-box-note" class="small"></p>
+            <p id="parts-box-status" class="small" aria-live="polite"></p>
+            <ul id="parts-box-list" class="parts-list"></ul>
+            <button id="parts-box-add" class="primary" type="button" hidden>Add the ticked ones to the drawer</button>
+          </div>
           <dialog id="parts-sheet" class="sheet" aria-labelledby="parts-form-title">
             <div class="sheet-top">
               <h2 id="parts-form-title">New part</h2>
