@@ -10,4 +10,5 @@ export const lookPages = {
   server: () => import("./wall-look-server.js"),
   security: () => import("./wall-look-security.js"),
   printer: () => import("./wall-look-printer.js"),
+  dealwatch: () => import("./wall-look-deals.js"),
 };

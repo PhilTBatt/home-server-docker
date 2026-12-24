@@ -122,6 +122,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: With the network up on the wall, say show me what's blocked, and the picture turns over into where your lookups went.
 - 2026-12-23: Security on the wall is four walls round the server. One that can't be checked is grey, and never counted as up.
 - 2026-12-23 PRINTER: Say show me the printer, and the wall draws the very thing you're printing, growing layer by layer, with the camera, the plate from above and the models you've got ready beside it.
+- 2026-12-23: Say show me my deals, and the wall has the best six under your prices, or everything I'm watching on one picture. Point at one to see how it compares with the price you set.
 
 ## Already told
 

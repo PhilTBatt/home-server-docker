@@ -80,3 +80,7 @@ paths:
 - `wall-look-print.js` draws a print from its `Outline` and is the only place that does: `drawPrint` (big, worked out once into its own canvas for each layer and turn, then only copied), `drawAbove` (the plate) and `printThing` (pushed as shapes, for `pen.model`). `shapeOf(key, again)` fetches one from `/api/shapes/<key>` and keeps it. With no outline the plate stays empty: never add a stand-in shape.
 - The camera's rules hold in `wall-look-printer.js`: a same-origin `Image` drawn with `drawImage`, one asked for at a time, a second apart (ten when the wall's still), only from the paint of a tab that shows it, since asking is what keeps the camera open. The canvas is never read back or saved. An old picture is dropped after `cameraDeadMs`, not left up as now.
 - `pen.again()` asks the stage for one more frame, for a picture that arrives while the wall is standing still.
+
+## Deals
+- `look/pages/deals.ts` takes `dealPage` whole and sends his own search names, today's cheapest price, his price and when he changed it: never a listing's title, link, item number or seller, and never an average, a trend or an older eBay price (records 0019, 0021 and 0155). `matches: null` is "Not checked" and `0` is "Nothing listed": keep them apart everywhere. A guest gets one tab with no rows and no counts.
+- One is opened by pointing: `draw.picks` holds each one's words and `draw.ones` its drawing, so the wall needs no second read. `onedeal` is the same thing as a tab of its own when the hub is told which (`ask.picked`, the search's id).
