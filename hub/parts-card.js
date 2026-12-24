@@ -261,6 +261,7 @@ async function ask(path, method, body) {
 function draw() {
   if (shownView === null) return;
   part("parts-summary").textContent = summaryText(shownView);
+  for (const id of ["parts-filter-label", "parts-filter"]) part(id).hidden = shownView.parts.length === 0;
   const items = filtered(shownView.parts, input("parts-filter").value).map((one) => {
     const item = document.createElement("li");
     item.className = one.missing ? "parts-item parts-missing" : "parts-item";

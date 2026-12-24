@@ -44,3 +44,9 @@ test("a box the page starts hidden really is, since every input, dropdown and te
   for (const name of ["input", "select", "textarea"]) assert.ok(rules.some((rule) => rule.selectors.includes(`${name}[hidden]`) && /display:\s*none/.test(rule.body)), name);
   assert.match(html, /<input id="worklog-photo-file"[^>]*\shidden>/);
 });
+
+test("a box beside its button is the button's height, so the two line up, and a sheet's last buttons don't touch", () => {
+  const rule = (/** @type {string} */ selector) => rules.find((one) => one.selectors.includes(selector))?.body ?? "";
+  for (const box of ["input", "select"]) assert.match(rule(`.lists-add-row > ${box}`), /margin:\s*0;/, box);
+  assert.match(rule(".parts-form > button + button"), /margin-top:\s*8px;/);
+});
