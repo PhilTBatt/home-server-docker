@@ -103,6 +103,7 @@ import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLi
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
 import { tellOpened } from "./wall-opened.js";
+import { isPad, menuSpots, menuTiles, moreQuery, moreWord, padAims, padBubblePad, padHolds, padShown, padSpot, padSteps } from "./wall-menu.js";
 import { startTouch } from "./wall-touch-show.js";
 import { startHands } from "./wall-hands-show.js";
 import { server3dOn } from "./wall-server3d.js";
@@ -118,7 +119,7 @@ import { showPin } from "./wall-pin-show.js";
 import { watchZoom } from "./wall-hands-show.js";
 import { sayHint } from "./tap-answers.js";
 import { createWallLook } from "./wall-look-wall.js";
-import { soonTimer } from "./wall-look.js";
+import { lookScale, soonTimer } from "./wall-look.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, pairClosedRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -2846,6 +2847,7 @@ function targets() {
   if (!castShade.hidden) return list;
   if (newLook.covers()) {
     list.push(...newLook.targets());
+    list.push(...menuSpots(padNow.at, newLook.show.stage?.spots() ?? [], list, lookScale));
     if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: lookFitChip });
     return lockedTargets(list, state.picture, state.jarvis);
   }
@@ -2857,7 +2859,45 @@ function targets() {
   list.push(...tapTargets(stage.classList.contains("cv-shown") && !byId("canvas").hidden, shrunkUnderCaption(document.body.classList.contains("captioned"), fitClasses.find((fit) => byId("cv-box").classList.contains(fit)) ?? ""), [...byId("cv-box").querySelectorAll("[data-cv-tap]")].flatMap((element) => (element instanceof HTMLElement ? [{ key: element.dataset.cvTap ?? "", box: boxInStage(element) }] : []))));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
   list.push(...claudePageTargets());
+  if (stage.classList.contains("listed")) list.push(...menuTiles(padNow.at, [...byId("pm-panels").querySelectorAll("[data-pm]")].flatMap((tile) => (tile instanceof HTMLElement ? [{ id: tile.dataset.pm ?? "", box: boxInStage(tile), panel: tile.parentElement?.parentElement instanceof HTMLElement ? boxInStage(tile.parentElement.parentElement) : null }] : []))));
   return lockedTargets(list, state.picture, state.jarvis);
+}
+
+/** @type {{ seen: import("./wall-menu.js").Pad | null, at: string | null }} */
+const padNow = { seen: null, at: null };
+/** @type {{ word: "yes" | "no" | null, again: AbortController }} */
+const moreTold = { word: null, again: new AbortController() };
+
+/**
+ * @param {unknown} view
+ * @param {number} now
+ */
+function followPad(view, now) {
+  const next = isPad(view) ? view : null;
+  const did = padSteps(padNow.seen, next);
+  const was = padNow.at;
+  padNow.seen = next;
+  padNow.at = next === null ? null : next.at;
+  if (was !== null && padNow.at === null) pages.movedAt = -Infinity;
+  showPad();
+  if (did.pick && pointerShown(pages.movedAt, now) && login.hidden && setup.hidden) openReached(now);
+  if (did.more > 0 && targets().some((one) => one.kind === "more")) newLook.tap({ kind: "more", key: "more" });
+}
+
+function showPad() {
+  stage.classList.toggle("pad-on", padShown(padNow.at, targets()));
+}
+
+/**
+ * @param {number} now
+ */
+function aimPad(now) {
+  showPad();
+  const spot = padSpot(padNow.at, targets());
+  if (spot === null || !padAims(spot, pages.point, pages.movedAt, now)) return;
+  pages.point = spot;
+  pages.points = [];
+  pages.movedAt = now;
 }
 
 /**
@@ -3038,7 +3078,7 @@ function drawPointer(now) {
   const list = showing ? targets() : [];
   const reached = bubbleFor(pages.point, list.map((one) => one.box));
   pages.reached = reached === null ? null : list[reached];
-  const box = reached === null ? { left: pages.point.x - 18, top: pages.point.y - 18, width: 36, height: 36 } : bubbleAround(list[reached].box);
+  const box = reached === null ? { left: pages.point.x - 18, top: pages.point.y - 18, width: 36, height: 36 } : bubbleAround(list[reached].box, padNow.at === null ? undefined : padBubblePad);
   bubble.style.left = `${box.left}px`;
   bubble.style.top = `${box.top}px`;
   bubble.style.width = `${box.width}px`;
@@ -4315,6 +4355,10 @@ function pointerKey(event) {
     event.preventDefault();
     return true;
   }
+  if (padHolds(padShown(padNow.at, targets()), event.key)) {
+    event.preventDefault();
+    return true;
+  }
   const moved = movePointer(pages.point, event.key, { repeat: event.repeat, shift: event.shiftKey });
   if (moved !== null) {
     event.preventDefault();
@@ -5153,6 +5197,8 @@ export function render() {
   followFling(now);
   showZoom();
   touchControl?.show();
+  if (moreWord(newLook.covers(), targets()) !== moreTold.word) moreTold.again.abort();
+  aimPad(now);
   drawPointer(now);
   caption.hidden = covered || words === null;
   document.body.classList.toggle("captioned", words !== null);
@@ -5599,8 +5645,13 @@ function lookAgain() {
  */
 async function followJarvis(signal) {
   while (!signal.aborted) {
+    const again = new AbortController();
+    const stop = () => again.abort();
+    signal.addEventListener("abort", stop);
     try {
-      const response = await fetch(`/api/wall/jarvis?after=${state.seq}&private=${encodeURIComponent(pages.privateNow.join(","))}`, { cache: "no-store", signal: limited(signal, jarvisLimitMs) });
+      moreTold.word = moreWord(newLook.covers(), targets());
+      moreTold.again = again;
+      const response = await fetch(`/api/wall/jarvis?after=${state.seq}&private=${encodeURIComponent(pages.privateNow.join(","))}${moreQuery(moreTold.word)}`, { cache: "no-store", signal: limited(again.signal, jarvisLimitMs) });
       if (refused(response)) return;
       if (!response.ok) throw new Error(`the hub answered ${response.status}`);
       /** @type {JarvisView} */
@@ -5610,17 +5661,21 @@ async function followJarvis(signal) {
       showTold();
       const privateBefore = pages.privateNow.join(",");
       takePages(jarvis);
+      followPad(/** @type {{ pad?: unknown }} */ (jarvis).pad, Date.now());
       if (lockedDown(jarvis) !== lockedDown(state.picture) || pages.privateNow.join(",") !== privateBefore) lookAgain();
       state.seq = jarvis.seq;
       state.jarvisFailures = 0;
       carriedOn(render);
     } catch {
       if (signal.aborted) return;
+      if (again.signal.aborted) continue;
       state.jarvisFailures++;
       state.seq = -1;
       pages.seen = { opens: null, backs: null };
       carriedOn(render);
       await pause(retryMs, signal);
+    } finally {
+      signal.removeEventListener("abort", stop);
     }
   }
 }
