@@ -25,7 +25,7 @@ export const nextWaitMs = 20_000;
 export const privacyCheckMs = 1_000;
 export const wallCookie = "wall_token";
 export const wallCookieDays = 365;
-export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand", "GET /events/today", "GET /events/feed", "GET /media/poster/:id", "GET /library/poster/:id", "GET /spotify/cover/:id", "GET /wall/weather", "GET /wall/voice/next", "GET /wall/voice/clip", "GET /wall/loudness", "GET /wall/sky", "GET /wall/look/:page"]);
+export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand", "GET /wall/bench/look", "GET /events/today", "GET /events/feed", "GET /media/poster/:id", "GET /library/poster/:id", "GET /spotify/cover/:id", "GET /wall/weather", "GET /wall/voice/next", "GET /wall/voice/clip", "GET /wall/loudness", "GET /wall/sky", "GET /wall/look/:page"]);
 export const notebookPhotoRead = "GET /notebook/photos/:photo";
 
 export function castTalkFor(settings: Pick<WallSettings, "castTalk">, features: Pick<Features, "wall" | "talk">, caller: Caller): boolean {

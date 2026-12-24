@@ -49,7 +49,7 @@ test("a step can be gone to by its number, which counts as a move; one that isn'
   const gone = walk.move("step", 4);
   assert.deepEqual([gone?.view.step, gone?.view.short, gone?.view.flash, gone?.say.startsWith("Step 4 of 7. Black wire")], [4, "Black: ground", { what: "wire", id: "w2" }, true]);
   const key = gone?.view.key ?? 0;
-  for (const wrong of [0, 8, 2.5, undefined]) {
+  for (const wrong of [-1, 8, 2.5, undefined]) {
     const kept = walk.move("step", wrong);
     assert.deepEqual([kept?.view.step, kept?.view.key, kept?.say], [4, key, "There are 7 steps, and this is step 4."], String(wrong));
   }

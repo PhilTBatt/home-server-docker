@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createBuildWalk, walkAgainWords, walkBackWords, walkColours, walkDoes, walkFailedSay, walkGuestSay, walkLockedSay, walkNextWords, walkShowWords, walkStartWords, walkStepWords, walkStopWords, walkWhereWords, walkWordIn } from "./build-walk.js";
+import { createBuildWalk, walkAgainWords, walkApartWords, walkBackWords, walkColours, walkDoes, walkFailedSay, walkGuestSay, walkLockedSay, walkNextWords, walkShowWords, walkStartWords, walkStepWords, walkStopWords, walkTogetherWords, walkWhereWords, walkWordIn } from "./build-walk.js";
 import { codeWordIn } from "./code-words.js";
 import { buildWordIn } from "./build-list.js";
 import { nextWords, pauseWords, previousWords, showControlIn } from "./show-words.js";
@@ -35,9 +35,12 @@ test("the words: starting names a board, the strips or the opener; the rest are 
   assert.deepEqual(walkWordIn("help me build the filament box board please"), { kind: "start", name: "filament box board" });
   assert.deepEqual(walkWordIn("Walk me through the LED strips."), { kind: "start", name: "led strips" });
   assert.deepEqual(walkWordIn("walk me through the door opener"), { kind: "start", name: "door opener" });
+  assert.deepEqual(walkWordIn("walk me through the room board's case"), { kind: "start", name: "room board's case" });
+  assert.deepEqual(walkWordIn("Walk me through building my PC."), { kind: "start", name: "pc" });
+  for (const said of ["help me build a pc", "walk me through the case for a new pc", "just in case"]) assert.equal(walkWordIn(said), null, said);
   for (const said of walkStartWords) assert.equal(walkWordIn(said)?.kind, "start", said);
   for (const said of ["walk me through the recipe", "walk me through it", "let's build a snowman", "walk me through the last patch", "build the door sensor", "walk me through what the room board does"]) assert.equal(walkWordIn(said), null, said);
-  for (const [list, to] of [[walkNextWords, "next"], [walkBackWords, "back"], [walkAgainWords, "again"], [walkWhereWords, "where"]] as const) for (const said of list) assert.deepEqual(walkWordIn(said), { kind: "move", to }, said);
+  for (const [list, to] of [[walkNextWords, "next"], [walkBackWords, "back"], [walkAgainWords, "again"], [walkWhereWords, "where"], [walkApartWords, "apart"], [walkTogetherWords, "together"]] as const) for (const said of list) assert.deepEqual(walkWordIn(said), { kind: "move", to }, said);
   for (const said of walkStopWords) assert.deepEqual(walkWordIn(said), { kind: "stop" }, said);
   assert.deepEqual(walkWordIn("Stop the walk-through."), { kind: "stop" });
   assert.deepEqual(walkStepWords.map((said) => walkWordIn(said)), [5, 12, 3, 9, 4].map((step) => ({ kind: "move", to: "step", step })));
@@ -72,8 +75,7 @@ test("next step, go back and the rest are taken only while a walk-through is ope
     if (asked.method === "DELETE") return ((open = false), { status: 200, body: { open: null, say: "Walk-through closed at step 2 of 19." } });
     return { status: 200, body: { open: { step: 2 }, say: "Step 2 of 19. Red wire from j5 to bp5." } };
   });
-  const opened: string[] = [];
-  const walk = createBuildWalk("test-token-0123456789", { url: fake.url, opened: async () => void opened.push("circuit") });
+  const walk = createBuildWalk("test-token-0123456789", { url: fake.url });
   for (const said of ["next step", "go back", "say that again", "where am i", "show me where the yellow wire goes", "stop the walk-through"]) {
     const word = walk.wordIn(said);
     assert.ok(word !== null, said);
@@ -81,7 +83,8 @@ test("next step, go back and the rest are taken only while a walk-through is ope
   }
   assert.equal(walk.known(), false);
   assert.deepEqual(await walk.act({ kind: "start", name: "room board" }, signal), { say: "The room board, in 19 steps. Step 1. Seat the Pico." });
-  assert.deepEqual([walk.known(), opened], [true, ["circuit"]], "the wall's circuit page is opened for it");
+  assert.equal(walk.known(), true);
+  assert.deepEqual(fake.asked.filter((one) => one.url.includes("/wall/")), [], "the hub opens the wall's page itself, so he asks it for nothing more");
   assert.deepEqual(await walk.act({ kind: "move", to: "next" }, signal), { say: "Step 2 of 19. Red wire from j5 to bp5." });
   assert.deepEqual(fake.asked.at(-1), { method: "POST", url: "/guides/open/move", body: { to: "next" }, auth: "Bearer test-token-0123456789" });
   await walk.act({ kind: "move", to: "step", step: 5 }, signal);
@@ -130,7 +133,7 @@ test("a guest's hub, a lockdown, an unknown name and a silent hub each get one p
   assert.deepEqual(await walk.act({ kind: "start", name: "room board" }, signal), { say: walkLockedSay });
   assert.deepEqual(await walk.act({ kind: "move", to: "next" }, signal), { say: walkLockedSay });
   status = 404;
-  assert.match((await walk.act({ kind: "start", name: "kettle board" }, signal))?.say ?? "", /^I've no walk-through by that name\. I have the room, filament box, door, window and doorway boards, the light strips and the door opener\.$/);
+  assert.match((await walk.act({ kind: "start", name: "kettle board" }, signal))?.say ?? "", /^I've no walk-through by that name\. I have the room, filament box, door, window and doorway boards, the light strips and the door opener, and a case for each board\.$/);
   status = 500;
   assert.match((await walk.act({ kind: "start", name: "room board" }, signal))?.say ?? "", new RegExp(`^${walkFailedSay.replace(".", "\\.")}`));
   await fake.close();

@@ -58,7 +58,7 @@ test("Jarvis or the phone starts one, moves it, shows a wire and stops it, and b
   assert.equal((await app.inject({ url: "/guides/open", headers: hub })).json().open.step, 2);
   for (const payload of [{}, { to: "sideways" }, { to: 2 }]) assert.equal((await app.inject({ method: "POST", url: "/guides/open/move", headers: hub, payload })).statusCode, 400);
   for (const payload of [{}, { colour: "pink" }, { colour: "red", pick: 4 }, { colour: "red", pick: "x".repeat(81) }]) assert.equal((await app.inject({ method: "POST", url: "/guides/open/show", headers: hub, payload })).statusCode, 400);
-  for (const payload of [{ to: "step" }, { to: "step", step: "3" }, { to: "step", step: 0 }, { to: "step", step: 41 }, { to: "step", step: 2.5 }, { to: "next", step: 3 }]) assert.equal((await app.inject({ method: "POST", url: "/guides/open/move", headers: hub, payload })).statusCode, 400, JSON.stringify(payload));
+  for (const payload of [{ to: "step" }, { to: "step", step: "3" }, { to: "step", step: -1 }, { to: "step", step: 41 }, { to: "step", step: 2.5 }, { to: "next", step: 3 }]) assert.equal((await app.inject({ method: "POST", url: "/guides/open/move", headers: hub, payload })).statusCode, 400, JSON.stringify(payload));
   const jumped = await app.inject({ method: "POST", url: "/guides/open/move", cookies: phone, payload: { to: "step", step: 13 } });
   assert.deepEqual([jumped.statusCode, jumped.json().open.step, jumped.json().open.short], [200, 13, "Blue: light"]);
   await app.inject({ method: "POST", url: "/guides/open/move", headers: jarvis, payload: { to: "step", step: 2 } });

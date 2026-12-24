@@ -145,6 +145,10 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23 JARVIS_HUB_TOOLS: Ask me when you can next see the space station go over. I work it out here from NASA's own path for it, and nothing about where you live is sent.
 - 2026-12-23: You can keep up to four stations as tabs on the wall's departures. On your phone, show a station's board and press the star under it, and the magnifying glass has the list, to reorder or remove.
 - 2026-12-23 JARVIS_HUB_TOOLS: In a build walk-through, say go to step five and I jump straight there.
+- 2026-12-23: Whatever you're building goes on the workbench on the wall: a walk-through, your circuit, your PC or a model. In the studios on your phone it's More, then On the wall.
+- 2026-12-23 JARVIS_HUB_TOOLS: Say walk me through my PC and I'll take you through building it a step at a time, from the parts you've picked. Or the case for one of your boards: walk me through the room board's case.
+- 2026-12-23 JARVIS_HUB_TOOLS: With something on the workbench, say take it apart, put it back together, turn it left or zoom in.
+- 2026-12-23: Drag on your phone to turn what's on the workbench, and pinch to zoom. Your phone stays on the page it's on.
 
 ## Already told
 

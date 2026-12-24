@@ -406,8 +406,11 @@ import { pcPhotoRoutes } from "./modules/pc/photo-routes.js";
 import { circuitPage, keepCircuitUp } from "./modules/wall/circuit.js";
 import { guideRoutes } from "./modules/guides/routes.js";
 import { guidePage } from "./modules/guides/wall.js";
-import { createWalk } from "./modules/guides/walk.js";
-import { noPrices, pcPrices, pcWallPage } from "./modules/wall/pc.js";
+import { createWalk, type Walk } from "./modules/guides/walk.js";
+import { createBench, heardFrom, oldBenchPages } from "./modules/bench/bench.js";
+import { createLook, type BenchLook } from "./modules/bench/look.js";
+import { benchLookRoute, benchRoutes, type Opened as BenchOpened } from "./modules/bench/routes.js";
+import { noPrices, pcPrices, pcWallPage, totalOf } from "./modules/wall/pc.js";
 import { gameOpenRoutes, gameWallRead, games } from "./modules/games/routes.js";
 import type { OfficeDays } from "./modules/office/days.js";
 import { officeRoutes } from "./modules/office/routes.js";
@@ -693,7 +696,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const modelParts = options.config.models?.on === true ? (options.modelParts ?? createModelParts({ dataDir: options.modelsDir ?? dataDir, thingiverseToken: options.config.models.thingiverseToken, log: (facts, line) => app.log.info({ models: facts }, line) })) : undefined;
   app.register(modelsRoutes, { prefix: "/models", on: modelParts !== undefined, models: modelParts?.models, pictures: modelParts?.pictures, thingiverse: options.config.models?.thingiverseToken != null, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const modelLibrary = options.modelLibrary ?? createModelLibrary({ dir: options.modelsDir ?? dataDir, note: (facts, line) => app.log.info({ modelLibrary: facts }, line) });
-  const modelViews = createModelViews();
+  const modelViews = createModelViews((id) => bench.picked("model", id));
   const slicedTaker: { take?: TakesSliced } = {};
   app.register(modelLibraryRoutes, { prefix: "/model-library", library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, sliced: (model) => handSliced(modelLibrary, model, slicedTaker.take, (facts, line) => app.log.info({ modelLibrary: facts }, line)), found: modelParts === undefined ? undefined : foundBy(modelParts.models), pageOpen: () => desk.view(Date.now()).page?.id === "model" });
   const designParts = options.designParts ?? createDesignParts({ dir: options.modelsDir ?? dataDir, most: options.config.modelDesign?.most });
@@ -1205,8 +1208,35 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const pcBuilds = options.pc ?? createPcStore({ file: options.pcFile, note: (facts, line) => app.log.warn({ pc: facts }, line) });
   app.register(pcRoutes, { prefix: "/pc", store: pcBuilds });
   const workshopLogSet = setUpWorkshopLog(app, { prefix: "/workshop-log", config: options.config, printer: printerSet.parts, filament: filamentSet.parts, library: modelLibrary, printList, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, dir: options.workshopLogDir });
-  const guideWalk = createWalk({ locked: () => lockdownStore?.locked() === true, finished: (guide) => void workshopLogSet.parts.built(guide).catch(() => undefined) });
-  app.register(guideRoutes, { prefix: "/guides", walk: guideWalk, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
+  const guideWalk: Walk = createWalk({ locked: () => lockdownStore?.locked() === true, finished: (guide) => void workshopLogSet.parts.built(guide).catch(() => undefined), changed: () => benchLook.stir() });
+  const bench = createBench({
+    walk: guideWalk,
+    circuits: circuitStore,
+    live: circuitLive,
+    pcs: pcBuilds,
+    total: async (build) => totalOf(build, dealsPage ? await pcPrices({ watcher: dealWatcher, drawer: partsDrawer, now: new Date() }) : noPrices),
+    library: modelLibrary,
+    views: modelViews,
+    heard: heardFrom({ sensors: sensorsKept === undefined ? undefined : (now) => sensorsKept.sensors.view(now), door: options.config.door === undefined || options.door === undefined ? undefined : () => options.door?.door.view().doorway.at ?? null }),
+    changed: () => benchLook.stir(),
+  });
+  const benchLook: BenchLook = createLook(() => bench.key());
+  const benchPage = (): string => (wallPages.some((page) => page.id === "bench") ? "bench" : (oldBenchPages[bench.up()] ?? "circuit"));
+  const openBench = features.wall ? (by: string): Exclude<BenchOpened, "off"> => {
+    const page = benchPage();
+    if (binnedPage(page)) return "binned";
+    if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(page)) return "private";
+    desk.openPage(page, by === "jarvis" ? "jarvis" : "wand", Date.now());
+    return "opened";
+  } : undefined;
+  const benchUp = () => ["bench", "circuit", "pc", "model"].includes(desk.view(Date.now()).page?.id ?? "");
+  app.register(benchRoutes, { prefix: "/bench", bench, look: benchLook, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, origins: ownOrigins(options.config.hubHostname), openWall: openBench, pageUp: () => ["bench", "model"].includes(desk.view(Date.now()).page?.id ?? ""), turnModel: async (step) => {
+    const plates = await bench.modelPlates();
+    modelViews.step(step, plates);
+    return plates.length;
+  } });
+  if (features.wall) app.register(benchLookRoute, { prefix: "/wall/bench/look", look: benchLook, locked: () => lockdownStore?.locked() === true });
+  app.register(guideRoutes, { prefix: "/guides", walk: guideWalk, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, others: (name) => bench.start(name), elsewhere: async (asked, caller) => (caller === "login" || benchUp() ? bench.move(asked, guestNow()) : null), openWall: (caller) => openBench?.(caller) ?? "off" });
   const room = options.config.room?.lights === undefined || options.config.room.lights === null ? undefined : (options.room ?? roomParts(options.config).room);
   app.register(lightsRoutes, { prefix: "/lights", room });
   app.register(wakeRoutes, { prefix: "/wake-light", lights: room !== undefined, wake: options.config.room?.wake === undefined || options.config.room.wake === null ? undefined : options.wakeLight, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });

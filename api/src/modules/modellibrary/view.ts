@@ -14,13 +14,14 @@ export function isViewStep(value: unknown): value is ViewStep {
   return typeof value === "string" && (viewSteps as readonly string[]).includes(value);
 }
 
-export function createModelViews(): ModelViews {
+export function createModelViews(shown?: (id: string) => void): ModelViews {
   let held: ModelView = { id: null, plate: null, ...homeView, rev: 0 };
   const clamp = (value: number, [least, most]: readonly [number, number]) => Math.min(most, Math.max(least, value));
   return {
     view: () => ({ ...held }),
     show(id) {
       held = { id, plate: null, ...homeView, rev: held.rev + 1 };
+      shown?.(id);
       return { ...held };
     },
     step(step, plates) {

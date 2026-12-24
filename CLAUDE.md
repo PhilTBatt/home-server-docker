@@ -37,7 +37,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | location, daymap, outings | `location.md` |
 | lockdown, privacy | `privacy-and-lockdown.md` |
 | opens, deck | `hub-pages.md` |
-| circuits | `circuits.md`, then `docs/circuits.md` |
+| circuits, guides, bench | `circuits.md`, then `docs/circuits.md` |
 | pc | `pc.md`, then `docs/pc.md` |
 | workshop (big files, ZIPs, uploads) | `workshop.md` |
 | printer | `printer.md`, `printer-prints.md` |
