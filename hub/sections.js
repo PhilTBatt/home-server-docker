@@ -176,7 +176,7 @@ export const tabIds = ["home", "media", "wall", "more"];
 /** @type {Record<string, string>} */
 export const movedHashes = { server: "more", wand: "wall", deck: "wall", notebook: "workshop/log" };
 
-export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet", "making-sheet", "addto-sheet""email-sheet"];
+export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet", "making-sheet", "addto-sheet", "email-sheet"];
 
 /** @type {string[]} */
 export const openIds = [
