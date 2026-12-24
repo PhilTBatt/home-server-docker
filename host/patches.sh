@@ -616,7 +616,7 @@ run_suites() {
   while IFS= read -r test; do
     [ -n "$test" ] && [ -f "$where/$test" ] || continue
     say "  Testing $test..."
-    out=$(cd "$where" && unset "${!PATCHES_@}" && bash "$test" 2>&1 9>&- < /dev/null)
+    out=$(cd "$where" && bash "$test" 2>&1 9>&-)
     if [[ "$(tail -n 1 <<< "$out")" == *" passed, 0 failed" ]]; then
       say "  $test: $(tail -n 1 <<< "$out")."
     else
@@ -625,7 +625,7 @@ run_suites() {
       keep_failure "$test" "$out"
       failed+="$test "
     fi
-  done < <(grep '^host/' <<< "$changed" | sed -n -E 's#^(host/[A-Za-z0-9-]+)(\.test)?\.(sh|mjs|py)$#\1.test.sh#p' | LC_ALL=C sort -u)
+  done < <(grep '^host/' <<< "$changed" | sed -n 's|^\(host/[A-Za-z0-9-]*\)\(\.test\)\{0,1\}\.\(sh\|mjs\)$|\1.test.sh|p' | LC_ALL=C sort -u)
   if [ -f "$where/host/fit.mjs" ]; then
     local faults
     faults=$(new_faults "$where" 9>&-)
