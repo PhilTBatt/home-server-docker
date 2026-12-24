@@ -8,7 +8,7 @@ import { nextPage, notSwiped } from "../wand/wand.js";
 import { createBuiltPages } from "./built.js";
 import { createFolderPick, folderIds, guessedHome, homeOf } from "./folders.js";
 import { atTheTop, besideInFolder, besideTheMap, folderOrder, moveCallers, movePhrases, moveShape, moves, nothingBeside, nothingBesideAt, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
-import { cardOnlyPages, pageShownMs, wallFolders, wallPages } from "./pages.js";
+import { cardOnlyPages, isPrivate, openOnlyPages, pageIds, pageShownMs, wallFolders, wallPages } from "./pages.js";
 import { createJarvisDesk } from "./jarvis.js";
 import { anotherPage, privateInGuest, wall as wallRoutes, wallReads } from "./routes.js";
 
@@ -37,12 +37,12 @@ async function hubWith(more: Record<string, string> = {}) {
 const walkedOnto = (id: string) => id !== "pages" && !notSwiped.includes(id) && !cardOnlyPages.includes(id);
 
 test("each move names a phrase, a body is exactly a move and who it's by, and every page on the wall has a folder to go up to", () => {
-  assert.deepEqual(moves, ["next", "previous", "up", "close"]);
-  assert.deepEqual(movePhrases, { next: "show-next", previous: "show-back", up: "up-a-level", close: "back" });
+  assert.deepEqual(moves, ["next", "previous", "up", "close", "nexttab", "previoustab"]);
+  assert.deepEqual(movePhrases, { next: "show-next", previous: "show-back", up: "up-a-level", close: "back", nexttab: "next-tab", previoustab: "previous-tab" });
   assert.deepEqual(readMove({ move: "up", by: "wand" }), { move: "up", by: "wand" });
   for (const bad of [null, "up", [], {}, { move: "up" }, { by: "wand" }, { move: "down", by: "wand" }, { move: "up", by: "phil" }, { move: "up", by: "wand", guest: true }, { move: ["up"], by: "wand" }, { move: "tap", by: "wand" }]) assert.equal(readMove(bad), null, JSON.stringify(bad));
   assert.deepEqual(wallPages.map((page) => page.id).filter((id) => homeOf(id) === null), [], "a new page needs a folder, or going up from it lands in a guess");
-  assert.deepEqual([titleOfTarget("folderday"), titleOfTarget("pages"), titleOfTarget("not-a-page")], [wallFolders[0].title, wallPages.find((page) => page.id === "pages")?.title, "not-a-page"]);
+  assert.deepEqual([titleOfTarget("folderday"), titleOfTarget("pages"), titleOfTarget("not-a-page")], [wallFolders[0].title, "Every page", "not-a-page"]);
 });
 
 test("up goes from a page to its folder, from a folder to every page, and stops at the top", () => {
@@ -86,13 +86,12 @@ test("left and right walk the pages of the open page's folder in the folder's ow
       assert.equal(walked[walked.length - 1], inside[0]);
     }
   }
-  assert.ok(folderOrder("folderjarvis").includes("pages"), "one folder lists the map of every page as a member");
-  assert.equal(sideTarget({ open: "today", folder: null }, "next", all) === "pages" || sideTarget({ open: "mum", folder: null }, "next", all) === "pages", false, "which is a level up, not a page beside the others, so a sideways move never lands on it");
+  for (const page of pageIds) assert.notEqual(sideTarget({ open: page, folder: null }, "next", all), "pages", "the list of every page is a level up, not a page beside the others, so a sideways move never lands on it");
   assert.equal(sideTarget({ open: "pages", folder: folderIds[0] }, "next", all), folderIds[1], "at a folder, left and right are the folders beside it");
   assert.equal(sideTarget({ open: "pages", folder: folderIds[0] }, "previous", all), folderIds[folderIds.length - 1]);
   assert.equal(sideTarget({ open: "pages", folder: null }, "next", all), null, "every page is one thing: nothing beside it");
   assert.equal(sideTarget({ open: "pages", folder: null }, "previous", all), null);
-  const firstPages = wallPages.map((page) => page.id).filter((id) => !notSwiped.includes(id));
+  const firstPages = wallPages.filter((page) => page.listed !== false).map((page) => page.id).filter((id) => !notSwiped.includes(id));
   const shown = (id: string) => !notSwiped.includes(id);
   assert.equal(sideTarget({ open: null, folder: null }, "next", shown), firstPages[0], "with nothing open, the first page the touch swipe would open");
   assert.equal(sideTarget({ open: null, folder: null }, "previous", shown), firstPages[firstPages.length - 1]);
@@ -117,7 +116,7 @@ test("from any page the walk never leaves that page's folder, never lands on a p
       assert.equal(back, shownHere.length === 1 ? null : shownHere[(from - 1 + shownHere.length) % shownHere.length]);
     }
   }
-  const first = wallPages.map((page) => page.id).filter(walkedOnto)[0];
+  const first = "departures";
   const itsFolder = folderOrder(homeOf(first)?.folder ?? "");
   assert.notEqual(nextPage(first, "next", walkedOnto), sideTarget({ open: first, folder: null }, "next", walkedOnto), "the touch swipe's next page is another folder's here, so this isn't the touch swipe's order");
   assert.ok(!itsFolder.includes(nextPage(first, "next", walkedOnto) ?? ""));
@@ -191,7 +190,7 @@ test("the phone, the hub's token and Jarvis's token move the wall; the wall's ow
 
 test("left and right go round the open page's folder and no further, and a folder with one page has nothing beside it", async () => {
   const { app, move, open, opens, canShow, inFolderOf, onWall } = await hubWith();
-  const page = opens.find(walkedOnto) ?? "";
+  const page = opens.find((id) => walkedOnto(id) && inFolderOf(id).length >= 3 && !inFolderOf(id).includes(nextPage(id, "next", canShow) ?? "")) ?? "";
   const inFolder = inFolderOf(page);
   const from = inFolder.indexOf(page);
   assert.ok(inFolder.length >= 3 && opens.some((id) => walkedOnto(id) && !inFolder.includes(id)), "a folder of at least three, and pages outside it");
@@ -220,13 +219,13 @@ test("with nothing open next opens the touch swipe's first page and previous its
   assert.deepEqual([first.statusCode, first.json().open, first.json().phrase, first.json().title], [200, opens[0], "show-next", wallPages.find((page) => page.id === opens[0])?.title]);
   assert.equal(await onWall(), opens[0]);
   await move("close");
-  assert.equal((await move("previous")).json().open, opens[opens.length - 1], "and previous the last, as the swipe does");
+  assert.equal((await move("previous")).json().open, opens.filter((id) => wallPages.find((page) => page.id === id)?.listed !== false).at(-1), "and previous the last, as the swipe does");
   await open("pages");
   for (const way of ["next", "previous"]) {
     const side = await move(way);
     assert.deepEqual([side.statusCode, side.json()], [409, besideTheMap], `${way} at the list of every page`);
   }
-  assert.equal(await onWall(), "pages", "the list of every page stayed up");
+  assert.equal(await onWall(), "settings", "the list of every page stayed up");
   const top = await move("up");
   assert.deepEqual([top.statusCode, top.json()], [409, atTheTop]);
   await app.close();
@@ -245,7 +244,7 @@ test("up from a page opens its folder, then every page, then stops; left and rig
   assert.equal((await move("previous")).json().open, page);
   const up = await move("up");
   assert.deepEqual([up.statusCode, up.json().open, up.json().title], [200, folder, wallFolders.find((one) => one.id === folder)?.title]);
-  assert.equal((await app.inject({ url: "/wall/jarvis", headers: hub })).json().page.id, "pages");
+  assert.equal((await app.inject({ url: "/wall/jarvis", headers: hub })).json().page.tab, "pages");
   const nextFolder = await move("next");
   assert.deepEqual([nextFolder.statusCode, nextFolder.json().open], [200, folderIds[(folderIds.indexOf(folder) + 1) % folderIds.length]]);
   const all = await move("up");
@@ -259,10 +258,10 @@ test("up from a page opens its folder, then every page, then stops; left and rig
 
 test("in guest mode a private page is stepped over and not counted, and going up to a private list of pages is refused as opening it would be", async () => {
   const bare = await hubWith();
-  const [first, second, third] = bare.inFolderOf(bare.opens.find(walkedOnto) ?? "");
   const alwaysPrivate = readConfig(env).wall.privatePages;
-  const shownToGuests = (id: string) => bare.inFolderOf(id).filter((one) => !alwaysPrivate.includes(one));
-  const pair = shownToGuests(bare.opens.find((id) => walkedOnto(id) && !alwaysPrivate.includes(id) && shownToGuests(id).length === 2) ?? "");
+  const shownToGuests = (id: string) => bare.inFolderOf(id).filter((one) => !isPrivate(alwaysPrivate, one));
+  const pair = shownToGuests(bare.opens.find((id) => walkedOnto(id) && !isPrivate(alwaysPrivate, id) && shownToGuests(id).length === 2) ?? "");
+  const [first, second, third] = shownToGuests(bare.opens.find((id) => walkedOnto(id) && shownToGuests(id).length >= 3) ?? "");
   await bare.app.close();
   assert.ok(third !== undefined && pair.length === 2, "a folder of three or more and a folder of two");
   const { app, modes, move, open, onWall } = await hubWith({ WALL_PRIVATE_PAGES: `${second},${pair[1]},pages` });
@@ -342,7 +341,7 @@ test("a walk round every folder never lands on a kept page's holder, a card-only
   assert.ok("kept" in kept);
   const app = Fastify();
   app.decorateRequest("caller", "hub");
-  const details = Object.fromEntries(wallPages.map((page) => [page.id, async () => ({})]));
+  const details = Object.fromEntries([...pageIds, ...openOnlyPages].map((id) => [id, async () => ({})]));
   app.register(wallRoutes, { prefix: "/wall", features: config.features, settings: config.wall, desk, now: () => clock.at, waitMs: 40, mode: () => mode.now, pageDetails: details, built, folders: createFolderPick() });
   await app.ready();
   const move = (what: string) => app.inject({ method: "POST", url: "/wall/page/move", payload: { move: what, by: "wand" } });
@@ -360,7 +359,7 @@ test("a walk round every folder never lands on a kept page's holder, a card-only
     assert.deepEqual(round, inside.length === 1 ? [] : [...inside.slice(1), inside[0]], `next goes round ${folder.id} and comes back to its first page`);
     landed.push(...inside);
   }
-  assert.equal(new Set(landed).size, wallPages.length - notSwiped.length - cardOnlyPages.length - 1, "every page that's walked onto is in one folder's round");
+  assert.equal(new Set(landed).size, wallPages.length - notSwiped.length - cardOnlyPages.length, "every page that's walked onto is in one folder's round");
   for (const never of [...notSwiped, ...cardOnlyPages, "pages"]) assert.ok(!landed.includes(never), `${never} is never walked onto`);
   const jarvisPages = folderOrder("folderjarvis").filter(walkedOnto);
   assert.deepEqual([(await open(kept.kept.id)).json().open, (await move("next")).json().open], [kept.kept.id, jarvisPages[0]], "next from a kept page wraps to the Jarvis folder's first page");

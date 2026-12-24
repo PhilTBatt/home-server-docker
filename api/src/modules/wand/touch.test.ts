@@ -5,7 +5,7 @@ import { buildApp as buildHub } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { featuresShown } from "../system/shown.js";
 import { createJarvisDesk } from "../wall/jarvis.js";
-import { wallPages } from "../wall/pages.js";
+import { resolvePage, wallPages } from "../wall/pages.js";
 import { privateInGuest } from "../wall/routes.js";
 import { noPageToSwipe, notSwiped, wand } from "./routes.js";
 import { createWand, gestureWrong, mostZoom, nextPage, readGesture, touchWrong } from "./wand.js";
@@ -61,7 +61,9 @@ test("swipe and pinch are refused as before while WALL_TOUCH is off, and checked
 
 test("the next page goes round the wall's pages in order, either way, skipping what isn't shown", () => {
   const all = () => true;
-  const ids = wallPages.map((page) => page.id);
+  const ids = wallPages.filter((page) => page.listed !== false).map((page) => page.id);
+  assert.ok(ids.length === 17 && !ids.includes("football"));
+  assert.equal(nextPage("football", "next", all), ids[0], "from a page off the list it goes on round the list");
   assert.equal(nextPage(null, "next", all), ids[0]);
   assert.equal(nextPage(null, "back", all), ids[ids.length - 1]);
   assert.equal(nextPage(ids[0], "next", all), ids[1]);
@@ -76,7 +78,7 @@ test("a swipe opens the next page on the wall by wand, and the wall's feed carri
   const { app, desk, clock } = await buildApp();
   const first = await gesture(app, { seq: 1, kind: "swipe", way: "next" });
   assert.deepEqual(first.json(), { seq: 1, kept: true, open: firstPages[0], seconds: 120 });
-  assert.deepEqual(desk.view(clock.at).page, { id: firstPages[0], by: "wand", ageMs: 0 });
+  assert.deepEqual(desk.view(clock.at).page, { id: firstPages[0], ...(resolvePage(firstPages[0])?.tab === null ? {} : { tab: resolvePage(firstPages[0])?.tab }), by: "wand", ageMs: 0 });
   assert.equal((await gesture(app, { seq: 2, kind: "swipe", way: "next" })).json().open, firstPages[1]);
   assert.equal((await gesture(app, { seq: 3, kind: "swipe", way: "back" })).json().open, firstPages[0]);
   assert.equal((await gesture(app, { seq: 3, kind: "swipe", way: "next" })).json().kept, false, "a repeated swipe opens nothing");
@@ -90,7 +92,7 @@ test("a swipe opens the next page on the wall by wand, and the wall's feed carri
 
 test("a swipe never lands on the built page, a private page in guest mode, or a page whose source is off", async () => {
   const ids = wallPages.map((page) => page.id);
-  const { app, desk, clock, mode } = await buildApp({ privatePages: [ids[1]], mode: "guest", details: { network: async () => ({}), built: async () => ({}) } });
+  const { app, desk, clock, mode } = await buildApp({ privatePages: [ids[1]], mode: "guest", details: { weather: async () => ({}), built: async () => ({}) } });
   desk.openPage(ids[0], "words", clock.at);
   assert.equal((await gesture(app, { seq: 1, kind: "swipe", way: "next" })).json().open, ids[2], "the private page is passed in guest mode");
   mode.now = null;
@@ -102,8 +104,8 @@ test("a swipe never lands on the built page, a private page in guest mode, or a 
     seen.add((await gesture(app, { seq, kind: "swipe", way: "next" })).json().open);
   }
   assert.ok(!seen.has("built"), "never the built page, even with its details there");
-  assert.ok(!seen.has("brain"), "an open-only page with no details isn't swiped to");
-  assert.ok(seen.has("network"), "one with details is");
+  assert.ok(!seen.has("library"), "an open-only page with no details isn't swiped to");
+  assert.ok(seen.has("weather"), "one with details is");
   await app.close();
 });
 

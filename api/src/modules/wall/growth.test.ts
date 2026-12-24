@@ -5,7 +5,7 @@ import { buildApp } from "../../app.js";
 import { readConfig, type WallSettings } from "../../config.js";
 import { cityNow, cityStages, districtNames, districts, growthPage } from "./growth.js";
 import { growthOff, growthRoutes } from "./growth-routes.js";
-import { wallPages } from "./pages.js";
+import { listing } from "./test-list.js";
 import { serverNodes } from "./server-map.js";
 import type { DecisionRecord } from "./timeline.js";
 
@@ -85,10 +85,9 @@ test("the page and its route give copies, so changing an answer never changes th
   assert.equal(cityStages[0].adds[0].id, "adguard");
 });
 
-test("the page opens with its own words, which start like the wall's other page words and don't take the timeline's", () => {
-  const page = wallPages.find((one) => one.id === "growth");
-  assert.deepEqual(page, { id: "growth", title: "How the city was built", say: ["show me how the city was built", "show me how the city grew", "show me the city growing"] });
-  assert.ok(!(page?.say ?? []).some((words) => wallPages.find((one) => one.id === "timeline")?.say.includes(words)));
+test("the tab opens with the words it had as a page, and the timeline's, which it took in", () => {
+  const { title, say } = listing("growth", true);
+  assert.deepEqual([title, say], ["How it was built", ["show me how the city was built", "show me how the city grew", "show me the city growing", "show me how far we've come", "show me how far you've come", "show me the timeline"]]);
 });
 
 test("GET /city/growth is a 404 that says what it's waiting for with no wall, and the page, not kept by a browser, while it's on", async () => {
@@ -120,7 +119,7 @@ test("without it the page isn't listed or opened and GET /city/growth is a 404; 
   assert.equal("cityGrowth" in (await off.inject({ method: "GET", url: "/wall", ...wall })).json(), false, "the picture has nothing of it");
   await off.close();
   const on = await served();
-  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.find((page: { id: string }) => page.id === "growth"), { id: "growth", title: "How the city was built", say: ["show me how the city was built", "show me how the city grew", "show me the city growing"], private: true });
+  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.flatMap((page: { tabs?: { id: string; private: boolean }[] }) => page.tabs ?? []).filter((tab: { id: string }) => tab.id === "growth").map((tab: { private: boolean }) => tab.private), [true]);
   const read = await on.inject({ method: "GET", url: "/city/growth", headers: hub });
   assert.deepEqual([read.statusCode, read.json().kind, read.json().stages.length, read.json().now.records, read.json().now.buildings.length], [200, "growth", 5, 2, 21]);
   assert.equal((await on.inject({ method: "GET", url: "/city/growth", ...wall })).statusCode, 401, "the wall's token never reads the hub's route");

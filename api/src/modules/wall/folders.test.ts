@@ -7,8 +7,9 @@ import { readConfig } from "../../config.js";
 import { createFolderPick, folderIds, folderMap, folderPages, folderSay, guessedHome, guessHome, guessWords, homeOf, isFolderId } from "./folders.js";
 import { createJarvisDesk } from "./jarvis.js";
 import { pageMap } from "./page-map.js";
-import { pageIds, wallFolders, wallPages, wordsNow, type WallFolder } from "./pages.js";
+import { pageIds, wallFolders, wallPages, type WallFolder } from "./pages.js";
 import { pageSets } from "./sets.js";
+import { wallTabs } from "./tabs.js";
 import { wall } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
@@ -47,7 +48,7 @@ test("folders have their own short names and words that open them, which never c
   for (const id of folderIds) assert.match(id, /^[a-z]{1,20}$/);
   for (const id of folderIds) assert.ok(!pageIds.includes(id), `${id} isn't a page's name`);
   assert.equal(new Set(folderIds).size, folderIds.length);
-  const pageWords = new Set([...wordsNow(wallPages, () => false).flatMap((page) => page.say), ...wallPages.flatMap((page) => page.say), ...pageSets.flatMap((set) => set.say)]);
+  const pageWords = new Set([...wallPages.flatMap((page) => page.say), ...wallTabs.flatMap((tab) => tab.say), ...pageSets.flatMap((set) => set.say)]);
   const said = wallFolders.flatMap(folderSay);
   assert.equal(new Set(said).size, said.length, "no two folders share words");
   for (const words of said) {
@@ -90,10 +91,10 @@ test("the folder map: at the top only folders with their counts, inside a folder
   const day = folderMap(base, "folderday", { kepta: { folder: "folderday", section: "Plans" } });
   assert.ok(day.pages.every((page) => homeOf(page.id)?.folder === "folderday" || page.id === "kepta"));
   assert.deepEqual(day.pages.find((page) => page.id === "kepta")?.section, "Plans");
-  assert.deepEqual(day.pages.slice(0, 2).map((page) => page.id), ["train", "commute"], "in each section's own order");
+  assert.deepEqual(day.pages.slice(0, 2).map((page) => page.id), ["train", "departures"], "in each section's own order");
   const sections = day.pages.map((page) => page.section);
   assert.deepEqual(sections, [...sections].sort((one, other) => ["Trains", "Weather", "Plans", "Mail", "Me", "Fun"].indexOf(one) - ["Trains", "Weather", "Plans", "Mail", "Me", "Fun"].indexOf(other)));
-  assert.deepEqual(folderMap(base, null).folders.find((folder) => folder.id === "folderhouse")?.sections.find((section) => section.name === "Extras")?.count, 5, "a kept page with no folder of its own goes in Extras");
+  assert.deepEqual(folderMap(base, null).folders.find((folder) => folder.id === "folderhouse")?.sections.find((section) => section.name === "Extras")?.count, 4, "a kept page with no folder of its own goes in Extras");
 });
 
 test("the picked folder counts only for the page opening it picked", () => {
@@ -124,7 +125,7 @@ test("a folder's words open the map of maps at that folder, show me the pages op
   for (const id of folderIds) assert.ok(listed.some((page) => page.id === id), `${id} is listed for Jarvis, the wand and the deck`);
   const opened = await app.inject({ method: "POST", url: "/wall/page", payload: { page: "folderserver", by: "words" } });
   assert.deepEqual([opened.statusCode, opened.json()], [200, { open: "folderserver", seconds: 120 }]);
-  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page.id, "pages");
+  assert.deepEqual([(await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page].map((page) => [page.id, page.tab]), [["settings", "pages"]]);
   const inside = (await app.inject({ method: "GET", url: "/wall/pages/pages" })).json().details;
   assert.equal(inside.open, "folderserver");
   assert.ok(inside.pages.length > 0 && inside.pages.every((page: { id: string }) => homeOf(page.id)?.folder === "folderserver"));

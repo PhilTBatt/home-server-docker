@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { activeMs, createWand, fireflyTitle, flickNeedsPage, gestureKeptMs, gestureKinds, gestureWrong, itemTitles, mostGestures, mostGesturesPerSecond, mostMovesPerSecond, moreTitle, mostScreens, moveWrong, pageOfPointing, pointingKeptMs, readGesture, readMove, readPointing, spotTitle, stepTitle, titleOf, twistNeedsTurns } from "./wand.js";
-import { pageIds } from "../wall/pages.js";
+import { resolvePage } from "../wall/pages.js";
 
 test("a move is exactly a whole seq from 0 and x and y from -1 to 1, and nothing else", () => {
   assert.deepEqual(readMove({ seq: 0, x: -1, y: 1 }), { seq: 0, x: -1, y: 1 });
@@ -54,7 +54,7 @@ test("a pointing's title is fixed by the hub, never sent by a screen, and only c
   assert.equal(titleOf({ kind: "item", key: "reminder" }), "Reminder");
   assert.equal(titleOf({ kind: "firefly", key: "3" }), fireflyTitle);
   for (const [key, title] of Object.entries(itemTitles)) {
-    assert.ok(pageIds.includes(key), `${key} is a page too`);
+    assert.ok(resolvePage(key) !== null, `${key} still opens something`);
     assert.ok(title.length <= 80);
   }
   assert.equal(pageOfPointing({ kind: "item", key: "train" }), "train");

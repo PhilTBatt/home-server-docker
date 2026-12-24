@@ -20,10 +20,12 @@ export type Look = {
   read(id: string, ask: LookAsk, hides: LookHides): Promise<LookPage | null>;
   home(ask: LookAsk, hides: LookHides): Promise<LookHome | null>;
   tabsThere(id: string): string[] | undefined;
+  opensAt(id: string): string | undefined;
 };
 
 export function createLook(pages: LookPages, home: HomeReader | undefined, warn: (facts: object, line: string) => void = () => undefined): Look {
   const there = new Map<string, string[]>();
+  const opens = new Map<string, string>();
   return {
     has: (id) => pages[id] !== undefined,
     async read(id, ask, hides) {
@@ -41,7 +43,10 @@ export function createLook(pages: LookPages, home: HomeReader | undefined, warn:
         return pageOf({ id, title: "Home Hub", under: "", now: ask.now, guest: ask.guest, tabs: [{ id, name: "Home Hub", body: failedBody("the hub") }] });
       }
       const shown = trimmed(page, hides);
-      if (!ask.guest) there.set(id, shown.tabs.filter((tab) => tab.of === undefined).map((tab) => tab.id));
+      if (!ask.guest) {
+        there.set(id, shown.tabs.filter((tab) => tab.of === undefined).map((tab) => tab.id));
+        opens.set(id, shown.opens);
+      }
       return shown.tabs.length === 0 ? null : shown;
     },
     async home(ask, hides) {
@@ -49,14 +54,17 @@ export function createLook(pages: LookPages, home: HomeReader | undefined, warn:
       const read = await home(ask);
       const page = { ...read.home, tabs: read.home.tabs.filter((tab) => !hides.homeTab(tab.id)) };
       if (!ask.guest) there.set("home", page.tabs.map((tab) => tab.id));
+      const opensHome = page.tabs.some((tab) => tab.id === page.opens) ? page.opens : (page.tabs[0]?.id ?? page.opens);
+      if (!ask.guest) opens.set("home", opensHome);
       return {
         ...read,
-        home: { ...page, opens: page.tabs.some((tab) => tab.id === page.opens) ? page.opens : (page.tabs[0]?.id ?? page.opens) },
+        home: { ...page, opens: opensHome },
         notes: read.notes.filter((note) => !hides.note(note.tab ?? "")),
         morning: ask.guest ? null : read.morning,
         leave: ask.guest ? null : read.leave,
       };
     },
     tabsThere: (id) => there.get(id),
+    opensAt: (id) => opens.get(id),
   };
 }

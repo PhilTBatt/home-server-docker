@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findListed, listing } from "../wall/test-list.js";
 import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
@@ -51,7 +52,7 @@ test("with GOODNIGHT off the hub has no route, no page and no feature for it; wi
   for (const auth of [{ cookies: { wall_token: wallToken } }, { headers: { authorization: `Bearer ${wallToken}` } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/goodnight", ...auth })).statusCode, 401, "the wall's token only reads the page while it's open");
   assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().goodnight, true);
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "goodnight"), { id: "goodnight", title: "Goodnight", say: ["goodnight", "good night", "night night", "show me goodnight", "show me tomorrow", "show me today and tomorrow"], private: true });
+  assert.deepEqual(findListed(listed, "goodnight"), listing("goodnight", true));
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "goodnight", by: "words" } })).statusCode, 200);
   const page = (await app.inject({ method: "GET", url: "/wall/pages/goodnight", cookies: { wall_token: wallToken } })).json().details;
   assert.equal(page.kind, "goodnight");

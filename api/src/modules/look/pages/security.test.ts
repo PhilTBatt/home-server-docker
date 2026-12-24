@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { withForcedPrivate } from "../../wall/pages.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookAsk, LookBody } from "../types.js";
 import { guestSight, loginsOf, securityLook, wallsBig, wallsLine, wallsOf, type SecurityFacts, type SecurityParts, type WallId } from "./security.js";
@@ -139,7 +140,7 @@ test("a guest gets none of it, and nothing's read for them", async () => {
 });
 
 test("the pages a guest would see are counted from the ones that are really there and really hide", () => {
-  const seen = guestSight((id) => ["daymap", "calendar", "weather", "server", "security", "train"].includes(id), false, ["weather"]);
+  const seen = guestSight((id) => ["daymap", "calendar", "weather", "server", "security", "train"].includes(id), false, withForcedPrivate(["weather"]));
   assert.deepEqual(seen, { on: false, sees: 3, pages: 7, hidden: ["your day", "trains", "security"] });
   assert.deepEqual(loginsOf([{ createdAt: "2026-05-01T09:00:00.000Z" }, { createdAt: "2026-05-04T09:00:00.000Z" }]), { count: 2, newest: "2026-05-04T09:00:00.000Z" });
   assert.deepEqual(loginsOf([]), { count: 0, newest: null });

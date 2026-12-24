@@ -3,6 +3,7 @@ import { afterEach, mock, test } from "node:test";
 import { buildApp as buildRealApp } from "./app.js";
 import { createChangeFeed } from "./modules/trains/changes.js";
 import { privateIdsOf } from "./modules/wall/pages.js";
+import { findListed, listing } from "./modules/wall/test-list.js";
 import { switchKeys, type Config } from "./config.js";
 import type { DealWatcher } from "./modules/deals/watcher.js";
 import { createExpiryChecker } from "./modules/expiry/checker.js";
@@ -16,7 +17,7 @@ import { createSessions } from "./modules/sessions/sessions.js";
 import { createMorning } from "./modules/morning/morning.js";
 import { createEventFeed } from "./modules/events/feed.js";
 import type { SpotifyParts } from "./modules/spotify/routes.js";
-import { jarvisTells, pageSwitchedOff, pairConfirmers } from "./modules/wall/routes.js";
+import { jarvisTells, pageGone, pageSwitchedOff, pairConfirmers } from "./modules/wall/routes.js";
 import { jarvisTakes } from "./modules/talk/routes.js";
 import { sessionsReaders } from "./modules/auth/routes.js";
 import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
@@ -1272,25 +1273,26 @@ test("with the settings list on, the wall's token reads every switch by category
 test("the wall's token reads the map of maps, with the pages that have a full page, and none of the private ones in guest mode", async () => {
   let mode = "normal";
   const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
-  const app = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, modes: true }, wall: { ...config.wall, privatePages: ["brain"] } }, modes });
+  const app = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, modes: true }, wall: { ...config.wall, privatePages: ["how"] } }, modes });
   const read = async () => (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
   const normal = await read();
   assert.equal(normal.kind, "pages");
-  assert.deepEqual(normal.pages.find((page: { id: string }) => page.id === "switches"), { id: "switches", title: "The switches", say: "show me the switches", full: true, private: false });
-  assert.equal(normal.pages.find((page: { id: string }) => page.id === "deals").full, false);
-  assert.equal(normal.pages.find((page: { id: string }) => page.id === "brain").private, true);
+  assert.deepEqual(normal.pages.find((page: { id: string }) => page.id === "settings"), { id: "settings", title: "Settings", say: "show me the settings", full: true, private: false });
+  assert.equal(normal.pages.find((page: { id: string }) => page.id === "ask").full, false);
+  assert.equal(normal.pages.find((page: { id: string }) => page.id === "sky").full, false, "a page whose source is off has nothing to show");
+  assert.equal(normal.pages.find((page: { id: string }) => page.id === "how").private, true);
   mode = "guest";
   const guest = await read();
-  assert.deepEqual([guest.guest, guest.hidden, guest.pages.some((page: { id: string }) => page.id === "brain")], [true, 1, false]);
+  assert.deepEqual([guest.guest, guest.hidden, guest.pages.some((page: { id: string }) => page.id === "how")], [true, 1, false]);
   const trainsOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, trains: false } } });
   const offMap = (await trainsOff.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
   assert.equal(offMap.pages.find((page: { id: string }) => page.id === "train").full, false, "a page whose source is switched off is only a card");
   const trainsOn = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, trains: true } } });
   const onMap = (await trainsOn.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
   assert.equal(onMap.pages.find((page: { id: string }) => page.id === "train").full, true);
-  const modesOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, modes: false }, wall: { ...config.wall, privatePages: ["brain"] } }, modes });
+  const modesOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, modes: false }, wall: { ...config.wall, privatePages: ["how"] } }, modes });
   const offMode = (await modesOff.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-  assert.deepEqual([offMode.guest, offMode.hidden, offMode.pages.some((page: { id: string }) => page.id === "brain")], [false, 0, true], "with modes off there's no guest mode, even if the modes part says guest");
+  assert.deepEqual([offMode.guest, offMode.hidden, offMode.pages.some((page: { id: string }) => page.id === "how")], [false, 0, true], "with modes off there's no guest mode, even if the modes part says guest");
 });
 
 test("the wall's token reads the phone page, how finding the phone rings and nothing rung yet, and nothing with finding the phone off", async () => {
@@ -1298,8 +1300,6 @@ test("the wall's token reads the phone page, how finding the phone rings and not
   assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages/phone", cookies: { wall_token: wallToken } })).json().details, { kind: "phone", ring: "repeat", limit: 45, ringing: null, last: null });
   const off = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, findPhone: false } } });
   assert.equal((await off.inject({ method: "GET", url: "/wall/pages/phone", cookies: { wall_token: wallToken } })).statusCode, 404);
-  const map = (await off.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-  assert.equal(map.pages.find((page: { id: string }) => page.id === "phone").full, false);
 });
 
 test("the wall's token reads what happened today from the events feed, at the wall's own reach, and nothing with the feed off", async () => {
@@ -1325,8 +1325,6 @@ test("the wall's token reads what happened today from the events feed, at the wa
   assert.equal(offMode.reach, "room", "with modes off the hub can't tell guests are there, so the wall gets the room's reach");
   const feedOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, events: false } }, events: feed });
   assert.equal((await feedOff.inject({ method: "GET", url: "/wall/pages/today", cookies: { wall_token: wallToken } })).statusCode, 404);
-  const map = (await feedOff.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-  assert.equal(map.pages.find((page: { id: string }) => page.id === "today").full, false, "with the feed off it's only a card");
 });
 
 test("the wall's token reads how far we've come, with the records' dates and the repos catch-up reads", async () => {
@@ -1481,10 +1479,8 @@ test("with both network switches off, GET /network is a 404 and the wall's netwo
   assert.equal(reply.statusCode, 404);
   assert.match(reply.json().error, /switched off/);
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/network", cookies: { wall_token: wallToken } })).statusCode, 404);
-  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-  assert.equal(map.pages.find((page: { id: string }) => page.id === "network").full, false);
-  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id);
-  assert.ok(!listed.includes("network") && listed.includes("server"), "Jarvis isn't given the network page's words while it's off");
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
+  assert.ok(findListed(listed, "network") === undefined && findListed(listed, "server") !== undefined, "Jarvis isn't given the network page's words while it's off");
   const opened = await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "network", by: "words" } });
   assert.deepEqual([opened.statusCode, opened.json()], [404, pageSwitchedOff]);
 });
@@ -1498,7 +1494,7 @@ test("with a network switch on, the hub's token reads GET /network as the hub, t
   const on = { ...config, network: { ...config.network, adguard: true, adguardUser: "hub-reader", adguardPassword: "adguard-pass" } };
   const app = await buildRealApp({ logger: false, config: on, modes, network });
   assert.deepEqual((await app.inject({ method: "GET", url: "/network", headers: goodHeader })).json(), page(false));
-  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "network"), "listed once a switch is on");
+  assert.ok(findListed((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages, "network") !== undefined, "listed once a switch is on");
   const closed = await app.inject({ method: "GET", url: "/wall/pages/network", cookies: { wall_token: wallToken } });
   assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }], "the network's details are only given while its page is up");
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "network", by: "words" } })).statusCode, 200);
@@ -1509,8 +1505,6 @@ test("with a network switch on, the hub's token reads GET /network as the hub, t
   assert.deepEqual(asked, [false, false, true, false]);
   for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/network", ...auth })).statusCode, 401);
   assert.equal(asked.length, 4);
-  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-  assert.equal(map.pages.find((page: { id: string }) => page.id === "network").full, true);
   const tailscaleOnly = await buildRealApp({ logger: false, config: { ...config, network: { ...config.network, tailscale: true, tailscaleClientId: "test-client-id-0123", tailscaleClientSecret: "test-client-secret-0123456789" } }, network });
   assert.equal((await tailscaleOnly.inject({ method: "GET", url: "/network", headers: goodHeader })).statusCode, 200);
 });
@@ -1678,10 +1672,8 @@ test("with every media switch off, GET /media and the posters are 404s, the requ
   assert.equal((await app.inject({ method: "POST", url: "/media/search", headers: goodHeader, payload: { query: "x" } })).statusCode, 404);
   assert.equal((await app.inject({ method: "POST", url: "/media/request", headers: goodHeader, payload: { mediaId: 1, kind: "film" } })).statusCode, 404);
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/media", cookies: { wall_token: wallToken } })).statusCode, 404);
-  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-  assert.equal(map.pages.find((page: { id: string }) => page.id === "media").full, false);
-  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id);
-  assert.ok(!listed.includes("media") && listed.includes("server"), "\"what's new to watch\" isn't one of Jarvis's page words while every media switch is off");
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
+  assert.ok(findListed(listed, "media") === undefined && findListed(listed, "server") !== undefined, "\"what's new to watch\" isn't one of Jarvis's page words while every media switch is off");
   const opened = await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "media", by: "words" } });
   assert.deepEqual([opened.statusCode, opened.json()], [404, pageSwitchedOff]);
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis", headers: goodHeader })).json().page, null);
@@ -1694,7 +1686,7 @@ test("with a media switch on, the hub's token reads GET /media, the wall reads t
   const on = { ...config, media: { ...config.media, jellyfin: true } };
   const app = await buildRealApp({ logger: false, config: on, media });
   assert.deepEqual((await app.inject({ method: "GET", url: "/media", headers: goodHeader })).json(), mediaPageShown);
-  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "media"), "listed once a switch is on");
+  assert.ok(findListed((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages, "media") !== undefined, "listed once a switch is on");
   const closed = await app.inject({ method: "GET", url: "/wall/pages/media", cookies: { wall_token: wallToken } });
   assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }]);
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "media", by: "words" } })).statusCode, 200);
@@ -1712,8 +1704,6 @@ test("with a media switch on, the hub's token reads GET /media, the wall reads t
   assert.equal((await wallOff.inject({ method: "GET", url: "/media/poster/radarr-movie-12", cookies: { wall_token: wallToken } })).statusCode, 401, "with the wall off its token opens nothing");
   assert.equal((await app.inject({ method: "POST", url: "/media/search", headers: goodHeader, payload: { query: "x" } })).statusCode, 404, "requests stay off until MEDIA_REQUESTS");
   assert.deepEqual(asked, ["page", "page", "poster radarr-movie-12", "poster radarr-movie-12"]);
-  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-  assert.equal(map.pages.find((page: { id: string }) => page.id === "media").full, true);
 });
 
 test("with MEDIA_REQUESTS on, the hub's token can search and request, and the wall's can't", async () => {
@@ -2172,7 +2162,7 @@ test("with WALL_WEATHER and WALL_WEATHER_TOP on, the wall's token reads the weat
   const on = { ...config, forecast: { on: true, source: "openmeteo" as const, latitude: 10, longitude: 20, metofficeKey: "" }, wall: { ...config.wall, weather: true, weatherTop: "on" as const } };
   const app = await buildRealApp({ logger: false, config: on, forecast });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json();
-  assert.deepEqual(listed.pages.find((page: { id: string }) => page.id === "weather"), { id: "weather", title: "The weather", say: ["what's the weather doing", "show me the weather", "show me the forecast"], private: false });
+  assert.deepEqual(findListed(listed.pages, "weather"), listing("weather", false));
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "weather", by: "words" } })).statusCode, 200);
   for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }]) {
     const page = await app.inject({ method: "GET", url: "/wall/pages/weather", ...auth });
@@ -2237,15 +2227,15 @@ test("show off comes with show mum: the same switch, a longer page, the same in 
   assert.deepEqual((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "mum", by: "words" } })).json(), { open: "mum", seconds: 120 }, "show mum is as it was");
 });
 
-test("without its stops the tour isn't listed or opened; with them, show mum opens it, the wall's token reads its stops while it's open, and the picture is unchanged", async () => {
+test("show mum opens Ask Jarvis; with its stops, the tour's still there for the old screen to read while that's open, and the picture is unchanged", async () => {
   const sources = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined };
   const off = await buildRealApp({ logger: false, config, wallSources: sources });
   assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "mum"));
-  assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "mum", by: "words" } })).statusCode, 404);
+  assert.equal((await off.inject({ method: "GET", url: "/wall/pages/mum", headers: goodHeader })).statusCode, 404);
   const offPicture = (await off.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json();
   const beszel = { read: async () => ({ source: { state: "ok" as const, why: null }, host: null, containers: [{ name: "docker-jellyfin-1", health: "none" as const, status: "Up", cpu: 40, memoryMB: 900, image: "example/image:1", seenAt: "2026-12-01T22:29:00.000Z" }, { name: "docker-api-1", health: "healthy" as const, status: "Up", cpu: 2, memoryMB: 90, image: "example/image:1", seenAt: "2026-12-01T22:29:00.000Z" }], dropped: 0, stale: 0 }) };
   const on = await buildRealApp({ logger: false, config: { ...config, beszel: { ...config.beszel, on: true }, wall: { ...config.wall, showMum: { stops: ["hello", "weather", "server", "fact"] } } }, wallSources: sources, beszel });
-  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((page: { id: string }) => page.id === "mum"), { id: "mum", title: "Show mum", say: ["show mum", "show mum what you can do", "show my mum what you can do", "show us what you can do", "give us the tour"], private: false });
+  assert.deepEqual(findListed((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages, "ask"), listing("ask", false));
   const wall = { cookies: { wall_token: wallToken } };
   assert.deepEqual(Object.keys((await on.inject({ method: "GET", url: "/wall", ...wall })).json()).sort(), Object.keys(offPicture).sort(), "the picture has no new key");
   assert.equal((await on.inject({ method: "GET", url: "/wall/pages/mum", ...wall })).statusCode, 404, "open-only: not while it's shut");
@@ -2273,7 +2263,7 @@ test("without the forecast's coordinates the sky's routes are 404s, the page isn
   assert.equal("sky" in (await off.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json(), false);
   const sky = createSky({ latitude: 10, longitude: 20 }, () => Date.parse("2026-12-01T22:30:00Z"));
   const on = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, sky: { latitude: 10, longitude: 20 } } }, wallSources: sources, sky, spaceStation: { view: () => null, ready: async () => null } });
-  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((page: { id: string }) => page.id === "sky"), { id: "sky", title: "The night sky", say: ["show me the sky", "show me the night sky", "show me the stars"], private: false });
+  assert.deepEqual(findListed((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages, "sky"), listing("sky", false));
   assert.equal((await on.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().sky, true);
   const wall = { cookies: { wall_token: wallToken } };
   assert.equal((await on.inject({ method: "GET", url: "/wall/pages/sky", ...wall })).statusCode, 404, "open-only: not while it's shut");
@@ -2301,7 +2291,7 @@ test("without the sky the window over the city isn't listed or opened; with it, 
   const offPicture = (await off.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json();
   const beszel = { read: async () => ({ source: { state: "ok" as const, why: null }, host: null, containers: [{ name: "docker-jellyfin-1", health: "none" as const, status: "Up", cpu: 40, memoryMB: 900, image: "example/image:1", seenAt: "2026-12-01T22:29:00.000Z" }], dropped: 0, stale: 0 }) };
   const on = await buildRealApp({ logger: false, config: { ...skyOn, beszel: { ...config.beszel, on: true }, wall: { ...skyOn.wall, cityWindow: true } }, wallSources: sources, sky, beszel });
-  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((page: { id: string }) => page.id === "window"), { id: "window", title: "The window over the city", say: ["show me the window", "show me the city at night", "show me the window over the city", "show me the city under the stars"], private: false });
+  assert.deepEqual(findListed((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages, "window"), listing("window", false));
   const wall = { cookies: { wall_token: wallToken } };
   const onPicture = (await on.inject({ method: "GET", url: "/wall", ...wall })).json();
   assert.deepEqual(Object.keys(onPicture).sort(), Object.keys(offPicture).sort(), "the picture has no new key");
@@ -2401,8 +2391,6 @@ test("with WALL_WEATHER_TOP off and the wall's weather off, or with no forecast,
     assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "weather", by: "words" } })).json(), pageSwitchedOff);
     const top = await app.inject({ method: "GET", url: "/wall/weather", cookies: { wall_token: wallToken } });
     assert.deepEqual([top.statusCode, top.json()], [404, { error: "The weather along the top is switched off: set WALL_WEATHER_TOP to calm or on, with FORECAST_LATITUDE and FORECAST_LONGITUDE set, in api/.env" }]);
-    const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-    assert.equal(map.pages.find((page: { id: string }) => page.id === "weather").full, false);
     const quiet = await buildRealApp({ logger: false, config: off, forecast, wallSources: { doctor: async () => ({ state: "ok", summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined } });
     assert.equal((await quiet.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().weatherTop, "off", "the wall's picture tells the page the top edge is off, so it never asks for the weather");
   }
@@ -2430,7 +2418,7 @@ function standGithub() {
 
 const githubOn = { ...config, github: { on: true, token: "github_pat_test_0123456789abcdefghij" } };
 
-test("with GITHUB off, GET /github is a 404 saying how to switch it on, and the page isn't listed, opened or read", async () => {
+test("with GITHUB off, GET /github is a 404 saying how to switch it on, and nothing of it is read, though its old name opens The code", async () => {
   const { github, asked } = standGithub();
   const app = await buildRealApp({ logger: false, config, github });
   const reply = await app.inject({ method: "GET", url: "/github", headers: goodHeader });
@@ -2438,10 +2426,8 @@ test("with GITHUB off, GET /github is a 404 saying how to switch it on, and the 
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.map((page: { id: string }) => page.id);
   assert.ok(!listed.includes("github") && listed.includes("server"));
   const opened = await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "github", by: "words" } });
-  assert.deepEqual([opened.statusCode, opened.json()], [404, pageSwitchedOff]);
+  assert.equal(opened.statusCode, 200, "its old name opens The code, which is there without it");
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/github", cookies: { wall_token: wallToken } })).statusCode, 404);
-  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-  assert.equal(map.pages.find((page: { id: string }) => page.id === "github").full, false);
   assert.deepEqual(asked, []);
 });
 
@@ -2451,7 +2437,6 @@ test("with GITHUB on, the hub's token reads GET /github, the wall's token can't,
   const reply = await app.inject({ method: "GET", url: "/github", headers: goodHeader });
   assert.deepEqual([reply.statusCode, reply.json(), reply.headers["cache-control"]], [200, githubShown, "no-store"]);
   for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/github", ...auth })).statusCode, 401);
-  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string; title: string }) => page.id === "github" && page.title === "Your GitHub"));
   const closed = await app.inject({ method: "GET", url: "/wall/pages/github", cookies: { wall_token: wallToken } });
   assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }]);
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "github", by: "words" } })).statusCode, 200);
@@ -2580,7 +2565,7 @@ test("GET /github never asks GitHub itself: before the server's timer runs a rou
   assert.ok(!lines.join("\n").includes(token));
 });
 
-test("with WALL_MODE_LOOKS and MODES on, the wall's picture carries the mode's look, the coding look counts sessions, and the modes page opens and reads", async () => {
+test("with WALL_MODE_LOOKS and MODES on, the wall's picture carries the mode's look, and the coding look counts sessions", async () => {
   const handed = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await handed.load(new Date("2026-11-27T12:00:00.000Z"));
   const working = createSessions();
@@ -2591,26 +2576,14 @@ test("with WALL_MODE_LOOKS and MODES on, the wall's picture carries the mode's l
   const app = await buildRealApp({ logger: false, config: on, modes: handed, sessions: working, wallSources: quiet });
   const picture = (await app.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json();
   assert.deepEqual([picture.mode, picture.modeLooks], ["normal", { held: 0, sessions: null }]);
-  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json();
-  assert.deepEqual(listed.pages.find((page: { id: string }) => page.id === "modes"), { id: "modes", title: "The modes", say: ["show me the modes", "show me my modes", "show me the wall's modes"], private: false });
   assert.equal((await app.inject({ method: "POST", url: "/mode", headers: goodHeader, payload: { mode: "coding", by: "phone" } })).json().mode, "coding");
   const coding = await buildRealApp({ logger: false, config: on, modes: handed, sessions: working, wallSources: quiet });
   assert.deepEqual((await coding.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().modeLooks, { held: 0, sessions: { working: 1, waiting: 1 } }, "counts only, never a session's name");
-  assert.equal((await coding.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "modes", by: "words" } })).statusCode, 200);
-  const page = await coding.inject({ method: "GET", url: "/wall/pages/modes", cookies: { wall_token: wallToken } });
-  assert.equal(page.statusCode, 200);
-  const details = page.json().details;
-  assert.deepEqual(Object.keys(details), ["kind", "mode", "since", "until", "held"]);
-  assert.deepEqual([details.kind, details.mode, details.until, details.held], ["modes", "coding", null, 0]);
-  assert.ok(!JSON.stringify(details).includes("hub") && !JSON.stringify(details).includes("site"));
   for (const url of ["/mode", "/sessions"]) assert.equal((await coding.inject({ method: "GET", url, cookies: { wall_token: wallToken } })).statusCode, 401, `the wall's token still can't read ${url}`);
   assert.equal((await coding.inject({ method: "POST", url: "/mode", headers: goodHeader, payload: { mode: "guest", by: "phone" } })).json().mode, "guest");
-  assert.equal((await coding.inject({ method: "GET", url: "/wall/pages/modes", cookies: { wall_token: wallToken } })).statusCode, 200, "the modes aren't private, so the page shows in guest mode unless it's put on the private list");
-  const privateApp = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, privatePages: ["modes"] } }, modes: handed, sessions: working, wallSources: quiet });
-  assert.equal((await privateApp.inject({ method: "GET", url: "/wall/pages/modes", cookies: { wall_token: wallToken } })).statusCode, 403);
 });
 
-test("with WALL_MODE_LOOKS off, or MODES off, the picture has no mode look and the modes page is left off the list and never opened", async () => {
+test("with WALL_MODE_LOOKS off, or MODES off, the picture has no mode look", async () => {
   const handed = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await handed.load(new Date("2026-11-27T12:00:00.000Z"));
   const quiet = { doctor: async () => ({ state: "ok" as const, summary: "", checkedAt: "", checks: [] }), problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined };
@@ -2620,13 +2593,11 @@ test("with WALL_MODE_LOOKS off, or MODES off, the picture has no mode look and t
     assert.ok(!("modeLooks" in picture), "the picture is as it was before");
     const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json();
     assert.ok(!listed.pages.some((page: { id: string }) => page.id === "modes"), "Jarvis isn't told the modes page's words while it's off");
-    assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "modes", by: "words" } })).json(), pageSwitchedOff);
-    const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-    assert.equal(map.pages.find((page: { id: string }) => page.id === "modes").full, false);
+    assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "modes", by: "words" } })).json(), pageGone);
   }
 });
 
-test("with WALL_REMEMBER on and REMINDERS on, the remember page is listed with show me my reminders, read only while it's open, and drops the words in guest mode", async () => {
+test("with WALL_REMEMBER on and REMINDERS on, show me my reminders opens the Reminders tab, and its page is read only while that's open", async () => {
   const kept = createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {} });
   const soon = new Date(Date.now() + 20 * 60_000);
   await kept.add({ text: "Bins out", at: soon, repeat: null, urgent: false, kind: "reminder", mode: null }, new Date());
@@ -2635,16 +2606,13 @@ test("with WALL_REMEMBER on and REMINDERS on, the remember page is listed with s
   const on = { ...config, wall: { ...config.wall, remember: true as const, notes: true } };
   const app = await buildRealApp({ logger: false, config: on, reminders: kept, modes, inboxDays: async () => ({ count: 2, days: ["2026-11-28", null] }) });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "remember"), { id: "remember", title: "What to remember", say: ["what do i need to remember", "show me my reminders", "show me what i need to remember"], private: false });
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "reminder").say, ["show me the reminders"], "the card gives its words to the page while it's on");
+  assert.deepEqual(findListed(listed, "reminder"), listing("reminder", false));
   const closed = await app.inject({ method: "GET", url: "/wall/pages/remember", cookies: { wall_token: wallToken } });
   assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }]);
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "remember", by: "words" } })).statusCode, 200);
   const page = (await app.inject({ method: "GET", url: "/wall/pages/remember", cookies: { wall_token: wallToken } })).json().details;
   const items = page.columns.flatMap((column: { items: { text: string | null; next: boolean }[] }) => column.items);
   assert.deepEqual([page.kind, page.guest, items.length, items[0].text, items[0].next, page.notes], ["remember", false, 1, "Bins out", true, { state: "ok", count: 2, days: ["2026-11-28", null] }]);
-  const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-  assert.deepEqual([map.pages.find((one: { id: string }) => one.id === "remember").full, map.pages.find((one: { id: string }) => one.id === "reminder").say], [true, "show me the reminders"]);
   mode = "guest";
   const guest = (await app.inject({ method: "GET", url: "/wall/pages/remember", cookies: { wall_token: wallToken } })).json().details;
   assert.equal(guest.guest, true);
@@ -2652,25 +2620,19 @@ test("with WALL_REMEMBER on and REMINDERS on, the remember page is listed with s
   const hiding = await buildRealApp({ logger: false, config: { ...on, wall: { ...on.wall, privatePages: ["remember"] } }, reminders: kept, modes });
   assert.equal((await hiding.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "remember", by: "words" } })).statusCode, 403, "WALL_PRIVATE_PAGES can hide it whole");
   const hidingList = (await hiding.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-  assert.equal(hidingList.find((one: { id: string }) => one.id === "reminder").private, true, "the reminder card holds the same words, so it's shut with it");
-  assert.equal(hidingList.find((one: { id: string }) => one.id === "remember").private, true);
-  const hidingMap = (await hiding.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-  assert.ok(!hidingMap.pages.some((one: { id: string }) => one.id === "reminder" || one.id === "remember"));
+  assert.equal(findListed(hidingList, "reminder")?.private, true, "its old name in the setting shuts the tab it went to");
   mode = "normal";
-  assert.deepEqual((await hiding.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((one: { id: string }) => one.id === "reminder").say, ["show me the reminders"], "out of guest mode the page takes them again");
+  assert.equal((await hiding.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "remember", by: "words" } })).statusCode, 200);
 });
 
-test("with WALL_REMEMBER off, or on with REMINDERS off, the remember page is quietly left off the list and the reminder card keeps its words", async () => {
+test("with WALL_REMEMBER off, or on with REMINDERS off, the Reminders tab is still there, as its card", async () => {
   const kept = createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {} });
   for (const off of [config, { ...config, features: { ...config.features, reminders: false }, wall: { ...config.wall, remember: true as const } }]) {
     const app = await buildRealApp({ logger: false, config: off, reminders: kept });
     const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-    assert.ok(!listed.some((page: { id: string }) => page.id === "remember"));
-    const card = listed.find((page: { id: string }) => page.id === "reminder");
-    assert.deepEqual(card?.say, ["show me my reminders", "show me the reminders"]);
-    assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "remember", by: "words" } })).json(), pageSwitchedOff);
-    const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", cookies: { wall_token: wallToken } })).json().details;
-    assert.deepEqual([map.pages.find((one: { id: string }) => one.id === "remember").full, map.pages.find((one: { id: string }) => one.id === "reminder").say], [false, "show me my reminders"]);
+    assert.deepEqual(findListed(listed, "reminder"), listing("reminder", false));
+    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "remember", by: "words" } })).statusCode, 200);
+    assert.equal((await app.inject({ method: "GET", url: "/wall/pages/remember", headers: goodHeader })).statusCode, 404, "with nothing more than its card");
   }
 });
 
@@ -2895,7 +2857,7 @@ test("with MEMORY_WATCH on, the hub's token reads GET /memory-watch, the wall's 
   assert.equal(reply.headers["cache-control"], "no-store");
   assert.deepEqual([reply.json().swapState, reply.json().top[0].name, reply.json().swap.pct], ["high", "jellyfin", 92.8]);
   for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, { cookies: { wall_token: wallToken } }, {}]) assert.equal((await app.inject({ method: "GET", url: "/memory-watch", ...auth })).statusCode, 401);
-  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string; title: string }) => page.id === "memory" && page.title === "What's using the memory"));
+  assert.ok(findListed((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages, "memory") !== undefined);
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/memory", cookies: { wall_token: wallToken } })).statusCode, 404);
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "memory", by: "words" } })).statusCode, 200);
   const page = (await app.inject({ method: "GET", url: "/wall/pages/memory", cookies: { wall_token: wallToken } })).json().details;
@@ -3016,7 +2978,7 @@ test("without a lab notebook, every /notebook route is a 404 that says so, the f
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "notebook", by: "words" } })).statusCode, 404);
 });
 
-test("with LAB_NOTEBOOK on, the hub's token logs and reads, the wall's token only reads photos (never in guest mode) and the page's details, and the page needs the wall too", async () => {
+test("with LAB_NOTEBOOK on, the hub's token logs and reads, and the wall's token only reads photos, never in guest mode", async () => {
   const { mkdtemp, readdir, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -3043,12 +3005,8 @@ test("with LAB_NOTEBOOK on, the hub's token logs and reads, the wall's token onl
     }
     assert.equal((await app.inject({ method: "GET", url: `/notebook/photos/${photo}`, cookies: { wall_token: wallToken } })).statusCode, 200);
     assert.equal((await app.inject({ method: "GET", url: `/notebook/photos/${photo}` })).statusCode, 401);
-    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "notebook", by: "words" } })).statusCode, 200);
-    const details = (await app.inject({ method: "GET", url: "/wall/pages/notebook", cookies: { wall_token: wallToken } })).json().details;
-    assert.deepEqual([details.kind, details.count, details.entries[0].title, details.entries[0].photo], ["notebook", 1, "Blink board", photo]);
+    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "notebook", by: "words" } })).statusCode, 404, "its page has gone from the wall");
     mode = "guest";
-    const guest = (await app.inject({ method: "GET", url: "/wall/pages/notebook", cookies: { wall_token: wallToken } })).json().details;
-    assert.deepEqual([guest.guest, guest.entries], [true, []]);
     assert.equal((await app.inject({ method: "GET", url: `/notebook/photos/${photo}`, cookies: { wall_token: wallToken } })).statusCode, 403);
     assert.equal((await app.inject({ method: "GET", url: "/notebook", headers: goodHeader })).statusCode, 403, "in guest mode the list isn't read");
     assert.equal((await app.inject({ method: "POST", url: "/notebook/search", headers: goodHeader, payload: { query: "blink" } })).statusCode, 403, "in guest mode the notebook isn't searched");
@@ -3077,15 +3035,14 @@ test("with PARTY off, every /party route is a 404 saying how to switch it on, th
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "party", by: "words" } })).statusCode, 404);
 });
 
-test("with PARTY on, the hub's token runs the party, the wall's token reads only the page's details (guest mode too), the page needs the wall, and the console's game is tracked", async () => {
+test("with PARTY on, the hub's token runs the party, the wall's token reads nothing of it, and the console's game is tracked", async () => {
   const { mkdtemp, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const { createParty } = await import("./modules/party/party.js");
   const dir = await mkdtemp(join(tmpdir(), "app-party-"));
   try {
-    let mode = "normal";
-    const modes = { view: () => ({ mode }), set: () => ({}) } as unknown as Modes;
+    const modes = { view: () => ({ mode: "normal" }), set: () => ({}) } as unknown as Modes;
     const party = createParty({ file: join(dir, "party.json") });
     const playing = { active: true, playing: true, item: { kind: "track", name: "Neon Harbour", by: ["Paper Satellites"], album: null, uri: "spotify:track:0123456789abcdefghijkl", durationMs: 200_000 }, progressMs: 1000, device: null, shuffle: null, repeat: null, context: null };
     const client = { playing: async () => playing, queue: async () => ({ current: playing.item, next: [] }) };
@@ -3108,13 +3065,7 @@ test("with PARTY on, the hub's token runs the party, the wall's token reads only
     assert.deepEqual([page.on, page.guests, page.music.playing.song], [true, 4, "Neon Harbour"]);
     assert.equal(page.songs.count, 1, "the song playing was heard while the party's on");
     assert.deepEqual([page.playing?.name, page.playing?.by], ["Rocket League", "console"], "the Xbox's game was tracked while the party's on");
-    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "party", by: "words" } })).statusCode, 200);
-    const details = (await app.inject({ method: "GET", url: "/wall/pages/party", cookies: { wall_token: wallToken } })).json().details;
-    assert.deepEqual([details.kind, details.guests, details.songs, details.music.playing.song], ["party", 4, 1, "Neon Harbour"]);
-    mode = "guest";
-    const guest = (await app.inject({ method: "GET", url: "/wall/pages/party", cookies: { wall_token: wallToken } })).json().details;
-    assert.equal(guest.kind, "party", "the party page is made to be guest-safe, so guest mode shows it as it is");
-    mode = "normal";
+    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "party", by: "words" } })).statusCode, 404, "its page has gone from the wall");
     const plain = await buildRealApp({ logger: false, config: { ...config, party: { on: true, lights: false }, features: { ...config.features, spotify: false, wall: false } }, modes, party });
     assert.equal((await plain.inject({ method: "GET", url: "/party", headers: goodHeader })).json().music, null, "with Spotify off the party has no music");
     assert.equal((await plain.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "party", by: "words" } })).statusCode, 404, "and there's no wall to put its page on");
@@ -3249,7 +3200,7 @@ test("with DEVICES on, the hub's token reads and names devices, the wall's token
     assert.equal((await app.inject({ method: "POST", url: "/devices/0123456789ab/name", payload: { name: "x" }, ...auth })).statusCode, 401);
   }
   assert.equal((await app.inject({ method: "POST", url: "/devices/0123456789ab/name", headers: goodHeader, payload: { name: "Xbox", kind: "console" } })).statusCode, 200);
-  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string; title: string }) => page.id === "devices" && page.title === "Every device"));
+  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).body.includes("what's on the wifi"), "its words open Network now");
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/devices", cookies: { wall_token: wallToken } })).statusCode, 404);
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "devices", by: "words" } })).statusCode, 200);
   const page = (await app.inject({ method: "GET", url: "/wall/pages/devices", cookies: { wall_token: wallToken } })).json().details;
@@ -3322,7 +3273,7 @@ test("with HOUSE_MAP off, or on without DEVICES, every /house-map route is a 404
   assert.deepEqual(asked, []);
 });
 
-test("with HOUSE_MAP on, the hub's token draws rooms and places devices, the wall's can't, and the wall's page gives its details only while it's open", async () => {
+test("with HOUSE_MAP on, the hub's token draws rooms and places devices, and the wall's can't", async () => {
   const { tracker } = standDevices();
   const houseMapFile = join(await mkdtemp(join(tmpdir(), "app-house-")), "house-map.json");
   const on = { ...devicesOn, houseMap: { on: true as const } };
@@ -3339,10 +3290,8 @@ test("with HOUSE_MAP on, the hub's token draws rooms and places devices, the wal
     assert.equal((await app.inject({ method: "DELETE", url: "/house-map/devices/0123456789ab", ...auth })).statusCode, 401);
   }
   const wall = await buildRealApp({ logger: false, config: on, devices: tracker, houseMapFile });
-  assert.ok((await wall.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((one: { id: string; title: string }) => one.id === "house" && one.title === "The house map"));
   assert.equal((await wall.inject({ method: "GET", url: "/wall/pages/house", cookies: { wall_token: wallToken } })).statusCode, 404);
-  assert.equal((await wall.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "house", by: "words" } })).statusCode, 200);
-  assert.deepEqual((await wall.inject({ method: "GET", url: "/wall/pages/house", cookies: { wall_token: wallToken } })).json().details.placed, page.placed);
+  assert.equal((await wall.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "house", by: "words" } })).statusCode, 404, "its page has gone from the wall");
   const modes = { view: () => ({ mode: "guest" }), set: () => ({}) } as unknown as Modes;
   const guest = await buildRealApp({ logger: false, config: { ...on, features: { ...on.features, modes: true } }, modes, devices: tracker, houseMapFile });
   const shown = (await guest.inject({ method: "GET", url: "/house-map", headers: goodHeader })).json();
@@ -3447,7 +3396,7 @@ test("with GOOGLE_CALENDAR on, the calendar page is listed with show my calendar
   const on = { ...config, google: standInSettings };
   const app = await buildRealApp({ logger: false, config: on, modes, google: parts });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "calendar"), { id: "calendar", title: "Your calendar", say: ["show my calendar", "show me my calendar", "show me the calendar", "put my calendar on the wall"], private: false });
+  assert.deepEqual(findListed(listed, "calendar"), listing("calendar", false));
   const closed = await app.inject({ method: "GET", url: "/wall/pages/calendar", cookies: { wall_token: wallToken } });
   assert.equal(closed.statusCode, 404);
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "calendar", by: "words" } })).statusCode, 200);
@@ -3464,7 +3413,7 @@ test("with GOOGLE_CALENDAR on, the calendar page is listed with show my calendar
   assert.equal((await app.inject({ method: "GET", url: "/calendar", headers: goodHeader })).json().days[0].events[0].location, "Somewhere", "the hub's own token gets the whole read");
   assert.equal((await app.inject({ method: "POST", url: "/google/sign-in", cookies: { wall_token: wallToken }, payload: { account: "a" } })).statusCode, 401);
   const off = await buildRealApp({ logger: false, config, modes });
-  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "calendar"));
+  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((page: { id: string }) => page.id === "calendar").tabs.some((tab: { id: string }) => tab.id === "calendar" || tab.id === "month"), "only Reminders is left on it");
   assert.equal((await off.inject({ method: "GET", url: "/calendar", headers: goodHeader })).statusCode, 404);
   assert.equal((await off.inject({ method: "GET", url: "/google/accounts", headers: goodHeader })).statusCode, 404);
 });
@@ -3496,7 +3445,7 @@ test("with GMAIL on, the mail page is listed with show me my email, gives unread
     const on = { ...config, google: { ...standInSettings, gmail: true }, wall: { ...config.wall, privatePages } };
     const app = await buildRealApp({ logger: false, config: on, modes, google: parts });
     const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-    assert.deepEqual(listed.find((page: { id: string }) => page.id === "mail"), { id: "mail", title: "Your email", say: ["show me my email", "show my email", "show me my inbox", "put my email on the wall"], private: privatePages.length > 0 });
+    assert.deepEqual(findListed(listed, "mail"), listing("mail", privatePages.length > 0));
     assert.equal((await app.inject({ method: "GET", url: "/wall/pages/mail", cookies: { wall_token: wallToken } })).statusCode, 404, "not while it's closed");
     assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "mail", by: "words" } })).statusCode, 200);
     const page = (await app.inject({ method: "GET", url: "/wall/pages/mail", cookies: { wall_token: wallToken } })).json().details;
@@ -3579,7 +3528,7 @@ test("with DEALS_PAGE on, the deal watcher's page is listed, gives one row per s
   const on = { ...config, deals: { ...config.deals, page: true as const } };
   const app = await buildRealApp({ logger: false, config: on, modes, dealWatcher: searched });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "dealwatch"), { id: "dealwatch", title: "The deal watcher", say: ["show me the deal watcher", "show me my deals", "show me the deals page", "put the deal watcher on the wall"], private: false });
+  assert.deepEqual(findListed(listed, "dealwatch"), listing("dealwatch", false));
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/dealwatch", cookies: { wall_token: wallToken } })).statusCode, 404, "not while it's closed");
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "dealwatch", by: "words" } })).statusCode, 200);
   const page = (await app.inject({ method: "GET", url: "/wall/pages/dealwatch", cookies: { wall_token: wallToken } })).json().details;
@@ -3593,7 +3542,8 @@ test("with DEALS_PAGE on, the deal watcher's page is listed, gives one row per s
   assert.equal((await plain.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).statusCode, 404, "with no wall there's no page");
   assert.equal((await plain.inject({ method: "GET", url: "/deals/page", headers: goodHeader })).statusCode, 200, "the phone's card doesn't");
   const off = await buildRealApp({ logger: false, config, modes, dealWatcher: searched });
-  assert.ok(!(await off.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "dealwatch"));
+  assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "dealwatch", by: "words" } })).statusCode, 200, "as the deals card it always was");
+  assert.equal((await off.inject({ method: "GET", url: "/wall/pages/dealwatch", headers: goodHeader })).statusCode, 404);
   assert.equal((await off.inject({ method: "GET", url: "/deals/page", headers: goodHeader })).statusCode, 404);
 });
 
@@ -3719,7 +3669,7 @@ test("with TRAIN_EXPLORER off its routes are 404s, the page isn't listed and not
   for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/train-explorer/run?from=XAC&at=12:33", ...auth })).statusCode, 401);
   const read = await on.inject({ method: "GET", url: "/train-explorer/run?from=Alpha%20Central&at=12:33", headers: goodHeader });
   assert.deepEqual([read.statusCode, read.json().train.departs, read.json().standIn], [200, "12:33", true]);
-  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((page: { id: string }) => page.id === "trainrun"), { id: "trainrun", title: "A train's journey", say: ["show me that train again", "show me the train again"], private: false });
+  assert.deepEqual(findListed((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages, "trainrun"), listing("trainrun", false));
   assert.equal((await on.inject({ method: "GET", url: "/wall/pages/trainrun", ...wall })).statusCode, 404, "open-only: not while it's shut");
   assert.equal((await on.inject({ method: "POST", url: "/train-explorer/show", ...wall, payload: { from: "XAC", at: "12:33" } })).statusCode, 401, "the wall's token can't put a train up");
   const shown = await on.inject({ method: "POST", url: "/train-explorer/show", headers: goodHeader, payload: { from: "XAC", at: "12:33", to: "XEB", by: "jarvis" } });
@@ -3795,7 +3745,7 @@ test("with TRAIN_SHARE off its route is a 404 and the phone's card is hidden; on
   assert.match(boarded.link, /gb-nr:SA0718\//);
 });
 
-test("with RAIL_RADAR off its routes are 404s and the page isn't listed; on with the stand-in, the hub's token reads the radar, the wall's can't, and the wall gets its map details only while the page is open and the map is on", async () => {
+test("with RAIL_RADAR off its routes are 404s and the page isn't listed; on with the stand-in, the hub's token reads the radar, the wall's can't", async () => {
   const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
   const mapOn = { ...config, wall: { ...config.wall, map: true as const }, trainExplorer: { standIn: true, token: "", tokenKind: "access" as const } };
   const wall = { cookies: { wall_token: wallToken } };
@@ -3809,16 +3759,12 @@ test("with RAIL_RADAR off its routes are 404s and the page isn't listed; on with
   for (const auth of [{ headers: { authorization: `Bearer ${wallToken}` } }, wall, {}]) assert.equal((await on.inject({ method: "GET", url: "/rail-radar", ...auth })).statusCode, 401);
   const read = await on.inject({ method: "GET", url: "/rail-radar", headers: goodHeader });
   assert.deepEqual([read.statusCode, read.json().standIn, read.json().stations.map((one: { code: string }) => one.code)], [200, true, ["XBJ", "XEB"]]);
-  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/railradar", ...wall })).statusCode, 404, "open-only: not while it's shut");
-  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "railradar", by: "words" } })).statusCode, 200);
-  const details = (await on.inject({ method: "GET", url: "/wall/pages/railradar", ...wall })).json().details;
-  assert.deepEqual([details.kind, details.standIn, details.stations.length], ["railradar", true, 8]);
+  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "railradar", by: "words" } })).statusCode, 404, "its page has gone from the wall");
   const noMap = await buildRealApp({ logger: false, config: { ...mapOn, wall: { ...mapOn.wall, map: undefined }, railRadar: radar }, wallSources: sources });
   assert.equal((await noMap.inject({ method: "GET", url: "/rail-radar", headers: goodHeader })).statusCode, 200, "the radar needs no wall");
-  assert.ok(!(await noMap.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "railradar"), "the page needs the map");
 });
 
-test("with REACH_MAP off /reach is a 404 and the page isn't listed; on with the stand-in, the hub's token reads times and names with no position, and the wall gets positions only while the page is open and the map is on", async () => {
+test("with REACH_MAP off /reach is a 404 and the page isn't listed; on with the stand-in, the hub's token reads times and names with no position", async () => {
   const sources = { doctor: undefined, problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }), trains: undefined, playing: undefined, deals: undefined, reminders: undefined, mode: undefined, morning: undefined, notes: undefined };
   const mapOn = { ...config, wall: { ...config.wall, map: true as const }, trainExplorer: { standIn: true, token: "", tokenKind: "access" as const, journeys: true as const } };
   const wall = { cookies: { wall_token: wallToken } };
@@ -3835,13 +3781,9 @@ test("with REACH_MAP off /reach is a 404 and the page isn't listed; on with the 
   const untimed = read.body.replace(/"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"/g, '"a time"');
   assert.equal(untimed.includes(read.json().at), false, "a time's own 55th second isn't a position");
   assert.doesNotMatch(untimed, /55\.\d|"origin"|"lon"|"lat"/, "no position in the reply");
-  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/reach", ...wall })).statusCode, 404, "open-only: not while it's shut");
-  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "reach", by: "words" } })).statusCode, 200);
-  const details = (await on.inject({ method: "GET", url: "/wall/pages/reach", ...wall })).json().details;
-  assert.deepEqual([details.kind, details.guest, details.state, details.origin], ["reach", false, "ready", [1.612, 55.206]]);
+  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "reach", by: "words" } })).statusCode, 404, "its page has gone from the wall");
   const noMap = await buildRealApp({ logger: false, config: { ...mapOn, wall: { ...mapOn.wall, map: undefined }, reach }, wallSources: sources });
   assert.equal((await noMap.inject({ method: "GET", url: "/reach", headers: goodHeader })).statusCode, 200, "the map needs no wall");
-  assert.ok(!(await noMap.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.some((page: { id: string }) => page.id === "reach"), "the page needs the map");
   const noSearch = await buildRealApp({ logger: false, config: { ...mapOn, trainExplorer: { ...mapOn.trainExplorer, journeys: undefined }, reach }, wallSources: sources });
   assert.equal((await noSearch.inject({ method: "GET", url: "/reach", headers: goodHeader })).statusCode, 404, "it needs the journey search");
 });

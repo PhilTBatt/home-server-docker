@@ -52,7 +52,7 @@ test("tabs have short names of their own, no two the same, and none shares one w
 test("every page name there has ever been is still taken in WALL_PRIVATE_PAGES, with every new one, and nothing else is", () => {
   for (const id of oldNames) assert.deepEqual(readPrivatePages(id), [id], id);
   assert.deepEqual(readPrivatePages(privateNames.join(" , ")), [...privateNames]);
-  for (const id of ["games", "bench", "ask", "settings", "overnight", "moon", "blocked"]) assert.ok(isPrivateName(id) || id === "overnight", id);
+  for (const id of ["games", "bench", "ask", "settings", "overnight", "moon", "blocked"]) assert.ok(isPrivateName(id), id);
   for (const id of ["next", "outside", "print", "home", "stars", "Server", "folderday", "projecta", "__proto__", "constructor"]) assert.equal(readPrivatePages(id), null, id);
 });
 

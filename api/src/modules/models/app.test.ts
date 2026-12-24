@@ -64,7 +64,7 @@ test("MODELS is one switch that starts off, a desk setting; the Thingiverse toke
   assert.ok(!("models" in featuresShown(readConfig(fewest), false)));
   assert.ok(on.wall.privatePages.includes("models"));
   assert.ok(outsideTextPages.includes("models"));
-  assert.ok(wallFolders.some((folder) => folder.sections.some((section) => section.name === "Workshop" && section.ids.includes("models"))));
+  assert.ok(wallFolders.some((folder) => folder.sections.some((section) => section.name === "Workshop" && section.ids.includes("printer"))));
 });
 
 test("switched off, every models route is the same plain 404 and nothing outside is asked", async () => {

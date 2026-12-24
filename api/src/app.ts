@@ -17,7 +17,7 @@ import type { Config } from "./config.js";
 import { deals } from "./modules/deals/routes.js";
 import { phone } from "./modules/phone/routes.js";
 import { createPhoneWatch } from "./modules/phone/watch.js";
-import { phonePage } from "./modules/wall/phone-page.js";
+import { phonePage, ringingNow } from "./modules/wall/phone-page.js";
 import { internetAnswer } from "./modules/connections/answer-times.js";
 import type { Downs } from "./modules/look/downs.js";
 import { namedDays } from "./modules/look/pages/server.js";
@@ -155,7 +155,8 @@ import { growthRoutes } from "./modules/wall/growth-routes.js";
 import { pageMap } from "./modules/wall/page-map.js";
 import { createFolderPick, folderMap, guessHome } from "./modules/wall/folders.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
-import { cardOnlyPages, hiddenLook, hiddenNow, isPrivate, openOnlyPages, pageShownMs, resolvePage, wallPages, wordsNow, shownMsOf } from "./modules/wall/pages.js";
+import { cardOnlyPages, hiddenLook, hiddenNow, isPrivate, pageShownMs, resolvePage, wallPages, shownMsOf } from "./modules/wall/pages.js";
+import { fullPages, nameThere, pageOf, placeHidden } from "./modules/wall/places.js";
 import { rememberPage } from "./modules/wall/remember.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
 import { showMumPage, type TourStop } from "./modules/wall/show-mum.js";
@@ -408,6 +409,7 @@ import { guideRoutes } from "./modules/guides/routes.js";
 import { guidePage } from "./modules/guides/wall.js";
 import { createWalk, type Walk } from "./modules/guides/walk.js";
 import { createBench, heardFrom, oldBenchPages } from "./modules/bench/bench.js";
+import { benchedDesk } from "./modules/bench/desk.js";
 import { createBenchLook, type BenchLook } from "./modules/bench/look.js";
 import { benchLookRoute, benchRoutes, type Opened as BenchOpened } from "./modules/bench/routes.js";
 import { noPrices, pcPrices, pcWallPage, totalOf } from "./modules/wall/pc.js";
@@ -698,9 +700,9 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const modelLibrary = options.modelLibrary ?? createModelLibrary({ dir: options.modelsDir ?? dataDir, note: (facts, line) => app.log.info({ modelLibrary: facts }, line) });
   const modelViews = createModelViews((id) => bench.picked("model", id));
   const slicedTaker: { take?: TakesSliced } = {};
-  app.register(modelLibraryRoutes, { prefix: "/model-library", library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, sliced: (model) => handSliced(modelLibrary, model, slicedTaker.take, (facts, line) => app.log.info({ modelLibrary: facts }, line)), found: modelParts === undefined ? undefined : foundBy(modelParts.models), pageOpen: () => desk.view(Date.now()).page?.id === "model" });
+  app.register(modelLibraryRoutes, { prefix: "/model-library", library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, sliced: (model) => handSliced(modelLibrary, model, slicedTaker.take, (facts, line) => app.log.info({ modelLibrary: facts }, line)), found: modelParts === undefined ? undefined : foundBy(modelParts.models), pageOpen: () => desk.view(Date.now()).page?.id === "bench" });
   const designParts = options.designParts ?? createDesignParts({ dir: options.modelsDir ?? dataDir, most: options.config.modelDesign?.most });
-  app.register(designRoutes, { prefix: "/design", on: options.config.modelDesign?.on === true, ...designParts, library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, pageOpen: () => desk.view(Date.now()).page?.id === "model" });
+  app.register(designRoutes, { prefix: "/design", on: options.config.modelDesign?.on === true, ...designParts, library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, pageOpen: () => desk.view(Date.now()).page?.id === "bench" });
   app.register(printListRoutes, { prefix: "/print-list", list: printList, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const fiveASide = options.fiveASide ?? createFiveASide({ file: options.fiveASideFile, note: (facts, line) => app.log.info({ fiveASide: facts }, line) });
   app.register(fiveASideRoutes, { prefix: "/five-a-side", scores: fiveASide, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
@@ -937,7 +939,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     pages: async () => {
       const keptList = builtStore === undefined ? [] : await builtStore.list();
       const kept = keptAsPages(keptList);
-      const map = pageMap([...wordsNow(wallPages, (id) => (openOnlyPages.includes(id) && pageDetails[id] === undefined) || (guestNow() && isPrivate(options.config.wall.privatePages, id)) || binnedPage(id)).filter((page) => (page.id !== "built" || builtStore !== undefined) && !cardOnlyPages.includes(page.id) && !binnedPage(page.id)), ...(binnedPage("built") ? [] : kept)], [...Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), ...kept.map((page) => page.id)], options.config.wall.privatePages, guestNow(), kept.map((page) => page.id));
+      const map = pageMap([...wallPages.filter((page) => (page.id !== "built" || builtStore !== undefined) && !cardOnlyPages.includes(page.id) && !binnedPage(page.id)), ...(binnedPage("built") ? [] : kept)], [...fullPages(pageDetails), ...kept.map((page) => page.id)], options.config.wall.privatePages, guestNow(), kept.map((page) => page.id));
       return folderPick === undefined ? map : folderMap(map, folderPick.opened(desk.view(Date.now()).opens), Object.fromEntries(keptList.map((page) => [page.id, guessHome(page.title, ...page.cards)])));
     },
     health: doctorShown === undefined ? undefined : async () => {
@@ -973,8 +975,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     library: libraryWall && libraryReader !== undefined ? async () => libraryWallPage(libraryReader, guestNow()) : undefined,
     dealwatch: !dealsPage || dealWatcher === undefined ? undefined : async () => (guestNow() ? dealWallPage(null, true) : dealWallPage(dealPage(dealWatcher, (await options.dealGuides?.read()) ?? {}, new Date()), false)),
     daymap: dayMapReader === undefined || options.config.dayMap?.wall !== true || !features.wall ? undefined : async () => (guestNow() ? { kind: "daymap", guest: true, day: "today" } : dayMapReader.read("today")),
-    mum: features.wall && options.config.wall.showMum !== undefined ? async () => showMumPage((options.config.wall.showMum as { stops: TourStop[] }).stops, { weather: forecastReader === undefined ? undefined : () => weatherPage(forecastReader.read()), devices: devicesTracker === undefined ? undefined : () => devicesTracker.page(true, devicesNetwork), network: networkReader === undefined ? undefined : () => networkReader.page(true), containers: beszelRead, sky: skyReader === undefined ? undefined : () => skyReader.summary(), music: shown.playing !== undefined, pagesOn: (id) => !isPrivate(options.config.wall.privatePages, id) && (!openOnlyPages.includes(id) || pageDetails[id] !== undefined) && !binnedPage(id) }) : undefined,
-    showoff: !features.wall || options.config.wall.showMum === undefined ? undefined : keptShowOff(() => showOffPage({ brain: () => brainMaps.view(Date.now()), sky: skyReader === undefined ? undefined : () => skyReader.page(), containers: beszelRead, records: options.decisions ?? readRecords, code: options.codeCounts ?? codeCounts, month: monthTally === undefined ? undefined : () => monthTally.view(new Date()), answers: answered === undefined ? undefined : () => answered.view(Date.now()), network: networkReader === undefined ? undefined : () => networkReader.page(true), boards: stationBoards, pagesOn: (id) => !isPrivate(options.config.wall.privatePages, id) && (!openOnlyPages.includes(id) || pageDetails[id] !== undefined) && !binnedPage(id) }, new Date()), () => {
+    mum: features.wall && options.config.wall.showMum !== undefined ? async () => showMumPage((options.config.wall.showMum as { stops: TourStop[] }).stops, { weather: forecastReader === undefined ? undefined : () => weatherPage(forecastReader.read()), devices: devicesTracker === undefined ? undefined : () => devicesTracker.page(true, devicesNetwork), network: networkReader === undefined ? undefined : () => networkReader.page(true), containers: beszelRead, sky: skyReader === undefined ? undefined : () => skyReader.summary(), music: shown.playing !== undefined, pagesOn: (id) => !isPrivate(options.config.wall.privatePages, id) && nameThere(id, pageDetails) && !binnedPage(id) }) : undefined,
+    showoff: !features.wall || options.config.wall.showMum === undefined ? undefined : keptShowOff(() => showOffPage({ brain: () => brainMaps.view(Date.now()), sky: skyReader === undefined ? undefined : () => skyReader.page(), containers: beszelRead, records: options.decisions ?? readRecords, code: options.codeCounts ?? codeCounts, month: monthTally === undefined ? undefined : () => monthTally.view(new Date()), answers: answered === undefined ? undefined : () => answered.view(Date.now()), network: networkReader === undefined ? undefined : () => networkReader.page(true), boards: stationBoards, pagesOn: (id) => !isPrivate(options.config.wall.privatePages, id) && nameThere(id, pageDetails) && !binnedPage(id) }, new Date()), () => {
       const view = desk.view(Date.now());
       return { opens: view.opens, ageMs: view.page?.ageMs ?? 0 };
     }),
@@ -1019,26 +1021,27 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   };
   const pageReview = options.config.pageReview?.on === true && features.wall ? (options.pageReview ?? createPageReview({ file: options.pageReviewFile, note: (facts, line) => app.log.info({ pageReview: facts }, line) })) : undefined;
   if (pageReview !== undefined) await pageReview.kept().catch(() => undefined);
-  const binnedPage = (id: string) => pageReview?.binned(id) === true;
-  const bareDesk = guestPagesDesk(guestDesk(dayTally === undefined ? (options.jarvisDesk ?? createJarvisDesk()) : talliedDesk(options.jarvisDesk ?? createJarvisDesk(), dayTally), canvasStore, guestNow), claudePagesStore, guestNow);
+  const binnedPage = (id: string) => pageReview?.binned(pageOf(id)) === true;
+  const plainDesk = guestPagesDesk(guestDesk(dayTally === undefined ? (options.jarvisDesk ?? createJarvisDesk()) : talliedDesk(options.jarvisDesk ?? createJarvisDesk(), dayTally), canvasStore, guestNow), claudePagesStore, guestNow);
+  const bareDesk = benchedDesk(plainDesk, (what) => void bench.showOnBench(what, null).catch(() => undefined));
   const shownDesk = pageReview === undefined ? bareDesk : binnedDesk(bareDesk, binnedPage, (id) => app.log.info({ page: { id, refused: "binned" } }, "a binned page wasn't opened on the wall"));
   const appOpens = options.opens ?? createOpens({ file: options.opensFile, log: (facts, line) => app.log.warn({ opens: facts }, line) });
   const desk = answeringDesk(countedDesk(shownDesk, (id, at) => void appOpens.add({ [wallOpenId(id)]: 1 }, new Date(at)).catch(() => app.log.warn({ opens: { event: "not counted", ids: 1 } }, "a page opened on the wall couldn't be counted")), () => guestNow() || lockdownStore?.locked() === true), {
     open: (place, at, forMs) => void shownDesk.openPage(place.tab, "jarvis", at, forMs),
-    there: (place) => wallLook.has(place.page),
+    there: (place) => wallLook.has(pageOf(place.tab)) && nameThere(place.tab, pageDetails) && !binnedPage(place.tab),
     quiet: () => guestNow() || lockdownStore?.locked() === true || wallMode?.() === "bedtime" || (options.config.wall as { look?: string }).look === "old",
   });
+  const dealPick = createFolderPick();
   const slideShow = features.wall && options.config.wall.pageSets === true ? createSlideShow(shownDesk, Math.random, (facts, line) => app.log.info(facts, line)) : undefined;
   const holds: Partial<Record<string, HoldOpen>> = {
     pages: () => folderPick?.hold(() => desk.view(Date.now()).opens) ?? null,
     departures: () => stationBoards?.hold() ?? null,
     library: () => libraryReader?.hold() ?? null,
-    reach: () => reach?.hold() ?? null,
     map: (_id, at) => mapMarks?.hold(at) ?? null,
     canvas: (_id, at) => canvasStore?.hold(at, (next) => desk.view(next).page?.id === "canvas") ?? null,
     [claudePageId]: (_id, at) => claudePagesStore?.hold(at) ?? null,
   };
-  const wallPins = features.wall && options.config.wall.pins === true ? createPins({ desk, hold: (id, at) => holds[id]?.(id, at) ?? null, mode: wallMode, leave: leaveNudge === undefined ? undefined : (at) => leaveNudge.view(at), show: slideShow, hidden: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) || binnedPage(id), log: (facts, line) => app.log.info(facts, line) }) : undefined;
+  const wallPins = features.wall && options.config.wall.pins === true ? createPins({ desk, hold: (open, at) => (holds[open.tab ?? open.id] ?? holds[open.id])?.(open, at) ?? null, mode: wallMode, leave: leaveNudge === undefined ? undefined : (at) => leaveNudge.view(at), show: slideShow, hidden: (open) => placeHidden(options.config.wall.privatePages, wallMode?.() ?? null).open(open) || binnedPage(open.id), hiddenInShow: (id) => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(id) || binnedPage(id), log: (facts, line) => app.log.info(facts, line) }) : undefined;
   const choresOn = features.chores && options.chores !== undefined;
   const diagnostics = options.config.diagnostics?.on === true ? (options.diagnostics ?? createDiagnostics({
     offer: choresOn,
@@ -1156,7 +1159,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(search, { prefix: "/search", on: options.config.search?.on === true, readers: searchReaders, guest: () => guestNow() });
   const startEnv = options.config.settings?.startEnv;
   app.register(settingsRoutes, { prefix: "/settings", general: generalFacts, waiting: waitingGroup(options.config), jarvisVolumes, seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, check: startEnv === undefined ? undefined : (changes) => startCheck(startEnv, changes), origins: ownOrigins(options.config.hubHostname), chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow(), startedAt: Date.now() });
-  app.register(wall, { prefix: "/wall", features: options.config.features, presence: sensorsKept === undefined || options.wallPresence === undefined ? undefined : () => (options.wallPresence as Pick<WallPresence, "view">).view(new Date()), settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, jarvisVolumes, answered, brainMaps, tally, ...(options.wallNow === undefined ? {} : { now: options.wallNow }), locked: () => lockdownStore?.locked() === true, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, binned: binnedPage, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined });
+  app.register(wall, { prefix: "/wall", features: options.config.features, presence: sensorsKept === undefined || options.wallPresence === undefined ? undefined : () => (options.wallPresence as Pick<WallPresence, "view">).view(new Date()), settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, jarvisVolumes, answered, brainMaps, tally, ...(options.wallNow === undefined ? {} : { now: options.wallNow }), locked: () => lockdownStore?.locked() === true, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, binned: binnedPage, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined, ringing: features.findPhone ? () => ringingNow(phoneWatch.view(), options.config.phone) : undefined, tabsThere: (page) => wallLook.tabsThere(page), tabAt: (page) => wallLook.opensAt(page), dealPick, oldBench: () => oldBenchPages[bench.up()] });
+  phoneWatch.onChange(() => desk.stir());
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };
   const pagesWiring = claudePagesStore === undefined ? undefined : { store: claudePagesStore, hidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(claudePageId), ...(options.config.canvas?.jarvisPages === true ? { fromJarvis: true as const, locked: () => lockdownStore?.locked() === true } : {}), ...(folderPick === undefined ? {} : { folders: true as const }), reportsLocked: () => lockdownStore?.locked() === true, ...(options.config.ntfyTopic === "" && options.reportPing === undefined ? {} : { reportPing: options.reportPing ?? ((notification: Notification) => sendToNtfy(options.config.ntfyTopic, notification)) }) };
   app.register(canvasRoutes, { prefix: "/canvas", ...canvasOptions, pages: pagesWiring });
@@ -1168,9 +1172,9 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     slideShow?.takenOver(at);
     if (id === "projects") projectPages?.shut();
     bareDesk.openPage(id, "wand", at, ms);
-    if (id === "pages") folderPick?.shut();
+    if (id === "settings") folderPick?.shut();
   };
-  app.register(pageReviewRoutes, { prefix: "/page-review", review: pageReview, guest: () => guestNow(), off: (id) => openOnlyPages.includes(id) && pageDetails[id] === undefined, open: openForReview, openNow: (at) => {
+  app.register(pageReviewRoutes, { prefix: "/page-review", review: pageReview, guest: () => guestNow(), off: (id) => !nameThere(id, pageDetails), open: openForReview, openNow: (at) => {
     const open = bareDesk.view(at).page;
     return open === null || open.ageMs >= shownMsOf(open) ? null : open.id;
   } });
@@ -1199,9 +1203,9 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(imageUpdates, { prefix: "/image-updates", on: options.config.updateWatch?.on === true, send: (notification) => sendToNtfy(options.config.ntfyTopic, notification) });
   const deckStore = options.config.deck === undefined ? undefined : (options.deck ?? createDeck({ keys: options.config.deck.keys, file: options.deckFile, log: (facts, line) => app.log.warn({ deck: facts }, line) }));
   app.register(deckRoutes, { prefix: "/deck", deck: deckStore });
-  const wallThere = (id: string) => features.wall && !(openOnlyPages.includes(id) && pageDetails[id] === undefined) && !binnedPage(id);
+  const wallThere = (id: string) => features.wall && nameThere(id, pageDetails) && !binnedPage(id);
   app.register(opensRoutes, { prefix: "/opens", opens: appOpens, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), wall: features.wall ? wallOpens(wallThere) : undefined });
-  if (features.wall) app.register(wallOpenedRoutes, { prefix: "/wall/opened", opens: appOpens, there: wallThere, guest: () => guestNow(), failed: () => app.log.warn({ opens: { event: "not counted", ids: 1 } }, "a page opened on the wall couldn't be counted") });
+  if (features.wall) app.register(wallOpenedRoutes, { prefix: "/wall/opened", tabs: { desk, hides: () => hiddenLook(options.config.wall.privatePages, wallMode?.() ?? null, binnedPage), picked: (at) => slideShow?.takenOver(at) }, opens: appOpens, there: wallThere, guest: () => guestNow(), failed: () => app.log.warn({ opens: { event: "not counted", ids: 1 } }, "a page opened on the wall couldn't be counted") });
   const circuitStore = options.circuits ?? createCircuitStore({ file: options.circuitsFile, note: (facts, line) => app.log.warn({ circuits: facts }, line) });
   const circuitLive = createLive();
   app.register(circuitRoutes, { prefix: "/circuits", store: circuitStore, live: circuitLive, photo: { on: options.config.circuitsPhotoCheck?.on === true, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow() } });
@@ -1221,16 +1225,14 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     changed: () => benchLook.stir(),
   });
   const benchLook: BenchLook = createBenchLook(() => bench.key());
-  const benchPage = (): string => (wallPages.some((page) => page.id === "bench") ? "bench" : (oldBenchPages[bench.up()] ?? "circuit"));
   const openBench = features.wall ? (by: string): Exclude<BenchOpened, "off"> => {
-    const page = benchPage();
-    if (binnedPage(page)) return "binned";
-    if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)(page)) return "private";
-    desk.openPage(page, by === "jarvis" ? "jarvis" : "wand", Date.now());
+    if (binnedPage("bench")) return "binned";
+    if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("bench")) return "private";
+    desk.openPage("bench", by === "jarvis" ? "jarvis" : "wand", Date.now());
     return "opened";
   } : undefined;
-  const benchUp = () => ["bench", "circuit", "pc", "model"].includes(desk.view(Date.now()).page?.id ?? "");
-  app.register(benchRoutes, { prefix: "/bench", bench, look: benchLook, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, origins: ownOrigins(options.config.hubHostname), openWall: openBench, pageUp: () => ["bench", "model"].includes(desk.view(Date.now()).page?.id ?? ""), turnModel: async (step) => {
+  const benchUp = () => desk.view(Date.now()).page?.id === "bench";
+  app.register(benchRoutes, { prefix: "/bench", bench, look: benchLook, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, origins: ownOrigins(options.config.hubHostname), openWall: openBench, pageUp: benchUp, turnModel: async (step) => {
     const plates = await bench.modelPlates();
     modelViews.step(step, plates);
     return plates.length;
@@ -1542,6 +1544,9 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(lookRoutes, { prefix: "/wall/look", look: wallLook, on: features.wall, guest: () => guestNow(), hides: () => hiddenLook(options.config.wall.privatePages, wallMode?.() ?? null, binnedPage), open: () => {
     const open = desk.view(Date.now()).page;
     return open === null || open.ageMs >= shownMsOf(open) ? null : open.id;
+  }, picked: () => {
+    const { page, opens } = desk.view(Date.now());
+    return page?.what ?? (page?.tab === "onedeal" ? dealPick.opened(opens) : null);
   } });
   return app;
 }

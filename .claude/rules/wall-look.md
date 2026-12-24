@@ -13,6 +13,8 @@ paths:
   - "api/src/modules/look/**"
   - "api/src/modules/wall/tabs.ts"
   - "api/src/modules/wall/pages.ts"
+  - "api/src/modules/wall/places.ts"
+  - "api/src/modules/wall/phone-page.ts"
 ---
 
 # The wall's new look
@@ -30,6 +32,11 @@ paths:
 - `api/src/modules/wall/tabs.ts` is the one table of tabs, Home's tabs, retired page names (`retiredPages`: where each one's page went and what it hides) and what's always private with guests here (`alwaysPrivate`). A page's or tab's id is never renamed or reused: favourites, pins, page review and `WALL_PRIVATE_PAGES` hold them. A page that goes gets a line in `retiredPages`, or the hub won't start for someone whose setting names it; `names.test.ts` walks every name there has ever been.
 - `resolvePage(name)` in `pages.ts` turns any page, tab or old name into `{ page, tab, what? }`: `tab` is null when the page picks for itself (Your day, a page with no tabs) and `what` is the thing to show (a circuit, a model, that train). Nothing else maps an old name.
 - `isPrivate`, `isPrivateTab`, `hiddenNow` and `hiddenLook` decide what guests don't get. Never `privatePages.includes(id)`: that misses a tab whose page is hidden, and an old name whose page moved. `privateNow` in `GET /wall/jarvis` is every name that's shut, old ones too, since an open screen checks its own cards by them.
+- The desk holds one page with its tab: `openPage(id, by, at, forMs, tab)` takes any name and resolves it. Anything that wraps the desk passes `tab` on and spreads the rest (`tabs.test.ts` walks every wrapper: add a new one there). `pickTab` changes tab without counting as an opening and never shortens a kept page; `pickHomeTab` works only with nothing open.
+- `places.ts` answers the rest: is a name there now (`nameThere`), is it what's up (`isUp`), is it hidden (`placeHidden`), which old drawing and details it has (`oldPagesOf`, from a tab's `was`). `GET /wall/jarvis` carries `old` and `what` beside `tab` so the old look can draw a tab as the page it was. Compare an open page with `isUp`, never by its id alone.
+- `GET /wall/pages` must keep every one of Jarvis's limits (`readWallPages`): he throws the whole list away over one bad line. `tabs.test.ts` applies them.
+- `ringing` in `GET /wall/jarvis` is the phone's own watch (`phone/watch.ts`), not a page: `onChange` stirs the long poll, `ringingNow` says how long each ending stays.
+- A tab picked on the TV (`POST /wall/opened` with `tab`) is the only thing the wall's token changes (record 0324). Never widen it.
   - "api/src/modules/wall/using.ts"
   - "jarvis/src/using.ts"
   - "api/src/modules/network/lookup-kinds.ts"

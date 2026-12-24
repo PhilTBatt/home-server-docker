@@ -1,6 +1,7 @@
 import { clockMinutes, londonNow } from "../trains/alerts.js";
 import type { JarvisDesk } from "./jarvis.js";
-import { isPageId, pageShownMs } from "./pages.js";
+import { pageShownMs, resolvePage } from "./pages.js";
+import { placeOf, type OpenPlace } from "./places.js";
 import { deskBy, leastGapSeconds, mostGapSeconds, type ShowBy, type ShowView, type SlideShow } from "./sets.js";
 
 export const pinHows = ["keep", "for", "leave"] as const;
@@ -18,12 +19,12 @@ export type PinAsk = { page: string | null; how: PinHow; minutes: number | null;
 export type PaceAsk = { gapSeconds: number | null; loop: boolean | null; by: PinBy };
 export type PinEnd = "time" | "let go" | "back" | "taken over" | "bedtime" | "guest" | "left" | "binned";
 export type LeaveSource = "nudge" | "fallback";
-export type PinView = { id: string; how: PinHow; by: PinBy; ageMs: number; leftMs: number | null; leave?: LeaveSource };
+export type PinView = { id: string; how: PinHow; by: PinBy; ageMs: number; leftMs: number | null; leave?: LeaveSource; tab?: string };
 export type LeaveNow = { state: string; expected: string | null };
-export type HoldOpen = (id: string, at: number) => ((at: number) => void) | null;
-export type PinDeps = { desk: JarvisDesk; hold?: HoldOpen; mode?: () => string | null; leave?: (at: Date) => LeaveNow; show?: SlideShow; hidden?: (id: string) => boolean; log?: (facts: object, line: string) => void };
+export type HoldOpen = (open: OpenPlace, at: number) => ((at: number) => void) | null;
+export type PinDeps = { desk: JarvisDesk; hold?: HoldOpen; mode?: () => string | null; leave?: (at: Date) => LeaveNow; show?: SlideShow; hidden?: (open: OpenPlace) => boolean; hiddenInShow?: (id: string) => boolean; log?: (facts: object, line: string) => void };
 
-type Held = { id: string; how: PinHow; by: PinBy; at: number; forMs: number; opens: number; backs: number; mode: string | null; leave: LeaveSource | null; again: ((at: number) => void) | null };
+type Held = { id: string; tab?: string; what?: string; how: PinHow; by: PinBy; at: number; forMs: number; opens: number; backs: number; mode: string | null; leave: LeaveSource | null; again: ((at: number) => void) | null };
 
 export type Pins = {
   pin(ask: PinAsk, at: number): { pinned: PinView } | { refused: "nothing open" };
@@ -52,9 +53,9 @@ export function readPinAsk(body: unknown): PinAsk | { refused: string } {
   if (by === undefined) return { refused: `by must be ${pinBys.join(", ")}` };
   const how = pinHows.find((one) => one === body.how);
   if (how === undefined) return { refused: `how must be ${pinHows.join(", ")}` };
-  if (body.page !== undefined && !isPageId(body.page)) return { refused: "page must be one of the wall's pages by its short name, or left out for the page that's open" };
+  if (body.page !== undefined && resolvePage(body.page) === null) return { refused: "page must be one of the wall's pages by its short name, or left out for the page that's open" };
   const page = body.page === undefined ? null : (body.page as string);
-  if (how === "leave" && page !== null && page !== leavePage) return { refused: `till you leave is only for the ${leavePage} page` };
+  if (how === "leave" && page !== null && resolvePage(page)?.page !== leavePage) return { refused: `till you leave is only for the ${leavePage} page` };
   if (how === "for" && !isWhole(body.minutes, 1, pinLongestMinutes)) return { refused: `minutes must be a whole number from 1 to ${pinLongestMinutes}` };
   if (how !== "for" && body.minutes !== undefined) return { refused: "minutes is only for how: for" };
   return { page: how === "leave" ? leavePage : page, how, minutes: how === "for" ? (body.minutes as number) : null, by };
@@ -94,6 +95,7 @@ export function createPins(deps: PinDeps): Pins {
   let looping: { mode: string | null } | null = null;
 
   const modeNow = () => deps.mode?.() ?? null;
+  const inShow = (id: string) => deps.hiddenInShow?.(id) === true;
 
   const end = (why: PinEnd, at: number, close: boolean) => {
     const was = held;
@@ -109,6 +111,7 @@ export function createPins(deps: PinDeps): Pins {
 
   const viewOf = (one: Held, at: number): PinView => ({
     id: one.id,
+    ...(one.tab === undefined ? {} : { tab: one.tab }),
     how: one.how,
     by: one.by,
     ageMs: Math.max(0, at - one.at),
@@ -118,7 +121,7 @@ export function createPins(deps: PinDeps): Pins {
 
   const tickLoop = (at: number) => {
     if (looping === null || deps.show === undefined) return;
-    const show = deps.show.view(deps.hidden ?? (() => false), at);
+    const show = deps.show.view(inShow, at);
     if (show === null || show.loop !== true) {
       looping = null;
       return;
@@ -126,7 +129,7 @@ export function createPins(deps: PinDeps): Pins {
     const mode = modeNow();
     if (mode !== looping.mode && mode !== null && letGoModes.includes(mode)) {
       looping = null;
-      deps.show.control("stop", deps.hidden ?? (() => false), at);
+      deps.show.control("stop", inShow, at);
       log({ pin: { loopEnded: mode } }, "a looping slideshow was let go");
     }
   };
@@ -140,9 +143,11 @@ export function createPins(deps: PinDeps): Pins {
       const why: PinEnd = seen.backs !== one.backs ? "back" : seen.page === null && seen.opens === one.opens ? "time" : "taken over";
       return end(why, at, false);
     }
+    one.tab = seen.page.tab;
+    one.what = seen.page.what;
     const mode = modeNow();
     if (mode !== one.mode && mode !== null && letGoModes.includes(mode)) return end(mode === "guest" ? "guest" : "bedtime", at, true);
-    if (deps.hidden?.(one.id) === true) return end("binned", at, true);
+    if (deps.hidden?.(one) === true) return end("binned", at, true);
     if (one.how === "leave" && one.leave === "nudge") {
       const leave = deps.leave?.(new Date(at));
       if (leave === undefined || !leaveWaiting.includes(leave.state)) return end("left", at, true);
@@ -154,16 +159,18 @@ export function createPins(deps: PinDeps): Pins {
     pin(ask, at) {
       tick(at);
       const open = desk.view(at).page;
-      const id = ask.page ?? (open === null || deps.hidden?.(open.id) === true ? null : open.id);
-      if (id === null) return { refused: "nothing open" };
+      const named = ask.page === null ? null : placeOf(ask.page);
+      const place: OpenPlace | null = named !== null ? { id: named.page, ...(named.tab === null ? {} : { tab: named.tab }), ...(named.what === undefined ? {} : { what: named.what }) } : open === null || deps.hidden?.(open) === true ? null : open;
+      if (place === null) return { refused: "nothing open" };
+      const id = place.id;
       const length = ask.how === "keep" ? { forMs: pinLongestMs, leave: null } : ask.how === "for" ? { forMs: (ask.minutes ?? 1) * 60_000, leave: null } : leaveLength(deps.leave?.(new Date(at)), new Date(at));
       if (held !== null) end("taken over", at, false);
       deps.show?.takenOver(at);
-      const again = deps.hold?.(id, at) ?? null;
-      desk.openPage(id, deskBy(ask.by), at, length.forMs);
+      const again = deps.hold?.(place, at) ?? null;
+      desk.openPage(id, deskBy(ask.by), at, length.forMs, place.what ?? place.tab);
       again?.(at);
       const seen = desk.view(at);
-      held = { id, how: ask.how, by: ask.by, at, forMs: length.forMs, opens: seen.opens, backs: seen.backs, mode: modeNow(), leave: length.leave, again };
+      held = { id, tab: seen.page?.tab, what: seen.page?.what, how: ask.how, by: ask.by, at, forMs: length.forMs, opens: seen.opens, backs: seen.backs, mode: modeNow(), leave: length.leave, again };
       ended = null;
       log({ pin: { pinned: id, how: ask.how, by: ask.by, minutes: Math.round(length.forMs / 60_000), named: ask.page !== null, ...(length.leave === null ? {} : { leave: length.leave }) } }, "a page was kept up on the wall");
       return { pinned: viewOf(held, at) };
@@ -175,7 +182,7 @@ export function createPins(deps: PinDeps): Pins {
       const view = viewOf(one, at);
       held = null;
       ended = "let go";
-      desk.openPage(one.id, deskBy(by), at, pageShownMs);
+      desk.openPage(one.id, deskBy(by), at, pageShownMs, one.what ?? one.tab);
       one.again?.(at);
       log({ pin: { ended: "let go", page: one.id, how: one.how, by, heldMs: Math.max(0, at - one.at) } }, "a kept page was let go and gets the usual two minutes");
       return view;
@@ -183,7 +190,7 @@ export function createPins(deps: PinDeps): Pins {
     pace(ask, at) {
       tick(at);
       if (deps.show === undefined) return "no sets";
-      const show = deps.show.pace({ gapSeconds: ask.gapSeconds, loop: ask.loop }, deps.hidden ?? (() => false), at);
+      const show = deps.show.pace({ gapSeconds: ask.gapSeconds, loop: ask.loop }, inShow, at);
       if (show === null) return "no show";
       desk.openPage(show.page.id, deskBy(show.by), at);
       looping = show.loop === true ? { mode: looping?.mode ?? modeNow() } : null;

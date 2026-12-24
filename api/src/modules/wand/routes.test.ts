@@ -135,7 +135,7 @@ test("a flick up opens that page on the wall by wand, but a private one stays sh
   const { app, desk, clock, mode } = await buildApp({ privatePages: ["deals"] });
   const flung = await gesture(app, { seq: 1, kind: "flick-up", page: "server" });
   assert.deepEqual(flung.json(), { seq: 1, kept: true, open: "server", seconds: 120 });
-  assert.deepEqual(desk.view(clock.at).page, { id: "server", by: "wand", ageMs: 0 });
+  assert.deepEqual(desk.view(clock.at).page, { id: "server", tab: "server", by: "wand", ageMs: 0 });
   assert.equal((await gesture(app, { seq: 2, kind: "flick-up", page: "deals" })).statusCode, 200, "private pages open outside guest mode");
   mode.now = "guest";
   const refused = await gesture(app, { seq: 3, kind: "flick-up", page: "deals" });
@@ -143,7 +143,7 @@ test("a flick up opens that page on the wall by wand, but a private one stays sh
   assert.equal((await app.inject({ method: "GET", url: "/wall/wand?after=-1" })).json().gestures.length, 2, "a refused flick never reaches the wall");
   const again = await gesture(app, { seq: 1, kind: "flick-up", page: "train" });
   assert.equal(again.json().kept, false);
-  assert.equal(desk.view(clock.at).page?.id, "deals", "a repeated gesture opens nothing");
+  assert.equal(desk.view(clock.at).page?.id, "dealwatch", "a repeated gesture opens nothing");
   await app.close();
 });
 
@@ -178,7 +178,7 @@ test("in guest mode the state hides a private page, pointed at or open", async (
   const { app, desk, clock, mode } = await buildApp({ privatePages: ["deals"] });
   await app.inject({ method: "GET", url: "/wall/wand?after=-1&pointing=card:deals" });
   desk.openPage("deals", "words", clock.at);
-  assert.deepEqual((await app.inject({ method: "GET", url: "/wand/state" })).json(), { pointing: { kind: "card", key: "deals", title: "Deals" }, open: "deals" });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wand/state" })).json(), { pointing: { kind: "card", key: "deals", title: "Deals" }, open: "dealwatch" });
   mode.now = "guest";
   assert.deepEqual((await app.inject({ method: "GET", url: "/wand/state" })).json(), { pointing: null, open: null });
   assert.deepEqual([(await app.inject({ method: "GET", url: "/wand/take" })).statusCode, (await app.inject({ method: "GET", url: "/wand/take" })).json()], [404, nothingToTake]);

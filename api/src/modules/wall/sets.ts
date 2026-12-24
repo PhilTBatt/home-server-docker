@@ -1,14 +1,15 @@
 import type { JarvisDesk } from "./jarvis.js";
-import { isPageId, isPrivate, openOnlyPages, wallPages, type PageBy } from "./pages.js";
+import { isPrivate, openOnlyPages, resolvePage, type PageBy } from "./pages.js";
+import { isUp, nameThere, oldPagesOf, titleOfPlace, type PageParts } from "./places.js";
 
 export type PageSet = { id: string; name: string; say: readonly string[]; pages: readonly string[] };
 
 export const pageSets: readonly PageSet[] = [
-  { id: "visual", name: "Visual", say: ["show me cool stuff", "show me some cool visual pages"], pages: ["server", "sky", "brain", "how", "timeline", "explorer"] },
-  { id: "data", name: "Data", say: ["show me the numbers", "show me some data pages"], pages: ["today", "health", "memory", "code", "weather", "github", "playtime"] },
-  { id: "network", name: "Network", say: ["show me network stuff", "show me some network pages"], pages: ["server", "network", "devices", "security", "explorer"] },
-  { id: "projects", name: "Projects", say: ["show me project stuff", "show me some project pages"], pages: ["projects", "github", "code", "timeline"] },
-  { id: "plans", name: "People & plans", say: ["show me what's on", "show me some people and plans pages"], pages: ["calendar", "remember", "reminder", "train", "mail"] },
+  { id: "visual", name: "Visual", say: ["show me cool stuff", "show me some cool visual pages"], pages: ["server", "sky", "brain", "how", "growth", "explorer"] },
+  { id: "data", name: "Data", say: ["show me the numbers", "show me some data pages"], pages: ["today", "health", "memory", "code", "weather", "games"] },
+  { id: "network", name: "Network", say: ["show me network stuff", "show me some network pages"], pages: ["server", "network", "security", "explorer"] },
+  { id: "projects", name: "Projects", say: ["show me project stuff", "show me some project pages"], pages: ["projects", "code", "growth"] },
+  { id: "plans", name: "People & plans", say: ["show me what's on", "show me some people and plans pages"], pages: ["calendar", "reminder", "train", "mail"] },
 ];
 
 export const setIds: readonly string[] = pageSets.map((set) => set.id);
@@ -51,9 +52,7 @@ function wholeOrNull(value: unknown, name: string, least: number, most: number):
   return between(Math.round(value), least, most);
 }
 
-export function titleOf(id: string): string {
-  return wallPages.find((page) => page.id === id)?.title ?? id;
-}
+export const titleOf = titleOfPlace;
 
 export function readShowAsk(body: unknown): ShowAsk | { refused: string } {
   if (!isRecord(body)) return { refused: "Send a JSON object with sets or pages, and by" };
@@ -65,7 +64,7 @@ export function readShowAsk(body: unknown): ShowAsk | { refused: string } {
   if (!Array.isArray(sets) || !Array.isArray(pages)) return { refused: "sets and pages must be lists" };
   if ((sets.length === 0) === (pages.length === 0)) return { refused: "Give sets or pages, not both and not neither" };
   if (sets.length > setIds.length || !sets.every((id) => typeof id === "string" && setIds.includes(id)) || new Set(sets).size !== sets.length) return { refused: `sets must be one or more of ${setIds.join(", ")}, each once` };
-  if (pages.length > mostShowPages || !pages.every((id) => isPageId(id) && !notInShows.includes(id)) || new Set(pages).size !== pages.length) return { refused: `pages must be up to ${mostShowPages} of the wall's pages by their short names, each once, not ${notInShows.join(" or ")}` };
+  if (pages.length > mostShowPages || !pages.every((id) => resolvePage(id) !== null && !notInShows.includes(id)) || new Set(pages).size !== pages.length) return { refused: `pages must be up to ${mostShowPages} of the wall's pages or tabs by their short names, each once, not ${notInShows.join(" or ")}` };
   const gap = wholeOrNull(body.gapSeconds, "gapSeconds", leastGapSeconds, mostGapSeconds);
   if (gap !== null && typeof gap === "object") return gap;
   const count = wholeOrNull(body.count, "count", 1, mostShowPages);
@@ -103,13 +102,13 @@ export function setsView(skip: (id: string) => boolean, privatePages: readonly s
 
 export type SetsPage = { kind: "sets"; sets: SetView[]; guest: boolean; gapSeconds: number };
 
-export function notShowable(id: string, pageDetails: Partial<Record<string, () => Promise<unknown>>> | undefined): boolean {
-  if (notInShows.includes(id)) return true;
-  if (openOnlyPages.includes(id)) return pageDetails?.[id] === undefined;
-  return pageDetails !== undefined && id in pageDetails && pageDetails[id] === undefined;
+export function notShowable(id: string, pageDetails: PageParts | undefined): boolean {
+  if (notInShows.includes(id) || !nameThere(id, pageDetails)) return true;
+  const old = oldPagesOf(id);
+  return pageDetails !== undefined && old.length > 0 && old.every((one) => !openOnlyPages.includes(one) && one in pageDetails && pageDetails[one] === undefined);
 }
 
-export function setsPage(pageDetails: Partial<Record<string, () => Promise<unknown>>>, privatePages: readonly string[], guest: boolean, binned: (id: string) => boolean = () => false): SetsPage {
+export function setsPage(pageDetails: PageParts, privatePages: readonly string[], guest: boolean, binned: (id: string) => boolean = () => false): SetsPage {
   return { kind: "sets", sets: setsView((id) => notShowable(id, pageDetails) || (guest && isPrivate(privatePages, id)) || binned(id), privatePages), guest, gapSeconds: gapSecondsUsually };
 }
 
@@ -150,7 +149,7 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
     const was = show;
     show = null;
     ended = why;
-    if (close && desk.view(at).page?.id === was.current) desk.closePage(at);
+    if (close && isUp(desk.view(at).page, was.current)) desk.closePage(at);
     log({ show: { ended: why, position: was.position + 1, count: was.count } }, "a slideshow ended");
   };
 
@@ -170,7 +169,7 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
     }
     const id = pageAt(running, running.position);
     const open = desk.view(at).page;
-    if (id !== running.current || open === null || open.id !== id || open.ageMs >= showRefreshMs) desk.openPage(id, deskBy(running.by), at);
+    if (id !== running.current || open === null || !isUp(open, id) || open.ageMs >= showRefreshMs) desk.openPage(id, deskBy(running.by), at);
     running.current = id;
   };
 
@@ -181,7 +180,7 @@ export function createSlideShow(desk: JarvisDesk, random: () => number = Math.ra
     running.endsAt = Math.min(running.endsAt, at + running.lengthMs);
     if (at >= running.endsAt) return end("time", at, true);
     const open = desk.view(at).page;
-    if (open !== null && open.id !== running.current) return end("taken over", at, false);
+    if (open !== null && !isUp(open, running.current)) return end("taken over", at, false);
     if (running.held === null) {
       while (at - running.stepAt >= running.gapMs) {
         running.position++;

@@ -72,7 +72,8 @@ async function phone() {
 }
 
 async function wall() {
-  const { wallPages, wallFolders, cardOnlyPages, takesWordsFrom } = await load("api/src/modules/wall/pages.ts");
+  const { wallPages, wallFolders, cardOnlyPages } = await load("api/src/modules/wall/pages.ts");
+  const { wallTabs, retiredPages } = await load("api/src/modules/wall/tabs.ts");
   const drawn = filesIn("hub", /^wall.*\.js$/).filter((name) => !name.includes(".test.")).map((name) => read(`hub/${name}`)).join("\n") + read("hub/wall.html");
   const said = new Map();
   for (const page of wallPages) {
@@ -80,13 +81,16 @@ async function wall() {
     if (places.length === 0) wrong.push(`wall: the page ${page.title} isn't in a folder`);
     if (places.length > 1) wrong.push(`wall: the page ${page.title} is in ${places.join(" and ")}`);
     if (page.say.length === 0 && !cardOnlyPages.includes(page.id)) wrong.push(`wall: no words open the page ${page.title}`);
-    if (!new RegExp(`["'\`.]${page.id}\\b`).test(drawn)) wrong.push(`wall: nothing draws the page ${page.title}`);
-    for (const words of page.say) {
+    if (!new RegExp(`["'\`.]${page.id}\\b|\\b${page.id}: \\(\\) => import\\(`).test(drawn)) wrong.push(`wall: nothing draws the page ${page.title}`);
+  }
+  for (const one of [...wallPages, ...wallTabs, ...retiredPages]) {
+    for (const words of one.say ?? []) {
       const other = said.get(words);
-      if (other !== undefined && takesWordsFrom[page.id] !== other && takesWordsFrom[other] !== page.id) wrong.push(`wall: "${words}" is meant to open two pages, ${other} and ${page.id}`);
-      said.set(words, page.id);
+      if (other !== undefined) wrong.push(`wall: "${words}" is meant to open two pages, ${other} and ${one.id}`);
+      said.set(words, one.id);
     }
   }
+  for (const tab of wallTabs) if (!wallPages.some((page) => page.id === tab.page)) wrong.push(`wall: the tab ${tab.title} is on ${tab.page}, which isn't a page`);
   for (const folder of wallFolders) for (const section of folder.sections) if (section.ids.length === 0) look.push(`wall: the section ${folder.title} > ${section.name} has no pages in it`);
 }
 

@@ -21,7 +21,7 @@ test("WALL_MAP is left out unless set to on, takes only off or on, and on needs 
 });
 
 test("the map is one wall page whose details are given only while it's open, and they say only that it's the map", () => {
-  assert.deepEqual(wallPages.find((page) => page.id === "map"), { id: "map", title: "The map", say: ["show me the map", "put the map on the wall", "show me the big map"] });
+  assert.deepEqual(wallPages.find((page) => page.id === "map"), { id: "map", title: "The map", say: ["show me the map", "put the map on the wall", "show me the big map"], listed: false });
   assert.ok(openOnlyPages.includes("map"));
   assert.deepEqual(mapPage(), { kind: "map" });
 });

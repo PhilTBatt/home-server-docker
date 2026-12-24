@@ -47,7 +47,7 @@ test("the model library has no switch: its pages and wall reads are there with n
   const config = readConfig(fewest);
   assert.ok(config.wall.privatePages.includes("model"));
   assert.ok(outsideTextPages.includes("model"));
-  assert.ok(wallFolders.some((folder) => folder.sections.some((section) => section.name === "Workshop" && section.ids.includes("model"))));
+  assert.ok(wallFolders.some((folder) => folder.sections.some((section) => section.name === "Workshop" && section.ids.includes("printer"))));
   for (const route of libraryWallReads) assert.ok(wallTokenRoutes.has(route), route);
   const { app } = await appWith();
   assert.deepEqual((await app.inject({ method: "GET", url: "/model-library", cookies: phone })).json(), { guest: false, models: [], room: { bytes: 0, mostBytes: 4 * 1024 * 1024 * 1024, models: 0, mostModels: 500, full: false }, mostFileBytes: 100 * 1024 * 1024 });

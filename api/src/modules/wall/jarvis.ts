@@ -1,6 +1,7 @@
 import { readAnswers, tidyText } from "../talk/desk.js";
+import { pageHeldLongestMs, pageShownMs, resolvePage, usualShownMs, type PageBy } from "./pages.js";
+import { pageOf, placeOf } from "./places.js";
 import { readUsing, readYes, sameUsing, sameYes, yesView, type Using, type YesAsked, type YesView } from "./using.js";
-import { pageHeldLongestMs, pageShownMs, usualShownMs, type PageBy } from "./pages.js";
 
 export const activities = ["waiting", "heard", "listening", "thinking", "looking", "speaking", "done", "needs"] as const;
 export const voices = ["owner", "other", "unknown"] as const;
@@ -25,8 +26,9 @@ export type SiteState = (typeof siteStates)[number];
 export type LookUpCard = { site: string; state: SiteState };
 export type LookUp = { step: LookUpStep; searches: number; cards: LookUpCard[] };
 export type JarvisReport = { activity: Activity; muted: boolean | null; heard: Heard | null; said: string | null; lookUp: LookUp | null; answers?: string[]; using?: Using[]; yes?: YesAsked };
-export type OpenPage = { id: string; by: PageBy; ageMs: number; shownMs?: number };
-export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; lookUp: LookUp | null; page: OpenPage | null; opens: number; backs: number; answers?: string[]; using?: Using[]; yes?: YesView };
+export type OpenPage = { id: string; by: PageBy; ageMs: number; shownMs?: number; tab?: string; what?: string };
+export type HomeTab = { tab: string; ageMs: number };
+export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; lookUp: LookUp | null; page: OpenPage | null; homeTab: HomeTab | null; opens: number; backs: number; answers?: string[]; using?: Using[]; yes?: YesView };
 
 const fields = ["activity", "muted", "heard", "said", "lookUp", "answers", "using", "yes"];
 const heardFields = ["text", "voice", "slot"];
@@ -111,7 +113,10 @@ export type JarvisDesk = {
   report(report: JarvisReport, at: number): number;
   view(at: number): JarvisView;
   waitForChange(after: number, ms: number, signal: AbortSignal): Promise<void>;
-  openPage(id: string, by: PageBy, at: number, forMs?: number): number;
+  openPage(id: string, by: PageBy, at: number, forMs?: number, tab?: string): number;
+  pickTab(tab: string, at: number): boolean;
+  pickHomeTab(tab: string, at: number): boolean;
+  stir(): void;
   closePage(at: number): boolean;
   keepPage?: (id: string, at: number, untilAt: number) => boolean;
   hides?: (id: string, at: number) => boolean;
@@ -137,7 +142,8 @@ export function createJarvisDesk(): JarvisDesk {
   let lastAt: number | null = null;
   let wasRunning = false;
   let forgotten: Forgotten = { heard: null, said: null };
-  let page: { id: string; by: PageBy; at: number; shownMs: number } | null = null;
+  let page: { id: string; tab: string | null; what?: string; by: PageBy; at: number; shownMs: number } | null = null;
+  let homeTab: { tab: string; at: number } | null = null;
   let opens = 0;
   let backs = 0;
   const waiters = new Set<() => void>();
@@ -157,8 +163,11 @@ export function createJarvisDesk(): JarvisDesk {
   const running = (at: number) => lastAt !== null && at - lastAt <= runningMs;
 
   const pageOver = (at: number) => {
-    if (page === null || at - page.at < page.shownMs) return;
-    page = null;
+    const over = page !== null && at - page.at >= page.shownMs;
+    const left = homeTab !== null && at - homeTab.at >= pageShownMs;
+    if (over) page = null;
+    if (left) homeTab = null;
+    if (!over && !left) return;
     seq++;
     stir();
   };
@@ -203,7 +212,8 @@ export function createJarvisDesk(): JarvisDesk {
         said: report.said,
         saidAgeMs: report.said === null || saidAt === null ? null : at - saidAt,
         lookUp: report.lookUp === null || lookUpAt === null || at - lookUpAt > lookUpKeptMs ? null : report.lookUp,
-        page: page === null ? null : { id: page.id, by: page.by, ageMs: Math.max(0, at - page.at), ...(page.shownMs === pageShownMs ? {} : { shownMs: page.shownMs }) },
+        page: page === null ? null : { id: page.id, by: page.by, ageMs: Math.max(0, at - page.at), ...(page.shownMs === pageShownMs ? {} : { shownMs: page.shownMs }), ...(page.tab === null ? {} : { tab: page.tab }), ...(page.what === undefined ? {} : { what: page.what }) },
+        homeTab: homeTab === null ? null : { tab: homeTab.tab, ageMs: Math.max(0, at - homeTab.at) },
         opens,
         backs,
         ...(report.answers === undefined ? {} : { answers: [...report.answers] }),
@@ -211,16 +221,39 @@ export function createJarvisDesk(): JarvisDesk {
         ...(report.yes === undefined || yesAt === null ? {} : { yes: yesView(report.yes, at - yesAt) }),
       };
     },
-    openPage(id, by, at, forMs = usualShownMs(id)) {
-      page = { id, by, at, shownMs: Math.max(0, forMs) };
+    openPage(id, by, at, forMs = usualShownMs(id), tab) {
+      const place = placeOf(id, tab);
+      page = { id: place.page, tab: place.tab, ...(place.what === undefined ? {} : { what: place.what }), by, at, shownMs: Math.max(0, forMs) };
       opens++;
       seq++;
       stir();
       return seq;
     },
+    pickTab(tab, at) {
+      pageOver(at);
+      const place = resolvePage(tab);
+      if (page === null || place === null || place.tab === null || place.page !== page.id) return false;
+      const leftMs = page.shownMs - (at - page.at);
+      page = { id: page.id, tab: place.tab, by: page.by, ...(leftMs >= pageShownMs ? { at: page.at, shownMs: page.shownMs } : { at, shownMs: pageShownMs }) };
+      seq++;
+      stir();
+      return true;
+    },
+    pickHomeTab(tab, at) {
+      pageOver(at);
+      if (page !== null) return false;
+      homeTab = { tab, at };
+      seq++;
+      stir();
+      return true;
+    },
+    stir() {
+      seq++;
+      stir();
+    },
     keepPage(id, at, untilAt) {
       pageOver(at);
-      if (page === null || page.id !== id) return false;
+      if (page === null || page.id !== pageOf(id)) return false;
       const shownMs = Math.min(pageHeldLongestMs, Math.round(untilAt - page.at));
       if (!(shownMs > page.shownMs)) return false;
       page = { ...page, shownMs };

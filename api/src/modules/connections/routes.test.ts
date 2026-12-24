@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findListed, listing } from "../wall/test-list.js";
 import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
@@ -53,7 +54,7 @@ test("without the page the hub has no route, no page and no feature for it; it's
   assert.equal((await app.inject({ method: "GET", url: "/connections", cookies: { wall_token: wallToken } })).statusCode, 401, "the wall's token only reads the page while it's open");
   assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: goodHeader })).json().connections, true);
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "connections"), { id: "connections", title: "Your connections", say: ["show me my connections", "show me the connections", "show me my accounts"], private: true });
+  assert.deepEqual(findListed(listed, "settings"), listing("settings", false));
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "connections", by: "words" } })).statusCode, 200);
   const page = (await app.inject({ method: "GET", url: "/wall/pages/connections", cookies: { wall_token: wallToken } })).json().details;
   assert.equal(page.kind, "connections");

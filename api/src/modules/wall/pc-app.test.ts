@@ -36,8 +36,8 @@ async function appWith() {
 
 test("in the whole app the PC page has no switch of its own: it's listed with its words, opens, and gives the wall the open build, what's missing and what's paid", async () => {
   const app = await appWith();
-  const listed = (await app.inject({ url: "/wall/pages", headers: hub })).json().pages.find((page: { id: string }) => page.id === "pc");
-  assert.deepEqual([listed?.title, listed?.say], ["Your PC", ["show me my pc", "show me my computer", "put my pc on the wall", "show me the pc build"]]);
+  const listed = (await app.inject({ url: "/wall/pages", headers: hub })).json().pages.find((page: { id: string }) => page.id === "bench").tabs.find((tab: { id: string }) => tab.id === "pc");
+  assert.deepEqual([listed?.title, listed?.say], ["Your PC", ["show me the pc build"]]);
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "pc", by: "words" } })).statusCode, 200);
   assert.deepEqual((await app.inject({ url: "/wall/pages/pc", headers: wall })).json().details, { kind: "pc", guest: false, name: null, build: null, missing: [], parts: null, total: null });
   const added = await app.inject({ method: "POST", url: "/pc", cookies: phone, payload: { name: "Example secret PC", build: example() } });

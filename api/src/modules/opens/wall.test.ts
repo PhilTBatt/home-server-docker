@@ -39,17 +39,17 @@ test("a page Phil opens himself on the wall is counted: by his words, from the p
   assert.equal((await page({ page: "train", by: "words" })).statusCode, 200);
   assert.equal((await page({ page: "train", by: "words" })).statusCode, 200, "asked again while it's up");
   assert.equal((await page({ page: "server", by: "wand" })).statusCode, 200);
-  assert.equal((await page({ page: "backup", by: "jarvis" })).statusCode, 200);
-  assert.equal((await app.inject({ method: "POST", url: "/wand/gesture", headers: hub, payload: { seq: 1, kind: "flick-up", page: "alerts" } })).statusCode, 200);
-  assert.equal((await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["deals", "switches"], by: "words" } })).statusCode, 200);
-  assert.equal((await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, headers: own, payload: { page: "health" } })).statusCode, 200);
-  assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { how: "keep", page: "code", by: "words" } })).statusCode, 200);
+  assert.equal((await page({ page: "music", by: "jarvis" })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wand/gesture", headers: hub, payload: { seq: 1, kind: "flick-up", page: "how" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["deals", "music"], by: "words" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, headers: own, payload: { page: "ask" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { how: "keep", page: "backup", by: "words" } })).statusCode, 200);
   assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { how: "keep", by: "words" } })).statusCode, 200, "keeping up the page that's there isn't opening it");
   const { view, counts } = await wallRows();
-  assert.deepEqual(counts, { "wall:train": 1, "wall:server": 1, "wall:alerts": 1, "wall:code": 1 });
+  assert.deepEqual(counts, { "wall:train": 1, "wall:server": 1, "wall:how": 1, "wall:security": 1 });
   assert.equal(view.titles["wall:train"], "Your trains");
-  assert.ok(view.never.includes("wall:backup") && view.never.includes("wall:deals") && view.never.includes("wall:health"));
-  for (const id of ["wall:mum", "wall:showoff", "wall:wifi", "wall:canvas", "wall:claudepage", "wall:train"]) assert.ok(!view.never.includes(id), id);
+  assert.ok(view.never.includes("wall:music") && view.never.includes("wall:dealwatch") && view.never.includes("wall:ask"));
+  for (const id of ["wall:memory", "wall:showoff", "wall:canvas", "wall:claudepage", "wall:train"]) assert.ok(!view.never.includes(id), id);
   assert.ok(!view.never.includes("wall:weather"), "a page whose source is off isn't there, so it isn't listed as never opened");
 });
 
@@ -69,16 +69,16 @@ test("the wall's own screen says what it opened there by itself (the TV's remote
   assert.equal((await opened({ page: "server" })).statusCode, 204);
   assert.equal((await opened({ page: "backup" }, {}, { wall_token: fewest.WALL_TOKEN })).statusCode, 204, "the wall's cookie works as its token does");
   for (const [headers, cookies, status] of [[hub, {}, 403], [{ ...own }, phone, 403], [{}, {}, 401]] as const) {
-    const reply = await opened({ page: "alerts" }, headers, cookies);
+    const reply = await opened({ page: "how" }, headers, cookies);
     assert.equal(reply.statusCode, status, JSON.stringify(headers));
     if (status === 403) assert.deepEqual(reply.json(), wallOpenedWallOnly);
   }
-  for (const bad of [{}, { page: "nowhere" }, { page: "server", by: "wand" }, { page: "mum" }, { page: "wifi" }, { page: "canvas" }, { page: "weather" }, { page: 1 }, ["server"], null]) {
+  for (const bad of [{}, { page: "nowhere" }, { page: "server", by: "wand" }, { page: "showoff" }, { page: "house" }, { page: "canvas" }, { page: "weather" }, { page: 1 }, ["server"], null]) {
     const reply = await opened(bad);
     assert.deepEqual([reply.statusCode, reply.json()], [400, wallOpenedShape], JSON.stringify(bad));
   }
   assert.equal((await app.inject({ method: "POST", url: "/wall/opened", headers: { ...wall, "content-type": "application/json" }, payload: `{"page":"server${" ".repeat(400)}"}` })).statusCode, 413);
-  assert.deepEqual((await wallRows()).counts, { "wall:server": 1, "wall:backup": 1 });
+  assert.deepEqual((await wallRows()).counts, { "wall:server": 1, "wall:security": 1 }, "an old name counts for the page it went to");
 });
 
 test("the same page from the wall's screen counts once in 10 seconds, and at most 20 a minute count", async () => {
@@ -110,33 +110,34 @@ test("the same page from the wall's screen counts once in 10 seconds, and at mos
   await app.close();
 });
 
-test("only what's on the list counts from the desk: by his words or the wand, not already up, nothing in guest mode or lockdown, and never the tours, the Wi-Fi code or Claude's pages", () => {
-  for (const id of ["mum", "showoff", "wifi", ...cardOnlyPages]) assert.ok(notCountedPages.includes(id) && !countedWallPages.includes(id), id);
+test("only what's on the list counts from the desk: by his words or the wand, not already up, nothing in guest mode or lockdown, and never the tour or Claude's pages", () => {
+  for (const id of ["showoff", ...cardOnlyPages]) assert.ok(notCountedPages.includes(id) && !countedWallPages.includes(id), id);
   assert.deepEqual([...countedWallPages, ...notCountedPages].sort(), wallPages.map((page) => page.id).sort());
   assert.equal(wallTitles["wall:server"], "The server");
   const counted: string[] = [];
   let quiet = false;
   let binned = false;
   const inner = createJarvisDesk();
-  const desk = countedDesk({ ...inner, openPage: (id, by, at, forMs) => (binned ? inner.view(at).seq : inner.openPage(id, by, at, forMs)) }, (id) => void counted.push(id), () => quiet);
+  const desk = countedDesk({ ...inner, openPage: (id, by, at, forMs, tab) => (binned ? inner.view(at).seq : inner.openPage(id, by, at, forMs, tab)) }, (id) => void counted.push(id), () => quiet);
   let at = 0;
   const open = (id: string, by: "words" | "wand" | "jarvis") => desk.openPage(id, by, (at += 1_000));
   open("server", "words");
   open("server", "words");
-  open("backup", "jarvis");
-  open("alerts", "wand");
-  open("mum", "words");
-  open("wifi", "words");
+  open("music", "jarvis");
+  open("security", "wand");
+  open("showoff", "words");
   open("canvas", "wand");
   quiet = true;
-  open("code", "words");
+  open("music", "words");
   quiet = false;
   binned = true;
   open("how", "words");
   binned = false;
   at += 200_000;
-  open("alerts", "wand");
-  assert.deepEqual(counted, ["server", "alerts", "alerts"]);
+  open("memory", "wand");
+  open("network", "words");
+  assert.deepEqual(counted, ["server", "security", "server"], "a tab counts as its page, once while that's up");
+  assert.equal(inner.view(at).page?.tab, "network");
 });
 
 test("a guest's or the wall's view never reads the counts, and the count is a number with the page's name, nothing more", async () => {

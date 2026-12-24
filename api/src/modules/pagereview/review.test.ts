@@ -73,7 +73,7 @@ test("without the wall every /page-review route is a 404, the features list has 
 test("the pages to review are the wall's pages without the ones only a card opens, each once, in the folders' order", () => {
   assert.deepEqual([...reviewablePages].sort(), wallPages.map((page) => page.id).filter((id) => !cardOnlyPages.includes(id)).sort());
   assert.equal(new Set(reviewablePages).size, reviewablePages.length);
-  assert.ok(reviewablePages.includes("pages") && !reviewablePages.includes("canvas") && !reviewablePages.includes("claudepage"));
+  assert.ok(reviewablePages.includes("settings") && !reviewablePages.includes("canvas") && !reviewablePages.includes("claudepage"));
   const inFolders = wallFolders.flatMap((folder) => folder.sections.flatMap((section) => section.ids)).filter((id) => !cardOnlyPages.includes(id));
   assert.deepEqual(reviewablePages.slice(0, inFolders.length), inFolders);
   assert.equal(reviewablePages[0], "train");
@@ -93,7 +93,8 @@ test("a note has its hidden characters taken out, its spaces collapsed, is cut t
 test("the file is read strictly: too big, the wrong shape or one wrong entry rejects it, but an entry for something that's no longer a page is dropped and the rest kept", () => {
   const good = { pile: "needs work", note: "labels overlap", at };
   assert.deepEqual(readReviewFile(JSON.stringify({ pages: {} })), { pages: {}, dropped: 0 });
-  assert.deepEqual(readReviewFile(JSON.stringify({ pages: { weather: good, oldname: { pile: "finished", note: null, at }, canvas: { pile: "finished", note: null, at } } })), { pages: { weather: good }, dropped: 2 });
+  assert.deepEqual(readReviewFile(JSON.stringify({ pages: { weather: good, memory: good, notebook: good, oldname: { pile: "finished", note: null, at } } })), { pages: { weather: good, memory: good, notebook: good }, dropped: 1 }, "what he thought of a page that has moved or gone is kept, though nothing shows it");
+  assert.equal(reviewCounts({ weather: good, memory: good } as never).needsWork, 1);
   const bad: unknown[] = [
     [],
     { pages: [] },
@@ -155,7 +156,7 @@ test("the review's answer lists every page with its title, folder, words and pil
   assert.deepEqual(empty.pages[0], { id: "train", title: "Your trains", folder: "Your day", about: "Your trains: the next ones for your journey, with when each is due, any delay, its platform and your change.", say: "show me my trains", pile: null, note: null, at: null, off: false });
   const weather = empty.pages.find((page: { id: string }) => page.id === "weather");
   assert.deepEqual([weather.off, weather.folder], [true, "Your day"]);
-  assert.equal(empty.pages.find((page: { id: string }) => page.id === "sets").about, null);
+  assert.equal(empty.pages.find((page: { id: string }) => page.id === "football").about, null);
   await app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "finished", page: "weather" } });
   await app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "needs work", page: "train", note: "  platform   is cut off " } });
   await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "train" } });
@@ -190,7 +191,7 @@ test("a page is sorted into finished or needs work; a note stays only with needs
 
 test("a page goes back to not reviewed, and the whole review is cleared, only from the phone", async () => {
   const { app } = await appWith({ PAGE_REVIEW: "on" });
-  for (const page of ["train", "server", "alerts"]) await app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "finished", page } });
+  for (const page of ["train", "server", "security"]) await app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "finished", page } });
   const gone = await app.inject({ method: "DELETE", url: "/page-review/train", cookies: phone });
   assert.deepEqual([gone.statusCode, gone.json()], [200, { unsorted: true }]);
   for (const id of ["train", "nope", "canvas"]) {
@@ -204,7 +205,7 @@ test("a page goes back to not reviewed, and the whole review is cleared, only fr
 
 test("the to-do list is the pages that need work, oldest first, with each note", async () => {
   const piles = { weather: { pile: "needs work" as const, note: "labels overlap at night", at: "2026-12-14T10:00:00.000Z" }, train: { pile: "needs work" as const, note: null, at: "2026-12-13T10:00:00.000Z" }, server: { pile: "finished" as const, note: null, at: "2026-12-12T10:00:00.000Z" } };
-  assert.deepEqual(reviewTodo(piles), [{ id: "train", title: "Your trains", note: null, at: "2026-12-13T10:00:00.000Z" }, { id: "weather", title: "The weather", note: "labels overlap at night", at: "2026-12-14T10:00:00.000Z" }]);
+  assert.deepEqual(reviewTodo(piles), [{ id: "train", title: "Your trains", note: null, at: "2026-12-13T10:00:00.000Z" }, { id: "weather", title: "Weather", note: "labels overlap at night", at: "2026-12-14T10:00:00.000Z" }]);
   assert.deepEqual(reviewCounts(piles), { all: reviewablePages.length, unsorted: reviewablePages.length - 3, finished: 1, needsWork: 2, binned: 0 });
   const { app } = await appWith({ PAGE_REVIEW: "on" }, { text: JSON.stringify({ pages: piles }) });
   assert.deepEqual((await app.inject({ url: "/page-review/todo", headers: hub })).json(), { todo: reviewTodo(piles) });
@@ -219,7 +220,7 @@ test("showing a page opens the real page on the wall for ten minutes as the wand
   }
   assert.equal(await openOnWall(app), null);
   assert.deepEqual((await show({ step: "back" })).json(), reviewFirst);
-  assert.equal((await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["server", "health"], by: "claude" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["server", "how"], by: "claude" } })).statusCode, 200);
   const running = (await app.inject({ url: "/wall/sets", headers: hub })).json().show.page.id as string;
   assert.equal((await show({ page: running })).statusCode, 200);
   const sets = (await app.inject({ url: "/wall/sets", headers: hub })).json();
@@ -229,7 +230,7 @@ test("showing a page opens the real page on the wall for ten minutes as the wand
   const open = await openOnWall(app);
   assert.deepEqual([open?.id, open?.by, open?.shownMs], ["train", "wand", pageLongestSeconds * 1000]);
   const off = (await app.inject({ url: "/page-review", cookies: phone })).json().pages.filter((page: { off: boolean }) => page.off).map((page: { id: string }) => page.id) as string[];
-  assert.ok(off.includes("commute") && off.includes("weather"));
+  assert.ok(off.includes("departures") && off.includes("weather"));
   const canShow = reviewablePages.filter((id) => !off.includes(id));
   assert.equal((await show({ step: "next" })).json().showing.id, canShow[1]);
   assert.notEqual(canShow[1], reviewablePages[1], "the page after train is switched off here, so it was stepped over");
@@ -285,10 +286,10 @@ test("two sorts sent together both land, and the log holds ids, piles and yes or
   const both = await Promise.all([
     app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "needs work", page: "train", note: secret } }),
     app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "finished", page: "server" } }),
-    app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "needs work", page: "alerts" } }),
+    app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "needs work", page: "security" } }),
   ]);
   assert.deepEqual(both.map((reply) => reply.statusCode), [200, 200, 200]);
-  assert.deepEqual(Object.keys(JSON.parse(await readFile(file, "utf8")).pages).sort(), ["alerts", "server", "train"]);
+  assert.deepEqual(Object.keys(JSON.parse(await readFile(file, "utf8")).pages).sort(), ["security", "server", "train"]);
   await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "train" } });
   await app.inject({ url: "/page-review", cookies: phone });
   await app.inject({ url: "/page-review/todo", headers: hub });
@@ -297,7 +298,7 @@ test("two sorts sent together both land, and the log holds ids, piles and yes or
   const logged = JSON.stringify(lines);
   assert.ok(!logged.includes(secret) && !logged.includes("overlaps"));
   const events = lines.filter((line) => "pageReview" in line).map((line) => line.pageReview);
-  assert.deepEqual(events.filter((one) => (one as { event: string }).event === "sorted"), [{ event: "sorted", id: "train", pile: "needs work", note: true }, { event: "sorted", id: "server", pile: "finished", note: false }, { event: "sorted", id: "alerts", pile: "needs work", note: false }]);
+  assert.deepEqual(events.filter((one) => (one as { event: string }).event === "sorted"), [{ event: "sorted", id: "train", pile: "needs work", note: true }, { event: "sorted", id: "server", pile: "finished", note: false }, { event: "sorted", id: "security", pile: "needs work", note: false }]);
   assert.deepEqual(events.map((one) => (one as { event: string }).event), ["loaded", "sorted", "sorted", "sorted", "shown", "unsorted", "cleared"]);
 });
 

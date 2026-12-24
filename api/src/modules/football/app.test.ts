@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findListed, listing } from "../wall/test-list.js";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,7 +55,7 @@ test("with FOOTBALL on, the hub's token reads the spoiler-safe view, the wall's 
 test("the wall's football page is there with the wall, gives the same spoiler-safe view only while open, and is the wall token's to read", async () => {
   const app = await buildApp({ logger: false, config: readConfig(on), football: reader, footballWatched: await watchedHere() });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "football"), { id: "football", title: "Football", say: ["show me the football", "show me the fixtures", "show me the league table"], private: false });
+  assert.deepEqual(findListed(listed, "football"), listing("football", false));
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/football", cookies: wall })).statusCode, 404, "not while it's closed");
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "football", by: "words" } })).statusCode, 200);
   const page = (await app.inject({ method: "GET", url: "/wall/pages/football", cookies: wall })).json().details;

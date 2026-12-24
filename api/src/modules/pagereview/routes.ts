@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { pageLongestSeconds, wallPages } from "../wall/pages.js";
-import { isReviewPile, isReviewable, neverBinned, reviewAskedMost, reviewCounts, reviewNoteMost, reviewPages, reviewPiles, reviewTodo, reviewablePages, type PageReview, type ReviewPiles } from "./review.js";
+import { isReviewPile, isReviewable, neverBinned, reviewableNow, reviewAskedMost, reviewCounts, reviewNoteMost, reviewPages, reviewPiles, reviewTodo, reviewablePages, type PageReview, type ReviewPiles } from "./review.js";
 
 export const reviewSteps = ["next", "back", "next unsorted"] as const;
 export type ReviewStep = (typeof reviewSteps)[number];
@@ -19,7 +19,7 @@ export const reviewJarvisOnly = { error: "With Jarvis's token the page review ta
 export const reviewUnbinShape = { error: "Send {} for the binned page that's up, or exactly { page } with one of the wall's pages by its short name" };
 export const reviewNoSuch = { error: "That page isn't sorted, or isn't one of the wall's pages" };
 export const reviewPageOff = { error: "That page is switched off, so it can be sorted but not shown" };
-export const reviewNeverBinned = { error: "The map of maps can't be binned: folders open through it", why: "never binned" };
+export const reviewNeverBinned = { error: "Settings can't be binned: the list of every page and its folders are on it", why: "never binned" };
 export const reviewLast = { error: "That was the last page. Next unsorted goes round to any you skipped" };
 export const reviewFirst = { error: "That's the first page" };
 export const reviewNoneUnsorted = { error: "No other page that can be shown is waiting to be sorted", why: "none unsorted" };
@@ -34,7 +34,8 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 export function readShowAsk(body: unknown): { page: string } | { step: ReviewStep } | null {
   if (!isObject(body) || Object.keys(body).length !== 1) return null;
-  if (isReviewable(body.page)) return { page: body.page };
+  const page = reviewableNow(body.page);
+  if (page !== null) return { page };
   const step = reviewSteps.find((one) => one === body.step);
   return step === undefined ? null : { step };
 }
@@ -44,8 +45,9 @@ export function readPileAsk(body: unknown): { pile: string; note: string | null 
   if (typeof body.pile !== "string") return null;
   if (body.note !== undefined && body.note !== null && (typeof body.note !== "string" || body.note.length > reviewAskedMost)) return null;
   if (typeof body.note === "string" && body.pile !== "needs work") return null;
-  if (body.page !== undefined && !isReviewable(body.page)) return null;
-  return { pile: body.pile, note: body.note as string | null | undefined, page: body.page as string | undefined };
+  const page = body.page === undefined ? undefined : reviewableNow(body.page);
+  if (page === null) return null;
+  return { pile: body.pile, note: body.note as string | null | undefined, page };
 }
 
 export function stepTarget(cursor: string | null, step: ReviewStep, canShow: (id: string) => boolean, sorted: (id: string) => boolean): string | null {
@@ -165,7 +167,7 @@ export const pageReviewRoutes: FastifyPluginAsync<PageReviewOptions> = async (ap
     if (refused !== null) return refused;
     const body = request.body;
     if (request.caller === "jarvis" && !exactly(body, {})) return reply.code(403).send(reviewJarvisOnly);
-    const named = isObject(body) && Object.keys(body).join(",") === "page" && isReviewable(body.page) ? body.page : null;
+    const named = isObject(body) && Object.keys(body).join(",") === "page" ? reviewableNow(body.page) : null;
     if (named === null && !exactly(body, {})) return reply.code(400).send(reviewUnbinShape);
     const review = options.review as PageReview;
     const id = (named === null ? [upNow(), cursor] : [named]).find((one) => one !== null && review.binned(one)) ?? null;
@@ -181,9 +183,10 @@ export const pageReviewRoutes: FastifyPluginAsync<PageReviewOptions> = async (ap
   app.delete<{ Params: { id: string } }>("/:id", async (request, reply) => {
     const refused = refusedChange(request, reply);
     if (refused !== null) return refused;
-    if (!isReviewable(request.params.id)) return reply.code(404).send(reviewNoSuch);
+    const id = reviewableNow(request.params.id);
+    if (id === null) return reply.code(404).send(reviewNoSuch);
     try {
-      return (await (options.review as PageReview).unsort(request.params.id)) ? { unsorted: true } : reply.code(404).send(reviewNoSuch);
+      return (await (options.review as PageReview).unsort(id)) ? { unsorted: true } : reply.code(404).send(reviewNoSuch);
     } catch {
       return reply.code(500).send(reviewNotSaved);
     }

@@ -51,13 +51,13 @@ test("words are tidied and cut to their limits", () => {
 });
 
 test("before Jarvis reports, the desk says he isn't running", () => {
-  assert.deepEqual(createJarvisDesk().view(1000), { seq: 0, running: false, activity: "waiting", muted: null, heard: null, said: null, saidAgeMs: null, lookUp: null, page: null, opens: 0, backs: 0 });
+  assert.deepEqual(createJarvisDesk().view(1000), { seq: 0, running: false, activity: "waiting", muted: null, heard: null, said: null, saidAgeMs: null, lookUp: null, page: null, homeTab: null, opens: 0, backs: 0 });
 });
 
 test("a report is shown with how long ago the words came, and moves seq on", () => {
   const desk = createJarvisDesk();
   assert.equal(desk.report({ activity: "thinking", muted: false, heard: { text: "hi", voice: "other", slot: 2 }, said: null, lookUp: null }, 1000), 1);
-  assert.deepEqual(desk.view(1500), { seq: 1, running: true, activity: "thinking", muted: false, heard: { text: "hi", voice: "other", slot: 2, ageMs: 500 }, said: null, saidAgeMs: null, lookUp: null, page: null, opens: 0, backs: 0 });
+  assert.deepEqual(desk.view(1500), { seq: 1, running: true, activity: "thinking", muted: false, heard: { text: "hi", voice: "other", slot: 2, ageMs: 500 }, said: null, saidAgeMs: null, lookUp: null, page: null, homeTab: null, opens: 0, backs: 0 });
 });
 
 test("the same report again keeps seq and the words' ages, so a heartbeat wakes nobody", () => {
@@ -117,7 +117,7 @@ test("with no report for a while he counts as not running, and his state is drop
   const desk = createJarvisDesk();
   desk.report({ activity: "speaking", muted: true, heard: { text: "hi", voice: null, slot: null }, said: "Hi.", lookUp: null }, 1000);
   assert.equal(desk.view(1000 + runningMs).running, true);
-  assert.deepEqual(desk.view(1001 + runningMs), { seq: 2, running: false, activity: "waiting", muted: null, heard: null, said: null, saidAgeMs: null, lookUp: null, page: null, opens: 0, backs: 0 });
+  assert.deepEqual(desk.view(1001 + runningMs), { seq: 2, running: false, activity: "waiting", muted: null, heard: null, said: null, saidAgeMs: null, lookUp: null, page: null, homeTab: null, opens: 0, backs: 0 });
   assert.equal(desk.view(5000 + runningMs).seq, 2);
   assert.equal(desk.report({ ...quiet }, 6000 + runningMs), 3);
 });
@@ -158,7 +158,7 @@ test("a page opened on the wall shows for two minutes, from when it was opened, 
   const opened = desk.openPage("server", "words", 1000);
   assert.equal(opened, before + 1);
   assert.equal(desk.view(1000).opens, 1, "each opening is counted, so a screen can tell a new one from the same one read again");
-  assert.deepEqual(desk.view(61_000).page, { id: "server", by: "words", ageMs: 60_000 });
+  assert.deepEqual(desk.view(61_000).page, { id: "server", tab: "server", by: "words", ageMs: 60_000 });
   assert.equal(desk.view(1000 + pageShownMs - 1).page?.id, "server");
   const atEnd = desk.view(1000 + pageShownMs);
   assert.deepEqual([atEnd.page, atEnd.seq], [null, opened + 1], "its end moves the number on, so a screen waiting hears of it");
@@ -167,14 +167,14 @@ test("a page opened on the wall shows for two minutes, from when it was opened, 
 test("if the server's clock steps back while a page is open, its age reads as nought, never less", () => {
   const desk = createJarvisDesk();
   desk.openPage("server", "words", 60_000);
-  assert.deepEqual(desk.view(1000).page, { id: "server", by: "words", ageMs: 0 });
+  assert.deepEqual(desk.view(1000).page, { id: "server", tab: "server", by: "words", ageMs: 0 });
 });
 
 test("opening another page replaces the first and starts its two minutes again, and back closes it at once", () => {
   const desk = createJarvisDesk();
   desk.openPage("server", "words", 0);
   desk.openPage("deals", "jarvis", 100_000);
-  assert.deepEqual(desk.view(200_000).page, { id: "deals", by: "jarvis", ageMs: 100_000 });
+  assert.deepEqual(desk.view(200_000).page, { id: "dealwatch", tab: "dealwatch", by: "jarvis", ageMs: 100_000 });
   assert.equal(desk.view(200_000).opens, 2);
   const seq = desk.view(200_000).seq;
   assert.equal(desk.closePage(200_000), true);
@@ -191,10 +191,10 @@ test("a page can be kept up past its time, from what it shows, without counting 
   const seq = desk.view(1000).seq;
   assert.equal(desk.keepPage?.("circuit", 100_000, 100_000 + pageShownMs), true);
   assert.deepEqual([desk.view(100_000).opens, desk.view(100_000).seq], [1, seq], "a hold wakes nobody and isn't a new opening");
-  assert.deepEqual(desk.view(1000 + pageShownMs).page, { id: "circuit", by: "words", ageMs: pageShownMs, shownMs: 99_000 + pageShownMs });
+  assert.deepEqual(desk.view(1000 + pageShownMs).page, { id: "bench", tab: "bench", what: "circuit", by: "words", ageMs: pageShownMs, shownMs: 99_000 + pageShownMs });
   assert.equal(desk.keepPage?.("circuit", 150_000, 120_000), false, "a hold never shortens the page");
   assert.equal(desk.keepPage?.("server", 150_000, 900_000), false, "only the page that's open can be held");
-  assert.equal(desk.view(100_000 + pageShownMs - 1).page?.id, "circuit");
+  assert.equal(desk.view(100_000 + pageShownMs - 1).page?.id, "bench");
   assert.equal(desk.view(100_000 + pageShownMs).page, null, "it closes once the hold runs out");
   assert.equal(desk.keepPage?.("circuit", 100_000 + pageShownMs, 900_000), false, "a page whose time is up isn't brought back");
   desk.openPage("circuit", "words", 1_000_000);

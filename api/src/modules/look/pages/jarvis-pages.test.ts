@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { buildApp } from "../../../app.js";
 import { readConfig, switchKeys } from "../../../config.js";
 import { createModes } from "../../modes/modes.js";
-import { isPageId } from "../../wall/pages.js";
 import type { LookPage } from "../types.js";
 
 const fewest = { ...Object.fromEntries(Object.values(switchKeys).map((name) => [name, "off"])), MODES: "on", WALL: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef01", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", LOGIN_GUARD: "off", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", NTFY_TOPIC: "test-topic" };
@@ -48,7 +47,7 @@ test("a note's title is read only with its tab up, and in guest mode there's no 
   assert.ok(!guest.text.includes("A private title") && !guest.page.tabs.some((tab) => tab.id === "brain"));
 });
 
-test("Settings has everything but the code out of guest mode, and nothing but the code in it", { skip: !isPageId("settings") }, async () => {
+test("Settings has everything but the code out of guest mode, and nothing but the code in it", async () => {
   const { modes, open, look } = await appWith();
   await open("settings");
   const usual = await look("settings");
@@ -66,7 +65,7 @@ test("Settings has everything but the code out of guest mode, and nothing but th
   for (const other of ["home", "ask", "how"]) assert.ok(!(await look(other)).text.includes("MadeUpWiFi"), other);
 });
 
-test("Ask Jarvis is greyed until he's sent what he can do, and a guest's list has no page they can't open", { skip: !isPageId("ask") }, async () => {
+test("Ask Jarvis is greyed until he's sent what he can do, and a guest's list has no page they can't open", async () => {
   const { app, modes, open, look } = await appWith();
   await open("ask");
   assert.ok((await look("ask")).page.tabs.every((tab) => tab.body?.state === "off"));

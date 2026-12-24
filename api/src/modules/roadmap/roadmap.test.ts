@@ -151,7 +151,7 @@ test("with ROADMAP on, the hub's token reads the list, the wall reads its page o
   assert.deepEqual([read.statusCode, read.headers["cache-control"], read.json().next.title], [200, "no-store", "Tap to answer"]);
   assert.equal((await app.inject({ method: "GET", url: "/roadmap", ...wall })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/roadmap", ...wall })).statusCode, 404, "open-only: not while it's shut");
-  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages", headers: bearer })).json().pages.find((page: { id: string }) => page.id === "roadmap"), { ...wallPages.find((page) => page.id === "roadmap"), private: true });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/pages", headers: bearer })).json().pages.find((page: { id: string }) => page.id === "roadmap"), { ...wallPages.find((page) => page.id === "roadmap"), private: true, tabs: [] });
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "roadmap", by: "words" } })).statusCode, 200);
   const page = (await app.inject({ method: "GET", url: "/wall/pages/roadmap", ...wall })).json().details;
   assert.deepEqual([page.kind, page.state, page.sections.length, page.next.number], ["roadmap", "ok", roadmapSections.length, "240"]);

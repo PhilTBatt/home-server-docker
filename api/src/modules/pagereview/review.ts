@@ -5,7 +5,8 @@ import { unseenCharacters } from "../../unseen.js";
 import { homeOf } from "../wall/folders.js";
 import type { JarvisDesk } from "../wall/jarvis.js";
 import { pageAbout } from "../wall/looking.js";
-import { cardOnlyPages, wallFolders, wallPages } from "../wall/pages.js";
+import { cardOnlyPages, isPrivateName, wallFolders, wallPages } from "../wall/pages.js";
+import { pageOf } from "../wall/places.js";
 
 export const reviewPiles = ["finished", "needs work", "binned"] as const;
 export type ReviewPile = (typeof reviewPiles)[number];
@@ -29,7 +30,7 @@ export const reviewNoteMost = 200;
 export const reviewAskedMost = 4 * 1024;
 export const reviewFileMostBytes = 64 * 1024;
 export const reviewCouldNotRead = "the page review's file couldn't be read";
-export const neverBinned: readonly string[] = ["pages"];
+export const neverBinned: readonly string[] = ["settings"];
 
 const atPattern = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const idPattern = /^[a-z0-9]{1,32}$/;
@@ -47,6 +48,11 @@ export const reviewablePages: readonly string[] = inFolderOrder(wallPages.map((p
 
 export function isReviewable(value: unknown): value is string {
   return typeof value === "string" && reviewablePages.includes(value);
+}
+
+export function reviewableNow(value: unknown): string | null {
+  const page = typeof value === "string" ? pageOf(value) : value;
+  return isReviewable(page) ? page : null;
 }
 
 export function isReviewPile(value: unknown): value is ReviewPile {
@@ -91,7 +97,7 @@ export function readReviewFile(text: string): { pages: Record<string, ReviewEntr
     if (!idPattern.test(id)) return null;
     const entry = readReviewEntry(one);
     if (entry === null || (entry.pile === "binned" && neverBinned.includes(id))) return null;
-    if (isReviewable(id)) pages[id] = entry;
+    if (isReviewable(id) || isPrivateName(id)) pages[id] = entry;
     else dropped += 1;
   }
   return { pages, dropped };
@@ -131,8 +137,8 @@ export function reviewTodo(piles: ReviewPiles): ReviewTodo[] {
 export function binnedDesk(desk: JarvisDesk, binned: (id: string) => boolean, note: (id: string) => void = () => {}): JarvisDesk {
   return {
     ...desk,
-    openPage(id, by, at, forMs) {
-      if (!binned(id)) return desk.openPage(id, by, at, forMs);
+    openPage(id, by, at, forMs, tab) {
+      if (!binned(pageOf(id))) return desk.openPage(id, by, at, forMs, tab);
       note(id);
       return desk.view(at).seq;
     },

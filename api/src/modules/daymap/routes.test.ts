@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findListed } from "../wall/test-list.js";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
@@ -39,13 +40,14 @@ async function appWith(env: Record<string, string>, mode = "normal") {
   return { app, config, tally };
 }
 
-test("with DAY_MAP off (the default), the day map's routes are 404s that say how, the wall has no such page and nothing is counted", async () => {
+test("with DAY_MAP off (the default), the day map's routes are 404s that say how, the wall has none of its stops and nothing is counted", async () => {
   for (const env of [{}, located]) {
     const { app, config } = await appWith(env);
     assert.equal(config.dayMap, undefined);
     for (const url of ["/daymap", "/daymap/summary", "/daymap?day=yesterday"]) assert.deepEqual([(await app.inject({ method: "GET", url, headers: hub })).statusCode, (await app.inject({ method: "GET", url, headers: hub })).json()], [404, dayMapOff], url);
-    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "daymap", by: "words" } })).statusCode, 404);
-    assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).body.includes("show me my day"));
+    assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "daymap", by: "words" } })).statusCode, 200, "your day still has what happened on it");
+    assert.equal(findListed((await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages, "stopa"), undefined, "but none of its stops");
+    assert.equal((await app.inject({ method: "GET", url: "/wall/pages/daymap", headers: wallHeader })).statusCode, 404);
     assert.ok(!config.spotify.recent);
   }
   assert.throws(() => readConfig({ ...fewest, DAY_MAP: "on" }), /DAY_MAP \(on needs LOCATION=on/);
@@ -81,11 +83,11 @@ test("in guest mode the day map shows nothing at all: the routes say guest and g
 
 test("WALL_DAY_MAP adds the private page daymap, opened by its words, whose details the wall reads only while it's open; DAY_MAP alone keeps it off the wall", async () => {
   const off = await appWith({ ...located, DAY_MAP: "on" });
-  assert.equal((await off.app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "daymap", by: "words" } })).statusCode, 404);
+  assert.equal(findListed((await off.app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages, "stopa"), undefined);
   const { app, config, tally } = await appWith({ ...located, DAY_MAP: "on", WALL_DAY_MAP: "on" });
   assert.ok(config.wall.privatePages.includes("daymap"));
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.find((page: { id: string }) => page.id === "daymap");
-  assert.deepEqual([listed.title, listed.private], ["The map of your day", true]);
+  assert.deepEqual([listed.title, listed.private], ["Your day", true]);
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/daymap", headers: wallHeader })).statusCode, 404, "not before it's open");
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "daymap", by: "words" } })).statusCode, 200);
   const details = await app.inject({ method: "GET", url: "/wall/pages/daymap", headers: wallHeader });

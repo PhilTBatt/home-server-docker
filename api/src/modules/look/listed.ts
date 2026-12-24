@@ -1,3 +1,4 @@
+import { wallPages } from "../wall/pages.js";
 import type { OpenedRow } from "../opens/opens.js";
 import type { LookTone } from "./types.js";
 
@@ -5,17 +6,18 @@ export type ListedPage = { id: string; title: string };
 export type ListedGroup = { name: string; tone: LookTone; pages: readonly ListedPage[] };
 
 export const homeTitle = "Home";
-export const listedGroups: readonly ListedGroup[] = [
-  { name: "Home", tone: "next", pages: [] },
-  { name: "Your day", tone: "next", pages: [{ id: "daymap", title: "Your day" }, { id: "calendar", title: "Calendar" }, { id: "weather", title: "Weather" }] },
-  { name: "Trains", tone: "civic", pages: [{ id: "train", title: "Your trains" }, { id: "departures", title: "Departures" }] },
-  { name: "Server", tone: "jarvis", pages: [{ id: "server", title: "The server" }, { id: "security", title: "Security" }] },
-  { name: "Jarvis", tone: "jarvis", pages: [{ id: "how", title: "How Jarvis works" }, { id: "ask", title: "Ask Jarvis" }] },
-  { name: "Watch and play", tone: "media", pages: [{ id: "library", title: "Library" }, { id: "games", title: "Games" }, { id: "music", title: "Now playing" }] },
-  { name: "Workshop", tone: "watch", pages: [{ id: "bench", title: "The workbench" }, { id: "printer", title: "The printer" }] },
-  { name: "Extras", tone: "bad", pages: [{ id: "sky", title: "Night sky" }, { id: "dealwatch", title: "Deals" }] },
-  { name: "Settings", tone: "stone", pages: [{ id: "settings", title: "Settings" }] },
+const groupsOf: readonly { name: string; tone: LookTone; ids: readonly string[] }[] = [
+  { name: "Home", tone: "next", ids: [] },
+  { name: "Your day", tone: "next", ids: ["daymap", "calendar", "weather"] },
+  { name: "Trains", tone: "civic", ids: ["train", "departures"] },
+  { name: "Server", tone: "jarvis", ids: ["server", "security"] },
+  { name: "Jarvis", tone: "jarvis", ids: ["how", "ask"] },
+  { name: "Watch and play", tone: "media", ids: ["library", "games", "music"] },
+  { name: "Workshop", tone: "watch", ids: ["bench", "printer"] },
+  { name: "Extras", tone: "bad", ids: ["sky", "dealwatch"] },
+  { name: "Settings", tone: "stone", ids: ["settings"] },
 ];
+export const listedGroups: readonly ListedGroup[] = groupsOf.map(({ name, tone, ids }) => ({ name, tone, pages: wallPages.filter((page) => ids.includes(page.id)).map(({ id, title }) => ({ id, title })) }));
 export const listedPages: readonly ListedPage[] = listedGroups.flatMap((group) => group.pages);
 export const comesUpItself = ["Good morning", "Leave now", "Jarvis talking", "Where’s my phone?"] as const;
 

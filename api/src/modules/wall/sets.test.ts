@@ -5,7 +5,8 @@ import cookie from "@fastify/cookie";
 import type { Features, WallSettings } from "../../config.js";
 import { readConfig } from "../../config.js";
 import { createJarvisDesk } from "./jarvis.js";
-import { openOnlyPages, pageIds, wallPages } from "./pages.js";
+import { openOnlyPages, pageIds, resolvePage, wallPages } from "./pages.js";
+import { wallTabs } from "./tabs.js";
 import { noShowRunning, setsOff, showControlWrong, wall, wallReads } from "./routes.js";
 import { createSlideShow, gapSecondsUsually, leastGapSeconds, mostGapSeconds, mostShowMinutes, mostShowPages, nothingToShow, notShowable, pageSets, pagesOfAsk, readShowAsk, readShowControl, setIds, setsPage, shuffled, showRefreshMs, type ShowAsk } from "./sets.js";
 
@@ -23,12 +24,13 @@ test("the five sets from the board, each named, with words to say and only the r
   assert.deepEqual(pageSets.map((set) => set.name), ["Visual", "Data", "Network", "Projects", "People & plans"]);
   for (const set of pageSets) {
     assert.ok(set.pages.length >= 3 && set.pages.length <= 8, set.id);
-    for (const id of set.pages) assert.ok(pageIds.includes(id) && id !== "sets" && id !== "pages", `${set.id}: ${id}`);
+    for (const id of set.pages) assert.ok((pageIds.includes(id) || wallTabs.some((tab) => tab.id === id)) && id !== "pages", `${set.id}: ${id}`);
+    assert.equal(new Set(set.pages.map((id) => JSON.stringify(resolvePage(id)))).size, set.pages.length, `${set.id}: no two are the same tab`);
     assert.equal(new Set(set.pages).size, set.pages.length, set.id);
     for (const words of set.say) assert.match(words, /^show me [a-z' ]{2,40}[a-z]$/, words);
   }
   assert.deepEqual(pageSets.filter((set) => set.pages.includes("server")).map((set) => set.id), ["visual", "network"]);
-  const pageWords = wallPages.flatMap((page) => page.say);
+  const pageWords = [...wallPages, ...wallTabs].flatMap((page) => page.say);
   for (const words of pageSets.flatMap((set) => set.say)) assert.ok(!pageWords.includes(words), `${words} isn't a page's words`);
   assert.deepEqual([leastGapSeconds, mostGapSeconds, gapSecondsUsually, mostShowPages, mostShowMinutes], [5, 600, 20, 30, 60]);
 });
@@ -43,7 +45,7 @@ test("a show asks for sets or pages from the list, keeps the gap between 5 secon
   for (const body of [null, [], "sky", { by: "words" }, { sets: ["network"], pages: ["sky"], by: "words" }, { sets: ["stars"], by: "words" }, { sets: ["data", "data"], by: "words" }, { pages: ["stars"], by: "words" }, { pages: ["sky", "sky"], by: "words" }, { pages: ["sets"], by: "words" }, { pages: ["pages"], by: "words" }, { pages: Array.from({ length: 31 }, () => "sky"), by: "words" }, { pages: ["sky"], by: "wand" }, { pages: ["sky"] }, { pages: ["sky"], gapSeconds: "20", by: "words" }, { pages: ["sky"], gapSeconds: Number.NaN, by: "words" }, { pages: ["sky"], order: "random", by: "words" }, { pages: ["sky"], by: "words", extra: 1 }, { sets: "network", by: "words" }]) {
     assert.ok("refused" in (readShowAsk(body) as object), JSON.stringify(body));
   }
-  assert.deepEqual(pagesOfAsk({ sets: ["visual", "network"], pages: [] }), ["server", "sky", "brain", "how", "timeline", "explorer", "network", "devices", "security"], "two sets are one list, each page once");
+  assert.deepEqual(pagesOfAsk({ sets: ["visual", "network"], pages: [] }), ["server", "sky", "brain", "how", "growth", "explorer", "network", "security"], "two sets are one list, each page once");
   assert.equal(readShowControl({ do: "next", by: "words" }), "next");
   assert.equal(readShowControl({ do: "go on", by: "claude" }), "go on");
   for (const body of [{ do: "skip", by: "words" }, { do: "next" }, { do: "next", by: "wand" }, { do: "next", by: "words", x: 1 }, null]) assert.equal(readShowControl(body), null, JSON.stringify(body));
@@ -54,7 +56,7 @@ test("a show opens each page in order with the gap between, and ends after one r
   const show = createSlideShow(desk);
   const started = show.start(ask(), () => true, 0);
   assert.ok("started" in started);
-  assert.deepEqual(started.started, { name: "Your pages", sets: [], page: { id: "server", title: "The server" }, position: 1, count: 3, upNext: [{ id: "sky", title: "The night sky", position: 2 }, { id: "brain", title: "The brain", position: 3 }], gapSeconds: 20, order: "in order", held: null, leftSeconds: 20, minutesLeft: 60, by: "words" });
+  assert.deepEqual(started.started, { name: "Your pages", sets: [], page: { id: "server", title: "The server" }, position: 1, count: 3, upNext: [{ id: "sky", title: "Night sky", position: 2 }, { id: "brain", title: "What he knows", position: 3 }], gapSeconds: 20, order: "in order", held: null, leftSeconds: 20, minutesLeft: 60, by: "words" });
   assert.equal(desk.view(0).page?.id, "server");
   assert.equal(desk.view(0).page?.by, "words");
   show.tick(never, 19_999);
@@ -223,11 +225,11 @@ test("the sets page and the sets list skip switched-off and unbuilt pages, and p
   assert.equal(notShowable("deals", undefined), false);
   const page = setsPage({ sky: async () => ({}), playtime: async () => ({}) }, ["playtime"], false);
   assert.equal(page.kind, "sets");
-  assert.deepEqual(page.sets.find((set) => set.id === "visual")?.pages.map((one) => one.id), ["server", "sky", "how", "timeline"]);
-  assert.equal(page.sets.find((set) => set.id === "visual")?.skipped, 2, "the brain and the explorer have no details here");
-  assert.deepEqual(page.sets.find((set) => set.id === "data")?.pages.find((one) => one.id === "playtime"), { id: "playtime", title: "Play time", private: true });
+  assert.deepEqual(page.sets.find((set) => set.id === "visual")?.pages.map((one) => one.id), ["server", "sky", "how"]);
+  assert.equal(page.sets.find((set) => set.id === "visual")?.skipped, 3, "the brain, how it was built and the explorer have no details here");
+  assert.deepEqual(page.sets.find((set) => set.id === "data")?.pages.find((one) => one.id === "games"), { id: "games", title: "Games", private: true });
   const guest = setsPage({ sky: async () => ({}), playtime: async () => ({}) }, ["playtime"], true);
-  assert.equal(guest.sets.find((set) => set.id === "data")?.pages.some((one) => one.id === "playtime"), false);
+  assert.equal(guest.sets.find((set) => set.id === "data")?.pages.some((one) => one.id === "games"), false);
   assert.equal(guest.guest, true);
 });
 
@@ -261,18 +263,18 @@ test("the hub lists the sets with the pages it can show, starts a show, and the 
   assert.equal(body.show, null);
   assert.deepEqual(body.gapSeconds, { least: 5, most: 600, usually: 20 });
   assert.deepEqual(body.most, { pages: 30, minutes: 60 });
-  assert.deepEqual(body.sets.find((set: { id: string }) => set.id === "network").pages.map((page: { id: string }) => page.id), ["network", "devices", "security", "explorer"], "the server's details are off, so it's skipped");
+  assert.deepEqual(body.sets.find((set: { id: string }) => set.id === "network").pages.map((page: { id: string }) => page.id), ["network", "security", "explorer"], "the server's details are off, so it's skipped");
   assert.equal(body.sets.find((set: { id: string }) => set.id === "plans").pages.find((page: { id: string }) => page.id === "mail").private, true);
   const started = await app.inject({ method: "POST", url: "/wall/show", payload: { sets: ["network"], gapSeconds: 2, by: "jarvis" } });
   assert.equal(started.statusCode, 200);
   assert.equal(started.json().show.gapSeconds, 5);
   assert.equal(started.json().show.page.id, "network");
   const view = (await app.inject({ method: "GET", url: "/wall/jarvis" })).json();
-  assert.equal(view.page.id, "network");
+  assert.deepEqual([view.page.id, view.page.tab], ["server", "network"]);
   assert.equal(view.page.by, "jarvis");
   assert.equal(view.show.name, "Network");
   clock.at += 5_000;
-  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page.id, "devices");
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page.id, "security");
   const paused = await app.inject({ method: "POST", url: "/wall/show/control", payload: { do: "pause", by: "words" } });
   assert.equal(paused.json().show.held, "paused");
   assert.deepEqual((await app.inject({ method: "POST", url: "/wall/show/control", payload: { do: "skip", by: "words" } })).json(), showControlWrong);
@@ -333,7 +335,7 @@ test("a page opened for a while ends the show and stays up for its own seconds, 
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null);
 });
 
-test("in the whole app the sets page opens and gives its sets, and without them the wall's view has no show", async () => {
+test("in the whole app the sets are listed and one plays, and without them the wall's view has no show", async () => {
   const { buildApp } = await import("../../app.js");
   const env = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "k", JELLYFIN_API_KEY: "k", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", SERVER_BESZEL: "off", HEALTH_KUMA: "off", SECURITY_UPDATES: "off"};
   const offs = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES", "MEMORY_INBOX", "MODES", "REMINDERS"];
@@ -341,15 +343,12 @@ test("in the whole app the sets page opens and gives its sets, and without them 
   const auth = { authorization: `Bearer ${env.API_TOKEN}` };
   const read = readConfig(base);
   const off = await buildApp({ logger: false, config: { ...read, wall: { ...read.wall, pageSets: undefined } } });
-  assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: auth, payload: { page: "sets", by: "words" } })).statusCode, 404);
   assert.equal((await off.inject({ method: "GET", url: "/wall/sets", headers: auth })).statusCode, 404);
   assert.equal("show" in (await off.inject({ method: "GET", url: "/wall/jarvis", headers: auth })).json(), false);
   await off.close();
   const on = await buildApp({ logger: false, config: read });
-  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: auth, payload: { page: "sets", by: "words" } })).statusCode, 200);
-  const details = (await on.inject({ method: "GET", url: "/wall/pages/sets", headers: auth })).json();
-  assert.equal(details.details.kind, "sets");
-  assert.deepEqual(details.details.sets.map((set: { id: string }) => set.id), setIds);
+  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: auth, payload: { page: "sets", by: "words" } })).statusCode, 404, "the page of sets has gone from the wall, and the sets themselves haven't");
+  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/sets", headers: auth })).json().sets.map((set: { id: string }) => set.id), setIds);
   assert.equal((await on.inject({ method: "GET", url: "/wall/jarvis", headers: auth })).json().show, null);
   const started = await on.inject({ method: "POST", url: "/wall/show", headers: auth, payload: { sets: ["projects"], by: "claude" } });
   assert.equal(started.statusCode, 200);

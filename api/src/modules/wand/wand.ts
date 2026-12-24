@@ -1,4 +1,5 @@
-import { cardOnlyPages, isPageId, tabNamed, wallPages } from "../wall/pages.js";
+import { cardOnlyPages, resolvePage, tabNamed, wallPages } from "../wall/pages.js";
+import { titleOfPlace } from "../wall/places.js";
 import type { WallItem } from "../wall/picture.js";
 import { homeTabs } from "../wall/tabs.js";
 
@@ -112,7 +113,7 @@ export function readGesture(body: unknown, touch = false, hands = false): Gestur
   const kind = given.kind as GestureKind;
   const allowed = new Set(["seq", "kind", ...(kind === "flick-up" ? ["page"] : []), ...(kind === "twist" ? ["turns"] : [])]);
   if (Object.keys(given).some((key) => !allowed.has(key))) return { refused: gestureWrong };
-  if (kind === "flick-up") return isPageId(given.page) && !cardOnlyPages.includes(given.page) ? { seq: given.seq, kind, page: given.page } : { refused: flickNeedsPage };
+  if (kind === "flick-up") return typeof given.page === "string" && resolvePage(given.page) !== null && !cardOnlyPages.includes(given.page) ? { seq: given.seq, kind, page: given.page } : { refused: flickNeedsPage };
   if (kind === "twist") return isUnit(given.turns) ? { seq: given.seq, kind, turns: given.turns === 0 ? 0 : given.turns } : { refused: twistNeedsTurns };
   return { seq: given.seq, kind };
 }
@@ -126,7 +127,7 @@ export function readPointing(text: string): Pointing | "wrong" {
   const [, kind, key] = match;
   if (kind === "tab") return { kind, key };
   if (kind === "item") return Object.hasOwn(itemTitles, key) ? { kind, key } : "wrong";
-  if (kind === "card") return isPageId(key) ? { kind, key } : "wrong";
+  if (kind === "card") return resolvePage(key) !== null ? { kind, key } : "wrong";
   return fireflyPattern.test(key) ? { kind: "firefly", key } : "wrong";
 }
 
@@ -142,13 +143,13 @@ export function titleOf(pointing: Exclude<Pointing, null>, onHome = false): stri
   if (pointing.kind === "more") return moreTitle;
   if (pointing.kind === "tab") return tabTitle(pointing.key, onHome);
   if (pointing.kind === "item") return itemTitles[pointing.key as WallItem["key"]];
-  return wallPages.find((page) => page.id === pointing.key)?.title ?? pointing.key;
+  return titleOfPlace(pointing.key);
 }
 
 export function pageOfPointing(pointing: Pointing): string | null {
   if (pointing === null) return null;
   if (pointing.kind === "tab") return tabNamed(pointing.key) === undefined ? null : pointing.key;
-  return (pointing.kind === "item" || pointing.kind === "card") && isPageId(pointing.key) ? pointing.key : null;
+  return (pointing.kind === "item" || pointing.kind === "card") && resolvePage(pointing.key) !== null ? pointing.key : null;
 }
 
 function extrasOf(given: Gesture): Omit<ShownGesture, "seq" | "kind"> {
@@ -158,7 +159,7 @@ function extrasOf(given: Gesture): Omit<ShownGesture, "seq" | "kind"> {
 export const notSwiped: readonly string[] = ["built"];
 
 export function nextPage(open: string | null, way: SwipeWay, shown: (id: string) => boolean): string | null {
-  const ids = wallPages.map((page) => page.id).filter(shown);
+  const ids = wallPages.filter((page) => page.listed !== false || page.id === open).map((page) => page.id).filter(shown);
   if (ids.length === 0) return null;
   const at = open === null ? -1 : ids.indexOf(open);
   if (at === -1) return way === "next" ? ids[0] : ids[ids.length - 1];

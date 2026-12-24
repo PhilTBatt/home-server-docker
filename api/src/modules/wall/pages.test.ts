@@ -1,53 +1,64 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardOnlyPages, hiddenNow, isPageBy, isPageId, openOnlyPages, pageIds, pageShownMs, readPrivatePages, showOffShownMs, takesWordsFrom, usualShownMs, wallPages, wordsNow } from "./pages.js";
+import { cardOnlyPages, hiddenNow, isPageBy, isPageId, openOnlyPages, outsideTextPages, pageIds, pageShownMs, readPrivatePages, resolvePage, showOffShownMs, tabsOf, usualShownMs, wallPages } from "./pages.js";
+import { retiredPages, wallTabs } from "./tabs.js";
 
-test("the wall's pages are one list, each with a short name, a title and the words that open it", () => {
+const mainPages = ["daymap", "calendar", "weather", "train", "departures", "server", "security", "how", "ask", "library", "games", "music", "bench", "printer", "sky", "dealwatch", "settings"];
+const offTheList = ["football", "mission", "mail", "window", "room", "map", "traindiagram", "trainmap", "showoff", "diagnostics", "explorer", "projects", "roadmap", "shared", "sensors", "built", "canvas", "claudepage", "overnight"];
+const allSaid = [...wallPages.flatMap((page) => page.say.map((words) => [words, page.id])), ...wallTabs.flatMap((tab) => tab.say.map((words) => [words, tab.id])), ...retiredPages.flatMap((one) => (one.say ?? []).map((words) => [words, one.id]))];
+const opens = (words: string) => allSaid.filter(([one]) => one === words).map(([, id]) => id);
+
+test("the main pages come first, in Phil's order, then the ones off the list that words still open", () => {
+  assert.deepEqual(wallPages.filter((page) => page.listed !== false).map((page) => page.id), mainPages);
+  assert.deepEqual(pageIds, [...mainPages, ...offTheList]);
+  for (const page of mainPages) assert.ok(tabsOf(page).length > 0, page);
+  for (const tab of wallTabs) assert.ok(mainPages.includes(tab.page), tab.id);
+  for (const { id, page } of retiredPages) assert.ok(!pageIds.includes(id) && (page === null || mainPages.includes(page)), id);
+  for (const id of ["home", "phone"]) assert.ok(!pageIds.includes(id), `${id} isn't a page`);
+});
+
+test("each page has a short name, a title and the words that open it, and no two pages, tabs or old names share any", () => {
   for (const id of pageIds) assert.match(id, /^[a-z]{2,20}$/, "a short name in lower-case letters");
-  for (const id of [...openOnlyPages, ...cardOnlyPages, ...Object.keys(takesWordsFrom), ...Object.values(takesWordsFrom)]) assert.ok(pageIds.includes(id), `${id} is on the list`);
   assert.equal(new Set(pageIds).size, pageIds.length);
   assert.equal(new Set(openOnlyPages).size, openOnlyPages.length);
-  for (const id of cardOnlyPages) assert.ok(openOnlyPages.includes(id), id);
+  for (const id of [...openOnlyPages, ...outsideTextPages]) assert.ok(resolvePage(id) !== null || retiredPages.some((one) => one.id === id), `${id} is a page, a tab or an old name`);
+  for (const id of cardOnlyPages) assert.ok(openOnlyPages.includes(id) && pageIds.includes(id), id);
   for (const id of ["brain", "network", "media", "map"]) assert.ok(openOnlyPages.includes(id), `${id}: its details are only given while its page is open`);
-  const said = wordsNow(wallPages, () => false).flatMap((page) => page.say);
-  assert.equal(new Set(said).size, said.length, "no two pages share words, once a page that takes words has taken them");
-  for (const words of said.filter((one) => !wallPages.some((page) => (page.id === "mum" || page.id === "showoff" || page.id === "goodnight" || page.id === "party") && page.say.includes(one)))) assert.match(words, /^(?:show me|show my|put|what's on|what's new|what's the|what do i|run) [a-z' ]{2,40}[a-z]$/, words);
-  assert.deepEqual(wallPages.find((page) => page.id === "mum"), { id: "mum", title: "Show mum", say: ["show mum", "show mum what you can do", "show my mum what you can do", "show us what you can do", "give us the tour"] }, "the tour's words don't start show me");
-  assert.ok(wallPages.find((page) => page.id === "showoff")?.say.includes("show off") && wallPages.find((page) => page.id === "showoff")?.say.includes("show them what you can do"), "nor do some of the longer tour's");
-  assert.deepEqual([usualShownMs("showoff"), usualShownMs("mum")], [showOffShownMs, pageShownMs]);
-  assert.deepEqual(wallPages.find((page) => page.id === "goodnight"), { id: "goodnight", title: "Goodnight", say: ["goodnight", "good night", "night night", "show me goodnight", "show me tomorrow", "show me today and tomorrow"] }, "nor do goodnight's: saying goodnight opens it, as the TideNight board has it");
-  assert.deepEqual(wallPages.find((page) => page.id === "party"), { id: "party", title: "Party mode", say: ["party mode", "show me party mode", "show me the party", "it's party time"] }, "nor do party mode's first and last, said as on the board");
+  const said = allSaid.map(([words]) => words);
+  assert.deepEqual(said.filter((words, i) => said.indexOf(words) !== i), []);
   for (const words of said) assert.match(words, /^[a-z][a-z' ]{2,60}[a-z]$/, `${words}: Jarvis takes only these`);
-  for (const page of wallPages.filter((one) => !cardOnlyPages.includes(one.id))) assert.ok(page.say.length > 0 && page.title.length > 0, page.id);
+  for (const one of [...wallPages, ...wallTabs]) assert.ok(one.say.length <= 10 && one.title.length > 0 && one.title.length <= 60, one.id);
+  for (const page of wallPages) assert.equal(page.say.length === 0, cardOnlyPages.includes(page.id), `${page.id}: only a page that a card opens has no words`);
   assert.deepEqual(cardOnlyPages, ["canvas", "claudepage"]);
-  assert.deepEqual(wallPages.find((page) => page.id === "claudepage"), { id: "claudepage", title: "A page from Claude", say: [] }, "a page from Claude opens only when one is sent or shown again from the app, so no words open it");
-  assert.deepEqual(wallPages.find((page) => page.id === "canvas"), { id: "canvas", title: "From Claude", say: [] }, "the card page opens only when a card arrives, so no words open it");
-  assert.equal(pageShownMs, 120_000);
-  assert.deepEqual(wallPages.find((page) => page.id === "media")?.say, ["what's new to watch", "show me the media", "show me what's new to watch"]);
-  assert.deepEqual(wallPages.find((page) => page.id === "weather"), { id: "weather", title: "The weather", say: ["what's the weather doing", "show me the weather", "show me the forecast"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "built"), { id: "built", title: "The page Jarvis made", say: ["show me the page you made", "show me that page again"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "room"), { id: "room", title: "Your room in 3D", say: ["show me my room", "show me the room twin", "show me the room layout"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "map"), { id: "map", title: "The map", say: ["show me the map", "put the map on the wall", "show me the big map"] }, "the map's words never say a place");
-  assert.deepEqual(wallPages.find((page) => page.id === "devices"), { id: "devices", title: "Every device", say: ["show me every device", "show me all my devices", "what's on the wifi"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "house"), { id: "house", title: "The house map", say: ["show me the house map", "show me the house", "show me the floor plan"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "explorer"), { id: "explorer", title: "What's out there?", say: ["show me what's out there", "show me the explorer", "show me what you found"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "github"), { id: "github", title: "Your GitHub", say: ["show me my github", "show me github", "show me my repos"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "memory"), { id: "memory", title: "What's using the memory", say: ["show me the memory", "show me what's using the memory", "show me the swap"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "wifi"), { id: "wifi", title: "Join the Wi-Fi", say: ["show me the wi fi code", "show me the wifi code", "show me the wi fi", "show me the wifi", "show me the wi fi password", "show me the wifi password"] }, "Jarvis hears Wi-Fi as wi fi or wifi, and a page's words have no hyphens");
-  assert.deepEqual(wallPages.find((page) => page.id === "projects"), { id: "projects", title: "Your projects", say: ["show me my projects", "show me the projects"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "window"), { id: "window", title: "The window over the city", say: ["show me the window", "show me the city at night", "show me the window over the city", "show me the city under the stars"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "diagnostics"), { id: "diagnostics", title: "Diagnostics", say: ["run diagnostics", "run the diagnostics", "run a diagnostic", "run a full diagnostic", "run full diagnostics", "show me the diagnostics"] });
+  assert.deepEqual([usualShownMs("showoff"), usualShownMs("ask"), pageShownMs], [showOffShownMs, pageShownMs, 120_000]);
+  const plain = /^(?:show me|show my|put|what's on|what's new|what's the|what do i|run) [a-z' ]{2,40}[a-z]$/;
+  const special = ["ask", "showoff", "goodnight", "overnight"];
+  assert.deepEqual(allSaid.filter(([words, id]) => !plain.test(words) && !special.includes(id)).map(([words]) => words), ["tonight's weather", "tomorrow's weather", "the week's weather", "what's blocked", "what's downloading"]);
   assert.deepEqual(said.filter((words) => words.startsWith("run ")), ["run diagnostics", "run the diagnostics", "run a diagnostic", "run a full diagnostic", "run full diagnostics"], "only the diagnostics page opens with run: it runs nothing but its own reads, and run the suites stays a chore that asks");
-  assert.deepEqual(wallPages.find((page) => page.id === "modes"), { id: "modes", title: "The modes", say: ["show me the modes", "show me my modes", "show me the wall's modes"] });
   for (const mode of ["normal", "guest", "bedtime", "gaming", "coding", "away"]) assert.ok(!said.some((words) => words.includes(`${mode} mode`)), `no page's words say "${mode} mode", which switches the mode`);
-  for (const generic of ["what's on tonight", "show me what's new"]) assert.ok(!said.includes(generic), `"${generic}" is too general to open the media page`);
+  for (const generic of ["what's on tonight", "show me what's new", "show me what's on"]) assert.ok(!said.includes(generic), `"${generic}" is too general to open one page`);
   const jarvisClockWords = ["what time is it", "what time's it", "what's the time", "what is the time", "tell me the time", "tell me what time it is", "do you know the time", "do you know what time it is", "what's the date", "what is the date", "what's the date today", "what is the date today", "what's today's date", "what is today's date", "tell me the date", "tell me today's date", "what day is it", "what day is it today", "what day's it", "tell me what day it is", "do you know what day it is"];
   for (const words of said) for (const clock of jarvisClockWords) assert.ok(words !== clock && !words.endsWith(clock), `"${words}" would take Jarvis's clock words "${clock}"`);
 });
 
+test("words a page had before it moved still open what it became, where that's still true", () => {
+  const kept: Readonly<Record<string, string>> = {
+    "show me the server": "server", "show me the backup": "backup", "show me the alerts": "health", "show me the deals": "dealwatch", "show me my reminders": "reminder", "what do i need to remember": "reminder", "show me the switches": "switches", "show me what's protected": "security",
+    "show me the server's health": "health", "show me the code": "code", "show me my github": "code", "show me the timeline": "growth", "show me how the city was built": "growth", "show me the brain": "brain", "show me the pages": "pages", "show me what happened today": "today", "show me the network": "network", "what's on the wifi": "network",
+    "what's new to watch": "media", "show me my films": "everything", "show me the memory": "memory", "show me the wifi": "wifi", "show me my play time": "games", "show me my commute": "commute", "goodnight": "goodnight", "show me tomorrow": "goodnight", "show mum": "ask", "give us the tour": "ask", "show me my circuit": "circuit", "show me the model": "model",
+    "show me the models": "models", "show me the timelapse": "frame", "show me that train again": "trainrun", "show me my connections": "settings", "show me while i slept": "overnight", "show me mission control": "mission", "show me the football": "football",
+  };
+  for (const [words, id] of Object.entries(kept)) assert.deepEqual(opens(words), [id], words);
+  const fresh: Readonly<Record<string, string>> = { "what's blocked": "blocked", "show me the month": "month", "what's on wednesday": "wednesday", "tomorrow's weather": "tomorrow", "show me the moon": "moon", "show me the workbench": "bench", "show me the settings": "settings", "while i slept": "overnight" };
+  for (const [words, id] of Object.entries(fresh)) assert.deepEqual(opens(words), [id], words);
+  for (const words of ["show me the house map", "show me my lab notebook", "party mode", "show me my pc", "show me the rail radar", "show me the hour map", "show me the page sets", "show me the trams", "show me my year", "show me the modes", "show me finding my phone"]) assert.deepEqual(opens(words), [], `${words}: that page has gone`);
+  assert.deepEqual(wallTabs.filter((tab) => tab.bare !== undefined).map((tab) => [tab.id, tab.bare]), [["nexttrains", ["the next one", "the one after", "the one after that"]]], "words that mean a tab only while its page is up");
+  for (const tab of wallTabs) for (const words of tab.bare ?? []) assert.deepEqual(opens(words), [], words);
+});
+
 test("only a listed page and a known way of opening it are taken", () => {
   for (const id of pageIds) assert.ok(isPageId(id));
-  for (const id of ["Server", "servers", "", "../server", 3, null, undefined]) assert.equal(isPageId(id), false, String(id));
+  for (const id of ["memory", "circuit", "Server", "servers", "", "../server", 3, null, undefined]) assert.equal(isPageId(id), false, String(id));
   for (const by of ["words", "jarvis", "wand"]) assert.ok(isPageBy(by));
   for (const by of ["claude", "phone", "", null, "Words"]) assert.equal(isPageBy(by), false, String(by));
 });
@@ -65,18 +76,4 @@ test("a private page is hidden only while the hub says it's in guest mode", () =
   assert.equal(hidden("guest")("deals"), true);
   assert.equal(hidden("guest")("server"), false);
   for (const mode of ["normal", "bedtime", "gaming", null]) assert.equal(hidden(mode)("deals"), false, String(mode));
-});
-
-test("the remember page takes show me my reminders from the reminder card while it's on, and gives it back while it's off", () => {
-  assert.deepEqual(takesWordsFrom, { remember: "reminder" });
-  assert.deepEqual(wallPages.find((page) => page.id === "remember"), { id: "remember", title: "What to remember", say: ["what do i need to remember", "show me my reminders", "show me what i need to remember"] });
-  assert.deepEqual(wallPages.find((page) => page.id === "reminder")?.say, ["show me my reminders", "show me the reminders"], "the list itself is unchanged for the card");
-  const on = wordsNow(wallPages, () => false);
-  assert.deepEqual(on.find((page) => page.id === "reminder")?.say, ["show me the reminders"]);
-  assert.deepEqual(on.find((page) => page.id === "remember")?.say, ["what do i need to remember", "show me my reminders", "show me what i need to remember"]);
-  const off = wordsNow(wallPages, (id) => id === "remember");
-  assert.deepEqual(off.find((page) => page.id === "reminder")?.say, ["show me my reminders", "show me the reminders"]);
-  for (const page of wallPages) if (page.id !== "reminder") assert.deepEqual(on.find((one) => one.id === page.id), page, page.id);
-  const shared = wallPages.flatMap((page) => page.say).filter((words, i, all) => all.indexOf(words) !== i);
-  assert.deepEqual(shared, ["show me my reminders"], "the only words two pages share are the ones the remember page takes");
 });

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findListed, listing } from "../wall/test-list.js";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createModes } from "../modes/modes.js";
@@ -49,7 +50,7 @@ test("with PLAY_TIME and Steam on, the hub's token reads GET /playtime, the wall
   assert.equal(reply.json().week.games[0].name, "Test Fortress");
   for (const auth of [{ headers: { authorization: `Bearer ${fewest.WALL_TOKEN}` } }, wall, {}]) assert.equal((await app.inject({ method: "GET", url: "/playtime", ...auth })).statusCode, 401);
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "playtime"), { id: "playtime", title: "Play time", say: ["show me my play time", "show me play time", "show me how long i've played"], private: true });
+  assert.deepEqual(findListed(listed, "games"), listing("games", true));
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "playtime", by: "words" } })).statusCode, 200);
   const page = (await app.inject({ method: "GET", url: "/wall/pages/playtime", ...wall })).json().details;
   assert.equal(page.kind, "playtime");

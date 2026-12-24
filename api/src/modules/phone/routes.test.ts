@@ -206,10 +206,10 @@ test("the watch hears each ring: when it started, each send, and how it ended, o
   assert.deepEqual(watch.view(), { ringing: { forMs: 12_000, sends: 3, failed: 0 }, last: null });
   await app.inject({ method: "POST", url: "/phone/found" });
   clock.at += 60_000;
-  assert.deepEqual(watch.view(), { ringing: null, last: { how: "found", ms: 12_000, agoMs: 60_000 } });
+  assert.deepEqual(watch.view(), { ringing: null, last: { how: "found", ms: 12_000, agoMs: 60_000, sends: 3, failed: 0 } });
   await app.inject({ method: "POST", url: "/phone/find" });
   await pass(30_000, clock);
-  assert.deepEqual(watch.view(), { ringing: null, last: { how: "time", ms: 30_000, agoMs: 0 } }, "the time ran out");
+  assert.deepEqual(watch.view(), { ringing: null, last: { how: "time", ms: 30_000, agoMs: 0, sends: 6, failed: 0 } }, "the time ran out");
 });
 
 test("with once, the watch hears it was sent, and nothing it didn't send", async () => {
@@ -219,7 +219,7 @@ test("with once, the watch hears it was sent, and nothing it didn't send", async
   const { app, clock, watch } = buildApp({ watched: true });
   await app.inject({ method: "POST", url: "/phone/find" });
   clock.at += 5_000;
-  assert.deepEqual(watch.view(), { ringing: null, last: { how: "once", ms: null, agoMs: 5_000 } });
+  assert.deepEqual(watch.view(), { ringing: null, last: { how: "once", ms: null, agoMs: 5_000, sends: 1, failed: 0 } });
   assert.deepEqual((await app.inject({ method: "POST", url: "/phone/found" })).json(), { stopped: false });
   assert.deepEqual(watch.view().last?.how, "once", "found with nothing ringing changes nothing");
 });

@@ -30,7 +30,7 @@ export type MumSources = {
 export const handOverWords: readonly { page: string; say: string }[] = [
   { page: "weather", say: "show me the weather" },
   { page: "sky", say: "show me the stars" },
-  { page: "devices", say: "show me every device" },
+  { page: "network", say: "show me the devices" },
   { page: "server", say: "show me the server" },
 ];
 

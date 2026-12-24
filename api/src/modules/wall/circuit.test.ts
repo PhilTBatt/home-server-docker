@@ -81,7 +81,7 @@ test("a page opened for a set time is never held past it; one opened without a t
   assert.equal(plain.view(100_000).page?.shownMs, 100_000 + pageShownMs);
   keepCircuitUp(plain, circuitPage(open, frame, false, 0), 200_000);
   assert.equal(plain.view(200_000).page?.shownMs, 200_000 + pageShownMs, "its own earlier hold doesn't make it look like a set time");
-  assert.equal(plain.view(200_000 + pageShownMs - 1).page?.id, "circuit");
+  assert.equal(plain.view(200_000 + pageShownMs - 1).page?.id, "bench");
   const timed = createJarvisDesk();
   timed.openPage("circuit", "words", 0, 10_000);
   keepCircuitUp(timed, circuitPage(open, frame, false, 0), 5_000);
@@ -110,7 +110,7 @@ async function appWith(more: Record<string, string> = {}, wallNow?: () => number
 
 test("in the whole app the page has no switch of its own: with the wall's Preact pages on it is listed with its words, opens, and gives the wall the open circuit and the phone's frame without the code", async () => {
   const app = await appWith();
-  const listed = (await app.inject({ url: "/wall/pages", headers: hub })).json().pages.find((page: { id: string }) => page.id === "circuit");
+  const listed = (await app.inject({ url: "/wall/pages", headers: hub })).json().pages.find((page: { id: string }) => page.id === "bench").tabs.find((tab: { id: string }) => tab.id === "circuit");
   assert.deepEqual([listed?.title, listed?.say], ["Your circuit", ["show me my circuit", "show me the circuit", "put my circuit on the wall"]]);
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "circuit", by: "words" } })).statusCode, 200);
   assert.deepEqual((await app.inject({ url: "/wall/pages/circuit", headers: wall })).json().details, { kind: "circuit", guest: false, name: null, circuit: null, frame: null, running: false, heard: null });
@@ -149,7 +149,7 @@ test("in the whole app the page stays up while the phone keeps sending frames an
   assert.equal(await read(), 200);
   shift = pageShownMs + 60_000;
   const view = (await app.inject({ url: "/wall/jarvis", headers: wall })).json();
-  assert.equal(view.page?.id, "circuit", "past the usual two minutes it's still up");
+  assert.equal(view.page?.id, "bench", "past the usual two minutes it's still up");
   assert.equal(view.opens, 1);
   shift = 100_000 + pageShownMs + 2_000;
   assert.equal(await read(), 404, "two minutes after the last frame the wall read, it has closed");

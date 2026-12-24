@@ -18,3 +18,16 @@ export function phonePage(view: PhoneView, settings: PhoneSettings): PhonePage {
     last: view.last === null ? null : { how: view.last.how, seconds: view.last.ms === null ? null : Math.round(view.last.ms / 1000), minutesAgo: Math.floor(view.last.agoMs / 60_000) },
   };
 }
+
+export type RingState = "ringing" | "once" | "found" | "over";
+export type Ringing = { state: RingState; ms: number; limit: number; sends: number; failed: number; seconds: number | null };
+
+export const ringKeptMs: Readonly<Record<PhoneHow, number>> = { found: 3_000, time: 5_000, once: 10_000 };
+const endedAs: Readonly<Record<PhoneHow, RingState>> = { found: "found", time: "over", once: "once" };
+
+export function ringingNow(view: PhoneView, settings: PhoneSettings): Ringing | null {
+  const { ringing, last } = view;
+  if (ringing !== null) return { state: "ringing", ms: Math.min(settings.seconds * 1000, Math.round(ringing.forMs)), limit: settings.seconds, sends: ringing.sends, failed: ringing.failed, seconds: null };
+  if (last === null || last.agoMs >= ringKeptMs[last.how]) return null;
+  return { state: endedAs[last.how], ms: Math.round(last.agoMs), limit: settings.seconds, sends: last.sends, failed: last.failed, seconds: last.ms === null ? null : Math.round(last.ms / 1000) };
+}

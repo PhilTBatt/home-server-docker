@@ -26,7 +26,7 @@ function pinsWith(extra: { mode?: { now: string | null }; leave?: { now: LeaveNo
   const logs: object[] = [];
   const show = extra.sets === true ? createSlideShow(desk) : undefined;
   const leave = extra.leave;
-  const pins = createPins({ desk, mode: extra.mode === undefined ? undefined : () => extra.mode?.now ?? null, leave: leave === undefined ? undefined : () => leave.now, show, hidden: extra.hidden, log: (facts) => logs.push(facts) });
+  const pins = createPins({ desk, mode: extra.mode === undefined ? undefined : () => extra.mode?.now ?? null, leave: leave === undefined ? undefined : () => leave.now, show, hidden: extra.hidden === undefined ? undefined : (open) => extra.hidden?.(open.id) === true, hiddenInShow: extra.hidden, log: (facts) => logs.push(facts) });
   return { desk, pins, logs, show };
 }
 
@@ -65,7 +65,7 @@ test("keep this up holds the open page past two minutes until something else ope
   assert.deepEqual(pins.pin({ page: null, how: "keep", minutes: null, by: "words" }, 0), { refused: "nothing open" });
   desk.openPage("weather", "words", 0);
   const kept = pins.pin({ page: null, how: "keep", minutes: null, by: "words" }, 1_000);
-  assert.deepEqual(kept, { pinned: { id: "weather", how: "keep", by: "words", ageMs: 0, leftMs: null } });
+  assert.deepEqual(kept, { pinned: { id: "weather", tab: "weather", how: "keep", by: "words", ageMs: 0, leftMs: null } });
   assert.equal(desk.view(1_000).page?.shownMs, pinLongestMs);
   assert.equal(desk.view(3 * 3600_000).page?.id, "weather", "still up after three hours");
   assert.equal(pins.view(3 * 3600_000)?.ageMs, 3 * 3600_000 - 1_000);
@@ -162,7 +162,7 @@ test("keep the trains up till I leave follows the leave nudge's train and lets g
   const leave = { now: { state: "waiting", expected: "08:12" } as LeaveNow };
   const { desk, pins } = pinsWith({ leave });
   const kept = pins.pin({ page: "train", how: "leave", minutes: null, by: "words" }, morning);
-  assert.deepEqual("pinned" in kept && kept.pinned, { id: "train", how: "leave", by: "words", ageMs: 0, leftMs: 33 * 60_000, leave: "nudge" });
+  assert.deepEqual("pinned" in kept && kept.pinned, { id: "train", tab: "train", how: "leave", by: "words", ageMs: 0, leftMs: 33 * 60_000, leave: "nudge" });
   leave.now = { state: "sent", expected: "08:12" };
   assert.equal(pins.view(morning + 60_000)?.id, "train");
   leave.now = { state: "stopped", expected: "08:12" };
@@ -241,7 +241,7 @@ async function pinApp(options: { on?: boolean; sets?: boolean; privatePages?: st
   const mode = options.mode ?? { now: null };
   const show = options.sets === true ? createSlideShow(desk) : undefined;
   const hidden = (id: string) => mode.now === "guest" && (options.privatePages ?? []).includes(id);
-  const pins = options.on === false ? undefined : createPins({ desk, mode: () => mode.now, show, hidden });
+  const pins = options.on === false ? undefined : createPins({ desk, mode: () => mode.now, show, hidden: (open) => hidden(open.id), hiddenInShow: hidden });
   const pageDetails = { ...openOnlyDetails, mail: undefined };
   app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages: options.privatePages ?? [] }, desk, now: () => clock.at, waitMs: 40, mode: () => mode.now, pageDetails, show, pins });
   app.register(pinRoutes, { prefix: "/wall/pin", pins, privatePages: options.privatePages ?? [], mode: () => mode.now, pageDetails, now: () => clock.at });
@@ -273,12 +273,12 @@ test("the pin routes keep a page up, show it in the wall's view, refuse what the
   assert.deepEqual([switched.statusCode, switched.json()], [404, pinSwitchedOff]);
   await app.inject({ method: "POST", url: "/wall/page", payload: { page: "sky", by: "words" } });
   const kept = await app.inject({ method: "POST", url: "/wall/pin", payload: { how: "for", minutes: 15, by: "words" } });
-  assert.deepEqual(kept.json(), { pin: { id: "sky", how: "for", by: "words", ageMs: 0, leftMs: 15 * 60_000 } });
+  assert.deepEqual(kept.json(), { pin: { id: "sky", tab: "sky", how: "for", by: "words", ageMs: 0, leftMs: 15 * 60_000 } });
   clock.at += 5 * 60_000;
   const view = (await app.inject({ method: "GET", url: "/wall/jarvis" })).json();
   assert.equal(view.page.id, "sky");
   assert.equal(view.page.shownMs, 15 * 60_000);
-  assert.deepEqual(view.pin, { id: "sky", how: "for", by: "words", ageMs: 5 * 60_000, leftMs: 10 * 60_000 });
+  assert.deepEqual(view.pin, { id: "sky", tab: "sky", how: "for", by: "words", ageMs: 5 * 60_000, leftMs: 10 * 60_000 });
   const off = await app.inject({ method: "POST", url: "/wall/pin/off", payload: { by: "words" } });
   assert.deepEqual(off.json(), { letGo: true, page: "sky", seconds: 120 });
   const again = await app.inject({ method: "POST", url: "/wall/pin/off", payload: { by: "words" } });

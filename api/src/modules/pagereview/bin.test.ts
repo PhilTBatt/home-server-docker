@@ -45,58 +45,57 @@ const listed = async (app: App, who: object = { headers: jarvis }) => ((await ap
 const asJarvisPile = (app: App, pile: string) => app.inject({ method: "POST", url: "/page-review/pile", headers: jarvis, payload: { pile } });
 const binnedFile = (...ids: string[]) => JSON.stringify({ pages: Object.fromEntries(ids.map((id) => [id, { pile: "binned", note: null, at }])) });
 
-test("binned is a pile from the phone only, takes no note, counts in the review, and the map of maps can never be binned", async () => {
+test("binned is a pile from the phone only, takes no note, counts in the review, and Settings, where every page is listed, can never be binned", async () => {
   const { app, file } = await appWith(on);
-  const done = await bin(app, "alerts");
+  const done = await bin(app, "security");
   assert.deepEqual([done.statusCode, done.json().sorted.pile, done.json().sorted.note, done.json().counts.binned], [200, "binned", null, 1]);
   assert.equal((await app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "binned", page: "server", note: "why" } })).statusCode, 400);
-  const never = await bin(app, "pages");
+  const never = await bin(app, "settings");
+  assert.equal((await bin(app, "pages")).statusCode, 409, "nor by the old name of the list that's on it");
   assert.deepEqual([never.statusCode, never.json()], [409, reviewNeverBinned]);
   for (const who of [{ headers: hub }, { headers: jarvis }]) assert.equal((await app.inject({ method: "POST", url: "/page-review/pile", ...who, payload: { pile: "binned", page: "server" } })).statusCode, 403);
-  assert.deepEqual(Object.keys(JSON.parse(await readFile(file, "utf8")).pages), ["alerts"]);
-  assert.equal(readReviewFile(binnedFile("pages")), null, "a file that bins the map of maps isn't one the hub wrote");
-  assert.deepEqual(readReviewFile(binnedFile("alerts"))?.pages.alerts.pile, "binned");
-  assert.equal(reviewCounts({ alerts: { pile: "binned", note: null, at } }).binned, 1);
+  assert.deepEqual(Object.keys(JSON.parse(await readFile(file, "utf8")).pages), ["security"]);
+  assert.equal(readReviewFile(binnedFile("settings")), null, "a file that bins the map of maps isn't one the hub wrote");
+  assert.deepEqual(readReviewFile(binnedFile("security"))?.pages.security.pile, "binned");
+  assert.equal(reviewCounts({ security: { pile: "binned", note: null, at } }).binned, 1);
 });
 
 test("a binned page isn't opened by name, by anyone, and the refusal says where to un-bin it; the review itself still opens it", async () => {
   const { app } = await appWith(on);
-  assert.equal((await open(app, "alerts")).statusCode, 200);
+  assert.equal((await open(app, "security")).statusCode, 200);
   await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "words" } });
-  await bin(app, "alerts");
+  await bin(app, "security");
   for (const who of [{ headers: hub }, { headers: jarvis }, { cookies: phone }]) {
-    const refused = await open(app, "alerts", who);
+    const refused = await open(app, "security", who);
     assert.deepEqual([refused.statusCode, refused.json()], [409, pageBinned]);
   }
   assert.match(pageBinned.error, /binned in page review.*Un-bin it from the phone's page review/);
   assert.equal(await openOnWall(app), null);
   assert.equal((await open(app, "server")).statusCode, 200, "another page still opens");
-  const shown = await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "alerts" } });
+  const shown = await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "security" } });
   assert.equal(shown.statusCode, 200);
-  assert.equal((await openOnWall(app))?.id, "alerts", "which is how a binned page is judged before it's brought back");
+  assert.equal((await openOnWall(app))?.id, "security", "which is how a binned page is judged before it's brought back");
   const stepped = await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { step: "back" } });
   assert.equal(stepped.statusCode, 200);
 });
 
-test("a binned page is left out of what Jarvis reads for show me, out of the map of pages and its folder's count, and its words go back to the page it took them from", async () => {
+test("a binned page is left out of what Jarvis reads for show me, and out of the map of pages and its folder's count", async () => {
   const { app } = await appWith({ ...on, WALL_REMEMBER: "on" }, { reminders: true });
   const before = await listed(app);
-  assert.ok(before.some((page) => page.id === "alerts") && before.some((page) => page.id === "remember"));
-  assert.ok(!before.find((page) => page.id === "reminder")?.say.includes("show me my reminders"), "remember takes those words while it's on");
+  assert.ok(before.some((page) => page.id === "security") && before.some((page) => page.id === "calendar"));
   const count = async () => {
     await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "pages" } });
     const map = (await app.inject({ url: "/wall/pages/pages", headers: hub })).json().details as { folders: { id: string; count: number }[] };
     return map.folders.find((folder) => folder.id === "folderserver")?.count ?? -1;
   };
   const had = await count();
-  await bin(app, "alerts");
+  await bin(app, "security");
   await bin(app, "remember");
   const after = await listed(app);
-  assert.ok(!after.some((page) => page.id === "alerts") && !after.some((page) => page.id === "remember"));
+  assert.ok(!after.some((page) => page.id === "security") && !after.some((page) => page.id === "calendar"), "an old name bins the page it went to");
   assert.equal(after.length, before.length - 2);
-  assert.ok(after.find((page) => page.id === "reminder")?.say.includes("show me my reminders"), "a binned remember hands the words back");
   assert.equal(await count(), had - 1);
-  await app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "finished", page: "alerts" } });
+  await app.inject({ method: "POST", url: "/page-review/pile", cookies: phone, payload: { pile: "finished", page: "security" } });
   await app.inject({ method: "DELETE", url: "/page-review/remember", cookies: phone });
   assert.deepEqual(await listed(app), before, "another pile, or back to not reviewed, brings each back");
   assert.equal(await count(), had);
@@ -108,39 +107,41 @@ test("slideshows and page sets leave a binned page out, step over one binned mid
   const inData = async () => (await sets()).sets.find((set) => set.id === "data")?.pages.map((page) => page.id) ?? [];
   const before = await inData();
   assert.ok(before.includes("health") && before.includes("code"));
-  await bin(app, "health");
-  assert.deepEqual(await inData(), before.filter((id) => id !== "health"));
-  const only = await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["health"], by: "claude" } });
+  await bin(app, "server");
+  assert.deepEqual(await inData(), before.filter((id) => !["health", "memory", "code"].includes(id)), "a binned page takes its tabs with it");
+  await app.inject({ method: "DELETE", url: "/page-review/server", cookies: phone });
+  await bin(app, "how");
+  const only = await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["how"], by: "claude" } });
   assert.equal(only.statusCode, 409, "a show of nothing but binned pages has nothing to show");
-  const started = await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["server", "health", "code"], by: "claude" } });
+  const started = await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["server", "how", "security"], by: "claude" } });
   assert.deepEqual([started.statusCode, started.json().show.count], [200, 2]);
-  await bin(app, "code");
+  await bin(app, "security");
   const next = await app.inject({ method: "POST", url: "/wall/show/control", headers: hub, payload: { do: "next", by: "claude" } });
-  assert.notEqual(next.json().show?.page.id, "code", "binned mid-show, it's stepped over");
-  assert.notEqual((await openOnWall(app))?.id, "code");
+  assert.notEqual(next.json().show?.page.id, "security", "binned mid-show, it's stepped over");
+  assert.notEqual((await openOnWall(app))?.id, "security");
   await app.inject({ method: "POST", url: "/wall/show/control", headers: hub, payload: { do: "stop", by: "claude" } });
-  await app.inject({ method: "DELETE", url: "/page-review/health", cookies: phone });
-  await app.inject({ method: "DELETE", url: "/page-review/code", cookies: phone });
+  await app.inject({ method: "DELETE", url: "/page-review/how", cookies: phone });
+  await app.inject({ method: "DELETE", url: "/page-review/security", cookies: phone });
   assert.deepEqual(await inData(), before);
-  assert.equal((await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["health"], by: "claude" } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["how"], by: "claude" } })).statusCode, 200);
 });
 
 test("a slideshow that's running passes a binned page when the trackpad steps it and when its own time moves it on, and the page sets page leaves binned pages out", async (t) => {
   const { app } = await appWith(on);
-  const start = () => app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["server", "health", "code"], gapSeconds: 5, by: "claude" } });
+  const start = () => app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["server", "how", "security"], gapSeconds: 5, by: "claude" } });
   assert.equal((await start()).json().show.page.id, "server");
-  await bin(app, "health");
+  await bin(app, "how");
   const moved = await app.inject({ method: "POST", url: "/wall/page/move", cookies: phone, payload: { move: "next", by: "wand" } });
-  assert.equal(moved.json().show?.page.id, "code");
-  assert.equal((await openOnWall(app))?.id, "code");
+  assert.equal(moved.json().show?.page.id, "security");
+  assert.equal((await openOnWall(app))?.id, "security");
   await app.inject({ method: "POST", url: "/wall/show/control", headers: hub, payload: { do: "stop", by: "claude" } });
-  await app.inject({ method: "DELETE", url: "/page-review/health", cookies: phone });
+  await app.inject({ method: "DELETE", url: "/page-review/how", cookies: phone });
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   assert.equal((await start()).json().show.page.id, "server");
-  await bin(app, "health");
+  await bin(app, "how");
   t.mock.timers.tick(5500);
   const later = (await app.inject({ url: "/wall/jarvis?after=-1", headers: hub })).json();
-  assert.deepEqual([later.show?.page.id, later.page?.id], ["code", "code"], "after its five seconds the show is on the page past the binned one, still running");
+  assert.deepEqual([later.show?.page.id, later.page?.id], ["security", "security"], "after its five seconds the show is on the page past the binned one, still running");
   t.mock.timers.reset();
   const details = { server: async () => ({}), health: async () => ({}), code: async () => ({}) };
   const data = (binned: (id: string) => boolean) => setsPage(details, [], false, binned).sets.find((set) => set.id === "data")?.pages.map((page) => page.id);
@@ -151,25 +152,25 @@ test("a slideshow that's running passes a binned page when the trackpad steps it
 test("the tour's suggestions of what to say next leave a binned page's words out", async () => {
   const { app } = await appWith({ ...on, WALL_SHOW_MUM: "on" });
   const say = async () => {
-    await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "mum" } });
-    return (await app.inject({ url: "/wall/pages/mum", headers: hub })).json().details.say as string[];
+    await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "showoff" } });
+    return (await app.inject({ url: "/wall/pages/showoff", headers: hub })).json().details.say as string[];
   };
-  assert.ok((await say()).includes("show me the server"));
+  assert.ok((await say()).includes("show me the server"), (await say()).join(", "));
   await bin(app, "server");
   assert.ok(!(await say()).includes("show me the server"));
 });
 
 test("a binned page can't be kept up, by name or as the page that's open, and can again once it's un-binned", async () => {
   const { app } = await appWith(on);
-  await bin(app, "alerts");
-  const named = await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { page: "alerts", how: "keep", by: "claude" } });
+  await bin(app, "security");
+  const named = await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { page: "security", how: "keep", by: "claude" } });
   assert.deepEqual([named.statusCode, named.json()], [409, pinBinned]);
-  await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "alerts" } });
+  await app.inject({ method: "POST", url: "/page-review/show", cookies: phone, payload: { page: "security" } });
   const openOne = await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { how: "keep", by: "claude" } });
   assert.equal(openOne.statusCode, 409, "the review has it up, but it still can't be pinned");
   assert.equal((await app.inject({ url: "/wall/pin", headers: hub })).json().pin, null);
-  await app.inject({ method: "DELETE", url: "/page-review/alerts", cookies: phone });
-  assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { page: "alerts", how: "keep", by: "claude" } })).statusCode, 200);
+  await app.inject({ method: "DELETE", url: "/page-review/security", cookies: phone });
+  assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { page: "security", how: "keep", by: "claude" } })).statusCode, 200);
 });
 
 test("a page that's already kept up when it's binned is let go and taken off the wall, by the phone's Bin or by Jarvis's", async () => {
@@ -179,8 +180,8 @@ test("a page that's already kept up when it's binned is let go and taken off the
   assert.equal((await asJarvisPile(app, "binned")).statusCode, 200);
   assert.deepEqual(await pinned(), { pin: null, lastEnd: "binned", longestMinutes: 720, leaveFallbackMinutes: 30 });
   assert.equal(await openOnWall(app), null, "not left up for the rest of its 12 hours");
-  assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { how: "keep", by: "claude", page: "alerts" } })).statusCode, 200);
-  await bin(app, "alerts");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { how: "keep", by: "claude", page: "security" } })).statusCode, 200);
+  await bin(app, "security");
   assert.equal((await pinned()).pin, null);
   assert.equal(await openOnWall(app), null);
 });
@@ -219,8 +220,8 @@ test("the routes that open their own page (a station's board, a train, journeys,
   const { app } = await appWith(env, { more: { config: { ...config, stationBoards: stations }, stationBoards: createStationBoards(stations, { fetcher }), library, builtPagesFile: join(await mkdtemp(join(tmpdir(), "c-page-bin-built-")), "built-pages.json") } });
   const openers: [string, string, object][] = [
     ["departures", "/stations/show", { station: "GGG", by: "jarvis" }],
-    ["trainrun", "/train-explorer/show", { from: "XAC", at: "12:33", by: "jarvis" }],
-    ["trainrun", "/train-explorer/journeys/show", { from: "XAC", to: "XGL", leave: "12:00", day: "tomorrow", by: "jarvis" }],
+    ["train", "/train-explorer/show", { from: "XAC", at: "12:33", by: "jarvis" }],
+    ["train", "/train-explorer/journeys/show", { from: "XAC", to: "XGL", leave: "12:00", day: "tomorrow", by: "jarvis" }],
     ["traindiagram", "/train-lines/show", { view: "diagram", by: "jarvis" }],
     ["trainmap", "/train-lines/show", { view: "map", by: "jarvis" }],
     ["library", "/library/show", { itemId: "0123456789abcdef0123456789abcdef", by: "jarvis" }],
@@ -278,25 +279,25 @@ test("anything else that opens a page through the desk can't put a binned one up
 });
 
 test("without the review every binned page is back, and it leaves the file as it was", async () => {
-  const text = binnedFile("alerts", "health", "server");
+  const text = binnedFile("security", "how", "server");
   const withIt = await appWith(on, { text });
-  assert.equal((await open(withIt.app, "alerts")).statusCode, 409, "read from the file at start, before anything asks for the review");
-  assert.ok(!(await listed(withIt.app)).some((page) => page.id === "alerts"));
+  assert.equal((await open(withIt.app, "security")).statusCode, 409, "read from the file at start, before anything asks for the review");
+  assert.ok(!(await listed(withIt.app)).some((page) => page.id === "security"));
   const { app, file } = await appWith(on, { text, more: { config: { ...readConfig({ ...fewest, ...on }), pageReview: undefined } } });
-  for (const page of ["alerts", "health", "server"]) assert.equal((await open(app, page)).statusCode, 200, page);
-  assert.ok((await listed(app)).some((page) => page.id === "alerts"));
-  assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { page: "alerts", how: "keep", by: "claude" } })).statusCode, 200);
+  for (const page of ["security", "how", "server"]) assert.equal((await open(app, page)).statusCode, 200, page);
+  assert.ok((await listed(app)).some((page) => page.id === "security"));
+  assert.equal((await app.inject({ method: "POST", url: "/wall/pin", headers: hub, payload: { page: "security", how: "keep", by: "claude" } })).statusCode, 200);
   assert.equal(await readFile(file, "utf8"), text);
 });
 
 test("Forget on the privacy page clears the file, which un-bins everything, and a file that can't be read hides nothing", async () => {
-  const { app } = await appWith({ ...on, PRIVACY: "on", PRIVACY_FORGET: "on" }, { text: binnedFile("alerts") });
-  assert.equal((await open(app, "alerts")).statusCode, 409);
+  const { app } = await appWith({ ...on, PRIVACY: "on", PRIVACY_FORGET: "on" }, { text: binnedFile("security") });
+  assert.equal((await open(app, "security")).statusCode, 409);
   const row = ((await app.inject({ url: "/privacy", headers: hub })).json().stores as { id: string; kept: string; holds: string }[]).find((one) => one.id === "page-review");
   assert.match(row?.kept ?? "", /brings binned pages back/);
   assert.match(row?.holds ?? "", /binned/);
   assert.equal((await app.inject({ method: "POST", url: "/privacy/page-review/forget", cookies: phone, payload: { yes: "page-review" } })).statusCode, 200);
-  assert.equal((await open(app, "alerts")).statusCode, 200);
+  assert.equal((await open(app, "security")).statusCode, 200);
   const unread = await buildApp({ logger: false, config: readConfig({ ...fewest, ...on }), pageReview: createPageReview({ read: async () => { throw Object.assign(new Error("no"), { code: "EACCES" }); } }) });
-  assert.equal((await open(unread, "alerts")).statusCode, 200);
+  assert.equal((await open(unread, "security")).statusCode, 200);
 });

@@ -24,7 +24,7 @@ export function keepCircuitUp(desk: PageHolder, page: CircuitPage, at: number): 
   if (until === null || desk.keepPage === undefined) return page;
   const shown = desk.view?.(at).page;
   const openedAt = shown === undefined || shown === null ? null : at - shown.ageMs;
-  if (shown !== undefined && (shown === null || shown.id !== "circuit" || (shown.shownMs !== undefined && heldOpenings.get(desk) !== openedAt))) return page;
+  if (shown !== undefined && (shown === null || shown.id !== "bench" || (shown.shownMs !== undefined && heldOpenings.get(desk) !== openedAt))) return page;
   if (desk.keepPage("circuit", at, until) && openedAt !== null) heldOpenings.set(desk, openedAt);
   return page;
 }

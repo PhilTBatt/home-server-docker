@@ -2,48 +2,57 @@ import type { FastifyPluginAsync } from "fastify";
 import type { Features } from "../../config.js";
 import { homeOf } from "./folders.js";
 import type { JarvisDesk } from "./jarvis.js";
-import { isPrivate, shownMsOf, wallFolders, wallPages } from "./pages.js";
+import { shownMsOf, wallFolders, wallPages } from "./pages.js";
+import { barTabOf, nameOf, placeHidden, titleOfPlace } from "./places.js";
 
 export const pageAbout: Readonly<Record<string, string>> = {
-  server: "The server as a map: each container grouped with the ones it works with, joined to what it talks to, with how each one is doing.",
-  train: "Your trains: the next ones for your journey, with when each is due, any delay, its platform and your change.",
-  backup: "The backup: when the server was last backed up, whether it worked, and how many backups are kept.",
-  alerts: "Alerts: the hub's latest alerts, newest first, each with when it came and what it was about.",
+  daymap: "Your day: where it's taken you so far, bit by bit, with your commute, what happened and tomorrow.",
+  commute: "Your commute this month: the trains I saw, how many were on time, and what delays have cost you.",
+  today: "What happened today: everything the hub noticed today, in order, like alerts, reminders and train changes.",
+  goodnight: "Goodnight: what's left tonight and what tomorrow holds.",
+  calendar: "Your calendar: this week, day by day, with the month and your reminders beside it.",
+  month: "The month in your calendar, with the busy days standing out.",
   reminder: "Your reminders and timers: what's coming up, when each one is due, and any that repeat.",
-  music: "Now playing: what's playing on Spotify, the song and the artist, and how far through it is.",
-  switches: "The switches: every switch of mine and the hub's, grouped, and whether each one is on or off.",
-  security: "What's protected: the layers that keep the server safe, like the network, logins, updates and backups, and how each one is doing.",
+  weather: "The weather at home: what it's doing now, with tonight, tomorrow and the week beside it.",
+  train: "Your trains: the next ones for your journey, with when each is due, any delay, its platform and your change.",
+  trainrun: "A train's journey: every stop on one train's run, with its booked and expected times.",
+  departures: "A departure board: each train's time, where it's going, its platform and whether it's on time.",
+  server: "The server as a city: a building for each app, lit when it's running, with its health, memory and network beside it.",
   health: "The server's health: whether each container is well, the checks the server runs on itself, and its vital signs like memory, disk and heat.",
-  code: "The code: the test suites, the latest commits and how the code has grown.",
+  network: "The network: every device on it, which ones use the shield, and how much it blocks.",
+  growth: "How the server was built: the city going up a stage at a time, from the first two apps to now.",
+  code: "The code: a tower for each day of changes, from the first one to now.",
+  security: "What's protected: the front door, passwords and keys, guests and backups, and how each one is doing.",
+  backup: "The backup: when the server was last backed up, whether it worked, and how many backups are kept.",
   how: "How I work: what happens between you speaking and me answering, and every part of me, solid when it's on and dim when it's off.",
   brain: "The brain as a galaxy: a cluster for each folder of your notes and a star for each note, with new notes arriving as comets.",
-  timeline: "How far we've come: the Home Hub's story, from the first patch to now.",
-  roadmap: "The build list: what's planned, in progress, built and applied, from the list in the brain, with what's next.",
-  pages: "The map of maps: every page I can show, in folders, with what to say to open each one.",
-  today: "What happened today: everything the hub noticed today, in order, like alerts, reminders and train changes.",
-  weather: "The weather: the forecast for today and the next few days.",
+  ask: "What you can ask me, in words that work: things to show, to do, to find out and to make.",
+  library: "The library: what you're part way through, what's new, what's downloading and everything there is.",
   media: "What's new to watch: the newest things in the library, what's playing, what's coming up and what's downloading.",
-  modes: "The modes: normal, gaming, coding, bedtime, away and guest, and how the hub changes in each one.",
-  remember: "What to remember: your reminders by day, and your notes.",
-  calendar: "Your calendar: what's coming up, by day.",
-  goodnight: "Goodnight: what's left tonight and what tomorrow holds.",
-  departures: "A departure board: each train's time, where it's going, its platform and whether it's on time.",
-  railradar: "Rail radar: trains moving on the map, with where each one is worked out from its times between stations, not from GPS.",
-  reach: "How far in an hour: the map shaded by how long it takes to get anywhere by train and tram.",
-  trainrun: "A train's journey: every stop on one train's run, with its booked and expected times.",
+  games: "Your games: how long you've played this week, which ones, and what's on now.",
+  music: "Now playing: what's playing on Spotify, the song and the artist, and how far through it is.",
+  bench: "The workbench: whatever you're building, taken apart, with the step you're on.",
+  circuit: "Your circuit: the breadboard open in the circuit studio on your phone, drawn large, with its LEDs lit and current moving while it runs there.",
+  pc: "Your PC: the build open in the PC studio on your phone, in 3D with the side panel off, what it's still missing and what it has cost so far.",
+  model: "A model in 3D: one model from your library, drawn still, with its title, author and licence. Say turn it round, tip it up, zoom in or next plate to move it.",
+  models: "Models found: what the last search of the model sites brought back, each with its picture, author, licence and where it's from.",
+  printer: "The 3D printer: what it's doing, how far through the print it is, when it'll be done and the layer it's on, and what's wrong in plain words when something fails.",
+  timelapse: "The last print's timelapse: one camera picture for each layer, played in a loop, with the file's name and when it ended.",
+  sky: "The night sky over the house: what's up tonight and when to look, with the moon, the planets and the space station.",
+  dealwatch: "Deals: the best things under your price now, with everything I'm watching for you beside them.",
+  moon: "The moon tonight: how much of it is lit, when it rises and sets, and the week ahead.",
+  settings: "Settings: what's connected, every switch, the Wi-Fi for guests and every page there is.",
+  switches: "The switches: every switch of mine and the hub's, grouped, and whether each one is on or off.",
+  pages: "The map of maps: every page I can show, in folders, with what to say to open each one.",
+  roadmap: "The build list: what's planned, in progress, built and applied, from the list in the brain, with what's next.",
   built: "A page I put together from the hub's cards to answer what you asked.",
   claudepage: "A page Claude made for you, from what you asked for.",
   shared: "Shared things: what you shared to the hub from other apps, newest first, and the ones marked as things to print.",
-  circuit: "Your circuit: the breadboard open in the circuit studio on your phone, drawn large, with its LEDs lit and current moving while it runs there.",
-  model: "A model in 3D: one model from your library, drawn still, with its title, author and licence. Say turn it round, tip it up, zoom in or next plate to move it.",
-  models: "Models found: what the last search of the model sites brought back, each with its picture, author, licence and where it's from.",
   sensors: "The sensors: how warm and how damp your room is, whether its door and window are open and since when, and how damp the filament box is, from your own sensor boards.",
-  pc: "Your PC: the build open in the PC studio on your phone, in 3D with the side panel off, what it's still missing and what it has cost so far.",
-  timelapse: "The last print's timelapse: one camera picture for each layer, played in a loop, with the file's name and when it ended.",
-  printer: "The 3D printer: what it's doing, how far through the print it is, when it'll be done and the layer it's on, and what's wrong in plain words when something fails.",
+  overnight: "While you slept: what went on overnight, what I held back, and what's there this morning.",
 };
 
-export type LookingPage = { id: string; title: string; folder: string | null; about: string | null; private: boolean };
+export type LookingPage = { id: string; title: string; folder: string | null; about: string | null; private: boolean; tab?: { id: string; title: string } };
 export type LookingView = { page: LookingPage | null; guest: boolean };
 
 export const wallOffLooking = { error: "The wall is switched off" };
@@ -52,14 +61,16 @@ export function lookingAt(desk: Pick<JarvisDesk, "view">, at: number, guest: boo
   const open = desk.view(at).page;
   if (open === null || open.ageMs >= shownMsOf(open)) return { page: null, guest };
   const known = wallPages.find((page) => page.id === open.id);
-  const hidden = guest && isPrivate(privatePages, open.id);
+  const hidden = placeHidden(privatePages, guest ? "guest" : null).open(open);
+  const about = [nameOf(open), ...(open.tab === undefined ? [] : [open.tab, barTabOf(open.tab)]), open.id].map((name) => pageAbout[name]).find((words) => words !== undefined);
   return {
     page: {
       id: open.id,
       title: known?.title ?? open.id,
       folder: hidden ? null : (wallFolders.find((one) => one.id === homeOf(open.id)?.folder)?.title ?? null),
-      about: hidden ? null : (pageAbout[open.id] ?? null),
+      about: hidden ? null : (about ?? null),
       private: hidden,
+      ...(hidden || open.tab === undefined || open.tab === open.id ? {} : { tab: { id: open.tab, title: titleOfPlace(open.tab) } }),
     },
     guest,
   };

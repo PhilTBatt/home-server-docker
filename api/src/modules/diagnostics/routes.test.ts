@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findListed, listing } from "../wall/test-list.js";
 import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
@@ -57,7 +58,7 @@ test("on the wall: opening the page starts a run whose ticks the wall reads as t
   const chores: Chores = { request: async (job) => { asked.push(job); return { refused: "no", status: 409 }; }, result: async () => null, latest: async (job) => { asked.push(`latest ${job}`); return { id: "0123456789abcdef", state: "done", job, exit: 0, timedOut: false, seconds: 100, startedAt: "2026-11-30T04:00:00Z", endedAt: new Date().toISOString().replace(/\.\d+Z$/, "Z"), limitSeconds: 900, why: null, output: [] }; } };
   const app = await buildApp({ logger: false, config: readConfig({ ...env, ...wallOn, CHORES: "on" }), modes, chores });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "diagnostics"), { id: "diagnostics", title: "Diagnostics", say: ["run diagnostics", "run the diagnostics", "run a diagnostic", "run a full diagnostic", "run full diagnostics", "show me the diagnostics"], private: false });
+  assert.deepEqual(findListed(listed, "diagnostics"), listing("diagnostics", false));
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/diagnostics", cookies: { wall_token: wallToken } })).statusCode, 404, "nothing runs until the page is open");
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "diagnostics", by: "words" } })).statusCode, 200);
   const first = (await app.inject({ method: "GET", url: "/wall/pages/diagnostics", cookies: { wall_token: wallToken } })).json().details;

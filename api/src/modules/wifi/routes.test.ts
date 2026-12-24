@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findListed, listing } from "../wall/test-list.js";
 import { buildApp } from "../../app.js";
 import type { Config } from "../../config.js";
 import type { Modes } from "../modes/modes.js";
@@ -50,7 +51,7 @@ test("with GUEST_WIFI off the Wi-Fi page isn't listed, won't open and gives noth
   const { modes } = modesAt("guest");
   const app = await buildApp({ logger: false, config, modes });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-  assert.ok(!listed.some((page: { id: string }) => page.id === "wifi"));
+  assert.equal(findListed(listed, "wifi"), undefined);
   assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "wifi", by: "words" } })).json(), pageSwitchedOff);
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/wifi", cookies: { wall_token: wallToken } })).statusCode, 404);
 });
@@ -59,7 +60,7 @@ test("with GUEST_WIFI on, the code is given only while the page is open and the 
   const { held, modes } = modesAt("normal");
   const app = await buildApp({ logger: false, config: { ...config, guestWifi: wifi }, modes });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "wifi"), { id: "wifi", title: "Join the Wi-Fi", say: ["show me the wi fi code", "show me the wifi code", "show me the wi fi", "show me the wifi", "show me the wi fi password", "show me the wifi password"], private: false });
+  assert.deepEqual(findListed(listed, "wifi"), listing("wifi", false));
   held.mode = "guest";
   const closed = await app.inject({ method: "GET", url: "/wall/pages/wifi", cookies: { wall_token: wallToken } });
   assert.deepEqual([closed.statusCode, closed.json()], [404, { error: "That page only gives its details while it's open on the wall" }]);
@@ -84,5 +85,5 @@ test("with GUEST_WIFI on, the code is given only while the page is open and the 
 test("with GUEST_WIFI on but MODES off, the page isn't there, since it only shows in guest mode", async () => {
   const app = await buildApp({ logger: false, config: { ...config, guestWifi: wifi, features: { ...config.features, modes: false } } });
   const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages;
-  assert.ok(!listed.some((page: { id: string }) => page.id === "wifi"));
+  assert.equal(findListed(listed, "wifi"), undefined);
 });

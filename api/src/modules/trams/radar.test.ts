@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
-import { openOnlyPages, wallPages } from "../wall/pages.js";
+import { wallPages } from "../wall/pages.js";
 import { createTramsBody, tramsOfBody } from "./board.js";
 import { buildTimetable, type Timetable } from "./gtfs.js";
 import { metresBetween, type TramNetwork } from "./network.js";
@@ -254,23 +254,16 @@ test("with TRAM_RADAR off GET /trams/radar is a 404 and the trams page isn't lis
   assert.deepEqual(Object.keys(compared.json()).sort(), ["live", "timetable"]);
 });
 
-test("the trams page is listed and opens only with TRAM_RADAR and WALL_MAP on, and its details come only while it's open", async () => {
-  assert.deepEqual(wallPages.find((page) => page.id === "trams"), { id: "trams", title: "Trams on the map", say: ["show me the trams", "show me the trams on the map", "show me the tram radar", "show me where the trams are"] });
-  assert.ok(openOnlyPages.includes("trams"));
+test("the trams page has gone from the wall: no words open it, by name or otherwise, though the radar itself is still read", async () => {
+  assert.equal(wallPages.find((page) => page.id === "trams"), undefined);
   const timetable = await sample();
-  const noMap = await buildApp({ logger: false, config: readConfig({ ...base, WALL_PREACT: "on", TRAM_TIMETABLE: "on", TRAM_RADAR: "timetable" }), tramTimetable: fakeTimetable(timetable) });
-  assert.ok(!(await noMap.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "trams"));
-  assert.equal((await noMap.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "trams", by: "words" } })).statusCode, 404);
-  const noRadar = await buildApp({ logger: false, config: readConfig({ ...base, WALL_PREACT: "on", WALL_MAP: "on", TRAM_TIMETABLE: "on" }), tramTimetable: fakeTimetable(timetable) });
-  assert.ok(!(await noRadar.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "trams"));
   const on = await buildApp({ logger: false, config: readConfig({ ...base, WALL_PREACT: "on", WALL_MAP: "on", TRAM_TIMETABLE: "on", TRAM_RADAR: "timetable" }), tramTimetable: fakeTimetable(timetable) });
-  assert.ok((await on.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string; title: string }) => page.id === "trams" && page.title === "Trams on the map"));
-  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/trams", cookies: { wall_token: wallToken } })).statusCode, 404, "nothing while it's shut");
-  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "trams", by: "jarvis" } })).statusCode, 200);
-  const details = (await on.inject({ method: "GET", url: "/wall/pages/trams", cookies: { wall_token: wallToken } })).json().details;
-  assert.equal(details.kind, "trams");
-  assert.equal(details.estimated, true);
-  assert.equal(details.lines.length, 4);
+  assert.ok(!(await on.inject({ method: "GET", url: "/wall/pages", headers: hub })).body.includes("tram"));
+  assert.equal((await on.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "trams", by: "jarvis" } })).statusCode, 404);
+  assert.equal((await on.inject({ method: "GET", url: "/wall/pages/trams", cookies: { wall_token: wallToken } })).statusCode, 404);
+  const radar = (await on.inject({ method: "GET", url: "/trams/radar", headers: hub })).json();
+  assert.equal(radar.estimated, true);
+  assert.equal(radar.lines, 4);
 });
 
 test("two trams heading for the same end on different branches stay two, even when they're the same minutes from the end", () => {

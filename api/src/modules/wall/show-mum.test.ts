@@ -107,5 +107,5 @@ test("only the stops asked for are read", async () => {
 
 test("the things to say at the end are only pages that are on and not private, at most three", async () => {
   const page = await showMumPage(["hello"], sources({ pagesOn: (id) => id !== "weather" && id !== "sky" }));
-  assert.deepEqual(page.say, ["show me every device", "show me the server"]);
+  assert.deepEqual(page.say, ["show me the devices", "show me the server"]);
 });

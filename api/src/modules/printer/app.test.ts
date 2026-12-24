@@ -100,7 +100,7 @@ test("the phone, the hub's token and Jarvis read the printer; the wall's token a
   const plate = await app.inject({ url: "/printer/plate", cookies: phone });
   assert.deepEqual([plate.statusCode, plate.json()], [404, noPlate]);
   const listed = (await app.inject({ url: "/wall/pages", headers: hub })).json().pages.find((page: { id: string }) => page.id === "printer");
-  assert.deepEqual([listed?.title, listed?.say, listed?.private], ["The 3D printer", ["show me the printer", "show me the print", "show me my printer", "put the printer on the wall"], true]);
+  assert.deepEqual([listed?.title, listed?.say, listed?.private], ["The printer", ["show me the printer", "show me the print", "show me my printer", "put the printer on the wall"], true]);
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: jarvis, payload: { page: "printer", by: "words" } })).statusCode, 200, "Jarvis can put it up");
   const details = (await app.inject({ url: "/wall/pages/printer", headers: wall })).json().details;
   assert.deepEqual([details.kind, details.live, details.tone, details.word, details.percent, details.layer, details.layers, details.name, details.errors, details.guest], ["printer", true, "ok", "Printing", 30, 3, 10, "benchy", [], false]);

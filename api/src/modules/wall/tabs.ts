@@ -3,10 +3,10 @@ export type HiddenPart = { page: string; tab?: string };
 export type RetiredPage = { id: string; page: string | null; tab?: string; what?: true; title?: string; say?: readonly string[]; hides?: readonly HiddenPart[] };
 
 export const wallTabs: readonly WallTab[] = [
-  { page: "daymap", id: "stopa", title: "First stop", say: [] },
-  { page: "daymap", id: "stopb", title: "Second stop", say: [] },
-  { page: "daymap", id: "stopc", title: "Third stop", say: [] },
-  { page: "daymap", id: "stopd", title: "Fourth stop", say: [] },
+  { page: "daymap", id: "stopa", title: "First stop", say: [], was: ["daymap"] },
+  { page: "daymap", id: "stopb", title: "Second stop", say: [], was: ["daymap"] },
+  { page: "daymap", id: "stopc", title: "Third stop", say: [], was: ["daymap"] },
+  { page: "daymap", id: "stopd", title: "Fourth stop", say: [], was: ["daymap"] },
   { page: "daymap", id: "commute", title: "My commute", say: ["show me my commute", "show me the commute", "show me my commute stats"], was: ["commute"] },
   { page: "daymap", id: "today", title: "What happened", say: ["show me what happened today", "show me today", "show me today's events"], was: ["today"] },
   { page: "daymap", id: "goodnight", title: "Goodnight", say: ["goodnight", "good night", "night night", "show me goodnight", "show me tomorrow", "show me today and tomorrow"], was: ["goodnight"] },
@@ -34,10 +34,10 @@ export const wallTabs: readonly WallTab[] = [
   { page: "server", id: "server", title: "The city", say: [], was: ["server"] },
   { page: "server", id: "health", title: "Health", say: ["show me the server's health", "show me the health", "show me how the server is", "show me the alerts"], was: ["health"] },
   { page: "server", id: "memory", title: "Memory", say: ["show me the memory", "show me what's using the memory", "show me the swap"], was: ["memory"] },
-  { page: "server", id: "network", title: "Network", say: ["show me the network", "show me the devices", "what's on the network", "what's on the wifi", "show me all my devices"], was: ["network"] },
+  { page: "server", id: "network", title: "Network", say: ["show me the network", "show me the devices", "what's on the network", "what's on the wifi", "show me all my devices"], was: ["network", "devices"] },
   { page: "server", id: "growth", title: "How it was built", say: ["show me how the city was built", "show me how the city grew", "show me the city growing", "show me how far we've come", "show me how far you've come", "show me the timeline"], was: ["growth"] },
   { page: "server", id: "code", title: "The code", say: ["show me the code", "show me the tests", "show me my github", "show me github", "show me my repos"], was: ["code"] },
-  { page: "server", id: "blocked", title: "What's blocked", say: ["what's blocked", "show me what's blocked"], of: "network", was: ["network"] },
+  { page: "server", id: "blocked", title: "What's blocked", say: ["what's blocked", "show me what's blocked"], of: "network", was: ["network", "devices"] },
   { page: "security", id: "security", title: "Everything", say: [], was: ["security"] },
   { page: "security", id: "frontdoor", title: "Front door", say: ["show me the front door"] },
   { page: "security", id: "keys", title: "Passwords", say: ["show me the passwords and keys", "show me the keys"] },
@@ -88,7 +88,7 @@ export const homeTabs: readonly { id: string; title: string; hides: readonly str
 ];
 
 export const retiredPages: readonly RetiredPage[] = [
-  { id: "alerts", page: "server", tab: "health" },
+  { id: "alerts", page: "server", tab: "health", title: "Alerts" },
   { id: "devices", page: "server", tab: "network" },
   { id: "github", page: "server", tab: "code" },
   { id: "timeline", page: "server", tab: "growth" },
@@ -100,7 +100,7 @@ export const retiredPages: readonly RetiredPage[] = [
   { id: "pc", page: "bench", tab: "bench", what: true, title: "Your PC", say: ["show me the pc build"], hides: [{ page: "bench" }] },
   { id: "model", page: "bench", tab: "bench", what: true, title: "A model in 3D", say: ["show me the model", "put the model on the wall", "show me my model"], hides: [] },
   { id: "timelapse", page: "printer", tab: "frame" },
-  { id: "deals", page: "dealwatch", tab: "dealwatch", hides: [{ page: "dealwatch" }] },
+  { id: "deals", page: "dealwatch", tab: "dealwatch", title: "Deals", hides: [{ page: "dealwatch" }] },
   { id: "connections", page: "settings", tab: "settings" },
   { id: "house", page: null },
   { id: "notebook", page: null },

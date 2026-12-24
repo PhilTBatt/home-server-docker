@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findListed, listing } from "../wall/test-list.js";
 import { alwaysPrivate } from "../wall/tabs.js";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -41,7 +42,7 @@ test("without the train alerts GET /commute is a 404 that says how, the page isn
   const app = await appWith({ TRAIN_ALERTS: "off" });
   const reply = await app.inject({ method: "GET", url: "/commute", headers: hub });
   assert.deepEqual([reply.statusCode, reply.json()], [404, commuteOff]);
-  assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "commute"));
+  assert.equal(findListed((await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages, "commute"), undefined);
   assert.equal("commute" in (await app.inject({ method: "GET", url: "/system/features", headers: hub })).json(), false);
 });
 
@@ -62,10 +63,8 @@ test("with it on GET /commute gives the month, takes a month asked for, refuses 
 
 test("the commute page opens on the wall with its details, and in guest mode it's hidden", async () => {
   const app = await appWith({ COMMUTE_STATS: "on" });
-  assert.ok((await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.some((page: { id: string }) => page.id === "commute"));
+  assert.deepEqual(findListed((await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages, "commute"), listing("commute", true));
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "commute", by: "words" } })).statusCode, 200);
-  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "commute"), { id: "commute", title: "Your commute", say: ["show me my commute", "show me the commute", "show me my commute stats"], private: true });
   const details = await app.inject({ method: "GET", url: "/wall/pages/commute", ...wall });
   assert.equal(details.statusCode, 200);
   assert.equal(details.json().details.kind, "commute");

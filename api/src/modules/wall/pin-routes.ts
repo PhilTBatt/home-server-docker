@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
-import { hiddenNow, openOnlyPages, pageShownMs } from "./pages.js";
+import { pageShownMs } from "./pages.js";
+import { nameThere, pageOf, placeHidden } from "./places.js";
 import { leaveFallbackMinutes, pinBys, pinLongestMinutes, readPaceAsk, readPinAsk, readPinBy, type Pins } from "./pin.js";
 
 export const pinsOff = { error: "Keeping pages up is switched off: set WALL_PINS=on, with WALL_TOKEN set, in api/.env" };
@@ -17,8 +18,8 @@ const quiet = { logLevel: "warn" as const };
 
 export const pinRoutes: FastifyPluginAsync<{ pins?: Pins; privatePages: readonly string[]; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; now?: () => number; binned?: (id: string) => boolean }> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
-  const hidden = (id: string) => hiddenNow(options.privatePages, options.mode?.() ?? null)(id);
-  const switchedOff = (id: string) => openOnlyPages.includes(id) && options.pageDetails?.[id] === undefined;
+  const hidden = (id: string) => placeHidden(options.privatePages, options.mode?.() ?? null).name(id);
+  const switchedOff = (id: string) => !nameThere(id, options.pageDetails);
 
   app.addHook("preHandler", async (_request, reply) => {
     if (options.pins === undefined) return reply.code(404).send(pinsOff);
@@ -38,7 +39,7 @@ export const pinRoutes: FastifyPluginAsync<{ pins?: Pins; privatePages: readonly
       app.log.info({ pin: { page: ask.page, by: ask.by, refused: "switched off" } }, "a switched-off page wasn't kept up");
       return reply.code(404).send(pinSwitchedOff);
     }
-    if (ask.page !== null && options.binned?.(ask.page) === true) {
+    if (ask.page !== null && options.binned?.(pageOf(ask.page)) === true) {
       app.log.info({ pin: { page: ask.page, by: ask.by, refused: "binned" } }, "a binned page wasn't kept up");
       return reply.code(409).send(pinBinned);
     }

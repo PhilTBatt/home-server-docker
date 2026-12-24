@@ -13,8 +13,9 @@ import { pageReviewOff } from "../pagereview/routes.js";
 import { stationWallOff } from "../stations/routes.js";
 import { explorerWallOff } from "../trainexplorer/routes.js";
 import { growthOff } from "./growth-routes.js";
-import { openOnlyPages, pageIds } from "./pages.js";
-import { noPageDetails, notOpenNow, pageSwitchedOff, privateInGuest, switchedOff } from "./routes.js";
+import { openOnlyPages, pageIds, resolvePage } from "./pages.js";
+import { noPageDetails, noSuchPage, notOpenNow, pageGone, pageSwitchedOff, privateInGuest, switchedOff } from "./routes.js";
+import { retiredPages } from "./tabs.js";
 
 const apiToken = "test-token-0123456789abcdef0123456789";
 const wallToken = "test-wall-token-0123456789abcdef0123";
@@ -37,43 +38,37 @@ const noTrains = { RAIL_DATA_KEY: "", TRAIN_ALERTS: "off" };
 const noPlace = { FORECAST_LATITUDE: "", FORECAST_LONGITUDE: "" };
 const noTopic = { NTFY_TOPIC: "", TRAIN_ALERTS: "off", DEALS: "off", DEALS_PAGE: "off" };
 
-const behindSwitches: { id: string; without?: Record<string, string>; private?: true }[] = [
-  { id: "train", without: noTrains, private: true },
+const behindSwitches: { id: string; without?: Record<string, string>; private?: true; stays?: true }[] = [
+  { id: "train", without: noTrains, private: true, stays: true },
   { id: "departures", without: noTrains },
   { id: "commute", without: { TRAIN_ALERTS: "off" }, private: true },
   { id: "trainrun", without: { TRAIN_EXPLORER: "off", TRAIN_EXPLORER_STANDIN: "off" }, private: true },
   { id: "weather", without: noPlace },
   { id: "sky", without: noPlace },
   { id: "window", without: noPlace },
-  { id: "phone", without: noTopic },
-  { id: "remember", without: noTopic, private: true },
+  { id: "remember", without: noTopic, private: true, stays: true },
   { id: "playtime", without: { STEAM: "off" }, private: true },
   { id: "library", without: { LIBRARY: "off" } },
-  { id: "house", without: { DEVICES: "off" } },
   { id: "projects", without: { PROJECTS_GITHUB_TOKEN: "" } },
   { id: "football", without: { FOOTBALL: "off" } },
-  { id: "dealwatch", without: { DEALS_PAGE: "off" } },
-  { id: "party", without: { PARTY: "off" } },
+  { id: "dealwatch", without: { DEALS_PAGE: "off" }, stays: true },
   { id: "models", without: { MODELS: "off" }, private: true },
   { id: "goodnight", without: { GOODNIGHT: "off" }, private: true },
   { id: "today", private: true },
-  { id: "modes" },
-  { id: "sets" },
   { id: "growth", private: true },
   { id: "built" },
   { id: "mum" },
   { id: "showoff" },
   { id: "connections", private: true },
   { id: "diagnostics" },
-  { id: "notebook" },
   { id: "circuit" },
   { id: "pc" },
-  { id: "printer", without: { PRINTER: "off" }, private: true },
+  { id: "printer", without: { PRINTER: "off" }, private: true, stays: true },
   { id: "model", private: true },
   { id: "timelapse", without: { PRINTER: "off" }, private: true },
 ];
-const alwaysThere = ["server", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages"];
-const ownSwitch = ["network", "media", "github", "memory", "wifi", "devices", "explorer", "calendar", "mail", "daymap", "wrapped", "mission", "room", "canvas", "claudepage", "map", "trams", "railradar", "reach", "traindiagram", "trainmap", "shared", "sensors"];
+const alwaysThere = ["server", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages", "ask", "bench", "settings", "calendar", "overnight"];
+const ownSwitch = ["network", "media", "github", "memory", "wifi", "devices", "explorer", "mail", "daymap", "mission", "room", "canvas", "claudepage", "map", "traindiagram", "trainmap", "shared", "sensors"];
 
 const switchedOffWords = [["GET", "/page-review", pageReviewOff], ["GET", "/city/growth", growthOff], ["POST", "/library/show", wallOff]] as const;
 const wallPagesOff = [["/stations/show", { station: "GGG" }, stationWallOff], ["/train-explorer/show", { from: "XAC", at: "12:33" }, explorerWallOff]] as const;
@@ -123,9 +118,17 @@ async function hubWith(lines: Record<string, string>, mode = "normal") {
 
 type App = Awaited<ReturnType<typeof hubWith>>;
 
+type Listed = { id: string; private: boolean; tabs?: { id: string; private: boolean }[] };
+
 async function listedOn(app: App) {
   const reply = await app.inject({ method: "GET", url: "/wall/pages", headers: hub });
-  return new Map((reply.json().pages as { id: string; private: boolean }[]).map((page) => [page.id, page.private]));
+  const pages = reply.json().pages as Listed[];
+  return new Map(pages.flatMap((page) => [[page.id, page.private] as const, ...(page.tabs ?? []).map((tab) => [tab.id, tab.private] as const)]));
+}
+
+function listedAs(id: string): string {
+  const place = resolvePage(id);
+  return place?.what ?? place?.tab ?? place?.page ?? id;
 }
 
 async function opened(app: App, id: string) {
@@ -137,7 +140,20 @@ async function opened(app: App, id: string) {
 test("every one of the wall's pages is either in this table, always there with the wall, or has a switch of its own", () => {
   const named = [...behindSwitches.map((page) => page.id), ...alwaysThere, ...ownSwitch];
   assert.equal(new Set(named).size, named.length);
-  assert.deepEqual([...named].sort(), [...pageIds].sort(), "a new page goes in one of the three lists");
+  assert.deepEqual(pageIds.filter((id) => !named.some((name) => resolvePage(name)?.page === id)), [], "a new page goes in one of the three lists");
+  assert.deepEqual(openOnlyPages.filter((id) => !named.includes(id) && resolvePage(id) !== null), [], "and so does each part with a read of its own");
+});
+
+test("a page that has gone from the wall is never opened or read, though its own part of the hub is still there", async () => {
+  const app = await hubWith({});
+  const text = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).body;
+  const gone = retiredPages.filter((one) => one.page === null).map((one) => one.id);
+  assert.deepEqual(gone, ["house", "notebook", "party", "railradar", "reach", "sets", "trams", "wrapped", "modes"]);
+  for (const id of gone) {
+    assert.deepEqual(await opened(app, id), { open: [404, pageGone.error], details: [404, noSuchPage.error] }, id);
+    assert.ok(!text.includes(`"${id}"`), id);
+  }
+  await app.close();
 });
 
 test("with what it needs set, every page that had a switch is listed, opens and gives the wall its details, and shows no more than before in guest mode", async () => {
@@ -145,7 +161,7 @@ test("with what it needs set, every page that had a switch is listed, opens and 
   const listed = await listedOn(app);
   const guests = await hubWith({}, "guest");
   for (const page of behindSwitches) {
-    assert.equal(listed.get(page.id), page.private === true, `${page.id}: listed, and private only if it always was`);
+    assert.equal(listed.get(listedAs(page.id)), page.private === true, `${page.id}: listed, and private only if it always was`);
     assert.deepEqual(await opened(app, page.id), { open: [200, null], details: [200, null] }, page.id);
     assert.deepEqual(await opened(guests, page.id), page.private === true ? { open: [403, privateInGuest.error], details: [403, privateInGuest.error] } : { open: [200, null], details: [200, null] }, `${page.id} in guest mode`);
   }
@@ -159,9 +175,10 @@ test("without what it needs, each of them is a plain 404: not listed, never open
     const app = await hubWith(JSON.parse(lines) as Record<string, string>);
     const listed = await listedOn(app);
     for (const id of ids) {
-      const openOnly = openOnlyPages.includes(id);
-      assert.equal(listed.has(id), !openOnly, `${id}: only a page with a card of its own stays on the list`);
-      assert.deepEqual(await opened(app, id), openOnly ? { open: [404, pageSwitchedOff.error], details: [404, notOpenNow.error] } : { open: [200, null], details: [404, noPageDetails.error] }, `${id} without ${lines}`);
+      const goes = behindSwitches.find((page) => page.id === id)?.stays !== true;
+      assert.equal(listed.has(listedAs(id)), !goes, `${id}: only a page with a card of its own stays on the list`);
+      await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "words" } });
+      assert.deepEqual(await opened(app, id), goes ? { open: [404, pageSwitchedOff.error], details: [404, notOpenNow.error] } : { open: [200, null], details: [404, noPageDetails.error] }, `${id} without ${lines}`);
     }
     await app.close();
   }

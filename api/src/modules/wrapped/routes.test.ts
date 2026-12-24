@@ -96,31 +96,12 @@ test("only this year or last can be asked for, and places is on or off", async (
   for (const places of ["yes", "ON", "", "on&places=on"]) assert.deepEqual((await app.inject({ method: "GET", url: `/wrapped?places=${places}`, headers: hub })).json(), notPlaces, places);
 });
 
-test("the page is listed as private, opens with the year and its places while open, and in guest mode can't open and gives nothing", async () => {
+test("the year's page has gone from the wall: nothing opens or reads it, and GET /wrapped is as it was", async () => {
   const app = await appWith({ WRAPPED: "on", ...steamOn, ...locationOn });
-  const listed = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages;
-  assert.deepEqual(listed.find((page: { id: string }) => page.id === "wrapped"), { id: "wrapped", title: "Your year", say: ["show me my year", "show me my year wrapped", "show me my wrapped"], private: true });
-  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "wrapped", by: "words" } })).statusCode, 200);
-  const page = (await app.inject({ method: "GET", url: "/wall/pages/wrapped", ...wall })).json().details;
-  assert.deepEqual(Object.keys(page), ["kind", "guest", "at", "year", "over", "months", "play", "places", "commits", "waiting"]);
-  assert.deepEqual([page.kind, page.guest, page.places.top[0].name], ["wrapped", false, "Example Pitch"]);
-  const guest = await appWith({ WRAPPED: "on", ...steamOn, ...locationOn }, true);
-  assert.notEqual((await guest.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "wrapped", by: "words" } })).statusCode, 200);
-});
-
-test("even if the page weren't private, in guest mode its details would be only the year", async () => {
-  const config = readConfig({ ...fewest, WRAPPED: "on", ...steamOn, ...locationOn });
-  config.wall.privatePages = [];
-  const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
-  await modes.load(new Date());
-  await modes.set({ mode: "guest", until: null, by: "phone" }, new Date());
-  const location = createLocation(config.location!, { store: store(), now: () => now });
-  const app = await buildApp({ logger: false, config, modes, steam, location, wrapped: createWrapped({ location }, () => now) });
-  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "wrapped", by: "words" } })).statusCode, 200);
-  const details = (await app.inject({ method: "GET", url: "/wall/pages/wrapped", ...wall })).json().details;
-  assert.equal(details.kind, "wrapped");
-  assert.equal(details.guest, true);
-  assert.deepEqual(Object.keys(details), ["kind", "guest", "year"]);
+  assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).body.includes("show me my year"));
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "wrapped", by: "words" } })).statusCode, 404);
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/wrapped", ...wall })).statusCode, 404);
+  assert.equal((await app.inject({ method: "GET", url: "/wrapped", headers: hub })).statusCode, 200);
 });
 
 test("in guest mode GET /wrapped?places=on leaves places out, as if not asked, and the rest of the year is still there", async () => {

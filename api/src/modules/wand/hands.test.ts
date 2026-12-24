@@ -275,7 +275,7 @@ test("the wand's own gestures answer and reach the wall just the same with HANDS
   const off = await run(false);
   assert.deepEqual(await run(true), off);
   assert.deepEqual(off.answers.at(-4), [403, privateInGuest]);
-  assert.deepEqual(off.open, { id: "server", by: "wand", ageMs: 0 });
+  assert.deepEqual(off.open, { id: "server", tab: "server", by: "wand", ageMs: 0 });
 });
 
 test("in guest mode with every page private the new kinds still reach the wall and open nothing, and a private flick is still refused", async () => {

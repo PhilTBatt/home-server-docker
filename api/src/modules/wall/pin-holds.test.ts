@@ -185,9 +185,9 @@ test("marks on a map that's kept up stay with it", async (t) => {
   assert.equal((await hub.get("/wall/pages/map")).details.marks, null, "clearing them while it's kept still clears them");
 });
 
-test("a title on the library page and the start of the map of an hour's travel are held too, only while their page is kept", async (t) => {
+test("a title on the library page is held too, only while its page is kept", async (t) => {
   const hub = await heldApp(t);
-  for (const [page, calls] of [["library", hub.calls.library], ["reach", hub.calls.reach]] as const) {
+  for (const [page, calls] of [["library", hub.calls.library]] as const) {
     await hub.open(page);
     assert.deepEqual(calls, [], page);
     await hub.keep();
@@ -205,7 +205,7 @@ test("letting go of a page that was binned meanwhile holds nothing and opens not
   const binned = new Set<string>();
   const calls: string[] = [];
   const desk = createJarvisDesk();
-  const pins = createPins({ desk, hidden: (id) => binned.has(id), hold: heldThing(calls) });
+  const pins = createPins({ desk, hidden: (open) => binned.has(open.id), hold: heldThing(calls) });
   desk.openPage("departures", "words", 0);
   pins.pin({ page: null, how: "keep", minutes: null, by: "words" }, 0);
   assert.deepEqual(calls, ["hold", "again"]);

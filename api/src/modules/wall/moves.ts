@@ -1,17 +1,20 @@
 import { nextPage } from "../wand/wand.js";
 import { folderIds, guessedHome, homeOf } from "./folders.js";
-import { isPageBy, wallFolders, wallPages, type PageBy } from "./pages.js";
+import { isPageBy, wallFolders, type PageBy } from "./pages.js";
+import { titleOfPlace } from "./places.js";
 
-export const moves = ["next", "previous", "up", "close"] as const;
+export const moves = ["next", "previous", "up", "close", "nexttab", "previoustab"] as const;
 export type Move = (typeof moves)[number];
 
-export const movePhrases: Readonly<Record<Move, string>> = { next: "show-next", previous: "show-back", up: "up-a-level", close: "back" };
+export const movePhrases: Readonly<Record<Move, string>> = { next: "show-next", previous: "show-back", up: "up-a-level", close: "back", nexttab: "next-tab", previoustab: "previous-tab" };
+export const tabMoves: readonly Move[] = ["nexttab", "previoustab"];
 
 export const trackpadOff = { error: "The trackpad is switched off: set WALL_TRACKPAD to on in api/.env" };
 export const moveCallers = { error: "The wall's pages are moved from the phone or with the hub's or Jarvis's token, never the wall's own" };
 export const moveShape = { error: `Send exactly { move, by }: move is one of ${moves.join(", ")}, and by is words, jarvis or wand` };
 export const nothingOpen = { error: "Nothing is open on the wall, so there's nothing to go up from" };
 export const atTheTop = { error: "That's the top: the map of every page is already up" };
+export const noOtherTab = { error: "There's no other tab here to move to" };
 export const nothingBeside = { error: "There's nothing beside this to move to" };
 export const besideInFolder = { error: `${nothingBeside.error}: swipe up for its folder` };
 export const besideTheMap = { error: `${nothingBeside.error}: swipe down to close it` };
@@ -32,7 +35,7 @@ export function readMove(body: unknown): { move: Move; by: PageBy } | null {
   return move === undefined ? null : { move, by: fields.by };
 }
 
-function beside<T>(list: readonly T[], now: T | null, way: "next" | "previous"): T | null {
+export function beside<T>(list: readonly T[], now: T | null, way: "next" | "previous"): T | null {
   if (list.length === 0) return null;
   const at = now === null ? -1 : list.indexOf(now);
   if (at === -1) return way === "next" ? list[0] : list[list.length - 1];
@@ -58,5 +61,5 @@ export function upTarget(level: Level): string | "nothing" | "top" {
 }
 
 export function titleOfTarget(target: string): string {
-  return wallFolders.find((folder) => folder.id === target)?.title ?? wallPages.find((page) => page.id === target)?.title ?? target;
+  return wallFolders.find((folder) => folder.id === target)?.title ?? titleOfPlace(target);
 }

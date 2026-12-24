@@ -148,8 +148,8 @@ test("each project is listed with its words, opened by voice, by Jarvis or from 
   const { app, searched } = await projectsApp({ WALL_PROJECTS_BRAIN: "on" });
   const pages = (await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages as { id: string; title: string; say: string[]; private: boolean }[];
   assert.deepEqual(pages.filter((page) => /^project[a-f]$/.test(page.id)), [
-    { id: "projecta", title: "card-game", say: ["show me card game", "show me the card game project", "show me my card game project", "show me project card game"], private: false },
-    { id: "projectb", title: "SmallNet", say: ["show me small net", "show me the small net project", "show me my small net project", "show me project small net"], private: false },
+    { id: "projecta", title: "card-game", say: ["show me card game", "show me the card game project", "show me my card game project", "show me project card game"], private: false, listed: false },
+    { id: "projectb", title: "SmallNet", say: ["show me small net", "show me the small net project", "show me my small net project", "show me project small net"], private: false, listed: false },
   ]);
   assert.deepEqual(pages.filter((page) => page.id.startsWith("project")).map((page) => page.id), ["projects", "projecta", "projectb"]);
   const map = await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "projects", by: "words" } });

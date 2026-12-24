@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { wallPages } from "../wall/pages.js";
 import { listedGroups, listedNow, listedPages, mostOpened } from "./listed.js";
 import { lookPages, type LookParts } from "./pages/index.js";
 
@@ -7,6 +8,7 @@ test("the wall's list is eighteen pages in nine groups, each one a page the new 
   assert.equal(listedPages.length + 1, 18);
   assert.equal(listedGroups.length, 9);
   assert.equal(new Set(listedPages.map((page) => page.id)).size, listedPages.length);
+  assert.deepEqual(listedPages, wallPages.filter((page) => page.listed !== false).map(({ id, title }) => ({ id, title })), "the wall's own list, in its own order, each in one group");
   const parts = new Proxy({}, { get: () => ({}) }) as LookParts;
   const known = Object.keys(lookPages(parts));
   assert.deepEqual(known.filter((id) => id !== "overnight").sort(), listedPages.map((page) => page.id).sort());

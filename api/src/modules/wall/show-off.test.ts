@@ -9,7 +9,9 @@ import type { CodeCounts } from "./code-counts.js";
 import { cityNow, cityStages } from "./growth.js";
 import type { MonthView } from "./month-tally.js";
 import { clustersOf, dayNumber, framesOf, keptShowOff, lateLiveMs, partOf, showOffPage, showOffRows, showOffSay, showOffSeconds, showOffStation, showOffStops, showOffWaitMs, steadied, tilesOf, type ShowOffSources } from "./show-off.js";
-import { showOffShownMs, wallPages } from "./pages.js";
+import { showOffShownMs } from "./pages.js";
+import { handOverWords } from "./show-mum.js";
+import { listing } from "./test-list.js";
 import type { DecisionRecord } from "./timeline.js";
 
 const now = new Date("2026-12-18T21:00:00Z");
@@ -115,7 +117,7 @@ test("the sky and the departures aren't shown when their own pages are private o
 });
 
 test("over to you offers only words that open a page that's on", async () => {
-  for (const one of showOffSay) assert.ok(wallPages.find((page) => page.id === one.page)?.say.includes(one.say), one.say);
+  for (const one of [...showOffSay, ...handOverWords]) assert.ok(listing(one.page, false).say.includes(one.say), one.say);
   assert.deepEqual((await showOffPage(sources(), now)).say, showOffSay.slice(0, 4).map((one) => one.say));
   assert.deepEqual((await showOffPage(sources({ pagesOn: (id) => id === "weather" }), now)).say, ["show me the weather"]);
 });

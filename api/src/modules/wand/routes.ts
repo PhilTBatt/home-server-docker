@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { JarvisDesk } from "../wall/jarvis.js";
-import { hiddenNow, openOnlyPages, shownMsOf, usualShownMs, wallPages } from "../wall/pages.js";
+import { shownMsOf, usualShownMs } from "../wall/pages.js";
+import { nameOf, nameThere, pageOf, placeHidden, titleOfPlace } from "../wall/places.js";
 import { pageBinned, privateInGuest, readPageDetails } from "../wall/routes.js";
 import { createWand, nextPage, notSwiped, pageOfPointing, readGesture, readMove, readPointing, screenPattern, titleOf, type Pointing, type Wand } from "./wand.js";
 
@@ -26,7 +27,9 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
   const kept = options.wand ?? createWand();
   const now = options.now ?? (() => Date.now());
   const waitMs = options.waitMs ?? nextWaitMs;
-  const hidden = (id: string) => hiddenNow(options.privatePages, options.mode?.() ?? null)(id);
+  const shut = () => placeHidden(options.privatePages, options.mode?.() ?? null);
+  const hidden = (id: string) => shut().name(id);
+  const binned = (id: string) => options.binned?.(pageOf(id)) === true;
   const closing = new AbortController();
   let wrongPointings = 0;
   let opened = 0;
@@ -62,11 +65,12 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
     const page = pageOfPointing(pointing);
     return page !== null && hidden(page) ? null : pointing;
   };
-  const swipeable = (id: string) => !notSwiped.includes(id) && !hidden(id) && options.binned?.(id) !== true && !(openOnlyPages.includes(id) && options.pageDetails?.[id] === undefined);
-  const openNow = (at: number): string | null => {
+  const swipeable = (id: string) => !notSwiped.includes(id) && !hidden(id) && !binned(id) && nameThere(id, options.pageDetails);
+  const pageNow = (at: number) => {
     const page = options.desk.view(at).page;
-    return page === null || page.ageMs >= shownMsOf(page) || hidden(page.id) ? null : page.id;
+    return page === null || page.ageMs >= shownMsOf(page) || shut().open(page) ? null : page;
   };
+  const openNow = (at: number): string | null => pageNow(at)?.id ?? null;
 
   app.post("/wand/move", { ...quiet, bodyLimit: moveBodyLimit }, async (request, reply) => {
     const move = readMove(request.body);
@@ -82,7 +86,7 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
     const at = now();
     const swiped = gesture.kind === "swipe" && gesture.way !== undefined ? nextPage(openNow(at), gesture.way, swipeable) : undefined;
     if (swiped === null) return reply.code(409).send(noPageToSwipe);
-    if (gesture.kind === "flick-up" && gesture.page !== undefined && options.binned?.(gesture.page) === true) return reply.code(409).send(pageBinned);
+    if (gesture.kind === "flick-up" && gesture.page !== undefined && binned(gesture.page)) return reply.code(409).send(pageBinned);
     const taken = kept.gesture(swiped === undefined ? gesture : { ...gesture, page: swiped }, at, (given) => given.page !== undefined && hidden(given.page));
     if (taken === "busy") return reply.code(429).send(tooManyGestures);
     if (taken === "shut") {
@@ -139,11 +143,12 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
 
   app.get("/wand/take", quiet, async (request, reply) => {
     const at = now();
-    const id = pageOfPointing(shownPointing(at)) ?? openNow(at);
+    const open = pageNow(at);
+    const id = pageOfPointing(shownPointing(at)) ?? (open === null ? null : nameOf(open));
     if (id === null) return reply.code(404).send(nothingToTake);
     const answer = await readPageDetails(id, { caller: request.caller, hidden, desk: options.desk, now, pageDetails: options.pageDetails, warn: (facts, line) => app.log.warn(facts, line) });
     if (answer.code !== 200) return reply.code(answer.code).send(answer.body);
     took++;
-    return reply.header("cache-control", "no-store").send({ ...(answer.body as object), title: wallPages.find((page) => page.id === id)?.title ?? id });
+    return reply.header("cache-control", "no-store").send({ ...(answer.body as object), title: titleOfPlace(id) });
   });
 };

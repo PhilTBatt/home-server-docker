@@ -249,7 +249,7 @@ test("locking down sends the wall back to its main page at once and says so in t
   const read = async (after: number) => (await app.inject({ method: "GET", url: `/wall/jarvis?after=${after}`, headers: wall })).json();
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "today", by: "words" } })).statusCode, 200);
   const before = await read(-1);
-  assert.equal(before.page.id, "today");
+  assert.equal(before.page.tab, "today");
   assert.equal("lockdown" in before, false);
   const waiting = read(before.seq);
   await lockdown.lock("voice", new Date());

@@ -87,11 +87,10 @@ test("the card page is never listed, opened by name, swiped to or put in a slide
     assert.deepEqual([reply.statusCode, reply.json()], [409, pageByCardOnly], by);
   }
   assert.equal((await app.inject({ method: "POST", url: "/wall/show", headers: hub, payload: { pages: ["canvas"], by: "claude" } })).statusCode, 409);
-  const { cardOnlyPages, wallPages, openOnlyPages, wordsNow } = await import("../wall/pages.js");
+  const { cardOnlyPages, wallPages, openOnlyPages } = await import("../wall/pages.js");
   const page = wallPages.find((one) => one.id === "canvas");
-  assert.deepEqual(page, { id: "canvas", title: "From Claude", say: [] });
+  assert.deepEqual(page, { id: "canvas", title: "From Claude", say: [], listed: false });
   assert.ok(openOnlyPages.includes("canvas"));
-  assert.deepEqual(wordsNow([page as never], () => false), [page]);
   const { pageMap } = await import("../wall/page-map.js");
   assert.equal(pageMap([page as never], ["canvas"], [], false).pages[0]?.say, null, "the map of maps copes with a page with no words");
   const map = (await app.inject({ method: "GET", url: "/wall/pages/pages", headers: wall })).json().details as { folders: { count: number }[] };

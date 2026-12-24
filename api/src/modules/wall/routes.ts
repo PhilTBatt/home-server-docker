@@ -6,9 +6,12 @@ import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./ja
 import { codePattern, createPairWindow, createPairings, pairCookie, pairIdPattern, pairOpenMs, pairingMs, refusedLoggedEvery, type PairWindow, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
-import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, isPrivate, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, privateIdsOf, shownMsOf, usualShownMs, wallPages, wordsNow, type PageBy } from "./pages.js";
+import { cardOnlyPages, hiddenLook, isPageBy, isPageSeconds, isPrivate, isPrivateTab, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, privateIdsOf, privateNames, resolvePage, shownMsOf, tabsOf, usualShownMs, wallPages, type PageBy } from "./pages.js";
+import { barTabOf, homePage, isUp, listedTabs, nameOf, nameThere, oldPagesOf, openingTab, pageOf, placeHidden, tabThere, titleOfPlace, titleOfTab, type OpenPlace, type PageParts } from "./places.js";
+import { homeTabs, phoneMoment } from "./tabs.js";
+import { ringKeptMs, type Ringing } from "./phone-page.js";
 import { answeredBodyLimit, type Answered } from "./answered.js";
-import { atTheTop, moveCallers, movePhrases, moveShape, nothingBesideAt, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
+import { atTheTop, beside, moveCallers, movePhrases, moveShape, noOtherTab, nothingBesideAt, nothingOpen, readMove, sideTarget, tabMoves, titleOfTarget, trackpadOff, upTarget, type Move } from "./moves.js";
 import { notSwiped } from "../wand/wand.js";
 import { createJarvisSwitches, type JarvisSwitches } from "./switchboard.js";
 import { volumeNames, volumesBodyLimit, volumesCallers, volumesNotTaken, type JarvisVolumes } from "./jarvis-volumes.js";
@@ -49,7 +52,12 @@ export const pairOpeners = { error: "Pairing is opened from the phone or with th
 export const pairOpenGuest = { error: "Pairing isn't opened while the hub is in guest mode" };
 export const pairOpenLocked = { error: "The hub is locked down, so pairing isn't opened" };
 export const pairNeedsJson = { error: "Ask for a code with a JSON body, application/json" };
-export const noSuchPage = { error: `page must be one of the wall's pages: ${pageIds.join(", ")}` };
+export const noSuchPage = { error: `page must be one of the wall's pages, or one of their tabs: ${pageIds.join(", ")}` };
+export const pageGone = { error: "That page isn't on the wall any more" };
+export const notRinging = { error: "It isn't ringing. Say find my phone" };
+export const noSuchTab = { error: `tab must be one of Home's: ${homeTabs.map((tab) => tab.id).join(", ")}` };
+export const dealPattern = /^[a-z0-9-]{1,40}$/;
+export const pickWrong = { error: "pick is only for onedeal: one of your searches' ids, from GET /deals/page" };
 export const anotherPage = { error: "Another page is up now, so it was left alone" };
 export const pageByWrong = { error: `by must be ${pageBys.join(", ")}` };
 export const pageSecondsWrong = { error: `seconds must be a whole number from ${pageShortestSeconds} to ${pageLongestSeconds}` };
@@ -66,19 +74,21 @@ export const showControlWrong = { error: `do must be ${showControls.join(", ")},
 export const notAProject = { error: "That isn't one of the projects in PROJECTS, so it has no page" };
 export const weatherTopOff = { error: "The weather along the top is switched off: set WALL_WEATHER_TOP to calm or on, with FORECAST_LATITUDE and FORECAST_LONGITUDE set, in api/.env" };
 
-export type PageDetailsAsk = { caller: string | undefined; hidden: (id: string) => boolean; desk: JarvisDesk; now: () => number; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; warn: (facts: object, line: string) => void };
+export type PageDetailsAsk = { caller: string | undefined; hidden: (id: string) => boolean; desk: JarvisDesk; now: () => number; pageDetails?: PageParts; warn: (facts: object, line: string) => void };
 
 export const notForJarvis = { error: "That page holds words from outside the house, so its details go to the wall and the phone, never to Jarvis's token" };
 
 export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<{ code: number; body: unknown }> {
-  if (!isPageId(id)) return { code: 404, body: noSuchPage };
-  if (ask.caller === "jarvis" && outsideTextPages.includes(id)) return { code: 403, body: notForJarvis };
+  const place = resolvePage(id);
+  if (place === null && id !== phoneMoment) return { code: 404, body: noSuchPage };
+  const from = oldPagesOf(id);
+  if (ask.caller === "jarvis" && [id, ...from].some((one) => outsideTextPages.includes(one))) return { code: 403, body: notForJarvis };
   if (ask.hidden(id)) return { code: 403, body: privateInGuest };
-  if (openOnlyPages.includes(id)) {
+  if (place !== null && (from.length === 0 || from.some((one) => openOnlyPages.includes(one)))) {
     const open = ask.desk.view(ask.now()).page;
-    if (open === null || open.id !== id || open.ageMs >= shownMsOf(open)) return { code: 404, body: notOpenNow };
+    if (open === null || open.id !== place.page || open.ageMs >= shownMsOf(open)) return { code: 404, body: notOpenNow };
   }
-  const read = ask.pageDetails?.[id];
+  const read = from.map((one) => ask.pageDetails?.[one]).find((one) => one !== undefined);
   if (read === undefined) return { code: 404, body: noPageDetails };
   try {
     const details = await read();
@@ -89,7 +99,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -97,8 +107,9 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const pairWindow = options.settings.pairWindow === true ? (options.pairWindow ?? createPairWindow()) : undefined;
   const now = options.now ?? (() => Date.now());
   const waitMs = options.waitMs ?? nextWaitMs;
-  const hidden = (id: string) => hiddenNow(options.settings.privatePages, options.mode?.() ?? null)(id) || desk.hides?.(id, now()) === true;
-  const binned = options.binned ?? (() => false);
+  const shut = () => placeHidden(options.settings.privatePages, options.mode?.() ?? null, (id) => desk.hides?.(id, now()) === true);
+  const hidden = (id: string) => shut().name(id);
+  const binned = (id: string) => options.binned?.(pageOf(id)) === true;
   const gone = (id: string) => hidden(id) || binned(id);
   const privateIds = desk.hides === undefined ? privateIdsOf(options.settings.privatePages) : [...new Set([...privateIdsOf(options.settings.privatePages), ...cardOnlyPages])];
   const show = options.show;
@@ -117,18 +128,25 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   };
   const presenceNow = () => (wasLocked ? null : (options.presence?.() ?? null));
   const presenceKey = () => JSON.stringify(presenceNow());
-  const withShow = <T extends object>(view: T) => ({ ...view, ...(show === undefined ? {} : { show: show.view(gone, now()) }), ...(options.pins === undefined ? {} : { pin: options.pins.view(now()) }), ...(presenceNow() === null ? {} : { presence: presenceNow() }) });
+  const ringing = () => (lockedNow() || hidden(phoneMoment) ? null : (options.ringing?.() ?? null));
+  const ringKey = () => ringing()?.state ?? "";
+  const homeTabShown = <T extends { homeTab: { tab: string } | null }>(view: T) => (view.homeTab === null || wasLocked || hiddenLook(options.settings.privatePages, options.mode?.() ?? null).homeTab(view.homeTab.tab) ? null : view.homeTab);
+  const withShow = <T extends { homeTab: { tab: string; ageMs: number } | null }>(view: T) => ({ ...view, homeTab: homeTabShown(view), ringing: ringing(), ...(show === undefined ? {} : { show: show.view(gone, now()) }), ...(options.pins === undefined ? {} : { pin: options.pins.view(now()) }), ...(presenceNow() === null ? {} : { presence: presenceNow() }) });
+  const oldOf = (open: OpenPlace): { old?: string } => {
+    const old = (open.id === "bench" && open.what === undefined ? [options.oldBench?.() ?? "circuit"] : oldPagesOf(nameOf(open))).find((one) => !openOnlyPages.includes(one) || options.pageDetails?.[one] !== undefined);
+    return old === undefined ? {} : { old };
+  };
   const shownView = () => {
     const whole = deskNow();
     const { using, ...rest } = whole;
     const view = using === undefined || wasLocked ? rest : options.mode?.() === "guest" ? { ...rest, using: guestUsing(using) } : whole;
     const privateNow = privateIds.filter(hidden);
     if (wasLocked) return withShow({ ...view, page: null, privateNow, lockdown: true as const });
-    if (view.page === null || hidden(view.page.id)) return withShow({ ...view, page: null, privateNow });
+    if (view.page === null || shut().open(view.page)) return withShow({ ...view, page: null, privateNow });
     const id = view.page.id;
-    return withShow({ ...view, page: { ...view.page, title: wallPages.find((one) => one.id === id)?.title ?? id }, privateNow });
+    return withShow({ ...view, page: { ...view.page, title: titleOfPlace(id), ...oldOf(view.page) }, privateNow });
   };
-  const switchedOffPage = (id: string) => openOnlyPages.includes(id) && options.pageDetails?.[id] === undefined;
+  const switchedOffPage = (id: string) => !nameThere(id, options.pageDetails);
   const notForShow = (id: string) => notShowable(id, options.pageDetails);
   const privateKey = () => privateIds.filter(hidden).join(",");
   const closing = new AbortController();
@@ -307,7 +325,8 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const privateBefore = held === undefined ? privateKey() : privateIds.filter((id) => held.split(",").includes(id)).join(",");
     const started = Date.now();
     const presenceBefore = presenceKey();
-    while (!signal.aborted && deskNow().seq === Number(after) && privateKey() === privateBefore && presenceKey() === presenceBefore && Date.now() - started < waitMs) {
+    const ringBefore = ringKey();
+    while (!signal.aborted && deskNow().seq === Number(after) && privateKey() === privateBefore && presenceKey() === presenceBefore && ringKey() === ringBefore && Date.now() - started < waitMs) {
       await desk.waitForChange(Number(after), Math.min(privacyCheckMs, waitMs - (Date.now() - started)), signal);
     }
     return reply.header("cache-control", "no-store").send(shownView());
@@ -319,9 +338,20 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   });
 
   app.get("/pages", quiet, async (_request, reply) => {
-    const kept = options.built === undefined || binned("built") ? [] : keptAsPages(await options.built.list()).map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "built") }));
-    const projectsListed = options.projectPages === undefined || switchedOffPage("projects") || binned("projects") ? [] : options.projectPages.list().map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "projects") }));
-    return reply.header("cache-control", "no-store").send({ pages: [...wordsNow(wallPages, (id) => switchedOffPage(id) || gone(id)).filter((page) => !switchedOffPage(page.id) && !binned(page.id)).map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, page.id) })), ...kept, ...projectsListed, ...(options.folders === undefined ? [] : folderPages().map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "pages") })))], seconds: pageShownMs / 1000, ...(options.claudePages === true ? { claudePages: true } : {}) });
+    const kept = options.built === undefined || binned("built") ? [] : keptAsPages(await options.built.list()).map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "built"), listed: false }));
+    const projectsListed = options.projectPages === undefined || switchedOffPage("projects") || binned("projects") ? [] : options.projectPages.list().map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "projects"), listed: false }));
+    const listed = wallPages
+      .filter((page) => !switchedOffPage(page.id) && !binned(page.id))
+      .map((page) => ({
+        id: page.id,
+        title: page.title,
+        say: page.say,
+        private: isPrivate(options.settings.privatePages, page.id),
+        listed: page.listed !== false,
+        tabs: listedTabs(page.id, options.pageDetails, (of, tab, name) => isPrivateTab(options.settings.privatePages, of, tab) || (name !== of && isPrivate(options.settings.privatePages, name))),
+      }));
+    const phoneListed = options.pageDetails?.[phoneMoment] === undefined ? [] : [{ id: phoneMoment, title: "Where's my phone?", say: ["show me the phone"], private: isPrivate(options.settings.privatePages, phoneMoment), listed: false, tabs: [] }];
+    return reply.header("cache-control", "no-store").send({ pages: [...listed, ...phoneListed, ...kept, ...projectsListed, ...(options.folders === undefined ? [] : folderPages().map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "pages"), listed: false })))], seconds: pageShownMs / 1000, ...(options.claudePages === true ? { claudePages: true } : {}) });
   });
 
   app.get<{ Params: { id: string } }>("/pages/:id", quiet, async (request, reply) => {
@@ -330,29 +360,47 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return reply.code(answer.code).send(answer.body);
   });
 
-  const openAsked = async (body: Record<string, unknown>): Promise<{ code: number; body: { error: string } | { open: string; seconds: number } }> => {
+  const openHome = (tab: unknown, by: PageBy): { code: number; body: { error: string } | { open: string; seconds: number; tab?: string } } => {
+    const at = now();
+    if (tab !== undefined && !homeTabs.some((one) => one.id === tab)) return { code: 400, body: noSuchTab };
+    if (typeof tab === "string" && hiddenLook(options.settings.privatePages, options.mode?.() ?? null).homeTab(tab)) return { code: 403, body: privateInGuest };
+    const open = desk.view(at).page;
+    if (open !== null && open.ageMs < shownMsOf(open)) return { code: 409, body: anotherPage };
+    if (typeof tab === "string") desk.pickHomeTab(tab, at);
+    app.log.info({ page: { id: homePage, by, ...(typeof tab === "string" ? { tab } : {}) } }, "one of Home's tabs was opened on the wall");
+    return { code: 200, body: { open: homePage, seconds: pageShownMs / 1000, ...(typeof tab === "string" ? { tab } : {}) } };
+  };
+
+  const openAsked = async (body: Record<string, unknown>): Promise<{ code: number; body: { error: string } | { open: string; seconds: number; tab?: string } }> => {
     const keptId = options.built !== undefined && typeof body.page === "string" && (keptIds as readonly string[]).includes(body.page) ? body.page : null;
     const projectRef: ProjectRef | null = options.projectPages === undefined ? null : typeof body.page === "string" && (projectPageIds as readonly string[]).includes(body.page) ? { id: body.page } : body.page === "projects" && typeof body.project === "string" ? { name: body.project } : null;
     const folder = options.folders !== undefined && isFolderId(body.page) ? body.page : null;
-    if (keptId === null && projectRef === null && folder === null && !isPageId(body.page)) return { code: 400, body: noSuchPage };
+    const asked = keptId !== null ? "built" : projectRef !== null ? "projects" : folder !== null ? "pages" : body.page;
+    const place = resolvePage(asked);
+    if (place === null && asked !== homePage && !(privateNames as readonly unknown[]).includes(asked)) return { code: 400, body: noSuchPage };
     if (!isPageBy(body.by)) return { code: 400, body: pageByWrong };
     if (body.seconds !== undefined && !isPageSeconds(body.seconds)) return { code: 400, body: pageSecondsWrong };
-    const page = keptId !== null ? "built" : projectRef !== null ? "projects" : folder !== null ? "pages" : (body.page as string);
+    if (body.pick !== undefined && (asked !== "onedeal" || typeof body.pick !== "string" || !dealPattern.test(body.pick))) return { code: 400, body: pickWrong };
+    if (asked === homePage) return openHome(body.tab, body.by);
+    if (asked === phoneMoment) return ringing() === null ? { code: 409, body: notRinging } : { code: 200, body: { open: phoneMoment, seconds: Math.ceil(ringKeptMs.once / 1000) } };
+    if (place === null) return { code: 404, body: pageGone };
+    const name = asked as string;
+    const page = place.page;
     const seconds = body.seconds === undefined ? usualShownMs(page) / 1000 : (body.seconds as number);
     if (cardOnlyPages.includes(page)) {
       app.log.info({ page: { id: page, by: body.by, refused: "card only" } }, "a page that only a card opens wasn't opened by name");
       return { code: 409, body: pageByCardOnly };
     }
-    if (switchedOffPage(page)) {
-      app.log.info({ page: { id: page, by: body.by, refused: "switched off" } }, "a switched-off page wasn't opened on the wall");
+    if (switchedOffPage(name)) {
+      app.log.info({ page: { id: name, by: body.by, refused: "switched off" } }, "a switched-off page wasn't opened on the wall");
       return { code: 404, body: pageSwitchedOff };
     }
     if (binned(page)) {
-      app.log.info({ page: { id: page, by: body.by, refused: "binned" } }, "a binned page wasn't opened on the wall");
+      app.log.info({ page: { id: name, by: body.by, refused: "binned" } }, "a binned page wasn't opened on the wall");
       return { code: 409, body: pageBinned };
     }
-    if (hidden(page)) {
-      app.log.info({ page: { id: page, by: body.by, refused: "private in guest mode" } }, "a private page wasn't opened on the wall, in guest mode");
+    if (hidden(name)) {
+      app.log.info({ page: { id: name, by: body.by, refused: "private in guest mode" } }, "a private page wasn't opened on the wall, in guest mode");
       return { code: 403, body: privateInGuest };
     }
     if (keptId !== null && !(await (options.built as BuiltPages).openKept(keptId))) return { code: 400, body: noSuchPage };
@@ -362,11 +410,39 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     }
     if (projectRef === null && page === "projects") options.projectPages?.shut();
     show?.takenOver(now());
-    desk.openPage(page, body.by, now(), seconds * 1000);
+    desk.openPage(page, body.by, now(), seconds * 1000, openingTab(place, name, options.pageDetails, shut()));
+    if (typeof body.pick === "string") options.dealPick?.open(body.pick, desk.view(now()).opens);
     if (folder !== null) options.folders?.open(folder, desk.view(now()).opens);
-    else if (page === "pages") options.folders?.shut();
-    app.log.info({ page: { id: keptId ?? folder ?? page, by: body.by, ...(body.seconds === undefined ? {} : { seconds }), ...(projectRef === null ? {} : { project: true }) } }, "a page was opened on the wall");
-    return { code: 200, body: { open: keptId ?? folder ?? page, seconds } };
+    else if (page === "settings") options.folders?.shut();
+    const open = keptId ?? folder ?? name;
+    app.log.info({ page: { id: open, by: body.by, ...(body.seconds === undefined ? {} : { seconds }), ...(projectRef === null ? {} : { project: true }) } }, "a page was opened on the wall");
+    return { code: 200, body: { open, seconds } };
+  };
+
+  const tabsNow = (page: string): string[] => {
+    const usable = page === homePage ? homeTabs.map((tab) => tab.id) : tabsOf(page).map((tab) => tab.id).filter((id) => tabThere(id, options.pageDetails));
+    const hides = hiddenLook(options.settings.privatePages, options.mode?.() ?? null);
+    return (options.tabsThere?.(page) ?? usable).filter((id) => !(page === homePage ? hides.homeTab(id) : hides.tab(page, id)));
+  };
+
+  const moveTab = (move: Move, by: PageBy): { code: number; body: object } => {
+    const at = now();
+    const view = desk.view(at);
+    const open = view.page === null || view.page.ageMs >= shownMsOf(view.page) || shut().open(view.page) ? null : view.page;
+    const page = open?.id ?? homePage;
+    const tabs = tabsNow(page);
+    const up = open === null ? view.homeTab?.tab : open.tab === undefined ? undefined : barTabOf(open.tab);
+    const target = beside(tabs, up ?? options.tabAt?.(page) ?? tabs[0] ?? null, move === "nexttab" ? "next" : "previous");
+    if (target === null || !(open === null ? desk.pickHomeTab(target, at) : desk.pickTab(target, at))) return { code: 409, body: noOtherTab };
+    if (open !== null) show?.takenOver(at);
+    app.log.info({ move: { do: move, by, phrase: movePhrases[move], open: page, tab: target } }, "the wall's page was moved");
+    const title = open === null ? homeTabs.find((tab) => tab.id === target)?.title : titleOfTab(target);
+    return { code: 200, body: { move, phrase: movePhrases[move], open: page, tab: target, seconds: pageShownMs / 1000, title: title ?? target } };
+  };
+
+  const upNow = (name: string): boolean => {
+    const { page, opens } = desk.view(now());
+    return name === phoneMoment ? false : isFolderId(name) ? page?.tab === "pages" && options.folders?.opened(opens) === name : (projectPageIds as readonly string[]).includes(name) ? page?.id === "projects" : (keptIds as readonly string[]).includes(name) ? page?.id === "built" : isUp(page, name);
   };
 
   const goBack = (by: PageBy) => {
@@ -384,15 +460,20 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   app.post("/page/back", { bodyLimit }, async (request, reply) => {
     const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
     if (!isPageBy(body.by)) return reply.code(400).send(pageByWrong);
-    if (body.only !== undefined && desk.view(now()).page?.id !== body.only) return reply.code(409).send(anotherPage);
+    if (body.only !== undefined && (typeof body.only !== "string" || !upNow(body.only))) return reply.code(409).send(anotherPage);
     return { back: goBack(body.by) };
   });
 
   app.post("/page/move", { bodyLimit }, async (request, reply) => {
-    if (options.settings.trackpad !== true) return reply.code(404).send(trackpadOff);
-    if (request.caller !== "login" && request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(moveCallers);
     const asked = readMove(request.body);
+    const tabMove = asked !== null && tabMoves.includes(asked.move);
+    if (options.settings.trackpad !== true && !tabMove) return reply.code(404).send(trackpadOff);
+    if (request.caller !== "login" && request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(moveCallers);
     if (asked === null) return reply.code(400).send(moveShape);
+    if (tabMove) {
+      const moved = moveTab(asked.move, asked.by);
+      return reply.code(moved.code).send(moved.body);
+    }
     const phrase = movePhrases[asked.move];
     if (asked.move === "close") {
       const was = goBack(asked.by);
@@ -408,10 +489,10 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
       }
     }
     const view = desk.view(at);
-    const open = view.page === null || view.page.ageMs >= shownMsOf(view.page) || hidden(view.page.id) ? null : view.page.id;
+    const open = view.page === null || view.page.ageMs >= shownMsOf(view.page) || shut().open(view.page) ? null : view.page.tab === "pages" ? "pages" : view.page.id;
     const level = { open, folder: open === "pages" ? (options.folders?.opened(view.opens) ?? null) : null };
     const canShow = (id: string) => !notSwiped.includes(id) && !cardOnlyPages.includes(id) && !switchedOffPage(id) && !gone(id);
-    const target = asked.move === "up" ? upTarget(level) : sideTarget(level, asked.move, canShow);
+    const target = asked.move === "up" ? upTarget(level) : sideTarget(level, asked.move === "next" ? "next" : "previous", canShow);
     if (target === "nothing") return reply.code(409).send(nothingOpen);
     if (target === "top") return reply.code(409).send(atTheTop);
     if (target === null) return reply.code(409).send(nothingBesideAt(level));
