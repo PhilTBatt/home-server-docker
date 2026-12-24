@@ -38,6 +38,7 @@ export type Look = { look: string; print: string; jpeg: Buffer; at: number; laye
 export type Acted = "paused" | "pinged";
 export type WatchState = "idle" | "early" | "watching" | "no jarvis" | "capped" | "acted";
 export type WatchView = { state: WatchState; everyMinutes: number; fromLayer: number; last: { at: string; verdict: Verdict | null; kind: FailKind | null } | null; acted: Acted | null; proof: boolean; today: number; mostADay: number };
+export type WatchCounts = { looks: number; worried: number; since: string };
 export type VerdictTaken = "done" | "unknown";
 export type WatchDeps = {
   settings: WatchSettings;
@@ -59,6 +60,7 @@ export type PrintWatch = {
   waitForWork(ms: number, signal: AbortSignal): Promise<void>;
   verdict(look: string, judged: Judged | { failed: JarvisFailure }): Promise<VerdictTaken>;
   view(): WatchView;
+  counts(): WatchCounts | null;
   proof(): Buffer | null;
   settled(): Promise<void>;
 };
@@ -107,7 +109,7 @@ export function createPrintWatch(deps: WatchDeps): PrintWatch {
   const { now } = deps;
   const settings = { ...deps.settings, mostADay: Math.min(deps.settings.mostADay, mostLooksEver) };
   const everyMs = settings.everyMinutes * 60_000;
-  type Per = { print: string; offeredAt: number | null; run: number; failedHash: string | null; acted: Acted | null; sawPaused: boolean; last: { at: number; verdict: Verdict | null; kind: FailKind | null } | null; proof: Buffer | null };
+  type Per = { print: string; offeredAt: number | null; run: number; failedHash: string | null; acted: Acted | null; sawPaused: boolean; last: { at: number; verdict: Verdict | null; kind: FailKind | null } | null; proof: Buffer | null; since: number; looks: number; worried: number };
   let per: Per | null = null;
   let desk: Look | null = null;
   let taken: (Look & { hash: string; takenAt: number }) | null = null;
@@ -162,7 +164,7 @@ export function createPrintWatch(deps: WatchDeps): PrintWatch {
         return;
       }
       if (per === null || per.print !== current.id) {
-        per = { print: current.id, offeredAt: null, run: 0, failedHash: null, acted: null, sawPaused: false, last: null, proof: null };
+        per = { print: current.id, offeredAt: null, run: 0, failedHash: null, acted: null, sawPaused: false, last: null, proof: null, since: at, looks: 0, worried: 0 };
         desk = null;
       }
       if (desk !== null && at - desk.at > deskFreshMs) desk = null;
@@ -233,6 +235,8 @@ export function createPrintWatch(deps: WatchDeps): PrintWatch {
           return "done";
         }
         per.last = { at, verdict: judged.verdict, kind: judged.kind ?? null };
+        per.looks += 1;
+        if (judged.verdict === "failed" && judged.sure >= sureAtLeast) per.worried += 1;
         if (judged.verdict !== "failed" || judged.sure < sureAtLeast) {
           per.run = 0;
           per.failedHash = null;
@@ -256,6 +260,10 @@ export function createPrintWatch(deps: WatchDeps): PrintWatch {
       const alive = polledAt !== null && at - polledAt < jarvisQuietMs;
       const state: WatchState = mine?.acted != null ? "acted" : current === null || current.state !== "printing" ? "idle" : !alive ? "no jarvis" : today(at) >= settings.mostADay ? "capped" : current.layer === null || current.layer < settings.fromLayer ? "early" : "watching";
       return { state, everyMinutes: settings.everyMinutes, fromLayer: settings.fromLayer, last: mine?.last == null ? null : { at: new Date(mine.last.at).toISOString(), verdict: mine.last.verdict, kind: mine.last.kind }, acted: mine?.acted ?? null, proof: mine?.proof != null && mine.acted !== null, today: today(at), mostADay: settings.mostADay };
+    },
+    counts() {
+      const current = deps.print();
+      return per === null || current === null || per.print !== current.id ? null : { looks: per.looks, worried: per.worried, since: new Date(per.since).toISOString() };
     },
     proof: () => (per !== null && per.acted !== null ? per.proof : null),
     settled: () => turn.then(() => undefined),
