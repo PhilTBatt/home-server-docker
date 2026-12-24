@@ -519,6 +519,14 @@ One page, six tabs, put together on the hub (`api/src/modules/look/pages/server.
 - To know when a container stopped, the hub looks at Beszel's list once a minute and keeps `api/data/apps-down.json`: a name and a time for each one that's stopped, and nothing else. If nobody looked for over five minutes it doesn't guess.
 - In guest mode there's only The city: the shapes, with no names, no states and nothing read.
 
+### Security, in the wall's new look
+Four walls round the server (`api/src/modules/look/pages/security.ts`). Each is up, needs a look, down, or not checked, which is drawn grey and never counted as up.
+- **Front door** is up only with `LOGIN_GUARD` and `LOGIN_SESSIONS` on and no wrong tries at the hub today. It can't see tries at SSH, Jellyfin or the admin pages.
+- **Passwords** is up only if the last scan of your code for keys passed (`GITHUB=on`) and nothing on the expiry list is overdue. It says nothing about your passwords themselves, which the hub can't see.
+- **Guests** is up only with guest mode there and the admin pages on Tailscale only (`ADMIN_REACH=tailnet`). Guest mode hides pages; guests are still on your Wi-Fi, and it says so.
+- **Backups** is up only if the last run worked, it's recent enough (`BACKUP_EXPECTED`, or a week) and the last test restore didn't fail.
+- It's private whatever `WALL_PRIVATE_PAGES` says. In any mode it never shows a key or its length, a login's name, where a wrong try came from, an address, a port, or which protection is off.
+
 ### Nightly tests
 `NIGHTLY_TESTS` (`off` unless set, or `on`; record 0118) has the hub ask for the `run-tests` dev chore by itself every night, so each morning says whether everything still passes. It needs `CHORES=on` (the API won't start without it) and `NTFY_TOPIC`. It isn't a switch chore.
 - `NIGHTLY_TESTS_AT` (optional, default `04:00`): the London time it's asked for, a 24-hour time. It's asked once in the hour after that time; while another chore holds the runner it tries again every 30 seconds, and if the runner is still busy when the hour's up, that night is missed.

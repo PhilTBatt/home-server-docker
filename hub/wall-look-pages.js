@@ -8,4 +8,5 @@ export const lookPages = {
   train: () => import("./wall-look-train.js"),
   calendar: () => import("./wall-look-calendar.js"),
   server: () => import("./wall-look-server.js"),
+  security: () => import("./wall-look-security.js"),
 };

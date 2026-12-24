@@ -20,6 +20,7 @@ import { phonePage } from "./modules/wall/phone-page.js";
 import { internetAnswer } from "./modules/connections/answer-times.js";
 import type { Downs } from "./modules/look/downs.js";
 import { namedDays } from "./modules/look/pages/server.js";
+import { guestSight, loginsOf } from "./modules/look/pages/security.js";
 import { createLook } from "./modules/look/look.js";
 import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
 import { openedFor } from "./modules/look/pages/train.js";
@@ -1269,6 +1270,19 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       named: async () => namedDays(await (options.decisions ?? readRecords)().catch(() => null)),
     },
     security: {
+      guard: options.config.login.guard,
+      sessions: options.config.login.sessions === true,
+      tally: () => tally.view(new Date()),
+      logins: loginSessions === undefined ? undefined : async () => loginsOf(await loginSessions.list(null)),
+      adminReach: () => options.config.adminReach ?? null,
+      scan: githubReader === undefined ? undefined : () => githubReader.read().scan ?? null,
+      expiries: expiryChecker === undefined ? undefined : () => expiryChecker.list(new Date()),
+      guests: !features.modes || options.modes === undefined ? undefined : () => guestSight(wallLook.has, guestNow(), options.config.wall.privatePages),
+      devices: devicesTracker === undefined ? undefined : () => devicesTracker.page(false),
+      backup: shown.backup,
+      backupDays: options.config.backupExpected?.staleDays,
+      drill: drillReader === undefined ? undefined : () => drillReader.read(),
+      updates: updatesRead,
     },
     how: {
     },

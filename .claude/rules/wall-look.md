@@ -68,9 +68,10 @@ paths:
 - Slow frames step it down by itself: fewer grains, none, then a still picture. The step is kept in that browser for a week.
 - Nothing made up: a row with no real value isn't sent, a tab with nothing behind it isn't in the list, and a part that couldn't be read says so.
 
-## The server
+## The server and Security
 - `look/apps.ts` is the one place that says which containers are up, down, unwell, meant to be off or not checked. "Down" is Beszel answered and a `container: "always"` one isn't in its list, whatever the doctor says; Beszel failing or being off is never "down" and never "All up".
 - `look/downs.ts` keeps when each one stopped. It sets a time only when two looks no more than five minutes apart saw it go, so a stop nobody saw has no time.
 - Per-device `blocked` is the last 24 hours and the totals are AdGuard's own period: never divide one by the other. Sparks are a device's share of the devices' own blocked counts.
 - Network's two sides are one body with `flip`; the tab `blocked` (`of: "network"`) is the same body, and `wall-look-show.js` opens a tab that has an `of` already flipped.
-- Buildings' plots are in `hub/wall-look-server.js` (`plots`); a test fails if a container in `serverNodes` has none. The code rests, How it was built rests once it's up, and the shield's ring is drawn as one picture, since 70 to 130 little shapes a frame is too much for a TV.
+- `wallsOf()` in `pages/security.ts` holds the rules for the four walls. Unread is `unknown`. Words like safe, secure and locked are refused by a test, and so is naming a protection that's off.
+- Buildings' plots are in `hub/wall-look-server.js` (`plots`); a test fails if a container in `serverNodes` has none. Security and The code rest, How it was built rests once it's up, and the shield's ring and each wall are drawn as one picture or one path, since 70 to 130 little shapes a frame is too much for a TV.
