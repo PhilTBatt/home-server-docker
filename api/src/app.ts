@@ -1034,7 +1034,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const desk = answeringDesk(countedDesk(shownDesk, (id, at) => void appOpens.add({ [wallOpenId(id)]: 1 }, new Date(at)).catch(() => app.log.warn({ opens: { event: "not counted", ids: 1 } }, "a page opened on the wall couldn't be counted")), () => guestNow() || lockdownStore?.locked() === true), {
     open: (place, at, forMs) => void shownDesk.openPage(place.tab, "jarvis", at, forMs),
     there: (place) => wallLook.has(pageOf(place.tab)) && nameThere(place.tab, pageDetails) && !binnedPage(place.tab),
-    quiet: () => guestNow() || lockdownStore?.locked() === true || wallMode?.() === "bedtime" || (options.config.wall as { look?: string }).look === "old",
+    quiet: () => guestNow() || lockdownStore?.locked() === true || wallMode?.() === "bedtime" || options.config.wall.look !== "new",
     rows: (using) => answerRows(using, answerParts),
   });
   const dealPick = createFolderPick();

@@ -123,7 +123,7 @@ export type PhoneSettings = {
 
 export const wallSpeakings = ["wobble", "string"] as const;
 export const weatherTops = ["off", "calm", "on"] as const;
-export const wallLooks = ["old", "new"] as const;
+export const wallLooks = ["new", "old"] as const;
 
 export type WallSettings = {
   token: string;
@@ -576,7 +576,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const wall: WallSettings = { token: wallToken, speaking: readChoice("WALL_SPEAKING", wallSpeakings, false), privatePages: privatePages ?? [], remote: features.wall, standby: standby ?? null, notes: features.wall, music: features.wall, lookUps: features.wall, wand: readChoice("WAND", ["off", "on"] as const, false) === "on", weather: features.wall, weatherTop: readChoice("WALL_WEATHER_TOP", weatherTops, false), builtPages: features.wall, ...(features.wall ? builtInWall : {}) };
   if (wall.wand && !features.wall) notAllowed.push("WAND (on needs WALL_TOKEN set too)");
   if (features.wall && wall.wand) wall.touch = true;
-  if (readChoice("WALL_LOOK", wallLooks, false) === "new") wall.look = "new";
+  if (readChoice("WALL_LOOK", wallLooks, false) === "new" && features.wall) wall.look = "new";
   if (readChoice("WALL_LOW_POWER", ["off", "on"] as const, false) === "on") wall.lowPower = true;
   const glow = readChoice("WALL_GLOW", glowLevels, false);
   if (glow !== "off") wall.glow = glow;

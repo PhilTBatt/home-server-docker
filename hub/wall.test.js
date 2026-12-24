@@ -955,6 +955,20 @@ test("the look can be picked for one screen in its address, is kept there, and i
   assert.equal(usual.shown("look"), false);
 });
 
+test("the hub going back to the old look, and on to the new one again, changes a wall that's already up, with nothing to load again", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(second);
+  assert.deepEqual([frameNow(wall)?.page.id, wall.shown("look")], ["home", true]);
+  const { look: _look, ...older } = wall.hub.picture;
+  wall.hub.picture = older;
+  await wall.pass(40 * second);
+  assert.deepEqual([wall.shown("look"), pageNow(wall), orbit(wall)], [false, [], ["Deals", "Server"]]);
+  wall.hub.picture = { ...older, look: "new" };
+  await wall.pass(40 * second);
+  assert.deepEqual([frameNow(wall)?.page.id, pageNow(wall)], ["home", ["lk-on"]]);
+  fine(wall);
+});
+
 test("where the new look was never built the old wall stays up and says what to run", async () => {
   const wall = await openWall({ picture: newLook, built: false, looks });
   await wall.pass(5 * minute, 2_000);

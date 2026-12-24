@@ -109,22 +109,22 @@ check_has "a page on the map and not in the app" "wrong phone: the page Bins is 
 restore hub/index.html
 
 change api/src/modules/wall/pages.ts '"weather", "sky"' '"weather"'
-check_has "a wall page in no folder" "wrong wall: the page The night sky isn't in a folder" "$(fit)"
+check_has "a wall page in no folder" "wrong wall: the page Night sky isn't in a folder" "$(fit)"
 restore api/src/modules/wall/pages.ts
 
 change api/src/modules/wall/pages.ts '"weather", "sky"' '"weather", "sky", "mail"'
 check_has "a wall page in two" "wrong wall: the page Your email is in Your day > Weather and Your day > Mail" "$(fit)"
 restore api/src/modules/wall/pages.ts
 
-change api/src/modules/wall/pages.ts 'say: ["show me the backup"]' 'say: []'
-check_has "a wall page no words open" "wrong wall: no words open the page The backup" "$(fit)"
+change api/src/modules/wall/pages.ts 'say: ["show me the football", "show me the fixtures", "show me the league table"]' 'say: []'
+check_has "a wall page no words open" "wrong wall: no words open the page Football" "$(fit)"
 restore api/src/modules/wall/pages.ts
 
-change api/src/modules/wall/pages.ts 'say: ["show me the backup"]' 'say: ["show me the backup", "show me the alerts"]'
-check_has "words that are meant to open two" "wrong wall: \"show me the alerts\" is meant to open two pages, backup and alerts" "$(fit)"
+change api/src/modules/wall/pages.ts 'say: ["show me the football", "show me the fixtures", "show me the league table"]' 'say: ["show me the football", "show me my email"]'
+check_has "words that are meant to open two" "wrong wall: \"show me my email\" is meant to open two pages, football and mail" "$(fit)"
 restore api/src/modules/wall/pages.ts
 
-change api/src/modules/wall/pages.ts '{ id: "backup", title: "The backup"' '{ id: "zebra", title: "The zebra"'
+change api/src/modules/wall/pages.ts '{ id: "football", title: "Football"' '{ id: "zebra", title: "The zebra"'
 output=$(fit)
 check_has "a wall page nothing draws" "wrong wall: nothing draws the page The zebra" "$output"
 restore api/src/modules/wall/pages.ts

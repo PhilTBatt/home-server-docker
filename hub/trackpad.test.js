@@ -24,7 +24,7 @@ test("each swipe sends one move the hub knows, and a tap or nothing sends nothin
   assert.deepEqual([requestFor("tap"), requestFor(null)], [null, null], "a tap does nothing yet");
   const api = readFileSync(new URL("../api/src/modules/wall/moves.ts", import.meta.url), "utf8");
   const known = /export const moves = \[([^\]]*)\] as const;/.exec(api)?.[1].split(",").map((one) => one.trim().replace(/"/g, ""));
-  assert.deepEqual([...Object.values(swipeMoves)].sort(), [...(known ?? [])].sort(), "the phone's four swipes are exactly the hub's four moves");
+  assert.deepEqual([...Object.values(swipeMoves), "nexttab", "previoustab"].sort(), [...(known ?? [])].sort(), "the phone's four swipes are the hub's moves, but for the two that go along a page's tabs, which are said");
   const phrases = /export const movePhrases[^=]*= \{([^}]*)\}/.exec(api)?.[1] ?? "";
   for (const move of Object.values(swipeMoves)) assert.match(phrases, new RegExp(`\\b${move}: "[a-z-]+"`), `${move} is tied to a phrase Jarvis knows`);
   assert.equal(movePath, "/api/wall/page/move");

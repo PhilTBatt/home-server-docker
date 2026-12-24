@@ -144,6 +144,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23 JARVIS_HUB_TOOLS: Say walk me through my PC and I'll take you through building it a step at a time, from the parts you've picked. Or the case for one of your boards: walk me through the room board's case.
 - 2026-12-23 JARVIS_HUB_TOOLS: With something on the workbench, say take it apart, put it back together, turn it left or zoom in.
 - 2026-12-23: Drag on your phone to turn what's on the workbench, and pinch to zoom. Your phone stays on the page it's on.
+- 2026-12-23: The wall has a new look: a drawing on each page, tabs along the bottom, and left and right on the TV's remote go along them. If you'd rather have the old one back, ask Claude Code.
 
 ## Already told
 

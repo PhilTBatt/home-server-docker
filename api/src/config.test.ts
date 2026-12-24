@@ -47,7 +47,7 @@ const complete = {
 const allOff = { ...complete, DAILY_SUMMARY: "off", DEALS: "off", TRAIN_ALERTS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", PROJECTOR: "off", MORNING: "off", SWITCHES: "off" };
 const silent = { NTFY_TOPIC: undefined, HEALTHCHECK_URL: undefined };
 const bareWall = { token: "", speaking: "wobble", privatePages: ["commute", "roadmap", "model", ...alwaysPrivate], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
-const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, showMum: { stops: defaultStops } };
+const fullWall = { ...bareWall, token: "test-wall-token-0123456789abcdef0123", remote: true, notes: true, music: true, lookUps: true, weather: true, builtPages: true, look: "new", modeLooks: true, bigTimer: true, remember: true, pageSets: true, folders: true, city: true, cityGrowth: true, shapedOrbit: true, cast: true, showMum: { stops: defaultStops } };
 const dealSettings = { seen: "memory", ebayEnvironment: "production", ebayClientId: "test-ebay-id", ebayClientSecret: "test-ebay-secret", ai: false };
 
 const withoutPage = (config: object): object => ({ ...config, settings: undefined });
@@ -840,11 +840,11 @@ test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything 
   for (const value of ["4", "121", "020", "on", "20m", "1.5", "-5"]) assert.throws(() => readConfig({ ...complete, WALL_STANDBY: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_STANDBY (off, or how many quiet minutes before the wall rests, from 5 to 120, like 20)" }, value);
 });
 
-test("WALL_LOOK is the old look unless it says new, and anything else is refused", () => {
-  assert.equal("look" in readConfig(complete).wall, false);
+test("the wall has its new look unless WALL_LOOK says old, and anything else is refused", () => {
+  for (const line of [{}, { WALL_LOOK: "" }, { WALL_LOOK: "new" }]) assert.equal(readConfig({ ...complete, ...line }).wall.look, "new");
+  assert.equal("look" in readConfig({ ...complete, WALL_TOKEN: "", WALL_LOOK: "new" }).wall, false, "no wall, no look");
   assert.equal("look" in readConfig({ ...complete, WALL_LOOK: "old" }).wall, false);
-  assert.equal(readConfig({ ...complete, WALL_LOOK: "new" }).wall.look, "new");
-  for (const value of ["on", "New", "2"]) assert.throws(() => readConfig({ ...complete, WALL_LOOK: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_LOOK (old or new)" }, value);
+  for (const value of ["on", "New", "2"]) assert.throws(() => readConfig({ ...complete, WALL_LOOK: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_LOOK (new or old)" }, value);
 });
 
 test("WALL_SURFACES is off unless set to on, left out of the settings while off, and anything else is refused", () => {

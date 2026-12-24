@@ -64,3 +64,18 @@ test("the train asked for, and the deal picked, reach the page that draws them",
   for (const one of retiredPages.filter((old) => old.page === null)) assert.equal((await open(one.id)).statusCode, 404, one.id);
   await app.close();
 });
+
+test("the wall wears its new look unless told otherwise, and in the old one nothing opens by itself after an answer", async () => {
+  const said = async (lines: Record<string, string>) => {
+    const { app, desk } = await hubWith(lines);
+    const picture = (await app.inject({ method: "GET", url: "/wall", headers: screen })).json();
+    const report = (activity: string) => app.inject({ method: "POST", url: "/wall/jarvis", headers: hub, payload: { activity, muted: false, heard: null, said: null, lookUp: null, using: [{ id: "server", state: "done" }] } });
+    assert.equal((await report("speaking")).statusCode, 200);
+    assert.equal((await report("done")).statusCode, 200);
+    await app.close();
+    return [picture.look, desk.view(Date.now()).page?.id];
+  };
+  assert.deepEqual(await said({}), ["new", "server"]);
+  assert.deepEqual(await said({ WALL_LOOK: "new" }), ["new", "server"]);
+  assert.deepEqual(await said({ WALL_LOOK: "old" }), [undefined, undefined]);
+});

@@ -153,7 +153,7 @@ export function worstFirst(items: readonly NightItem[]): NightItem[] {
 }
 
 function sentence(items: readonly NightItem[], watchingApps: boolean): string {
-  if (items.length === 0) return watchingApps ? "Nothing fell over and nothing needs you." : "Nothing happened that I know of.";
+  if (items.length === 0) return watchingApps ? "Nothing fell over." : "Nothing happened that I know of.";
   return items.slice(0, 2).map((item) => `${item.what}.`).join(" ");
 }
 

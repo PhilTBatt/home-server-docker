@@ -81,7 +81,7 @@ async function wall() {
     if (places.length === 0) wrong.push(`wall: the page ${page.title} isn't in a folder`);
     if (places.length > 1) wrong.push(`wall: the page ${page.title} is in ${places.join(" and ")}`);
     if (page.say.length === 0 && !cardOnlyPages.includes(page.id)) wrong.push(`wall: no words open the page ${page.title}`);
-    if (!new RegExp(`["'\`.]${page.id}\\b|\\b${page.id}: \\(\\) => import\\(`).test(drawn)) wrong.push(`wall: nothing draws the page ${page.title}`);
+    if (!new RegExp(`["'\`.]${page.id}\\b|\\b${page.id}: (?:\\(\\) => import\\(|"\\./wall-look)`).test(drawn)) wrong.push(`wall: nothing draws the page ${page.title}`);
   }
   for (const one of [...wallPages, ...wallTabs, ...retiredPages]) {
     for (const words of one.say ?? []) {

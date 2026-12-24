@@ -107,7 +107,7 @@ test("only what the wall may see is told, and a source that fails is left out ra
 });
 
 test("a quiet night says so, and says less when nothing was watching the apps", async () => {
-  assert.equal((await night([bed, up])).sub, "Nothing fell over and nothing needs you.");
+  assert.equal((await night([bed, up])).sub, "Nothing fell over.");
   assert.equal((await night([bed, up], { watchingApps: false })).sub, "Nothing happened that I know of.");
   assert.deepEqual((await night([bed, ["22T02:00", "monitor.down", { count: 1 }], ["22T02:05", "monitor.up", { count: 1 }]])).items, []);
   assert.deepEqual((await night([bed, ["22T02:00", "monitor.down", { count: 1 }], ["22T03:12", "sound.heard", { label: "alarm" }]])).items.map((item) => item.what), ["I heard an alarm at 03:12", "A check has been failing since 02:00"]);
