@@ -140,6 +140,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: When something in your calendar is at a place you've saved, the wall counts you down to leaving for it, and draws the way you walked there last time.
 - 2026-12-23 JARVIS_HUB_ACTIONS: Tell me how the five-a-side went, like we won 6-4, and I keep the score. Tell me again if I got it wrong. The wall says how you did, and how last week went before the next one.
 - 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
+- 2026-12-23: When nothing else is up on the wall you see me listen, think and talk, with a ring for each thing I'm really looking at. When I've answered, the page it came from comes up for a moment.
 
 ## Already told
 

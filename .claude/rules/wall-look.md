@@ -143,4 +143,6 @@ paths:
 ## The moments the screen puts together itself
 - `talkPage(jarvis, now)`, `ringPage(ringing, now)` and `timerHome(home, timer, now)` are pure: they turn what the long poll and the picture already say into a `LookPage` on the screen, because the hub's 30 second read would be too late. `sinceMs` is how long ago it was read. Null (or the same object back) means nothing to show.
 - A ring that runs down smoothly between reads uses `sinceSeen(draw, t)` in `wall-look-things.js`: each new read brings a new `draw`, which starts it again from the real number.
+- "Tap yes" only ever shows for `yes.from: "phone"`. With no `yes` in the report (an older Jarvis) it shows the question and no way to answer, never a guess.
+- `api/src/modules/look/answer.ts` wraps the desk: when he goes from speaking to done, `answerPage(using)` opens for 20 seconds through the desk under the counting one, so it's never counted as his.
 - Grains go through a small canvas the size of what changed (`Pen.sheet`). Copying the whole 1920 by 1080 for every ball cost five times as much.

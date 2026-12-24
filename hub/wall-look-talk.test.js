@@ -1,0 +1,113 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { isLookPage } from "./wall-look.js";
+import { cutAt, look, saidParts, talkPage, thingAt } from "./wall-look-talk.js";
+import { lookPages } from "./wall-look-pages.js";
+import * as fixtures from "./wall-look-fixtures/talk.js";
+import { drawn, onTop, outsideArea } from "./wall-look-fixtures/drawn.js";
+
+const base = { running: true, muted: false, heard: null, said: null, lookUp: null, sinceMs: 0 };
+/** @param {Record<string, any>} more @returns {any} */
+const bodyOf = (more) => talkPage({ ...base, ...more }, 0)?.tabs[0].body;
+const heard = { text: "What’s on tomorrow?", voice: "owner", slot: null, ageMs: 0 };
+
+test("everything he can be doing is a page the screen takes, with no label on another", () => {
+  for (const [name, page] of Object.entries(fixtures)) {
+    assert.ok(isLookPage(page), name);
+    const [tab] = page.tabs;
+    assert.ok(look.fits(tab.id, tab.body.draw), name);
+    for (const more of [{}, { still: false, t: 3 }]) {
+      const { written } = drawn(look, page, tab.id, more);
+      assert.deepEqual([onTop(written), outsideArea(written)], [[], []], name);
+    }
+  }
+});
+
+test("nothing comes up when he isn't running, is waiting, is done, or the answer is odd", () => {
+  for (const odd of [null, "x", [], {}, { ...base, running: false, activity: "speaking" }, { ...base, activity: "waiting" }, { ...base, activity: "done" }, { ...base, activity: "dancing" }]) assert.equal(talkPage(odd, 0), null);
+});
+
+test("listening quotes him only once it's been heard, and says who only when the voice was checked", () => {
+  assert.deepEqual([bodyOf({ activity: "heard" }).big, bodyOf({ activity: "heard" }).sub], ["Go on", ""]);
+  const said = bodyOf({ activity: "listening", heard });
+  assert.deepEqual([said.sub, said.rows], ["“What’s on tomorrow?”", [["Heard by", "the hub’s mic"], ["Who", "you"], ["To stop", "say “never mind”"]]]);
+  assert.deepEqual(bodyOf({ activity: "listening", heard: { ...heard, voice: null } }).rows.length, 2);
+  assert.equal(bodyOf({ activity: "listening", heard: { ...heard, voice: "other", slot: 2 } }).rows[1][1], "someone I know");
+  assert.equal(bodyOf({ activity: "listening", muted: true }).big, "The mic’s off");
+});
+
+test("thinking names what he's really looking at, one ring each, and never guesses", () => {
+  const one = bodyOf({ activity: "thinking", heard, using: [{ id: "calendar", name: "Calendar", state: "done" }, { id: "weather", name: "Weather", state: "looking" }] });
+  assert.deepEqual([one.sub, one.rows], ["Checking your calendar and the weather.", [["Looking at", "2 things"], ["Calendar", "done"], ["Weather", "looking"]]]);
+  assert.equal(one.draw.things.length, 2);
+  assert.equal(bodyOf({ activity: "thinking", heard }).sub, "Working it out.");
+  assert.equal(bodyOf({ activity: "thinking" }).sub, "A question from your phone or the keyboard.");
+  assert.equal(bodyOf({ activity: "thinking", heard, using: [{ id: "server", name: "The server", state: "done" }] }).sub, "I’ve checked the server.");
+  assert.deepEqual(bodyOf({ activity: "thinking", heard, using: "x" }).draw.things, []);
+  assert.deepEqual(bodyOf({ activity: "thinking", heard, using: [{ id: 3 }, null, { id: "a", name: "A", state: "nearly" }] }).draw.things, []);
+  const failed = bodyOf({ activity: "thinking", heard, using: [{ id: "trains", name: "Trains", state: "failed" }] });
+  assert.deepEqual([failed.sub, failed.rows], ["Working it out.", [["Trains", "no answer"]]]);
+  assert.equal(bodyOf({ activity: "thinking", heard, using: Array.from({ length: 9 }, (_, i) => ({ id: "hub", name: `The hub ${i}`, state: "done" })) }).draw.things.length, 4);
+});
+
+test("a look-up shows up to four real sites in place of the web", () => {
+  const { draw, sub, rows } = bodyOf({ activity: "looking", heard, using: [{ id: "web", name: "The web", state: "looking" }], lookUp: { step: "reading", searches: 2, cards: [{ site: "example.org", state: "read" }, { site: "example.com", state: "reading" }, { site: "example.net", state: "not read" }] } });
+  assert.deepEqual(draw.things.map((/** @type {any} */ one) => [one.name, one.state]), [["example.org", "done"], ["example.com", "looking"], ["example.net", "failed"]]);
+  assert.deepEqual([sub, rows], ["Checking the web.", [["Looking at", "3 things"], ["Searches", "2"], ["Read", "example.org"]]]);
+  assert.equal(bodyOf({ activity: "looking", heard, lookUp: { step: "asking", searches: 0, cards: [] } }).sub, "Looking it up on the web.");
+});
+
+test("what he says is a short first line and all the rest of it, never a headline he didn't say", () => {
+  assert.deepEqual(saidParts("Dry but cold. About four degrees. I’d take a coat, sir."), { big: "Dry but cold", sub: "About four degrees. I’d take a coat, sir." });
+  assert.deepEqual(saidParts("The trains are running a bit late tonight, sir."), { big: "The trains are running a bit", sub: "late tonight, sir." });
+  assert.deepEqual(saidParts("It’s 4.5 degrees. Cold."), { big: "It’s 4.5 degrees", sub: "Cold." });
+  assert.deepEqual(saidParts(""), { big: "", sub: "" });
+  const long = Array.from({ length: 12 }, (_, i) => `This is sentence number ${i + 1} of it.`).join(" ");
+  const { big, sub } = saidParts(long);
+  assert.ok(big.length <= 28 && sub.length <= 200);
+  assert.match(sub, /number 12 of it\.$/);
+  assert.equal(bodyOf({ activity: "speaking" }).big, "Answering");
+  assert.equal(cutAt("one two three four", 10), "one two…");
+});
+
+test("a yes says how it counts, and only a question from his phone says to tap", () => {
+  const room = { say: "“yes, go ahead”", counts: "only in your voice", ms: 10_000, ageMs: 2_000, from: "room" };
+  const spoken = bodyOf({ activity: "needs", said: "Restart Jellyfin, sir?", yes: room, sinceMs: 500 });
+  assert.deepEqual([spoken.big, spoken.sub, spoken.rows], ["Yes or no?", "“Restart Jellyfin, sir?”", [["Say", "“yes, go ahead”"], ["Counts", "only in your voice"], ["Listening for", "10\u00a0seconds"]]]);
+  assert.equal(spoken.draw.left, 0.75);
+  assert.equal(bodyOf({ activity: "needs", yes: { ...room, ageMs: 60_000 } }).draw.left, 0);
+  assert.deepEqual([bodyOf({ activity: "needs", yes: { ...room, ms: null } }).rows.length, bodyOf({ activity: "needs", yes: { ...room, ms: null } }).draw.left], [2, null]);
+  const phone = bodyOf({ activity: "needs", yes: { ...room, say: "tap yes", counts: "only on your phone", from: "phone" } });
+  assert.deepEqual([phone.rows[0], phone.draw.words[0]], [["On your phone", "tap yes"], "Tap yes"]);
+  const typed = bodyOf({ activity: "needs", yes: { ...room, say: "type yes where he runs", counts: "typed, not spoken" } });
+  assert.deepEqual([typed.rows[0][0], typed.draw.words[0]], ["To say yes", "Type yes"]);
+  const older = bodyOf({ activity: "needs", said: "Restart Jellyfin, sir?" });
+  assert.deepEqual([older.rows, older.draw.words, older.draw.left], [[], null, null]);
+  for (const body of [spoken, typed, older]) assert.equal(JSON.stringify(body).toLowerCase().includes("tap"), false);
+});
+
+test("the ring for a yes runs down between two reads", () => {
+  /** @type {number[]} */
+  const ends = [];
+  const page = structuredClone(fixtures.asking);
+  const spy = { ...look, paint: (/** @type {any} */ pen, /** @type {any} */ f) => {
+    const arc = pen.arc.bind(pen);
+    pen.arc = (/** @type {any[]} */ ...given) => {
+      if (given[6] === 8) ends.push(given[4] - given[3]);
+      arc(...given);
+    };
+    look.paint(pen, f);
+  } };
+  drawn(spy, page, "yes", { still: false, t: 100 });
+  drawn(spy, page, "yes", { still: false, t: 102 });
+  assert.ok(ends[1] < ends[0] - 1, ends.join());
+});
+
+test("one to four things are spread out inside the drawing", () => {
+  for (const count of [1, 2, 3, 4]) for (let i = 0; i < count; i++) assert.ok(thingAt(i, count) - 131 >= 699 && thingAt(i, count) + 131 <= 1824, `${count}`);
+});
+
+test("the wall finds this drawing by its page", async () => {
+  assert.equal((await lookPages.talk()).look, look);
+});

@@ -30,6 +30,7 @@ import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.
 import { printerPartsOf } from "./modules/look/pages/printer.js";
 import { openedFor } from "./modules/look/pages/train.js";
 import { gameOn } from "./modules/look/pages/weather.js";
+import { answeringDesk } from "./modules/look/answer.js";
 import { lookRoutes } from "./modules/look/routes.js";
 import { startKey } from "./modules/look/pages/daymap.js";
 import { aheadOf } from "./modules/forecast/ahead.js";
@@ -1014,7 +1015,11 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const bareDesk = guestPagesDesk(guestDesk(dayTally === undefined ? (options.jarvisDesk ?? createJarvisDesk()) : talliedDesk(options.jarvisDesk ?? createJarvisDesk(), dayTally), canvasStore, guestNow), claudePagesStore, guestNow);
   const shownDesk = pageReview === undefined ? bareDesk : binnedDesk(bareDesk, binnedPage, (id) => app.log.info({ page: { id, refused: "binned" } }, "a binned page wasn't opened on the wall"));
   const appOpens = options.opens ?? createOpens({ file: options.opensFile, log: (facts, line) => app.log.warn({ opens: facts }, line) });
-  const desk = countedDesk(shownDesk, (id, at) => void appOpens.add({ [wallOpenId(id)]: 1 }, new Date(at)).catch(() => app.log.warn({ opens: { event: "not counted", ids: 1 } }, "a page opened on the wall couldn't be counted")), () => guestNow() || lockdownStore?.locked() === true);
+  const desk = answeringDesk(countedDesk(shownDesk, (id, at) => void appOpens.add({ [wallOpenId(id)]: 1 }, new Date(at)).catch(() => app.log.warn({ opens: { event: "not counted", ids: 1 } }, "a page opened on the wall couldn't be counted")), () => guestNow() || lockdownStore?.locked() === true), {
+    open: (place, at, forMs) => void shownDesk.openPage(place.tab, "jarvis", at, forMs),
+    there: (place) => wallLook.has(place.page),
+    quiet: () => guestNow() || lockdownStore?.locked() === true || wallMode?.() === "bedtime" || (options.config.wall as { look?: string }).look === "old",
+  });
   const slideShow = features.wall && options.config.wall.pageSets === true ? createSlideShow(shownDesk, Math.random, (facts, line) => app.log.info(facts, line)) : undefined;
   const holds: Partial<Record<string, HoldOpen>> = {
     pages: () => folderPick?.hold(() => desk.view(Date.now()).opens) ?? null,
