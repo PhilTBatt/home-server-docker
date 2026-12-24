@@ -1198,7 +1198,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(search, { prefix: "/search", on: options.config.search?.on === true, readers: searchReaders, guest: () => guestNow() });
   const startEnv = options.config.settings?.startEnv;
   app.register(settingsRoutes, { prefix: "/settings", general: generalFacts, waiting: waitingGroup(options.config), jarvisVolumes, seen: options.config.settings?.seen, flip: options.config.settings?.flip === true, check: startEnv === undefined ? undefined : (changes) => startCheck(startEnv, changes), origins: ownOrigins(options.config.hubHostname), chores: options.config.features.chores ? options.chores : undefined, features: options.config.features, jarvisSwitches, guest: () => guestNow(), startedAt: Date.now() });
-  const tvSet = createTv({ wall: gadgetSet.wallNow, stir: () => desk.stir(), newLook: () => options.config.wall.look === "new", guest: () => guestNow(), list: async () => menuList(options.config.wall.look === "new" ? lookListed(guestNow()) : await pageDetails.pages?.()) });
+  const tvSet = createTv({ wall: gadgetSet.wallNow, stir: () => desk.stir(), newLook: () => options.config.wall.look === "new", guest: () => guestNow(), list: async () => menuList(options.config.wall.look === "new" ? lookListed(guestNow()) : await pageDetails.pages?.()), refused: gadgetSet.refusedWords.view });
+  gadgetSet.refusedWords.tell(() => desk.stir());
   gadgetSet.register("tv", tvSet.runner);
   gadgetSet.menuUp(tvSet.up);
   tvSet.looking(jarvisMoves);

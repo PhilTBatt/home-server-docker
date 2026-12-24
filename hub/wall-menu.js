@@ -2,9 +2,12 @@
 
 export const padBubblePad = 3;
 export const padKeepMs = 2_000;
+export const refusedMostMs = 3_000;
+export const refusedMostChars = 200;
 
 /**
- * @typedef {{ at: string | null, pick: number, more: number }} Pad
+ * @typedef {{ said: string, leftMs: number }} Refused
+ * @typedef {{ at: string | null, pick: number, more: number, refused?: Refused }} Pad
  * @typedef {{ left: number, top: number, width: number, height: number }} Box
  * @typedef {{ kind: "spot", key: string, box: Box }} PadTarget
  */
@@ -19,12 +22,22 @@ function isCount(value) {
 
 /**
  * @param {unknown} value
+ * @returns {value is Refused}
+ */
+function isRefused(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const one = /** @type {Record<string, unknown>} */ (value);
+  return Object.keys(one).length === 2 && typeof one.said === "string" && one.said !== "" && one.said.length <= refusedMostChars && isCount(one.leftMs) && one.leftMs <= refusedMostMs;
+}
+
+/**
+ * @param {unknown} value
  * @returns {value is Pad}
  */
 export function isPad(value) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const pad = /** @type {Record<string, unknown>} */ (value);
-  return Object.keys(pad).length === 3 && (pad.at === null || (typeof pad.at === "string" && /^[a-z]{1,20}$/.test(pad.at))) && isCount(pad.pick) && isCount(pad.more);
+  return Object.keys(pad).length === ("refused" in pad ? 4 : 3) && (!("refused" in pad) || isRefused(pad.refused)) && (pad.at === null || (typeof pad.at === "string" && /^[a-z]{1,20}$/.test(pad.at))) && isCount(pad.pick) && isCount(pad.more);
 }
 
 /**
@@ -35,6 +48,25 @@ export function isPad(value) {
 export function padSteps(before, now) {
   if (before === null || now === null) return { pick: false, more: 0 };
   return { pick: now.pick > before.pick, more: now.more > before.more ? (now.more - before.more) % 2 : 0 };
+}
+
+/**
+ * @param {Pad | null} pad
+ * @param {number} now
+ * @returns {{ said: string, until: number } | null}
+ */
+export function refusedFrom(pad, now) {
+  return pad?.refused === undefined ? null : { said: pad.refused.said, until: now + pad.refused.leftMs };
+}
+
+/**
+ * @param {{ said: string, until: number } | null} refused
+ * @param {number} now
+ * @param {boolean} locked
+ * @returns {string}
+ */
+export function refusedNow(refused, now, locked) {
+  return refused === null || locked || now >= refused.until ? "" : refused.said;
 }
 
 /**

@@ -22,7 +22,7 @@ import { noOtherTab } from "./moves.js";
 import { hiddenLook, openOnlyPages, pageHeldLongestMs, pageShownMs, resolvePage, tabsOf, wallPages, withForcedPrivate } from "./pages.js";
 import { ringingNow, ringKeptMs } from "./phone-page.js";
 import { createPins } from "./pin.js";
-import { anotherPage, noSuchPage, noSuchTab, notOpenNow, notRinging, pageGone, pageSwitchedOff, privateInGuest, wall } from "./routes.js";
+import { anotherPage, noSuchPage, noSuchTab, notOpenNow, notRinging, pageGone, pageSwitchedOff, privateInGuest, wall, type WallDoes } from "./routes.js";
 import { createSlideShow } from "./sets.js";
 import { homeTabs, retiredPages, wallTabs } from "./tabs.js";
 
@@ -45,6 +45,7 @@ async function tabsApp(options: AppOptions = {}) {
   const pins = createPins({ desk, show });
   watch.onChange(() => desk.stir());
   const counts: string[] = [];
+  const handed: WallDoes[] = [];
   const app = Fastify();
   await app.register(cookie);
   app.decorateRequest("caller", "none");
@@ -52,7 +53,7 @@ async function tabsApp(options: AppOptions = {}) {
     request.caller = who.caller;
   });
   const pageDetails = options.details ?? everyDetail;
-  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages, trackpad: true }, desk, now: () => clock.at, waitMs: options.waitMs ?? 40, mode: () => mode.now, locked: () => lock.on, pageDetails, folders: createFolderPick(), show, pins, ringing: () => ringingNow(watch.view(), ring), tabsThere: options.tabsThere, tabAt: options.tabAt });
+  app.register(wall, { prefix: "/wall", features: allOn, settings: { ...settings, privatePages, trackpad: true }, desk, now: () => clock.at, waitMs: options.waitMs ?? 40, mode: () => mode.now, locked: () => lock.on, pageDetails, folders: createFolderPick(), show, pins, ringing: () => ringingNow(watch.view(), ring), tabsThere: options.tabsThere, tabAt: options.tabAt, handed: (does) => void handed.push(does) });
   app.register(wallOpenedRoutes, { prefix: "/wall/opened", opens: { add: async (ids: Record<string, number>) => void counts.push(...Object.keys(ids)) } as unknown as Opens, there: () => true, guest: () => mode.now === "guest", now: () => clock.at, tabs: { desk, hides: () => hiddenLook(privatePages, mode.now), picked: (at) => show.takenOver(at) } });
   await app.ready();
   const post = async (url: string, payload: object) => {
@@ -80,7 +81,7 @@ async function tabsApp(options: AppOptions = {}) {
   };
   const open = (page: string, more: object = {}) => post("/wall/page", { page, by: "words", ...more });
   const move = (what: string) => post("/wall/page/move", { move: what, by: "words" });
-  return { app, clock, desk, mode, lock, who, watch, show, pins, counts, post, pick, look, up, read, open, move };
+  return { handed, app, clock, desk, mode, lock, who, watch, show, pins, counts, post, pick, look, up, read, open, move };
 }
 
 test("a tab, an old name or a page opens its page at the right tab, and the screen is told which tab and which old drawing", async () => {
@@ -318,6 +319,26 @@ test("at most 60 tabs a minute are taken, apart from the 20 pages that count", a
   assert.equal((await app.inject({ method: "POST", url: "/wall/opened", payload: { page: "sky" } })).statusCode, 204, "the count has a limit of its own");
   clock.at += 60_000;
   assert.deepEqual(await pick("sky", "moon"), [204, null]);
+});
+
+test("a gadget's Home closes the page and shows the first of the tabs Home has now, and its Back leaves Home's tab alone", async () => {
+  const { handed, open, up, look, mode } = await tabsApp({ privatePages: ["calendar"], tabsThere: (page) => (page === "home" ? ["next", "outside", "print"] : undefined) });
+  const [does] = handed;
+  const tab = async () => (await look()).homeTab?.tab ?? null;
+  await does.move("nexttab", "wand");
+  assert.equal(await tab(), "outside");
+  await open("server");
+  await does.move("close", "wand");
+  assert.deepEqual([await up(), await tab()], [null, "outside"]);
+  await open("server");
+  assert.deepEqual(await does.home("wand"), { code: 200, body: { open: "home" } });
+  assert.deepEqual([await up(), await tab()], [null, "next"]);
+  await does.move("nexttab", "wand");
+  await does.home("wand");
+  assert.equal(await tab(), "next", "from Home on another tab");
+  mode.now = "guest";
+  await does.home("wand");
+  assert.equal(await tab(), "outside", "a guest's first tab is the first a guest may see");
 });
 
 test("next tab and previous tab go round the tabs that are there now, on Home when nothing's open", async () => {
