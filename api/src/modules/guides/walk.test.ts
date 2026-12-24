@@ -14,7 +14,7 @@ test("nothing is open until one is started, and starting says the first step and
   const started = walk.start("room board");
   assert.ok(started);
   assert.match(started.say, /^The room board, in 19 steps\. Say next step when each is done\. Step 1\. Seat the Pico/);
-  assert.deepEqual({ ...started.view, say: "", done: "" }, { guide: "room", title: "The room board", step: 1, of: 19, id: "pico", say: "", done: "", show: { kind: "board", name: "Room sensor board" }, flash: { what: "part", id: "pico1" }, key: 1, colours: ["red", "black", "blue", "green", "yellow"] });
+  assert.deepEqual({ ...started.view, say: "", done: "" }, { guide: "room", title: "The room board", step: 1, of: 19, id: "pico", short: "Seat the Pico", say: "", done: "", show: { kind: "board", name: "Room sensor board" }, flash: { what: "part", id: "pico1" }, key: 1, colours: ["red", "black", "blue", "green", "yellow"] });
   assert.equal(walk.circuit()?.code, "");
   assert.equal(walk.circuit()?.wires.length, 13);
 });
@@ -40,6 +40,20 @@ test("next and back move one step and never past either end; again and where sta
   assert.deepEqual([end?.view.step, end?.say], [7, "That was the last step. Say stop the walk-through when you're finished."]);
   assert.deepEqual(walk.close(), { say: "Walk-through closed at step 7 of 7." });
   assert.equal(walk.open(), null);
+});
+
+test("a step can be gone to by its number, which counts as a move; one that isn't there says how many there are and moves nothing", () => {
+  const walk = createWalk();
+  assert.equal(walk.move("step", 3), null);
+  walk.start("door");
+  const gone = walk.move("step", 4);
+  assert.deepEqual([gone?.view.step, gone?.view.short, gone?.view.flash, gone?.say.startsWith("Step 4 of 7. Black wire")], [4, "Black: ground", { what: "wire", id: "w2" }, true]);
+  const key = gone?.view.key ?? 0;
+  for (const wrong of [0, 8, 2.5, undefined]) {
+    const kept = walk.move("step", wrong);
+    assert.deepEqual([kept?.view.step, kept?.view.key, kept?.say], [4, key, "There are 7 steps, and this is step 4."], String(wrong));
+  }
+  assert.equal(walk.move("step", 1)?.view.step, 1);
 });
 
 test("a colour with one wire is shown; with two, the one in the step is shown, else he is asked which, and his answer picks it", () => {

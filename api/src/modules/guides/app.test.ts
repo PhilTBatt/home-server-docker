@@ -58,12 +58,16 @@ test("Jarvis or the phone starts one, moves it, shows a wire and stops it, and b
   assert.equal((await app.inject({ url: "/guides/open", headers: hub })).json().open.step, 2);
   for (const payload of [{}, { to: "sideways" }, { to: 2 }]) assert.equal((await app.inject({ method: "POST", url: "/guides/open/move", headers: hub, payload })).statusCode, 400);
   for (const payload of [{}, { colour: "pink" }, { colour: "red", pick: 4 }, { colour: "red", pick: "x".repeat(81) }]) assert.equal((await app.inject({ method: "POST", url: "/guides/open/show", headers: hub, payload })).statusCode, 400);
+  for (const payload of [{ to: "step" }, { to: "step", step: "3" }, { to: "step", step: 0 }, { to: "step", step: 41 }, { to: "step", step: 2.5 }, { to: "next", step: 3 }]) assert.equal((await app.inject({ method: "POST", url: "/guides/open/move", headers: hub, payload })).statusCode, 400, JSON.stringify(payload));
+  const jumped = await app.inject({ method: "POST", url: "/guides/open/move", cookies: phone, payload: { to: "step", step: 13 } });
+  assert.deepEqual([jumped.statusCode, jumped.json().open.step, jumped.json().open.short], [200, 13, "Blue: light"]);
+  await app.inject({ method: "POST", url: "/guides/open/move", headers: jarvis, payload: { to: "step", step: 2 } });
   const asked = await app.inject({ method: "POST", url: "/guides/open/show", headers: jarvis, payload: { colour: "yellow" } });
   assert.deepEqual([asked.json().shown, asked.json().ask.options.length], [false, 2]);
   const picked = await app.inject({ method: "POST", url: "/guides/open/show", headers: jarvis, payload: { colour: "yellow", pick: "the one to pin 5" } });
   assert.deepEqual([picked.json().shown, picked.json().open.flash], [true, { what: "wire", id: "w5" }]);
   const whole = await app.inject({ url: "/guides/room", headers: hub });
-  assert.deepEqual([whole.json().steps.length, whole.json().at, whole.json().steps[1].step], [19, 2, 2]);
+  assert.deepEqual([whole.json().steps.length, whole.json().at, whole.json().steps[1].step, whole.json().steps[1].short], [19, 2, 2, "Red: power"]);
   assert.equal((await app.inject({ url: "/guides/door", headers: hub })).json().at, null);
   assert.equal((await app.inject({ url: "/guides/kettle", headers: hub })).statusCode, 404);
   const closed = await app.inject({ method: "DELETE", url: "/guides/open", cookies: phone });

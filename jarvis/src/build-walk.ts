@@ -5,11 +5,12 @@ import { failed, hubErrorWhy, hubSilentWhy } from "./manner.js";
 export const walkColours = ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"] as const;
 export type WalkColour = (typeof walkColours)[number];
 export type WalkMove = "next" | "back" | "again" | "where";
-export type WalkWord = { kind: "start"; name: string } | { kind: "move"; to: WalkMove } | { kind: "show"; colour: WalkColour } | { kind: "pick"; colour: WalkColour; said: string } | { kind: "stop" };
+export type WalkWord = { kind: "start"; name: string } | { kind: "move"; to: WalkMove } | { kind: "move"; to: "step"; step: number } | { kind: "show"; colour: WalkColour } | { kind: "pick"; colour: WalkColour; said: string } | { kind: "stop" };
 
 export const walkStartWords = ["walk me through the room board", "let's build the door sensor", "walk me through the doorway board", "take me through the filament box board", "help me build the window sensor", "walk me through the led strips", "walk me through the door opener"];
 export const walkNextWords = ["next step", "the next step", "what's the next step", "what is the next step", "on to the next step", "next step please", "that step's done", "that step is done"];
 export const walkBackWords = ["go back", "go back a step", "back a step", "previous step", "the previous step", "the step before", "go back one step"];
+export const walkStepWords = ["go to step five", "step twelve", "take me to step 3", "jump to step nine", "show me step 4"];
 export const walkAgainWords = ["say that again", "say it again", "repeat that", "repeat the step", "say the step again", "read that step again"];
 export const walkWhereWords = ["where am i", "where am i up to", "which step am i on", "what step am i on", "where are we"];
 export const walkStopWords = ["stop the walk through", "stop the walkthrough", "end the walk through", "end the walkthrough", "close the walk through", "close the walkthrough", "finish the walk through", "that's the build done"];
@@ -20,7 +21,15 @@ export const walkGuestSay = "A walk-through starts from your phone while guests 
 export const walkLockedSay = "The house is locked down, so there's no walk-through.";
 
 const starting = /^(?:walk me through|take me through|talk me through|guide me through|let's build|lets build|let us build|help me build|help me wire(?: up)?|let's wire(?: up)?|start the walk ?through for)(?: building| wiring(?: up)?)? (?:the |my |a |an |some |more )?((?:[a-z]+ ){0,3}(?:board|boards|sensor|sensors|strip|strips|opener|operator|beam))$/;
+const stepNumbers: readonly string[] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty one", "twenty two", "twenty three", "twenty four"];
+const stepping = /^(?:(?:go|jump|skip|take me|move) (?:on |back |straight )?to |show me |put up )?step (?:number )?([a-z]+(?:[ -][a-z]+)?|[0-9]{1,2})$/;
 const showing = new RegExp(`^(?:show me |point to |highlight |light up )?(?:where(?: does|'s| is| do)? |which(?: one)?(?: is|'s) |where )?the (${walkColours.join("|")}) (?:wire|one|lead|jumper)(?: goes| go| is| again| on the wall)?$`);
+
+function stepOf(word: string | undefined): number | null {
+  if (word === undefined) return null;
+  const step = /^[0-9]+$/.test(word) ? Number(word) : stepNumbers.indexOf(word.replace("-", " ")) + 1;
+  return step >= 1 && step <= 40 ? step : null;
+}
 
 export function walkWordIn(said: string): WalkWord | null {
   const request = requestIn(said);
@@ -31,6 +40,8 @@ export function walkWordIn(said: string): WalkWord | null {
   if (walkAgainWords.includes(request)) return { kind: "move", to: "again" };
   if (walkWhereWords.includes(request)) return { kind: "move", to: "where" };
   if (walkStopWords.includes(request)) return { kind: "stop" };
+  const step = stepOf(stepping.exec(request)?.[1]);
+  if (step !== null) return { kind: "move", to: "step", step };
   const show = showing.exec(request);
   return show === null ? null : { kind: "show", colour: show[1] as WalkColour };
 }
@@ -82,7 +93,7 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
           if (status === 423) return { say: walkLockedSay };
           return { say: failed(walkFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
         }
-        const asked = word.kind === "stop" ? await send("/guides/open", "DELETE", undefined, signal) : word.kind === "move" ? await send("/guides/open/move", "POST", { to: word.to }, signal) : await send("/guides/open/show", "POST", { colour: word.colour, ...(word.kind === "pick" ? { pick: word.said } : {}) }, signal);
+        const asked = word.kind === "stop" ? await send("/guides/open", "DELETE", undefined, signal) : word.kind === "move" ? await send("/guides/open/move", "POST", word.to === "step" ? { to: "step", step: word.step } : { to: word.to }, signal) : await send("/guides/open/show", "POST", { colour: word.colour, ...(word.kind === "pick" ? { pick: word.said } : {}) }, signal);
         if (asked.status === 404) {
           open = false;
           return null;
@@ -111,6 +122,7 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
 export function walkDoes(word: WalkWord): string {
   if (word.kind === "start") return `start walking you through the ${word.name}`;
   if (word.kind === "stop") return "close the build walk-through";
+  if (word.kind === "move" && word.to === "step") return `go to step ${word.step} of the walk-through`;
   if (word.kind === "move") return { next: "move the walk-through on a step", back: "take the walk-through back a step", again: "say the walk-through's step again", where: "say which step of the walk-through you're on" }[word.to];
   return `show where the ${word.colour} wire goes`;
 }

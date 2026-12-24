@@ -2,15 +2,15 @@ import { wireColours, type Circuit, type WireColour } from "../circuits/model.js
 import { guideById, guideNamed, guides, shownFor, wireLabel, wiresOf, type Guide, type GuideStep } from "./guides.js";
 
 export type Flash = { what: "wire" | "part"; id: string };
-export type WalkView = { guide: string; title: string; step: number; of: number; id: string; say: string; done: string; show: { kind: "board" | "diagram" | "words"; name: string }; flash: Flash | null; key: number; colours: WireColour[] };
-export type Move = "next" | "back" | "again" | "where";
+export type WalkView = { guide: string; title: string; step: number; of: number; id: string; short: string; say: string; done: string; show: { kind: "board" | "diagram" | "words"; name: string }; flash: Flash | null; key: number; colours: WireColour[] };
+export type Move = "next" | "back" | "again" | "where" | "step";
 export type Moved = { view: WalkView; say: string };
 export type ShowAnswer = { kind: "shown"; view: WalkView; say: string } | { kind: "ask"; colour: WireColour; options: string[]; say: string } | { kind: "none"; say: string };
 export type Walk = {
   open(): WalkView | null;
   circuit(): Circuit | null;
   start(name: string): Moved | null;
-  move(to: Move): Moved | null;
+  move(to: Move, step?: number): Moved | null;
   show(colour: WireColour, pick?: string): ShowAnswer | null;
   close(): { say: string } | null;
   list(): { id: string; title: string; steps: number }[];
@@ -20,7 +20,7 @@ type Open = { guide: Guide; index: number; flash: Flash | null; key: number; tou
 
 export const idleMs = 6 * 60 * 60 * 1000;
 export const nothingOpen = "No walk-through is open";
-export const moves: readonly Move[] = ["next", "back", "again", "where"];
+export const moves: readonly Move[] = ["next", "back", "again", "where", "step"];
 
 const ordinals: readonly (readonly string[])[] = [
   ["first", "1st", "former"],
@@ -80,6 +80,7 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean; f
       step: open.index + 1,
       of: open.guide.steps.length,
       id: step.id,
+      short: step.short,
       say: step.say,
       done: step.done,
       show: shown === null ? { kind: "words", name: open.guide.title } : { kind: shown.kind, name: shown.name },
@@ -114,10 +115,15 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean; f
       const seen = go(guide, 0);
       return { view: seen, say: `${guide.title}, in ${seen.of} steps. Say next step when each is done. Step 1. ${seen.say}` };
     },
-    move(to) {
+    move(to, step) {
       const open = current();
       if (open === null) return null;
       const last = open.guide.steps.length - 1;
+      if (to === "step") {
+        if (step === undefined || !Number.isInteger(step) || step < 1 || step > last + 1) return { view: view() as WalkView, say: `There are ${last + 1} steps, and this is step ${open.index + 1}.` };
+        const seen = go(open.guide, step - 1);
+        return { view: seen, say: `${counted(seen)} ${seen.say}` };
+      }
       if (to === "next" && open.index === last) {
         open.touched = now();
         return { view: view() as WalkView, say: "That was the last step. Say stop the walk-through when you're finished." };

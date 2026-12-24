@@ -5,6 +5,12 @@ import { isColour, moves, nothingOpen, type Move, type Walk } from "./walk.js";
 export const lockedSay = "The house is locked down, so no walk-through is open";
 export const guestSay = "Guest mode is on, so only the phone starts a walk-through";
 
+export const mostSteps = 40;
+
+export function isStepNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= mostSteps;
+}
+
 export const guideRoutes: FastifyPluginAsync<{ walk: Walk; guest: () => boolean; locked: () => boolean }> = async (app, options) => {
   const { walk } = options;
   const shut = (): boolean => options.locked();
@@ -23,7 +29,7 @@ export const guideRoutes: FastifyPluginAsync<{ walk: Walk; guest: () => boolean;
     if (found === undefined) return reply.code(404).send({ error: "There's no walk-through by that name" });
     const guide = guideById(found.id);
     const open = walk.open();
-    return { id: found.id, title: found.title, steps: (guide?.steps ?? []).map((step, index) => ({ step: index + 1, say: step.say, done: step.done })), at: open !== null && open.guide === found.id ? open.step : null };
+    return { id: found.id, title: found.title, steps: (guide?.steps ?? []).map((step, index) => ({ step: index + 1, short: step.short, say: step.say, done: step.done })), at: open !== null && open.guide === found.id ? open.step : null };
   });
 
   app.post<{ Body: unknown }>("/open", async (request, reply) => {
@@ -39,8 +45,9 @@ export const guideRoutes: FastifyPluginAsync<{ walk: Walk; guest: () => boolean;
   app.post<{ Body: unknown }>("/open/move", async (request, reply) => {
     if (shut()) return reply.code(423).send({ error: lockedSay });
     const body = typeof request.body === "object" && request.body !== null ? (request.body as Record<string, unknown>) : {};
-    if (typeof body.to !== "string" || !(moves as readonly string[]).includes(body.to)) return reply.code(400).send({ error: "Send to: next, back, again or where" });
-    const moved = walk.move(body.to as Move);
+    if (typeof body.to !== "string" || !(moves as readonly string[]).includes(body.to)) return reply.code(400).send({ error: "Send to: next, back, again, where or step" });
+    if (body.to === "step" ? !isStepNumber(body.step) : body.step !== undefined) return reply.code(400).send({ error: `step is a whole number from 1 to ${mostSteps}, sent only with to: step` });
+    const moved = walk.move(body.to as Move, body.step as number | undefined);
     if (moved === null) return reply.code(404).send({ error: nothingOpen });
     return { open: moved.view, say: moved.say };
   });

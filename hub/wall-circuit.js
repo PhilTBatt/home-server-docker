@@ -27,7 +27,7 @@ export const heading = "Your circuit";
  * @typedef {{ id: string, volts: number, amps: number, watts: number, state: PartState, light?: number, rgb?: number[] }} FramePart
  * @typedef {{ id: string, rev: number, running: boolean, speed: number | null, parts: FramePart[], wires: { id: string, amps: number }[], faults: { part: string, kind: FaultKind }[], pins: { gpio: number, mode: "in" | "out", level: number }[] }} CircuitFrame
  * @typedef {{ v: 1, board: "half" | "full", parts: { id: string }[], wires: { id: string }[], code: "" }} WallCircuit
- * @typedef {{ step: number, of: number, say: string, done: string, show: "board" | "diagram" | "words", flash: { what: "wire" | "part", id: string } | null, key: number }} GuideStep
+ * @typedef {{ step: number, of: number, short?: string, say: string, done: string, show: "board" | "diagram" | "words", flash: { what: "wire" | "part", id: string } | null, key: number }} GuideStep
  * @typedef {{ kind: "circuit", guest: boolean, name: string | null, circuit: WallCircuit | null, frame: CircuitFrame | null, running: boolean, heard: number | null, guide?: GuideStep }} CircuitPage
  * @typedef {{ state: "guest" | "none" | "shown", title: string, line: string, note: string, faults: string[], circuit: WallCircuit | null, frame: CircuitFrame | null, running: boolean, moving: boolean, guide?: GuideStep }} CircuitView
  */
@@ -116,7 +116,8 @@ function isWallCircuit(value) {
  * @returns {value is GuideStep}
  */
 export function isGuideStep(value) {
-  if (!isObject(value) || keysOf(value) !== "done,flash,key,of,say,show,step") return false;
+  if (!isObject(value) || (keysOf(value) !== "done,flash,key,of,say,show,step" && keysOf(value) !== "done,flash,key,of,say,short,show,step")) return false;
+  if (value.short !== undefined && (typeof value.short !== "string" || value.short.length < 1 || value.short.length > 16)) return false;
   if (!within(value.of, 1, 40) || !Number.isInteger(value.of) || !within(value.step, 1, value.of) || !Number.isInteger(value.step)) return false;
   if (typeof value.say !== "string" || value.say.length < 1 || value.say.length > 300 || typeof value.done !== "string" || value.done.length > 160) return false;
   if (value.show !== "board" && value.show !== "diagram" && value.show !== "words") return false;

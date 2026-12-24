@@ -36,6 +36,12 @@ test("the walk-through card is on My room with no switch: with none open it list
   assert.deepEqual([...picks].map((/** @type {any} */ one) => [one.tagName, one.textContent, one.dataset.guide]), [["BUTTON", "The room board · 19 steps", "room"], ["BUTTON", "The door opener · 21 steps", "door-opener"]]);
 });
 
+test("a step's short name is read when it's sent and not missed when it isn't", () => {
+  assert.equal(isOpenGuide(step), true);
+  assert.equal(isOpenGuide({ ...step, short: "Red: power" }), true);
+  for (const short of ["", 3, null, "Seventeen letters"]) assert.equal(isOpenGuide({ ...step, short }), false, String(short));
+});
+
 test("tapping one starts it, and the open step shows its words, what done looks like and Back, Next and Stop, each sending one ask", async () => {
   const page = await roomWith({}, { "POST /api/guides/open": replied(201, { open: { ...step, step: 1 }, say: "x" }), "POST /api/guides/open/move": { open: step, say: "x" }, "DELETE /api/guides/open": { open: null, say: "x" } });
   page.replies["/api/guides"] = { ...fromTheApi, open: { ...step, step: 1 } };

@@ -144,6 +144,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: The wall counts down a timer's last minute, big, and when you've asked me to find your phone it shows how long it'll keep ringing.
 - 2026-12-23 JARVIS_HUB_TOOLS: Ask me when you can next see the space station go over. I work it out here from NASA's own path for it, and nothing about where you live is sent.
 - 2026-12-23: You can keep up to four stations as tabs on the wall's departures. On your phone, show a station's board and press the star under it, and the magnifying glass has the list, to reorder or remove.
+- 2026-12-23 JARVIS_HUB_TOOLS: In a build walk-through, say go to step five and I jump straight there.
 
 ## Already told
 

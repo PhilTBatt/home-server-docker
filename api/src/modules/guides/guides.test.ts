@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readCircuit, wireColours, type Part, type Wire } from "../circuits/model.js";
 import { starters } from "../circuits/starters.js";
-import { diagrams, doneMost, endName, guideById, guideNamed, guides, mainsLine, sayMost, shownFor, wireLabel, wiresOf } from "./guides.js";
+import { diagrams, doneMost, endName, guideById, guideNamed, guides, mainsLine, sayMost, shortMost, shownFor, wireLabel, wiresOf } from "./guides.js";
 
 test("there is a walk-through for each sensor board, the light strips and the door opener, each with its own names", () => {
   assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "strips", "door-opener"]);
@@ -104,6 +104,22 @@ test("the words are the butler's: short, plain, British, with no exclamation, ap
       assert.ok(step.done.length <= doneMost, `${guide.id} ${step.id}`);
     }
   }
+});
+
+test("every step has a short name for the wall's step bar, sixteen characters at most and said once in its walk-through, and a wire's starts with its own colour", () => {
+  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 91);
+  for (const guide of guides) {
+    const names = guide.steps.map((step) => step.short);
+    assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length, `${guide.id} says each short name once`);
+    for (const step of guide.steps) {
+      assert.match(step.short, /^[A-Z0-9][A-Za-z0-9' :-]+$/, `${guide.id} ${step.id}`);
+      assert.ok(step.short.length <= shortMost && step.short === step.short.trim(), `${guide.id} ${step.id}: ${step.short}`);
+      if (guide.starter === null || step.wire === undefined) continue;
+      const colour = shownFor(guide, step)?.circuit.wires.find((wire) => wire.id === step.wire)?.colour ?? "";
+      assert.ok(step.short.toLowerCase().startsWith(`${colour}: `), `${guide.id} ${step.id}: ${step.short} is ${colour}`);
+    }
+  }
+  assert.deepEqual(guideById("door")?.steps.map((step) => step.short), ["Seat the Pico", "Contact", "Yellow: signal", "Black: ground", "Meter check", "Try it", "Fix it up"]);
 });
 
 test("no walk-through tells him to wire mains: where a product needs it, it says the plug-in supply or an electrician", () => {

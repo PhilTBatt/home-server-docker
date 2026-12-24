@@ -6,7 +6,7 @@ export const lockedSays = "The hub is locked down, so no walk-through is open.";
 export const noneSays = "Pick one to be taken through it a step at a time. Jarvis does the same when you say walk me through the room board.";
 
 /**
- * @typedef {{ guide: string, title: string, step: number, of: number, say: string, done: string, show: { kind: "board" | "diagram" | "words", name: string } }} OpenGuide
+ * @typedef {{ guide: string, title: string, step: number, of: number, short?: string, say: string, done: string, show: { kind: "board" | "diagram" | "words", name: string } }} OpenGuide
  * @typedef {{ id: string, title: string, steps: number }} GuideListed
  * @typedef {{ open: OpenGuide | null, guides: GuideListed[] }} GuideReply
  */
@@ -34,6 +34,7 @@ function words(value, most) {
  */
 export function isOpenGuide(value) {
   if (!isObject(value) || !words(value.guide, 24) || !words(value.title, 40) || !words(value.say, 300) || typeof value.done !== "string" || value.done.length > 160) return false;
+  if (value.short !== undefined && !words(value.short, 16)) return false;
   if (typeof value.of !== "number" || !Number.isInteger(value.of) || value.of < 1 || value.of > 40 || typeof value.step !== "number" || !Number.isInteger(value.step) || value.step < 1 || value.step > value.of) return false;
   return isObject(value.show) && (value.show.kind === "board" || value.show.kind === "diagram" || value.show.kind === "words") && words(value.show.name, 40);
 }

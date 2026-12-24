@@ -187,6 +187,8 @@ const guidedPage = { kind: "circuit", guest: false, name: "Example board", circu
 test("a walk-through's page is taken only in exactly its shape: a step, its words, what to show and at most one wire or part to pulse", () => {
   assert.equal(isCircuitPage(guidedPage), true);
   assert.equal(isCircuitPage({ ...guidedPage, guide: { ...stepShown, flash: null } }), true);
+  assert.equal(isCircuitPage({ ...guidedPage, guide: { ...stepShown, short: "Red: power" } }), true);
+  for (const short of ["", 3, null, "Seventeen letters"]) assert.equal(isCircuitPage({ ...guidedPage, guide: { ...stepShown, short } }), false, String(short));
   assert.equal(isCircuitPage({ ...guidedPage, guide: { ...stepShown, flash: { what: "part", id: "r1" } } }), true);
   assert.equal(isCircuitPage({ ...guidedPage, guide: { ...stepShown, show: "diagram" } }), true);
   assert.equal(isCircuitPage({ ...guidedPage, circuit: null, guide: { ...stepShown, show: "words", flash: null } }), true);
