@@ -29,7 +29,7 @@ export function LessonStrip(props: LessonStripProps) {
   return <StudioLessonStrip prefix="cs" {...props} finished={isFinished(props.lesson, props.reached)} showLabel={showLabel} />;
 }
 
-export function LessonsSheet(props: { done: readonly string[]; current: string | null; note: string | null; onClose: () => void; onOpen: (lesson: Lesson) => void; onAgain: () => void; onLeave: () => void }) {
+export function LessonsSheet(props: { done: readonly string[]; current: string | null; note: string | null; onClose: () => void; onOpen: (lesson: Lesson) => void; onGuide: (lesson: Lesson) => void; onAgain: () => void; onLeave: () => void }) {
   return <StudioLessonsSheet prefix="cs" focusBack=".cs-name" lessons={lessons} words={lessonsWords} {...props} />;
 }
 

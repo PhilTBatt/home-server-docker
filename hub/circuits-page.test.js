@@ -120,6 +120,15 @@ test("every button in the studio's components is a real button with a type, and 
   assert.match(board, /decorate\?: \(part: Part\) => Decoration \| null \| undefined;/);
 });
 
+test("a build guide opens from the lesson list or its address, never by starting or finishing the lesson, and shuts back to where it was opened", () => {
+  const studio = sources.get("src/circuits/ui/studio.tsx") ?? "";
+  assert.match(studio, /onGuide=\{\(one\) => openGuide\(one, "lessons"\)\}/);
+  assert.match(studio, /const openGuide = \(one: Lesson, back: "lessons" \| null\) => \{\s*setGuide\(\{ lesson: one\.id, back \}\);\s*setSheet\("guide"\);\s*\};/, "opening one touches nothing else");
+  assert.match(studio, /\{sheet === "guide" && guided !== undefined \? <GuideSheet guide=\{guided\} onClose=\{\(\) => setSheet\(guide\?\.back \?\? null\)\} \/> : null\}/);
+  assert.match(studio, /const guided = guide === null \? undefined : lessonById\(guide\.lesson\)\?\.guide;/, "whichever lesson is open, and however far it's got");
+  assert.match(studio, /askedPlace\(location\.hash\)/);
+});
+
 test("no words on the studio's page are under 12px, drawings aside, and its menu opens over everything on the board", () => {
   const drawn = /^\.cs-(?:dg|sch|d3|board)/;
   const small = allRules.flatMap(({ selectors, body }) => {
