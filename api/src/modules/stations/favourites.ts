@@ -1,4 +1,4 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { text } from "../trains/board.js";
@@ -11,6 +11,7 @@ export type FavouritesNote = (facts: Record<string, string | number>, line: stri
 export type StationFavourites = {
   list(): Promise<StationFavourite[]>;
   set(list: readonly StationFavourite[]): Promise<void>;
+  forget(): Promise<void>;
 };
 export type OwnStations = { from: string; change: string | null; to: string };
 
@@ -104,6 +105,13 @@ export function createStationFavourites(options: { file?: string; note?: Favouri
         await save(file, `${JSON.stringify({ favourites: next })}\n`);
         kept = next;
         options.note?.({ event: "set", favourites: next.length }, "favourite stations saved");
+      }),
+    forget: () =>
+      inTurn(async () => {
+        await rm(file, { force: true });
+        kept = [];
+        told = false;
+        options.note?.({ event: "forgotten" }, "favourite stations forgotten");
       }),
   };
 }

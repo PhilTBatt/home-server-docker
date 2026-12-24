@@ -40,7 +40,7 @@ async function appWith(env: Record<string, string>, guest = false) {
   await playTime.tick();
   const location = config.location === undefined ? undefined : createLocation(config.location, { store: store(), now: () => now });
   const wrapped = config.wrapped === undefined ? undefined : createWrapped({ playTime: config.playTime === undefined ? undefined : playTime, location, github: config.github.on ? github : undefined }, () => now);
-  return buildApp({ logger: false, config, modes, steam, playTime, location, github, wrapped });
+  return buildApp({ logger: false, config, modes, steam, playTime, location, github, wrapped, wrappedNow: () => now });
 }
 
 test("WRAPPED is left out unless set to on, anything else is refused, and on it makes the page private in guest mode", () => {

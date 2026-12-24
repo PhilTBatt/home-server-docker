@@ -310,3 +310,10 @@ test("the timers run on their own, are unref'd, and stop() ends them", async (t)
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(looks, stoppedAt);
 });
+
+test("containers: Beszel going quiet, every row gone old, posts no stops, and coming back posts no starts", () => {
+  const before = beszelRead(allRunning());
+  const quiet: BeszelRead = { ...beszelRead([]), stale: allRunning().length };
+  assert.deepEqual(containerChanges(before, quiet, minuteApart), { posts: [], dropped: 0 });
+  assert.deepEqual(containerChanges(quiet, before, minuteApart), { posts: [], dropped: 0 });
+});

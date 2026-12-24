@@ -42,6 +42,10 @@ export function oldPagesOf(name: string): readonly string[] {
   return tabNamed(name)?.was ?? [];
 }
 
+export function readsHidden(name: string, hidden: (id: string) => boolean): boolean {
+  return hidden(name) || oldPagesOf(name).some(hidden);
+}
+
 export function tabThere(name: string, parts: PageParts | undefined): boolean {
   const tab = tabNamed(name);
   if (tab === undefined) return partThere(name, parts);

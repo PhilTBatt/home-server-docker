@@ -1,5 +1,5 @@
 // @ts-check
-import { heldTurn, keptLook, lookFor, momentOf, standbyPage, talkingNow } from "./wall-look.js";
+import { heldTurn, keptLook, leaveKeyOf, lookFor, momentOf, standbyPage, talkingNow } from "./wall-look.js";
 import { lookFiles, lookPages } from "./wall-look-pages.js";
 import { facing, stepsByPhone } from "./wall-look-places.js";
 import { createLookShow } from "./wall-look-show.js";
@@ -131,6 +131,8 @@ export function createWallLook(parts) {
   let putAway = "";
   let morningWas = "";
   let backs = -1;
+  let leaveUp = "";
+  let leavePut = "";
 
   /** @param {number} turns @returns {boolean} */
   const spinTo = (turns) => {
@@ -200,8 +202,10 @@ export function createWallLook(parts) {
       if (morningKey !== "") morningWas = morningKey;
       const seenBacks = Number(/** @type {any} */ (at.jarvis)?.backs ?? -1);
       if (upNow && morningKey !== "" && (page !== null || home?.leave || (backs !== -1 && seenBacks !== -1 && seenBacks !== backs))) putAway = morningKey;
+      leaveUp = home?.leave ? leaveKeyOf(home.leave) : "";
+      if (leaveUp !== "" && covering && show.now()?.page === "leave" && backs !== -1 && seenBacks !== -1 && seenBacks !== backs) leavePut = leaveUp;
       backs = seenBacks;
-      const moment = momentOf({ locked: false, ringing: ring !== null, opened: page !== null, activity: talk === null ? null : activity, showing: false, morning: morningKey !== "" && putAway !== morningKey, leave: Boolean(home?.leave), resting: at.resting, bedtime: at.bedtime, guest });
+      const moment = momentOf({ locked: false, ringing: ring !== null, opened: page !== null, activity: talk === null ? null : activity, showing: false, morning: morningKey !== "" && putAway !== morningKey, leave: leaveUp !== "" && leaveUp !== leavePut, resting: at.resting, bedtime: at.bedtime, guest });
       const asleep = moment === "standby" || (moment === "night" && !home?.night);
       const city = at.picture?.cityStandby === true && !guest;
       const local = moment === "ringing" ? ring : moment === "talk" ? talk : asleep ? standbyPage(home, { day: at.picture?.day ?? "", clock: at.clock, city, night: moment === "night" }) : null;
@@ -269,6 +273,11 @@ export function createWallLook(parts) {
       if (!covering) return false;
       if (show.now()?.page === "morning") {
         putAway = morningWas;
+        wake();
+        return true;
+      }
+      if (show.now()?.page === "leave" && leaveUp !== "") {
+        leavePut = leaveUp;
         wake();
         return true;
       }

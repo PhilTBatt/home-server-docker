@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLookShow } from "./wall-look-show.js";
 import * as settings from "./wall-look-fixtures/settings.js";
+import { lampshade } from "./wall-look-fixtures/printer.js";
+import { cameraShot, holdShape, lapseShot, printerKept, printerSeams } from "./wall-look-printer.js";
 
 /** @returns {any} */
 function screen() {
@@ -66,4 +68,34 @@ test("the Wi-Fi code goes from the screen the moment guest mode ends or the page
   update(true, null);
   assert.equal(show.feed.page("settings").page, null);
   assert.ok(!JSON.stringify(drawn.at(-1)).includes("MadeUpWiFi"));
+});
+
+function printerHeld() {
+  printerSeams({ shot: () => ({ naturalWidth: 1280, naturalHeight: 720, src: "", onload: null, onerror: null }), now: () => 1_000_000 });
+  holdShape("p0123abcd01", lampshade);
+  cameraShot({ kind: "live", clock: null }, false, () => undefined);
+  cameraShot({ kind: "last", id: "0123456789ab", clock: "18:20" }, false, () => undefined);
+  lapseShot({ id: "0123456789ab", frames: [1, 2, 3], fps: 8 }, false, () => undefined);
+  return printerKept();
+}
+
+test("the printer's kept shapes, camera shots and timelapse shots go when guests come, when they leave and when lockdown starts", () => {
+  const { show, update } = screen();
+  update(false, null);
+  const held = printerHeld();
+  assert.ok(held.shots === 2 && held.frames === 3 && held.shapes >= 1, JSON.stringify(held));
+  update(false, null);
+  assert.deepEqual(printerKept(), held, "nothing goes while nothing changes");
+  update(true, null);
+  assert.deepEqual(printerKept(), { shots: 0, frames: 0, shapes: 0 }, "guests came");
+  printerHeld();
+  update(false, null);
+  assert.deepEqual(printerKept(), { shots: 0, frames: 0, shapes: 0 }, "guests left");
+  printerHeld();
+  show.update(/** @type {any} */ ({ moment: "locked", open: null, homeTab: null, said: null, clock: "18:24", still: true, reduced: false, dim: false, awake: true, guest: false, local: null, turn: null, spin: 0 }));
+  assert.deepEqual(printerKept(), { shots: 0, frames: 0, shapes: 0 }, "locked");
+  printerHeld();
+  show.update(null);
+  assert.equal(printerKept().shots, 2, "the old look taking over forgets nothing, as with the pages");
+  printerSeams({});
 });

@@ -927,6 +927,28 @@ test("Good morning and Leave now come up by themselves in the new look, a page g
   fine(waking);
 });
 
+test("Back puts Leave now away for what it was for, by the remote or by word, and it comes up again for the next thing to leave for", async () => {
+  /** @param {string} name @param {string} time */
+  const leaveFor = (name, time) => {
+    const page = lookPage("leave", ["howlong", "theway"]);
+    return { ...page, tabs: page.tabs.map((tab) => (tab.id === "theway" ? { ...tab, body: { ...tab.body, draw: { kind: "way", end: "marker", name, time } } } : tab)) };
+  };
+  for (const back of [(/** @type {Wall} */ wall) => wall.key("Escape"), (/** @type {Wall} */ wall) => wall.see(() => wall.hub.back())]) {
+    const wall = await openWall({ picture: newLook, looks: { ...looks, home: lookHome({ leave: leaveFor("Dentist", "12:30") }) } });
+    await wall.pass(second);
+    assert.equal(frameNow(wall)?.page.id, "leave");
+    await back(wall);
+    await wall.pass(second);
+    assert.equal(frameNow(wall)?.page.id, "home", "back puts it away");
+    await wall.pass(65 * second);
+    assert.equal(frameNow(wall)?.page.id, "home", "and it stays away while it's for the same thing");
+    wall.hub.looks.home = lookHome({ leave: leaveFor("Quiz night", "19:00") });
+    await wall.pass(31 * second);
+    assert.equal(frameNow(wall)?.page.id, "leave", "something else to leave for brings it up again");
+    fine(wall);
+  }
+});
+
 test("a page the hub has no new drawing for keeps its old one in the new look, and one with neither says it can't be read", async () => {
   const wall = await openWall({ picture: newLook, details: detailsFor(ownPages), looks: { home: looks.home } });
   await wall.pass(second);

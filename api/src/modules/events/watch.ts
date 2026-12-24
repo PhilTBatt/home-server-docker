@@ -1,7 +1,7 @@
 import type { BeszelRead } from "../beszel/types.js";
 import type { KumaRead } from "../kuma/types.js";
 import type { BackupState } from "../system/backup.js";
-import { matchesContainer } from "../wall/container-states.js";
+import { matchesContainer, seeing } from "../wall/container-states.js";
 import { serverNodes } from "../wall/server-map.js";
 import { factWord, type EventKind, type EventSink, type Facts } from "./feed.js";
 
@@ -57,8 +57,10 @@ function nodesSeen(read: BeszelRead): Map<string, NodeSeen> {
   return seen;
 }
 
-export function containerChanges(before: BeszelRead, after: BeszelRead, betweenMs: number): Changes {
+export function containerChanges(first: BeszelRead, second: BeszelRead, betweenMs: number): Changes {
   const posts: Change[] = [];
+  const before = seeing(first);
+  const after = seeing(second);
   if (before.source.state !== "ok" || after.source.state !== "ok") return { posts, dropped: 0 };
   const was = nodesSeen(before);
   const per: Partial<Record<EventKind, number>> = {};

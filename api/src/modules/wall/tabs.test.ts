@@ -19,7 +19,7 @@ import { lightsDesk } from "../wled/lights.js";
 import { createFolderPick } from "./folders.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import { noOtherTab } from "./moves.js";
-import { hiddenLook, openOnlyPages, pageShownMs, resolvePage, tabsOf, wallPages, withForcedPrivate } from "./pages.js";
+import { hiddenLook, openOnlyPages, pageHeldLongestMs, pageShownMs, resolvePage, tabsOf, wallPages, withForcedPrivate } from "./pages.js";
 import { ringingNow, ringKeptMs } from "./phone-page.js";
 import { createPins } from "./pin.js";
 import { anotherPage, noSuchPage, noSuchTab, notOpenNow, notRinging, pageGone, pageSwitchedOff, privateInGuest, wall } from "./routes.js";
@@ -161,6 +161,27 @@ test("each thing that passes a page on to the desk passes its tab too", () => {
     assert.equal(desk.pickHomeTab("train", 3_000), true, name);
     assert.deepEqual(inner.view(3_000).homeTab, { tab: "train", ageMs: 0 }, name);
   }
+});
+
+test("picking tabs keeps a page up only for the longest a page may be held since it was first opened", () => {
+  const desk = createJarvisDesk();
+  const opened = 5_000;
+  desk.openPage("server", "words", opened);
+  const tabs = ["memory", "network"];
+  let picks = 0;
+  let at = opened;
+  while (at + 100_000 < opened + pageHeldLongestMs) {
+    at += 100_000;
+    assert.equal(desk.pickTab(tabs[picks++ % 2] ?? "memory", at), true, `still up after ${at - opened} ms`);
+    assert.equal(desk.view(at).page?.id, "server");
+  }
+  assert.ok(picks > 400, "a pick renews it, long past its own two minutes");
+  assert.equal(desk.view(opened + pageHeldLongestMs - 1).page?.id, "server");
+  assert.equal(desk.view(opened + pageHeldLongestMs).page, null, "then it closes by itself");
+  assert.equal(desk.pickTab("memory", opened + pageHeldLongestMs), false, "and a pick can't bring it back");
+  desk.openPage("server", "words", opened + pageHeldLongestMs + 1_000);
+  assert.equal(desk.pickTab("memory", opened + pageHeldLongestMs + 101_000), true, "opened again, it starts again");
+  assert.equal(desk.view(opened + pageHeldLongestMs + 200_000).page?.tab, "memory");
 });
 
 test("a kept page keeps its tab, follows one picked while it's up, and is let go on that one", () => {
@@ -413,7 +434,8 @@ test("a ringing phone comes up for the screen the moment it starts, whoever rang
 });
 
 test("time running out shows for 5 seconds and a phone buzzed once for 10, and a screen that's waiting hears it go within a second or so", async () => {
-  const { watch, clock, look, app, who } = await tabsApp({ waitMs: 5_000 });
+  const waitMs = 30_000;
+  const { watch, clock, look, app, who } = await tabsApp({ waitMs });
   watch.started();
   clock.at += 30_000;
   watch.stopped("time");
@@ -428,9 +450,12 @@ test("time running out shows for 5 seconds and a phone buzzed once for 10, and a
   assert.equal((await look()).ringing.state, "once");
   const { seq } = await look();
   who.caller = "wall";
+  const started = performance.now();
   const waiting = app.inject({ url: `/wall/jarvis?after=${seq}` });
   setTimeout(() => (clock.at += 1), 20);
   assert.equal((await waiting).json().ringing, null, "with nothing else to stir it");
+  const took = performance.now() - started;
+  assert.ok(took < waitMs / 3, `it took ${Math.round(took)} ms of a ${waitMs} ms wait, so the wait ran out before the ring's end was seen`);
   assert.deepEqual(ringKeptMs, { found: 3_000, time: 5_000, once: 10_000 });
 });
 

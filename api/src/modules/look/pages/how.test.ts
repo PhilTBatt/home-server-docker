@@ -97,7 +97,7 @@ test("what he knows is read only while its tab is up, and never for guests", asy
   assert.equal(body(await read(given, { tab: "thinks" }), "brain"), null);
   const guest = await read(given, { tab: "brain", guest: true });
   assert.ok(!guest.tabs.some((tab) => tab.id === "brain") && !JSON.stringify(guest).includes("garden"));
-  assert.equal(reads, 0);
+  assert.equal(reads, 0, "and it isn't even read for a guest whose tab is somehow up");
   const up = body(await read(given, { tab: "brain" }), "brain");
   assert.equal(reads, 1);
   assert.deepEqual([up.big, up.rows], ["4\u00a0notes", [["Newest", "Which screws fit the lid"], ["Most linked", "The garden"], ["Changed this week", "2"]]]);

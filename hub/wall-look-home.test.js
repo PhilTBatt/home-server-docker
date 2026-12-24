@@ -1,11 +1,11 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isLookHome, isLookPage } from "./wall-look.js";
+import { isLookHome, isLookPage, soonTimer } from "./wall-look.js";
 import { look } from "./wall-look-home.js";
 import { look as night } from "./wall-look-night.js";
 import { lookPages } from "./wall-look-pages.js";
-import { setFor, timerHome } from "./wall-look-timer.js";
+import { overKeptMs, setFor, timerHome } from "./wall-look-timer.js";
 import * as fixtures from "./wall-look-fixtures/home.js";
 import * as nights from "./wall-look-fixtures/night.js";
 import { drawn, onTop } from "./wall-look-fixtures/drawn.js";
@@ -98,4 +98,15 @@ test("the night page says goodnight, holds still, and its moon is the real shape
 
 test("Home and the night each have their drawing", async () => {
   for (const id of ["home", "night"]) assert.equal(typeof (await lookPages[id]()).look.paint, "function", id);
+});
+
+test("a timer that has just gone off is still the one Home is given, so it says time's up for its ten seconds and then goes", () => {
+  const due = now + 30_000;
+  const known = [{ text: "pasta", due: new Date(due).toISOString(), from: new Date(due - 600_000).toISOString(), timer: true }, { text: "bread", due: new Date(due + 3_600_000).toISOString(), from: new Date(due).toISOString(), timer: true }];
+  const at = (/** @type {number} */ after) => timerHome(home, soonTimer(known, due + after, false), due + after);
+  assert.deepEqual([at(500).home.opens, at(500).home.tabs[0].body?.kick, at(500).home.tabs[0].body?.big], ["timer", "Pasta", "Time’s up"]);
+  assert.equal(at(overKeptMs - 1).home.tabs[0].body?.big, "Time’s up");
+  assert.equal(at(overKeptMs), home);
+  assert.equal(soonTimer(known, due + overKeptMs, false)?.text, "bread");
+  assert.equal(soonTimer(known.slice(0, 1), due + overKeptMs, false), null);
 });

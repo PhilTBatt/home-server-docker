@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
+import * as leaves from "./wall-look-fixtures/leave.js";
 import { full } from "./wall-look-fixtures/home.js";
-import { barTabs, barWide, bigRoom, bigSize, captionMost, captionNow, captionPartMs, captionParts, fit, heldTurn, homeTabMs, homeTabNow, isLookHome, isLookPage, keepStep, keptLook, keptStep, lookFor, momentOf, paceAfter, paceLooked, paceLookedChanging, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
+import { barTabs, barWide, bigRoom, bigSize, captionMost, captionNow, captionPartMs, captionParts, fit, heldTurn, homeTabMs, homeTabNow, isLookHome, isLookPage, keepStep, keptLook, keptStep, leaveKeyOf, lookFor, momentOf, mostTabs, paceAfter, paceLooked, paceLookedChanging, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
 import { lookFiles, lookPages } from "./wall-look-pages.js";
 import { facing, oldPageFor } from "./wall-look-places.js";
 
@@ -88,7 +89,7 @@ test("the guards let a newer hub's extra fields through and refuse what's odd", 
   const page = full.home;
   assert.ok(isLookPage({ ...page, extra: {}, tabs: page.tabs.map((/** @type {any} */ tab) => ({ ...tab, extra: 1, body: { ...tab.body, extra: 2 } })) }));
   const bent = (/** @type {any} */ body) => ({ ...page, tabs: [{ ...page.tabs[0], body: { ...page.tabs[0].body, ...body } }] });
-  for (const wrong of [null, [], { ...page, kind: "page" }, { ...page, bar: "wheel" }, { ...page, tabs: {} }, { ...page, tabs: Array(41).fill(page.tabs[0]) }, bent({ big: 5 }), bent({ rows: [["a"]] }), bent({ rows: Array(4).fill(["a", "b"]) }), bent({ state: "fine" }), bent({ draw: [] }), bent({ flip: { on: "a" } })]) assert.equal(isLookPage(wrong), false, JSON.stringify(wrong)?.slice(0, 80));
+  for (const wrong of [null, [], { ...page, kind: "page" }, { ...page, bar: "wheel" }, { ...page, tabs: {} }, { ...page, tabs: Array(42).fill(page.tabs[0]) }, bent({ big: 5 }), bent({ rows: [["a"]] }), bent({ rows: Array(4).fill(["a", "b"]) }), bent({ state: "fine" }), bent({ draw: [] }), bent({ flip: { on: "a" } })]) assert.equal(isLookPage(wrong), false, JSON.stringify(wrong)?.slice(0, 80));
   assert.equal(isLookHome({ ...full, notes: [{ tone: "good", what: "", since: "" }] }), false);
   assert.equal(isLookHome({ ...full, morning: {} }), false);
 });
@@ -211,4 +212,24 @@ test("every drawing's file is there, so one that failed to load is asked for aga
   }
   assert.deepEqual(Object.keys(lookPages), Object.keys(lookFiles));
   assert.ok(readFileSync(new URL("./wall-look-wall.js", import.meta.url), "utf8").includes("import(`${lookFiles[id]}?r=${tries}`)"));
+});
+
+test("a walk-through of 40 steps is a page the wall takes: the parts and every step make 41 tabs", () => {
+  const body = { kick: "Step 40", big: "Fit the last wire", sub: "", rows: [], state: "ok", tone: "next", draw: null };
+  const tabs = Array.from({ length: 41 }, (_, index) => ({ id: index === 40 ? "bench" : `step${"ab"[Math.floor(index / 26)]}${"abcdefghijklmnopqrstuvwxyz"[index % 26]}`, name: index === 0 ? "The parts" : `Step ${index}`, chip: index === 0 ? "•" : String(index), body: index === 40 ? body : null }));
+  const page = { kind: "look", id: "bench", title: "The workbench", under: "", bar: "steps", at: "18:24", opens: "bench", guest: false, tabs };
+  assert.equal(mostTabs, 41);
+  assert.equal(isLookPage(page), true);
+  assert.equal(isLookPage({ ...page, tabs: [...tabs, tabs[0]] }), false);
+});
+
+test("what Leave now is for is told apart by where it's going and when, never by the minutes left", () => {
+  const { full: five, dentist, train } = leaves;
+  assert.equal(new Set([five, dentist, train].map(leaveKeyOf)).size, 3);
+  const later = { ...five, tabs: five.tabs.map((/** @type {any} */ tab) => ({ ...tab, body: { ...tab.body, big: "Leave now", sub: "Time to go.", rows: [], draw: tab.id === "howlong" ? { kind: "ring", minutes: 0, share: 0 } : tab.body.draw } })) };
+  assert.equal(leaveKeyOf(later), leaveKeyOf(five));
+  const next = { ...train, tabs: train.tabs.map((/** @type {any} */ tab) => (tab.id === "theway" ? { ...tab, body: { ...tab.body, draw: { ...tab.body.draw, time: "08:14" } } } : tab)) };
+  assert.notEqual(leaveKeyOf(next), leaveKeyOf(train));
+  const plain = { ...five, tabs: five.tabs.map((/** @type {any} */ tab) => ({ ...tab, body: { ...tab.body, draw: null } })) };
+  assert.equal(leaveKeyOf(plain), "leave/Five-a-side at 19:00");
 });

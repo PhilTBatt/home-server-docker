@@ -24,8 +24,8 @@ const jarvis = { authorization: `Bearer ${fewest.JARVIS_API_TOKEN}` };
 const wall = { authorization: `Bearer ${fewest.WALL_TOKEN}` };
 const own = { origin: hubOrigin, "sec-fetch-site": "same-origin" };
 
-async function appWith(guest = false) {
-  const config = readConfig(fewest);
+async function appWith(guest = false, more: Record<string, string> = {}) {
+  const config = readConfig({ ...fewest, ...more });
   const dir = await mkdtemp(join(tmpdir(), "bench-app-"));
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   if (guest) await modes.set({ mode: "guest", by: "phone", until: null }, new Date());
@@ -34,11 +34,11 @@ async function appWith(guest = false) {
   const circuits = createCircuitStore({ file: join(dir, "circuits.json") });
   const lamp = await circuits.add("Example lamp", { v: 1, board: "half", parts: [{ id: "bat1", kind: "battery", at: ["tp1", "tn1"], value: 9 }, { id: "r1", kind: "resistor", at: ["a5", "a9"], value: 330 }], wires: [], code: "" }, "phone", new Date());
   await circuits.setOpen(lamp.id);
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, circuits, pcFile: join(dir, "pc.json"), modelsDir: dir });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, circuits, opensFile: join(dir, "app-opens.json"), pcFile: join(dir, "pc.json"), modelsDir: dir });
   const phone = (url: string, payload?: unknown, headers: Record<string, string> = own) => app.inject({ method: payload === undefined ? "GET" : "POST", url, cookies: testPhone, headers, ...(payload === undefined ? {} : { payload: payload as object }) });
   const as = (who: Record<string, string>, url: string, payload?: unknown) => app.inject({ method: payload === undefined ? "GET" : "POST", url, headers: who, ...(payload === undefined ? {} : { payload: payload as object }) });
   const page = async () => ((await as(wall, "/wall/jarvis")).json() as { page: { id: string; by: string } | null }).page;
-  return { app, lockdown, phone, as, page };
+  return { app, lockdown, modes, phone, as, page };
 }
 
 test("the phone starts a walk-through and the wall's page opens for it; the bench shows it, and tapping a step moves it", async () => {
@@ -102,6 +102,22 @@ test("with guests here only the phone starts a walk-through or a case, nothing i
   assert.deepEqual([(await phone("/bench/look", { seq: 1, yaw: 1, pitch: 40, zoom: 1 })).statusCode, (await phone("/bench/look", { reset: true })).json()], [409, benchLookGuest]);
 });
 
+test("with the workbench on the private list nothing opens it on the wall while guests are here, and it says so; with them gone it opens", async () => {
+  const { app, modes, phone, page } = await appWith(true, { MODES: "on", NTFY_TOPIC: "test-topic", WALL_PRIVATE_PAGES: "bench" });
+  const shown = await phone("/bench/show", { what: "walk", id: "door" });
+  assert.deepEqual([shown.statusCode, shown.json()], [200, { shown: true, wall: "private", say: "It's ready, but the workbench is private while guests are here." }]);
+  assert.equal(await page(), null, "the wall's page stays shut");
+  assert.equal((await phone("/guides/open", { guide: "door" })).statusCode, 201);
+  assert.equal(await page(), null, "a walk-through started on the phone doesn't open it either");
+  await modes.set({ mode: "normal", by: "phone", until: null }, new Date());
+  assert.equal((await phone("/bench/show", { what: "walk", id: "door" })).json().wall, "opened");
+  assert.equal((await page())?.id, "bench");
+  await app.close();
+  const open = await appWith(true, { MODES: "on", NTFY_TOPIC: "test-topic" });
+  assert.equal((await open.phone("/bench/show", { what: "walk", id: "door" })).json().wall, "opened", "and off the private list guests see it");
+  await open.app.close();
+});
+
 test("a lockdown puts the bench away: every route is refused, the wall's read too, and the walk-through doesn't come back", async () => {
   const { app, lockdown, phone, as } = await appWith();
   await phone("/guides/open", { guide: "door" });
@@ -122,7 +138,7 @@ test("a PC being built keeps its own name to itself while guests are here, in wh
   const build = { v: 1, parts: [{ id: "case1", kind: "case", name: "Example case", ref: null, guess: false, have: "need", paid: null, at: null, facts: nullFacts("case") }], plugs: [], budget: null } as unknown as Build;
   const saved = { id: "4567abcd", name: "Quokka tower", rev: 1, changed: "2026-12-20T10:00:00.000Z", build };
   const pc = { opened: async () => saved, get: async () => saved } as unknown as PcStore;
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, pc, circuitsFile: join(dir, "circuits.json"), modelsDir: dir });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, pc, opensFile: join(dir, "app-opens.json"), circuitsFile: join(dir, "circuits.json"), modelsDir: dir });
   const ask = (url: string, payload: object) => app.inject({ method: "POST", url, cookies: testPhone, headers: own, payload });
   assert.match((await ask("/guides/open", { guide: "pc" })).json().say, /^Quokka tower, in /);
   await modes.set({ mode: "guest", by: "phone", until: null }, new Date());

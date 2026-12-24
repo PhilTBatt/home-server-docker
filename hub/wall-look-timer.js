@@ -1,10 +1,10 @@
 // @ts-check
-import { barTabs } from "./wall-look.js";
+import { barTabs, overKeptMs } from "./wall-look.js";
 
 /** @typedef {import("./wall-look.js").LookHome} LookHome */
 
 export const lastMinuteMs = 60_000;
-export const overKeptMs = 10_000;
+export { overKeptMs };
 export const homeTabsMost = 5;
 const clocks = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 

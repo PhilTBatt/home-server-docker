@@ -50,11 +50,14 @@ test("the night starts at bedtime, or nine, and ends when he's up, so the evenin
 test("yesterday's part is still there when the hub restarted in the night", async () => {
   const state = { at: iso("21T23:20") };
   const folder = join(await mkdtemp(join(tmpdir(), "night-")), "events");
-  const make = () => createEventFeed({ store: createEventStore(folder, { keepYesterday: true }), now: () => state.at });
+  const store = createEventStore(folder, { keepYesterday: true });
+  let saved = (): void => undefined;
+  const written = new Promise<void>((done) => (saved = done));
+  const make = () => createEventFeed({ store: { ...store, append: (day, line) => store.append(day, line).finally(saved) }, now: () => state.at });
   const first = make();
   await first.load();
   first.post("backup.ran", { ok: false });
-  await new Promise((resolve) => setTimeout(resolve, 60));
+  await written;
   state.at = iso("22T03:00");
   const second = make();
   await second.load();

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,9 +37,21 @@ async function appWith(env: Record<string, string>, rig?: PrinterRig, lockdown?:
   const config = readConfig({ ...fewest, ...env, ...(lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date("2026-12-30T10:00:00.000Z"));
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, ...(rig === undefined ? {} : { printer: rig.parts }), ...(lockdown === undefined ? {} : { lockdown }) });
-  return { app, config };
+  const dir = await mkdtemp(join(tmpdir(), "printer-app-"));
+  leftOpen.push(() => void rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }).catch(() => undefined));
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, opensFile: join(dir, "app-opens.json"), printerDir: dir, ...(rig === undefined ? {} : { printer: rig.parts }), ...(lockdown === undefined ? {} : { lockdown }) });
+  return { app, config, dir };
 }
+
+test("what the printer keeps goes in the folder the app is given, so a test never writes into the hub's own", async () => {
+  const { app, dir } = await appWith({ PRINTER: "on" });
+  leftOpen.push(() => void app.close());
+  await app.ready();
+  const upkeep = join(dir, "printer", "upkeep.json");
+  const end = performance.now() + 20_000;
+  while ((await stat(upkeep).catch(() => null)) === null && performance.now() < end) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.ok((await stat(upkeep)).isFile(), "its upkeep file is under the folder given");
+});
 
 test("PRINTER is one switch, off unless set, a desk setting in the house group; its three settings are named when missing and refused in words that never hold the value", () => {
   assert.ok(!("printer" in readConfig(fewest)));
@@ -260,6 +272,7 @@ test("the first time the hub meets the printer it sends nothing, least of all th
     parts.tick();
     await new Promise((resolve) => setTimeout(resolve, 30));
   }
+  await untilTrue(rig, () => parts.link?.view().problem === notTrustedYet);
   assert.deepEqual([parts.link?.view().problem, printer.got.length], [notTrustedYet, 0], "tried again and again, and still not a byte sent");
   await assert.rejects(stat(pinFile));
   for (const who of [{ headers: { ...hub, ...own } }, { headers: { ...jarvis, ...own } }, { cookies: phone }]) {

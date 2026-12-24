@@ -78,6 +78,28 @@ test("a file that can't be read is never written over, and his own trains' stati
   assert.deepEqual(notes, ["bad file"]);
 });
 
+test("forgetting them takes the file away, even one that can't be read, and his own trains' stations show again", async (t) => {
+  const file = await folder(t);
+  const notes: string[] = [];
+  const store = createStationFavourites({ file, note: (facts) => notes.push(String(facts.event)) });
+  await store.forget();
+  assert.deepEqual(await store.list(), [], "with nothing saved there's nothing to take away");
+  await store.set([{ crs: "LAK", name: "Lakeside" }]);
+  await store.forget();
+  await assert.rejects(stat(file), /ENOENT/);
+  assert.deepEqual(await store.list(), []);
+  assert.deepEqual(await favouritesNow(createStationBoards(settings, { fetcher: standIn() }), store, own), { chosen: false, most: 4, list: [{ crs: "HOM", name: "HOM" }, { crs: "MID", name: "MID" }, { crs: "WRK", name: "WRK" }] });
+  await writeFile(file, '{"favourites":"oops"}');
+  const bad = createStationFavourites({ file });
+  await assert.rejects(bad.list());
+  await bad.forget();
+  await assert.rejects(stat(file), /ENOENT/);
+  assert.deepEqual(await bad.list(), []);
+  await bad.set([{ crs: "HOM", name: "Elmfield" }]);
+  assert.deepEqual((await createStationFavourites({ file }).list()).map((one) => one.crs), ["HOM"], "and he can pick again afterwards");
+  assert.deepEqual(notes, ["forgotten", "set", "forgotten"]);
+});
+
 test("a save that fails changes nothing", async (t) => {
   const file = await folder(t);
   const store = createStationFavourites({ file, save: async () => Promise.reject(new Error("full")) });
@@ -94,7 +116,7 @@ test("before he picks any they're his own train's stations, the change only when
   const boards = createStationBoards(settings, { fetcher: standIn(), clock: () => 1 });
   await boards.read("HOM");
   assert.deepEqual((await favouritesNow(boards, undefined, own)).list[0], { crs: "HOM", name: "Elmfield" }, "a board that's been read gives its name");
-  assert.deepEqual((await favouritesNow(boards, { list: async () => [{ crs: "LAK", name: "Lakeside" }], set: async () => undefined }, own)), { chosen: true, most: 4, list: [{ crs: "LAK", name: "Lakeside" }] });
+  assert.deepEqual((await favouritesNow(boards, { list: async () => [{ crs: "LAK", name: "Lakeside" }], set: async () => undefined, forget: async () => undefined }, own)), { chosen: true, most: 4, list: [{ crs: "LAK", name: "Lakeside" }] });
 });
 
 test("a pick is saved with the board's own name, in his order, and a station already kept isn't asked for again", async (t) => {
@@ -129,7 +151,7 @@ test("only his phone and the hub's own token pick: Jarvis and the wall are refus
   for (const caller of ["jarvis", "wall", "none", "location"] as const) {
     const asked: string[] = [];
     let touched = 0;
-    const app = await serve({ list: async () => (touched++, []), set: async () => void touched++ }, caller, asked);
+    const app = await serve({ list: async () => (touched++, []), set: async () => void touched++, forget: async () => void touched++ }, caller, asked);
     const reply = await app.inject({ method: "PUT", url: "/stations/favourites", payload: { stations: ["LAK"] } });
     assert.equal(reply.statusCode, 403, caller);
     assert.deepEqual([asked.length, touched], [0, 0]);

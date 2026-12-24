@@ -12,7 +12,7 @@ output_bytes=4000
 stale_seconds=120
 watched_images="adguard=adguard/adguardhome homepage=ghcr.io/gethomepage/homepage jellyfin=jellyfin/jellyfin qbittorrent=lscr.io/linuxserver/qbittorrent prowlarr=lscr.io/linuxserver/prowlarr sonarr=lscr.io/linuxserver/sonarr radarr=lscr.io/linuxserver/radarr byparr=ghcr.io/thephaseless/byparr seerr=ghcr.io/seerr-team/seerr"
 restart_services="homepage kuma jellyfin qbittorrent prowlarr sonarr radarr byparr seerr beszel beszel-agent"
-restart_settle="${HOME_HUB_RESTART_SETTLE:-5}"
+restart_settle="${HOME_HUB_RESTART_SETTLE:-20}"
 switches="DAILY_SUMMARY DEALS TRAIN_ALERTS CHORES SESSIONS SPOTIFY TALK PROJECTOR MORNING SWITCHES"
 apply_both="MORNING GOODNIGHT RECAP WRAPPED TRAIN_ALERTS WATCHERS_TRAINS WALL_GLOW_STATES WALL_LOW_POWER WALL_SURFACES WALL_CITY_STANDBY WALL_MAP WALL_ROOM_TWIN WALL_GAME_CARD NFC SPOTIFY LIBRARY PARTY_LIGHTS WLED NETWORK_ADGUARD DAILY_SUMMARY SERVER_BESZEL HEALTH_KUMA ROADMAP DEALS TRAIN_JOURNEYS TRAIN_DIAGRAM TRAIN_MAP_LINE RAIL_RADAR TRAINS_HOME TRAINS_CHANGE_WATCH MEDIA_JELLYFIN MEDIA_QBIT MEDIA_RADARR MEDIA_SONARR MEDIA_SEERR"
 apply_off_only="REMINDERS_LATER GOOGLE_CALENDAR GMAIL RECAP_SUNDAY DIARY DOG_LOG FORECAST_HERE TALK PATTERNS EXPLAIN TEACH TIMINGS HOUSE_SOUNDS WAND WALL_VOICE WALL_PINS WALL_TRACKPAD WALL_CAST_TALK MUSIC_BARS WALL_PROJECTS_BRAIN WALL_MAP_MARKS WALL_GAMES GUEST_WIFI MISSION SHARED DECK LIBRARY_PLAY LIBRARY_PHONE LIBRARY_YOUTUBE LIBRARY_YOUTUBE_SUBS STEAM XBOX ACHIEVEMENTS GAMES_FRIENDS FOOTBALL PARTY DEVICES DEVICES_PING EXPLORER ROOM_TWIN PROJECTOR PROJECTOR_OPEN_HUB NETWORK_TAILSCALE NOTIFY_BATCH WATCHERS_ACT UPDATE_WATCH API_QUIET_LOGS NIGHTLY_TESTS CANVAS MCP_CANVAS CANVAS_PICTURES CANVAS_PAGES CANVAS_JARVIS_PAGES SESSIONS GITHUB PROJECTS_BRAIN DEALS_PAGE PARTS_DEALS DECKBUILDER DELIVERIES DAY_MAP DAY_MAP_MUSIC TRAMS TRAM_TIMETABLE TRAIN_EXPLORER TRAIN_SHARE RAIL_STATIONS REACH_MAP DISRUPTIONS LEAVE_PLANNER PLANES WALL_DAY_MAP LOCATION WHO_HOME MEDIA_REQUESTS MCP_PLACES LOCATION_HOME"
@@ -517,7 +517,7 @@ restart_job() {
 write_can() {
   local service list=""
   for service in $restart_services; do list+="\"$service\","; done
-  printf '{"at":"%s","restart":[%s]}\n' "$(now)" "${list%,}" > "$results/.runner-can.json.tmp" && mv -f "$results/.runner-can.json.tmp" "$results/runner-can.json"
+  ( umask 077 && rm -f -- "$results/.runner-can.json.tmp" && printf '{"at":"%s","restart":[%s]}\n' "$(now)" "${list%,}" > "$results/.runner-can.json.tmp" ) && mv -f "$results/.runner-can.json.tmp" "$results/runner-can.json"
 }
 
 test_package() {
