@@ -6,7 +6,7 @@ import { build } from "esbuild";
 import { bubbleAround, bubbleFor } from "./wall-cards.js";
 import { look } from "./wall-look-settings.js";
 import { lookScale, spotTargets } from "./wall-look.js";
-import { isPad, menuSpots, menuTiles, moreQuery, moreWord, padAims, padBubblePad, padHolds, padKeepMs, padKey, padShown, padSpot, padSteps } from "./wall-menu.js";
+import { isPad, menuSpots, menuTiles, moreQuery, moreWord, padAims, padBubblePad, padHolds, padKeepMs, padKey, padShown, padSpot, padSteps, refusedFrom, refusedMostChars, refusedMostMs, refusedNow } from "./wall-menu.js";
 import { pageMapView } from "./wall-pages.js";
 
 const wallJs = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
@@ -143,7 +143,7 @@ test("the wall has one highlight and one picker: the pad's goes through targets(
   assert.match(wallJs, /fetch\(`\/api\/wall\/jarvis\?after=\$\{state\.seq\}&private=\$\{encodeURIComponent\(pages\.privateNow\.join\(","\)\)\}\$\{moreQuery\(moreTold\.word\)\}`, /, "the yes or no rides on the read the screen already makes");
   assert.equal((wallJs.match(/moreQuery\(/g) ?? []).length, 1);
   assert.doesNotMatch(wallJs, /method: "(POST|PUT|DELETE)"[^\n]*(pad|more)/i);
-  assert.match(apiTv, /export type PadView = \{ at: string \| null; pick: number; more: number \};/, "the shape the screen checks is the one the hub sends");
+  assert.match(apiTv, /export type PadView = \{ at: string \| null; pick: number; more: number \} & RefusedView;/, "the shape the screen checks is the one the hub sends");
 });
 
 test("the highlight is thick, bright and ringed twice so it shows on any page from across the room, moves fast, and holds still on a low-power screen", () => {
@@ -158,4 +158,40 @@ test("the highlight is thick, bright and ringed twice so it shows on any page fr
   assert.match(rule("body.low-power .stage.pad-on .bubble", lowCss), /transition: none;/);
   assert.match(wallCss, /\.stage\.pad-on \.pointer,\n\.stage\.pad-on \.trail,\n\.stage\.pad-on \.fit-chip \{\n  display: none;\n\}/);
   assert.doesNotMatch(wallCss.slice(wallCss.indexOf(".stage.pad-on"), wallCss.indexOf("@keyframes pad-pulse") + 400), /color-mix|:has\(|@container|inset:/, "nothing newer than the rest of the wall's styles use");
+});
+
+const apiWords = readFileSync(new URL("../api/src/modules/gadgets/refused-words.ts", import.meta.url), "utf8");
+const lookCss = readFileSync(new URL("./wall-look.css", import.meta.url), "utf8");
+const wallHtml = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
+
+test("a refused press's words come with the pad in one exact shape, no longer than the hub sends and no longer lived than its three seconds", () => {
+  const pad = { at: null, pick: 0, more: 0 };
+  const said = "Hold to talk is switched off";
+  assert.equal(isPad({ ...pad, refused: { said, leftMs: 3_000 } }), true);
+  for (const refused of [null, undefined, said, {}, { said }, { said, leftMs: 3_001 }, { said, leftMs: -1 }, { said, leftMs: 1.5 }, { said: "", leftMs: 5 }, { said: "x".repeat(refusedMostChars + 1), leftMs: 5 }, { said, leftMs: 5, more: 1 }]) assert.equal(isPad({ ...pad, refused }), false, JSON.stringify(refused));
+  assert.equal(Number(/export const refusedShownMs = ([\d_]+);/.exec(apiWords)?.[1].replace(/_/g, "")), refusedMostMs);
+  assert.match(apiWords, /export type RefusedView = \{ refused\?: \{ said: string; leftMs: number \} \};/);
+});
+
+test("the words are up for as long as the hub says is left, on a screen that was already on or has just loaded, and never in a lockdown", () => {
+  const pad = { at: null, pick: 0, more: 0 };
+  const up = refusedFrom({ ...pad, refused: { said: "No", leftMs: 1_200 } }, 5_000);
+  assert.deepEqual(up, { said: "No", until: 6_200 });
+  assert.deepEqual([refusedNow(up, 5_000, false), refusedNow(up, 6_199, false), refusedNow(up, 6_200, false), refusedNow(up, 5_000, true), refusedNow(null, 5_000, false)], ["No", "No", "", "", ""]);
+  assert.deepEqual([refusedFrom(pad, 5_000), refusedFrom(null, 5_000)], [null, null], "a read with none takes them down");
+  assert.match(wallJs, /  padNow\.refused = refusedFrom\(next, now\);/);
+  assert.match(wallJs, /const words = refusedNow\(padNow\.refused, now, lockedDown\(state\.picture\) \|\| lockedDown\(state\.jarvis\)\);/);
+  assert.match(wallJs, /setTimeout\(\(\) => showRefused\(Date\.now\(\)\), padNow\.refused\.until - now\);/, "taken down on time, not at the next tick");
+  assert.match(wallJs, /drawPointer\(now\);\n  showRefused\(now\);/);
+});
+
+test("the words are plain text, big enough for across the room, over both looks, and nothing about them moves", () => {
+  assert.match(wallHtml, /<p id="pad-said" class="pad-said" role="status" hidden><\/p>/);
+  assert.match(wallJs, /const box = byId\("pad-said"\);\n  setText\(box, words\);/);
+  const rule = /\.pad-said \{([^}]*)\}/.exec(wallCss)?.[1] ?? "";
+  assert.ok(Number(/font-size: (\d+)px;/.exec(rule)?.[1]) >= 32, "32 of the wall's 720 lines, near 3 cm on a 43 inch TV");
+  assert.ok(Number(/z-index: (\d+);/.exec(rule)?.[1]) > 45, "over the new look and its notes");
+  assert.doesNotMatch(rule, /transition|animation/, "so there's nothing for a low-power screen to stop");
+  assert.match(wallCss, /\.pad-said\[hidden\] \{\n  display: none;\n\}/);
+  assert.match(lookCss, /#stage\.lk-on > :not\(#look\)[^{]*:not\(\.pad-said\)[^{]*\{\n  display: none !important;/);
 });

@@ -48,6 +48,8 @@ export const lookingRefusals: Partial<Record<DeskAnswer["outcome"], string>> = {
   "no answer": "Jarvis didn't answer in time, so the press was dropped and he won't say what's on the wall",
 };
 
+export const jarvisRefusals: readonly string[] = [talkOff, muteNoChat, pressLate, muteLate, ...Object.values(refusals).map((one) => one.said), ...Object.values(lookingRefusals)];
+
 export const letGoSaid: Record<string, string> = { sent: "Sent", nothing: "Nothing was heard, so nothing was sent", "no answer": `Let go, but Jarvis didn't say it had ended. If he's gone, ears stops by itself on silence or after ${earsLongestS} seconds`, ended: "It had already ended" };
 
 function saidOf(what: JarvisWhat, answer: DeskAnswer, within = false): RunDone {

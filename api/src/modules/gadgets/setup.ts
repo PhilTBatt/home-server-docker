@@ -8,11 +8,13 @@ import { houseLevels, houseRunner, type HouseAsk } from "./house-moves.js";
 import type { Lamp } from "./lamp.js";
 import { createRunners, type MoveGroup, type Runner } from "./moves.js";
 import { createPairing, type Pairing } from "./pairing.js";
+import { isPicoKind } from "./pico.js";
 import { setUpPico, type PicoWiring } from "./pico-wiring.js";
 import { createPresses, type Presses } from "./presses.js";
 import { pressRoutes, shownGadget } from "./press-routes.js";
 import { gadgetsStore } from "./privacy.js";
 import { gadgetAt, ownNets, type Net } from "./reach.js";
+import { createRefusedWords, screenParts, type RefusedWords } from "./refused-words.js";
 import type { TestReadings } from "./run.js";
 import { gadgetsRoutes } from "./routes.js";
 import type { ScreenOf } from "./screen.js";
@@ -34,6 +36,7 @@ export type GadgetsSetUp = {
   testReadings(minutes: number): TestReadings | undefined;
   forgetPrinted(): void;
   saved: SavedButtons;
+  refusedWords: RefusedWords;
   lamp(lamp: Lamp | undefined): void;
 };
 
@@ -69,12 +72,14 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
   });
   const shared = { gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked };
   const pico = await setUpPico(app, { prefix: wiring.prefix, ...shared, now: clock, file: wiring.parts?.partsFile, root: wiring.parts?.root, screen: () => screenOf }, wiring.pico);
+  const refusedWords = createRefusedWords({ hasScreen: (gadget) => isPicoKind(gadget.kind) && pico.saved.of(gadget).some((part) => screenParts.includes(part)), now: clock === undefined ? undefined : () => clock().getTime() });
   app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.shown(gadget) }), mine: pico.mine });
-  app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, waitMs: wiring.parts?.waitMs, screen: (gadget) => (wiring.pico?.on === true ? screenOf?.(gadget) : undefined) });
+  app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, waitMs: wiring.parts?.waitMs, refusedWords, screen: (gadget) => (wiring.pico?.on === true ? screenOf?.(gadget) : undefined) });
   return {
     gadgets,
     presses,
     saved,
+    refusedWords,
     stores: [gadgetsStore(gadgets, wiring.parts?.file, saved, wiring.parts?.buttonsFile, wiring.parts?.partsFile)],
     seen: (routeKey, bearer, request) => pico.seen(gadgetAt(gadgets, routeKey, bearer, { protocol: request.protocol, ip: request.ip }, nets())),
     register: (group, runner) => runners.register(group, runner),

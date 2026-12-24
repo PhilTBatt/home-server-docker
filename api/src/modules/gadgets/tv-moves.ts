@@ -1,5 +1,6 @@
 import type { WallDoes } from "../wall/routes.js";
 import type { RunDone, Runner } from "./moves.js";
+import type { RefusedView } from "./refused-words.js";
 import { doneOf, wallBy, wallNotUp } from "./wall-moves.js";
 
 export const menuPage = "pages";
@@ -14,9 +15,9 @@ export const menuClosed = "Menu closed";
 export type MenuEntry = { id: string; title: string };
 export type MenuGroup = { name: string; entries: MenuEntry[] };
 export type MenuWay = "up" | "down" | "left" | "right";
-export type PadView = { at: string | null; pick: number; more: number };
+export type PadView = { at: string | null; pick: number; more: number } & RefusedView;
 export type TvShown = { open: string | null; tab: string | null; folder: string | null; menu: { up: boolean; at: string | null; groups: MenuGroup[] } };
-export type TvParts = { wall: () => WallDoes | undefined; list: () => Promise<MenuGroup[]>; stir: () => void; newLook: () => boolean; guest: () => boolean; looking?: Runner };
+export type TvParts = { wall: () => WallDoes | undefined; list: () => Promise<MenuGroup[]>; stir: () => void; newLook: () => boolean; guest: () => boolean; looking?: Runner; refused?: () => RefusedView };
 export type Tv = { runner: Runner; up(): boolean; view(): PadView; shown(): Promise<TvShown>; looking(ask: Runner): void };
 
 const idPattern = /^[a-z]{1,20}$/;
@@ -156,7 +157,7 @@ export function createTv(parts: TvParts): Tv {
   return {
     runner,
     up,
-    view: () => ({ at: up() ? at : null, pick, more }),
+    view: () => ({ at: up() ? at : null, pick, more, ...parts.refused?.() }),
     async shown() {
       const { open, tab, folder } = parts.wall()?.at() ?? { open: null, tab: null, folder: null };
       const menuUp = up();
