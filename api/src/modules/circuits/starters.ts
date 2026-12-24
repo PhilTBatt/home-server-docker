@@ -183,6 +183,134 @@ while True:
     time.sleep_ms(250)
 `;
 
+const joystickCode = `from machine import ADC, Pin
+import time
+
+across = ADC(26)
+up = ADC(27)
+press = Pin(16, Pin.IN, Pin.PULL_UP)
+
+while True:
+    x = round(across.read_u16() * 100 / 65535)
+    y = round(up.read_u16() * 100 / 65535)
+    print("across", x, "up", y, "pressed" if press.value() == 0 else "")
+    time.sleep_ms(200)
+`;
+
+const keypadCode = `from machine import Pin
+import time
+
+KEYS = ("123A", "456B", "789C", "*0#D")
+rows = [Pin(n, Pin.IN, Pin.PULL_UP) for n in (2, 3, 4, 5)]
+columns = [Pin(n, Pin.IN, Pin.PULL_UP) for n in (6, 7, 8, 9)]
+
+def held():
+    found = None
+    for r, row in enumerate(rows):
+        row.init(Pin.OUT, value=0)
+        for c, column in enumerate(columns):
+            if column.value() == 0:
+                found = KEYS[r][c]
+        row.init(Pin.IN, Pin.PULL_UP)
+    return found
+
+last = None
+while True:
+    key = held()
+    if key != last:
+        if key is not None:
+            print("key", key)
+        last = key
+    time.sleep_ms(20)
+`;
+
+const lcdCode = `from machine import Pin
+import time
+
+rs = Pin(10, Pin.OUT)
+enable = Pin(11, Pin.OUT)
+data = [Pin(n, Pin.OUT) for n in (12, 13, 14, 15)]
+
+def half(value):
+    for bit in range(4):
+        data[bit].value((value >> bit) & 1)
+    enable.on()
+    time.sleep_us(2)
+    enable.off()
+    time.sleep_us(100)
+
+def send(value, letter=False):
+    rs.value(letter)
+    half(value >> 4)
+    half(value & 15)
+
+def command(value):
+    send(value)
+    time.sleep_ms(2)
+
+def start():
+    time.sleep_ms(50)
+    rs.off()
+    for wait in (5, 1, 1):
+        half(3)
+        time.sleep_ms(wait)
+    half(2)
+    command(0x28)
+    command(0x0C)
+    command(0x06)
+    command(0x01)
+
+def show(row, text):
+    command(0x80 | (0x40 * row))
+    for letter in text:
+        send(ord(letter), True)
+
+start()
+show(0, "Circuit studio")
+count = 0
+while True:
+    show(1, "count " + str(count) + "  ")
+    count += 1
+    time.sleep(1)
+`;
+
+const servoCode = `from machine import Pin, PWM
+import time
+
+servo = PWM(Pin(15))
+servo.freq(50)
+
+def turn(degrees):
+    servo.duty_ns(500000 + round(degrees * 2000000 / 180))
+
+while True:
+    for degrees in (0, 90, 180, 90):
+        turn(degrees)
+        print("horn at", degrees)
+        time.sleep(1)
+`;
+
+const distanceCode = `from machine import Pin, time_pulse_us
+import time
+
+trigger = Pin(14, Pin.OUT, value=0)
+echo = Pin(15, Pin.IN)
+
+def measure():
+    trigger.on()
+    time.sleep_us(10)
+    trigger.off()
+    took = time_pulse_us(echo, 1, 30000)
+    if took < 0:
+        return None
+    return took / 58.3
+
+while True:
+    cm = measure()
+    print("nothing in range" if cm is None else "{:.1f} cm".format(cm))
+    time.sleep_ms(500)
+`;
+
 export const starters: readonly Starter[] = [
   {
     id: "one-led",
@@ -442,6 +570,124 @@ export const starters: readonly Starter[] = [
     },
   },
   ...gadgetStarters,
+  {
+    id: "joystick",
+    name: "Joystick",
+    about: "A joystick on 3V3: across into GP26, up and down into GP27, its press on GP16 with a pull-up. Slide it and watch the numbers.",
+    circuit: {
+      v: 1,
+      board: "full",
+      parts: [
+        { id: "pico1", kind: "pico", at: [...picoAt] },
+        { id: "joy1", kind: "joystick", at: ["a24", "a25", "a26", "a27", "a28"], value: 0.5, set: 0.5 },
+      ],
+      wires: [
+        { id: "w1", from: "b24", to: "b3", colour: "black" },
+        { id: "w2", from: "b25", to: "j5", colour: "red" },
+        { id: "w3", from: "b26", to: "j10", colour: "yellow" },
+        { id: "w4", from: "b27", to: "j9", colour: "green" },
+        { id: "w5", from: "b28", to: "j20", colour: "blue" },
+      ],
+      code: joystickCode,
+    },
+  },
+  {
+    id: "keypad",
+    name: "Keypad",
+    about: "A 4 by 4 keypad: rows on GP2 to GP5, columns on GP6 to GP9. The code pulls one row low at a time and prints the key you hold.",
+    circuit: {
+      v: 1,
+      board: "full",
+      parts: [
+        { id: "pico1", kind: "pico", at: [...picoAt] },
+        { id: "kp1", kind: "keypad", at: ["a24", "a25", "a26", "a27", "a28", "a29", "a30", "a31"] },
+      ],
+      wires: [
+        { id: "w1", from: "e24", to: "b4", colour: "white" },
+        { id: "w2", from: "e25", to: "b5", colour: "white" },
+        { id: "w3", from: "e26", to: "b6", colour: "white" },
+        { id: "w4", from: "e27", to: "b7", colour: "white" },
+        { id: "w5", from: "e28", to: "b9", colour: "yellow" },
+        { id: "w6", from: "e29", to: "b10", colour: "yellow" },
+        { id: "w7", from: "e30", to: "b11", colour: "yellow" },
+        { id: "w8", from: "e31", to: "b12", colour: "yellow" },
+      ],
+      code: keypadCode,
+    },
+  },
+  {
+    id: "lcd-screen",
+    name: "LCD screen",
+    about: "The 16 by 2 screen in four-bit mode on GP10 to GP15, on USB's 5 V. On the real one put 220 Ω in line with A: its backlight may have none.",
+    circuit: {
+      v: 1,
+      board: "full",
+      parts: [
+        { id: "pico1", kind: "pico", at: [...picoAt] },
+        { id: "lcd1", kind: "lcd", at: ["a24", "a25", "a26", "a27", "a28", "a29", "a30", "a31", "a32", "a33", "a34", "a35", "a36", "a37", "a38", "a39"] },
+        { id: "r1", kind: "resistor", at: ["d26", "g26"], value: 2200 },
+      ],
+      wires: [
+        { id: "w1", from: "j1", to: "bp1", colour: "red" },
+        { id: "w2", from: "j3", to: "bn3", colour: "black" },
+        { id: "w3", from: "e24", to: "bn24", colour: "black" },
+        { id: "w4", from: "e25", to: "bp25", colour: "red" },
+        { id: "w5", from: "j26", to: "bn26", colour: "black" },
+        { id: "w6", from: "e27", to: "b14", colour: "green" },
+        { id: "w7", from: "e28", to: "bn28", colour: "black" },
+        { id: "w8", from: "e29", to: "b15", colour: "blue" },
+        { id: "w9", from: "e34", to: "b16", colour: "orange" },
+        { id: "w10", from: "e35", to: "b17", colour: "orange" },
+        { id: "w11", from: "e36", to: "b19", colour: "orange" },
+        { id: "w12", from: "e37", to: "b20", colour: "orange" },
+        { id: "w13", from: "e38", to: "bp38", colour: "red" },
+        { id: "w14", from: "e39", to: "bn39", colour: "black" },
+      ],
+      code: lcdCode,
+    },
+  },
+  {
+    id: "servo-sweep",
+    name: "Servo sweep",
+    about: "A servo fed from USB's 5 V, with its signal on GP15. The code sends 50 pulses a second and the horn goes to 0, 90 and 180 degrees.",
+    circuit: {
+      v: 1,
+      board: "full",
+      parts: [
+        { id: "pico1", kind: "pico", at: [...picoAt] },
+        { id: "srv1", kind: "servo", at: ["a24", "a25", "a26"] },
+      ],
+      wires: [
+        { id: "w1", from: "b24", to: "b3", colour: "black" },
+        { id: "w2", from: "b25", to: "j1", colour: "red" },
+        { id: "w3", from: "b26", to: "b20", colour: "orange" },
+      ],
+      code: servoCode,
+    },
+  },
+  {
+    id: "distance-sensor",
+    name: "Distance sensor",
+    about: "An HC-SR04 on USB's 5 V. Trig is on GP14, and Echo comes down through 1 kΩ and 2 kΩ to GP15, because it answers at 5 V.",
+    circuit: {
+      v: 1,
+      board: "full",
+      parts: [
+        { id: "pico1", kind: "pico", at: [...picoAt] },
+        { id: "dist1", kind: "sonar", at: ["a24", "a25", "a26", "a27"], value: 20 },
+        { id: "r1", kind: "resistor", at: ["c26", "c30"], value: 1000 },
+        { id: "r2", kind: "resistor", at: ["d30", "d34"], value: 2000 },
+      ],
+      wires: [
+        { id: "w1", from: "b24", to: "j1", colour: "red" },
+        { id: "w2", from: "b25", to: "b19", colour: "yellow" },
+        { id: "w3", from: "b30", to: "b20", colour: "green" },
+        { id: "w4", from: "b27", to: "b3", colour: "black" },
+        { id: "w5", from: "b34", to: "d3", colour: "black" },
+      ],
+      code: distanceCode,
+    },
+  },
   {
     id: "room-board",
     name: "Room sensor board",

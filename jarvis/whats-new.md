@@ -178,6 +178,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: In the parts drawer on your phone, photograph some old bits and I say what each one is, what it's good for, what its label says and whether to keep it. Tick the ones you want and only those go in. It needs photos to Claude switched on.
 - 2026-12-24: Your light strip can show what I'm doing, in the wall's own blue: steady while I listen, breathing while I think, a gentle beat while I talk, then back to exactly what it was. It starts off: switch it on from your phone's Switches page.
 - 2026-12-24: There are cases to print for the controller, the shortcut pad with a knob for each dial, and the room box, and a frosted dome for the wooden light. Open the model designer on your phone and start from a board case.
+- 2026-12-24: The circuit studio has your starter kit's joystick, keypad, screen, servo and distance sensor. Each has a starter that runs, and it warns you when one's wired wrong, like the distance sensor's 5 volt echo going straight into the Pico.
 
 ## Already told
 

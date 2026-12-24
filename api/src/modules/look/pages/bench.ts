@@ -23,6 +23,7 @@ const faultSays: Readonly<Record<FaultKind, string>> = {
   "supply-limited": "can’t give that much current",
   "reversed-cap": "is in backwards",
   "transistor-over": "is carrying more than it’s rated for",
+  "wired-wrong": "is wired in a way that won’t work",
 };
 
 export function stepTab(index: number, at: number): string {

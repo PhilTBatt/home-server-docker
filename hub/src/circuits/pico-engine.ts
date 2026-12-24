@@ -1,5 +1,8 @@
 import { GPIOPinState, Simulator, USBCDC } from "rp2040js";
 import type { RP2040, RPI2C } from "rp2040js";
+import { createKit } from "./pico-kit.js";
+import type { KitPin } from "./pico-kit.js";
+import type { KitSetting } from "./kit-types.js";
 import { adcChannels, adcFullVolts, gpioCount, stillAir, stillMotion } from "./pico-protocol.js";
 import { createGadgets } from "./gadget-devices.js";
 import type { DialMove, Gadget } from "./gadget-devices.js";
@@ -25,6 +28,7 @@ export type Pico = {
   setImu(imu: ImuSetting | null): void;
   setMotion(motion: Motion): void;
   setStrips(gpios: readonly number[]): void;
+  setKit(kit: KitSetting): void;
   setSensors(sensors: readonly I2cSensor[]): void;
   setAir(air: Air): void;
   setGadgets(gadgets: readonly Gadget[]): void;
@@ -448,6 +452,18 @@ export function createPico(options: PicoOptions): Pico {
   const sent: string[] = new Array<string>(gpioCount).fill("");
   let windowStart = 0;
   const adcVolts = new Float64Array(adcChannels);
+  const kitPins: Readonly<Record<number, KitPin>> = { [GPIOPinState.High]: "high", [GPIOPinState.Low]: "low", [GPIOPinState.InputPullUp]: "up", [GPIOPinState.InputPullDown]: "down" };
+  const kit = createKit({
+    nanos: () => nanos(),
+    pin: (gpio) => kitPins[mcu?.gpio[gpio]?.value ?? -1] ?? "float",
+    refresh: (gpio) => refresh(gpio),
+    after: (delay, run) => {
+      const alarm = sim?.clock.createAlarm(run);
+      alarm?.schedule(delay);
+      return () => alarm?.cancel();
+    },
+  });
+  let kitSent = "";
 
   const imu = createImu();
   const climate = createClimate(() => nanos());
@@ -722,11 +738,13 @@ export function createPico(options: PicoOptions): Pico {
     const value = pin.value;
     const outside = external[gpio] ?? null;
     const data = buses.find((bus) => bus.sda === gpio);
+    const fromKit = kit.input(gpio);
     let next: boolean;
     if (value === GPIOPinState.High) next = true;
     else if (value === GPIOPinState.Low) next = false;
     else if (data !== undefined) next = !data.low;
     else if (buses.some((bus) => bus.scl === gpio)) next = true;
+    else if (fromKit !== null) next = fromKit === 1;
     else if (outside !== null) next = outside === 1;
     else if (value === GPIOPinState.InputPullUp) next = true;
     else if (value === GPIOPinState.InputBusKeeper) next = inputs[gpio] === true;
@@ -803,6 +821,7 @@ export function createPico(options: PicoOptions): Pico {
     if (pin === undefined) return;
     pin.addListener((value) => {
       refresh(gpio);
+      kit.edge(gpio);
       for (const bus of buses) {
         if (gpio === bus.sda) bus.wire.sda(value !== GPIOPinState.Low);
         else if (gpio === bus.scl) bus.wire.scl(value !== GPIOPinState.Low);
@@ -967,6 +986,8 @@ export function createPico(options: PicoOptions): Pico {
       strip.fallAt = 0;
     }
     stripFrames = new Map();
+    kit.reset();
+    kitSent = "";
     imu.reset();
     climate.reset();
     light.reset();
@@ -1116,6 +1137,12 @@ export function createPico(options: PicoOptions): Pico {
     secondCount += words.length;
     text = "";
     dropped = 0;
+    const told = kit.report();
+    const kitMark = JSON.stringify(told);
+    if (kitMark !== kitSent) {
+      kitSent = kitMark;
+      emit({ type: "kit", kit: told });
+    }
     const screens = gadgets.screens();
     emit({ type: "frame", time: time / 1e9, speed, pins, text: words, dropped: lost, strips: frames, ...(screens.length === 0 ? {} : { screens }) });
   }
@@ -1157,6 +1184,8 @@ export function createPico(options: PicoOptions): Pico {
     softReset() {
       if (mcu === null || current === "off" || current === "booting") return;
       pending = null;
+      kit.reset();
+      kitSent = "";
       interrupt();
     },
     pause(next) {
@@ -1228,6 +1257,9 @@ export function createPico(options: PicoOptions): Pico {
     },
     setMotion(motion) {
       imu.move(motion);
+    },
+    setKit(next) {
+      kit.set(next);
     },
     setStrips(gpios) {
       for (const gpio of [...strips.keys()]) if (!gpios.includes(gpio)) strips.delete(gpio);

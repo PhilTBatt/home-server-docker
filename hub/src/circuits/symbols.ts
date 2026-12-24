@@ -484,6 +484,23 @@ export function beamChip(at: Spot, set: number, color?: string): ChipOptions {
   return { at, name: set === 1 ? "Beam clear" : "Beam broken", top: { key: "vcc", label: "V+" }, bottom: { key: "gnd", label: "GND" }, sides: [{ key: "led", label: "LED+" }, { key: "ledgnd", label: "LED−" }, { key: "out", label: "OUT" }], ...(color === undefined ? {} : { color }) };
 }
 
+const kitChips: Readonly<Record<string, { name: string; top: [string, string]; bottom: [string, string]; sides: readonly [string, string][] }>> = {
+  joystick: { name: "Joystick", top: ["vcc", "+5V"], bottom: ["gnd", "GND"], sides: [["vrx", "VRx"], ["vry", "VRy"], ["sw", "SW"]] },
+  keypad: { name: "Keypad", top: ["r1", "R1"], bottom: ["c4", "C4"], sides: [["r2", "R2"], ["r3", "R3"], ["r4", "R4"], ["c1", "C1"], ["c2", "C2"], ["c3", "C3"]] },
+  lcd: { name: "LCD", top: ["vdd", "VDD"], bottom: ["vss", "VSS"], sides: [["v0", "V0"], ["rs", "RS"], ["rw", "RW"], ["e", "E"], ["d0", "D0"], ["d1", "D1"], ["d2", "D2"], ["d3", "D3"], ["d4", "D4"], ["d5", "D5"], ["d6", "D6"], ["d7", "D7"], ["a", "A"], ["k", "K"]] },
+  servo: { name: "Servo", top: ["v", "5V"], bottom: ["gnd", "GND"], sides: [["sig", "SIG"]] },
+  sonar: { name: "HC-SR04", top: ["vcc", "VCC"], bottom: ["gnd", "GND"], sides: [["trig", "TRIG"], ["echo", "ECHO"]] },
+};
+
+const kitSpare: readonly string[] = ["d0", "d1", "d2", "d3"];
+
+export function kitChip(kind: string, at: Spot, shown?: readonly string[], color?: string): ChipOptions | null {
+  const facts = kitChips[kind];
+  if (facts === undefined) return null;
+  const sides = facts.sides.filter(([key]) => kind !== "lcd" || shown === undefined || !kitSpare.includes(key) || shown.includes(key));
+  return { at, name: facts.name, top: { key: facts.top[0], label: facts.top[1] }, bottom: { key: facts.bottom[0], label: facts.bottom[1] }, sides: sides.map(([key, label]) => ({ key, label })), least: kind === "lcd" ? 64 : 84, ...(color === undefined ? {} : { color }) };
+}
+
 export type KindSymbol = { symbol: string; drawn: Drawn; pins: Record<string, Spot>; bounds: Bounds };
 
 export const symbolNames: Readonly<Record<Kind, string>> = {
@@ -507,6 +524,11 @@ export const symbolNames: Readonly<Record<Kind, string>> = {
   sht: "sht",
   lux: "lux",
   pir: "pir",
+  joystick: "joystick",
+  keypad: "keypad",
+  lcd: "lcd",
+  servo: "servo",
+  sonar: "sonar",
   reed: "switch",
   beam: "beam",
   bme: "bme",
@@ -553,6 +575,11 @@ export function symbolFor(kind: Kind, o: KindOptions): KindSymbol {
     const options = stripChip(o.at, o.count ?? 8, o.color);
     const drawn = chip("strip", options);
     return { symbol: "strip", drawn, pins: drawn.pins, bounds: chipBounds(options) };
+  }
+  const kit = kitChip(kind, o.at, o.shown, o.color);
+  if (kit !== null) {
+    const drawn = chip(kind, kit);
+    return { symbol: kind, drawn, pins: drawn.pins, bounds: chipBounds(kit) };
   }
   if (kind === "reed") return plain("switch", toggle({ ...base, closed: o.set === 1 }));
   if (kind === "beam") {

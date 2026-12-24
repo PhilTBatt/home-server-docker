@@ -26,6 +26,8 @@ import { CloseIcon, LessonIcon } from "./icons.js";
 import { Inspector, isSensor, SensorControls, type InspectorActions } from "./inspector.js";
 import { GadgetControls } from "./gadget-controls.js";
 import { isGadget } from "../gadget-parts.js";
+import { hasKitControls, KitControls } from "./kit-controls.js";
+import { heldOf } from "../kit.js";
 import { WallSheet } from "../../bench/wall-sheet.js";
 import { NeedsSheet } from "./needs-sheet.js";
 import type { Decoration } from "./part-shapes.js";
@@ -776,6 +778,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const runDecorate = useMemo(() => (frame === null ? null : decorationsOf(circuit, frame)), [circuit, frame]);
   const pressedKey = frame === null ? "" : frame.parts.filter((part) => part.state === "pressed").map((part) => part.id).join(",");
   const liveNow = useMemo<Live>(() => (pressedKey === "" ? noLive : { pressed: pressedKey.split(",") }), [pressedKey]);
+  const heldKeys = useMemo(() => heldOf(frame), [frame]);
   const pick = (hit: Hit) => {
     if (probing) {
       const probe = probeOf(hit);
@@ -1143,6 +1146,8 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
                   onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))}
                   run={{ screen: frame.parts.find((one) => one.id === readingPart.id)?.screen ?? null, onDial: (move) => controller.moveDial(move) }}
                 />
+              ) : readingPart !== undefined && hasKitControls(readingPart) ? (
+                <KitControls part={readingPart} onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))} onPress={(id, down) => controller.press(id, down)} held={heldKeys} />
               ) : readingPart !== undefined && isSensor(readingPart) ? (
                 <SensorControls part={readingPart} onSet={(field, value, merge) => setState((state) => setField(state, readingPart.id, field, value, merge))} />
               ) : readingPart?.kind === "buzzer" ? (

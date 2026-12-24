@@ -285,6 +285,10 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
           lastSignature = signature(caught);
           publish({ frame: caught });
         },
+        onKit: (report) => {
+          runner.setKit(report);
+          if (!snap.running && snap.mode === "run") publish({ frame: runner.frame() });
+        },
         onEnded: (error, stopped) => {
           pico({ status: "ready", error, speed: null });
           if (error !== null) emit({ type: "error", error });

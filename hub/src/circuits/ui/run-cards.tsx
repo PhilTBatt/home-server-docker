@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { models, stripOf, type Circuit, type Part } from "../model.js";
+import { kitHow, kitNouns } from "../kit.js";
 import { ledLimit, ratings } from "../ratings.js";
 import type { Rating } from "../ratings.js";
 import { plainReading, plainStrip, whyNot, type Fault, type RunFrame } from "../runner.js";
@@ -19,7 +20,7 @@ export const kitOhms: readonly number[] = [100, 150, 220, 330, 470, 680, 1000, 1
 const minus = "−";
 
 export function editWords(part: Part): string {
-  return `Edit this ${editNouns[part.kind] ?? "part"}`;
+  return `Edit this ${editNouns[part.kind] ?? kitNouns[part.kind] ?? "part"}`;
 }
 
 export function howWords(part: Part, pressed: boolean): string | null {
@@ -30,6 +31,7 @@ export function howWords(part: Part, pressed: boolean): string | null {
   if (part.kind === "sht") return `Slide the room's temperature and humidity below and ${part.id} reads them next time the code asks.`;
   if (part.kind === "lux") return `Slide the light below and ${part.id} reads it next time the code asks.`;
   if (part.kind === "pir") return `Pick Movement below and ${part.id}'s OUT pin goes high.`;
+  if (kitHow(part) !== null) return kitHow(part);
   if (part.kind === "reed") return `Pick Open or Shut below: shut, the magnet joins ${part.id}'s two leads.`;
   if (part.kind === "beam") return `Pick Clear or Something in the way below: clear, ${part.id}'s receiver sees the sender's light.`;
   if (isGadget(part.kind)) return gadgetHow(part);

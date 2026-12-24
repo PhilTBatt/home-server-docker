@@ -1,5 +1,5 @@
 export type PartState = "ok" | "off" | "lit" | "burnt" | "smoking" | "pressed" | "spinning" | "sounding";
-export type FaultKind = "led-burnt" | "resistor-hot" | "short" | "pin-over" | "supply-limited" | "reversed-cap" | "transistor-over";
+export type FaultKind = "led-burnt" | "resistor-hot" | "short" | "pin-over" | "supply-limited" | "reversed-cap" | "transistor-over" | "wired-wrong";
 export type FramePart = { id: string; volts: number; amps: number; watts: number; state: PartState; light?: number; rgb?: number[] };
 export type FrameWire = { id: string; amps: number };
 export type FrameFault = { part: string; kind: FaultKind };
@@ -10,7 +10,7 @@ export const liveFreshMs = 10_000;
 export const frameMostBytes = 24 * 1024;
 export const frameMost = { parts: 60, wires: 160, faults: 20, pins: 30, rgb: 180 } as const;
 export const partStates: readonly PartState[] = ["ok", "off", "lit", "burnt", "smoking", "pressed", "spinning", "sounding"];
-export const faultKinds: readonly FaultKind[] = ["led-burnt", "resistor-hot", "short", "pin-over", "supply-limited", "reversed-cap", "transistor-over"];
+export const faultKinds: readonly FaultKind[] = ["led-burnt", "resistor-hot", "short", "pin-over", "supply-limited", "reversed-cap", "transistor-over", "wired-wrong"];
 
 const idPattern = /^[0-9a-f]{8}$/;
 const partIdPattern = /^[a-z]{1,4}[1-9][0-9]{0,2}$/;

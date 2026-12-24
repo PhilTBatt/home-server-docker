@@ -117,7 +117,7 @@ Answer from `get_circuit`'s numbers, never from a guess, and say which numbers y
   - **`phone`**: the simulator running on his phone sent them within the last 10 seconds, for this exact revision, so they're what he sees, buttons held and the Pico's pins included. `age` is how many seconds old they are.
   - **`hub`**: the phone isn't running this revision, so the hub worked the numbers out itself, with **every button up** and **the Pico's pins not driving anything**, because the code only runs on the phone. The Pico's VBUS (5 V) and 3V3(OUT) still give power in these numbers, but a GP pin never does. So anything a pin should light reads off here, and that's no fault.
   - `numbers` null means the circuit couldn't be worked out: give its `problem` sentence as it's written.
-- **Faults first.** `faults` lists a part and what's wrong (`led-burnt`, `resistor-hot`, `short`, `pin-over`, `supply-limited`, `reversed-cap`, `transistor-over`; `board.md` says what each means). A burnt LED stays dark until "Fit a new one" on the phone. Give the resistor it needed: (supply volts - LED volts) / 0.02 A, at most 20 mA.
+- **Faults first.** `faults` lists a part and what's wrong (`led-burnt`, `resistor-hot`, `short`, `pin-over`, `supply-limited`, `reversed-cap`, `transistor-over`, `wired-wrong`; `board.md` says what each means). A burnt LED stays dark until "Fit a new one" on the phone. Give the resistor it needed: (supply volts - LED volts) / 0.02 A, at most 20 mA.
 - **Then the part.**
   - An LED is `lit` above 0.5 mA. Its volts are `a` minus `k`, so negative volts means it's in backwards.
   - A buzzer sounds from 3 V. A motor is `spinning` above a tenth of full speed.
