@@ -54,6 +54,7 @@ import { createEventFeed, createEventStore } from "./modules/events/feed.js";
 import { morningFor } from "./modules/morning/setup.js";
 import { officeFor } from "./modules/office/setup.js";
 import { createBeszel } from "./modules/beszel/read.js";
+import { createDowns, downsEveryMs } from "./modules/look/downs.js";
 import { createMemoryWatch, startMemoryWatch } from "./modules/memwatch/watch.js";
 import { sendToNtfy } from "./modules/notify/notifier.js";
 import { createKuma } from "./modules/kuma/read.js";
@@ -305,8 +306,9 @@ const dayTally = config.dayMap === undefined || location === undefined ? undefin
 const sensorNotes = lateNotes();
 const sensors = await loadedSensors(config, { note: sensorNotes.note });
 const sensorAutomations = sensorRules(config, { parts: sensors, room, forecast, mode: () => modes?.view().mode ?? null, locked: shut, send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), events, log: (facts) => app.log.info({ sensorRules: facts }, "a sensor automation acted") });
+const downs = beszel === undefined ? undefined : createDowns({ read: () => beszel.read(), log: (facts, line) => app.log.warn({ downs: facts }, line) });
 const switchChanges = config.settings === undefined ? undefined : createSwitchChanges({ seen: config.settings.seen, log: (facts, line) => app.log.warn({ switchChanges: facts }, line) });
-const app = await buildApp({ switchChanges, logger: loggerOf(config.quietLogs?.on === true), config, printer, sensors, wallPresence: sensorAutomations?.presence, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, wakeLight, door, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
+const app = await buildApp({ downs, switchChanges, logger: loggerOf(config.quietLogs?.on === true), config, printer, sensors, wallPresence: sensorAutomations?.presence, bins, location, dayTally, monthTally, dealWatcher, dealGuides, trainChanges, onBoard, expiryChecker, tries, watchers, modes, reminders, chores, sessions, projector, tvs, events, morning, beszel, kuma, drill, forecast, github, devices, projects, batcher, nightly, patterns, jarvisDesk, room, wakeLight, door, partyLights: lights === undefined ? undefined : (on) => lights.party(on), office, leave: leaveNudge, steam, xbox, football, playTime, achievements, lockdown, tally, trams, tramsBody, tramTimetable, railStations, routeStations, connections });
 if (inLab) app.log.warn({ lab: 1, commute }, "lab mode: every outside address goes to the stand-in");
 if (onTrial) app.log.warn({ trial: 1 }, trialRefuses);
 await switchChanges?.note();
@@ -444,6 +446,10 @@ if (routeStations !== undefined) {
 }
 if (devices !== undefined) setInterval(() => void (shut() ? undefined : devices.check().catch(() => undefined)), devicesEveryMs);
 if (suggester !== undefined) setInterval(() => void suggester.check(new Date()).catch(() => undefined), suggestTickMs);
+if (downs !== undefined) {
+  void downs.look();
+  setInterval(() => void downs.look(), downsEveryMs);
+}
 steam?.start();
 xbox?.start();
 football?.start();

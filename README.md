@@ -508,6 +508,17 @@ With `CHORES=on`, the hub can restart an app that has stopped (record 0321). Say
 
 `GET /restart` gives `ready`, `why`, `apps`, `down` (what's shown as down that can be restarted, `null` when the hub can't see the apps), `downElsewhere` and `last`. `POST /restart` takes `{"apps": ["jellyfin", "qbittorrent"]}`. The tools are `get_restarts` and `restart_apps`. `docker compose logs api` has a line for each app and how it ended.
 
+### The server, in the wall's new look
+One page, six tabs, put together on the hub (`api/src/modules/look/pages/server.ts`) from what it already reads, with nothing new asked of anywhere. Each tab is read on its own with a time limit, so one source that doesn't answer blanks one tab.
+- **The city**: the server's 21 containers, a building each. With `SERVER_BESZEL=on` taller is more memory and more lit windows are more CPU; one that should be running and isn't is red and named, one Docker calls unhealthy is "unwell", and one that's meant to be off (Piper while Kokoro talks, the tools) is dark. "All up" is said only when Beszel answered. Without it, only the containers the hub's own check asks are coloured, the rest are grey, and it says "Can't see the apps". The words say when it stopped, if the hub saw it stop.
+- **Health**: heat, memory, disk and processor, then the apps, the front door, the internet, the Wi-Fi's drops in the last day, waiting updates (`SECURITY_UPDATES`) and backups. A dial or a row with nothing behind it isn't drawn.
+- **Memory**: where it's going, the three hungriest by name, then the biggest of the other districts, the rest and what's free, adding up to all of it. Yesterday's average and today's busiest time come from the records Beszel keeps. Swap needs `MEMORY_WATCH=on`.
+- **Network**: who's here now (`DEVICES=on`), up to eight round the server and the rest counted, with sparks for each one's share of what AdGuard blocked (`NETWORK_ADGUARD=on`). "What's blocked?" turns it over: lookups split by kind, and what was blocked. The totals cover AdGuard's own statistics time, which it says; a device's own count is always the last 24 hours. No domain or address is ever sent to the wall.
+- **How it was built**: the real stages, one at a time, then today's city.
+- **The code**: a tower for each day of commits over the last 16 weeks, from the counts the update script writes. The best day is the real one, and it's named only if a stage or a dated decision has that date. Old counts say how old they are; with none, GitHub's own year stands in (`GITHUB=on`), or the tab isn't there.
+- To know when a container stopped, the hub looks at Beszel's list once a minute and keeps `api/data/apps-down.json`: a name and a time for each one that's stopped, and nothing else. If nobody looked for over five minutes it doesn't guess.
+- In guest mode there's only The city: the shapes, with no names, no states and nothing read.
+
 ### Nightly tests
 `NIGHTLY_TESTS` (`off` unless set, or `on`; record 0118) has the hub ask for the `run-tests` dev chore by itself every night, so each morning says whether everything still passes. It needs `CHORES=on` (the API won't start without it) and `NTFY_TOPIC`. It isn't a switch chore.
 - `NIGHTLY_TESTS_AT` (optional, default `04:00`): the London time it's asked for, a 24-hour time. It's asked once in the hour after that time; while another chore holds the runner it tries again every 30 seconds, and if the runner is still busy when the hour's up, that night is missed.

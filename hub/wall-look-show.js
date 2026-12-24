@@ -232,7 +232,7 @@ export function createLookShow(parts) {
       const face = ready ? tab : (now.page.tabs.find((one) => one.id === up?.tab.id && one.body !== null) ?? tab);
       const body = face.body ?? waitingPage(now.page.id, false).tabs[0].body;
       if (body === null) return;
-      if (open.key !== now.key || open.tab !== face.id) open = { ...open, key: now.key, tab: face.id, more: false, flip: false, pick: null };
+      if (open.key !== now.key || open.tab !== face.id) open = { ...open, key: now.key, tab: face.id, more: false, flip: face.of !== undefined, pick: null };
       if (body.flip === undefined && open.flip) open.flip = false;
       up = { page: now.page, tab: face, key: now.key };
       setShown(true);

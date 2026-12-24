@@ -118,6 +118,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: Your train on the wall is one picture now: every stop, where the train is, and you. A change is two lines joined up, and in the evening it's your way home.
 - 2026-12-23: The calendar on the wall has the whole month as well as the week. Say what's on Wednesday, or point at a day, and it lifts out with everything on it.
 - 2026-12-23: The weather on the wall has tonight, tomorrow and the week. The house stands in the real weather, and it says when the rain starts and when the frost comes.
+- 2026-12-23: The server page on the wall has one city with everything in it: what's stopped and since when, its health, the memory, who's on the Wi-Fi, how it was built and your code, a tower for each day.
+- 2026-12-23: With the network up on the wall, say show me what's blocked, and the picture turns over into where your lookups went.
 
 ## Already told
 

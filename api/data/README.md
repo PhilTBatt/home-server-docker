@@ -40,6 +40,7 @@ The API keeps small files of its own here, mounted into its container at `/data`
 - `nightly-tests.json`: the last night's tests (`NIGHTLY_TESTS`, record 0118): the London day, the run-tests chore's id, its state, which suites failed (fixed ids), whether it timed out, why it was missed (fixed words) and whether the phone was told. Never the tests' output. Readable only by the API.
 - `diary/written.json`: the last day the diary wrote (`DIARY`, record 0122), mode 600.
 - `patterns.json`: 14 days of counts, minutes and ids, and the last 8 days' offers (`PATTERNS`, record 0123), mode 600.
+- `apps-down.json`: when each of the server's containers that isn't running stopped (`SERVER_BESZEL`), for The server on the wall: a container's name and a time, and nothing else. An entry goes when it's running again. Mode 600. A damaged one is moved aside to `apps-down.json.bad`. Safe to delete.
 - `memory-watch/sent.json`: the London day the swap warning last went (`MEMORY_WATCH`, record 0125).
 - `backup-watch/sent.json`: the London day the missing-backups alert last went and the time of the last failed restore drill it said (`BACKUP_EXPECTED`, record 0144), mode 600.
 - `image-updates.json`: the last check's digests and what the phone was told (`UPDATE_WATCH`, record 0126), mode 600.

@@ -9,7 +9,7 @@
 /** @typedef {{ t: number, tab: string, from: string, e: number, a: number, draw: Record<string, any> | null, draws: Record<string, Record<string, any> | null>, body: LookBody, page: LookPage, flip: boolean, pick: string | null, still: boolean, spin: number, look: { yaw: number, pitch: number, zoom: number } | null }} LookFrame */
 /** @typedef {{ cont: 0 | 1 | 2, fits: (tab: string, draw: Record<string, any>) => boolean, paint: (pen: Pen, f: LookFrame) => void, bare?: (pen: Pen, f: LookFrame) => void, spots?: (f: LookFrame) => LookSpot[], rests?: (f: LookFrame) => boolean, turns?: boolean }} Look */
 /** @typedef {number[]} Point */
-/** @typedef {{ f?: Point[], l?: Point[], b?: Point, r?: number, w?: number, c: string, n?: number[] | 0, m?: Point, L?: number, up?: number, a?: number, sh?: number, fl?: number, ed?: number, see?: number, hot?: number, two?: number, bare?: number, nb?: number, win?: number, hh?: number, ww?: number, glow?: number, plain?: number, shut?: number, flow?: number, gap?: number, id?: number, z?: number }} Shape */
+/** @typedef {{ f?: Point[], l?: Point[], b?: Point, r?: number, w?: number, c: string, n?: number[] | 0, m?: Point, L?: number, up?: number, a?: number, sh?: number, fl?: number, ed?: number, see?: number, hot?: number, two?: number, bare?: number, nb?: number, win?: number, lit?: number, hh?: number, ww?: number, glow?: number, plain?: number, shut?: number, flow?: number, gap?: number, id?: number, z?: number }} Shape */
 /** @typedef {Partial<Shape>} Extras */
 
 export const lookWide = 1920;
@@ -523,7 +523,7 @@ export class Pen {
     }
     this.area(q, lookTheme.deep, so * (e.see ?? 0.94));
     this.area(q, this.shade(c, sh), so * (e.n ? 0.34 : 0.5) * (e.fl ?? 1) + hot * 0.22 * so);
-    if (!e.bare) this.line(q, this.shade(c, 1.12), 2, so * (e.ed ?? 0.95), { shut: 1 });
+    if (!e.bare) this.line(q, this.shade(c, 1.12), 2, so * (e.ed ?? 0.95), { shut: 1, flat: e.plain });
     else if (!e.nb) this.line(q, c, 1, so * 0.25, { shut: 1 });
     if (S > 0.02) this.grain(q, c, /** @type {number} */ (e.id) * 97, Math.min(1500, Math.abs(size) / 34 + 6) | 0, S);
     if (e.win && a > 0.3) this.windows(q, e, so);
@@ -538,9 +538,9 @@ export class Pen {
     for (let i = 0; i < nx; i++) {
       for (let j = 0; j < nz; j++) {
         const roll = this.w[(/** @type {number} */ (e.win) * 131 + i * 17 + j * 41 + (e.n && e.n[0] ? 7 : 0)) & grainMask];
-        if (roll > 0.52) continue;
+        if (roll > (e.lit ?? 0.52)) continue;
         const u = (i + 0.28) / nx, v = (j + 0.3) / nz, U = u + 0.44 / nx, V = v + 0.42 / nz;
-        this.area([at(u, v), at(U, v), at(U, V), at(u, V)], "#FFF0C4", a * (0.55 + roll * 0.8));
+        this.area([at(u, v), at(U, v), at(U, V), at(u, V)], "#FFF0C4", a * Math.min(1, 0.55 + roll * 0.8));
       }
     }
   }

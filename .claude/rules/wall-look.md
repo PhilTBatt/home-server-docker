@@ -1,5 +1,8 @@
 ---
 paths:
+  - "api/src/modules/wall/using.ts"
+  - "jarvis/src/using.ts"
+  - "api/src/modules/network/lookup-kinds.ts"
   - "hub/wall-look*.js"
   - "hub/wall-look.css"
   - "hub/src/wall-look-view.tsx"
@@ -56,3 +59,18 @@ paths:
 - The days of the week are tabs (`monday` to `sunday`, `of: "calendar"`) whose `draw` is only `{ on }`: the drawing takes the week itself from the Week tab's `draw`, so that tab always sends its body. A day of the month is a `pick` instead, with its words in `draw.picks`.
 - `hub/wall-look-calendar.js`: the spots are worked out with the same camera as the drawing (`spotPen`). Change one camera and change the other; a test checks a day's name is under its own spot.
 - `hub/wall-look-fixtures/drawn.js` paints a page onto a pretend canvas for tests and gives back every word with its box: `onTop` finds labels on each other and `outsideArea` words outside the drawing's area. Its letters are a little wider than the real ones. Every fixture goes through both.
+## How it fits together
+- The hub finishes every sentence. `api/src/modules/look/pages/<page>.ts` turns what the hub knows into one `LookPage` (`types.ts`): its tabs, and for each the panel's words, up to three rows and a small `draw` object. `GET /wall/look/<page>` answers only while that page is open; `GET /wall/look/home` answers always and carries Home, the notes, Good morning, Leave now and the night page.
+- The screen only draws. `wall-look-show.js` decides which page and tab are up, `wall-look-feed.js` reads them, `wall-look-stage.js` runs the one loop, `src/wall-look-view.tsx` is the frame (words, tabs, step bar, notes, his words), and `wall-look-<page>.js` is each page's drawing, listed in `wall-look-pages.js`.
+- `wall-look-pen.js` works on a 1920 by 1080 page with the drawing kept inside x 700 to 1824, y 180 to 900. The frame is laid out at that size too and scaled by two thirds onto the 1280 by 720 stage. Nothing to read is under 28 px there, but the step bar's neighbours at 26.
+- Grains are written straight into a pixel buffer and only during a change, except Jarvis's ball and the few drawings that are made of them.
+- A drawing that throws, or a `draw` it can't fit, becomes a grey outline with "can't read it". It never takes the page down.
+- Slow frames step it down by itself: fewer grains, none, then a still picture. The step is kept in that browser for a week.
+- Nothing made up: a row with no real value isn't sent, a tab with nothing behind it isn't in the list, and a part that couldn't be read says so.
+
+## The server
+- `look/apps.ts` is the one place that says which containers are up, down, unwell, meant to be off or not checked. "Down" is Beszel answered and a `container: "always"` one isn't in its list, whatever the doctor says; Beszel failing or being off is never "down" and never "All up".
+- `look/downs.ts` keeps when each one stopped. It sets a time only when two looks no more than five minutes apart saw it go, so a stop nobody saw has no time.
+- Per-device `blocked` is the last 24 hours and the totals are AdGuard's own period: never divide one by the other. Sparks are a device's share of the devices' own blocked counts.
+- Network's two sides are one body with `flip`; the tab `blocked` (`of: "network"`) is the same body, and `wall-look-show.js` opens a tab that has an `of` already flipped.
+- Buildings' plots are in `hub/wall-look-server.js` (`plots`); a test fails if a container in `serverNodes` has none. The code rests, How it was built rests once it's up, and the shield's ring is drawn as one picture, since 70 to 130 little shapes a frame is too much for a TV.

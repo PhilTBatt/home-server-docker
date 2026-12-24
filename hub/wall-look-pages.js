@@ -7,4 +7,5 @@ export const lookPages = {
   weather: () => import("./wall-look-weather.js"),
   train: () => import("./wall-look-train.js"),
   calendar: () => import("./wall-look-calendar.js"),
+  server: () => import("./wall-look-server.js"),
 };
