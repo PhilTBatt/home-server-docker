@@ -7,6 +7,7 @@ import { fetchOpenMeteo, oneDecimal, openMeteoBase, openMeteoWhy } from "./openm
 import { sourcesOf, type ForecastSettings } from "./settings.js";
 import { skyWords } from "./sky.js";
 import type { Fetched, Forecast, ForecastCompare, ForecastDay, ForecastHour, ForecastRead, ForecastSourceName, LeadGap, SourceForecast } from "./types.js";
+import { createPastWeather } from "./past.js";
 import { cutWhole } from "../../unseen.js";
 
 export type ForecastFacts = Record<string, number | string>;
@@ -277,6 +278,7 @@ export function createForecast(settings: ForecastSettings, options: ForecastOpti
   const slots = new Map<ForecastSourceName, Slot>(names.map((name) => [name, { state: "waiting", why: forecastWhys.waiting, kept: null }]));
   const store = names.length === 2 ? createTrackerStore(options.folder ?? trackerFolder) : null;
   const lastStore = createLastStore(options.folder ?? trackerFolder);
+  const past = createPastWeather(options.folder ?? trackerFolder);
   const last: LastFetched = {};
   let saving: Promise<void> = Promise.resolve();
   const pausedUntil = new Map<ForecastSourceName, number>();
@@ -338,10 +340,20 @@ export function createForecast(settings: ForecastSettings, options: ForecastOpti
     }
   };
 
+  const read = (): ForecastRead => {
+    const at = now();
+    const views = names.map((name) => viewOf(name, slots.get(name) as Slot, at));
+    const chosen = chosenOf(names, views);
+    const view = views.find((one) => one.source === chosen);
+    return { on: true, chosen, sources: views, summary: view === undefined ? null : summaryOf(view), credit: creditOf(names) };
+  };
+
   const round = async (skip: ReadonlySet<ForecastSourceName> = new Set()) => {
     const at = now();
     const results = await Promise.all(names.map((name) => (skip.has(name) || (pausedUntil.get(name) ?? 0) > at ? null : one(name))));
     if (results.length === 2 && results[0] !== null && results[1] !== null) await track(results[0], results[1]);
+    const hour = results.some((fetched) => fetched !== null) ? read().sources.find((view) => view.source === read().chosen)?.now : undefined;
+    if (hour !== undefined && hour !== null) await past.note(hour, now());
   };
 
   const begin = (work: () => Promise<void>): Promise<void> => {
@@ -359,6 +371,7 @@ export function createForecast(settings: ForecastSettings, options: ForecastOpti
   const dueRound = () => round(new Set(names.filter((name) => waitFor(name) > 0)));
 
   const firstRound = async () => {
+    await past.load();
     const kept = await lastStore.load().catch((): LastFetched => ({}));
     for (const name of names) if (last[name] === undefined && kept[name] !== undefined) last[name] = kept[name];
     await dueRound();
@@ -366,13 +379,8 @@ export function createForecast(settings: ForecastSettings, options: ForecastOpti
 
   return {
     refresh,
-    read(): ForecastRead {
-      const at = now();
-      const views = names.map((name) => viewOf(name, slots.get(name) as Slot, at));
-      const chosen = chosenOf(names, views);
-      const view = views.find((one) => one.source === chosen);
-      return { on: true, chosen, sources: views, summary: view === undefined ? null : summaryOf(view), credit: creditOf(names) };
-    },
+    read,
+    past: () => past.read(now()),
     async compare(): Promise<ForecastCompare> {
       const lines = store === null ? [] : await store.load().catch(() => []);
       return compareOf(lines.flatMap((text) => readLine(text) ?? []), now());

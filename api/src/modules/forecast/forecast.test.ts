@@ -183,17 +183,30 @@ test("the tracker keeps 30 days of files, and odd lines in them are skipped", as
   await writeFile(join(folder, "2026-10-31.jsonl"), ["not json", JSON.stringify({ t: "f", made: "x", hour: "2026-10-31T10:00:00.000Z", lead: 1, openmeteo: { temp: 1, rain: 1 }, metoffice: { temp: 1, rain: 1 } }), JSON.stringify({ t: "f", made: "2026-10-31T09:00:00.000Z", hour: "2026-10-31T10:00:00.000Z", lead: 2, openmeteo: { temp: 1, rain: 1 }, metoffice: { temp: 1, rain: 1 } }), JSON.stringify({ t: "r", hour: "2026-10-31T10:30:00.000Z", temp: 1 }), JSON.stringify({ t: "f", made: "2026-10-31T09:00:00.000Z", hour: "2026-10-31T10:00:00.000Z", lead: 1, openmeteo: { temp: 999, rain: 1 }, metoffice: { temp: 1, rain: 1 } })].join("\n") + "\n");
   await writeFile(join(folder, "notes.txt"), "kept");
   await forecast.refresh();
-  assert.deepEqual((await readdir(folder)).sort(), ["2026-10-31.jsonl", "2026-11-29.jsonl", lastFile, "notes.txt"]);
+  assert.deepEqual((await readdir(folder)).sort(), ["2026-10-31.jsonl", "2026-11-29.jsonl", lastFile, "notes.txt", "past-hours.json"]);
   assert.equal((await forecast.compare()).hoursCompared, 0);
   assert.equal(readLine(JSON.stringify({ t: "r", hour: "2026-10-31T10:00:00.000Z", temp: null })), null);
   assert.deepEqual(compareOf([], dayStart).leads[4], { hoursAhead: 24, tempGap: null, tempN: 0, rainGap: null, rainN: 0 });
+});
+
+test("every good read keeps the hour it was, a failed one keeps nothing, and a restart still has it", async (t) => {
+  const folder = join(await mkdtemp(join(tmpdir(), "forecast-")), "forecast");
+  const { forecast, state } = await world(t, "openmeteo", folder);
+  await forecast.refresh();
+  const kept = forecast.past?.() ?? [];
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].at, new Date(dayStart + 12 * hour).toISOString());
+  state.at += hour;
+  state.openMeteo = () => ({ status: 500, body: "" });
+  await forecast.refresh();
+  assert.deepEqual(forecast.past?.(), kept);
 });
 
 test("with one source no tracker file is written, and the logs never hold the spot or the key", async (t) => {
   const folder = join(await mkdtemp(join(tmpdir(), "forecast-")), "forecast");
   const { forecast } = await world(t, "openmeteo", folder);
   await forecast.refresh();
-  assert.deepEqual(await readdir(folder), [lastFile]);
+  assert.deepEqual((await readdir(folder)).sort(), [lastFile, "past-hours.json"]);
   assert.deepEqual((await forecast.compare()).hoursCompared, 0);
   for (const facts of allLogged) {
     for (const [key, value] of Object.entries(facts)) {
