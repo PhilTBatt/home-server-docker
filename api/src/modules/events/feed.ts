@@ -60,6 +60,7 @@ export type EventStore = {
   append(day: string, line: string): Promise<void>;
   prune(keep: string): Promise<number>;
   forget?(): Promise<number>;
+  keepsYesterday?: boolean;
 };
 export type EventFeed = EventSink & {
   load(): Promise<void>;
@@ -290,6 +291,7 @@ export const eventsFolder = "/data/events";
 export function createEventStore(folder = eventsFolder, options: { keepYesterday?: boolean } = {}): EventStore {
   const file = (day: string) => join(folder, `${day}.jsonl`);
   return {
+    keepsYesterday: options.keepYesterday === true,
     async load(day) {
       try {
         return (await readFile(file(day), "utf8")).split("\n").filter((line) => line !== "");
@@ -363,6 +365,15 @@ export function createEventFeed(options: { store: EventStore; log?: EventLog; no
       .catch((error: unknown) => log?.warn?.({ events: { why: reasonOf(error) } }, "events from earlier days couldn't be removed"));
   };
 
+  const readEarlier = async () => {
+    const before = dayBefore(day);
+    if (store.keepsYesterday !== true || earlier.day === before) return;
+    const lines = await store.load(before).catch(() => "missing" as const);
+    if (lines === "missing" || lines.length === 0) return;
+    const read = lines.flatMap((line) => readEvent(line, before) ?? []).sort((a, b) => a.seq - b.seq);
+    earlier = { day: before, events: read.filter((event, i) => i === 0 || event.seq !== (read[i - 1] as HubEvent).seq).slice(-mostPerDay) };
+  };
+
   const roll = (at: Date) => {
     const today = londonNow(at).day;
     if (today === day) return;
@@ -409,6 +420,7 @@ export function createEventFeed(options: { store: EventStore; log?: EventLog; no
       open = false;
       try {
         roll(now());
+        await readEarlier();
         let lines: string[] | "missing";
         try {
           lines = await store.load(day);

@@ -108,6 +108,8 @@ import { createRoutines, mostRoutines, routineRoutes, type Routines } from "./mo
 import { heldFor, movesFor, officeFrom } from "./modules/routines/starts.js";
 import type { Morning } from "./modules/morning/morning.js";
 import { events, wallReach } from "./modules/events/routes.js";
+import { updateJobOf, watchedServices } from "./modules/imagewatch/images.js";
+import { createLastNight } from "./modules/morning/last-night.js";
 import { mostPerDay, type EventFeed } from "./modules/events/feed.js";
 import { createJarvisDesk, type JarvisDesk } from "./modules/wall/jarvis.js";
 import { wand } from "./modules/wand/routes.js";
@@ -1027,6 +1029,19 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   if (explorerWall && explorerWallPage !== undefined) pageDetails.trainrun = async () => explorerWallPage(guestNow());
   const printerSet = setUpPrinter(app, { prefix: "/printer", config: options.config, parts: options.printer, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, phoneLogin });
   pageDetails.printer = printerSet.wallPage;
+  const lastNight = feed === undefined ? undefined : createLastNight({
+    events: feed,
+    watchingApps: beszelRead !== undefined,
+    nightly: nightly === undefined ? undefined : (now) => nightly.view(now),
+    updates: !features.chores || options.chores === undefined ? undefined : async () => (await Promise.all(watchedServices.map(async (service) => ({ service, result: await (options.chores as Chores).latest(updateJobOf(service)) })))).flatMap(({ service, result }) => (result === null ? [] : [{ service, result }])),
+    batches: async () => (await patchesIn.view()).went,
+    prints: printerSet.parts === undefined ? undefined : () => printerSet.parts?.prints.news(0).news ?? [],
+    released: features.modes && options.modes !== undefined ? () => (options.modes as Modes).released?.() ?? null : undefined,
+    holding: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().held : undefined,
+    claude: missionReader === undefined ? undefined : async () => (await missionReader.read()).slept,
+    parcels: deliveriesReader === undefined ? undefined : async () => (await deliveriesReader.view(false)).todayCount,
+    past: () => forecastReader?.past?.() ?? [],
+  });
   slicedTaker.take = printerSet.receiveSliced;
   pageDetails.timelapse = printerSet.lapsePage;
   const filamentSet = setUpFilament(app, { prefix: "/filament", config: options.config, printer: printerSet.parts, sensors: sensorsKept, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, send: options.config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(options.config.ntfyTopic, notification), dir: options.filamentDir, dealsDir: options.filamentDealsDir });
@@ -1169,7 +1184,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     const pagesOffWall = (at: number) => {
       if (desk.view(at).page?.id === claudePageId) desk.closePage(at);
     };
-    const parts: StoreParts = { football: footballParts?.watched, dealGuides: dealsPage ? options.dealGuides : undefined, events: feed, diary: options.config.diary?.on === true && feed !== undefined, patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined, playTime: playTimeReader, devices: devicesTracker, dogs: dogLog, mail: mailReader, calendar: calendarReader, jarvis: privacyDesk, deckbuilder: deckbuilderStore, location: locationReader === undefined || options.config.location === undefined ? undefined : { reader: locationReader, keepDays: options.config.location.keepDays }, commute: commuteLog, dayTally, notebook, party, claudePages: claudePagesStore === undefined ? undefined : { pages: claudePagesStore, offWall: pagesOffWall }, files: options.privacyFiles };
+    const parts: StoreParts = { football: footballParts?.watched, dealGuides: dealsPage ? options.dealGuides : undefined, events: feed, diary: options.config.diary?.on === true && feed !== undefined, wallKeepsYesterday: features.wall && feed !== undefined, patterns: options.config.patterns?.on === true && feed !== undefined ? options.patterns : undefined, playTime: playTimeReader, devices: devicesTracker, dogs: dogLog, mail: mailReader, calendar: calendarReader, jarvis: privacyDesk, deckbuilder: deckbuilderStore, location: locationReader === undefined || options.config.location === undefined ? undefined : { reader: locationReader, keepDays: options.config.location.keepDays }, commute: commuteLog, dayTally, notebook, party, claudePages: claudePagesStore === undefined ? undefined : { pages: claudePagesStore, offWall: pagesOffWall }, files: options.privacyFiles };
     for (const store of [...personalStores(parts), ...(deliveriesReader === undefined ? [] : [deliveriesStore(deliveriesReader, options.deliveriesFile)]), ...(phoneInbox === undefined ? [] : [inboxStore(phoneInbox, options.phoneInboxFile)]), ...(sharedThings === undefined ? [] : [sharedStore(sharedThings, options.sharedFile)]), opensStore(appOpens, options.opensFile), ...(monthTally === undefined ? [] : [monthTallyStore(monthTally)]), circuitsStore(circuitStore, options.circuitsFile), pcStore(pcBuilds, options.pcFile), ...(sceneStore === undefined ? [] : [scenesStore(sceneStore, options.scenesFile)]), ...(modelParts === undefined ? [] : [modelSearchStore(modelParts.models, modelParts.pictures)]), modelLibraryStore(modelLibrary, modelViews), designStore(designParts.store, designParts.desk), ...(sensorsKept === undefined ? [] : [sensorsStore(sensorsKept, options.sensorsFiles)]), ...(keptLists === undefined ? [] : [listsStore(keptLists, options.listsFile)]), printListStore(printList, options.printListFile), ...printerSet.stores, ...filamentSet.stores, ...workshopLogSet.stores, ...(pageReview === undefined ? [] : [pageReviewStore(pageReview, options.pageReviewFile)]), ...(houseMap === undefined ? [] : [houseMapStore(houseMap, options.houseMapFile)]), ...(options.personalStores ?? [])]) privacyStores.add(store);
     if (trainExplorer !== undefined && !trainExplorer.client.standIn) privacyStores.add(platformStore(trainExplorer.platforms));
     if (options.config.remindersLater?.on === true && features.reminders && options.reminders !== undefined) privacyStores.add(laterStore(options.reminders));

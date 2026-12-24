@@ -207,6 +207,7 @@ test("leaving bedtime sends what was held as one message, with when each came, a
   assert.equal(modes.view().held, 0);
   assert.equal(saves.at(-1)?.held, 0);
   assert.ok(logs.some((line) => line.message.includes("sent the phone alerts held") && line.fields.sent === 2));
+  assert.deepEqual(modes.released?.(), { count: 2, at: "2026-11-28T07:05:00.000Z" }, "how many, so the morning can say it held them back");
 });
 
 test("bedtime ending at its time sends what was held too", async () => {

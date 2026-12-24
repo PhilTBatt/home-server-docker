@@ -36,7 +36,9 @@ export type Modes = {
   scheduled(mode: Mode, now: Date): Promise<Scheduled>;
   take(topic: string, notification: Notification, now: Date): boolean;
   tick(now: Date): Promise<void>;
+  released?(): Released | null;
 };
+export type Released = { count: number; at: string };
 
 type Held = { topic: string; notification: Notification; at: Date };
 
@@ -147,6 +149,7 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
   let state: ModeState = { mode: "normal", since: new Date(0).toISOString(), until: null, by: "start" };
   let bedtimeDay: string | null = null;
   let held: Held[] = [];
+  let released: Released | null = null;
   let more = 0;
   let lost = 0;
   let saving: Promise<void> = Promise.resolve();
@@ -192,6 +195,7 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
           log?.warn?.({ held: these.length + extra, lost: gone }, "the phone alerts held during bedtime couldn't be sent, and will be tried again");
           continue;
         }
+        released = { count: these.length + extra + gone + (released !== null && released.at === now.toISOString() ? released.count : 0), at: now.toISOString() };
         const sent = new Set(these);
         held = held.filter((one) => !sent.has(one));
         if (index === 0) {
@@ -236,6 +240,7 @@ export function createModes(options: { store: ModeStore; settings: ModeSettings;
     view() {
       return { ...state, held: heldCount() };
     },
+    released: () => released,
     async set(asked, now) {
       if (state.mode === "guest" && asked.mode !== "guest" && asked.by === "voice") {
         log?.info?.({ from: state.mode, to: asked.mode, by: asked.by }, "mode switch refused");

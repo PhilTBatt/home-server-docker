@@ -116,7 +116,7 @@ if (connections !== undefined) watchFetches(connections);
 const monthTally = config.features.wall && config.wall.showMum !== undefined ? createMonthTally({ log: (facts, line) => app.log.warn({ monthTally: facts }, line) }) : undefined;
 const plainEvents = config.features.events
   ? createEventFeed({
-      store: createEventStore(undefined, { keepYesterday: config.diary?.on === true }),
+      store: createEventStore(undefined, { keepYesterday: config.diary?.on === true || config.features.wall }),
       log: {
         info: (fields, message) => app.log.info(fields, message),
         warn: (fields, message) => app.log.warn(fields, message),

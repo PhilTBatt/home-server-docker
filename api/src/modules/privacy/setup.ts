@@ -32,6 +32,7 @@ import { bytesOn, type PersonalStore } from "./stores.js";
 export type StoreParts = {
   events?: EventFeed;
   diary?: boolean;
+  wallKeepsYesterday?: boolean;
   patterns?: Patterns;
   playTime?: PlayTime;
   devices?: Devices;
@@ -94,7 +95,7 @@ export function personalStores(parts: StoreParts): PersonalStore[] {
       id: "events",
       title: "What happened today",
       holds: "The events feed: when modes changed, reminders went off, the dogs were fed, the phone rang and the rest, as kinds and counts",
-      kept: parts.diary === true ? "Today and yesterday (yesterday for the diary), then deleted" : "Today only, then deleted at midnight",
+      kept: parts.wallKeepsYesterday === true ? "Today and yesterday (yesterday for the wall's morning), then deleted" : parts.diary === true ? "Today and yesterday (yesterday for the diary), then deleted" : "Today only, then deleted at midnight",
       place: "disk",
       async count() {
         const held = kept();

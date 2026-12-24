@@ -115,3 +115,8 @@ export function mightBeIcy(past: PastHour[], ahead: ForecastHour[], at: Date): b
   const since = at.getTime() - icyHours * hourMs;
   return [...past, ...ahead].some((one) => Date.parse(one.at) + hourMs > since && Date.parse(one.at) <= at.getTime() && (isWetSky(one.sky) || (one.rainMm ?? 0) > 0));
 }
+
+export function rainKinds(hours: PastHour[], from: Date, to: Date): "rain" | "snow" | null {
+  const wet = pastBetween(hours, from, to).filter(wasWet);
+  return wet.length === 0 ? null : wet.some((hour) => hour.sky === "snow") ? "snow" : "rain";
+}
