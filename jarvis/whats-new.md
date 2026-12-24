@@ -181,6 +181,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: The circuit studio has your starter kit's joystick, keypad, screen, servo and distance sensor. Each has a starter that runs, and it warns you when one's wired wrong, like the distance sensor's 5 volt echo going straight into the Pico.
 - 2026-12-24: There's a shortcut pad to build: sixteen keys for pages, scenes, music and a timer, a dial that dims the lights, a small screen that says what a key did, and a buzz. A new lesson in the circuit studio walks you through it.
 - 2026-12-24: Say walk me through the shortcut pad and I take you through building it a step at a time, the buzz motor last. Its lesson in the circuit studio now has the real keypad on the board to press.
+- 2026-12-24: Your controller is ready to build: a Pico with the small screen, a joystick and four buttons that turns the wall's pages, opens the menu and picks from it. Ask me to walk you through the controller. It needs Pico gadgets switched on.
 
 ## Already told
 

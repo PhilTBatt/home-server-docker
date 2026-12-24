@@ -5,6 +5,7 @@ import { fromOwnPage } from "../settings/flip.js";
 import { tidyName } from "../sensors/boards.js";
 import { gadgetIdPattern, gadgetKinds, isGadgetKind, mostGadgets, type Gadget, type Gadgets } from "./gadgets.js";
 import { askPattern, secretPattern, type Pairing } from "./pairing.js";
+import { havePattern } from "./screen.js";
 
 export const gadgetsCallers = { error: "Gadgets are read from the phone or with the hub's or Jarvis's token, never by the wall or any other token" };
 export const gadgetsFromPhone = { error: "A gadget is let in, changed or removed only by a tap on the phone, from the hub's own page" };
@@ -23,8 +24,9 @@ export const gadgetsFull = { error: `There are already ${mostGadgets} gadgets, s
 export const gadgetNotSaved = { error: "The gadgets couldn't be saved, so nothing was changed" };
 export const joinNotSaved = { error: "The gadget couldn't be saved, so nothing joined and the ask is used up: ask again" };
 export const gadgetUnknown = { error: "There's no gadget with that id" };
+export const haveShape = { error: "have is the list a gadget's screen already holds: 1 to 8 of 0 to 9 and a to f, or left out" };
 
-export type GadgetsOptions = { gadgets: Gadgets; pairing: Pairing; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; shownOf?: (gadget: Gadget) => object; more?: () => object; mine?: (gadget: Gadget) => object };
+export type GadgetsOptions = { gadgets: Gadgets; pairing: Pairing; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; shownOf?: (gadget: Gadget) => object; more?: () => object; mine?: (gadget: Gadget, have?: unknown) => object | Promise<object> };
 
 function fields(body: unknown, keys: string): Record<string, unknown> | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
@@ -57,10 +59,11 @@ export const gadgetsRoutes: FastifyPluginAsync<GadgetsOptions> = async (app, opt
     return { gadgets: gadgets.list().map(shownOf), kinds: gadgetKinds, most: mostGadgets, asking: waiting, ...options.more?.() };
   });
 
-  app.get("/mine", async (request, reply) => {
+  app.get<{ Querystring: { have?: string } }>("/mine", { logLevel: "warn" }, async (request, reply) => {
     const gadget = gadgetOf(gadgets, request.caller, request.headers.authorization);
     if (gadget === null) return reply.code(403).send(gadgetOnly);
-    return reply.header("cache-control", "no-store").send({ id: gadget.id, name: gadget.name, kind: gadget.kind, ...options.mine?.(gadget) });
+    if (request.query.have !== undefined && !havePattern.test(request.query.have)) return reply.code(400).send(haveShape);
+    return reply.header("cache-control", "no-store").send({ id: gadget.id, name: gadget.name, kind: gadget.kind, ...(await options.mine?.(gadget, request.query.have)) });
   });
 
   app.post("/pair/ask", { bodyLimit: 1024 }, async (request, reply) => {

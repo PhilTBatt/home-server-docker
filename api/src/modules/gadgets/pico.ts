@@ -11,7 +11,7 @@ export type PicoKind = (typeof picoKinds)[number];
 export type GadgetPart = { id: string; name: string; files: readonly string[]; kinds: readonly PicoKind[] };
 
 export const gadgetParts: readonly GadgetPart[] = [
-  { id: "screen", name: "Screen", files: [], kinds: ["controller", "shortcuts", "test"] },
+  { id: "screen", name: "Screen", files: ["st7789.py", "part_screen.py"], kinds: ["controller"] },
   { id: "keypad", name: "Keypad", files: ["part_keypad.py"], kinds: ["shortcuts", "test"] },
   { id: "dial", name: "Dial", files: ["part_dial.py"], kinds: ["shortcuts", "test"] },
   { id: "dialtwo", name: "Second dial", files: ["part_dialtwo.py", "part_dial.py"], kinds: ["shortcuts", "test"] },
