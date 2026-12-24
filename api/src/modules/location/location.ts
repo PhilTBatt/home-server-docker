@@ -38,6 +38,7 @@ export type Location = {
   prune(): Promise<number>;
   kept(): Promise<{ days: number; oldest: string | null }>;
   forget(): Promise<void>;
+  forgotten?(): number;
   position(): Promise<Position>;
   spots(): Promise<Place[]>;
   trail(day: string): Promise<TrailPoint[]>;
@@ -207,6 +208,7 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
   const changesSeen = new Map<string, number>();
   let placesSeen: PlacesRead["state"] | null = null;
   let latest: Fix | null = null;
+  let forgets = 0;
 
   const serial = <Value>(work: () => Promise<Value>): Promise<Value> => {
     const next = queue.then(work, work);
@@ -439,7 +441,9 @@ export function createLocation(settings: LocationSettings, options: { store: Loc
         return { days: all.length, oldest: all.length === 0 ? null : new Date(londonMidnight(all[0])).toISOString() };
       });
     },
+    forgotten: () => forgets,
     forget() {
+      forgets++;
       return serial(async () => {
         await ensure();
         for (const day of await store.trailDays()) await store.remove(day);

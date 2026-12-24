@@ -392,6 +392,8 @@ import { joinedHome } from "./modules/location/home.js";
 import { createDayMap, type DayMap } from "./modules/daymap/daymap.js";
 import { createDayTally, type DayTally } from "./modules/daymap/tally.js";
 import { dayMapRoutes } from "./modules/daymap/routes.js";
+import { pastWay } from "./modules/daymap/way.js";
+import { createOutings } from "./modules/outings/outings.js";
 import { talliedDesk } from "./modules/daymap/desk.js";
 import { createRecaps, type RecapSources } from "./modules/recap/recap.js";
 import { createSunday, type SaidStore } from "./modules/recap/sunday.js";
@@ -788,6 +790,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(calendarRoutes, { prefix: "/calendar", calendar: googleParts?.calendar });
   const calendarReader = googleParts?.calendar;
   const morningDay = features.morning && features.wall;
+  const outings = calendarReader === undefined || locationReader === undefined ? undefined : createOutings({ calendar: calendarReader, location: locationReader, way: (from, to, left, arrived) => pastWay(locationReader, from, to, left, arrived), mode: () => wallMode?.() ?? null, log: (facts) => app.log.info({ outings: facts }, "worked out a walk") });
   if (calendarReader !== undefined && (officeDays !== undefined || morningDay) && shown.calendar === undefined) shown.calendar = () => calendarReader.read(2);
   app.register(mailRoutes, { prefix: "/mail", mail: googleParts?.mail });
   const mailReader = googleParts?.mail;

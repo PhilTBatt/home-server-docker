@@ -1,6 +1,6 @@
 import { metresBetween, type Fix } from "./fix.js";
 
-export type Place = { id: string; name: string; lat: number; lon: number; radius: number };
+export type Place = { id: string; name: string; lat: number; lon: number; radius: number; words?: string[] };
 export type PlacesRead = { state: "ok"; places: Place[] } | { state: "missing" } | { state: "bad"; entry: number | null };
 export type Candidate = { place: string | null; from: number; fixes: number };
 export type PlaceState = { at: string | null; since: number | null; candidate: Candidate | null; last: number | null };
@@ -11,6 +11,8 @@ export const leastRadius = 25;
 export const mostRadius = 5_000;
 export const mostPlaces = 50;
 export const mostNameLength = 40;
+export const mostWords = 12;
+export const mostWordLength = 40;
 export const decideAccuracy = 100;
 export const confirmFixes = 2;
 export const confirmMs = 60_000;
@@ -23,15 +25,25 @@ function finite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+const strangeCharacters = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
+
+export function readWords(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > mostWords) return null;
+  const words = value.map((one) => (typeof one === "string" && one === one.trim() && [...one].length >= 2 && [...one].length <= mostWordLength && /[\p{L}\p{N}]/u.test(one) && !strangeCharacters.test(one) ? one : null));
+  return words.some((one) => one === null) ? null : (words as string[]);
+}
+
 export function readPlace(value: unknown): Place | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const { id, name, lat, lon, radius, ...rest } = value as Record<string, unknown>;
+  const { id, name, lat, lon, radius, words, ...rest } = value as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return null;
   if (typeof id !== "string" || !placeId.test(id)) return null;
-  if (typeof name !== "string" || name.trim() === "" || name !== name.trim() || [...name].length > mostNameLength || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name)) return null;
+  if (typeof name !== "string" || name.trim() === "" || name !== name.trim() || [...name].length > mostNameLength || strangeCharacters.test(name)) return null;
   if (!finite(lat) || !finite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
   if (radius !== undefined && (!Number.isSafeInteger(radius) || (radius as number) < leastRadius || (radius as number) > mostRadius)) return null;
-  return { id, name, lat, lon, radius: (radius as number | undefined) ?? defaultRadius };
+  const read = words === undefined ? undefined : readWords(words);
+  if (read === null) return null;
+  return { id, name, lat, lon, radius: (radius as number | undefined) ?? defaultRadius, ...(read === undefined || read.length === 0 ? {} : { words: read }) };
 }
 
 export function readPlaces(text: string): PlacesRead {

@@ -331,7 +331,7 @@ test("the example places file in the repo reads cleanly, with made-up places by 
   const read = readPlaces(await readFile(new URL("../../../places.example.json", import.meta.url), "utf8"));
   assert.equal(read.state, "ok");
   if (read.state === "ok") {
-    assert.deepEqual(read.places.map((place) => [place.id, place.radius]), [["home", 150], ["office", 250], ["station", 100]]);
+    assert.deepEqual(read.places.map((place) => [place.id, place.radius]), [["home", 150], ["office", 250], ["station", 100], ["pitch", 150]]);
     assert.ok(read.places.every((place) => Math.abs(place.lat) < 0.1 && Math.abs(place.lon) < 0.1));
   }
 });

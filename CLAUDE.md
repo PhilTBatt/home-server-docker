@@ -34,7 +34,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | steam, xbox, games, playtime, achievements, friends, football, party, deckbuilder | `games.md` |
 | deals, parts | `deals-and-parts.md` |
 | projects, github, catchup, roadmap, teach, notebook, mission | `projects.md` |
-| location, daymap | `location.md` |
+| location, daymap, outings | `location.md` |
 | lockdown, privacy | `privacy-and-lockdown.md` |
 | opens, deck | `hub-pages.md` |
 | circuits | `circuits.md`, then `docs/circuits.md` |
