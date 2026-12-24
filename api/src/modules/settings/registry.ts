@@ -44,7 +44,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "SPEND", name: "what Jarvis costs, with phone warnings", category: "jarvis", phone: "desk" },
   { key: "HOUSE_SOUNDS", name: "sounds Jarvis hears around the house", category: "jarvis", phone: "off-only" },
   { key: "GADGETS_TALK_BUTTON", name: "hold a gadget's button to talk to Jarvis", category: "jarvis", phone: "off-only" },
-  { key: "JARVIS_LIGHT", name: "lights that show what Jarvis is doing", category: "jarvis", phone: "both" },
   { key: "WALL_LOOK", name: "the wall's new look or the old one", category: "wall", words: ["new", "old"], phone: "desk" },
   { key: "WALL_SPEAKING", name: "how the wall shows Jarvis speaking", category: "wall", words: ["wobble", "string"], phone: "desk" },
   { key: "WAND", name: "your phone as a wand for the wall", category: "wall", phone: "off-only" },

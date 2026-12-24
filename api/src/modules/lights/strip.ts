@@ -6,7 +6,7 @@ import { colourOf, otherColour, palette, whiteOf, whiteWarmthOf } from "./palett
 export const mostStateBytes = 64 * 1024;
 export const quickTenths = 4;
 
-export type Seen = { on: boolean; bri: number; colour: Rgb };
+type Seen = { on: boolean; bri: number; colour: Rgb };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -48,7 +48,7 @@ export function stripBody(base: Seen, change: LightChange, tenths = quickTenths)
   return { on: turnsOn(change) ?? base.on, bri: change.brightness === undefined ? Math.max(1, base.bri) : briOf(change.brightness), tt: tenths, seg: [{ id: 0, col: [colour], fx: solidEffect }] };
 }
 
-export function createStripLight(options: { url: string; lights: Lights; fetcher?: typeof fetch; waitMs?: number; under?: () => Seen | null }): LightAdapter {
+export function createStripLight(options: { url: string; lights: Lights; fetcher?: typeof fetch; waitMs?: number }): LightAdapter {
   const fetcher = options.fetcher ?? fetch;
   const address = `${options.url}${statePath}`;
 
@@ -68,11 +68,11 @@ export function createStripLight(options: { url: string; lights: Lights; fetcher
   return {
     kind: "strip",
     async read() {
-      const now = options.under?.() ?? (await seen());
+      const now = await seen();
       return now === null ? null : stateOf(now);
     },
     async set(change) {
-      const base = options.lights.held() ? seenOf(options.lights.resting()) : (options.under?.() ?? (await seen()) ?? seenOf(options.lights.resting()));
+      const base = options.lights.held() ? seenOf(options.lights.resting()) : ((await seen()) ?? seenOf(options.lights.resting()));
       return await options.lights.hold(stripBody(base, change));
     },
   };

@@ -125,13 +125,6 @@ export function glowTable() {
 }
 
 /**
- * @returns {{ states: GlowState[], colour: string, activities: Record<string, GlowState> }}
- */
-export function stateTable() {
-  return { states: [...glowStates], colour: stateColour, activities: { ...activityStates } };
-}
-
-/**
  * @param {number} after
  * @returns {string}
  */
