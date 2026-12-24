@@ -129,7 +129,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: The wall's Games page stacks up each day of your week by game, says how it compares with this point last week, and while you're playing shows how long you've been at it and how long till bed.
 - 2026-12-23 JARVIS_HUB_ACTIONS: The wall's Now playing page has the real album cover, and Up next has the next six songs and when they finish. Say next song to skip, or play something after this.
 - 2026-12-23: Say show me how you work, and the wall follows your voice through me a step at a time, with how long each one really takes. The last step is what I know, drawn from your notes.
-- 2026-12-24: A game controller plugged into the server now works the wall: left and right change the page, the bumpers change the tab, B goes back and Y goes home. Plug it in with a cable and join it once from the server.
 - 2026-12-23: Say show me what you can do, and the wall has things to say to me, for your own lights, telly and pages. Anything that's switched off isn't on it, so whatever it says, try it.
 - 2026-12-23: Say show me my connections, the switches or every page, and they're tabs of one Settings page on the wall. With guests in, it's only the Wi-Fi code.
 - 2026-12-23: Say show me my day and the wall walks through it a step at a time: your train in, the office, lunch, whatever was on, on your own map. Then your commute this month, what happened around the hub, and goodnight.
