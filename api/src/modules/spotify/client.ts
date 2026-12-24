@@ -1,4 +1,5 @@
 import { cleanText } from "../deals/source.js";
+import type { Covers } from "./covers.js";
 import { askSpotify, SpotifyProblem, type Answer, type Fetcher, type SpotifyAuth, type SpotifyLog } from "./auth.js";
 
 export const apiHost = "api.spotify.com";
@@ -220,7 +221,7 @@ export function playBody(uri: string | undefined): Record<string, unknown> | und
   return uri.startsWith("spotify:track:") || uri.startsWith("spotify:episode:") ? { uris: [uri] } : { context_uri: uri };
 }
 
-export type ClientOptions = { auth: SpotifyAuth; fetcher?: Fetcher; now?: () => number; log?: SpotifyLog; ms?: number };
+export type ClientOptions = { auth: SpotifyAuth; fetcher?: Fetcher; now?: () => number; log?: SpotifyLog; ms?: number; covers?: Pick<Covers, "learn"> };
 
 export function createSpotifyClient(options: ClientOptions): SpotifyClient {
   const fetcher = options.fetcher ?? fetch;
@@ -258,6 +259,12 @@ export function createSpotifyClient(options: ClientOptions): SpotifyClient {
     }
   }
 
+  function learn(value: unknown): void {
+    const item = itemOf(value);
+    if (item === null || !isObject(value)) return;
+    options.covers?.learn(item.uri, isObject(value.album) ? value.album.images : (value.images ?? (isObject(value.show) ? value.show.images : undefined)));
+  }
+
   async function done(label: string, method: "PUT" | "POST", path: string, query: Record<string, string>, body?: Record<string, unknown>): Promise<Done> {
     await call(label, method, path, query, body);
     return { done: true };
@@ -275,7 +282,9 @@ export function createSpotifyClient(options: ClientOptions): SpotifyClient {
 
   return {
     async playing() {
-      const playing = playingOf(await call("playback state", "GET", "/me/player", { additional_types: "episode" }));
+      const body = await call("playback state", "GET", "/me/player", { additional_types: "episode" });
+      const playing = playingOf(body);
+      if (isObject(body)) learn(body.item);
       log(`spotify: playback state: ${playing.active ? (playing.playing ? "playing" : "paused") : "nothing active"}`);
       return playing;
     },
@@ -291,6 +300,8 @@ export function createSpotifyClient(options: ClientOptions): SpotifyClient {
       const body = await call("queue", "GET", "/me/player/queue");
       const current = isObject(body) ? itemOf(body.currently_playing) : null;
       const next = (isObject(body) && Array.isArray(body.queue) ? body.queue : []).slice(0, queueMost).map(itemOf).filter((item): item is Item => item !== null);
+      if (isObject(body) && Array.isArray(body.queue)) for (const one of body.queue.slice(0, queueMost).reverse()) learn(one);
+      if (isObject(body)) learn(body.currently_playing);
       log(`spotify: queue has ${next.length} items shown`);
       return { current, next };
     },

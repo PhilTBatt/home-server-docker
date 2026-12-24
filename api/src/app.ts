@@ -419,7 +419,8 @@ import { createCanvas, type Canvas } from "./modules/canvas/store.js";
 import { guestDesk } from "./modules/canvas/guest.js";
 import { createClaudePages, type ClaudePages } from "./modules/canvas/claude-pages.js";
 import { claudePageId, claudePageRoutes, claudePageWallReach, claudePageWallRoutes, guestPagesDesk, pageBoxRoutes, pageServeRoute } from "./modules/canvas/page-routes.js";
-import { buildPicture, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
+import { createMusicNow, forgetting, type MusicReader } from "./modules/spotify/now-playing.js";
+import { buildPicture, deviceWord, keptPicture, wallDoctorMs, wallTrainsMs, type WallNotes, type WallSources } from "./modules/wall/picture.js";
 import { quietLogger, type QuietLogger } from "./request-logs.js";
 
 export const wallTokenRoutes = new Set([...wallReads, notebookPhotoRead, gameWallRead, wallOpenedRoute, ...printerWallReads, modelPictureRead, ...libraryWallReads]);
@@ -617,7 +618,9 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(chores, { prefix: "/chores", features: options.config.features, chores: options.config.features.chores ? options.chores : undefined, phoneFlipsByPage: options.config.settings?.flip === true });
   app.register(sessions, { prefix: "/sessions", features: options.config.features, sessions: options.config.features.sessions ? options.sessions : undefined });
   const signInSession = async (request: FastifyRequest) => (loginSessions === undefined || tokenFromHeader(request.headers.authorization) !== undefined ? (request.caller === "jarvis" ? "token jarvis" : "token") : `login ${(await loginSessions.keyOf(request.cookies[sessionCookie])) ?? "none"}`);
-  const spotifyParts = options.config.features.spotify ? (options.spotify ?? spotifyFor(options.config.spotify, (line) => app.log.info(line), () => lockdownStore?.locked() === true)) : undefined;
+  const spotifyMade = options.config.features.spotify ? (options.spotify ?? spotifyFor(options.config.spotify, (line) => app.log.info(line), () => lockdownStore?.locked() === true)) : undefined;
+  const spotifyParts = spotifyMade === undefined ? undefined : { ...spotifyMade, client: forgetting(spotifyMade.client, () => musicNow?.forget()) };
+  const musicNow: MusicReader | undefined = spotifyMade === undefined ? undefined : createMusicNow({ client: spotifyMade.client, dip: spotifyMade.dip, covers: spotifyMade.covers, deviceWord });
   app.register(spotify, { prefix: "/spotify", features: options.config.features, spotify: spotifyParts, guest: () => guestNow(), sessionOf: signInSession });
   const talkDesk = createTalkDesk();
   const thinking = createThinking();
@@ -637,10 +640,10 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     trains: features.trains ? kept(() => doctor.trains(), wallTrainsMs) : undefined,
     reminders: features.reminders && options.reminders !== undefined ? () => (options.reminders as Reminders).list() : undefined,
     deals: dealWatcher === undefined ? undefined : (now) => dealWatcher.status(now),
-    playing: spotifyParts === undefined ? undefined : () => spotifyParts.client.playing(),
+    playing: spotifyParts === undefined ? undefined : () => (musicNow as MusicReader).playing(),
     morning: features.morning && options.morning !== undefined ? (now) => (options.morning as Morning).view(now) : undefined,
     notes: features.memoryInbox && options.config.wall.notes ? () => (options.inboxDays ?? inboxDays)() : undefined,
-    queue: spotifyParts === undefined || !options.config.wall.music ? undefined : () => spotifyParts.client.queue(),
+    queue: spotifyParts === undefined || !options.config.wall.music ? undefined : () => (musicNow as MusicReader).queue(),
     sessions: features.sessions && options.sessions !== undefined ? () => (options.sessions as Sessions).list() : undefined,
     ...(officeDays === undefined ? {} : { officeDay: (now: Date) => officeDays.officeToday(now), weather: options.config.forecast.on ? () => forecastReader?.read().summary ?? null : undefined }),
     ...options.wallSources,

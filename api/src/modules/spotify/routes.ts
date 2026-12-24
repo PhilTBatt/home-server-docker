@@ -3,12 +3,15 @@ import { fromJarvis } from "../../caller.js";
 import type { Features } from "../../config.js";
 import { SpotifyProblem, type SpotifyAuth } from "./auth.js";
 import type { Dip } from "./dip.js";
+import { coverIdPattern, type Covers } from "./covers.js";
+import { posterSecurity } from "../mediapage/routes.js";
 import { libraryMost, playlistAddMost, playlistsMost, repeatModes, searchDefault, searchMost, searchTypes, type RepeatMode, type SearchType, type SpotifyClient } from "./client.js";
 
 export const switchedOffError = "Spotify is switched off";
 export const spotifyGuest = { error: "Spotify sign-in is refused while the hub is in guest mode: switch guest mode off first" };
 export const queryMost = 200;
 export const seekMostMs = 24 * 60 * 60 * 1000;
+export const noCover = { error: "No such cover" };
 export const dipOff = { error: "Music dips aren't set up on this hub" };
 export const dipForJarvis = { error: "Only Jarvis says when he's listening or talking" };
 
@@ -77,7 +80,7 @@ async function answer(reply: FastifyReply, work: () => Promise<unknown>): Promis
   }
 }
 
-export type SpotifyParts = { auth: SpotifyAuth; client: SpotifyClient; dip?: Dip };
+export type SpotifyParts = { auth: SpotifyAuth; client: SpotifyClient; dip?: Dip; covers?: Covers };
 
 export const spotify: FastifyPluginAsync<{ features: Features; spotify?: SpotifyParts; guest?: () => boolean; sessionOf?: (request: FastifyRequest) => Promise<string> }> = async (app, options) => {
   const parts = options.features.spotify ? options.spotify : undefined;
@@ -123,6 +126,13 @@ export const spotify: FastifyPluginAsync<{ features: Features; spotify?: Spotify
   );
 
   app.get("/playing", async (_request, reply) => answer(reply, () => use().client.playing()));
+  app.get<{ Params: { id: string } }>("/cover/:id", { logLevel: "warn" }, async (request, reply) => {
+    const covers = options.features.spotify ? options.spotify?.covers : undefined;
+    const { id } = request.params;
+    const picture = covers === undefined || typeof id !== "string" || !coverIdPattern.test(id) ? null : await covers.picture(id);
+    if (picture === null) return reply.code(404).header("cache-control", "no-store").send(noCover);
+    return reply.headers(posterSecurity).type(picture.type).send(Buffer.from(picture.body.buffer, picture.body.byteOffset, picture.body.byteLength));
+  });
   app.get("/devices", async (_request, reply) => answer(reply, () => use().client.devices()));
   app.get("/queue", async (_request, reply) => answer(reply, () => use().client.queue()));
 

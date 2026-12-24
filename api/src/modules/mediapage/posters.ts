@@ -21,7 +21,7 @@ export function fitPicture(value: unknown): Picture | null {
   return { type: plain, body };
 }
 
-export function createPosterCache<Address = PosterAddress>(fetchPoster: (address: Address) => Promise<unknown> | null, now: () => number = Date.now, addressOf: (id: string) => Address | null = posterAddress as unknown as (id: string) => Address | null): PosterCache {
+export function createPosterCache<Address = PosterAddress>(fetchPoster: (address: Address) => Promise<unknown> | null, now: () => number = Date.now, addressOf: (id: string) => Address | null = posterAddress as unknown as (id: string) => Address | null, most: { pictures: number; bytes: number } = { pictures: mostPosters, bytes: mostPosterBytes }): PosterCache {
   const kept = new Map<string, { at: number; picture: Picture }>();
   const misses = new Map<string, number>();
   const asking = new Map<string, Promise<Picture | null>>();
@@ -53,7 +53,7 @@ export function createPosterCache<Address = PosterAddress>(fetchPoster: (address
     forget(id);
     kept.set(id, { at: now(), picture });
     bytes += picture.body.byteLength;
-    while (kept.size > mostPosters || bytes > mostPosterBytes) {
+    while (kept.size > most.pictures || bytes > most.bytes) {
       const oldest = kept.keys().next().value;
       if (oldest === undefined) break;
       forget(oldest);
