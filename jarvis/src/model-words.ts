@@ -16,9 +16,9 @@ export const modelStepWords: Readonly<Record<ModelStep, readonly string[]>> = {
   in: ["zoom in", "zoom in on it", "zoom in on the model", "zoom in a bit"],
   out: ["zoom out", "zoom out a bit", "zoom out from the model"],
   plate: ["next plate", "the next plate", "show me the next plate", "go to the next plate"],
-  reset: ["show me the whole model", "show me the whole thing", "put the model back"],
+  reset: ["show me the whole model", "show me the whole thing", "put the model back", "straighten it", "straighten it up"],
 };
-export const modelStepSays: Readonly<Record<ModelStep, string>> = { round: "Turned round.", left: "Turned left.", right: "Turned right.", up: "Tipped up.", down: "Tipped down.", in: "Closer.", out: "Further back.", plate: "Next plate.", reset: "Back to the whole model." };
+export const modelStepSays: Readonly<Record<ModelStep, string>> = { round: "Turned round.", left: "Turned left.", right: "Turned right.", up: "Tipped up.", down: "Tipped down.", in: "Closer.", out: "Further back.", plate: "Next plate.", reset: "Straightened." };
 export const modelOnePlateSay = "It only has the one plate.";
 export const modelFailedSay = "I couldn't reach the model on the wall.";
 export const modelShowFailedSay = "I couldn't put that model on the wall.";
@@ -70,7 +70,7 @@ export async function onModelWord(token: string | null, word: ModelWord, signal:
   const guest = (status: number, fields: Record<string, unknown>) => status === 409 && typeof fields.error === "string" && fields.error.includes("guest mode");
   try {
     if (word.kind === "step") {
-      const { status, fields } = await hubAsk("/model-library/view", { method: "POST", headers: sending, body: JSON.stringify({ step: word.step }) }, signal, url);
+      const { status, fields } = await hubAsk("/bench/look", { method: "POST", headers: sending, body: JSON.stringify({ step: word.step }) }, signal, url);
       if (status === 409 && !guest(status, fields)) return null;
       if (guest(status, fields)) return { say: modelGuestSay };
       if (status !== 200) return { say: failed(modelFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };

@@ -24,6 +24,7 @@ import { TiltBox, type TiltState } from "./tilt-box.js";
 import { CircuitsSheet } from "./circuits-sheet.js";
 import { CloseIcon, LessonIcon } from "./icons.js";
 import { Inspector, isSensor, SensorControls, type InspectorActions } from "./inspector.js";
+import { WallSheet } from "../../bench/wall-sheet.js";
 import { NeedsSheet } from "./needs-sheet.js";
 import type { Decoration } from "./part-shapes.js";
 import { TopBar, type SaveStatus } from "./top-bar.js";
@@ -31,6 +32,7 @@ import { askerLesson, lessonById, lessons, modeLine, pretend, type Lesson, type 
 import { doneWith, fed, fromLessonKept, isFinished, lessonAfter, startRun, ticked, toLessonKept, type LessonKept, type LessonRun } from "../lesson-run.js";
 import { GuideSheet, LessonsSheet, LessonStrip, SourcesSheet } from "./lesson-strip.js";
 import { PretendAsker, PretendHub, PretendModes, PretendPad, PretendWall } from "./pretend.js";
+import { Sheet } from "./sheet.js";
 import { PhotoCheckSheet, PhotoMarks, usePhotoCheck } from "./photo-check.js";
 import { marksBox, type Mark } from "../photo-check.js";
 import { AddPart, Tray, type TrayMarks } from "./tray.js";
@@ -193,7 +195,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const [loadNote, setLoadNote] = useState<string | null>(null);
   const [loggedOut, setLoggedOut] = useState(false);
   const [sending, setSending] = useState(false);
-  const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "sources" | "guide" | "photo" | null>(() => (typeof location !== "undefined" && location.hash === "#lessons" ? "lessons" : null));
+  const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "sources" | "guide" | "photo" | "wall" | null>(() => (typeof location !== "undefined" && location.hash === "#lessons" ? "lessons" : null));
   const [menu, setMenu] = useState(false);
   const [showJoined, setShowJoined] = useState(false);
   const [listing, setListing] = useState<Summary[] | null>(null);
@@ -1006,6 +1008,14 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
               }
             : undefined
         }
+        onWall={
+          state.doc.id !== null && lesson === null
+            ? () => {
+                setMenu(false);
+                setSheet("wall");
+              }
+            : undefined
+        }
         onMenu={setMenu}
         onJoined={() => {
           setMenu(false);
@@ -1248,6 +1258,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
           }}
         />
       ) : null}
+      {sheet === "wall" ? <WallSheet what="circuit" id={state.doc.id} unsaved={dirty} prefix="cs" Sheet={Sheet} onClose={() => setSheet(null)} /> : null}
       {sheet === "needs" ? <NeedsSheet circuit={state.circuit} name={state.doc.name} drawer={drawer} onClose={() => setSheet(null)} /> : null}
       {politeLine}
       {urgentLine}

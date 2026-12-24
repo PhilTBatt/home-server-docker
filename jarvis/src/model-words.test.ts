@@ -61,7 +61,7 @@ test("a turn is taken only while the wall's model page is open: otherwise the wo
   let plates = 2;
   const hub = await hubWith(() => (open ? { status: 200, body: { view: { plate: 2, yaw: 215, pitch: 25, zoom: 1, rev: 3 }, plates } } : { status: 409, body: { error: "The wall isn't showing the model page, so there's nothing to turn" } }));
   assert.equal(await onModelWord("token", { kind: "step", step: "round" }, signal, hub.url), null);
-  assert.deepEqual(hub.asked, [{ method: "POST", url: "/model-library/view", body: { step: "round" }, auth: "Bearer token" }]);
+  assert.deepEqual(hub.asked, [{ method: "POST", url: "/bench/look", body: { step: "round" }, auth: "Bearer token" }]);
   open = true;
   for (const step of modelSteps) assert.deepEqual(await onModelWord("token", { kind: "step", step }, signal, hub.url), { say: modelStepSays[step], note: `model ${step}` }, step);
   plates = 1;
@@ -108,7 +108,7 @@ test("the phrases are on what he can say, as his own code that asks first on the
   const turn = phrases.find((one) => one.id === "model-turn");
   const show = phrases.find((one) => one.id === "model-show");
   assert.deepEqual([turn?.matcher, turn?.kind, turn?.phone, show?.matcher, show?.kind, show?.phone], ["modelWordIn", "step", "asks first", "modelWordIn", "show", "asks first"]);
-  assert.match(turn?.does ?? "", /only while the wall's model page is open/);
+  assert.match(turn?.does ?? "", /only while the workbench is open there/);
   for (const words of [...(turn?.says ?? []), ...(show?.says ?? [])]) assert.notEqual(modelWordIn(words), null, words);
   assert.equal(wayOfId("model-turn"), wayOfId("print-tick"));
   for (const say of [...Object.values(modelStepSays), modelOnePlateSay, modelFailedSay, modelShowFailedSay, modelGuestSay, modelNotOnListSay, modelSeveralSay, modelNoLinkSay, modelNotKeptSay]) {

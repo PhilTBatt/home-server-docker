@@ -168,24 +168,25 @@ test("a model goes to the wall, onto the print list linked to itself, and is del
   /** @type {{ path: string, body: unknown }[]} */
   const sent = [];
   const page = await workshop({
-    "POST /api/model-library/shown": (/** @type {any} */ ask) => { sent.push({ path: "shown", body: ask.body }); return replied(200, { shown: {} }); },
-    "POST /api/wall/page": (/** @type {any} */ ask) => { sent.push({ path: "wall", body: ask.body }); return replied(200, {}); },
+    "POST /api/bench/show": (/** @type {any} */ ask) => { sent.push({ path: "bench", body: ask.body }); return replied(200, { shown: true, wall: "opened", say: "It's on the wall." }); },
     "POST /api/print-list": (/** @type {any} */ ask) => { sent.push({ path: "add", body: ask.body }); return replied(201, { item: { id: "0000000e" }, items: 4, again: false }); },
     "PUT /api/print-list/0000000e/model": (/** @type {any} */ ask) => { sent.push({ path: "link", body: ask.body }); return replied(200, { item: {} }); },
     "DELETE /api/model-library/000000aa": () => { sent.push({ path: "delete", body: null }); return replied(200, { removed: true }); },
   });
   rows(page)[0].querySelector("button").click();
+  assert.equal(page.shown("modellib-turn"), false, "nothing to turn until it's on the wall");
   page.byId("modellib-wall").click();
   await page.settle();
-  assert.deepEqual(sent, [{ path: "shown", body: { model: "000000aa" } }, { path: "wall", body: { page: "model", by: "wand" } }]);
+  assert.deepEqual(sent, [{ path: "bench", body: { what: "model", id: "000000aa" } }]);
+  assert.equal(page.shown("modellib-turn"), true);
   assert.match(page.text("modellib-sheet-status"), /^On the wall\./);
   page.byId("modellib-list").click();
   await page.settle();
-  assert.deepEqual(sent.slice(2), [{ path: "add", body: { text: "Cable clip v3" } }, { path: "link", body: { id: "000000aa", title: "Cable clip v3" } }]);
+  assert.deepEqual(sent.slice(1), [{ path: "add", body: { text: "Cable clip v3" } }, { path: "link", body: { id: "000000aa", title: "Cable clip v3" } }]);
   assert.equal(page.text("modellib-sheet-status"), "On the print list, linked to this model.");
   page.byId("modellib-delete").click();
   await page.settle();
-  assert.deepEqual([sent.length, page.text("modellib-delete")], [4, "Tap again to delete it for good"]);
+  assert.deepEqual([sent.length, page.text("modellib-delete")], [3, "Tap again to delete it for good"]);
   page.byId("modellib-delete").click();
   await page.settle();
   assert.deepEqual([sent.at(-1), page.byId("modellib-sheet").open, page.text("modellib-status")], [{ path: "delete", body: null }, false, "Deleted."]);

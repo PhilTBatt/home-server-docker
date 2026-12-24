@@ -134,6 +134,13 @@ export const LessonIcon = () => (
   </Icon>
 );
 
+export const WallIcon = () => (
+  <Icon>
+    <rect x="3" y="4" width="18" height="12" rx="2" />
+    <path d="M8 20h8" />
+  </Icon>
+);
+
 export const CameraIcon = () => (
   <Icon>
     <path d="M4 8h3l1.5-2h7L17 8h3v11H4z" />

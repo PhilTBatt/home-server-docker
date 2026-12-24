@@ -1,7 +1,7 @@
 import { shortStatus, type SaveStatus } from "../../studio/autosave.js";
 import { menuMove, useMenu } from "../../studio/menu.js";
 import { stepsToApp, useBack } from "./back.js";
-import { BackIcon, BoardsIcon, CameraIcon, CloseIcon, DownIcon, JoinedIcon, LessonIcon, ListIcon, MoreIcon, RedoIcon, UndoIcon } from "./icons.js";
+import { BackIcon, BoardsIcon, CameraIcon, CloseIcon, DownIcon, JoinedIcon, LessonIcon, ListIcon, MoreIcon, RedoIcon, UndoIcon, WallIcon } from "./icons.js";
 
 export { menuMove };
 export type { SaveStatus };
@@ -24,6 +24,7 @@ export type TopBarProps = {
   onLessons: () => void;
   onPhoto?: (() => void) | undefined;
   onClearMarks?: (() => void) | undefined;
+  onWall?: (() => void) | undefined;
   onView: (id: string) => void;
 };
 
@@ -100,6 +101,12 @@ export function TopBar(props: TopBarProps) {
               <button type="button" class="cs-menu-item" role="menuitem" onClick={props.onClearMarks}>
                 <CloseIcon />
                 <span>Clear marks</span>
+              </button>
+            ) : null}
+            {props.onWall !== undefined ? (
+              <button type="button" class="cs-menu-item" role="menuitem" onClick={props.onWall}>
+                <WallIcon />
+                <span>On the wall</span>
               </button>
             ) : null}
           </div>

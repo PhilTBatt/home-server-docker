@@ -1,4 +1,5 @@
 // @ts-check
+import { wirePad } from "./bench-pad.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 import { printerWords } from "./share-file.js";
 
@@ -187,6 +188,7 @@ export function openLibraryModel(model, from) {
   stopDrawing();
   opened = model;
   plateNow = null;
+  part("modellib-turn").hidden = true;
   part("modellib-sheet-title").textContent = model.title;
   part("modellib-sheet-by").textContent = creditWords(model);
   part("modellib-sheet-licence").textContent = model.licence;
@@ -309,13 +311,14 @@ async function saveWhich() {
 async function toWall() {
   if (opened === null) return;
   const status = part("modellib-sheet-status");
-  const shown = await send("/api/model-library/shown", { method: "POST", headers: json, body: JSON.stringify({ model: opened.id }) });
+  const shown = await send("/api/bench/show", { method: "POST", headers: json, body: JSON.stringify({ what: "model", id: opened.id }) });
   if (!shown.ok) {
-    status.textContent = `Couldn't pick it for the wall: ${shown.words}.`;
+    status.textContent = `Couldn't put it on the wall: ${shown.words}.`;
     return;
   }
-  const wall = await send("/api/wall/page", { method: "POST", headers: json, body: JSON.stringify({ page: "model", by: "wand" }) });
-  status.textContent = wall.ok ? "On the wall. Say turn it round, zoom in or next plate." : `The wall didn't open it: ${wall.words}.`;
+  const up = isObject(shown.reply) && shown.reply.wall === "opened";
+  part("modellib-turn").hidden = !up;
+  status.textContent = up ? "On the wall. Drag below to turn it, or say turn it round, zoom in or next plate." : isObject(shown.reply) && typeof shown.reply.say === "string" ? shown.reply.say : "The wall didn't open it.";
 }
 
 async function toPrintList() {
@@ -464,6 +467,10 @@ export function showModelLibraryCard(opener, more = {}) {
   part("modellib-plate").addEventListener("click", () => void nextPlate());
   part("modellib-save").addEventListener("click", () => void saveWhich());
   part("modellib-wall").addEventListener("click", () => void toWall());
+  const pad = wirePad(part("modellib-pad"), (words) => {
+    if (words !== "") part("modellib-sheet-status").textContent = words;
+  });
+  part("modellib-straighten").addEventListener("click", () => void pad.straighten());
   part("modellib-list").addEventListener("click", () => void toPrintList());
   part("modellib-delete").addEventListener("click", () => void remove());
   for (const [id, how] of /** @type {const} */ ([["modellib-remix", "from"], ["modellib-reopen", "reopen"]])) {

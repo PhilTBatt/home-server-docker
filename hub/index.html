@@ -1489,6 +1489,10 @@
             <button id="modellib-reopen" class="modellib-button" type="button" hidden>Open its design</button>
             <button id="modellib-remix" class="modellib-button" type="button" hidden>Change this with Claude</button>
           </div>
+          <div id="modellib-turn" hidden>
+            <div id="modellib-pad" class="gd-pad" aria-label="Drag here to turn it on the wall, pinch to zoom"><span aria-hidden="true">Drag to turn it. Pinch to zoom.</span></div>
+            <button id="modellib-straighten" class="modellib-button" type="button">Straighten</button>
+          </div>
           <ul id="modellib-sheet-rules" class="design-chips" hidden></ul>
           <label for="modellib-which">Which model is this?</label>
           <div class="lists-add-row">
@@ -1692,6 +1696,13 @@
                 <button id="guide-back" class="rl-button" type="button">Back</button>
                 <button id="guide-next" class="rl-button" type="button">Next</button>
                 <button id="guide-stop" class="rl-button" type="button">Stop</button>
+              </div>
+            </div>
+            <div id="guide-turn" hidden>
+              <div id="guide-pad" class="gd-pad" aria-label="Drag here to turn it on the wall, pinch to zoom"><span aria-hidden="true">Drag to turn it. Pinch to zoom.</span></div>
+              <div class="dr-buttons">
+                <button id="guide-straighten" class="rl-button" type="button">Straighten</button>
+                <button id="guide-show" class="rl-button" type="button">On the wall</button>
               </div>
             </div>
             <p id="guide-status" class="small" aria-live="polite"></p>

@@ -434,3 +434,22 @@
 .pc-check-words[hidden] {
   display: none;
 }
+
+.pc-wall-pad {
+  display: grid;
+  place-items: center;
+  height: 180px;
+  margin: 0 0 10px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+}
+
+.pc-wall-pad[hidden] {
+  display: none;
+}

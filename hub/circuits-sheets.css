@@ -272,3 +272,22 @@
 .cs-bin-ask {
   scroll-margin: 16px 0 28px;
 }
+
+.cs-wall-pad {
+  display: grid;
+  place-items: center;
+  height: 180px;
+  margin: 0 0 10px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+}
+
+.cs-wall-pad[hidden] {
+  display: none;
+}

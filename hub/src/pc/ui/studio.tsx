@@ -12,6 +12,7 @@ import { addCase, applied, autoPlug, holdOrFit, obviousPlugs, benchId, cablesOn,
 import { BenchView, type Tap } from "./bench-view.js";
 import { BootView } from "./boot-view.js";
 import { CostsView } from "./costs-view.js";
+import { WallSheet } from "../../bench/wall-sheet.js";
 import { BuildsSheet } from "./builds-sheet.js";
 import { ChecksSheet } from "./checks-sheet.js";
 import { CloseIcon } from "./icons.js";
@@ -20,6 +21,7 @@ import { learningClass, lessonAtBoot, usePcLessons } from "./lessons-view.js";
 import { pc3dView } from "./pc3d-lazy.js";
 import { PcPhotoSheet, usePcPhotoCheck } from "./photo-check.js";
 import { PickerSheet } from "./picker-sheet.js";
+import { Sheet } from "./sheet.js";
 import { TopBar, type Chip, type SaveStatus } from "./top-bar.js";
 import { CableTray, Tray, trayKinds, type TrayMarks } from "./tray.js";
 
@@ -558,6 +560,14 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
           setMenu(false);
           void onStarter(emptyCase);
         }}
+        onWall={
+          state.doc.id !== null && lessons.learning === null
+            ? () => {
+                setMenu(false);
+                setSheet("wall");
+              }
+            : undefined
+        }
         onMenu={setMenu}
         extras={allSheets.filter((one) => one.shown === undefined || one.shown(state.build)).map((one) => ({ id: one.id, name: one.name }))}
         onExtra={(id) => {
@@ -654,6 +664,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, sheets: given
         )
       ) : null}
       {sheet === "builds" ? <BuildsSheet current={hisNow().doc} learning={lessons.status} onLessons={() => { setSheet(null); lessons.open(); }} builds={listing} note={sheetNote} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onStarter={onStarter} /> : null}
+      {sheet === "wall" ? <WallSheet what="pc" id={state.doc.id} unsaved={dirty} prefix="pc" Sheet={Sheet} onClose={() => setSheet(null)} /> : null}
       {sheet === "checks" ? <ChecksSheet build={state.build} checks={checks} power={power} onClose={() => setSheet(null)} onShow={show} /> : null}
       {sheet !== null && sheet.startsWith("extra:") ? (allSheets.find((one) => `extra:${one.id}` === sheet)?.render({ ...context, onClose: () => setSheet(null) }) ?? null) : null}
       {sheet !== null && (trayKinds as readonly string[]).includes(sheet) ? <PickerSheet kind={sheet as Kind} build={state.build} drawer={drawer} onPick={picked} onClose={() => setSheet(null)} /> : null}

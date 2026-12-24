@@ -1,9 +1,10 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { isGuideReply, isOpenGuide, lockedSays, noneSays, openEveryMs, stepLine, wallLine } from "./room-guide.js";
+import { benchAsk, isGuideReply, isOpenGuide, lockedSays, noneSays, openEveryMs, stepLine, wallLine } from "./room-guide.js";
 import { pageOf } from "./sections.js";
 
 const fromTheApi = { open: null, next: null, guides: [{ id: "room", title: "The room board", steps: 19 }, { id: "door-opener", title: "The door opener", steps: 21 }] };
@@ -48,7 +49,7 @@ test("tapping one starts it, and the open step shows its words, what done looks 
   await page.click(page.byId("guide-list").children[0]);
   assert.deepEqual(sent(page), ['POST /api/guides/open {"guide":"room"}']);
   assert.deepEqual([page.shown("guide-open"), page.shown("guide-none"), page.text("guide-state"), page.text("guide-say"), page.text("guide-done")], [true, false, "The room board · step 1 of 19", step.say, `Done when: ${step.done}`]);
-  assert.equal(page.text("guide-wall"), "Room sensor board is on the wall's circuit page, with this step's wire lit.");
+  assert.equal(page.text("guide-wall"), "The wall's workbench shows the room sensor board, with this step lit. If it's gone, tap On the wall.");
   assert.deepEqual([page.byId("guide-back").disabled, page.byId("guide-next").disabled], [true, false]);
   page.replies["/api/guides"] = { ...fromTheApi, open: step };
   await page.click("guide-next");
@@ -58,6 +59,21 @@ test("tapping one starts it, and the open step shows its words, what done looks 
   page.replies["/api/guides"] = fromTheApi;
   await page.click("guide-stop");
   assert.deepEqual([sent(page).at(-1), page.shown("guide-open"), page.shown("guide-none"), page.text("guide-status")], ["DELETE /api/guides/open null", false, true, ""]);
+});
+
+test("with one open the card turns it on the wall and puts it back up, whatever is being built, and with none open there's nothing to turn", async () => {
+  assert.deepEqual([benchAsk("room"), benchAsk("filament-box"), benchAsk("pc-0123abcd"), benchAsk("case-filament-box")], [{ what: "walk", id: "room" }, { what: "walk", id: "filament-box" }, { what: "pc", id: "0123abcd" }, { what: "case", id: "filament-box" }]);
+  assert.equal(stepLine(/** @type {any} */ ({ ...step, step: 1, apart: true })), "The room board · the parts");
+  const none = await roomWith();
+  assert.equal(none.shown("guide-turn"), false);
+  const page = await roomWith({ open: step }, { "POST /api/bench/show": { shown: true, wall: "opened", say: "It's on the wall." }, "POST /api/bench/look": { rev: 1, kept: true } });
+  assert.equal(page.shown("guide-turn"), true);
+  await page.click("guide-show");
+  assert.equal(page.text("guide-status"), "It's on the wall.");
+  await page.click("guide-straighten");
+  assert.deepEqual(page.asks.filter((one) => one.path.startsWith("/api/bench")).map((one) => [one.path, one.body]), [["/api/bench/show", { what: "walk", id: "room" }], ["/api/bench/look", { reset: true }]]);
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.ok(html.indexOf('id="guide-stop"') < html.indexOf('id="guide-turn"'), "the pad comes after Back, Next and Stop, so none of them moved");
 });
 
 test("while one is open the card reads it again every two seconds, so a step said to Jarvis shows on the phone, and on the last step Next is off and Stop says Done", async () => {
@@ -92,5 +108,5 @@ test("the reply is taken only in its shape, and every word reaches the page as t
   assert.equal(isOpenGuide({ ...step, show: { kind: "words", name: "More light strips" } }), true);
   for (const wrong of [null, {}, { open: null }, { open: null, guides: "x" }, { open: null, guides: [{ id: "Room", title: "x", steps: 2 }] }, { open: null, guides: [{ id: "room", title: "", steps: 2 }] }, { open: null, guides: [{ id: "room", title: "x", steps: 0 }] }, { open: {}, guides: [] }, { open: { ...step, step: 0 }, guides: [] }, { open: { ...step, step: 20 }, guides: [] }, { open: { ...step, say: "" }, guides: [] }, { open: { ...step, say: "x".repeat(301) }, guides: [] }, { open: { ...step, show: { kind: "video", name: "x" } }, guides: [] }, { open: { ...step, done: 4 }, guides: [] }]) assert.equal(isGuideReply(wrong), false, JSON.stringify(wrong));
   assert.equal(stepLine(/** @type {any} */ (step)), "The room board · step 2 of 19");
-  assert.equal(wallLine(/** @type {any} */ ({ ...step, show: { kind: "words", name: "x" } })), "Say show me my circuit to put the step on the wall.");
+  assert.equal(wallLine(/** @type {any} */ ({ ...step, show: { kind: "words", name: "x" } })), "The wall's workbench shows this step. If it's gone, tap On the wall.");
 });

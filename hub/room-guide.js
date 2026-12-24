@@ -1,4 +1,5 @@
 // @ts-check
+import { wirePad } from "./bench-pad.js";
 import { clearLoad, sayLoad } from "./load-line.js";
 
 export const openEveryMs = 2000;
@@ -6,7 +7,7 @@ export const lockedSays = "The hub is locked down, so no walk-through is open.";
 export const noneSays = "Pick one to be taken through it a step at a time. Jarvis does the same when you say walk me through the room board.";
 
 /**
- * @typedef {{ guide: string, title: string, step: number, of: number, short?: string, say: string, done: string, show: { kind: "board" | "diagram" | "words", name: string } }} OpenGuide
+ * @typedef {{ guide: string, title: string, step: number, of: number, short?: string, say: string, done: string, show: { kind: "board" | "diagram" | "words", name: string }, apart?: boolean }} OpenGuide
  * @typedef {{ id: string, title: string, steps: number }} GuideListed
  * @typedef {{ open: OpenGuide | null, guides: GuideListed[] }} GuideReply
  */
@@ -35,6 +36,7 @@ function words(value, most) {
 export function isOpenGuide(value) {
   if (!isObject(value) || !words(value.guide, 24) || !words(value.title, 40) || !words(value.say, 300) || typeof value.done !== "string" || value.done.length > 160) return false;
   if (value.short !== undefined && !words(value.short, 16)) return false;
+  if (value.apart !== undefined && typeof value.apart !== "boolean") return false;
   if (typeof value.of !== "number" || !Number.isInteger(value.of) || value.of < 1 || value.of > 40 || typeof value.step !== "number" || !Number.isInteger(value.step) || value.step < 1 || value.step > value.of) return false;
   return isObject(value.show) && (value.show.kind === "board" || value.show.kind === "diagram" || value.show.kind === "words") && words(value.show.name, 40);
 }
@@ -54,7 +56,7 @@ export function isGuideReply(reply) {
  * @returns {string}
  */
 export function stepLine(open) {
-  return `${open.title} · step ${open.step} of ${open.of}`;
+  return open.apart === true ? `${open.title} · the parts` : `${open.title} · step ${open.step} of ${open.of}`;
 }
 
 /**
@@ -62,7 +64,16 @@ export function stepLine(open) {
  * @returns {string}
  */
 export function wallLine(open) {
-  return open.show.kind === "words" ? "Say show me my circuit to put the step on the wall." : `${open.show.name} is on the wall's circuit page, with this step's wire lit.`;
+  return `The wall's workbench shows ${open.show.kind === "words" ? "this step" : `the ${open.show.name.charAt(0).toLowerCase()}${open.show.name.slice(1)}, with this step lit`}. If it's gone, tap On the wall.`;
+}
+
+/**
+ * @param {string} guide
+ * @returns {{ what: "walk" | "pc" | "case", id: string }}
+ */
+export function benchAsk(guide) {
+  const other = /^(pc|case)-(.+)$/.exec(guide);
+  return other === null ? { what: "walk", id: guide } : { what: /** @type {"pc" | "case"} */ (other[1]), id: other[2] };
 }
 
 /**
@@ -78,6 +89,8 @@ function part(id) {
 /** @type {ReturnType<typeof setTimeout> | null} */
 let again = null;
 let listed = "";
+/** @type {string | null} */
+let openGuide = null;
 
 /**
  * @param {GuideReply | null} reply
@@ -91,6 +104,8 @@ function showGuide(reply, locked) {
   const open = reply?.open ?? null;
   part("guide-none").hidden = open !== null || reply === null;
   part("guide-open").hidden = open === null;
+  part("guide-turn").hidden = open === null;
+  openGuide = open?.guide ?? null;
   part("guide-state").textContent = locked ? lockedSays : open !== null ? stepLine(open) : reply === null ? "" : noneSays;
   if (reply !== null && open === null) {
     const key = reply.guides.map((one) => `${one.id} ${one.title} ${one.steps}`).join("|");
@@ -113,7 +128,7 @@ function showGuide(reply, locked) {
   part("guide-say").textContent = open.say;
   part("guide-done").textContent = open.done === "" ? "" : `Done when: ${open.done}`;
   part("guide-wall").textContent = wallLine(open);
-  /** @type {HTMLButtonElement} */ (part("guide-back")).disabled = open.step === 1;
+  /** @type {HTMLButtonElement} */ (part("guide-back")).disabled = open.step === 1 || open.apart === true;
   /** @type {HTMLButtonElement} */ (part("guide-next")).disabled = open.step === open.of;
   part("guide-stop").textContent = open.step === open.of ? "Done" : "Stop";
   if (!part("guide-card").hidden) again = setTimeout(() => void loadGuide(), openEveryMs);
@@ -180,6 +195,20 @@ export async function loadGuide() {
   }
 }
 
+async function putUp() {
+  if (openGuide === null) return;
+  const status = part("guide-status");
+  status.textContent = "";
+  try {
+    const response = await fetch("/api/bench/show", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(benchAsk(openGuide)) });
+    /** @type {unknown} */
+    const reply = await response.json().catch(() => null);
+    status.textContent = response.ok ? (isObject(reply) && typeof reply.say === "string" ? reply.say : "It's on the wall.") : `${whyNot(response, reply)}.`.replace(/\.\.$/, ".");
+  } catch {
+    status.textContent = "Couldn't reach the API.";
+  }
+}
+
 let wired = false;
 
 export function showGuideCard() {
@@ -189,4 +218,7 @@ export function showGuideCard() {
   part("guide-back").addEventListener("click", () => void act("open/move", { to: "back" }));
   part("guide-next").addEventListener("click", () => void act("open/move", { to: "next" }));
   part("guide-stop").addEventListener("click", () => void act("close"));
+  const pad = wirePad(part("guide-pad"), (words) => void (part("guide-status").textContent = words));
+  part("guide-straighten").addEventListener("click", () => void pad.straighten());
+  part("guide-show").addEventListener("click", () => void putUp());
 }

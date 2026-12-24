@@ -6806,6 +6806,24 @@ dialog::backdrop {
   overflow-wrap: anywhere;
 }
 
+.gd-pad {
+  display: grid;
+  place-items: center;
+  height: 180px;
+  margin: 8px 0;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  font-size: 0.875rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+}
+
+.gd-pad[hidden] {
+  display: none;
+}
+
 .gd-list {
   flex-wrap: wrap;
 }
