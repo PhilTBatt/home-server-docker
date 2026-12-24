@@ -1,5 +1,5 @@
 // @ts-check
-import { loadViewer } from "./modellib-card.js";
+import { loadViewer, look3dWords, sayFit } from "./modellib-card.js";
 
 export const designPollMs = 2000;
 export const slideWaitMs = 400;
@@ -168,7 +168,7 @@ let links = {};
 let held = null;
 /** @type {FromModel | null} */
 let from = null;
-/** @type {{ viewer: { setStl(bytes: ArrayBuffer): boolean }, close(): void } | null} */
+/** @type {{ viewer: { setStl(bytes: ArrayBuffer): boolean }, about(): { size: string, fit: string | null }, close(): void } | null} */
 let drawing = null;
 let drawn = -1;
 let no3d = false;
@@ -202,6 +202,7 @@ async function send(path, ask) {
 function stopDrawing() {
   drawing?.close();
   drawing = null;
+  sayFit(part("design-size"), null);
   drawn = -1;
   /** @type {HTMLCanvasElement} */ (part("design-canvas")).hidden = true;
 }
@@ -230,12 +231,15 @@ async function draw(design) {
       const response = await get();
       if (held?.design?.rev !== rev) return;
       if (!response.ok || !drawing.viewer.setStl(await response.arrayBuffer())) note.textContent = "The new model couldn't be drawn.";
+      else sayFit(part("design-size"), drawing.about());
       return;
     }
     canvas.hidden = false;
     note.textContent = "Getting it ready…";
     const lib = await loadViewer();
-    const got = await lib.openModel(canvas, { id: "00000000", type: "stl", plate: null }, {}, get);
+    const got = await lib.openModel(canvas, { id: "00000000", type: "stl", plate: null }, { said: (/** @type {string} */ words) => {
+      if (drawing !== null) note.textContent = words === "" ? look3dWords : words;
+    } }, get);
     if (held?.design?.rev !== rev || !(/** @type {HTMLDialogElement} */ (part("design-sheet")).open)) {
       if (!("failed" in got)) got.close();
       if (held?.design?.rev !== rev) drawn = -1;
@@ -248,7 +252,8 @@ async function draw(design) {
       return;
     }
     drawing = got;
-    note.textContent = "Drag to turn it, pinch to zoom, double tap to see it whole.";
+    note.textContent = look3dWords;
+    sayFit(part("design-size"), got.about());
   } catch {
     canvas.hidden = true;
     drawn = -1;

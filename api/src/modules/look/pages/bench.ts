@@ -3,6 +3,7 @@ import type { Bench, BenchStep, Fact } from "../../bench/types.js";
 import type { FaultKind, Frame } from "../../circuits/live.js";
 import { catalogue, stripOf, type Circuit } from "../../circuits/model.js";
 import { pinAt } from "../../bench/from-walk.js";
+import { onTheBed } from "../../modellibrary/bed.js";
 import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, subMost, within } from "../parts.js";
 import type { LookBody, LookReader, LookRow, LookTab, LookTone } from "../types.js";
 
@@ -185,7 +186,8 @@ function modelBody(bench: Bench): LookBody {
   const pieces = bench.parts.length;
   const part = bench.at >= 2 ? bench.parts.find((one) => one.id === bench.stops[bench.at]?.id) : undefined;
   const sub = bench.problem !== undefined ? bench.problem : pieces === 1 ? "One piece." : part !== undefined ? `One of ${pieces} pieces, where it sits on the plate.` : bench.parts.every((one) => /^(?:Piece \d+|\d+ small ones)$/.test(one.name)) ? (bench.at === 0 ? `${pieces} pieces. Say “take it apart”.` : `${pieces} pieces, lifted off the plate.`) : cut(`${pieces} pieces: ${listed(bench.parts.map((one) => one.name))}.`, subMost);
-  return bodyOf({ kick: "A model", big: part?.name ?? bench.title, sub: cut(sub, subMost), rows: bench.notes, tone: "media", draw: benchDraw(bench, []) });
+  const bed = part === undefined ? bench.notes.find(([name]) => name === onTheBed) : undefined;
+  return bodyOf({ kick: "A model", big: part?.name ?? bench.title, sub: cut(bed === undefined ? sub : `${bed[1]}. ${sub}`, subMost), rows: bench.notes, tone: "media", draw: benchDraw(bench, []) });
 }
 
 export function benchBody(bench: Bench, walks: readonly { title: string; steps: number }[]): LookBody {

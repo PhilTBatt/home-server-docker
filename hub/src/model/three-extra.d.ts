@@ -8,12 +8,13 @@ declare module "three" {
   }
 
   export interface BufferGeometry {
+    index: BufferAttribute | null;
     setIndex(index: BufferAttribute): this;
     addGroup(start: number, count: number, materialIndex?: number): void;
   }
 
   export class MeshStandardMaterial extends Material {
-    constructor(options?: MaterialOptions & { roughness?: number; metalness?: number });
+    constructor(options?: MaterialOptions & { roughness?: number; metalness?: number; flatShading?: boolean });
     color: Color;
   }
 }

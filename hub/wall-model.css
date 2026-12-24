@@ -111,6 +111,17 @@
   text-align: center;
 }
 
+.wmd-fit {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 52px;
+  margin: 0;
+  font-size: 20px;
+  color: var(--warm);
+  text-align: center;
+}
+
 .wmd-hint {
   position: absolute;
   left: 32px;

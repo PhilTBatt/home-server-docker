@@ -13,6 +13,7 @@ import type { PrinterParts } from "../printer/setup.js";
 import type { PrintList } from "../printlist/printlist.js";
 import { ownOrigins } from "../settings/flip.js";
 import { allView, handBoards, type AllAsked, type AllView } from "./all.js";
+import { modelColours } from "./colours.js";
 import { createLogMarks, marksFileName, type LogMarks } from "./marks.js";
 import { createWorkshopLog, logFileName, mostTitle, tidied, type LogFilament, type LogModel, type LogPrint, type WorkshopLog } from "./log.js";
 import { workshopLogStore } from "./privacy.js";
@@ -20,7 +21,7 @@ import { workshopLogRoutes } from "./routes.js";
 import { readPrintSettings, speeds, type PrintSettings } from "./sliced-file.js";
 import { logView, type LogView, type PrintFacts } from "./view.js";
 
-export type LogParts = { log: WorkshopLog; marks: LogMarks; file: string; marksFile: string; view(words: readonly string[]): Promise<LogView>; all(asked: AllAsked): Promise<AllView>; printed(record: PrintRecord): Promise<void>; built(guide: { id: string; title: string; at?: number }): Promise<void>; ready(): Promise<void> };
+export type LogParts = { log: WorkshopLog; marks: LogMarks; file: string; marksFile: string; view(words: readonly string[]): Promise<LogView>; all(asked: AllAsked): Promise<AllView>; colours(): Promise<ReadonlyMap<string, string>>; printed(record: PrintRecord): Promise<void>; built(guide: { id: string; title: string; at?: number }): Promise<void>; ready(): Promise<void> };
 type Ran = { file: { id: string; plate: number; path: string } | null; speed: string | null };
 export type LogPartsOptions = { dir?: string; printer?: Pick<PrinterParts, "prints" | "costs" | "files" | "link" | "power">; filament?: Pick<FilamentParts, "stock">; library?: Pick<ModelLibrary, "list">; printList?: Pick<PrintList, "view">; notebook?: Pick<Notebook, "list" | "damaged">; brain?: boolean; now?: () => number; newId?: () => string; note?: (event: string) => void };
 
@@ -139,6 +140,10 @@ export function createLogParts(options: LogPartsOptions = {}): LogParts {
       await loading;
       if (marks.damaged()) await marks.load();
       return logView(now(), log.entries(), await factsOf(), log.damaged(), words, handBoards((await options.notebook?.list()) ?? [], marks.worked));
+    },
+    async colours() {
+      await loading;
+      return modelColours(log.entries(), (await options.printList?.view().catch(() => null))?.items ?? []);
     },
     async all(asked) {
       await loading;

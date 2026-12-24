@@ -147,6 +147,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: The wall has a new look: a drawing on each page, tabs along the bottom, and left and right on the TV's remote go along them. If you'd rather have the old one back, ask Claude Code.
 - 2026-12-24: Everything you make with is in the Workshop on your phone now: the studios, the parts drawer, printing and your log. It opens with what you last worked on, and a tap takes you straight back into it.
 - 2026-12-24: The Lab notebook and the workshop log are one Log in the Workshop on your phone: every print and board that logged itself and everything you logged by hand, in one list you can search. Its + logs something new, and any entry can go to the brain.
+- 2026-12-24: Your models look right in 3D: crisp edges, smooth curves, in the colour you last printed them, on the printer's bed at its real size. On your phone, tap two points to measure in millimetres, and it says when one won't fit the printer.
 
 ## Already told
 

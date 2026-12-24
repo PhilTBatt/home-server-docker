@@ -45,6 +45,7 @@ const homes: Record<Made["what"], { yaw: number; pitch: number; apartYaw: number
 };
 
 export const plainPiece = "#8c97a3";
+export const bedSquare = 10;
 const pieceTones: readonly string[] = ["media", "jarvis", "civic", "watch", "next", "field"];
 
 function made(draw: Draw): Made | null {
@@ -179,7 +180,7 @@ const state = {
 };
 
 function sceneFor(draw: Draw): Made | null {
-  const from = JSON.stringify([draw.thing, draw.id, draw.circuit ?? draw.build ?? null, draw.outline?.pieces.map((piece) => [piece.id, piece.layers.length]) ?? null]);
+  const from = JSON.stringify([draw.thing, draw.id, draw.circuit ?? draw.build ?? null, draw.outline?.pieces.map((piece) => [piece.id, piece.colour, piece.layers.length]) ?? null]);
   if (state.sceneFor !== from) {
     state.sceneFor = from;
     state.scene = made(draw);
@@ -288,7 +289,7 @@ function layered(pen: Pen, made: Made, s: Look3, quick: boolean): void {
   for (const { piece, index } of order) {
     if (piece.layers.length === 0) continue;
     const by = offsetOf(made, piece.id, s.apart);
-    const c = piece.colour === plainPiece ? (pieceTones[index % pieceTones.length] as string) : lift(piece.colour);
+    const c = piece.colour === plainPiece && outline.pieces.length > 1 ? (pieceTones[index % pieceTones.length] as string) : lift(piece.colour);
     const a = s.a * mix(0.3, 1, focus("parts", piece.id, s));
     let under = 0;
     const last = piece.layers.length - 1;
@@ -330,7 +331,7 @@ function layered(pen: Pen, made: Made, s: Look3, quick: boolean): void {
 function lift(hex: string): string {
   const rgb = [1, 3, 5].map((from) => parseInt(hex.slice(from, from + 2), 16));
   const most = Math.max(...rgb, 1);
-  return most < 70 ? "#8A97A5" : `#${rgb.map((one) => Math.min(255, Math.round((one * Math.max(190, most)) / most)).toString(16).padStart(2, "0")).join("")}`;
+  return most < 70 ? "#5F6975" : `#${rgb.map((one) => Math.min(255, Math.round((one * Math.max(190, most)) / most)).toString(16).padStart(2, "0")).join("")}`;
 }
 
 function solid(pen: Pen, made: Made, s: Look3, quick: boolean): void {
@@ -656,9 +657,16 @@ function stage3d(pen: Pen, f: LookFrame, draw: Draw): void {
   const under = Math.min(0, ...all.map((at) => at[2]));
   const paintStill = (quick: boolean) => {
     clipped(pen, () => {
+      const bed = (scene.outline?.bed ?? 0) / 2;
+      if (bed > 0) {
+        const there = 0.4 * s.a * (1 - ease(pen.scatter * 1.5));
+        const whole = Math.floor(bed / bedSquare) * bedSquare;
+        for (let by = -whole; by <= whole; by += bedSquare) for (const [from, to] of [[[by, -bed], [by, bed]], [[-bed, by], [bed, by]]] as [[number, number], [number, number]][]) pen.line([pen.project([from[0], from[1], under - 0.5]), pen.project([to[0], to[1], under - 0.5])], "grid", 1, there, { flat: 1 });
+        pen.line([[-bed, -bed], [bed, -bed], [bed, bed], [-bed, bed]].map(([x, y]) => pen.project([x as number, y as number, under - 0.5])), "civic", 2, there * 1.6, { shut: 1, flat: 1 });
+      }
       const wide = scene.what === "pc" ? [-60, -20, 440, 260] : scene.what === "circuit" ? [-96, -48, 96, 48] : [-(scene.outline?.size[0] ?? 80) * 0.75, -(scene.outline?.size[1] ?? 80) * 0.85, (scene.outline?.size[0] ?? 80) * 0.75, (scene.outline?.size[1] ?? 80) * 0.85];
       const step = Math.max(...wide.map(Math.abs)) / 6;
-      if (pen.view.p > 0.12 && (scene.what !== "pc" || caseIn(scene, draw))) ground(pen, wide as [number, number, number, number], 0.35 * s.a * (1 - ease(pen.scatter * 1.5)), under - 0.5, step);
+      if (bed === 0 && pen.view.p > 0.12 && (scene.what !== "pc" || caseIn(scene, draw))) ground(pen, wide as [number, number, number, number], 0.35 * s.a * (1 - ease(pen.scatter * 1.5)), under - 0.5, step);
       solid(pen, scene, s, quick);
       wires(pen, scene, s);
     });
