@@ -18,6 +18,8 @@ export const gcodeMost = 128 * 1024 * 1024;
 export const mostFilaments = 16;
 export const mostInfoTag = 4096;
 export const mostInfoFacts = 400;
+export const mostObjects = 200;
+export const objectsChecked = false;
 export const pngStart = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 export const mostPictureSide = 4096;
 export const a1MostNozzle = 300;
@@ -230,6 +232,42 @@ export async function checkGcode(bytes: Buffer): Promise<PlateCheck> {
     }
   }
   return { md5: hash.digest("hex").toUpperCase(), refusal };
+}
+
+export async function plateGcode(path: string, plate: number): Promise<Buffer | null> {
+  if (!Number.isInteger(plate) || plate < 1 || plate > mostPlate) return null;
+  try {
+    return await opened(path, (zip) => zip.read(gcodeName(plate), gcodeMost));
+  } catch (error) {
+    if (error instanceof ZipRefused) return null;
+    throw error;
+  }
+}
+
+export function objectsOn(text: string, plate: number): number | null {
+  let index: string | null = null;
+  let found = 0;
+  for (const tag of infoTags(text)) {
+    if (/^plate\b/.test(tag)) {
+      index = null;
+      found = 0;
+    } else if (/^\/plate$/.test(tag)) {
+      if (index === String(plate)) return found >= 1 && found <= mostObjects ? found : null;
+    } else if (/^metadata\b/.test(tag)) {
+      const { key, value } = attributes(tag.slice(8));
+      if (key === "index" && value !== undefined) index ??= value;
+    } else if (/^object\b/.test(tag) && attributes(tag.slice(6)).skipped !== "true") found += 1;
+  }
+  return null;
+}
+
+export async function plateObjects(path: string, plate: number): Promise<number | null> {
+  try {
+    return objectsOn((await opened(path, (zip) => zip.read(sliceInfoName, sliceInfoMost))).toString("utf8"), plate);
+  } catch (error) {
+    if (error instanceof ZipRefused) return null;
+    throw error;
+  }
 }
 
 export async function checkPlate(path: string, plate: number): Promise<PlateCheck | null> {

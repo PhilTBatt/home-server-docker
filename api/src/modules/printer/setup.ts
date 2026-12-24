@@ -43,7 +43,8 @@ export const tickEveryMs = 1_000;
 export const heldLogMost = 50;
 export const unwatchedMs = 2 * 60_000;
 
-export type PrinterParts = { watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; watcher?: PrintWatch; prints: Prints; power: Power | null; costs: PrintCosts; upkeep: Upkeep; upkeepFile: string; quiet: Quiet | null; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
+export type RunningPlate = { id: string; plate: number; picture: boolean };
+export type PrinterParts = { runningPlate(): RunningPlate | null; watch: PrinterWatch; control: PrinterControl; link: PrinterLink | null; camera: Camera | null; frames: LastFrames; lapses: Lapses; watcher?: PrintWatch; prints: Prints; power: Power | null; costs: PrintCosts; upkeep: Upkeep; upkeepFile: string; quiet: Quiet | null; printsFile: string; ready(): Promise<void>; files: PrintFiles; filesManifest: string; receiveSliced(data: Buffer | AsyncIterable<Buffer | Uint8Array>, title: unknown): Promise<Taken>; tick(): void; start(): void; stop(): void };
 export type PartsOptions = { settings: NonNullable<Config["printer"]>; shut: () => boolean; lab?: boolean; dir?: string; log?: LinkLog; now?: () => number; open?: OpenWire; openCamera?: OpenWire; newId?: () => string; events?: EventSink; send?: (notification: Notification) => Promise<void>; quiet?: () => boolean; pin?: Pin; changed?: () => void; run?: Runner; watch?: WatchSettings; plug?: Plug; mode?: () => string; day?: () => DayFacts };
 
 export type HeldLog = LinkLog & { to(log: LinkLog): void };
@@ -102,11 +103,16 @@ export function createPrinterParts(options: PartsOptions & { connect?: Connect }
     return view === null || !options.shut() ? view : whileShut(view);
   }
 
-  function plateNow(): { id: string; plate: number } | null {
+  function runningPlate(): RunningPlate | null {
     const running = files.lastRunning();
     const printer = seen()?.printer ?? null;
-    if (running === null || running.picture !== true || printer === null || printer.state === "idle" || printer.state === "unknown") return null;
-    return printer.name === running.sendAs.slice(0, -slicedEnding.length) ? { id: running.id, plate: running.plate } : null;
+    if (running === null || printer === null || printer.state === "idle" || printer.state === "unknown") return null;
+    return printer.name === running.sendAs.slice(0, -slicedEnding.length) ? { id: running.id, plate: running.plate, picture: running.picture === true } : null;
+  }
+
+  function plateNow(): RunningPlate | null {
+    const running = runningPlate();
+    return running?.picture === true ? running : null;
   }
 
   function plateId(): string | null {
@@ -223,6 +229,7 @@ export function createPrinterParts(options: PartsOptions & { connect?: Connect }
   }
 
   return {
+    runningPlate,
     link,
     camera,
     frames,
