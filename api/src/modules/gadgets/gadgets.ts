@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { saveAtomically, type Save } from "../auth/sessions.js";
@@ -26,6 +26,7 @@ export type Gadgets = {
   reissue(id: string, now: Date): Promise<string | "unknown" | "not saved">;
   remove(id: string): Promise<"removed" | "unknown" | "not saved">;
   whose(token: string): Gadget | null;
+  proves(id: string, words: string, proof: string): boolean;
   watch(listener: (id: string, gadget: Gadget) => void): void;
 };
 
@@ -145,6 +146,11 @@ export function createGadgets(options: { file?: string; save?: Save; read?: (fil
       let found: Kept | null = null;
       for (const gadget of held) if (timingSafeEqual(given, Buffer.from(gadget.hash, "hex"))) found = gadget;
       return found === null ? null : shown(found);
+    },
+    proves(id, words, proof) {
+      const gadget = held.find((one) => one.id === id);
+      if (gadget === undefined || !hashPattern.test(proof)) return false;
+      return timingSafeEqual(createHmac("sha256", Buffer.from(gadget.hash, "hex")).update(words).digest(), Buffer.from(proof, "hex"));
     },
     watch: (listener) => void listeners.push(listener),
   };

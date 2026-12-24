@@ -12,7 +12,7 @@ export type PicoKind = (typeof picoKinds)[number];
 export type GadgetPart = { id: string; name: string; files: readonly string[]; kinds: readonly PicoKind[]; presses?: true; reads?: true };
 
 export const gadgetParts: readonly GadgetPart[] = [
-  { id: "screen", name: "Screen", files: ["st7789.py", "part_screen.py"], kinds: ["controller"], presses: true },
+  { id: "screen", name: "Screen", files: ["st7789.py", "part_screen.py", "gadget_cable.py"], kinds: ["controller"], presses: true },
   { id: "keypad", name: "Keypad", files: ["part_keypad.py"], kinds: ["shortcuts", "test"], presses: true },
   { id: "dial", name: "Dial", files: ["part_dial.py"], kinds: ["shortcuts", "test"], presses: true },
   { id: "dialtwo", name: "Second dial", files: ["part_dialtwo.py", "part_dial.py"], kinds: ["shortcuts", "test"], presses: true },
@@ -61,7 +61,7 @@ export function readingParts(parts: readonly string[]): string[] {
 export function readParts(value: unknown, kind: GadgetKind): string[] | null {
   if (!isPicoKind(kind) || !Array.isArray(value) || value.length > gadgetParts.length) return null;
   const fits = (id: unknown): id is string => typeof id === "string" && gadgetParts.some((part) => part.id === id && part.kinds.includes(kind));
-  if (!value.every(fits) || new Set(value).size !== value.length || pinShared(value) !== null || readingParts(value).length > 1) return null;
+  if (!value.every(fits) || new Set(value).size !== value.length || readingParts(value).length > 1 || pinShared(value) !== null) return null;
   return gadgetParts.map((part) => part.id).filter((id) => value.includes(id));
 }
 

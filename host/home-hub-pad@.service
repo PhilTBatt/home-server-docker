@@ -1,11 +1,13 @@
 [Unit]
 Description=Pass game controller presses to the hub, as %i
 StartLimitIntervalSec=0
+Wants=modprobe@cdc_acm.service
+After=modprobe@cdc_acm.service
 
 [Service]
 Type=exec
 User=%i
-SupplementaryGroups=input
+SupplementaryGroups=input dialout
 WorkingDirectory=/
 ExecStart=/usr/bin/python3 -I -B /usr/local/bin/home-hub-pad run
 Restart=always
@@ -19,6 +21,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 DevicePolicy=closed
 DeviceAllow=char-input r
+DeviceAllow=char-ttyACM rw
 ProtectSystem=strict
 ProtectHome=tmpfs
 BindReadOnlyPaths=/home/%i/.local/state/home-hub/pad

@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { buttonPattern, type SavedButtons } from "./buttons.js";
+import type { Cable } from "./cable.js";
 import { kindButtons, kindDefaults, type ButtonSet } from "./defaults.js";
 import { gadgetIdPattern, type Gadget, type Gadgets } from "./gadgets.js";
 import { barredFor, barredSaid, benchSaid, moves, neverWords, readRef, type Runners } from "./moves.js";
@@ -15,7 +16,7 @@ export const buttonsFull = { error: "That gadget has as many changed buttons as 
 export const liveShape = { error: "after is the seq the last answer gave, or left out" };
 export const liveWaitMs = 25_000;
 
-export type PressOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { presses: Presses; saved: SavedButtons; runners: Runners; waitMs?: number; refusedWords?: RefusedWords; screen?: (gadget: Gadget) => Promise<object> | undefined };
+export type PressOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { presses: Presses; saved: SavedButtons; runners: Runners; cable: Cable; waitMs?: number; refusedWords?: RefusedWords; screen?: (gadget: Gadget) => Promise<object> | undefined };
 
 export function readButtonSet(body: unknown): ButtonSet | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
@@ -37,12 +38,16 @@ export const pressRoutes: FastifyPluginAsync<PressOptions> = async (app, options
   const found = (id: string) => (gadgetIdPattern.test(id) ? gadgets.find(id) : null);
 
   app.post("/presses", { bodyLimit: 1024, logLevel: "warn" }, async (request, reply) => {
-    const gadget = gadgetOf(gadgets, request.caller, request.headers.authorization);
-    if (gadget === null) return reply.code(403).send(gadgetOnly);
+    const sender = gadgetOf(gadgets, request.caller, request.headers.authorization);
+    if (sender === null) return reply.code(403).send(gadgetOnly);
     const press = readPress(request.body);
     if (press === null) return reply.code(400).send(pressShape);
-    const run = () => presses.press(gadget, press);
-    const pressed = await (options.refusedWords?.during(gadget, press, run) ?? run());
+    const { lead, ...own } = press;
+    const gadget = lead === undefined ? sender : options.cable.pressed(sender, lead, own);
+    if ("code" in gadget) return reply.code(gadget.code).send(gadget.body);
+    const aged = { ...own, ago: own.ago + (lead?.waited ?? 0) };
+    const run = () => presses.press(gadget, aged);
+    const pressed = await (options.refusedWords?.during(gadget, aged, run) ?? run());
     return reply.header("cache-control", "no-store").send({ ...pressed, ...(await options.screen?.(gadget)) });
   });
 

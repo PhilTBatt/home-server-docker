@@ -45,7 +45,7 @@ test("the tags part is the reader's driver and the part, fetched only by a gadge
   assert.deepEqual(manifestOf(["sensors", "tags"]).files.map((file) => file.name).slice(-2), ["part_tags.py", "mfrc522.py"]);
   assert.equal(manifestOf(["sensors"]).files.some((file) => file.name === "mfrc522.py" || file.name === "part_tags.py"), false, "not fitted, not loaded");
   const text = boardShared["part_tags.py"] ?? "";
-  assert.ok(text.includes('return "tag-" + binascii.hexlify(keyed(key, number)[:5]).decode()'));
+  assert.ok(text.includes('return "tag-" + binascii.hexlify(link.keyed(key, number)[:5]).decode()'));
   assert.equal(/link\.(press|ask|readings)\([^)]*number/.test(text), false, "the number is never handed to the link");
   assert.equal(/print\([^)]*(number|button|key)\b/.test(text), false);
 });

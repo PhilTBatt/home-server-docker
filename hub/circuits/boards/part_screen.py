@@ -98,6 +98,7 @@ def send(key, action, ago=0):
     reply = link.press(key.name, action, ago)
     dirty = True
     if reply is None:
+        said = ""
         return {}
     if reply.get("said"):
         said = reply["said"]
@@ -110,8 +111,9 @@ def send(key, action, ago=0):
 def frame():
     badge = STATES.get(view.get("state"))
     tint = AMBER if badge else GREY
-    if link.state != "ok" or view.get("state") == "locked":
-        words = link.said() if link.state != "ok" else badge
+    trouble = link.standing() != "ok"
+    if trouble or view.get("state") == "locked":
+        words = link.said() if trouble else badge
         return [(28, "Controller", 2, GREY, BLACK)] + [(30, line, 3, AMBER, BLACK) for line in lines(words, 13)[:6]]
     if view.get("up") and flat:
         at = view.get("at", -1)
@@ -121,7 +123,7 @@ def frame():
         for n in range(first, min(first + ROWS, len(flat))):
             rows.append((30, flat[n][1], 3, BLACK, BLUE) if n == at else (30, flat[n][1], 3, WHITE, BLACK))
         return rows
-    rows = [(28, badge or "On the wall", 2, tint, BLACK)] + [(36, line, 4, WHITE, BLACK) for line in lines(view.get("title") or "", 9)[:3]]
+    rows = [(28, (badge or "On the wall") + (" (cable)" if link.wired() else ""), 2, tint, BLACK)] + [(36, line, 4, WHITE, BLACK) for line in lines(view.get("title") or "", 9)[:3]]
     last = [(22, line, 2, GREY, BLACK) for line in lines(said, 19)[:3]]
     gap = st7789.HEIGHT - sum(row[0] for row in rows) - sum(row[0] for row in last)
     return rows + [(gap, "", 2, WHITE, BLACK)] + last
@@ -193,7 +195,7 @@ def doze():
     link.wlan.active(False)
     link.wlan.deinit()
     print("asleep")
-    while not fresh_press(stuck):
+    while not fresh_press(stuck) and not link.wired():
         link.feed()
         machine.lightsleep(DOZE)
     print("awake")
@@ -298,13 +300,13 @@ def step(now):
     global dirty, up, asked
     for key in keys:
         watch(key, now)
-    if link.joined() != up:
+    if (link.joined() or link.wired()) != up:
         up = not up
         dirty = True
         asked = time.ticks_add(now, -ASK)
     idle = time.ticks_diff(now, touched)
     light(2 if idle < DIM else 1 if idle < OFF else 0)
-    if idle >= SLEEP and hasattr(link.wlan, "deinit"):
+    if idle >= SLEEP and hasattr(link.wlan, "deinit") and not link.wired():
         doze()
     elif level and time.ticks_diff(now, asked) >= ASK:
         ask(now)
