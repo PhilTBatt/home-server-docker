@@ -5,7 +5,7 @@ const drawn = new WeakSet<HTMLElement>();
 
 function Tile({ tile, lit }: { tile: TileView; lit: number }) {
   return (
-    <div class={`pm-tile k-${tile.kind}${tile.private ? " private" : ""}${tile.here ? " here" : ""}`} data-pm={tile.id} style={{ animationDelay: `${-(24 - lit * 0.8)}s` }}>
+    <div class={`pm-tile k-${tile.kind}${tile.private ? " private" : ""}${tile.here ? " here" : ""}`} style={{ animationDelay: `${-(24 - lit * 0.8)}s` }}>
       <div class="pm-tile-top">
         <span class={`pm-dot k-${tile.private ? "private" : tile.kind}`} aria-hidden="true"></span>
         <span class="pm-tile-name">{tile.title}</span>

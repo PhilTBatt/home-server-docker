@@ -32,7 +32,7 @@ export async function gadgetsApp(settings: Record<string, string> = {}, more: { 
   const file = join(dir, "gadgets.json");
   const gadgets = createGadgets({ file });
   await gadgets.load();
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, gadgets: { gadgets, file, nets, now: more.now, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json") }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json") });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, gadgets: { gadgets, file, nets, now: more.now, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json") }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
   const join1 = async (name = "Sofa pad") => {
     const asked = (await app.inject({ method: "POST", url: "/gadgets/pair/ask", headers: hub, payload: { kind: "pad", name } })).json();
     await app.inject({ method: "POST", url: "/gadgets/pair/allow", cookies: phone, headers: page, payload: { ask: asked.ask } });

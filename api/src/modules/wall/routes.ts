@@ -100,16 +100,14 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const moreShape = { error: "more is yes or no: whether the page this screen has up draws a Tell me more button" };
-
 export type WallDoes = {
   move(move: Move, by: PageBy): Promise<{ code: number; body: object }>;
   open(body: Record<string, unknown>): Promise<{ code: number; body: object }>;
   home(by: PageBy): Promise<{ code: number; body: object }>;
-  at(): { open: string | null; tab: string | null; folder: string | null; since?: number | null; more?: boolean | null };
+  at(): { open: string | null; tab: string | null; folder: string | null };
 };
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void; pad?: () => object }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -141,7 +139,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const ringing = () => (lockedNow() || hidden(phoneMoment) ? null : (options.ringing?.() ?? null));
   const ringKey = () => ringing()?.state ?? "";
   const homeTabShown = <T extends { homeTab: { tab: string } | null }>(view: T) => (view.homeTab === null || wasLocked || hiddenLook(options.settings.privatePages, options.mode?.() ?? null).homeTab(view.homeTab.tab) ? null : view.homeTab);
-  const withShow = <T extends { homeTab: { tab: string; ageMs: number } | null }>(view: T) => ({ ...view, homeTab: homeTabShown(view), ringing: ringing(), ...(show === undefined ? {} : { show: show.view(gone, now()) }), ...(options.pins === undefined ? {} : { pin: options.pins.view(now()) }), ...(presenceNow() === null ? {} : { presence: presenceNow() }), ...(options.pad === undefined || wasLocked ? {} : { pad: options.pad() }) });
+  const withShow = <T extends { homeTab: { tab: string; ageMs: number } | null }>(view: T) => ({ ...view, homeTab: homeTabShown(view), ringing: ringing(), ...(show === undefined ? {} : { show: show.view(gone, now()) }), ...(options.pins === undefined ? {} : { pin: options.pins.view(now()) }), ...(presenceNow() === null ? {} : { presence: presenceNow() }) });
   const oldOf = (open: OpenPlace): { old?: string } => {
     const old = (open.id === "bench" && open.what === undefined ? [options.oldBench?.() ?? "circuit"] : oldPagesOf(nameOf(open))).find((one) => !openOnlyPages.includes(one) || options.pageDetails?.[one] !== undefined);
     return old === undefined ? {} : { old };
@@ -160,8 +158,6 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const notForShow = (id: string) => notShowable(id, options.pageDetails);
   const privateKey = () => privateIds.filter(hidden).join(",");
   const closing = new AbortController();
-  let moreSeen: { open: string | null; tab: string | null; more: boolean } | null = null;
-  let upNowAt: () => { open: string | null; tab: string | null } = () => ({ open: null, tab: null });
   app.addHook("onClose", async () => closing.abort());
 
   app.addHook("preHandler", async (_request, reply) => {
@@ -326,12 +322,9 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return { notes: told.notes, inbox: told.inbox };
   });
 
-  app.get<{ Querystring: { after?: string; private?: string; more?: string } }>("/jarvis", quiet, async (request, reply) => {
+  app.get<{ Querystring: { after?: string; private?: string } }>("/jarvis", quiet, async (request, reply) => {
     const after = request.query.after ?? "-1";
     if (!/^(-1|\d{1,15})$/.test(after)) return reply.code(400).send({ error: "after must be -1 or a whole number, the seq of the last answer" });
-    const more = request.query.more;
-    if (more !== undefined && more !== "yes" && more !== "no") return reply.code(400).send(moreShape);
-    if (more !== undefined && request.caller === "wall" && deskNow().seq === Number(after)) moreSeen = { ...upNowAt(), more: more === "yes" };
     const held = request.query.private;
     if (held !== undefined && (typeof held !== "string" || !/^([a-z]{1,20}(,[a-z]{1,20}){0,149})?$/.test(held))) return reply.code(400).send({ error: "private must be the page names the screen was last told are private, with commas between" });
     const gone = new AbortController();
@@ -520,11 +513,6 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return { code: 200, body: { move: asked.move, phrase, open: answer.body.open, seconds: answer.body.seconds, title: titleOfTarget(answer.body.open) } };
   };
 
-  upNowAt = () => {
-    const { open, tab } = openNow(now());
-    return { open, tab };
-  };
-
   options.handed?.({
     move: (move, by) => movePage({ move, by }),
     open: (body) => openAsked(body),
@@ -533,9 +521,8 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
       return { code: 200, body: { open: homePage } };
     },
     at: () => {
-      const at = now();
-      const { view, open, tab, folder } = openNow(at);
-      return { open, tab, folder, since: open === null || view.page === null ? null : at - view.page.ageMs, more: moreSeen !== null && moreSeen.open === open && moreSeen.tab === tab ? moreSeen.more : null };
+      const { open, tab, folder } = openNow(now());
+      return { open, tab, folder };
     },
   });
 
