@@ -1,11 +1,12 @@
 // @ts-check
 import { heldTurn, keptLook, lookFor, momentOf, standbyPage, talkingNow } from "./wall-look.js";
 import { lookPages } from "./wall-look-pages.js";
-import { facing } from "./wall-look-places.js";
+import { facing, stepsByPhone } from "./wall-look-places.js";
 import { createLookShow } from "./wall-look-show.js";
 import { ringPage } from "./wall-look-phone.js";
 import { talkPage } from "./wall-look-talk.js";
 import { timerHome } from "./wall-look-timer.js";
+import { createBenchTurn } from "./wall-bench-turn.js";
 import { tellTab } from "./wall-opened.js";
 import { isLowPower } from "./wall-low-power.js";
 import { isLookDrawer } from "./wall-preact.js";
@@ -32,6 +33,7 @@ import { isLookDrawer } from "./wall-preact.js";
 export const openingMs = 6_000;
 const fullTurn = Math.PI * 2;
 export const pageAskPath = "/api/wall/page";
+export const stepPath = "/api/guides/open/move";
 
 /** @param {string} id @returns {HTMLElement} */
 function part(id) {
@@ -93,7 +95,11 @@ export function createWallLook(parts) {
     cancel: (id) => cancelAnimationFrame(id),
     makeCanvas: (wide, tall) => Object.assign(document.createElement("canvas"), { width: wide, height: tall }),
     visible: () => !document.hidden,
-    picked: (page, tab) => void tellTab(page, tab, { touching: parts.touching }),
+    picked: (page, tab) => {
+      if (!stepsByPhone.includes(page)) return void tellTab(page, tab, { touching: parts.touching });
+      const step = show.now()?.tabs.indexOf(tab) ?? -1;
+      if (parts.touching && step >= 0) parts.post(stepPath, { to: "step", step });
+    },
     again: wake,
     fonts: fontsIn,
     later: (run, ms) => setTimeout(run, ms),
@@ -113,6 +119,15 @@ export function createWallLook(parts) {
   /** @type {{ yaw: number, pitch: number, zoom: number } | null} */
   let turned = null;
   let turnedFor = "";
+  const benchTurn = createBenchTurn({
+    ask: (address) => parts.fetch(address),
+    wait: (run, ms) => void setTimeout(run, ms),
+    turned: wake,
+    stepped: () => {
+      show.feed.again();
+      wake();
+    },
+  });
   let putAway = "";
   let morningWas = "";
   let backs = -1;
@@ -164,6 +179,7 @@ export function createWallLook(parts) {
       if (!wanted) {
         wantedAt = -Infinity;
         covering = false;
+        benchTurn.open(false);
         show.update(at.locked ? lockedNow : null);
         if (!at.locked && look === "new") show.feed.follow({ id: null, tab: null, home: true });
         stage.classList.toggle("lk-on", false);
@@ -194,6 +210,7 @@ export function createWallLook(parts) {
         zoom = 1;
         turned = null;
       }
+      benchTurn.open(moment === "page" && page?.id === "bench");
       const dim = at.bedtime || moment === "standby" || moment === "night";
       show.update({
         moment,
@@ -208,7 +225,7 @@ export function createWallLook(parts) {
         guest,
         local,
         shape: (one) => timerHome(one, at.timer, at.hubNow),
-        turn: turned,
+        turn: page?.id === "bench" ? { ...(benchTurn.turn() ?? { yaw: 0, pitch: 32 }), zoom: Math.min(3, (benchTurn.turn()?.zoom ?? 1) * zoom) } : turned,
         spin,
       });
       covering = show.shown() && (show.ready() || (now - wantedAt < openingMs && !parts.gaveUp()));

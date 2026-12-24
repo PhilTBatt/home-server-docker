@@ -2,6 +2,7 @@
 import { lookTall, lookWide, lookColours } from "./wall-look-pen.js";
 import { createStage } from "./wall-look-stage.js";
 import { createLookFeed } from "./wall-look-feed.js";
+import { stepsByPhone } from "./wall-look-places.js";
 import { barTabs, captionLine, captionNow, homeTabNow, keepStep, keptStep, lookScale, spotTargets, tabBeside, tabOf } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").Look} Look */
@@ -139,6 +140,10 @@ export function createLookShow(parts) {
   /** @param {string} id */
   const pickTab = (id) => {
     if (up === null || last === null) return;
+    if (last.moment === "page" && stepsByPhone.includes(up.page.id)) {
+      parts.picked(up.page.id, id);
+      return;
+    }
     const at = parts.now();
     if (up.key === "home") myHome = { tab: id, at };
     else mine = { key: last.moment === "page" && last.open !== null ? last.open.key : up.key, tab: id, at };

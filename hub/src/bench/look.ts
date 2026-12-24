@@ -755,6 +755,7 @@ function names2(draw: Draw, was: Draw | null, e: number): number {
 
 export const look: Look = {
   cont: 0,
+  turns: true,
   fits(_tab, draw) {
     if (!isDraw(draw)) return false;
     if (draw.thing === "none" || draw.thing === "words") return true;

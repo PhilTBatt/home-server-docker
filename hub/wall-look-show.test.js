@@ -171,6 +171,14 @@ test("left and right go along the tabs and stop at the ends, and never move the 
   assert.deepEqual([show.beside(1), view().tab.id], [false, "one"]);
 });
 
+test("a step tapped on the workbench is only handed on: the page moves when the walk-through does, never by itself", async () => {
+  const { show, picked, open, view } = await shown();
+  await open("bench");
+  show.tap({ kind: "tab", key: "two" });
+  await open("bench");
+  assert.deepEqual([picked, view().tab.id], [[["bench", "two"]], "one"]);
+});
+
 test("a tab that goes while it's up falls back to the page's own first one", async () => {
   const { show, clock, answers, open, view } = await shown();
   await open("server");

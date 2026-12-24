@@ -1,7 +1,7 @@
 export const looksASecond = 30;
 export const freshSeqMs = 3_000;
 export const phoneTurnsMs = 30_000;
-export const lookWaitMs = 20_000;
+export const lookWaitMs = 8_000;
 export const mostWaiting = 8;
 export const homeLook = { yaw: 0, pitch: 32, zoom: 1 } as const;
 export const pitchLimits = [5, 85] as const;

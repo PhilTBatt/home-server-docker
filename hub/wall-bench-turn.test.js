@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createBenchTurn, readTurn, turnAgainMs } from "./wall-bench-turn.js";
 
@@ -56,4 +57,10 @@ test("a turn is read only in its shape and inside the limits", () => {
   const good = { rev: 1, key: 1, yaw: 10, pitch: 40, zoom: 1 };
   assert.deepEqual(readTurn(good), good);
   for (const wrong of [null, {}, { ...good, yaw: 360 }, { ...good, pitch: 90 }, { ...good, zoom: 9 }, { ...good, zoom: "1" }]) assert.equal(readTurn(wrong), null);
+});
+
+test("the wall hands a tapped step to the walk-through by its place on the bar, only from a phone, and follows the turn only while the workbench is up", () => {
+  const wall = readFileSync(new URL("./wall-look-wall.js", import.meta.url), "utf8");
+  assert.match(wall, /const step = show\.now\(\)\?\.tabs\.indexOf\(tab\) \?\? -1;\n\s+if \(parts\.touching && step >= 0\) parts\.post\(stepPath, \{ to: "step", step \}\);/);
+  assert.ok(wall.includes('benchTurn.open(moment === "page" && page?.id === "bench");') && wall.includes("benchTurn.open(false);"));
 });
