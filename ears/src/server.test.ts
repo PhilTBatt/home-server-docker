@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, test } from "node:test";
 import { createEars, type Ears } from "./ears.js";
 import type { Recording, Stopped } from "./recorder.js";
-import { alreadyListening, alreadyMarked, noSuchWake, earsHandler, earsPort, followWithinMs, notAsking, notTakenAtAll, notTakenYet, stillSending, startEarsServer, takenWithinMs, tokenMatches, wakeOffError, type WakeApi } from "./server.js";
+import { alreadyListening, alreadyMarked, endShape, noSuchWake, earsHandler, earsPort, followWithinMs, notAsking, notTakenAtAll, notTakenYet, stillSending, startEarsServer, takenWithinMs, tokenMatches, wakeOffError, type WakeApi } from "./server.js";
 
 const token = "t".repeat(64);
 
@@ -583,4 +583,55 @@ test("without the wake word's API, or one that can't mark, the two wake-facts ro
     assert.deepEqual([response.status, await response.json()], [404, { error: "No such route" }], path);
   }
   await closed(older);
+});
+
+test("letting go of a held talk button sends what was heard, drops a recording with no speech in it or that no chat took, and never starts one", async () => {
+  const heard = { now: false };
+  const { server, ears, wake, call } = await serveWake(true, heard);
+  await ears.unmute();
+  const none = await call("POST", "/wake/talk?end=1");
+  assert.deepEqual([none.status, none.body.sent, none.body.gone, ears.view().state, wake.calls], [200, false, true, "idle", []], "with nothing recording, letting go starts nothing");
+  for (const end of ["", "0", "-1", "abc", "1.5"]) {
+    const bad = await call("POST", `/wake/talk?end=${end}`);
+    assert.deepEqual([bad.status, bad.body.error, wake.calls.length], [400, endShape, 0], end);
+  }
+  const pressing = call("POST", "/wake/talk");
+  for (let tries = 0; ears.current() === null && tries < 200; tries++) await new Promise((resolve) => setTimeout(resolve, 5));
+  const other = await call("POST", "/wake/talk?end=2");
+  assert.deepEqual([other.status, other.body.gone, ears.current()?.id], [200, true, 1], "another recording's number ends nothing");
+  assert.equal((await call("POST", "/wake/claim?id=1")).status, 200);
+  assert.equal((await pressing).status, 200);
+  const quiet = await call("POST", "/wake/talk?end=1");
+  assert.deepEqual([quiet.status, quiet.body.sent, quiet.body.dropped, ears.view().state, ears.current()], [200, false, true, "idle", null], "let go before any speech drops it");
+  assert.equal(ears.view().last?.text ?? null, null);
+  const again = call("POST", "/wake/talk");
+  for (let tries = 0; ears.current() === null && tries < 200; tries++) await new Promise((resolve) => setTimeout(resolve, 5));
+  heard.now = true;
+  const untaken = await call("POST", "/wake/talk?end=2");
+  assert.deepEqual([untaken.status, untaken.body.sent, untaken.body.dropped, ears.current()], [200, false, true, null], "let go before a chat took it drops it, speech or not");
+  await again;
+  const third = call("POST", "/wake/talk");
+  for (let tries = 0; ears.current() === null && tries < 200; tries++) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal((await call("POST", "/wake/claim?id=3")).status, 200);
+  assert.equal((await third).status, 200);
+  const sent = await call("POST", "/wake/talk?end=3");
+  assert.deepEqual([sent.status, sent.body.sent, sent.body.seconds, sent.body.state, sent.body.lastId, sent.body.last.reason], [200, true, 2, "idle", 3, "asked to stop"]);
+  const after = await call("POST", "/wake/talk?end=3");
+  assert.deepEqual([after.status, after.body.gone, ears.view().state], [200, true, "idle"], "letting go twice starts nothing");
+  assert.deepEqual(wake.calls, ["press", "press", "press"]);
+  await closed(server);
+});
+
+test("letting go never ends a recording the wake word, a follow-up or /talk started", async () => {
+  const { server, ears, call } = await serveWake();
+  await ears.unmute();
+  for (const by of ["wake", "follow", "push"] as const) {
+    const started = ears.start(by);
+    assert.equal(started.ok, true);
+    const id = ears.current()?.id as number;
+    const left = await call("POST", `/wake/talk?end=${id}`);
+    assert.deepEqual([left.status, left.body.gone, ears.view().state, ears.current()?.id], [200, true, "recording", id], by);
+    await ears.stop(id);
+  }
+  await closed(server);
 });

@@ -344,7 +344,7 @@ test("in the old look the menu is the map of folders: A opens the highlighted fo
   assert.equal((await seen(app)).pad.at, null);
   assert.notEqual(await upNow(app), "pages");
   const more = await send("x");
-  assert.deepEqual([more.ok, more.why, more.said, (await seen(app)).pad.more], [false, "nothing there", moreOldLook, 0]);
+  assert.deepEqual([more.ok, more.why, more.said, (await seen(app)).pad.more], [false, "nothing there", "Jarvis isn't running in the room, so nothing happened", 0], "it's Jarvis who's asked, and he isn't there");
   await app.close();
 });
 
