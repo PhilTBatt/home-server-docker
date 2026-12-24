@@ -29,11 +29,16 @@ export function kept(points: Point[], now: number): Point[] {
 const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 const tenth = (value: number): number => Math.round(value * 10) / 10;
 
-export function trendOf(kind: RecentKind, seen: readonly { at: number; value: number }[]): Trend | null {
-  if (seen.length < trendLeast || seen[seen.length - 1].at - seen[0].at < trendSpanMs) return null;
+export function endsOf(seen: readonly { at: number; value: number }[], spanMs: number = trendSpanMs): { early: number; late: number } | null {
+  if (seen.length < trendLeast || seen[seen.length - 1].at - seen[0].at < spanMs) return null;
   const third = Math.max(1, Math.floor(seen.length / 3));
-  const early = mean(seen.slice(0, third).map((one) => one.value));
-  const late = mean(seen.slice(-third).map((one) => one.value));
+  return { early: mean(seen.slice(0, third).map((one) => one.value)), late: mean(seen.slice(-third).map((one) => one.value)) };
+}
+
+export function trendOf(kind: RecentKind, seen: readonly { at: number; value: number }[], spanMs: number = trendSpanMs): Trend | null {
+  const ends = endsOf(seen, spanMs);
+  if (ends === null) return null;
+  const { early, late } = ends;
   const within = kind === "light" ? Math.max(steadyWithin.light, Math.max(early, late) * lightSteadyPart) : steadyWithin[kind];
   if (Math.abs(late - early) <= within) return "steady";
   return late > early ? "rising" : "falling";

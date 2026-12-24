@@ -10,6 +10,7 @@ import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes, type Mode } from "../modes/modes.js";
 import { createGadgets } from "./gadgets.js";
 import { lampId, lampName } from "./lamp.js";
+import { barredFor, tagSaid } from "./moves.js";
 import { gadgetParts, manifestOf } from "./pico.js";
 import { gadgetOnly, haveShape } from "./routes.js";
 import { fewest, fromServer, gadgetsApp, hub, jarvis, nets, overHttps, page, phone, wall } from "./test-app.js";
@@ -114,6 +115,16 @@ test("a gadget's button reaches the lamp through the same list of moves: lights 
   assert.equal(pico.state.level, 20);
   assert.equal((await tap("tag-0000000002")).json().ok, true);
   assert.equal(pico.state.level, 0);
+  await app.close();
+});
+
+test("a tag can't be given hold to talk, and one that already has it starts nothing: only a button under a finger may", async () => {
+  const { app, id } = await boxWith(["sensors", "tags"]);
+  const put = (button: string) => app.inject({ method: "PUT", url: `/gadgets/${id}/buttons/${button}`, cookies: phone, headers: page, payload: { press: { move: "talk" } } });
+  const refused = await put("tag-0000000001");
+  assert.deepEqual([refused.statusCode, refused.json()], [400, { error: tagSaid }]);
+  assert.equal((await put("key-1")).statusCode, 200);
+  assert.deepEqual([barredFor("roombox", "talk", "tag-0000000001"), barredFor("roombox", "talk", "key-1"), barredFor("roombox", "scene", "tag-0000000001")], [true, false, false]);
   await app.close();
 });
 

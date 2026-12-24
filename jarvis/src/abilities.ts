@@ -33,6 +33,7 @@ const abilities: readonly Ability[] = [
   { says: "room scenes, one word for the lights, a TV and the music", hub: ["scenes"] },
   { says: "the door of his room, for the dogs", hub: ["door"] },
   { says: "how warm his room is and whether its door or window is open, from his own sensor boards", hub: ["sensors"] },
+  { says: "what his test board is reading now and lately", hub: ["picoGadgets"] },
   { says: "modes for gaming, coding, bedtime and being away", hub: ["modes"] },
   { says: "office days and days off", needs: (config) => config.officeDays === true || config.dayOff === true },
   { says: "ringing his phone when he's lost it", hub: ["findPhone"] },

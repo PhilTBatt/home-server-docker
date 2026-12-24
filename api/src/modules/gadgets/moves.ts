@@ -1,4 +1,5 @@
-import type { Gadget } from "./gadgets.js";
+import type { Gadget, GadgetKind } from "./gadgets.js";
+import { isTagButton } from "./tags.js";
 
 export const moveGroups = ["wall", "tv", "house", "jarvis"] as const;
 export type MoveGroup = (typeof moveGroups)[number];
@@ -6,7 +7,7 @@ export const moveSuits = ["press", "hold", "dial"] as const;
 export type Suits = (typeof moveSuits)[number];
 export const moveTakes = ["page", "scene", "minutes", "percent", "playlist"] as const;
 export type Takes = (typeof moveTakes)[number];
-export type MoveEntry = { id: string; name: string; suits: readonly Suits[]; takes?: Takes; group: MoveGroup; again?: number; holdAfter?: number };
+export type MoveEntry = { id: string; name: string; suits: readonly Suits[]; takes?: Takes; group: MoveGroup; again?: number; holdAfter?: number; notFor?: readonly (GadgetKind | "tag")[] };
 export type MoveRef = { move: string; with?: string | number };
 
 export const pageAgainMs = 600;
@@ -14,7 +15,8 @@ export const menuAgainMs = 180;
 export const holdAfterMs = 400;
 export const talkAfterMs = 250;
 
-export const moves: readonly MoveEntry[] = [
+export const runsNothing: readonly GadgetKind[] = ["test"];
+const listed: readonly MoveEntry[] = [
   { id: "next-page", name: "Next page", suits: ["press"], group: "wall", again: pageAgainMs },
   { id: "previous-page", name: "Previous page", suits: ["press"], group: "wall", again: pageAgainMs },
   { id: "next-tab", name: "Next tab, or next page where there are no tabs", suits: ["press"], group: "wall", again: pageAgainMs },
@@ -48,6 +50,7 @@ export const moves: readonly MoveEntry[] = [
   { id: "louder", name: "Jarvis louder", suits: ["press", "dial"], group: "jarvis", again: pageAgainMs },
   { id: "quieter", name: "Jarvis quieter", suits: ["press", "dial"], group: "jarvis", again: pageAgainMs },
 ];
+export const moves: readonly MoveEntry[] = listed.map((move) => ({ ...move, notFor: move.id === "talk" ? [...runsNothing, "tag"] : runsNothing }));
 
 export const neverWords = ["door", "print", "unmute", "unlock", "undo", "buy", "pay", "order", "spend", "delete", "remove", "forget", "restart", "update"] as const;
 const never = new RegExp(`(^|-)(${neverWords.join("|")})(-|$)`);
@@ -59,6 +62,23 @@ export function isNever(id: string): boolean {
 
 export function moveOf(id: string): MoveEntry | null {
   return isNever(id) ? null : (moves.find((move) => move.id === id) ?? null);
+}
+
+export const benchSaid = "A test board's buttons only show on your phone: code running on it could press them with nobody there, so they do nothing";
+
+export const tagSaid = "A tag can't start hold to talk: only a button under your finger can";
+
+export function barredFor(kind: GadgetKind, id: string, button = ""): boolean {
+  const notFor = moveOf(id)?.notFor;
+  return notFor?.includes(kind) === true || (isTagButton(button) && notFor?.includes("tag") === true);
+}
+
+export function barredSaid(kind: GadgetKind, id: string): string {
+  return barredFor(kind, id) ? benchSaid : tagSaid;
+}
+
+export function runsAny(kind: GadgetKind): boolean {
+  return moves.some((move) => !barredFor(kind, move.id));
 }
 
 export const whys = ["guest", "locked", "switched off", "nothing there", "repeat", "late", "never", "failed"] as const;

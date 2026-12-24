@@ -3,7 +3,7 @@ import type { ApiGet } from "./api.js";
 export const switchboardFeatures = ["expiryAlerts", "watchers", "modes", "reminders", "chores", "sessions", "events", "catchUp", "spotify", "morning", "deals", "trainAlerts", "wall", "findPhone"] as const;
 export type SwitchboardFeature = (typeof switchboardFeatures)[number];
 
-export const listedWhileOn = ["countdowns", "dogLog", "parts", "deckbuilder", "deck", "explain", "devices", "explorer", "houseMap", "roomTwin", "football", "playTime", "projects", "deliveries", "library", "libraryPlay", "libraryYoutube", "connections", "goodnight", "recap", "wrapped", "diagnostics", "labNotebook", "bins", "stationBoards", "trainExplorer", "trainJourneys", "disruptions", "trainShare", "railRadar", "reach", "party", "imageUpdates", "houseSounds", "commute", "search", "routines", "lists", "lights", "scenes", "door", "sensors", "pageReview", "calendar", "mail", "forecastHere", "location", "dayMap", "tvs", "canvas", "canvasPages", "libraryWall", "stationBoardsWall", "trainDiagram", "leavePlan", "phoneInbox", "phrases", "privacy", "remindersLater", "timings", "spend", "patterns", "teach", "models", "printer", "modelDesign"] as const;
+export const listedWhileOn = ["countdowns", "dogLog", "parts", "deckbuilder", "deck", "explain", "devices", "explorer", "houseMap", "roomTwin", "football", "playTime", "projects", "deliveries", "library", "libraryPlay", "libraryYoutube", "connections", "goodnight", "recap", "wrapped", "diagnostics", "labNotebook", "bins", "stationBoards", "trainExplorer", "trainJourneys", "disruptions", "trainShare", "railRadar", "reach", "party", "imageUpdates", "houseSounds", "commute", "search", "routines", "lists", "lights", "scenes", "door", "sensors", "pageReview", "calendar", "mail", "forecastHere", "location", "dayMap", "tvs", "canvas", "canvasPages", "libraryWall", "stationBoardsWall", "trainDiagram", "leavePlan", "phoneInbox", "phrases", "privacy", "remindersLater", "timings", "spend", "patterns", "teach", "models", "printer", "modelDesign", "picoGadgets"] as const;
 export type ListedWhileOn = (typeof listedWhileOn)[number];
 
 export type ToolFeature = SwitchboardFeature | ListedWhileOn;
@@ -176,6 +176,8 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   accept_pattern: "patterns",
 };
 
+export const alsoWhile: Readonly<Record<string, ToolFeature>> = { get_sensors: "picoGadgets" };
+
 export const featuresPath = "/system/features";
 export const featuresWaitMs = 2_000;
 export const unreachableLine = "hide-off: couldn't read the API's switches, so every tool is offered";
@@ -200,7 +202,7 @@ export function offFeatures(answer: unknown): ReadonlySet<ToolFeature> | null {
 }
 
 export function toolsHiddenBy(off: ReadonlySet<ToolFeature>): ReadonlySet<string> {
-  return new Set(Object.entries(toolFeatures).filter(([, feature]) => off.has(feature)).map(([tool]) => tool));
+  return new Set(Object.entries(toolFeatures).filter(([tool, feature]) => off.has(feature) && (alsoWhile[tool] === undefined || off.has(alsoWhile[tool]))).map(([tool]) => tool));
 }
 
 export async function hiddenTools(get: ApiGet, log: (line: string) => void): Promise<ReadonlySet<string>> {

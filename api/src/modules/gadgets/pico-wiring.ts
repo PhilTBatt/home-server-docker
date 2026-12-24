@@ -6,6 +6,8 @@ import type { Lamp } from "./lamp.js";
 import { createSavedOptions, optionRoutes, optionsFileName, optionsOf } from "./options.js";
 import { createSavedParts, isPicoKind } from "./pico.js";
 import { picoMine, picoRoutes, picoShown } from "./pico-routes.js";
+import { createRuns } from "./run.js";
+import { runRoutes, takesCode } from "./run-routes.js";
 import type { ScreenOf } from "./screen.js";
 import { createUpdates } from "./update.js";
 
@@ -27,13 +29,17 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
     const set = "parts" in found ? options(gadget) : {};
     return Object.keys(set).length === 0 ? found : { ...found, options: set };
   };
+  const runs = createRuns();
+  const clock = shared.now ?? (() => new Date());
   shared.gadgets.watch((id) => {
     void kept.clear(id);
     void saved.clear(id);
     updates.forget(id);
+    runs.forget(id);
     if (wiring.sensors?.boards.find(id) != null) void wiring.sensors.boards.remove(id);
   });
-  app.register(picoRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, updates, server: wiring.server, sensors: wiring.sensors, root: shared.root, now: shared.now });
+  app.register(picoRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, updates, code: (gadget, name) => (takesCode(gadget, saved) && !shared.locked() && !shared.guest() ? runs.file(gadget.id, name, clock().getTime()) : null), server: wiring.server, sensors: wiring.sensors, root: shared.root, now: shared.now });
+  app.register(runRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, updates, runs, now: shared.now });
   return {
     lamp(next: Lamp | undefined) {
       lamp = next;
@@ -43,6 +49,8 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
       const found = mine(gadget, query);
       return found instanceof Promise ? found.then((one) => withOptions(gadget, one)) : withOptions(gadget, found);
     },
+    testReadings: (minutes: number) => (wiring.on && !shared.locked() && !shared.guest() ? runs.readings(clock().getTime(), minutes) : undefined),
+    forgetPrinted: () => runs.clear(),
     shown: (gadget: Gadget): object => withOptions(gadget, shown(gadget)),
     updates,
     saved,

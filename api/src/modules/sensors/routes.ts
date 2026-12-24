@@ -51,17 +51,19 @@ export const sensorsRoutes: FastifyPluginAsync<SensorsOptions> = async (app, opt
   });
 
   app.get<{ Querystring: { minutes?: unknown } }>("/", async (request, reply) => {
-    if (parts === undefined) return reply.code(404).send(sensorsOff);
+    if (parts === undefined && (options.testBoard === undefined || request.query.minutes === undefined)) return reply.code(404).send(sensorsOff);
     if (!reads(request.caller)) return reply.code(403).send(sensorsCallers);
     if (locked()) return reply.code(423).send(sensorsLocked);
     const minutes = request.query.minutes === undefined ? undefined : readMinutes(request.query.minutes);
     if (minutes === null) return reply.code(400).send(minutesShape);
-    if (guest()) return { boards: [], roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000, automations: [], guest: true };
+    const about = { roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000 };
+    if (guest()) return { boards: [], ...about, automations: [], guest: true };
     const at = now();
-    const boards = parts.sensors.view(at);
-    if (minutes === undefined) return { boards, roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000, automations: automationsView(options.rules) };
-    const testBoard = options.testBoard === undefined ? null : readTestBoard(options.testBoard());
-    return { boards: boards.map((board) => ({ ...board, recent: parts.sensors.recent(board.id, at, minutes) })), roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000, automations: automationsView(options.rules), ...(testBoard === null ? {} : { testBoard }) };
+    const boards = parts?.sensors.view(at) ?? [];
+    const automations = automationsView(options.rules);
+    if (minutes === undefined) return { boards, ...about, automations };
+    const testBoard = options.testBoard === undefined ? null : readTestBoard(options.testBoard(minutes));
+    return { boards: boards.map((board) => ({ ...board, recent: parts?.sensors.recent(board.id, at, minutes) ?? null })), ...about, automations, ...(parts === undefined ? { boardsOff: true } : {}), ...(testBoard === null ? {} : { testBoard }) };
   });
 
   const refusedChange = (caller: string, headers: Readonly<Record<string, string | string[] | undefined>>) => {
