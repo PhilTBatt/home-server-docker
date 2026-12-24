@@ -68,6 +68,7 @@ import { patternsFor } from "./modules/patterns/setup.js";
 import { syncMs as patternSyncMs } from "./modules/patterns/service.js";
 import { lightsDesk, lightsSink } from "./modules/wled/lights.js";
 import { roomParts } from "./modules/lights/setup.js";
+import { withJarvisLight } from "./modules/jarvislight/setup.js";
 import { wakeLightFor } from "./modules/wakelight/setup.js";
 import { wakeTickMs } from "./modules/wakelight/wake.js";
 import { doorParts, startDoor } from "./modules/door/setup.js";
@@ -126,7 +127,7 @@ const plainEvents = config.features.events
     })
   : undefined;
 const events = plainEvents === undefined || monthTally === undefined ? plainEvents : talliedFeed(plainEvents, monthTally);
-const { lights, room } = roomParts(config, {
+const { lights, room, shows } = roomParts(config, {
   wiz: labWiz(config.lab),
   log: {
     info: (fields, message) => app.log.info(fields, message),
@@ -135,7 +136,7 @@ const { lights, room } = roomParts(config, {
 });
 const door = doorParts(config, { dir: dataDir, locked: shut, events, send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), log: (facts, line) => app.log.info({ door: facts }, line) });
 const lit = lightsSink(events, lights, (id) => reminders?.list().some((one) => one.id === id && one.timer === true) === true);
-const jarvisDesk = lights === undefined ? undefined : lightsDesk(createJarvisDesk(), lights);
+const jarvisDesk = withJarvisLight(config, lights === undefined ? undefined : lightsDesk(createJarvisDesk(), lights), { shows, mode: () => modes?.view().mode ?? "normal", locked: shut });
 const dealGuides = dealGuidesFor(config, undefined, (facts, line) => app.log.warn({ dealGuides: facts }, line));
 const dealWatcher = config.features.deals ? dealWatcherFor(config, undefined, events, dealGuides) : undefined;
 

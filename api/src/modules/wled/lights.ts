@@ -5,8 +5,9 @@ import type { JarvisDesk } from "../wall/jarvis.js";
 export type Rgb = [number, number, number];
 export type Look = { on: boolean; bri: number; colour: Rgb };
 export type Flash = "timer" | "needs";
-export type Step = "look" | "flash" | "back" | "party" | "hold";
+export type Step = "look" | "flash" | "back" | "party" | "hold" | "show";
 export type WledBody = { on: boolean; bri?: number; tt: number; seg?: { id: number; col: Rgb[]; fx: number; sx?: number; ix?: number }[] };
+export type RawBody = { on: boolean; bri?: number; tt: number; udpn?: { nn: true }; pd?: number; seg?: { id: number; col: number[][]; fx: number; sx?: number; ix?: number; pal?: number }[] };
 export type LightsLog = {
   info?: (fields: Record<string, unknown>, message: string) => void;
   warn?: (fields: Record<string, unknown>, message: string) => void;
@@ -23,6 +24,7 @@ export type Lights = {
   settled(): Promise<void>;
   stop(): void;
 };
+export type StripParts = { lights: Lights; through(body: RawBody): Promise<boolean>; watch(listener: (step: Step) => void): void };
 
 export const statePath = "/json/state";
 export const waitMs = 3000;
@@ -79,7 +81,13 @@ const realLater: Later = (run, ms) => {
   return () => clearTimeout(timer);
 };
 
-export function createLights(options: { url: string; fetcher?: typeof fetch; log?: LightsLog; later?: Later; now?: () => number; waitMs?: number; flashMs?: number; restMs?: number }): Lights {
+export type StripOptions = { url: string; fetcher?: typeof fetch; log?: LightsLog; later?: Later; now?: () => number; waitMs?: number; flashMs?: number; restMs?: number };
+
+export function createLights(options: StripOptions): Lights {
+  return createStrip(options).lights;
+}
+
+export function createStrip(options: StripOptions): StripParts {
   const fetcher = options.fetcher ?? fetch;
   const later = options.later ?? realLater;
   const now = options.now ?? (() => Date.now());
@@ -89,7 +97,7 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
   const { log } = options;
   const address = `${options.url}${statePath}`;
   let mode: Mode = "normal";
-  let pending: { step: Step; body: WledBody; done?: (sent: boolean) => void } | null = null;
+  let pending: { step: Step; body: RawBody; done?: (sent: boolean) => void } | null = null;
   let kept: WledBody | null = null;
   let running: Promise<void> | null = null;
   let cancelBack: (() => void) | null = null;
@@ -98,8 +106,9 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
   let lastFlash: number | null = null;
   let stopped = false;
   let partying = false;
+  const watchers: ((step: Step) => void)[] = [];
 
-  async function post(step: Step, body: WledBody): Promise<boolean> {
+  async function post(step: Step, body: RawBody): Promise<boolean> {
     try {
       const response = await fetcher(address, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(wait) });
       await response.body?.cancel().catch(() => undefined);
@@ -135,8 +144,9 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
     return running;
   }
 
-  function send(step: Step, body: WledBody, tries = 0, done?: (sent: boolean) => void): void {
+  function send(step: Step, body: RawBody, tries = 0, done?: (sent: boolean) => void): void {
     if (stopped) return done?.(false);
+    if (step !== "show") for (const watcher of watchers) watcher(step);
     cancelRetry?.();
     cancelRetry = null;
     backTries = tries;
@@ -176,7 +186,7 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
     return true;
   }
 
-  return {
+  const lights: Lights = {
     mode: show,
     flash,
     heard(kind, facts, at, timer = false) {
@@ -213,6 +223,11 @@ export function createLights(options: { url: string; fetcher?: typeof fetch; log
       cancelRetry?.();
       cancelRetry = null;
     },
+  };
+  return {
+    lights,
+    through: (body) => (stopped ? Promise.resolve(false) : new Promise((done) => send("show", body, 0, done))),
+    watch: (listener) => void watchers.push(listener),
   };
 }
 

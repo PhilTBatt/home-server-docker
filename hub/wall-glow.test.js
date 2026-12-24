@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { activityStates, createGlow, eventsOffGapMs, fedMoments, feedAddress, firstAddress, followGlow, freshMs, freshSeen, gapMs, glowBackoff, glowBackoffMostMs, glowLayerId, glowLevelOf, glowOffGapMs, glowPeaks, glowShown, glowStateOf, glowStates, glowStatesOf, glowTable, modeEchoMs, momentColours, momentFor, momentKinds, momentOf, mostQueued, newsMoments, pulseClass, pulseMs, queued, readFeedNews, seenMoments, stateClasses, stateColour, steadyClass, stillClass, stillMs } from "./wall-glow.js";
+import { activityStates, createGlow, eventsOffGapMs, fedMoments, feedAddress, firstAddress, followGlow, freshMs, freshSeen, gapMs, glowBackoff, glowBackoffMostMs, glowLayerId, glowLevelOf, glowOffGapMs, glowPeaks, glowShown, glowStateOf, glowStates, glowStatesOf, glowTable, modeEchoMs, momentColours, momentFor, momentKinds, momentOf, mostQueued, newsMoments, pulseClass, pulseMs, queued, readFeedNews, seenMoments, stateClasses, stateColour, stateTable, steadyClass, stillClass, stillMs } from "./wall-glow.js";
 import { modeColours } from "./wall-logic.js";
 import { stillNow } from "./wall-low-power.js";
 
@@ -27,6 +27,10 @@ test("the glow's level comes from the API's real picture, and anything but dim o
 
 test("the table is the API's own, pasted from api/src/modules/wall/glow.ts, so real lights can read the same moments", () => {
   assert.equal(JSON.stringify(glowTable()), '{"colours":{"speaking":"#5FD4F4","page":"#8FA8FF","timer":"#F5D547","alert":"#FF9F5A","mode":"#5EE3B0"},"modes":{"normal":"#5FD4F4","gaming":"#FF9F5A","coding":"#F5D547","bedtime":"#8FA8FF","guest":"#5EE3B0","away":"#A9B8CA"},"events":{"mode.switched":{"kind":"mode"},"reminder.due":{"kind":"timer"},"trains.changed":{"kind":"alert"},"container.stopped":{"kind":"alert"},"container.unhealthy":{"kind":"alert"},"monitor.down":{"kind":"alert"},"backup.ran":{"kind":"alert","when":{"ok":false}},"watcher.fired":{"kind":"alert"},"sound.heard":{"kind":"alert"},"phone.rang":{"kind":"alert"}}}');
+});
+
+test("Jarvis's states, their colour and the activities behind them are the API's own, pasted from api/src/modules/wall/glow.ts, so real lights speak the glow's language", () => {
+  assert.equal(JSON.stringify(stateTable()), '{"states":["listening","thinking","speaking"],"colour":"#5FD4F4","activities":{"heard":"listening","listening":"listening","thinking":"thinking","looking":"thinking","speaking":"speaking"}}');
 });
 
 test("five moments, each its own colour, all taken from the mode colours", () => {

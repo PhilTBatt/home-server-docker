@@ -38,3 +38,16 @@ export function momentOf(kind: EventKind, facts: Facts): Moment | null {
 export function glowTable(): { colours: Record<MomentKind, string>; modes: Record<Mode, string>; events: Partial<Record<EventKind, Rule>> } {
   return { colours: { ...momentColours }, modes: { ...modeHex }, events: structuredClone(eventMoments) };
 }
+
+export const glowStates = ["listening", "thinking", "speaking"] as const;
+export type GlowState = (typeof glowStates)[number];
+export const stateColour = momentColours.speaking;
+export const activityStates: Readonly<Record<string, GlowState>> = { heard: "listening", listening: "listening", thinking: "thinking", looking: "thinking", speaking: "speaking" };
+
+export function glowStateOf(activity: string): GlowState | null {
+  return Object.hasOwn(activityStates, activity) ? activityStates[activity] : null;
+}
+
+export function stateTable(): { states: GlowState[]; colour: string; activities: Record<string, GlowState> } {
+  return { states: [...glowStates], colour: stateColour, activities: { ...activityStates } };
+}

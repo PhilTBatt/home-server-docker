@@ -176,6 +176,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: There's a Gadgets page on your phone, under More. It draws your game pad, lights each button as you press it, and a tap on one chooses what a press does and what a hold does. Back to default undoes it.
 - 2026-12-24: The circuit studio has the parts for your gadgets: a BME280, the VEML7700 light sensor, the little OLED screen, which shows what your code draws, and the dial board, which you can turn and press. Each has a starter.
 - 2026-12-24: In the parts drawer on your phone, photograph some old bits and I say what each one is, what it's good for, what its label says and whether to keep it. Tick the ones you want and only those go in. It needs photos to Claude switched on.
+- 2026-12-24: Your light strip can show what I'm doing, in the wall's own blue: steady while I listen, breathing while I think, a gentle beat while I talk, then back to exactly what it was. It starts off: switch it on from your phone's Switches page.
 
 ## Already told
 
