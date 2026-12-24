@@ -30,3 +30,11 @@ body.low-power .mo-ring.mo-here {
 body.low-power .mo-glow.mo-here {
   opacity: var(--mo-o, 1);
 }
+
+body.low-power .stage.pad-on .bubble {
+  transition: none;
+}
+
+body.low-power .stage.pad-on .bubble.on {
+  animation: none;
+}

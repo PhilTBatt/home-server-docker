@@ -1703,6 +1703,34 @@ body.wcast-talk {
   }
 }
 
+.stage.pad-on .pointer,
+.stage.pad-on .trail,
+.stage.pad-on .fit-chip {
+  display: none;
+}
+
+.stage.pad-on .bubble {
+  border: 3px solid #fff;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 0 0 3px var(--accent), 0 0 22px 4px var(--accent);
+  transition: left 0.12s ease, top 0.12s ease, width 0.12s ease, height 0.12s ease, opacity 0.12s ease;
+}
+
+.stage.pad-on .bubble.on {
+  animation: pad-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pad-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px var(--accent), 0 0 22px 4px var(--accent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px var(--accent), 0 0 30px 8px var(--accent);
+  }
+}
+
 .items.wd-spinning .item {
   transition: opacity 0.8s ease;
 }
