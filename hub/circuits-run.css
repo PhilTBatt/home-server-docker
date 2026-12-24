@@ -178,13 +178,3 @@
   padding: 6px 10px;
   font-size: 0.86rem;
 }
-
-.cs-oled {
-  width: 100%;
-  max-width: 320px;
-  height: auto;
-  align-self: center;
-  border: 2px solid #1d3557;
-  border-radius: 4px;
-  background: #05070a;
-}

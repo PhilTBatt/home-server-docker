@@ -136,7 +136,7 @@ test("change_circuit refuses a code change, an unknown op, kind, key or hole, no
   assert.deepEqual(api.calls, [], "nothing bad reaches the API");
   assert.deepEqual(circuitOps, ["add", "set", "move", "connect", "disconnect", "remove"]);
   assert.equal(mostCircuitOps, 8);
-  assert.equal(circuitKinds.length, 26);
+  assert.equal(circuitKinds.length, 22);
   assert.equal(changeCircuitInput.safeParse({ ops: [fine] }).success, true);
   assert.equal(changeCircuitInput.safeParse({ ops: [{ op: "code", code: "" }] }).success, false);
 });

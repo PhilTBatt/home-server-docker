@@ -8,7 +8,6 @@ import { solverConstants } from "../solver.js";
 import { ampsWords, ohmsWords } from "../units.js";
 import { trimmed } from "../words.js";
 import { CloseIcon, WarnIcon } from "./icons.js";
-import { gadgetHow, isGadget } from "../gadget-parts.js";
 
 export type Target = { what: "part"; id: string } | { what: "strip"; hole: string };
 
@@ -32,7 +31,6 @@ export function howWords(part: Part, pressed: boolean): string | null {
   if (part.kind === "pir") return `Pick Movement below and ${part.id}'s OUT pin goes high.`;
   if (part.kind === "reed") return `Pick Open or Shut below: shut, the magnet joins ${part.id}'s two leads.`;
   if (part.kind === "beam") return `Pick Clear or Something in the way below: clear, ${part.id}'s receiver sees the sender's light.`;
-  if (isGadget(part.kind)) return gadgetHow(part);
   return null;
 }
 

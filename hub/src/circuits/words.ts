@@ -1,5 +1,5 @@
 import { stripName } from "./geometry.js";
-import { catalogue, gadgetKinds, picoPins, type Circuit, type Hole, type Kind, type Part, type Wire } from "./model.js";
+import { catalogue, picoPins, type Circuit, type Hole, type Kind, type Part, type Wire } from "./model.js";
 
 export const shortNames: Readonly<Record<Kind, string>> = {
   battery: "Battery",
@@ -24,10 +24,6 @@ export const shortNames: Readonly<Record<Kind, string>> = {
   pir: "PIR",
   reed: "Door contact",
   beam: "Break beam",
-  bme: "BME280",
-  veml: "Light (VEML)",
-  oled: "OLED screen",
-  dial: "Dial",
 };
 
 export const labelNames: Readonly<Record<Kind, string>> = {
@@ -53,10 +49,6 @@ export const labelNames: Readonly<Record<Kind, string>> = {
   pir: "PIR sensor",
   reed: "door contact",
   beam: "break beam",
-  bme: "BME280 sensor",
-  veml: "VEML7700 sensor",
-  oled: "OLED screen",
-  dial: "dial",
 };
 
 export function partLabel(part: Part): string {
@@ -90,10 +82,6 @@ export const plainNames: Readonly<Record<Kind, string>> = {
   pir: "mini PIR motion sensor",
   reed: "magnetic door contact (reed switch)",
   beam: "infrared break beam pair (a sender and a receiver)",
-  bme: "temperature, humidity and pressure sensor (BME280)",
-  veml: "light sensor (VEML7700)",
-  oled: "small OLED screen (0.96 inch, 128 by 64, I2C)",
-  dial: "dial board (rotary encoder with Qwiic)",
 };
 
 export function trimmed(value: number): string {
@@ -116,8 +104,7 @@ export function valueWords(kind: Kind, value: number): string {
   if (kind === "battery") return `${trimmed(value)} V`;
   if (kind === "supply") return `${trimmed(value)} A`;
   if (kind === "capacitor") return faradsWords(value);
-  if (kind === "sht" || kind === "bme") return `${trimmed(value)} °C`;
-  if (kind === "dial") return `0x${value.toString(16).toUpperCase()}`;
+  if (kind === "sht") return `${trimmed(value)} °C`;
   return ohmsWords(value);
 }
 
@@ -125,8 +112,7 @@ export function valueSaid(kind: Kind, value: number): string {
   const amount = (scaled: number, unit: string): string => `${trimmed(scaled)} ${unit}${trimmed(scaled) === "1" ? "" : "s"}`;
   if (kind === "battery") return amount(value, "volt");
   if (kind === "supply") return `up to ${amount(value, "amp")}`;
-  if (kind === "sht" || kind === "bme") return amount(value, "degree");
-  if (kind === "dial") return `address ${value}`;
+  if (kind === "sht") return amount(value, "degree");
   if (kind === "capacitor") {
     if (value >= 1e-6) return amount(value * 1e6, "microfarad");
     if (value >= 1e-9) return amount(value * 1e9, "nanofarad");
@@ -145,7 +131,7 @@ export function needWords(kind: Kind, fields: { value?: number; colour?: string;
   const name = plainNames[kind];
   if (kind === "battery" && fields.value !== undefined) return fields.value === 9 ? "9 V battery (PP3) with a clip" : `${trimmed(fields.value)} V battery pack (${trimmed(fields.value / 1.5)} × AA)`;
   if (kind === "supply") return "USB 5 V supply";
-  if (kind === "sht" || gadgetKinds.includes(kind)) return name;
+  if (kind === "sht") return name;
   if (kind === "strip") return `LED strip (WS2812B), ${fields.count ?? 1} LEDs or more`;
   if (fields.value !== undefined) return `${valueWords(kind, fields.value)} ${name}`;
   if (fields.colour !== undefined) return `${fields.colour} ${name}`;
@@ -212,7 +198,6 @@ export function legSaid(part: Part, leg: number): string {
   const name = catalogue[part.kind].legs[leg];
   if (part.kind === "pico") return `pin ${leg + 1}${picoPins[leg] === undefined ? "" : ` (${picoPins[leg].name})`}`;
   if (part.kind === "imu" || part.kind === "sht" || part.kind === "lux" || part.kind === "pir") return `pin ${(name ?? String(leg + 1)).toUpperCase()}`;
-  if (gadgetKinds.includes(part.kind)) return `pin ${(name ?? String(leg + 1)).toUpperCase()}`;
   return (name === undefined ? undefined : legNames[part.kind]?.[name]) ?? `leg ${leg + 1}`;
 }
 

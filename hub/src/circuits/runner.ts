@@ -7,11 +7,10 @@ import { createSim, solverConstants } from "./solver.js";
 import type { Sim, Solved, Unsolved } from "./solver.js";
 import { ampsWords, ohmsWords, percentWords, voltsWords, wattsWords } from "./units.js";
 import { trimmed } from "./words.js";
-import { gadgetLines, gadgetReading, gadgetRules, isGadget } from "./gadget-parts.js";
 
 export type PartState = "ok" | "off" | "lit" | "burnt" | "smoking" | "pressed" | "spinning" | "sounding";
 export type FaultKind = "led-burnt" | "resistor-hot" | "short" | "pin-over" | "supply-limited" | "reversed-cap" | "transistor-over";
-export type PartReading = { id: string; volts: number; amps: number; watts: number; state: PartState; light?: number; rgb?: number[]; heat?: number; screen?: string };
+export type PartReading = { id: string; volts: number; amps: number; watts: number; state: PartState; light?: number; rgb?: number[]; heat?: number };
 export type Fault = { part: string; kind: FaultKind; words: string; why: string; rating: string };
 export type PinReading = { gpio: number; volts: number; amps: number; mode: "in" | "out"; level: number };
 export type RunFrame = {
@@ -32,7 +31,6 @@ export type Runner = {
   press(id: string, down: boolean): void;
   setPins(pins: readonly PinReport[]): void;
   setStrip(id: string, rgb: Uint8Array | null): void;
-  setScreen(id: string, path: string | null, level?: number): void;
   mend(id?: string): void;
   reset(): void;
   probe(strip: string): number;
@@ -113,10 +111,6 @@ const nouns: Readonly<Record<Kind, string>> = {
   pir: "PIR sensor",
   reed: "door contact",
   beam: "break beam",
-  bme: "BME280 sensor",
-  veml: "VEML7700 light sensor",
-  oled: "OLED screen",
-  dial: "dial",
 };
 
 function mid(part: Part): string {
@@ -261,7 +255,6 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
   const reports = new Map<number, PinReport>();
   let onBoard: PinReport | undefined;
   const pixels = new Map<string, Uint8Array>();
-  const screens = new Map<string, { path: string; level: number }>();
   const heat = new Map<string, number>();
   const burnt = new Map<string, number>();
   const smoking = new Set<string>();
@@ -1286,18 +1279,6 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
         reading.amps = load + regulator + clock + data;
         reading.watts = watt(id) + watt(`${id}.3vo`) + watt(`${id}.scl`) + watt(`${id}.sda`);
         into.splice(0, 2, load + regulator + clock + data, -regulator, -load - address, -clock, -data, ...(part.kind === "lux" ? [address] : []));
-      } else if (isGadget(part.kind)) {
-        const read = gadgetReading(part, amp, watt, (leg) => voltsOf(at[leg]));
-        reading.volts = read.volts;
-        reading.amps = read.amps;
-        reading.watts = read.watts;
-        into.splice(0, 2, ...read.into);
-        const shown = part.kind === "oled" && read.volts >= gadgetRules.wakeVolts ? screens.get(id) : undefined;
-        if (part.kind === "oled") reading.state = shown !== undefined && shown.path !== "" ? "lit" : "off";
-        if (shown !== undefined && shown.path !== "") {
-          reading.screen = shown.path;
-          reading.light = shown.level;
-        }
       } else if (part.kind === "pir") {
         const out = amp(`${id}.out`);
         const load = reading.amps;
@@ -1473,7 +1454,6 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
       const kinds = new Map(next.parts.map((part) => [part.id, part.kind] as const));
       const before = new Map(circuit.parts.map((part) => [part.id, part.kind] as const));
       for (const store of [heat, burnt, pixels] as Map<string, unknown>[]) for (const id of [...store.keys()]) if (kinds.get(id) !== before.get(id)) store.delete(id);
-      for (const id of [...screens.keys()]) if (kinds.get(id) !== before.get(id)) screens.delete(id);
       for (const id of [...smoking, ...pressed]) {
         if (kinds.get(id) === before.get(id)) continue;
         smoking.delete(id);
@@ -1517,19 +1497,6 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
         pixels.set(id, next);
       }
       changed(true);
-    },
-    setScreen(id: string, path: string | null, level = 1): void {
-      const part = circuit.parts.find((one) => one.id === id && one.kind === "oled");
-      if (part === undefined) return;
-      const held = screens.get(id);
-      if (path === null) {
-        if (held === undefined) return;
-        screens.delete(id);
-      } else {
-        if (held !== undefined && held.path === path && held.level === level) return;
-        screens.set(id, { path, level: clamped(level, 0, 1) });
-      }
-      changed(false);
     },
     mend(id?: string): void {
       for (const store of [heat, burnt] as Map<string, unknown>[]) {
@@ -1709,8 +1676,6 @@ export function plainReading(circuit: Circuit, frame: RunFrame, partId: string):
     if (volts <= 2) lines.push(`This break beam's receiver has ${voltsWords(volts)}, which isn't enough to wake it, so its white lead is let go and says nothing true.`);
     else if (!lit) lines.push("This break beam's sender is dark, so the receiver sees nothing and pulls its white lead low.");
     else lines.push(part.set === 1 ? "This break beam is clear: the receiver sees the sender's light and lets its white lead go, so a pull-up reads it high." : "This break beam is broken: something is in the way, so the receiver pulls its white lead low.");
-  } else if (isGadget(part.kind)) {
-    lines.push(...gadgetLines(circuit, part, volts, reading.state === "lit"));
   } else if (part.kind === "imu") {
     lines.push(volts > 2 ? `This motion sensor has ${voltsWords(volts)} and is drawing ${ampsWords(amps)}.` : `This motion sensor has ${voltsWords(volts)}, which isn't enough to wake it.`);
   } else {

@@ -393,10 +393,6 @@ export const breakoutChips: Readonly<Record<string, { name: string; top: string;
   sht: { name: "SHT40", top: "vin", always: ["scl", "sda"], least: 84 },
   lux: { name: "Light", top: "vin", always: ["scl", "sda"], least: 84 },
   pir: { name: "PIR", top: "vcc", always: ["out"], least: 64 },
-  bme: { name: "BME280", top: "vcc", always: ["scl", "sda"], least: 84 },
-  veml: { name: "VEML7700", top: "vin", always: ["scl", "sda"], least: 84 },
-  oled: { name: "OLED", top: "vcc", always: ["scl", "sda"], least: 84 },
-  dial: { name: "Dial", top: "3v3", always: ["scl", "sda"], least: 84 },
 };
 
 export function breakoutChip(kind: "sht" | "lux" | "pir", at: Spot, shown: readonly string[] = [], color?: string): ChipOptions {
@@ -509,10 +505,6 @@ export const symbolNames: Readonly<Record<Kind, string>> = {
   pir: "pir",
   reed: "switch",
   beam: "beam",
-  bme: "bme",
-  veml: "veml",
-  oled: "oled",
-  dial: "dial",
 };
 
 function basics(o: KindOptions): PartOptions {
@@ -562,11 +554,6 @@ export function symbolFor(kind: Kind, o: KindOptions): KindSymbol {
   }
   if (kind === "sht" || kind === "lux" || kind === "pir") {
     const options = breakoutChip(kind, o.at, o.shown ?? catalogue[kind].legs, o.color);
-    const drawn = chip(kind, options);
-    return { symbol: kind, drawn, pins: drawn.pins, bounds: chipBounds(options) };
-  }
-  if (kind === "bme" || kind === "veml" || kind === "oled" || kind === "dial") {
-    const options = breakoutChip(kind as "sht", o.at, o.shown ?? catalogue[kind].legs, o.color);
     const drawn = chip(kind, options);
     return { symbol: kind, drawn, pins: drawn.pins, bounds: chipBounds(options) };
   }

@@ -1,6 +1,5 @@
 import { boardPrograms } from "./board-files.js";
 import { footprint, type Circuit, type Hole, type Part, type Wire } from "./model.js";
-import { gadgetStarters } from "./gadget-starters.js";
 
 export type Starter = { id: string; name: string; about: string; circuit: Circuit };
 
@@ -441,7 +440,6 @@ export const starters: readonly Starter[] = [
       code: nightCode,
     },
   },
-  ...gadgetStarters,
   {
     id: "room-board",
     name: "Room sensor board",

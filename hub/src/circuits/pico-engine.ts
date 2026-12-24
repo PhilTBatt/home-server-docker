@@ -1,8 +1,6 @@
 import { GPIOPinState, Simulator, USBCDC } from "rp2040js";
 import type { RP2040, RPI2C } from "rp2040js";
 import { adcChannels, adcFullVolts, gpioCount, stillAir, stillMotion } from "./pico-protocol.js";
-import { createGadgets } from "./gadget-devices.js";
-import type { DialMove, Gadget } from "./gadget-devices.js";
 import type { Air, I2cSensor, ImuSetting, Motion, PicoError, PicoEvent, PicoState, PinPull, PinReport, PinUse, StripFrame } from "./pico-protocol.js";
 
 export type PicoOptions = {
@@ -27,9 +25,6 @@ export type Pico = {
   setStrips(gpios: readonly number[]): void;
   setSensors(sensors: readonly I2cSensor[]): void;
   setAir(air: Air): void;
-  setGadgets(gadgets: readonly Gadget[]): void;
-  moveDial(move: DialMove): void;
-  missTransfers(id: string, transfers: number): void;
   setFiles(files: Readonly<Record<string, string>> | null): void;
   setHubReply(reply: number): void;
   askBoard(ask: number): void;
@@ -92,7 +87,7 @@ export function imuBias(seed: number): [number, number, number] {
   return [one(), one(), one()];
 }
 
-type Device = { begin(reading: boolean): boolean; write(byte: number): void; read(): number; end?(): void };
+type Device = { begin(reading: boolean): boolean; write(byte: number): void; read(): number };
 type Imu = Device & { reset(): void; configure(setting: ImuSetting): void; move(motion: Motion): void };
 type Climate = Device & { reset(): void; set(air: Air): void };
 type Light = Device & { reset(): void; set(air: Air): void };
@@ -341,8 +336,6 @@ function createWire(find: (address: number) => Device | null, drive: (low: boole
       if (high === sdaHigh) return;
       sdaHigh = high;
       if (!sclHigh) return;
-      device?.end?.();
-      device = null;
       if (high) {
         phase = "idle";
         drive(false);
@@ -452,7 +445,6 @@ export function createPico(options: PicoOptions): Pico {
   const imu = createImu();
   const climate = createClimate(() => nanos());
   const light = createLight(() => nanos());
-  const gadgets = createGadgets(() => nanos());
   let imuSetting: ImuSetting | null = null;
   let sensors: I2cSensor[] = [];
   let buses: Bus[] = [];
@@ -833,7 +825,6 @@ export function createPico(options: PicoOptions): Pico {
     };
     if (imuSetting !== null) seat(imuSetting.sda, imuSetting.scl, imuSetting.ad0 === true ? imuFacts.address + 1 : imuFacts.address, imu);
     for (const one of sensors) seat(one.sda, one.scl, one.kind === "sht40" ? climateFacts.address : one.high === true ? lightFacts.addressHigh : lightFacts.address, one.kind === "sht40" ? climate : light);
-    for (const one of gadgets.seats()) seat(one.sda, one.scl, one.address, one.device);
     buses = next;
     for (const bus of [...old, ...next]) {
       refresh(bus.sda);
@@ -856,7 +847,6 @@ export function createPico(options: PicoOptions): Pico {
     let device: Device | null = null;
     port.onStart = () => port.completeStart();
     port.onConnect = (address, mode) => {
-      if (talking) device?.end?.();
       device = null;
       for (const one of buses) {
         if (device === null && onBus(bus, one)) device = one.seats.find((seated) => seated.address === address)?.device ?? null;
@@ -874,7 +864,6 @@ export function createPico(options: PicoOptions): Pico {
     };
     port.onReadByte = () => port.completeRead(talking ? (device?.read() ?? 0xff) : 0xff);
     port.onStop = () => {
-      if (talking) device?.end?.();
       talking = false;
       port.completeStop();
     };
@@ -970,7 +959,6 @@ export function createPico(options: PicoOptions): Pico {
     imu.reset();
     climate.reset();
     light.reset();
-    gadgets.reset();
     for (const bus of buses) {
       bus.low = false;
       bus.wire.release();
@@ -1116,8 +1104,7 @@ export function createPico(options: PicoOptions): Pico {
     secondCount += words.length;
     text = "";
     dropped = 0;
-    const screens = gadgets.screens();
-    emit({ type: "frame", time: time / 1e9, speed, pins, text: words, dropped: lost, strips: frames, ...(screens.length === 0 ? {} : { screens }) });
+    emit({ type: "frame", time: time / 1e9, speed, pins, text: words, dropped: lost, strips: frames });
   }
 
   function interrupt(): void {
@@ -1202,16 +1189,6 @@ export function createPico(options: PicoOptions): Pico {
       const next = { temp: Math.max(-40, Math.min(125, air.temp)), humidity: Math.max(0, Math.min(100, air.humidity)), lux: Math.max(0, Math.min(54612, air.lux)) };
       climate.set(next);
       light.set(next);
-    },
-    setGadgets(next) {
-      gadgets.set(next);
-      rebus();
-    },
-    moveDial(move) {
-      gadgets.dial(move);
-    },
-    missTransfers(id, transfers) {
-      gadgets.miss(id, transfers);
     },
     setFiles(next) {
       const text = installer(next);

@@ -29,10 +29,6 @@ All from `hub/src/circuits/model.ts` (the format, the catalogue and the Pico's p
 | `pir` (mini PIR) | `pir1` | `vcc out gnd` | row | `set` 0 or 1: 1 is movement, `out` high (0) |
 | `reed` (door contact) | `reed1` | `a b` | leads | `set` 0 or 1: 1 is shut, the leads joined (1) |
 | `beam` (infrared break beam pair) | `beam1` | `led ledgnd vcc out gnd` | leads | `set` 0 or 1: 1 is clear, the receiver seeing the sender (1) |
-| `bme` (BME280 temperature, humidity and pressure) | `bme1` | `vcc gnd sda scl addr cs` | row | `value` degrees C, -10 to 50 (21); `set` 0 to 1, the humidity (0.45); `count` 1 to 60, the pressure in hPa less 970 (43). I2C 0x77, or 0x76 with `addr` wired to ground |
-| `veml` (VEML7700 light sensor) | `veml1` | `vin 3vo gnd scl sda` | row | `set` 0 to 1, the light, 0 dark to about 31,600 lux (0.5). I2C 0x10 |
-| `oled` (0.96 inch 128 by 64 screen) | `oled1` | `gnd vcc scl sda` | row | `set` 0 or 1: 0 is an SSD1306, 1 an SH1106 (0). I2C 0x3C |
-| `dial` (rotary encoder board) | `dial1` | `gnd 3v3 sda scl` | row | `value` 48 to 55, its I2C address, 0x30 to 0x37 (48) |
 
 **Footprints**
 - **Bends:** any two different holes at most 12 apart, counted on the grid. Columns count one each. Rows sit at `tp` 0, `tn` 1, `a` to `e` 3 to 7, `f` to `j` 10 to 14, `bp` 16 and `bn` 17. So `a30` to `j30` (11) fits, and `tp3` to `j3` (14) doesn't.
