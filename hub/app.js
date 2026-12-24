@@ -57,7 +57,6 @@ import { showTrackpad } from "./trackpad.js";
 import { loadBins, showBins } from "./bins-card.js";
 import { loadDeckbuilder, showDeckbuilder } from "./deckbuilder-card.js";
 import { loadParts, showParts, stopScan } from "./parts-card.js";
-import { showPartsBox } from "./parts-box.js";
 import { canvasMode, loadCanvasCards, showCanvasCard } from "./canvas-phone.js";
 import { claudePagesMode, loadClaudePages, showClaudePages } from "./claude-pages-phone.js";
 import { loadBoardNames, showBoardCard } from "./board-card.js";
@@ -2937,7 +2936,6 @@ function showHome(features) {
   showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true, sheets);
   showParts(features.parts === true, sheets);
-  showPartsBox(features.parts === true && features.talkPhoto === true, () => void loadParts());
   showCanvasCard(features.canvas === true);
   showClaudePages(features.canvasPages === true, levels.over);
   showBoardCard(features.stationBoards === true, sheets, (read) => cardRead("board-card", read));

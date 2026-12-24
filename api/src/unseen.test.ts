@@ -21,7 +21,6 @@ import { printTitle } from "./modules/printlist/printlist.js";
 import { printName } from "./modules/printer/state.js";
 import { modelTitle } from "./modules/models/text.js";
 import { libraryWords } from "./modules/modellibrary/library.js";
-import { boxText } from "./modules/parts/box.js";
 import { text as railText } from "./modules/trains/board.js";
 import { sharedWords } from "./modules/shared/shared.js";
 import { tidyText as talkText } from "./modules/talk/desk.js";
@@ -125,7 +124,6 @@ test("every reader of outside text that reaches Jarvis's tools strips hidden pay
     ["an email's sender, subject and snippet", (text) => plainWords(text, 120)],
     ["an email's own words", (text) => tidyLines(text)],
     ["a library model's title, author, licence and file name", (text) => libraryWords(text, 80)],
-    ["what a photo of old parts says, its labels included", (text) => boxText(text, 120)],
   ];
   for (const [name, read] of readers) {
     const out = read(`Quiz${payload} night`) ?? "";

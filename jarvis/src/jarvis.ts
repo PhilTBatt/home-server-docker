@@ -149,7 +149,6 @@ import { createTimingsBook, rebuildTimings, timingsToHub, watchTimings, type Tim
 import { privacyToHub, watchPrivacy, type PrivacyWatch } from "./privacy.js";
 import { watchWiring, wiringDesk, wiringLook, wiringModel } from "./wiring-check.js";
 import { pcPhotoDesk, pcPhotoLook, pcPhotoModel, watchPcPhotos } from "./pc-photo-check.js";
-import { partsBoxDesk, partsBoxLook, partsBoxModel, watchPartsBox } from "./parts-box.js";
 import { printWatchDesk, printWatchLook, printWatchModel, watchPrintLooks } from "./print-watch.js";
 import { createSpendBook, rebuildFrom, spendLine, spendToHub, warnedFile, watchSpend, type SpendWatch } from "./spend.js";
 import { askHubForPatterns, offerHubPattern, watchPatterns, withPatternLine, type PatternWatch } from "./patterns.js";
@@ -465,8 +464,6 @@ try {
   if (lostVoice(config, started.mode) && config.hubToken !== null) void tellNoVoice(config.hubToken, new Date(), closing.signal).then(noteLine);
   let guestNow = false;
   if (config.hubToken !== null) void watchPcPhotos({ desk: pcPhotoDesk(config.hubToken), look: pcPhotoLook({ apiKey: config.apiKey, prices: pricesPerMTok[pcPhotoModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
-  const partsBoxShut = () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null);
-  if (config.hubToken !== null) void watchPartsBox({ desk: partsBoxDesk(config.hubToken), look: partsBoxLook({ apiKey: config.apiKey, prices: pricesPerMTok[partsBoxModel], shut: partsBoxShut }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: partsBoxShut });
   if (config.hubToken !== null) void watchDesigns({ desk: designDesk(config.hubToken), look: designLook({ apiKey: config.apiKey, prices: pricesPerMTok[designModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchForge({ desk: forgeDesk(config.hubToken), look: forgeLook({ apiKey: config.apiKey, prices: pricesPerMTok[forgeModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchVoiceDesk({ desk: voiceDesk(config.hubToken), uses: config.voice, engine: () => speaker?.engine ?? null, online: onlineVoice, words: saidWords, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
