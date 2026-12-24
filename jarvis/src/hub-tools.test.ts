@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mock, test } from "node:test";
 import { lookUpListed, deskOnly, switchesOnByHand, reminderLure, reminderText, lookUpAfterOutsideText, hubMorningTools, hubVoiceMoreTools, hubWallToolsFor, actionQuestion, watchText, actionsEnv, allowedHubTools, checkHubServer, defaultMusicYes, describeAction, describeWithHub, fullHash, hubActionTools, hubApiUrl, hubNoYesTools, hubMusicChanges, hubMusicControls, hubMusicReadTools, hubNotBuilt, hubReadTools, hubServerEnv, hubServerFile, hubServerFor, hubToolPrefix, hubBuiltTools, hubWallTools, isHubAction, lookUpDownload, lookUpMedia, lookUpPinned, lookUpPlay, lookupMs, mediaStraightAway, musicText, nameLimit, needsHubYes, noTorrentError, notDoneNote, shownName, withHubToken, type Lookup, type MediaLookup } from "./hub-tools.js";
+import { agentOptions } from "./agent.js";
+import { helperEnv } from "./look-up-claude.js";
 import { phoneQuestion } from "./phone.js";
+import { childEnv } from "./player.js";
+import { researchEnv } from "./research-claude.js";
+import { pageEnv } from "./wall-page-claude.js";
 import { trainReadTools, trainWallTools } from "./train-tools.js";
 import { railRadarReadTools } from "./rail-radar-tools.js";
 import { reachReadTools } from "./reach-tools.js";
@@ -171,6 +177,24 @@ test("an environment gets the hub's token only with the hub's tools, and never a
   assert.deepEqual(withHubToken(env, hubServerFor("hub-token")), { PATH: "/usr/bin", ANTHROPIC_API_KEY: "key", API_TOKEN: "hub-token" });
   assert.deepEqual(withHubToken(env, undefined), { PATH: "/usr/bin", ANTHROPIC_API_KEY: "key" });
   assert.deepEqual(withHubToken({ PATH: "/usr/bin" }, undefined), { PATH: "/usr/bin" });
+});
+
+test("nothing he starts is given the online voice's key: not the Agent SDK, the hub's MCP server, a look-up, a page, research or the player", async () => {
+  const secret = "stand-in-".repeat(4);
+  const env = { PATH: "/usr/bin", JARVIS_ELEVENLABS_KEY: secret };
+  for (const hub of [undefined, hubServerFor("hub-token", true)]) assert.equal("JARVIS_ELEVENLABS_KEY" in withHubToken(env, hub), false);
+  const before = process.env.JARVIS_ELEVENLABS_KEY;
+  process.env.JARVIS_ELEVENLABS_KEY = secret;
+  try {
+    const { env: agentEnv, mcpServers } = agentOptions({ model: "m", system: "s", cwd: "/brain", now: () => 0, hub: hubServerFor("hub-token", true) });
+    for (const given of [agentEnv, mcpServers, hubServerEnv(hubServerFor("hub-token", true)), helperEnv({ TOKEN: "t" }, "/home", "/usr/bin"), pageEnv({ TOKEN: "t" }, "/root", "/usr/bin"), researchEnv({ TOKEN: "t" }, "/root", "/usr/bin"), childEnv()]) assert.ok(!JSON.stringify(given).includes(secret));
+  } finally {
+    if (before === undefined) delete process.env.JARVIS_ELEVENLABS_KEY;
+    else process.env.JARVIS_ELEVENLABS_KEY = before;
+  }
+  const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  assert.ok(source.indexOf("delete process.env.JARVIS_ELEVENLABS_KEY;") > source.indexOf("const config = readConfig(process.env);"));
+  assert.equal(source.split("config.elevenlabs.key").length - 1, 3, "the engine's, and the two lists of secrets a page and a report are checked for");
 });
 
 test("an unbuilt MCP server stops Jarvis with how to build it; a built one passes", () => {

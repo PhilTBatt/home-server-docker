@@ -70,6 +70,7 @@ function phraseChat(options: Options) {
   const asked: string[] = [];
   const outcomes: ToolOutcome[] = [];
   const spoken: string[] = [];
+  const atHome: string[] = [];
   const questions: string[] = [];
   const outside: string[] = [];
   const follows: string[] = [];
@@ -108,9 +109,9 @@ function phraseChat(options: Options) {
     stoppedReason: () => stopped,
     close: () => void (stopped ??= closedMessage),
   };
-  const speak = (): AnswerSpeech => {
+  const speak = (_after?: Promise<void>, _caption?: unknown, as?: "answer" | "home"): AnswerSpeech => {
     const report: SpeechReport = { firstSentenceMs: null, firstSoundMadeMs: null, firstSoundMs: null, longestSilenceMs: null, spoken: 0, failed: 0, failedMaking: 0, failedPlaying: 0, left: 0, requests: 0, requestedSentences: 0, problem: null, gaveUp: false, tooLong: false, stopped: false };
-    return { text: (text: string) => void spoken.push(text), gap: () => {}, tool: () => {}, restart: () => {}, end: () => {}, stop: () => void ((report.stopped = true), stops.push("stop")), finish: () => false, done: () => over, report: () => report };
+    return { text: (text: string) => { spoken.push(text); if (as === "home") atHome.push(text); }, gap: () => {}, tool: () => {}, restart: () => {}, end: () => {}, stop: () => void ((report.stopped = true), stops.push("stop")), finish: () => false, done: () => over, report: () => report };
   };
   const hub: ModeHub = { get: async () => Promise.reject(new Error("unused")), set: async (mode: Mode, until: Date | null, by: string) => (did.push(`mode ${mode} ${until?.toISOString() ?? "open"} ${by}`), { mode, until: until?.toISOString() ?? null, by }), schedule: async () => {} };
   const desk: PhoneDesk = { next: async () => Promise.reject(new Error("unused")), heard: async () => {}, reply: async (id, text) => void calls.push(["reply", id, text]), failed: async (id, text) => void calls.push(["failed", id, text]), ask: async (_id, question) => void calls.push(["ask", question]), answer: async () => options.phoneAnswer ?? "yes", withdraw: async () => {}, voice: async () => {}, voiceDone: async () => {}, noVoice: async () => {} };
@@ -161,7 +162,7 @@ function phraseChat(options: Options) {
   const running = runChat(deps);
   let id = 0;
   return {
-    did, asked, outcomes, spoken, questions, outside, follows, stops, calls, tool,
+    did, asked, outcomes, spoken, atHome, questions, outside, follows, stops, calls, tool,
     output: () => output,
     content: () => outcomes.map((one) => one.content),
     async say(text: string, voice?: EarsVoice) {
@@ -634,4 +635,14 @@ test("asked to show off in other words, the spoken tour starts in the room; from
   await said.fromPhone("show off");
   assert.deepEqual(said.did, ["page showoff"], "nor in its own words from the phone");
   await said.end();
+});
+
+test("a line said at home is said at home again when Claude is the one who picks 'say that again'", limit, async () => {
+  const chat = phraseChat({ phrases: ["say that again"] });
+  await chat.say("Read me the shopping list.");
+  assert.deepEqual(chat.atHome, ["On the shopping list: milk."]);
+  await chat.say("Pardon, once more for me.");
+  assert.equal(chat.asked.length, 1);
+  await chat.end();
+  assert.deepEqual(chat.atHome, ["On the shopping list: milk.", "On the shopping list: milk."]);
 });

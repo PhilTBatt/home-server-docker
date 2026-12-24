@@ -188,7 +188,7 @@ test("jarvis.ts feeds the dip his chat, his speech and page mode's listening, an
   const jarvis = readFileSync(new URL("../src/jarvis.ts", import.meta.url), "utf8");
   assert.match(jarvis, /dipWatch = config\.hubToken !== null \? dipWall\(hubDip\(config\.hubToken\), \{ now \}\) : undefined;/);
   assert.match(jarvis, /wall: withDip\(quieting\?\.chat \?\? shown\?\.chat, dipWatch\?\.chat\),/);
-  assert.match(jarvis, /playOnWall\(playOnWall\(speakerParts\(speaking\), dipWatch\), shown, /);
+  assert.match(jarvis, /playOnWall\(playOnWall\(speakerParts\(from\), dipWatch\), shown, /);
   assert.match(jarvis, /\n  dipWatch\?\.close\(\);\n/);
   assert.doesNotMatch(jarvis, /dipWatch[^\n]*(earsCall|earsCaller|startTalk)/);
 });

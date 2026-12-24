@@ -6243,6 +6243,46 @@ dialog::backdrop {
   margin: 4px 0 0;
 }
 
+.voice-steady {
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--accent);
+}
+
+.voice-looking {
+  min-height: 1.45em;
+}
+
+.voice-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0;
+}
+
+.voice-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.voice-said {
+  margin: 0;
+}
+
+.voice-said:not(:empty) {
+  margin-top: 6px;
+}
+
+.voice-word-form {
+  padding-top: 10px;
+  border-top: 1px solid rgba(128, 128, 128, 0.2);
+}
+
 .switches-tap {
   align-self: flex-start;
   margin-top: 4px;

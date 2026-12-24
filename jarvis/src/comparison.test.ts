@@ -49,6 +49,17 @@ test("reading the log keeps good lines and counts the rest as skipped", () => {
   assert.equal(skipped, 6);
 });
 
+test("the online voice's lines about what it used aren't answers, and aren't counted as unreadable either", () => {
+  const { lines, skipped } = readLog(jsonl(line(), { v: 1, kind: "online-voice", at: "2026-12-23T10:00:00.000Z", characters: 120, requests: 2, costEstimateUsd: 0.0048 }, { v: 2, kind: "online-voice" }));
+  assert.deepEqual([lines.length, skipped], [1, 1]);
+});
+
+test("answers in the online voice are their own setting, and its requests line names it", () => {
+  const report = compareReport({ lines: [voiced(), voiced({ chat: "chat-2", voice: "elevenlabs" })], speech: [said({ chat: "chat-2", requests: 1, requestedSentences: 3 })], skipped: 0 });
+  assert.deepEqual(rowOf(report, ""), ["API, keep, Kokoro voice", "API, keep, ElevenLabs voice"]);
+  assert.ok(report.includes("\nAPI, keep, ElevenLabs voice: ElevenLabs was asked for 3 sentences in 1 request, 3.0 a request.\n"));
+});
+
 test("reading an empty log finds nothing and skips nothing", () => {
   assert.deepEqual(readLog(""), { lines: [], ratings: [], newChats: [], speech: [], lookUps: [], skipped: 0 });
   assert.deepEqual(readLog("\n\n"), { lines: [], ratings: [], newChats: [], speech: [], lookUps: [], skipped: 0 });

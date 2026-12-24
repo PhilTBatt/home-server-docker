@@ -411,6 +411,7 @@ import { modelWallPage } from "./modules/modellibrary/wall-page.js";
 import { designStore } from "./modules/design/privacy.js";
 import { designRoutes } from "./modules/design/routes.js";
 import { createDesignParts, type DesignParts } from "./modules/design/setup.js";
+import { voiceRoutes } from "./modules/voice/routes.js";
 import { createPcStore, type PcStore } from "./modules/pc/store.js";
 import { pcPhotoRoutes } from "./modules/pc/photo-routes.js";
 import { createIdeasDesk, type IdeasDesk } from "./modules/forge/ideas.js";
@@ -720,6 +721,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(printListRoutes, { prefix: "/print-list", list: printList, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const fiveASide = options.fiveASide ?? createFiveASide({ file: options.fiveASideFile, note: (facts, line) => app.log.info({ fiveASide: facts }, line) });
   app.register(fiveASideRoutes, { prefix: "/five-a-side", scores: fiveASide, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
+  app.register(voiceRoutes, { prefix: "/voice", token: options.config.jarvisToken !== undefined, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, origins: ownOrigins(options.config.hubHostname), whenLocked: (listener) => lockdownStore?.whenLocked?.(listener) });
   const counted = withCountdowns(deliveredPicture, countdownStore);
   const trainCarded = withTrainWatchCard(counted, options.config.watchTrains === true ? watching : undefined, () => guestNow());
   const carded = withDisruptionCard(trainCarded, () => disruptionWatch);

@@ -1,5 +1,7 @@
 // @ts-check
 import { findIn, foundWords, isGeneralPage, linkWords, loadWords, shownGroups, titled } from "./settings-view.js";
+import { createVoiceCard } from "./voice-card.js";
+import { voiceGroupId, withVoice } from "./voice-view.js";
 
 /** @typedef {import("./settings-view.js").GeneralPage} GeneralPage */
 
@@ -19,6 +21,8 @@ const query = /** @type {HTMLInputElement} */ (byId("settings-query"));
 const found = byId("settings-found");
 const list = byId("settings-groups");
 
+const voice = createVoiceCard(byId, render);
+
 /** @type {GeneralPage | null} */
 let page = null;
 
@@ -37,10 +41,11 @@ function made(tag, className, text) {
 
 function render() {
   if (page === null) return;
-  const shown = shownGroups(page.groups, query.value);
+  const shown = shownGroups(withVoice(page.groups, voice.there()), query.value);
   found.textContent = foundWords(shown, query.value);
   list.replaceChildren(
     ...shown.map((group) => {
+      if (group.id === voiceGroupId) return voice.section;
       const section = document.createElement("section");
       section.className = "card settings-group";
       const rows = document.createElement("ul");
@@ -96,3 +101,4 @@ async function load() {
 
 query.addEventListener("input", render);
 void load();
+void voice.load();

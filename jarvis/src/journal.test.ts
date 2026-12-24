@@ -59,6 +59,7 @@ test("each change has an id of its own, plain words for the phone, and whether i
 test("the kept file gives back only changes in the shape his code writes, and only to places his code puts things back through", () => {
   const good = noted({ undo: { kind: "hub", steps: [{ method: "DELETE", path: "/lists/shopping/items/aaaaaaa1" }], say: "Gone." } });
   assert.deepEqual(readJournal(JSON.stringify([good]), at), [good]);
+  for (const before of ["chumley", null]) assert.equal(readJournal(JSON.stringify([{ ...good, undo: { kind: "said", word: "Cholmondeley", before } }]), at)?.length, 1, "a word he was taught can be put back after a restart");
   assert.deepEqual(readJournal(JSON.stringify([{ ...good, ms: at.getTime() + 3_600_000 }, { ...good, ms: at.getTime() - 25 * 3_600_000 }]), at), [], "a change from the future or over a day old is dropped, and the rest kept");
   const bad: unknown[] = [
     { ...good, by: "someone" },
@@ -71,6 +72,9 @@ test("the kept file gives back only changes in the shape his code writes, and on
     { ...good, undo: { kind: "hub", steps: [], say: "x" } },
     { ...good, undo: { kind: "claude", tool: "made_up", input: "{}" } },
     { ...good, undo: { kind: "claude", tool: "set_reminder", input: "x".repeat(inputChars + 1) } },
+    { ...good, undo: { kind: "said", word: "Cholmondeley" } },
+    { ...good, undo: { kind: "said", word: "<b>", before: null } },
+    { ...good, undo: { kind: "said", word: "Cholmondeley", before: "hey jarvis" } },
     { ...good, undo: null },
     null,
   ];

@@ -19,7 +19,7 @@ export type AnswerSpeech = {
 
 export type Filler = { waitMs: number; checkMs: number; quiet(): boolean; play(signal: AbortSignal): Promise<void> };
 
-export type AnswerSpeechDeps = Pick<SpeechQueueDeps, "make" | "play" | "beforePlay" | "now" | "ahead" | "limit" | "failureLimit" | "bundle" | "after"> & { start: SpeechStart; skipCode?: boolean; filler?: Filler };
+export type AnswerSpeechDeps = Pick<SpeechQueueDeps, "make" | "play" | "beforePlay" | "now" | "ahead" | "limit" | "failureLimit" | "bundle" | "after" | "last" | "lastUnsaid"> & { start: SpeechStart; skipCode?: boolean; filler?: Filler };
 
 export type Speaker = { engine: SpeechEngine; device: string; startPlayer: (options: { device: string; rate: number }) => Player; lastPlayer: { ended: Promise<void> } };
 

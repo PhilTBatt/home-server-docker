@@ -191,7 +191,7 @@ export type PhoneParts = {
   news: PhoneNews;
   desk: PhoneDesk;
   hear: (audio: Uint8Array, signal: AbortSignal) => Promise<string>;
-  voice: ((text: string, signal: AbortSignal, piece: (wav: Uint8Array<ArrayBuffer>) => Promise<void>) => Promise<number>) | null;
+  voice: ((text: string, signal: AbortSignal, piece: (wav: Uint8Array<ArrayBuffer>) => Promise<void>, home?: boolean) => Promise<number>) | null;
   mode: (signal: AbortSignal) => Promise<Mode | "off">;
   askPollMs?: number;
   askMs?: number;
@@ -412,7 +412,7 @@ async function* listed(pieces: string[]): AsyncGenerator<string> {
   yield* pieces;
 }
 
-export async function phoneVoice(engine: SpeechEngine, text: string, signal: AbortSignal, skipCode: boolean, piece: (wav: Uint8Array<ArrayBuffer>) => Promise<void>, mostSeconds = mostVoiceSeconds): Promise<number> {
+export async function phoneVoice(engine: SpeechEngine, text: string, signal: AbortSignal, skipCode: boolean, piece: (wav: Uint8Array<ArrayBuffer>) => Promise<void>, mostSeconds = mostVoiceSeconds, more: { last?: (ended: string) => string | null; lastUnsaid?: () => void } = {}): Promise<number> {
   const sentences = createSentences({ start: "sentence", skipCode });
   const pieces = [...sentences.push(text), ...sentences.end()];
   if (pieces.length === 0) return 0;
@@ -428,9 +428,16 @@ export async function phoneVoice(engine: SpeechEngine, text: string, signal: Abo
   for await (const sound of engine.speak(listed(pieces), signal)) {
     if (length + sound.length > most || count === mostVoicePieces - 1) {
       for await (const rest of engine.speak(listed([phoneRestLine]), signal)) await send(rest);
-      break;
+      return count;
     }
     await send(sound);
+  }
+  const line = count === 0 || signal.aborted ? null : (more.last?.(pieces[pieces.length - 1]) ?? null);
+  if (line === null) return count;
+  try {
+    for await (const sound of engine.speak(listed([line]), signal)) await send(sound);
+  } catch {
+    more.lastUnsaid?.();
   }
   return count;
 }

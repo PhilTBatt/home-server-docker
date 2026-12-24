@@ -43,6 +43,7 @@ import { tourPageId, whyTour, type TourEvent, type TourVoice } from "./tour-voic
 import { disruptionSaidFailedNote, disruptionSay, guestDisruptionNote, type DisruptionEvent, type DisruptionNews } from "./disruption-news.js";
 import { guestSoundsNote, houseSoundSay, type HouseSoundEvent, type HouseSoundNews } from "./house-sounds.js";
 import { binsSaidFailedNote, binsUnsaidNote, guestBinsNote, type BinsEvent, type BinsNews } from "./bin-news.js";
+import { atHome, naming, quotedMs, staysHome } from "./stays-home.js";
 import { againSay, notSaidAgainNote, snoozedSay, snoozeFullSay, snoozeMinutes, snoozeWordIn, whySnoozed, type SnoozeEvent, type SnoozeWord, type Snoozes } from "./snooze.js";
 import { isLater, laterDroppedNote, laterNote, laterQuestion, laterVerdict, type LaterDue } from "./later.js";
 import { answeredSay, bareReminderWords, guestRemindersNote, reminderAnswerFailedSay, answeredAllSay, onlyLastReminderSay, remindersHalfAnsweredSay, reminderAnswerIn, reminderAnswerMs, reminderSay, sentAnswer, type ReminderAnswer, type ReminderEvent, type ReminderHub, type ReminderNews } from "./reminders.js";
@@ -55,6 +56,8 @@ import { journalTidyMs, type JournalStore } from "./changes-told.js";
 import { changeId, changeViews, changeWords, stillThere, claudeEntry, correctionIn, correctionQuestion, entry, isChangingTool, lastDay, tooOld, journalWordIn, kept, mostUndo, nothingToUndoSay, undoQuestion, whatSay, type ChangeView, type Done, type HubStep, type JournalWord } from "./journal.js";
 import { moreNewsIn, moreWithinMs, newsSay, toSay, whatsNewIn, whatsNewReply, type WhatsNew } from "./whats-new.js";
 import { phrasesIn } from "./phrase-words.js";
+import type { SaidWords } from "./said-words.js";
+import { onSaidWord, putWordBack, saidWordDoes, saidWordIn, whichWordIn, wordAskMs, type SaidHeard } from "./say-it.js";
 import { applyWord, levelFor, noVolumes, tellVolumes, volumeWordIn, type VolumeStore, type VolumeWord, type Volumes } from "./volumes.js";
 import { alarmAnswerIn, alarmAnswers, alarmAskSay, alarmLeftSay, alarmOffIn, alarmWakingSay, louderBy, morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase, morningAnswerOf, morningStopSay, type MorningWord } from "./morning.js";
 import { buildDoes, buildWordIn, type BuildWord } from "./build-list.js";
@@ -275,6 +278,8 @@ export function whatsNewUnsavedNote(why: string): string {
   return `couldn't save what's new as told, so he may say it again: ${why}`;
 }
 export const volumeNotYoursSay = "Only Phil can change my volumes.";
+export const saidNotYoursSay = "Only Phil can teach me a word.";
+export const saidNotBackSay = "I couldn't save that, so I still say it the new way.";
 
 export function missedNote(since: string | null): string {
   return since === null ? "what you missed: since he started" : `what you missed: since you last spoke to him at ${since}`;
@@ -370,7 +375,9 @@ export type ChatDeps = {
   photos?: Photos;
   why?: true;
   volumes?: { usual: number; store: VolumeStore; set(level: number, answers: boolean): Promise<void> };
-  said?: (line: string, outside?: boolean) => void;
+  saidWords?: SaidWords;
+  said?: (line: string, outside?: boolean, home?: boolean) => void;
+  houseWords?: ReadonlySet<string>;
   phraseTool?: Pick<PhraseTool, "way" | "changes" | "useWith">;
   codeWordOnly?: () => void;
   factsChange?: () => string | null | Promise<string | null>;
@@ -379,7 +386,7 @@ export type ChatDeps = {
   pc?: Pick<PcGate, "spoke" | "saw">;
   features?: AsyncIterable<FeaturesEvent>;
   describe?: (tool: string, input: unknown, signal: AbortSignal) => Promise<string>;
-  speak?: (after?: Promise<void>, caption?: (piece: SpokenPiece) => () => void) => AnswerSpeech;
+  speak?: (after?: Promise<void>, caption?: (piece: SpokenPiece) => () => void, as?: "answer" | "home") => AnswerSpeech;
   speechStop?: SpeechStop;
   recordSpeech?: (report: Promise<SpeechReport>) => Promise<void>;
   talk?: Talk;
@@ -470,7 +477,7 @@ export function looksLikeCommand(message: string): boolean {
   return /^\/[A-Za-z][\w-]*(\s|$)/.test(message);
 }
 
-type ChatState = { lastRequestTokens: number | null; othersWords: boolean; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; openedAt: number; switching: "guest" | "normal" | null; lastReminder: { id: string; others: string[]; at: number; repeats: boolean; since: boolean } | null; replay: Sent | null; rangAt: number | null; ringUntil: number | null; heardFull: boolean; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number; lastSaid: string | null; lastSaidOutside: boolean; journal: Done[]; modeUnsaved: boolean; phoneCut: string | null; lastAskChanges: Done[]; undoing: boolean; asks: number; lastWhy: { said: string; why: string; ask: number } | null; volumes: Volumes; said: (Aloud & { ms: number })[]; spokeAt: { at: string; ms: number } | null; aloudCovered: boolean; madeUp: boolean; outsideComing: boolean; routineStep: { toClaude: boolean; itself: boolean } | null; thoughtAt?: number; lastLine: { ms: number; asks: boolean; alert: boolean; starts: boolean } | null; misheard: boolean; lastHeard: "none" | "mine" | "claude"; lastTalkAt: number | null; wakes: Woke[]; screenUntil: number | null; nextPhrase: string | null; nextSaid: string | null; newsOffered: number | null; dayAsk: { kind: "work" | "alarm"; when: DayOffWhen; at: number; heard: number } | null; heardCount: number; walkAsk: number | null };
+type ChatState = { lastRequestTokens: number | null; othersWords: boolean; speech: AnswerSpeech | null; speechLogged: Promise<void>; finishing: AnswerSpeech[]; listening: boolean; wakeId: number | null; wakeMs?: number; talkId: number | null; following: boolean; button: boolean; turn: number; followTurn: number | null; followed: number; sounding: Set<AnswerSpeech>; followsComing: number; questions: QuestionsRun | null; lookUp: { id: number; stop: AbortController; spoken: boolean } | null; lookUps: number; looked: ((event: LookedUpEvent) => void) | null; lastLookUp: Earlier | null; followLookUp: Earlier | null; mode: Mode; modeUntil: string | null; guest: boolean; guestUntold: "voice" | "typed" | "owner" | null; guestLocal: { mode: Mode; until: string | null } | null; guestSay: string | null; tellHub: boolean; retryPending: boolean; awaitingBack: boolean; openedAt: number; switching: "guest" | "normal" | null; lastReminder: { id: string; others: string[]; at: number; repeats: boolean; since: boolean } | null; replay: Sent | null; rangAt: number | null; ringUntil: number | null; heardFull: boolean; morning: { day: string; phase: MorningPhase; spoken: number | null; sounded: boolean; said: boolean } | null; lockdownAsked: number | null; aloud: AloudLog; hearing: string | null; followSeconds: number | null; relistens: number; lastSaid: string | null; lastSaidOutside: boolean; lastSaidHome: boolean; heardText: { text: string; ms: number } | null; journal: Done[]; modeUnsaved: boolean; phoneCut: string | null; lastAskChanges: Done[]; undoing: boolean; asks: number; lastWhy: { said: string; why: string; ask: number } | null; volumes: Volumes; said: (Aloud & { ms: number })[]; spokeAt: { at: string; ms: number } | null; aloudCovered: boolean; madeUp: boolean; outsideComing: boolean; routineStep: { toClaude: boolean; itself: boolean } | null; thoughtAt?: number; lastLine: { ms: number; asks: boolean; alert: boolean; starts: boolean } | null; misheard: boolean; lastHeard: "none" | "mine" | "claude"; lastTalkAt: number | null; wakes: Woke[]; screenUntil: number | null; nextPhrase: string | null; nextSaid: { say: string; home: boolean } | null; newsOffered: number | null; dayAsk: { kind: "work" | "alarm"; when: DayOffWhen; at: number; heard: number } | null; wordAsk: { said: string; at: number; heard: number } | null; heardCount: number; walkAsk: number | null };
 
 function sounds(state: ChatState, speech: AnswerSpeech | null): void {
   if (speech === null || state.sounding.has(speech)) return;
@@ -673,7 +680,7 @@ async function quietWithin(speech: AnswerSpeech | undefined, earlier: Promise<vo
 }
 
 async function sayAloud(deps: ChatDeps, text: string, signal: AbortSignal): Promise<void> {
-  const told = deps.speak?.();
+  const told = deps.speak?.(undefined, undefined, "home");
   if (told === undefined) return;
   const stop = () => told.stop();
   signal.addEventListener("abort", stop, { once: true });
@@ -856,7 +863,7 @@ async function usePhrase(deps: ChatDeps, state: ChatState, from: { heard?: Heard
   if (deps.sayAgain === true && sayAgainIn(phrase) && state.lastSaidOutside) {
     if (!inRoom) return refused(phraseHisOnly(phrase));
     state.nextPhrase = phrase;
-    state.nextSaid = state.lastSaid;
+    state.nextSaid = state.lastSaid === null ? null : { say: state.lastSaid, home: state.lastSaidHome };
     return { content: phraseAfter, isError: false };
   }
   if (way === "after" || saidAfterAnswer(deps, phrase)) {
@@ -974,7 +981,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   show("Jarvis: ");
   const shown = (heard === undefined ? deps.wall?.quiet : deps.wall)?.answer();
   const earlier = state.finishing.length === 0 ? undefined : Promise.all(state.finishing.map((old) => old.done())).then(() => {});
-  const speech = deps.speak?.(earlier, shown === undefined ? undefined : (piece) => shown.caption(piece)) ?? null;
+  const speech = deps.speak?.(earlier, shown === undefined ? undefined : (piece) => shown.caption(piece), "answer") ?? null;
   state.speech = speech;
   let waiting: Promise<unknown> = Promise.resolve();
   const asking = new AbortController();
@@ -1149,6 +1156,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   if (headline !== "") {
     state.lastSaid = headline;
     state.lastSaidOutside = false;
+    state.lastSaidHome = false;
   }
   speech?.end();
   shown?.end(true);
@@ -1579,6 +1587,7 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
   }
   state.relistens = 0;
   state.heardCount++;
+  state.heardText = { text: sent.heard.text, ms: nowMs(deps) };
   state.phoneCut = null;
   const unnamed = deps.setPhrase !== undefined && state.questions === null && state.lockdownAsked === null ? withoutLeadingThis(sent.heard.text, deps.setPhrase) : sent.heard.text;
   if (unnamed !== sent.heard.text) {
@@ -1629,7 +1638,7 @@ async function heardOrNot(deps: ChatDeps, state: ChatState, sent: Sent): Promise
     const judged = deps.voices === undefined || voice !== undefined;
     const say = judged ? await onWakeWord(deps, state, deps.wakeWhy, wakeWord, true) : wakeUnjudgedSay;
     state.wakes = ownWake(state.wakes);
-    await sayLine(deps, state, { say }, wakeWord === "heard" ? "skip" : "own");
+    await sayLine(deps, state, wakeWord === "heard" ? atHome({ say }) : { say }, wakeWord === "heard" ? "skip" : "own");
     listenAfterMisheard(deps, state, sent.heard);
     return "go";
   }
@@ -1887,6 +1896,7 @@ async function onHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, { o
   const itself = state.routineStep?.itself === true;
   state.hearing = !itself && deps.aloud === true && (deps.voices === undefined || voice?.owner === true) ? sent.heard.text : null;
   state.heardFull = sent.heard.full === true;
+  state.heardText = { text: sent.heard.text, ms: nowMs(deps) };
   try {
     return await routeHeard(deps, state, sent, voice, afterLookUp);
   } finally {
@@ -2012,7 +2022,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     counted(sent.heard, state);
     state.turn++;
     await hush(deps, state);
-    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.buildList(buildWord, deps.closing ?? new AbortController().signal));
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : buildWord.kind === "add" || buildWord.kind === "off" ? atHome(await deps.buildList(buildWord, deps.closing ?? new AbortController().signal)) : await deps.buildList(buildWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
   const printerWord = state.questions === null && deps.printer !== undefined ? printerWordIn(sent.heard.text) : null;
@@ -2030,7 +2040,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     state.turn++;
     await hush(deps, state);
     const refused = state.guest || heldForGuest(state);
-    await sayLine(deps, state, refused ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.printList(printWord, deps.closing ?? new AbortController().signal), !refused && printWord.kind !== "add" ? "outside" : "own");
+    await sayLine(deps, state, refused ? { say: state.guest ? notInGuestSay : guestHeldSay } : printWord.kind === "read" ? await deps.printList(printWord, deps.closing ?? new AbortController().signal) : atHome(await deps.printList(printWord, deps.closing ?? new AbortController().signal)), !refused && printWord.kind !== "add" ? "outside" : "own");
     return "go";
   }
   const modelWord = state.questions === null && deps.modelPage !== undefined ? modelWordIn(sent.heard.text) : null;
@@ -2041,7 +2051,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
       counted(sent.heard, state);
       state.turn++;
       await hush(deps, state);
-      await sayLine(deps, state, modelReply, !refused && modelWord.kind === "show" ? "outside" : "own");
+      await sayLine(deps, state, modelWord.kind === "show" ? atHome(modelReply) : modelReply, !refused && modelWord.kind === "show" ? "outside" : "own");
       return "go";
     }
   }
@@ -2137,6 +2147,19 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await sayLine(deps, state, { say: refused ?? (await onVolumeWord(deps, state, volumeWord)) });
     return "go";
   }
+  const saidWord = state.questions === null ? saidWordOf(deps, state, sent.heard.text) : null;
+  if (saidWord !== null && deps.saidWords !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    const refused = state.guest ? notInGuestSay : heldForGuest(state) ? guestHeldSay : deps.voices !== undefined && voice?.owner !== true && voiced(sent.heard) ? saidNotYoursSay : null;
+    const taught = refused === null ? await onSaidWord(deps.saidWords, saidWord, state.lastSaid) : { say: refused };
+    await sayLine(deps, state, atHome(taught));
+    if (taught.did !== undefined) cue(deps, state, true);
+    state.wordAsk = taught.asks === undefined ? null : { said: taught.asks, at: nowMs(deps), heard: state.heardCount };
+    if (taught.asks !== undefined && voiced(sent.heard)) openFollow(deps, state);
+    return "go";
+  }
   const moreNews = state.questions === null && newsWaiting(deps, state) && moreNewsIn(sent.heard.text);
   if (deps.whatsNew !== undefined && (moreNews || (state.questions === null && whatsNewIn(sent.heard.text)))) {
     counted(sent.heard, state);
@@ -2156,10 +2179,11 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     counted(sent.heard, state);
     state.turn++;
     await hush(deps, state);
-    const [again, outside] = [state.lastSaid, state.lastSaidOutside];
-    await sayLine(deps, state, { say: again ?? nothingToRepeatSay }, "skip");
+    const [again, outside, home] = [state.lastSaid, state.lastSaidOutside, state.lastSaidHome];
+    await sayLine(deps, state, { say: again ?? nothingToRepeatSay, home }, "skip");
     state.lastSaid = again;
     state.lastSaidOutside = outside;
+    state.lastSaidHome = home;
     return "go";
   }
   if (state.questions === null && deps.why === true && whyIn(sent.heard.text) && state.lastWhy !== null && state.lastWhy.ask === state.asks && !state.guest && !heldForGuest(state)) {
@@ -2167,7 +2191,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     state.turn++;
     await hush(deps, state);
     const why = state.lastWhy;
-    await sayLine(deps, state, { say: `I said "${why.said.length > 80 ? `${why.said.slice(0, 79)}\u2026` : why.said}" because ${why.why}.` }, "skip");
+    await sayLine(deps, state, { home: true, say: `I said "${why.said.length > 80 ? `${why.said.slice(0, 79)}\u2026` : why.said}" because ${why.why}.` }, "skip");
     state.lastWhy = why;
     return "go";
   }
@@ -2183,7 +2207,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     counted(sent.heard, state);
     state.turn++;
     await hush(deps, state);
-    await sayLine(deps, state, { say: await onCantDoWord(deps, state, cantWord, deps.voices === undefined || voice?.owner === true) });
+    await sayLine(deps, state, atHome({ say: await onCantDoWord(deps, state, cantWord, deps.voices === undefined || voice?.owner === true) }));
     return "go";
   }
   const tvWord = state.questions === null && deps.tvs !== undefined ? tvWordIn(sent.heard.text) : null;
@@ -2191,7 +2215,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     counted(sent.heard, state);
     state.turn++;
     await hush(deps, state);
-    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.tvs(tvWord, deps.closing ?? new AbortController().signal));
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : naming(await deps.tvs(tvWord, deps.closing ?? new AbortController().signal), tvWord.name));
     return "go";
   }
   const lightWord = state.questions === null && deps.lights !== undefined ? lightWordIn(sent.heard.text) : null;
@@ -2199,7 +2223,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     counted(sent.heard, state);
     state.turn++;
     await hush(deps, state);
-    await sayLine(deps, state, await deps.lights(lightWord, deps.closing ?? new AbortController().signal));
+    await sayLine(deps, state, naming(await deps.lights(lightWord, deps.closing ?? new AbortController().signal), lightWord.target));
     return "go";
   }
   if (state.questions === null && deps.wakeLight !== undefined && wakeLightWordIn(sent.heard.text)) {
@@ -2214,7 +2238,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     counted(sent.heard, state);
     state.turn++;
     await hush(deps, state);
-    await sayLine(deps, state, await deps.scenes(sceneWord, deps.closing ?? new AbortController().signal));
+    await sayLine(deps, state, naming(await deps.scenes(sceneWord, deps.closing ?? new AbortController().signal), sceneWord.name));
     return "go";
   }
   const researchWord = state.questions === null && deps.research !== undefined ? deps.research.wordIn(sent.heard.text) : null;
@@ -2222,7 +2246,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     counted(sent.heard, state);
     state.turn++;
     await hush(deps, state);
-    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.research.act(researchWord, deps.closing ?? new AbortController().signal), "skip");
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : { ...(await deps.research.act(researchWord, deps.closing ?? new AbortController().signal)), home: false }, "skip");
     if (deps.fromPhone !== true) state.lastSaidOutside = true;
     return "go";
   }
@@ -2252,7 +2276,7 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await hush(deps, state);
     const refused = state.guest || heldForGuest(state);
     const listReply = refused ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.lists.act(listWord, deps.closing ?? new AbortController().signal);
-    await sayLine(deps, state, listReply, !refused && listWord.kind === "read" ? "outside" : "own");
+    await sayLine(deps, state, listWord.kind === "read" ? listReply : atHome(listReply), !refused && listWord.kind === "read" ? "outside" : "own");
     if (!refused && listWord.kind === "read") deps.that?.keep(listReply.say);
     return "go";
   }
@@ -2352,8 +2376,9 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
   if (next !== null && going !== "stop") {
     if (state.speech !== null) await spokenOf(state.speech)();
     if (again !== null) {
-      state.lastSaid = again;
+      state.lastSaid = again.say;
       state.lastSaidOutside = true;
+      state.lastSaidHome = again.home;
     }
     return routeHeard(deps, state, { ok: true, heard: { ...sent.heard, text: next } }, voice, null);
   }
@@ -2479,11 +2504,13 @@ async function sayLine(deps: ChatDeps, state: ChatState, told: CodeWordReply, ki
   if (deps.why === true && why !== null) state.lastWhy = { said: reply.say, why, ask: state.asks };
   if (why !== null && !state.guest && state.mode !== "guest") deps.snooze?.remember({ say: reply.say, outside: kind === "outside", why, ms: (deps.clock?.() ?? new Date()).getTime() });
   if (deps.aloud === true && kind !== "skip" && state.mode !== "guest" && !state.guest) state.aloud = noteAloud(state.aloud, reply.say, state.hearing, deps.clock?.() ?? new Date(), kind === "outside", deps.fromPhone === true);
-  deps.said?.(reply.say, kind === "outside");
+  const home = staysHome(reply, state.heardText !== null && nowMs(deps) - state.heardText.ms <= quotedMs ? state.heardText.text : null, deps.houseWords);
+  deps.said?.(reply.say, kind === "outside", home);
   state.walkAsk = null;
   if (deps.fromPhone !== true) {
     state.lastSaid = reply.say;
     state.lastSaidOutside = kind === "outside";
+    state.lastSaidHome = home;
   }
   if (deps.missed !== undefined && kind !== "skip" && state.mode !== "guest" && !state.guest) {
     const now = deps.clock?.() ?? new Date();
@@ -2494,7 +2521,7 @@ async function sayLine(deps: ChatDeps, state: ChatState, told: CodeWordReply, ki
   if (reply.did !== undefined) noteDone(deps, state, "code", reply.did.what, reply.did.undo);
   deps.write(`Jarvis: ${printable(reply.say)}\n`);
   if (reply.note !== undefined) deps.write(`  (${printable(reply.note)})\n`);
-  const speech = deps.speak?.(state.finishing.length === 0 ? undefined : Promise.all(state.finishing.map((old) => old.done())).then(() => {})) ?? null;
+  const speech = deps.speak?.(state.finishing.length === 0 ? undefined : Promise.all(state.finishing.map((old) => old.done())).then(() => {}), undefined, home ? "home" : undefined) ?? null;
   state.speech = speech;
   speech?.text(reply.say);
   speech?.end();
@@ -2575,7 +2602,7 @@ async function onLookedUp(deps: ChatDeps, state: ChatState, event: LookedUpEvent
   const answered = event.looked.ended === "answered";
   if (answered && deps.web !== undefined) state.lastLookUp = { question: event.looked.question, answer: event.looked.say, at: deps.web.now() };
   deps.interrupt?.();
-  await sayLine(deps, state, { say: event.looked.say, note: answered ? fromWebNote(event.looked) : lookUpFailedNote(event.looked) }, "skip");
+  await sayLine(deps, state, { say: event.looked.say, home: false, note: answered ? fromWebNote(event.looked) : lookUpFailedNote(event.looked) }, "skip");
   if (answered && !state.guest && !heldForGuest(state)) deps.that?.keep(event.looked.say);
   if (deps.fromPhone !== true) state.lastSaidOutside = true;
   if (answered && running.spoken) openAlone(deps, state, state.lastLookUp);
@@ -3085,6 +3112,7 @@ function dropLockdown(deps: ChatDeps, state: ChatState): void {
 async function closeOpen(deps: ChatDeps, state: ChatState): Promise<void> {
   state.turn++;
   state.dayAsk = null;
+  state.wordAsk = null;
   deps.buildWalk?.close();
   dropLockdown(deps, state);
   await settle(deps, state);
@@ -3114,6 +3142,14 @@ function dayAnswerOf(deps: ChatDeps, state: ChatState, said: string): DayOffWord
   const answer = workAnswerIn(said);
   if (answer === null) return null;
   return answer === "home" ? { when: ask.when, off: true, home: true } : { when: ask.when, off: true };
+}
+
+function saidWordOf(deps: ChatDeps, state: ChatState, said: string): SaidHeard | null {
+  if (deps.saidWords === undefined) return null;
+  const caught = saidWordIn(said);
+  const ask = state.wordAsk;
+  if (caught !== null || ask === null || state.guest || heldForGuest(state)) return caught;
+  return nowMs(deps) - ask.at > wordAskMs || state.heardCount - ask.heard > 1 ? null : whichWordIn(said, ask.said, deps.houseWords);
 }
 
 function answerToReminder(deps: ChatDeps, state: ChatState, said: string, mark = true): ReminderAnswer | null {
@@ -3457,7 +3493,7 @@ async function sortThinking(deps: ChatDeps, state: ChatState, phone: NonNullable
     while (!quiet(state) && !signal.aborted) await pause(roomCheckMs, signal);
     return voice(...said);
   };
-  await replyOnPhone(deps, state, { ...phone, voice: roomFirst }, id, say, signal);
+  await replyOnPhone(deps, state, { ...phone, voice: roomFirst }, id, say, signal, true);
 }
 
 async function onPhoto(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, key: string, question: string, signal: AbortSignal): Promise<"go"> {
@@ -3506,7 +3542,7 @@ async function askFromPhone(deps: ChatDeps, state: ChatState, phone: NonNullable
   return "go";
 }
 
-async function replyOnPhone(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, whole: string, signal: AbortSignal): Promise<void> {
+async function replyOnPhone(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, whole: string, signal: AbortSignal, home = false): Promise<void> {
   const voice = phone.voice;
   const answer = phoneAnswer(whole);
   if (answer !== whole) deps.write(`  (${phoneCutNote(whole.length)})\n`);
@@ -3517,7 +3553,7 @@ async function replyOnPhone(deps: ChatDeps, state: ChatState, phone: NonNullable
     const made = await voice(headlineOf(answer, seesScreen(deps, state)), signal, async (wav) => {
       await phone.desk.voice(id, wav, signal, sent);
       sent++;
-    });
+    }, home);
     if (made === 0) deps.write(`  (${phoneVoiceNote(phoneNothingToSayNote)})\n`);
   } catch (error) {
     if (!signal.aborted) deps.write(`  (${printable(sent === 0 ? phoneVoiceNote(reasonOf(error)) : phoneVoiceCutNote(sent, reasonOf(error)))})\n`);
@@ -3562,6 +3598,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   const screen = screenWordIn(text);
   if (screen !== null) return { does: screenDoes(screen) };
   if (deps.volumes !== undefined && volumeWordIn(text) !== null) return { does: "change my volume" };
+  const saidWord = saidWordOf(deps, state, text);
+  if (saidWord !== null) return { does: saidWordDoes(saidWord) };
   if (newsWaiting(deps, state) && moreNewsIn(text)) return { does: "tell you the rest of what's new in me" };
   if (deps.whatsNew !== undefined && whatsNewIn(text)) return { does: "tell you what's new in me" };
   if (deps.phrases !== undefined && phrasesIn(text)) return { does: "tell you some of the things you can say" };
@@ -3626,10 +3664,11 @@ async function onPhoneWord(deps: ChatDeps, state: ChatState, phone: NonNullable<
   }
   const lines: string[] = [];
   let ran = true;
-  const phoneDeps: ChatDeps = { ...deps, fromPhone: true, speak: undefined, wall: deps.wall?.quiet, said: (line) => void lines.push(line), codeWordOnly: () => void (ran = false) };
+  let home = false;
+  const phoneDeps: ChatDeps = { ...deps, fromPhone: true, speak: undefined, wall: deps.wall?.quiet, said: (line, _outside, quoted) => { lines.push(line); home ||= quoted === true; }, codeWordOnly: () => void (ran = false) };
   const going = await onHeard(phoneDeps, state, { ok: true, heard: { text, recordedMs: 0, textMs: 0 } }, undefined, null);
   if (!ran) deps.write(`  (${phoneWordNotRunNote})\n`);
-  await replyOnPhone(deps, state, phone, id, !ran ? phoneWordNotDoneSay : lines.length === 0 ? phoneWordDoneSay : lines.join(" "), signal);
+  await replyOnPhone(deps, state, phone, id, !ran ? phoneWordNotDoneSay : lines.length === 0 ? phoneWordDoneSay : lines.join(" "), signal, home);
   if (going === "stop") return "stop";
   deps.prompt();
   return "go";
@@ -3946,6 +3985,10 @@ async function putBack(deps: ChatDeps, state: ChatState, done: Done, how: "voice
       await setLevel(deps, levelFor(done.undo.before, "answers", deps.volumes.usual));
       return { say: "My volumes are back as they were.", done: true };
     }
+    if (done.undo.kind === "said") {
+      const put = deps.saidWords !== undefined && (await putWordBack(deps.saidWords, done.undo.word, done.undo.before));
+      return put ? { say: `Back to how I said ${done.undo.word} before.`, done: true } : { say: saidNotBackSay, done: false };
+    }
     if (done.undo.kind === "mode") return (await setMode(deps, state, done.undo.before, null, how)) ? { say: withUnsaved(state, `Back to ${done.undo.before} mode.`), done: true } : null;
     if (done.undo.kind === "hub") {
       const problem = deps.putBack === undefined ? "his hub tools are off" : await deps.putBack(done.undo.steps, deps.closing ?? new AbortController().signal);
@@ -3963,7 +4006,7 @@ async function onPhoneBack(deps: ChatDeps, state: ChatState, phone: NonNullable<
   const done = state.journal.find((one) => changeId(one) === back && stillThere(one, deps.clock?.() ?? new Date()));
   const says = async (say: string): Promise<"go"> => {
     deps.write(`Jarvis: ${printable(say)}\n`);
-    await replyOnPhone(deps, state, phone, id, say, signal);
+    await replyOnPhone(deps, state, phone, id, say, signal, true);
     deps.prompt();
     return "go";
   };
@@ -3990,7 +4033,7 @@ async function onJournalWord(deps: ChatDeps, state: ChatState, word: JournalWord
     return "go";
   }
   if (word.kind === "what") {
-    await sayLine(deps, state, { say: whatSay(state.journal) });
+    await sayLine(deps, state, atHome({ say: whatSay(state.journal) }));
     return "go";
   }
   if (deps.voices !== undefined && heard.voice?.owner !== true && voiced(heard)) {
@@ -4022,7 +4065,7 @@ async function onJournalWord(deps: ChatDeps, state: ChatState, word: JournalWord
       break;
     }
     if (last.undo.kind === "claude") {
-      if (said.length > 0) await sayLine(deps, state, { say: said.join(" ") });
+      if (said.length > 0) await sayLine(deps, state, atHome({ say: said.join(" ") }));
       setJournal(deps, state, state.journal.slice(0, -1));
       deps.write(`  (${undoClaudeNote})\n`);
       state.madeUp = true;
@@ -4035,7 +4078,7 @@ async function onJournalWord(deps: ChatDeps, state: ChatState, word: JournalWord
     if (!put.done) break;
     setJournal(deps, state, state.journal.slice(0, -1));
   }
-  await sayLine(deps, state, { say: said.length === 0 ? nothingToUndoSay : said.join(" ") });
+  await sayLine(deps, state, atHome({ say: said.length === 0 ? nothingToUndoSay : said.join(" ") }));
   return "go";
 }
 
@@ -4396,7 +4439,7 @@ async function startLesson(deps: ChatDeps, state: ChatState, voice: boolean): Pr
     await sayLine(deps, state, { say: lessonUnreadableSay, note: `the reply wasn't in the format asked for: ${taught}` });
     return "go";
   }
-  await sayLine(deps, state, { say: taught.lesson.explain, note: `patch ${taught.lesson.patch}: ${taught.lesson.concept}` });
+  await sayLine(deps, state, { say: taught.lesson.explain, home: false, note: `patch ${taught.lesson.patch}: ${taught.lesson.concept}` });
   state.questions = { found: taught.questions, at: 0, asked: [], confirming: false, lesson: taught.lesson };
   await askQuestion(deps, state, state.questions, voice);
   return "go";
@@ -4515,23 +4558,25 @@ async function onQuizAnswer(deps: ChatDeps, state: ChatState, run: QuestionsRun,
   deps.write(`  (${quizMarkingNote})\n`);
   const marked = await deps.quiz.mark(question, text, by, deps.closing ?? new AbortController().signal);
   quiz.marks.push(marked.mark);
-  await sayLine(deps, state, { say: marked.say, ...("why" in marked ? { note: `not marked: ${marked.why}` } : {}) });
+  await sayLine(deps, state, { say: marked.say, home: false, ...("why" in marked ? { note: `not marked: ${marked.why}` } : {}) });
   return nextQuestion(deps, state, run, voice);
 }
 
 async function onPhoneQuiz(deps: ChatDeps, state: ChatState, phone: NonNullable<ChatDeps["phone"]>, id: string, text: string, by: "typed" | "spoken", word: QuizWord | null, signal: AbortSignal): Promise<"go"> {
   const lines: string[] = [];
-  const phoneDeps: ChatDeps = { ...deps, fromPhone: true, speak: undefined, wall: deps.wall?.quiet, said: (line) => void lines.push(line) };
+  let home = false;
+  state.heardText = { text, ms: nowMs(deps) };
+  const phoneDeps: ChatDeps = { ...deps, fromPhone: true, speak: undefined, wall: deps.wall?.quiet, said: (line, _outside, quoted) => { lines.push(line); home ||= quoted === true; } };
   if (state.questions?.quiz !== undefined) await onAnswer(phoneDeps, state, text, by, false);
   else if (word !== null) await startQuiz(phoneDeps, state, word, false);
-  await replyOnPhone(deps, state, phone, id, lines.length === 0 ? phoneWordDoneSay : lines.join(" "), signal);
+  await replyOnPhone(deps, state, phone, id, lines.length === 0 ? phoneWordDoneSay : lines.join(" "), signal, home);
   deps.prompt();
   return "go";
 }
 
 export async function runChat(deps: ChatDeps): Promise<void> {
   let current = deps;
-  const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, othersWords: false, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, openedAt: 0, switching: null, lastReminder: null, replay: null, rangAt: null, ringUntil: null, heardFull: false, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null, followSeconds: null, relistens: 0, lastSaid: null, lastSaidOutside: false, journal: [], modeUnsaved: false, phoneCut: null, lastAskChanges: [], undoing: false, asks: 0, lastWhy: null, volumes: noVolumes, said: [], spokeAt: null, aloudCovered: false, madeUp: false, outsideComing: false, routineStep: null, lastLine: null, misheard: false, lastHeard: "none", wakes: [], lastTalkAt: null, screenUntil: null, nextPhrase: null, nextSaid: null, newsOffered: null, dayAsk: null, heardCount: 0, walkAsk: null };
+  const state: ChatState = { lastRequestTokens: deps.knownSize ?? null, othersWords: false, speech: null, speechLogged: Promise.resolve(), finishing: [], listening: false, wakeId: null, talkId: null, following: false, button: false, turn: 0, followTurn: null, followed: 0, sounding: new Set(), followsComing: 0, questions: null, lookUp: null, lookUps: 0, looked: null, lastLookUp: null, followLookUp: null, mode: "normal", modeUntil: null, guest: false, guestUntold: null, guestLocal: null, guestSay: null, tellHub: false, retryPending: false, awaitingBack: false, openedAt: 0, switching: null, lastReminder: null, replay: null, rangAt: null, ringUntil: null, heardFull: false, morning: null, lockdownAsked: null, aloud: emptyAloud(), hearing: null, followSeconds: null, relistens: 0, lastSaid: null, lastSaidOutside: false, lastSaidHome: false, heardText: null, journal: [], modeUnsaved: false, phoneCut: null, lastAskChanges: [], undoing: false, asks: 0, lastWhy: null, volumes: noVolumes, said: [], spokeAt: null, aloudCovered: false, madeUp: false, outsideComing: false, routineStep: null, lastLine: null, misheard: false, lastHeard: "none", wakes: [], lastTalkAt: null, screenUntil: null, nextPhrase: null, nextSaid: null, newsOffered: null, dayAsk: null, wordAsk: null, heardCount: 0, walkAsk: null };
   if (deps.journalStore !== undefined) {
     const now = deps.clock?.() ?? new Date();
     const read = await deps.journalStore.load(now).catch(() => null);

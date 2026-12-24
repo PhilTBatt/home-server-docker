@@ -48,8 +48,8 @@ test("readSpend refuses anything else: extra or missing keys, odd dates, negativ
 });
 
 test("the phone's words come from the numbers alone, say the limit only warns, and replace the period's last warning", () => {
-  assert.deepEqual(spendNotification(totals, { period: "day", percent: 80 }), { title: "Jarvis's API spend", message: "Jarvis has spent $4.10 of API credit today, 80% of the $5.00 limit. He keeps answering: the limit only warns.", tags: "moneybag", sequence: "spend-day", unbatched: true });
-  assert.deepEqual(spendNotification({ ...totals, month: { month: "2026-11", usd: 51 } }, { period: "month", percent: 100 }), { title: "Jarvis's API spend", message: "Jarvis has spent $51.00 of API credit this month, past the $50.00 limit. He keeps answering: the limit only warns.", tags: "moneybag", sequence: "spend-month", unbatched: true });
+  assert.deepEqual(spendNotification(totals, { period: "day", percent: 80 }), { title: "What Jarvis costs", message: "Jarvis has cost $4.10 today, 80% of the $5.00 limit. That counts his thinking, and his online voice if he uses one. He keeps answering: the limit only warns.", tags: "moneybag", sequence: "spend-day", unbatched: true });
+  assert.deepEqual(spendNotification({ ...totals, month: { month: "2026-11", usd: 51 } }, { period: "month", percent: 100 }), { title: "What Jarvis costs", message: "Jarvis has cost $51.00 this month, past the $50.00 limit. That counts his thinking, and his online voice if he uses one. He keeps answering: the limit only warns.", tags: "moneybag", sequence: "spend-month", unbatched: true });
   assert.ok(!("urgent" in spendNotification(totals, { period: "day", percent: 100 })));
 });
 

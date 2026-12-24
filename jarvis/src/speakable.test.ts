@@ -110,6 +110,7 @@ test("file paths are left out, with the sentence's own punctuation kept", () => 
 test("a slash that isn't a path is left alone, and so is a file's bare name", () => {
   all([
     ["The and/or case.", "The and/or case."],
+    ["Tea w/ milk, w/o sugar.", "Tea w/ milk, w/o sugar."],
     ["Open 24/7 at 5 km/h.", "Open 24/7 at 5 km/h."],
     ["On 18/11/2026 it worked.", "On 18/11/2026 it worked."],
     ["Half is 1/2.", "Half is 1/2."],

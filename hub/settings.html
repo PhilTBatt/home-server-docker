@@ -11,7 +11,7 @@
   <body class="switches-page settings-page">
     <p><a href="/#settings">Back to the hub</a></p>
     <h1>Settings</h1>
-    <p class="small">How the hub is set up, and where each thing is changed. Nothing is changed from this page, and a key is never shown.</p>
+    <p class="small">How the hub is set up, and where each thing is changed. Only Jarvis's voice, and how he says a word, are changed from this page. A key is never shown.</p>
     <p id="settings-message" aria-live="polite">Loading...</p>
 
     <div id="settings-all" hidden>
@@ -20,6 +20,41 @@
       </label>
       <p id="settings-found" class="small" aria-live="polite"></p>
       <div id="settings-groups"></div>
+      <section id="voice-card" class="card settings-group" aria-labelledby="voice-title" hidden>
+        <h2 id="voice-title" class="card-label">His voice</h2>
+        <p class="small">Which voice Jarvis speaks with, and how he says a word</p>
+        <p id="voice-line"></p>
+        <div id="voice-online" hidden>
+          <p id="voice-used"></p>
+          <p id="voice-looking" class="voice-looking small" role="status"></p>
+          <p id="voice-trouble" class="switches-warning" hidden></p>
+          <div id="voice-steadiness">
+            <label for="voice-steady">Steadiness</label>
+            <input id="voice-steady" class="voice-steady" type="range" min="0" max="100" step="5" value="50">
+            <p class="voice-ends small" aria-hidden="true"><span>Livelier</span><span>Steadier</span></p>
+            <p class="small">Play uses the slider where it is now, and Use this one keeps it there.</p>
+          </div>
+          <p id="voice-none"></p>
+          <ul id="voice-list" class="settings-rows"></ul>
+        </div>
+        <div id="voice-words" hidden>
+          <h3>Words he says differently</h3>
+          <p class="small">Spell a word the way it sounds: Cholmondeley, chumley. Only his voice changes, never the words on a screen.</p>
+          <ul id="voice-word-list" class="settings-rows"></ul>
+          <form id="voice-word-form" class="voice-word-form">
+            <label for="voice-word">The word</label>
+            <input id="voice-word" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40">
+            <label for="voice-word-sounds">How it sounds</label>
+            <input id="voice-word-sounds" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60">
+            <div class="voice-buttons">
+              <button id="voice-word-hear" type="button">Hear it</button>
+              <button id="voice-word-add" type="submit">Add</button>
+            </div>
+            <p id="voice-word-said" class="voice-said small" role="status"></p>
+          </form>
+        </div>
+      </section>
+      <audio id="voice-sound" preload="none"></audio>
     </div>
   </body>
 </html>
