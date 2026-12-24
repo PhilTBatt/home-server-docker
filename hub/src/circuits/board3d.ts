@@ -873,6 +873,10 @@ const onBoard: Partial<Record<Part["kind"], (make: Maker, part: Part) => void>> 
   sht: breakout,
   lux: breakout,
   pir: breakout,
+  bme: breakout,
+  veml: breakout,
+  oled: breakout,
+  dial: breakout,
 };
 
 const offBoard: Partial<Record<Part["kind"], (make: Maker, slot: Slot) => void>> = { battery, supply, motor, strip, reed, beam };

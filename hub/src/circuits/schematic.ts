@@ -1,6 +1,7 @@
 import { picoPins, stripOf, type Circuit, type Kind, type Live, type Part } from "./model.js";
 import { ground, ink, junctions, label as words, open, pico, picoText, picoWord, stubLength, symbolFor, textWidth, warning, wire, type Bounds, type KindSymbol, type PicoRow, type Spot, type SymbolNode, type Wired } from "./symbols.js";
 import { valueWords } from "./words.js";
+import { gadgetElectrics, gadgetKinds } from "./model.js";
 
 export type { SymbolNode } from "./symbols.js";
 export type Hit = { id: string; x: number; y: number; r: number };
@@ -44,7 +45,7 @@ const labelGap = 8;
 const labelSize = 22;
 const lineGap = 24;
 const twoLegged: ReadonlySet<Kind> = new Set<Kind>(["battery", "supply", "resistor", "led", "capacitor", "button", "diode", "motor", "buzzer", "ldr", "reed"]);
-const chips: ReadonlySet<Kind> = new Set<Kind>(["strip", "imu", "sht", "lux", "pir", "beam"]);
+const chips: ReadonlySet<Kind> = new Set<Kind>(["strip", "imu", "sht", "lux", "pir", "beam", "bme", "veml", "oled", "dial"]);
 
 function upper(id: string): string {
   return id.toUpperCase();
@@ -105,6 +106,10 @@ function rawPins(part: Part): { key: string; legs: string[]; hole: string }[] {
     pir: ["vcc", "out", "gnd"],
     reed: ["a", "b"],
     beam: ["led", "ledgnd", "vcc", "out", "gnd"],
+    bme: ["vcc", "gnd", "sda", "scl", "addr", "cs"],
+    veml: ["vin", "3vo", "gnd", "scl", "sda"],
+    oled: ["gnd", "vcc", "scl", "sda"],
+    dial: ["gnd", "3v3", "sda", "scl"],
   };
   return (legs[part.kind] ?? []).map((leg, index) => ({ key: leg, legs: [leg], hole: at[index] ?? "" }));
 }
@@ -120,8 +125,12 @@ const roles: Readonly<Record<string, Readonly<Record<string, Role>>>> = {
   lux: { vin: "up", gnd: "down" },
   pir: { vcc: "up", gnd: "down" },
   beam: { vcc: "up", gnd: "down" },
+  bme: { vcc: "up", gnd: "down" },
+  veml: { vin: "up", gnd: "down" },
+  oled: { vcc: "up", gnd: "down" },
+  dial: { "3v3": "up", gnd: "down" },
 };
-const axisKeys: Readonly<Record<string, string>> = { pot: "a", switch: "c", npn: "c", nmos: "d", strip: "v", imu: "vcc", sht: "vin", lux: "vin", pir: "vcc", beam: "vcc" };
+const axisKeys: Readonly<Record<string, string>> = { pot: "a", switch: "c", npn: "c", nmos: "d", strip: "v", imu: "vcc", sht: "vin", lux: "vin", pir: "vcc", beam: "vcc", bme: "vcc", veml: "vin", oled: "vcc", dial: "3v3" };
 
 function drawUnit(unit: Unit, at: Spot, live: Live | undefined): { made: KindSymbol; extra: SymbolNode[]; words: Bounds[] } {
   const part = unit.part;
@@ -136,6 +145,7 @@ function drawUnit(unit: Unit, at: Spot, live: Live | undefined): { made: KindSym
     ...(part.count === undefined ? {} : { count: part.count }),
     ...(kind === "button" ? { pressed: live?.pressed?.includes(part.id) === true } : {}),
     ...(kind === "imu" || kind === "sht" || kind === "lux" || kind === "pir" ? { shown: unit.pins.map((pin) => pin.key) } : {}),
+    ...(gadgetKinds.includes(kind) ? { shown: unit.pins.map((pin) => pin.key) } : {}),
     ...(unit.simple === undefined ? {} : { simple: unit.simple }),
   });
   const boxes: Bounds[] = [];
@@ -258,6 +268,7 @@ function plan(circuit: Circuit, live: Live | undefined, strict = false): Plan {
       shown = [...shown].sort((x, y) => (x.key === "c" ? -1 : y.key === "c" ? 1 : 0));
     }
     if (part.kind === "sht" || part.kind === "lux") shown = raw.filter((pin) => pin.key === "vin" || pin.key === "gnd" || pin.key === "scl" || pin.key === "sda" || !isOpen(pin.net));
+    if (gadgetKinds.includes(part.kind)) shown = raw.filter((pin) => pin.key === gadgetElectrics[part.kind]?.power || pin.key === "gnd" || pin.key === "scl" || pin.key === "sda" || !isOpen(pin.net));
     if (part.kind === "imu") shown = raw.filter((pin) => pin.key === "vcc" || pin.key === "gnd" || pin.key === "scl" || pin.key === "sda" || !isOpen(pin.net));
     const plain = twoLegged.has(part.kind) || simple !== undefined;
     const pins: Pin[] = shown.map((pin, at) => {

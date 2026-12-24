@@ -1,3 +1,5 @@
+import type { DialMove, Gadget, Screen } from "./gadget-devices.js";
+
 export type PinMode = "out" | "in";
 export type PinPull = "up" | "down" | "none";
 export type PinUse = "gpio" | "pwm" | "i2c" | "pio" | "spi" | "uart" | "none";
@@ -10,7 +12,7 @@ export type StripFrame = { gpio: number; pixels: Uint8Array };
 export type PicoError = { line: number | null; message: string; trace: string };
 export type PicoState = "off" | "booting" | "ready" | "loading" | "running";
 export type PicoFault = "second-core" | "stuck" | "crash" | "load";
-export type PicoFrame = { type: "frame"; time: number; speed: number; pins: PinReport[]; text: string; dropped: number; strips: StripFrame[] };
+export type PicoFrame = { type: "frame"; time: number; speed: number; pins: PinReport[]; text: string; dropped: number; strips: StripFrame[]; screens?: Screen[] };
 export type PicoEvent =
   | { type: "state"; state: PicoState }
   | PicoFrame
@@ -32,6 +34,8 @@ export type PicoCommand =
   | { type: "strips"; gpios: number[] }
   | { type: "sensors"; sensors: I2cSensor[] }
   | { type: "air"; air: Air }
+  | { type: "gadgets"; gadgets: Gadget[] }
+  | { type: "dial"; move: DialMove }
   | { type: "files"; files: Record<string, string> | null }
   | { type: "hub"; reply: number }
   | { type: "ask"; ask: number };

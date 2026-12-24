@@ -31,7 +31,11 @@ export type Kind =
   | "lux"
   | "pir"
   | "reed"
-  | "beam";
+  | "beam"
+  | "bme"
+  | "veml"
+  | "oled"
+  | "dial";
 export type WireColour = "red" | "black" | "blue" | "green" | "yellow" | "orange" | "white" | "purple";
 export type LedColour = "red" | "yellow" | "green" | "blue" | "white";
 export type Field = "value" | "colour" | "set" | "count";
@@ -83,6 +87,10 @@ export const kinds: readonly Kind[] = [
   "pir",
   "reed",
   "beam",
+  "bme",
+  "veml",
+  "oled",
+  "dial",
 ];
 
 export const wireColours: readonly WireColour[] = ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"];
@@ -113,10 +121,16 @@ export const catalogue: Readonly<Record<Kind, CatalogueEntry>> = {
   pir: { prefix: "pir", name: "PIR motion sensor", legs: ["vcc", "out", "gnd"], footprint: "row", fields: ["set"], defaults: { set: 0 } },
   reed: { prefix: "reed", name: "Door contact (reed switch)", legs: ["a", "b"], footprint: "lead", fields: ["set"], defaults: { set: 1 } },
   beam: { prefix: "beam", name: "Infrared break beam (sender and receiver)", legs: ["led", "ledgnd", "vcc", "out", "gnd"], footprint: "lead", fields: ["set"], defaults: { set: 1 } },
+  bme: { prefix: "bme", name: "Temperature, humidity and pressure sensor (BME280)", legs: ["vcc", "gnd", "sda", "scl", "addr", "cs"], footprint: "row", fields: ["value", "set", "count"], defaults: { value: 21, set: 0.45, count: 43 }, range: [-10, 50] },
+  veml: { prefix: "veml", name: "Light sensor (VEML7700)", legs: ["vin", "3vo", "gnd", "scl", "sda"], footprint: "row", fields: ["set"], defaults: { set: 0.5 } },
+  oled: { prefix: "oled", name: "OLED screen (128 by 64)", legs: ["gnd", "vcc", "scl", "sda"], footprint: "row", fields: ["set"], defaults: { set: 0 } },
+  dial: { prefix: "dial", name: "Dial (rotary encoder board)", legs: ["gnd", "3v3", "sda", "scl"], footprint: "row", fields: ["value"], defaults: { value: 48 }, values: [48, 49, 50, 51, 52, 53, 54, 55] },
 };
 
 export const oneOnly: readonly Kind[] = ["pico", "imu", "sht", "lux"];
 export const twoWay: readonly Kind[] = ["switch", "pir", "reed", "beam"];
+export const gadgetKinds: readonly Kind[] = ["bme", "veml", "oled", "dial"];
+export const eitherChip: readonly Kind[] = ["oled"];
 
 export type PicoPin = { pin: number; name: string; gpio: number | null; role: "gpio" | "gnd" | "power" | "run" | "adcref" };
 
@@ -179,6 +193,12 @@ export const imuElectrics = { loadOhms: 825, pullOhms: 4700 } as const;
 export const breakoutElectrics = { loadOhms: 10000, pullOhms: 10000, regulatorOhms: 10 } as const;
 export const pirElectrics = { loadOhms: 33000, outOhms: 1000 } as const;
 export const beamElectrics = { senderOhms: 180, loadOhms: 10000, stageOhms: 10000 } as const;
+export const gadgetElectrics: Readonly<Record<string, { power: string; loadOhms: number; pullOhms: number }>> = {
+  bme: { power: "vcc", loadOhms: 10000, pullOhms: 10000 },
+  veml: { power: "vin", loadOhms: 10000, pullOhms: 10000 },
+  oled: { power: "vcc", loadOhms: 330, pullOhms: 4700 },
+  dial: { power: "3v3", loadOhms: 2200, pullOhms: 4700 },
+};
 
 export function batteryOhms(volts: number): number {
   return volts === 9 ? 1.7 : (volts / 1.5) * 0.15;
@@ -195,6 +215,10 @@ export function luxOf(light: number): number {
 
 export function humidityOf(set: number): number {
   return Math.round(Math.min(1, Math.max(0, set)) * 100);
+}
+
+export function pressureOf(count: number): number {
+  return 970 + Math.round(Math.min(60, Math.max(1, count)));
 }
 
 const rails: readonly string[] = ["tp", "tn", "bp", "bn"];
@@ -311,7 +335,8 @@ function fieldProblem(kind: Kind, part: Record<string, unknown>): string | null 
   if (entry.fields.includes("set")) {
     const set = part.set;
     if (typeof set !== "number" || !Number.isFinite(set)) return `needs "set" to be a number`;
-    if (twoWay.includes(kind) ? set !== 0 && set !== 1 : set < 0 || set > 1) return twoWay.includes(kind) ? `needs "set" to be 0 or 1` : `needs "set" between 0 and 1`;
+    const flips = twoWay.includes(kind) || eitherChip.includes(kind);
+    if (flips ? set !== 0 && set !== 1 : set < 0 || set > 1) return flips ? `needs "set" to be 0 or 1` : `needs "set" between 0 and 1`;
   }
   if (entry.fields.includes("count")) {
     const count = part.count;
@@ -666,6 +691,18 @@ export function netlistOf(circuit: Circuit, live: Live = {}): Netlist {
       elements.push({ type: "r", id: `${id}.scl`, a: leg(0), b: leg(3), ohms: breakoutElectrics.pullOhms });
       elements.push({ type: "r", id: `${id}.sda`, a: leg(0), b: leg(4), ohms: breakoutElectrics.pullOhms });
       if (part.kind === "lux") elements.push({ type: "r", id: `${id}.addr`, a: leg(5), b: leg(2), ohms: openOhms });
+    } else if (gadgetKinds.includes(part.kind)) {
+      const wired = gadgetElectrics[part.kind] as { power: string; loadOhms: number; pullOhms: number };
+      const pin = (name: string): number => leg(catalogue[part.kind].legs.indexOf(name));
+      const power = pin(wired.power);
+      elements.push({ type: "r", id, a: power, b: pin("gnd"), ohms: wired.loadOhms });
+      elements.push({ type: "r", id: `${id}.scl`, a: power, b: pin("scl"), ohms: wired.pullOhms });
+      elements.push({ type: "r", id: `${id}.sda`, a: power, b: pin("sda"), ohms: wired.pullOhms });
+      if (part.kind === "veml") elements.push({ type: "r", id: `${id}.3vo`, a: power, b: pin("3vo"), ohms: breakoutElectrics.regulatorOhms });
+      if (part.kind === "bme") {
+        elements.push({ type: "r", id: `${id}.addr`, a: power, b: pin("addr"), ohms: wired.pullOhms });
+        elements.push({ type: "r", id: `${id}.cs`, a: power, b: pin("cs"), ohms: openOhms });
+      }
     } else if (part.kind === "pir") {
       elements.push({ type: "r", id, a: leg(0), b: leg(2), ohms: pirElectrics.loadOhms });
       elements.push({ type: "r", id: `${id}.out`, a: set === 1 ? leg(0) : leg(2), b: leg(1), ohms: pirElectrics.outOhms });

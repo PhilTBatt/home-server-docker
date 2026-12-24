@@ -1,6 +1,8 @@
 import { catalogue, humidityOf, luxOf, picoPins, stripOf, type Circuit, type Part } from "./model.js";
 import { stillAir } from "./pico-protocol.js";
 import type { Air, I2cSensor, ImuSetting, PinReport, StripFrame } from "./pico-protocol.js";
+import type { Gadget } from "./gadget-devices.js";
+import { gadgetRules, gadgetsOf } from "./gadget-parts.js";
 import type { RunFrame, Runner } from "./runner.js";
 
 export type Wiring = {
@@ -10,6 +12,7 @@ export type Wiring = {
   imu: { part: string; sda: number; scl: number; ad0: boolean } | null;
   sensors: (I2cSensor & { part: string })[];
   air: Air;
+  gadgets?: Gadget[];
 };
 
 export type PicoPort = {
@@ -20,6 +23,7 @@ export type PicoPort = {
   setStrips(gpios: readonly number[]): void;
   setSensors(sensors: readonly I2cSensor[]): void;
   setAir(air: Air): void;
+  setGadgets?(gadgets: readonly Gadget[]): void;
 };
 
 export const loopRules = { mostTick: 0.05, adcStep: 0.002, firstAdcGpio: 26, lastAdcGpio: 28, imuNeedsVolts: 2.3, ownPullAmps: 1e-8 } as const;
@@ -46,6 +50,7 @@ export function wiringOf(circuit: Circuit): Wiring {
   const air: Air = { temp: climate?.value ?? stillAir.temp, humidity: climate === undefined ? stillAir.humidity : humidityOf(climate.set ?? 0), lux: light === undefined ? stillAir.lux : luxOf(light.set ?? 0) };
   const wiring: Wiring = { pico: pico?.id ?? null, gpios: [], strips: [], imu: null, sensors: [], air };
   if (pico === undefined) return wiring;
+  wiring.gadgets = gadgetsOf(circuit);
   const net = netsOf(circuit);
   const legsOn = new Map<string, number>();
   const netOfLeg = (part: Part, leg: string): string | null => {
@@ -118,6 +123,7 @@ export function createCosim(): Cosim {
   let imuSent: string | null = null;
   let sensorsSent: string | null = null;
   let airSent: string | null = null;
+  let gadgetsSent: string | null = null;
   let aloneFor: Wiring | null = null;
   let alone = new Map<number, boolean>();
   return {
@@ -150,6 +156,15 @@ export function createCosim(): Cosim {
       if (airKey !== airSent) {
         airSent = airKey;
         port.setAir(wiring.air);
+      }
+      const gadgets = (wiring.gadgets ?? []).filter((one) => {
+        const power = frame === null ? undefined : frame.parts.find((part) => part.id === one.id);
+        return power === undefined || power.volts >= gadgetRules.wakeVolts;
+      });
+      const gadgetsKey = JSON.stringify(gadgets);
+      if (gadgetsKey !== gadgetsSent) {
+        gadgetsSent = gadgetsKey;
+        port.setGadgets?.(gadgets);
       }
     },
     before(runner, port) {
@@ -198,6 +213,7 @@ export function createCosim(): Cosim {
       imuSent = null;
       sensorsSent = null;
       airSent = null;
+      gadgetsSent = null;
     },
   };
 }

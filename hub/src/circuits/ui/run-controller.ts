@@ -8,6 +8,7 @@ import { clockRules, createClock, createCosim, piecesFor, stepSizes, tickSeconds
 import { createRunner, type Fault, type RunFrame, type Runner } from "../runner.js";
 import { createTrace, substeps, type Trace } from "../scope.js";
 import { dueAt } from "../tilt.js";
+import { screenPath, type DialMove } from "../gadget-devices.js";
 
 export type Probe = { what: "strip"; strip: string; hole: string } | { what: "part"; part: string };
 export type RunEvent =
@@ -57,6 +58,7 @@ export type RunController = {
   sendSerial(text: string): boolean;
   clearSerial(): void;
   setMotion(motion: Motion): void;
+  moveDial(move: DialMove): void;
   setHubReply(reply: number): void;
   askBoard(ask: number): void;
   setProbe(slot: 0 | 1, probe: Probe | null): void;
@@ -274,6 +276,7 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
           if (frame.pins.length > 0) emit({ type: "pins", pins });
           for (const strip of frame.strips) for (const wired of wiring.strips) if (wired.gpio === strip.gpio) emit({ type: "strip", part: wired.part, gpio: strip.gpio, pixels: strip.pixels });
           cosim.strips(frame.strips, wiring, runner);
+          for (const screen of frame.screens ?? []) runner.setScreen(screen.id, screen.lit ? screenPath(screen.bits) : "", screen.level);
           if (serial !== snap.pico.serial || Math.abs((snap.pico.speed ?? 1) - frame.speed) > 0.02) pico({ serial, speed: frame.speed });
           if (snap.running) return;
           const behind = clock.takeAll();
@@ -430,6 +433,7 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
       downAt.clear();
       for (const part of circuit.parts) if (part.kind === "button") runner.press(part.id, false);
       for (const strip of circuit.parts) if (strip.kind === "strip") runner.setStrip(strip.id, null);
+      for (const screen of circuit.parts) if (screen.kind === "oled") runner.setScreen(screen.id, null);
       runner.reset();
       if (client !== null) {
         client.stop();
@@ -521,6 +525,9 @@ export function createRunController(start: Circuit, place: { worker?: string; fi
     },
     askBoard(ask) {
       client?.askBoard(ask);
+    },
+    moveDial(move) {
+      client?.moveDial(move);
     },
     setMotion(motion) {
       const now = performance.now();

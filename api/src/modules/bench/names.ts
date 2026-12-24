@@ -23,6 +23,10 @@ export const labelNames: Readonly<Record<Kind, string>> = {
   pir: "PIR sensor",
   reed: "door contact",
   beam: "break beam",
+  bme: "BME280 sensor",
+  veml: "VEML7700 sensor",
+  oled: "OLED screen",
+  dial: "dial",
 };
 
 const guideNames: Readonly<Partial<Record<Kind, string>>> = { lux: "light sensor", pir: "motion sensor", reed: "contact", beam: "beam pair", switch: "relay", supply: "5 volt supply", strip: "strip" };
