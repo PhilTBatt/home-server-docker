@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { lightsOff } from "../lights/routes.js";
 import { trackpadOff } from "../wall/moves.js";
-import { homeTabs } from "../wall/tabs.js";
 import { privateInGuest } from "../wall/routes.js";
 import { lockedSaid, pressShape } from "./presses.js";
 import { buttonShape } from "./press-routes.js";
@@ -71,44 +70,22 @@ test("in the new look a bumper moves the tab, Y goes home, a set button opens a 
   await app.close();
 });
 
-test("Y goes all the way home: it closes whatever's up and shows Home's first tab, from a page, from the menu or from another of Home's tabs, while B and the spoken back leave Home on the tab it was on", async () => {
-  const { app, modes, join: joined } = await gadgetsApp({ WALL_PRIVATE_PAGES: "calendar" });
+test("Y closes the page that's up exactly as the spoken back does, and leaves Home on the tab it was on", async () => {
+  const { app, join: joined } = await gadgetsApp();
   const { token } = await joined();
   const send = sender(app, token);
   const homeTab = async () => (await app.inject({ url: "/wall/jarvis", headers: hub })).json().homeTab?.tab ?? null;
-  const drawn = homeTabs.map((tab) => tab.id);
+  assert.equal((await send("rb")).did, "next-tab");
+  const before = await homeTab();
+  assert.equal(typeof before, "string", "Home is on the tab the bumper moved it to");
   const open = () => app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "server", by: "words" } });
-  const away = async () => {
-    await send("y");
-    assert.equal((await send("rb")).did, "next-tab");
-    assert.equal(await homeTab(), drawn[1], "Home is on the tab the bumper moved it to");
-  };
-  await away();
-  assert.equal((await send("y")).did, "home");
-  assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[0]], "from Home on another tab");
-  await away();
   await open();
   assert.equal(await openOn(app), "server");
   assert.equal((await send("y")).did, "home");
-  assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[0]], "from a page");
-  await away();
-  await send("menu");
-  assert.equal(await openOn(app), "settings");
-  assert.equal((await send("y")).did, "home");
-  assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[0]], "from the menu");
-  await away();
-  await open();
-  assert.equal((await send("b")).did, "close");
-  assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[1]], "B only closes the page");
-  await send("b");
-  assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[1]], "and on Home it leaves the tab alone");
+  assert.deepEqual([await openOn(app), await homeTab()], [null, before]);
   await open();
   assert.equal((await app.inject({ method: "POST", url: "/wall/page/back", headers: jarvis, payload: { by: "words" } })).statusCode, 200);
-  assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[1]], "as the spoken back does");
-  await modes.set({ mode: "guest", by: "phone", until: null }, new Date());
-  await send("y");
-  const guests = await homeTab();
-  assert.equal(guests, drawn[1], "a guest gets the first tab a guest may see");
+  assert.deepEqual([await openOn(app), await homeTab()], [null, before], "which is what the spoken back leaves too");
   await app.close();
 });
 

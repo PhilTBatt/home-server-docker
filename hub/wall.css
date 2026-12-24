@@ -1731,33 +1731,6 @@ body.wcast-talk {
   }
 }
 
-.pad-said {
-  position: absolute;
-  left: 50%;
-  bottom: 150px;
-  z-index: 55;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: 1040px;
-  margin: 0;
-  padding: 18px 32px 20px;
-  transform: translateX(-50%);
-  border: 3px solid #ffb454;
-  border-radius: 20px;
-  background: #0b0f16;
-  color: #fff;
-  font-family: var(--heading);
-  font-size: 34px;
-  font-weight: 600;
-  line-height: 1.25;
-  text-align: center;
-  pointer-events: none;
-}
-
-.pad-said[hidden] {
-  display: none;
-}
-
 .items.wd-spinning .item {
   transition: opacity 0.8s ease;
 }

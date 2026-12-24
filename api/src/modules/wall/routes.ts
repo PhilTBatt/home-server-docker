@@ -530,8 +530,6 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     open: (body) => openAsked(body),
     home: async (by) => {
       goBack(by);
-      const first = tabsNow(homePage)[0];
-      if (first !== undefined) desk.pickHomeTab(first, now());
       return { code: 200, body: { open: homePage } };
     },
     at: () => {

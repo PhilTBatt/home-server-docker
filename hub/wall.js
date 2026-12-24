@@ -102,7 +102,7 @@ import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLi
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
 import { tellOpened } from "./wall-opened.js";
-import { isPad, menuSpots, menuTiles, moreQuery, moreWord, padAims, padBubblePad, padHolds, padShown, padSpot, padSteps, refusedFrom, refusedNow } from "./wall-menu.js";
+import { isPad, menuSpots, menuTiles, moreQuery, moreWord, padAims, padBubblePad, padHolds, padShown, padSpot, padSteps } from "./wall-menu.js";
 import { startTouch } from "./wall-touch-show.js";
 import { startHands } from "./wall-hands-show.js";
 import { server3dOn } from "./wall-server3d.js";
@@ -2862,8 +2862,8 @@ function targets() {
   return lockedTargets(list, state.picture, state.jarvis);
 }
 
-/** @type {{ seen: import("./wall-menu.js").Pad | null, at: string | null, refused: { said: string, until: number } | null, clear: ReturnType<typeof setTimeout> | null }} */
-const padNow = { seen: null, at: null, refused: null, clear: null };
+/** @type {{ seen: import("./wall-menu.js").Pad | null, at: string | null }} */
+const padNow = { seen: null, at: null };
 /** @type {{ word: "yes" | "no" | null, again: AbortController }} */
 const moreTold = { word: null, again: new AbortController() };
 
@@ -2877,24 +2877,10 @@ function followPad(view, now) {
   const was = padNow.at;
   padNow.seen = next;
   padNow.at = next === null ? null : next.at;
-  padNow.refused = refusedFrom(next, now);
   if (was !== null && padNow.at === null) pages.movedAt = -Infinity;
   showPad();
-  showRefused(now);
   if (did.pick && pointerShown(pages.movedAt, now) && login.hidden && setup.hidden) openReached(now);
   if (did.more > 0 && targets().some((one) => one.kind === "more")) newLook.tap({ kind: "more", key: "more" });
-}
-
-/**
- * @param {number} now
- */
-function showRefused(now) {
-  const words = refusedNow(padNow.refused, now, lockedDown(state.picture) || lockedDown(state.jarvis));
-  const box = byId("pad-said");
-  setText(box, words);
-  box.hidden = words === "";
-  if (padNow.clear !== null) clearTimeout(padNow.clear);
-  padNow.clear = words === "" || padNow.refused === null ? null : setTimeout(() => showRefused(Date.now()), padNow.refused.until - now);
 }
 
 function showPad() {
@@ -5213,7 +5199,6 @@ export function render() {
   if (moreWord(newLook.covers(), targets()) !== moreTold.word) moreTold.again.abort();
   aimPad(now);
   drawPointer(now);
-  showRefused(now);
   caption.hidden = covered || words === null;
   document.body.classList.toggle("captioned", words !== null);
   if (canvasNow.card !== null && !byId("canvas").hidden && canvasNow.fittedCaptioned !== (words !== null)) fitCanvas(byId("cv-box"), words !== null);

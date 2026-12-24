@@ -52,7 +52,7 @@
   display: none;
 }
 
-#stage.lk-on > :not(#look):not(.pointer):not(.bubble):not(.trail):not(.fit-chip):not(.wd-drop):not(.wd-land):not(.wd-listen):not(.hd-layer):not(.wg-glow):not(.wr-note):not(.pad-said):not(.kp-pin):not(.pg):not(.ps-show) {
+#stage.lk-on > :not(#look):not(.pointer):not(.bubble):not(.trail):not(.fit-chip):not(.wd-drop):not(.wd-land):not(.wd-listen):not(.hd-layer):not(.wg-glow):not(.wr-note):not(.kp-pin):not(.pg):not(.ps-show) {
   display: none !important;
 }
 
@@ -80,10 +80,6 @@
   height: 28px;
   font-size: 13px;
   background: #090a12;
-}
-
-#stage.lk-on > .pad-said {
-  font-family: "Chakra Petch", "Arial Narrow", sans-serif;
 }
 
 #stage.lk-on ~ .fit-open {
