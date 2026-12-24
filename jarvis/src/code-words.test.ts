@@ -603,18 +603,18 @@ test("back and its other words close the page, only with the pages on, and never
   assert.deepEqual(codeWordIn("back", false, false, false, []), { kind: "back" }, "an empty list still takes back");
 });
 
-test("show mum opens the tour as a page word, Jarvis says hello instead of it's on the wall, and stop the tour closes it", async () => {
-  const tour: WallPageWords[] = [...pages, { id: "mum", title: "Show mum", say: ["show mum", "show mum what you can do", "show my mum what you can do", "show us what you can do", "give us the tour"], private: false }];
-  for (const said of ["Show mum.", "Jarvis, show mum what you can do", "Show my mum what you can do, please", "Give us the tour"]) assert.deepEqual(codeWordIn(said, false, false, false, tour), { kind: "page", id: "mum" }, said);
+test("show mum opens Ask Jarvis, he says what it is instead of it's on the wall, and stop the tour closes a page", async () => {
+  const tour: WallPageWords[] = [...pages, { id: "ask", title: "Ask Jarvis", say: ["show mum", "show mum what you can do", "show my mum what you can do", "show us what you can do", "give us the tour"], private: false }];
+  for (const said of ["Show mum.", "Jarvis, show mum what you can do", "Show my mum what you can do, please", "Give us the tour"]) assert.deepEqual(codeWordIn(said, false, false, false, tour), { kind: "page", id: "ask" }, said);
   for (const said of ["Stop the tour.", "end the tour"]) assert.deepEqual(codeWordIn(said, false, false, false, tour), { kind: "back" }, said);
   assert.equal(codeWordIn("show mum"), null, "without the hub's page list it's nothing");
-  const hub = await standInHub(() => ({ status: 200, body: { open: "mum", seconds: 120 } }));
-  assert.deepEqual(await openWallPage(token, "mum", signal, hub.url), { say: pageHellos.mum, did: pagePutUp("mum") });
-  assert.doesNotMatch(pageHellos.mum, /[A-Z][a-z]+ built/, "the hello names nobody");
-  assert.deepEqual(await openWallPage(token, "mum", signal, hub.url, "wand"), { say: pageShownSay, did: pagePutUp("mum") }, "the wand opens it quietly");
+  const hub = await standInHub(() => ({ status: 200, body: { open: "ask", seconds: 120 } }));
+  assert.deepEqual(await openWallPage(token, "ask", signal, hub.url), { say: pageHellos.ask, did: pagePutUp("ask") });
+  assert.doesNotMatch(pageHellos.ask, /[A-Z][a-z]+ built/, "the hello names nobody");
+  assert.deepEqual(await openWallPage(token, "ask", signal, hub.url, "wand"), { say: pageShownSay, did: pagePutUp("ask") }, "the wand opens it quietly");
   assert.deepEqual(await openWallPage(token, "server", signal, hub.url), { say: pageShownSay, did: pagePutUp("server") }, "other pages are as before");
   const guarded = await standInHub(() => ({ status: 403, body: { error: "That page is private, so it isn't shown while the hub is in guest mode" } }));
-  assert.deepEqual(await openWallPage(token, "mum", signal, guarded.url), { say: pagePrivateSay }, "no hello when the hub refuses");
+  assert.deepEqual(await openWallPage(token, "ask", signal, guarded.url), { say: pagePrivateSay }, "no hello when the hub refuses");
 });
 
 test("goodnight opens the goodnight page as a page word, on its own or with his name, and Jarvis says night instead of it's on the wall", async () => {

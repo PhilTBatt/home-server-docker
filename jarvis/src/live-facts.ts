@@ -11,6 +11,7 @@ import { betterAsked } from "./wall-page.js";
 import { stationBoardFact } from "./station-board.js";
 import { pinFact, pinToolFact } from "./pin-facts.js";
 import { mapMarksFact, type MapMarksFacts } from "./map-marks.js";
+import { phonePageId } from "./code-words.js";
 import { tramRadarFact } from "./tram-radar.js";
 import { interruptFact } from "./interrupt.js";
 import { phraseToolName } from "./phrase-tool.js";
@@ -50,6 +51,7 @@ export type FactsInput = {
   projector?: boolean;
   wallPages?: "off" | "on";
   wallPageIds?: readonly string[] | null;
+  wallPageTabs?: Readonly<Record<string, readonly string[]>>;
   showCards?: boolean;
   mapMarks?: MapMarksFacts;
   pageSets?: "on";
@@ -62,6 +64,12 @@ export type FactsInput = {
 const voiceNames: Record<Exclude<VoiceMode, "off">, string> = { kokoro: "Kokoro", piper: "Piper" };
 
 export const factsLead = "What's switched on for you in this chat, written by your own code as it started. Trust it over anything older you've read about yourself, in notes or anywhere else.";
+
+const weekdays = "monday, tuesday, wednesday, thursday, friday, saturday, sunday";
+
+export function withTabs(id: string, tabs: readonly string[]): string {
+  return tabs.length === 0 ? id : `${id} (${tabs.join(", ").replace(weekdays, "monday to sunday")})`;
+}
 
 export const projectPagePattern = /^project[a-l]$/;
 
@@ -90,11 +98,11 @@ export function liveFacts(input: FactsInput): string {
     if (input.clock) facts.push("When all he says out loud is a question about the time or the date, such as what time is it, your own code answers it from the server's clock and you never see it. Any other question about the time or the date does reach you, typed or spoken: answer it yourself from the Time now line.");
   }
   if (!set && input.projector === true && input.ears !== "off") facts.push("Your own code also switches the projector in the room on and off through the hub when he says projector on or projector off, on their own or as the last thing he says. You never see those, and you can't switch it yourself.");
-  if (!set && input.wallPages !== undefined && input.wallPages !== "off" && input.ears !== "off") facts.push("Your own code also puts one of the wall's pages on the screen in the room for two minutes when he says show me and its name, such as show me the server or show me my train, and takes it down when he says back. You never see those.");
-  const listedIds = (input.wallPageIds ?? []).filter((id) => !/^kept[a-l]$/.test(id) && !projectPagePattern.test(id));
+  if (!set && input.wallPages !== undefined && input.wallPages !== "off" && input.ears !== "off") facts.push("Your own code also puts one of the wall's pages on the screen in the room for two minutes when he says show me and its name, such as show me the server or show me my train, or at one of a page's tabs, such as show me the memory; next tab and previous tab move along them, and back takes the page down. You never see those.");
+  const listedIds = (input.wallPageIds ?? []).filter((id) => !/^kept[a-l]$/.test(id) && id !== phonePageId && !projectPagePattern.test(id));
   const projectPages = (input.wallPageIds ?? []).some((id) => projectPagePattern.test(id));
   if (!set && projectPages && input.wallPages !== undefined && input.wallPages !== "off" && input.ears !== "off") facts.push("Each of his projects also has its own page on the wall, with its progress and what's broken, which your own code opens when he says show me and the project's name, such as show me the card game project. You never see those.");
-  if (input.wallPages === "on" && input.hubTools) facts.push(`You can put one of the wall's pages up yourself with open_wall_page${listedIds.length === 0 ? "" : `, by its short name: ${listedIds.join(", ")}`}. It shows for two minutes, for anyone in the room to see, then the main page comes back. Use it when seeing a page would help with what he's asking, not to fill the screen, and say you've put it up.`);
+  if (input.wallPages === "on" && input.hubTools) facts.push(`You can put one of the wall's pages up yourself with open_wall_page${listedIds.length === 0 ? "" : `, by its short name: ${listedIds.map((id) => withTabs(id, input.wallPageTabs?.[id] ?? [])).join(", ")}${Object.keys(input.wallPageTabs ?? {}).length === 0 ? "" : ". The names in brackets are a page's tabs, and one of those opens the page at it"}`}. It shows for two minutes, for anyone in the room to see, then the main page comes back. Use it when seeing a page would help with what he's asking, not to fill the screen, and say you've put it up.`);
   if (!set && input.pageSets !== undefined && input.wallPages !== undefined && input.wallPages !== "off" && input.ears !== "off") facts.push("Your own code also runs a slideshow of the wall's pages when he asks for one of the five page sets by name, such as show me network stuff, or display some data pages every 30 seconds: visual, data, network, projects, and people and plans. While one runs it obeys next, back, pause, stay on this one, carry on and stop, and back goes to the page before. You never see those.");
   if (input.pageSets === "on" && input.wallPages === "on" && input.hubTools) facts.push("You can start a slideshow yourself with start_slideshow: a set or up to 30 pages, a gap from 5 seconds to 10 minutes (20 if he doesn't say), how many to show, in order or shuffled; the hub ends it after 30 pages or 60 minutes. Steer one with control_slideshow, and read the sets and the show with get_page_sets. Anyone in the room sees it, so use it when he asks for several pages, and say you've started it.");
   if (input.wallPages === "on" && input.hubTools && projectPages) facts.push("To put one project's own page up yourself, use open_wall_page with projecta for the first project get_projects lists, projectb for the second, and so on, up to projectl; the hub refuses one past the end of the list.");
@@ -145,7 +153,7 @@ export function withLiveFacts(system: string, facts: string | null): string {
 
 export type FactsConfig = Pick<Config, "ears" | "followUp" | "interrupt" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "modes" | "guest" | "reminders" | "later" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "officeDays" | "tvs" | "pageSets" | "wallPins" | "disruptions">;
 
-export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts; setPhrases?: readonly string[]; abilities?: readonly string[]; follows?: readonly HubFeature[] }): { input: FactsInput; relevant: HubFeature[] } {
+export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; wallPageTabs?: Readonly<Record<string, readonly string[]>>; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts; setPhrases?: readonly string[]; abilities?: readonly string[]; follows?: readonly HubFeature[] }): { input: FactsInput; relevant: HubFeature[] } {
   const { guest, hubOn, atHub } = chat;
   const input: FactsInput = {
     voice: chat.voice,
@@ -179,6 +187,7 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     projector: !guest && config.projector && atHub?.projector !== false,
     wallPages: atHub?.wall === false ? "off" : config.wallPages,
     wallPageIds: chat.wallPageIds ?? null,
+    ...(chat.wallPageTabs === undefined ? {} : { wallPageTabs: chat.wallPageTabs }),
     showCards: chat.showCards === true,
     ...(!guest && chat.mapMarks !== undefined ? { mapMarks: chat.mapMarks } : {}),
     ...(!guest && config.officeDays === true ? { officeDays: true } : {}),

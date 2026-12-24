@@ -189,7 +189,7 @@ test("no fixed line apologises, exclaims, uses an emoji, says certainly or of co
 test("a line meant for a guest, a stranger or a voice that may not be Phil's never says sir", () => {
   const wrong = allSpoken.filter((one) => guestName.test(one.name) && /\bsir\b/i.test(one.text)).map((one) => `${one.file} ${one.name}: "${one.text}"`);
   assert.deepEqual(wrong, []);
-  for (const page of ["mum", "showoff"]) assert.equal(/\bsir\b/i.test(pageHellos[page]), false, `the ${page} page's hello is for visitors`);
+  for (const page of ["ask", "showoff"]) assert.equal(/\bsir\b/i.test(pageHellos[page]), false, `the ${page} page's hello is for visitors`);
 });
 
 test("every exported line, as it comes out once built from its parts, and every line kept ready to say, passes the same checks", async () => {

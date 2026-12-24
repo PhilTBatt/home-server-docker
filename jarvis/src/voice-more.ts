@@ -1,5 +1,5 @@
 import { musicUndoMs, type Did } from "./undo.js";
-import { backWords, errorOf, hubAsk, hubOffNote, pagePrivateSay, pagePutUp, reasonOf, requestIn, wallOffNote, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
+import { backWords, errorOf, hubAsk, hubOffNote, pagePrivateSay, notRinging, notRingingSay, pagePutUp, phonePageId, plainTitle, reasonOf, requestIn, wallNamed, wallNames, wallOffNote, type CodeWord, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { failed, hubErrorWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
@@ -73,12 +73,15 @@ export function thenBackIn(request: string): { rest: string; back: boolean } {
 export function pageAsked(words: string, pages: readonly WallPageWords[]): string | null | undefined {
   const rest = words.replace(onTheWall, "");
   const put = putUp.exec(words) ?? (rest === words ? null : /^put (?:the |my )?(.+)$/.exec(rest));
-  const exact = pages.find((page) => page.say.includes(rest));
+  const names = wallNames(pages);
+  const exact = names.find((page) => page.say.includes(rest));
   if (exact !== undefined) return exact.id;
   const asked = put === null ? openWords.exec(rest) : put;
   if (asked === null) return undefined;
   const thing = asked[1].replace(onTheWall, "").replace(/ page$/, "").replace(/^(?:the|my) /, "");
-  const found = pages.find((page) => page.id === thing || page.title.toLowerCase().replace(/^(?:the|your) /, "") === thing || [`show me the ${thing}`, `show me my ${thing}`, `show me ${thing}`].some((said) => page.say.includes(said)));
+  const forms = [`show me the ${thing}`, `show me my ${thing}`, `show me ${thing}`];
+  const titled = names.filter((page) => plainTitle(page.title) === thing);
+  const found = pages.find((page) => page.id === thing || plainTitle(page.title) === thing || forms.some((said) => page.say.includes(said))) ?? names.find((page) => page.id === thing || forms.some((said) => page.say.includes(said))) ?? (titled.length === 1 ? titled[0] : undefined);
   return found === undefined ? null : found.id;
 }
 
@@ -147,7 +150,7 @@ export async function moreReply(word: MoreWord, guest: boolean, pages: readonly 
   if (word.kind === "page for") {
     if (word.id === null) return { say: noSuchPageSay };
     if (word.seconds < pageShortestSeconds || word.seconds > pageLongestSeconds) return { say: pageForBoundsSay };
-    if (guest && pages?.find((page) => page.id === word.id)?.private !== false) return { say: pagePrivateSay };
+    if (guest && wallNamed(pages, word.id)?.private !== false) return { say: pagePrivateSay };
     return actions.page(word.id, word.seconds, signal, by);
   }
   if (word.kind === "set") {
@@ -175,7 +178,8 @@ export async function openPageFor(token: string | null, id: string, seconds: num
   if (token === null) return { say: failed(pageFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page", { page: id, by, seconds }, token, signal, url);
-    if (status === 200) return { say: `It's on the wall for ${secondsSaid(typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds) ? fields.seconds : seconds)}.`, did: pagePutUp(id, seconds * 1000) };
+    if (status === 200) return { say: `It's on the wall for ${secondsSaid(typeof fields.seconds === "number" && Number.isSafeInteger(fields.seconds) ? fields.seconds : seconds)}.`, ...(id === phonePageId ? {} : { did: pagePutUp(id, seconds * 1000) }) };
+    if (notRinging(status, fields)) return { say: notRingingSay };
     if (status === 403) return { say: pagePrivateSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: failed(pageFailed, offInHubWhy), note: wallOffNote };
     return { say: failed(pageFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };

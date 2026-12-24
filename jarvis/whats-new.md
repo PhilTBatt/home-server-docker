@@ -113,6 +113,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22 JARVIS_HUB_TOOLS: Ask me how much white PLA is left, or which spools are out of the box, and I read it from your filament list. I can't change the list: that's on your phone.
 - 2026-12-22: Your phone's Workshop page has a Workshop log. Every print and every board you build gets an entry by itself; add photos and notes, say whether it worked, and it counts up which filament and settings work best.
 - 2026-12-22 JARVIS_HUB_TOOLS: Ask me what settings did I use for the phone stand, or which PLA has worked best, and I answer from your workshop log. Under three prints you've marked, I say it's too few to say.
+- 2026-12-23 JARVIS_HUB_TOOLS: The wall's pages have tabs now. Say what's blocked, show me the month or what's on Wednesday to go straight to one, and next tab or previous tab to move along. With a page up, a tab's name on its own is enough.
+- 2026-12-23 JARVIS_HUB_TOOLS: Say show me the memory for ten minutes, or keep the moon up, and I do it for one tab of a page just as I do for a whole page.
 - 2026-12-23 JARVIS_HUB_ACTIONS: Tell me how the five-a-side went, like we won 6-4, and I keep the score. Tell me again if I got it wrong. The wall says how you did, and how last week went before the next one.
 - 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
 - 2026-12-23: Your train on the wall is one picture now: every stop, where the train is, and you. A change is two lines joined up, and in the evening it's your way home.
@@ -127,7 +129,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: The wall's Games page stacks up each day of your week by game, says how it compares with this point last week, and while you're playing shows how long you've been at it and how long till bed.
 - 2026-12-23 JARVIS_HUB_ACTIONS: The wall's Now playing page has the real album cover, and Up next has the next six songs and when they finish. Say next song to skip, or play something after this.
 - 2026-12-23: Say show me how you work, and the wall follows your voice through me a step at a time, with how long each one really takes. The last step is what I know, drawn from your notes.
-- 2026-12-23: Say show me what you can do for me, and the wall has things to say to me, for your own lights, telly and pages. Anything that's switched off isn't on it, so whatever it says, try it.
+- 2026-12-23: Say show me what you can do, and the wall has things to say to me, for your own lights, telly and pages. Anything that's switched off isn't on it, so whatever it says, try it.
 - 2026-12-23: Say show me my connections, the switches or every page, and they're tabs of one Settings page on the wall. With guests in, it's only the Wi-Fi code.
 - 2026-12-23: Say show me my day and the wall walks through it a step at a time: your train in, the office, lunch, whatever was on, on your own map. Then your commute this month, what happened around the hub, and goodnight.
 - 2026-12-23: The wall's main page is yours now: what's next, outside, your train, the server and your print, one tab each. It opens on whatever's soonest or needs you, and up to two notes under it say what else does.

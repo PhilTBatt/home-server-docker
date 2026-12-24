@@ -149,7 +149,7 @@ function fakeHub(fail: Partial<Record<Mode, string>> = {}, off = { on: false }, 
 
 const now = new Date("2026-11-27T10:00:00Z");
 
-function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?: boolean; modelPage?: boolean; walk?: { open: boolean }; printer?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean; answerFails?: string[]; extra?: Partial<ChatDeps> } = {}) {
+function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?: boolean; modelPage?: boolean; walk?: { open: boolean }; printer?: boolean; thisName?: boolean; cantDo?: CantDo[]; sets?: { running: boolean }; moves?: boolean; tabs?: { open: string | null }; built?: boolean; wandOff?: boolean; phoneFails?: boolean; himself?: boolean; pageFails?: boolean; pageGate?: Promise<void>; pages?: boolean | "private"; projector?: boolean; dogs?: boolean; office?: boolean; dayOff?: boolean; routines?: Routine[]; pageMode?: PageMode; hearing?: boolean; fresh?: { afterMs: number; longAt: number }; tvs?: boolean; pins?: boolean; that?: boolean; lists?: boolean; review?: boolean; more?: { music?: boolean; sets?: PageSetPlug }; lockdown?: boolean; lockYes?: { needed: boolean; ms?: number }; modes?: boolean; guest?: boolean; fail?: Partial<Record<Mode, string>>; off?: boolean; retryMs?: number; ears?: boolean; when?: Date | null; clock?: () => Date; follow?: boolean; voices?: OtherVoices; ring?: { seconds: number; going?: () => boolean }; stopWords?: boolean; ringTool?: boolean; noFollowAfterFull?: boolean; wakeWhy?: WakeWhy; aloud?: boolean; answerFails?: string[]; extra?: Partial<ChatDeps> } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -207,7 +207,7 @@ function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?:
     },
     ...(options.follow === false ? {} : { followUp: { seconds: 5, ask: () => void follows.push("follow"), gapMs: 0, ...(options.noFollowAfterFull === true ? { notAfterFull: true as const } : {}) } }),
     codeWords: { note: async () => ({ say: "Noted." }), phone: async () => (phone.push("rang"), options.phoneFails === true ? { say: "I couldn't reach your phone." } : { say: "Your phone's ringing for 30 seconds. Say found it when you have it.", rang: true as const, ...(options.ring === undefined ? {} : { ringSeconds: options.ring.seconds }) }), trains: async () => ({ say: "unused" }), found: async () => (phone.push("found"), options.ring?.going?.() === false ? { say: "Good. It wasn't ringing.", stopped: false } : { say: "Good, I've stopped it ringing.", ...(options.ring === undefined ? {} : { stopped: true }) }), ...(options.projector === true ? { projector: async (on: boolean) => (phone.push(on ? "projector on" : "projector off"), { say: on ? "Turning the projector on." : "Turning the projector off." }) } : {}), ...(options.dogs === true ? { dogs: async (what: "fed" | "walked", asked: boolean) => (phone.push(`dogs ${what}${asked ? "?" : ""}`), { say: asked ? `Yes, the dogs were ${what} at 08:00.` : `Noted, the dogs have been ${what}.` }) } : {}) },
-    ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string, _signal: AbortSignal, by?: string) => (phone.push(`page ${id}${by === undefined || by === "words" ? "" : ` by ${by}`}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), pointed: async (guest: boolean) => (phone.push(`pointed ${guest ? "guest" : "normal"}`), options.wandOff === true ? ("wand off" as const) : { say: "It's on the wall." }), ...(options.built === true ? { keep: async () => (phone.push("keep"), { say: "Kept. It's on the map of maps now." }), forget: async (id: string) => (phone.push(`forget ${id}`), { say: "Forgotten." }) } : {}), ...(options.sets === undefined ? {} : { show: async (word: { sets: string[]; gapSeconds: number | null; shuffled: boolean }) => (phone.push(`show ${word.sets.join("+")} ${word.gapSeconds ?? "usual"}${word.shuffled ? " shuffled" : ""}`), { say: "Here's the Network set, 5 pages, 20 seconds apart." }), control: async (what: string) => (phone.push(`control ${what}`), options.sets?.running === true ? { say: `Show ${what}.` } : ("no show" as const)) }), ...(options.moves === true ? { move: async (move: string) => (phone.push(`move ${move}`), { say: move === "up" ? "Your day." : "The weather." }) } : {}), himself: options.himself === true } }),
+    ...(options.pages === undefined || options.pages === false ? {} : { wallWords: { page: async (id: string, _signal: AbortSignal, by?: string) => (phone.push(`page ${id}${by === undefined || by === "words" ? "" : ` by ${by}`}`), await options.pageGate, options.pageFails === true ? { say: "I couldn't put that on the wall.", note: "the hub said: The wall is switched off" } : { say: "It's on the wall." }), back: async () => (phone.push("back"), { say: "Back to the main page." }), ...(options.tabs === undefined ? {} : { tab: async (move: string) => (phone.push(`tab ${move}`), { say: "Tonight." }), now: async () => (phone.push("what's open"), options.tabs?.open ?? null) }), pointed: async (guest: boolean) => (phone.push(`pointed ${guest ? "guest" : "normal"}`), options.wandOff === true ? ("wand off" as const) : { say: "It's on the wall." }), ...(options.built === true ? { keep: async () => (phone.push("keep"), { say: "Kept. It's on the map of maps now." }), forget: async (id: string) => (phone.push(`forget ${id}`), { say: "Forgotten." }) } : {}), ...(options.sets === undefined ? {} : { show: async (word: { sets: string[]; gapSeconds: number | null; shuffled: boolean }) => (phone.push(`show ${word.sets.join("+")} ${word.gapSeconds ?? "usual"}${word.shuffled ? " shuffled" : ""}`), { say: "Here's the Network set, 5 pages, 20 seconds apart." }), control: async (what: string) => (phone.push(`control ${what}`), options.sets?.running === true ? { say: `Show ${what}.` } : ("no show" as const)) }), ...(options.moves === true ? { move: async (move: string) => (phone.push(`move ${move}`), { say: move === "up" ? "Your day." : "The weather." }) } : {}), himself: options.himself === true } }),
     trains: {
       events: trainEvents.items,
       take() {
@@ -252,7 +252,7 @@ function modeChat(options: { unsaved?: boolean; buildList?: boolean; printList?:
     ...(options.dayOff === true ? { dayOff: async (word: { when: string | null; off: boolean; home?: true; alarm?: true }) => (phone.push(`${word.alarm === true ? "alarm" : word.home === true ? "home" : word.off ? "off" : "back"} ${word.when ?? "next"}`), { say: word.off ? "Got it, a day off." : "Okay, not a day off." }) } : {}),
     ...(options.lockdown === true ? { lockdown: async (word: "lock" | "undo") => (phone.push(`lockdown ${word}`), { say: word === "lock" ? "Locked down. Only your phone can undo it." : "I can't undo a lockdown. Only your phone can, with a yes." }) } : {}),
     ...(options.lockYes === undefined ? {} : { lockdownYes: { needed: async () => (phone.push("lockdown asked?"), options.lockYes?.needed === true), ...(options.lockYes.ms === undefined ? {} : { ms: options.lockYes.ms }) } }),
-    ...(options.pages === undefined || options.pages === false ? {} : { pageWords: () => [{ id: "server", title: "The server", say: ["show me the server"], private: options.pages === "private" }, ...(options.built === true ? [{ id: "built", title: "The page Jarvis made", say: ["show me the page you made"], private: false }, { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false }] : [])] }),
+    ...(options.pages === undefined || options.pages === false ? {} : { pageWords: () => [{ id: "server", title: "The server", say: ["show me the server"], private: options.pages === "private" }, ...(options.tabs === undefined ? [] : [{ id: "weather", title: "Weather", say: ["show me the weather"], private: false, tabs: [{ id: "tonight", title: "Tonight", say: ["tonight's weather"], private: false }] }, { id: "calendar", title: "Calendar", say: ["show me the calendar"], private: false, tabs: [{ id: "reminder", title: "Reminders", say: ["show me my reminders"], private: true }] }]), ...(options.built === true ? [{ id: "built", title: "The page Jarvis made", say: ["show me the page you made"], private: false }, { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false }] : [])] }),
     ...(options.more === undefined ? {} : { voiceMore: { options: () => ({ pages: deps.pageWords?.() ?? null, music: options.more?.music === true, ...(options.more?.sets === undefined ? {} : { sets: options.more.sets }) }), actions: { page: async (id: string, seconds: number) => (phone.push(`page ${id} for ${seconds}`), { say: `It's on the wall for ${secondsSaid(seconds)}.` }), ...(options.more.music === true ? { music: async (what: string) => (phone.push(`music ${what}`), { say: "Paused." }), volume: async (percent: number) => (phone.push(`volume ${percent}`), { say: `The music's at ${percent}%.` }) } : {}), ...(options.more.sets === undefined ? {} : { sets: options.more.sets }) } } }),
     ...(options.ears === false ? {} : { earsGuests: async (on: boolean) => void guestsThrough.push(on) }),
     ...(options.guest === false ? {} : { guest: { open: async () => chatFor("guest") } }),
@@ -2361,6 +2361,47 @@ test("with the hub's WALL_TRACKPAD on, next page and previous page move the wall
   assert.equal(chat.phone.slice(before).filter((one) => one.startsWith("move ")).length, 0, "a guest's chat moves nothing");
   await chat.say("Next page.");
   assert.equal(chat.phone.slice(before).filter((one) => one.startsWith("move ")).length, 0);
+});
+
+test("next tab moves the wall's tab with no trackpad switch, a tab's name on its own goes to it only while its page is up, and guests get only the tabs that aren't private", { timeout: 5_000 }, async () => {
+  const tabs: { open: string | null } = { open: "weather" };
+  const chat = modeChat({ modes: true, pages: true, tabs });
+  await chat.say("Next tab.");
+  await chat.say("The tab before.");
+  assert.deepEqual(chat.phone, ["tab nexttab", "tab previoustab"]);
+  assert.equal(chat.spoken.at(-1), "Tonight.");
+  await chat.say("Tonight.");
+  assert.deepEqual(chat.phone.slice(2), ["what's open", "page tonight"]);
+  await chat.say("Show me my reminders.");
+  assert.equal(chat.phone.at(-1), "page reminder");
+  assert.deepEqual(chat.asked, [], "none reaches Claude");
+  await chat.say("Reminders.");
+  assert.equal(chat.phone.at(-1), "what's open", "another page's tab isn't opened by its name alone");
+  assert.ok(String(chat.asked.at(-1)).endsWith("Reminders."), "so it's Claude's, as before");
+  const asked = chat.phone.length;
+  await chat.say("What's on tonight?");
+  await chat.say("Tonight?");
+  await chat.type("tonight");
+  assert.equal(chat.phone.length, asked, "the hub isn't asked what's open for anything but a tab's name said on its own");
+  await chat.say("Change the heating.");
+  await chat.say("Tonight.");
+  assert.equal(chat.phone.length, asked, "just after he asked something it's the answer");
+  assert.ok(String(chat.asked.at(-1)).endsWith("Tonight."));
+  await chat.say("Thanks a lot for that.");
+  tabs.open = null;
+  await chat.say("Tonight.");
+  assert.deepEqual(chat.phone.slice(asked), ["what's open"]);
+  await chat.type("/guest");
+  const before = chat.phone.length;
+  tabs.open = "calendar";
+  await chat.say("Reminders.");
+  await chat.say("Show me my reminders.");
+  assert.deepEqual(chat.phone.slice(before), ["what's open"], "a private tab is refused before the hub is asked for it");
+  assert.equal(chat.spoken.at(-1), pagePrivateSay);
+  await chat.say("Tonight's weather.");
+  await chat.say("Next tab.");
+  assert.deepEqual(chat.phone.slice(before + 1), ["page tonight", "tab nexttab"], "and the rest works, since the hub trims what a guest may see");
+  await chat.end();
 });
 
 test("with the hub's WALL_TRACKPAD on, a chat held because the hub is in guest mode moves nothing either", { timeout: 5_000 }, async () => {

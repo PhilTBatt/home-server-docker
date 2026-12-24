@@ -1,4 +1,4 @@
-import { errorOf, hubAsk, hubOffNote, openWallPage, pagePrivateSay, reasonOf, type CodeWordReply, type WallPageWords } from "./code-words.js";
+import { errorOf, hubAsk, hubOffNote, openWallPage, pagePrivateSay, reasonOf, wallNamed, type CodeWordReply, type WallPageWords } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy } from "./manner.js";
 import { readPointed, type PhonePointing } from "./phone.js";
@@ -28,7 +28,7 @@ export async function openPointed(token: string | null, pages: readonly WallPage
   if (state === null) return { say: failed(wandFailedSay, hubOddWhy), note: "the hub's answer about the wand couldn't be read" };
   if (state.pointing === null) return { say: notPointingSay };
   const { key, kind } = state.pointing;
-  const page = kind === "firefly" || kind === "spot" || kind === "more" ? undefined : pages?.find((one) => one.id === key);
+  const page = kind === "firefly" || kind === "spot" || kind === "more" ? undefined : wallNamed(pages, key);
   if (page === undefined) return { say: cantOpenSay };
   if (guest && page.private) return { say: pagePrivateSay };
   return openWallPage(token, page.id, signal, url, "wand");

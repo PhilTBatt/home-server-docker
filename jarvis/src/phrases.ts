@@ -1,6 +1,6 @@
 import { misheardIn, misheardWords } from "./hearing.js";
 import { notMeWords, wakeHeardWords, wakeWhatWords, wakeWordIn, type WakeWord } from "./wake-why.js";
-import { backWords, upLevelWords, codeWordIn, dateWords, explainWords, foundWords, keepWords, neverMindWords, phoneFoundIn, phoneWords, pointedWords, projectorOffWords, projectorOnWords, questionWords, serverWords, timeWords, trainWords, type CodeWord, type WallPageList } from "./code-words.js";
+import { backWords, bareTabIn, nextTabWords, previousTabWords, upLevelWords, codeWordIn, dateWords, explainWords, foundWords, keepWords, neverMindWords, phoneFoundIn, phoneWords, pointedWords, projectorOffWords, projectorOnWords, questionWords, serverWords, timeWords, trainWords, type CodeWord, type WallPageList } from "./code-words.js";
 import { goOnWords, nextWords, pauseWords, previousWords, stayWords, stopWords as showStopWords, type ShowControl } from "./show-words.js";
 import { fasterWords, letGoWords, loopWords, pinWordIn, slowerWords, type PinWord } from "./pin-words.js";
 import { canSeeWords, cantSeeWords, screenWordIn, type ScreenWord } from "./screen.js";
@@ -71,8 +71,8 @@ type Matcher = { run(said: string): Caught | null; kinds: Readonly<Record<string
 
 export const examplePages: WallPageList = Object.assign(
   [
-    { id: "weather", title: "Weather", say: ["show me the weather"], private: false },
-    { id: "server", title: "Server", say: ["show me the server"], private: false },
+    { id: "weather", title: "Weather", say: ["show me the weather"], private: false, tabs: [{ id: "tonight", title: "Tonight", say: ["tonight's weather"], private: false }, { id: "tomorrow", title: "Tomorrow", say: ["tomorrow's weather"], private: false }] },
+    { id: "server", title: "Server", say: ["show me the server"], private: false, tabs: [{ id: "memory", title: "Memory", say: ["show me the memory"], private: true }] },
     { id: "built", title: "The page I made", say: ["show me the page you made"], private: false },
     { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false },
   ],
@@ -143,6 +143,7 @@ export const matchers = {
     kinds: { note: true, phone: true, projector: true, page: true, "keep page": true, "forget page": true, back: true, pointed: true, "never mind": true, trains: true, server: true, explain: true, "stop listening": true, questions: true, time: true, date: true, "look up": true, dogs: true, slideshow: true, "show control": true, "page move": true } satisfies Record<CodeWord["kind"], boolean>,
   },
   moreOf: { run: (said) => moreWordIn(said, { pages: examplePages, music: true }), kinds: { "page for": true, music: true, volume: true, set: false } satisfies Record<MoreWord["kind"], boolean> },
+  openTabOf: { run: (said) => yes("tab", bareTabIn(said, examplePages) !== null), kinds: { tab: true } },
   teachIn: { run: (said) => yes("yes", teachIn(said)), kinds: { yes: true } },
   quizWordIn: { run: (said) => quizWordIn(said), kinds: { start: true, stop: true } satisfies Record<QuizWord["kind"], boolean> },
   missedOr: { run: (said) => yes("yes", missedIn(said)), kinds: { yes: true } },
@@ -276,11 +277,14 @@ export const phrases: readonly Phrase[] = [
   { id: "page-mode-done", matcher: "pageMode.endIn", kind: "done", does: "end page-making mode, with keeping the page offered", says: pageModeDoneWords, phone: "to Claude", typed: "to Claude", when: "in page-making mode", switches: ["JARVIS_PAGE_MODE"], hub: ["CANVAS_JARVIS_PAGES"] },
   { id: "page-mode-cancel", matcher: "pageMode.endIn", kind: "cancel", does: "cancel the change he's making, or end page-making mode", says: pageModeCancelWords, phone: "to Claude", typed: "to Claude", when: "in page-making mode", switches: ["JARVIS_PAGE_MODE"], hub: ["CANVAS_JARVIS_PAGES"] },
   { id: "page-mode-keep", matcher: "pageMode.endIn", kind: "keep", does: "end page-making mode and keep the page", says: keepWords, phone: "to Claude", typed: "to Claude", when: "in page-making mode", switches: ["JARVIS_PAGE_MODE"], hub: ["CANVAS_JARVIS_PAGES"] },
-  { id: "page", matcher: "codeWordIn", kind: "page", does: "open a page on the wall", says: ["show me the weather", "show me the server", "show me the weather on the wall"], parts: "show me [a page's name], each page's words are on the map of maps", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
+  { id: "page", matcher: "codeWordIn", kind: "page", does: "open a page on the wall", says: ["show me the weather", "show me the server", "show me the memory", "tomorrow's weather", "show me the weather on the wall"], parts: "show me [a page's or a tab's name], each one's words are under Every page in Settings on the wall", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
   { id: "keep-page", matcher: "codeWordIn", kind: "keep page", does: "keep the page he made", says: keepWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_BUILT_PAGES"] },
   { id: "forget-page", matcher: "codeWordIn", kind: "forget page", does: "forget a page he kept", says: ["forget the tomorrow page"], parts: "forget the [kept page's name] page", phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL_BUILT_PAGES"] },
   { id: "back", matcher: "codeWordIn", kind: "back", does: "close the page on the wall", says: backWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
   { id: "up-a-level", matcher: "codeWordIn", kind: "page move", is: { move: "up" }, does: "go up a level on the wall: from a page to its folder, from a folder to every page", says: upLevelWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL", "WALL_TRACKPAD"] },
+  { id: "next-tab", matcher: "codeWordIn", kind: "page move", is: { move: "nexttab" }, does: "go to the next tab of the page on the wall, or of its main page when none is open", says: nextTabWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
+  { id: "previous-tab", matcher: "codeWordIn", kind: "page move", is: { move: "previoustab" }, does: "go back a tab on the page on the wall, or on its main page when none is open", says: previousTabWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
+  { id: "tab-name", matcher: "openTabOf", kind: "tab", does: "go to a tab of the page that's on the wall by its name alone", says: ["tonight", "tomorrow", "memory"], parts: "[a tab's name], as it's written along the bottom of the page", phone: "to Claude", typed: "to Claude", when: "while that page is on the wall", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
   { id: "open-that", matcher: "codeWordIn", kind: "pointed", does: "open what the phone's wand points at", says: pointedWords, phone: "asks first", typed: "to Claude", switches: ["JARVIS_HUB_TOOLS"], hub: ["WALL"] },
   { id: "not-now", matcher: "snoozeWordOf", kind: "not now", does: "say what he just said by himself again in 30 minutes", says: ["not now", "tell me later", "remind me later"], when: "within 5 minutes of something he said by himself", phone: "asks first", typed: "to Claude", switches: [] },
   { id: "again-in", matcher: "snoozeWordOf", kind: "again in", does: "say what he just said by himself again later", says: ["again in an hour", "say that again in 20 minutes", "tell me in half an hour"], parts: "again in [up to 4 hours]", when: "within 5 minutes of something he said by himself", phone: "asks first", typed: "to Claude", switches: [] },

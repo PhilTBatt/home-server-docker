@@ -176,15 +176,15 @@ test("Jarvis tells the hub the list at start and again later, says once when it 
 test("each move the phone's trackpad and the hub can make is tied to a phrase in this list, so swipes and words are one list", () => {
   const hubMoves = readFileSync(new URL("../../api/src/modules/wall/moves.ts", import.meta.url), "utf8");
   const tied = [...(/export const movePhrases[^=]*= \{([^}]*)\}/.exec(hubMoves)?.[1] ?? "").matchAll(/(\w+): "([a-z0-9-]+)"/g)].map(([, move, id]) => [move, id]);
-  assert.deepEqual(tied.map(([move]) => move).sort(), ["close", "next", "previous", "up"]);
+  assert.deepEqual(tied.map(([move]) => move).sort(), ["close", "next", "nexttab", "previous", "previoustab", "up"]);
   for (const [move, id] of tied) {
     const phrase = phrases.find((one) => one.id === id);
     assert.ok(phrase !== undefined, `${move} is tied to ${id}, which isn't a phrase`);
     assert.ok(phrase.hub?.some((name) => name.startsWith("WALL")), `${id} is a phrase about the wall`);
   }
-  assert.deepEqual(Object.fromEntries(tied), { next: "show-next", previous: "show-back", up: "up-a-level", close: "back" });
+  assert.deepEqual(Object.fromEntries(tied), { next: "show-next", previous: "show-back", up: "up-a-level", close: "back", nexttab: "next-tab", previoustab: "previous-tab" });
   const says = (id: string) => phrases.find((one) => one.id === id)?.says ?? [];
-  assert.ok(says("show-next").includes("next page") && says("show-back").includes("previous page") && says("up-a-level").includes("up a level") && says("back").includes("back"), "and the words a person would say for each swipe are in it");
+  assert.ok(says("show-next").includes("next page") && says("show-back").includes("previous page") && says("up-a-level").includes("up a level") && says("back").includes("back") && says("next-tab").includes("next tab") && says("previous-tab").includes("the tab before"), "and the words a person would say for each swipe are in it");
 });
 
 test("with the hub's WALL_TRACKPAD on the list stops saying next and previous only work during a slideshow, and with it off the list is as it was", () => {
@@ -200,6 +200,7 @@ test("with the hub's WALL_TRACKPAD on the list stops saying next and previous on
   }
   assert.deepEqual([says(all, "show-next")[0], says(all, "show-back")[0], says(off, "show-next")[0]], ["next page", "previous page", "next"]);
   assert.equal(phrasesNow(off).some((one) => one.id === "up-a-level"), false);
+  assert.deepEqual(["next-tab", "previous-tab"].filter((id) => phrasesNow(off).some((one) => one.id === id)), ["next-tab", "previous-tab"], "a tab moves with the trackpad off too");
   assert.equal(phrasesNow(all).some((one) => one.id === "up-a-level"), true);
 });
 

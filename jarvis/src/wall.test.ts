@@ -456,24 +456,24 @@ test("the hub is told with his token, as JSON, and its answers are read in plain
 });
 
 test("a caption is one piece when it fits, or whole sentences joined up to the caption's size", () => {
-  assert.equal(captionChars, 160);
+  assert.equal(captionChars, 70, "two lines at the top of the wall");
   assert.deepEqual(captionParts("  The bins go out tonight.  "), ["The bins go out tonight."]);
   assert.deepEqual(captionParts(""), []);
-  const sentences = `${"a".repeat(70)}. ${"b".repeat(70)}. ${"c".repeat(70)}.`;
-  assert.deepEqual(captionParts(sentences), [`${"a".repeat(70)}. ${"b".repeat(70)}.`, `${"c".repeat(70)}.`]);
+  const sentences = `${"a".repeat(30)}. ${"b".repeat(30)}. ${"c".repeat(30)}.`;
+  assert.deepEqual(captionParts(sentences), [`${"a".repeat(30)}. ${"b".repeat(30)}.`, `${"c".repeat(30)}.`]);
 });
 
 test("a sentence too long for one caption is split at its commas, then between words, never mid-word unless a word is longer than a caption", () => {
-  const clauses = `${"one ".repeat(30).trim()}, ${"two ".repeat(30).trim()}, three`;
+  const clauses = `${"one ".repeat(13).trim()}, ${"two ".repeat(13).trim()}, three`;
   const parts = captionParts(clauses);
-  assert.ok(parts.every((part) => part.length <= 160), JSON.stringify(parts));
+  assert.ok(parts.every((part) => part.length <= captionChars), JSON.stringify(parts));
   assert.equal(parts.join(" "), clauses);
   const words = "word ".repeat(80).trim();
   const split = captionParts(words);
-  assert.ok(split.length >= 3 && split.every((part) => part.length <= 160 && !part.startsWith(" ") && !part.endsWith(" ")));
+  assert.ok(split.length >= 3 && split.every((part) => part.length <= captionChars && !part.startsWith(" ") && !part.endsWith(" ")));
   assert.equal(split.join(" "), words);
   const huge = "x".repeat(400);
-  assert.deepEqual(captionParts(huge).map((part) => part.length), [160, 160, 80]);
+  assert.deepEqual(captionParts(huge).map((part) => part.length), [70, 70, 70, 70, 70, 50]);
 });
 
 test("each part of a split caption comes in at its share of the sound's time, by length", () => {
@@ -507,8 +507,8 @@ test("a piece too long for one caption is split and timed across its speech", as
     const { wall, sent, last } = recorder();
     wall.voiced(true);
     const answer = wall.chat.answer();
-    const first = "a".repeat(120);
-    const second = "b".repeat(120);
+    const first = "a".repeat(60);
+    const second = "b".repeat(60);
     answer.caption({ text: `${first}, ${second}`, ms: 60 });
     await settled();
     assert.equal(last().said, `${first},`);
@@ -530,12 +530,12 @@ test("a new piece or a restart drops a split caption's later parts, so an old on
   const { wall, last } = recorder();
   wall.voiced(true);
   const answer = wall.chat.answer();
-  answer.caption({ text: `${"a".repeat(120)}, ${"b".repeat(120)}`, ms: 40 });
+  answer.caption({ text: `${"a".repeat(60)}, ${"b".repeat(60)}`, ms: 40 });
   answer.caption({ text: "Next one.", ms: 500 });
   await new Promise((resolve) => setTimeout(resolve, 70));
   await settled();
   assert.equal(last().said, "Next one.");
-  answer.caption({ text: `${"c".repeat(120)}, ${"d".repeat(120)}`, ms: 40 });
+  answer.caption({ text: `${"c".repeat(60)}, ${"d".repeat(60)}`, ms: 40 });
   answer.restart();
   await new Promise((resolve) => setTimeout(resolve, 70));
   await settled();
@@ -602,7 +602,7 @@ test("a piece already stopped before it plays never puts its caption up", async 
   wall.close();
 });
 
-const longPiece = `${"a".repeat(120)}, ${"b".repeat(120)}, ${"c".repeat(120)}`;
+const longPiece = `${"a".repeat(60)}, ${"b".repeat(60)}, ${"c".repeat(60)}`;
 
 test("a piece stopped part-way, by a cut-in, a new question or Ctrl+C, drops its later caption parts, so words he never said can't show", async () => {
   const { wall, last } = recorder();
@@ -613,13 +613,13 @@ test("a piece stopped part-way, by a cut-in, a new question or Ctrl+C, drops its
   const stopping = new AbortController();
   const playing = played.play(new Uint8Array(24_000 * 2 * 0.3), stopping.signal, longPiece);
   await settled();
-  assert.equal(last().said, `${"a".repeat(120)},`);
+  assert.equal(last().said, `${"a".repeat(60)},`);
   await new Promise((resolve) => setTimeout(resolve, 20));
   stopping.abort();
   await playing;
   await new Promise((resolve) => setTimeout(resolve, 300));
   await settled();
-  assert.equal(last().said, `${"a".repeat(120)},`, "the parts after the stop never came");
+  assert.equal(last().said, `${"a".repeat(60)},`, "the parts after the stop never came");
   wall.close();
 });
 
@@ -632,7 +632,7 @@ test("a piece whose sound fails to play drops its later caption parts too", asyn
   await assert.rejects(played.play(new Uint8Array(24_000 * 2 * 0.06), new AbortController().signal, longPiece), /aplay failed/);
   await new Promise((resolve) => setTimeout(resolve, 100));
   await settled();
-  assert.equal(last().said, `${"a".repeat(120)},`);
+  assert.equal(last().said, `${"a".repeat(60)},`);
   wall.close();
 });
 
@@ -644,7 +644,7 @@ test("a new question heard stops the last answer's caption parts still to come, 
   wall.chat.heard({ text: "What's next?", recordedMs: 1000, textMs: 200 });
   await new Promise((resolve) => setTimeout(resolve, 100));
   await settled();
-  assert.equal(last().said, `${"a".repeat(120)},`);
+  assert.equal(last().said, `${"a".repeat(60)},`);
   assert.equal(last().heard?.text, "What's next?");
   wall.close();
 });

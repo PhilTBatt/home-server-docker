@@ -27,7 +27,7 @@ import { forgetBuiltPage } from "./built-words.js";
 import { keepShowingPage } from "./claude-page-words.js";
 import { mapMarksOn } from "./map-marks.js";
 import { controlSlideshow, startSlideshow } from "./show-words.js";
-import { builtListed, closeWallPage, projectorCodeWords, findPhone, keepPageWords, movePage, openWallPage, pageListFirstMs, phoneFound, saveVoiceNote, serverCheck, trainTimes, wallBack, wallPageList, type PageMove } from "./code-words.js";
+import { builtListed, closeWallPage, projectorCodeWords, findPhone, keepPageWords, movePage, openWallPage, pageListFirstMs, phoneFound, saveVoiceNote, serverCheck, trainTimes, tabsToSay, wallBack, wallPageList, wallPageNow, type PageMove, type TabMove } from "./code-words.js";
 import { fillerFor } from "./filler.js";
 import { setUpChats, setUpNewChat, type ChatSetup } from "./chat-store.js";
 import { apiChatSystem, guestChatSystem, apiMaxTokens, askOnce, chatModel, chatsLine, chatSystem, confirmMs, engineLine, heardLines, lengthHintsFor, lengthLineFor, newChatAdvice, printable, promptWhileOpen, questionTimeoutMs, runChat, settingsLine, systemFor, withToolSearch, type HubParts } from "./chat.js";
@@ -288,7 +288,7 @@ try {
     phrasesTeller?.now(phrasesShown);
     const parts: HubParts = {
       codeWords: guest ? undefined : { note: (text, signal) => saveVoiceNote(text, config.hubToken, signal), phone: (signal) => findPhone(config.hubToken, signal), found: (signal) => phoneFound(config.hubToken, signal), trains: (signal) => trainTimes(config.hubToken, signal), server: (signal) => serverCheck(config.hubToken, signal), ...(config.explain === true ? { explain: explainAction(config.hubToken) } : {}), ...(projectorWiring.action === undefined ? {} : { projector: projectorWiring.action }), ...dogCodeWords(his.dogLog === true, config.hubToken) },
-      wallWords: pageWords === undefined ? undefined : { page: (id, signal, by) => openWallPage(config.hubToken, id, signal, undefined, by), back: (signal) => wallBack(config.hubToken, signal), close: (id, signal) => closeWallPage(config.hubToken, id, signal), ...(his.pageMoves === true ? { move: (move: PageMove, signal: AbortSignal) => movePage(config.hubToken, move, signal) } : {}), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepShowingPage(config.hubToken, pageWords.current(), signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), ...(config.pageSets === undefined ? {} : { show: (word, signal) => startSlideshow(config.hubToken, word, signal), control: (what, signal) => controlSlideshow(config.hubToken, what, signal) }), himself: true },
+      wallWords: pageWords === undefined ? undefined : { page: (id, signal, by) => openWallPage(config.hubToken, id, signal, undefined, by), back: (signal) => wallBack(config.hubToken, signal), tab: (move: TabMove, signal: AbortSignal) => movePage(config.hubToken, move, signal), now: (signal) => wallPageNow(config.hubToken, signal), close: (id, signal) => closeWallPage(config.hubToken, id, signal), ...(his.pageMoves === true ? { move: (move: PageMove, signal: AbortSignal) => movePage(config.hubToken, move, signal) } : {}), pointed: (guest, signal) => openPointed(config.hubToken, pageWords.current(), guest, signal), keep: (signal) => keepShowingPage(config.hubToken, pageWords.current(), signal).finally(() => pageWords.refresh()), forget: (id, signal) => forgetBuiltPage(config.hubToken, id, signal).finally(() => pageWords.refresh()), ...(config.pageSets === undefined ? {} : { show: (word, signal) => startSlideshow(config.hubToken, word, signal), control: (what, signal) => controlSlideshow(config.hubToken, what, signal) }), himself: true },
       dogWords: his.dogLog === true,
       later: his.later === true,
       phoneWords: his.phone ? true as const : undefined,
@@ -307,7 +307,7 @@ try {
     };
     const setPhrases = guest || hubNow === undefined || !config.hubActions ? undefined : phraseList(offeredBy(his), allowedHubTools(hubNow));
     const phraseTool = setPhrases === undefined ? undefined : createPhraseTool(phraseToolDescription, wayOf, changesThings);
-    const wired = factsWiring(his, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined, ...(setPhrases === undefined ? {} : { setPhrases }), abilities: whatHeCanDo(his, atTheHub), follows });
+    const wired = factsWiring(his, { voice, guest, hubOn, atHub, wallPageIds: pageWords?.current()?.map((page) => page.id) ?? null, wallPageTabs: tabsToSay(pageWords?.current()), ...(hub?.mapMarks === true ? { mapMarks: hub.places === true ? "places" as const : "public" as const } : {}), showCards: hub?.builtPages === true, pagesWeb: pageMaker?.web === true, betterLookUps: betterLookUps !== undefined, ...(setPhrases === undefined ? {} : { setPhrases }), abilities: whatHeCanDo(his, atTheHub), follows });
     const facts = liveFacts(wired.input);
     const relevant = wired.relevant;
     const told = factsTold(atHub);

@@ -62,7 +62,7 @@ function heard(spoken: string[], over: Promise<void> = Promise.resolve()): Answe
   return { text: (text: string) => void spoken.push(text), gap: () => {}, tool: () => {}, restart: () => {}, end: () => {}, stop: () => {}, finish: () => false, done: () => over, report: () => report };
 }
 
-const pages: WallPageWords[] = [{ id: "showoff", title: "Show off", say: ["show off", "show them what you can do"], private: false }, { id: "mum", title: "Show mum", say: ["show mum"], private: false }, { id: "weather", title: "The weather", say: ["show me the weather"], private: false }];
+const pages: WallPageWords[] = [{ id: "showoff", title: "Show off", say: ["show off", "show them what you can do"], private: false }, { id: "ask", title: "Ask Jarvis", say: ["show mum"], private: false }, { id: "weather", title: "The weather", say: ["show me the weather"], private: false }];
 
 function tourChat(options: { fails?: true; sets?: true; replaced?: true } = {}) {
   const lines = channel<string>();
@@ -199,8 +199,8 @@ test("stop, back and another page each end it, and stop with no tour is as it wa
 test("show mum doesn't start the spoken tour, and neither does a page that couldn't be opened", { timeout: 5_000 }, async () => {
   const chat = tourChat();
   await chat.hear("Show mum.");
-  assert.deepEqual(chat.did, ["page mum"]);
-  assert.deepEqual(chat.spoken, [pageHellos.mum]);
+  assert.deepEqual(chat.did, ["page ask"]);
+  assert.deepEqual(chat.spoken, [pageHellos.ask]);
   await chat.end();
   const failing = tourChat({ fails: true });
   await failing.hear("Show off.");

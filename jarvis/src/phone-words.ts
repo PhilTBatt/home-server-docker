@@ -105,5 +105,6 @@ export function codeWordDoes(word: CodeWord): PhoneWord {
   if (word.kind === "questions") return { not: phoneQuestionsSay };
   if (word.kind === "stop listening") return { not: phoneStopListeningSay };
   if (word.kind === "projector") return { does: `turn the projector ${word.on ? "on" : "off"}` };
+  if (word.kind === "page move" && word.move !== "up") return { does: `go to the ${word.move === "nexttab" ? "next" : "previous"} tab on the wall` };
   return { does: codeWordDoings[word.kind] ?? "do what that code word does" };
 }

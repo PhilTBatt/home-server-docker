@@ -4,7 +4,7 @@ import { dogWordFor, type DogThing } from "./dog-words.js";
 import { showControlIn, slideshowIn, type ShowWord } from "./show-words.js";
 import { failed, hubErrorWhy, hubOddWhy, hubSilentWhy, hubToolsOffWhy, offInHubWhy } from "./manner.js";
 
-export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "keep page" } | { kind: "forget page"; id: string } | { kind: "back" } | { kind: "page move"; move: "up" } | { kind: "pointed" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "explain" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string } | { kind: "dogs"; what: DogThing; asked: boolean } | ShowWord;
+export type CodeWord = { kind: "note"; text: string } | { kind: "phone" } | { kind: "projector"; on: boolean } | { kind: "page"; id: string } | { kind: "keep page" } | { kind: "forget page"; id: string } | { kind: "back" } | { kind: "page move"; move: "up" | TabMove } | { kind: "pointed" } | { kind: "never mind" } | { kind: "trains" } | { kind: "server" } | { kind: "explain" } | { kind: "stop listening" } | { kind: "questions" } | { kind: "time" } | { kind: "date" } | { kind: "look up"; text: string } | { kind: "dogs"; what: DogThing; asked: boolean } | ShowWord;
 
 const address = /^\s*(?:(?:hey|hi|ok|okay)\b[\s,.!?]*)?(?:\S*vis\b[\s,.!?]*)?/i;
 const askingWords = "can you|could you|would you|will you|can u|please|just|jarvis";
@@ -46,9 +46,41 @@ export const foundWords = ["found it", "i found it", "i've found it", "i have fo
 export const projectorOnWords = ["projector on", "turn the projector on", "turn on the projector", "switch the projector on", "switch on the projector", "put the projector on", "wake the projector", "wake up the projector"];
 export const projectorOffWords = ["projector off", "turn the projector off", "turn off the projector", "switch the projector off", "switch off the projector", "put the projector to sleep", "projector to sleep"];
 export const pointedWords = ["open that", "open this", "open that one", "open this one", "open that page", "open this page"];
+export const nextTabWords = ["next tab", "the next tab", "go to the next tab", "show me the next tab"];
+export const previousTabWords = ["previous tab", "the previous tab", "the tab before", "go to the previous tab", "go to the tab before", "show me the previous tab", "show me the tab before", "go back a tab"];
+export type TabMove = "nexttab" | "previoustab";
 export const upLevelWords = ["up a level", "go up a level", "up one level", "go up one level", "back to the folder"];
 export const backWords = ["back", "go back", "back to the main page", "go back to the main page", "close the page", "close that page", "stop the tour", "end the tour"];
-export type WallPageWords = { id: string; title: string; say: string[]; private: boolean };
+export type WallTabWords = { id: string; title: string; say: string[]; private: boolean; of?: string; bare?: string[] };
+export type WallPageWords = { id: string; title: string; say: string[]; private: boolean; listed?: false; tabs?: WallTabWords[] };
+
+export function wallNames(pages: readonly WallPageWords[]): WallTabWords[] {
+  return pages.flatMap((page) => [page, ...(page.tabs ?? []).filter((tab) => tab.id !== page.id)]);
+}
+
+export function wallNamed(pages: readonly WallPageWords[] | null | undefined, id: string): WallTabWords | undefined {
+  return pages === null || pages === undefined ? undefined : wallNames(pages).find((one) => one.id === id);
+}
+
+export function plainTitle(title: string): string {
+  return plainWords(title).replace(/^(?:the|your|my) /, "");
+}
+
+export const tabTitlesTaken = ["now", "do it"];
+
+function bareTabs(page: WallPageWords, request: string): WallTabWords[] {
+  if (tabTitlesTaken.includes(request)) return [];
+  return (page.tabs ?? []).filter((tab) => tab.bare?.includes(request) === true || plainTitle(requestIn(tab.title)) === plainTitle(request));
+}
+
+export function bareTabIn(said: string, pages: readonly WallPageWords[] | null, open: string | null = null): string | null {
+  if (pages === null || /\?\s*$/.test(said)) return null;
+  const request = requestIn(said);
+  const found = pages.filter((page) => open === null || page.id === open).flatMap((page) => bareTabs(page, request))[0];
+  return found === undefined ? null : found.id;
+}
+
+
 export const keepWords = ["keep this page", "keep that page", "keep the page", "keep this one", "save this page", "save that page"];
 export const keptPagePattern = /^kept[a-l]$/;
 export function builtListed(pages: readonly WallPageWords[] | null | undefined): boolean {
@@ -85,8 +117,10 @@ function codeWordAlone(said: string, clock: boolean, web: boolean, projector: bo
   if (projector && !bareQuestion && projectorOnWords.includes(request)) return { kind: "projector", on: true };
   if (projector && !bareQuestion && projectorOffWords.includes(request)) return { kind: "projector", on: false };
   if (pages !== null) {
-    const shown = pages.find((page) => page.say.includes(request) || page.say.includes(request.replace(/ on the wall$/, "")));
+    const shown = wallNames(pages).find((page) => page.say.includes(request) || page.say.includes(request.replace(/ on the wall$/, "")));
     if (shown !== undefined) return { kind: "page", id: shown.id };
+    const tabMove = /\?\s*$/.test(text) ? null : nextTabWords.includes(request) ? "nexttab" : previousTabWords.includes(request) ? "previoustab" : null;
+    if (tabMove !== null) return { kind: "page move", move: tabMove };
     const show = sets ? (slideshowIn(request) ?? showControlIn(request, /\?\s*$/.test(text))) : null;
     if (show !== null) return moves && show.kind === "show control" && /\bpage\b/.test(request) ? { ...show, page: true } : show;
     if (moves && upLevelWords.includes(request) && !/\?\s*$/.test(text)) return { kind: "page move", move: "up" };
@@ -323,16 +357,40 @@ export async function projectorPower(token: string | null, on: boolean, signal: 
 const pageIdPattern = /^[a-z]{1,20}$/;
 const sayPattern = /^[a-z][a-z' ]{2,60}[a-z]$/;
 
+export function tabsToSay(pages: readonly WallPageWords[] | null | undefined): Record<string, string[]> {
+  return Object.fromEntries((pages ?? []).map((page) => [page.id, (page.tabs ?? []).filter((tab) => tab.id !== page.id && tab.say.length > 0).map((tab) => tab.id)] as const).filter(([, tabs]) => tabs.length > 0));
+}
+
 export const mostWallPages = 120;
+export const mostWallTabs = 40;
+
+function readWallName(value: unknown): WallTabWords | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { id, title, say, private: hidden } = value as Record<string, unknown>;
+  if (typeof id !== "string" || !pageIdPattern.test(id) || typeof title !== "string" || title.length === 0 || title.length > 60 || !Array.isArray(say) || say.length > 10 || !say.every((words) => typeof words === "string" && sayPattern.test(words))) return null;
+  return { id, title: title.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " "), say: say as string[], private: hidden === true };
+}
+
+function readWallTabs(value: unknown): WallTabWords[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, mostWallTabs).flatMap((one) => {
+    const tab = readWallName(one);
+    if (tab === null) return [];
+    const { of, bare } = one as Record<string, unknown>;
+    const short = Array.isArray(bare) ? bare.slice(0, 10).filter((words): words is string => typeof words === "string" && sayPattern.test(words)) : [];
+    return [{ ...tab, ...(typeof of === "string" && pageIdPattern.test(of) ? { of } : {}), ...(short.length === 0 ? {} : { bare: short }) }];
+  });
+}
 
 export function readWallPages(fields: Record<string, unknown>): WallPageWords[] | null {
   if (!Array.isArray(fields.pages) || fields.pages.length > mostWallPages) return null;
   const pages: WallPageList = [];
-  for (const page of fields.pages as unknown[]) {
-    if (typeof page !== "object" || page === null) return null;
-    const { id, title, say, private: hidden } = page as Record<string, unknown>;
-    if (typeof id !== "string" || !pageIdPattern.test(id) || typeof title !== "string" || title.length === 0 || title.length > 60 || !Array.isArray(say) || say.length > 10 || !say.every((words) => typeof words === "string" && sayPattern.test(words))) return null;
-    pages.push({ id, title: title.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " "), say: say as string[], private: hidden === true });
+  for (const one of fields.pages as unknown[]) {
+    const page = readWallName(one);
+    if (page === null) return null;
+    const { listed, tabs } = one as Record<string, unknown>;
+    const read = readWallTabs(tabs);
+    pages.push({ ...page, ...(listed === false ? { listed: false as const } : {}), ...(read.length === 0 ? {} : { tabs: read }) });
   }
   if (fields.claudePages === true) pages.claudePages = true;
   return pages;
@@ -345,9 +403,15 @@ export async function wallPageList(token: string, signal: AbortSignal, url = hub
 }
 
 export const pageShownSay = "It's on the wall.";
-export const pageHellos: Readonly<Record<string, string>> = { mum: "Hello, I'm Jarvis. Let me show you what I can do. Say back any time to stop the tour.", showoff: "Hello, I'm Jarvis. Here's what I am, how I was built, and what I'm for.", goodnight: "Today and tomorrow are on the wall. Good night, sir." };
+export const pageHellos: Readonly<Record<string, string>> = { ask: "Here's what you can ask me.", showoff: "Hello, I'm Jarvis. Here's what I am, how I was built, and what I'm for.", goodnight: "Today and tomorrow are on the wall. Good night, sir." };
 export const pagePrivateSay = "That page is private while guests are here.";
 export const backSay = "Back to the main page.";
+export const phonePageId = "phone";
+export const notRingingSay = "It isn't ringing. Say find my phone.";
+
+export function notRinging(status: number, fields: Record<string, unknown>): boolean {
+  return status === 409 && typeof fields.error === "string" && fields.error.startsWith("It isn't ringing");
+}
 const pageFailed = "I couldn't put that on the wall.";
 const backFailed = "I couldn't reach the wall.";
 
@@ -359,7 +423,8 @@ export async function openWallPage(token: string | null, id: string, signal: Abo
   if (token === null) return { say: failed(pageFailed, hubToolsOffWhy), note: hubOffNote };
   try {
     const { status, fields } = await hubPost("/wall/page", { page: id, by }, token, signal, url);
-    if (status === 200) return { say: by === "wand" ? pageShownSay : (pageHellos[id] ?? pageShownSay), did: pagePutUp(id) };
+    if (status === 200) return { say: by === "wand" ? pageShownSay : (pageHellos[id] ?? pageShownSay), ...(id === phonePageId ? {} : { did: pagePutUp(id) }) };
+    if (notRinging(status, fields)) return { say: notRingingSay };
     if (status === 403) return { say: pagePrivateSay };
     if (status === 404 && fields.error === "The wall is switched off") return { say: failed(pageFailed, offInHubWhy), note: wallOffNote };
     return { say: failed(pageFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
@@ -392,12 +457,16 @@ export async function closeWallPage(token: string | null, id: string, signal: Ab
   }
 }
 
-export type PageMove = "next" | "previous" | "up";
+export type PageMove = "next" | "previous" | "up" | TabMove;
+export const noOtherTabSay = "There's no other tab here.";
+export const wallNowMs = 1_500;
+
 const moveFailed = "I couldn't move the wall.";
 const trackpadOffNote = "moving the wall's pages is off in the hub, so set WALL_TRACKPAD=on in api/.env and rebuild the hub";
 
 export async function movePage(token: string | null, move: PageMove, signal: AbortSignal, url = hubApiUrl): Promise<CodeWordReply> {
   if (token === null) return { say: failed(moveFailed, hubToolsOffWhy), note: hubOffNote };
+  const tab = move === "nexttab" || move === "previoustab";
   try {
     const { status, fields } = await hubPost("/wall/page/move", { move, by: "words" }, token, signal, url);
     if (status === 200) {
@@ -406,12 +475,26 @@ export async function movePage(token: string | null, move: PageMove, signal: Abo
       return { say: title === null ? (move === "up" ? "Up a level." : "Done.") : `${title}${/[.?!]$/.test(title) ? "" : "."}` };
     }
     if (status === 403) return { say: pagePrivateSay };
+    if (tab && status === 409) return { say: noOtherTabSay };
     if (status === 409) return { say: typeof fields.error === "string" && fields.error.startsWith("Nothing is open") ? "There's nothing on the wall to go up from." : move === "up" ? "That's as far up as it goes." : "There's nothing beside this one." };
     if (status === 404 && fields.error === "The wall is switched off") return { say: failed(moveFailed, offInHubWhy), note: wallOffNote };
+    if (tab && (status === 404 || status === 400)) return { say: failed(moveFailed, "The hub needs updating first."), note: "this hub's pages have no tabs yet, so update it and rebuild the API" };
     if (status === 404) return { say: failed(moveFailed, offInHubWhy), note: trackpadOffNote };
     return { say: failed(moveFailed, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
   } catch (error) {
     return { say: failed(moveFailed, hubSilentWhy), note: `couldn't reach the hub: ${reasonOf(error)}` };
+  }
+}
+
+export async function wallPageNow(token: string | null, signal: AbortSignal, url = hubApiUrl): Promise<string | null> {
+  if (token === null) return null;
+  try {
+    const { status, fields } = await hubAsk("/wall/looking", { headers: { Authorization: `Bearer ${token}` } }, AbortSignal.any([signal, AbortSignal.timeout(wallNowMs)]), url);
+    const page = fields.page;
+    const id = typeof page === "object" && page !== null ? (page as Record<string, unknown>).id : null;
+    return status === 200 && typeof id === "string" && pageIdPattern.test(id) ? id : null;
+  } catch {
+    return null;
   }
 }
 
