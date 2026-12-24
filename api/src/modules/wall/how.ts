@@ -11,7 +11,7 @@ export type HowGroup = { id: string; name: string; says: string; always?: true; 
 type Rule = { id: string; when?: [string, readonly string[]]; value?: [string, readonly string[]]; needs?: string[]; hub?: (keyof Features)[]; follows?: keyof Features };
 
 const listening = ["push", "wake"] as const;
-const voices = ["kokoro", "piper"] as const;
+const voices = ["kokoro", "piper", "elevenlabs"] as const;
 const onOnly = ["on"] as const;
 const onOff = ["on", "off"] as const;
 
@@ -70,7 +70,7 @@ export const howGroups: readonly HowGroup[] = [
   {
     id: "voice",
     name: "His voice",
-    says: "Kokoro or Piper, the wall's speaker, a filler while tools run, instant short lines, done sounds, a volume for each sound",
+    says: "Kokoro, Piper or ElevenLabs, the wall's speaker, a filler while tools run, instant lines, done sounds, a volume for each",
     switches: ["JARVIS_VOICE", "JARVIS_SPEAKS_ON", "JARVIS_DONE_SOUNDS", "JARVIS_VOLUMES_SHOWN"],
     tools: [],
   },

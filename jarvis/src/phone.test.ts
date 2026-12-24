@@ -556,3 +556,17 @@ test("an answer longer than the phone holds ends at a sentence and says there's 
   assert.equal(phoneAnswer("x".repeat(mostPhoneChars + 1)).length, mostPhoneChars);
   assert.equal(phoneCutNote(20_000), "that answer was 20000 characters, more than the phone holds, so it ends early there and says so");
 });
+
+test("the one line after an answer hears how it ended, and is owed again if it can't be made, without failing the answer", async () => {
+  const ended: string[] = [];
+  let owed = 0;
+  const more = { last: (words: string) => (ended.push(words), "By the way."), lastUnsaid: () => void owed++ };
+  const sent: Uint8Array[] = [];
+  const piece = async (wav: Uint8Array) => void sent.push(wav);
+  assert.equal(await phoneVoice(fakeEngine(4, []), "One. Two?", new AbortController().signal, false, piece, undefined, more), 3);
+  assert.deepEqual([ended, owed], [["Two?"], 0]);
+  const usual = fakeEngine(4, []);
+  const failing: SpeechEngine = { ...usual, async *speak(text, signal) { for await (const words of text) { if (words === "By the way.") throw new Error("Kokoro replied 500"); yield* usual.speak((async function* () { yield words; })(), signal); } } };
+  assert.equal(await phoneVoice(failing, "One. Two.", new AbortController().signal, false, piece, undefined, more), 2);
+  assert.equal(owed, 1);
+});

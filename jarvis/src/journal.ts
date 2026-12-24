@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { londonStamp, requestIn } from "./code-words.js";
+import { isWordUndo } from "./say-it.js";
 import { mostSteps, type HubStep, type Undo } from "./undo.js";
 
 export type { HubStep, Undo } from "./undo.js";
@@ -155,6 +156,7 @@ export function isHubSteps(steps: unknown): steps is HubStep[] {
 function isUndo(undo: unknown): undo is Undo {
   if (!isObject(undo)) return false;
   if (undo.kind === "volumes") return isObject(undo.before);
+  if (undo.kind === "said") return isWordUndo(undo.word, undo.before);
   if (undo.kind === "mode") return typeof undo.before === "string";
   if (undo.kind === "hub") return typeof undo.say === "string" && isHubSteps(undo.steps) && (undo.lastsMs === undefined || typeof undo.lastsMs === "number");
   if (undo.kind === "claude") return typeof undo.tool === "string" && changingTools.includes(undo.tool) && typeof undo.input === "string" && undo.input.length <= inputChars;

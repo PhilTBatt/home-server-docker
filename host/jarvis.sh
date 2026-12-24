@@ -13,6 +13,8 @@ setting() {
   sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" "${2:-jarvis/.env}" 2> /dev/null | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
 }
 
+not_shown="What it says now isn't shown, since a line with two settings stuck together can hold a key."
+
 sound_card() {
   local dir=${SOUND_DIR:-/dev/snd} name target control number
   name=$(setting JARVIS_SOUND_CARD)
@@ -21,7 +23,7 @@ sound_card() {
     return 1
   fi
   if [[ "$name" == */* ]] || ! target=$(readlink "$dir/by-path/$name"); then
-    echo "JARVIS_SOUND_CARD is $name, which isn't in /dev/snd/by-path. ls /dev/snd/by-path lists the names." >&2
+    echo "JARVIS_SOUND_CARD in jarvis/.env isn't a name in /dev/snd/by-path. ls /dev/snd/by-path lists them. $not_shown" >&2
     return 1
   fi
   control=${target##*/}
@@ -45,7 +47,7 @@ piper_voice() {
   name=$(setting JARVIS_PIPER_VOICE)
   name=${name:-en_GB-alan-medium}
   if [[ ! "$name" =~ $piper_voice_pattern ]]; then
-    echo "JARVIS_PIPER_VOICE is $name in jarvis/.env, but it must be a Piper voice name, its language, speaker and quality, like en_GB-alan-medium." >&2
+    echo "JARVIS_PIPER_VOICE in jarvis/.env must be a Piper voice name, its language, speaker and quality, like en_GB-alan-medium. $not_shown" >&2
     return 1
   fi
   echo "$name"
@@ -108,9 +110,17 @@ fi
 
 voice=$(setting JARVIS_VOICE)
 voice=${voice:-off}
-if [ "$voice" != off ] && [ "$voice" != kokoro ] && [ "$voice" != piper ]; then
-  echo "JARVIS_VOICE is $voice in jarvis/.env, but it must be off, kokoro or piper." >&2
+if [ "$voice" != off ] && [ "$voice" != kokoro ] && [ "$voice" != piper ] && [ "$voice" != elevenlabs ]; then
+  echo "JARVIS_VOICE in jarvis/.env must be off, kokoro, piper or elevenlabs, on a line of its own. $not_shown" >&2
   exit 1
+fi
+engine=$voice
+if [ "$voice" = elevenlabs ]; then
+  if [ -z "$(setting JARVIS_ELEVENLABS_KEY)" ]; then
+    echo "JARVIS_VOICE is elevenlabs, but there's no JARVIS_ELEVENLABS_KEY in jarvis/.env. The README's voice settings say how to make one." >&2
+    exit 1
+  fi
+  engine=kokoro
 fi
 
 piper_name=""
@@ -125,7 +135,7 @@ fi
 ears=$(setting JARVIS_EARS)
 ears=${ears:-off}
 if [ "$ears" != off ] && [ "$ears" != push ] && [ "$ears" != wake ]; then
-  echo "JARVIS_EARS is $ears in jarvis/.env, but it must be off, push or wake." >&2
+  echo "JARVIS_EARS in jarvis/.env must be off, push or wake, on a line of its own. $not_shown" >&2
   exit 1
 fi
 
@@ -189,21 +199,29 @@ docker build -q -t home-hub-jarvis jarvis > /dev/null || exit 1
 started=""
 stop_engine() {
   [ -n "$started" ] || return
-  echo "Stopping $voice..."
-  docker compose stop "$voice" > /dev/null 2>&1 || echo "Couldn't stop $voice. Stop it with: docker compose stop $voice" >&2
+  echo "Stopping $engine..."
+  docker compose stop "$engine" > /dev/null 2>&1 || echo "Couldn't stop $engine. Stop it with: docker compose stop $engine" >&2
 }
 trap stop_engine EXIT
 trap 'exit 130' INT
 
+role="Jarvis's speech engine"
+missing="Jarvis will say his voice is off"
+if [ "$voice" = elevenlabs ]; then
+  echo "Jarvis speaks with ElevenLabs, over the internet. Kokoro runs here too, as his spare voice for whenever that can't be used."
+  role="Jarvis's spare voice"
+  missing="Jarvis has no spare voice, and is silent whenever ElevenLabs can't be used"
+fi
+
 keep=()
-if [ -z "$(docker compose ps --status running --quiet "$voice" 2> /dev/null)" ]; then
+if [ -z "$(docker compose ps --status running --quiet "$engine" 2> /dev/null)" ]; then
   started=yes
-  echo "Starting $voice, Jarvis's speech engine..."
+  echo "Starting $engine, $role..."
 else
   keep=(--no-recreate)
-  echo "$voice is already running, so this script will leave it as it is and won't stop it afterwards."
+  echo "$engine is already running, so this script will leave it as it is and won't stop it afterwards."
 fi
-PIPER_VOICE="$piper_name" docker compose up -d "${keep[@]}" --wait --wait-timeout 300 "$voice" || echo "$voice isn't ready, so Jarvis will say his voice is off. If the lines above don't say why, try: docker compose logs --tail 20 $voice" >&2
+PIPER_VOICE="$piper_name" docker compose up -d "${keep[@]}" --wait --wait-timeout 300 "$engine" || echo "$engine isn't ready, so $missing. If the lines above don't say why, try: docker compose logs --tail 20 $engine" >&2
 trap - INT
 
 if [ "$ears" != off ]; then

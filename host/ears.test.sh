@@ -458,7 +458,7 @@ check_has "saying which card" "Starting ears with sound card 1's microphone, and
 output=$(SOUND_DIR="$snd" DOCKER_EXIT=7 with_fakes start)
 check "Docker failing makes start fail" "7" "$?"
 
-for case in "|No EARS_SOUND_CARD in ears/.env. Set it to the microphone's card from ls /dev/snd/by-path, like pci-0000:04:00.6." "pci-0000:09:00.0|EARS_SOUND_CARD is pci-0000:09:00.0, which isn't in /dev/snd/by-path. ls /dev/snd/by-path lists the names." "../controlC1|EARS_SOUND_CARD is ../controlC1, which isn't in /dev/snd/by-path. ls /dev/snd/by-path lists the names." "../by-path/pci-0000:04:00.6|EARS_SOUND_CARD is ../by-path/pci-0000:04:00.6, which isn't in /dev/snd/by-path. ls /dev/snd/by-path lists the names." "pci-0000:04:00.1|Sound card 0 (pci-0000:04:00.1) has no microphone at /dev/snd/pcmC0D0c." "odd|/dev/snd/by-path/odd doesn't lead to a sound card's mixer."; do
+for case in "|No EARS_SOUND_CARD in ears/.env. Set it to the microphone's card from ls /dev/snd/by-path, like pci-0000:04:00.6." "pci-0000:09:00.0|EARS_SOUND_CARD in ears/.env isn't a name in /dev/snd/by-path. ls /dev/snd/by-path lists them. What it says now isn't shown, since a line with two settings stuck together can hold a key." "../controlC1|EARS_SOUND_CARD in ears/.env isn't a name in /dev/snd/by-path. ls /dev/snd/by-path lists them. What it says now isn't shown, since a line with two settings stuck together can hold a key." "../by-path/pci-0000:04:00.6|EARS_SOUND_CARD in ears/.env isn't a name in /dev/snd/by-path. ls /dev/snd/by-path lists them. What it says now isn't shown, since a line with two settings stuck together can hold a key." "pci-0000:04:00.1|Sound card 0 (pci-0000:04:00.1) has no microphone at /dev/snd/pcmC0D0c." "odd|/dev/snd/by-path/odd doesn't lead to a sound card's mixer."; do
   fresh
   fake_card
   fake_model
@@ -1595,7 +1595,8 @@ for volume in 101 -1 loud 5.5 50%; do
   printf 'JARVIS_SOUND_CARD=pci-0000:04:00.6\nJARVIS_VOLUME=%s\n' "$volume" > "$work/repo/jarvis/.env"
   mic_test mic-test
   check "JARVIS_VOLUME '$volume' stops mic-test before Docker" "1|" "$mic_status|$(cat "$MIC_LOG")"
-  check_has "saying what it must be: '$volume'" "JARVIS_VOLUME is $volume in jarvis/.env, but it must be a whole number from 0 to 100, like 80." "$mic_output"
+  check_has "saying what it must be: '$volume'" "JARVIS_VOLUME in jarvis/.env must be a whole number from 0 to 100, like 80. What it says now isn't shown, since a line with two settings stuck together can hold a key." "$mic_output"
+  check "and never what the line says: '$volume'" "0" "$(grep -c -F -- "is $volume" <<< "$mic_output")"
 done
 
 for wait_for in x 61 -1 1.5 100 060 5s; do
@@ -1611,7 +1612,7 @@ for wait_for in 0 60 10; do
   check "a wait of $wait_for is passed on" "0|1" "$mic_status|$(grep -c "EARS_MIC_TEST_WAIT=$wait_for EARS_TOKEN" "$MIC_LOG")"
 done
 
-for case in "ears|EARS_SOUND_CARD=|No EARS_SOUND_CARD in ears/.env. Set it to the microphone's card from ls /dev/snd/by-path, like pci-0000:04:00.6." "ears|EARS_SOUND_CARD=pci-0000:04:00.1|Sound card 0 (pci-0000:04:00.1) has no microphone at /dev/snd/pcmC0D0c." "jarvis|JARVIS_SOUND_CARD=|No JARVIS_SOUND_CARD in jarvis/.env. Set it to the speakers' name from ls /dev/snd/by-path, like pci-0000:04:00.6." "jarvis|JARVIS_SOUND_CARD=usb-0000:00:14.0-1|Sound card 2 (usb-0000:00:14.0-1) has no speakers at /dev/snd/pcmC2D0p." "jarvis|JARVIS_SOUND_CARD=nowhere|JARVIS_SOUND_CARD is nowhere, which isn't in /dev/snd/by-path. ls /dev/snd/by-path lists the names."; do
+for case in "ears|EARS_SOUND_CARD=|No EARS_SOUND_CARD in ears/.env. Set it to the microphone's card from ls /dev/snd/by-path, like pci-0000:04:00.6." "ears|EARS_SOUND_CARD=pci-0000:04:00.1|Sound card 0 (pci-0000:04:00.1) has no microphone at /dev/snd/pcmC0D0c." "jarvis|JARVIS_SOUND_CARD=|No JARVIS_SOUND_CARD in jarvis/.env. Set it to the speakers' name from ls /dev/snd/by-path, like pci-0000:04:00.6." "jarvis|JARVIS_SOUND_CARD=usb-0000:00:14.0-1|Sound card 2 (usb-0000:00:14.0-1) has no speakers at /dev/snd/pcmC2D0p." "jarvis|JARVIS_SOUND_CARD=nowhere|JARVIS_SOUND_CARD in jarvis/.env isn't a name in /dev/snd/by-path. ls /dev/snd/by-path lists them. What it says now isn't shown, since a line with two settings stuck together can hold a key."; do
   IFS='|' read -r which line said <<< "$case"
   mic_setup
   if [ "$which" = ears ]; then printf 'EARS_TOKEN=x\n%s\n' "$line" > "$work/repo/ears/.env"; else printf '%s\n' "$line" > "$work/repo/jarvis/.env"; fi

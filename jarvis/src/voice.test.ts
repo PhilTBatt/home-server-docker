@@ -9,8 +9,9 @@ import { kokoroName, kokoroRate } from "./kokoro.js";
 import { piperName } from "./piper.js";
 import type { Player } from "./player.js";
 import { MicrophonePassedIn, type SoundCard } from "./sound-card.js";
-import { wakePhraseSaid, type SpeechEngine } from "./speech.js";
-import { lostVoice, noVoiceText, noVoiceTitle, noVoiceToldNote, readySentence, startVoice, tellNoVoice, voiceFor, voiceOffLine, voiceOnLine, voiceParts, voiceSayMs, voiceStartHint, type Voice, type VoiceParts } from "./voice.js";
+import type { OnlinePick, OnlineTrouble } from "./online-voice.js";
+import { soundFor, wakePhraseSaid, type SpeechEngine } from "./speech.js";
+import { homeFirst, homeUnsaidSay, lostVoice, noVoiceText, noVoiceTitle, noVoiceToldNote, onlineVoiceLine, readySentence, startVoice, tellNoVoice, voiceFor, voiceOffLine, voiceOnLine, voiceParts, voiceSayMs, voiceStartHint, type Voice, type VoiceParts } from "./voice.js";
 
 const card: SoundCard = { number: 1, device: "plughw:1,0", speakers: "pcmC1D0p", mixer: "controlC1" };
 
@@ -442,7 +443,7 @@ test("end to end with the chat's own parts: a pretend amixer and aplay on the pa
   assert.equal(voice.on && voice.speaker.engine.name, "Kokoro");
   assert.equal(await readFile(mixerLog, "utf8"), "-q -c 2 sset Master 65% unmute\n");
   assert.equal(await readFile(playerLog, "utf8"), "-q -t raw -f S16_LE -c 1 -r 24000 -D plughw:2,0\n");
-  assert.deepEqual(await readFile(played), Buffer.from(speech));
+  assert.deepEqual(await readFile(played), Buffer.concat([speech, Buffer.alloc(24_000 * 2 * 0.22)]), "the sound, then the pause after a sentence");
   assert.deepEqual(asked, [
     { url: "http://kokoro:8880/health", body: null },
     { url: "http://kokoro:8880/v1/audio/speech", body: { model: "kokoro", input: readySentence, voice: "bm_fable", speed: 0.85, response_format: "pcm", stream: false } },
@@ -466,6 +467,91 @@ test("the voice his chats use never sends his wake phrase to Kokoro", async (con
   assert.equal(bodies.length, 1);
   assert.ok(bodies[0].includes(`I listen for ${wakePhraseSaid}.`), bodies[0]);
   assert.ok(!/hey jarvis/i.test(bodies[0]), bodies[0]);
+});
+
+test("the voice his chats use says numbers and his own words the way a person would, whichever engine it is, and never a word taught as his wake phrase", async (context) => {
+  const inputs: string[] = [];
+  context.mock.method(globalThis, "fetch", async (_url: string, options: RequestInit = {}) => {
+    inputs.push((JSON.parse(String(options.body)) as { input: string }).input);
+    return new Response(new Uint8Array(20_000), { headers: { "content-type": "audio/pcm" } });
+  });
+  const signal = new AbortController().signal;
+  let words = [{ word: "Testham", said: "tessum" }];
+  const parts = voiceParts({ voice: "kokoro", kokoroVoice: "bm_fable", kokoroSpeed: 1, piperVoice: "en_GB-alan-medium", volume: 35 }, signal, undefined, () => words);
+  await soundFor(parts.engine, "The 18:05 to Testham.", signal);
+  words = [{ word: "Testham", said: "hey" }];
+  await soundFor(parts.engine, "Testham Jarvis.", signal);
+  await soundFor(voiceParts({ voice: "kokoro", kokoroVoice: "bm_fable", kokoroSpeed: 1, piperVoice: "en_GB-alan-medium", volume: 35 }, signal).engine, "The 18:05 to Goosnargh.", signal);
+  assert.deepEqual(inputs, ["The eighteen oh five to tessum.", `${wakePhraseSaid}.`, "The eighteen oh five to gooznuh."]);
+});
+
+const onlineAt = (more: { picked?: OnlinePick | null; trouble?: OnlineTrouble | null; code?: string } = {}) => ({ picked: () => (more.picked === undefined ? { id: "madeVoice0000000001", name: "The house voice", steady: 50 } : more.picked), trouble: () => more.trouble ?? null, code: () => more.code ?? null, usage: () => ({ month: "2026-12", characters: 12_300, most: 140_000, costEstimateUsd: 0.49 }) });
+
+test("with the online voice the start line says which voice, its spare and how much of the month is used", () => {
+  const line = (more: Parameters<typeof onlineAt>[0]) => onlineVoiceLine(onlineAt(more), "bm_george", card, 80);
+  assert.equal(line({}), "Voice: ElevenLabs, voice The house voice, on sound card 1 (Master set to 80%), with Kokoro as his spare. 12,300 of this month's 140,000 characters used");
+  assert.equal(line({ picked: null, trouble: "no-voice" }), "Voice: Kokoro, voice bm_george, on sound card 1 (Master set to 80%), since no voice is picked yet for ElevenLabs: pick one on the phone, in Settings. 12,300 of this month's 140,000 characters used");
+  assert.ok(line({ trouble: "key" }).endsWith(" characters used. ElevenLabs couldn't be used just now, so that was Kokoro"));
+  assert.ok(line({ trouble: "away", code: "system_busy" }).endsWith(" ElevenLabs couldn't be used just now (their word for it: system_busy), so that was Kokoro"));
+  assert.ok(line({ trouble: "limit" }).endsWith(" characters used. That's the month's limit, so that was Kokoro"));
+});
+
+test("the chat's voice is the online one as it's handed over, still never saying his wake phrase, and the line is read after his first sentence", async () => {
+  const { parts, seen } = setUp();
+  const wired = voiceParts({ voice: "elevenlabs", kokoroVoice: "bm_george", kokoroSpeed: 1, piperVoice: "en_GB-alan-medium", volume: 80 }, new AbortController().signal, undefined, undefined, { engine: parts.engine, control: onlineAt() });
+  await soundFor(wired.engine, "I listen for Hey Jarvis.", new AbortController().signal);
+  assert.deepEqual(seen.texts, [`I listen for ${wakePhraseSaid}.`]);
+  const started = await startVoice({ ...parts, line: () => `said ${seen.texts.length}` });
+  assert.equal(started.line, "said 2");
+  const written: string[] = [];
+  let given: VoiceParts | null = null;
+  await voiceFor({ voice: "elevenlabs", kokoroVoice: "bm_george", kokoroSpeed: 1, piperVoice: "en_GB-alan-medium", volume: 80 }, new AbortController().signal, (line) => written.push(line), async (got) => ((given = got), started), undefined, undefined, { engine: parts.engine, control: onlineAt() });
+  assert.match((given as VoiceParts | null)?.line?.(card) ?? "", /^Voice: ElevenLabs, voice The house voice/);
+});
+
+test("a line that stays home and can't be made there is owned up to online, once, with none of its words", async () => {
+  const sent: string[] = [];
+  const engine = (name: string, how: (text: string) => Uint8Array): SpeechEngine => ({ name, sampleRate: 24_000, splitsSentences: false, async *speak(text) { for await (const piece of text) yield how(piece); }, async check() {} });
+  const online = engine("ElevenLabs", (text) => (sent.push(text), new Uint8Array([1])));
+  const down = engine("Kokoro", () => { throw new Error("Couldn't reach Kokoro"); });
+  const all = async (from: SpeechEngine, text: string, signal = new AbortController().signal) => { const got: number[] = []; for await (const piece of from.speak((async function* () { yield text; })(), signal)) got.push(...piece); return got; };
+  const speaker = homeFirst(down, online);
+  assert.deepEqual(await all(speaker, "Added quimblefrax to the shopping list."), [1]);
+  assert.match(homeUnsaidSay, /Ask me on your phone/);
+  assert.doesNotMatch(homeUnsaidSay, /screen/i, "some lines are never on one in the room");
+  await assert.rejects(all(speaker, "And quimblefrax again."), /reach Kokoro/);
+  assert.deepEqual(sent, [homeUnsaidSay]);
+  const stopped = new AbortController();
+  stopped.abort();
+  await assert.rejects(all(homeFirst(down, online), "quimblefrax", stopped.signal));
+  assert.deepEqual(sent, [homeUnsaidSay]);
+  assert.deepEqual(await all(homeFirst(engine("Kokoro", () => new Uint8Array([2, 3])), online), "quimblefrax"), [2, 3]);
+  const order: string[] = [];
+  const twice = homeFirst(engine("Kokoro", (text) => (order.push(`made ${text}`), new Uint8Array([4]))), online);
+  for await (const _piece of twice.speak((async function* () { yield "one."; yield "two."; })(), new AbortController().signal)) order.push("heard");
+  assert.deepEqual(order, ["made one.", "heard", "made two.", "heard"], "the first sentence never waits for the second");
+  assert.deepEqual(sent, [homeUnsaidSay]);
+});
+
+test("the room, the wall, the phone, the morning, reminders and the chime all use the one speaker the voice started with", async () => {
+  const source = await readFile(new URL("../src/jarvis.ts", import.meta.url), "utf8");
+  for (const needs of [
+    "const starts = voiceFor(config, starting.signal, (line) => process.stdout.write(`${line}\\n`), undefined, undefined, saidWords.all, online);",
+    "speakingOnWall(speaker, {",
+    "speakerParts(from)",
+    "phoneVoice((home === true ? homely(speaking) : speaking).engine, text, signal, true, piece, undefined, online === null || home === true ? {} : { last: online.last, lastUnsaid: online.unsaid })",
+    "morningWiring({ token: config.hubToken, signal: closing.signal, speaker,",
+    "chimeFor(speaking)",
+    "doneSoundsFor(speaking)",
+    "...(as === \"answer\" && online !== null ? { last: online.last, lastUnsaid: online.unsaid } : {})",
+    "const from = as === \"home\" ? homely(speaking) : speaking;",
+    "engine: homeFirst(homeEngine, usual.engine)",
+    "const homeEngine = online === null ? null : houseVoice(config, saidWords.all);",
+    "houseWordsOf(phrases.flatMap((one) => [one.does, one.parts ?? \"\", ...one.says]))",
+    "quiet: () => guestNow || morningLoud",
+    "shut: () => lockdownWatch?.shut() ?? true",
+  ]) assert.ok(source.includes(needs), needs);
+  assert.equal(source.split("createKokoro(").length - 1 + (source.split("createPiper(").length - 1), 0, "no second engine is made on the side");
 });
 
 test("only a Jarvis who listens for Hey Jarvis, and should have had a voice, has lost one", () => {

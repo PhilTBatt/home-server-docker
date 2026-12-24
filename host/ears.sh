@@ -12,6 +12,8 @@ setting() {
   timeout 5 head -c 65536 -- "${2:-ears/.env}" 2> /dev/null | sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:][[:space:]]*//p" | tail -n 1 | sed -E "/^\"[^\"]*\"/{s/^\"([^\"]*)\".*$/\1/;b}; /^'[^']*'/{s/^'([^']*)'.*$/\1/;b}; s/ #.*$//; s/[[:space:]]+$//"
 }
 
+not_shown="What it says now isn't shown, since a line with two settings stuck together can hold a key."
+
 card_of() {
   local dir=${SOUND_DIR:-/dev/snd} name target control number
   name=$(setting "$1" "$2")
@@ -20,7 +22,7 @@ card_of() {
     return 1
   fi
   if [[ "$name" == */* ]] || ! target=$(readlink "$dir/by-path/$name"); then
-    echo "$1 is $name, which isn't in /dev/snd/by-path. ls /dev/snd/by-path lists the names." >&2
+    echo "$1 in $2 isn't a name in /dev/snd/by-path. ls /dev/snd/by-path lists them. $not_shown" >&2
     return 1
   fi
   control=${target##*/}
@@ -809,7 +811,7 @@ if [ "$1" = mic-test ]; then
   volume=$(setting JARVIS_VOLUME jarvis/.env)
   volume=${volume:-80}
   if [[ ! "$volume" =~ ^[0-9]{1,3}$ ]] || [ "$((10#$volume))" -gt 100 ]; then
-    echo "JARVIS_VOLUME is $volume in jarvis/.env, but it must be a whole number from 0 to 100, like 80." >&2
+    echo "JARVIS_VOLUME in jarvis/.env must be a whole number from 0 to 100, like 80. $not_shown" >&2
     exit 1
   fi
   volume=$((10#$volume))

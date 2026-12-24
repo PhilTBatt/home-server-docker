@@ -1187,6 +1187,130 @@ test("the queue is quiet only when nothing is waiting, being made, made and held
   assert.equal(held.queue.quiet(), true);
 });
 
+test("one last line can follow an answer: asked for once when everything else is made, played after it, and left out of the counts and the captions", async () => {
+  let asked = 0;
+  const texts: (string | undefined)[] = [];
+  const { queue, makes, plays } = setUp({ last: () => (asked++, "By the way."), lastUnsaid: () => assert.fail("it was said") });
+  queue.add("One.");
+  await turn();
+  makes[0].resolve(Uint8Array.of(1));
+  await turn();
+  assert.equal(asked, 0, "the answer hasn't ended");
+  queue.end();
+  await turn();
+  assert.deepEqual([asked, makes.map((make) => make.given)], [1, ["One.", "By the way."]]);
+  assert.equal(queue.quiet(), false);
+  makes[1].resolve(Uint8Array.of(2));
+  await turn();
+  assert.equal(plays.length, 1);
+  plays[0].resolve();
+  await turn();
+  await turn();
+  assert.deepEqual(plays.map((play) => play.given), [[1], [2]]);
+  assert.equal(queue.quiet(), false);
+  plays[1].resolve();
+  await queue.done;
+  assert.deepEqual(queue.report(), { ...nothing, requests: 1, requestedSentences: 1, firstSentenceMs: 0, firstSoundMadeMs: 0, firstSoundMs: 0, spoken: 1 });
+  const captions = startSpeechQueue({ make: async () => Uint8Array.of(1), play: async (_sound, _signal, text) => void texts.push(text), now: () => 0, since: 0, last: () => "By the way." });
+  captions.add("One.");
+  captions.end();
+  await captions.done;
+  assert.deepEqual(texts, ["One.", undefined]);
+});
+
+test("no last line follows an answer that was stopped, given up on or never spoken, and nothing to add changes nothing", async () => {
+  const never = () => assert.fail("it shouldn't be asked");
+  const silent = setUp({ last: never });
+  silent.queue.end();
+  await silent.queue.done;
+  const stopped = setUp({ last: never });
+  stopped.queue.add("One.");
+  await turn();
+  stopped.queue.stop();
+  await stopped.queue.done;
+  const lost = setUp({ last: never });
+  lost.queue.add("One.");
+  lost.queue.add("Two.");
+  lost.queue.end();
+  await turn();
+  lost.makes[0].reject(new Error("no"));
+  await turn();
+  lost.makes[1].reject(new Error("no"));
+  await lost.queue.done;
+  assert.equal(lost.queue.report().gaveUp, true);
+  const nothingToAdd = startSpeechQueue({ make: async () => Uint8Array.of(1), play: async () => {}, now: () => 0, since: 0, last: () => null, lastUnsaid: never });
+  nothingToAdd.add("One.");
+  nothingToAdd.end();
+  await nothingToAdd.done;
+  assert.equal(nothingToAdd.report().spoken, 1);
+});
+
+test("a last line that's cut off before it's played is owed again, and cutting it off isn't cutting off the answer", async () => {
+  for (const how of ["stop", "finish"] as const) {
+    let owed = 0;
+    const { queue, makes, plays } = setUp({ last: () => "By the way.", lastUnsaid: () => void owed++ });
+    queue.add("One.");
+    queue.end();
+    await turn();
+    makes[0].resolve(Uint8Array.of(1));
+    await turn();
+    if (how === "finish") {
+      assert.equal(queue.finish(), true);
+      await turn();
+      plays[0].resolve();
+    } else {
+      plays[0].resolve();
+      await turn();
+      queue.stop();
+    }
+    await queue.done;
+    assert.equal(makes[1].signal.aborted, true, how);
+    assert.deepEqual([owed, plays.length, queue.report().stopped, queue.report().spoken, queue.report().left], [1, 1, false, 1, 0], how);
+  }
+  let owed = 0;
+  const playing = setUp({ last: () => "By the way.", lastUnsaid: () => void owed++ });
+  playing.queue.add("One.");
+  playing.queue.end();
+  await turn();
+  playing.makes[0].resolve(Uint8Array.of(1));
+  await turn();
+  playing.makes[1].resolve(Uint8Array.of(2));
+  playing.plays[0].resolve();
+  await turn();
+  await turn();
+  assert.equal(playing.queue.finish(), true, "it's let finish like any sentence");
+  playing.plays[1].resolve();
+  await playing.queue.done;
+  assert.deepEqual([owed, playing.queue.report().stopped], [0, false]);
+});
+
+test("a last line that can't be made or played is no failure of the answer's", async () => {
+  let owed = 0;
+  const { queue, makes, plays } = setUp({ last: () => "By the way.", lastUnsaid: () => void owed++ });
+  queue.add("One.");
+  queue.end();
+  await turn();
+  makes[0].resolve(Uint8Array.of(1));
+  await turn();
+  makes[1].reject(new Error("no"));
+  plays[0].resolve();
+  await queue.done;
+  assert.deepEqual([owed, queue.report().failed, queue.report().problem], [1, 0, null]);
+  const played = setUp({ last: () => "By the way." });
+  played.queue.add("One.");
+  played.queue.end();
+  await turn();
+  played.makes[0].resolve(Uint8Array.of(1));
+  await turn();
+  played.makes[1].resolve(Uint8Array.of(2));
+  played.plays[0].resolve();
+  await turn();
+  await turn();
+  played.plays[1].reject(new Error("no speaker"));
+  await played.queue.done;
+  assert.deepEqual([played.queue.report().failed, played.queue.report().gaveUp], [0, false]);
+});
+
 test("each piece is played with the words it was made from, bundled ones joined, for the wall's captions", async () => {
   const texts: Array<string | undefined> = [];
   const queue = startSpeechQueue({

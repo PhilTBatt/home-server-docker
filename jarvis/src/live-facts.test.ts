@@ -25,6 +25,7 @@ test("with everything off, they say he's text only, typed to, without the hub, a
 test("they name the voice that's actually running, which may not be the one asked for", () => {
   assert.ok(liveFacts({ ...typed, voice: "kokoro" }).includes("Your voice is on: Phil hears your answers read aloud by Kokoro. He often can't see a screen, so say everything he needs out loud; while he can, a line at the end of his message says so."));
   assert.ok(liveFacts({ ...typed, voice: "piper" }).includes("read aloud by Piper"));
+  assert.ok(liveFacts({ ...typed, voice: "elevenlabs" }).includes("Phil hears your answers read aloud by ElevenLabs, or by Kokoro, your spare voice, when ElevenLabs can't. He often"));
   assert.ok(!liveFacts({ ...typed, voice: "piper" }).includes("Your voice is off"));
 });
 
@@ -89,7 +90,7 @@ test("with train changes on, they say his code passes them on once he's quiet, t
 });
 
 test("they never use double quotes, and every sentence ends cleanly, whatever is switched on", () => {
-  for (const voice of ["off", "kokoro", "piper"] as const) {
+  for (const voice of ["off", "kokoro", "piper", "elevenlabs"] as const) {
     for (const ears of ["off", "push", "wake"] as const) {
       for (const [hubTools, hubActions, codeWordsReachHub, trainAlerts] of [[false, false, false, false], [true, false, true, true], [true, true, true, false], [false, false, true, false]] as const) {
         const facts = liveFacts({ voice, ears, followUp: ears === "wake" ? 4 : null, hubTools, hubActions, codeWordsReachHub, trainAlerts, brainQuestions: trainAlerts, clock: trainAlerts, web: hubTools ? "ask" : "off" });

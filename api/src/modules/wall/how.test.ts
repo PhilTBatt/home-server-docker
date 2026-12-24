@@ -65,7 +65,7 @@ test("with his voice off there are no sentences, voice or speakers, whichever vo
   const steps = byId(howPage(allOn, told({ ...everything, JARVIS_VOICE: "off" })).steps);
   for (const id of ["sentences", "voice", "speakers"]) assert.equal(steps[id].state, "off", id);
   assert.equal(steps.voice.value, null);
-  assert.equal(byId(howPage(allOn, told({ ...everything, JARVIS_VOICE: "piper" })).steps).voice.value, "piper");
+  for (const voice of ["piper", "elevenlabs"]) assert.deepEqual([byId(howPage(allOn, told({ ...everything, JARVIS_VOICE: voice })).steps).voice.value, byId(howPage(allOn, told({ ...everything, JARVIS_VOICE: voice })).steps).sentences.state], [voice, "on"]);
 });
 
 test("the speakers say where he speaks: JARVIS_SPEAKS_ON's wall or both, and nothing for the server, which he doesn't tell", () => {
@@ -130,7 +130,7 @@ test("a switch Jarvis didn't send counts as off, as does what follows a hub swit
 });
 
 test("only the choice words the page knows are passed on, so an unexpected word is never shown", () => {
-  const page = howPage(allOn, told({ ...everything, JARVIS_ENGINE: "other", JARVIS_VOICE: "elevenlabs", JARVIS_WEB: "always", JARVIS_EARS: "always" }));
+  const page = howPage(allOn, told({ ...everything, JARVIS_ENGINE: "other", JARVIS_VOICE: "parrot", JARVIS_WEB: "always", JARVIS_EARS: "always" }));
   const steps = byId(page.steps);
   const reach = byId(page.reach);
   assert.deepEqual([steps.claude.value, steps.voice.state, steps.voice.value, reach.lookups.state, steps.mic.state], [null, "off", null, "off", "off"]);

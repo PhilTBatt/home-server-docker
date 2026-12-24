@@ -7,6 +7,8 @@ import { speakerParts, type Speaker } from "./answer-speech.js";
 import { readConfig } from "./config.js";
 import { instantEngine, instantLineList, instantLinesDir, isInstantLine, lineKey, lineStore, sentencesOf, withInstantLines, type LineStore } from "./line-cache.js";
 import type { Player } from "./player.js";
+import { saidWith, sayingProperly } from "./said-properly.js";
+import type { SaidWord } from "./said-words.js";
 import { neverSayingWakePhrase, say, soundFor, type SpeechEngine } from "./speech.js";
 import { speakingOnWall } from "./wall-voice.js";
 
@@ -57,6 +59,28 @@ test("a fixed line is made once through his voice, kept, and played from the sto
     assert.deepEqual(voice.asked, ["Done."]);
     assert.deepEqual(second, first);
     assert.equal((await kept(dir)).length, 1);
+  });
+});
+
+test("a voice that can change while he runs keeps each line under the voice it has then, and nothing made as it changed", async () => {
+  await inTemp(async (dir) => {
+    const store = lineStore(dir);
+    const voice = fakeEngine(7);
+    let picked = "one";
+    const engine = withInstantLines(voice, { voice: () => picked, speed: 1, store });
+    await said(engine, "Done.");
+    picked = "two";
+    await said(engine, "Done.");
+    await store.get("0".repeat(64));
+    assert.equal((await kept(dir)).length, 2);
+    picked = "one";
+    await said(engine, "Done.");
+    assert.equal(voice.asked.length, 2);
+    const turning = withInstantLines({ ...voice, async *speak(text, signal) { picked = "four"; yield* voice.speak(text, signal); } }, { voice: () => picked, speed: 1, store });
+    picked = "three";
+    await said(turning, "Done.");
+    await store.get("0".repeat(64));
+    assert.equal((await kept(dir)).length, 2);
   });
 });
 
@@ -168,6 +192,51 @@ test("a kept file that's empty or cut mid-sample is made again, and a store that
     const broken: LineStore = { get: async () => Promise.reject(new Error("disk gone")), put: async () => Promise.reject(new Error("disk gone")) };
     const still = fakeEngine(8);
     assert.equal((await said(withInstantLines(still, { voice: "bm_george", speed: 1, store: broken }), "Done."))[0], 8);
+  });
+});
+
+test("a sound that isn't long enough to be the whole line is played but not kept, and one kept that way is made again", async () => {
+  await inTemp(async (dir) => {
+    const store = lineStore(dir);
+    const voice = fakeEngine(6);
+    let least = 1_000;
+    const judged: string[] = [];
+    const engine = withInstantLines(voice, { voice: "bm_george", speed: 1, store, said: (text) => `${text} aloud`, whole: (text, sound) => (judged.push(text), sound.length >= least) });
+    assert.equal((await said(engine, "Done.")).length, 10);
+    await said(engine, "Done.");
+    await store.get("0".repeat(64));
+    assert.deepEqual([voice.asked.length, await kept(dir), judged[0]], [2, [], "Done. aloud"]);
+    least = 10;
+    await said(engine, "Done.");
+    await store.get("0".repeat(64));
+    await said(engine, "Done.");
+    assert.deepEqual([voice.asked.length, (await kept(dir)).length], [3, 1]);
+    least = 1_000;
+    await said(engine, "Done.");
+    assert.equal(voice.asked.length, 4);
+  });
+});
+
+test("a line said another way is still known by its own words, but kept under the way it's said, so a changed word is made again", async () => {
+  await inTemp(async (dir) => {
+    const store = lineStore(dir);
+    const voice = fakeEngine(5);
+    let words: readonly SaidWord[] = [];
+    const asSaid = saidWith(() => words);
+    const engine = withInstantLines(sayingProperly(voice, () => words), { voice: "bm_george", speed: 1, store, said: asSaid });
+    await said(engine, "Done.");
+    await said(engine, "Done.");
+    words = [{ word: "done", said: "dunn" }];
+    await said(engine, "Done.");
+    await said(engine, "Done.");
+    assert.deepEqual(voice.asked, ["Done.", "dunn."]);
+    await store.get("0".repeat(64));
+    const key = (text: string) => `${lineKey({ engine: "Kokoro", voice: "bm_george", speed: 1, rate: 24_000 }, text)}.pcm`;
+    assert.deepEqual((await kept(dir)).sort(), [key("Done."), key("dunn.")].sort());
+    const others = withInstantLines(sayingProperly(voice, () => words), { voice: "bm_george", speed: 1, store, said: asSaid, lines: (text) => text === "At 18:05." });
+    await said(others, "At 18:05.");
+    await said(others, "At 18:05.");
+    assert.deepEqual(voice.asked.slice(2), ["At six oh five."]);
   });
 });
 

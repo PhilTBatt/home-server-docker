@@ -15,7 +15,7 @@ const folderFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_DIRE
 const tailFiles = new Set(["answers.jsonl", "cant-do.jsonl"]);
 const onOff = ["off", "on"];
 const answerWords = {
-  kind: ["rating", "new chat", "speech", "look-up"],
+  kind: ["rating", "new chat", "speech", "look-up", "online-voice"],
   engine: ["sdk", "api"],
   thinking: ["keep", "drop"],
   chats: ["fresh", "resume"],
@@ -23,7 +23,7 @@ const answerWords = {
   hubTools: onOff,
   hubActions: onOff,
   sessionNotes: onOff,
-  voice: ["off", "kokoro", "piper"],
+  voice: ["off", "kokoro", "piper", "elevenlabs"],
   speechStart: ["sentence", "clause"],
   speechStop: ["now", "sentence"],
   speechBundle: onOff,
@@ -37,7 +37,7 @@ const answerWords = {
   ended: ["answered", "nothing", "failed", "timed out", "stopped"],
   error: ["api timeout", "api unreachable", "api stream error", "api empty", "timeout", "cut off", "too many tool rounds", "engine error", "engine stopped", "stopped", "no program", "no guard", "couldn't start", "no result", "other tools", "too many steps", "claude code error", "api unreadable", "api paused", "page not up", "other"],
 };
-const answerPlain = new Set(["v", "question", "questions", "kokoroSpeed", "guest", "skipThinking", "ok", "firstWordsMs", "totalMs", "rounds", "toolUses", "inputTokens", "cacheWriteTokens", "cacheReadTokens", "outputTokens", "costUsd", "earlierThinkingBlocks", "recovered", "largestRequestTokens", "refusedTools", "outsideAsked", "outsideYes", "outsideRefused", "spokeFirst", "retried", "phone", "lastRequestTokens", "firstSentenceMs", "firstSoundMadeMs", "firstSoundMs", "longestSilenceMs", "spoken", "failed", "failedMaking", "failedPlaying", "left", "requests", "requestedSentences", "stopped", "gaveUp", "tooLong", "onlyResults", "ms", "questionChars", "answerChars", "searches", "opened", "refused", "steps", "costEstimateUsd", "helperMs", "startMs", "followsOn", "judgedMs"]);
+const answerPlain = new Set(["v", "question", "questions", "kokoroSpeed", "guest", "skipThinking", "ok", "firstWordsMs", "totalMs", "rounds", "toolUses", "inputTokens", "cacheWriteTokens", "cacheReadTokens", "outputTokens", "costUsd", "earlierThinkingBlocks", "recovered", "largestRequestTokens", "refusedTools", "outsideAsked", "outsideYes", "outsideRefused", "spokeFirst", "retried", "phone", "lastRequestTokens", "firstSentenceMs", "firstSoundMadeMs", "firstSoundMs", "longestSilenceMs", "spoken", "failed", "failedMaking", "failedPlaying", "left", "requests", "characters", "requestedSentences", "stopped", "gaveUp", "tooLong", "onlyResults", "ms", "questionChars", "answerChars", "searches", "opened", "refused", "steps", "costEstimateUsd", "helperMs", "startMs", "followsOn", "judgedMs"]);
 const answerUnshown = new Set(["chat", "model", "persona", "credential", "version"]);
 const heardWords = { ender: ["loudness", "silero"], voice: ["owner", "known", "unknown"] };
 const heardPlain = new Set(["recordedMs", "textMs", "wakeMs", "pauseMs", "wake", "follow", "button", "full"]);
