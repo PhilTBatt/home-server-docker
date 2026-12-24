@@ -153,13 +153,6 @@ if [ -f "$reach" ]; then
   check "every word the hub's door answers a known token with is one the service reads as already joined, so a second join makes no second pad" "elsewhere plain" "$(grep -o 'door: "[a-z]*" }' "$reach" | sed -E 's/door: "([a-z]*)" }/\1/' | sort -u | tr '\n' ' ' | sed 's/ $//')"
   check "and they are the service's own list" 'DOORS = ("plain", "elsewhere")' "$(grep '^DOORS = ' "$here/pad.py")"
 fi
-pads="$here/../api/src/modules/gadgets/pads.ts"
-if [ -f "$pads" ]; then
-  believed=$(sed -n -E 's/^export const believeMs = ([0-9_]+);$/\1/p' "$pads" | tr -d _)
-  every=$(sed -n -E 's/^TELL_EVERY = ([0-9]+)\.([0-9])$/\1\200/p' "$here/pad.py")
-  check "the service says what's plugged in at least twice in the time the hub believes it, so one missed answer changes nothing" "yes" "$([ -n "$every" ] && [ "${believed:-0}" -ge $((every * 2 + 5000)) ] && echo yes || echo "the hub $believed ms, the service $every ms")"
-  check "and never names more than the hub takes" "$(sed -n -E 's/^export const mostTold = ([0-9]+);$/\1/p' "$pads")" "$(sed -n -E 's/^MOST_PADS = ([0-9]+)$/\1/p' "$here/pad.py")"
-fi
 recorder="$here/../ears/src/recorder.ts"
 said_s="$here/../api/src/modules/gadgets/jarvis-moves.ts"
 if [ -f "$recorder" ] && [ -f "$said_s" ]; then

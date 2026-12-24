@@ -70,8 +70,6 @@ STOP_WAIT = 1.0
 MOST_REPLY = 65536
 MOST_NAME = 60
 MOST_PADS = 8
-TELL_EVERY = 15.0
-TELL_AGAIN = 3.0
 REFUSED = 3600.0
 MOST_A_SECOND = 40
 READ_BYTES = EVENT.size * 128
@@ -1004,52 +1002,7 @@ class Press:
         self.pace = None
 
 
-class Teller:
-    def __init__(self, hub):
-        self.hub = hub
-        self.pads = []
-        self.news = threading.Event()
-        self.stopping = False
-        self.thread = threading.Thread(target=self.run, daemon=True)
-
-    def now(self, pads):
-        self.pads = [{"from": pad.label, "name": pad.own} for pad in pads]
-        self.news.set()
-
-    def tell(self, wait=None):
-        token = self.hub.token()
-        if token is None:
-            return False
-        if shut_out(self.hub, token):
-            return True
-        status, data, _ = self.hub.ask("POST", "/gadgets/pads", {"pads": self.pads}, token, wait)
-        if status == 401 and not wrong_door(status, data):
-            self.hub.refused = (token, time.monotonic() + REFUSED)
-        return status is not None and status < 500
-
-    def run(self):
-        while not self.stopping:
-            self.news.clear()
-            try:
-                told = self.tell()
-            except Exception:
-                told = False
-            if not self.stopping:
-                self.news.wait(TELL_EVERY if told else TELL_AGAIN)
-
-    def stop(self):
-        self.stopping = True
-        self.now([])
-        self.thread.join(STOP_WAIT)
-        if self.thread.is_alive():
-            return
-        self.tell(STOP_WAIT)
-        self.hub.drop()
-
-
 class Service:
-    teller = None
-
     def __init__(self, devices, hub, clock=time.monotonic, say=None):
         self.devices = devices
         self.hub = hub
@@ -1106,7 +1059,6 @@ class Service:
                 return
             self.serial += 1
             self.pads[name] = Pad(self.devices, name, fd, self.told_apart(label), self.serial)
-            self.pads[name].own = label
         except (OSError, ValueError):
             try:
                 os.close(fd)
@@ -1115,11 +1067,6 @@ class Service:
             return
         self.shut.discard(name)
         self.say("A game controller is plugged in. %d now." % len(self.pads))
-        self.tell_pads()
-
-    def tell_pads(self):
-        if self.teller is not None and not self.stopping:
-            self.teller.now(self.pads.values())
 
     def told_apart(self, label):
         taken = {pad.label for pad in self.pads.values()}
@@ -1140,12 +1087,11 @@ class Service:
         except OSError:
             pass
         self.say("A game controller has gone. %d now." % len(self.pads))
-        self.tell_pads()
 
     def scan(self, edges):
         found = candidates(self.devices)
         for name in list(self.pads):
-            if name not in found or found[name] != self.pads[name].own:
+            if name not in found:
                 self.lose(name, edges)
         self.shut &= set(found)
         for name, label in found.items():
@@ -1351,15 +1297,11 @@ class Service:
         self.handle(edges)
         self.presses.clear()
         self.hub.drop()
-        if self.teller is not None and self.teller.thread.is_alive():
-            self.teller.stop()
 
     def run(self, cable=None):
         reader, writer = os.pipe()
         os.set_blocking(reader, False)
         os.set_blocking(writer, False)
-        if self.teller is not None:
-            self.teller.thread.start()
         self.wake = reader
         signal.set_wakeup_fd(writer, warn_on_full_buffer=False)
 
@@ -1448,7 +1390,6 @@ def run():
         print("HOME_HUB_PAD_HUB must be http://localhost or http://127.0.0.1, with a port or without.", file=sys.stderr)
         return 2
     service = Service(the_devices(), hub)
-    service.teller = Teller(the_hub())
     print("Waiting for game controllers.", flush=True)
     service.run(Cable(the_devices(), the_hub()))
     return 0

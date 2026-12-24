@@ -1,4 +1,3 @@
-import { dirname, join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { PersonalStore } from "../privacy/stores.js";
 import type { WallDoes } from "../wall/routes.js";
@@ -9,8 +8,6 @@ import { createGadgets, type Gadget, type Gadgets, type GadgetsNote } from "./ga
 import { houseLevels, houseRunner, type HouseAsk } from "./house-moves.js";
 import type { Lamp } from "./lamp.js";
 import { createRunners, type MoveGroup, type Runner } from "./moves.js";
-import { padRoutes } from "./pad-routes.js";
-import { createPads, padsFileName } from "./pads.js";
 import { createPairing, type Pairing } from "./pairing.js";
 import { isPicoKind } from "./pico.js";
 import { picoOff } from "./pico-routes.js";
@@ -77,13 +74,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     cable.forget(id);
     void saved.clear(id);
   });
-  const padsAt = wiring.parts?.buttonsFile === undefined ? undefined : join(dirname(wiring.parts.buttonsFile), padsFileName);
-  const pads = createPads({ file: padsAt, start: (id) => (saved.readable() ? saved.of(id) : null), now: clock === undefined ? undefined : () => clock().getTime(), note: (line) => app.log.warn({ gadgets: { event: "pads" } }, line) });
-  await pads.load();
-  presses.keepPads(pads);
-  gadgets.watch((id) => void pads.drop(id));
-  const shared = { gadgets, pads, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked };
-  app.register(padRoutes, { prefix: wiring.prefix, ...shared });
+  const shared = { gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked };
   const pico = await setUpPico(app, { prefix: wiring.prefix, ...shared, now: clock, file: wiring.parts?.partsFile, root: wiring.parts?.root, screen: () => screenOf }, wiring.pico);
   const refusedWords = createRefusedWords({ hasScreen: (gadget) => isPicoKind(gadget.kind) && pico.saved.of(gadget).some((part) => screenParts.includes(part)), now: clock === undefined ? undefined : () => clock().getTime() });
   app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, cable, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.shown(gadget) }), mine: pico.mine });

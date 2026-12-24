@@ -4,7 +4,6 @@ import { markPattern, mostWaitedMs, proofPattern, type Lead } from "./cable.js";
 import { kindDefaults, type ButtonSet } from "./defaults.js";
 import { gadgetIdPattern, type Gadget } from "./gadgets.js";
 import { barredFor, barredSaid, benchSaid, holdAfterMs, isNever, moveOf, neverSaid, runsAny, type MoveEntry, type MoveRef, type RunAsk, type RunDone, type Runners, type Why } from "./moves.js";
-import type { Pads, PadShown, PadsShown } from "./pads.js";
 import { createTurns, type Levels } from "./turns.js";
 
 export const mostAgoMs = 1500;
@@ -20,7 +19,7 @@ export const pressActions = ["down", "up", "held", "again", "alive", "turn"] as 
 export type PressAction = (typeof pressActions)[number];
 export type Press = { boot: string; n: number; ago: number; button: string; action: PressAction; from?: string; steps?: number; lead?: Lead };
 export type PressReply = { ok: boolean; why?: Why; did: string | null; said: string; again: number | null; hold: number | null; holding: boolean; level?: number };
-export type LiveEntry = { seq: number; button: string; action: PressAction; at: string; pad?: string };
+export type LiveEntry = { seq: number; button: string; action: PressAction; at: string };
 export type Heard = { heardAt: string | null; from: string | null; seen: string[] };
 export const pressShape = { error: `Send exactly { boot, n, ago, button, action } and from or steps if there are any: boot 8 to 32 of a to z and 0 to 9, n a whole number that only goes up, ago whole milliseconds, button up to 24 of a to z, 0 to 9 and dashes, action one of ${pressActions.join(", ")}, steps -20 to 20 with turn only. The pad service passes on a press from its cable with for, the controller's id, the mark it gave that controller, the controller's own proof and waited, 0 to ${mostWaitedMs} ms, and never with from` };
 export const lockedSaid = "The hub is locked down, so buttons wait until that's undone";
@@ -79,14 +78,12 @@ type State = { boot: string | null; n: number; old: string[]; heardAt: number | 
 
 export type Presses = {
   press(gadget: Gadget, press: Press): Promise<PressReply>;
-  setFor(gadget: Gadget, button: string, pad?: string | null): ButtonSet | null;
+  setFor(gadget: Gadget, button: string): ButtonSet | null;
   buttonsOf(gadget: Gadget): Record<string, ButtonSet>;
   heard(id: string): Heard;
   live(id: string, after: number): { seq: number; presses: LiveEntry[] };
   wait(id: string, after: number, ms: number): Promise<{ seq: number; presses: LiveEntry[] }>;
   forget(id: string): void;
-  keepPads(pads: Pads): void;
-  padsOf(gadget: Gadget): (Omit<PadsShown, "pads"> & { pads: (PadShown & { buttons: Record<string, ButtonSet> })[] }) | null;
   menuUp(up: () => boolean): void;
   takeOver(first: (press: { gadget: Gadget; button: string }) => ButtonSet | null): void;
 };
@@ -102,7 +99,6 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
   const froms = new Map<string, string[]>();
   const firsts: ((press: { gadget: Gadget; button: string }) => ButtonSet | null)[] = [];
   let menuUp: () => boolean = () => false;
-  let pads: Pads | undefined;
   const stateOf = (id: string): State => {
     let state = states.get(id);
     if (state === undefined) {
@@ -115,15 +111,15 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
   const refused = (why: Why, said: string, did: string | null = null): PressReply => ({ ok: false, why, did, said, again: null, hold: null, holding: false });
 
   const allowed = (gadget: Gadget, button: string, set: ButtonSet): ButtonSet => Object.fromEntries(Object.entries(set).filter(([, ref]) => !barredFor(gadget.kind, ref.move, button)));
-  const buttonsOf = (gadget: Gadget, pad: string | null = null): Record<string, ButtonSet> => Object.fromEntries(Object.entries({ ...kindDefaults[gadget.kind].buttons, ...((pad === null ? null : pads?.of(gadget.id, pad)) ?? options.saved.of(gadget.id)) }).map(([button, set]) => [button, allowed(gadget, button, set)]));
+  const buttonsOf = (gadget: Gadget): Record<string, ButtonSet> => Object.fromEntries(Object.entries({ ...kindDefaults[gadget.kind].buttons, ...options.saved.of(gadget.id) }).map(([button, set]) => [button, allowed(gadget, button, set)]));
   const nothingOn = (gadget: Gadget): string => (runsAny(gadget.kind) ? nothingSet : benchSaid);
-  const setFor = (gadget: Gadget, button: string, pad: string | null = null): ButtonSet | null => {
+  const setFor = (gadget: Gadget, button: string): ButtonSet | null => {
     for (const first of firsts) {
       const taken = first({ gadget, button });
       if (taken !== null) return taken;
     }
     if (menuUp() && button in kindDefaults[gadget.kind].inMenu) return kindDefaults[gadget.kind].inMenu[button];
-    return buttonsOf(gadget, pad)[button] ?? null;
+    return buttonsOf(gadget)[button] ?? null;
   };
 
   const heardFrom = (gadget: Gadget, state: State, from: string): void => {
@@ -181,7 +177,6 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
       const { button } = press;
       const key = heldKey(from, button);
       if (from !== null) heardFrom(gadget, state, from);
-      const pad = gadget.kind === "pad" ? (pads?.pressed(gadget.id, from, button, !options.locked()) ?? null) : null;
       if (press.action === "alive") {
         const held = state.holding.get(key);
         if (held === undefined) return quiet();
@@ -190,7 +185,7 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
         return quiet({ holding: true });
       }
       if (!state.seen.includes(button) && state.seen.length < mostSeen) state.seen.push(button);
-      state.live = [...state.live, { seq: ++state.seq, button, action: press.action, at: new Date(state.heardAt).toISOString(), ...(pad === null ? {} : { pad }) }].slice(-liveKept);
+      state.live = [...state.live, { seq: ++state.seq, button, action: press.action, at: new Date(state.heardAt).toISOString() }].slice(-liveKept);
       for (const wake of state.waiters.splice(0)) wake();
       const late = press.ago > mostAgoMs;
       if (press.action === "up") {
@@ -199,7 +194,7 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
         if (!state.waiting.delete(key)) return quiet();
         if (late) return refused("late", "");
         if (options.locked()) return refused("locked", lockedSaid);
-        const set = setFor(gadget, button, pad);
+        const set = setFor(gadget, button);
         if (set?.press === undefined) return quiet();
         return replyOf(await run(gadget, button, set.press, "press"), set.press);
       }
@@ -207,7 +202,7 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
       if (press.action === "down") state.waiting.delete(key);
       if (late) return refused("late", "");
       if (options.locked()) return refused("locked", lockedSaid);
-      const set = setFor(gadget, button, pad);
+      const set = setFor(gadget, button);
       if (press.action === "turn") {
         if (set?.turn === undefined) return refused("nothing there", set === null || (set.press === undefined && set.hold === undefined) ? nothingOn(gadget) : turnSaid);
         if (barredFor(gadget.kind, set.turn.move, button)) return refused("never", barredSaid(gadget.kind, set.turn.move));
@@ -276,11 +271,6 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
       for (const wake of state.waiters.splice(0)) wake();
       states.delete(id);
       froms.delete(id);
-    },
-    keepPads: (kept) => void (pads = kept),
-    padsOf(gadget) {
-      const shown = gadget.kind === "pad" ? pads?.shown(gadget.id) : undefined;
-      return shown === undefined ? null : { ...shown, pads: shown.pads.map((pad) => ({ ...pad, buttons: buttonsOf(gadget, pad.id) })) };
     },
     menuUp: (up) => void (menuUp = up),
     takeOver: (first) => void firsts.push(first),

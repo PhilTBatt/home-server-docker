@@ -18,7 +18,6 @@ export type SavedButtons = {
   set(id: string, button: string, set: ButtonSet): Promise<"saved" | "full" | "not saved">;
   clear(id: string, button?: string): Promise<"cleared" | "not saved">;
   count(): number;
-  readable(): boolean;
 };
 
 function isRef(value: unknown): value is MoveRef {
@@ -33,12 +32,6 @@ function isSet(value: unknown): value is ButtonSet {
   return Object.entries(value).every(([key, ref]) => (key === "press" || key === "hold" || key === "turn") && isRef(ref));
 }
 
-export function isChanged(value: unknown): value is Changed {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const each = Object.entries(value);
-  return each.length <= mostChanged && each.every(([button, set]) => buttonPattern.test(button) && isSet(set));
-}
-
 export function readButtons(text: string): Record<string, Changed> | null {
   let parsed: unknown;
   try {
@@ -51,7 +44,11 @@ export function readButtons(text: string): Record<string, Changed> | null {
   if (Object.keys(file).sort().join(",") !== "gadgets,v" || file.v !== 1 || typeof file.gadgets !== "object" || file.gadgets === null || Array.isArray(file.gadgets)) return null;
   const all = Object.entries(file.gadgets as Record<string, unknown>);
   if (all.length > mostGadgets) return null;
-  if (!all.every(([id, changed]) => gadgetIdPattern.test(id) && isChanged(changed))) return null;
+  for (const [id, changed] of all) {
+    if (!gadgetIdPattern.test(id) || typeof changed !== "object" || changed === null || Array.isArray(changed)) return null;
+    const each = Object.entries(changed);
+    if (each.length > mostChanged || !each.every(([button, set]) => buttonPattern.test(button) && isSet(set))) return null;
+  }
   return Object.fromEntries(all) as Record<string, Changed>;
 }
 
@@ -110,6 +107,5 @@ export function createSavedButtons(options: { file?: string; save?: Save; read?:
       return (await keep(next)) ? "cleared" : "not saved";
     }),
     count: () => Object.values(held).reduce((sum, changed) => sum + Object.keys(changed).length, 0),
-    readable: () => !damaged,
   };
 }

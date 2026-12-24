@@ -195,7 +195,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: When your Xbox pad can't do something, like hold to talk with me muted, the TV says why for three seconds. And Y goes all the way home now, to Home's first tab. B still just goes back.
 - 2026-12-24: The filament box, door board and window board are gadgets now: add one on your phone, run one set-up file, and updates come over Wi-Fi. One you set up by hand keeps working, and can be added again with its name and readings.
 - 2026-12-24: If the Wi-Fi's down, take the controller off its battery box and put its lead in the server. It works down the cable, menu and all, and its screen says so. Back on the battery box it's on Wi-Fi again.
-- 2026-12-24: On your phone's Gadgets page each game controller has its own card now: whether it's connected, its own drawing that lights up, and its own buttons. A new one shows up when you plug it in, starting from what you had.
 
 ## Already told
 
