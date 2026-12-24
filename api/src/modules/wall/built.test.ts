@@ -235,7 +235,7 @@ test("keep this page keeps the one on the wall, lists it with its words, opens i
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/built" })).json().details.kept, true);
   const listed = (await app.inject({ method: "GET", url: "/wall/pages" })).json().pages;
   assert.deepEqual(listed.at(-1), { id: "kepta", title: "Tomorrow", say: ["show me the tomorrow page"], private: false, listed: false });
-  assert.deepEqual(listed.at(-2).id, "overnight");
+  assert.deepEqual(listed.at(-2).id, "robots");
   await app.inject({ method: "POST", url: "/wall/page/back", payload: { by: "words" } });
   const opened = await app.inject({ method: "POST", url: "/wall/page", payload: { page: "kepta", by: "words" } });
   assert.deepEqual([opened.statusCode, opened.json()], [200, { open: "kepta", seconds: 120 }]);
@@ -246,7 +246,7 @@ test("keep this page keeps the one on the wall, lists it with its words, opens i
   const gone = await app.inject({ method: "POST", url: "/wall/built/forget", payload: { id: "kepta" } });
   assert.deepEqual([gone.statusCode, gone.json()], [200, { forgot: "kepta", title: "Tomorrow", count: 0 }]);
   assert.deepEqual((await app.inject({ method: "POST", url: "/wall/built/forget", payload: { id: "kepta" } })).json(), noSuchKept);
-  assert.equal((await app.inject({ method: "GET", url: "/wall/pages" })).json().pages.at(-1).id, "overnight");
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages" })).json().pages.at(-1).id, "robots");
   assert.equal((await app.inject({ method: "GET", url: "/wall/pages/built" })).json().details.kept, false, "still on the wall, no longer kept");
 });
 
@@ -259,7 +259,7 @@ test("keeping refuses a thirteenth page and says when the file can't be written"
   await full.app.inject({ method: "POST", url: "/wall/built", payload: tomorrow });
   assert.deepEqual([(await full.app.inject({ method: "POST", url: "/wall/built/keep", payload: {} })).statusCode], [409]);
   assert.deepEqual((await full.app.inject({ method: "POST", url: "/wall/built/keep", payload: {} })).json(), tooManyKept);
-  assert.equal((await full.app.inject({ method: "GET", url: "/wall/pages" })).json().pages.length, 12 + 12, "the 12 pages that are on, then the kept ones");
+  assert.equal((await full.app.inject({ method: "GET", url: "/wall/pages" })).json().pages.length, 13 + 12, "the 13 pages that are on, then the kept ones");
   const broken = await builtApp({ built: createBuiltPages({ file: join(dir, "other.json"), save: () => Promise.reject(new Error("no")) }) });
   await broken.app.inject({ method: "POST", url: "/wall/built", payload: tomorrow });
   const refused = await broken.app.inject({ method: "POST", url: "/wall/built/keep", payload: {} });

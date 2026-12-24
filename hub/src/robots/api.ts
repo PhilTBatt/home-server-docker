@@ -1,0 +1,235 @@
+import type { Branch, Settings, TreeNode } from "./evolve.js";
+import type { Frames, Outcome } from "./goals.js";
+import { readRobot, type Robot } from "./model.js";
+
+export type Summary = { id: string; name: string; rev: number; changed: string; parts: number; motors: number; grams: number };
+export type Listing = { robots: Summary[]; open: string | null; most: number };
+export type Saved = { id: string; name: string; rev: number; changed: string; robot: Robot };
+export type Current = { rev: number; name: string; robot: Robot };
+export type Failure = { ok: false; why: "login" | "offline" | "refused" | "gone" | "stale" | "odd"; words: string; current?: Current };
+export type Reply<T> = { ok: true; value: T } | Failure;
+export type RunState = "running" | "done" | "stopped" | "failed";
+export type RunSummary = { id: string; name: string; robot: string; robotName: string; parent: { run: string; node: string } | null; goal: string; kind: string; hidden: number | null; bodies: boolean; seed: number; size: number; state: RunState; why: string | null; gen: number; until: { gen: number; at: string | null }; best: number | null; bestNode: string | null; alive: number; nodes: number; started: string; changed: string; perMinute: number | null; memory: number | null };
+export type RunView = RunSummary & { base: Robot; tree: TreeNode[]; branches: Omit<Branch, "pool" | "ranks">[] };
+export type Runs = { runs: RunSummary[]; going: string | null; paused: boolean; down: boolean; most: number };
+export type TryRow = { id: string; challenge: string; who: "you" | "evolver"; name: string; score: number; facts: string; at: string };
+export type Board = { id: string; name: string; rules: string[]; unit: string; better: "more" | "less"; mark: number | null; board: TryRow[] };
+export type Tried = { scored: false; why: string; facts: string } | { scored: true; score: number; facts: string; place: number; board: TryRow[] };
+export type Replay = { robot: Robot; frames: Frames; outcome: Outcome };
+
+const idPattern = /^[0-9a-f]{8}$/;
+export const loginWords = "Log in on the hub's main page first, then come back.";
+export const offlineWords = "the hub didn't answer";
+export const oddWords = "the hub's answer wasn't what this page expects";
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function clean(value: unknown, most: number): string | null {
+  return typeof value === "string" ? [...value].filter((char) => char >= " " && char !== "\u007f").join("").slice(0, most) : null;
+}
+
+function whole(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+export function readSummary(value: unknown): Summary | null {
+  if (!isObject(value)) return null;
+  const name = clean(value.name, 40);
+  const changed = clean(value.changed, 30);
+  const rev = whole(value.rev);
+  const parts = whole(value.parts);
+  const motors = whole(value.motors);
+  if (typeof value.id !== "string" || !idPattern.test(value.id) || name === null || name === "" || changed === null || rev === null || rev < 1 || parts === null || motors === null || typeof value.grams !== "number" || !Number.isFinite(value.grams)) return null;
+  return { id: value.id, name, rev, changed, parts, motors, grams: value.grams };
+}
+
+export function readListing(value: unknown): Listing | null {
+  if (!isObject(value) || !Array.isArray(value.robots)) return null;
+  const robots: Summary[] = [];
+  for (const raw of value.robots as unknown[]) {
+    const summary = readSummary(raw);
+    if (summary === null) return null;
+    robots.push(summary);
+  }
+  const open = typeof value.open === "string" && robots.some((one) => one.id === value.open) ? value.open : null;
+  return { robots, open, most: whole(value.most) ?? 30 };
+}
+
+export function readCurrent(value: unknown): Current | null {
+  if (!isObject(value)) return null;
+  const name = clean(value.name, 40);
+  const rev = whole(value.rev);
+  const read = readRobot(value.robot);
+  if (name === null || name === "" || rev === null || rev < 1 || "problem" in read) return null;
+  return { rev, name, robot: read.robot };
+}
+
+export function readSaved(value: unknown): Saved | null {
+  const current = readCurrent(value);
+  if (current === null || !isObject(value) || typeof value.id !== "string" || !idPattern.test(value.id)) return null;
+  return { ...current, id: value.id, changed: clean(value.changed, 30) ?? "" };
+}
+
+export function readDone(value: unknown): { robot: Summary; rev: number } | null {
+  if (!isObject(value)) return null;
+  const robot = readSummary(value.robot);
+  const rev = whole(value.rev);
+  return robot === null || rev === null || rev < 1 ? null : { robot, rev };
+}
+
+const states: readonly string[] = ["running", "done", "stopped", "failed"];
+
+export function readRunSummary(value: unknown): RunSummary | null {
+  if (!isObject(value) || typeof value.id !== "string" || !idPattern.test(value.id) || typeof value.state !== "string" || !states.includes(value.state)) return null;
+  const name = clean(value.name, 40);
+  const robotName = clean(value.robotName, 40);
+  const until = value.until;
+  if (name === null || robotName === null || !isObject(until) || typeof until.gen !== "number" || typeof value.gen !== "number" || typeof value.goal !== "string") return null;
+  const numberOrNull = (one: unknown): number | null => (typeof one === "number" && Number.isFinite(one) ? one : null);
+  const parent = isObject(value.parent) && typeof value.parent.run === "string" && typeof value.parent.node === "string" ? { run: value.parent.run, node: value.parent.node } : null;
+  return { id: value.id, name, robot: String(value.robot), robotName, parent, goal: value.goal, kind: String(value.kind), hidden: numberOrNull(value.hidden), bodies: value.bodies === true, seed: numberOrNull(value.seed) ?? 0, size: numberOrNull(value.size) ?? 0, state: value.state as RunState, why: clean(value.why, 200), gen: value.gen, until: { gen: until.gen, at: clean(until.at, 30) }, best: numberOrNull(value.best), bestNode: clean(value.bestNode, 8), alive: numberOrNull(value.alive) ?? 0, nodes: numberOrNull(value.nodes) ?? 0, started: clean(value.started, 30) ?? "", changed: clean(value.changed, 30) ?? "", perMinute: numberOrNull(value.perMinute), memory: numberOrNull(value.memory) };
+}
+
+export function readRuns(value: unknown): Runs | null {
+  if (!isObject(value) || !Array.isArray(value.runs)) return null;
+  const runs: RunSummary[] = [];
+  for (const raw of value.runs as unknown[]) {
+    const one = readRunSummary(raw);
+    if (one === null) return null;
+    runs.push(one);
+  }
+  return { runs, going: typeof value.going === "string" ? value.going : null, paused: value.paused === true, down: value.down === true, most: whole(value.most) ?? 24 };
+}
+
+export function readRunView(value: unknown): RunView | null {
+  const summary = readRunSummary(value);
+  if (summary === null || !isObject(value) || !Array.isArray(value.tree) || !Array.isArray(value.branches)) return null;
+  const base = readRobot(value.base);
+  if ("problem" in base) return null;
+  for (const node of value.tree as unknown[]) if (!isObject(node) || typeof node.id !== "string" || !isObject(node.genome) || !Array.isArray(node.genome.brain) || !Array.isArray(node.genome.body) || !isObject(node.outcome) || typeof node.score !== "number") return null;
+  for (const branch of value.branches as unknown[]) if (!isObject(branch) || typeof branch.id !== "number" || !Array.isArray(branch.scores)) return null;
+  return { ...summary, base: base.robot, tree: value.tree as TreeNode[], branches: value.branches as RunView["branches"] };
+}
+
+function readTryRow(value: unknown): TryRow | null {
+  if (!isObject(value) || typeof value.id !== "string" || typeof value.score !== "number" || (value.who !== "you" && value.who !== "evolver")) return null;
+  return { id: value.id, challenge: String(value.challenge), who: value.who, name: clean(value.name, 40) ?? "", score: value.score, facts: clean(value.facts, 200) ?? "", at: clean(value.at, 30) ?? "" };
+}
+
+function readRows(value: unknown): TryRow[] | null {
+  if (!Array.isArray(value)) return null;
+  const rows: TryRow[] = [];
+  for (const raw of value as unknown[]) {
+    const row = readTryRow(raw);
+    if (row === null) return null;
+    rows.push(row);
+  }
+  return rows;
+}
+
+export function readBoards(value: unknown): Board[] | null {
+  if (!isObject(value) || !Array.isArray(value.challenges)) return null;
+  const boards: Board[] = [];
+  for (const raw of value.challenges as unknown[]) {
+    if (!isObject(raw) || typeof raw.id !== "string" || !Array.isArray(raw.rules)) return null;
+    const rows = readRows(raw.board);
+    if (rows === null) return null;
+    boards.push({ id: raw.id, name: clean(raw.name, 60) ?? "", rules: raw.rules.map((rule) => clean(rule, 240) ?? ""), unit: clean(raw.unit, 12) ?? "", better: raw.better === "less" ? "less" : "more", mark: typeof raw.mark === "number" ? raw.mark : null, board: rows });
+  }
+  return boards;
+}
+
+export function readTried(value: unknown): Tried | null {
+  if (!isObject(value)) return null;
+  if (value.scored === false) return { scored: false, why: clean(value.why, 200) ?? "", facts: clean(value.facts, 200) ?? "" };
+  const rows = readRows(value.board);
+  if (value.scored !== true || typeof value.score !== "number" || rows === null) return null;
+  return { scored: true, score: value.score, facts: clean(value.facts, 200) ?? "", place: typeof value.place === "number" ? value.place : -1, board: rows };
+}
+
+function errorOf(json: unknown): string {
+  const words = isObject(json) ? clean(json.error, 200) : null;
+  return words === null || words === "" ? "the hub said no" : words;
+}
+
+export type Ask = (method: string, path: string, body?: unknown) => Promise<{ status: number; json: unknown } | null>;
+
+export const askHub: Ask = async (method, path, body) => {
+  try {
+    const response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const json: unknown = await response.json().catch(() => null);
+    return { status: response.status, json };
+  } catch {
+    return null;
+  }
+};
+
+async function asked<T>(ask: Ask, method: string, path: string, body: unknown, read: (json: unknown) => T | null): Promise<Reply<T>> {
+  const reply = await ask(method, path, body);
+  if (reply === null) return { ok: false, why: "offline", words: offlineWords };
+  if (reply.status === 401) return { ok: false, why: "login", words: loginWords };
+  if (reply.status === 404) return { ok: false, why: "gone", words: errorOf(reply.json) };
+  if (reply.status === 409 && isObject(reply.json) && reply.json.current !== undefined) {
+    const current = readCurrent(reply.json.current);
+    return current === null ? { ok: false, why: "odd", words: oddWords } : { ok: false, why: "stale", words: errorOf(reply.json), current };
+  }
+  if (reply.status < 200 || reply.status > 299) return { ok: false, why: reply.status >= 500 && reply.status !== 503 ? "offline" : "refused", words: reply.status >= 500 && !isObject(reply.json) ? offlineWords : errorOf(reply.json) };
+  const value = read(reply.json);
+  return value === null ? { ok: false, why: "odd", words: oddWords } : { ok: true, value };
+}
+
+export type Hub = ReturnType<typeof createHub>;
+
+export function createHub(ask: Ask = askHub) {
+  const run = (json: unknown): RunSummary | null => (isObject(json) ? readRunSummary(json.run) : null);
+  return {
+    list: () => asked(ask, "GET", "/api/robots", undefined, readListing),
+    get: (id: string) => asked(ask, "GET", `/api/robots/${id}`, undefined, readSaved),
+    add: (name: string, robot: Robot) => asked(ask, "POST", "/api/robots", { name, robot }, readDone),
+    save: (id: string, rev: number, fields: { name?: string; robot?: Robot }) => asked(ask, "PUT", `/api/robots/${id}`, { rev, ...fields }, readDone),
+    copy: (id: string) => asked(ask, "POST", `/api/robots/${id}/copy`, {}, readDone),
+    remove: (id: string) => asked(ask, "DELETE", `/api/robots/${id}`, undefined, readListing),
+    open: (id: string | null) => asked(ask, "PUT", "/api/robots/open", { id }, (json) => (isObject(json) ? true : null)),
+    runs: () => asked(ask, "GET", "/api/robots/runs", undefined, readRuns),
+    run: (id: string) => asked(ask, "GET", `/api/robots/runs/${id}`, undefined, readRunView),
+    start: (robot: string, name: string, settings: Settings, generations: number, minutes: number | null) => asked(ask, "POST", "/api/robots/runs", { robot, name, settings, until: { generations, minutes } }, run),
+    stop: (id: string) => asked(ask, "POST", `/api/robots/runs/${id}/stop`, {}, run),
+    carryOn: (id: string, generations: number, minutes: number | null) => asked(ask, "POST", `/api/robots/runs/${id}/carry-on`, { generations, minutes }, run),
+    stopBranch: (id: string, branch: number) => asked(ask, "POST", `/api/robots/runs/${id}/branches/${branch}/stop`, {}, readRunView),
+    split: (id: string, node: string) => asked(ask, "POST", `/api/robots/runs/${id}/split`, { node }, readRunView),
+    fork: (id: string, node: string, name: string, goal: string, generations: number) => asked(ask, "POST", `/api/robots/runs/${id}/fork`, { node, name, goal, generations }, run),
+    keep: (id: string, node: string, name: string) => asked(ask, "POST", `/api/robots/runs/${id}/keep`, { node, name }, readDone),
+    rename: (id: string, name: string) => asked(ask, "PUT", `/api/robots/runs/${id}`, { name }, run),
+    removeRun: (id: string) => asked(ask, "DELETE", `/api/robots/runs/${id}`, undefined, (json) => (isObject(json) ? true : null)),
+    boards: () => asked(ask, "GET", "/api/robots/challenges", undefined, readBoards),
+    attempt: (challenge: string, from: { saved: string } | { run: string; node: string }) => asked(ask, "POST", `/api/robots/challenges/${challenge}/tries`, from, readTried),
+    tried: (id: string) => asked(ask, "GET", `/api/robots/challenges/tries/${id}`, undefined, (json) => (isObject(json) ? readCurrent({ rev: 1, name: json.name, robot: json.robot }) : null)),
+    removeTry: (id: string) => asked(ask, "DELETE", `/api/robots/challenges/tries/${id}`, undefined, (json) => (isObject(json) ? true : null)),
+    toPrintList: (text: string, note: string) => asked(ask, "POST", "/api/print-list", { text, note }, (json) => (isObject(json) && isObject(json.item) && typeof json.item.id === "string" ? { id: json.item.id } : null)),
+    linkPrint: (item: string, model: string, title: string) => asked(ask, "PUT", `/api/print-list/${item}/model`, { id: model, title }, (json) => (isObject(json) ? true : null)),
+    models: () => asked(ask, "GET", "/api/model-library", undefined, (json) => (isObject(json) && Array.isArray(json.models) ? (json.models as unknown[]).flatMap((one) => (isObject(one) && typeof one.id === "string" && /^[a-z0-9][a-z0-9-]{0,39}$/.test(one.id) && (one.type === "stl" || one.type === "3mf") ? [{ id: one.id, title: clean(one.title, 80) ?? one.id, type: one.type as "stl" | "3mf" }] : [])) : null)),
+  };
+}
+
+export async function uploadModel(name: string, bytes: Uint8Array): Promise<Reply<{ id: string }>> {
+  try {
+    const response = await fetch("/api/model-library/upload", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream", "File-Name": encodeURIComponent(name) }, body: bytes as unknown as BodyInit });
+    const json: unknown = await response.json().catch(() => null);
+    if (response.status === 401) return { ok: false, why: "login", words: loginWords };
+    if (response.status !== 201 || !isObject(json) || !isObject(json.model) || typeof json.model.id !== "string") return { ok: false, why: "refused", words: errorOf(json) };
+    return { ok: true, value: { id: json.model.id } };
+  } catch {
+    return { ok: false, why: "offline", words: offlineWords };
+  }
+}
+
+export async function modelBytes(id: string, type: "stl" | "3mf"): Promise<Uint8Array | null> {
+  try {
+    const response = await fetch(type === "stl" ? `/api/model-library/${id}/file` : `/api/model-library/${id}/mesh/first`, { credentials: "same-origin", cache: "no-store" });
+    return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,101 @@
+// @ts-check
+import { lookTheme } from "./wall-look-pen.js";
+
+/** @typedef {import("./wall-look-pen.js").Pen} Pen */
+/** @typedef {import("./wall-look-pen.js").LookFrame} LookFrame */
+/** @typedef {{ look: "family", gens: number, upto: number, lanes: number, nodes: number[][], scores: [number, string][] }} Family */
+
+export const left = 790;
+export const right = 1770;
+export const top = 290;
+export const bottom = 870;
+export const growSeconds = 14;
+export const holdSeconds = 6;
+export const mostNodes = 240;
+export const mostLanes = 12;
+const full = Math.PI * 2;
+/** @type {WeakMap<object, number>} */
+const firstSeen = new WeakMap();
+
+/** @param {object} draw @param {number} t @returns {number} */
+export function sinceSeen(draw, t) {
+  const at = firstSeen.get(draw);
+  if (at === undefined || at > t) {
+    firstSeen.set(draw, t);
+    return 0;
+  }
+  return t - at;
+}
+
+/** @param {Family} draw @param {number} seconds @param {boolean} still @returns {number} */
+export function grownTo(draw, seconds, still) {
+  if (still || draw.upto === 0) return draw.upto;
+  const into = seconds % (growSeconds + holdSeconds);
+  return Math.min(draw.upto, (draw.upto * into) / growSeconds);
+}
+
+/** @param {Family} draw @param {number[]} node @returns {[number, number]} */
+export function placeOf(draw, node) {
+  const lane = (bottom - top) / draw.lanes;
+  return [left + (node[0] / draw.gens) * (right - left), top + node[1] * lane + lane * 0.88 - node[3] * lane * 0.76];
+}
+
+/** @param {Family} draw @param {number} generation @returns {string} */
+export function scoreAt(draw, generation) {
+  let found = "";
+  for (const [at, words] of draw.scores) if (at <= generation) found = words;
+  return found;
+}
+
+/** @param {unknown} value @returns {value is number} */
+const whole = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+/** @param {Pen} pen @param {number} lanes @param {number} a */
+function rails(pen, lanes, a) {
+  const lane = (bottom - top) / lanes;
+  for (let at = 0; at < lanes; at++) pen.line([[left, top + at * lane + lane * 0.88], [right, top + at * lane + lane * 0.88]], "slab", 2, a * 0.5, { flat: true });
+}
+
+/** @type {import("./wall-look-pen.js").Look} */
+export const look = {
+  cont: 0,
+  fits(_tab, draw) {
+    if (draw.look !== "family" || !whole(draw.gens) || draw.gens < 1 || draw.gens > 9999 || !whole(draw.upto) || draw.upto > draw.gens || !whole(draw.lanes) || draw.lanes < 1 || draw.lanes > mostLanes) return false;
+    if (!Array.isArray(draw.nodes) || draw.nodes.length < 1 || draw.nodes.length > mostNodes || !Array.isArray(draw.scores) || draw.scores.length > 80) return false;
+    if (!draw.scores.every((/** @type {unknown} */ one) => Array.isArray(one) && one.length === 2 && whole(one[0]) && typeof one[1] === "string" && one[1].length <= 24)) return false;
+    return draw.nodes.every((/** @type {unknown} */ node, /** @type {number} */ index) => Array.isArray(node) && node.length === 5 && whole(node[0]) && node[0] <= draw.gens && whole(node[1]) && node[1] < draw.lanes && Number.isInteger(node[2]) && node[2] >= -1 && node[2] < index && typeof node[3] === "number" && node[3] >= 0 && node[3] <= 1 && (node[4] === 0 || node[4] === 1));
+  },
+  paint(pen, f) {
+    const draw = /** @type {Family} */ (/** @type {unknown} */ (f.draw));
+    const a = f.a;
+    const grown = grownTo(draw, sinceSeen(draw, f.t), f.still);
+    rails(pen, draw.lanes, a);
+    const places = draw.nodes.map((node) => placeOf(draw, node));
+    for (const best of [0, 1]) {
+      draw.nodes.forEach((node, index) => {
+        if (node[4] !== best || node[0] > grown || node[2] < 0) return;
+        pen.line([places[node[2]], places[index]], best === 1 ? lookTheme.on : "civic", best === 1 ? 5 : 2.5, a * (best === 1 ? 1 : 0.7), { flat: best === 0 });
+      });
+    }
+    const k = pen.k;
+    draw.nodes.forEach((node, index) => {
+      if (node[0] > grown) return;
+      const [x, y] = places[index];
+      const fresh = Math.max(0, 1 - (grown - node[0]) * 0.5);
+      k.beginPath();
+      k.arc(x, y, (node[4] === 1 ? 9 : 6) + fresh * 6, 0, full);
+      k.globalAlpha = Math.min(1, a);
+      k.fillStyle = node[4] === 1 ? lookTheme.on : pen.colour("civic");
+      k.fill();
+      k.globalAlpha = 1;
+    });
+    const at = Math.floor(grown);
+    pen.line([[left + (grown / draw.gens) * (right - left), top - 20], [left + (grown / draw.gens) * (right - left), bottom]], "soft", 2, a * 0.35, { flat: true });
+    pen.text(`Generation ${at}`, left, 222, 40, lookTheme.ink, a, "left", 700);
+    pen.text(scoreAt(draw, at), right, 222, 40, lookTheme.on, a, "right", 700);
+  },
+  bare(pen, f) {
+    rails(pen, 3, f.a);
+  },
+  rests: (f) => f.still || f.draw?.upto === 0,
+};

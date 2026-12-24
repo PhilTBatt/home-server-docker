@@ -67,7 +67,7 @@ const behindSwitches: { id: string; without?: Record<string, string>; private?: 
   { id: "model", private: true },
   { id: "timelapse", without: { PRINTER: "off" }, private: true },
 ];
-const alwaysThere = ["server", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages", "ask", "bench", "settings", "calendar", "overnight"];
+const alwaysThere = ["server", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages", "ask", "bench", "settings", "calendar", "overnight", "robots"];
 const ownSwitch = ["network", "media", "github", "memory", "wifi", "devices", "explorer", "mail", "daymap", "mission", "room", "canvas", "claudepage", "map", "traindiagram", "trainmap", "shared", "sensors"];
 
 const switchedOffWords = [["GET", "/page-review", pageReviewOff], ["GET", "/city/growth", growthOff], ["POST", "/library/show", wallOff]] as const;

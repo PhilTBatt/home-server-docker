@@ -1,0 +1,101 @@
+import { plaSource, plaAlso } from "../sources.js";
+import { useEffect, useState } from "preact/hooks";
+import type { Board, Hub, TryRow } from "../api.js";
+import { challenges, type Challenge } from "../challenges.js";
+import type { Robot } from "../model.js";
+import { pla } from "../parts.js";
+import { rangeWords, strengthOf, strengthSays } from "../strength.js";
+import { Note, Panel } from "./bits.js";
+
+export type ChallengesProps = { robot: Robot; robotId: string | null; dirty: boolean; hub: Hub; onWatch: (challenge: Challenge) => void; onPrint: (robot: Robot, name: string) => Promise<string>; say: (words: string) => void };
+
+export function boardOf(boards: readonly Board[] | null, challenge: Challenge): TryRow[] {
+  return boards?.find((one) => one.id === challenge.id)?.board ?? [];
+}
+
+export function ChallengesTab({ robot, robotId, dirty, hub, onWatch, onPrint, say }: ChallengesProps) {
+  const [boards, setBoards] = useState<Board[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [last, setLast] = useState<{ id: string; words: string } | null>(null);
+  const load = async (): Promise<void> => {
+    const got = await hub.boards();
+    if (got.ok) setBoards(got.value);
+  };
+  useEffect(() => void load(), []);
+  const attempt = async (challenge: Challenge): Promise<void> => {
+    const need = challenge.needs(robot);
+    if (need !== null) return setLast({ id: challenge.id, words: need });
+    if (robotId === null || dirty) return say("It saves a moment after your last change. Try again once it says Saved.");
+    setBusy(challenge.id);
+    onWatch(challenge);
+    const got = await hub.attempt(challenge.id, { saved: robotId });
+    setBusy(null);
+    if (!got.ok) return setLast({ id: challenge.id, words: `No score: ${got.words}.` });
+    const tried = got.value;
+    setLast({ id: challenge.id, words: tried.scored ? `${tried.score} ${challenge.unit}${tried.place >= 0 ? `, number ${tried.place + 1} on the board` : ", not in the top ten"}. ${tried.facts}` : `${tried.why} ${tried.facts}`.trim() });
+    if (tried.scored) setBoards((before) => (before === null ? before : before.map((one) => (one.id === challenge.id ? { ...one, board: tried.board } : one))));
+  };
+  const print = async (row: TryRow): Promise<void> => {
+    setBusy(row.id);
+    const got = await hub.tried(row.id);
+    say(got.ok ? await onPrint(got.value.robot, row.name) : got.words);
+    setBusy(null);
+  };
+  const strength = strengthOf(robot, 5000);
+  return (
+    <div class="rb-tray rb-tray-tall" aria-label="Challenges">
+      {challenges.map((challenge) => {
+        const rows = boardOf(boards, challenge);
+        return (
+          <Panel title={challenge.name}>
+            <ul class="rb-list">
+              {challenge.rules.map((rule) => (
+                <li>{rule}</li>
+              ))}
+            </ul>
+            {challenge.id === "hold" ? (
+              <>
+                <Note>{strength.weakest === null ? "With 5 kg on its body, no printed part of this robot is bent." : `With 5 kg on its body, this robot's weakest part (${strength.weakest.part}) could take ${rangeWords(strength.weakest.low, strength.weakest.high)} that load before it breaks.`}{strength.busiest !== null && strength.busiest.share > 1 ? ` Its servo ${strength.busiest.joint} would need ${strength.busiest.share.toFixed(1)} times its stall torque to hold it.` : ""}{strength.tips ? " Its weight sits outside its feet, so it would tip." : ""}</Note>
+                <Note>{strengthSays}</Note>
+                <p class="rb-source">
+                  <a href={plaSource} rel="noreferrer noopener" target="_blank">Bambu's PLA Basic sheet</a>
+                  {" · "}
+                  <a href={plaAlso} rel="noreferrer noopener" target="_blank">Prusament's PLA sheet</a>
+                </p>
+              </>
+            ) : null}
+            <div class="rb-row">
+              <button type="button" class="rb-pill rb-main" disabled={busy !== null} onClick={() => void attempt(challenge)}>
+                {busy === challenge.id ? "Trying…" : "Try my robot"}
+              </button>
+              {challenge.mark !== null ? <span class="rb-facts">{`The mark: ${challenge.mark} ${challenge.unit}`}</span> : null}
+            </div>
+            {last !== null && last.id === challenge.id ? (
+              <p class="rb-said" role="status">
+                {last.words}
+              </p>
+            ) : null}
+            {rows.length === 0 ? (
+              <Note>Nobody has scored yet.</Note>
+            ) : (
+              <ol class="rb-board">
+                {rows.map((row, at) => (
+                  <li class="rb-board-row">
+                    <span class="rb-board-score">{`${row.score} ${challenge.unit}`}</span>
+                    <span class="rb-board-who">{`${row.who === "you" ? "You" : "The evolver"}: ${row.name}`}</span>
+                    {at < 3 ? (
+                      <button type="button" class="rb-pill" disabled={busy !== null} onClick={() => void print(row)}>
+                        To the print list
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
+        );
+      })}
+      <Note>The score that counts is the server's: it runs your saved robot through the same physics, so the board can't be talked into anything. What you watch here is the same run on your phone.</Note>
+    </div>
+  );
+}

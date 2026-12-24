@@ -10,7 +10,7 @@ export const serverOnlyPorts = [8090];
 export const dockerSocket = ["beszel-agent"];
 export const hostNetwork = ["beszel-agent"];
 export const privileged: string[] = [];
-export const isolatedNetworks = ["speech", "ears", "designer"];
+export const isolatedNetworks = ["speech", "ears", "designer", "evolver"];
 export const mostKnocks = 5;
 export const mostWhy = 80;
 

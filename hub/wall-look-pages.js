@@ -27,6 +27,7 @@ export const lookFiles = {
   daymap: "./wall-look-daymap.js",
   leave: "./wall-look-leave.js",
   overnight: "./wall-look-morning.js",
+  robots: "./wall-look-robots.js",
 };
 
 /** @type {Record<string, () => Promise<{ look: import("./wall-look-pen.js").Look }>>} */
