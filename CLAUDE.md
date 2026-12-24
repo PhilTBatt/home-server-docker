@@ -31,7 +31,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | settings, chores, sessions | `settings-and-chores.md` |
 | projector, screens, network, whohome, wled, devices, explorer, housemap, roomtwin, wifi, sensors | `house.md` |
 | spotify, mediapage, library | `media.md` |
-| steam, xbox, games, playtime, achievements, friends, football, party, deckbuilder | `games.md` |
+| steam, xbox, games, playtime, achievements, friends, football, fiveaside, party, deckbuilder | `games.md` |
 | deals, parts | `deals-and-parts.md` |
 | projects, github, catchup, roadmap, teach, notebook, mission | `projects.md` |
 | location, daymap, outings | `location.md` |

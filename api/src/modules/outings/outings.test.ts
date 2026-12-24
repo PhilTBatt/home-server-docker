@@ -84,6 +84,7 @@ test("nothing is said when he's already out, in guest mode or at bedtime, for a 
   assert.equal(await set({ place: null }).outings.next(at("18:24")), null);
   assert.equal(await set({ place: "pitch" }).outings.leaveNow(at("18:30")), null);
   assert.equal(await set({ mode: "bedtime" }).outings.leaveNow(at("18:30")), null);
+  assert.equal(await set({ mode: "bedtime" }).outings.next(at("18:24")), null);
   const guest = set({ mode: "guest" }).outings;
   assert.deepEqual([await guest.next(at("18:24")), await guest.leaveNow(at("18:30")), await guest.forDay(day), await guest.forEvent(football)], [null, null, [], null]);
   assert.equal(await set({ failed: true }).outings.next(at("18:24")), null);

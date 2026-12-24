@@ -21,7 +21,7 @@ const hub = { authorization: "Bearer test-token-0123456789abcdef0123456789" };
 const phone = { hub_token: "test-token-0123456789abcdef0123456789" };
 const at = new Date("2026-11-30T12:00:00.000Z");
 const mark = "words-only-he-should-see";
-const neverLeft = ["diary", "mail", "calendar", "jarvis-answers", "jarvis-look-ups", "jarvis-cant-do", "app-opens", "circuits", "pc", "do-it-later", "jarvis-changes", "thinking-out-loud", "jarvis-recent", "phone-cant-do", "print-list", "model-library", "model-designs", "workshop-log"];
+const neverLeft = ["diary", "mail", "calendar", "jarvis-answers", "jarvis-look-ups", "jarvis-cant-do", "app-opens", "circuits", "pc", "do-it-later", "jarvis-changes", "thinking-out-loud", "jarvis-recent", "phone-cant-do", "print-list", "five-a-side", "model-library", "model-designs", "workshop-log"];
 
 type Row = { id: string; title: string; holds: string; kept: string; items: number | null; unit: string; bytes: number | null; forget: string; why: string | null };
 

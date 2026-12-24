@@ -17,6 +17,7 @@ import { registerReachReads } from "./reach-tools.js";
 import { registerLeavePlanActions, registerLeavePlanReads } from "./leave-plan-tools.js";
 import { registerListActions, registerListReads } from "./list-tools.js";
 import { registerPrintListActions, registerPrintListReads } from "./print-list-tools.js";
+import { registerFiveASideActions, registerFiveASideReads } from "./five-a-side-tools.js";
 import { registerLightActions, registerLightReads } from "./lights-tools.js";
 import { registerSceneActions, registerSceneReads } from "./scene-tools.js";
 import { registerDoorActions, registerDoorReads, stopDoorTool } from "./door-tools.js";
@@ -1223,6 +1224,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerLeavePlanReads(server, get);
   registerListReads(server, get);
   registerPrintListReads(server, get);
+  registerFiveASideReads(server, get);
   registerModelsReads(server, post);
   registerPrinterReads(server, get);
   registerDesignReads(server, get);
@@ -1456,6 +1458,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerLeavePlanActions(server, post);
   registerListActions(server, post, remove);
   registerPrintListActions(server, post);
+  registerFiveASideActions(server, post);
   registerPrinterActions(server, post);
   registerDesignActions(server, post);
   registerCircuitActions(server, get, post);

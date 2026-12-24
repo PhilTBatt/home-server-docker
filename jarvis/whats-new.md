@@ -113,6 +113,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22 JARVIS_HUB_TOOLS: Ask me how much white PLA is left, or which spools are out of the box, and I read it from your filament list. I can't change the list: that's on your phone.
 - 2026-12-22: Your phone's Workshop page has a Workshop log. Every print and every board you build gets an entry by itself; add photos and notes, say whether it worked, and it counts up which filament and settings work best.
 - 2026-12-22 JARVIS_HUB_TOOLS: Ask me what settings did I use for the phone stand, or which PLA has worked best, and I answer from your workshop log. Under three prints you've marked, I say it's too few to say.
+- 2026-12-23 JARVIS_HUB_ACTIONS: Tell me how the five-a-side went, like we won 6-4, and I keep the score. Tell me again if I got it wrong. The wall says how you did, and how last week went before the next one.
 
 ## Already told
 
