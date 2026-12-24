@@ -840,6 +840,13 @@ test("WALL_STANDBY is off unless it's whole minutes from 5 to 120, and anything 
   for (const value of ["4", "121", "020", "on", "20m", "1.5", "-5"]) assert.throws(() => readConfig({ ...complete, WALL_STANDBY: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_STANDBY (off, or how many quiet minutes before the wall rests, from 5 to 120, like 20)" }, value);
 });
 
+test("WALL_LOOK is the old look unless it says new, and anything else is refused", () => {
+  assert.equal("look" in readConfig(complete).wall, false);
+  assert.equal("look" in readConfig({ ...complete, WALL_LOOK: "old" }).wall, false);
+  assert.equal(readConfig({ ...complete, WALL_LOOK: "new" }).wall.look, "new");
+  for (const value of ["on", "New", "2"]) assert.throws(() => readConfig({ ...complete, WALL_LOOK: value }), { message: "Settings in api/.env with a value that isn't allowed: WALL_LOOK (old or new)" }, value);
+});
+
 test("WALL_SURFACES is off unless set to on, left out of the settings while off, and anything else is refused", () => {
   assert.equal("surfaces" in readConfig(complete).wall, false);
   assert.equal("surfaces" in readConfig({ ...complete, WALL_SURFACES: "off" }).wall, false);

@@ -3,4 +3,5 @@
 /** @type {Record<string, () => Promise<{ look: import("./wall-look-pen.js").Look }>>} */
 export const lookPages = {
   home: () => import("./wall-look-home.js"),
+  standby: () => import("./wall-look-standby.js"),
 };

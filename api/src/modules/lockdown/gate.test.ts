@@ -80,6 +80,7 @@ const picture: WallPicture = {
 test("a locked picture keeps the clock, the mode and low power, and nothing else the room could read", () => {
   assert.deepEqual(lockedPicture(picture), { at: picture.at, clock: "21:00", day: "Monday 30 November", phase: "daytime", mode: "normal", modeUntil: null, speaking: "wobble", remote: false, wand: false, weatherTop: "off", standby: 20, notes: null, music: null, items: [], train: null, timers: [], playing: null, morning: null, lowPower: true, lockdown: true });
   assert.equal("lowPower" in lockedPicture({ ...picture, lowPower: undefined }), false);
+  assert.equal(lockedPicture({ ...picture, look: "new" }).look, "new", "a locked wall keeps the look it has");
 });
 
 test("withLockdown changes the picture only while locked", async () => {

@@ -3,12 +3,13 @@ import { isLookHome, isLookPage } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
 /** @typedef {import("./wall-look.js").LookHome} LookHome */
-/** @typedef {{ page: LookPage | null, tab: string | null, askedAt: number, gotAt: number, failedAt: number | null, asking: boolean }} KeptPage */
+/** @typedef {{ page: LookPage | null, tab: string | null, askedAt: number, gotAt: number, failedAt: number | null, asking: boolean, none: boolean, bodies: Map<string, number>, thin: Set<string> }} KeptPage */
 
 export const homeEveryMs = 30_000;
 export const pageEveryMs = 30_000;
 export const askAgainMs = 5_000;
 export const keptAnswerMs = 90_000;
+export const mostKeptPages = 4;
 /** @type {Record<string, number>} */
 export const quickPages = { bench: 1_500, printer: 4_000, music: 10_000, train: 15_000 };
 
@@ -24,7 +25,8 @@ export function lookAddress(id, tab) {
  */
 export function joined(was, got) {
   if (was === null || was.id !== got.id || was.guest !== got.guest) return got;
-  return { ...got, tabs: got.tabs.map((tab) => (tab.body === null ? { ...tab, body: was.tabs.find((one) => one.id === tab.id)?.body ?? null } : tab)) };
+  const next = { ...got, at: was.at, tabs: got.tabs.map((tab) => (tab.body === null ? { ...tab, body: was.tabs.find((one) => one.id === tab.id)?.body ?? null } : tab)) };
+  return JSON.stringify(next) === JSON.stringify(was) ? was : { ...next, at: got.at };
 }
 
 /** @param {(address: string) => Promise<{ status: number, body: unknown }>} ask @param {() => number} now @param {() => void} heard */
@@ -34,6 +36,8 @@ export function createLookFeed(ask, now, heard) {
   /** @type {KeptPage | null} */
   let open = null;
   let round = 0;
+  /** @type {Map<string, KeptPage>} */
+  const kept = new Map();
 
   const askHome = async () => {
     home.asking = true;
@@ -59,15 +63,22 @@ export function createLookFeed(ask, now, heard) {
     one.asking = true;
     one.askedAt = now();
     one.tab = tab;
+    const started = round;
     try {
       const got = await ask(lookAddress(id, tab));
-      if (one !== open) return;
+      if (started !== round) return;
+      one.none = got.status === 404 && typeof got.body === "object" && got.body !== null && /** @type {{ none?: unknown }} */ (got.body).none === true;
       if (got.status !== 200 || !isLookPage(got.body) || got.body.id !== id) throw new Error("not a page");
-      one.page = joined(one.page, got.body);
-      one.gotAt = now();
+      const at = now();
+      one.thin = new Set(got.body.tabs.filter((tab) => tab.body === null).map((tab) => tab.id));
+      for (const tab of got.body.tabs) if (tab.body !== null) one.bodies.set(tab.id, at);
+      const was = one.page === null ? null : { ...one.page, tabs: one.page.tabs.map((tab) => (one.thin.has(tab.id) && at - (one.bodies.get(tab.id) ?? -Infinity) >= keptAnswerMs ? { ...tab, body: null } : tab)) };
+      const next = joined(was, got.body);
+      one.page = next === was && one.page !== null && was.tabs.every((tab, i) => tab === one.page?.tabs[i]) ? one.page : next;
+      one.gotAt = at;
       one.failedAt = null;
     } catch {
-      one.failedAt ??= now();
+      if (started === round) one.failedAt ??= now();
     } finally {
       one.asking = false;
       if (one === open) heard();
@@ -88,11 +99,16 @@ export function createLookFeed(ask, now, heard) {
         return;
       }
       if (open === null || openId !== want.id) {
-        open = { page: null, tab: null, askedAt: -Infinity, gotAt: -Infinity, failedAt: null, asking: false };
+        open = kept.get(want.id) ?? { page: null, tab: null, askedAt: -Infinity, gotAt: -Infinity, failedAt: null, asking: false, none: false, bodies: new Map(), thin: new Set() };
         openId = want.id;
+        open.askedAt = -Infinity;
+        open.failedAt = null;
+        kept.delete(openId);
+        kept.set(openId, open);
+        if (kept.size > mostKeptPages) kept.delete([...kept.keys()][0]);
       }
       if (open.asking) return;
-      const missing = want.tab !== null && open.page !== null && open.page.tabs.some((tab) => tab.id === want.tab && tab.body === null) && open.tab !== want.tab;
+      const missing = want.tab !== null && open.page !== null && open.tab !== want.tab && open.thin.has(want.tab);
       const every = open.failedAt !== null ? askAgainMs : (quickPages[want.id] ?? pageEveryMs);
       if (missing || at - open.askedAt >= every) void askPage(open, want.id, want.tab);
     },
@@ -102,6 +118,7 @@ export function createLookFeed(ask, now, heard) {
     },
     forget() {
       round++;
+      kept.clear();
       home.value = null;
       home.askedAt = home.gotAt = -Infinity;
       open = null;
@@ -109,11 +126,12 @@ export function createLookFeed(ask, now, heard) {
     },
     home: () => (home.value !== null && now() - home.gotAt < keptAnswerMs ? home.value : null),
     homeAsked: () => home.gotAt > -Infinity || (home.askedAt > -Infinity && !home.asking),
-    /** @param {string} id @returns {{ page: LookPage | null, failed: boolean }} */
+    /** @param {string} id @returns {{ page: LookPage | null, failed: boolean, none: boolean }} */
     page: (id) => {
-      if (open === null || openId !== id) return { page: null, failed: false };
-      const live = open.page !== null && now() - open.gotAt < keptAnswerMs;
-      return { page: live ? open.page : null, failed: !live && open.failedAt !== null };
+      const one = kept.get(id);
+      if (one === undefined) return { page: null, failed: false, none: false };
+      const live = one.page !== null && !one.none && now() - one.gotAt < keptAnswerMs;
+      return { page: live ? one.page : null, failed: !live && one.failedAt !== null, none: one.none };
     },
   };
 }

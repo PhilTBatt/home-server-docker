@@ -340,6 +340,14 @@ export function isDealWatchDrawer(views) {
 
 /**
  * @param {unknown} views
+ * @returns {views is typeof import("./src/wall-look-view.tsx")}
+ */
+export function isLookDrawer(views) {
+  return typeof views === "object" && views !== null && typeof (/** @type {{ drawFrame?: unknown }} */ (views).drawFrame) === "function" && typeof (/** @type {{ forgetFrame?: unknown }} */ (views).forgetFrame) === "function";
+}
+
+/**
+ * @param {unknown} views
  * @returns {views is ConnectionsDrawer}
  */
 export function isConnectionsDrawer(views) {

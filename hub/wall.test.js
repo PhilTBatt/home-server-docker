@@ -5,6 +5,7 @@ import { fixture } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
 import { replied } from "./page-rig.js";
 import { gettingNote, notBuiltNote } from "./wall-retry.js";
+import { oldPlaces } from "./wall-look-places.js";
 import { openWall, wallItem } from "./wall-rig.js";
 
 /** @typedef {Awaited<ReturnType<typeof openWall>>} Wall */
@@ -742,4 +743,225 @@ test("a card Claude puts up is drawn, goes when the wall goes back, and one that
   await wall.pass(30 * second);
   assert.deepEqual([pageNow(wall), wall.text("cv-box")], [["cv-shown"], "That card isn't on the wall any more."]);
   fine(wall);
+});
+
+/**
+ * @param {string} id
+ * @param {string[]} tabs
+ * @returns {import("./wall-look-pen.js").LookPage}
+ */
+function lookPage(id, tabs) {
+  return { kind: "look", id, title: `The ${id} page`, under: "Made up", bar: "tabs", at: "", opens: tabs[0], guest: false, tabs: tabs.map((tab) => ({ id: tab, name: tab, body: { kick: tab, big: tab, sub: "", rows: [["One", "1"]], state: "ok", tone: "watch", draw: null } })) };
+}
+
+/** @param {Record<string, unknown>} [more] */
+function lookHome(more = {}) {
+  return { kind: "home", home: lookPage("home", ["next", "server"]), notes: [], morning: null, leave: null, night: null, ...more };
+}
+
+const looks = { home: lookHome(), ...Object.fromEntries(Object.keys(oldPlaces).map((id) => [id, lookPage(id, [...new Set([id, ...Object.keys(oldPlaces[id]), ...(id === "sky" ? ["moon"] : [])])])])) };
+
+/** @param {Wall} wall */
+function frameNow(wall) {
+  const last = wall.drawn.findLast((one) => one.name === "drawFrame" || one.name === "forgetFrame");
+  return last?.name === "drawFrame" && wall.shown("look") ? last.given[1] : null;
+}
+
+const newLook = { look: "new", remote: true };
+
+test("in the new look Home, every page of it and each of its tabs are drawn there with everything old put away, and what never got a new drawing opens in its old one", async () => {
+  const old = { ...ownPages, ...builtPages };
+  const wall = await openWall({ picture: newLook, details: detailsFor(old), looks });
+  await wall.pass(second);
+  assert.equal(frameNow(wall)?.page.id, "home");
+  assert.deepEqual(pageNow(wall), ["lk-on"]);
+  for (const [id, tabs] of Object.entries(oldPlaces)) {
+    for (const tab of [undefined, ...Object.keys(tabs)]) {
+      await wall.see(() => wall.hub.open(id, id, { tab }));
+      await wall.pass(second);
+      const frame = frameNow(wall);
+      assert.deepEqual([frame?.page.id, frame?.tab.id, pageNow(wall), cardNow(wall)], [id, tab ?? id, ["lk-on"], null], `${id} ${tab}`);
+    }
+  }
+  for (const [id, { shows }] of Object.entries(old)) {
+    if (Object.hasOwn(oldPlaces, id)) continue;
+    await wall.see(() => wall.hub.open(id, id));
+    await wall.pass(second);
+    assert.deepEqual([pageNow(wall).filter((/** @type {string} */ name) => name !== "ps-on"), frameNow(wall), wall.shown("look")], [[shows], null, false], id);
+  }
+  await wall.see(() => wall.hub.back());
+  await wall.pass(second);
+  assert.deepEqual([frameNow(wall)?.page.id, pageNow(wall)], ["home", ["lk-on"]]);
+  fine(wall);
+});
+
+test("in the old look a tab opens its old page, and one that never had an old page is drawn in the new look, then goes with it", async () => {
+  const old = { ...ownPages, ...builtPages };
+  const wall = await openWall({ details: detailsFor(old), looks });
+  await wall.pass(second);
+  assert.deepEqual([wall.shown("look"), wall.hub.lookAsks], [false, []], "the old look asks for nothing of the new one's");
+  for (const [id, tabs] of Object.entries(oldPlaces)) {
+    for (const [tab, page] of Object.entries(tabs)) {
+      if (old[page] === undefined) continue;
+      await wall.see(() => wall.hub.open(id, id, { tab }));
+      await wall.pass(second);
+      assert.ok(pageNow(wall).includes(old[page].shows), `${id} ${tab}: ${pageNow(wall)}`);
+      assert.equal(wall.shown("look"), false, tab);
+    }
+  }
+  await wall.see(() => wall.hub.open("sky", "sky", { tab: "moon" }));
+  await wall.pass(second);
+  assert.deepEqual([frameNow(wall)?.tab.id, pageNow(wall)], ["moon", ["lk-on"]]);
+  await wall.see(() => wall.hub.open("ask", "ask"));
+  await wall.pass(second);
+  assert.equal(frameNow(wall)?.page.id, "ask");
+  await wall.see(() => wall.hub.back());
+  await wall.pass(second);
+  assert.deepEqual([wall.shown("look"), pageNow(wall), orbit(wall)], [false, [], ["Deals", "Server"]]);
+  fine(wall);
+});
+
+/** @param {Wall} wall */
+function weatherAsks(wall) {
+  return wall.asks.filter((/** @type {any} */ ask) => /\/api\/wall\/(weather|sky|pages)/.test(ask.path));
+}
+
+test("in the new look the remote's left and right go along the tabs, up brings the pointer, OK presses what it's on, and Back goes back", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(second);
+  await wall.key("ArrowRight");
+  assert.equal(frameNow(wall)?.tab.id, "server");
+  await wall.key("ArrowRight");
+  assert.equal(frameNow(wall)?.tab.id, "server", "and stops at the end");
+  assert.equal(wall.shown("pointer"), false);
+  await wall.key("Escape");
+  assert.equal(frameNow(wall)?.tab.id, "next");
+  await wall.key("ArrowUp");
+  assert.equal(wall.shown("pointer"), true);
+  await wall.key("ArrowRight");
+  assert.equal(frameNow(wall)?.tab.id, "next", "while the pointer's up the arrows move it");
+  await wall.see(() => wall.hub.open("server", "server", { tab: "memory" }));
+  await wall.pass(10 * second);
+  assert.equal(frameNow(wall)?.tab.id, "memory");
+  await wall.key("Escape");
+  await wall.pass(second);
+  assert.equal(frameNow(wall)?.page.id, "home");
+  fine(wall);
+});
+
+test("in the new look what he says goes in the frame, Jarvis and the old orbit do nothing behind it, and nothing asks for the old weather or details", async () => {
+  const wall = await openWall({ picture: { ...newLook, weatherTop: "on", sky: true, music: { progressMs: 1, durationMs: 2, device: null, next: [] }, playing: { title: "A song", by: "A band" } }, looks });
+  await wall.pass(second);
+  await wall.see(() => wall.hub.say({ activity: "speaking", said: "Dry, sir.", saidAgeMs: 0 }));
+  await wall.pass(second);
+  assert.equal(frameNow(wall)?.caption?.text, "Dry, sir.");
+  assert.equal(wall.shown("caption"), false);
+  assert.equal(wall.is("music-on"), false);
+  assert.deepEqual(orbit(wall), []);
+  await wall.pass(6 * minute);
+  assert.deepEqual(weatherAsks(wall), []);
+  fine(wall);
+});
+
+test("locked down in the new look, the drawing goes at once, nothing it read is kept, and it comes back by itself", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(second);
+  await wall.see(() => wall.hub.lock(true));
+  await wall.pass(second);
+  assert.deepEqual([wall.shown("look"), frameNow(wall), wall.is("ld-on"), wall.text("ld-title")], [false, null, true, "Locked down"]);
+  const asked = wall.hub.lookAsks.length;
+  await wall.pass(2 * minute);
+  assert.equal(wall.hub.lookAsks.length, asked, "and nothing's asked for while it's locked");
+  await wall.see(() => wall.hub.lock(false));
+  await wall.pass(5 * second);
+  assert.equal(frameNow(wall)?.page.id, "home");
+  fine(wall);
+});
+
+test("in the new look the wall rests and sleeps on one still page, and wakes for a page", async () => {
+  const wall = await openWall({ picture: { ...newLook, standby: 5 }, looks });
+  await wall.pass(second);
+  await wall.pass(6 * minute, 2_000);
+  const rest = frameNow(wall);
+  assert.deepEqual([rest?.page.id, rest?.dim, rest?.moves, rest?.body.big], ["standby", true, false, "next"]);
+  await wall.see(() => wall.hub.open("sky", "sky"));
+  await wall.pass(second);
+  assert.deepEqual([frameNow(wall)?.page.id, frameNow(wall)?.dim], ["sky", false]);
+  const night = await openWall({ picture: { ...newLook, phase: "bedtime" }, looks });
+  await night.pass(second);
+  assert.deepEqual([frameNow(night)?.page.id, frameNow(night)?.dim, frameNow(night)?.moves, frameNow(night)?.body.big], ["standby", true, false, ""]);
+  const told = await openWall({ picture: { ...newLook, phase: "bedtime" }, looks: { ...looks, home: lookHome({ night: lookPage("night", ["night"]) }) } });
+  await told.pass(second);
+  assert.equal(frameNow(told)?.page.id, "night");
+  for (const one of [wall, night, told]) fine(one);
+});
+
+test("Good morning and Leave now come up by themselves in the new look, a page goes over them, and Good morning goes away once he's up and says so", async () => {
+  const morning = { phase: "up", at: "08:05", snoozedUntil: null };
+  const wall = await openWall({ picture: { ...newLook, morning }, looks: { ...looks, home: lookHome({ morning: lookPage("morning", ["today", "slept"]) }) } });
+  await wall.pass(second);
+  assert.equal(frameNow(wall)?.page.id, "morning");
+  await wall.key("ArrowRight");
+  assert.equal(frameNow(wall)?.tab.id, "slept");
+  await wall.see(() => wall.hub.back());
+  await wall.pass(second);
+  assert.equal(frameNow(wall)?.page.id, "home", "back puts it away");
+  const waking = await openWall({ picture: { ...newLook, morning: { ...morning, phase: "speaking" } }, looks: { ...looks, home: lookHome({ morning: lookPage("morning", ["today"]) }) } });
+  await waking.pass(second);
+  await waking.see(() => waking.hub.open("sky", "sky"));
+  await waking.pass(second);
+  assert.equal(frameNow(waking)?.page.id, "sky");
+  await waking.see(() => waking.hub.back());
+  await waking.pass(second);
+  assert.equal(frameNow(waking)?.page.id, "morning", "but not while it's still waking him");
+  waking.hub.looks.home = lookHome({ morning: lookPage("morning", ["today"]), leave: lookPage("leave", ["howlong"]) });
+  await waking.pass(31 * second);
+  assert.equal(frameNow(waking)?.page.id, "leave");
+  fine(wall);
+  fine(waking);
+});
+
+test("a page the hub has no new drawing for keeps its old one in the new look, and one with neither says it can't be read", async () => {
+  const wall = await openWall({ picture: newLook, details: detailsFor(ownPages), looks: { home: looks.home } });
+  await wall.pass(second);
+  await wall.see(() => wall.hub.open("server", "server", { tab: "memory" }));
+  await wall.pass(2 * second);
+  assert.deepEqual([pageNow(wall), wall.shown("look")], [["mem-shown"], false]);
+  await wall.see(() => wall.hub.open("ask", "ask"));
+  await wall.pass(2 * second);
+  assert.equal(frameNow(wall)?.body.state, "failed");
+  fine(wall);
+});
+
+test("the look can be picked for one screen in its address, is kept there, and is let go again", async () => {
+  const wall = await openWall({ picture: { remote: true }, search: "?look=new", looks });
+  await wall.pass(second);
+  assert.equal(frameNow(wall)?.page.id, "home");
+  const kept = Object.fromEntries(wall.stored);
+  const again = await openWall({ picture: { remote: true }, stored: kept, looks });
+  await again.pass(second);
+  assert.equal(frameNow(again)?.page.id, "home");
+  const old = await openWall({ picture: newLook, search: "?look=old", stored: kept, looks });
+  await old.pass(second);
+  assert.equal(old.shown("look"), false);
+  const usual = await openWall({ picture: {}, search: "?look=usual", stored: kept, looks });
+  await usual.pass(second);
+  assert.equal(usual.shown("look"), false);
+});
+
+test("where the new look was never built the old wall stays up and says what to run", async () => {
+  const wall = await openWall({ picture: newLook, built: false, looks });
+  await wall.pass(5 * minute, 2_000);
+  assert.deepEqual([wall.shown("look"), noteNow(wall), orbit(wall)], [false, notBuiltNote, ["Deals", "Server"]]);
+  fine(wall);
+});
+
+test("each of the wall's switches on in the new look throws nothing", async () => {
+  const every = { ...newLook, wand: true, touch: true, hands: true, standby: 20, glow: "on", glowStates: true, cityStandby: true, musicBars: true, voice: true, surfaces: true, cast: true, sky: true, weatherTop: "on", lowPower: true };
+  for (const search of ["", "?touch=1", "?cast=1"]) {
+    const wall = await openWall({ picture: every, search, looks });
+    await wall.pass(5 * second);
+    assert.equal(frameNow(wall)?.moves, false, search);
+    fine(wall, search);
+  }
 });

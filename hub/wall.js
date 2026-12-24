@@ -117,6 +117,8 @@ import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceB
 import { showPin } from "./wall-pin-show.js";
 import { watchZoom } from "./wall-hands-show.js";
 import { sayHint } from "./tap-answers.js";
+import { createWallLook } from "./wall-look-wall.js";
+import { soonTimer } from "./wall-look.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, pairClosedRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
 
 /**
@@ -135,6 +137,7 @@ export const jarvisLimitMs = 30_000;
 export const width = 1280;
 export const height = 720;
 export const orbit = { cx: 640, cy: 375, rx: 440, ry: 245 };
+export const turnRing = { cx: 833, cy: 360, rx: 230, ry: 230, count: 24 };
 export const centre = { x: 640, y: 375 };
 export const aside = { x: 400, y: 375 };
 export const bedtimeSpot = { x: 640, y: 360, scale: 0.45 };
@@ -174,6 +177,7 @@ fullPages.push("pz-shown");
 fullPages.push("cv-shown");
 fullPages.push("cp-shown");
 fullPages.push("wf-shown");
+fullPages.push("lk-on");
 export const keepOutMs = 1_000;
 
 /**
@@ -253,7 +257,7 @@ const shown = new Map();
 const ringSlots = new Map();
 
 /**
- * @typedef {{ kind: "item" | "card" | "fit" | "firefly" | "canvas" | "claudepage", key: string, box: import("./wall-cards.js").Box }} Target
+ * @typedef {{ kind: "item" | "card" | "fit" | "firefly" | "canvas" | "claudepage" | "tab" | "spot" | "more", key: string, box: import("./wall-cards.js").Box }} Target
  */
 
 /** @type {{ opened: import("./wall-cards.js").Opened | null, seen: import("./wall-cards.js").Seen, privateNow: string[], point: import("./wall-cards.js").Spot, movedAt: number, points: import("./wall-cards.js").Point[], boxes: Array<{ key: string, box: import("./wall-cards.js").Box }>, reached: Target | null, closeTimer: ReturnType<typeof setTimeout> | null, facts: string }} */
@@ -334,6 +338,7 @@ function followRetry(now) {
 function mainViews() {
   const body = document.body.classList;
   return [
+    ...(newLook.waiting() ? ["wall-look-view"] : []),
     ...(body.contains("morning-on") && !body.contains("morning-r9") ? ["wall-morning-view"] : []),
     ...(leaving.wanted && !leaving.on ? ["wall-train-view"] : []),
     ...(body.contains("game-on") && !body.contains("g9-on") ? ["wall-gaming-view"] : []),
@@ -345,7 +350,7 @@ function mainViews() {
  */
 function showRetryNote(now) {
   const open = pages.opened;
-  const names = open === null ? mainViews() : undefined;
+  const names = open === null || newLook.covers() ? mainViews() : undefined;
   const failed = open !== null && detailGaveUp(retrying.detail, open.page.id) && detailsShown(detail, open.page.id, now) === null;
   const words = preactPages.gaveUp(names) ? notBuiltNote : preactPages.waiting(names) ? gettingNote : failed ? retryNote : "";
   const note = byId("wr-note");
@@ -2839,6 +2844,11 @@ function targets() {
   /** @type {Target[]} */
   const list = [];
   if (!castShade.hidden) return list;
+  if (newLook.covers()) {
+    list.push(...newLook.targets());
+    if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
+    return lockedTargets(list, state.picture, state.jarvis);
+  }
   if (pages.opened !== null && !card.hidden) list.push({ kind: "card", key: pages.opened.page.id, box: { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth, height: card.offsetHeight } });
   else if (!document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !document.body.classList.contains("ln-on") && !document.body.classList.contains("g9-on") && !fullPages.some((name) => stage.classList.contains(name))) {
     list.push(...pointable(pages.boxes.filter((one) => !one.key.startsWith("so-")), pages.privateNow).map((one) => /** @type {Target} */ ({ kind: "item", key: one.key, box: one.box })));
@@ -4279,7 +4289,7 @@ function takePages(view) {
   if (!isPageView(view)) return;
   const next = fromHub(pages.opened, view, pages.seen, Date.now());
   if (next.opened !== null && next.opened !== pages.opened && next.opened.page.id === "built") Object.assign(detail, { id: null, details: null, fetchedAt: -Infinity });
-  pages.opened = next.opened;
+  pages.opened = newLook.placed(next.opened, view);
   pages.seen = next.seen;
 }
 
@@ -4295,6 +4305,14 @@ function pointerKey(event) {
     event.preventDefault();
     pages.opened = null;
     render();
+    return true;
+  }
+  if (["Escape", "Backspace", "GoBack", "BrowserBack"].includes(event.key) && newLook.back()) {
+    event.preventDefault();
+    return true;
+  }
+  if (newLook.key(event.key, showing)) {
+    event.preventDefault();
     return true;
   }
   const moved = movePointer(pages.point, event.key, { repeat: event.repeat, shift: event.shiftKey });
@@ -4334,6 +4352,7 @@ function openReached(now) {
     openSetup();
     return;
   }
+  if (reached !== null && newLook.tap(reached)) return;
   if (reached?.kind === "card") pages.opened = null;
   if (reached?.kind === "canvas") tapCanvasKey(reached.key);
   if (reached?.kind === "claudepage") tapClaudePageKey(reached.key);
@@ -4389,6 +4408,7 @@ function showZoom() {
  * @returns {import("./wall-touch.js").Room}
  */
 function touchRoom() {
+  if (newLook.covers()) return { ring: newLook.turns() ? turnRing : null, count: turnRing.count, zoomable: newLook.turns() };
   const open = pages.opened?.page.id ?? null;
   const full = fullPages.some((name) => stage.classList.contains(name));
   const ringShown = pages.opened === null && !full && !document.body.classList.contains("music-on") && !document.body.classList.contains("looking-up") && !document.body.classList.contains("big-timer") && !state.resting;
@@ -4491,7 +4511,9 @@ function followFling(now) {
 function actOn(gesture, now) {
   const showing = pointerShown(pages.movedAt, now) && login.hidden && setup.hidden;
   if (gesture.kind === "tap" && showing) openReached(now);
-  else if (gesture.kind === "twist") spinOrbit(gesture.turns, now);
+  else if (gesture.kind === "twist") {
+    if (!newLook.twist(gesture.turns)) spinOrbit(gesture.turns, now);
+  } else if (gesture.kind === "pinch" && newLook.pinch(gesture.zoom ?? 1)) return;
   else if (gesture.kind === "pinch") {
     const open = pages.opened?.page.id ?? null;
     zoomed = open !== null && zoomPages.includes(open) ? { page: open, zoom: gesture.zoom ?? 1, x: gesture.x ?? 0, y: gesture.y ?? 0 } : null;
@@ -5073,14 +5095,15 @@ export function render() {
   const picture = state.picture;
   const now = Date.now();
   const locked = lockedDown(picture, state.jarvis);
-  pages.opened = locked ? null : stillOpen(pages.opened, now);
+  pages.opened = locked ? null : newLook.placed(stillOpen(pages.opened, now));
   const accent = modeColour(picture?.mode ?? null);
   document.documentElement.style.setProperty("--accent", accent);
   for (const phase of ["morning", "daytime", "bedtime"]) document.body.classList.toggle(`phase-${phase}`, (picture?.phase ?? "daytime") === phase);
   const clockNow = londonClock(new Date());
   setText(byId("clock"), clockNow);
   setText(byId("day"), picture?.day ?? "");
-  showMorning(picture, clockNow);
+  if (newLook.covers()) document.body.classList.toggle("morning-on", newLook.morning());
+  else showMorning(picture, clockNow);
   const soonest = picture === null ? null : countdownOf(picture.timers, now);
   const bigView = picture?.bigTimer === true ? bigTimerView(bigTimer.known, now + clockOffset(bigTimer.offsets), { hidden: pages.privateNow.includes("reminder") }) : null;
   const signs = { jarvisSeq: state.jarvis?.seq ?? null, activity: state.jarvis?.activity ?? null, opened: pages.opened?.page.id ?? null, movedAt: pages.movedAt, mode: picture?.mode ?? null, playing: picture?.playing?.title ?? null, morningOn: document.body.classList.contains("morning-on"), timerSoon: timerSoonSign(soonest, bigTimer.on), fitting: document.body.classList.contains("fitting"), arrived: arrivedOf(picture), ...presenceSigns(told.jarvis) };
@@ -5107,6 +5130,53 @@ export function render() {
   setText(byId("standby-words"), restingLine(picture));
   showStandbyCity(picture, resting);
   const connected = state.pictureFailures < failuresBeforeLost && state.jarvisFailures < failuresBeforeLost;
+  if (state.jarvis?.activity === "speaking") state.speakingAt = now;
+  const said = connected ? captionFor(state.jarvis, now - state.jarvisAt, accent, now - state.speakingAt) : null;
+  const hint = connected ? sayHint(state.jarvis) : null;
+  const words = said ?? (hint === null ? null : { who: "him", text: "", colour: accent });
+  const coveredBefore = newLook.covers();
+  const hubNow = now + clockOffset(bigTimer.offsets);
+  const covered = newLook.render({ picture, jarvis: state.jarvis, jarvisAt: state.jarvisAt, connected, opened: pages.opened, locked, resting, bedtime: picture?.phase === "bedtime" || bedtimeLook(look), reduced: stillMotion.matches, clock: clockNow, timer: soonTimer(bigTimer.known, hubNow, pages.privateNow.includes("reminder")), hubNow, said, hint });
+  if (!covered) showOldWall(picture, look, now, accent, connected, bigView);
+  else if (!coveredBefore) restOldWall(picture, now);
+  if (covered) stage.classList.toggle("opened", pages.opened !== null);
+  showExtraSurfaces(picture, look, now, clockNow);
+  showCastShade(picture);
+  followRetry(now);
+  if (!covered) {
+    followDetails(now);
+    showCard(now);
+  }
+  showRetryNote(now);
+  showSetShow(now);
+  showPin(state.jarvis, pages.opened, now);
+  followFling(now);
+  showZoom();
+  touchControl?.show();
+  drawPointer(now);
+  caption.hidden = covered || words === null;
+  document.body.classList.toggle("captioned", words !== null);
+  if (canvasNow.card !== null && !byId("canvas").hidden && canvasNow.fittedCaptioned !== (words !== null)) fitCanvas(byId("cv-box"), words !== null);
+  if (words !== null) {
+    setText(byId("caption-who"), words.who === "you" ? "You said" : words.who === "them" ? "Heard" : "Jarvis");
+    setText(byId("caption-text"), words.who === "him" ? words.text : `“${words.text}”`);
+    caption.style.setProperty("--voice", words.colour);
+  }
+  setText(byId("caption-say"), hint ?? "");
+  byId("caption-say").hidden = hint === null;
+  seeGlow(picture, connected);
+  topTick();
+}
+
+/**
+ * @param {WallPicture | null} picture
+ * @param {import("./wall-modes.js").ModeLook} look
+ * @param {number} now
+ * @param {string} accent
+ * @param {boolean} connected
+ * @param {import("./wall-timer.js").BigTimerView | null} bigView
+ */
+function showOldWall(picture, look, now, accent, connected, bigView) {
   const pose = poseFor({ jarvis: state.jarvis, connected, mode: picture?.mode ?? null, phase: picture?.phase ?? "daytime" });
   showPose(pose === "speaking" && picture?.speaking === "string" ? "string" : pose);
   setText(label, poseLabels[pose]);
@@ -5158,34 +5228,34 @@ export function render() {
     setText(byId("quiet-clock"), londonClock(new Date()));
     setText(byId("quiet-words"), bedtimeLine(picture));
   }
-  showExtraSurfaces(picture, look, now, clockNow);
-  showCastShade(picture);
-  followRetry(now);
-  followDetails(now);
-  showCard(now);
-  showRetryNote(now);
-  showSetShow(now);
-  showPin(state.jarvis, pages.opened, now);
-  followFling(now);
-  showZoom();
-  touchControl?.show();
-  drawPointer(now);
-  if (state.jarvis?.activity === "speaking") state.speakingAt = now;
-  const said = connected ? captionFor(state.jarvis, now - state.jarvisAt, accent, now - state.speakingAt) : null;
-  const hint = connected ? sayHint(state.jarvis) : null;
-  const words = said ?? (hint === null ? null : { who: "him", text: "", colour: accent });
-  caption.hidden = words === null;
-  document.body.classList.toggle("captioned", words !== null);
-  if (canvasNow.card !== null && !byId("canvas").hidden && canvasNow.fittedCaptioned !== (words !== null)) fitCanvas(byId("cv-box"), words !== null);
-  if (words !== null) {
-    setText(byId("caption-who"), words.who === "you" ? "You said" : words.who === "them" ? "Heard" : "Jarvis");
-    setText(byId("caption-text"), words.who === "him" ? words.text : `“${words.text}”`);
-    caption.style.setProperty("--voice", words.colour);
-  }
-  setText(byId("caption-say"), hint ?? "");
-  byId("caption-say").hidden = hint === null;
+}
+
+/**
+ * @param {WallPicture | null} picture
+ * @param {boolean} connected
+ */
+function seeGlow(picture, connected) {
   glow.see({ level: touching ? null : glowLevelOf(picture), speaking: state.jarvis?.activity === "speaking", page: pages.opened?.page.id ?? null, mode: picture?.mode ?? null, hidden: document.hidden, bedtime: picture?.phase === "bedtime", fitting: document.body.classList.contains("fitting"), still: stillNow(stillMotion.matches, picture), state: glowStateOf(glowStatesOf(picture), connected ? state.jarvis : null) });
-  topTick();
+}
+
+/**
+ * @param {WallPicture | null} picture
+ * @param {number} now
+ */
+function restOldWall(picture, now) {
+  const open = pages.opened;
+  pages.opened = null;
+  showCard(now);
+  pages.opened = open;
+  card.hidden = true;
+  caption.hidden = true;
+  forgetMorningR9();
+  showStandbyCity(picture, false);
+  for (const name of ["morning-r9", "looking-up", "ln-on", "big-timer", "music-on", "game-on", "g9-on"]) document.body.classList.remove(name);
+  leaving.wanted = false;
+  leaving.on = false;
+  bigTimer.on = false;
+  musicBars.set(false);
 }
 
 /**
@@ -5493,7 +5563,7 @@ async function followPicture(signal) {
       const lowBefore = isLowPower(state.picture);
       const profileBefore = JSON.stringify(profileNow());
       const backBefore = { sky: state.picture?.sky === true, bedtime: state.picture !== null && bedtimeLook(modeLook(state.picture)) };
-      state.picture = picture;
+      state.picture = newLook.trimmed(picture);
       Object.assign(detail, guestUnseen(detail, picture.mode));
       if (guestDrops(canvasNow.card, picture.mode)) dropCanvasCard();
       if (backWakes(backBefore, { sky: picture.sky === true, bedtime: bedtimeLook(look) })) nightBack.wake.abort();
@@ -5553,6 +5623,21 @@ async function followJarvis(signal) {
     }
   }
 }
+
+const newLook = createWallLook({
+  touching,
+  search: window.location.search,
+  views: () => preactPages.viewsFor("wall-look-view"),
+  gaveUp: () => preactPages.gaveUp(["wall-look-view"]),
+  fetch: async (address) => {
+    const response = await fetch(address, { cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
+    if (refused(response)) return { status: 401, body: null };
+    return { status: response.status, body: await response.json().catch(() => null) };
+  },
+  post: (address, body) => void fetch(address, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => undefined),
+  again: () => carriedOn(render),
+  now: () => Date.now(),
+});
 
 const topCanvas = /** @type {HTMLCanvasElement} */ (byId("wx-top"));
 /** @type {CanvasRenderingContext2D | null} */

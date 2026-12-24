@@ -9,7 +9,7 @@ import { reachWorking } from "./wall-reach.js";
 /**
  * @typedef {import("./wall-logic.js").WallPicture} WallPicture
  * @typedef {import("./wall-logic.js").WallItem} WallItem
- * @typedef {{ id: string, title: string, by: "words" | "jarvis" | "wand" | "here", ageMs: number, shownMs?: number }} OpenPage
+ * @typedef {{ id: string, title: string, by: "words" | "jarvis" | "wand" | "here", ageMs: number, shownMs?: number, tab?: string | null, what?: string | null, asked?: { id: string, tab?: string | null, what?: string | null } }} OpenPage
  * @typedef {{ page: OpenPage, seenAt: number, here: boolean }} Opened
  * @typedef {{ opens: number | null, backs: number | null }} Seen
  * @typedef {{ page: { id: string, title: string, by: "words" | "jarvis" | "wand", ageMs: number, shownMs?: number } | null, opens: number, backs: number, privateNow: string[] }} PageView

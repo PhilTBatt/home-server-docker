@@ -1,0 +1,154 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { handClock } from "./wall-look-canvas-rig.js";
+import { full } from "./wall-look-fixtures/home.js";
+import { askAgainMs, createLookFeed, homeEveryMs, joined, keptAnswerMs, mostKeptPages, pageEveryMs, quickPages } from "./wall-look-feed.js";
+
+/** @param {string} id @param {Record<string, string | null>} tabs @returns {import("./wall-look-pen.js").LookPage} */
+function page(id, tabs, guest = false) {
+  return { kind: "look", id, title: id, under: "", bar: "tabs", at: "now", opens: Object.keys(tabs)[0], guest, tabs: Object.entries(tabs).map(([tab, big]) => ({ id: tab, name: tab, body: big === null ? null : { kick: "", big, sub: "", rows: [], state: "ok", tone: "watch", draw: null } })) };
+}
+
+function fed() {
+  const clock = handClock();
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {Record<string, any>} */
+  const answers = { "/api/wall/look/home": { status: 200, body: full } };
+  let heard = 0;
+  const feed = createLookFeed(async (address) => {
+    asked.push(address);
+    const one = answers[address];
+    const got = typeof one === "function" ? await one() : one;
+    if (got === undefined) throw new Error("away");
+    return got;
+  }, clock.now, () => void heard++);
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  return { clock, asked, answers, feed, settle, heard: () => heard };
+}
+
+test("Home is read every 30 seconds whatever's up, sooner after a failure, and isn't shown once it's too old", async () => {
+  const { clock, asked, answers, feed, settle } = fed();
+  const want = { id: null, tab: null, home: true };
+  feed.follow(want);
+  feed.follow(want);
+  await settle();
+  assert.equal(asked.length, 1, "never two at once");
+  assert.equal(feed.home()?.home.id, "home");
+  clock.move(homeEveryMs - 1);
+  feed.follow(want);
+  assert.equal(asked.length, 1);
+  clock.move(1);
+  const first = feed.home()?.home;
+  feed.follow(want);
+  await settle();
+  assert.equal(asked.length, 2);
+  assert.equal(feed.home()?.home, first, "the same answer again is the same page, so nothing is drawn for it");
+  delete answers["/api/wall/look/home"];
+  clock.move(keptAnswerMs - 1);
+  feed.follow(want);
+  await settle();
+  assert.notEqual(feed.home(), null);
+  clock.move(askAgainMs);
+  assert.equal(feed.home(), null, "old numbers go, they're never left up");
+  const before = asked.length;
+  feed.follow(want);
+  await settle();
+  assert.equal(asked.length, before + 1);
+  assert.equal(feed.homeAsked(), true);
+});
+
+test("a page is asked for at its tab, and a tab sent without its words is asked for when it's picked, every time it's picked", async () => {
+  const { clock, asked, answers, feed, settle } = fed();
+  answers["/api/wall/look/sky"] = { status: 200, body: page("sky", { sky: "stars", moon: null }) };
+  answers["/api/wall/look/sky?tab=moon"] = { status: 200, body: page("sky", { sky: null, moon: "full" }) };
+  answers["/api/wall/look/sky?tab=sky"] = answers["/api/wall/look/sky"];
+  const at = async (/** @type {string | null} */ tab) => {
+    feed.follow({ id: "sky", tab, home: false });
+    await settle();
+    return feed.page("sky").page?.tabs.map((one) => one.body?.big ?? null);
+  };
+  assert.deepEqual(await at(null), ["stars", null]);
+  assert.deepEqual(await at("moon"), ["stars", "full"]);
+  await at("moon");
+  assert.equal(asked.length, 2);
+  await at("sky");
+  assert.equal(asked.at(-1), "/api/wall/look/sky?tab=sky", "what's kept shows at once and is read again");
+  clock.move(keptAnswerMs);
+  assert.deepEqual(await at("sky"), ["stars", null], "a tab's words go when they're too old");
+});
+
+test("each page is read at its own pace", async () => {
+  for (const [id, every] of [["bench", quickPages.bench], ["sky", pageEveryMs]]) {
+    const { clock, asked, answers, feed, settle } = fed();
+    answers[`/api/wall/look/${id}`] = { status: 200, body: page(String(id), { a: "1" }) };
+    feed.follow({ id: String(id), tab: null, home: false });
+    await settle();
+    clock.move(Number(every) - 1);
+    feed.follow({ id: String(id), tab: null, home: false });
+    await settle();
+    assert.equal(asked.length, 1);
+    clock.move(1);
+    feed.follow({ id: String(id), tab: null, home: false });
+    assert.equal(asked.length, 2, String(id));
+    await settle();
+  }
+});
+
+test("one page to another and back shows what it had at once, a slow answer never lands on the wrong page, and only a few are kept", async () => {
+  const { answers, feed, settle } = fed();
+  /** @type {(value: any) => void} */
+  let arrive = () => undefined;
+  answers["/api/wall/look/sky"] = () => new Promise((resolve) => (arrive = resolve));
+  answers["/api/wall/look/music"] = { status: 200, body: page("music", { music: "song" }) };
+  feed.follow({ id: "sky", tab: null, home: false });
+  feed.follow({ id: "music", tab: null, home: false });
+  await settle();
+  arrive({ status: 200, body: page("sky", { sky: "stars" }) });
+  await settle();
+  assert.equal(feed.page("music").page?.id, "music");
+  feed.follow({ id: "sky", tab: null, home: false });
+  assert.equal(feed.page("sky").page?.tabs[0].body?.big, "stars");
+  for (let i = 0; i <= mostKeptPages; i++) feed.follow({ id: `page${"abcdef"[i]}`, tab: null, home: false });
+  assert.equal(feed.page("sky").page, null);
+});
+
+test("no answer, a wrong page, an odd one and a page the hub doesn't have are each told apart, and it keeps trying", async () => {
+  const { clock, asked, answers, feed, settle } = fed();
+  const want = { id: "sky", tab: null, home: false };
+  const tried = async (/** @type {any} */ answer) => {
+    answers["/api/wall/look/sky"] = answer;
+    clock.move(askAgainMs);
+    feed.follow(want);
+    await settle();
+    return feed.page("sky");
+  };
+  assert.deepEqual(await tried(undefined), { page: null, failed: true, none: false });
+  assert.deepEqual(await tried({ status: 200, body: page("music", { music: "" }) }), { page: null, failed: true, none: false });
+  assert.deepEqual(await tried({ status: 200, body: { odd: true } }), { page: null, failed: true, none: false });
+  assert.deepEqual(await tried({ status: 404, body: { error: "not open" } }), { page: null, failed: true, none: false });
+  assert.deepEqual(await tried({ status: 404, body: { error: "not one", none: true } }), { page: null, failed: true, none: true });
+  assert.equal(asked.length, 5);
+  assert.equal((await tried({ status: 200, body: page("sky", { sky: "stars" }) })).page?.id, "sky");
+});
+
+test("forgetting drops everything it had, and an answer already on its way is thrown away", async () => {
+  const { answers, feed, settle } = fed();
+  answers["/api/wall/look/sky"] = { status: 200, body: page("sky", { sky: "private" }) };
+  feed.follow({ id: "sky", tab: null, home: true });
+  feed.forget();
+  await settle();
+  assert.deepEqual([feed.home(), feed.page("sky").page], [null, null]);
+  feed.follow({ id: "sky", tab: null, home: true });
+  await settle();
+  assert.ok(feed.home() !== null && feed.page("sky").page !== null);
+  feed.forget();
+  assert.deepEqual([feed.home(), feed.page("sky").page], [null, null]);
+});
+
+test("a guest's page never takes words from the one before it", () => {
+  const his = page("sky", { sky: "stars", moon: "mine" });
+  assert.equal(joined(his, page("sky", { sky: "stars", moon: null }, true)).tabs[1].body, null);
+  assert.equal(joined(his, page("sky", { sky: "stars", moon: null })).tabs[1].body?.big, "mine");
+});

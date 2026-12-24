@@ -1,0 +1,281 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { handClock, standInCanvas } from "./wall-look-canvas-rig.js";
+import { full } from "./wall-look-fixtures/home.js";
+import { look as homeLook } from "./wall-look-home.js";
+import { createLookShow, holdMs } from "./wall-look-show.js";
+import { homeTabMs } from "./wall-look.js";
+
+/** @typedef {import("./wall-look-show.js").LookNow} LookNow */
+
+const flip = { on: "What’s blocked?", off: "Put it back", words: { kick: "Blocked", big: "1 in 5", sub: "", rows: [["Most", "ads"]] } };
+
+/** @param {string} id @param {string[]} tabs @param {any} [more] */
+function page(id, tabs, more = {}) {
+  return { kind: "look", id, title: id, under: "", bar: "tabs", at: "", opens: tabs[0], guest: false, tabs: tabs.map((tab) => ({ id: tab, name: tab, body: { kick: tab, big: tab, sub: "", rows: [["a", "b"]], state: "ok", tone: "watch", draw: { picks: { three: { kick: "Third", big: "Three", sub: "", rows: [] } } }, ...(tab === "network" ? { flip } : {}) } })), ...more };
+}
+
+/** @param {any} [options] */
+async function shown(options = {}) {
+  const clock = handClock();
+  /** @type {any[]} */
+  const frames = [];
+  /** @type {string[][]} */
+  const picked = [];
+  /** @type {string[]} */
+  const opened = [];
+  /** @type {Record<string, any>} */
+  const answers = { home: full, server: page("server", ["server", "network", "health"]), sky: page("sky", ["sky", "moon"]), bench: page("bench", ["one", "two"], { bar: "steps" }), ...options.answers };
+  const box = { hidden: true };
+  let cleared = 0;
+  const spotted = { cont: 0, fits: () => true, paint: () => undefined, rests: () => true, turns: true, spots: () => [{ key: "to-moon", box: [900, 300, 1000, 400], tab: "moon" }, { key: "third", box: [1100, 300, 1200, 400], pick: "three" }, { key: "tile", box: [1300, 300, 1400, 400], open: "memory" }] };
+  /** @type {LookNow} */
+  let now = { moment: "home", open: null, homeTab: null, said: null, clock: "18:24", still: false, reduced: false, dim: false, awake: true, guest: false, local: null, turn: null, spin: 0 };
+  /** @type {any} */
+  const parts = {
+    box, canvas: { getContext: () => standInCanvas().context }, holder: { querySelectorAll: () => [] },
+    views: async () => ({ drawFrame: (/** @type {any} */ _holder, /** @type {any} */ view, /** @type {any} */ acts) => void frames.push({ view, acts }), forgetFrame: () => void cleared++ }),
+    pages: { home: async () => ({ look: homeLook }), sky: async () => ({ look: spotted }), server: async () => ({ look: { ...spotted, spots: undefined, turns: undefined } }) },
+    ask: async (/** @type {string} */ address) => {
+      const id = /look\/([a-z]+)/.exec(address)?.[1] ?? "";
+      const one = answers[id];
+      return one === undefined ? { status: 500, body: null } : { status: 200, body: typeof one === "function" ? await one() : one };
+    },
+    storage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
+    now: clock.now, frame: clock.ask, cancel: clock.cancel, later: clock.later, unlater: clock.unlater,
+    makeCanvas: () => ({ width: 64, height: 64, getContext: () => standInCanvas().context }), visible: () => true,
+    picked: (/** @type {string} */ from, /** @type {string} */ tab) => void picked.push([from, tab]),
+    again: () => show.update(now),
+    ...options.parts,
+  };
+  if (options.phone) parts.opens = (/** @type {string} */ id) => void opened.push(id);
+  const show = createLookShow(parts);
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) await new Promise((resolve) => setImmediate(resolve));
+    clock.pass(48);
+  };
+  const put = async (/** @type {Partial<LookNow>} */ more) => {
+    now = { ...now, ...more };
+    show.update(now);
+    await settle();
+    show.update(now);
+    return frames.at(-1)?.view;
+  };
+  const open = (/** @type {string} */ id, /** @type {string | null} */ tab = null, key = id) => put({ moment: "page", open: { id, tab, key } });
+  await put({});
+  return { show, clock, frames, picked, opened, answers, box, put, open, settle, view: () => frames.at(-1).view, cleared: () => cleared };
+}
+
+test("Home opens on its own tab, a picked one stays two minutes and is told to the hub, then Home goes back", async () => {
+  const { show, clock, picked, put, view } = await shown();
+  assert.deepEqual([view().page.id, view().tab.id], ["home", "next"]);
+  show.tap({ kind: "tab", key: "train" });
+  assert.equal(view().tab.id, "train");
+  assert.deepEqual(picked, [["home", "train"]]);
+  clock.move(20_000);
+  await put({});
+  clock.move(homeTabMs - 21_000);
+  await put({});
+  assert.equal(view().tab.id, "train");
+  clock.move(1_100);
+  await put({});
+  assert.equal(view().tab.id, "next");
+  await put({ homeTab: { tab: "server", at: clock.now() } });
+  assert.equal(view().tab.id, "server", "one said to the hub works the same");
+});
+
+test("a note about what's already up on Home isn't said twice, and there are never more than two", async () => {
+  const notes = [{ tone: "bad", what: "A", since: "", tab: "next" }, { tone: "bad", what: "B", since: "" }, { tone: "next", what: "C", since: "" }, { tone: "next", what: "D", since: "" }];
+  const { open, view } = await shown({ answers: { home: { ...full, notes } } });
+  assert.deepEqual(view().notes.map((/** @type {any} */ note) => note.what), ["B", "C"]);
+  await open("sky");
+  assert.deepEqual(view().notes.map((/** @type {any} */ note) => note.what), ["A", "B"]);
+});
+
+test("a page opens at the tab it was asked for, his pick wins over it, and a new word from the hub wins over his pick", async () => {
+  const { show, clock, picked, open, view } = await shown();
+  await open("server", "health");
+  assert.deepEqual([view().page.id, view().tab.id], ["server", "health"]);
+  show.tap({ kind: "tab", key: "server" });
+  assert.equal(view().tab.id, "server");
+  assert.deepEqual(picked, [["server", "server"]]);
+  await open("server", "health");
+  assert.equal(view().tab.id, "server");
+  clock.move(5_000);
+  await open("server", "network");
+  assert.equal(view().tab.id, "network");
+  await open("server", null, "server again");
+  assert.equal(view().tab.id, "server", "opened again it starts again");
+});
+
+test("two quick picks never flick back when the hub says the first one", async () => {
+  const { show, clock, open, view } = await shown();
+  await open("server", null);
+  show.tap({ kind: "tab", key: "network" });
+  clock.move(200);
+  show.tap({ kind: "tab", key: "health" });
+  clock.move(200);
+  await open("server", "network");
+  assert.equal(view().tab.id, "health");
+  await open("server", "health");
+  assert.equal(view().tab.id, "health");
+});
+
+test("Tell me more opens and shuts, and shuts when the tab changes; a flip turns over instead", async () => {
+  const { show, open, view } = await shown();
+  await open("server");
+  show.tap({ kind: "more", key: "more" });
+  assert.deepEqual([view().more, view().flip], [true, false]);
+  show.tap({ kind: "more", key: "more" });
+  assert.equal(view().more, false);
+  show.tap({ kind: "more", key: "more" });
+  show.tap({ kind: "tab", key: "network" });
+  assert.deepEqual([view().more, view().flip], [false, false]);
+  show.tap({ kind: "more", key: "more" });
+  assert.deepEqual([view().more, view().flip], [false, true]);
+  show.tap({ kind: "tab", key: "health" });
+  assert.equal(view().flip, false);
+});
+
+test("a thing in the drawing can be picked, put back, open a tab, or on the phone open a page", async () => {
+  const wall = await shown();
+  await wall.open("sky");
+  await wall.settle();
+  assert.deepEqual(wall.show.targets().map((one) => one.key), ["to-moon", "third"], "a page's tile is no button on the TV");
+  assert.deepEqual(wall.show.targets()[0].box, { left: 600, top: 200, width: 100 * (2 / 3), height: 100 * (2 / 3) });
+  wall.show.tap({ kind: "spot", key: "third" });
+  assert.equal(wall.view().picked.big, "Three");
+  wall.show.tap({ kind: "spot", key: "third" });
+  assert.equal(wall.view().picked, null);
+  assert.equal(wall.show.tap({ kind: "spot", key: "not there" }), false);
+  wall.show.tap({ kind: "spot", key: "to-moon" });
+  assert.equal(wall.view().tab.id, "moon");
+  const phone = await shown({ phone: true });
+  await phone.open("sky");
+  await phone.settle();
+  assert.ok(phone.show.targets().some((one) => one.key === "tile"));
+  phone.show.tap({ kind: "spot", key: "tile" });
+  assert.deepEqual(phone.opened, ["memory"]);
+});
+
+test("left and right go along the tabs and stop at the ends, and never move the workbench", async () => {
+  const { show, open, view } = await shown();
+  await open("server");
+  assert.equal(show.beside(-1), false);
+  assert.equal(show.beside(1), true);
+  assert.equal(view().tab.id, "network");
+  show.beside(1);
+  assert.deepEqual([show.beside(1), view().tab.id], [false, "health"]);
+  await open("bench");
+  assert.deepEqual([show.beside(1), view().tab.id], [false, "one"]);
+});
+
+test("a tab that goes while it's up falls back to the page's own first one", async () => {
+  const { show, clock, answers, open, view } = await shown();
+  await open("server");
+  show.tap({ kind: "tab", key: "health" });
+  answers.server = page("server", ["server", "network"]);
+  clock.move(31_000);
+  await open("server");
+  await open("server");
+  assert.equal(view().tab.id, "server");
+});
+
+test("what was up stays while the next page is on its way, but not for long, and a page that can't be read says so", async () => {
+  /** @type {(value: any) => void} */
+  let arrive = () => undefined;
+  const { show, clock, open, put, view } = await shown({ answers: { sky: () => new Promise((resolve) => (arrive = resolve)) } });
+  await open("sky");
+  assert.equal(view().page.id, "home");
+  clock.move(holdMs + 50);
+  await put({});
+  assert.deepEqual([view().page.id, view().body.big], ["sky", "One moment"]);
+  arrive(page("sky", ["sky", "moon"]));
+  await put({});
+  assert.equal(view().body.big, "sky");
+  await open("music");
+  await put({});
+  assert.deepEqual([view().body.state, view().body.kick, view().body.big], ["failed", "No answer", "From the hub"]);
+  assert.equal(show.none("music"), false);
+});
+
+test("locked down, the frame and drawing go, everything read is dropped, and picks are forgotten", async () => {
+  const { show, box, put, open, view, cleared } = await shown();
+  show.tap({ kind: "tab", key: "train" });
+  await open("server");
+  show.update({ moment: "locked", open: null, homeTab: null, said: null, clock: "", still: true, reduced: false, dim: true, awake: false, guest: false, local: null, turn: null, spin: 0 });
+  assert.deepEqual([box.hidden, cleared(), show.feed.home(), show.feed.page("server").page, show.targets(), show.now()], [true, 1, null, null, [], null]);
+  await put({ moment: "home", open: null });
+  assert.equal(view().tab.id, "next");
+});
+
+test("guests arriving or going drops everything that was read before", async () => {
+  const { show, answers, put } = await shown();
+  answers.home = undefined;
+  assert.notEqual(show.feed.home(), null);
+  await put({ guest: true });
+  assert.equal(show.feed.home(), null);
+});
+
+test("guests who come while an old page is up never see what Home had", async () => {
+  const { show, answers, put } = await shown();
+  answers.home = undefined;
+  show.update(null);
+  await put({ guest: true });
+  assert.equal(show.feed.home(), null);
+});
+
+test("a timer in its last minute takes Home even from a tab he picked, and he can still leave it", async () => {
+  const { show, clock, picked, put, view } = await shown();
+  show.tap({ kind: "tab", key: "train" });
+  clock.move(1_000);
+  const timed = { ...full, home: { ...full.home, opens: "timer", tabs: [{ ...full.home.tabs[0], id: "timer" }, ...full.home.tabs] } };
+  await put({ shape: () => timed });
+  assert.equal(view().tab.id, "timer");
+  clock.move(1_000);
+  const told = picked.length;
+  show.tap({ kind: "tab", key: "timer" });
+  assert.equal(picked.length, told, "the hub has no tab of that name to be told");
+  show.tap({ kind: "tab", key: "train" });
+  assert.equal(view().tab.id, "train");
+  await put({ shape: undefined });
+  assert.equal(view().tab.id, "train");
+});
+
+test("his words are split, what was heard is quoted, and how to answer is said with them or alone", async () => {
+  const { put } = await shown();
+  const colour = "#5FD8F0";
+  assert.deepEqual((await put({ said: { text: "Dry, sir.", ageMs: 0, colour } })).caption, { text: "Dry, sir.", colour, hint: null });
+  assert.deepEqual((await put({ said: { text: "what’s on", ageMs: 0, colour, quoted: true, hint: "Say “yes”" } })).caption, { text: "“what’s on”", colour, hint: "Say “yes”" });
+  assert.deepEqual((await put({ said: { text: "", ageMs: 0, colour, hint: "Say “yes”" } })).caption, { text: "", colour, hint: "Say “yes”" });
+  assert.equal((await put({ said: { text: "", ageMs: 0, colour } })).caption, null);
+});
+
+test("nothing is painted till the fonts are in, or a moment has passed without them", async () => {
+  /** @type {() => void} */
+  let load = () => undefined;
+  const slow = await shown({ parts: { fonts: () => new Promise((resolve) => (load = () => resolve(undefined))) } });
+  assert.deepEqual([slow.frames.length, slow.box.hidden], [0, false]);
+  load();
+  await slow.settle();
+  assert.equal(slow.view().page.id, "home");
+  const never = await shown({ parts: { fonts: () => new Promise(() => undefined) } });
+  never.clock.move(1_600);
+  await never.put({});
+  assert.equal(never.view().page.id, "home");
+});
+
+test("a drawing's file that won't load is asked for again under another name", async () => {
+  /** @type {any[]} */
+  const reloads = [];
+  const { clock, open, put } = await shown({ parts: { pages: { sky: async () => { throw new Error("no"); } }, reload: async (/** @type {string} */ id, /** @type {number} */ tries) => {
+    reloads.push([id, tries]);
+    return { look: homeLook };
+  } } });
+  await open("sky");
+  assert.deepEqual(reloads, []);
+  clock.move(5_100);
+  await put({});
+  assert.deepEqual(reloads, [["sky", 1]]);
+});

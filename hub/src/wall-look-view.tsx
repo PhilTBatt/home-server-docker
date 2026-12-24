@@ -11,7 +11,7 @@ export type FrameView = {
   more: boolean;
   flip: boolean;
   notes: LookNote[];
-  caption: { text: string; colour: string } | null;
+  caption: { text: string; colour: string; hint?: string | null } | null;
   moves: boolean;
   dim: boolean;
   bare: boolean;
@@ -55,7 +55,7 @@ function Rows({ rows }: { rows: [string, string][] }) {
 function Panel({ view, acts, steps }: { view: FrameView; acts: FrameActs; steps: boolean }) {
   const flipped = view.flip && view.body.flip !== undefined;
   const words = view.picked ?? (flipped && view.body.flip !== undefined ? view.body.flip.words : view.body);
-  const rows = (view.more || flipped) && words.rows.length > 0 ? words.rows : null;
+  const rows = (view.more || view.bare || flipped) && words.rows.length > 0 ? words.rows : null;
   return (
     <section class="lk-panel" aria-live="polite" style={{ "--lk-tint": lookColours[view.body.tone] ?? lookColours.soft }}>
       <div class="lk-words" key={view.wordsKey}>
@@ -70,7 +70,7 @@ function Panel({ view, acts, steps }: { view: FrameView; acts: FrameActs; steps:
         )}
       </div>
       {rows === null ? null : <Rows rows={rows} />}
-      {steps ? <More view={view} acts={acts} /> : null}
+      {steps && !view.bare ? <More view={view} acts={acts} /> : null}
     </section>
   );
 }
@@ -81,7 +81,7 @@ function Tabs({ view, acts, tabs }: { view: FrameView; acts: FrameActs; tabs: Lo
   const names = ["lk-bar", view.page.bar === "toggle" ? "lk-toggle" : "", tabs.length > 5 || letters > 46 ? "lk-many" : ""].filter((name) => name !== "").join(" ");
   return (
     <nav class={names}>
-      {tabs.map((tab) => (
+      {(tabs.length < 2 ? [] : tabs).map((tab) => (
         <button type="button" key={tab.id} data-lk={`tab:${tab.id}`} class={tab.id === now ? "lk-tab lk-now" : "lk-tab"} aria-current={tab.id === now ? "page" : undefined} onClick={() => acts.tab(tab.id)}>
           {tab.name}
         </button>
@@ -119,7 +119,7 @@ function Steps({ view, acts, tabs }: { view: FrameView; acts: FrameActs; tabs: L
   );
 }
 
-function Caption({ text, colour }: { text: string; colour: string }) {
+function Caption({ text, colour, hint }: { text: string; colour: string; hint?: string | null }) {
   return (
     <div class="lk-caption" style={{ "--lk-voice": colour }}>
       <span class="lk-caption-bars" aria-hidden="true">
@@ -127,7 +127,10 @@ function Caption({ text, colour }: { text: string; colour: string }) {
           <span key={i}></span>
         ))}
       </span>
-      <span class="lk-caption-text">{text}</span>
+      <span class="lk-caption-text">
+        {text}
+        {hint === undefined || hint === null ? null : <span class={text === "" ? "lk-caption-say" : "lk-caption-say lk-after"}>{hint}</span>}
+      </span>
     </div>
   );
 }
@@ -141,7 +144,7 @@ export function Frame({ view, acts }: { view: FrameView; acts: FrameActs }) {
       <p class="lk-under">{view.page.under}</p>
       <span class="lk-clock">{view.clock}</span>
       <div class="lk-side">
-        <Panel view={view} acts={acts} steps={steps} />
+        {view.body.kick === "" && view.body.big === "" ? null : <Panel view={view} acts={acts} steps={steps} />}
         {view.notes.map((note) => (
           <div class="lk-note" key={note.what} style={{ "--lk-tint": lookColours[note.tone] }}>
             <span class="lk-note-what">{note.what}</span>
@@ -149,8 +152,8 @@ export function Frame({ view, acts }: { view: FrameView; acts: FrameActs }) {
           </div>
         ))}
       </div>
-      {view.caption === null ? null : <Caption text={view.caption.text} colour={view.caption.colour} />}
-      {view.bare ? null : steps ? <Steps view={view} acts={acts} tabs={tabs} /> : <Tabs view={view} acts={acts} tabs={tabs} />}
+      {view.caption === null ? null : <Caption text={view.caption.text} colour={view.caption.colour} hint={view.caption.hint} />}
+      {view.bare || (steps && tabs.length < 2) ? null : steps ? <Steps view={view} acts={acts} tabs={tabs} /> : <Tabs view={view} acts={acts} tabs={tabs} />}
       {view.body.credit === undefined ? null : <span class="lk-credit">{view.body.credit}</span>}
     </div>
   );
@@ -160,6 +163,6 @@ export function drawFrame(holder: HTMLElement, view: FrameView, acts: FrameActs)
   render(<Frame view={view} acts={acts} />, holder);
 }
 
-export function clearFrame(holder: HTMLElement): void {
+export function forgetFrame(holder: HTMLElement): void {
   render(null, holder);
 }

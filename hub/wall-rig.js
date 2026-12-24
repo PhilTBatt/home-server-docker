@@ -107,13 +107,17 @@ export class StandInHub {
     this.privateNow = [];
     /** @type {Record<string, unknown>} */
     this.jarvis = { running: true, activity: "waiting", muted: false, heard: null, said: null, saidAgeMs: null, lookUp: null };
-    /** @type {{ id: string, title: string, by: string, shownMs?: number, at: number } | null} */
+    /** @type {{ id: string, title: string, by: string, shownMs?: number, tab?: string, at: number } | null} */
     this.page = null;
     this.seq = 1;
     this.opens = 0;
     this.backs = 0;
     /** @type {Record<string, unknown>} */
     this.details = {};
+    /** @type {Record<string, unknown>} */
+    this.looks = {};
+    /** @type {string[]} */
+    this.lookAsks = [];
     this.changes = new Waiting();
   }
 
@@ -131,7 +135,7 @@ export class StandInHub {
   /**
    * @param {string} id
    * @param {string} title
-   * @param {{ by?: string, shownMs?: number }} [more]
+   * @param {{ by?: string, shownMs?: number, tab?: string }} [more]
    */
   open(id, title, more = {}) {
     this.page = { id, title, by: "words", at: Date.now(), ...more };
@@ -152,7 +156,7 @@ export class StandInHub {
   }
 
   view() {
-    const page = this.page === null || this.locked ? null : { id: this.page.id, title: this.page.title, by: this.page.by, ageMs: Date.now() - this.page.at, ...(this.page.shownMs === undefined ? {} : { shownMs: this.page.shownMs }) };
+    const page = this.page === null || this.locked ? null : { id: this.page.id, title: this.page.title, by: this.page.by, ageMs: Date.now() - this.page.at, ...(this.page.shownMs === undefined ? {} : { shownMs: this.page.shownMs }), ...(this.page.tab === undefined ? {} : { tab: this.page.tab }) };
     return { seq: this.seq, ...this.jarvis, page, opens: this.opens, backs: this.backs, privateNow: this.privateNow, ...(this.locked ? { lockdown: true } : {}) };
   }
 
@@ -181,6 +185,14 @@ export class StandInHub {
   async otherwise(path) {
     const before = await this.answers(null);
     if (before !== null) return before;
+    const look = /^\/api\/wall\/look\/([a-z]+)(?:\?.*)?$/.exec(path)?.[1];
+    if (look !== undefined) {
+      this.lookAsks.push(path);
+      if (this.locked) return replied(423, { error: "locked down" });
+      const one = this.looks[look];
+      if (one === undefined) return replied(404, { error: "not a page of the new look", none: true });
+      return typeof one === "function" ? one() : one;
+    }
     const id = /^\/api\/wall\/pages\/([a-z]+)$/.exec(path)?.[1];
     if (id === undefined) return undefined;
     if (this.locked) return replied(423, { error: "locked down" });
@@ -223,11 +235,11 @@ function pen() {
 }
 
 /**
- * @param {{ picture?: Record<string, unknown>, jarvis?: Record<string, unknown>, details?: Record<string, unknown>, replies?: Record<string, import("./page-rig.js").Reply>, search?: string, away?: boolean, locked?: boolean, refused?: boolean, stored?: Record<string, string>, built?: boolean, build?: Promise<void> }} [options]
+ * @param {{ picture?: Record<string, unknown>, jarvis?: Record<string, unknown>, details?: Record<string, unknown>, looks?: Record<string, unknown>, replies?: Record<string, import("./page-rig.js").Reply>, search?: string, away?: boolean, locked?: boolean, refused?: boolean, stored?: Record<string, string>, built?: boolean, build?: Promise<void> }} [options]
  */
 export async function openWall(options = {}) {
   const hub = new StandInHub(wallPicture(options.picture));
-  Object.assign(hub, { away: options.away === true, locked: options.locked === true, refused: options.refused === true, details: { ...options.details } });
+  Object.assign(hub, { away: options.away === true, locked: options.locked === true, refused: options.refused === true, details: { ...options.details }, looks: { ...options.looks } });
   Object.assign(hub.jarvis, options.jarvis);
   Object.assign(preact, { built: options.built !== false, slow: options.build !== undefined, asked: [] });
   /** @type {{ name: string, given: any[] }[]} */

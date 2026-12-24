@@ -1,0 +1,193 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { test } from "node:test";
+import { full } from "./wall-look-fixtures/home.js";
+import { barTabs, barWide, bigSize, captionMost, captionNow, captionPartMs, captionParts, fit, heldTurn, homeTabMs, homeTabNow, isLookHome, isLookPage, keepStep, keptLook, keptStep, lookFor, momentOf, paceAfter, paceLooked, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf } from "./wall-look.js";
+import { facing, oldPageFor } from "./wall-look-places.js";
+
+/** @param {Record<string, string>} [from] */
+function memory(from = {}) {
+  const kept = new Map(Object.entries(from));
+  return { getItem: (/** @type {string} */ key) => kept.get(key) ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => void kept.set(key, value), removeItem: (/** @type {string} */ key) => void kept.delete(key) };
+}
+
+const quiet = { locked: false, ringing: false, opened: false, activity: null, showing: false, morning: false, leave: false, resting: false, bedtime: false, guest: false };
+
+test("the step bar fits any number of steps in its width, none on top of another, with the one he's on named and biggest", () => {
+  for (const n of [2, 5, 7, 10, 19, 21, 32, 40]) {
+    for (let i = 0; i < n; i++) {
+      const steps = fit(n, i);
+      const say = `${n} steps, on ${i + 1}`;
+      assert.equal(steps.length, n, say);
+      assert.ok(Math.abs(steps.reduce((sum, step) => sum + step.w, 0) - barWide) < 0.01, `${say} fills the bar`);
+      assert.ok(steps[0].x - steps[0].w / 2 >= -0.01 && steps[n - 1].x + steps[n - 1].w / 2 <= barWide + 0.01, `${say} stays in it`);
+      for (let j = 1; j < n; j++) {
+        assert.ok(steps[j].x - steps[j].w / 2 >= steps[j - 1].x + steps[j - 1].w / 2 - 0.01, `${say}: ${j} clear of the one before`);
+        assert.ok(steps[j].x - steps[j].chip / 2 >= steps[j - 1].x + steps[j - 1].chip / 2, `${say}: chip ${j} clear of the one before`);
+      }
+      assert.deepEqual(steps.map((step) => step.on).indexOf(true), i, say);
+      assert.equal(steps.filter((step) => step.on).length, 1, say);
+      assert.ok(steps[i].num && steps[i].label >= 28, `${say} is named`);
+      assert.ok(steps.every((step) => step.chip <= steps[i].chip && (step.label === 0 || step.label >= 26)), say);
+    }
+  }
+});
+
+test("his words are split where there's a space, in parts that fit, and none are lost", () => {
+  const said = "Four degrees and dry, sir. Rain after nine, so take a coat, and the bins go out tonight as well.";
+  const parts = captionParts(said);
+  assert.ok(parts.length === 2 && parts.every((part) => part.length <= captionMost));
+  assert.equal(parts.join(" "), said);
+  assert.deepEqual(captionParts("  "), []);
+  assert.deepEqual(captionParts("x".repeat(200)), ["x".repeat(200)]);
+  assert.deepEqual(captionParts("one 16\u00a0min two", 10), ["one 16\u00a0min", "two"], "a number stays with its unit");
+  assert.equal(captionNow(said, 0), parts[0]);
+  assert.equal(captionNow(said, captionPartMs + 1), parts[1]);
+  assert.equal(captionNow(said, captionPartMs * 50), parts[1]);
+  assert.equal(captionNow("", 0), "");
+});
+
+test("a big line gets smaller for a long word, and a number and its unit count as one", () => {
+  assert.equal(bigSize("Home day"), 80);
+  assert.equal(bigSize("qBittorrent’s"), 64);
+  assert.equal(bigSize("Supercalifragilistic"), 52);
+  assert.deepEqual([bigSize("1\u00a0h\u00a046\u00a0minutes"), bigSize("1 h 46 minutes")], [64, 80]);
+});
+
+test("Home's own tab stays two minutes after it's picked, here or by the hub, whichever came last", () => {
+  assert.equal(homeTabNow(null, null, 5), null);
+  assert.equal(homeTabNow({ tab: "train", at: 10 }, null, 10 + homeTabMs - 1), "train");
+  assert.equal(homeTabNow({ tab: "train", at: 10 }, null, 10 + homeTabMs), null);
+  assert.equal(homeTabNow({ tab: "train", at: 10 }, { tab: "server", at: 20 }, 30), "server");
+  assert.equal(homeTabNow({ tab: "train", at: 21 }, { tab: "server", at: 20 }, 30), "train");
+});
+
+test("what's up is settled in one order: locked, ringing, a page, leave now, talking, the morning, night, standby, then Home", () => {
+  /** @type {[Partial<typeof quiet>, string][]} */
+  const order = [[{ locked: true }, "locked"], [{ ringing: true }, "ringing"], [{ opened: true }, "page"], [{ leave: true }, "leave"], [{ showing: true }, "talk"], [{ morning: true }, "morning"], [{ bedtime: true }, "night"], [{ resting: true }, "standby"], [{}, "home"]];
+  for (let i = 0; i < order.length; i++) {
+    const under = Object.assign({}, quiet, ...order.slice(i).map(([on]) => on));
+    if (order[i][1] === "leave") under.bedtime = false;
+    assert.equal(momentOf(under), order[i][1]);
+  }
+  assert.equal(momentOf({ ...quiet, leave: true, bedtime: true }), "night", "leave now never comes up at bedtime");
+  assert.equal(momentOf({ ...quiet, leave: true, morning: true, guest: true }), "home", "guests see neither");
+  for (const activity of ["heard", "listening", "thinking", "looking", "speaking", "needs"]) assert.equal(momentOf({ ...quiet, activity }), "talk", activity);
+  for (const activity of ["waiting", "done", null, 4]) assert.equal(momentOf({ ...quiet, activity }), "home", String(activity));
+});
+
+test("the guards let a newer hub's extra fields through and refuse what's odd", () => {
+  assert.ok(isLookHome(full));
+  assert.ok(isLookHome({ ...full, more: 1, notes: [{ tone: "bad", what: "a", since: "b", extra: true }] }));
+  const page = full.home;
+  assert.ok(isLookPage({ ...page, extra: {}, tabs: page.tabs.map((/** @type {any} */ tab) => ({ ...tab, extra: 1, body: { ...tab.body, extra: 2 } })) }));
+  const bent = (/** @type {any} */ body) => ({ ...page, tabs: [{ ...page.tabs[0], body: { ...page.tabs[0].body, ...body } }] });
+  for (const wrong of [null, [], { ...page, kind: "page" }, { ...page, bar: "wheel" }, { ...page, tabs: {} }, { ...page, tabs: Array(41).fill(page.tabs[0]) }, bent({ big: 5 }), bent({ rows: [["a"]] }), bent({ rows: Array(4).fill(["a", "b"]) }), bent({ state: "fine" }), bent({ draw: [] }), bent({ flip: { on: "a" } })]) assert.equal(isLookPage(wrong), false, JSON.stringify(wrong)?.slice(0, 80));
+  assert.equal(isLookHome({ ...full, notes: [{ tone: "good", what: "", since: "" }] }), false);
+  assert.equal(isLookHome({ ...full, morning: {} }), false);
+});
+
+test("the look is what this address says, then what this browser kept, then what the hub says", () => {
+  const picture = { look: "new" };
+  assert.equal(lookFor({ picture, asked: "", kept: null }), "new");
+  assert.equal(lookFor({ picture: {}, asked: "", kept: null }), "old");
+  assert.equal(lookFor({ picture, asked: "", kept: "old" }), "old");
+  assert.equal(lookFor({ picture, asked: "?look=new", kept: "old" }), "new");
+  assert.equal(lookFor({ picture: null, asked: "?look=odd", kept: "odd" }), "old");
+  const kept = memory();
+  assert.equal(keptLook("?look=new", kept), "new");
+  assert.equal(keptLook("", kept), "new");
+  assert.equal(keptLook("?look=usual", kept), null);
+  assert.equal(keptLook("?look=new", { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); }, removeItem: () => undefined }), null);
+});
+
+test("slow frames step the drawing down, quick ones don't, and the step is kept a week", () => {
+  const run = (/** @type {number} */ step, /** @type {any} */ frame) => {
+    let pace = startPace(step);
+    let stepped = false;
+    for (let i = 0; i < paceLooked; i++) ({ pace, stepped } = paceAfter(pace, frame));
+    return [pace.step, stepped];
+  };
+  assert.deepEqual(run(0, { cost: 5, gap: 62, changing: false }), [0, false]);
+  assert.deepEqual(run(0, { cost: 70, gap: 62, changing: true }), [1, true]);
+  assert.deepEqual(run(1, { cost: 70, gap: 62, changing: true }), [2, true]);
+  assert.deepEqual(run(0, { cost: 50, gap: 62, changing: false }), [2, true], "slow at rest has no grains to lose, so it goes further");
+  assert.deepEqual(run(2, { cost: 50, gap: 62, changing: false }), [3, true]);
+  assert.deepEqual(run(3, { cost: 500, gap: 900, changing: false }), [3, false]);
+  const kept = memory();
+  keepStep(kept, 2, 1000);
+  assert.equal(keptStep(kept, 1000 + stepKeptMs - 1), 2);
+  assert.equal(keptStep(kept, 1000 + stepKeptMs), 0);
+  assert.equal(keptStep(memory({ "home-hub-wall-look-step": "{" }), 0), 0);
+});
+
+test("tabs: the picked one, else the one it opens on, with a tab that opens from another left off the bar", () => {
+  const page = { ...full.home, tabs: [...full.home.tabs, { id: "flipped", name: "Flipped", of: "server", body: null }] };
+  assert.equal(barTabs(page).length, 5);
+  assert.equal(tabOf(page, "train")?.id, "train");
+  assert.equal(tabOf(page, "gone")?.id, page.opens);
+  assert.equal(tabBeside(page, "flipped", 1), "print");
+  assert.equal(tabBeside(page, "next", -1), null);
+  assert.equal(tabBeside(page, "print", 1), null);
+});
+
+test("standby shows the clock and one line from Home, and never a line that couldn't be read or anything of the day at night", () => {
+  const now = { day: "Monday", clock: "23:10", city: false, night: false };
+  const body = standbyPage(full, now).tabs[0].body;
+  assert.deepEqual([body?.kick, body?.big, body?.rows, body?.draw], [full.home.tabs[0].body.kick, full.home.tabs[0].body.big, [], { clock: "23:10", city: false }]);
+  assert.equal(standbyPage(null, now).tabs[0].body?.big, "");
+  assert.equal(standbyPage(full, { ...now, night: true }).tabs[0].body?.big, "");
+  const failed = { ...full, home: { ...full.home, tabs: [{ ...full.home.tabs[0], body: { ...full.home.tabs[0].body, state: "failed" } }] } };
+  assert.equal(standbyPage(failed, now).tabs[0].body?.big, "");
+  assert.ok(isLookPage(standbyPage(full, now)));
+});
+
+test("the soonest running timer is picked, and its name is hidden when reminders are private", () => {
+  const timers = [{ text: "Pasta", due: "2026-05-12T10:05:00Z", from: "2026-05-12T10:00:00Z", timer: true }, { text: "Tea", due: "2026-05-12T10:02:00Z", from: "2026-05-12T10:00:00Z", timer: true }, { text: "Bins", due: "2026-05-12T10:01:00Z", from: "2026-05-12T10:00:00Z" }];
+  const now = Date.parse("2026-05-12T10:00:30Z");
+  assert.equal(soonTimer(timers, now, false)?.text, "Tea");
+  assert.equal(soonTimer(timers, now, true)?.text, "Timer");
+  assert.equal(soonTimer(timers, now + 600_000, false), null);
+});
+
+test("a turn is nothing until he turns it, and zoom stays in its limits", () => {
+  assert.equal(heldTurn({ yaw: 0, pitch: 0, zoom: 1 }), null);
+  assert.deepEqual(heldTurn({ yaw: 1, pitch: 0, zoom: 9 }), { yaw: 1, pitch: 0, zoom: 3 });
+  assert.deepEqual(heldTurn({ yaw: 1, pitch: 0, zoom: 0.1 }), { yaw: 1, pitch: 0, zoom: 1 });
+});
+
+test("a page faces the look it should: old tabs their old pages, tabs that never had one the new look, and other pages always their own", () => {
+  assert.equal(oldPageFor({ id: "server", tab: "memory" }), "memory");
+  assert.equal(oldPageFor({ id: "server" }), "server");
+  assert.equal(oldPageFor({ id: "server", tab: "blocked" }), null);
+  assert.equal(oldPageFor({ id: "ask" }), null);
+  assert.equal(oldPageFor({ id: "train", tab: "train", what: "trainrun" }), "trainrun");
+  assert.equal(oldPageFor({ id: "football" }), "football");
+  const old = { look: /** @type {const} */ ("old"), none: false };
+  const now = { look: /** @type {const} */ ("new"), none: false };
+  assert.deepEqual(facing({ id: "settings", tab: "wifi" }, old), { look: false, id: "wifi" });
+  assert.deepEqual(facing({ id: "calendar", tab: "month" }, old), { look: true, id: "calendar" });
+  assert.deepEqual(facing({ id: "settings", tab: "wifi" }, now), { look: true, id: "settings" });
+  assert.deepEqual(facing({ id: "mission" }, now), { look: false, id: "mission" });
+  assert.deepEqual(facing({ id: "server", tab: "memory" }, { ...now, none: true }), { look: false, id: "memory" }, "a page the hub has no new drawing for keeps its old one");
+  assert.deepEqual(facing({ id: "ask" }, { ...now, none: true }), { look: true, id: "ask" });
+});
+
+test("both fonts are the hub's own files with their licences beside them, and the sheet reaches nowhere else", () => {
+  const css = readFileSync(new URL("./wall-look.css", import.meta.url), "utf8");
+  const fonts = readdirSync(new URL("./fonts/", import.meta.url));
+  const urls = [...css.matchAll(/url\(([^)]*)\)/g)].map((one) => one[1].replaceAll('"', ""));
+  assert.equal(urls.length, 6);
+  for (const url of urls) {
+    assert.match(url, /^fonts\/[a-z0-9-]+\.woff2$/);
+    const file = readFileSync(new URL(`./${url}`, import.meta.url));
+    assert.equal(file.subarray(0, 4).toString("latin1"), "wOF2", url);
+  }
+  assert.doesNotMatch(css, /@import|https?:|\/\//);
+  for (const name of ["OFL-ChakraPetch.txt", "OFL-Sora.txt"]) {
+    assert.ok(fonts.includes(name), name);
+    assert.match(readFileSync(new URL(`./fonts/${name}`, import.meta.url), "utf8"), /SIL OPEN FONT LICENSE Version 1\.1/i);
+  }
+  for (const file of readdirSync(new URL("./", import.meta.url)).filter((one) => /^wall-look.*\.js$/.test(one))) assert.doesNotMatch(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), /["'`]https?:\/\//, file);
+});

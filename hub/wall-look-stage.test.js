@@ -1,0 +1,218 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { handClock, standInCanvas } from "./wall-look-canvas-rig.js";
+import { full } from "./wall-look-fixtures/home.js";
+import { look as homeLook } from "./wall-look-home.js";
+import { canPaint, createStage, loadingMs, settlingMs } from "./wall-look-stage.js";
+import { paceLooked } from "./wall-look.js";
+
+/** @typedef {import("./wall-look-stage.js").Scene} Scene */
+
+/** @param {Partial<Scene>} [more] @returns {Scene} */
+function scene(more = {}) {
+  const page = full.home;
+  return { key: "home", page, tab: "next", body: page.tabs[0].body, look: homeLook, flip: false, pick: null, ...more };
+}
+
+/** @param {Partial<import("./wall-look-stage.js").StageParts>} [more] @param {number} [step] */
+function staged(more = {}, step = 0) {
+  const canvas = standInCanvas();
+  const clock = handClock();
+  const shown = { on: true };
+  const stage = createStage(canvas.context, { now: clock.now, ask: clock.ask, cancel: clock.cancel, later: clock.later, unlater: clock.unlater, visible: () => shown.on, makeCanvas: () => /** @type {any} */ ({ width: 64, height: 64, getContext: () => standInCanvas().context }), ...more }, step);
+  const frames = () => canvas.calls.setTransform ?? 0;
+  return { stage, clock, shown, frames, calls: canvas.calls };
+}
+
+/** @param {Partial<import("./wall-look-pen.js").Look>} more */
+const drawing = (more) => ({ cont: /** @type {const} */ (0), fits: () => true, paint: () => undefined, ...more });
+const mood = { still: false, dim: false, awake: true, spin: 0, turn: null };
+
+test("told to be still it draws once and stops, and again only when something changes", () => {
+  const { stage, clock, frames } = staged();
+  stage.feel({ ...mood, still: true });
+  stage.show(scene());
+  clock.pass(3_000);
+  assert.equal(frames(), 1);
+  assert.equal(clock.waiting(), 0);
+  stage.show(scene());
+  clock.pass(1_000);
+  assert.equal(frames(), 1, "the same thing again isn't a change");
+  stage.show(scene({ tab: "outside", body: full.home.tabs[1].body }));
+  clock.pass(1_000);
+  assert.equal(frames(), 2, "a change is one picture, with no grains between");
+});
+
+test("hidden it never draws, and draws what's up when it's back", () => {
+  const { stage, clock, shown, frames } = staged();
+  shown.on = false;
+  stage.show(scene());
+  clock.pass(2_000);
+  assert.deepEqual([frames(), clock.waiting()], [0, 0]);
+  shown.on = true;
+  stage.again();
+  clock.pass(100);
+  assert.ok(frames() >= 1);
+  shown.on = false;
+  const before = frames();
+  clock.pass(2_000);
+  assert.ok(frames() <= before + 1);
+  assert.equal(clock.waiting(), 0, "nothing is left running behind a hidden page");
+});
+
+test("a drawing that rests has no loop, and one that moves runs about sixteen a second, not sixty", () => {
+  const resting = staged();
+  resting.stage.show(scene({ look: drawing({ rests: () => true }) }));
+  resting.clock.pass(2_000);
+  assert.deepEqual([resting.frames(), resting.clock.waiting()], [1, 0]);
+  const moving = staged();
+  moving.stage.show(scene({ look: drawing({}) }));
+  moving.clock.pass(4_000);
+  assert.ok(moving.frames() > 45 && moving.frames() < 70, String(moving.frames()));
+});
+
+test("a change draws both, then settles, and a second change part way starts from what was coming", () => {
+  const { stage, clock } = staged();
+  /** @type {string[]} */
+  const painted = [];
+  const look = drawing({ paint: (_pen, f) => void painted.push(f.tab), rests: () => true });
+  stage.show(scene({ look }));
+  clock.pass(100);
+  stage.show(scene({ look, tab: "outside", body: full.home.tabs[1].body }));
+  clock.pass(700);
+  assert.equal(stage.changing(), true);
+  assert.deepEqual([...new Set(painted)], ["next", "outside"]);
+  stage.show(scene({ look, tab: "train", body: full.home.tabs[2].body }));
+  clock.pass(2_000);
+  assert.equal(stage.changing(), false);
+  assert.equal(painted.at(-1), "train");
+  assert.equal(clock.waiting(), 0);
+});
+
+test("there and straight back again never breaks up what's still there", () => {
+  const { stage, clock } = staged();
+  /** @type {[string, number][]} */
+  const painted = [];
+  const look = drawing({ paint: (_pen, f) => void painted.push([f.tab, f.a]), rests: () => true });
+  const other = full.home.tabs[1].body;
+  stage.show(scene({ look }));
+  clock.pass(100);
+  stage.show(scene({ look, tab: "outside", body: other }));
+  clock.pass(150);
+  stage.show(scene({ look }));
+  clock.pass(2_000);
+  assert.ok(painted.every(([tab]) => tab === "next"));
+  assert.deepEqual([painted.at(-1), stage.changing()], [["next", 1], false]);
+  stage.show(scene({ look, tab: "outside", body: other }));
+  clock.pass(150);
+  stage.show(scene({ look, tab: "train", body: full.home.tabs[2].body }));
+  clock.pass(2_000);
+  assert.ok(!painted.some(([tab]) => tab === "outside"), "one he went straight past is never drawn");
+  assert.equal(painted.at(-1)?.[0], "train");
+});
+
+test("a drawing that throws becomes the grey one with its words, once, and never stops the loop", () => {
+  for (const broken of [drawing({ paint: () => { throw new Error("no"); } }), drawing({ fits: () => { throw new Error("no"); } }), drawing({ spots: () => { throw new Error("no"); }, rests: () => { throw new Error("no"); } }), drawing({ paint: () => { throw new Error("no"); }, bare: () => { throw new Error("no"); } })]) {
+    /** @type {string[]} */
+    const failed = [];
+    const { stage, clock, frames } = staged({ failed: (key) => void failed.push(key) });
+    stage.show(scene({ look: broken }));
+    clock.pass(1_000);
+    assert.ok(frames() >= 1);
+    assert.ok(failed.length <= 1);
+    assert.deepEqual(stage.spots(), []);
+    const before = frames();
+    stage.show(scene({ look: homeLook }));
+    clock.pass(500);
+    assert.ok(frames() > before, "the next good drawing is drawn");
+    assert.ok(stage.spots().length > 0);
+  }
+});
+
+test("one that broke on odd data is tried again when the data changes", () => {
+  const { stage, clock } = staged();
+  let good = 0;
+  const look = drawing({ paint: (_pen, f) => { if (f.body.big === "odd") throw new Error("no"); good++; }, rests: () => true });
+  const body = full.home.tabs[0].body;
+  stage.show(scene({ look, body: { ...body, big: "odd" } }));
+  clock.pass(300);
+  assert.equal(good, 0);
+  stage.show(scene({ look, body: { ...body, big: "fine" } }));
+  clock.pass(300);
+  assert.ok(good > 0);
+});
+
+test("a failed body, no drawing and a draw that doesn't fit are never painted", () => {
+  const body = full.home.tabs[0].body;
+  assert.equal(canPaint(scene()), true);
+  assert.equal(canPaint(scene({ look: null })), false);
+  assert.equal(canPaint(scene({ body: { ...body, state: "failed" } })), false);
+  assert.equal(canPaint(scene({ body: { ...body, draw: null } })), false);
+  assert.equal(canPaint(scene({ body: { ...body, draw: { thing: "rocket" } } })), false);
+});
+
+test("a drawing whose file is still on its way leaves its place empty, not grey, and one that never comes goes grey", () => {
+  const { stage, clock, frames, calls } = staged();
+  stage.show(scene({ look: null }));
+  clock.pass(loadingMs - 200);
+  assert.ok(frames() > 0);
+  assert.equal(calls.stroke, frames() * 3, "only Jarvis's ring is drawn");
+  clock.pass(1_000);
+  assert.ok(calls.stroke > frames() * 3);
+});
+
+test("a picture that loads late asks for one more frame", () => {
+  const { stage, clock, frames } = staged();
+  stage.show(scene({ look: drawing({ rests: () => true }) }));
+  clock.pass(500);
+  stage.pen.again();
+  clock.pass(500);
+  assert.equal(frames(), 2);
+});
+
+test("slow frames step it down to a still picture and it's told so, but not in the first few seconds", () => {
+  /** @type {number[]} */
+  const steps = [];
+  const made = staged({ stepped: (step) => void steps.push(step) });
+  const slow = drawing({ paint: () => made.clock.move(90) });
+  made.stage.show(scene({ look: slow }));
+  made.clock.pass(settlingMs - 200);
+  assert.deepEqual(steps, []);
+  made.clock.pass(paceLooked * 400);
+  assert.deepEqual(steps, [2, 3]);
+  assert.equal(made.stage.step(), 3);
+  made.clock.pass(1_000);
+  assert.equal(made.clock.waiting(), 0, "a still picture has no loop");
+  const kept = staged({}, 3);
+  kept.stage.show(scene({ look: slow }));
+  kept.clock.pass(2_000);
+  assert.equal(kept.frames(), 1, "a screen that needed it starts still");
+});
+
+test("turning it glides to where he turned it and stops", () => {
+  const { stage, clock } = staged();
+  /** @type {number[]} */
+  const seen = [];
+  const look = drawing({ paint: (_pen, f) => void seen.push(f.spin), rests: () => true });
+  stage.feel(mood);
+  stage.show(scene({ look }));
+  clock.pass(200);
+  stage.feel({ ...mood, spin: 1 });
+  clock.pass(3_000);
+  assert.ok(seen.some((spin) => spin > 0.1 && spin < 0.9));
+  assert.equal(seen.at(-1), 1);
+  assert.equal(clock.waiting(), 0);
+});
+
+test("blanked, it paints over everything, forgets what it had and stops", () => {
+  const { stage, clock, frames } = staged();
+  stage.show(scene());
+  clock.pass(300);
+  stage.blank();
+  const before = frames();
+  clock.pass(1_000);
+  stage.again();
+  clock.pass(1_000);
+  assert.deepEqual([frames(), clock.waiting(), stage.spots()], [before, 0, []]);
+});

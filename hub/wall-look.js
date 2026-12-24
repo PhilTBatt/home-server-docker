@@ -123,6 +123,46 @@ export function momentOf(now) {
   return "home";
 }
 
+/** @param {{ yaw: number, pitch: number, zoom: number }} turn @returns {{ yaw: number, pitch: number, zoom: number } | null} */
+export function heldTurn({ yaw, pitch, zoom }) {
+  const near = Math.min(3, Math.max(1, zoom));
+  return yaw === 0 && pitch === 0 && near === 1 ? null : { yaw, pitch, zoom: near };
+}
+
+/**
+ * @param {{ text: string, due: string, from: string, timer?: unknown }[]} timers
+ * @param {number} now
+ * @param {boolean} hidden
+ * @returns {{ text: string, due: string, from: string } | null}
+ */
+export function soonTimer(timers, now, hidden) {
+  const running = timers.filter((one) => one.timer === true && Date.parse(one.due) > now).sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
+  const first = running[0];
+  return first === undefined ? null : { text: hidden || first.text.trim() === "" ? "Timer" : first.text, due: first.due, from: first.from };
+}
+
+/**
+ * @param {LookHome | null} home
+ * @param {{ day: string, clock: string, city: boolean, night: boolean }} now
+ * @returns {LookPage}
+ */
+export function standbyPage(home, { day, clock, city, night }) {
+  const first = home === null ? null : tabOf(home.home, null);
+  const words = first?.body ?? null;
+  const live = words !== null && words.state === "ok" && !night;
+  return {
+    kind: "look",
+    id: "standby",
+    title: night ? "Goodnight" : "Home Hub",
+    under: day,
+    bar: "tabs",
+    at: "",
+    opens: "standby",
+    guest: false,
+    tabs: [{ id: "standby", name: "Resting", body: { kick: live ? words.kick : "", big: live ? words.big : "", sub: "", rows: [], state: "ok", tone: live ? words.tone : "soft", draw: { clock, city } } }],
+  };
+}
+
 /** @param {LookPage} page @returns {LookTab[]} */
 export function barTabs(page) {
   return page.tabs.filter((tab) => tab.of === undefined);
@@ -195,7 +235,7 @@ export function captionParts(text, most = captionMost) {
   /** @type {string[]} */
   const out = [];
   let line = "";
-  for (const word of text.trim().split(/\s+/)) {
+  for (const word of text.trim().split(/[ \t\n]+/)) {
     const next = line === "" ? word : `${line} ${word}`;
     if (next.length <= most || line === "") {
       line = next;
@@ -216,7 +256,7 @@ export function captionNow(text, ageMs, most = captionMost) {
 
 /** @param {string} big @returns {number} */
 export function bigSize(big) {
-  const longest = Math.max(0, ...big.split(/\s+/).map((word) => word.length));
+  const longest = Math.max(0, ...big.split(/[ \t\n]+/).map((word) => word.length));
   if (longest > 14 || big.length > 34) return 52;
   if (longest > 11 || big.length > 24) return 64;
   return 80;

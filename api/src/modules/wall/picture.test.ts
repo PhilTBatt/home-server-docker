@@ -339,6 +339,14 @@ test("with WALL_CAST the picture says cast true, and without it the key isn't th
   assert.deepEqual({ ...on, cast: undefined }, { ...off, cast: undefined }, "nothing else changes");
 });
 
+test("the picture says which look the wall has only while it's the new one", async () => {
+  const old = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts }, morning);
+  assert.equal("look" in old, false);
+  const now = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts, look: "new" }, morning);
+  assert.equal(now.look, "new");
+  assert.deepEqual({ ...now, look: undefined }, { ...old, look: undefined }, "nothing else changes");
+});
+
 test("with WALL_SURFACES the picture says so with surfaces true, and without it the key isn't there, so the picture is as before", async () => {
   const off = await buildPicture(everything, { speaking: "wobble", trainAlerts: alerts }, morning);
   assert.equal("surfaces" in off, false);
