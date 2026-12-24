@@ -652,7 +652,7 @@ export class Pen {
     this.end(a);
   }
 
-  /** @param {number} x @param {number} y @param {number} R @param {number} t @param {number} a @param {{ n?: number, c?: string, s?: number, w?: number, j?: number }} [o] */
+  /** @param {number} x @param {number} y @param {number} R @param {number} t @param {number} a @param {{ n?: number, c?: string, s?: number, w?: number, j?: number, wait?: boolean }} [o] */
   swarm(x, y, R, t, a, o = {}) {
     if (a <= 0.01) return;
     this.buffer();
@@ -684,7 +684,7 @@ export class Pen {
       }
       this.dot(X, Y, this.w[j] > 0.93 && !core ? 3 : this.w[j] > 0.3 ? 2 : 1, tones[core ? 3 : d > 0.45 ? 2 : d > -0.1 ? 1 : 0]);
     }
-    this.settle(a);
+    if (!o.wait) this.settle(a);
   }
 
   /** @param {number} u @param {number} layer @param {number} t @returns {number} */

@@ -14,4 +14,5 @@ export const lookPages = {
   games: () => import("./wall-look-games.js"),
   library: () => import("./wall-look-library.js"),
   music: () => import("./wall-look-music.js"),
+  how: () => import("./wall-look-how.js"),
 };

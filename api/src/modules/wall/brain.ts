@@ -14,7 +14,8 @@ export const recentDays = 7;
 export type BrainNote = { path: string; title: string; about: string | null; reviewed: string | null; changedAt: string };
 export type BrainLink = { from: string; to: string; count: number };
 export type BrainInboxNote = { title: string; day: string };
-export type BrainMap = { builtAt: string; notes: BrainNote[]; links: BrainLink[]; inbox: BrainInboxNote[]; skipped: number };
+export type BrainMostLinked = { title: string; count: number };
+export type BrainMap = { builtAt: string; notes: BrainNote[]; links: BrainLink[]; inbox: BrainInboxNote[]; skipped: number; mostLinked?: BrainMostLinked | null };
 export type BrainView = { map: BrainMap; ageMs: number };
 export type BrainMaps = {
   tell(body: unknown, at: number): { notes: number; inbox: number; changed: boolean } | { refused: string };
@@ -33,9 +34,10 @@ export type BrainPage = {
   links: { a: string; b: string; count: number }[];
   latest: { title: string; about: string | null; folder: string; changedAt: string }[];
   inbox: { count: number; notes: BrainInboxNote[] };
+  mostLinked?: BrainMostLinked;
 };
 
-export const brainShape = `Send {"brain": {"builtAt", "notes", "links", "inbox", "skipped"}}: at most ${mostBrainNotes} notes, each a path in a folder, a title of up to ${mostBrainTitle} characters, a line of up to ${mostBrainAbout} or null, a review day or null and when it changed; at most ${mostBrainLinks} links between folders and ${mostBrainInbox} inbox notes, with no control or direction characters`;
+export const brainShape = `Send {"brain": {"builtAt", "notes", "links", "inbox", "skipped"}}: at most ${mostBrainNotes} notes, each a path in a folder, a title of up to ${mostBrainTitle} characters, a line of up to ${mostBrainAbout} or null, a review day or null and when it changed; at most ${mostBrainLinks} links between folders and ${mostBrainInbox} inbox notes, and if you like "mostLinked", a title and how many notes link to it, with no control or direction characters`;
 
 const odd = /[\u0000-\u001f\u007f-\u009f\u061c\u2028\u2029\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/;
 const segment = /^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/;
@@ -44,8 +46,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function hasOnly(value: Record<string, unknown>, keys: string[]): boolean {
-  return Object.keys(value).every((key) => keys.includes(key)) && keys.every((key) => key in value);
+function hasOnly(value: Record<string, unknown>, keys: string[], maybe: string[] = []): boolean {
+  return Object.keys(value).every((key) => keys.includes(key) || maybe.includes(key)) && keys.every((key) => key in value);
 }
 
 function isText(value: unknown, most: number): value is string {
@@ -78,16 +80,20 @@ function isInboxNote(value: unknown): value is BrainInboxNote {
   return isRecord(value) && hasOnly(value, ["title", "day"]) && isText(value.title, mostBrainTitle) && isDay(value.day);
 }
 
+function isMostLinked(value: unknown): value is BrainMostLinked | null | undefined {
+  return value === undefined || value === null || (isRecord(value) && hasOnly(value, ["title", "count"]) && isText(value.title, mostBrainTitle) && typeof value.count === "number" && Number.isInteger(value.count) && value.count > 0 && value.count <= mostBrainNotes);
+}
+
 export function readBrainMap(body: unknown): BrainMap | null {
   if (!isRecord(body) || !hasOnly(body, ["brain"]) || !isRecord(body.brain)) return null;
   const brain = body.brain;
-  if (!hasOnly(brain, ["builtAt", "notes", "links", "inbox", "skipped"]) || !isTime(brain.builtAt)) return null;
+  if (!hasOnly(brain, ["builtAt", "notes", "links", "inbox", "skipped"], ["mostLinked"]) || !isTime(brain.builtAt) || !isMostLinked(brain.mostLinked)) return null;
   if (!Array.isArray(brain.notes) || brain.notes.length > mostBrainNotes || !brain.notes.every(isNote)) return null;
   if (new Set(brain.notes.map((note) => note.path)).size !== brain.notes.length) return null;
   if (!Array.isArray(brain.links) || brain.links.length > mostBrainLinks || !brain.links.every(isLink)) return null;
   if (!Array.isArray(brain.inbox) || brain.inbox.length > mostBrainInbox || !brain.inbox.every(isInboxNote)) return null;
   if (typeof brain.skipped !== "number" || !Number.isInteger(brain.skipped) || brain.skipped < 0 || brain.skipped > 1_000_000) return null;
-  return { builtAt: brain.builtAt, notes: brain.notes, links: brain.links, inbox: brain.inbox, skipped: brain.skipped };
+  return { builtAt: brain.builtAt, notes: brain.notes, links: brain.links, inbox: brain.inbox, skipped: brain.skipped, ...(brain.mostLinked === undefined || brain.mostLinked === null ? {} : { mostLinked: brain.mostLinked }) };
 }
 
 export function createBrainMaps(keptMs = brainKeptMs): BrainMaps {
@@ -132,5 +138,5 @@ export function brainPage(view: BrainView | null, now: Date): BrainPage {
   const latest = [...map.notes].sort(newestFirst).slice(0, latestNotesShown).map((note) => ({ title: note.title, about: note.about, folder: folderOf(note.path), changedAt: note.changedAt }));
   const links = map.links.filter((link) => shown.includes(link.from) && shown.includes(link.to)).map((link) => ({ a: link.from, b: link.to, count: link.count }));
   const lastChange = latest[0]?.changedAt ?? null;
-  return { kind: "brain", told: true, ageMs: view.ageMs, builtAt: map.builtAt, notes: map.notes.length, lastChange, folders, more: names.length - shown.length, links, latest, inbox: { count: map.inbox.length, notes: map.inbox.slice(0, inboxShown) } };
+  return { kind: "brain", told: true, ageMs: view.ageMs, builtAt: map.builtAt, notes: map.notes.length, lastChange, folders, more: names.length - shown.length, links, latest, inbox: { count: map.inbox.length, notes: map.inbox.slice(0, inboxShown) }, ...(map.mostLinked === undefined || map.mostLinked === null ? {} : { mostLinked: map.mostLinked }) };
 }

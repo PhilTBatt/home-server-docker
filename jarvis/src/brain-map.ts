@@ -24,7 +24,8 @@ export const leftOut = new Set(["inbox", "templates", "hooks", "host", "node_mod
 export type BrainNote = { path: string; title: string; about: string | null; reviewed: string | null; changedAt: string };
 export type BrainLink = { from: string; to: string; count: number };
 export type BrainInboxNote = { title: string; day: string };
-export type BrainMap = { builtAt: string; notes: BrainNote[]; links: BrainLink[]; inbox: BrainInboxNote[]; skipped: number };
+export type BrainMostLinked = { title: string; count: number };
+export type BrainMap = { builtAt: string; notes: BrainNote[]; links: BrainLink[]; inbox: BrainInboxNote[]; skipped: number; mostLinked?: BrainMostLinked };
 export type BrainSend = (map: BrainMap, signal: AbortSignal) => Promise<void>;
 export type BrainTeller = { close(): void };
 type Found = { path: string; full: string };
@@ -126,6 +127,14 @@ export function linksOf(found: { path: string; refs: string[] }[]): BrainLink[] 
     .slice(0, mostLinks);
 }
 
+export function mostLinkedOf(found: { path: string; title: string; refs: string[] }[]): BrainMostLinked | null {
+  const titles = new Map(found.map((note) => [note.path, note.title]));
+  const counts = new Map<string, number>();
+  for (const note of found) for (const ref of new Set(note.refs)) if (ref !== note.path && titles.has(ref)) counts.set(ref, (counts.get(ref) ?? 0) + 1);
+  const [top] = [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  return top === undefined ? null : { title: titles.get(top[0]) as string, count: top[1] };
+}
+
 async function entries(dir: string): Promise<Dirent[]> {
   return readdir(dir, { withFileTypes: true }).catch(() => [] as Dirent[]);
 }
@@ -188,7 +197,7 @@ export async function buildBrainMap(dir: string, now: Date): Promise<BrainMap> {
   const { notes: found, inbox: waiting } = await findNotes(dir);
   const index = readIndex(await head(posix.join(dir, "index.md"), mostIndexBytes));
   const notes: BrainNote[] = [];
-  const read: { path: string; refs: string[] }[] = [];
+  const read: { path: string; title: string; refs: string[] }[] = [];
   let skipped = 0;
   for (const one of found) {
     if (notes.length >= mostNotes || !isBrainPath(one.path)) {
@@ -205,8 +214,9 @@ export async function buildBrainMap(dir: string, now: Date): Promise<BrainMap> {
     const covers = headerOf(text).covers;
     const about = listed?.about ?? (covers === null ? null : cleanText(covers, mostAbout) || null);
     const reviewed = listed?.reviewed ?? null;
-    notes.push({ path: one.path, title: titleOf(text, one.path), about, reviewed: reviewed !== null && isRealDay(reviewed) ? reviewed : null, changedAt: new Date(info.mtimeMs).toISOString() });
-    read.push({ path: one.path, refs: refsOf(text, one.path) });
+    const title = titleOf(text, one.path);
+    notes.push({ path: one.path, title, about, reviewed: reviewed !== null && isRealDay(reviewed) ? reviewed : null, changedAt: new Date(info.mtimeMs).toISOString() });
+    read.push({ path: one.path, title, refs: refsOf(text, one.path) });
   }
   const inbox: BrainInboxNote[] = [];
   for (const one of waiting.slice(0, mostInbox)) {
@@ -217,7 +227,8 @@ export async function buildBrainMap(dir: string, now: Date): Promise<BrainMap> {
     if (day === null) continue;
     inbox.push({ title: nameOf(one.path), day });
   }
-  return fitted({ builtAt: now.toISOString(), notes, links: linksOf(read), inbox, skipped });
+  const mostLinked = mostLinkedOf(read);
+  return fitted({ builtAt: now.toISOString(), notes, links: linksOf(read), inbox, skipped, ...(mostLinked === null ? {} : { mostLinked }) });
 }
 
 export function fitted(map: BrainMap): BrainMap {
@@ -234,9 +245,17 @@ export function fitted(map: BrainMap): BrainMap {
 }
 
 export function brainToHub(token: string, url = hubApiUrl): BrainSend {
-  return async (map, signal) => {
+  const post = async (map: BrainMap, signal: AbortSignal) => {
     const response = await fetch(`${url}/wall/jarvis/brain`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ brain: map }), redirect: "error", signal });
     await response.body?.cancel().catch(() => {});
+    return response;
+  };
+  return async (map, signal) => {
+    let response = await post(map, signal);
+    if (response.status === 400 && map.mostLinked !== undefined) {
+      const { mostLinked: _newer, ...known } = map;
+      response = await post(known, signal);
+    }
     if (response.status === 404) throw new Error(wallOffWhy);
     if (response.status === 401) throw new Error("the hub refused his token");
     if (response.status === 413) throw new Error("the summary was too big for the hub");

@@ -73,6 +73,18 @@ test("the summary is taken only in its exact shape, with plain text, real dates 
   for (const bad of bads) assert.equal(readBrainMap(bad), null, JSON.stringify(bad)?.slice(0, 120));
 });
 
+test("the most linked note is taken when an up to date Jarvis sends it, left out when an older one doesn't, and refused in the wrong shape", () => {
+  const given = { ...sample(), mostLinked: { title: "The garden", count: 4 } };
+  assert.deepEqual(readBrainMap({ brain: given }), given);
+  assert.deepEqual(readBrainMap({ brain: { ...sample(), mostLinked: null } }), sample());
+  const maps = createBrainMaps();
+  maps.tell({ brain: given }, 0);
+  assert.deepEqual(brainPage(maps.view(1), now).mostLinked, { title: "The garden", count: 4 });
+  maps.tell({ brain: sample() }, 0);
+  assert.equal("mostLinked" in brainPage(maps.view(1), now), false);
+  for (const bad of ["The garden", { title: "The garden" }, { title: "", count: 1 }, { title: "x".repeat(81), count: 1 }, { title: "bad\u202eturn", count: 1 }, { title: "The garden", count: 0 }, { title: "The garden", count: 1.5 }, { title: "The garden", count: 4, path: "me/a.md" }]) assert.equal(readBrainMap({ brain: { ...sample(), mostLinked: bad } }), null, JSON.stringify(bad));
+});
+
 test("the hub keeps the last summary in memory for half an hour, says when it changed, and refuses one in the wrong shape without losing the last", () => {
   const maps = createBrainMaps();
   assert.equal(maps.view(0), null);

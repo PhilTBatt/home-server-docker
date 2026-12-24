@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { brainFingerprint, brainToHub, buildBrainMap, cleanText, findNotes, fitted, head, headerOf, isBrainPath, isRealDay, linksOf, mostLinks, mostNotes, mostSummaryBytes, mostTitle, readIndex, refsOf, tellBrain, titleOf, type BrainMap } from "./brain-map.js";
+import { brainFingerprint, brainToHub, buildBrainMap, cleanText, findNotes, fitted, head, headerOf, isBrainPath, isRealDay, linksOf, mostLinkedOf, mostLinks, mostNotes, mostSummaryBytes, mostTitle, readIndex, refsOf, tellBrain, titleOf, type BrainMap } from "./brain-map.js";
 import { wallOffWhy } from "./wall.js";
 
 async function fakeBrain(): Promise<string> {
@@ -149,6 +149,41 @@ test("links count notes in one folder naming notes in another, either way round,
   assert.equal(linksOf(many).length, mostLinks);
 });
 
+test("the most linked note is the one the most other notes link to, counted once for each, and none when nothing is linked", () => {
+  const one = (path: string, ...refs: string[]) => ({ path, title: `T ${path}`, refs });
+  assert.deepEqual(mostLinkedOf([one("me/a.md", "me/b.md", "me/b.md"), one("me/b.md", "me/b.md", "me/c.md"), one("work/c.md", "me/b.md"), one("work/d.md", "me/gone.md", "work/c.md")]), { title: "T me/b.md", count: 2 });
+  assert.deepEqual(mostLinkedOf([one("me/b.md", "me/a.md"), one("me/a.md", "me/b.md")]), { title: "T me/a.md", count: 1 }, "a tie goes to the first by name");
+  assert.equal(mostLinkedOf([one("me/a.md"), one("me/b.md", "me/b.md", "me/gone.md")]), null);
+  assert.equal(mostLinkedOf([]), null);
+});
+
+test("an older hub that refuses the most linked note is sent the rest without it, and any other answer isn't sent twice", async () => {
+  const bodies: { brain: Record<string, unknown> }[] = [];
+  let newest = false;
+  const server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (part) => (body += part));
+    request.on("end", () => {
+      const read = JSON.parse(body) as { brain: Record<string, unknown> };
+      bodies.push(read);
+      response.statusCode = newest ? 401 : "mostLinked" in read.brain ? 400 : 200;
+      response.end("{}");
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const send = brainToHub("the-token", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+  const summary: BrainMap = { builtAt: "2026-11-28T12:00:00.000Z", notes: [], links: [], inbox: [], skipped: 0 };
+  try {
+    await send({ ...summary, mostLinked: { title: "The garden", count: 4 } }, new AbortController().signal);
+    assert.deepEqual(bodies, [{ brain: { ...summary, mostLinked: { title: "The garden", count: 4 } } }, { brain: summary }]);
+    newest = true;
+    await assert.rejects(send({ ...summary, mostLinked: { title: "The garden", count: 4 } }, new AbortController().signal), { message: "the hub refused his token" });
+    assert.equal(bodies.length, 3);
+  } finally {
+    server.close();
+  }
+});
+
 test("notes are the files in the brain's folders, leaving out the inbox, templates, hooks, hidden folders, each folder's README, links and anything too deep", async () => {
   const dir = await fakeBrain();
   try {
@@ -177,6 +212,7 @@ test("the summary has each note's title, its index line and review date, when it
       { from: "me", to: "projects", count: 3 },
       { from: "knowledge", to: "me", count: 1 },
     ]);
+    assert.deepEqual(map.mostLinked, { title: "About me", count: 1 });
     assert.deepEqual(map.inbox.filter((note) => note.title !== "odd day"), [
       { title: "second thing", day: "2026-11-28" },
       { title: "first thing", day: "2026-11-27" },

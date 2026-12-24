@@ -1289,6 +1289,13 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       updates: updatesRead,
     },
     how: {
+      how: (at) => howPage(features, jarvisSwitches.view(at.getTime()), timingsStore?.summary(at)),
+      switches: (at) => jarvisSwitches.view(at.getTime()),
+      timed: timingsStore !== undefined,
+      brain: (at) => brainPage(brainMaps.view(at.getTime()), at),
+      whisperMb: beszelRead === undefined ? undefined : async () => (await beszelRead()).containers.find((one) => one.name === "whisper")?.memoryMB ?? null,
+      talk: features.talk,
+      music: spotifyParts === undefined ? undefined : async () => (await spotifyParts.auth.status()).signedIn,
     },
     ask: {
     },
