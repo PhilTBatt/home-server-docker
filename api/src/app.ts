@@ -26,6 +26,7 @@ import { listedNow, mostOpened } from "./modules/look/listed.js";
 import { createLook } from "./modules/look/look.js";
 import { hisNeeds } from "./modules/look/pages/ask.js";
 import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
+import { printerPartsOf } from "./modules/look/pages/printer.js";
 import { openedFor } from "./modules/look/pages/train.js";
 import { gameOn } from "./modules/look/pages/weather.js";
 import { lookRoutes } from "./modules/look/routes.js";
@@ -1354,11 +1355,12 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     music: { music: musicNow, says: () => ({ moves: jarvisHas("JARVIS_HUB_ACTIONS"), adds: jarvisHas("JARVIS_HUB_ACTIONS") }) },
     bench: {
     },
-    printer: {
-    },
+    printer: printerPartsOf({ printer: printerSet.parts, stock: filamentSet.parts?.stock, shapes: shapeSet.shapes, library: modelLibrary, models: modelParts?.models }),
     sky: {
     },
     dealwatch: {
+      page: !dealsPage || dealWatcher === undefined ? undefined : async () => dealPage(dealWatcher, (await options.dealGuides?.read()) ?? {}, new Date()),
+      alertsToday: dealWatcher === undefined ? undefined : () => dealWatcher.status().alertsToday,
     },
     settings: {
       connections: connectionsRead === undefined ? undefined : async () => connectionsPage(await connectionsRead(), false),

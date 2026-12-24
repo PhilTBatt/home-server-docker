@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { isLookPage } from "./wall-look.js";
 import * as server from "./wall-look-fixtures/server.js";
-import { frame, labelsFit, pretend } from "./wall-look-rig.js";
+import { frame, labelsFit, pretend } from "./wall-rig-look.js";
 import { labelRoom, laid, look, plots, seatsOf, slotsOf } from "./wall-look-server.js";
 
 test("every made-up page is one the wall takes", () => {

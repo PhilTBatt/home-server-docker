@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isLookPage } from "./wall-look.js";
 import * as security from "./wall-look-fixtures/security.js";
-import { frame, labelsFit, pretend } from "./wall-look-rig.js";
+import { frame, labelsFit, pretend } from "./wall-rig-look.js";
 import { look as walls, standing, wallTones } from "./wall-look-security.js";
 
 test("every made-up page is one the wall takes, and no label sits on another", () => {

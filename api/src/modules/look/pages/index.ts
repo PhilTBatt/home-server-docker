@@ -3,7 +3,7 @@ import { askLook, type AskParts } from "./ask.js";
 import { benchLook, type BenchParts } from "./bench.js";
 import { calendarLook, type CalendarParts } from "./calendar.js";
 import { daymapLook, type DaymapParts } from "./daymap.js";
-import { dealwatchLook, type DealwatchParts } from "./dealwatch.js";
+import { dealsLook, type DealsLookParts } from "./deals.js";
 import { departuresLook, type DeparturesParts } from "./departures.js";
 import { gamesLook, type GamesParts } from "./games.js";
 import { homeLook, type HomeParts } from "./home.js";
@@ -36,7 +36,7 @@ export type LookParts = {
   bench: BenchParts;
   printer: PrinterLookParts;
   sky: SkyParts;
-  dealwatch: DealwatchParts;
+  dealwatch: DealsLookParts;
   settings: SettingsParts;
   overnight: OvernightParts;
 };
@@ -58,7 +58,7 @@ export function lookPages(parts: LookParts): LookPages {
     bench: benchLook(parts.bench),
     printer: printerLook(parts.printer),
     sky: skyLook(parts.sky),
-    dealwatch: dealwatchLook(parts.dealwatch),
+    dealwatch: dealsLook(parts.dealwatch),
     settings: settingsLook(parts.settings),
     overnight: overnightLook(parts.overnight),
   };
