@@ -1,6 +1,6 @@
 services:
   adguard:
-    image: adguard/adguardhome:latest@sha256:aba9e3bf0613be3ba3755e1fc311b126e2c24bec25e18b6483894a88283074f0
+    image: adguard/adguardhome:latest@sha256:3b4649c9b1488ba0f4aca57c9a054bf70af1d712d34accd061c7d6fb7e450eb5
     container_name: adguard
     restart: unless-stopped
     ports:
@@ -13,7 +13,7 @@ services:
       - ./adguard/conf:/opt/adguardhome/conf
 
   homepage:
-    image: ghcr.io/gethomepage/homepage:latest@sha256:da9dca9ec258c628146bed1445da0853f2b88f0b10bafd97c091de807c363d60
+    image: ghcr.io/gethomepage/homepage:latest@sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3
     container_name: homepage
     restart: unless-stopped
     env_file:
@@ -25,7 +25,7 @@ services:
       - ./homepage/config:/app/config
 
   kuma:
-    image: louislam/uptime-kuma:2@sha256:3e24e96c89efff0e3a4b0698cbdd36c15ad3022371db57166e5588853002ee5c
+    image: louislam/uptime-kuma:2@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e
     container_name: kuma
     restart: unless-stopped
     environment:
@@ -34,7 +34,7 @@ services:
       - ./kuma/data:/app/data
 
   caddy:
-    image: caddy:2@sha256:13ba145cba2f3e28fa801994876e4c086d1b95d5aa2a520a734765ffb6b12017
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     container_name: caddy
     restart: unless-stopped
     ports:
@@ -55,7 +55,7 @@ services:
       - ./hub:/srv/hub:ro
 
   jellyfin:
-    image: jellyfin/jellyfin:latest@sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db
+    image: jellyfin/jellyfin:latest@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
     container_name: jellyfin
     restart: unless-stopped
     user: 1000:1000
@@ -77,7 +77,7 @@ services:
       - /dev/dri/renderD128:/dev/dri/renderD128
 
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest@sha256:8d48fa8c619caadfb103f04efea8747e2a2762d6c7551690919cffb987e61cee
+    image: lscr.io/linuxserver/qbittorrent:latest@sha256:af8cc154ff9011302b023e3e9b62366e6c5abaadacb9cbb18b8c346a2802835e
     container_name: qbittorrent
     restart: unless-stopped
     environment:
@@ -98,7 +98,7 @@ services:
       - "6881:6881/udp"
 
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest@sha256:91844fa2c927ad6ede5630127183cc7868b175f6223e83e6a5da1fffea2aa782
+    image: lscr.io/linuxserver/prowlarr:latest@sha256:e89b1e7cabe90c1764742170febaaf01bb8feb2e59c1bbcdb76a3db20fd33c3f
     container_name: prowlarr
     restart: unless-stopped
     environment:
@@ -109,7 +109,7 @@ services:
       - ./media-stack/config/prowlarr:/config
 
   sonarr:
-    image: lscr.io/linuxserver/sonarr:latest@sha256:4d9df314875e1249ab7d6170c2b9b3dc1d8e6383f168ceb10dc9a5ad9b324739
+    image: lscr.io/linuxserver/sonarr:latest@sha256:cc6192b35a9e29b784f7ea5f5d0aed048efbecc31289283c502814c51cb56ec7
     container_name: sonarr
     restart: unless-stopped
     environment:
@@ -125,7 +125,7 @@ services:
           create_host_path: false
 
   radarr:
-    image: lscr.io/linuxserver/radarr:latest@sha256:119aaa4a4f7349bcd2a136c5373a0d7925b5479915c7dfe0c0ad352db2a6d438
+    image: lscr.io/linuxserver/radarr:latest@sha256:70ac2568d013c5dbdd19c4d44096aa21bf6bd4f72df1c0acbb5a032074b3ca3d
     container_name: radarr
     restart: unless-stopped
     environment:
@@ -141,14 +141,14 @@ services:
           create_host_path: false
 
   byparr:
-    image: ghcr.io/thephaseless/byparr:latest@sha256:874f719518f617d03a60e03411fc5d090647e1a877041e81f8dc965927c7deb6
+    image: ghcr.io/thephaseless/byparr:latest@sha256:c66fa161187b8fa527bfad7eefa2647ea1c553f77df68cbffd6fe83366d1787b
     container_name: byparr
     restart: unless-stopped
     environment:
       TZ: Europe/London
 
   seerr:
-    image: ghcr.io/seerr-team/seerr:latest@sha256:f4768de5f616248d723e05891f3345a1402123775d03bf0890dbfedc0831bda1
+    image: ghcr.io/seerr-team/seerr:latest@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
     container_name: seerr
     restart: unless-stopped
     init: true
@@ -311,7 +311,7 @@ services:
       - jarvis
 
   kokoro:
-    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0@sha256:f54c5960c2b9387f6349080a9944f8bc7e8cdb98a4ef9238cb0b0f9ff9795f44
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:v0.11.0@sha256:e4a6c05b7d751236a71c00d14d9345e27e0dcae599d28de557dd6a80d4c5cd49
     container_name: kokoro
     profiles:
       - kokoro
@@ -333,7 +333,7 @@ services:
       start_interval: 2s
 
   piper:
-    image: rhasspy/wyoming-piper:2.5.2@sha256:7d39aafac409c2b6b09d999ed04d84c311d632e558b35baa60fad6aac722af7a
+    image: rhasspy/wyoming-piper:2.5.7@sha256:c20e2b4db66e4deafab706bc9200243f6848e87d42e17aa9c7c22b7f8b9d7020
     container_name: piper
     profiles:
       - piper
@@ -392,7 +392,7 @@ services:
       start_interval: 2s
 
   whisper:
-    image: rhasspy/wyoming-whisper:3.8.1@sha256:ba6fcb6056ebe237d15a325381763a80af2fc8fcedaa04f6a714a7375eb20d80
+    image: rhasspy/wyoming-whisper:3.13.0@sha256:7f7a34703ccf5ba6bb9343be6c9194caa9422ef2be0cdadb2ea577f092b3dfdd
     container_name: whisper
     restart: unless-stopped
     profiles:
