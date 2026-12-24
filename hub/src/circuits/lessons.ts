@@ -853,7 +853,7 @@ const boardFirst: readonly string[] = [
 
 type BoardGadget = { kind: string; ticked?: string; shows: string };
 
-function sensorSetup(gadget: BoardGadget, scad: string): string[] {
+function sensorSetup(gadget: BoardGadget, box: string): string[] {
   return [
     ...boardFirst,
     "On the server, in ~/docker, once for all your boards: PICO_GADGETS and SENSORS need to be on in api/.env, then docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
@@ -863,7 +863,7 @@ function sensorSetup(gadget: BoardGadget, scad: string): string[] {
     `On the phone: give it two or three minutes. The board fetches its own program from the hub by itself and restarts once more. Then look at the Gadgets page. Done when: the ${gadget.kind.toLowerCase()} says Heard just now, and the version it runs is the newest. If it says Update ready instead, the set-up file was made more than fifteen minutes before it ran: tap Update now and it fetches the files then.`,
     `On the phone: open My room, then Sensors. Done when: the ${gadget.kind.toLowerCase()} is there and shows ${gadget.shows}.`,
     "Where it will live: unplug it from the laptop and feed it from any USB charger. It starts by itself, and from now on a new version of its program comes over the Wi-Fi: the Gadgets page says Update ready and you tap it. Done when: readings keep arriving with the laptop shut.",
-    `A case: search the models page for "Pico 2 W case", or start from this board's own box in the model designer, hub/circuits/boards/cases/${scad}. Done when: the board sits in it with its USB socket reachable.`,
+    `A case: search the models page for "Pico 2 W case", or on the phone, More, Workshop, Models, Design something with Claude, then pick ${box} under Start from a board case (needs MODEL_DESIGN on). Done when: the board sits in it with its USB socket reachable.`,
   ];
 }
 
@@ -901,7 +901,7 @@ const sensorUnconfirmed = [
   "Thonny's menu words: read in the source of Thonny 5.0.1, not seen on a screen. Another version may word them differently.",
 ];
 
-function sensorGuide(title: string, intro: string, parts: { what: string; count: number; note?: string }[], wiring: string[], checks: string[], board: string, gadget: BoardGadget, trouble: readonly string[], scad: string): BuildGuide {
+function sensorGuide(title: string, intro: string, parts: { what: string; count: number; note?: string }[], wiring: string[], checks: string[], board: string, gadget: BoardGadget, trouble: readonly string[], box: string): BuildGuide {
   return {
     title,
     intro,
@@ -909,7 +909,7 @@ function sensorGuide(title: string, intro: string, parts: { what: string; count:
     wiring,
     meter: meterPrimer,
     checks,
-    setup: sensorSetup(gadget, scad),
+    setup: sensorSetup(gadget, box),
     code: boardPrograms[board] ?? "",
     trouble: [...trouble, ...sensorTrouble],
     notCovered: sensorNotCovered,
@@ -931,7 +931,7 @@ const roomGuide = sensorGuide(
     "SHT40 VIN to the plus rail, GND to the minus rail.",
     "SHT40 SDA to GP4 (pin 6), SCL to GP5 (pin 7).",
     "BH1750 VIN to the plus rail, GND to the minus rail, SDA to the SHT40's SDA, SCL to the SHT40's SCL. Leave ADDR alone.",
-    "PIR: the marked pin to the plus rail, the middle pin to GP15 (pin 20), the last pin to the minus rail.",
+    "Motion sensor: its plus pin to the plus rail, its minus pin to the minus rail, OUT to GP15 (pin 20). Read the three names on yours before it goes in: the order differs between makers.",
     "Keep the SHT40 a hand's width from the Pico, which runs warm, and the PIR facing the room.",
   ],
   [
@@ -942,7 +942,7 @@ const roomGuide = sensorGuide(
   "room",
   { kind: "Room box", ticked: "Room sensors", shows: "a temperature, humidity, light and whether anything moved" },
   [`${sensorBus} 68 for the SHT40 and 35 for the BH1750.`],
-  "room.scad",
+  "Room board case",
 );
 
 const filamentGuide = sensorGuide(
@@ -963,10 +963,10 @@ const filamentGuide = sensorGuide(
   "filament-box",
   { kind: "Filament box", shows: "a temperature and a humidity" },
   [`${sensorBus} 68 for an SHT40, or 119 for a BME280 (118 with ADDR on GND).`],
-  "filament-box.scad",
+  "Filament box board case",
 );
 
-function reedGuide(title: string, where: string, board: string, scad: string): BuildGuide {
+function reedGuide(title: string, where: string, board: string, box: string): BuildGuide {
   return sensorGuide(
     title,
     `A Pico 2 W by the ${where} with a magnet switch: the switch on the frame, the magnet on the part that moves, within about a centimetre when shut. It posts open or shut the moment it changes.`,
@@ -985,7 +985,7 @@ function reedGuide(title: string, where: string, board: string, scad: string): B
     board,
     { kind: `${where === "door" ? "Door" : "Window"} board`, shows: "Shut, and Open the moment you move the magnet away" },
     [reedTrouble],
-    scad,
+    box,
   );
 }
 
@@ -1117,7 +1117,7 @@ export const doorwayHandTest: readonly string[] = [
   "On the phone, the door switched on: tap Close with the duvet in this board's beam. Done when: the close is refused.",
   "On the phone: tap Close with the doorway clear, then put the duvet in the beam. Done when: the door goes back and stays open for ten seconds, and the card says the doorway wasn't clear.",
   "At the board: tap Close, then pull this board's USB lead. Done when: the door goes back, the card shows a fault and the phone is pinged.",
-  "At the board, powered again: pull the receiver's output wire off GP17 with the doorway clear, wait two seconds and tap Close. Done when: the close is refused, because the board caught its own receiver lying.",
+  "At the board, both supplies off: take the receiver's output wire off GP17. Put both on with the doorway clear, wait until the laptop's browser gets an answer from the board again, and tap Close. Done when: the close is refused, because the board caught its own receiver lying. Then turn both supplies off again and put the wire back.",
   "At the door: tap Close and hold the door from shutting with the duvet clear of both beams. Done when: the opener's own stop sends it back, and if it still isn't shut by the time limit the hub opens it with a fault.",
   "At the router: tap Close, then switch the Wi-Fi off for a moment. Done when: the door goes back by itself within about a second.",
   "At the door: tap Close, then pull the plug of the relays' 12 V supply while the door is moving, and once more with the door shut. Done when: both times the door opens and stays open, and putting the plug back doesn't close it.",
@@ -1162,15 +1162,15 @@ const doorwayGuide: BuildGuide = {
     "On the Pico 2 W: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RP2350 appears on the laptop.",
     "On the laptop: drag the .uf2 file onto the RP2350 drive. Done when: the drive goes away by itself. This is needed once per board.",
     "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
-    "On the laptop: get the files from the hub's repo, folder hub/circuits/boards, or in a browser from the hub's own address followed by /circuits/boards/ and the name: gadget_link.py and doorway.py. Done when: they are in one folder on the laptop.",
+    "On the laptop: get the files from the hub's repo, folder hub/circuits/boards, or in a browser from the hub's own address followed by /circuits/boards/ and the name: gadget_link.py, doorway.py and secrets.example.py. Done when: all three are in one folder on the laptop.",
     "In Thonny: this board is set up by hand, not on the Gadgets page. It is asked by the hub, holds no token and has no updates over Wi-Fi, so its program only changes with a USB lead in it. Open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico), gadget_link.py under its own name and doorway.py as main.py. Done when: View, Files shows gadget_link.py and main.py on the Pico.",
     "In Thonny: open secrets.example.py, put in your Wi-Fi's name and password, and save it onto the Pico as secrets.py. This board posts nothing, so every other line can stay as it is. Done when: secrets.py is on the Pico and nowhere on the laptop or in the repo.",
     "On the Pico: with main.py open, press Run. Done when: the shell prints joined Wi-Fi, then beam proven, then answering on port 80.",
     "On the router: give the board a fixed address on your home network (a reserved address for its MAC), and put that address in the hub's setting for the door's sensor. Done when: a browser on the laptop shows clear and shut at that address followed by /doorway.",
     "Where it will live: unplug it from the laptop and feed it from a USB charger by the door. main.py starts by itself. Done when: the browser still gets an answer with the laptop's lead out.",
-    "At the door, the board unplugged and the 12 V supply off: take the small beam pair off and wire the 12 V emitter and its transistor as in the wiring above, with the receiver's output left loose. Done when: with both supplies on, the meter check on the receiver's output gives the right answer clear and broken.",
+    "At the door, the board unplugged and the 12 V supply off: take the small beam pair off and wire the 12 V emitter and its transistor as in the wiring above, with the receiver's output going through the 10 kΩ to 3V3(OUT) and nowhere else. Done when: with both supplies on, the meter check on the receiver's output gives the right answer clear and broken.",
     "At the door, both supplies off again: take the 10 kΩ out and run the receiver's output through 1 kΩ to GP17. Done when: with both supplies on, the laptop's browser shows clear true with the doorway empty and false with a cushion in the beam.",
-    "A case: search the models page for \"Pico 2 W case\", or start from this board's own box in the model designer, hub/circuits/boards/cases/doorway.scad. Done when: the board sits in it with its USB socket reachable and the five beam leads out through the slot.",
+    "A case: search the models page for \"Pico 2 W case\", or on the phone, More, Workshop, Models, Design something with Claude, then pick Doorway board case under Start from a board case (needs MODEL_DESIGN on). Done when: the board sits in it with its USB socket reachable and the five beam leads out through the slot.",
     ...doorwayHandTest,
   ],
   code: boardPrograms.doorway ?? "",
@@ -1209,8 +1209,8 @@ const doorwayGuide: BuildGuide = {
   ],
 };
 
-const doorGuide = reedGuide("The real door board", "door", "room-door", "room-door.scad");
-const windowGuide = reedGuide("The real window board", "window", "room-window", "room-window.scad");
+const doorGuide = reedGuide("The real door board", "door", "room-door", "Room door board case");
+const windowGuide = reedGuide("The real window board", "window", "room-window", "Room window board case");
 
 function allPixels(seen: Seen, id: string, test: (pixel: readonly number[]) => boolean): boolean {
   const pixels = pixelsOf(seen, id);
@@ -1450,7 +1450,7 @@ const lightsGuide: BuildGuide = {
     "GP0's wire to the chip's pin 2: a tone. GP0's wire to the strip's 5 V: no tone. 5 V on a Pico pin is past its absolute maximum.",
     "Through the fuse holder with the fuse in: a tone.",
     "Disconnect the strip, plug in the supply alone, meter on DC volts. It must read about 5 V and the right way round. A minus sign means the leads are swapped.",
-    "Only then connect the strip, ground first.",
+    "Unplug the supply again. Only then connect the strip, ground first, and plug the supply in last.",
   ],
   setup: picoSetup,
   code: lightsGuideCode,
@@ -1505,8 +1505,8 @@ const gloveGuide: BuildGuide = {
   wiring: [
     "Build and test it flat on a breadboard before any of it goes near a glove.",
     "GY-521 GND to a Pico GND pin.",
-    "GY-521 VCC to VBUS, pin 40, when the Pico is fed by USB alone.",
-    "With a 3 AA holder: holder plus to the diode's plain end, the diode's striped end to VSYS, pin 39, stripe toward VSYS. GY-521 VCC to VSYS too. The holder's minus to GND.",
+    "GY-521 VCC to 3V3(OUT), pin 36, as in its kit check. If it never answers there, do what that check says before trying 5 V.",
+    "With a 3 AA holder: holder plus to the diode's plain end, the diode's striped end to VSYS, pin 39, stripe toward VSYS. The holder's minus to GND.",
     "GY-521 SDA to GP4 (pin 6), SCL to GP5 (pin 7). Leave XDA, XCL, AD0 and INT alone.",
     "Thumb pad to GP16 (pin 21). Finger pad to GND.",
     "Mount the board flat on the back of the hand, its X arrow across the knuckles and its Y arrow along the fingers.",
@@ -1527,7 +1527,7 @@ const gloveGuide: BuildGuide = {
   trouble: [
     "The shell says no sensor at 0x68: SDA and SCL swapped (SDA is GP4, pin 6), or VCC or GND loose.",
     "No sensor at 0x68 though the wiring checks out: type bus.scan() in the shell. [105] is 0x69, which means AD0 is pulled high; leave it unconnected.",
-    "An OSError mid-run: a joint lost contact as the hand moved. Re-solder it and take the strain off it.",
+    "An OSError mid-run: a joint lost contact as the hand moved. Take the USB lead out and the cells out of the holder first, then re-solder it and take the strain off it.",
     "The pointer creeps at rest: that is yaw drift. Recentre with palm up and back; hold still at the start.",
     "Up moves the pointer down: the board is mounted turned. Swap the sign of y in the code, or of x for sideways.",
     "No tap, or hold-start on its own: the contact is noisy. Meter GP16 to GND while pinching; lengthen the 20 ms guard.",
@@ -1551,8 +1551,7 @@ const gloveGuide: BuildGuide = {
     "It must come off in one pull. No wire wound round a finger or the wrist.",
   ],
   unconfirmed: [
-    "Whether a GY-521 runs with 3.3 V on VCC. The module page gives 5 V into its own regulator. The studio wires it to 3V3 because its model has no regulator; on the real board use VBUS.",
-    "Whether a GY-521 is happy at VSYS from three AA cells: about 4.8 V fresh, less the diode's 0.3, so about 4.5 V, and lower as the cells run down. Its regulator's needs were not on the page I read.",
+    "Whether your GY-521 runs with 3.3 V on VCC. The module page gives 5 V into its own regulator, so 3.3 V may leave the chip a little short. Its kit check settles it. 3.3 V comes first because on some copies 5 V there puts 5 V on SDA and SCL, which the Pico can't take.",
     "The 1N5817's drop. About 0.3 V at the tens of milliamps the glove draws is from memory, not from a sheet I opened. The Pico's datasheet asks for a Schottky diode here and names no part.",
     "The value of the GY-521's pull-up resistors. The page says they go to 3.3 V and gives no figure.",
     "When a power bank switches off. Many cut out when the load is small, and a Pico with this sensor draws only tens of milliamps. No figure was confirmed; if yours cuts out, use the AA holder.",
