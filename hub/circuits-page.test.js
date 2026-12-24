@@ -9,7 +9,7 @@ const sheetNames = ["circuits.css", "circuits-run.css", "circuits-code.css", "ci
 const sheets = new Map(sheetNames.map((name) => [name, readFileSync(new URL(`./${name}`, import.meta.url), "utf8")]));
 const hubCss = readFileSync(new URL("./style.css", import.meta.url), "utf8");
 const entry = readFileSync(new URL("./src/circuits.tsx", import.meta.url), "utf8");
-const own = ["api.ts", "geometry.ts", "owned.ts", "starters.ts", "store.ts", "words.ts", "ui/board-view.tsx", "ui/circuits-sheet.tsx", "ui/icons.tsx", "ui/inspector.tsx", "ui/needs-sheet.tsx", "ui/part-shapes.tsx", "ui/sheet.tsx", "ui/studio.tsx", "ui/top-bar.tsx", "ui/tray.tsx", "run-loop.ts", "scope.ts", "code-edit.ts", "tilt.ts", "ui/beep.ts", "ui/board3d-lazy.tsx", "ui/code-panel.tsx", "ui/run-bar.tsx", "ui/run-cards.tsx", "ui/run-controller.ts", "ui/run-layer.tsx", "ui/scope-panel.tsx", "ui/tilt-box.tsx", "lesson-run.ts", "ui/lesson-strip.tsx", "ui/pretend.tsx", "real-pico.ts", "ui/real-pico.tsx"];
+const own = ["api.ts", "geometry.ts", "owned.ts", "starters.ts", "store.ts", "words.ts", "ui/board-view.tsx", "ui/circuits-sheet.tsx", "ui/icons.tsx", "ui/inspector.tsx", "ui/needs-sheet.tsx", "ui/part-shapes.tsx", "ui/sheet.tsx", "ui/studio.tsx", "ui/top-bar.tsx", "ui/tray.tsx", "run-loop.ts", "scope.ts", "code-edit.ts", "tilt.ts", "ui/beep.ts", "ui/board3d-lazy.tsx", "ui/code-panel.tsx", "ui/run-bar.tsx", "ui/run-cards.tsx", "ui/run-controller.ts", "ui/run-layer.tsx", "ui/scope-panel.tsx", "ui/tilt-box.tsx", "lesson-run.ts", "ui/lesson-strip.tsx", "ui/pretend.tsx"];
 /** @type {Map<string, string>} */
 const sources = new Map([["src/circuits.tsx", entry]]);
 for (const folder of ["./src/circuits/", "./src/circuits/ui/"]) {

@@ -22,7 +22,7 @@ export const noSensors = { error: "That gadget has no sensors fitted: add them t
 export const fileUnknown = { error: "That isn't one of this gadget's files" };
 export const noUpdate = { error: "There's no update waiting for that gadget: it runs this version already, or it hasn't been heard from since the hub started, so switch it on and wait a minute" };
 
-export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; updates: Updates; code?: (gadget: Gadget, name: string) => { text: string; sha256: string } | null; server: string; sensors?: SensorParts; root?: () => Promise<string | null>; now?: () => Date };
+export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; updates: Updates; server: string; sensors?: SensorParts; root?: () => Promise<string | null>; now?: () => Date };
 
 export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf | undefined = () => undefined, lamp: () => Lamp | undefined = () => undefined) {
   return (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
@@ -184,8 +184,6 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     if (!options.on) return reply.code(404).send(picoOff);
     const gadget = own(request.caller, request.headers.authorization);
     if (gadget === null) return reply.code(403).send(gadgetOnly);
-    const code = options.code?.(gadget, request.params.file);
-    if (code != null) return reply.header("x-sha256", code.sha256).type("text/plain; charset=utf-8").send(code.text);
     const file = manifestOf(saved.of(gadget)).files.find((one) => one.name === request.params.file);
     const text = file === undefined ? undefined : programTexts[file.name];
     if (file === undefined || text === undefined) return reply.code(404).send(fileUnknown);

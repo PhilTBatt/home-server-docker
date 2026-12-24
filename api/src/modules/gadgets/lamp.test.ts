@@ -97,15 +97,6 @@ test("a change the lamp never picks up is withdrawn after three seconds, so it c
   assert.equal(lampHeardMs, 3000);
 });
 
-test("a box that restarts is given its last level straight away, and only a hub that restarted too leaves it off", async () => {
-  const { lamp } = made();
-  lamp.asked("0.0");
-  await lamp.adapter.set({ on: true, brightness: 60 });
-  lamp.asked("101.60");
-  assert.deepEqual(lamp.asked("0.0"), { v: 101, level: 60 }, "the box has just started and says it is off");
-  assert.deepEqual(made(500).lamp.asked("0.0"), { v: 500 }, "a hub that has just started has no level to give");
-});
-
 test("a change the lamp took but couldn't say so in time is put back when it next asks, so lights off stays off", async () => {
   const { lamp, pass } = made();
   lamp.asked("0.60");

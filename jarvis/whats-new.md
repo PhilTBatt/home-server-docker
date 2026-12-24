@@ -187,8 +187,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: The wooden lamp runs off the room box and is a light like any other: lights off, the dimmer, scenes and the wake-up light all include it. With my light switched on it shows what I'm doing too, by brightness, then goes back to how it was.
 - 2026-12-24: Ask me what a sensor is reading, whether it's changing, or what the highest was in the last ten minutes: temperature, humidity, light and pressure, from the room box or a sensor board. With too few readings I say it's too soon to tell.
 - 2026-12-24: When a patch changes a gadget's program, your phone's Gadgets page says Update ready. Tap it and the gadget fetches it over Wi-Fi, checks it and restarts. If the new one won't start, it goes back to the old one by itself.
-- 2026-12-24: In the circuit studio's Code tab, Run on my Pico sends your code to the test board over Wi-Fi and shows what it prints. Stop stops it. Its own light is Pin("LED"), so you can blink it with nothing wired. Only your phone can.
-- 2026-12-24: Ask me what your test board is reading, whether it's changing, or the highest in the last ten minutes. I go by what your code prints as a name and a number, like light 412 lux, so the Pico on its own is enough.
 
 ## Already told
 

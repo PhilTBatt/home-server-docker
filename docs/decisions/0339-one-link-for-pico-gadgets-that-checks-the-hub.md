@@ -43,4 +43,3 @@ High that pinning the root is right and that it fits: it was run on a desktop bu
 - Easier: every later gadget job (the controller, the shortcut pad, the room box, updates over Wi-Fi, running code on the test board) rides on one link and one credential; the sensor boards work on a network where `hub.home` can't be looked up.
 - Harder: a gadget needs the right time before it can talk; a new root means setting gadgets up again; the simulated Pico needs stand-ins for `ssl` and `ntptime`, and is at its limit of eight loaded files.
 - Ruled out: a second connection from a gadget, a way to switch the check off, a gadget route outside the one list, and the API reading Caddy's data folder.
-- Added since: a test board takes code from the studio, and a program on it holds its token, so a test board's buttons run no move (record 0344).

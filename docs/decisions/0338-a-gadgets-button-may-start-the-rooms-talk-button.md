@@ -52,4 +52,3 @@ Fairly sure of the shape, with tests on all three sides; not tried with a real c
 - Guest mode and bedtime leave hold to talk as they leave the room's button: a guest's chat takes it. Lockdown refuses it and ends one that's going, and ears is muted by the lockdown anyway.
 - Ears must be started again (`bash host/ears.sh start`) to learn `?end=`. A Jarvis that meets an ears too old for it drops the recording that ears starts by mistake and says so.
 - Unmuting stays on the server, by hand.
-- A test board, the one Pico that runs code from the circuit studio, can never do it: a program there could send the press with no finger on anything, so the hub gives that kind no moves (record 0344).

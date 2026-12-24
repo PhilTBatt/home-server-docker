@@ -13,7 +13,6 @@ import { createPresses, type Presses } from "./presses.js";
 import { pressRoutes, shownGadget } from "./press-routes.js";
 import { gadgetsStore } from "./privacy.js";
 import { gadgetAt, ownNets, type Net } from "./reach.js";
-import type { TestReadings } from "./run.js";
 import { gadgetsRoutes } from "./routes.js";
 import type { ScreenOf } from "./screen.js";
 import { wallRunner } from "./wall-moves.js";
@@ -31,8 +30,6 @@ export type GadgetsSetUp = {
   wall(does: WallDoes): void;
   wallNow(): WallDoes | undefined;
   screen(of: ScreenOf): void;
-  testReadings(minutes: number): TestReadings | undefined;
-  forgetPrinted(): void;
   saved: SavedButtons;
   lamp(lamp: Lamp | undefined): void;
 };
@@ -82,9 +79,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     takeOver: (first) => presses.takeOver(first),
     wall: (does) => void (wallDoes = does),
     wallNow: () => wallDoes,
-    forgetPrinted: pico.forgetPrinted,
     screen: (of) => void (screenOf = of),
     lamp: (lamp) => pico.lamp(lamp),
-    testReadings: pico.testReadings,
   };
 }

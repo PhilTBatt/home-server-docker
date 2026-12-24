@@ -123,7 +123,7 @@ test("only a gadget's own token sends presses, a wrong shape is a 400, and the m
   for (const who of [{ headers: hub }, { headers: jarvis }, { cookies: phone }]) {
     const listed = (await app.inject({ url: "/gadgets/moves", ...who })).json();
     assert.deepEqual(Object.fromEntries(listed.moves.map((move: { group: string; there: boolean }) => [move.group, move.there])), { wall: true, house: true, tv: true, jarvis: true });
-    assert.deepEqual(Object.keys(listed.moves[0]).sort(), ["group", "id", "name", "notFor", "suits", "there"]);
+    assert.deepEqual(Object.keys(listed.moves[0]).sort(), ["group", "id", "name", "suits", "there"]);
     assert.ok(listed.never.includes("door"));
   }
   assert.equal((await app.inject({ url: "/gadgets/moves", headers: wall })).statusCode, 401);

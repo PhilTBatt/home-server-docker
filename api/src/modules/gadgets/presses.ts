@@ -2,7 +2,7 @@ import { cutWhole, unseenCharacters } from "../../unseen.js";
 import { buttonPattern, type SavedButtons } from "./buttons.js";
 import { kindDefaults, type ButtonSet } from "./defaults.js";
 import type { Gadget } from "./gadgets.js";
-import { barredFor, barredSaid, benchSaid, holdAfterMs, isNever, moveOf, neverSaid, runsAny, type MoveEntry, type MoveRef, type RunAsk, type RunDone, type Runners, type Why } from "./moves.js";
+import { holdAfterMs, isNever, moveOf, neverSaid, type MoveEntry, type MoveRef, type RunAsk, type RunDone, type Runners, type Why } from "./moves.js";
 import { createTurns, type Levels } from "./turns.js";
 
 export const mostAgoMs = 1500;
@@ -95,9 +95,7 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
   const quiet = (more: Partial<PressReply> = {}): PressReply => ({ ok: true, did: null, said: "", again: null, hold: null, holding: false, ...more });
   const refused = (why: Why, said: string, did: string | null = null): PressReply => ({ ok: false, why, did, said, again: null, hold: null, holding: false });
 
-  const allowed = (gadget: Gadget, button: string, set: ButtonSet): ButtonSet => Object.fromEntries(Object.entries(set).filter(([, ref]) => !barredFor(gadget.kind, ref.move, button)));
-  const buttonsOf = (gadget: Gadget): Record<string, ButtonSet> => Object.fromEntries(Object.entries({ ...kindDefaults[gadget.kind].buttons, ...options.saved.of(gadget.id) }).map(([button, set]) => [button, allowed(gadget, button, set)]));
-  const nothingOn = (gadget: Gadget): string => (runsAny(gadget.kind) ? nothingSet : benchSaid);
+  const buttonsOf = (gadget: Gadget): Record<string, ButtonSet> => ({ ...kindDefaults[gadget.kind].buttons, ...options.saved.of(gadget.id) });
   const setFor = (gadget: Gadget, button: string): ButtonSet | null => {
     for (const first of firsts) {
       const taken = first({ gadget, button });
@@ -119,7 +117,6 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
   const run = async (gadget: Gadget, button: string, ref: MoveRef, how: RunAsk["how"]): Promise<{ done: RunDone; move: MoveEntry | null }> => {
     if (isNever(ref.move)) return { done: { ok: false, why: "never", said: neverSaid }, move: null };
     const move = moveOf(ref.move);
-    if (barredFor(gadget.kind, ref.move, button)) return { done: { ok: false, why: "never", said: barredSaid(gadget.kind, ref.move) }, move: null };
     if (move === null || (move.takes !== undefined && ref.with === undefined)) return { done: { ok: false, why: "nothing there", said: moveGone }, move: null };
     try {
       return { done: await options.runners.of(move.group)({ move, how, gadget, button, ...(ref.with === undefined ? {} : { with: ref.with }) }), move };
@@ -189,14 +186,13 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
       if (options.locked()) return refused("locked", lockedSaid);
       const set = setFor(gadget, button);
       if (press.action === "turn") {
-        if (set?.turn === undefined) return refused("nothing there", set === null || (set.press === undefined && set.hold === undefined) ? nothingOn(gadget) : turnSaid);
-        if (barredFor(gadget.kind, set.turn.move, button)) return refused("never", barredSaid(gadget.kind, set.turn.move));
+        if (set?.turn === undefined) return refused("nothing there", set === null || (set.press === undefined && set.hold === undefined) ? nothingSet : turnSaid);
         const turned = await turns.turn(gadget, button, set.turn, press.steps ?? 0);
         const more = turned.level === undefined ? {} : { level: turned.level };
         if (turned.told) return replyOf(turned, set.turn, more);
         return quiet({ did: turned.move?.id ?? null, said: turned.done.said, ...more });
       }
-      if (set === null || (set.press === undefined && set.hold === undefined)) return refused("nothing there", nothingOn(gadget));
+      if (set === null || (set.press === undefined && set.hold === undefined)) return refused("nothing there", nothingSet);
       if (press.action === "down") {
         if (set.hold !== undefined) {
           if (isNever(set.hold.move)) return refused("never", neverSaid);

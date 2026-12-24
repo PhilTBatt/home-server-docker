@@ -234,7 +234,7 @@ test("only a playlist's own address is kept on a button or played: anything else
 test("the phone is told the move takes a playlist and reads the ones to choose from with its login, cleaned; with guests here the phone's list is shut and the hub's own read isn't", async () => {
   const pad = await houseApp(music, { spotify: spotifyParts({ playing: false, active: true }) });
   const { moves } = (await pad.app.inject({ url: "/gadgets/moves", cookies: phone, headers: page })).json() as { moves: { id: string }[] };
-  assert.deepEqual(moves.find((move) => move.id === "music-playlist"), { id: "music-playlist", name: "Play a playlist", suits: ["press", "hold"], takes: "playlist", group: "house", there: true, notFor: ["test"] });
+  assert.deepEqual(moves.find((move) => move.id === "music-playlist"), { id: "music-playlist", name: "Play a playlist", suits: ["press", "hold"], takes: "playlist", group: "house", there: true });
   const read = (who: object) => pad.app.inject({ url: "/spotify/playlists?limit=50&offset=0", ...who });
   const list = await read({ cookies: phone, headers: page });
   assert.equal(list.statusCode, 200, list.body);

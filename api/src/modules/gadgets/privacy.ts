@@ -9,7 +9,7 @@ export function gadgetsStore(gadgets: Gadgets, file: string = gadgetsFile, saved
   return {
     id: "gadgets",
     title: "Your gadgets",
-    holds: "Each gadget you've let join: its name, kind, when it joined, a print of its token and what you've changed (a playlist by address). A tag is a name its reader made, never its number. What a test board prints is in memory for ten minutes",
+    holds: "Each gadget you've let join: its name, kind, when it joined and a fingerprint of its token, plus the buttons (a playlist by its address), parts and options you've changed. A tag is a name its reader made, never its number. No press is kept",
     kept: `Until you remove a gadget on the phone, for up to ${mostGadgets} gadgets (gadgets.json, gadget-buttons.json, gadget-parts.json, gadget-options.json)`,
     place: "disk",
     shown: () => gadgets.list().length > 0,
