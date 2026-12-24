@@ -1474,6 +1474,10 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     },
     printer: printerPartsOf({ printer: printerSet.parts, stock: filamentSet.parts?.stock, shapes: shapeSet.shapes, library: modelLibrary, models: modelParts?.models }),
     sky: {
+      settings: features.wall ? options.config.wall.sky : undefined,
+      hours: forecastReader === undefined ? undefined : () => forecastReader.read(),
+      station: spaceStation,
+      reminders: features.reminders,
     },
     dealwatch: {
       page: !dealsPage || dealWatcher === undefined ? undefined : async () => dealPage(dealWatcher, (await options.dealGuides?.read()) ?? {}, new Date()),
