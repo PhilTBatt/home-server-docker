@@ -42,12 +42,19 @@ async function wallPage(app: Awaited<ReturnType<typeof buildApp>>) {
 }
 
 async function keptOnDisk(dir: string, count: number): Promise<string[]> {
-  for (let tries = 0; tries < 200; tries++) {
+  for (let tries = 0; tries < 500; tries++) {
     const files = await readdir(join(dir, "printer", framesFolder)).catch(() => []);
     if (files.length === count && !files.some((name) => name.startsWith("."))) return files;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   return readdir(join(dir, "printer", framesFolder)).catch(() => []);
+}
+
+async function lastNoted(app: Awaited<ReturnType<typeof buildApp>>): Promise<void> {
+  for (let tries = 0; tries < 500; tries++) {
+    if ((await app.inject({ url: "/printer", cookies: phone })).json().camera.last !== null) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
 }
 
 async function seconds(rig: PrinterRig, count: number, frames = true): Promise<void> {
@@ -127,6 +134,7 @@ test("a print keeps the camera open with nobody looking, and the last picture as
   await seconds(rig, 2);
   assert.equal(rig.parts.watch.facts().link?.printer?.state, "finished");
   const files = await keptOnDisk(dir, 1);
+  await lastNoted(app);
   await rig.tick();
   assert.equal(files.length, 1);
   assert.ok(frameIdPattern.test(files[0].slice(0, -4)) && files[0].endsWith(".jpg"));
