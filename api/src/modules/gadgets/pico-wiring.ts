@@ -5,8 +5,9 @@ import { dirname, join } from "node:path";
 import type { Lamp } from "./lamp.js";
 import { createSavedOptions, optionRoutes, optionsFileName, optionsOf } from "./options.js";
 import { createSavedParts, isPicoKind } from "./pico.js";
-import { picoMine, picoRoutes } from "./pico-routes.js";
+import { picoMine, picoRoutes, picoShown } from "./pico-routes.js";
 import type { ScreenOf } from "./screen.js";
+import { createUpdates } from "./update.js";
 
 export type PicoWiring = { on: boolean; server: string; sensors?: SensorParts };
 type Shared = { prefix: string; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; file?: string; root?: () => Promise<string | null>; screen?: () => ScreenOf | undefined };
@@ -20,25 +21,31 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
   let lamp: Lamp | undefined;
   const mine = picoMine(wiring.on, saved, shared.screen, () => lamp);
   app.register(optionRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, parts: saved, saved: kept });
+  const updates = createUpdates();
+  const shown = picoShown(wiring.on, saved, updates, shared.now ?? (() => new Date()));
+  const withOptions = (gadget: Gadget, found: object): object => {
+    const set = "parts" in found ? options(gadget) : {};
+    return Object.keys(set).length === 0 ? found : { ...found, options: set };
+  };
   shared.gadgets.watch((id) => {
     void kept.clear(id);
     void saved.clear(id);
+    updates.forget(id);
     if (wiring.sensors?.boards.find(id) != null) void wiring.sensors.boards.remove(id);
   });
-  app.register(picoRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, server: wiring.server, sensors: wiring.sensors, root: shared.root, now: shared.now });
+  app.register(picoRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, updates, server: wiring.server, sensors: wiring.sensors, root: shared.root, now: shared.now });
   return {
     lamp(next: Lamp | undefined) {
       lamp = next;
       next?.fit(() => wiring.on && shared.gadgets.list().some((gadget) => isPicoKind(gadget.kind) && saved.of(gadget).includes("light")));
     },
     mine: (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
-      const withOptions = (found: object): object => {
-        const set = "parts" in found ? options(gadget) : {};
-        return Object.keys(set).length === 0 ? found : { ...found, options: set };
-      };
       const found = mine(gadget, query);
-      return found instanceof Promise ? found.then(withOptions) : withOptions(found);
+      return found instanceof Promise ? found.then((one) => withOptions(gadget, one)) : withOptions(gadget, found);
     },
+    shown: (gadget: Gadget): object => withOptions(gadget, shown(gadget)),
+    updates,
+    saved,
     seen: <Found extends Gadget | "refused" | null>(found: Found): Found | null => (found !== null && found !== "refused" && isPicoKind(found.kind) && !wiring.on ? null : found),
   };
 }

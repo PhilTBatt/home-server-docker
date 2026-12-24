@@ -2,7 +2,7 @@ import { createHash, X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { saveAtomically, type Save } from "../auth/sessions.js";
-import { boardShared, gadgetProgram } from "../circuits/board-files.js";
+import { boardShared, gadgetBoot, gadgetProgram, gadgetUpdate } from "../circuits/board-files.js";
 import { dataDir } from "../modes/setup.js";
 import { gadgetIdPattern, mostGadgets, type Gadget, type GadgetKind } from "./gadgets.js";
 
@@ -24,8 +24,9 @@ export const gadgetParts: readonly GadgetPart[] = [
 
 export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", test: "Test board" };
 export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "oled", "buzz"], roombox: ["sensors"], test: [] };
-export const baseFiles: readonly { name: string; as: string }[] = [{ name: "gadget_link.py", as: "gadget_link.py" }, { name: "gadget_main.py", as: "main.py" }];
-export const programTexts: Readonly<Record<string, string>> = { ...boardShared, "gadget_main.py": gadgetProgram };
+export const baseFiles: readonly { name: string; as: string }[] = [{ name: "gadget_link.py", as: "gadget_link.py" }, { name: "gadget_main.py", as: "gadget_main.py" }, { name: "gadget_update.py", as: "gadget_update.py" }];
+export const bootFile = { name: "gadget_boot.py", as: "main.py" } as const;
+export const programTexts: Readonly<Record<string, string>> = { ...boardShared, "gadget_main.py": gadgetProgram, "gadget_update.py": gadgetUpdate, "gadget_boot.py": gadgetBoot };
 export const partsFile = join(dataDir, "gadget-parts.json");
 export const rootFile = join(dataDir, "hub-root.crt");
 export const mostRootBytes = 4096;
