@@ -6,4 +6,5 @@ export const lookPages = {
   standby: () => import("./wall-look-standby.js"),
   weather: () => import("./wall-look-weather.js"),
   train: () => import("./wall-look-train.js"),
+  calendar: () => import("./wall-look-calendar.js"),
 };

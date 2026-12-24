@@ -263,3 +263,23 @@ test("yesterday's events are still there past midnight, only for a day, and gone
   calendar.forget?.();
   assert.equal(await calendar.yesterday?.(), null);
 });
+
+test("the last good week is kept for when Google stops answering, with its own time, and goes with a sign-out or a forget", async () => {
+  const accounts = [account("a")];
+  const { auth } = fakeAuth(accounts);
+  let at = monday;
+  let status = 200;
+  const calendar = createCalendar({ auth, fetcher: standInGoogle(() => ({ status, body: { items: [timed("Dentist", "2026-11-30T09:30:00Z", "2026-11-30T10:00:00Z")] } })).fetcher, now: () => at });
+  assert.equal(await calendar.last?.(), null);
+  await calendar.read();
+  status = 500;
+  at += calendarKeepMs;
+  assert.equal((await calendar.read()).source.state, "failed");
+  const last = await calendar.last?.();
+  assert.deepEqual([last?.at, last?.days.length, last?.days[0].events[0].title], ["2026-11-30T08:00:00.000Z", 7, "Dentist"]);
+  accounts.length = 0;
+  assert.equal(await calendar.last?.(), null);
+  accounts.push(account("a"));
+  calendar.forget?.();
+  assert.equal(await calendar.last?.(), null);
+});

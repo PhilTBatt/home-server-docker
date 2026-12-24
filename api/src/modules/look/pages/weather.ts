@@ -1,4 +1,4 @@
-import { aheadOf, covers, dayFrom, dayHours, frostHour, heaviest, hoursBetween, isWindy, likelyChance, minutesOf, nextHours, nightHours, shownChance, staysDry, wetSpell, type Ahead, type AheadHour } from "../../forecast/ahead.js";
+import { aheadOf, dayFrom, dayHours, frostHour, heaviest, hoursBetween, isWindy, likelyChance, minutesOf, nextHours, nightHours, shownChance, staysDry, wetSpell, type Ahead, type AheadHour } from "../../forecast/ahead.js";
 import { capital, isWetSky, wetName } from "../../forecast/words.js";
 import { hereWords, takeWords, tomorrowWords, tonightWords, weekWords, type WeatherWords } from "../../forecast/said.js";
 import type { ForecastRead, Sky } from "../../forecast/types.js";
@@ -51,7 +51,7 @@ export function gameOn(outings: readonly Pick<Outing, "football" | "startMs" | "
 
 export function fineFor(ahead: Ahead, from: Date, until: Date): boolean {
   const hours = hoursBetween(ahead.hours, from, until);
-  return covers(ahead.hours, from, until) && staysDry(ahead.hours, from, until) === true && hours.every((hour) => hour.windMph !== null && !isWindy(hour) && hour.sky !== "fog" && !isWetSky(hour.sky));
+  return staysDry(ahead.hours, from, until) === true && hours.every((hour) => hour.windMph !== null && !isWindy(hour) && hour.sky !== "fog" && !isWetSky(hour.sky));
 }
 
 const shortDay = (date: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short" }).format(new Date(`${date}T12:00:00Z`));

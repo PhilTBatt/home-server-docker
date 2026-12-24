@@ -115,6 +115,9 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22 JARVIS_HUB_TOOLS: Ask me what settings did I use for the phone stand, or which PLA has worked best, and I answer from your workshop log. Under three prints you've marked, I say it's too few to say.
 - 2026-12-23 JARVIS_HUB_ACTIONS: Tell me how the five-a-side went, like we won 6-4, and I keep the score. Tell me again if I got it wrong. The wall says how you did, and how last week went before the next one.
 - 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
+- 2026-12-23: Your train on the wall is one picture now: every stop, where the train is, and you. A change is two lines joined up, and in the evening it's your way home.
+- 2026-12-23: The calendar on the wall has the whole month as well as the week. Say what's on Wednesday, or point at a day, and it lifts out with everything on it.
+- 2026-12-23: The weather on the wall has tonight, tomorrow and the week. The house stands in the real weather, and it says when the rain starts and when the frost comes.
 
 ## Already told
 

@@ -28,7 +28,7 @@ export type CalendarDay = { date: string; events: CalendarEvent[]; more: number 
 export type AccountState = { id: GoogleAccountId; label: string | null; state: "ok" | "failed" | "no-access"; why: string | null; more: boolean };
 export type CalendarRead = { source: SourceState; at: string | null; today: string; timeZone: typeof londonZone; accounts: AccountState[]; days: CalendarDay[] };
 export type CalendarMonth = CalendarRead & { month: string };
-export type Calendar = { read(days?: number): Promise<CalendarRead>; month?(): Promise<CalendarMonth>; yesterday?(): Promise<CalendarDay | null>; held?(): { events: number; at: string | null } | null; forget?(): void };
+export type Calendar = { read(days?: number): Promise<CalendarRead>; month?(): Promise<CalendarMonth>; yesterday?(): Promise<CalendarDay | null>; last?(): Promise<CalendarRead | null>; held?(): { events: number; at: string | null } | null; forget?(): void };
 
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const londonDays = new Intl.DateTimeFormat("en-CA", { timeZone: londonZone, year: "numeric", month: "2-digit", day: "2-digit" });
@@ -167,6 +167,7 @@ export function createCalendar(options: CalendarOptions): Calendar {
   const log = options.log ?? (() => undefined);
   const ms = options.ms ?? 8_000;
   let lastDays: { day: CalendarDay; who: string }[] = [];
+  let lastGood: { read: Fetched; who: string } | null = null;
 
   async function askPage(id: GoogleAccountId, span: Span, page: string | null): Promise<{ body: unknown; events: CalendarEvent[]; more: boolean }> {
     const query = new URLSearchParams({ timeMin: span.from.toISOString(), timeMax: span.to.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: String(span.most), timeZone: londonZone, fields: eventFields, ...(page === null ? {} : { pageToken: page }) });
@@ -262,6 +263,7 @@ export function createCalendar(options: CalendarOptions): Calendar {
 
   const week = keeper((today) => ({ from: londonMidnight(today), to: londonMidnight(addDays(today, calendarDaysMost)), most: eventsAsked, pages: 1 }), calendarKeepMs, (fresh) => {
     if (fresh.read.source.state !== "ok") return;
+    lastGood = { read: fresh.read, who: fresh.who };
     const oldest = addDays(fresh.read.today, -1);
     lastDays = [{ day: byDay(fresh.read.events, fresh.read.today, 1)[0], who: fresh.who }, ...lastDays.filter((one) => one.day.date === oldest)];
   });
@@ -282,6 +284,12 @@ export function createCalendar(options: CalendarOptions): Calendar {
       const found = lastDays.find((one) => one.day.date === date);
       return found !== undefined && found.who === (await whoNow()) ? found.day : null;
     },
+    async last() {
+      const good = lastGood;
+      if (good === null || good.who !== (await whoNow())) return null;
+      const { events, ...rest } = good.read;
+      return { ...rest, days: byDay(events, rest.today, calendarDaysMost) };
+    },
     held() {
       const reads = [week.held(), month.held()].filter((one) => one !== null);
       if (reads.length === 0) return null;
@@ -291,6 +299,7 @@ export function createCalendar(options: CalendarOptions): Calendar {
       week.forget();
       month.forget();
       lastDays = [];
+      lastGood = null;
     },
   };
 }

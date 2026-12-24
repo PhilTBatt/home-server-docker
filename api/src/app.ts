@@ -180,6 +180,7 @@ import { createMission } from "./modules/mission/mission.js";
 import { mission } from "./modules/mission/routes.js";
 import type { Mission } from "./modules/mission/types.js";
 import { missionPage } from "./modules/wall/mission.js";
+import { aheadOf } from "./modules/forecast/ahead.js";
 import { createForecast } from "./modules/forecast/forecast.js";
 import { forecast as forecastRoutes } from "./modules/forecast/routes.js";
 import type { Forecast } from "./modules/forecast/types.js";
@@ -1226,6 +1227,13 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     daymap: {
     },
     calendar: {
+      calendar: calendarReader,
+      reminders: options.config.wall.remember ? remindersShown : undefined,
+      office: officeDays === undefined ? undefined : (day) => officeDays.officeToday(new Date(`${day}T12:00:00Z`)),
+      outings: outings === undefined ? undefined : (day) => outings.forDay(day),
+      ahead: forecastReader === undefined ? undefined : (now) => aheadOf(forecastReader.read(), now),
+      parcels: deliveriesReader === undefined ? undefined : async () => (await deliveriesReader.view(false)).deliveries,
+      bins: binsReader === undefined ? undefined : (now) => binsReader.view(false, now),
     },
     weather: {
       read: forecastReader === undefined || !options.config.wall.weather ? undefined : () => forecastReader.read(),
