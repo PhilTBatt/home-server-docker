@@ -9,9 +9,9 @@ import { guestCards, pageOf, sheets } from "./sections.js";
 
 const fromTheApi = {
   boards: [
-    { id: "room", name: "My room", role: "room", heardAt: "2026-12-14T08:59:30.000Z", quiet: false, temp: 21.5, humidity: 48.2, light: 310, pressure: 1012.6, motion: { now: false, lastAt: "2026-12-14T08:41:00.000Z" }, open: null, trend: [{ at: "2026-12-14T08:00:00.000Z", temp: 20, humidity: 50, pressure: 1012 }, { at: "2026-12-14T08:15:00.000Z", temp: 21, humidity: 49, pressure: 1012.2 }, { at: "2026-12-14T08:30:00.000Z", temp: 22, humidity: 48, pressure: 1012.5 }] },
-    { id: "room-window", name: "Window", role: "window", heardAt: "2026-12-13T21:05:00.000Z", quiet: true, temp: null, humidity: null, light: null, pressure: null, motion: null, open: { now: true, since: "2026-12-13T20:50:00.000Z" }, trend: [] },
-    { id: "filament-box", name: "Filament box", role: "filament", heardAt: null, quiet: true, temp: null, humidity: null, light: null, pressure: null, motion: null, open: null, trend: [] },
+    { id: "room", name: "My room", role: "room", heardAt: "2026-12-14T08:59:30.000Z", quiet: false, temp: 21.5, humidity: 48.2, light: 310, motion: { now: false, lastAt: "2026-12-14T08:41:00.000Z" }, open: null, trend: [{ at: "2026-12-14T08:00:00.000Z", temp: 20, humidity: 50 }, { at: "2026-12-14T08:15:00.000Z", temp: 21, humidity: 49 }, { at: "2026-12-14T08:30:00.000Z", temp: 22, humidity: 48 }] },
+    { id: "room-window", name: "Window", role: "window", heardAt: "2026-12-13T21:05:00.000Z", quiet: true, temp: null, humidity: null, light: null, motion: null, open: { now: true, since: "2026-12-13T20:50:00.000Z" }, trend: [] },
+    { id: "filament-box", name: "Filament box", role: "filament", heardAt: null, quiet: true, temp: null, humidity: null, light: null, motion: null, open: null, trend: [] },
   ],
   roles: ["room", "door", "window", "filament", "other"],
   most: 16,
@@ -31,12 +31,12 @@ test("the phone takes only a sensors reply of the hub's own shape, and names wit
   assert.equal(isSensorsReply({ ...fromTheApi, boards: [], guest: true }), true);
   const [room] = fromTheApi.boards;
   for (const odd of [null, [], {}, { ...fromTheApi, boards: "none" }, { ...fromTheApi, boards: [room, room] }, { ...fromTheApi, guest: false }, { ...fromTheApi, boards: Array.from({ length: 17 }, (_, i) => ({ ...room, id: `b${i}` })) }]) assert.equal(isSensorsReply(odd), false, JSON.stringify(odd)?.slice(0, 60));
-  for (const bad of [{ ...room, token: "x" }, { ...room, id: "Room" }, { ...room, name: "a\u202eb" }, { ...room, name: "" }, { ...room, name: "n".repeat(41) }, { ...room, role: "garage" }, { ...room, temp: 99 }, { ...room, humidity: "48" }, { ...room, light: -1 }, { ...room, pressure: 200 }, { ...room, pressure: undefined }, { ...room, heardAt: "today" }, { ...room, motion: { now: "yes", lastAt: null } }, { ...room, open: { now: true, since: "noon" } }, { ...room, trend: [{ at: "x", temp: 1, humidity: 1 }] }, { ...room, quiet: 0 }]) assert.equal(isBoard(bad), false, JSON.stringify(bad).slice(0, 80));
+  for (const bad of [{ ...room, token: "x" }, { ...room, id: "Room" }, { ...room, name: "a\u202eb" }, { ...room, name: "" }, { ...room, name: "n".repeat(41) }, { ...room, role: "garage" }, { ...room, temp: 99 }, { ...room, humidity: "48" }, { ...room, light: -1 }, { ...room, heardAt: "today" }, { ...room, motion: { now: "yes", lastAt: null } }, { ...room, open: { now: true, since: "noon" } }, { ...room, trend: [{ at: "x", temp: 1, humidity: 1 }] }, { ...room, quiet: 0 }]) assert.equal(isBoard(bad), false, JSON.stringify(bad).slice(0, 80));
 });
 
 test("a board's line is what it last said in plain words, with when it was heard, and a quiet one says since when", () => {
   const [room, windowBoard, box] = fromTheApi.boards;
-  assert.equal(readingsLine(room, now), "21.5\u00b0C \u00b7 48% humidity \u00b7 1013 hPa \u00b7 310 lux \u00b7 last moved 08:41");
+  assert.equal(readingsLine(room, now), "21.5\u00b0C \u00b7 48% humidity \u00b7 310 lux \u00b7 last moved 08:41");
   assert.equal(heardLine(room, now), "Heard 08:59");
   assert.equal(readingsLine({ ...windowBoard, quiet: false }, now), "Open since 13 Dec, 20:50");
   assert.equal(readingsLine(windowBoard, now), "", "a silent board is shown as silent, never as its last value");
@@ -61,7 +61,7 @@ test("the Sensors card is on My room only while the sensors are on, with each bo
   assert.deepEqual([page.shown("page-room"), page.shown("sensors-card"), page.shown("lights-card"), page.asked("/api/sensors")], [true, true, false, 1]);
   const rows = page.byId("sensors-list").children;
   assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelector(".rl-name").textContent), ["My room", "Window", "Filament box"]);
-  assert.match(rows[0].querySelector(".rs-readings").textContent, /^21\.5\u00b0C \u00b7 48% humidity \u00b7 1013 hPa \u00b7 310 lux \u00b7 last moved /);
+  assert.match(rows[0].querySelector(".rs-readings").textContent, /^21\.5\u00b0C \u00b7 48% humidity \u00b7 310 lux \u00b7 last moved /);
   assert.match(rows[1].querySelector(".rl-line").textContent, /^Not heard from since /);
   assert.equal(rows[1].querySelector(".rs-readings").textContent, "");
   assert.equal(rows[1].querySelector(".rl-line").classList.contains("rs-quiet"), true);

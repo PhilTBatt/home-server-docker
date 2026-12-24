@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { saveAtomically, type Save } from "../auth/sessions.js";
 import { dataDir } from "../modes/setup.js";
 import { boardIdPattern, type Board, type BoardRole, type Boards } from "./boards.js";
-import { humidityRange, lightRange, pressureRange, tempRange, type Post, type Readings } from "./reader.js";
+import { humidityRange, lightRange, tempRange, type Post, type Readings } from "./reader.js";
 
 export const readingsFile = join(dataDir, "sensor-readings.json");
 export const gapMs = 2_000;
@@ -19,13 +19,12 @@ export type Latest = {
   temp: number | null;
   humidity: number | null;
   light: number | null;
-  pressure: number | null;
   motion: { now: boolean; lastAt: string | null } | null;
   open: { now: boolean; since: string } | null;
 };
-export type Step = { at: string; temp: number | null; humidity: number | null; pressure: number | null };
+export type Step = { at: string; temp: number | null; humidity: number | null };
 export type Reading = { board: string; role: BoardRole; at: Date; readings: Readings; changed: { motion: boolean; open: boolean }; before: Latest | null; latest: Latest };
-export type BoardView = { id: string; name: string; role: BoardRole; heardAt: string | null; quiet: boolean; temp: number | null; humidity: number | null; light: number | null; pressure: number | null; motion: Latest["motion"]; open: Latest["open"]; trend: Step[] };
+export type BoardView = { id: string; name: string; role: BoardRole; heardAt: string | null; quiet: boolean; temp: number | null; humidity: number | null; light: number | null; motion: Latest["motion"]; open: Latest["open"]; trend: Step[] };
 export type Taken = "taken" | "fast" | "unknown";
 export type SensorsNote = (facts: { event: "bad store" | "not saved" | "listener"; count: number }, line: string) => void;
 export type Sensors = {
@@ -41,7 +40,7 @@ export type Sensors = {
   forget(): Promise<void>;
 };
 
-type Open = { at: number; temp: number; temps: number; humidity: number; humidities: number; pressure: number; pressures: number };
+type Open = { at: number; temp: number; temps: number; humidity: number; humidities: number };
 type Held = { last: Latest | null; steps: Step[]; open: Open | null; takenAt: number };
 
 const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -49,19 +48,16 @@ const isStamp = (value: unknown): value is string => typeof value === "string" &
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const numberOrNull = (value: unknown, range: readonly [number, number]) => value === null || (typeof value === "number" && Number.isFinite(value) && value >= range[0] && value <= range[1]);
 
-const latestKeys = ["at,board,humidity,light,motion,open,temp", "at,board,humidity,light,motion,open,pressure,temp"];
-const stepKeys = ["at,humidity,temp", "at,humidity,pressure,temp"];
-
 function isLatest(value: unknown, id: string): value is Latest {
-  if (!isRecord(value) || !latestKeys.includes(Object.keys(value).sort().join(","))) return false;
-  if (value.board !== id || !isStamp(value.at) || !numberOrNull(value.temp, tempRange) || !numberOrNull(value.humidity, humidityRange) || !numberOrNull(value.light, lightRange) || !numberOrNull(value.pressure ?? null, pressureRange)) return false;
+  if (!isRecord(value) || Object.keys(value).sort().join(",") !== "at,board,humidity,light,motion,open,temp") return false;
+  if (value.board !== id || !isStamp(value.at) || !numberOrNull(value.temp, tempRange) || !numberOrNull(value.humidity, humidityRange) || !numberOrNull(value.light, lightRange)) return false;
   const { motion, open } = value;
   if (motion !== null && !(isRecord(motion) && Object.keys(motion).sort().join(",") === "lastAt,now" && typeof motion.now === "boolean" && (motion.lastAt === null || isStamp(motion.lastAt)))) return false;
   return open === null || (isRecord(open) && Object.keys(open).sort().join(",") === "now,since" && typeof open.now === "boolean" && isStamp(open.since));
 }
 
 function isStep(value: unknown): value is Step {
-  return isRecord(value) && stepKeys.includes(Object.keys(value).sort().join(",")) && isStamp(value.at) && numberOrNull(value.temp, tempRange) && numberOrNull(value.humidity, humidityRange) && numberOrNull(value.pressure ?? null, pressureRange);
+  return isRecord(value) && Object.keys(value).sort().join(",") === "at,humidity,temp" && isStamp(value.at) && numberOrNull(value.temp, tempRange) && numberOrNull(value.humidity, humidityRange);
 }
 
 export function readKept(text: string): Map<string, { last: Latest | null; steps: Step[] }> | null {
@@ -77,7 +73,7 @@ export function readKept(text: string): Map<string, { last: Latest | null; steps
   for (const [id, one] of Object.entries(parsed.boards)) {
     if (!boardIdPattern.test(id) || !isRecord(one) || Object.keys(one).sort().join(",") !== "last,steps") return null;
     if (!(one.last === null || isLatest(one.last, id)) || !Array.isArray(one.steps) || one.steps.length > mostSteps || !one.steps.every(isStep)) return null;
-    found.set(id, { last: one.last === null ? null : { ...(one.last as Latest), pressure: (one.last as Latest).pressure ?? null }, steps: (one.steps as Step[]).map((step) => ({ ...step, pressure: step.pressure ?? null })) });
+    found.set(id, { last: one.last as Latest | null, steps: one.steps as Step[] });
   }
   return found;
 }
@@ -100,9 +96,9 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
   };
   const closeStep = (one: Held) => {
     if (one.open === null) return;
-    const step: Step = { at: new Date(one.open.at).toISOString(), temp: one.open.temps === 0 ? null : tenth(one.open.temp / one.open.temps), humidity: one.open.humidities === 0 ? null : tenth(one.open.humidity / one.open.humidities), pressure: one.open.pressures === 0 ? null : tenth(one.open.pressure / one.open.pressures) };
+    const step: Step = { at: new Date(one.open.at).toISOString(), temp: one.open.temps === 0 ? null : tenth(one.open.temp / one.open.temps), humidity: one.open.humidities === 0 ? null : tenth(one.open.humidity / one.open.humidities) };
     one.open = null;
-    if (step.temp === null && step.humidity === null && step.pressure === null) return;
+    if (step.temp === null && step.humidity === null) return;
     one.steps.push(step);
     dirty = true;
   };
@@ -154,7 +150,6 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
         temp: readings.temp ?? null,
         humidity: readings.humidity ?? null,
         light: readings.light ?? null,
-        pressure: readings.pressure ?? null,
         motion: readings.motion === undefined ? null : { now: readings.motion, lastAt: readings.motion ? when : (before?.motion?.lastAt ?? null) },
         open: readings.open === undefined ? null : { now: readings.open, since: openChanged || before?.open == null ? when : before.open.since },
       };
@@ -162,12 +157,8 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
       if (openChanged) dirty = true;
       const stepAt = Math.floor(at / stepMs) * stepMs;
       if (one.open !== null && one.open.at !== stepAt) closeStep(one);
-      if (readings.temp !== undefined || readings.humidity !== undefined || readings.pressure !== undefined) {
-        one.open ??= { at: stepAt, temp: 0, temps: 0, humidity: 0, humidities: 0, pressure: 0, pressures: 0 };
-        if (readings.pressure !== undefined) {
-          one.open.pressure += readings.pressure;
-          one.open.pressures++;
-        }
+      if (readings.temp !== undefined || readings.humidity !== undefined) {
+        one.open ??= { at: stepAt, temp: 0, temps: 0, humidity: 0, humidities: 0 };
         if (readings.temp !== undefined) {
           one.open.temp += readings.temp;
           one.open.temps++;
@@ -210,7 +201,7 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
         const from = now.getTime() - keptMs;
         const quiet = last === null || now.getTime() - Date.parse(last.at) > quietAfterMs;
         const said = quiet ? null : last;
-        return { id: board.id, name: board.name, role: board.role, heardAt: last?.at ?? null, quiet, temp: said?.temp ?? null, humidity: said?.humidity ?? null, light: said?.light ?? null, pressure: said?.pressure ?? null, motion: said?.motion ?? null, open: said?.open ?? null, trend: (one?.steps ?? []).filter((step) => Date.parse(step.at) >= from) };
+        return { id: board.id, name: board.name, role: board.role, heardAt: last?.at ?? null, quiet, temp: said?.temp ?? null, humidity: said?.humidity ?? null, light: said?.light ?? null, motion: said?.motion ?? null, open: said?.open ?? null, trend: (one?.steps ?? []).filter((step) => Date.parse(step.at) >= from) };
       });
     },
     tick: (now) => inTurn(async () => {

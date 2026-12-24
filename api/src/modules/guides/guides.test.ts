@@ -5,8 +5,8 @@ import { starters } from "../circuits/starters.js";
 import { diagrams, doneMost, endName, guideById, guideNamed, guides, mainsLine, sayMost, shortMost, shownFor, wireLabel, wiresOf } from "./guides.js";
 
 test("there is a walk-through for each sensor board, the light strips and the door opener, each with its own names", () => {
-  assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "room-box", "strips", "door-opener", "shortcut-pad", "controller"]);
-  assert.deepEqual(guides.map((guide) => guide.starter), ["room-board", "filament-box-board", "door-board", "window-board", "doorway-board", "room-box-board", null, null, null, null]);
+  assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "strips", "door-opener", "shortcut-pad", "controller"]);
+  assert.deepEqual(guides.map((guide) => guide.starter), ["room-board", "filament-box-board", "door-board", "window-board", "doorway-board", null, null, null, null]);
   const names = guides.flatMap((guide) => guide.names);
   assert.equal(new Set(names).size, names.length, "no name starts two walk-throughs");
   for (const guide of guides) {
@@ -69,7 +69,7 @@ test("every step that shows something names a starter or a drawing that exists, 
 
 test("every colour on every board resolves: each wire has a label, and two wires of a colour never share one", () => {
   const shownOnes = new Map(guides.flatMap((guide) => guide.steps.flatMap((step) => { const shown = shownFor(guide, step); return shown === null ? [] : [[shown.name, shown.circuit] as const]; })));
-  assert.deepEqual([...shownOnes.keys()].sort(), ["Door board", "Doorway board", "Filament box board", "Power into a strip", "Room box", "Room sensor board", "The small relay's resting contact", "Window board"]);
+  assert.deepEqual([...shownOnes.keys()].sort(), ["Door board", "Doorway board", "Filament box board", "Power into a strip", "Room sensor board", "The small relay's resting contact", "Window board"]);
   for (const [name, circuit] of shownOnes) {
     for (const colour of wireColours) {
       const found = wiresOf(circuit, colour);
@@ -112,13 +112,6 @@ test("running the set-up file says beforehand that Thonny's red Connection lost 
   for (const { id, say } of setups) assert.match(say, /says Connection lost in red\. That's right\. Don't press Stop, which halts it\./, id);
 });
 
-test("the room box's walk-through says what must be on at the server before the box can join, and its lamp and readings show", () => {
-  const steps = guideById("room-box")?.steps ?? [];
-  const at = steps.findIndex((step) => step.id === "server");
-  assert.ok(at > 0 && at < steps.findIndex((step) => step.id === "run"));
-  assert.match(steps[at]?.say ?? "", /PICO_GADGETS, SENSORS and LIGHTS each need to be on.*root certificate is missing, the Gadgets page shows its line/);
-});
-
 test("a gadget's set-up file is made in the laptop's browser, where it runs, and the certificate step says where the missing line is shown", () => {
   for (const id of ["shortcut-pad", "controller"]) {
     const steps = guideById(id)?.steps ?? [];
@@ -131,7 +124,7 @@ test("a gadget's set-up file is made in the laptop's browser, where it runs, and
 });
 
 test("every step has a short name for the wall's step bar, sixteen characters at most and said once in its walk-through, and a wire's starts with its own colour", () => {
-  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 149);
+  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 127);
   for (const guide of guides) {
     const names = guide.steps.map((step) => step.short);
     assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length, `${guide.id} says each short name once`);

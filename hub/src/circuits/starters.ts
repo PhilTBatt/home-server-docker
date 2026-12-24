@@ -1,4 +1,4 @@
-import { boardPrograms, gadgetProgram } from "./board-files.js";
+import { boardPrograms } from "./board-files.js";
 import { footprint, type Circuit, type Hole, type Part, type Wire } from "./model.js";
 import { gadgetStarters } from "./gadget-starters.js";
 
@@ -29,12 +29,6 @@ export const boardParts: Readonly<Record<string, readonly Part[]>> = {
     { id: "pico1", kind: "pico", at: [...picoAt] },
     { id: "reed1", kind: "reed", at: ["a30", "a31"], set: 1 },
     { id: "beam1", kind: "beam", at: ["a36", "a37", "a38", "a39", "a40"], set: 1 },
-  ],
-  "room-box": [
-    { id: "pico1", kind: "pico", at: [...picoAt] },
-    { id: "bme1", kind: "bme", at: ["a30", "a31", "a32", "a33", "a34", "a35"], value: 21, set: 0.45, count: 43 },
-    { id: "veml1", kind: "veml", at: ["a37", "a38", "a39", "a40", "a41"], set: 0.5 },
-    { id: "pir1", kind: "pir", at: ["a46", "a47", "a48"], set: 0 },
   ],
 };
 
@@ -77,32 +71,7 @@ export const boardWires: Readonly<Record<string, readonly Wire[]>> = {
     { id: "w6", from: "j19", to: "e39", colour: "white" },
     { id: "w7", from: "j13", to: "e40", colour: "green" },
   ],
-  "room-box": [
-    { id: "w1", from: "j5", to: "bp5", colour: "red" },
-    { id: "w2", from: "j3", to: "bn3", colour: "black" },
-    { id: "w3", from: "e30", to: "bp30", colour: "red" },
-    { id: "w4", from: "e31", to: "bn31", colour: "black" },
-    { id: "w5", from: "b6", to: "b32", colour: "blue" },
-    { id: "w6", from: "b7", to: "b33", colour: "yellow" },
-    { id: "w7", from: "e37", to: "bp37", colour: "red" },
-    { id: "w8", from: "e39", to: "bn39", colour: "black" },
-    { id: "w9", from: "c33", to: "c40", colour: "yellow" },
-    { id: "w10", from: "c32", to: "c41", colour: "blue" },
-    { id: "w11", from: "e46", to: "bp46", colour: "red" },
-    { id: "w12", from: "e48", to: "bn48", colour: "black" },
-    { id: "w13", from: "d20", to: "d47", colour: "green" },
-  ],
 };
-
-export const roomBoxFitted: readonly string[] = ["sensors"];
-export const roomBoxCode = `import secrets
-
-${roomBoxFitted.map((part) => `import part_${part}`).join("\n")}
-
-secrets.GADGET = True
-secrets.PARTS = ${JSON.stringify(roomBoxFitted)}
-
-${gadgetProgram}`;
 
 function board(id: string): Circuit {
   return { v: 1, board: "full", parts: (boardParts[id] ?? []).map((part) => ({ ...part, at: [...part.at] })), wires: (boardWires[id] ?? []).map((wire) => ({ ...wire })), code: boardPrograms[id] ?? "" };
@@ -748,11 +717,5 @@ export const starters: readonly Starter[] = [
     name: "Doorway board",
     about: "A beam across the doorway and a contact on the frame, for the door. The hub asks it, and a cut wire reads as not clear.",
     circuit: board("doorway"),
-  },
-  {
-    id: "room-box-board",
-    name: "Room box",
-    about: "A BME280, a VEML7700 and a small motion sensor on one Pico, run by the room box's own program. It prints what it would post.",
-    circuit: { ...board("room-box"), code: roomBoxCode },
   },
 ];

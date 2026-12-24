@@ -8,7 +8,7 @@ import { automationsView, type SensorRuleSettings } from "./settings.js";
 
 export const sensorsOff = { error: "The sensor boards are switched off: set SENSORS to on in api/.env" };
 export const boardRefused = { error: "Unauthorized" };
-export const boardShape = { error: "Send exactly { v: 1, board, uptime, readings } with only the readings that board has: temp, humidity, light and pressure as numbers in range, motion and open as true or false" };
+export const boardShape = { error: "Send exactly { v: 1, board, uptime, readings } with only the readings that board has: temp, humidity, light as numbers in range, motion and open as true or false" };
 export const boardFast = { error: "That board posted again too soon, so this one was dropped" };
 export const sensorsCallers = { error: "The sensors are read from the phone, with the hub's token or with Jarvis's, never by the wall, a board or any other token" };
 export const sensorsLocked = { error: "The hub is locked down, so the sensors aren't shown and no board is added or removed until that's undone on the phone" };

@@ -156,36 +156,6 @@ export const guides: readonly Guide[] = [
     ],
   },
   {
-    id: "room-box",
-    title: "The room box",
-    names: ["room box", "room box sensors", "room gadget"],
-    starter: "room-box-board",
-    steps: [
-      boardSteps.pico(),
-      { id: "power", short: "Red: power", say: "Red wire from j5, the Pico's 3V3 pin, to bp5 on the bottom plus rail.", done: "The plus rail is fed from 3V3, never from VBUS.", wire: "w1" },
-      { id: "ground", short: "Black: ground", say: "Black wire from j3, a ground pin, to bn3 on the minus rail.", done: "The minus rail is ground.", wire: "w2" },
-      { id: "air", short: "Air sensor", say: "The BME280 goes in a30 to a35, VCC in column 30. The real one sits on its own lead, a hand's width from the Pico.", done: "Six pins in six columns, VCC first.", part: "bme1" },
-      { id: "air-power", short: "Red: air", say: "Red wire from e30, the sensor's VCC, to bp30 on the plus rail.", done: "VCC is on the plus rail.", wire: "w3" },
-      { id: "air-ground", short: "Black: air", say: "Black wire from e31, the sensor's ground, to bn31 on the minus rail.", done: "Ground is on the minus rail.", wire: "w4" },
-      { id: "data", short: "Blue: data", say: "Blue wire from b6, which is GP4, to b32, the sensor's SDA. Blue is the data.", done: "GP4 meets SDA.", wire: "w5" },
-      { id: "clock", short: "Yellow: clock", say: "Yellow wire from b7, which is GP5, to b33, the sensor's SCL. Yellow is the clock.", done: "GP5 meets SCL.", wire: "w6" },
-      { id: "light", short: "Light sensor", say: "The VEML7700 goes in a37 to a41, VIN in column 37. Leave its 3Vo pin alone.", done: "Five pins in, VIN first.", part: "veml1" },
-      { id: "light-power", short: "Red: light", say: "Red wire from e37, the light sensor's VIN, to bp37.", done: "VIN is on the plus rail.", wire: "w7" },
-      { id: "light-ground", short: "Black: light", say: "Black wire from e39, its ground, to bn39.", done: "Ground is on the minus rail.", wire: "w8" },
-      { id: "light-clock", short: "Yellow: light", say: "A second yellow wire carries the clock on: from c33 to c40, SCL to SCL.", done: "Both sensors share the clock.", wire: "w9" },
-      { id: "light-data", short: "Blue: light", say: "A second blue wire carries the data on: from c32 to c41, SDA to SDA.", done: "Both sensors share the data line.", wire: "w10" },
-      { id: "motion", short: "Motion sensor", say: "The motion sensor goes in a46 to a48, its plus pin in column 46. Check the names on yours first: the order differs between makers.", done: "Three pins in, the dome facing the room.", part: "pir1" },
-      { id: "motion-power", short: "Red: motion", say: "Red wire from e46 to bp46.", done: "The motion sensor has 3.3 volts.", wire: "w11" },
-      { id: "motion-ground", short: "Black: motion", say: "Black wire from e48 to bn48.", done: "Its ground is on the minus rail.", wire: "w12" },
-      { id: "motion-out", short: "Green: motion", say: "Green wire from d20, which is GP15, to d47, the motion sensor's middle pin.", done: "GP15 meets OUT.", wire: "w13" },
-      boardSteps.check(),
-      { id: "server", short: "On the server", say: "On the server, PICO_GADGETS, SENSORS and LIGHTS each need to be on in the hub's settings, and the hub started again: lesson 21's build guide has the line. If the root certificate is missing, the Gadgets page shows its line when you set a gadget up.", done: "The Gadgets page has Add a gadget on it." },
-      run("the room box's own program", "It joins the Wi-Fi and posts temperature, humidity, pressure, light and motion."),
-      { id: "heat", short: "Away from heat", say: "Keep the air sensor on its lead, a hand's width from the Pico and not above it. The Pico runs warm, and the hub shows what the sensor reads, with nothing taken off.", done: "The sensor hangs clear of the Pico and the charger." },
-      { id: "tags", short: "Tag reader last", say: "The tag reader is the one part that needs solder, for its header pins, so it waits for the soldering iron. The box is whole without it. Its seven wires are in the build guide.", done: "Everything else works, and the reader is in its bag." },
-    ],
-  },
-  {
     id: "strips",
     title: "More light strips",
     names: ["led strips", "led strip", "light strips", "light strip", "wled strips", "wled strip", "strips", "new strip", "new light strip"],
@@ -304,7 +274,7 @@ export function shownFor(guide: Guide, step: GuideStep): Shown | null {
   return starter === undefined ? null : { kind: "board", name: starter.name, circuit: { ...starter.circuit, code: "" } };
 }
 
-const partNames: Readonly<Partial<Record<Part["kind"], string>>> = { sht: "the temperature sensor", lux: "the light sensor", bme: "the air sensor", veml: "the light sensor", pir: "the motion sensor", reed: "the contact", beam: "the beam", strip: "the strip", supply: "the supply", switch: "the relay", button: "the button", resistor: "the resistor" };
+const partNames: Readonly<Partial<Record<Part["kind"], string>>> = { sht: "the temperature sensor", lux: "the light sensor", pir: "the motion sensor", reed: "the contact", beam: "the beam", strip: "the strip", supply: "the supply", switch: "the relay", button: "the button", resistor: "the resistor" };
 
 export function endName(circuit: Circuit, hole: Hole): string {
   const strip = stripOf(hole);

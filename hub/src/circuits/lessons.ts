@@ -1,7 +1,7 @@
 import { boardPrograms, boardSaid, gadgetProgram, hubPosts, type BoardSaid, type HubPost } from "./board-files.js";
-import { footprint, humidityOf, luxOf, picoPins, pressureOf, stripOf } from "./model.js";
+import { footprint, humidityOf, luxOf, picoPins, stripOf } from "./model.js";
 import { shortcutLesson, shortcutPretend } from "./shortcut-lesson.js";
-import { boardParts, boardWires, roomBoxCode } from "./starters.js";
+import { boardParts, boardWires } from "./starters.js";
 import type { Board, Circuit, Hole, LedColour, Part, Wire, WireColour } from "./model.js";
 import type { PinReport } from "./pico-protocol.js";
 import type { PartReading, RunFrame } from "./runner.js";
@@ -929,7 +929,7 @@ const roomGuide = sensorGuide(
   ],
   "room",
   "room.py",
-  ["gadget_link.py", "room_sensors.py", "sht40.py", "bh1750.py"],
+  ["gadget_link.py", "sht40.py", "bh1750.py"],
   "room.scad",
 );
 
@@ -950,7 +950,7 @@ const filamentGuide = sensorGuide(
   ],
   "filament-box",
   "filament_box.py",
-  ["gadget_link.py", "room_sensors.py", "sht40.py"],
+  ["gadget_link.py", "sht40.py"],
   "filament-box.scad",
 );
 
@@ -1050,7 +1050,7 @@ const controllerGuide: BuildGuide = {
     "The screen stays dark at its very first start: the screen's two files come over Wi-Fi, so until it has joined once there is nothing to show on. Look in Thonny's shell: joining Wi-Fi over and over means the name or password in the set-up file was wrong, or it is out of range.",
     "The screen stays dark after that, with power in: the screen board is the wrong way round or not pressed home. Unplug before you move it.",
     "It says No Wi-Fi: it is out of range, the router is off, or the Wi-Fi's password has changed. A Pico joins 2.4 GHz networks only. It keeps trying by itself; if the password changed, make a new set-up file on the Gadgets page and run it again.",
-    "Thonny loses the board about 8 seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang, and nothing can switch it off. Type what you need straight after Stop, or press Stop again once it is back. For a new set-up file the same: Stop, then Run straight after. Nothing on the Pico changes until the shell says wrote.",
+    "Thonny loses the board about 8 seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang, and nothing can switch it off. Type what you need straight after Stop, or press Stop again once it is back.",
     "It says Can't find the hub: the server's address at home in the set-up file is wrong, or the server is off. It tries the server's name, the name with .local, then the address.",
     "It says That isn't my hub: something answered with a certificate that isn't your hub's, even after the Pico set its clock again. If it stays that way, make a new set-up file. It never sends its token until that check passes.",
     "It says Locked down or Guest mode: that is the hub's state, undone on the phone. Muted means Jarvis is muted, so hold to talk waits; everything else works.",
@@ -1547,105 +1547,6 @@ const gloveGuide: BuildGuide = {
     "That yaw drifts. It follows from two facts, no compass in the chip and gravity saying nothing about turning on the spot, rather than from a sentence I can point to.",
     "That a GY-521 ships with its header loose. Typical, from memory.",
     "Thonny's menu words: read in the source of Thonny 5.0.1, not seen on a screen. Another version may word them differently.",
-  ],
-};
-
-const bme280Sheet = { title: "Bosch Sensortec: BME280 data sheet", url: "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf" };
-const veml7700Note = { title: "Vishay: Designing the VEML7700 Into an Application (document 84323)", url: "https://www.vishay.com/docs/84323/designingveml7700.pdf" };
-const mfrc522Sheet = { title: "NXP: MFRC522 data sheet", url: "https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf" };
-
-export const roomBoxPins: readonly { what: string; pin: string; solder: boolean }[] = [
-  { what: "BME280 and VEML7700 SDA", pin: "GP4 (pin 6)", solder: false },
-  { what: "BME280 and VEML7700 SCL", pin: "GP5 (pin 7)", solder: false },
-  { what: "Both sensors' power, the motion sensor's and the tag reader's", pin: "3V3(OUT) (pin 36)", solder: false },
-  { what: "Motion sensor OUT", pin: "GP15 (pin 20)", solder: false },
-  { what: "Lamp switch board signal", pin: "GP22 (pin 29)", solder: false },
-  { what: "Lamp switch board power", pin: "VBUS (pin 40)", solder: false },
-  { what: "Tag reader MISO", pin: "GP16 (pin 21)", solder: true },
-  { what: "Tag reader SDA, its chip select", pin: "GP17 (pin 22)", solder: true },
-  { what: "Tag reader SCK", pin: "GP18 (pin 24)", solder: true },
-  { what: "Tag reader MOSI", pin: "GP19 (pin 25)", solder: true },
-  { what: "Tag reader RST", pin: "GP20 (pin 26)", solder: true },
-];
-
-const boxPin = (what: string): string => roomBoxPins.find((one) => one.what === what)?.pin ?? "";
-
-export const roomBoxSolder = "NEEDS SOLDER, so it comes last and the box is whole without it";
-
-const roomBoxGuide: BuildGuide = {
-  title: "The real room box",
-  intro: "A Pico on a shelf in your room, fed by a USB charger: a BME280 for temperature, humidity and air pressure, a VEML7700 for light and a small motion sensor. It is one of your gadgets, so it joins through the gadget link and takes only the parts you say are fitted. The tag reader is the one part that needs solder, so it comes last.",
-  parts: [
-    { what: "Raspberry Pi Pico WH, or the Pico 2 W until the WHs come", count: 1, note: "With its header pins fitted. The W matters: it is the one with Wi-Fi." },
-    { what: "Waveshare BME280 temperature, humidity and pressure sensor, with its own lead", count: 1, note: "No solder: the lead plugs onto the board." },
-    { what: "Adafruit VEML7700 light sensor and a STEMMA QT to pin lead", count: 1, note: "No solder with the lead." },
-    { what: "Small motion sensor (AM312 type), 3 pins", count: 1, note: "No solder. 3.3 V is fine for this one, unlike the kit's bigger motion sensor, which needs 5 V." },
-    { what: "Breadboard and jumper wires", count: 1 },
-    { what: "Micro-USB lead that carries data, and a USB charger", count: 1 },
-    { what: "RC522 tag reader with its fob, from the kit", count: 1, note: `${roomBoxSolder}: its header pins come loose in the bag.` },
-  ],
-  wiring: [
-    "Pico 3V3(OUT), pin 36, to the breadboard's plus rail. A Pico GND pin to the minus rail.",
-    `BME280: VCC to the plus rail, GND to the minus rail, SDA to ${boxPin("BME280 and VEML7700 SDA")}, SCL to ${boxPin("BME280 and VEML7700 SCL")}. Leave ADDR and CS alone: it then answers at 0x77. With ADDR on GND it answers at 0x76, and the box finds it at either.`,
-    "VEML7700 by its STEMMA QT lead: red to the plus rail, black to the minus rail, blue (SDA) to GP4 and yellow (SCL) to GP5. The two sensors share those two pins.",
-    `Motion sensor: its plus pin to the plus rail, its minus pin to the minus rail, OUT to ${boxPin("Motion sensor OUT")}. Read the three names on yours before it goes in: the order differs between makers.`,
-    "Keep the BME280 on its lead, a hand's width from the Pico and not above it. The Pico runs warm, which would make the temperature read high and the humidity low. The hub shows what the sensor reads, with nothing taken off, so where the sensor sits is the whole fix.",
-    `${boxPin("Lamp switch board signal")}, with ${boxPin("Lamp switch board power")} and a GND pin beside it, is kept for the lamp's switch board. Leave them free.`,
-    `${roomBoxSolder}: the RC522 tag reader. Solder its 8-pin header first. Then 3.3V to the plus rail and GND to the minus rail, SDA (its chip select) to ${boxPin("Tag reader SDA, its chip select")}, SCK to ${boxPin("Tag reader SCK")}, MOSI to ${boxPin("Tag reader MOSI")}, MISO to ${boxPin("Tag reader MISO")} and RST to ${boxPin("Tag reader RST")}. Leave IRQ alone. Never give it 5 V: that kills the reader.`,
-  ],
-  meter: meterPrimer,
-  checks: [
-    "Continuity, power off: the plus rail to the minus rail must not beep.",
-    "Continuity: GP4 to both SDA pins beeps, GP5 to both SCL pins beeps, and GP4 to GP5 does not.",
-    "DC volts, powered: plus rail to minus rail reads 3.2 to 3.4 V.",
-    "With the tag reader fitted: its 3.3V pin to its GND pin reads 3.2 to 3.4 V, never 5.",
-  ],
-  setup: [
-    "On the laptop: from micropython.org/download/RPI_PICO_W get the v1.29.0 .uf2 for a Pico WH, or from micropython.org/download/RPI_PICO2_W the one for the Pico 2 W. It is MicroPython v1.29.0, the version the studio runs. Done when: the file is in Downloads.",
-    "On the Pico: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RPI-RP2 appears (RP2350 for the Pico 2 W).",
-    "On the laptop: drag the .uf2 file onto that drive. Done when: the drive goes away by itself. This is needed once per board.",
-    "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
-    "On the server, in ~/docker: PICO_GADGETS, SENSORS and LIGHTS each need to be on in api/.env, then docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
-    "On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Room box (Room sensors is ticked already) and tap Add it. Then make its set-up file and save it. Done when: gadget-setup.py is in the laptop's Downloads.",
-    "In Thonny: open gadget-setup.py and press Run, once. It puts the link, the box's own token and the hub's certificate on the Pico and restarts it. Done when: the shell prints joined Wi-Fi, then I am roombox-1 with 1 parts.",
-    "In Thonny: if it prints part sensors not started, that part's files aren't on the Pico yet. Save part_sensors.py, room_sensors.py, bme280.py, veml7700.py, sht40.py and bh1750.py from the hub's folder hub/circuits/boards onto the Pico under their own names, and restart it. Done when: the shell prints room sensors: air, light, motion.",
-    "On the laptop: delete gadget-setup.py. It holds your Wi-Fi password and the box's token. Done when: it is nowhere on the laptop or in the repo.",
-    "On the phone: open My room, then Sensors. Done when: the room box shows a temperature, humidity, pressure, light and whether anything moved.",
-    "Where it will live: unplug it from the laptop and feed it from any USB charger. It starts by itself. Done when: readings keep arriving with the laptop shut.",
-    `After the soldering iron arrives: wire the tag reader, then on the phone tick Tag reader for the box, and on the Pico add part_tags.py and mfrc522.py if it says part tags not started. Done when: tapping a tag or the fob prints a tag was tapped, and it shows on the Gadgets page as Tag and two characters, ready to be given something to do.`,
-    'A case: on the phone, More, Workshop, Models, Design something with Claude, then pick Room box case under Start from a board case (needs MODEL_DESIGN on). Done when: the board sits in it with its USB socket reachable and the BME280 in the pocket at its far end, on its lead, a wall away from the Pico.',
-  ],
-  code: gadgetProgram,
-  trouble: [
-    "It prints not my hub: the certificate the set-up file carried isn't the one your hub shows, or the board's clock is wrong. Make a new set-up file on the Gadgets page and run it again. The box never sends its token until that check passes.",
-    "It prints joining Wi-Fi over and over: the name or password you gave the set-up file is wrong, or the box is out of range. A Pico joins 2.4 GHz networks only.",
-    "It prints no sensor answers yet: a wire is off or SDA and SCL are swapped. Press Stop, then straight away type from machine import I2C, Pin; I2C(0, sda=Pin(4), scl=Pin(5)).scan() in the shell: it should list 16 for the VEML7700 and 119 for the BME280, or 118 with ADDR on GND.",
-    "The temperature reads a degree or two high: the sensor is too near the Pico or above it. Move it along its lead. Nothing in the program takes anything off.",
-    "It says movement all the time with no motion sensor fitted: GP15 is pulled low inside the Pico, so on a Pico WH something else is on GP15. A Pico 2 W may do it by itself: its early chips (before the version marked A4) have a fault that lets a pulled-low pin drift high. Fit the sensor, or join GP15 to GND through 8.2 kilohms or less.",
-    "It prints part tags not started: no tag reader answers: the reader has no power, a wire is on the wrong pin, or its header isn't soldered through. The rest of the box carries on without it.",
-    "A tag does nothing: the hub has never been told what it's for. Tap it once, then give it something to do on the Gadgets page.",
-    "Thonny loses the board about 8 seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang, and nothing can switch it off. Type what you need straight after Stop, or press Stop again once it is back. For a new set-up file the same: Stop, then Run straight after. Nothing on the Pico changes until the shell says wrote.",
-  ],
-  notCovered: [
-    "Wi-Fi and the encrypted connection. The studio's network, socket and ssl are stand-ins that always join, check nothing and only print the post. The real ones take seconds and can fail.",
-    "The tag reader. The studio has no RC522, so its driver was only run against a pretend reader on a desktop build of the same MicroPython.",
-    "The real Pico. The studio simulates the original Pico (RP2040). This code uses nothing that differs on a Pico WH or a Pico 2 W, but it has not run on either.",
-    "A sensor's warm-up, drift and placement. A real BME280 near a warm Pico reads high, and a motion sensor takes up to a minute to settle after power-up.",
-  ],
-  safety: [
-    "Everything here runs from USB's 5 V and the Pico's 3.3 V. Nothing in this build touches mains.",
-    "Wire with the USB lead out. Check the meter's readings before the first power-up.",
-    "Every part here is fed from 3V3(OUT), never VBUS: the Pico's pins are not 5 V tolerant, and 5 V kills the tag reader.",
-    "A tag's number never leaves the box. The box turns it into a name with a key it made itself and keeps to itself, and only that name is sent, so the hub can't show, log or leak the number.",
-    "gadget-setup.py holds your Wi-Fi password and the box's token. Delete it from the laptop once it has run. Never put it in the repo or send it to anyone.",
-  ],
-  unconfirmed: [
-    "None of this has met a real Pico, sensor or tag. The sensors' drivers were run on the studio's simulated BME280 and VEML7700; the tag reader's against a pretend reader on a desktop.",
-    "The pin order and wire colours on your BME280's lead, the motion sensor and the tag reader. Go by the names printed on each board, not by position.",
-    "The tag reader's driver follows NXP's data sheet for the MFRC522. Copies of that chip are common in kits and may answer a little differently.",
-    "That the link, the sensors and the tag reader all fit in a Pico WH's memory together: measured only on a desktop build of the same MicroPython.",
-    "The VEML7700's bright-light correction is Vishay's own formula, used above 100 lux; a first check against a bright window is worth doing.",
-    "The exact file names on micropython.org's download pages, and Thonny's menu words for the Pico.",
   ],
 };
 
@@ -2586,63 +2487,6 @@ export const lessons: readonly Lesson[] = [
     sources: [screenBoard, sleepDocs, wlanDocs, picoWSheet, ...sensorSources],
     guide: controllerGuide,
   },
-  {
-    id: "room-box",
-    number: 21,
-    title: "Build the room box",
-    about: "Your own sensors on one Pico, run as a gadget: temperature, humidity, pressure, light and motion.",
-    board: "full",
-    start: boardStart("room-box", ["w5"], scanCode),
-    steps: [
-      {
-        id: "bus",
-        say: "Both sensors share I2C: yellow SCL is in, blue SDA is not. Run the code: nobody answers. Then wire SDA, from GP4 in column 6 to the BME280's SDA in column 32, and run it again.",
-        hint: "A wire from b6 to b32. The light sensor's SDA already follows on from column 32. 0x10 is the VEML7700 and 0x77 the BME280.",
-        points: { hole: "b32" },
-        done: (seen) => found(seen, "['0x10', '0x77']"),
-      },
-      {
-        id: "air",
-        say: "0x77 is the BME280. It holds its own calibration numbers, and Bosch's sums turn its raw readings into degrees, percent and hectopascals. bme280.py does that. In the loop, print air, then the three numbers read() gives.",
-        hint: "import bme280 at the top. Before the loop: air = bme280.BME280(i2c). In the loop: print(\"air\", *air.read())",
-        points: { part: "bme1" },
-        done: (seen) => {
-          const sensor = part(seen, "bme1");
-          const air = numbersAfter(lastLine(seen, "air") === null ? "" : `air ${lastLine(seen, "air")}`, "air", 3);
-          if (!coding(seen) || sensor === null || air === null) return false;
-          const [temp, humidity, pressure] = air as [number, number, number];
-          return Math.abs(temp - (sensor.value ?? 0)) <= 0.2 && Math.abs(humidity - humidityOf(sensor.set ?? 0)) <= 0.5 && Math.abs(pressure - pressureOf(sensor.count ?? 43)) <= 0.3;
-        },
-      },
-      {
-        id: "light",
-        say: "0x10 is the VEML7700. veml7700.py reads its count, turns it into lux and, above 100 lux, puts it through Vishay's correction for bright light. Print light and the lux. The motion sensor needs no bus: print motion and whether GP15 is high.",
-        hint: "import veml7700. Before the loop: light = veml7700.VEML7700(i2c) and pir = Pin(15, Pin.IN). In the loop: print(\"light\", light.lux()) and print(\"motion\", pir.value() == 1)",
-        points: { part: "veml1" },
-        done: (seen) => {
-          const lux = Number(lastLine(seen, "light"));
-          const wanted = luxOf(part(seen, "veml1")?.set ?? 0);
-          return coding(seen) && Number.isFinite(lux) && Math.abs(lux - wanted) <= Math.max(1, wanted * 0.02) && lastLine(seen, "motion") === (part(seen, "pir1")?.set === 1 ? "True" : "False");
-        },
-      },
-      {
-        id: "box",
-        say: "The room box is a gadget, so you don't write its loop. Its own program brings the link up, asks the hub what's fitted, then runs each part. Load the Room box starter's code, the same files the real box runs, and press Play.",
-        hint: "Tap the circuit's name at the top and pick Room box under Starting set. On its Code tab copy all the code. Then tap the three dots, Lessons, lesson 21, and paste it over the code there. It posts as test-1, the pretend hub's name for it.",
-        done: (seen) => taken(seen, "test-1", ["temp", "humidity", "pressure", "motion", "light"], (readings) => typeof readings.pressure === "number"),
-      },
-      {
-        id: "motion",
-        say: "The sensors part posts once a minute, and at once when something moves or the light changes a lot, at most once every 5 s. Tap the motion sensor and pick Movement.",
-        hint: "Wait for the first post, then pick Movement on the motion sensor. Sliding the light sensor a long way does the same.",
-        points: { part: "pir1" },
-        done: (seen) => part(seen, "pir1")?.set === 1 && lastTaken(seen, "test-1")?.motion === true && postsOf(seen).length >= 2,
-      },
-    ],
-    after: "That is the room box: one link, and a part for each thing fitted. The Room box starter is this, finished. The build guide puts it on a real Pico, with the tag reader last because it needs solder.",
-    sources: [bme280Sheet, veml7700Note, mfrc522Sheet, miniPir, i2cDocs, firmwareW, ...sensorSources],
-    guide: roomBoxGuide,
-  },
 ];
 
 export const askerLesson = "doorway-sensor";
@@ -2658,7 +2502,6 @@ export const pretend: Readonly<Record<string, string>> = {
   "shortcut-pad": shortcutPretend,
   "doorway-sensor": "The hub is pretend, and so is the Wi-Fi. Its buttons ask the board the way the hub's door does, and the board's answer is shown here.",
   controller: "The hub is pretend, and so is the Wi-Fi. It knows ten made-up pages, answers each press the way the real one would, and shows the last press here.",
-  "room-box": sensorHub,
 };
 
 export function lessonById(id: string): Lesson | null {

@@ -31,7 +31,7 @@ test("with no switch the walk-throughs are listed, nothing is open, and every ro
   const listed = await app.inject({ url: "/guides", headers: hub });
   assert.equal(listed.statusCode, 200);
   assert.deepEqual(listed.json().open, null);
-  assert.deepEqual(listed.json().guides.map((one: { id: string }) => one.id), ["room", "filament-box", "door", "window", "doorway", "room-box", "strips", "door-opener", "shortcut-pad", "controller"]);
+  assert.deepEqual(listed.json().guides.map((one: { id: string }) => one.id), ["room", "filament-box", "door", "window", "doorway", "strips", "door-opener", "shortcut-pad", "controller"]);
   assert.deepEqual((await app.inject({ url: "/guides/open", headers: jarvis })).json(), { open: null });
   assert.deepEqual([...wallTokenRoutes].filter((route) => route.includes("/guides")), []);
   const routes: [string, string, unknown?][] = [["GET", "/guides"], ["GET", "/guides/open"], ["GET", "/guides/room"], ["POST", "/guides/open", { guide: "room" }], ["POST", "/guides/open/move", { to: "next" }], ["POST", "/guides/open/show", { colour: "red" }], ["DELETE", "/guides/open"]];
