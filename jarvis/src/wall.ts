@@ -2,6 +2,7 @@ import type { EarsVoice } from "./ears-client.js";
 import { hubApiUrl } from "./hub-tools.js";
 import type { Ended, LookUpProgress, LookUpSite, Progress, SiteState, Watching } from "./look-up.js";
 import type { Heard } from "./talk.js";
+import { usingBook, type Using, type UsingBook } from "./using.js";
 
 export const wallSendMs = 3_000;
 export const heartbeatMs = 20_000;
@@ -17,6 +18,8 @@ export const mostCards = 4;
 export const mostSiteChars = 64;
 export const mostSearches = 99;
 export const lookUpLingerMs = 20_000;
+export const usingLingerMs = 20_000;
+export const wallExtras = ["using", "yes"] as const;
 export const heldMostMs = 600_000;
 export const sitePattern = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/;
 
@@ -28,12 +31,14 @@ export type WallHeard = { text: string; voice: WallVoice | null; slot: number | 
 export type WallLookUpStep = "asking" | "searching" | "reading" | "answering";
 export type WallCard = { site: string; state: SiteState };
 export type WallLookUp = { step: WallLookUpStep; searches: number; cards: WallCard[] };
-export type WallReport = { activity: WallActivity; muted: boolean | null; heard: WallHeard | null; said: string | null; lookUp?: WallLookUp; answers?: string[] };
+export type WallReport = { activity: WallActivity; muted: boolean | null; heard: WallHeard | null; said: string | null; lookUp?: WallLookUp; answers?: string[]; using?: Using[]; yes?: WallYes };
+export type WallExtra = (typeof wallExtras)[number];
+export type WallYes = { counts: "voice" | "typed" | "phone"; from: "room" | "phone"; ms: number | null };
 export type SpokenPiece = { text: string; ms: number };
-export type WallAnswer = { text(delta: string): void; restart(): void; asking<T>(waiting: Promise<T>): Promise<T>; end(answered: boolean): void; caption(piece: SpokenPiece): () => void };
+export type WallAnswer = { text(delta: string): void; restart(): void; asking<T>(waiting: Promise<T>, how?: WallYes): Promise<T>; end(answered: boolean): void; caption(piece: SpokenPiece): () => void; looking?(tool: string): void; looked?(tool: string, ok: boolean | null): void; yesListening?(ms: number | null): void };
 export type WallChat = { answer(): WallAnswer; listening(on: boolean): void; woke(): void; heard(heard: Heard): void; lookUp(): Watching; hold?(state: HeldState, ms: number | null): () => void; letGo?(): void; quiet: WallChat };
 export type Wall = { chat: WallChat; during<T>(kind: "speaking" | "looking", work: () => Promise<T>): Promise<T>; speech(over: Promise<unknown>): void; muted(on: boolean | null): void; voiced(on: boolean): void; answers(list: readonly string[] | null): void; quiet(): boolean; ready(): Promise<string>; close(): void };
-export type WallSend = (report: WallReport, signal: AbortSignal) => Promise<void>;
+export type WallSend = (report: WallReport, signal: AbortSignal) => Promise<readonly WallExtra[] | void>;
 export type WallDeps = { send: WallSend; now?: () => number; note?: (line: string) => void; heartbeatMs?: number; gapMs?: number };
 
 export type Counts = { needs: number; playing: number; speakingUntil: number; looking: number; thinking: number; listening: boolean; heardUntil: number; doneUntil: number; held?: HeldCounts };
@@ -181,6 +186,19 @@ export function createWall(deps: WallDeps): Wall {
   let lookUpShown = 0;
   let lookUpTimer: ReturnType<typeof setTimeout> | null = null;
   let answers: string[] | null = null;
+  let takes: readonly WallExtra[] = [];
+  let book: UsingBook | null = null;
+  let bookTimer: ReturnType<typeof setTimeout> | null = null;
+  let yes: WallYes | null = null;
+  const dropBook = () => {
+    if (bookTimer !== null) clearTimeout(bookTimer);
+    bookTimer = null;
+    book = null;
+  };
+  const extras = (): Pick<WallReport, WallExtra> => {
+    const using = book?.list() ?? [];
+    return { ...(takes.includes("using") && using.length > 0 ? { using } : {}), ...(takes.includes("yes") && yes !== null ? { yes: { ...yes } } : {}) };
+  };
   const dropLookUp = () => {
     if (lookUpTimer !== null) clearTimeout(lookUpTimer);
     lookUpTimer = null;
@@ -216,7 +234,13 @@ export function createWall(deps: WallDeps): Wall {
 
   const report = (): WallReport => {
     settle();
-    return { activity: activityOf(counts, now()), muted, heard, said, ...(lookUp === null ? {} : { lookUp }), ...(answers === null ? {} : { answers }) };
+    return { activity: activityOf(counts, now()), muted, heard, said, ...(lookUp === null ? {} : { lookUp }), ...(answers === null ? {} : { answers }), ...extras() };
+  };
+
+  const heardBack = (got: readonly WallExtra[] | void) => {
+    const had = takes;
+    takes = wallExtras.filter((one) => got?.includes(one) === true);
+    if (takes.some((one) => !had.includes(one)) && Object.keys(extras()).length > 0) dirty = true;
   };
 
   const pump = () => {
@@ -225,13 +249,19 @@ export function createWall(deps: WallDeps): Wall {
     sending = (async () => {
       while (dirty && !closing.signal.aborted) {
         dirty = false;
+        const sent = report();
         try {
-          await deps.send(report(), AbortSignal.any([closing.signal, AbortSignal.timeout(wallSendMs)]));
+          heardBack(await deps.send(sent, AbortSignal.any([closing.signal, AbortSignal.timeout(wallSendMs)])));
           if (failing !== null && failing !== wallOffWhy) deps.note?.(wallBackNote);
           failing = null;
         } catch (error) {
           if (closing.signal.aborted) return;
           const why = reasonOf(error);
+          if (why === wallRefusedWhy && takes.length > 0 && wallExtras.some((one) => one in sent)) {
+            takes = [];
+            dirty = true;
+            continue;
+          }
           const off = why === wallOffWhy;
           const complained = failing !== null && failing !== wallOffWhy;
           if (off === complained) deps.note?.(off ? wallBackNote : wallStoppedNote(why));
@@ -278,8 +308,11 @@ export function createWall(deps: WallDeps): Wall {
         let text = "";
         let captioned = false;
         const captions = voiced;
+        const mine = words ? usingBook() : null;
         counts.thinking++;
         if (words) {
+          dropBook();
+          book = mine;
           dropAnswered();
           said = null;
           stopCaptions();
@@ -332,13 +365,26 @@ export function createWall(deps: WallDeps): Wall {
               }
             };
           },
-          async asking(waiting) {
+          looking(tool) {
+            if (mine?.looking(tool) === true && book === mine) pump();
+          },
+          looked(tool, ok) {
+            if ((ok === null ? mine?.dropped(tool) : mine?.done(tool, ok)) === true && book === mine) pump();
+          },
+          yesListening(ms) {
+            if (yes === null || yes.ms === ms) return;
+            yes = { ...yes, ms };
+            pump();
+          },
+          async asking(waiting, how) {
             counts.needs++;
+            yes = how ?? null;
             pump();
             try {
               return await waiting;
             } finally {
               counts.needs--;
+              yes = null;
               pump();
             }
           },
@@ -347,6 +393,16 @@ export function createWall(deps: WallDeps): Wall {
             ended = true;
             counts.thinking--;
             if (answered) doneDue = true;
+            mine?.finish();
+            if (mine !== null && book === mine) {
+              const timer = setTimeout(() => {
+                if (bookTimer !== timer) return;
+                dropBook();
+                pump();
+              }, usingLingerMs);
+              timer.unref?.();
+              bookTimer = timer;
+            }
             if (words && captions && !captioned && answered && text.trim() !== "") said = text.trim();
             if (words && said !== null) forgetLater("said");
             pump();
@@ -471,7 +527,10 @@ export function createWall(deps: WallDeps): Wall {
     },
     ready() {
       first ??= deps.send(report(), AbortSignal.any([closing.signal, AbortSignal.timeout(wallSendMs)])).then(
-        () => wallOnLine,
+        (got) => {
+          heardBack(got);
+          return wallOnLine;
+        },
         (error: unknown) => {
           const why = reasonOf(error);
           failing = why;
@@ -488,6 +547,7 @@ export function createWall(deps: WallDeps): Wall {
       if (heardTimer !== null) clearTimeout(heardTimer);
       if (saidTimer !== null) clearTimeout(saidTimer);
       if (lookUpTimer !== null) clearTimeout(lookUpTimer);
+      dropBook();
       stopCaptions();
       for (const release of [...holds]) release();
     },
@@ -495,6 +555,12 @@ export function createWall(deps: WallDeps): Wall {
 }
 
 export const wallOffWhy = "the hub's wall is off";
+export const wallRefusedWhy = "the hub answered 400";
+
+export function takesIn(body: unknown): WallExtra[] {
+  const takes = typeof body === "object" && body !== null ? (body as Record<string, unknown>).takes : undefined;
+  return Array.isArray(takes) ? wallExtras.filter((one) => takes.includes(one)) : [];
+}
 
 export function playOnWall<Parts extends { play: (sound: Uint8Array, signal: AbortSignal, text?: string) => Promise<void> }>(parts: Parts, wall: Wall | undefined, rate = 24_000, caption?: (piece: SpokenPiece) => (() => void) | void): Parts {
   if (wall === undefined) return parts;
@@ -525,9 +591,10 @@ export function lookingOnWall<Ask extends (question: string, signal: AbortSignal
 export function hubWall(token: string, url = hubApiUrl): WallSend {
   return async (report, signal) => {
     const response = await fetch(`${url}/wall/jarvis`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(report), redirect: "error", signal });
+    if (response.status === 200) return takesIn(await response.json().catch(() => null));
     await response.body?.cancel().catch(() => {});
     if (response.status === 404) throw new Error(wallOffWhy);
     if (response.status === 401) throw new Error("the hub refused his token");
-    if (response.status !== 200) throw new Error(`the hub answered ${response.status}`);
+    throw new Error(`the hub answered ${response.status}`);
   };
 }

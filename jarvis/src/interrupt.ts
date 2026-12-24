@@ -44,7 +44,10 @@ export function quietWall(chat: WallChat): QuietWall {
       const wrapped: WallAnswer = {
         text: (delta) => void (cut || answer.text(delta)),
         restart: () => void (cut || answer.restart()),
-        asking: (waiting) => answer.asking(waiting),
+        asking: (waiting, how) => answer.asking(waiting, how),
+        looking: (tool) => void (cut || answer.looking?.(tool)),
+        looked: (tool, ok) => void (cut || answer.looked?.(tool, ok)),
+        yesListening: (ms) => answer.yesListening?.(ms),
         end(answered) {
           going.delete(mine);
           if (!cut) answer.end(answered);

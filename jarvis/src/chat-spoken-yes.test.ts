@@ -5,6 +5,7 @@ import type { AnswerSpeech } from "./answer-speech.js";
 import { confirmNotes, questionPrompt, runChat, type ChatDeps } from "./chat.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { actionQuestion } from "./hub-tools.js";
+import { silentChat } from "./music-dip.js";
 import type { SpeechReport } from "./speech-queue.js";
 import { spokenYesAsk, yesAgainNote, yesListeningNote, yesLongerSay, yesNoVoiceIdNote, yesShortNote, yesStoppedWhy, yesTalkingNote, yesUncheckedNote, yesUnquietNote, type YesListened } from "./spoken-yes.js";
 import type { Talk } from "./talk.js";
@@ -66,6 +67,7 @@ function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?:
   const prompts: string[] = [];
   const typedSignals: AbortSignal[] = [];
   const answers: boolean[] = [];
+  const rings: string[] = [];
   const yeses = [...(options.yeses ?? [])];
   let typeIt: ((answer: string | null) => void) | null = null;
   let output = "";
@@ -102,6 +104,14 @@ function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?:
     wake: wake.items,
     interrupt: () => {},
     speak: () => speech(),
+    wall: {
+      ...silentChat,
+      answer: () => ({
+        ...silentChat.answer(),
+        asking: (waiting, how) => (rings.push(`${how?.counts} ${how?.from} ${how?.ms}`), waiting),
+        yesListening: (ms) => void rings.push(`${ms}`),
+      }),
+    },
     followUp: { seconds: 5, ask: () => {}, gapMs: 0 },
     confirm: (prompt, signal) => {
       prompts.push(prompt);
@@ -141,7 +151,7 @@ function yesChat(options: { yeses?: YesListened[]; switchedOn?: boolean; typed?:
     wake.close();
     await running;
   };
-  return { say, type: (text: string) => lines.push(text), answers, spoken, listens, prompts, typedSignals, output: () => output, typeIt: (answer: string | null) => typeIt?.(answer), checks: () => checks, finish };
+  return { rings, say, type: (text: string) => lines.push(text), answers, spoken, listens, prompts, typedSignals, output: () => output, typeIt: (answer: string | null) => typeIt?.(answer), checks: () => checks, finish };
 }
 
 test("asked by voice, the yes question is also said out loud and a yes in your voice lets the action run, with what was heard on screen", { timeout: 5_000 }, async () => {
@@ -258,4 +268,17 @@ test("if you've already started talking to him, he doesn't ask out loud into you
   assert.deepEqual([chat.answers, chat.listens.length, chat.spoken.includes(spokenYesAsk(question))], [[false], 0, false]);
   assert.ok(chat.output().includes(`  (${yesTalkingNote})\n  (${confirmNotes.none})\n`), chat.output());
   await chat.finish();
+});
+
+test("the wall is told a yes counts only in your voice, and the ring runs only while he's really listening; with voice ID off it's typed and no ring runs", { timeout: 5_000 }, async () => {
+  const voiced = yesChat({ yeses: [short("Yes."), heard("Yes, go ahead.", phil)] });
+  await voiced.say("Scan the library.", phil);
+  await until(() => voiced.answers.length === 1, "the answer");
+  assert.deepEqual(voiced.rings, ["voice room null", "10000", "null", "10000", "null"]);
+  await voiced.finish();
+  const off = yesChat({ yeses: [heard("Yes, go ahead.")] });
+  await off.say("Scan the library.");
+  await until(() => off.answers.length === 1, "the answer");
+  assert.deepEqual([off.answers, off.rings], [[false], ["typed room null"]]);
+  await off.finish();
 });

@@ -20,7 +20,7 @@ test("muted, heard and said can be left out, and count as unknown or nothing", (
 
 test("anything that isn't an object, or has other fields, is refused", () => {
   for (const body of [null, "waiting", [], 1]) assert.deepEqual(readReport(body), { refused: "Send a JSON object with activity, muted, heard and said" });
-  assert.deepEqual(readReport({ ...quiet, words: "hi" }), { refused: "Only activity, muted, heard, said, lookUp, answers are allowed" });
+  assert.deepEqual(readReport({ ...quiet, words: "hi" }), { refused: "Only activity, muted, heard, said, lookUp, answers, using, yes are allowed" });
   assert.deepEqual(readReport({ ...quiet, heard: { text: "hi", voice: null, slot: null, who: "pat" } }), { refused: "heard must be null or an object with text, voice and slot" });
 });
 

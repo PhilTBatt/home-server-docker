@@ -83,7 +83,7 @@ import { conversationAlreadySay, conversationBedtimeSay, conversationEndNote, co
 import type { KeepEnd, KeepListening } from "./keep-listening.js";
 import { alreadyFullSay, cantSeeSay, screenDoes, screenWordIn, seeSay, seesUntil, type ScreenWord } from "./screen.js";
 import { glowState } from "./glow-state.js";
-import type { SpokenPiece, WallChat } from "./wall.js";
+import type { SpokenPiece, WallChat, WallYes } from "./wall.js";
 import { noShowSay, type PinWords } from "./pin-words.js";
 import type { That } from "./that.js";
 import { photoFailedSay, photoGoneSay, photoNote, type Photos } from "./photo-question.js";
@@ -683,7 +683,7 @@ async function sayAloud(deps: ChatDeps, text: string, signal: AbortSignal): Prom
   signal.removeEventListener("abort", stop);
 }
 
-async function hearYes(deps: ChatDeps, yes: SpokenYes, question: string, speech: AnswerSpeech | undefined, earlier: Promise<void> | undefined, signal: AbortSignal): Promise<{ answer: string | null; lines: string[] }> {
+async function hearYes(deps: ChatDeps, yes: SpokenYes, question: string, speech: AnswerSpeech | undefined, earlier: Promise<void> | undefined, signal: AbortSignal, listening?: (ms: number | null) => void): Promise<{ answer: string | null; lines: string[] }> {
   const lines: string[] = [];
   if (!(await quietWithin(speech, earlier, signal, yes.quietMs ?? yesQuietMs, yes.checkMs ?? yesQuietCheckMs))) return { answer: null, lines: signal.aborted ? [] : [`  (${yesUnquietNote})\n`] };
   let said = spokenYesAsk(question);
@@ -693,7 +693,9 @@ async function hearYes(deps: ChatDeps, yes: SpokenYes, question: string, speech:
     await sayAloud(deps, said, signal);
     await pause(yes.gapMs ?? deps.followUp?.gapMs ?? followGapMs, signal);
     if (signal.aborted) return { answer: null, lines };
+    listening?.(yes.withinMs ?? yesListenMs);
     const listened = await yes.listen(yes.withinMs ?? yesListenMs, signal);
+    listening?.(null);
     if (signal.aborted) return { answer: null, lines };
     if (listened.kind === "heard" && listened.text !== null) lines.push(`You said: ${printable(listened.text)}\n`);
     const verdict = judgeYes(listened);
@@ -708,13 +710,13 @@ async function hearYes(deps: ChatDeps, yes: SpokenYes, question: string, speech:
   }
 }
 
-async function voiceOrTyped(deps: ChatDeps, yes: SpokenYes, question: string, speech: AnswerSpeech | undefined, earlier: Promise<void> | undefined, typed: (prompt: string, signal: AbortSignal) => Promise<string | null>, signal: AbortSignal): Promise<string | null> {
+async function voiceOrTyped(deps: ChatDeps, yes: SpokenYes, question: string, speech: AnswerSpeech | undefined, earlier: Promise<void> | undefined, typed: (prompt: string, signal: AbortSignal) => Promise<string | null>, signal: AbortSignal, listening?: (ms: number | null) => void): Promise<string | null> {
   const both = new AbortController();
   const stop = () => both.abort();
   signal.addEventListener("abort", stop, { once: true });
   try {
     const typing = typed(questionPrompt(question, yesListeningNote(Math.round((yes.withinMs ?? yesListenMs) / 1000))), both.signal).then((answer) => ({ typed: answer }));
-    const hearing = hearYes(deps, yes, question, speech, earlier, both.signal).then((heard) => ({ heard }));
+    const hearing = hearYes(deps, yes, question, speech, earlier, both.signal, listening).then((heard) => ({ heard }));
     const first = await Promise.race([typing, hearing]);
     both.abort();
     if ("typed" in first) {
@@ -979,9 +981,11 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
   const declined = new Set<string>();
   const typedYes = deps.confirm;
   const voiceYes = deps.spokenYes !== undefined && heard !== undefined && deps.fromPhone !== true && deps.askYes === undefined ? deps.spokenYes : undefined;
+  const byVoice = voiceYes !== undefined && heard?.voice !== undefined;
+  const how: WallYes = deps.fromPhone === true ? { counts: "phone", from: "phone", ms: confirmMs } : { counts: byVoice ? "voice" : "typed", from: "room", ms: null };
   const answerer =
     deps.askYes ??
-    (typedYes === undefined ? undefined : voiceYes === undefined ? (question: string, signal: AbortSignal) => typedYes(questionPrompt(question), signal) : (question: string, signal: AbortSignal) => voiceOrTyped(deps, voiceYes, question, speech ?? undefined, earlier, typedYes, signal));
+    (typedYes === undefined ? undefined : voiceYes === undefined ? (question: string, signal: AbortSignal) => typedYes(questionPrompt(question), signal) : (question: string, signal: AbortSignal) => voiceOrTyped(deps, voiceYes, question, speech ?? undefined, earlier, typedYes, signal, byVoice ? (ms) => shown?.yesListening?.(ms) : undefined));
   const confirm = (tool: string, input: unknown): Promise<boolean> => {
     if (roomOnly(shortName(tool), deps.fromPhone === true)) return Promise.resolve(false);
     if (hisWordsOnly(shortName(tool), own)) return Promise.resolve(false);
@@ -993,7 +997,7 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
       const question = deps.describe === undefined ? actionQuestion(tool, input) : await deps.describe(tool, input, asking.signal).catch(() => actionQuestion(tool, input));
       if (asking.signal.aborted) return false;
       const answering = answerer(question, asking.signal);
-      const typed = await (shown?.asking(answering) ?? answering).catch(() => null);
+      const typed = await (shown?.asking(answering, how) ?? answering).catch(() => null);
       if (asking.signal.aborted) return false;
       const yes = typed !== null && typed.trim().toLowerCase() === "yes";
       show(`  (${yes ? confirmNotes.yes : typed === null ? confirmNotes.none : confirmNotes.no})\n`);
@@ -1042,12 +1046,15 @@ async function reply(deps: ChatDeps, message: string, state: ChatState, heard?: 
         if (isLookUpTool(name)) speech?.text(` ${better ? lookingUpBetter : lookingUp} `);
         if (action) speech?.gap();
         else speech?.tool();
+        shown?.looking?.(shortName(name));
         if (!action) show(`${newLine()}  (${printable(better ? lookingUpNote(questionIn(input) ?? "", true) : toolNote(name, input))})\n`);
       },
       toolDone: (name, ok) => {
         const short = shortName(name);
         if (short === "stop_phone_ring" && ok) state.ringUntil = state.rangAt = null;
-        if (declined.delete(short) || !(isChangingTool(short) || isHubAction(short))) return;
+        const refused = declined.delete(short);
+        shown?.looked?.(short, refused ? null : ok);
+        if (refused || !(isChangingTool(short) || isHubAction(short))) return;
         cue(deps, state, ok);
       },
       restart: () => {

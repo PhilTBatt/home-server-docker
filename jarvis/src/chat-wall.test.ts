@@ -424,3 +424,40 @@ test("a blank line before a tool call doesn't cut the real answer short: the cut
   await run();
   assert.ok(said.join("").endsWith("Let me check. The server's fine."), said.join(""));
 });
+
+function watchedWall(log: string[]): WallChat {
+  const make = (label: string): WallChat => {
+    const plain = label === "" ? fakeWall(log) : fakeWall(log).quiet;
+    return {
+      ...plain,
+      answer: () => ({
+        ...plain.answer(),
+        looking: (tool) => void log.push(`${label}looking ${tool}`),
+        looked: (tool, ok) => void log.push(`${label}looked ${tool} ${ok}`),
+        yesListening: (ms) => void log.push(`${label}ring ${ms}`),
+        asking: async (waiting, how) => {
+          log.push(`${label}yes ${how?.counts} ${how?.from} ${how?.ms}`);
+          return await waiting;
+        },
+      }),
+      get quiet() {
+        return make("quiet ");
+      },
+    };
+  };
+  return make("");
+}
+
+test("each tool he uses is told to the wall by its short name and how it ended, and one Phil said no to is taken off", async () => {
+  const log: string[] = [];
+  const { run } = chat(["/talk", ""], { confirm: async () => "no", talk: talkWith(), wall: watchedWall(log) }, async (_question, listener) => {
+    listener.tool?.("mcp__hub__get_calendar", { days: 2 });
+    listener.toolDone?.("mcp__hub__get_calendar", true);
+    listener.tool?.("mcp__hub__scan_library", {});
+    await listener.confirm?.("mcp__hub__scan_library", {});
+    listener.toolDone?.("mcp__hub__scan_library", false);
+    return "Dentist at two.";
+  });
+  await run();
+  assert.deepEqual(log.filter((line) => /look|yes/.test(line)), ["looking get_calendar", "looked get_calendar true", "looking scan_library", "yes typed room null", "looked scan_library null"]);
+});

@@ -44,7 +44,7 @@ test("Jarvis's report is kept and read back", async () => {
   const { app, clock } = await buildApp();
   const posted = await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "listening", muted: false, heard: null, said: null } });
   assert.equal(posted.statusCode, 200);
-  assert.deepEqual(posted.json(), { seq: 1 });
+  assert.deepEqual(posted.json(), { seq: 1, takes: ["using", "yes"] });
   clock.at += 100;
   const read = await app.inject({ method: "GET", url: "/wall/jarvis" });
   assert.equal(read.statusCode, 200);
@@ -849,4 +849,35 @@ test("a screen asking for a pairing code, or logging out, sends at most a small 
   assert.equal((await send("/wall/logout", padded(wallLogoutBodyLimit + 1))).statusCode, 413);
   const out = await send("/wall/logout", padded(wallLogoutBodyLimit));
   assert.deepEqual([out.statusCode, out.json()], [200, { status: "logged out" }]);
+});
+
+test("what he's looking at and the yes he waits for reach the wall; guests see only the hub", async () => {
+  const app = Fastify();
+  await app.register(cookie);
+  app.decorateRequest("caller", "hub");
+  const mode = { now: "normal" };
+  app.register(wall, { prefix: "/wall", features: allOn, settings, desk: createJarvisDesk(), now: () => 1000, waitMs: 20, mode: () => mode.now });
+  const post = (payload: Record<string, unknown>) => app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "needs", ...payload } });
+  assert.equal((await post({ using: [{ id: "mail", state: "looking" }], yes: { counts: "phone", from: "phone", ms: 60_000 } })).statusCode, 200);
+  const shown = (await app.inject({ method: "GET", url: "/wall/jarvis" })).json();
+  assert.deepEqual([shown.using, shown.yes.say], [[{ id: "mail", name: "Your mail", state: "looking" }], "tap yes"]);
+  mode.now = "guest";
+  assert.deepEqual((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().using, [{ id: "hub", name: "The hub", state: "looking" }]);
+  const bad = await post({ using: [{ id: "mail", state: "looking", subject: "Your parcel" }] });
+  assert.equal(bad.statusCode, 400);
+  assert.match(bad.json().error, /^using must be a list/);
+});
+
+test("in lockdown the wall isn't told what he's looking at", async () => {
+  const desk = createJarvisDesk();
+  let locked = false;
+  const app = Fastify();
+  await app.register(cookie);
+  app.decorateRequest("caller", "hub");
+  app.register(wall, { prefix: "/wall", features: allOn, settings, desk, now: () => 1000, waitMs: 20, locked: () => locked });
+  await app.inject({ method: "POST", url: "/wall/jarvis", payload: { activity: "thinking", using: [{ id: "mail", state: "looking" }] } });
+  assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().using.length, 1);
+  locked = true;
+  const view = (await app.inject({ method: "GET", url: "/wall/jarvis" })).json();
+  assert.deepEqual([view.lockdown, "using" in view], [true, false]);
 });

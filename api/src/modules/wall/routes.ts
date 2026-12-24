@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import type { Features, WallSettings } from "../../config.js";
 import { fromJarvis, type Caller } from "../../caller.js";
+import { guestUsing, takesFromJarvis } from "./using.js";
 import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./jarvis.js";
 import { codePattern, createPairWindow, createPairings, pairCookie, pairIdPattern, pairOpenMs, pairingMs, refusedLoggedEvery, type PairWindow, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
@@ -118,7 +119,9 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const presenceKey = () => JSON.stringify(presenceNow());
   const withShow = <T extends object>(view: T) => ({ ...view, ...(show === undefined ? {} : { show: show.view(gone, now()) }), ...(options.pins === undefined ? {} : { pin: options.pins.view(now()) }), ...(presenceNow() === null ? {} : { presence: presenceNow() }) });
   const shownView = () => {
-    const view = deskNow();
+    const whole = deskNow();
+    const { using, ...rest } = whole;
+    const view = using === undefined || wasLocked ? rest : options.mode?.() === "guest" ? { ...rest, using: guestUsing(using) } : whole;
     const privateNow = privateIds.filter(hidden);
     if (wasLocked) return withShow({ ...view, page: null, privateNow, lockdown: true as const });
     if (view.page === null || hidden(view.page.id)) return withShow({ ...view, page: null, privateNow });
@@ -258,7 +261,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const at = now();
     const seq = desk.report(options.settings.lookUps ? report : { ...report, lookUp: null }, at);
     tellLookUp(at);
-    return { seq };
+    return { seq, takes: takesFromJarvis };
   });
 
   app.post("/jarvis/switches", { ...quiet, bodyLimit }, async (request, reply) => {

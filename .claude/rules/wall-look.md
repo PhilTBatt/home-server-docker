@@ -24,3 +24,14 @@ paths:
 - `api/src/modules/wall/tabs.ts` is the one table of tabs, Home's tabs, retired page names (`retiredPages`: where each one's page went and what it hides) and what's always private with guests here (`alwaysPrivate`). A page's or tab's id is never renamed or reused: favourites, pins, page review and `WALL_PRIVATE_PAGES` hold them. A page that goes gets a line in `retiredPages`, or the hub won't start for someone whose setting names it; `names.test.ts` walks every name there has ever been.
 - `resolvePage(name)` in `pages.ts` turns any page, tab or old name into `{ page, tab, what? }`: `tab` is null when the page picks for itself (Your day, a page with no tabs) and `what` is the thing to show (a circuit, a model, that train). Nothing else maps an old name.
 - `isPrivate`, `isPrivateTab`, `hiddenNow` and `hiddenLook` decide what guests don't get. Never `privatePages.includes(id)`: that misses a tab whose page is hidden, and an old name whose page moved. `privateNow` in `GET /wall/jarvis` is every name that's shut, old ones too, since an open screen checks its own cards by them.
+  - "api/src/modules/wall/using.ts"
+  - "jarvis/src/using.ts"
+---
+
+# The wall's new look
+
+## What Jarvis is looking at, and his yes
+- `jarvis/src/using.ts` turns a tool's name into one of `usingIds` through one table; a tool in neither it nor `notLooking` is only `hub`, and `using.test.ts` fails when a new tool of his hasn't been given one or the other. He sends `{ id, state }` and nothing else: the words are `usingWords` in `api/src/modules/wall/using.ts`, and a test holds the two lists equal. **Never add a name, an input, a question or a result to what's sent.** The quiet chat (typed and phone questions) sends no `using`, but does send `yes`.
+- `yes` is `{ counts, from, ms }` from him and `{ say, counts, ms, ageMs, from }` to the wall. `ms` is null until he's really listening, and the hub starts `ageMs` when it changes, so the ring runs down over the listening and not over his asking. `counts` is `voice` only when ears checked the voice of the question itself; "tap yes" only with `from: "phone"`. Nothing here takes a yes: it only shows the one `chat.ts` is already waiting for.
+- `readReport` refuses unknown fields, so a new one has to be in `takesFromJarvis` on the hub and `wallExtras` in `jarvis/src/wall.ts`: he sends it only once `POST /wall/jarvis` has answered with it in `takes`, and after a 400 he drops the extras and sends the report again plain.
+- `answerPage(using)` gives the page and tab an answer turns into, or null; the caller still checks guests and private pages. `answerRows(using, readers)` takes plain functions, one per source, and gives three rows at most.

@@ -1,4 +1,5 @@
 import { readAnswers, tidyText } from "../talk/desk.js";
+import { readUsing, readYes, sameUsing, sameYes, yesView, type Using, type YesAsked, type YesView } from "./using.js";
 import { pageHeldLongestMs, pageShownMs, usualShownMs, type PageBy } from "./pages.js";
 
 export const activities = ["waiting", "heard", "listening", "thinking", "looking", "speaking", "done", "needs"] as const;
@@ -23,11 +24,11 @@ export type LookUpStep = (typeof lookUpSteps)[number];
 export type SiteState = (typeof siteStates)[number];
 export type LookUpCard = { site: string; state: SiteState };
 export type LookUp = { step: LookUpStep; searches: number; cards: LookUpCard[] };
-export type JarvisReport = { activity: Activity; muted: boolean | null; heard: Heard | null; said: string | null; lookUp: LookUp | null; answers?: string[] };
+export type JarvisReport = { activity: Activity; muted: boolean | null; heard: Heard | null; said: string | null; lookUp: LookUp | null; answers?: string[]; using?: Using[]; yes?: YesAsked };
 export type OpenPage = { id: string; by: PageBy; ageMs: number; shownMs?: number };
-export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; lookUp: LookUp | null; page: OpenPage | null; opens: number; backs: number; answers?: string[] };
+export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; lookUp: LookUp | null; page: OpenPage | null; opens: number; backs: number; answers?: string[]; using?: Using[]; yes?: YesView };
 
-const fields = ["activity", "muted", "heard", "said", "lookUp", "answers"];
+const fields = ["activity", "muted", "heard", "said", "lookUp", "answers", "using", "yes"];
 const heardFields = ["text", "voice", "slot"];
 const lookUpFields = ["step", "searches", "cards"];
 const cardFields = ["site", "state"];
@@ -92,13 +93,18 @@ export function readReport(body: unknown): JarvisReport | { refused: string } {
   if (said === undefined) return { refused: "said must be null or Jarvis's words" };
   const lookUp = readLookUp(body.lookUp ?? null);
   if (lookUp !== null && "refused" in lookUp) return lookUp;
-  if (body.answers === undefined) return { activity, muted, heard, said, lookUp };
+  const using = readUsing(body.using ?? []);
+  if ("refused" in using) return using;
+  const yes = readYes(body.yes ?? null);
+  if (yes !== null && "refused" in yes) return yes;
+  const more = { ...(using.length === 0 ? {} : { using }), ...(yes === null ? {} : { yes }) };
+  if (body.answers === undefined) return { activity, muted, heard, said, lookUp, ...more };
   const answers = readAnswers(body.answers);
   if (answers === null) return { refused: "answers must be a list of 1 to 3 short plain answers he could say" };
-  return { activity, muted, heard, said, lookUp, answers };
+  return { activity, muted, heard, said, lookUp, answers, ...more };
 }
 
-type Kept = { report: JarvisReport; heardAt: number | null; saidAt: number | null; lookUpAt: number | null };
+type Kept = { report: JarvisReport; heardAt: number | null; saidAt: number | null; lookUpAt: number | null; yesAt: number | null };
 type Forgotten = { heard: Heard | null; said: string | null };
 
 export type JarvisDesk = {
@@ -127,7 +133,7 @@ function sameHeard(a: Heard | null, b: Heard | null): boolean {
 
 export function createJarvisDesk(): JarvisDesk {
   let seq = 0;
-  let kept: Kept = { report: nothing, heardAt: null, saidAt: null, lookUpAt: null };
+  let kept: Kept = { report: nothing, heardAt: null, saidAt: null, lookUpAt: null, yesAt: null };
   let lastAt: number | null = null;
   let wasRunning = false;
   let forgotten: Forgotten = { heard: null, said: null };
@@ -164,11 +170,12 @@ export function createJarvisDesk(): JarvisDesk {
       if (report.heard === null && given.heard === null) forgotten = { ...forgotten, heard: null };
       if (report.said === null && given.said === null) forgotten = { ...forgotten, said: null };
       const was = kept.report;
-      const changed = !wasRunning || was.activity !== report.activity || was.muted !== report.muted || !sameHeard(was.heard, report.heard) || was.said !== report.said || !sameLookUp(was.lookUp, report.lookUp) || !sameAnswers(was.answers, report.answers);
+      const changed = !wasRunning || was.activity !== report.activity || was.muted !== report.muted || !sameHeard(was.heard, report.heard) || was.said !== report.said || !sameLookUp(was.lookUp, report.lookUp) || !sameAnswers(was.answers, report.answers) || !sameUsing(was.using, report.using) || !sameYes(was.yes, report.yes);
       const heardAt = report.heard === null ? null : sameHeard(was.heard, report.heard) && kept.heardAt !== null ? kept.heardAt : at;
       const saidAt = report.said === null ? null : was.said === report.said && kept.saidAt !== null ? kept.saidAt : at;
       const lookUpAt = report.lookUp === null ? null : sameLookUp(was.lookUp, report.lookUp) && kept.lookUpAt !== null ? kept.lookUpAt : at;
-      kept = { report, heardAt, saidAt, lookUpAt };
+      const yesAt = report.yes === undefined ? null : sameYes(was.yes, report.yes) && kept.yesAt !== null ? kept.yesAt : at;
+      kept = { report, heardAt, saidAt, lookUpAt, yesAt };
       lastAt = at;
       wasRunning = true;
       if (changed) {
@@ -182,11 +189,11 @@ export function createJarvisDesk(): JarvisDesk {
       pageOver(at);
       if (wasRunning && !running(at)) {
         wasRunning = false;
-        kept = { report: nothing, heardAt: null, saidAt: null, lookUpAt: null };
+        kept = { report: nothing, heardAt: null, saidAt: null, lookUpAt: null, yesAt: null };
         seq++;
         stir();
       }
-      const { report, heardAt, saidAt, lookUpAt } = kept;
+      const { report, heardAt, saidAt, lookUpAt, yesAt } = kept;
       return {
         seq,
         running: running(at),
@@ -200,6 +207,8 @@ export function createJarvisDesk(): JarvisDesk {
         opens,
         backs,
         ...(report.answers === undefined ? {} : { answers: [...report.answers] }),
+        ...(report.using === undefined ? {} : { using: report.using.map((one) => ({ ...one })) }),
+        ...(report.yes === undefined || yesAt === null ? {} : { yes: yesView(report.yes, at - yesAt) }),
       };
     },
     openPage(id, by, at, forMs = usualShownMs(id)) {

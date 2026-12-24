@@ -77,7 +77,10 @@ export function withDip(chat: WallChat | undefined, dip: WallChat | undefined): 
       return {
         text: (delta) => own.text(delta),
         restart: () => own.restart(),
-        asking: (waiting) => own.asking(dipping.asking(waiting)),
+        asking: (waiting, how) => own.asking(dipping.asking(waiting), how),
+        looking: (tool) => own.looking?.(tool),
+        looked: (tool, ok) => own.looked?.(tool, ok),
+        yesListening: (ms) => own.yesListening?.(ms),
         end(answered) {
           own.end(answered);
           dipping.end(answered);
