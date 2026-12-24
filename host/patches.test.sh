@@ -324,6 +324,96 @@ check "a failing test stops it with nothing changed" "1|41: the start|" "$?|$(su
 check_has "saying which suite" "  api: failed." "$output"
 check_has "and that nothing was changed" "A test failed, so nothing was changed. Paste the lines above into a chat." "$output"
 
+with_host_tests() {
+  fresh
+  rm -f "$work/host-tests"
+  local name
+  for name in tool reader probe; do
+    cat > "$server/host/$name.test.sh" << 'FAKE'
+#!/bin/bash
+name=$(basename "$0" .test.sh)
+tested=$(cat host/$name.sh host/$name.mjs host/$name.py host/$name.test.py 2> /dev/null)
+lock="no lock"
+[ -e "/proc/$$/fd/9" ] && lock="the lock"
+echo "$name from ${PWD#$WORK/} on $(paste -sd+ <<< "$tested"), ${PATCHES_MIN_DISK_MB:-none of the settings}, $lock" >> "$WORK/host-tests"
+case "$tested" in
+  *broken*) echo "FAIL: the $name is broken"; echo "1 passed, 1 failed"; exit 1 ;;
+  *quiet*) exit 0 ;;
+esac
+echo "2 passed, 0 failed"
+FAKE
+  done
+  echo one > "$server/host/tool.sh"
+  echo one > "$server/host/reader.mjs"
+  echo one > "$server/host/probe.py"
+  echo one > "$server/host/probe.test.py"
+  echo one > "$server/host/plain.sh"
+  echo one > "$server/host/home-hub-tool.service"
+  git -C "$server" add -A
+  git -C "$server" commit -q --amend --no-edit
+  git -C "$server" push -q --force origin main 2> /dev/null
+}
+host_tests() {
+  cut -d' ' -f1 "$work/host-tests" 2> /dev/null | paste -sd' '
+}
+
+with_host_tests
+begin_batch tools
+add_patch sharper "the tool is sharper" 'echo two >> host/tool.sh' no host
+end_batch
+deliver tools
+output=$(run apply --yes)
+check "a batch that changes a host script goes in once that script's test passes" "0|41: the start|42: the tool is sharper" "$?|$(subjects)"
+check_has "saying which test it ran" "  Testing host/tool.test.sh...
+  host/tool.test.sh: 2 passed, 0 failed." "$output"
+check "the test ran once, in the copy and on the copy's script, with none of the run's own settings and without the lock" "tool from server/patches/.trial on one+two, none of the settings, no lock" "$(sed 's|\(server/patches/\)[^ ]*|\1.trial|' "$work/host-tests")"
+check "and no other host test ran" "tool" "$(host_tests)"
+
+with_host_tests
+begin_batch tools
+add_patch blunt "the tool is blunt" 'echo broken >> host/tool.sh; echo two >> api/code.txt' no "host api"
+end_batch
+deliver tools
+output=$(run apply --yes)
+check "a host script's failing test stops the batch with nothing changed, like any failing test" "1|41: the start|" "$?|$(subjects)|$(cat "$work/calls")"
+check_has "saying which test and what it said" "  host/tool.test.sh: failed (1 passed, 1 failed).
+    FAIL: the tool is broken" "$output"
+check_has "and that nothing was changed" "A test failed, so nothing was changed. Paste the lines above into a chat." "$output"
+
+with_host_tests
+begin_batch tools
+add_patch hushed "the tool is hushed" 'echo quiet >> host/tool.sh' no host
+end_batch
+deliver tools
+output=$(run apply --yes)
+check "a host test that doesn't end by saying how many passed counts as failed" "1|41: the start" "$?|$(subjects)"
+
+with_host_tests
+begin_batch tools
+add_patch several "several host files change" 'echo two >> host/reader.mjs; echo two >> host/probe.test.py; echo two >> host/plain.sh; echo two >> host/home-hub-tool.service; mkdir -p host/sub; echo two > host/sub/tool.sh; echo two > host/tool.bash; echo two > "host/tool.sh "; echo two > host/newer.py; sed "s/2 passed/3 passed/" host/tool.test.sh > host/newer.test.sh' no host
+end_batch
+deliver tools
+output=$(run apply --yes)
+check "a changed .mjs, a changed Python test and a script the batch brings each run their own test, and a host file with no test, a unit file and odd names run none" "0|newer probe reader|42: several host files change" "$?|$(host_tests)|$(git -C "$server" log --format=%s -1)"
+check_has "the one the batch brought is run from the copy" "  host/newer.test.sh: 3 passed, 0 failed." "$output"
+check_lacks "and the tool's own test is left alone, since the tool didn't change" "host/tool.test.sh" "$output"
+
+with_host_tests
+begin_batch tools
+add_patch tested "the tool's test changes" 'echo "echo 2 passed, 0 failed" >> host/tool.test.sh; echo two >> host/probe.py' no host
+end_batch
+deliver tools
+output=$(run apply --yes)
+check "a changed test is run, and a changed .py runs its script's test" "0|probe tool" "$?|$(host_tests)"
+
+with_host_tests
+begin_batch lights
+add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
+end_batch
+deliver lights
+output=$(run apply --yes)
+check "with nothing in host changed, no host test runs" "0||no" "$?|$(host_tests)|$(grep -q 'Testing host/' <<< "$output" && echo yes || echo no)"
+
 fresh
 begin_batch lights
 add_patch dimmer "the lights dim" 'echo two >> api/code.txt'
@@ -1445,7 +1535,7 @@ check "and with the log as this script left it, undo takes out the last batch an
 
 fresh
 begin_batch many
-add_patch rules "many notes and a hook" 'for one in $(seq 10 60); do echo x > ".claude/rules/r$one.md"; done; echo x > host/zz-tool.sh; echo x > host/zz-tool.test.sh; mkdir -p jarvis/.claude chores; echo "{}" > jarvis/.claude/settings.json; echo read > api/CLAUDE.md; echo read > docs/AGENTS.md; echo x > chores/a.job; echo x > api/.gitattributes; echo two >> api/code.txt' no "host jarvis"
+add_patch rules "many notes and a hook" 'for one in $(seq 10 60); do echo x > ".claude/rules/r$one.md"; done; echo x > host/zz-tool.sh; echo "echo 1 passed, 0 failed" > host/zz-tool.test.sh; mkdir -p jarvis/.claude chores; echo "{}" > jarvis/.claude/settings.json; echo read > api/CLAUDE.md; echo read > docs/AGENTS.md; echo x > chores/a.job; echo x > api/.gitattributes; echo two >> api/code.txt' no "host jarvis"
 end_batch
 deliver many
 output=$(run apply --yes | sed -n '/^These files run outside/,/^[^ T]/p')
