@@ -185,7 +185,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: The room box takes your own sensors: temperature, humidity and now air pressure from the BME280, light from the VEML7700, and the small motion sensor. Its build is a lesson in the circuit studio, and I can walk you through the wiring.
 - 2026-12-24: Tap an NFC tag or the fob on the room box's reader and it sets a scene, or does anything else a button can. A new tag shows on the Gadgets page when you tap it. Its number never leaves the box. The reader needs soldering first.
 - 2026-12-24: The wooden lamp runs off the room box and is a light like any other: lights off, the dimmer, scenes and the wake-up light all include it. With my light switched on it shows what I'm doing too, by brightness, then goes back to how it was.
-- 2026-12-24: Ask me what a sensor is reading, whether it's changing, or what the highest was in the last ten minutes: temperature, humidity, light and pressure, from the room box or a sensor board. With too few readings I say it's too soon to tell.
 
 ## Already told
 

@@ -4,7 +4,6 @@ import { saveAtomically, type Save } from "../auth/sessions.js";
 import { dataDir } from "../modes/setup.js";
 import { boardIdPattern, type Board, type BoardRole, type Boards } from "./boards.js";
 import { humidityRange, lightRange, pressureRange, tempRange, type Post, type Readings } from "./reader.js";
-import { kept as keptRecent, recentOf, type Point, type Recent } from "./recent.js";
 
 export const readingsFile = join(dataDir, "sensor-readings.json");
 export const gapMs = 2_000;
@@ -37,14 +36,13 @@ export type Sensors = {
   heard(boardId: string, now: Date): boolean;
   onReading(listener: (reading: Reading) => void): () => void;
   view(now: Date): BoardView[];
-  recent(boardId: string, now: Date, minutes: number): Recent | null;
   tick(now: Date): Promise<void>;
   kept(): { items: number; oldest: string | null };
   forget(): Promise<void>;
 };
 
 type Open = { at: number; temp: number; temps: number; humidity: number; humidities: number; pressure: number; pressures: number };
-type Held = { last: Latest | null; steps: Step[]; open: Open | null; takenAt: number; recent: Point[] };
+type Held = { last: Latest | null; steps: Step[]; open: Open | null; takenAt: number };
 
 const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const isStamp = (value: unknown): value is string => typeof value === "string" && stamp.test(value) && Number.isFinite(Date.parse(value));
@@ -135,13 +133,13 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
         options.note?.({ event: "bad store", count: 0 }, "the kept sensor readings couldn't be read, so they start again from nothing");
         return;
       }
-      for (const [id, one] of kept) if (known(id) !== null) held.set(id, { last: one.last, steps: one.steps, open: null, takenAt: Number.NEGATIVE_INFINITY, recent: [] });
+      for (const [id, one] of kept) if (known(id) !== null) held.set(id, { last: one.last, steps: one.steps, open: null, takenAt: Number.NEGATIVE_INFINITY });
     },
     take(post, now) {
       const board = known(post.board);
       if (board === null) return "unknown";
       const at = now.getTime();
-      const one = held.get(board.id) ?? { last: null, steps: [], open: null, takenAt: Number.NEGATIVE_INFINITY, recent: [] };
+      const one = held.get(board.id) ?? { last: null, steps: [], open: null, takenAt: Number.NEGATIVE_INFINITY };
       if (at - one.takenAt < gapMs && at >= one.takenAt) return "fast";
       held.set(board.id, one);
       one.takenAt = at;
@@ -161,9 +159,6 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
         open: readings.open === undefined ? null : { now: readings.open, since: openChanged || before?.open == null ? when : before.open.since },
       };
       one.last = latest;
-      if (readings.temp !== undefined || readings.humidity !== undefined || readings.light !== undefined || readings.pressure !== undefined) {
-        one.recent = keptRecent([...one.recent, { at, ...(readings.temp === undefined ? {} : { temp: readings.temp }), ...(readings.humidity === undefined ? {} : { humidity: readings.humidity }), ...(readings.light === undefined ? {} : { light: readings.light }), ...(readings.pressure === undefined ? {} : { pressure: readings.pressure }) }], at);
-      }
       if (openChanged) dirty = true;
       const stepAt = Math.floor(at / stepMs) * stepMs;
       if (one.open !== null && one.open.at !== stepAt) closeStep(one);
@@ -218,17 +213,12 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
         return { id: board.id, name: board.name, role: board.role, heardAt: last?.at ?? null, quiet, temp: said?.temp ?? null, humidity: said?.humidity ?? null, light: said?.light ?? null, pressure: said?.pressure ?? null, motion: said?.motion ?? null, open: said?.open ?? null, trend: (one?.steps ?? []).filter((step) => Date.parse(step.at) >= from) };
       });
     },
-    recent(boardId, now, minutes) {
-      const one = held.get(boardId);
-      return one === undefined || known(boardId) === null ? null : recentOf(one.recent, now.getTime(), minutes);
-    },
     tick: (now) => inTurn(async () => {
       const at = now.getTime();
       const stepAt = Math.floor(at / stepMs) * stepMs;
       for (const one of held.values()) {
         if (one.open !== null && one.open.at !== stepAt) closeStep(one);
         trim(one, at);
-        one.recent = keptRecent(one.recent, at);
       }
       if (!dirty || file === null) return;
       dirty = false;

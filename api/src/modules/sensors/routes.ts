@@ -3,9 +3,7 @@ import { tokenFromHeader } from "../../token.js";
 import { fromOwnPage, hubOrigin } from "../settings/flip.js";
 import { boardIdPattern, boardRoles, isBoardRole, mostBoards, mostNameChars, tidyName, type Boards } from "./boards.js";
 import { mostPostBytes, readPost } from "./reader.js";
-import { mostMinutes, readMinutes } from "./recent.js";
 import { quietAfterMs, type Sensors } from "./sensors.js";
-import { readTestBoard, type TestBoardRead } from "./test-board.js";
 import { automationsView, type SensorRuleSettings } from "./settings.js";
 
 export const sensorsOff = { error: "The sensor boards are switched off: set SENSORS to on in api/.env" };
@@ -20,10 +18,9 @@ export const boardAsk = { error: `Send exactly { id, name, role }: id 1 to 24 of
 export const boardTaken = { error: "There's already a board with that id" };
 export const boardsFull = { error: `The hub keeps up to ${mostBoards} boards: remove one first` };
 export const boardUnknown = { error: "There's no board with that id" };
-export const minutesShape = { error: `minutes is a whole number from 1 to ${mostMinutes}: how far back to look for each board's lowest, highest and whether it's changing` };
 export const boardNotSaved = { error: "The hub couldn't save that, so nothing was changed" };
 
-export type SensorsOptions = { parts?: { boards: Boards; sensors: Sensors }; testBoard?: TestBoardRead; rules?: SensorRuleSettings; origins: readonly string[]; guest?: () => boolean; locked?: () => boolean; now?: () => Date };
+export type SensorsOptions = { parts?: { boards: Boards; sensors: Sensors }; rules?: SensorRuleSettings; origins: readonly string[]; guest?: () => boolean; locked?: () => boolean; now?: () => Date };
 
 export const sensorsRoutes: FastifyPluginAsync<SensorsOptions> = async (app, options) => {
   const parts = options.parts;
@@ -50,18 +47,12 @@ export const sensorsRoutes: FastifyPluginAsync<SensorsOptions> = async (app, opt
     return reply.code(204).send();
   });
 
-  app.get<{ Querystring: { minutes?: unknown } }>("/", async (request, reply) => {
+  app.get("/", async (request, reply) => {
     if (parts === undefined) return reply.code(404).send(sensorsOff);
     if (!reads(request.caller)) return reply.code(403).send(sensorsCallers);
     if (locked()) return reply.code(423).send(sensorsLocked);
-    const minutes = request.query.minutes === undefined ? undefined : readMinutes(request.query.minutes);
-    if (minutes === null) return reply.code(400).send(minutesShape);
     if (guest()) return { boards: [], roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000, automations: [], guest: true };
-    const at = now();
-    const boards = parts.sensors.view(at);
-    if (minutes === undefined) return { boards, roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000, automations: automationsView(options.rules) };
-    const testBoard = options.testBoard === undefined ? null : readTestBoard(options.testBoard());
-    return { boards: boards.map((board) => ({ ...board, recent: parts.sensors.recent(board.id, at, minutes) })), roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000, automations: automationsView(options.rules), ...(testBoard === null ? {} : { testBoard }) };
+    return { boards: parts.sensors.view(now()), roles: boardRoles, most: mostBoards, quietAfterMinutes: quietAfterMs / 60_000, automations: automationsView(options.rules) };
   });
 
   const refusedChange = (caller: string, headers: Readonly<Record<string, string | string[] | undefined>>) => {
