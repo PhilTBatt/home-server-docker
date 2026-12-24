@@ -1,4 +1,5 @@
 import json
+import sys
 import time
 
 import machine
@@ -85,6 +86,11 @@ def hub(method, path, token, body):
         return 308, None
     if token != TOKEN:
         return 401, {"error": "Unauthorized"}
+    for name in sys.modules:
+        if name.startswith("hub_"):
+            found = sys.modules[name].hub(method, path, json.loads(body) if body else None)
+            if found is not None:
+                return found
     if method == "POST" and path == "/api/sensors/readings":
         return 204, None
     if method == "GET" and path == "/api/gadgets/mine":

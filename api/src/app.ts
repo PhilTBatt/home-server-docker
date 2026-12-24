@@ -322,6 +322,7 @@ import { setUpGadgets, type GadgetParts } from "./modules/gadgets/setup.js";
 import { doorRefused, throughDoor } from "./modules/gadgets/reach.js";
 import { createTv, menuList } from "./modules/gadgets/tv-moves.js";
 import { setUpJarvisMoves } from "./modules/gadgets/jarvis-moves.js";
+import { controllerScreen } from "./modules/gadgets/screen.js";
 import { binnedDesk, createPageReview, type PageReview } from "./modules/pagereview/review.js";
 import { pageReviewStore } from "./modules/pagereview/privacy.js";
 import { pageReviewRoutes } from "./modules/pagereview/routes.js";
@@ -1199,6 +1200,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   gadgetSet.register("tv", tvSet.runner);
   gadgetSet.menuUp(tvSet.up);
   tvSet.looking(jarvisMoves);
+  gadgetSet.screen(controllerScreen({ shown: tvSet.shown, muted: () => desk.view(Date.now()).muted === true, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true }));
   app.register(wall, { prefix: "/wall", features: options.config.features, presence: sensorsKept === undefined || options.wallPresence === undefined ? undefined : () => (options.wallPresence as Pick<WallPresence, "view">).view(new Date()), settings: options.config.wall, guard: options.config.login.guard, desk, picture: wallPicture, events: feed, pageDetails, jarvisSwitches, jarvisVolumes, answered, brainMaps, tally, ...(options.wallNow === undefined ? {} : { now: options.wallNow }), locked: () => lockdownStore?.locked() === true, weatherTop: forecastReader === undefined || options.config.wall.weatherTop === "off" ? undefined : () => weatherTop(forecastReader.read(), options.config.wall.weatherTop === "on"), built: builtStore, projectPages, show: slideShow, pins: wallPins, folders: folderPick, binned: binnedPage, mode: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().mode : undefined, claudePages: claudePagesStore !== undefined, ringing: features.findPhone ? () => ringingNow(phoneWatch.view(), options.config.phone) : undefined, tabsThere: (page) => wallLook.tabsThere(page), stationsPicked: stationBoards === undefined ? undefined : async () => (await favouritesNow(stationBoards, stationFavourites, ownStations)).list.length, tabAt: (page) => wallLook.opensAt(page), dealPick, oldBench: () => oldBenchPages[bench.up()], handed: gadgetSet.wall, pad: tvSet.view });
   phoneWatch.onChange(() => desk.stir());
   const canvasOptions = { canvas: canvasStore, pictures: options.config.canvas?.pictures === true, wallOn: features.wall, guest: () => guestNow(), pageHidden: () => hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("canvas"), desk, takenOver: slideShow === undefined ? undefined : (at: number) => slideShow.takenOver(at) };

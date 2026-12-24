@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { buttonPattern, type SavedButtons } from "./buttons.js";
 import { kindButtons, kindDefaults, type ButtonSet } from "./defaults.js";
-import { gadgetIdPattern, type Gadgets } from "./gadgets.js";
+import { gadgetIdPattern, type Gadget, type Gadgets } from "./gadgets.js";
 import { moves, neverWords, readRef, type Runners } from "./moves.js";
 import { pressShape, readPress, type Presses } from "./presses.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
@@ -12,7 +12,7 @@ export const buttonsFull = { error: "That gadget has as many changed buttons as 
 export const liveShape = { error: "after is the seq the last answer gave, or left out" };
 export const liveWaitMs = 25_000;
 
-export type PressOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { presses: Presses; saved: SavedButtons; runners: Runners; waitMs?: number };
+export type PressOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { presses: Presses; saved: SavedButtons; runners: Runners; waitMs?: number; screen?: (gadget: Gadget) => Promise<object> | undefined };
 
 export function readButtonSet(body: unknown): ButtonSet | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
@@ -38,7 +38,8 @@ export const pressRoutes: FastifyPluginAsync<PressOptions> = async (app, options
     if (gadget === null) return reply.code(403).send(gadgetOnly);
     const press = readPress(request.body);
     if (press === null) return reply.code(400).send(pressShape);
-    return reply.header("cache-control", "no-store").send(await presses.press(gadget, press));
+    const pressed = await presses.press(gadget, press);
+    return reply.header("cache-control", "no-store").send({ ...pressed, ...(await options.screen?.(gadget)) });
   });
 
   app.get("/moves", async (request, reply) => {

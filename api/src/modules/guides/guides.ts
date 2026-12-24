@@ -233,6 +233,27 @@ export const guides: readonly Guide[] = [
       { id: "power", short: "Where it lives", say: "Unplug the laptop and feed the pad from the battery box or a USB charger. In the box, each cell's flat minus end goes against the spring.", done: "The keys still work with the laptop shut." },
     ],
   },
+  {
+    id: "controller",
+    title: "The controller",
+    names: ["controller", "handheld controller", "wall controller", "pico controller"],
+    starter: null,
+    steps: [
+      { id: "kit", short: "The kit", say: "Lay out the kit: the Pico 2 W, the screen board with its joystick and four buttons, the battery box, three AA cells and a USB lead that carries data. Nothing is plugged in yet.", done: "Everything is on the desk, and the battery box is switched off." },
+      { id: "plain", short: "No solder", say: "This build has no wiring and no soldering. The screen board pushes onto the Pico's pins, and that is the whole circuit.", done: "You know there is nothing to wire." },
+      { id: "flash", short: "MicroPython", say: "Put MicroPython on the Pico first, while nothing is plugged onto it. Hold BOOTSEL, plug the USB lead into the laptop, let go, and drag the Pico 2 W build of version 1.29.0 onto the drive called RP2350.", done: "The drive goes away by itself." },
+      { id: "unplug", short: "Lead out", say: "Pull the USB lead out again. The screen board never goes on or comes off with power in.", done: "Nothing is plugged into the Pico." },
+      { id: "way", short: "Which way", say: "Find the USB mark printed on the screen board. That end goes over the Pico's own USB socket. The wrong way round puts power on the wrong pins.", done: "The mark and the socket are at the same end." },
+      { id: "seat", short: "Press it on", say: "Line up all forty pins with the two rows of sockets and press down evenly with both thumbs until the board sits level.", done: "No pin shows beside the sockets and none is bent." },
+      { id: "root", short: "Certificate", say: "On the server, copy the hub's root certificate into the hub's data folder, once. If it's missing, the Gadgets page shows the line when you set a gadget up.", done: "The set-up box asks for your Wi-Fi, and doesn't say a step is missing." },
+      { id: "add", short: "Gadgets page", say: "In the laptop's browser, on the hub's Gadgets page, add a controller. Then make its set-up file: the Wi-Fi's name and password, and the server's address at home. Save it there.", done: "The set-up file is on the laptop." },
+      { id: "setup", short: "Run it once", say: "Plug the Pico into the laptop, open the set-up file in Thonny and press Run, once. The Pico restarts, so Thonny says Connection lost in red. That's right. Don't press Stop, which halts it. Close Thonny, then delete the file: it holds the Wi-Fi password.", done: "The shell said Set up, then Restarting, and the file is gone from the laptop." },
+      { id: "try", short: "Try it", say: "Watch the screen. It says what is on the wall. Push the joystick right.", done: "The wall goes to the next page, and the screen names it." },
+      { id: "menu", short: "The menu", say: "Press the top button for the menu, move with the joystick, and press the joystick in to pick. From the top, the four buttons are menu, back, tell me more and home. Hold the bottom one to talk to me.", done: "The page you picked is on the wall." },
+      { id: "power", short: "Batteries", say: "Put three AA cells in the box while it is switched off, each one's flat minus end against the spring. Unplug the laptop, plug the box's lead into the Pico and switch it on.", done: "The screen comes up with no laptop near." },
+      { id: "sleep", short: "Sleeping", say: "Left alone it dims after twenty seconds, turns the screen off after a minute and sleeps after five. Any button wakes it. After a sleep it takes a few seconds to find the Wi-Fi again.", done: "It wakes when you press a button." },
+    ],
+  },
 ];
 
 export function guideById(id: string): Guide | null {
