@@ -984,7 +984,7 @@ test("get_sky asks GET /sky, returns it as text, and says it's worked out on the
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_sky");
-  for (const words of [/no outside connection/, /night, twilight or day/, /starsUp/, /magnitude 4\.5/, /phase/, /rises and sets/, /Mercury, Venus, Mars, Jupiter and Saturn/, /compass bearing/, /never given/, /whole degrees/, /roughly where home is/, /only reads/, /once the hub has WALL_TOKEN, FORECAST_LATITUDE and FORECAST_LONGITUDE set/, /404/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/no outside connection/, /night, twilight or day/, /starsUp/, /magnitude 4\.5/, /phase/, /rises and sets/, /Mercury, Venus, Mars, Jupiter and Saturn/, /compass bearing/, /spaceStation/, /once a day and sends nothing to/, /never given/, /whole degrees/, /roughly where home is/, /only reads/, /once the hub has WALL_TOKEN, FORECAST_LATITUDE and FORECAST_LONGITUDE set/, /404/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_sky", {});
   assert.deepEqual(fake.calls, ["GET /sky"]);

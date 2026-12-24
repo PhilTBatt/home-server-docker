@@ -47,6 +47,14 @@ test("the trams, football and YouTube each have their own line, and the YouTube 
   assert.equal(connectionList.filter((one) => one.id === "hotukdeals").length, 1);
 });
 
+test("the space station's file is there with the wall's night sky, on NASA's own host and nothing wider", () => {
+  const nasa = connectionList.find((one) => one.id === "nasa");
+  assert.deepEqual(nasa?.hosts, ["nasa-public-data.s3.amazonaws.com"]);
+  const place = { FORECAST_LATITUDE: "10.00", FORECAST_LONGITUDE: "20.00" };
+  assert.equal(nasa?.on(readConfig({ ...off, ...place, WALL: "on", WALL_TOKEN: "made-up-wall-token-0123456789abcdef0123" })), true);
+  assert.equal(nasa?.on(readConfig({ ...off, ...place })), false);
+});
+
 test("the limits are OpenXBL's 150 an hour, the Met Office's 360 a day and adsb.lol's 500 a day", () => {
   assert.deepEqual(connectionList.find((one) => one.id === "xbox")?.limit, { most: openXblLimitPerHour, per: "hour" });
   assert.equal(openXblLimitPerHour, 150);

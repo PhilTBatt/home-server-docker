@@ -142,6 +142,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
 - 2026-12-23: When nothing else is up on the wall you see me listen, think and talk, with a ring for each thing I'm really looking at. When I've answered, the page it came from comes up for a moment.
 - 2026-12-23: The wall counts down a timer's last minute, big, and when you've asked me to find your phone it shows how long it'll keep ringing.
+- 2026-12-23 JARVIS_HUB_TOOLS: Ask me when you can next see the space station go over. I work it out here from NASA's own path for it, and nothing about where you live is sent.
 
 ## Already told
 

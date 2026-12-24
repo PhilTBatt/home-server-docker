@@ -23,6 +23,7 @@ export const connectionList: readonly Connection[] = [
   { id: "tfgm", name: "Trams (TfGM)", hosts: ["tfgm.com"], switches: ["TRAMS", "TRAM_TIMETABLE"], on: (config) => config.trams !== undefined || config.tramTimetable !== undefined },
   { id: "trains", name: "Trains (Rail Data)", hosts: ["raildata.org.uk"], switches: ["RAIL_DATA_KEY", "TRAIN_ALERTS", "DISRUPTIONS"], on: (config) => config.features.trains || config.features.trainAlerts || config.stationBoards !== undefined || config.disruptions !== undefined, expiry: ["rail data"] },
   { id: "openmeteo", name: "Open-Meteo", hosts: ["api.open-meteo.com"], switches: ["FORECAST_LATITUDE", "FORECAST_LONGITUDE"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("openmeteo") },
+  { id: "nasa", name: "The space station's path (NASA)", hosts: ["nasa-public-data.s3.amazonaws.com"], switches: ["WALL_TOKEN", "FORECAST_LATITUDE", "FORECAST_LONGITUDE"], on: (config) => config.wall.sky !== undefined },
   { id: "metoffice", name: "Met Office", hosts: ["metoffice.gov.uk"], switches: ["FORECAST_SOURCE"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("metoffice"), limit: { most: metOfficeLimitPerDay, per: "day" }, expiry: ["met office", "metoffice"] },
   { id: "ebay", name: "eBay", hosts: ["ebay.com", "ebay.co.uk"], switches: ["DEALS"], on: (config) => config.features.deals },
   { id: "printables", name: "Printables (model search)", hosts: ["printables.com"], switches: ["MODELS"], on: (config) => config.models?.on === true },

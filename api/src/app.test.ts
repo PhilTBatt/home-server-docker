@@ -2272,7 +2272,7 @@ test("without the forecast's coordinates the sky's routes are 404s, the page isn
   assert.equal((await off.inject({ method: "POST", url: "/wall/page", headers: goodHeader, payload: { page: "sky", by: "words" } })).statusCode, 404);
   assert.equal("sky" in (await off.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json(), false);
   const sky = createSky({ latitude: 10, longitude: 20 }, () => Date.parse("2026-12-01T22:30:00Z"));
-  const on = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, sky: { latitude: 10, longitude: 20 } } }, wallSources: sources, sky });
+  const on = await buildRealApp({ logger: false, config: { ...config, wall: { ...config.wall, sky: { latitude: 10, longitude: 20 } } }, wallSources: sources, sky, spaceStation: { view: () => null, ready: async () => null } });
   assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: goodHeader })).json().pages.find((page: { id: string }) => page.id === "sky"), { id: "sky", title: "The night sky", say: ["show me the sky", "show me the night sky", "show me the stars"], private: false });
   assert.equal((await on.inject({ method: "GET", url: "/wall", cookies: { wall_token: wallToken } })).json().sky, true);
   const wall = { cookies: { wall_token: wallToken } };
@@ -2286,7 +2286,7 @@ test("without the forecast's coordinates the sky's routes are 404s, the page isn
   assert.equal((await on.inject({ method: "GET", url: "/sky", ...wall })).statusCode, 401, "the summary is the hub's token's");
   assert.equal((await on.inject({ method: "GET", url: "/wall/sky" })).statusCode, 401, "no token, no sky");
   const summary = await on.inject({ method: "GET", url: "/sky", headers: goodHeader });
-  assert.deepEqual(Object.keys(summary.json()).sort(), ["at", "dark", "moon", "planets", "starsUp", "sunAlt"]);
+  assert.deepEqual(Object.keys(summary.json()).sort(), ["at", "dark", "moon", "planets", "spaceStation", "starsUp", "sunAlt"]);
   const wallOff = await buildRealApp({ logger: false, config: { ...config, features: { ...config.features, wall: false }, wall: { ...config.wall, sky: { latitude: 10, longitude: 20 } } }, wallSources: sources, sky });
   for (const url of ["/sky", "/wall/sky"]) assert.equal((await wallOff.inject({ method: "GET", url, headers: goodHeader })).statusCode, 404, url);
 });
