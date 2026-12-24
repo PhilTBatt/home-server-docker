@@ -44,6 +44,12 @@ def start(the_link, mine):
     asked = drawn = heard = time.ticks_ms()
 
 
+def rest():
+    global out
+    out = level
+    lamp.duty_u16(duty(out))
+
+
 def take(told):
     global level, have, show, dim, since
     if not isinstance(told, dict) or not isinstance(told.get("v"), int):

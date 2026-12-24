@@ -22,6 +22,8 @@ NOON = (2026, 12, 24, 12, 0, 0, 3, 358)
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 LEVELS = {}
+PRETEND = {}
+say = print
 ASKS = {
     1: b"GET /doorway HTTP/1.1\r\nHost: 192.0.2.20\r\n\r\n",
     2: b"GET / HTTP/1.1\r\nHost: 192.0.2.20\r\n\r\n",
@@ -44,7 +46,7 @@ class Caller:
 
     def sendall(self, data):
         text = data.decode()
-        print("board said:", text.split(" ")[1], text.split("\r\n\r\n", 1)[1])
+        say("board said:", text.split(" ")[1], text.split("\r\n\r\n", 1)[1])
 
     def send(self, data):
         self.sendall(data)
@@ -86,6 +88,9 @@ def hub(method, path, token, body):
         return 308, None
     if token != TOKEN:
         return 401, {"error": "Unauthorized"}
+    canned = PRETEND.get(method + " " + path.split("?")[0])
+    if canned is not None:
+        return canned(path.partition("?")[2], body) if callable(canned) else (200, canned)
     for name in sys.modules:
         if name.startswith("hub_"):
             found = sys.modules[name].hub(method, path, json.loads(body) if body else None)
@@ -143,13 +148,13 @@ class socket:
             if one.startswith("Authorization: Bearer "):
                 token = one[22:]
         if token is not None and not self.checked:
-            print("a token was sent to a hub that was never checked")
+            say("a token was sent to a hub that was never checked")
         script = machine.mem32[SCRIPT]
         if script == UNREACHABLE and self.used:
             raise OSError(104)
         self.used = True
         if method == "POST":
-            print("would post:", body)
+            say("would post:", body)
         if script == UNREACHABLE:
             self.silent = True
             return len(data)
@@ -157,8 +162,8 @@ class socket:
         if script >= 100 and status < 400:
             status, answer = script, None
         if method == "POST":
-            print("hub said:", status)
-        answer = b"" if answer is None else json.dumps(answer).encode()
+            say("hub said:", status)
+        answer = b"" if answer is None else answer if isinstance(answer, bytes) else json.dumps(answer).encode()
         self.reply += ("HTTP/1.1 %d Said\r\nDate: %s\r\nContent-Length: %d\r\n\r\n" % (status, dated(), len(answer))).encode() + answer
         return len(data)
 

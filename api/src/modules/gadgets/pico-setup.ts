@@ -1,9 +1,10 @@
 import { privateIPv4 } from "../../config.js";
 import { unseenCharacters } from "../../unseen.js";
-import { hubName, type Manifest } from "./pico.js";
+import { bootFile, hubName, type Manifest } from "./pico.js";
 
 export const setupName = "gadget-setup.py";
-export const firstFiles = ["gadget_link.py", "main.py"] as const;
+export const firstFiles = ["gadget_link.py", "gadget_main.py", "gadget_update.py"] as const;
+export const firstSlot = "a";
 export type SetupAsk = { wifiName: string; wifiPassword: string; address: string };
 
 function plain(value: unknown, least: number, most: number): string | null {
@@ -27,8 +28,10 @@ export function secretsText(ask: SetupAsk, more: { server: string; token: string
 }
 
 export function setupText(secrets: string, manifest: Manifest, texts: Readonly<Record<string, string>>): string {
-  const files: Record<string, string> = { "secrets.py": secrets };
-  for (const file of manifest.files) if ((firstFiles as readonly string[]).includes(file.as)) files[file.as] = texts[file.name] ?? "";
+  const files: Record<string, string> = { "secrets.py": secrets, [bootFile.as]: texts[bootFile.name] ?? "" };
+  const first = manifest.files.filter((file) => (firstFiles as readonly string[]).includes(file.as));
+  for (const file of first) files[`${firstSlot}/${file.as}`] = texts[file.name] ?? "";
+  files.slot = JSON.stringify({ use: firstSlot, state: "good", version: first.length === manifest.files.length ? manifest.version : "" });
   const body = Object.entries(files).map(([name, text]) => `    ${JSON.stringify(name)}: ${JSON.stringify(text)},`).join("\n");
-  return `import machine\n\nFILES = {\n${body}\n}\n\nfor name in FILES:\n    with open(name, "w") as file:\n        file.write(FILES[name])\n    print("wrote", name)\nprint("Set up. Restarting.")\nmachine.reset()\n`;
+  return `import machine\nimport os\n\nFILES = {\n${body}\n}\n\ndog = machine.WDT(timeout=8000)\nfor name in ("a", "b"):\n    try:\n        os.mkdir(name)\n    except OSError:\n        pass\n    for old in os.listdir(name):\n        dog.feed()\n        os.remove(name + "/" + old)\nfor name in FILES:\n    dog.feed()\n    with open(name, "w") as file:\n        file.write(FILES[name])\n    print("wrote", name)\nprint("Set up. Restarting.")\nmachine.reset()\n`;
 }

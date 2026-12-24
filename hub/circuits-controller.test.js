@@ -407,4 +407,7 @@ test("the controller's build steps say what he will really see, and that BOOTSEL
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.startsWith("On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Controller and tap Add it.")));
   assert.ok(guide.setup.some((/** @type {string} */ line) => line.includes("each one's flat minus end against the spring")));
   assert.match(guide.setup.at(-1), /pick Controller case under Start from a board case \(needs MODEL_DESIGN on\)/);
+  const out = guide.setup.findIndex((/** @type {string} */ line) => line.includes("unplug it and fit the screen board"));
+  const back = guide.setup.findIndex((/** @type {string} */ line) => line.startsWith("Plug the Pico back into the laptop. In Thonny: open gadget-setup.py"));
+  assert.ok(out >= 0 && back > out, "the lead that came out goes back in before Thonny runs the file");
 });

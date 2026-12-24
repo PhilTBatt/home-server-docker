@@ -9,6 +9,7 @@ import { gadgetOptions } from "./options.js";
 import { gadgetParts, isPicoKind, kindNames, kindParts, manifestOf, picoKinds, pinShared, programTexts, readParts, readRoot, type SavedParts } from "./pico.js";
 import { readSetupAsk, secretsText, setupName, setupText } from "./pico-setup.js";
 import type { ScreenOf } from "./screen.js";
+import { readHeard, setupMs, tapMs, type Updates } from "./update.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsFull, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
 
 export const picoOff = { error: "Pico gadgets are switched off: set PICO_GADGETS to on in api/.env" };
@@ -19,8 +20,9 @@ export const setupShape = { error: "Send exactly { wifiName, wifiPassword, addre
 export const noRoot = { error: "The hub's root certificate isn't in the API's data folder yet, so a gadget couldn't check it's talking to the hub: copy it there once, as the README's gadget steps say" };
 export const noSensors = { error: "That gadget has no sensors fitted: add them to its parts on the phone first" };
 export const fileUnknown = { error: "That isn't one of this gadget's files" };
+export const noUpdate = { error: "There's no update waiting for that gadget: it runs this version already, or it hasn't been heard from since the hub started, so switch it on and wait a minute" };
 
-export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; server: string; sensors?: SensorParts; root?: () => Promise<string | null>; now?: () => Date };
+export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; updates: Updates; server: string; sensors?: SensorParts; root?: () => Promise<string | null>; now?: () => Date };
 
 export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf | undefined = () => undefined, lamp: () => Lamp | undefined = () => undefined) {
   return (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
@@ -33,8 +35,17 @@ export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf 
   };
 }
 
+export function picoShown(on: boolean, saved: SavedParts, updates: Updates, now: () => Date) {
+  return (gadget: Gadget): object => {
+    if (!on || !isPicoKind(gadget.kind)) return {};
+    const parts = saved.of(gadget);
+    const version = manifestOf(parts).version;
+    return { parts, version, update: updates.view(gadget.id, version, now().getTime()) };
+  };
+}
+
 export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) => {
-  const { gadgets, saved } = options;
+  const { gadgets, saved, updates } = options;
   const now = options.now ?? (() => new Date());
   const root = options.root ?? (() => readRoot());
   const pico = (id: string) => {
@@ -119,6 +130,8 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     if (token === "unknown") return reply.code(404).send(gadgetUnknown);
     if (token === "not saved") return reply.code(500).send(gadgetNotSaved);
     const manifest = manifestOf(saved.of(gadget));
+    updates.forget(gadget.id);
+    updates.allow(gadget.id, at.getTime(), setupMs);
     const secrets = secretsText(ask, { server: options.server, token, root: pinned, since: Math.floor(at.getTime() / 1000) });
     return { id: gadget.id, name: setupName, text: setupText(secrets, manifest, programTexts), version: manifest.version };
   });
@@ -147,7 +160,24 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     if (!options.on) return reply.code(404).send(picoOff);
     const gadget = own(request.caller, request.headers.authorization);
     if (gadget === null) return reply.code(403).send(gadgetOnly);
-    return manifestOf(saved.of(gadget));
+    const manifest = manifestOf(saved.of(gadget));
+    const told = readHeard(request.query);
+    const go = told !== null && updates.heard(gadget.id, told, manifest.version, now().getTime()) && !options.locked();
+    return { ...manifest, go };
+  });
+
+  app.post<{ Params: { id: string } }>("/:id/update", { bodyLimit: 64 }, async (request, reply) => {
+    if (!options.on) return reply.code(404).send(picoOff);
+    const refused = refusedTap(options, request.caller, request.headers);
+    if (refused !== null) return reply.code(refused.code).send(refused.body);
+    const gadget = pico(request.params.id);
+    if (gadget === null) return reply.code(404).send(gadgetUnknown);
+    if (!isPicoKind(gadget.kind)) return reply.code(409).send(notPico);
+    const version = manifestOf(saved.of(gadget)).version;
+    if (!updates.ready(gadget.id, version)) return reply.code(409).send(noUpdate);
+    updates.allow(gadget.id, now().getTime(), tapMs);
+    app.log.info({ gadgets: { event: "update allowed", kind: gadget.kind } }, "the phone's tap let a gadget fetch its new program");
+    return { id: gadget.id, version, allowed: tapMs / 1000 };
   });
 
   app.get<{ Params: { file: string } }>("/update/:file", { logLevel: "warn" }, async (request, reply) => {
