@@ -15,6 +15,8 @@ import { leavePlan } from "../trains/leave.js";
 import { createJarvisSwitches } from "../wall/switchboard.js";
 import { createJarvisVolumes, volumesNotTaken } from "../wall/jarvis-volumes.js";
 import { generalLinks, generalPage, hiddenPagesOf, jarvisFirstWaitMs, jarvisSoon, jarvisTellsEvery, jarvisTellsEveryMs, keyRows, keysOf, laterWaiting, sentAgo, soundIds, trainChangeOf, tramChangeOf, switchesSoon, switchesSoonWhere, volumeWords, volumesNever, volumesOld, volumesSoon, walkOf, type GeneralFacts, type GeneralVolumes } from "./general.js";
+import { isPrivate, wallPages } from "../wall/pages.js";
+import { alwaysPrivate } from "../wall/tabs.js";
 import { hubSettings } from "./registry.js";
 import { generalOff, generalReaders, settingsGuest, settingsRoutes } from "./routes.js";
 
@@ -117,7 +119,7 @@ test("the Settings page is built in: only the phone and the hub's token read it,
     const rows = reply.json().groups.flatMap((group: { rows: { id: string; value: string }[] }) => group.rows);
     const value = (id: string) => rows.find((row: { id: string }) => row.id === id)?.value;
     assert.match(value("hub-switches") ?? "", /^\d+ on, \d+ off$/);
-    assert.deepEqual([value("office-days"), value("routines"), value("hidden-pages"), value("key-steam"), value("key-ntfy"), value("key-xbox"), value("voice")], ["Tue and Thu", "0 saved, of 20 at most", "3 pages", "Set", "Set", "Not set", "Waiting for Jarvis to send his switches"]);
+    assert.deepEqual([value("office-days"), value("routines"), value("hidden-pages"), value("key-steam"), value("key-ntfy"), value("key-xbox"), value("voice")], ["Tue and Thu", "0 saved, of 20 at most", `${wallPages.filter((page) => isPrivate(["weather", "roadmap", "model", ...alwaysPrivate], page.id)).length} pages`, "Set", "Set", "Not set", "Waiting for Jarvis to send his switches"]);
     assert.deepEqual([value("tram-change"), value("later"), value("walk")], ["Not used", "Doing things later is switched off", "Not set"]);
     for (const secret of ["steam-key-not-to-be-shown", "test-topic-not-to-be-shown", fewest.API_TOKEN, fewest.WALL_TOKEN, fewest.JARVIS_API_TOKEN]) assert.ok(!reply.body.includes(secret), secret);
   }

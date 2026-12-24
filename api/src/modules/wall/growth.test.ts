@@ -120,7 +120,7 @@ test("without it the page isn't listed or opened and GET /city/growth is a 404; 
   assert.equal("cityGrowth" in (await off.inject({ method: "GET", url: "/wall", ...wall })).json(), false, "the picture has nothing of it");
   await off.close();
   const on = await served();
-  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.find((page: { id: string }) => page.id === "growth"), { id: "growth", title: "How the city was built", say: ["show me how the city was built", "show me how the city grew", "show me the city growing"], private: false });
+  assert.deepEqual((await on.inject({ method: "GET", url: "/wall/pages", headers: hub })).json().pages.find((page: { id: string }) => page.id === "growth"), { id: "growth", title: "How the city was built", say: ["show me how the city was built", "show me how the city grew", "show me the city growing"], private: true });
   const read = await on.inject({ method: "GET", url: "/city/growth", headers: hub });
   assert.deepEqual([read.statusCode, read.json().kind, read.json().stages.length, read.json().now.records, read.json().now.buildings.length], [200, "growth", 5, 2, 21]);
   assert.equal((await on.inject({ method: "GET", url: "/city/growth", ...wall })).statusCode, 401, "the wall's token never reads the hub's route");

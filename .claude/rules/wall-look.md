@@ -5,6 +5,8 @@ paths:
   - "hub/src/wall-look-view.tsx"
   - "hub/fonts/**"
   - "api/src/modules/look/**"
+  - "api/src/modules/wall/tabs.ts"
+  - "api/src/modules/wall/pages.ts"
 ---
 
 # The wall's new look
@@ -17,3 +19,8 @@ paths:
 - A drawing that throws, or a `draw` it can't fit, becomes a grey outline with "can't read it". It never takes the page down.
 - Slow frames step it down by itself: fewer grains, none, then a still picture. The step is kept in that browser for a week.
 - Nothing made up: a row with no real value isn't sent, a tab with nothing behind it isn't in the list, and a part that couldn't be read says so.
+
+## Names, tabs and what guests see
+- `api/src/modules/wall/tabs.ts` is the one table of tabs, Home's tabs, retired page names (`retiredPages`: where each one's page went and what it hides) and what's always private with guests here (`alwaysPrivate`). A page's or tab's id is never renamed or reused: favourites, pins, page review and `WALL_PRIVATE_PAGES` hold them. A page that goes gets a line in `retiredPages`, or the hub won't start for someone whose setting names it; `names.test.ts` walks every name there has ever been.
+- `resolvePage(name)` in `pages.ts` turns any page, tab or old name into `{ page, tab, what? }`: `tab` is null when the page picks for itself (Your day, a page with no tabs) and `what` is the thing to show (a circuit, a model, that train). Nothing else maps an old name.
+- `isPrivate`, `isPrivateTab`, `hiddenNow` and `hiddenLook` decide what guests don't get. Never `privatePages.includes(id)`: that misses a tab whose page is hidden, and an old name whose page moved. `privateNow` in `GET /wall/jarvis` is every name that's shut, old ones too, since an open screen checks its own cards by them.

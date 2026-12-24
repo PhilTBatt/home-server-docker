@@ -48,7 +48,7 @@ test("PRINTER is one switch, off unless set, a desk setting in the house group; 
   assert.deepEqual([waiting?.on, waiting?.settings, waiting?.waiting], [true, null, ["PRINTER_HOST", "PRINTER_SERIAL", "PRINTER_ACCESS_CODE"]], "on without its settings starts, and says what it's waiting for");
   const ready = readConfig({ ...fewest, ...rigEnv });
   assert.deepEqual([ready.printer?.waiting, JSON.stringify(ready.printer), String(ready.printer?.settings)], [[], `{"on":true,"settings":"${hidden}","waiting":[]}`, hidden]);
-  assert.ok(ready.wall.privatePages.includes("printer") && !readConfig(fewest).wall.privatePages.includes("printer"));
+  assert.ok(ready.wall.privatePages.includes("printer") && ready.wall.privatePages.includes("timelapse"));
   for (const [name, bad] of [["PRINTER_HOST", "8.8.8.8"], ["PRINTER_HOST", "printer.local"], ["PRINTER_SERIAL", "short"], ["PRINTER_ACCESS_CODE", "tooLong123"]] as const) {
     assert.throws(() => readConfig({ ...fewest, ...rigEnv, [name]: bad }), (error: Error) => error.message === `Settings in api/.env with a value that isn't allowed: ${forms[name]}` && !error.message.includes(bad), name);
   }

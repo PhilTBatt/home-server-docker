@@ -5,7 +5,7 @@ import { createJarvisDesk, readReport, type JarvisDesk, type LookUp } from "./ja
 import { codePattern, createPairWindow, createPairings, pairCookie, pairIdPattern, pairOpenMs, pairingMs, refusedLoggedEvery, type PairWindow, type Pairings } from "./pairing.js";
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
-import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, shownMsOf, usualShownMs, wallPages, wordsNow, type PageBy } from "./pages.js";
+import { cardOnlyPages, hiddenNow, isPageBy, isPageId, isPageSeconds, isPrivate, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, privateIdsOf, shownMsOf, usualShownMs, wallPages, wordsNow, type PageBy } from "./pages.js";
 import { answeredBodyLimit, type Answered } from "./answered.js";
 import { atTheTop, moveCallers, movePhrases, moveShape, nothingBesideAt, nothingOpen, readMove, sideTarget, titleOfTarget, trackpadOff, upTarget } from "./moves.js";
 import { notSwiped } from "../wand/wand.js";
@@ -24,7 +24,7 @@ export const nextWaitMs = 20_000;
 export const privacyCheckMs = 1_000;
 export const wallCookie = "wall_token";
 export const wallCookieDays = 365;
-export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand", "GET /events/today", "GET /events/feed", "GET /media/poster/:id", "GET /library/poster/:id", "GET /wall/weather", "GET /wall/voice/next", "GET /wall/voice/clip", "GET /wall/loudness", "GET /wall/sky"]);
+export const wallReads = new Set(["GET /wall", "GET /wall/jarvis", "GET /wall/pages/:id", "GET /wall/wand", "GET /events/today", "GET /events/feed", "GET /media/poster/:id", "GET /library/poster/:id", "GET /wall/weather", "GET /wall/voice/next", "GET /wall/voice/clip", "GET /wall/loudness", "GET /wall/sky", "GET /wall/look/:page"]);
 export const notebookPhotoRead = "GET /notebook/photos/:photo";
 
 export function castTalkFor(settings: Pick<WallSettings, "castTalk">, features: Pick<Features, "wall" | "talk">, caller: Caller): boolean {
@@ -99,7 +99,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const hidden = (id: string) => hiddenNow(options.settings.privatePages, options.mode?.() ?? null)(id) || desk.hides?.(id, now()) === true;
   const binned = options.binned ?? (() => false);
   const gone = (id: string) => hidden(id) || binned(id);
-  const privateIds = desk.hides === undefined ? options.settings.privatePages : [...new Set([...options.settings.privatePages, ...cardOnlyPages])];
+  const privateIds = desk.hides === undefined ? privateIdsOf(options.settings.privatePages) : [...new Set([...privateIdsOf(options.settings.privatePages), ...cardOnlyPages])];
   const show = options.show;
   const lockedNow = () => options.locked?.() === true;
   let wasLocked = lockedNow();
@@ -297,7 +297,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const after = request.query.after ?? "-1";
     if (!/^(-1|\d{1,15})$/.test(after)) return reply.code(400).send({ error: "after must be -1 or a whole number, the seq of the last answer" });
     const held = request.query.private;
-    if (held !== undefined && (typeof held !== "string" || !/^([a-z]{1,20}(,[a-z]{1,20}){0,49})?$/.test(held))) return reply.code(400).send({ error: "private must be the page names the screen was last told are private, with commas between" });
+    if (held !== undefined && (typeof held !== "string" || !/^([a-z]{1,20}(,[a-z]{1,20}){0,149})?$/.test(held))) return reply.code(400).send({ error: "private must be the page names the screen was last told are private, with commas between" });
     const gone = new AbortController();
     reply.raw.once("close", () => gone.abort());
     const signal = AbortSignal.any([gone.signal, closing.signal]);
@@ -316,9 +316,9 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   });
 
   app.get("/pages", quiet, async (_request, reply) => {
-    const kept = options.built === undefined || binned("built") ? [] : keptAsPages(await options.built.list()).map((page) => ({ ...page, private: options.settings.privatePages.includes("built") }));
-    const projectsListed = options.projectPages === undefined || switchedOffPage("projects") || binned("projects") ? [] : options.projectPages.list().map((page) => ({ ...page, private: options.settings.privatePages.includes("projects") }));
-    return reply.header("cache-control", "no-store").send({ pages: [...wordsNow(wallPages, (id) => switchedOffPage(id) || gone(id)).filter((page) => !switchedOffPage(page.id) && !binned(page.id)).map((page) => ({ ...page, private: options.settings.privatePages.includes(page.id) })), ...kept, ...projectsListed, ...(options.folders === undefined ? [] : folderPages().map((page) => ({ ...page, private: options.settings.privatePages.includes("pages") })))], seconds: pageShownMs / 1000, ...(options.claudePages === true ? { claudePages: true } : {}) });
+    const kept = options.built === undefined || binned("built") ? [] : keptAsPages(await options.built.list()).map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "built") }));
+    const projectsListed = options.projectPages === undefined || switchedOffPage("projects") || binned("projects") ? [] : options.projectPages.list().map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "projects") }));
+    return reply.header("cache-control", "no-store").send({ pages: [...wordsNow(wallPages, (id) => switchedOffPage(id) || gone(id)).filter((page) => !switchedOffPage(page.id) && !binned(page.id)).map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, page.id) })), ...kept, ...projectsListed, ...(options.folders === undefined ? [] : folderPages().map((page) => ({ ...page, private: isPrivate(options.settings.privatePages, "pages") })))], seconds: pageShownMs / 1000, ...(options.claudePages === true ? { claudePages: true } : {}) });
   });
 
   app.get<{ Params: { id: string } }>("/pages/:id", quiet, async (request, reply) => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { pageMap } from "./page-map.js";
-import { wallPages } from "./pages.js";
+import { isPrivate, wallPages } from "./pages.js";
 
 test("the map has every page on the wall, in the list's order, with its title, the first words that open it, and whether it's a full page or private", () => {
   const map = pageMap(wallPages, ["train", "server", "pages"], ["deals"], false);
@@ -14,7 +14,9 @@ test("the map has every page on the wall, in the list's order, with its title, t
 
 test("in guest mode a private page isn't on the map at all, only counted", () => {
   const map = pageMap(wallPages, [], ["deals", "brain"], true);
-  assert.ok(!map.pages.some((page) => page.id === "deals" || page.id === "brain"));
-  assert.deepEqual([map.guest, map.hidden, map.pages.length], [true, 2, wallPages.length - 2]);
+  const shut = wallPages.filter((page) => isPrivate(["deals", "brain"], page.id)).map((page) => page.id);
+  assert.ok(shut.includes("deals") && shut.includes("brain") && !shut.includes("server"));
+  assert.ok(!map.pages.some((page) => shut.includes(page.id)));
+  assert.deepEqual([map.guest, map.hidden, map.pages.length], [true, shut.length, wallPages.length - shut.length]);
   assert.equal(pageMap([{ id: "x", title: "X", say: [] }], [], [], false).pages[0].say, null);
 });

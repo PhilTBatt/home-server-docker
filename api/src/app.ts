@@ -16,6 +16,9 @@ import { deals } from "./modules/deals/routes.js";
 import { phone } from "./modules/phone/routes.js";
 import { createPhoneWatch } from "./modules/phone/watch.js";
 import { phonePage } from "./modules/wall/phone-page.js";
+import { createLook } from "./modules/look/look.js";
+import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
+import { lookRoutes } from "./modules/look/routes.js";
 import { boardFor, trains } from "./modules/trains/routes.js";
 import type { GuideBook } from "./modules/deals/guides.js";
 import { dealPage, dealWallPage } from "./modules/deals/page.js";
@@ -127,7 +130,7 @@ import { growthRoutes } from "./modules/wall/growth-routes.js";
 import { pageMap } from "./modules/wall/page-map.js";
 import { createFolderPick, folderMap, guessHome } from "./modules/wall/folders.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
-import { cardOnlyPages, hiddenNow, openOnlyPages, wallPages, wordsNow, shownMsOf } from "./modules/wall/pages.js";
+import { cardOnlyPages, hiddenLook, hiddenNow, isPrivate, openOnlyPages, wallPages, wordsNow, shownMsOf } from "./modules/wall/pages.js";
 import { rememberPage } from "./modules/wall/remember.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
 import { showMumPage, type TourStop } from "./modules/wall/show-mum.js";
@@ -869,7 +872,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     pages: async () => {
       const keptList = builtStore === undefined ? [] : await builtStore.list();
       const kept = keptAsPages(keptList);
-      const map = pageMap([...wordsNow(wallPages, (id) => (openOnlyPages.includes(id) && pageDetails[id] === undefined) || (guestNow() && options.config.wall.privatePages.includes(id)) || binnedPage(id)).filter((page) => (page.id !== "built" || builtStore !== undefined) && !cardOnlyPages.includes(page.id) && !binnedPage(page.id)), ...(binnedPage("built") ? [] : kept)], [...Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), ...kept.map((page) => page.id)], options.config.wall.privatePages, guestNow(), kept.map((page) => page.id));
+      const map = pageMap([...wordsNow(wallPages, (id) => (openOnlyPages.includes(id) && pageDetails[id] === undefined) || (guestNow() && isPrivate(options.config.wall.privatePages, id)) || binnedPage(id)).filter((page) => (page.id !== "built" || builtStore !== undefined) && !cardOnlyPages.includes(page.id) && !binnedPage(page.id)), ...(binnedPage("built") ? [] : kept)], [...Object.keys(pageDetails).filter((id) => pageDetails[id] !== undefined), ...kept.map((page) => page.id)], options.config.wall.privatePages, guestNow(), kept.map((page) => page.id));
       return folderPick === undefined ? map : folderMap(map, folderPick.opened(desk.view(Date.now()).opens), Object.fromEntries(keptList.map((page) => [page.id, guessHome(page.title, ...page.cards)])));
     },
     health: doctorShown === undefined ? undefined : async () => {
@@ -905,8 +908,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     library: libraryWall && libraryReader !== undefined ? async () => libraryWallPage(libraryReader, guestNow()) : undefined,
     dealwatch: !dealsPage || dealWatcher === undefined ? undefined : async () => (guestNow() ? dealWallPage(null, true) : dealWallPage(dealPage(dealWatcher, (await options.dealGuides?.read()) ?? {}, new Date()), false)),
     daymap: dayMapReader === undefined || options.config.dayMap?.wall !== true || !features.wall ? undefined : async () => (guestNow() ? { kind: "daymap", guest: true, day: "today" } : dayMapReader.read("today")),
-    mum: features.wall && options.config.wall.showMum !== undefined ? async () => showMumPage((options.config.wall.showMum as { stops: TourStop[] }).stops, { weather: forecastReader === undefined ? undefined : () => weatherPage(forecastReader.read()), devices: devicesTracker === undefined ? undefined : () => devicesTracker.page(true, devicesNetwork), network: networkReader === undefined ? undefined : () => networkReader.page(true), containers: beszelRead, sky: skyReader === undefined ? undefined : () => skyReader.summary(), music: shown.playing !== undefined, pagesOn: (id) => !options.config.wall.privatePages.includes(id) && (!openOnlyPages.includes(id) || pageDetails[id] !== undefined) && !binnedPage(id) }) : undefined,
-    showoff: !features.wall || options.config.wall.showMum === undefined ? undefined : keptShowOff(() => showOffPage({ brain: () => brainMaps.view(Date.now()), sky: skyReader === undefined ? undefined : () => skyReader.page(), containers: beszelRead, records: options.decisions ?? readRecords, code: options.codeCounts ?? codeCounts, month: monthTally === undefined ? undefined : () => monthTally.view(new Date()), answers: answered === undefined ? undefined : () => answered.view(Date.now()), network: networkReader === undefined ? undefined : () => networkReader.page(true), boards: stationBoards, pagesOn: (id) => !options.config.wall.privatePages.includes(id) && (!openOnlyPages.includes(id) || pageDetails[id] !== undefined) && !binnedPage(id) }, new Date()), () => {
+    mum: features.wall && options.config.wall.showMum !== undefined ? async () => showMumPage((options.config.wall.showMum as { stops: TourStop[] }).stops, { weather: forecastReader === undefined ? undefined : () => weatherPage(forecastReader.read()), devices: devicesTracker === undefined ? undefined : () => devicesTracker.page(true, devicesNetwork), network: networkReader === undefined ? undefined : () => networkReader.page(true), containers: beszelRead, sky: skyReader === undefined ? undefined : () => skyReader.summary(), music: shown.playing !== undefined, pagesOn: (id) => !isPrivate(options.config.wall.privatePages, id) && (!openOnlyPages.includes(id) || pageDetails[id] !== undefined) && !binnedPage(id) }) : undefined,
+    showoff: !features.wall || options.config.wall.showMum === undefined ? undefined : keptShowOff(() => showOffPage({ brain: () => brainMaps.view(Date.now()), sky: skyReader === undefined ? undefined : () => skyReader.page(), containers: beszelRead, records: options.decisions ?? readRecords, code: options.codeCounts ?? codeCounts, month: monthTally === undefined ? undefined : () => monthTally.view(new Date()), answers: answered === undefined ? undefined : () => answered.view(Date.now()), network: networkReader === undefined ? undefined : () => networkReader.page(true), boards: stationBoards, pagesOn: (id) => !isPrivate(options.config.wall.privatePages, id) && (!openOnlyPages.includes(id) || pageDetails[id] !== undefined) && !binnedPage(id) }, new Date()), () => {
       const view = desk.view(Date.now());
       return { opens: view.opens, ageMs: view.page?.ageMs ?? 0 };
     }),
@@ -1055,7 +1058,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
           tramChange: tramChangeOf(options.config.trams, options.config.tramTimetable, generalLines.tramChange),
           routines: routinesStore === undefined ? null : { saved: (await routinesStore.view()).routines.length, most: mostRoutines },
           later: options.config.remindersLater?.on === true && features.reminders && options.reminders !== undefined ? { waiting: laterWaiting(options.reminders.list()), most: mostLater } : null,
-          hiddenPages: hiddenPagesOf(features.wall, features.modes, options.config.wall.privatePages.length),
+          hiddenPages: hiddenPagesOf(features.wall, features.modes, wallPages.filter((page) => isPrivate(options.config.wall.privatePages, page.id)).length),
           privacy: options.config.privacy?.on === true,
           keys: generalKeys,
         });
@@ -1172,5 +1175,50 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     for (const store of leftoverStores({ party: options.partyFile, deliveries: options.deliveriesFile, phoneInbox: options.phoneInboxFile, shared: options.sharedFile, lists: options.listsFile, pageReview: options.pageReviewFile, houseMap: options.houseMapFile, claudePages: options.claudePagesFolder, ...options.privacyFiles })) if (!privacyStores.has(store.id)) privacyStores.add(store);
   }
   app.register(privacy, { prefix: "/privacy", stores: privacyStores, forget: options.config.privacy?.forget === true, jarvis: privacyDesk, guest: () => guestNow() });
+  const lookParts: LookParts = {
+    home: {
+    },
+    daymap: {
+    },
+    calendar: {
+    },
+    weather: {
+    },
+    train: {
+    },
+    departures: {
+    },
+    server: {
+    },
+    security: {
+    },
+    how: {
+    },
+    ask: {
+    },
+    library: {
+    },
+    games: {
+    },
+    music: {
+    },
+    bench: {
+    },
+    printer: {
+    },
+    sky: {
+    },
+    dealwatch: {
+    },
+    settings: {
+    },
+    overnight: {
+    },
+  };
+  const wallLook = createLook(lookPages(lookParts), lookHome(lookParts), (facts, line) => app.log.warn(facts, line));
+  app.register(lookRoutes, { prefix: "/wall/look", look: wallLook, on: features.wall, guest: () => guestNow(), hides: () => hiddenLook(options.config.wall.privatePages, wallMode?.() ?? null, binnedPage), open: () => {
+    const open = desk.view(Date.now()).page;
+    return open === null || open.ageMs >= shownMsOf(open) ? null : open.id;
+  } });
   return app;
 }

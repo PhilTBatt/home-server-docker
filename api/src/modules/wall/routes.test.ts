@@ -10,7 +10,7 @@ import { createFolderPick, homeOf } from "./folders.js";
 import { createJarvisDesk, type JarvisDesk } from "./jarvis.js";
 import type { WallPicture } from "./picture.js";
 import { castTalkFor, noPageDetails, noSuchCode, noSuchPage, notForJarvis, pageByWrong, pageDetailsFailed, pageSecondsWrong, pageSwitchedOff, pairBodyLimit, pairNeedsJson, plainHttpPairing, privacyCheckMs, privateInGuest, readPageDetails, switchedOff, tooManyWrongCodes, wall, wallCookie, wallCookieDays, wallLogoutBodyLimit, wallReads, notebookPhotoRead, weatherTopOff, jarvisTells } from "./routes.js";
-import { cardOnlyPages, openOnlyPages, outsideTextPages, pageIds, pageShownMs } from "./pages.js";
+import { cardOnlyPages, openOnlyPages, outsideTextPages, pageIds, pageShownMs, privateIdsOf } from "./pages.js";
 import type { SlideShow } from "./sets.js";
 import { createJarvisSwitches, jarvisSwitchesShape, mostJarvisSwitches } from "./switchboard.js";
 import { createBrainMaps } from "./brain.js";
@@ -336,8 +336,8 @@ test("a screen paired from the phone posts an event, and a wrong code posts none
   assert.deepEqual(posted, [["screen.paired", undefined]]);
 });
 
-test("the wall's token may read the wall, one page's details, today's events, the events feed, the wand, the media page's posters, the weather along the top and the newest clip of his voice and the music bars' loudness and the night sky, and the lab notebook's photos only as its own read (while the notebook is there), and nothing else", () => {
-  assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /library/poster/:id", "GET /media/poster/:id", "GET /wall", "GET /wall/jarvis", "GET /wall/loudness", "GET /wall/pages/:id", "GET /wall/sky", "GET /wall/voice/clip", "GET /wall/voice/next", "GET /wall/wand", "GET /wall/weather"]);
+test("the wall's token may read the wall, one page's details, today's events, the events feed, the wand, the media page's posters, the weather along the top and the newest clip of his voice and the music bars' loudness and the night sky and the new look's pages, and the lab notebook's photos only as its own read (while the notebook is there), and nothing else", () => {
+  assert.deepEqual([...wallReads].sort(), ["GET /events/feed", "GET /events/today", "GET /library/poster/:id", "GET /media/poster/:id", "GET /wall", "GET /wall/jarvis", "GET /wall/look/:page", "GET /wall/loudness", "GET /wall/pages/:id", "GET /wall/sky", "GET /wall/voice/clip", "GET /wall/voice/next", "GET /wall/wand", "GET /wall/weather"]);
   assert.equal(notebookPhotoRead, "GET /notebook/photos/:photo");
   for (const route of [notebookPhotoRead, "GET /notebook", "POST /notebook/search", "POST /notebook", "DELETE /notebook/:id", "POST /notebook/:id/brain", "GET /media", "POST /media/search", "POST /media/request", "GET /media/downloads", "POST /media/library/scan"]) assert.ok(!wallReads.has(route), route);
   for (const route of ["GET /library", "GET /library/search", "GET /library/titles/:id", "GET /library/sessions", "POST /library/play", "GET /library/stream/:id", "GET /library/youtube", "GET /library/youtube/search", "POST /library/show"]) assert.ok(!wallReads.has(route), route);
@@ -493,7 +493,7 @@ test("a private page isn't opened in guest mode, and one already open disappears
   assert.deepEqual((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().privateNow, [], "outside guest mode the private list isn't sent");
   mode.now = "guest";
   const inGuest = (await app.inject({ method: "GET", url: "/wall/jarvis" })).json();
-  assert.deepEqual([inGuest.page, inGuest.privateNow], [null, ["deals"]], "in guest mode the screen is told which pages to keep shut, for anything it opens itself");
+  assert.deepEqual([inGuest.page, inGuest.privateNow], [null, privateIdsOf(["deals"])], "in guest mode the screen is told which pages to keep shut, for anything it opens itself");
   mode.now = null;
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page.id, "deals", "without modes the hub has no guest mode, so nothing is hidden");
 });
@@ -510,7 +510,7 @@ test("a screen waiting on the long poll hears within a second or so when guest m
   setTimeout(() => (mode.now = "guest"), 100);
   const answered = (await app.inject({ method: "GET", url: `/wall/jarvis?after=${seq}` })).json();
   assert.ok(Date.now() - started < privacyCheckMs * 2 + 500, `took ${Date.now() - started} ms`);
-  assert.deepEqual([answered.page, answered.privateNow], [null, ["deals"]]);
+  assert.deepEqual([answered.page, answered.privateNow], [null, privateIdsOf(["deals"])]);
   const quiet = Date.now();
   setTimeout(() => (mode.now = "bedtime"), 100);
   const out = (await app.inject({ method: "GET", url: `/wall/jarvis?after=${seq}` })).json();
@@ -542,17 +542,17 @@ test("a screen that says which pages it was last told are private is answered at
   const started = Date.now();
   const answered = (await app.inject({ method: "GET", url: `/wall/jarvis?after=${first.seq}&private=` })).json();
   assert.ok(Date.now() - started < 300, `took ${Date.now() - started} ms`);
-  assert.deepEqual([answered.page, answered.privateNow], [null, ["deals", "server"]]);
+  assert.deepEqual([answered.page, answered.privateNow], [null, privateIdsOf(["deals", "server"])]);
   const held = Date.now();
   setTimeout(() => (mode.now = "normal"), 1_500);
-  const out = (await app.inject({ method: "GET", url: `/wall/jarvis?after=${first.seq}&private=server,deals,brain` })).json();
+  const out = (await app.inject({ method: "GET", url: `/wall/jarvis?after=${first.seq}&private=${[...privateIdsOf(["deals", "server"]), "brain"].reverse().join(",")}` })).json();
   assert.ok(Date.now() - held >= 1_400, "a screen already told the same pages waits, whatever order it sends them in and with names that aren't private");
   assert.deepEqual([out.page?.id, out.privateNow], ["deals", []]);
   mode.now = "guest";
   const stale = Date.now();
   await app.inject({ method: "GET", url: `/wall/jarvis?after=${first.seq}&private=deals` });
   assert.ok(Date.now() - stale < 300, "one told only some of them is answered at once");
-  for (const bad of ["Deals", "deals,", ",deals", "deals,,server", "deals%20server", "a".repeat(21), Array.from({ length: 51 }, () => "deals").join(",")]) {
+  for (const bad of ["Deals", "deals,", ",deals", "deals,,server", "deals%20server", "a".repeat(21), Array.from({ length: 151 }, () => "deals").join(",")]) {
     assert.equal((await app.inject({ method: "GET", url: `/wall/jarvis?after=${first.seq}&private=${bad}` })).statusCode, 400, bad);
   }
   assert.equal((await app.inject({ method: "GET", url: `/wall/jarvis?after=${first.seq}&private=deals&private=server` })).statusCode, 400, "given twice");

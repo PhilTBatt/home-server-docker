@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { Features } from "../../config.js";
 import { homeOf } from "./folders.js";
 import type { JarvisDesk } from "./jarvis.js";
-import { shownMsOf, wallFolders, wallPages } from "./pages.js";
+import { isPrivate, shownMsOf, wallFolders, wallPages } from "./pages.js";
 
 export const pageAbout: Readonly<Record<string, string>> = {
   server: "The server as a map: each container grouped with the ones it works with, joined to what it talks to, with how each one is doing.",
@@ -52,7 +52,7 @@ export function lookingAt(desk: Pick<JarvisDesk, "view">, at: number, guest: boo
   const open = desk.view(at).page;
   if (open === null || open.ageMs >= shownMsOf(open)) return { page: null, guest };
   const known = wallPages.find((page) => page.id === open.id);
-  const hidden = guest && privatePages.includes(open.id);
+  const hidden = guest && isPrivate(privatePages, open.id);
   return {
     page: {
       id: open.id,

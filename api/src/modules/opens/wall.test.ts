@@ -55,7 +55,7 @@ test("a page Phil opens himself on the wall is counted: by his words, from the p
 
 test("with guests here nothing opened on the wall is counted, and the phone's views of it are refused", async () => {
   const { app, modes, page, wallRows } = await wallApp({ guest: true });
-  assert.equal((await page({ page: "train", by: "words" })).statusCode, 200);
+  assert.equal((await page({ page: "how", by: "words" })).statusCode, 200);
   const refused = await app.inject({ method: "POST", url: "/wall/opened", headers: wall, payload: { page: "server" } });
   assert.deepEqual([refused.statusCode, refused.json()], [409, opensGuest]);
   assert.equal((await app.inject({ url: "/opens", headers: hub })).statusCode, 409);

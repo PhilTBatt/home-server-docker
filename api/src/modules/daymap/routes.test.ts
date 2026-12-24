@@ -36,7 +36,6 @@ test("with DAY_MAP off (the default), the day map's routes are 404s that say how
     const { app, config } = await appWith(env);
     assert.equal(config.dayMap, undefined);
     for (const url of ["/daymap", "/daymap/summary", "/daymap?day=yesterday"]) assert.deepEqual([(await app.inject({ method: "GET", url, headers: hub })).statusCode, (await app.inject({ method: "GET", url, headers: hub })).json()], [404, dayMapOff], url);
-    assert.ok(!config.wall.privatePages.includes("daymap"));
     assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "daymap", by: "words" } })).statusCode, 404);
     assert.ok(!(await app.inject({ method: "GET", url: "/wall/pages", headers: hub })).body.includes("show me my day"));
     assert.ok(!config.spotify.recent);

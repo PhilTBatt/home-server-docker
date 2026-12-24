@@ -1,5 +1,5 @@
 import type { JarvisDesk } from "./jarvis.js";
-import { isPageId, openOnlyPages, wallPages, type PageBy } from "./pages.js";
+import { isPageId, isPrivate, openOnlyPages, wallPages, type PageBy } from "./pages.js";
 
 export type PageSet = { id: string; name: string; say: readonly string[]; pages: readonly string[] };
 
@@ -97,7 +97,7 @@ export function nameOfAsk(ask: Pick<ShowAsk, "sets">): string {
 export function setsView(skip: (id: string) => boolean, privatePages: readonly string[]): SetView[] {
   return pageSets.map((set) => {
     const kept = set.pages.filter((id) => !skip(id));
-    return { id: set.id, name: set.name, say: set.say, pages: kept.map((id) => ({ id, title: titleOf(id), private: privatePages.includes(id) })), skipped: set.pages.length - kept.length };
+    return { id: set.id, name: set.name, say: set.say, pages: kept.map((id) => ({ id, title: titleOf(id), private: isPrivate(privatePages, id) })), skipped: set.pages.length - kept.length };
   });
 }
 
@@ -110,7 +110,7 @@ export function notShowable(id: string, pageDetails: Partial<Record<string, () =
 }
 
 export function setsPage(pageDetails: Partial<Record<string, () => Promise<unknown>>>, privatePages: readonly string[], guest: boolean, binned: (id: string) => boolean = () => false): SetsPage {
-  return { kind: "sets", sets: setsView((id) => notShowable(id, pageDetails) || (guest && privatePages.includes(id)) || binned(id), privatePages), guest, gapSeconds: gapSecondsUsually };
+  return { kind: "sets", sets: setsView((id) => notShowable(id, pageDetails) || (guest && isPrivate(privatePages, id)) || binned(id), privatePages), guest, gapSeconds: gapSecondsUsually };
 }
 
 export function shuffled<T>(list: readonly T[], random: () => number): T[] {

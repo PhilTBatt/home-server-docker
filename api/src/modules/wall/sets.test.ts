@@ -290,7 +290,7 @@ test("the hub lists the sets with the pages it can show, starts a show, and the 
 test("in guest mode the sets list leaves private pages out and a show skips them", async () => {
   const { app } = await showApp({ privatePages: ["mail", "calendar"], mode: "guest" });
   const plans = (await app.inject({ method: "GET", url: "/wall/sets" })).json().sets.find((set: { id: string }) => set.id === "plans");
-  assert.deepEqual(plans.pages.map((page: { id: string }) => page.id), ["remember", "reminder", "train"]);
+  assert.deepEqual(plans.pages.map((page: { id: string }) => page.id), ["train"]);
   const started = await app.inject({ method: "POST", url: "/wall/show", payload: { pages: ["mail", "calendar", "sky"], by: "words" } });
   assert.equal(started.json().show.page.id, "sky");
   assert.equal(started.json().show.count, 1);

@@ -1,3 +1,6 @@
+import type { LookHides } from "../look/look.js";
+import { alwaysPrivate, homeTabs, phoneMoment, retiredPages, wallTabs, type HiddenPart, type RetiredPage, type WallTab } from "./tabs.js";
+
 export type WallPage = { id: string; title: string; say: readonly string[] };
 
 export const pageShownMs = 120_000;
@@ -174,15 +177,120 @@ export function isPageBy(value: unknown): value is PageBy {
   return typeof value === "string" && (pageBys as readonly string[]).includes(value);
 }
 
+export type PagePlace = { page: string; tab: string | null; what?: string };
+
+function pageKnown(id: string): boolean {
+  return pageIds.includes(id) || wallTabs.some((tab) => tab.page === id);
+}
+
+export function tabsOf(page: string): WallTab[] {
+  return wallTabs.filter((tab) => tab.page === page && tab.of === undefined);
+}
+
+export function tabNamed(id: string): WallTab | undefined {
+  return wallTabs.find((tab) => tab.id === id);
+}
+
+function retiredNamed(id: string): RetiredPage | undefined {
+  return retiredPages.find((one) => one.id === id);
+}
+
+export function resolvePage(id: unknown): PagePlace | null {
+  if (typeof id !== "string" || id === phoneMoment) return null;
+  const tab = tabNamed(id);
+  if (tab !== undefined) return { page: tab.page, tab: id };
+  const gone = retiredNamed(id);
+  if (gone === undefined) return pageKnown(id) ? { page: id, tab: null } : null;
+  return gone.page === null ? null : { page: gone.page, tab: gone.tab ?? null, ...(gone.what === true ? { what: gone.id } : {}) };
+}
+
+export const privateNames: readonly string[] = [...new Set([...pageIds, ...wallTabs.flatMap((tab) => [tab.page, tab.id]), ...retiredPages.map((one) => one.id), phoneMoment])];
+
+export function isPrivateName(value: unknown): value is string {
+  return typeof value === "string" && privateNames.includes(value);
+}
+
 export function readPrivatePages(text: string): string[] | null {
   const ids = text
     .split(",")
     .map((one) => one.trim())
     .filter((one) => one !== "");
-  if (!ids.every(isPageId)) return null;
+  if (!ids.every(isPrivateName)) return null;
   return [...new Set(ids)];
 }
 
+export function withForcedPrivate(privatePages: readonly string[]): string[] {
+  return [...new Set([...privatePages, ...alwaysPrivate])];
+}
+
+type Shut = { page(id: string): boolean; tab(page: string, tab: string): boolean; name(id: string): boolean };
+
+function partsHiddenBy(name: string): readonly HiddenPart[] {
+  const tab = tabNamed(name);
+  if (tab !== undefined) return [tab.page === name ? { page: name } : { page: tab.page, tab: name }];
+  const gone = retiredNamed(name);
+  if (gone === undefined) return pageKnown(name) ? [{ page: name }] : [];
+  return gone.hides ?? (gone.page === null ? [] : [{ page: gone.page, ...(gone.tab === undefined ? {} : { tab: gone.tab }) }]);
+}
+
+function shutBy(privatePages: readonly string[]): Shut {
+  const parts = privatePages.flatMap(partsHiddenBy);
+  const whole = new Set(parts.filter((part) => part.tab === undefined).map((part) => part.page));
+  const single = new Set(parts.filter((part) => part.tab !== undefined).map((part) => `${part.page} ${part.tab}`));
+  const tab = (page: string, id: string): boolean => {
+    if (whole.has(page) || single.has(`${page} ${id}`)) return true;
+    const above = wallTabs.find((one) => one.page === page && one.id === id)?.of;
+    return above !== undefined && tab(page, above);
+  };
+  const page = (id: string): boolean => whole.has(id) || (tabsOf(id).length > 0 && tabsOf(id).every((one) => tab(id, one.id)));
+  const name = (id: string): boolean => {
+    if (privatePages.includes(id)) return true;
+    const place = resolvePage(id);
+    if (place === null) return false;
+    return place.tab === null || place.page === id ? page(place.page) : tab(place.page, place.tab);
+  };
+  return { page, tab, name };
+}
+
+const shutKept = new Map<string, Shut>();
+const mostShutKept = 20;
+
+function shutOf(privatePages: readonly string[]): Shut {
+  const key = privatePages.join(",");
+  const kept = shutKept.get(key);
+  if (kept !== undefined) return kept;
+  if (shutKept.size >= mostShutKept) shutKept.clear();
+  const made = shutBy(privatePages);
+  shutKept.set(key, made);
+  return made;
+}
+
+export function isPrivate(privatePages: readonly string[], id: string): boolean {
+  return shutOf(privatePages).name(id);
+}
+
+export function isPrivateTab(privatePages: readonly string[], page: string, tab: string): boolean {
+  return shutOf(privatePages).tab(page, tab);
+}
+
+export function privateIdsOf(privatePages: readonly string[]): string[] {
+  return privateNames.filter((id) => isPrivate(privatePages, id));
+}
+
 export function hiddenNow(privatePages: readonly string[], mode: string | null): (id: string) => boolean {
-  return (id) => mode === "guest" && privatePages.includes(id);
+  return (id) => mode === "guest" && isPrivate(privatePages, id);
+}
+
+export function hiddenLook(privatePages: readonly string[], mode: string | null, also: (id: string) => boolean = () => false): LookHides {
+  const guest = mode === "guest";
+  const shut = shutOf(privatePages);
+  return {
+    page: (id) => also(id) || (guest && shut.name(id)),
+    tab: (page, tab) => also(page) || (guest && shut.tab(page, tab)),
+    homeTab(id) {
+      const from = homeTabs.find((one) => one.id === id)?.hides;
+      return from === undefined ? guest : from.some((one) => also(one) || (guest && shut.name(one)));
+    },
+    note: () => guest,
+  };
 }

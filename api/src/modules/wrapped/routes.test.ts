@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { alwaysPrivate } from "../wall/tabs.js";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createModes } from "../modes/modes.js";
@@ -46,9 +47,9 @@ test("WRAPPED is left out unless set to on, anything else is refused, and on it 
   assert.equal(readConfig(fewest).wrapped, undefined);
   assert.equal(readConfig({ ...fewest, WRAPPED: "off" }).wrapped, undefined);
   assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on" }).wrapped, { on: true });
-  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on" }).wall.privatePages, ["wrapped", "roadmap", "model"]);
-  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on", WALL_PRIVATE_PAGES: "deals,wrapped" }).wall.privatePages, ["deals", "wrapped", "roadmap", "model"]);
-  assert.deepEqual(readConfig(fewest).wall.privatePages, ["roadmap", "model"]);
+  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on" }).wall.privatePages, ["wrapped", "roadmap", "model", ...alwaysPrivate]);
+  assert.deepEqual(readConfig({ ...fewest, WRAPPED: "on", WALL_PRIVATE_PAGES: "deals,wrapped" }).wall.privatePages, ["deals", "wrapped", "roadmap", "model", ...alwaysPrivate]);
+  assert.deepEqual(readConfig(fewest).wall.privatePages, ["roadmap", "model", ...alwaysPrivate]);
   for (const value of ["yes", "On", "1"]) assert.throws(() => readConfig({ ...fewest, WRAPPED: value }), { message: "Settings in api/.env with a value that isn't allowed: WRAPPED (off or on)" }, value);
 });
 

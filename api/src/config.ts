@@ -27,7 +27,7 @@ import { projectorPowers, type ProjectorSettings } from "./modules/projector/pro
 import { readTvs, wallUrl, type TvSettings } from "./modules/projector/tvs.js";
 import { readScreens, type ScreenSettings } from "./modules/screens/settings.js";
 import { readMorningAt, type MorningSettings } from "./modules/morning/morning.js";
-import { pageIds, readPrivatePages } from "./modules/wall/pages.js";
+import { privateNames, readPrivatePages, withForcedPrivate } from "./modules/wall/pages.js";
 import type { SkySettings } from "./modules/sky/sky.js";
 import { forecastSourceChoices, readCoordinate, sourcesOf, validMetofficeKey, type ForecastSettings } from "./modules/forecast/settings.js";
 import { validGithubToken } from "./modules/github/settings.js";
@@ -560,7 +560,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
   if (jarvisToken !== "" && !/^[\x21-\x7E]{32,200}$/.test(jarvisToken)) notAllowed.push("JARVIS_API_TOKEN (32 to 200 printable characters with no spaces, like what openssl rand -hex 24 prints)");
   else if (jarvisToken !== "" && [apiToken, wallToken, env.DECKBUILDER_TOKEN, env.LOCATION_TOKEN].includes(jarvisToken)) notAllowed.push("JARVIS_API_TOKEN (a different token from API_TOKEN, WALL_TOKEN, DECKBUILDER_TOKEN and LOCATION_TOKEN, since it tells the hub a request is Jarvis's)");
   const privatePages = readPrivatePages(read("WALL_PRIVATE_PAGES", false));
-  if (privatePages === null) notAllowed.push(`WALL_PRIVATE_PAGES (the wall's pages to hide in guest mode, by name, with commas between: ${pageIds.join(", ")})`);
+  if (privatePages === null) notAllowed.push(`WALL_PRIVATE_PAGES (the wall's pages to hide in guest mode, by name, with commas between: ${privateNames.join(", ")})`);
   const standbyText = read("WALL_STANDBY", false);
   const standby = standbyText === "" || standbyText === "off" ? null : /^[1-9]\d{0,2}$/.test(standbyText) && Number(standbyText) >= 5 && Number(standbyText) <= 120 ? Number(standbyText) : undefined;
   if (standby === undefined) notAllowed.push("WALL_STANDBY (off, or how many quiet minutes before the wall rests, from 5 to 120, like 20)");
@@ -970,6 +970,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const dayMap = readDayMap(env, { location: location.settings !== null, wall: features.wall, spotify: features.spotify });
   notAllowed.push(...dayMap.notAllowed);
   if (dayMap.settings?.wall === true && !wall.privatePages.includes("daymap")) wall.privatePages.push("daymap");
+  wall.privatePages = withForcedPrivate(wall.privatePages);
   if (dayMap.settings?.music === true) spotify.recent = true;
   const problems: string[] = [];
 
