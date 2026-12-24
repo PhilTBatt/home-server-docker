@@ -11,6 +11,7 @@ export const lookPages = {
   security: () => import("./wall-look-security.js"),
   night: () => import("./wall-look-night.js"),
   talk: () => import("./wall-look-talk.js"),
+  phone: () => import("./wall-look-phone.js"),
   printer: () => import("./wall-look-printer.js"),
   dealwatch: () => import("./wall-look-deals.js"),
   games: () => import("./wall-look-games.js"),
