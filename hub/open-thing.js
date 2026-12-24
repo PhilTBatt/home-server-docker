@@ -49,7 +49,7 @@ export function createOpenThing(deps) {
       return null;
     }
     if (thing.kind === "model") return workshop("models", () => deps.model(thing.id));
-    if (thing.kind === "print") return workshop("print", thing.now === true ? null : () => deps.print(thing.id));
+    if (thing.kind === "print") return workshop(thing.now === true ? "print" : "log", thing.now === true ? null : () => deps.print(thing.id));
     return goneWords;
   };
 }

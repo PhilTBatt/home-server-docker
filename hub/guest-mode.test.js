@@ -32,7 +32,7 @@ function guestReplies() {
     "/api/printer": { at: good["/api/printer"].at, guest: true, live: false, why: null, trust: "none", named: null, printer: null, can: good["/api/printer"].can, plate: null, camera: null, endedClock: null, power: null, upkeep: null, quiet: null },
     "/api/models": { guest: true, thingiverse: false, found: null },
     "/api/model-library": { guest: true, models: [], room: null, mostFileBytes: 104857600 },
-    "/api/workshop-log": { ...good["/api/workshop-log"], guest: true, count: 0, entries: [], best: { fewest: 3, filaments: [], kinds: [], builds: null, picks: [], unmarked: 0 } },
+    "/api/workshop-log/all": { ...good["/api/workshop-log/all"], guest: true, count: 0, counts: { boards: 0, prints: 0, simulations: 0, experiments: 0 }, rows: [], brain: false, best: { fewest: 3, filaments: [], kinds: [], builds: null, picks: [], unmarked: 0 } },
     "/api/filament": { ...good["/api/filament"], guest: true, spools: [], positions: [], box: null, types: [], deals: false },
     "/api/shared": { ...good["/api/shared"], items: [], guest: true },
     "/api/changes": { ...good["/api/changes"], changes: [], guest: true },
@@ -40,7 +40,6 @@ function guestReplies() {
     "/api/daymap": { kind: "daymap", guest: true, day: "today" },
     "/api/projects/last": { guest: true, last: null },
     "/api/routines": () => replied(403, { error: "Routines can't be seen or changed in guest mode" }),
-    "/api/notebook": () => replied(403, { error: "The lab notebook is private" }),
     "/api/privacy": () => replied(409, { error: "Not in guest mode" }),
   };
 }
@@ -62,7 +61,7 @@ function holding(page, path) {
 
 test("each card whose routes the hub answers differently with guests here is on the list, and a new one goes on it or gets a reason here", () => {
   const told = {
-    "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/print-list": "printlist-card", "/printer": "printer-card", "/models": "models-card", "/model-library": "modellib-card", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": "notebook-card", "/projects": "projects-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card", "/wake-light": "wake-card", "/scenes": "scenes-card", "/sensors": "sensors-card", "/filament": "filament-card", "/workshop-log": "worklog-card",
+    "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/print-list": "printlist-card", "/printer": "printer-card", "/models": "models-card", "/model-library": "modellib-card", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": null, "/projects": "projects-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card", "/wake-light": "wake-card", "/scenes": "scenes-card", "/sensors": "sensors-card", "/filament": "filament-card", "/workshop-log": "worklog-card",
     "/bench": null, "/circuits": null, "/door": null, "/design": null, "/five-a-side": null, "/google": null, "/guides": null, "/opens": "uses-card", "/page-review": null, "/pc/photo-check": null, "/restart": null, "/roadmap": null, "/room-twin": null, "/search": null, "/settings": null, "/shapes": null, "/spotify": null, "/train-explorer": null, "/train-lines": null, "/train-share": null, "/wall": null, "/wall/claudepage": null, "/wall/look": null, "/wall/map/marks": null, "/wall/opened": null,
   };
   const found = new Set([...api.matchAll(/prefix: "(\/[a-z/-]+)".*\bguest(?:Now)?(?::|,)/g)].map((one) => one[1]));
@@ -82,7 +81,7 @@ test("the README names the tiles on Home that stay up with guests here", () => {
 
 test("switching guest mode on from this phone hides every private card and tile before the hub has said another word, and reads them all again at once", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  await page.open("notebook");
+  await page.open("workshop/log");
   await page.open("jarvis/routines");
   await page.click("tab-button-home");
   assert.match(tile(page, "deliveries"), /today|way/);
@@ -103,8 +102,8 @@ test("switching guest mode on from this phone hides every private card and tile 
   Object.assign(page.replies, guest);
   await page.open("lists/lists");
   assert.deepEqual([hushed(page).includes("lists-section"), page.shown("lists-guest")], [false, true]);
-  await page.open("notebook");
-  assert.deepEqual([hushed(page).includes("notebook-card"), page.byId("notebook-timeline").children.length], [false, 0], "what it showed before isn't behind the hub's refusal");
+  await page.open("workshop/log");
+  assert.deepEqual([hushed(page).includes("worklog-card"), page.byId("worklog-rows").children.length], [false, 0], "what it showed before isn't behind the hub's refusal");
   await page.open("jarvis/routines");
   assert.deepEqual([hushed(page).includes("routines-card"), page.byId("routines-list").children.length, page.byId("routines-card").querySelector(".try-again")], [false, 0, null]);
   await page.open("workshop/print");
@@ -225,21 +224,21 @@ test("an answer the hub sent before guests came never shows after them, however 
 
 test("with two reads of one card on their way, it's shown only once the later one has landed", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  await page.open("notebook");
-  const list = page.byId("notebook-timeline").children.length;
+  await page.open("workshop/log");
+  const list = page.byId("worklog-rows").children.length;
   assert.ok(list > 0);
-  const give = holding(page, "/api/notebook");
-  await page.pass(6 * 60_000, 30_000);
+  const give = holding(page, "/api/workshop-log/all");
+  await page.pass(61_000, 30_000);
   page.replies["/api/mode"] = mode("guest");
   await page.pass(10_000, 1_000);
-  const asked = page.asked("/api/notebook");
-  const refused = replied(403, { error: "The lab notebook is private" });
-  await give(0, pageReplies()["/api/notebook"]);
-  assert.equal(page.asked("/api/notebook"), asked + 1, "the late one is asked for again");
+  const asked = page.asked("/api/workshop-log/all");
+  const refused = guestReplies()["/api/workshop-log/all"];
+  await give(0, pageReplies()["/api/workshop-log/all"]);
+  assert.equal(page.asked("/api/workshop-log/all"), asked + 1, "the late one is asked for again");
   await give(1, refused);
-  assert.deepEqual([hushed(page).includes("notebook-card"), page.byId("notebook-timeline").children.length], [true, list], "what was there before guests came is still behind it");
+  assert.deepEqual([hushed(page).includes("worklog-card"), page.byId("worklog-rows").children.length], [true, list], "what was there before guests came is still behind it");
   await give(2, refused);
-  assert.deepEqual([hushed(page).includes("notebook-card"), page.byId("notebook-timeline").children.length], [false, 0]);
+  assert.deepEqual([hushed(page).includes("worklog-card"), page.byId("worklog-rows").children.length], [false, 0]);
 });
 
 test("an inbox item or a project that's open shuts as guests come, and a half-typed next step is kept", async () => {
@@ -307,4 +306,28 @@ test("a hidden card shows only its name, why, and Try again", () => {
   const rule = /\.tab \.hushed > :not\(h2, dialog, \.try-again\) \{\s*display: none;\s*\}/;
   assert.match(style, rule);
   assert.match(style, /\.hushed::after \{\s*content: "Hidden while guests are here\.";/);
+});
+
+test("a sheet over a private card shuts as guests come: an entry of the log, a model, a past print and a spool, and what he was logging is still typed in", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const arrive = async (/** @type {string} */ to) => {
+    page.replies["/api/mode"] = mode(to);
+    await page.pass(11_000, 1_000);
+  };
+  for (const [where, open, sheet] of /** @type {const} */ ([["workshop/log", "#worklog-rows button", "worklog-sheet"], ["workshop/models", "#modellib-rows button", "modellib-sheet"], ["workshop/print", "#printer-past button", "printer-past-sheet"], ["workshop/log", "#notebook-new", "notebook-sheet"]])) {
+    await page.open(where);
+    await page.click(page.page.querySelector(open));
+    await page.settle();
+    assert.equal(page.byId(sheet).open, true, sheet);
+    if (sheet === "notebook-sheet") page.byId("notebook-title").value = "Half typed";
+    await arrive("guest");
+    assert.equal(page.byId(sheet).open, false, sheet);
+    await arrive("normal");
+  }
+  assert.equal(page.byId("notebook-title").value, "Half typed");
+  await page.open("workshop/log");
+  await page.click(page.page.querySelector("#worklog-rows button"));
+  page.replies["/api/workshop-log/all"] = { ...pageReplies()["/api/workshop-log/all"], ...guestReplies()["/api/workshop-log/all"] };
+  await page.pass(6 * 60_000, 30_000);
+  assert.equal(page.byId("worklog-sheet").open, false, "the hub's own guest answer is enough");
 });

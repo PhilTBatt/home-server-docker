@@ -13,7 +13,6 @@ export const openPages: Readonly<Record<string, readonly string[]>> = {
   day: ["map", "timeline", "play", "year"],
   deals: ["best", "type", "searches", "worth"],
   projects: ["list", "cards", "catch-up"],
-  notebook: [],
   parts: [],
   workshop: ["make", "print", "models", "filament", "log"],
   circuits: [],
@@ -28,7 +27,7 @@ export const openPages: Readonly<Record<string, readonly string[]>> = {
   uses: [],
 };
 
-export const openPageNames: Readonly<Record<string, string>> = { home: "Home", media: "Media", wall: "Wall", more: "More", travel: "Travel", lists: "Lists", calendar: "Calendar & mail", weather: "Weather", bins: "Bins", deliveries: "Deliveries", jarvis: "Jarvis", day: "Your day", deals: "Deals", projects: "Projects", notebook: "Lab notebook", parts: "Parts drawer", workshop: "Workshop", circuits: "Circuit studio", pc: "PC studio", room: "My room", health: "Health", house: "Around the house", security: "Security", privacy: "What the hub knows about me", updates: "Updates", settings: "Switches and settings", uses: "What I use" };
+export const openPageNames: Readonly<Record<string, string>> = { home: "Home", media: "Media", wall: "Wall", more: "More", travel: "Travel", lists: "Lists", calendar: "Calendar & mail", weather: "Weather", bins: "Bins", deliveries: "Deliveries", jarvis: "Jarvis", day: "Your day", deals: "Deals", projects: "Projects", parts: "Parts drawer", workshop: "Workshop", circuits: "Circuit studio", pc: "PC studio", room: "My room", health: "Health", house: "Around the house", security: "Security", privacy: "What the hub knows about me", updates: "Updates", settings: "Switches and settings", uses: "What I use" };
 
 export const openTiles = ["status", "health", "train", "reminders", "calendar", "weather", "bins", "inbox", "deliveries", "countdowns", "email", "say", "today", "travel", "lists", "jarvis", "day"] as const;
 
@@ -36,7 +35,7 @@ export const openSheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "d
 
 export const openCards = [
   "ring", "morning-card", "nfc-card", "mode", "train-card", "reminders-card", "lists-section", "here-card", "board-card", "calendar-card", "mail-card", "deliveries-card", "daymap-card", "today-card", "playtime-card", "commute-card", "wrapped-card", "projector-card", "tvs-card", "cast-card", "phrases-card", "routines-card", "changes-card", "bins-card", "countdowns-card", "inbox-card", "shared-card", "trackpad-card", "deckbuilder-card", "txc-card", "jny-card", "tsh-card", "lpl-card", "canvas-card", "parts-card", "spotify-card", "downloads-card", "lib-card", "library-card", "wand-card", "health-card",
-  "lockdown-card", "doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card", "home-devices", "home-explorer", "house-map", "room-twin-card", "expiry", "catch-up", "pair-screen", "devices", "image-updates", "privacy", "switches-card", "deals", "deals-types", "deals-watching", "deals-worth", "watchers", "projects-card", "notebook-card", "uses-card",
+  "lockdown-card", "doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card", "home-devices", "home-explorer", "house-map", "room-twin-card", "expiry", "catch-up", "pair-screen", "devices", "image-updates", "privacy", "switches-card", "deals", "deals-types", "deals-watching", "deals-worth", "watchers", "projects-card", "uses-card",
   "cantdo-card",
   "printlist-card",
   "lights-card", "sensors-card",
@@ -52,6 +51,8 @@ export const openCards = [
   "worklog-card",
   "make-card",
 ] as const;
+
+export const movedOpens: Readonly<Record<string, string>> = { notebook: "workshop/log" };
 
 export const openPlaces: readonly string[] = [...Object.entries(openPages).flatMap(([page, views]) => [page, ...views.map((view) => `${page}/${view}`)]), ...openTiles.map((tile) => `tile:${tile}`)];
 export const openIds: ReadonlySet<string> = new Set([...openPlaces, ...openSheets.map((sheet) => `sheet:${sheet}`), ...openCards.map((card) => `again:${card}`)]);

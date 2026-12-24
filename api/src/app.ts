@@ -911,7 +911,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     app.addHook("onClose", async () => clearInterval(partyTimer));
   }
   app.register(partyRoutes, { prefix: "/party", party, spotify: partyClient });
-  app.register(notebookRoutes, { prefix: "/notebook", notebook, brain: features.memoryUpload ? (note) => saveNote(options.notebookInbox ?? inboxPath, note, new Date()) : undefined, guestNow: () => guestNow() });
+  const notebookToBrain = features.memoryUpload ? (note: { title: string; text: string }) => saveNote(options.notebookInbox ?? inboxPath, note, new Date()) : undefined;
+  app.register(notebookRoutes, { prefix: "/notebook", notebook, brain: notebookToBrain, guestNow: () => guestNow() });
   const restartsDir = options.restartDir ?? choresDir;
   const restarts = !features.chores || options.chores === undefined ? undefined : (options.restarts ?? createRestarts({
     chores: createChores({ dir: restartsDir, jobs: isRestartJob, log: { info: (fields, message) => app.log.info({ restarts: fields }, message), warn: (fields, message) => app.log.warn({ restarts: fields }, message) } }),
@@ -1218,7 +1219,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(circuitRoutes, { prefix: "/circuits", store: circuitStore, live: circuitLive, photo: { on: options.config.circuitsPhotoCheck?.on === true, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow() } });
   const pcBuilds = options.pc ?? createPcStore({ file: options.pcFile, note: (facts, line) => app.log.warn({ pc: facts }, line) });
   app.register(pcRoutes, { prefix: "/pc", store: pcBuilds });
-  const workshopLogSet = setUpWorkshopLog(app, { prefix: "/workshop-log", config: options.config, printer: printerSet.parts, filament: filamentSet.parts, library: modelLibrary, printList, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, dir: options.workshopLogDir });
+  const workshopLogSet = setUpWorkshopLog(app, { prefix: "/workshop-log", config: options.config, printer: printerSet.parts, filament: filamentSet.parts, library: modelLibrary, printList, notebook, brain: notebookToBrain, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, dir: options.workshopLogDir });
   const printsKept = printerSet.parts?.prints;
   const thingReads: ThingReads = {
     circuit: async () => (await circuitStore.list()).circuits,

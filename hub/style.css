@@ -104,6 +104,12 @@ textarea {
   background: var(--panel);
 }
 
+input[hidden],
+select[hidden],
+textarea[hidden] {
+  display: none;
+}
+
 select {
   min-height: 44px;
 }
@@ -4413,123 +4419,6 @@ dialog::backdrop {
   color: var(--accent);
 }
 
-.nb-timeline {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.nb-day {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-left: 14px;
-  border-left: 2px solid var(--line);
-}
-
-.nb-day-label {
-  font-size: 0.95rem;
-  color: var(--muted);
-  margin-left: -21px;
-  padding-left: 18px;
-  background: radial-gradient(circle at 5px 50%, var(--accent) 0 5px, transparent 6px);
-}
-
-.nb-entry {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.nb-entry-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.nb-kind {
-  font-size: 0.75rem;
-  font-weight: 600;
-  border-radius: 999px;
-  padding: 2px 9px;
-  border: 1px solid currentColor;
-}
-
-.nb-kind-board {
-  color: var(--mint);
-}
-
-.nb-kind-print {
-  color: var(--warm);
-}
-
-.nb-kind-simulation {
-  color: var(--blue);
-}
-
-.nb-kind-experiment {
-  color: var(--yellow);
-}
-
-.nb-time {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.nb-title {
-  font-size: 1.05rem;
-  overflow-wrap: anywhere;
-}
-
-.nb-notes {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--muted);
-}
-
-.nb-photos {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.nb-photo {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 10px;
-  background: var(--raised);
-}
-
-.nb-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.nb-sent {
-  font-size: 0.8rem;
-  color: var(--mint);
-}
-
-.nb-send,
-.nb-remove {
-  min-height: 44px;
-  padding: 4px 12px;
-  font-size: 0.8rem;
-}
-
-.nb-remove {
-  margin-left: auto;
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--muted);
-}
-
 .parts-actions {
   margin: 8px 0;
 }
@@ -7036,6 +6925,33 @@ dialog::backdrop {
   gap: 6px;
   min-height: 44px;
   font-size: 0.9rem;
+}
+
+.worklog-thumb {
+  position: relative;
+  flex: 0 0 44px;
+  height: 44px;
+}
+
+.worklog-thumb > img {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  background: var(--raised);
+  object-fit: cover;
+}
+
+.worklog-thumbs {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .worklog-photos {

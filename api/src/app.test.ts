@@ -2969,7 +2969,7 @@ test("with DOG_LOG on, the features list says so, and the wall's token can neith
 
 test("without a lab notebook, every /notebook route is a 404 that says so, the features list is as it was and the wall has no notebook page", async () => {
   const app = await buildRealApp({ logger: false, config });
-  for (const [method, url] of [["GET", "/notebook"], ["POST", "/notebook"], ["POST", "/notebook/search"], ["GET", "/notebook/photos/0123456789abcdef"], ["POST", "/notebook/0123456789ab/brain"], ["DELETE", "/notebook/0123456789ab"]] as const) {
+  for (const [method, url] of [["GET", "/notebook"], ["POST", "/notebook"], ["POST", "/notebook/search"], ["GET", "/notebook/photos/0123456789abcdef"], ["POST", "/notebook/0123456789ab/brain"]] as const) {
     const reply = await app.inject({ method, url, headers: goodHeader, payload: method === "POST" ? {} : undefined });
     assert.deepEqual([reply.statusCode, reply.json()], [404, { error: "The lab notebook is switched off" }], `${method} ${url}`);
   }

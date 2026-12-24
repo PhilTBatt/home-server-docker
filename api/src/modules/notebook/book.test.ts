@@ -149,3 +149,18 @@ test("the notebook is a personal store: counted with the oldest entry and its by
   assert.deepEqual([counted.items, counted.unit, counted.oldest], [2, "entries", "2026-11-29T10:00:00.000Z"]);
   assert.ok((counted.bytes ?? 0) > 0);
 });
+
+test("an entry's title and notes can be changed and a photo taken off, with everything else about it kept", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "notebook-edit-"));
+  const notebook = createNotebook({ folder });
+  const entry = await notebook.add({ kind: "experiment", title: "Servo jitter", notes: "one" }, new Date("2026-12-24T10:00:00.000Z"));
+  const { photo } = await notebook.addPhoto(entry.id, madeJpeg());
+  await notebook.sent(entry.id, new Date("2026-12-24T11:00:00.000Z"));
+  const changed = await notebook.edit(entry.id, { notes: "two\n  indented" });
+  assert.deepEqual(changed, { ...entry, notes: "two\n  indented", photos: [photo], sentAt: "2026-12-24T11:00:00.000Z" });
+  assert.deepEqual((await notebook.removePhoto(entry.id, photo)).photos, []);
+  assert.equal(await notebook.photo(photo), null);
+  await assert.rejects(notebook.removePhoto(entry.id, photo), NotebookRefused);
+  await assert.rejects(notebook.edit("000000000000", { title: "x" }), NotebookRefused);
+  assert.deepEqual([(await createNotebook({ folder }).get(entry.id))?.notes, await notebook.damaged()], ["two\n  indented", false]);
+});

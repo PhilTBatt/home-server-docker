@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { Config } from "../../config.js";
 import type { FilamentParts } from "../filament/setup.js";
 import type { ModelLibrary } from "../modellibrary/library.js";
+import { mostNotes as mostHandNotes, type Notebook } from "../notebook/book.js";
 import { dataDir } from "../modes/setup.js";
 import type { PersonalStore } from "../privacy/stores.js";
 import { sliced as slicedEnding } from "../printer/commands.js";
@@ -11,15 +12,17 @@ import type { PrintRecord } from "../printer/history.js";
 import type { PrinterParts } from "../printer/setup.js";
 import type { PrintList } from "../printlist/printlist.js";
 import { ownOrigins } from "../settings/flip.js";
+import { allView, handBoards, type AllAsked, type AllView } from "./all.js";
+import { createLogMarks, marksFileName, type LogMarks } from "./marks.js";
 import { createWorkshopLog, logFileName, mostTitle, tidied, type LogFilament, type LogModel, type LogPrint, type WorkshopLog } from "./log.js";
 import { workshopLogStore } from "./privacy.js";
 import { workshopLogRoutes } from "./routes.js";
 import { readPrintSettings, speeds, type PrintSettings } from "./sliced-file.js";
 import { logView, type LogView, type PrintFacts } from "./view.js";
 
-export type LogParts = { log: WorkshopLog; file: string; view(words: readonly string[]): Promise<LogView>; printed(record: PrintRecord): Promise<void>; built(guide: { id: string; title: string; at?: number }): Promise<void>; ready(): Promise<void> };
+export type LogParts = { log: WorkshopLog; marks: LogMarks; file: string; marksFile: string; view(words: readonly string[]): Promise<LogView>; all(asked: AllAsked): Promise<AllView>; printed(record: PrintRecord): Promise<void>; built(guide: { id: string; title: string; at?: number }): Promise<void>; ready(): Promise<void> };
 type Ran = { file: { id: string; plate: number; path: string } | null; speed: string | null };
-export type LogPartsOptions = { dir?: string; printer?: Pick<PrinterParts, "prints" | "costs" | "files" | "link" | "power">; filament?: Pick<FilamentParts, "stock">; library?: Pick<ModelLibrary, "list">; printList?: Pick<PrintList, "view">; now?: () => number; newId?: () => string; note?: (event: string) => void };
+export type LogPartsOptions = { dir?: string; printer?: Pick<PrinterParts, "prints" | "costs" | "files" | "link" | "power">; filament?: Pick<FilamentParts, "stock">; library?: Pick<ModelLibrary, "list">; printList?: Pick<PrintList, "view">; notebook?: Pick<Notebook, "list" | "damaged">; brain?: boolean; now?: () => number; newId?: () => string; note?: (event: string) => void };
 
 export function plainName(value: string): string {
   return value.toLowerCase().replace(/\.(gcode\.)?3mf$|\.stl$/g, "").replace(/[^a-z0-9]+/g, "");
@@ -45,7 +48,8 @@ export function createLogParts(options: LogPartsOptions = {}): LogParts {
   const now = options.now ?? (() => Date.now());
   const dir = options.dir ?? dataDir;
   const log = createWorkshopLog({ dir, now, newId: options.newId, log: (event) => options.note?.(event) });
-  const loading = log.load().catch(() => undefined);
+  const marks = createLogMarks({ dir, log: (event) => options.note?.(event) });
+  const loading = Promise.all([log.load(), marks.load()]).catch(() => undefined);
 
   function ranAs(record: PrintRecord): Ran {
     const files = options.printer?.files;
@@ -113,29 +117,42 @@ export function createLogParts(options: LogPartsOptions = {}): LogParts {
   options.printer?.prints.onEnd((record) => void printed(record).catch(() => undefined));
   options.filament?.stock.onCounted((id) => void picked(id).catch(() => undefined));
 
+  async function factsOf(): Promise<Map<string, PrintFacts>> {
+    const facts = new Map<string, PrintFacts>();
+    const printer = options.printer;
+    if (printer !== undefined) for (const record of await printer.prints.list().catch(() => [])) facts.set(record.id, { cost: printer.costs.of(record), frame: record.frame });
+    return facts;
+  }
+
   return {
     log,
+    marks,
     file: join(dir, logFileName),
+    marksFile: join(dir, marksFileName),
     printed,
-    ready: () => loading,
+    ready: async () => void (await loading),
     async built(guide) {
       await loading;
       await log.addBuild(guide.title, /^[a-z0-9-]{1,40}$/.test(guide.id) ? guide.id : null, new Date(guide.at ?? now()).toISOString());
     },
     async view(words) {
       await loading;
-      const facts = new Map<string, PrintFacts>();
-      const printer = options.printer;
-      if (printer !== undefined) for (const record of await printer.prints.list().catch(() => [])) facts.set(record.id, { cost: printer.costs.of(record), frame: record.frame });
-      return logView(now(), log.entries(), facts, log.damaged(), words);
+      if (marks.damaged()) await marks.load();
+      return logView(now(), log.entries(), await factsOf(), log.damaged(), words, handBoards((await options.notebook?.list()) ?? [], marks.worked));
+    },
+    async all(asked) {
+      await loading;
+      if (marks.damaged()) await marks.load();
+      const notebook = (await options.notebook?.list()) ?? [];
+      return allView(now(), { log: log.entries(), notebook, facts: await factsOf(), worked: marks.worked, sentAt: marks.sentAt, damaged: { log: log.damaged(), notebook: (await options.notebook?.damaged()) ?? false }, brain: options.brain === true, handNotes: mostHandNotes }, asked);
     },
   };
 }
 
-export type LogWiring = { prefix: string; config: Config; parts?: LogParts; printer: PrinterParts | undefined; filament: FilamentParts | undefined; library: ModelLibrary; printList: PrintList; guest: () => boolean; locked: () => boolean; dir?: string };
+export type LogWiring = { prefix: string; config: Config; parts?: LogParts; printer: PrinterParts | undefined; filament: FilamentParts | undefined; library: ModelLibrary; printList: PrintList; notebook: Notebook | undefined; brain?: (note: { title: string; text: string }) => Promise<string>; guest: () => boolean; locked: () => boolean; dir?: string };
 
 export function setUpWorkshopLog(app: FastifyInstance, wiring: LogWiring): { parts: LogParts; stores: PersonalStore[] } {
-  const parts = wiring.parts ?? createLogParts({ dir: wiring.dir, printer: wiring.printer, filament: wiring.filament, library: wiring.library, printList: wiring.printList, note: (event) => app.log.warn({ workshopLog: { event } }, "workshop log") });
-  app.register(workshopLogRoutes, { prefix: wiring.prefix, log: parts.log, view: (words) => parts.view(words), guest: wiring.guest, locked: wiring.locked, origins: ownOrigins(wiring.config.hubHostname) });
-  return { parts, stores: [workshopLogStore(parts.log, parts.file)] };
+  const parts = wiring.parts ?? createLogParts({ dir: wiring.dir, printer: wiring.printer, filament: wiring.filament, library: wiring.library, printList: wiring.printList, notebook: wiring.notebook, brain: wiring.brain !== undefined, note: (event) => app.log.warn({ workshopLog: { event } }, "workshop log") });
+  app.register(workshopLogRoutes, { prefix: wiring.prefix, log: parts.log, marks: parts.marks, notebook: wiring.notebook, brain: wiring.brain, view: (words) => parts.view(words), all: (asked) => parts.all(asked), guest: wiring.guest, locked: wiring.locked, origins: ownOrigins(wiring.config.hubHostname) });
+  return { parts, stores: [workshopLogStore(parts.log, parts.marks, parts.file, parts.marksFile)] };
 }

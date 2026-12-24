@@ -42,7 +42,6 @@ const routes = {
   "projects-card": ["/api/projects"],
   "deckbuilder-card": ["/api/deckbuilder"],
   "catch-up": ["/api/catch-up"],
-  "notebook-card": ["/api/notebook"],
   "parts-card": ["/api/parts"],
   "lights-card": ["/api/lights"],
   "wake-card": ["/api/wake-light"],
@@ -70,7 +69,7 @@ const routes = {
   "modellib-card": ["/api/model-library"],
   "upkeep-card": ["/api/printer/upkeep"],
   "filament-card": ["/api/filament"],
-  "worklog-card": ["/api/workshop-log"],
+  "worklog-card": ["/api/workshop-log/all"],
   "make-card": ["/api/projects/last"],
   "image-updates": ["/api/image-updates"],
   "lib-card": ["/api/library", "/api/library/youtube"],
@@ -186,13 +185,12 @@ test("the projects, which are only there once they've been read, have it when a 
 
 test("guest mode is as it was: what's hidden there says so, with no Try again", async () => {
   const good = pageReplies();
-  const guest = { ...good, "/api/inbox": { ...good["/api/inbox"], items: [], guest: true }, "/api/deliveries": { ...good["/api/deliveries"], guest: true, count: 0, todayCount: 0, deliveries: [] }, "/api/bins": { at: "2026-12-14T08:05:00.000Z", guest: true, next: [], tomorrow: null, note: null, credit: "Bin days" }, "/api/privacy": () => replied(409, { error: "Not in guest mode" }), "/api/notebook": () => replied(403, { error: "The lab notebook is private while guests are here" }) };
+  const guest = { ...good, "/api/inbox": { ...good["/api/inbox"], items: [], guest: true }, "/api/deliveries": { ...good["/api/deliveries"], guest: true, count: 0, todayCount: 0, deliveries: [] }, "/api/bins": { at: "2026-12-14T08:05:00.000Z", guest: true, next: [], tomorrow: null, note: null, credit: "Bin days" }, "/api/privacy": () => replied(409, { error: "Not in guest mode" }) };
   const page = await openPage({ features: featuresOf("all"), replies: guest });
-  for (const [where, card] of [["jarvis/inbox", "inbox-card"], ["deliveries", "deliveries-card"], ["bins", "bins-card"], ["privacy", "privacy"], ["notebook", "notebook-card"]]) {
+  for (const [where, card] of [["jarvis/inbox", "inbox-card"], ["deliveries", "deliveries-card"], ["bins", "bins-card"], ["privacy", "privacy"]]) {
     await page.open(where);
     assert.equal(button(page, card), null, card);
   }
-  assert.match(page.text("notebook-status"), /private while guests are here/);
   assert.equal(page.byId("privacy").querySelector(".privacy-summary").textContent, "Hidden in guest mode.");
 });
 

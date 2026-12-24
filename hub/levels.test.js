@@ -39,7 +39,7 @@ test("the bar is the same four tabs and the talk button whatever is switched on,
 });
 
 test("each old tab's hash, and each section's, opens its page as the app opens", async () => {
-  const lands = { "": "home", "#media": "media", "#deals": "deals", "#server": "more", "#wand": "wall", "#deck": "wall", "#projects": "projects", "#notebook": "notebook", "#nowhere": "home" };
+  const lands = { "": "home", "#media": "media", "#deals": "deals", "#server": "more", "#wand": "wall", "#deck": "wall", "#projects": "projects", "#notebook": "workshop", "#nowhere": "home" };
   for (const [hash, at] of Object.entries(lands)) {
     const page = await openPage({ features: featuresOf("all"), replies: pageReplies(), hash });
     assert.equal(where(page), at, hash);
@@ -194,12 +194,12 @@ test("each page asks only for its own cards when it opens and on the 30 second t
   const anywhere = ["/api/spotify/playing", "/api/talk/status", "/api/opens", "/api/mode", "/api/lockdown"];
   const quiet = (/** @type {string[]} */ own) => page.asks.map((one) => one.path.split("?")[0]).filter((path) => !anywhere.includes(path) && !own.includes(path));
   page.forget();
-  await page.open("notebook");
+  await page.open("workshop/log");
   await page.pass(6 * 60_000, 30_000);
-  assert.ok(page.asked("/api/notebook") >= 2, "it's asked again while it's open");
+  assert.ok(page.asked("/api/workshop-log/all") >= 2, "it's asked again while it's open");
   page.forget();
   await page.pass(6 * 60_000, 30_000);
-  assert.deepEqual(quiet(["/api/notebook"]), []);
+  assert.deepEqual(quiet(["/api/workshop-log/all", "/api/model-library"]), []);
   page.forget();
   await page.click("tab-button-media");
   await page.pass(6 * 60_000, 10_000);

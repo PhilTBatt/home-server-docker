@@ -47,7 +47,6 @@ test("without a notebook every route is a 404 that says so, and nothing is writt
     app.inject({ method: "POST", url: "/notebook/0123456789ab/photos", headers: jpeg, payload: madeJpeg() }),
     app.inject({ method: "GET", url: "/notebook/photos/0123456789abcdef" }),
     app.inject({ method: "POST", url: "/notebook/0123456789ab/brain" }),
-    app.inject({ method: "DELETE", url: "/notebook/0123456789ab" }),
   ];
   for (const reply of await Promise.all(asks)) assert.deepEqual([reply.statusCode, reply.json()], [404, notebookOff]);
   assert.deepEqual(await readdir(dir), []);
@@ -155,11 +154,10 @@ test("sending to the brain writes one note through the inbox's own rules, once, 
   assert.equal((await failing.app.inject({ method: "GET", url: "/notebook" })).json().entries[0].sentAt, null, "not marked sent, so it can be tried again");
 });
 
-test("deleting an entry removes it and its photos", async () => {
-  const { app, dir } = await build();
+test("nothing here deletes: an entry and its photos go only through the Log's routes, which take the phone's own page alone", async () => {
+  const { app } = await build();
   const entry = (await app.inject({ method: "POST", url: "/notebook", payload: { kind: "board", title: "x", notes: "" } })).json().entry;
-  await app.inject({ method: "POST", url: `/notebook/${entry.id}/photos`, headers: jpeg, payload: madeJpeg() });
-  assert.deepEqual((await app.inject({ method: "DELETE", url: `/notebook/${entry.id}` })).json(), { removed: entry.id });
-  assert.deepEqual(await readdir(join(dir, "photos")), []);
-  assert.deepEqual((await app.inject({ method: "DELETE", url: `/notebook/${entry.id}` })).json(), noEntry);
+  const { photo } = (await app.inject({ method: "POST", url: `/notebook/${entry.id}/photos`, headers: jpeg, payload: madeJpeg() })).json();
+  for (const url of [`/notebook/${entry.id}`, `/notebook/${entry.id}/photos/${photo}`]) assert.equal((await app.inject({ method: "DELETE", url })).statusCode, 404, url);
+  assert.equal((await app.inject({ method: "GET", url: "/notebook" })).json().entries[0].photos.length, 1);
 });
