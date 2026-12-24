@@ -103,25 +103,20 @@ export function offBoardSpots(circuit: Circuit): Map<string, Point> {
     sides[y < 8.5 * pitch ? "top" : "bottom"].push({ id: part.id, x });
   }
   const gap = 92;
-  const roomOf = (id: string): number => (kitBodies[circuit.parts.find((part) => part.id === id)?.kind ?? ""]?.width ?? 84) / 2;
   const least = plastic.x + 40;
   const most = plastic.x + plastic.width - 40;
   for (const side of ["top", "bottom"] as const) {
     const row = sides[side].sort((left, right) => left.x - right.x || (left.id < right.id ? -1 : 1));
     let last = Number.NEGATIVE_INFINITY;
-    let lastRoom = 0;
     for (const one of row) {
-      one.x = Math.max(least, one.x, last + Math.max(gap, roomOf(one.id) + lastRoom + 8));
+      one.x = Math.max(least, one.x, last + gap);
       last = one.x;
-      lastRoom = roomOf(one.id);
     }
     let next = Number.POSITIVE_INFINITY;
-    let nextRoom = 0;
     for (let index = row.length - 1; index >= 0; index -= 1) {
       const one = row[index] as { id: string; x: number };
-      one.x = Math.min(one.x, most, next - Math.max(gap, roomOf(one.id) + nextRoom + 8));
+      one.x = Math.min(one.x, most, next - gap);
       next = one.x;
-      nextRoom = roomOf(one.id);
     }
     for (const one of row) spots.set(one.id, { x: one.x, y: side === "top" ? plastic.y - 44 : plastic.y + plastic.height + 44 });
   }
@@ -133,8 +128,6 @@ function clamp(value: number, least: number, most: number): number {
 }
 
 export const breakouts: readonly Part["kind"][] = ["imu", "sht", "lux", "pir", "bme", "veml", "oled", "dial"];
-
-export const kitBodies: Readonly<Record<string, Size>> = { joystick: { width: 70, height: 64 }, keypad: { width: 84, height: 86 }, lcd: { width: 176, height: 68 }, servo: { width: 76, height: 60 }, sonar: { width: 92, height: 44 } };
 
 export function bodyOf(part: Part, spot?: Point): Body {
   const points = part.at.map(holePoint);
@@ -179,8 +172,6 @@ export function bodyOf(part: Part, spot?: Point): Body {
   if (kind === "motor") return { shape: "round", x: centre.x, y: centre.y, r: 21 };
   if (kind === "battery") return { shape: "box", x: centre.x - 32, y: centre.y - 19, width: 64, height: 38 };
   if (kind === "supply") return { shape: "box", x: centre.x - 30, y: centre.y - 17, width: 60, height: 34 };
-  const kit = kitBodies[kind];
-  if (kit !== undefined) return { shape: "box", x: centre.x - kit.width / 2, y: centre.y - kit.height / 2, width: kit.width, height: kit.height };
   if (kind === "reed") return { shape: "box", x: centre.x - 30, y: centre.y - 11, width: 60, height: 22 };
   if (kind === "beam") return { shape: "box", x: centre.x - 46, y: centre.y - 13, width: 92, height: 26 };
   return { shape: "box", x: centre.x - 42, y: centre.y - 12, width: 84, height: 24 };

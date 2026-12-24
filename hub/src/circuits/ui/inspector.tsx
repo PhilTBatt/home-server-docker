@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { isKit } from "../kit.js";
-import { KitControls } from "./kit-controls.js";
 import { catalogue, humidityOf, ledColours, luxOf, wireColours, type Circuit, type Field, type LedColour, type Part, type Wire, type WireColour } from "../model.js";
 import { holePoint } from "../geometry.js";
 import { canSwap, turnSpot, type Selection } from "../store.js";
@@ -160,7 +158,6 @@ function PartControls({ part, circuit, actions }: { part: Part; circuit: Circuit
   const leftSet = aFirst ? 0 : 1;
   if (isSensor(part)) return <SensorControls part={part} onSet={(field, value, merge) => actions.setField(part.id, field, value, merge)} />;
   if (isGadget(part.kind)) return <GadgetControls part={part} onSet={(field, value, merge) => actions.setField(part.id, field, value, merge)} />;
-  if (isKit(part.kind)) return <KitControls part={part} onSet={(field, value, merge) => actions.setField(part.id, field, value, merge)} />;
   return (
     <div class="cs-controls">
       {fields.includes("value") && part.value !== undefined ? (

@@ -30,11 +30,6 @@ export type Kind =
   | "sht"
   | "lux"
   | "pir"
-  | "joystick"
-  | "keypad"
-  | "lcd"
-  | "servo"
-  | "sonar"
   | "reed"
   | "beam"
   | "bme"
@@ -90,11 +85,6 @@ export const kinds: readonly Kind[] = [
   "sht",
   "lux",
   "pir",
-  "joystick",
-  "keypad",
-  "lcd",
-  "servo",
-  "sonar",
   "reed",
   "beam",
   "bme",
@@ -129,11 +119,6 @@ export const catalogue: Readonly<Record<Kind, CatalogueEntry>> = {
   sht: { prefix: "sht", name: "Temperature and humidity sensor (SHT40)", legs: ["vin", "3vo", "gnd", "scl", "sda"], footprint: "row", fields: ["value", "set"], defaults: { value: 21, set: 0.45 }, range: [-10, 50] },
   lux: { prefix: "lux", name: "Light sensor (BH1750)", legs: ["vin", "3vo", "gnd", "scl", "sda", "addr"], footprint: "row", fields: ["set"], defaults: { set: 0.5 } },
   pir: { prefix: "pir", name: "PIR motion sensor", legs: ["vcc", "out", "gnd"], footprint: "row", fields: ["set"], defaults: { set: 0 } },
-  joystick: { prefix: "joy", name: "Joystick (two axes and a press)", legs: ["gnd", "vcc", "vrx", "vry", "sw"], footprint: "lead", fields: ["value", "set"], defaults: { value: 0.5, set: 0.5 }, range: [0, 1] },
-  keypad: { prefix: "kp", name: "Keypad (4 by 4 matrix)", legs: ["r1", "r2", "r3", "r4", "c1", "c2", "c3", "c4"], footprint: "lead", fields: [], defaults: {} },
-  lcd: { prefix: "lcd", name: "Character screen (LCD1602, 16 pins)", legs: ["vss", "vdd", "v0", "rs", "rw", "e", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a", "k"], footprint: "lead", fields: [], defaults: {} },
-  servo: { prefix: "srv", name: "Hobby servo (SG90 size)", legs: ["gnd", "v", "sig"], footprint: "lead", fields: [], defaults: {} },
-  sonar: { prefix: "dist", name: "Ultrasonic distance sensor (HC-SR04)", legs: ["vcc", "trig", "echo", "gnd"], footprint: "lead", fields: ["value"], defaults: { value: 20 }, range: [2, 400] },
   reed: { prefix: "reed", name: "Door contact (reed switch)", legs: ["a", "b"], footprint: "lead", fields: ["set"], defaults: { set: 1 } },
   beam: { prefix: "beam", name: "Infrared break beam (sender and receiver)", legs: ["led", "ledgnd", "vcc", "out", "gnd"], footprint: "lead", fields: ["set"], defaults: { set: 1 } },
   bme: { prefix: "bme", name: "Temperature, humidity and pressure sensor (BME280)", legs: ["vcc", "gnd", "sda", "scl", "addr", "cs"], footprint: "row", fields: ["value", "set", "count"], defaults: { value: 21, set: 0.45, count: 43 }, range: [-10, 50] },
@@ -206,7 +191,6 @@ export const supplyElectrics = { volts: 5, ohms: 0.1 } as const;
 export const stripElectrics = { volts: 5, idleAmpsEach: 0.001, fullAmpsEach: 0.06 } as const;
 export const imuElectrics = { loadOhms: 825, pullOhms: 4700 } as const;
 export const breakoutElectrics = { loadOhms: 10000, pullOhms: 10000, regulatorOhms: 10 } as const;
-export const kitElectrics = { stickOhms: 10000, keyOhms: 100, lcdLoadOhms: 3300, lcdLadderOhms: 11000, lcdLightOhms: 250, servoOhms: 500, sonarLoadOhms: 333, sonarOutOhms: 100 } as const;
 export const pirElectrics = { loadOhms: 33000, outOhms: 1000 } as const;
 export const beamElectrics = { senderOhms: 180, loadOhms: 10000, stageOhms: 10000 } as const;
 export const gadgetElectrics: Readonly<Record<string, { power: string; loadOhms: number; pullOhms: number }>> = {
@@ -722,33 +706,6 @@ export function netlistOf(circuit: Circuit, live: Live = {}): Netlist {
     } else if (part.kind === "pir") {
       elements.push({ type: "r", id, a: leg(0), b: leg(2), ohms: pirElectrics.loadOhms });
       elements.push({ type: "r", id: `${id}.out`, a: set === 1 ? leg(0) : leg(2), b: leg(1), ohms: pirElectrics.outOhms });
-    } else if (part.kind === "joystick") {
-      const half = kitElectrics.stickOhms;
-      elements.push({ type: "r", id: `${id}.xa`, a: leg(1), b: leg(2), ohms: Math.max(1, half * (1 - set)) });
-      elements.push({ type: "r", id: `${id}.xb`, a: leg(2), b: leg(0), ohms: Math.max(1, half * set) });
-      elements.push({ type: "r", id: `${id}.ya`, a: leg(1), b: leg(3), ohms: Math.max(1, half * (1 - value)) });
-      elements.push({ type: "r", id: `${id}.yb`, a: leg(3), b: leg(0), ohms: Math.max(1, half * value) });
-      elements.push({ type: "r", id: `${id}.s`, a: leg(4), b: leg(0), ohms: pressed.includes(id) ? contactOhms : openOhms });
-    } else if (part.kind === "keypad") {
-      for (let key = 0; key < 16; key += 1) {
-        if (pressed.includes(`${id}.${key + 1}`)) elements.push({ type: "r", id: `${id}.k${key + 1}`, a: leg(key >> 2), b: leg(4 + (key & 3)), ohms: kitElectrics.keyOhms });
-      }
-      for (let line = 1; line < 8; line += 1) elements.push({ type: "r", id: `${id}.l${line}`, a: leg(line - 1), b: leg(line), ohms: openOhms });
-    } else if (part.kind === "lcd") {
-      elements.push({ type: "r", id, a: leg(1), b: leg(0), ohms: kitElectrics.lcdLoadOhms });
-      elements.push({ type: "r", id: `${id}.v0`, a: leg(1), b: leg(2), ohms: kitElectrics.lcdLadderOhms });
-      elements.push({ type: "r", id: `${id}.rw`, a: leg(1), b: leg(4), ohms: openOhms });
-      for (const [index, name] of [[3, "rs"], [5, "e"], [6, "d0"], [7, "d1"], [8, "d2"], [9, "d3"], [10, "d4"], [11, "d5"], [12, "d6"], [13, "d7"]] as const) {
-        elements.push({ type: "r", id: `${id}.${name}`, a: leg(index), b: leg(0), ohms: openOhms });
-      }
-      elements.push({ type: "r", id: `${id}.light`, a: leg(14), b: leg(15), ohms: kitElectrics.lcdLightOhms });
-    } else if (part.kind === "servo") {
-      elements.push({ type: "r", id, a: leg(1), b: leg(0), ohms: kitElectrics.servoOhms });
-      elements.push({ type: "r", id: `${id}.sig`, a: leg(2), b: leg(0), ohms: openOhms });
-    } else if (part.kind === "sonar") {
-      elements.push({ type: "r", id, a: leg(0), b: leg(3), ohms: kitElectrics.sonarLoadOhms });
-      elements.push({ type: "r", id: `${id}.trig`, a: leg(1), b: leg(3), ohms: openOhms });
-      elements.push({ type: "r", id: `${id}.echo`, a: leg(2), b: pressed.includes(id) ? leg(0) : leg(3), ohms: kitElectrics.sonarOutOhms });
     } else if (part.kind === "reed") {
       elements.push({ type: "r", id, a: leg(0), b: leg(1), ohms: set === 1 ? contactOhms : openOhms });
     } else if (part.kind === "beam") {

@@ -1,12 +1,10 @@
 import type { ComponentChildren } from "preact";
 import { catalogue, picoPins, type Hole, type LedColour, type Part, type WireColour } from "../model.js";
 import { bodyOf, coveredHoles, holePoint, resistorBands, type Point } from "../geometry.js";
-import type { KitShow } from "../kit-types.js";
 import { valueWords } from "../words.js";
 import { GadgetShape } from "./gadget-shapes.js";
-import { KitShape, kitLeadStarts } from "./kit-shapes.js";
 
-export type Decoration = { glow?: number; burnt?: boolean; pressed?: boolean; spin?: number; note?: string; rgb?: readonly number[]; smoking?: boolean; sounding?: boolean; spinning?: number; warn?: boolean; screen?: string; kit?: KitShow };
+export type Decoration = { glow?: number; burnt?: boolean; pressed?: boolean; spin?: number; note?: string; rgb?: readonly number[]; smoking?: boolean; sounding?: boolean; spinning?: number; warn?: boolean; screen?: string };
 
 export const wireHues: Readonly<Record<WireColour, string>> = {
   red: "#d9382e",
@@ -549,8 +547,6 @@ export function leadStartsOf(part: Part, spot: Point): Point[] {
   if (part.kind === "supply") return leadStarts(spot, 12, 2, down, 15);
   if (part.kind === "motor") return leadStarts(spot, 9, 2, down, 19);
   if (part.kind === "strip") return leadStarts({ x: spot.x - 26, y: spot.y }, 9, 3, down, 10);
-  const kit = kitLeadStarts(part, spot, down);
-  if (kit !== null) return kit;
   if (part.kind === "reed") return leadStarts({ x: spot.x - 13, y: spot.y }, 9, 2, down, 11);
   if (part.kind === "beam") return leadStarts(spot, 36, 5, down, 13);
   return [];
@@ -724,8 +720,6 @@ export function PartShape({ part, spot, decoration = null, bare = false, crowd =
       <Breakout part={part} />
     ) : kind === "bme" || kind === "veml" || kind === "oled" || kind === "dial" ? (
       <GadgetShape part={part} screen={decoration?.screen ?? null} />
-    ) : kind === "joystick" || kind === "keypad" || kind === "lcd" || kind === "servo" || kind === "sonar" ? (
-      <KitShape part={part} spot={at} bare={bare} show={decoration?.kit ?? null} />
     ) : kind === "reed" ? (
       <Reed part={part} spot={at} bare={bare} />
     ) : kind === "beam" ? (
@@ -781,11 +775,6 @@ export const trayParts: Readonly<Record<string, Part>> = {
   sht: { id: "sht1", kind: "sht", at: ["e1", "e2", "e3", "e4", "e5"], value: 21, set: 0.45 },
   lux: { id: "lux1", kind: "lux", at: ["e1", "e2", "e3", "e4", "e5", "e6"], set: 0.5 },
   pir: { id: "pir1", kind: "pir", at: ["e1", "e2", "e3"], set: 0 },
-  joystick: { id: "joy1", kind: "joystick", at: ["tp1", "tp2", "tp3", "tp4", "tp5"], value: 0.5, set: 0.5 },
-  keypad: { id: "kp1", kind: "keypad", at: ["tp1", "tp2", "tp3", "tp4", "tp5", "tp6", "tp7", "tp8"] },
-  lcd: { id: "lcd1", kind: "lcd", at: Array.from({ length: 16 }, (_, index) => `tp${index + 1}`) },
-  servo: { id: "srv1", kind: "servo", at: ["tp1", "tp2", "tp3"] },
-  sonar: { id: "dist1", kind: "sonar", at: ["tp1", "tp2", "tp3", "tp4"], value: 20 },
   reed: { id: "reed1", kind: "reed", at: ["tp1", "tp2"], set: 1 },
   beam: { id: "beam1", kind: "beam", at: ["tp1", "tp2", "tp3", "tp4", "tp5"], set: 1 },
   bme: { id: "bme1", kind: "bme", at: ["e1", "e2", "e3", "e4", "e5", "e6"], value: 21, set: 0.45, count: 43 },

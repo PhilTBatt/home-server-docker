@@ -620,8 +620,6 @@ function footprintOf(board: Board, part: Part): { width: number; depth: number }
   if (part.kind === "battery") return (part.value ?? 9) >= 9 ? { width: 55.5, depth: 26.5 } : { width: 60, depth: Math.round((part.value ?? 3) / 1.5) * 15.2 + 2.4 };
   if (part.kind === "supply") return { width: 18, depth: 53 };
   if (part.kind === "motor") return { width: 44, depth: 22 };
-  const kitSize = kitSizes[part.kind];
-  if (kitSize !== undefined) return { width: kitSize.width, depth: kitSize.depth };
   if (part.kind === "reed") return { width: 46, depth: 14 };
   if (part.kind === "beam") return { width: 60, depth: 14 };
   const strip = stripRows(board, part.count ?? 1);
@@ -766,40 +764,6 @@ function motor(make: Maker, slot: Slot): void {
   lead(make, part, 1, [x - 21.4, 11, z + 5], wireHex.black as string);
 }
 
-const kitSizes: Readonly<Record<string, { width: number; depth: number; height: number; body: string; leads: readonly string[] }>> = {
-  joystick: { width: 34, depth: 26, height: 12, body: "#1d1f24", leads: ["black", "red", "yellow", "green", "blue"] },
-  keypad: { width: 69, depth: 77, height: 1.2, body: "#23262b", leads: ["white", "white", "white", "white", "yellow", "yellow", "yellow", "yellow"] },
-  lcd: { width: 80, depth: 36, height: 9, body: "#1f6b46", leads: ["black", "red", "yellow", "green", "black", "blue", "white", "white", "white", "white", "orange", "orange", "orange", "orange", "red", "black"] },
-  servo: { width: 23, depth: 12.5, height: 22, body: "#2f6fe0", leads: ["black", "red", "orange"] },
-  sonar: { width: 45, depth: 20, height: 3, body: "#2456a6", leads: ["red", "yellow", "green", "black"] },
-};
-
-function kit(make: Maker, slot: Slot): void {
-  const part = slot.part;
-  const size = kitSizes[part.kind];
-  if (size === undefined) return;
-  const x = slot.x;
-  const z = slot.z;
-  const top = size.height;
-  make.add(part.id, "body", "box", [x, top / 2, z], [size.width, top, size.depth], size.body, "gloss");
-  if (part.kind === "joystick") {
-    make.add(part.id, "dome", "sphere", [x + 3, top, z], [18, 10, 18], "#15171a", "matte");
-    make.add(part.id, "cap", "cylinder", [x + 3 + ((part.set ?? 0.5) - 0.5) * 6, top + 9, z - ((part.value ?? 0.5) - 0.5) * 6], [16, 4, 16], "#30343a", "matte");
-  } else if (part.kind === "keypad") {
-    for (let key = 0; key < 16; key += 1) make.add(part.id, "key", "box", [x - 22.5 + (key & 3) * 15, top + 0.4, z - 24 + (key >> 2) * 15], [11, 0.8, 11], (key & 3) === 3 || key >= 12 ? "#b23a48" : "#3a6ea5", "matte");
-  } else if (part.kind === "lcd") {
-    make.add(part.id, "frame", "box", [x, top + 2, z], [71, 4, 24], "#15171a", "matte");
-    make.add(part.id, "glass", "box", [x, top + 4.1, z], [64, 0.4, 14], "#9bd65a", "gloss");
-  } else if (part.kind === "servo") {
-    make.add(part.id, "ears", "box", [x, 16, z], [32, 2.5, 12], size.body, "gloss");
-    make.add(part.id, "boss", "cylinder", [x - 5, top + 2, z], [11.5, 4, 11.5], size.body, "gloss");
-    make.add(part.id, "horn", "box", [x - 5, top + 5, z], [22, 1.4, 4], "#eef1f4", "gloss");
-  } else if (part.kind === "sonar") {
-    for (const across of [-13, 13]) make.add(part.id, "eye", "cylinder", [x + across, top + 6, z], [16, 12, 16], "#aeb6bf", "metal");
-  }
-  size.leads.forEach((colour, index) => lead(make, part, index, [x + (size.leads.length === 1 ? 0 : (index / (size.leads.length - 1) - 0.5) * Math.min(size.width - 6, size.leads.length * 2.54)), Math.min(top, 4), z - slot.far * (size.depth / 2)], wireHex[colour] as string));
-}
-
 function reed(make: Maker, slot: Slot): void {
   const part = slot.part;
   const x = slot.x;
@@ -915,7 +879,7 @@ const onBoard: Partial<Record<Part["kind"], (make: Maker, part: Part) => void>> 
   dial: breakout,
 };
 
-const offBoard: Partial<Record<Part["kind"], (make: Maker, slot: Slot) => void>> = { battery, supply, motor, strip, joystick: kit, keypad: kit, lcd: kit, servo: kit, sonar: kit, reed, beam };
+const offBoard: Partial<Record<Part["kind"], (make: Maker, slot: Slot) => void>> = { battery, supply, motor, strip, reed, beam };
 
 export function sceneOf(circuit: Circuit): Solid[] {
   const make = maker(circuit.board);

@@ -45,7 +45,7 @@ const labelGap = 8;
 const labelSize = 22;
 const lineGap = 24;
 const twoLegged: ReadonlySet<Kind> = new Set<Kind>(["battery", "supply", "resistor", "led", "capacitor", "button", "diode", "motor", "buzzer", "ldr", "reed"]);
-const chips: ReadonlySet<Kind> = new Set<Kind>(["strip", "imu", "sht", "lux", "pir", "joystick", "keypad", "lcd", "servo", "sonar", "beam", "bme", "veml", "oled", "dial"]);
+const chips: ReadonlySet<Kind> = new Set<Kind>(["strip", "imu", "sht", "lux", "pir", "beam", "bme", "veml", "oled", "dial"]);
 
 function upper(id: string): string {
   return id.toUpperCase();
@@ -104,11 +104,6 @@ function rawPins(part: Part): { key: string; legs: string[]; hole: string }[] {
     sht: ["vin", "3vo", "gnd", "scl", "sda"],
     lux: ["vin", "3vo", "gnd", "scl", "sda", "addr"],
     pir: ["vcc", "out", "gnd"],
-    joystick: ["gnd", "vcc", "vrx", "vry", "sw"],
-    keypad: ["r1", "r2", "r3", "r4", "c1", "c2", "c3", "c4"],
-    lcd: ["vss", "vdd", "v0", "rs", "rw", "e", "d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "a", "k"],
-    servo: ["gnd", "v", "sig"],
-    sonar: ["vcc", "trig", "echo", "gnd"],
     reed: ["a", "b"],
     beam: ["led", "ledgnd", "vcc", "out", "gnd"],
     bme: ["vcc", "gnd", "sda", "scl", "addr", "cs"],
@@ -129,17 +124,13 @@ const roles: Readonly<Record<string, Readonly<Record<string, Role>>>> = {
   sht: { vin: "up", gnd: "down" },
   lux: { vin: "up", gnd: "down" },
   pir: { vcc: "up", gnd: "down" },
-  joystick: { vcc: "up", gnd: "down" },
-  lcd: { vdd: "up", vss: "down" },
-  servo: { v: "up", gnd: "down" },
-  sonar: { vcc: "up", gnd: "down" },
   beam: { vcc: "up", gnd: "down" },
   bme: { vcc: "up", gnd: "down" },
   veml: { vin: "up", gnd: "down" },
   oled: { vcc: "up", gnd: "down" },
   dial: { "3v3": "up", gnd: "down" },
 };
-const axisKeys: Readonly<Record<string, string>> = { pot: "a", switch: "c", npn: "c", nmos: "d", strip: "v", imu: "vcc", sht: "vin", lux: "vin", pir: "vcc", joystick: "vcc", keypad: "r1", lcd: "vdd", servo: "v", sonar: "vcc", beam: "vcc", bme: "vcc", veml: "vin", oled: "vcc", dial: "3v3" };
+const axisKeys: Readonly<Record<string, string>> = { pot: "a", switch: "c", npn: "c", nmos: "d", strip: "v", imu: "vcc", sht: "vin", lux: "vin", pir: "vcc", beam: "vcc", bme: "vcc", veml: "vin", oled: "vcc", dial: "3v3" };
 
 function drawUnit(unit: Unit, at: Spot, live: Live | undefined): { made: KindSymbol; extra: SymbolNode[]; words: Bounds[] } {
   const part = unit.part;
@@ -153,7 +144,7 @@ function drawUnit(unit: Unit, at: Spot, live: Live | undefined): { made: KindSym
     ...(part.set === undefined ? {} : { set: part.set }),
     ...(part.count === undefined ? {} : { count: part.count }),
     ...(kind === "button" ? { pressed: live?.pressed?.includes(part.id) === true } : {}),
-    ...(kind === "imu" || kind === "sht" || kind === "lux" || kind === "pir" || kind === "lcd" ? { shown: unit.pins.map((pin) => pin.key) } : {}),
+    ...(kind === "imu" || kind === "sht" || kind === "lux" || kind === "pir" ? { shown: unit.pins.map((pin) => pin.key) } : {}),
     ...(gadgetKinds.includes(kind) ? { shown: unit.pins.map((pin) => pin.key) } : {}),
     ...(unit.simple === undefined ? {} : { simple: unit.simple }),
   });
@@ -278,7 +269,6 @@ function plan(circuit: Circuit, live: Live | undefined, strict = false): Plan {
     }
     if (part.kind === "sht" || part.kind === "lux") shown = raw.filter((pin) => pin.key === "vin" || pin.key === "gnd" || pin.key === "scl" || pin.key === "sda" || !isOpen(pin.net));
     if (gadgetKinds.includes(part.kind)) shown = raw.filter((pin) => pin.key === gadgetElectrics[part.kind]?.power || pin.key === "gnd" || pin.key === "scl" || pin.key === "sda" || !isOpen(pin.net));
-    if (part.kind === "lcd") shown = raw.filter((pin) => !["d0", "d1", "d2", "d3"].includes(pin.key) || !isOpen(pin.net));
     if (part.kind === "imu") shown = raw.filter((pin) => pin.key === "vcc" || pin.key === "gnd" || pin.key === "scl" || pin.key === "sda" || !isOpen(pin.net));
     const plain = twoLegged.has(part.kind) || simple !== undefined;
     const pins: Pin[] = shown.map((pin, at) => {

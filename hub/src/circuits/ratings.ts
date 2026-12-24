@@ -14,8 +14,6 @@ const buzzerSheet = { title: "TMB12A05 active buzzer datasheet", url: "https://w
 const pololuMotor = { title: "Pololu 1117: 130-size brushed DC motor", url: "https://www.pololu.com/product/1117" };
 const breadboard = { title: "Wikipedia: Breadboard", url: "https://en.wikipedia.org/wiki/Breadboard" };
 const neopixelPower = { title: "Adafruit NeoPixel Uberguide: powering NeoPixels", url: "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels" };
-const hcsr04 = { title: "HC-SR04 ultrasonic ranging module datasheet", url: "https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf" };
-const sg90 = { title: "SG90 micro servo datasheet (a university's copy)", url: "https://tams.informatik.uni-hamburg.de/lehre/2023ss/vorlesung/es/doc/sg90.pdf" };
 const ws2812b = { title: "WS2812B datasheet (Adafruit-hosted copy)", url: "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf" };
 
 function rating(id: string, value: number, unit: string, words: string, source: Rating["source"], confirmed = true): Rating {
@@ -44,10 +42,6 @@ export const ratings = {
   buzzerMaxVolts: rating("buzzerMaxVolts", 7, "V", "The buzzer works from 3 V to 7 V.", buzzerSheet),
   motorStallAmps: rating("motorStallAmps", 0.8, "A", "A small DC motor pulls about 800 mA when it is held still at 6 V.", pololuMotor),
   motorRpm: rating("motorRpm", 11500, "rpm", "A small DC motor spins at about 11,500 rpm on 6 V with nothing on its shaft.", pololuMotor),
-  adcPins: rating("adcPins", 3, "pins", "A Pico has three pins that can measure a voltage: GP26, GP27 and GP28.", picoSheet),
-  sonarMinVolts: rating("sonarMinVolts", 5, "V", "An HC-SR04 works from 5 V.", hcsr04),
-  servoMinVolts: rating("servoMinVolts", 4.8, "V", "An SG90 servo is made for 4.8 V.", sg90),
-  lcdMinVolts: rating("lcdMinVolts", 4.5, "V", "A typical LCD1602 wants about 4.5 V, both as its supply and between VDD and its contrast pin.", null, false),
   breadboardAmps: rating("breadboardAmps", 1, "A", "A typical breadboard clip is good for about 1 A.", breadboard, false),
   shortOhms: rating("shortOhms", 1, "Ω", "The studio's own rule, typical of a dead short: under 1 Ω between a supply's plus and minus counts as one.", null, false),
   stripAmpsEach: rating("stripAmpsEach", 0.06, "A", "Each LED on a WS2812B strip takes up to 60 mA at full white.", neopixelPower),

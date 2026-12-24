@@ -27,11 +27,6 @@ All from `hub/src/circuits/model.ts` (the format, the catalogue and the Pico's p
 | `sht` (SHT40 temperature and humidity) | `sht1` | `vin 3vo gnd scl sda` | row | `value` degrees C, -10 to 50 (21); `set` 0 to 1, the humidity (0.45); one per circuit |
 | `lux` (BH1750 light sensor) | `lux1` | `vin 3vo gnd scl sda addr` | row | `set` 0 to 1, the light, 0 dark to about 31,600 lux (0.5); one per circuit |
 | `pir` (mini PIR) | `pir1` | `vcc out gnd` | row | `set` 0 or 1: 1 is movement, `out` high (0) |
-| `joystick` (two-axis joystick) | `joy1` | `gnd vcc vrx vry sw` | leads | `set` 0 to 1 across and `value` 0 to 1 up (0.5 each); feed it 3V3, and VRx and VRy only read on GP26 to GP28 |
-| `keypad` (4 by 4 keypad) | `kp1` | `r1 r2 r3 r4 c1 c2 c3 c4` | leads | none; keys are held on the phone only |
-| `lcd` (LCD1602, 16 pins) | `lcd1` | `vss vdd v0 rs rw e d0 d1 d2 d3 d4 d5 d6 d7 a k` | leads | none; needs 5 V, RW on ground and V0 near ground |
-| `servo` (hobby servo) | `srv1` | `gnd v sig` | leads | none; needs 5 V on `v` |
-| `sonar` (HC-SR04) | `dist1` | `vcc trig echo gnd` | leads | `value` 2 to 400 cm (20), 400 being nothing in range; needs 5 V, and Echo needs two resistors before a Pico pin |
 | `reed` (door contact) | `reed1` | `a b` | leads | `set` 0 or 1: 1 is shut, the leads joined (1) |
 | `beam` (infrared break beam pair) | `beam1` | `led ledgnd vcc out gnd` | leads | `set` 0 or 1: 1 is clear, the receiver seeing the sender (1) |
 | `bme` (BME280 temperature, humidity and pressure) | `bme1` | `vcc gnd sda scl addr cs` | row | `value` degrees C, -10 to 50 (21); `set` 0 to 1, the humidity (0.45); `count` 1 to 60, the pressure in hPa less 970 (43). I2C 0x77, or 0x76 with `addr` wired to ground |
@@ -114,7 +109,6 @@ GP pins are what code names: `Pin(15)` is GP15. Every other hole in a pin's stri
   - `supply-limited`: the supply can't give that much, and is folding back.
   - `reversed-cap`: a capacitor of 1 µF or more has over 1 V the wrong way.
   - `transistor-over`: a transistor is carrying more than it's rated for.
-  - `wired-wrong`: a joystick, screen, servo or distance sensor is wired in a way that harms nothing but can't work (the wrong voltage, a contrast pin left loose, a divider that leaves too little).
 
   The hub's own numbers only ever give `led-burnt`, `resistor-hot` and `supply-limited`. The rest come from the phone.
 

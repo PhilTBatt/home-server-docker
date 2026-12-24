@@ -67,7 +67,7 @@ for (const id of ids) {
 
 test("unconfirmed ratings have no source or one that is not a maker's datasheet", () => {
   const loose = ids.map((id) => /** @type {Record<string, import("./src/circuits/ratings.js").Rating>} */ (ratings)[id]).filter((rating) => !rating.confirmed);
-  assert.deepEqual(loose.map((rating) => rating.id).sort(), ["breadboardAmps", "capReverseVolts", "lcdMinVolts", "shortOhms", "stripMinVolts"]);
+  assert.deepEqual(loose.map((rating) => rating.id).sort(), ["breadboardAmps", "capReverseVolts", "shortOhms", "stripMinVolts"]);
   assert.equal(ratings.shortOhms.source, null);
   for (const rating of loose) if (rating.source !== null) assert.match(rating.source.url, /wikipedia\.org|sparkfun\.com|adafruit\.com/);
 });

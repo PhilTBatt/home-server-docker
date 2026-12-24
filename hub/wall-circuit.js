@@ -5,7 +5,7 @@ export const staleAfterMs = 5_000;
 export const heldAfterQuietMs = 120_000;
 export const faultsShownMost = 3;
 export const partStates = /** @type {const} */ (["ok", "off", "lit", "burnt", "smoking", "pressed", "spinning", "sounding"]);
-export const faultKinds = /** @type {const} */ (["led-burnt", "resistor-hot", "short", "pin-over", "supply-limited", "reversed-cap", "transistor-over", "wired-wrong"]);
+export const faultKinds = /** @type {const} */ (["led-burnt", "resistor-hot", "short", "pin-over", "supply-limited", "reversed-cap", "transistor-over"]);
 /** @type {Record<FaultKind, (part: string) => string>} */
 export const faultWords = {
   "led-burnt": (part) => `${part} burnt out: too much current went through it`,
@@ -15,7 +15,6 @@ export const faultWords = {
   "supply-limited": (part) => `${part} can't give that much current`,
   "reversed-cap": (part) => `${part} is in backwards`,
   "transistor-over": (part) => `${part} is carrying more than it's rated for`,
-  "wired-wrong": (part) => `${part} is wired in a way that won't work`,
 };
 export const guestLine = "Your circuit is private while guests are here.";
 export const nothingOpenLine = "Open a circuit in the studio on your phone.";

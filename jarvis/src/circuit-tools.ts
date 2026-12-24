@@ -1,6 +1,6 @@
 export const circuitReadTools = ["get_circuit"];
 export const circuitNoYesTools = ["change_circuit"];
-export const circuitKinds = ["battery", "supply", "resistor", "pot", "led", "capacitor", "button", "switch", "diode", "npn", "nmos", "motor", "buzzer", "ldr", "pico", "strip", "imu", "sht", "lux", "pir", "joystick", "keypad", "lcd", "servo", "sonar", "reed", "beam", "bme", "veml", "oled", "dial"];
+export const circuitKinds = ["battery", "supply", "resistor", "pot", "led", "capacitor", "button", "switch", "diode", "npn", "nmos", "motor", "buzzer", "ldr", "pico", "strip", "imu", "sht", "lux", "pir", "reed", "beam", "bme", "veml", "oled", "dial"];
 export const circuitLedColours = ["red", "yellow", "green", "blue", "white"];
 export const circuitWireColours = ["red", "black", "blue", "green", "yellow", "orange", "white", "purple"];
 export const circuitOps = ["add", "set", "move", "connect", "disconnect", "remove"];
@@ -12,7 +12,7 @@ export const circuitOddChange = "change the open circuit in a way the hub won't 
 
 export type CircuitGate = { spoke(own: boolean): void; saw(tool?: string): void; asks(): boolean; fresh(startOutside: boolean): void };
 
-const kindWords: Record<string, string> = { battery: "a battery", supply: "a USB supply", resistor: "a resistor", pot: "a potentiometer", led: "an LED", capacitor: "a capacitor", button: "a button", switch: "a slide switch", diode: "a diode", npn: "an NPN transistor", nmos: "a MOSFET", motor: "a motor", buzzer: "a buzzer", ldr: "a light sensor", pico: "a Pico", strip: "an LED strip", imu: "a motion sensor", sht: "a temperature and humidity sensor", lux: "a lux sensor", pir: "a PIR sensor", joystick: "a joystick", keypad: "a keypad", lcd: "an LCD screen", servo: "a servo", sonar: "a distance sensor", reed: "a door contact", beam: "a break beam", bme: "a BME280 sensor", veml: "a VEML7700 light sensor", oled: "an OLED screen", dial: "a dial board" };
+const kindWords: Record<string, string> = { battery: "a battery", supply: "a USB supply", resistor: "a resistor", pot: "a potentiometer", led: "an LED", capacitor: "a capacitor", button: "a button", switch: "a slide switch", diode: "a diode", npn: "an NPN transistor", nmos: "a MOSFET", motor: "a motor", buzzer: "a buzzer", ldr: "a light sensor", pico: "a Pico", strip: "an LED strip", imu: "a motion sensor", sht: "a temperature and humidity sensor", lux: "a lux sensor", pir: "a PIR sensor", reed: "a door contact", beam: "a break beam", bme: "a BME280 sensor", veml: "a VEML7700 light sensor", oled: "an OLED screen", dial: "a dial board" };
 const holePattern = /^(?:[a-j]|tp|tn|bp|bn)(?:[1-9]|[1-5][0-9]|6[0-3])$/;
 const partPattern = /^[a-z]{1,4}[1-9][0-9]{0,2}$/;
 const wirePattern = /^w[1-9][0-9]{0,2}$/;
@@ -57,7 +57,7 @@ function holes(value: unknown): string | null {
 function fieldWords(op: Record<string, unknown>): string[] | null {
   const words: string[] = [];
   if (op.value !== undefined) {
-    if (typeof op.value !== "number" || !Number.isFinite(op.value) || op.value < 0 || op.value > 1e7) return null;
+    if (typeof op.value !== "number" || !Number.isFinite(op.value) || op.value <= 0 || op.value > 1e7) return null;
     words.push(`value ${String(Number(op.value.toPrecision(4)))}`);
   }
   if (op.colour !== undefined) {

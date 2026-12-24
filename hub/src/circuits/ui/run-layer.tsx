@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { catalogue, type Circuit, type Hole, type Part } from "../model.js";
 import { bodyBox, bodyOf, holePoint, pitch, wireBend, type Point } from "../geometry.js";
 import type { OverlayContext } from "./board-view.js";
-import type { KitShow } from "../kit-types.js";
 import { leadStartsOf, type Decoration } from "./part-shapes.js";
 import { gadgetNotes } from "../gadget-parts.js";
 
@@ -13,7 +12,6 @@ export type FrameLike = {
   legs?: readonly { part: string; leg: string; amps: number }[];
   pins?: readonly { gpio: number; level: number; mode?: string }[];
   faults?: readonly { part: string }[];
-  kit?: Readonly<Record<string, KitShow>>;
 };
 
 export type DotPath = { key: string; d: string; middle: Point; angle: number; wire: string | null; part: string | null; leg: string | null };
@@ -53,8 +51,6 @@ export function decorationsOf(circuit: Circuit, frame: FrameLike | null): (part:
         const led = (frame.pins ?? []).find((pin) => pin.gpio === dotRules.picoLed);
         if (led !== undefined && led.mode !== "in" && glowLevel(led.level) > 0) decoration.glow = glowLevel(led.level);
       }
-      const kit = frame.kit?.[reading.id];
-      if (kit !== undefined) decoration.kit = kit;
       if (faulty.has(reading.id)) decoration.warn = true;
       if (Object.keys(decoration).length > 0) made.set(reading.id, decoration);
     }

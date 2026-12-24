@@ -1,6 +1,4 @@
 import { catalogue, humidityOf, luxOf, picoPins, stripOf, type Circuit, type Part } from "./model.js";
-import { kitSettingOf, kitWiringOf, type KitWiring } from "./kit.js";
-import type { KitSetting } from "./kit-types.js";
 import { stillAir } from "./pico-protocol.js";
 import type { Air, I2cSensor, ImuSetting, PinReport, StripFrame } from "./pico-protocol.js";
 import type { Gadget } from "./gadget-devices.js";
@@ -11,7 +9,6 @@ export type Wiring = {
   pico: string | null;
   gpios: { gpio: number; strip: string; alone: boolean }[];
   strips: { gpio: number; part: string }[];
-  kit?: KitWiring;
   imu: { part: string; sda: number; scl: number; ad0: boolean } | null;
   sensors: (I2cSensor & { part: string })[];
   air: Air;
@@ -24,7 +21,6 @@ export type PicoPort = {
   setAdc(channel: number, volts: number): void;
   setImu(imu: ImuSetting | null): void;
   setStrips(gpios: readonly number[]): void;
-  setKit?(kit: KitSetting): void;
   setSensors(sensors: readonly I2cSensor[]): void;
   setAir(air: Air): void;
   setGadgets?(gadgets: readonly Gadget[]): void;
@@ -55,7 +51,6 @@ export function wiringOf(circuit: Circuit): Wiring {
   const wiring: Wiring = { pico: pico?.id ?? null, gpios: [], strips: [], imu: null, sensors: [], air };
   if (pico === undefined) return wiring;
   wiring.gadgets = gadgetsOf(circuit);
-  wiring.kit = kitWiringOf(circuit);
   const net = netsOf(circuit);
   const legsOn = new Map<string, number>();
   const netOfLeg = (part: Part, leg: string): string | null => {
@@ -125,7 +120,6 @@ export function createCosim(): Cosim {
   const inputs = new Map<number, 0 | 1 | null>();
   const adc = new Map<number, number>();
   let stripsSent: string | null = null;
-  let kitSent = JSON.stringify(kitSettingOf(undefined, null));
   let imuSent: string | null = null;
   let sensorsSent: string | null = null;
   let airSent: string | null = null;
@@ -139,12 +133,6 @@ export function createCosim(): Cosim {
       if (stripKey !== stripsSent) {
         stripsSent = stripKey;
         port.setStrips(gpios);
-      }
-      const kit = kitSettingOf(wiring.kit, frame);
-      const kitKey = JSON.stringify(kit);
-      if (kitKey !== kitSent) {
-        kitSent = kitKey;
-        port.setKit?.(kit);
       }
       const reading = wiring.imu === null || frame === null ? undefined : frame.parts.find((part) => part.id === wiring.imu?.part);
       const powered = wiring.imu !== null && (reading === undefined || Math.abs(reading.volts) >= loopRules.imuNeedsVolts);
@@ -222,7 +210,6 @@ export function createCosim(): Cosim {
       inputs.clear();
       adc.clear();
       stripsSent = null;
-      kitSent = "";
       imuSent = null;
       sensorsSent = null;
       airSent = null;

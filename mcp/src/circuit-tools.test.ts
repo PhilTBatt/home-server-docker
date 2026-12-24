@@ -136,19 +136,9 @@ test("change_circuit refuses a code change, an unknown op, kind, key or hole, no
   assert.deepEqual(api.calls, [], "nothing bad reaches the API");
   assert.deepEqual(circuitOps, ["add", "set", "move", "connect", "disconnect", "remove"]);
   assert.equal(mostCircuitOps, 8);
-  assert.equal(circuitKinds.length, 31);
+  assert.equal(circuitKinds.length, 26);
   assert.equal(changeCircuitInput.safeParse({ ops: [fine] }).success, true);
   assert.equal(changeCircuitInput.safeParse({ ops: [{ op: "code", code: "" }] }).success, false);
-});
-
-test("change_circuit takes a joystick pushed fully down, a value of 0, and nothing below it", async () => {
-  const api = fakeApi();
-  const { callTool } = await connect(api, true);
-  const ops = [{ op: "set", id: "joy1", value: 0, set: 0 }];
-  assert.equal(refused(await callTool("change_circuit", { ops })), false);
-  assert.deepEqual(api.calls, ["GET /circuits/open", `POST /circuits/0a1b2c3d/ops ${JSON.stringify({ ops })}`]);
-  assert.ok(refused(await callTool("change_circuit", { ops: [{ op: "set", id: "joy1", value: -0.1 }] })));
-  assert.equal(api.calls.length, 2);
 });
 
 test("change_circuit with no circuit open says to open one on the phone and posts nothing", async () => {

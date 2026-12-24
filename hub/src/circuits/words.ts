@@ -22,11 +22,6 @@ export const shortNames: Readonly<Record<Kind, string>> = {
   sht: "Temp + humidity",
   lux: "Light (lux)",
   pir: "PIR",
-  joystick: "Joystick",
-  keypad: "Keypad",
-  lcd: "LCD screen",
-  servo: "Servo",
-  sonar: "Distance",
   reed: "Door contact",
   beam: "Break beam",
   bme: "BME280",
@@ -56,11 +51,6 @@ export const labelNames: Readonly<Record<Kind, string>> = {
   sht: "temperature sensor",
   lux: "lux sensor",
   pir: "PIR sensor",
-  joystick: "joystick",
-  keypad: "keypad",
-  lcd: "screen",
-  servo: "servo",
-  sonar: "distance sensor",
   reed: "door contact",
   beam: "break beam",
   bme: "BME280 sensor",
@@ -98,11 +88,6 @@ export const plainNames: Readonly<Record<Kind, string>> = {
   sht: "temperature and humidity sensor (SHT40)",
   lux: "light sensor (BH1750)",
   pir: "mini PIR motion sensor",
-  joystick: "two-axis joystick module",
-  keypad: "4 by 4 matrix keypad",
-  lcd: "LCD1602 character screen (the 16-pin kind)",
-  servo: "small hobby servo (SG90 size)",
-  sonar: "ultrasonic distance sensor (HC-SR04)",
   reed: "magnetic door contact (reed switch)",
   beam: "infrared break beam pair (a sender and a receiver)",
   bme: "temperature, humidity and pressure sensor (BME280)",
@@ -133,8 +118,6 @@ export function valueWords(kind: Kind, value: number): string {
   if (kind === "capacitor") return faradsWords(value);
   if (kind === "sht" || kind === "bme") return `${trimmed(value)} °C`;
   if (kind === "dial") return `0x${value.toString(16).toUpperCase()}`;
-  if (kind === "sonar") return `${trimmed(value)} cm`;
-  if (kind === "joystick") return `${Math.round(value * 100)} % up`;
   return ohmsWords(value);
 }
 
@@ -144,8 +127,6 @@ export function valueSaid(kind: Kind, value: number): string {
   if (kind === "supply") return `up to ${amount(value, "amp")}`;
   if (kind === "sht" || kind === "bme") return amount(value, "degree");
   if (kind === "dial") return `address ${value}`;
-  if (kind === "sonar") return amount(value, "centimetre");
-  if (kind === "joystick") return `${Math.round(value * 100)} percent up`;
   if (kind === "capacitor") {
     if (value >= 1e-6) return amount(value * 1e6, "microfarad");
     if (value >= 1e-9) return amount(value * 1e9, "nanofarad");
@@ -164,7 +145,7 @@ export function needWords(kind: Kind, fields: { value?: number; colour?: string;
   const name = plainNames[kind];
   if (kind === "battery" && fields.value !== undefined) return fields.value === 9 ? "9 V battery (PP3) with a clip" : `${trimmed(fields.value)} V battery pack (${trimmed(fields.value / 1.5)} × AA)`;
   if (kind === "supply") return "USB 5 V supply";
-  if (kind === "sht" || kind === "sonar" || kind === "joystick" || gadgetKinds.includes(kind)) return name;
+  if (kind === "sht" || gadgetKinds.includes(kind)) return name;
   if (kind === "strip") return `LED strip (WS2812B), ${fields.count ?? 1} LEDs or more`;
   if (fields.value !== undefined) return `${valueWords(kind, fields.value)} ${name}`;
   if (fields.colour !== undefined) return `${fields.colour} ${name}`;
@@ -223,11 +204,6 @@ const legNames: Readonly<Partial<Record<Kind, Readonly<Record<string, string>>>>
   nmos: { g: "gate", d: "drain", s: "source" },
   pot: { w: "wiper" },
   strip: { v: "5 V lead", d: "data lead", g: "ground lead" },
-  joystick: { gnd: "GND lead", vcc: "+5V lead", vrx: "VRx lead", vry: "VRy lead", sw: "SW lead" },
-  keypad: { r1: "row 1 lead", r2: "row 2 lead", r3: "row 3 lead", r4: "row 4 lead", c1: "column 1 lead", c2: "column 2 lead", c3: "column 3 lead", c4: "column 4 lead" },
-  lcd: { vss: "pin 1, VSS", vdd: "pin 2, VDD", v0: "pin 3, V0 (contrast)", rs: "pin 4, RS", rw: "pin 5, RW", e: "pin 6, E", d0: "pin 7, D0", d1: "pin 8, D1", d2: "pin 9, D2", d3: "pin 10, D3", d4: "pin 11, D4", d5: "pin 12, D5", d6: "pin 13, D6", d7: "pin 14, D7", a: "pin 15, A (backlight +)", k: "pin 16, K (backlight −)" },
-  servo: { gnd: "brown lead (ground)", v: "red lead (5 V)", sig: "orange lead (signal)" },
-  sonar: { vcc: "VCC lead", trig: "Trig lead", echo: "Echo lead", gnd: "GND lead" },
   reed: { a: "first lead", b: "second lead" },
   beam: { led: "sender's red lead", ledgnd: "sender's black lead", vcc: "receiver's red lead", out: "receiver's white lead", gnd: "receiver's black lead" },
 };
