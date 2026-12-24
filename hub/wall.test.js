@@ -156,6 +156,7 @@ const switches = {
   "the night sky": { picture: { sky: true } },
   "more than one surface": { picture: { surfaces: true } },
   casting: { picture: { cast: true, castTalk: true } },
+  games: { picture: { games: true }, asks: "/api/wall/pong" },
   touching: { picture: { wand: true, touch: true, hands: true } },
   "the glow": { picture: { glow: "dim", glowStates: true }, asks: "/api/events/today" },
   "a train to catch": { picture: { phase: "morning", train: { leaves: "08:12", expected: "08:14", platform: "2", to: "Testing Town", cancelled: false, late: true, inMinutes: 9 } }, says: ["middle", /Your train.*08:12.*to Testing Town.*platform 2/] },

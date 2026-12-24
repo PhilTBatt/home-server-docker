@@ -209,7 +209,7 @@ test("the pages' CSS is prefixed, at least 14px, linked from the wall, and pause
   const classes = new Set([...css.matchAll(/\.([a-z][a-z0-9-]*)/g)].map((match) => match[1]));
   const outside = ["stage", "system", "top", "clock", "middle", "morning", "quiet", "music", "music-side", "bt", "gc-card", "wx-top", "jarvis", "arcs", "moons", "sun", "visualiser", "countdown", "label", "t-good", "t-warm", "t-muted", "s-ok", "s-tight", "s-short", "s-muted"];
   for (const name of classes) assert.ok(name.startsWith("ln-") || name.startsWith("tn-") || outside.includes(name), name);
-  const others = ["./wall.css", "./wall-low-power.css", "./wall-sky.css", "./style.css"].map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
+  const others = ["./wall.css", "./wall-low-power.css", "./wall-pong.css", "./wall-sky.css", "./style.css"].map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
   for (const name of classes) if (name.startsWith("ln-") || name.startsWith("tn-")) assert.ok(!others.includes(`.${name}`), `${name} clashes`);
   for (const match of css.matchAll(/font-size: (\d+)px/g)) assert.ok(Number(match[1]) >= 14, match[0]);
   const still = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));

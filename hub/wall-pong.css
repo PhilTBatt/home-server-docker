@@ -1,0 +1,70 @@
+.pg {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: #04070c;
+}
+
+.pg[hidden] {
+  display: none;
+}
+
+.pg-court {
+  position: absolute;
+  inset: 0;
+  width: 1280px;
+  height: 720px;
+}
+
+.pg-score {
+  position: absolute;
+  top: 36px;
+  width: 200px;
+  color: rgba(232, 241, 255, 0.55);
+  font: 600 72px/1 "Space Grotesk", "Inter", system-ui, sans-serif;
+  text-align: center;
+}
+
+.pg-score-left {
+  left: 340px;
+}
+
+.pg-score-right {
+  right: 340px;
+}
+
+.pg-big {
+  position: absolute;
+  top: 250px;
+  left: 0;
+  width: 1280px;
+  margin: 0;
+  color: #e8f1ff;
+  font: 700 120px/1.1 "Space Grotesk", "Inter", system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+.pg-small {
+  position: absolute;
+  top: 430px;
+  left: 190px;
+  width: 900px;
+  margin: 0;
+  color: rgba(232, 241, 255, 0.8);
+  font: 400 30px/1.35 "Inter", system-ui, sans-serif;
+  text-align: center;
+}
+
+.pg[data-state="playing"] .pg-small {
+  top: 600px;
+  font-size: 24px;
+}
+
+body.pg-on .stage > :not(.pg) {
+  visibility: hidden;
+}
+
+body.pg-on .stage > :not(.pg) * {
+  animation-play-state: paused;
+}

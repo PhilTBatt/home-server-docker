@@ -239,7 +239,7 @@ test("the server's own door needs the proxy's own word: an address nobody forwar
 
 test("a gadget's token reaches the routes in the one list and no other, found by sending it to every route the API has: a pad's through the server's own door only, a Pico gadget's over https with Pico gadgets on, and with them off a pad's alone", async () => {
   for (const pico of ["on", "off"]) {
-    const { app, gadgets, join: joined } = await gadgetsApp({ SENSORS: "on", WALL_TRACKPAD: "on", LIGHTS: "on", CANVAS: "on", PICO_GADGETS: pico });
+    const { app, gadgets, join: joined } = await gadgetsApp({ SENSORS: "on", WALL_TRACKPAD: "on", LIGHTS: "on", CANVAS: "on", WALL_GAMES: "on", PICO_GADGETS: pico });
     const { token } = await joined();
     const built = await gadgets.add({ name: "Room box", kind: "roombox" }, new Date());
     const builtToken = typeof built === "object" ? built.token : "";

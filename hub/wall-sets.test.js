@@ -125,7 +125,7 @@ test("the wall draws both looks only through Preact, takes everything they hide 
   assert.match(css, /\.ps-headline \{[^}]*font-size: 18px;/, "the big tile's headline is readable on the wall");
   for (const id of ["sets", "ps-cards", "ps-show", "ps-show-box", "ps-when", "ps-left", "ps-by", "ps-summary", "ps-chooser-hint", "ps-time-left"]) assert.ok(html.includes(`id="${id}"`), id);
   const own = [...css.matchAll(/^\.(ps-[a-z-]+)/gm)].map((one) => one[1]);
-  const others = ["wall-low-power.css", "wall-sky.css", "style.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
+  const others = ["wall-low-power.css", "wall-pong.css", "wall-sky.css", "style.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
   for (const name of new Set(own)) assert.ok(!others.includes(`.${name}`), `${name} is the page sets' own`);
   const before = css.slice(0, css.indexOf("\n.ps-page {"));
   assert.ok(!/\.ps-/.test(before), "no ps- class was there before");

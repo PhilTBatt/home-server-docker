@@ -203,7 +203,7 @@ test("the page's classes are its own, and none clashes with the wall's other sty
   const css = readFileSync(new URL("./wall-window.css", import.meta.url), "utf8");
   const ours = new Set([...css.matchAll(/\.(cw-[a-z0-9-]+)/g)].map((match) => match[1]));
   assert.ok(ours.size > 20);
-  const others = ["wall.css", "wall-sky.css", "wall-low-power.css", "style.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
+  const others = ["wall.css", "wall-sky.css", "wall-low-power.css", "wall-pong.css", "style.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
   for (const name of ours) assert.ok(!new RegExp(`\\.${name}(?![a-z0-9-])`).test(others), name);
   const plainClasses = [...css.matchAll(/^\.([a-z][a-z0-9-]*)/gm)].map((match) => match[1]).filter((name) => !name.startsWith("cw-") && name !== "stage");
   assert.deepEqual(plainClasses, [], "every rule starts from a cw- class, or the stage while the page shows");

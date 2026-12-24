@@ -1,7 +1,7 @@
 # 0128. Pong on the wall, with phones as controllers
 
 - Date: 2026-11-29
-- Status: replaced by 0340
+- Status: accepted
 
 ## Context
 Ideas doc 85: two phones pair with a code, the way a screen does, and play Pong on the wall, tilting to move their paddles. The wand (record 0104) already reads a phone's tilt and sends it to the hub. But the wand needs the hub's login, and a guest playing Pong mustn't get that. So this is a new kind of access, a phone that may play and do nothing else, and it needs a decision.

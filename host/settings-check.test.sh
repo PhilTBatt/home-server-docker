@@ -92,17 +92,6 @@ output=$(run)
 check "and a line left for one, whatever it says, is fine" "0|" "$?|$output"
 
 fresh
-printf 'API_TOKEN=not-a-real-token\nWALL_GAMES=on\nMORNING=on\n' > "$work/repo/api/.env"
-output=$(run)
-check "a line left for a setting the hub no longer has at all is fine too, and nothing is said about it" "0|" "$?|$output"
-output=$(run hub)
-check "and the check before a restart passes with it there" "0" "$?"
-printf 'WALL_GAMES=on\n' > "$work/left.env"
-output=$(bash "$here/settings-check.sh" files "$work/left.env" 2>&1)
-check "the same against the real lists of names: the wall game's old line passes and nothing is said" "0|" "$?|$output"
-check "and none of the files the check takes its names from has that name" "0" "$(cd "$here/.." && cat api/src/modules/settings/check.ts api/src/modules/settings/registry.ts api/src/config.ts api/src/built-in.ts | grep -c 'WALL_GAMES\b')"
-
-fresh
 printf 'MORNING=on\nAPI_TOKEN=sk-not-a-real-keyMORNING=on\n' > "$work/repo/api/.env"
 output=$(run)
 check "a key with a setting stuck on its end fails it" "1" "$?"

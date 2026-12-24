@@ -167,7 +167,7 @@ test("the wall shapes the orbit only with the switch, keeps the ring's own entri
 test("the ring's tag is hidden with the rest of the orbit's words, and its class names are its own", () => {
   const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
   for (const look of [".phase-bedtime", "body.morning-on", "body.music-on", "body.looking-up", "body.big-timer"]) assert.ok(css.includes(`${look} .so-tag`), look);
-  const others = ["style.css", "wall-low-power.css", "wall-sky.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8"));
+  const others = ["style.css", "wall-low-power.css", "wall-sky.css", "wall-pong.css", "pong.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8"));
   for (const sheet of others) assert.doesNotMatch(sheet, /\.so-/);
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
   assert.match(html, /<div id="items" class="items"><\/div>\n\s*<div id="so-tag" class="so-tag" hidden><\/div>/);

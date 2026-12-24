@@ -98,6 +98,7 @@ import { anchorOf, bandsView, labelSides, clockText, dayLine, doingAt, endOf, ho
 import { readWrappedPage, wrappedShown } from "./wall-wrapped.js";
 import { diagnosticsView, readDiagnosticsPage } from "./wall-diagnostics.js";
 import { layoutSettleMs, readWeatherTop, settledLook, shownBy, strip, topAddress, topEveryMs, topLook, topPlan, topShows, topSwitch } from "./wall-weather-top.js";
+import { followPong, gamesOn } from "./wall-pong.js";
 import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLit, holdMostMs, landMs, nextPollMs, offGapMs, pointable, pointingOf, readWand, seenSince, settleMs, spinNow, spunSlots, stageSpot, twistSpin, wandAddress, wandLimitMs, wandOn } from "./wall-wand.js";
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
@@ -6068,6 +6069,7 @@ function start() {
   void followWand(running.signal);
   void followWeatherTop(running.signal);
   if (!touching) void followVoice({ signal: running.signal, on: () => voiceOn(state.picture) && castVoiceReady({ asked: casting.asked, on: castOn(state.picture), tapped: castTap.tapped }), ask: (after, signal) => fetch(voiceNextAddress(after), { cache: "no-store", signal: limited(signal, voiceLimitMs) }), refused, pause, player: () => /** @type {HTMLAudioElement} */ (byId("jarvis-voice")) });
+  if (!touching) void followPong(byId("stage"), running.signal, { refused, pause, on: () => gamesOn(state.picture) });
   void followSkyBack(running.signal);
   if (!touching) void followGlow({ signal: running.signal, on: () => glowLevelOf(state.picture) !== null && !document.hidden, ask: (address, signal) => fetch(address, { cache: "no-store", signal: limited(signal, glowLimitMs) }), refused, pause, take: glow.take });
 }

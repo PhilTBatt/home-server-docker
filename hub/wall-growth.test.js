@@ -149,7 +149,7 @@ test("the page has its own section, classes that start cg-, takes the whole wall
   assert.ok(html.includes('<link rel="stylesheet" href="wall-growth.css">'));
   assert.ok(!/style=/.test(section), "no inline styles");
   for (const name of [...css.matchAll(/\.([a-z][a-z0-9-]*)/g)].map((one) => one[1])) assert.ok(name.startsWith("cg-") || ["stage", "system", "jarvis", "top", "clock", "middle", "morning", "quiet"].includes(name), name);
-  const others = ["wall.css", "wall-sky.css", "wall-low-power.css", "style.css"].map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8")).join("\n");
+  const others = ["wall.css", "wall-sky.css", "wall-pong.css", "wall-low-power.css", "style.css"].map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8")).join("\n");
   assert.ok(!/\.cg-/.test(others), "no other stylesheet uses the cg- prefix");
   assert.match(js, /fullPages\.push\("cg-shown"\)/);
   assert.match(js, /stage\.classList\.toggle\("cg-shown", shown\)/);

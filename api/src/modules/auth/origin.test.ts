@@ -256,8 +256,8 @@ test("with it on, tokens in a header are never asked where they came from: the h
   assert.equal((await app.inject({ method: "POST", url: "/mode", headers: { ...hub, origin: "https://evil.example" }, cookies: phone, payload: { mode: "gaming", by: "phone" } })).statusCode, 200, "a token in the header wins over the cookie, as it always has");
 });
 
-test("with it on, the routes that need no login are as they were: logging in, logging out, and a screen asking to pair work from anywhere", async () => {
-  const { app, counted, refusals } = await hubWith(checked);
+test("with it on, the routes that need no login are as they were: logging in, logging out, a screen asking to pair and a pong pad work from anywhere", async () => {
+  const { app, counted, refusals } = await hubWith({ ...checked, WALL_GAMES: "on" });
   for (const headers of [{}, { origin: "https://evil.example", "sec-fetch-site": "cross-site" }, hubPage]) {
     const login = await app.inject({ method: "POST", url: "/auth/login", headers, payload: { token: fewest.API_TOKEN } });
     assert.equal(login.statusCode, 200);
@@ -266,6 +266,9 @@ test("with it on, the routes that need no login are as they were: logging in, lo
     assert.deepEqual([logout.statusCode, logout.cookies.find((one) => one.name === "hub_token")?.value], [200, ""], "logging out only ever takes access away, so it's left alone");
     assert.equal((await app.inject({ method: "POST", url: "/wall/pair", headers, payload: {} })).statusCode, 200);
     assert.equal((await app.inject({ method: "POST", url: "/wall/logout", headers, cookies: phone })).statusCode, 200);
+    const join = await app.inject({ method: "POST", url: "/games/pong/join", headers, cookies: phone, payload: { code: "000000" } });
+    assert.notEqual(join.statusCode, 401);
+    assert.equal(refused(join), false, "a pad joins with a code, whoever's phone it is");
     assert.equal((await app.inject({ method: "POST", url: "/mode", headers, payload: { mode: "gaming", by: "phone" } })).statusCode, 401, "no login at all is a 401 as before, never this refusal");
     assert.equal((await app.inject({ method: "POST", url: "/mode", headers, cookies: { hub_token: "wrong" }, payload: { mode: "gaming", by: "phone" } })).statusCode, 401);
   }
