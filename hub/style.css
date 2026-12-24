@@ -110,6 +110,17 @@ textarea[hidden] {
   display: none;
 }
 
+input::file-selector-button {
+  min-height: 36px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+}
+
 select {
   min-height: 44px;
 }
@@ -4465,6 +4476,12 @@ dialog::backdrop {
   font-size: 0.95rem;
 }
 
+.parts-form > button + button,
+.worklog-model-row > button,
+#worklog-lapse {
+  margin-top: 8px;
+}
+
 .parts-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5182,10 +5199,12 @@ dialog::backdrop {
   gap: 8px;
 }
 
+.lists-add-row > select,
 .lists-add-row > input {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 44px;
+  margin: 0;
 }
 
 .lists-add-row > button,
@@ -6611,14 +6630,8 @@ dialog::backdrop {
 }
 
 .modellib-button,
-#modellib-save,
-#modellib-which {
+#modellib-save {
   min-height: 44px;
-}
-
-#modellib-which {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 .modellib-picture {

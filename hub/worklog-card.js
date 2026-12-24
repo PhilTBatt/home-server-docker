@@ -226,7 +226,8 @@ export function entryFacts(row) {
     facts.push(`${resultWords[print.result]}${print.minutes === null ? "" : ` in ${tookWords(print.minutes)}`}${print.plate === null ? "" : `, plate ${print.plate}`}`);
     const filament = filamentWords(print.filament);
     facts.push(`${filament.startsWith("filament not known") ? `F${filament.slice(1)}` : `Filament: ${filament}`}${print.grams === null ? ", grams not known" : `, ${Math.round(print.grams * 10) / 10} g`}`);
-    facts.push(`Settings: ${entry.settingsLine ?? "settings not known"}`);
+    const settings = entry.settingsLine ?? "settings not known";
+    facts.push(settings === "settings not known" ? "Settings not known" : `Settings: ${settings}`);
     const cost = entry.cost;
     if (cost !== null && (cost.electricityPence !== null || cost.filamentPence !== null)) facts.push(`Cost: ${cost.totalPence !== null ? `${moneyWords(cost.totalPence)} (electricity ${moneyWords(/** @type {number} */ (cost.electricityPence))}, filament ${moneyWords(/** @type {number} */ (cost.filamentPence))})` : cost.filamentPence !== null ? `filament ${moneyWords(cost.filamentPence)}, electricity not known` : `electricity ${moneyWords(/** @type {number} */ (cost.electricityPence))}, filament not known`}`);
     else facts.push("Cost: not known");
