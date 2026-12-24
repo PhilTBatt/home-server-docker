@@ -12,18 +12,15 @@ export type GadgetPart = { id: string; name: string; files: readonly string[]; k
 
 export const gadgetParts: readonly GadgetPart[] = [
   { id: "screen", name: "Screen", files: [], kinds: ["controller", "shortcuts", "test"] },
-  { id: "keypad", name: "Keypad", files: ["part_keypad.py"], kinds: ["shortcuts", "test"] },
-  { id: "dial", name: "Dial", files: ["part_dial.py"], kinds: ["shortcuts", "test"] },
-  { id: "dialtwo", name: "Second dial", files: ["part_dialtwo.py", "part_dial.py"], kinds: ["shortcuts", "test"] },
-  { id: "oled", name: "Small screen", files: ["part_oled.py"], kinds: ["shortcuts", "test"] },
-  { id: "buzz", name: "Buzz motor", files: ["part_buzz.py"], kinds: ["shortcuts", "test"] },
+  { id: "keypad", name: "Keypad", files: [], kinds: ["shortcuts", "test"] },
+  { id: "dial", name: "Dial", files: [], kinds: ["shortcuts", "test"] },
   { id: "sensors", name: "Room sensors", files: [], kinds: ["roombox", "test"] },
   { id: "light", name: "Light", files: [], kinds: ["roombox", "test"] },
   { id: "tags", name: "Tag reader", files: [], kinds: ["roombox", "shortcuts", "test"] },
 ];
 
 export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", test: "Test board" };
-export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "oled", "buzz"], roombox: ["sensors"], test: [] };
+export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "screen"], roombox: ["sensors"], test: [] };
 export const baseFiles: readonly { name: string; as: string }[] = [{ name: "gadget_link.py", as: "gadget_link.py" }, { name: "gadget_main.py", as: "main.py" }];
 export const programTexts: Readonly<Record<string, string>> = { ...boardShared, "gadget_main.py": gadgetProgram };
 export const partsFile = join(dataDir, "gadget-parts.json");

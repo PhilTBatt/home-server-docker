@@ -42,7 +42,7 @@ test("a Pico gadget is added, has its parts changed and is set up only by the ph
   const seen = await app.inject({ url: "/gadgets/pico", headers: hub });
   assert.equal(seen.statusCode, 200);
   assert.deepEqual(seen.json().kinds.map((kind: { id: string }) => kind.id), ["controller", "shortcuts", "roombox", "test"]);
-  assert.deepEqual(seen.json().parts.map((part: { id: string }) => part.id), ["screen", "keypad", "dial", "dialtwo", "oled", "buzz", "sensors", "light", "tags"]);
+  assert.deepEqual(seen.json().parts.map((part: { id: string }) => part.id), ["screen", "keypad", "dial", "sensors", "light", "tags"]);
   assert.equal(seen.json().rootThere, true);
   const ask = { method: "POST" as const, url: "/gadgets/pico", payload: { kind: "controller", name: "Sofa controller", parts: ["screen"] } };
   for (const who of [{ headers: hub }, { headers: jarvis }, { cookies: phone }, { headers: fromServer(pad.token) }]) assert.ok([401, 403].includes((await app.inject({ ...ask, ...who })).statusCode));

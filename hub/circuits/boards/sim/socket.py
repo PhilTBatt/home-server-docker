@@ -20,7 +20,6 @@ UNANSWERED_LOCAL_MS = 7000
 NOON = (2026, 12, 24, 12, 0, 0, 3, 358)
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-LEVELS = {}
 ASKS = {
     1: b"GET /doorway HTTP/1.1\r\nHost: 192.0.2.20\r\n\r\n",
     2: b"GET / HTTP/1.1\r\nHost: 192.0.2.20\r\n\r\n",
@@ -67,19 +66,6 @@ def getaddrinfo(name, port, family=0, kind=0):
     return [(AF_INET, SOCK_STREAM, 0, "", ("192.0.2.123", port))]
 
 
-def pressed(press):
-    reply = {"ok": True, "did": None, "said": "", "again": None, "hold": None, "holding": False}
-    button = press.get("button", "")
-    if not getattr(secrets, "PARTS", []):
-        reply["said"] = "Nothing is set for that button"
-    elif press.get("action") == "turn":
-        LEVELS[button] = max(0, min(100, LEVELS.get(button, 50) + 5 * press.get("steps", 0)))
-        reply.update({"did": "pretend", "said": "Pretend %d%%" % LEVELS[button], "level": LEVELS[button]})
-    elif press.get("action") == "down":
-        reply.update({"did": "pretend", "said": "Pressed " + button})
-    return reply
-
-
 def hub(method, path, token, body):
     if method == "HEAD":
         return 308, None
@@ -88,9 +74,9 @@ def hub(method, path, token, body):
     if method == "POST" and path == "/api/sensors/readings":
         return 204, None
     if method == "GET" and path == "/api/gadgets/mine":
-        return 200, {"id": "test-1", "name": "Test board", "kind": "test", "parts": getattr(secrets, "PARTS", []), "options": getattr(secrets, "OPTIONS", {}), "version": None}
+        return 200, {"id": "test-1", "name": "Test board", "kind": "test", "parts": [], "version": None}
     if method == "POST" and path == "/api/gadgets/presses":
-        return 200, pressed(json.loads(body))
+        return 200, {"ok": True, "did": None, "said": "Nothing is set for that button", "again": None, "hold": None, "holding": False}
     return 404, {"error": "Not found"}
 
 

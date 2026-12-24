@@ -29,7 +29,7 @@ function isRef(value: unknown): value is MoveRef {
 
 function isSet(value: unknown): value is ButtonSet {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  return Object.entries(value).every(([key, ref]) => (key === "press" || key === "hold" || key === "turn") && isRef(ref));
+  return Object.entries(value).every(([key, ref]) => (key === "press" || key === "hold") && isRef(ref));
 }
 
 export function readButtons(text: string): Record<string, Changed> | null {

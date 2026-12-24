@@ -22,7 +22,6 @@ const running = await bundled("./src/circuits/runner.ts");
 const course = await bundled("./src/circuits/lessons.ts");
 const loop = await bundled("./src/circuits/run-loop.ts");
 const boards = await bundled("./src/circuits/board-files.ts");
-const kit = await bundled("./src/circuits/kit.ts");
 const bootrom = readFileSync(new URL("bootrom-b1.bin", folder));
 const firmware = readFileSync(new URL("micropython-rp2-pico-v1.29.0.bin", folder));
 const notes = readFileSync(new URL("../docs/circuits.md", import.meta.url), "utf8");
@@ -82,29 +81,6 @@ function bench(lesson, extra = {}) {
     pico.setSensors(awake.map((/** @type {any} */ one) => ({ kind: one.kind, sda: one.sda, scl: one.scl, high: one.high })));
     pico.setAir(sensed.air);
   }
-  let gadgetsSent = "";
-  function plugGadgets() {
-    if (pico === null) return;
-    const awake = (sensed.gadgets ?? []).filter((/** @type {any} */ one) => {
-      const power = state.frame === null ? undefined : state.frame.parts.find((/** @type {any} */ part) => part.id === one.id);
-      return power === undefined || power.volts >= 2.3;
-    });
-    const key = JSON.stringify(awake);
-    if (key === gadgetsSent) return;
-    gadgetsSent = key;
-    pico.setGadgets(awake);
-  }
-  let kitSent = JSON.stringify(kit.kitSettingOf(undefined, null));
-  function plugKit() {
-    if (pico === null) return;
-    const setting = kit.kitSettingOf(sensed.kit, state.frame);
-    const key = JSON.stringify(setting);
-    if (key === kitSent) return;
-    kitSent = key;
-    pico.setKit(setting);
-  }
-  /** @param {number} gpio */
-  const onKeypad = (gpio) => (sensed.kit?.keypads ?? []).some((/** @type {any} */ one) => one.lines.includes(gpio));
   if (pico !== null) {
     pico.boot();
     while (pico.state() !== "ready") pico.advance(0.005);
@@ -114,8 +90,6 @@ function bench(lesson, extra = {}) {
     wires = wiring(circuit);
     sensed = loop.wiringOf(circuit);
     plugSensors();
-    plugGadgets();
-    plugKit();
     if (pico === null) return;
     pico.setStrips(wires.strips.filter((/** @type {any} */ strip) => strip.gpio !== null).map((/** @type {any} */ strip) => strip.gpio));
     pico.setImu(wires.imu !== null && wires.imu.sda !== null && wires.imu.scl !== null ? { sda: wires.imu.sda, scl: wires.imu.scl, drift: extra.drift ?? false, seed: 7 } : null);
@@ -149,8 +123,6 @@ function bench(lesson, extra = {}) {
           else state.strips.push(strip);
           for (const wired of wires.strips) if (wired.gpio === strip.gpio) runner.setStrip(wired.id, strip.pixels);
         }
-      } else if (event.type === "kit") {
-        runner.setKit(event.kit);
       } else if (event.type === "ended") {
         state.picoRunning = false;
         if (event.error !== null) {
@@ -241,10 +213,6 @@ function bench(lesson, extra = {}) {
     mend(id) {
       runner.mend(id);
     },
-    /** @param {any} move */
-    dial(move) {
-      pico.moveDial(move);
-    },
     /** @param {number} reply */
     hub(reply) {
       pico.setHubReply(reply);
@@ -284,15 +252,11 @@ function bench(lesson, extra = {}) {
           for (const pin of frame.pins) {
             if (wires.imu !== null && (pin.gpio === wires.imu.sda || pin.gpio === wires.imu.scl)) continue;
             if (sensed.sensors.some((/** @type {any} */ one) => pin.gpio === one.sda || pin.gpio === one.scl)) continue;
-            if ((sensed.gadgets ?? []).some((/** @type {any} */ one) => pin.gpio === one.sda || pin.gpio === one.scl)) continue;
-            if (onKeypad(pin.gpio)) continue;
             pico.setInput(pin.gpio, pin.mode === "in" ? (pin.level >= 0.5 ? 1 : 0) : null);
             if (pin.gpio >= 26 && pin.gpio <= 28) pico.setAdc(pin.gpio - 26, Math.max(0, pin.volts));
           }
         }
         plugSensors();
-        plugGadgets();
-        plugKit();
         look();
       }
     },
@@ -1179,46 +1143,12 @@ Object.assign(solutions, {
       },
     ],
   },
-  "shortcut-pad": {
-    steps: [
-      (/** @type {any} */ r) => {
-        r.play();
-        r.go(6);
-        assert.match(r.state.text, /part dial not started/);
-        assert.equal(r.state.reached, 0);
-        r.edit([{ op: "connect", from: "c33", to: "c38", colour: "blue" }]);
-        r.play();
-        r.go(6);
-      },
-      (/** @type {any} */ r) => {
-        r.dial({ id: "dial1", turn: 3 });
-        r.go(0.5);
-      },
-      (/** @type {any} */ r) => {
-        r.dial({ id: "dial1", press: "click" });
-        r.go(1);
-      },
-      (/** @type {any} */ r) => {
-        r.press("kp1.5", true);
-        r.go(0.6);
-        r.press("kp1.5", false);
-        r.go(0.4);
-        assert.equal(r.state.reached, 3, "key 4 is not the key asked for");
-        r.tap("kp1.6", 0.6, 0.6);
-      },
-      (/** @type {any} */ r) => {
-        r.hub(401);
-        r.dial({ id: "dial1", press: "click" });
-        r.go(1.5);
-      },
-    ],
-  },
 });
 
-test("there are nineteen lessons, in order, each with a circuit that passes the model's own check", () => {
-  assert.equal(course.lessons.length, 19);
-  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 19 }, (_, index) => index + 1));
-  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 19);
+test("there are eighteen lessons, in order, each with a circuit that passes the model's own check", () => {
+  assert.equal(course.lessons.length, 18);
+  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 18 }, (_, index) => index + 1));
+  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 18);
   for (const lesson of course.lessons) {
     const read = model.readCircuit(JSON.parse(JSON.stringify(lesson.start)));
     assert.deepEqual(read, { circuit: lesson.start }, lesson.id);
@@ -1229,7 +1159,7 @@ test("there are nineteen lessons, in order, each with a circuit that passes the 
     assert.ok(solutions[lesson.id] !== undefined && solutions[lesson.id].steps.length === lesson.steps.length, lesson.id);
   }
   assert.equal(course.lessonById("nope"), null);
-  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13, 14, 15, 16, 17, 18, 19]);
+  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13, 14, 15, 16, 17, 18]);
 });
 
 for (const lesson of course.lessons) {
@@ -1390,5 +1320,5 @@ test("the words are Jarvis's: short, no school, and every source is linked in th
     }
   }
   for (const text of Object.values(course.pretend)) assert.equal(banned.test(text), false);
-  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove", "room-sensors", "filament-sensor", "door-sensor", "window-sensor", "shortcut-pad", "doorway-sensor"]);
+  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove", "room-sensors", "filament-sensor", "door-sensor", "window-sensor", "doorway-sensor"]);
 });

@@ -1,6 +1,5 @@
 import { boardPrograms, boardSaid, hubPosts, type BoardSaid, type HubPost } from "./board-files.js";
 import { footprint, humidityOf, luxOf, picoPins, stripOf } from "./model.js";
-import { shortcutLesson, shortcutPretend } from "./shortcut-lesson.js";
 import { boardParts, boardWires } from "./starters.js";
 import type { Board, Circuit, Hole, LedColour, Part, Wire, WireColour } from "./model.js";
 import type { PinReport } from "./pico-protocol.js";
@@ -2345,7 +2344,6 @@ export const lessons: readonly Lesson[] = [
     sources: [breakBeam, doorContact, pullUps, ...sensorSources],
     guide: doorwayGuide,
   },
-  shortcutLesson(19, meterPrimer),
 ];
 
 export const askerLesson = "doorway-sensor";
@@ -2358,7 +2356,6 @@ export const pretend: Readonly<Record<string, string>> = {
   "filament-sensor": sensorHub,
   "door-sensor": sensorHub,
   "window-sensor": sensorHub,
-  "shortcut-pad": shortcutPretend,
   "doorway-sensor": "The hub is pretend, and so is the Wi-Fi. Its buttons ask the board the way the hub's door does, and the board's answer is shown here.",
 };
 

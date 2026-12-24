@@ -51,7 +51,7 @@ export const imuFacts = { address: 0x68, whoAmI: 0x68, sleepAtReset: 0x40, tempe
 
 export const climateFacts = { address: 0x44, measure: { 0xfd: 8.3e6, 0xf6: 4.5e6, 0xe0: 1.6e6 } as Readonly<Record<number, number>>, serial: 0x89, reset: 0x94 };
 export const lightFacts = { address: 0x23, addressHigh: 0x5c, perLux: 1.2, slowNanos: 120e6, fastNanos: 16e6 };
-export const fileRules = { name: /^[a-z_][a-z0-9_]{0,23}\.py$/, most: 12, chars: 48000 };
+export const fileRules = { name: /^[a-z_][a-z0-9_]{0,23}\.py$/, most: 8, chars: 48000 };
 export const hubScratch = 0x4005800c;
 export const askScratch = 0x40058010;
 

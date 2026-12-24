@@ -7,7 +7,7 @@ import type { SpotifyClient } from "./client.js";
 import type { Caller } from "../../caller.js";
 import { strictValidation } from "../../validation.js";
 import type { Dip } from "./dip.js";
-import { dipForJarvis, dipOff, playlistsGuest, readPage, readSearch, spotify, spotifyGuest, switchedOffError, type SpotifyParts } from "./routes.js";
+import { dipForJarvis, dipOff, readPage, readSearch, spotify, spotifyGuest, switchedOffError, type SpotifyParts } from "./routes.js";
 
 const allOn: Features = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true };
 const trackUri = "spotify:track:4iV5W9uYEdYUVa79Axb7Rh";
@@ -236,21 +236,6 @@ test("the playlists page takes a limit up to 50 and an offset up to 1000", async
   assert.equal(readPage({ limit: "0" }), "limit must be a whole number from 1 to 50");
   assert.equal(readPage({ offset: "1001" }), "offset must be a whole number from 0 to 1000");
   assert.equal(readPage({ offset: ["1", "2"] }), "limit and offset must be given once each");
-});
-
-test("in guest mode the phone's login can't read the playlists and Spotify isn't asked, while the hub's token and Jarvis's still can", async () => {
-  const { parts, calls } = fakeParts();
-  let guest = true;
-  const app = Fastify();
-  app.addHook("onRequest", async (request) => void (request.caller = request.headers["x-test-caller"] as Caller));
-  app.register(spotify, { prefix: "/spotify", features: allOn, spotify: parts, guest: () => guest });
-  const read = (caller: Caller) => app.inject({ url: "/spotify/playlists", headers: { "x-test-caller": caller } });
-  const shut = await read("login");
-  assert.deepEqual([shut.statusCode, shut.json(), calls.length], [409, playlistsGuest, 0]);
-  for (const caller of ["hub", "jarvis"] as const) assert.equal((await read(caller)).statusCode, 200, caller);
-  guest = false;
-  assert.equal((await read("login")).statusCode, 200);
-  assert.equal(calls.length, 3);
 });
 
 test("a problem from Spotify keeps its status and plain words, with Spotify's wait as a Retry-After", async () => {

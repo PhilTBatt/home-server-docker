@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { notSignedIn, SpotifyProblem, type SignInStatus, type SpotifyAuth } from "./auth.js";
-import { apiBase, apiMs, createSpotifyClient, devModeHint, itemOf, noDevice, notFound, notRight, playBody, playingOf, playlistGone, queueMost, refusal, searchOf } from "./client.js";
+import { apiBase, apiMs, createSpotifyClient, devModeHint, itemOf, noDevice, playBody, playingOf, queueMost, refusal, searchOf } from "./client.js";
 import { standInSpotify, type SeenRequest, type StandInHandler, type StandInReply } from "./stand-in.js";
 
 const trackUri = "spotify:track:4iV5W9uYEdYUVa79Axb7Rh";
@@ -277,20 +277,6 @@ test("Spotify's refusals become plain words and fitting statuses, never its own 
     await assert.rejects(client.pause(undefined), problem(status, message, wait), JSON.stringify(reply));
   }
   assert.equal(refusal({ status: 418, body: null, waitSeconds: null }).message, "Spotify answered 418");
-});
-
-test("a playlist Spotify won't start is said to have gone or be private, only where Spotify gave no reason of its own and no device was named", async () => {
-  const uri = `spotify:playlist:${playlistId}`;
-  const refused = (status: number, reason?: string) => setUp(() => ({ status, body: { error: { status, message: "x", ...(reason === undefined ? {} : { reason }) } } })).client;
-  for (const status of [404, 400]) {
-    await assert.rejects(refused(status).play(uri, undefined), problem(404, playlistGone, null), String(status));
-    await assert.rejects(refused(status).play(uri, deviceId), problem(status, status === 404 ? notFound : notRight, null), "it may be the device that's gone");
-    await assert.rejects(refused(status).play(albumUri, undefined), problem(status, status === 404 ? notFound : notRight, null));
-    await assert.rejects(refused(status).play(undefined, undefined), problem(status, status === 404 ? notFound : notRight, null));
-  }
-  await assert.rejects(refused(404, "NO_ACTIVE_DEVICE").play(uri, undefined), problem(409, noDevice, null));
-  await assert.rejects(refused(403, "PREMIUM_REQUIRED").play(uri, undefined), problem(403, "Spotify refused it: it needs Spotify Premium", null));
-  await assert.rejects(refused(503).play(uri, undefined), problem(502, "Spotify had a problem (503)", null));
 });
 
 test("Spotify not answering, a redirect and an oversized reply are said plainly", async () => {

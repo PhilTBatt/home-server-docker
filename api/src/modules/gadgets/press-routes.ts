@@ -6,7 +6,7 @@ import { moves, neverWords, readRef, type Runners } from "./moves.js";
 import { pressShape, readPress, type Presses } from "./presses.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
 
-export const buttonShape = { error: "Send { press, hold, turn } or any of them: each is { move } with a move from GET /gadgets/moves that suits it, and with when the move takes something (a page, a scene, minutes, a percent or a playlist's spotify:playlist: address); turn is for a dial, a move that suits a dial, and never has with" };
+export const buttonShape = { error: "Send { press, hold } or one of them: each is { move } with a move from GET /gadgets/moves that suits it, and with when the move takes something (a page, a scene, minutes or a percent)" };
 export const buttonUnknown = { error: "A button's name is up to 24 of a to z, 0 to 9 and dashes" };
 export const buttonsFull = { error: "That gadget has as many changed buttons as it can: put one back to default first" };
 export const liveShape = { error: "after is the seq the last answer gave, or left out" };
@@ -17,12 +17,11 @@ export type PressOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" 
 export function readButtonSet(body: unknown): ButtonSet | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
   const one = body as Record<string, unknown>;
-  if (Object.keys(one).some((key) => key !== "press" && key !== "hold" && key !== "turn")) return null;
+  if (Object.keys(one).some((key) => key !== "press" && key !== "hold")) return null;
   const press = one.press === undefined ? undefined : readRef(one.press, "press");
   const hold = one.hold === undefined ? undefined : readRef(one.hold, "hold");
-  const turn = one.turn === undefined ? undefined : readRef(one.turn, "dial");
-  if (press === null || hold === null || turn === null) return null;
-  return { ...(press === undefined ? {} : { press }), ...(hold === undefined ? {} : { hold }), ...(turn === undefined ? {} : { turn }) };
+  if (press === null || hold === null) return null;
+  return { ...(press === undefined ? {} : { press }), ...(hold === undefined ? {} : { hold }) };
 }
 
 export function movesView(runners: Runners) {

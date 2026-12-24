@@ -74,9 +74,6 @@ const reasons: Record<string, string> = {
 };
 
 export const noDevice = "No Spotify device is active: open Spotify on one, or name one by its id from GET /spotify/devices";
-export const notFound = "Spotify couldn't find that";
-export const notRight = "Spotify said the request wasn't right (400)";
-export const playlistGone = "Spotify couldn't play that playlist: it may have been deleted or made private";
 export const devModeHint = "In Development Mode that usually means the account isn't on the app's user list (User Management in the dashboard), or the app's owner has no Premium";
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -96,8 +93,8 @@ export function refusal(answer: Answer): SpotifyProblem {
   if (reason === "NO_ACTIVE_DEVICE") return new SpotifyProblem(409, noDevice);
   if (answer.status === 429) return new SpotifyProblem(429, reason === "QUOTA_EXCEEDED" ? "Spotify says the app's quota is used up for now" : "Spotify asked the hub to wait", answer.waitSeconds);
   if (answer.status === 403) return new SpotifyProblem(403, words === null ? `Spotify refused it (403). ${devModeHint}` : `Spotify refused it: ${words}`);
-  if (answer.status === 404) return new SpotifyProblem(404, words === null ? notFound : `Spotify couldn't do it: ${words}`);
-  if (answer.status === 400) return new SpotifyProblem(400, words === null ? notRight : `Spotify couldn't do it: ${words}`);
+  if (answer.status === 404) return new SpotifyProblem(404, words === null ? "Spotify couldn't find that" : `Spotify couldn't do it: ${words}`);
+  if (answer.status === 400) return new SpotifyProblem(400, words === null ? "Spotify said the request wasn't right (400)" : `Spotify couldn't do it: ${words}`);
   if (answer.status === 401) return new SpotifyProblem(502, "Spotify didn't accept the renewed sign-in: sign in again");
   if (answer.status >= 500) return new SpotifyProblem(502, `Spotify had a problem (${answer.status})`);
   return new SpotifyProblem(502, `Spotify answered ${answer.status}`);
@@ -224,11 +221,6 @@ export function playBody(uri: string | undefined): Record<string, unknown> | und
   return uri.startsWith("spotify:track:") || uri.startsWith("spotify:episode:") ? { uris: [uri] } : { context_uri: uri };
 }
 
-function playProblem(error: unknown, uri: string | undefined, device: string | undefined): unknown {
-  const unplayable = error instanceof SpotifyProblem && (error.message === notFound || error.message === notRight);
-  return unplayable && device === undefined && uri?.startsWith("spotify:playlist:") === true ? new SpotifyProblem(404, playlistGone) : error;
-}
-
 export type ClientOptions = { auth: SpotifyAuth; fetcher?: Fetcher; now?: () => number; log?: SpotifyLog; ms?: number; covers?: Pick<Covers, "learn"> };
 
 export function createSpotifyClient(options: ClientOptions): SpotifyClient {
@@ -340,7 +332,7 @@ export function createSpotifyClient(options: ClientOptions): SpotifyClient {
       return { playlists, total, more: offset + playlists.length < total };
     },
 
-    play: (uri, device) => done(uri === undefined ? "resume" : `play (${uri.split(":")[1]})`, "PUT", "/me/player/play", withDevice(device), playBody(uri)).catch((error: unknown) => Promise.reject(playProblem(error, uri, device))),
+    play: (uri, device) => done(uri === undefined ? "resume" : `play (${uri.split(":")[1]})`, "PUT", "/me/player/play", withDevice(device), playBody(uri)),
     pause: (device) => done("pause", "PUT", "/me/player/pause", withDevice(device)),
     next: (device) => done("next", "POST", "/me/player/next", withDevice(device)),
     previous: (device) => done("previous", "POST", "/me/player/previous", withDevice(device)),

@@ -1,8 +1,7 @@
 import type { GadgetKind } from "./gadgets.js";
 import type { MoveRef } from "./moves.js";
-import { shortcutButtons, shortcuts } from "./shortcut-defaults.js";
 
-export type ButtonSet = { press?: MoveRef; hold?: MoveRef; turn?: MoveRef };
+export type ButtonSet = { press?: MoveRef; hold?: MoveRef };
 export type Buttons = Readonly<Record<string, ButtonSet>>;
 export type KindDefaults = { buttons: Buttons; inMenu: Buttons };
 
@@ -38,5 +37,5 @@ const pad: KindDefaults = {
 
 const bare: KindDefaults = { buttons: {}, inMenu: {} };
 
-export const kindDefaults: Readonly<Record<GadgetKind, KindDefaults>> = { pad, controller: bare, shortcuts, roombox: bare, test: bare };
-export const kindButtons: Readonly<Record<GadgetKind, readonly string[]>> = { pad: padButtons, controller: [], shortcuts: shortcutButtons, roombox: [], test: [] };
+export const kindDefaults: Readonly<Record<GadgetKind, KindDefaults>> = { pad, controller: bare, shortcuts: bare, roombox: bare, test: bare };
+export const kindButtons: Readonly<Record<GadgetKind, readonly string[]>> = { pad: padButtons, controller: [], shortcuts: [], roombox: [], test: [] };

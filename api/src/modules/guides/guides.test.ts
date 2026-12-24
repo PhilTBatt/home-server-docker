@@ -5,8 +5,8 @@ import { starters } from "../circuits/starters.js";
 import { diagrams, doneMost, endName, guideById, guideNamed, guides, mainsLine, sayMost, shortMost, shownFor, wireLabel, wiresOf } from "./guides.js";
 
 test("there is a walk-through for each sensor board, the light strips and the door opener, each with its own names", () => {
-  assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "strips", "door-opener", "shortcut-pad"]);
-  assert.deepEqual(guides.map((guide) => guide.starter), ["room-board", "filament-box-board", "door-board", "window-board", "doorway-board", null, null, null]);
+  assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "strips", "door-opener"]);
+  assert.deepEqual(guides.map((guide) => guide.starter), ["room-board", "filament-box-board", "door-board", "window-board", "doorway-board", null, null]);
   const names = guides.flatMap((guide) => guide.names);
   assert.equal(new Set(names).size, names.length, "no name starts two walk-throughs");
   for (const guide of guides) {
@@ -107,7 +107,7 @@ test("the words are the butler's: short, plain, British, with no exclamation, ap
 });
 
 test("every step has a short name for the wall's step bar, sixteen characters at most and said once in its walk-through, and a wire's starts with its own colour", () => {
-  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 114);
+  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 91);
   for (const guide of guides) {
     const names = guide.steps.map((step) => step.short);
     assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length, `${guide.id} says each short name once`);

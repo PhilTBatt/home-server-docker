@@ -34,13 +34,11 @@ export const moves: readonly MoveEntry[] = [
   { id: "scene", name: "Set a room scene", suits: ["press", "hold"], takes: "scene", group: "house" },
   { id: "lights-on", name: "Lights on", suits: ["press", "hold"], group: "house" },
   { id: "lights-off", name: "Lights off", suits: ["press", "hold"], group: "house" },
-  { id: "lights-switch", name: "Lights on or off", suits: ["press", "hold"], group: "house" },
   { id: "lights-dim", name: "Dim the lights to", suits: ["press", "hold", "dial"], takes: "percent", group: "house" },
   { id: "music-play-pause", name: "Play or pause", suits: ["press", "hold"], group: "house" },
   { id: "music-next", name: "Next song", suits: ["press"], group: "house" },
   { id: "music-previous", name: "Previous song", suits: ["press"], group: "house" },
   { id: "music-volume", name: "Music volume to", suits: ["press", "hold", "dial"], takes: "percent", group: "house" },
-  { id: "music-playlist", name: "Play a playlist", suits: ["press", "hold"], takes: "playlist", group: "house" },
   { id: "timer", name: "Start a timer", suits: ["press", "hold"], takes: "minutes", group: "house" },
   { id: "talk", name: "Hold to talk", suits: ["press", "hold"], group: "jarvis", holdAfter: talkAfterMs },
   { id: "stop-talking", name: "Stop him talking", suits: ["press"], group: "jarvis" },
@@ -69,7 +67,7 @@ export type Runner = (ask: RunAsk) => Promise<RunDone>;
 
 export const pagePattern = /^[a-z]{1,20}$/;
 export const scenePattern = /^[a-z0-9]+(?:-[a-z0-9]+){0,2}$/;
-export const playlistPattern = /^spotify:playlist:[A-Za-z0-9]{22}$/;
+export const playlistPattern = /^spotify:(playlist|album):[A-Za-z0-9]{22}$/;
 export const mostMinutes = 180;
 
 export function withFits(takes: Takes | undefined, value: unknown): boolean {
@@ -81,12 +79,12 @@ export function withFits(takes: Takes | undefined, value: unknown): boolean {
   return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100;
 }
 
-export function readRef(value: unknown, kind: Suits): MoveRef | null {
+export function readRef(value: unknown, kind: "press" | "hold"): MoveRef | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const one = value as Record<string, unknown>;
   if (Object.keys(one).some((key) => key !== "move" && key !== "with") || typeof one.move !== "string") return null;
   const move = moveOf(one.move);
-  if (move === null || !move.suits.includes(kind) || !(kind === "dial" ? one.with === undefined : withFits(move.takes, one.with))) return null;
+  if (move === null || !move.suits.includes(kind) || !withFits(move.takes, one.with)) return null;
   return one.with === undefined ? { move: move.id } : { move: move.id, with: one.with as string | number };
 }
 
