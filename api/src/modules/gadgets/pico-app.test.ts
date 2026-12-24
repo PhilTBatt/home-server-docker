@@ -166,8 +166,8 @@ test("the registry, the manifest and the set-up file hold together", () => {
   assert.deepEqual(gadgetRoutes, ["POST /gadgets/presses", "GET /gadgets/mine", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file"]);
   assert.equal(new Set(gadgetParts.map((part) => part.id)).size, gadgetParts.length);
   for (const part of gadgetParts) assert.match(part.id, /^[a-z]{1,12}$/);
-  assert.deepEqual(readParts(["oled", "tags"], "shortcuts"), ["oled", "tags"]);
-  for (const [parts, kind] of [[["sensors"], "controller"], [["nope"], "test"], [["screen"], "pad"], [["screen"], "shortcuts"], [["screen"], "roombox"], [["screen"], "test"], [["oled"], "controller"], ["screen", "test"]] as const) assert.equal(readParts(parts, kind as never), null);
+  assert.deepEqual(readParts(["screen", "tags"], "shortcuts"), ["screen", "tags"]);
+  for (const [parts, kind] of [[["sensors"], "controller"], [["nope"], "test"], [["screen"], "pad"], ["screen", "test"]] as const) assert.equal(readParts(parts, kind as never), null);
   const both = manifestOf(["screen"], { "gadget_link.py": "a = 1\n", "gadget_main.py": "b = 2\n" });
   assert.deepEqual(both.files, [{ name: "gadget_link.py", as: "gadget_link.py", size: 6, sha256: createHash("sha256").update("a = 1\n").digest("hex") }, { name: "gadget_main.py", as: "main.py", size: 6, sha256: createHash("sha256").update("b = 2\n").digest("hex") }]);
   assert.notEqual(both.version, manifestOf([], { "gadget_link.py": "a = 2\n", "gadget_main.py": "b = 2\n" }).version, "a changed file is a new version");

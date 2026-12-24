@@ -513,8 +513,7 @@ test("progress is a list of finished ids and nothing else; a kept lesson is chec
   assert.equal(lessonRun.lessonAfter("glove").id, "room-sensors");
   assert.equal(lessonRun.lessonAfter("window-sensor").id, "doorway-sensor");
   assert.equal(lessonRun.lessonAfter("doorway-sensor").id, "shortcut-pad");
-  assert.equal(lessonRun.lessonAfter("shortcut-pad").id, "controller");
-  assert.equal(lessonRun.lessonAfter("controller"), null);
+  assert.equal(lessonRun.lessonAfter("shortcut-pad"), null);
   assert.equal(lessonRun.lessonAfter("nope"), null);
   const lesson = course.lessonById("pad");
   const kept = JSON.parse(JSON.stringify(lessonRun.toLessonKept(lesson, 2, lesson.start)));

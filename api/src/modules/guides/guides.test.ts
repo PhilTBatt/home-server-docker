@@ -5,8 +5,8 @@ import { starters } from "../circuits/starters.js";
 import { diagrams, doneMost, endName, guideById, guideNamed, guides, mainsLine, sayMost, shortMost, shownFor, wireLabel, wiresOf } from "./guides.js";
 
 test("there is a walk-through for each sensor board, the light strips and the door opener, each with its own names", () => {
-  assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "strips", "door-opener", "shortcut-pad", "controller"]);
-  assert.deepEqual(guides.map((guide) => guide.starter), ["room-board", "filament-box-board", "door-board", "window-board", "doorway-board", null, null, null, null]);
+  assert.deepEqual(guides.map((guide) => guide.id), ["room", "filament-box", "door", "window", "doorway", "strips", "door-opener", "shortcut-pad"]);
+  assert.deepEqual(guides.map((guide) => guide.starter), ["room-board", "filament-box-board", "door-board", "window-board", "doorway-board", null, null, null]);
   const names = guides.flatMap((guide) => guide.names);
   assert.equal(new Set(names).size, names.length, "no name starts two walk-throughs");
   for (const guide of guides) {
@@ -106,25 +106,8 @@ test("the words are the butler's: short, plain, British, with no exclamation, ap
   }
 });
 
-test("running the set-up file says beforehand that Thonny's red Connection lost is right and that Stop halts the Pico", () => {
-  const setups = guides.flatMap((guide) => guide.steps.filter((step) => /set-up file in Thonny/.test(step.say)).map((step) => ({ id: guide.id, say: step.say })));
-  assert.deepEqual(setups.map((one) => one.id), ["shortcut-pad", "controller"]);
-  for (const { id, say } of setups) assert.match(say, /says Connection lost in red\. That's right\. Don't press Stop, which halts it\./, id);
-});
-
-test("a gadget's set-up file is made in the laptop's browser, where it runs, and the certificate step says where the missing line is shown", () => {
-  for (const id of ["shortcut-pad", "controller"]) {
-    const steps = guideById(id)?.steps ?? [];
-    const at = (step: string) => steps.find((one) => one.id === step);
-    assert.match(at("add")?.say ?? "", /^In the laptop's browser, on the hub's Gadgets page, .*Save it there\.$/, id);
-    assert.match(at("root")?.say ?? "", /If it's missing, the Gadgets page shows the line when you set a gadget up\.$/, id);
-    assert.match(at("power")?.say ?? "", /flat minus end/, id);
-  }
-  assert.equal(guides.some((guide) => guide.steps.some((step) => /phone's Gadgets page|README's gadget steps/.test(step.say))), false);
-});
-
 test("every step has a short name for the wall's step bar, sixteen characters at most and said once in its walk-through, and a wire's starts with its own colour", () => {
-  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 127);
+  assert.equal(guides.reduce((sum, guide) => sum + guide.steps.length, 0), 114);
   for (const guide of guides) {
     const names = guide.steps.map((step) => step.short);
     assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length, `${guide.id} says each short name once`);

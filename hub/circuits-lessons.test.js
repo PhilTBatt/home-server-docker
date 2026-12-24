@@ -1213,34 +1213,12 @@ Object.assign(solutions, {
       },
     ],
   },
-  controller: {
-    steps: [
-      (/** @type {any} */ r) => {
-        r.play();
-        r.go(6);
-      },
-      (/** @type {any} */ r) => {
-        r.tap("btn4", 0.2, 0.4);
-      },
-      (/** @type {any} */ r) => {
-        r.tap("btn6", 0.2, 0.4);
-        assert.equal(r.state.reached, 2, "the menu is up, but nothing is picked yet");
-        r.tap("btn2", 0.2, 0.4);
-        r.tap("btn5", 0.2, 0.4);
-      },
-      (/** @type {any} */ r) => {
-        r.tap("btn9", 0.15, 0.4);
-        assert.equal(r.state.reached, 3, "a tap on the bottom button is home, not talking");
-        r.tap("btn9", 2.2, 0.5);
-      },
-    ],
-  },
 });
 
-test("there are twenty lessons, in order, each with a circuit that passes the model's own check", () => {
-  assert.equal(course.lessons.length, 20);
-  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 20 }, (_, index) => index + 1));
-  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 20);
+test("there are nineteen lessons, in order, each with a circuit that passes the model's own check", () => {
+  assert.equal(course.lessons.length, 19);
+  assert.deepEqual(course.lessons.map((/** @type {any} */ lesson) => lesson.number), Array.from({ length: 19 }, (_, index) => index + 1));
+  assert.equal(new Set(course.lessons.map((/** @type {any} */ lesson) => lesson.id)).size, 19);
   for (const lesson of course.lessons) {
     const read = model.readCircuit(JSON.parse(JSON.stringify(lesson.start)));
     assert.deepEqual(read, { circuit: lesson.start }, lesson.id);
@@ -1251,7 +1229,7 @@ test("there are twenty lessons, in order, each with a circuit that passes the mo
     assert.ok(solutions[lesson.id] !== undefined && solutions[lesson.id].steps.length === lesson.steps.length, lesson.id);
   }
   assert.equal(course.lessonById("nope"), null);
-  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  assert.deepEqual(course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined).map((/** @type {any} */ lesson) => lesson.number), [11, 12, 13, 14, 15, 16, 17, 18, 19]);
 });
 
 for (const lesson of course.lessons) {
@@ -1412,5 +1390,5 @@ test("the words are Jarvis's: short, no school, and every source is linked in th
     }
   }
   for (const text of Object.values(course.pretend)) assert.equal(banned.test(text), false);
-  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove", "room-sensors", "filament-sensor", "door-sensor", "window-sensor", "shortcut-pad", "doorway-sensor", "controller"]);
+  assert.deepEqual(Object.keys(course.pretend), ["pad", "lights", "glove", "room-sensors", "filament-sensor", "door-sensor", "window-sensor", "shortcut-pad", "doorway-sensor"]);
 });

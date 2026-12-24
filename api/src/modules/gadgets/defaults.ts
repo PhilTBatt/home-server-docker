@@ -36,28 +36,7 @@ const pad: KindDefaults = {
   },
 };
 
-export const controllerButtons = ["up", "down", "left", "right", "press", "a", "b", "x", "y"] as const;
-
-const controller: KindDefaults = {
-  buttons: {
-    left: { press: { move: "previous-page" } },
-    right: { press: { move: "next-page" } },
-    up: { press: { move: "menu-up" } },
-    down: { press: { move: "menu-down" } },
-    press: { press: { move: "pick" } },
-    a: { press: { move: "menu" } },
-    b: { press: { move: "close" } },
-    x: { press: { move: "tell-me-more" } },
-    y: { press: { move: "home" }, hold: { move: "talk" } },
-  },
-  inMenu: {
-    left: { press: { move: "menu-left" } },
-    right: { press: { move: "menu-right" } },
-    b: { press: { move: "menu-close" } },
-  },
-};
-
 const bare: KindDefaults = { buttons: {}, inMenu: {} };
 
-export const kindDefaults: Readonly<Record<GadgetKind, KindDefaults>> = { pad, controller, shortcuts, roombox: bare, test: bare };
-export const kindButtons: Readonly<Record<GadgetKind, readonly string[]>> = { pad: padButtons, controller: controllerButtons, shortcuts: shortcutButtons, roombox: [], test: [] };
+export const kindDefaults: Readonly<Record<GadgetKind, KindDefaults>> = { pad, controller: bare, shortcuts, roombox: bare, test: bare };
+export const kindButtons: Readonly<Record<GadgetKind, readonly string[]>> = { pad: padButtons, controller: [], shortcuts: shortcutButtons, roombox: [], test: [] };

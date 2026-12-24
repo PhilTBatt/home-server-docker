@@ -1,4 +1,4 @@
-import { boardPrograms, boardSaid, gadgetProgram, hubPosts, type BoardSaid, type HubPost } from "./board-files.js";
+import { boardPrograms, boardSaid, hubPosts, type BoardSaid, type HubPost } from "./board-files.js";
 import { footprint, humidityOf, luxOf, picoPins, stripOf } from "./model.js";
 import { shortcutLesson, shortcutPretend } from "./shortcut-lesson.js";
 import { boardParts, boardWires } from "./starters.js";
@@ -976,107 +976,6 @@ function reedGuide(title: string, where: string, board: string, program: string,
     scad,
   );
 }
-
-export const controllerCode = `import part_screen\n${gadgetProgram}`;
-export const controllerKeys: readonly { id: string; name: string; gpio: number; from: Hole }[] = [
-  { id: "btn1", name: "up", gpio: 2, from: "a4" },
-  { id: "btn2", name: "down", gpio: 18, from: "j17" },
-  { id: "btn3", name: "left", gpio: 16, from: "j20" },
-  { id: "btn4", name: "right", gpio: 20, from: "j15" },
-  { id: "btn5", name: "press", gpio: 3, from: "a5" },
-  { id: "btn6", name: "a", gpio: 15, from: "a20" },
-  { id: "btn7", name: "b", gpio: 17, from: "j19" },
-  { id: "btn8", name: "x", gpio: 19, from: "j16" },
-  { id: "btn9", name: "y", gpio: 21, from: "j14" },
-];
-
-function controllerStart(): Circuit {
-  const parts: Part[] = [{ id: "pico1", kind: "pico", at: footprint("pico", "full", "c1", 0) as Hole[] }];
-  const wires: Wire[] = [{ id: "w1", from: "a3", to: "tn3", colour: "black" }];
-  controllerKeys.forEach((key, index) => {
-    const column = 24 + index * 4;
-    parts.push({ id: key.id, kind: "button", at: [`e${column}`, `e${column + 2}`, `f${column}`, `f${column + 2}`] as Hole[] });
-    wires.push({ id: `w${index * 2 + 2}`, from: key.from, to: `${key.from[0]}${column}` as Hole, colour: "yellow" });
-    wires.push({ id: `w${index * 2 + 3}`, from: `a${column + 2}` as Hole, to: `tn${column + 2}` as Hole, colour: "black" });
-  });
-  return { v: 1, board: "full", parts, wires, code: controllerCode };
-}
-
-function screenSaid(seen: Seen): string {
-  if (!coding(seen)) return "";
-  const lines = seen.pico.text.replace(/\r/g, "").split("\n").filter((line) => line.startsWith("screen: "));
-  return (lines[lines.length - 1] ?? "").slice(8);
-}
-
-const screenBoard = { title: "Waveshare: Pico-LCD-1.3", url: "https://www.waveshare.com/wiki/Pico-LCD-1.3" };
-const sleepDocs = { title: "MicroPython: machine, lightsleep", url: "https://docs.micropython.org/en/latest/library/machine.html" };
-const wlanDocs = { title: "MicroPython: network.WLAN", url: "https://docs.micropython.org/en/latest/library/network.WLAN.html" };
-const picoWSheet = { title: "Raspberry Pi: Pico W datasheet", url: "https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf" };
-
-const controllerGuide: BuildGuide = {
-  title: "The real controller",
-  intro: "A Pico 2 W with the 1.3 inch screen board plugged on top: a joystick, four buttons and a small screen that shows what's on the wall and the menu. It runs from a 3 x AA battery box or any USB charger. No wiring and no soldering.",
-  parts: [
-    { what: "Raspberry Pi Pico 2 W with header pins fitted", count: 1, note: "A Pico WH runs the same program." },
-    { what: "Waveshare Pico-LCD-1.3 screen board", count: 1, note: "240 by 240, with a joystick and buttons A, B, X and Y." },
-    { what: "3 x AA battery box with a USB lead and a switch", count: 1, note: "Or any USB charger." },
-    { what: "Micro-USB lead that carries data", count: 1, note: "For the laptop, once." },
-  ],
-  wiring: [
-    "There is none: the screen board's two rows of sockets take all forty of the Pico's pins.",
-    "Put MicroPython on the Pico first (the set-up steps below), while nothing is plugged onto it. Its BOOTSEL button stays in reach afterwards: the Pico plugs in pins first, so its button side faces away from the screen.",
-    "With the USB lead out, find the USB mark printed on the screen board and line that end up with the Pico's own USB socket.",
-    "Press the board down evenly until it sits level. The wrong way round puts power on the wrong pins, so look twice before any lead goes in.",
-  ],
-  meter: ["No meter is needed: nothing is wired by hand.", "If you want one check, power off: continuity from the Pico's pin 38 (GND) to the USB socket's metal shell beeps.", "Never probe between the pins with the screen board on: a slip shorts two of them."],
-  checks: [
-    "By eye, from the side: no pin shows beside the sockets, and none is bent.",
-    "By eye, from above: the screen board's USB mark and the Pico's USB socket are at the same end.",
-    "Powered, once it has been set up and has fetched its screen's files: the screen lights within a second or two and says Starting, then what's on the wall, or No Wi-Fi if it can't join in about ten seconds.",
-  ],
-  setup: [
-    ...sensorSetup("", [], "").slice(0, 4),
-    "On the Pico 2 W: unplug it and fit the screen board, as the wiring steps say. Done when: it sits level with the USB ends together.",
-    "On the server, in ~/docker: PICO_GADGETS needs to be on in api/.env, then docker compose up -d --wait api. If the set-up sheet on the Gadgets page says One step on the server is missing, run the command it shows. Done when: the Gadgets page has Add a gadget on it.",
-    "On the laptop: open the hub's Gadgets page, tap Add a gadget, pick Controller and tap Add it. Then make its set-up file: type the Wi-Fi's name and password and the server's address at home, tap Make the file, then Save gadget-setup.py. Done when: the file is in the laptop's Downloads. It holds the Wi-Fi password and this gadget's token.",
-    "In Thonny: open gadget-setup.py and press Run, once. Done when: the shell prints wrote for secrets.py, gadget_link.py and main.py, then Set up. Restarting. Then delete gadget-setup.py from the laptop.",
-    "In Thonny: if the shell prints part screen not started, the screen's two files haven't come over Wi-Fi: from the hub's own address followed by /circuits/boards/ and the name, get st7789.py and part_screen.py and save both onto the Pico. Done when: View, Files shows them and the screen draws after a restart.",
-    "On the Pico: watch the screen. Done when: it shows On the wall and the page the wall is on, and the joystick moved right changes the wall's page.",
-    "Where it will live: with the battery box switched off, put three AA cells in it, each one's flat minus end against the spring. Plug its USB lead into the Pico and switch it on. Done when: the screen comes up with no laptop near.",
-    'A case: on the phone, More, Workshop, Models, Design something with Claude, then pick Controller case under Start from a board case (needs MODEL_DESIGN on). Done when: the joystick and the four buttons can be reached and the USB lead still goes in.',
-  ],
-  code: gadgetProgram,
-  trouble: [
-    "The screen stays dark at its very first start: the screen's two files come over Wi-Fi, so until it has joined once there is nothing to show on. Look in Thonny's shell: joining Wi-Fi over and over means the name or password in the set-up file was wrong, or it is out of range.",
-    "The screen stays dark after that, with power in: the screen board is the wrong way round or not pressed home. Unplug before you move it.",
-    "It says No Wi-Fi: it is out of range, the router is off, or the Wi-Fi's password has changed. A Pico joins 2.4 GHz networks only. It keeps trying by itself; if the password changed, make a new set-up file on the Gadgets page and run it again.",
-    "Thonny loses the board about 8 seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang, and nothing can switch it off. Type what you need straight after Stop, or press Stop again once it is back.",
-    "It says Can't find the hub: the server's address at home in the set-up file is wrong, or the server is off. It tries the server's name, the name with .local, then the address.",
-    "It says That isn't my hub: something answered with a certificate that isn't your hub's, even after the Pico set its clock again. If it stays that way, make a new set-up file. It never sends its token until that check passes.",
-    "It says Locked down or Guest mode: that is the hub's state, undone on the phone. Muted means Jarvis is muted, so hold to talk waits; everything else works.",
-    "It went dark by itself: it dims after 20 s, turns the screen off after a minute and sleeps after five. Any button wakes it; after a sleep it takes a few seconds to rejoin the Wi-Fi.",
-  ],
-  notCovered: [
-    "The screen itself. The studio has no such board: nine buttons stand in for the joystick and keys on the same pins, the screen's bytes go to the simulated SPI pins, and what it would show is printed instead.",
-    "Wi-Fi, the encrypted connection and the hub. The studio's are stand-ins, and its pretend hub knows ten made-up pages.",
-    "Sleeping. The simulated Pico has no Wi-Fi chip to turn off, so there it only dims and turns the screen off.",
-    "The Pico 2 W itself. The studio simulates the original Pico (RP2040).",
-  ],
-  safety: [
-    "Everything here runs from USB's 5 V. Nothing in this build touches mains.",
-    "Fit and remove the screen board with every lead out, and check which way round it is before power.",
-    "Use AA cells of one kind and age together, and take them out if it will sit unused for months: old alkaline cells leak.",
-    "The set-up file holds your Wi-Fi password and the gadget's token. Delete it from the laptop once it has run, and never put it in the repo.",
-  ],
-  unconfirmed: [
-    "All of it on real hardware: this program has run on the studio's simulated Pico and on a desktop build of the same MicroPython, never on a Pico with the screen fitted.",
-    "Which way up the picture is, and that A is the top button: taken from the maker's own demo, not seen.",
-    "That BOOTSEL stays in reach with the screen board on, and where the board's USB mark is: worked out from the pins and from pictures, not seen.",
-    "Sleep: that turning the Wi-Fi chip off and waking every 100 ms to read the buttons saves what the datasheets suggest, and that Wi-Fi comes back cleanly after it.",
-    "How long the batteries last: an estimate from datasheet currents and a guessed battery box, in docs/circuits.md.",
-    "Batteries low is not shown: behind a USB battery box the Pico only ever sees 5 V until the box gives up.",
-  ],
-};
 
 const breakBeam = { title: "Adafruit: IR breakbeam sensors", url: "https://learn.adafruit.com/ir-breakbeam-sensors" };
 
@@ -2447,46 +2346,6 @@ export const lessons: readonly Lesson[] = [
     guide: doorwayGuide,
   },
   shortcutLesson(19, meterPrimer),
-  {
-    id: "controller",
-    number: 20,
-    title: "Build the controller",
-    about: "A screen, a joystick and four buttons on one Pico, in your hand, moving the wall.",
-    board: "full",
-    start: controllerStart(),
-    steps: [
-      {
-        id: "run",
-        say: "The real one is a screen board that plugs onto the Pico: no wires. The studio has no such board, so nine buttons stand in for its joystick and keys, on the same pins, and the output prints what the screen would show. Run it.",
-        hint: "Play, then give it a few seconds to join the pretend Wi-Fi and ask the pretend hub. The output says screen: On the wall, then a page.",
-        done: (seen) => screenSaid(seen).startsWith("On the wall | "),
-      },
-      {
-        id: "next",
-        say: "The first four buttons are the joystick: up, down, left, right. Press the fourth. The controller says only which button and when. The hub decides that means next page, and its reply carries what to draw.",
-        hint: "Tap the fourth button from the left while it runs. The output shows the press it would post, then the screen with the next page.",
-        points: { part: "btn4" },
-        done: (seen) => screenSaid(seen).includes("Next page: "),
-      },
-      {
-        id: "menu",
-        say: "The sixth button is A, the top one: the menu, favourites first. Open it, move down with the second button, and pick with the fifth, the joystick pressed in. Picking puts the page on the wall.",
-        hint: "Sixth button, then the second once or twice, then the fifth. The output shows the list with a mark beside the highlighted page, then Opened and its name.",
-        points: { part: "btn6" },
-        done: (seen) => coding(seen) && seen.pico.text.includes("| >") && screenSaid(seen).includes("Opened "),
-      },
-      {
-        id: "talk",
-        say: "The ninth is Y, the bottom one. A tap is home. Held, it is hold to talk: the controller waits as long as the hub said, sends held, then alive every second, then up when you let go. Hold it for two seconds.",
-        hint: "Press and hold the ninth button until the output says Listening, then let go.",
-        points: { part: "btn9" },
-        done: (seen) => coding(seen) && seen.pico.text.includes("Listening") && screenSaid(seen).includes("Stopped listening"),
-      },
-    ],
-    after: "That is the whole controller: buttons timed, the hub asked, the reply drawn. What a button does is the hub's to say, so changing it on the phone needs nothing new on the Pico. The build guide puts it on a real Pico 2 W, where the screen, the Wi-Fi and the hub are real.",
-    sources: [screenBoard, sleepDocs, wlanDocs, picoWSheet, ...sensorSources],
-    guide: controllerGuide,
-  },
 ];
 
 export const askerLesson = "doorway-sensor";
@@ -2501,7 +2360,6 @@ export const pretend: Readonly<Record<string, string>> = {
   "window-sensor": sensorHub,
   "shortcut-pad": shortcutPretend,
   "doorway-sensor": "The hub is pretend, and so is the Wi-Fi. Its buttons ask the board the way the hub's door does, and the board's answer is shown here.",
-  controller: "The hub is pretend, and so is the Wi-Fi. It knows ten made-up pages, answers each press the way the real one would, and shows the last press here.",
 };
 
 export function lessonById(id: string): Lesson | null {

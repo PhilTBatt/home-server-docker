@@ -7,7 +7,6 @@ import { gadgetIdPattern, mostGadgets, type Gadget, type Gadgets } from "./gadge
 import { gadgetOptions } from "./options.js";
 import { gadgetParts, isPicoKind, kindNames, kindParts, manifestOf, picoKinds, programTexts, readParts, readRoot, type SavedParts } from "./pico.js";
 import { readSetupAsk, secretsText, setupName, setupText } from "./pico-setup.js";
-import type { ScreenOf } from "./screen.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsFull, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
 
 export const picoOff = { error: "Pico gadgets are switched off: set PICO_GADGETS to on in api/.env" };
@@ -21,13 +20,11 @@ export const fileUnknown = { error: "That isn't one of this gadget's files" };
 
 export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; server: string; sensors?: SensorParts; root?: () => Promise<string | null>; now?: () => Date };
 
-export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf | undefined = () => undefined) {
-  return (gadget: Gadget, have?: unknown): object | Promise<object> => {
+export function picoMine(on: boolean, saved: SavedParts) {
+  return (gadget: Gadget): object => {
     if (!on || !isPicoKind(gadget.kind)) return {};
     const parts = saved.of(gadget);
-    const mine = { parts, version: manifestOf(parts).version };
-    const more = have === undefined || !parts.includes("screen") ? undefined : screen()?.(gadget, have);
-    return more === undefined ? mine : more.then((shown) => ({ ...mine, ...shown }));
+    return { parts, version: manifestOf(parts).version };
   };
 }
 

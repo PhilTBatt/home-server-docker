@@ -13,7 +13,6 @@ import { pressRoutes, shownGadget } from "./press-routes.js";
 import { gadgetsStore } from "./privacy.js";
 import { gadgetAt, ownNets, type Net } from "./reach.js";
 import { gadgetsRoutes } from "./routes.js";
-import type { ScreenOf } from "./screen.js";
 import { wallRunner } from "./wall-moves.js";
 
 export type GadgetParts = { gadgets?: Gadgets; pairing?: Pairing; file?: string; buttonsFile?: string; nets?: () => readonly Net[]; now?: () => Date; waitMs?: number; partsFile?: string; root?: () => Promise<string | null>; later?: (ms: number, work: () => void) => () => void };
@@ -28,7 +27,6 @@ export type GadgetsSetUp = {
   takeOver(first: (press: { gadget: Gadget; button: string }) => ButtonSet | null): void;
   wall(does: WallDoes): void;
   wallNow(): WallDoes | undefined;
-  screen(of: ScreenOf): void;
   saved: SavedButtons;
 };
 
@@ -43,7 +41,6 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
   const clock = wiring.parts?.now;
   const runners = createRunners();
   let wallDoes: WallDoes | undefined;
-  let screenOf: ScreenOf | undefined;
   const ask: HouseAsk = async (method, url, payload) => {
     const reply = await app.inject({ method, url, headers: { authorization: `Bearer ${wiring.as()}` }, ...(payload === undefined ? {} : { payload }) });
     let body: unknown = {};
@@ -63,9 +60,9 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     void saved.clear(id);
   });
   const shared = { gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked };
-  const pico = await setUpPico(app, { prefix: wiring.prefix, ...shared, now: clock, file: wiring.parts?.partsFile, root: wiring.parts?.root, screen: () => screenOf }, wiring.pico);
+  const pico = await setUpPico(app, { prefix: wiring.prefix, ...shared, now: clock, file: wiring.parts?.partsFile, root: wiring.parts?.root }, wiring.pico);
   app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.mine(gadget) }), mine: pico.mine });
-  app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, waitMs: wiring.parts?.waitMs, screen: (gadget) => (wiring.pico?.on === true ? screenOf?.(gadget) : undefined) });
+  app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, waitMs: wiring.parts?.waitMs });
   return {
     gadgets,
     presses,
@@ -77,6 +74,5 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     takeOver: (first) => presses.takeOver(first),
     wall: (does) => void (wallDoes = does),
     wallNow: () => wallDoes,
-    screen: (of) => void (screenOf = of),
   };
 }
