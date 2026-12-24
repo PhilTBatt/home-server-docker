@@ -36,20 +36,6 @@ test("with the switch off the Pico routes say so, nothing can be added, and a pa
   await app.close();
 });
 
-test("the light and the buzz motor share GP22, so a test board takes one of them and says why it won't take both", async () => {
-  const { app } = await gadgetsApp(on, { root });
-  const both = { error: "The light and the buzz motor use the same pin, GP22: fit one at a time" };
-  const add = (parts: string[]) => app.inject({ method: "POST", url: "/gadgets/pico", ...tap, payload: { kind: "test", name: "Bench", parts } });
-  const refused = await add(["buzz", "light", "run"]);
-  assert.deepEqual([refused.statusCode, refused.json()], [400, both]);
-  assert.equal((await add(["buzz", "run"])).statusCode, 201);
-  const change = (parts: string[]) => app.inject({ method: "PUT", url: "/gadgets/test-1/parts", ...tap, payload: { parts } });
-  assert.deepEqual((await change(["run", "light", "buzz"])).json(), both);
-  assert.deepEqual((await change(["run", "light"])).json().parts, ["light", "run"]);
-  assert.deepEqual([readParts(["buzz", "light"], "test"), readParts(["buzz"], "test"), readParts(["light"], "test")], [null, ["buzz"], ["light"]]);
-  await app.close();
-});
-
 test("a Pico gadget is added, has its parts changed and is set up only by the phone's tap, and the pad has none of it", async () => {
   const { app, modes, join: joined, dir, file } = await gadgetsApp(on, { root });
   const pad = await joined();

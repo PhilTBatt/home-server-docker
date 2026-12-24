@@ -319,7 +319,6 @@ import { sensorsWallPage } from "./modules/sensors/page.js";
 import { boardAllowed, boardPostRoute, loadedSensors, type SensorParts } from "./modules/sensors/setup.js";
 import type { WallPresence } from "./modules/sensors/presence.js";
 import { setUpGadgets, type GadgetParts } from "./modules/gadgets/setup.js";
-import { lampOf } from "./modules/gadgets/lamp.js";
 import { doorRefused, throughDoor } from "./modules/gadgets/reach.js";
 import { createTv, menuList } from "./modules/gadgets/tv-moves.js";
 import { setUpJarvisMoves } from "./modules/gadgets/jarvis-moves.js";
@@ -518,7 +517,6 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const gadgetSet = await setUpGadgets(app, { prefix: "/gadgets", parts: options.gadgets, origins: ownOrigins(options.config.hubHostname), guest: () => guestNow(), locked: () => lockdownStore?.locked() === true , tabs: () => options.config.wall.look === "new", as: () => options.config.jarvisToken ?? options.config.apiToken, pico: { on: options.config.picoGadgets?.on === true, server: options.config.hubHostname ?? "", sensors: sensorsKept } });
   const jarvisMoves = setUpJarvisMoves(app, { prefix: "/gadgets", talkOn: options.config.gadgetsTalk === true, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, still: (id) => gadgetSet.gadgets.find(id) !== null, parts: options.gadgets });
   gadgetSet.register("jarvis", jarvisMoves);
-  gadgetSet.lamp(lampOf(options.config));
   const ownerOf = async (request: FastifyRequest): Promise<boolean> => {
     const bearer = tokenFromHeader(request.headers.authorization);
     if (bearer !== undefined) return bearerCaller(bearer, fullTokens) !== null;

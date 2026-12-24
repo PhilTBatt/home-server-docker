@@ -71,7 +71,7 @@ def getaddrinfo(name, port, family=0, kind=0):
 def pressed(press):
     reply = {"ok": True, "did": None, "said": "", "again": None, "hold": None, "holding": False}
     button = press.get("button", "")
-    if not getattr(secrets, "FITTED", []):
+    if not getattr(secrets, "PARTS", []):
         reply["said"] = "Nothing is set for that button"
     elif press.get("action") == "turn":
         LEVELS[button] = max(0, min(100, LEVELS.get(button, 50) + 5 * press.get("steps", 0)))
@@ -94,10 +94,7 @@ def hub(method, path, token, body):
     if method == "POST" and path in ("/api/sensors/readings", "/api/gadgets/readings"):
         return 204, None
     if method == "GET" and path.split("?")[0] == "/api/gadgets/mine":
-        mine = {"id": "test-1", "name": "Test board", "kind": "test", "parts": getattr(secrets, "FITTED", []), "options": getattr(secrets, "OPTIONS", {}), "version": None}
-        if "?light=" in path:
-            mine["light"] = getattr(secrets, "LAMP", {"v": 1})
-        return 200, mine
+        return 200, {"id": "test-1", "name": "Test board", "kind": "test", "parts": getattr(secrets, "PARTS", []), "options": getattr(secrets, "OPTIONS", {}), "version": None}
     if method == "POST" and path == "/api/gadgets/presses":
         return 200, pressed(json.loads(body))
     return 404, {"error": "Not found"}

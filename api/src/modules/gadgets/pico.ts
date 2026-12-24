@@ -18,7 +18,7 @@ export const gadgetParts: readonly GadgetPart[] = [
   { id: "oled", name: "Small screen", files: ["part_oled.py"], kinds: ["shortcuts", "test"] },
   { id: "buzz", name: "Buzz motor", files: ["part_buzz.py"], kinds: ["shortcuts", "test"] },
   { id: "sensors", name: "Room sensors", files: ["part_sensors.py", "room_sensors.py", "bme280.py", "veml7700.py", "sht40.py", "bh1750.py"], kinds: ["roombox", "test"] },
-  { id: "light", name: "Light", files: ["part_light.py"], kinds: ["roombox", "test"] },
+  { id: "light", name: "Light", files: [], kinds: ["roombox", "test"] },
   { id: "tags", name: "Tag reader", files: ["part_tags.py", "mfrc522.py"], kinds: ["roombox", "shortcuts", "test"] },
 ];
 
@@ -41,25 +41,11 @@ export function isPicoKind(value: unknown): value is PicoKind {
 export function readParts(value: unknown, kind: GadgetKind): string[] | null {
   if (!isPicoKind(kind) || !Array.isArray(value) || value.length > gadgetParts.length) return null;
   const fits = (id: unknown): id is string => typeof id === "string" && gadgetParts.some((part) => part.id === id && part.kinds.includes(kind));
-  if (!value.every(fits) || new Set(value).size !== value.length || pinShared(value) !== null) return null;
+  if (!value.every(fits) || new Set(value).size !== value.length) return null;
   return gadgetParts.map((part) => part.id).filter((id) => value.includes(id));
 }
 
-export const samePin: readonly { parts: readonly [string, string]; error: string }[] = [
-  { parts: ["buzz", "light"], error: "The light and the buzz motor use the same pin, GP22: fit one at a time" },
-];
-
-export function pinShared(parts: unknown): { error: string } | null {
-  const found = Array.isArray(parts) ? samePin.find((one) => one.parts.every((id) => parts.includes(id))) : undefined;
-  return found === undefined ? null : { error: found.error };
-}
-
-const made = new Map<string, Manifest>();
-
 export function manifestOf(parts: readonly string[], texts: Readonly<Record<string, string>> = programTexts): Manifest {
-  const key = parts.join(",");
-  const kept = texts === programTexts ? made.get(key) : undefined;
-  if (kept !== undefined) return { version: kept.version, files: kept.files.map((file) => ({ ...file })) };
   const wanted = [...baseFiles];
   for (const id of parts) for (const name of gadgetParts.find((part) => part.id === id)?.files ?? []) if (!wanted.some((one) => one.name === name)) wanted.push({ name, as: name });
   const files = wanted.filter((one) => texts[one.name] !== undefined).map((one) => {
@@ -67,7 +53,6 @@ export function manifestOf(parts: readonly string[], texts: Readonly<Record<stri
     return { name: one.name, as: one.as, size: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
   });
   const version = createHash("sha256").update(files.map((file) => `${file.as}:${file.sha256}\n`).join("")).digest("hex").slice(0, 12);
-  if (texts === programTexts && made.size < 64) made.set(key, { version, files: files.map((file) => ({ ...file })) });
   return { version, files };
 }
 

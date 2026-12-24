@@ -8,7 +8,7 @@ export const lightsCallers = { error: "The lights are read and switched from the
 export const lightsShape = { error: `Send { target, and any of on, brightness, warmth, colour }: target a light's name or all, lamps, strips or ceiling; on true or false; brightness a whole number from ${leastBrightness} to ${mostBrightness}; warmth a whole number from 0 (cool) to 100 (warm); colour one of ${colourNames.join(", ")}; never warmth and colour together` };
 export const lightsNoSuch = { error: "There's no light or group of lights called that" };
 export const lightsNone = { error: "No lights are set up yet" };
-export const lightsWaiting = ["LIGHTS_BULBS", "WLED", "PICO_GADGETS"] as const;
+export const lightsWaiting = ["LIGHTS_BULBS", "WLED"] as const;
 
 export type LightsOptions = { room?: Room };
 

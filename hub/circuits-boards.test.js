@@ -164,7 +164,7 @@ function isPost(post, board, readings, status = 204) {
 }
 
 test("the board files in the studio are the files in the repo, byte for byte, with no comments and no real secrets", () => {
-  assert.deepEqual(Object.keys(files.boardShared), ["gadget_link.py", "sht40.py", "bh1750.py", "part_keypad.py", "part_dial.py", "part_dialtwo.py", "part_oled.py", "part_buzz.py", "st7789.py", "part_screen.py", "bme280.py", "veml7700.py", "room_sensors.py", "part_sensors.py", "mfrc522.py", "part_tags.py", "part_light.py"]);
+  assert.deepEqual(Object.keys(files.boardShared), ["gadget_link.py", "sht40.py", "bh1750.py", "part_keypad.py", "part_dial.py", "part_dialtwo.py", "part_oled.py", "part_buzz.py", "st7789.py", "part_screen.py", "bme280.py", "veml7700.py", "room_sensors.py", "part_sensors.py", "mfrc522.py", "part_tags.py"]);
   for (const [name, text] of Object.entries(files.boardShared)) assert.equal(text, onDisk(name), name);
   assert.equal(files.boardSim["network.py"], onDisk("sim/network.py"));
   assert.equal(files.boardSim["ssl.py"], onDisk("sim/ssl.py"));
@@ -181,7 +181,7 @@ test("the board files in the studio are the files in the repo, byte for byte, wi
     assert.ok(files.boardPrograms[board].length <= model.limits.codeChars);
   }
   const python = [...readdirSync(folder), ...readdirSync(new URL("sim/", folder)).map((name) => `sim/${name}`)].filter((name) => name.endsWith(".py"));
-  assert.deepEqual(python.sort(), ["bh1750.py", "bme280.py", "door.py", "doorway.py", "filament_box.py", "gadget_link.py", "gadget_main.py", "mfrc522.py", "part_buzz.py", "part_dial.py", "part_dialtwo.py", "part_keypad.py", "part_light.py", "part_oled.py", "part_screen.py", "part_sensors.py", "part_tags.py", "room.py", "room_sensors.py", "secrets.example.py", "sht40.py", "sim/hub_controller.py", "sim/network.py", "sim/ntptime.py", "sim/socket.py", "sim/ssl.py", "st7789.py", "veml7700.py", "window.py"]);
+  assert.deepEqual(python.sort(), ["bh1750.py", "bme280.py", "door.py", "doorway.py", "filament_box.py", "gadget_link.py", "gadget_main.py", "mfrc522.py", "part_buzz.py", "part_dial.py", "part_dialtwo.py", "part_keypad.py", "part_oled.py", "part_screen.py", "part_sensors.py", "part_tags.py", "room.py", "room_sensors.py", "secrets.example.py", "sht40.py", "sim/hub_controller.py", "sim/network.py", "sim/ntptime.py", "sim/socket.py", "sim/ssl.py", "st7789.py", "veml7700.py", "window.py"]);
   for (const name of python) assert.equal(/(^|\s)#/.test(onDisk(name)), false, `${name} has no comments`);
   assert.equal(existsSync(new URL("secrets.py", folder)), false, "secrets.py lives on the board, never in the repo");
   assert.equal(onDisk("secrets.example.py"), 'WIFI_NAME = "example-wifi"\nWIFI_PASSWORD = "example-wifi-password"\nHUB = "hub.home"\nSERVER = "your-server"\nADDRESS = "192.0.2.10"\nTOKEN = "example-board-token"\nROOT = "ZXhhbXBsZS1yb290"\nSINCE = 0\n');

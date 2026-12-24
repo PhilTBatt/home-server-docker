@@ -2,14 +2,14 @@ import type { ColourName } from "./palette.js";
 
 export type LightState = { on: boolean; brightness: number; warmth: number | null; colour: string | null };
 export type LightChange = { on?: boolean; brightness?: number; warmth?: number; colour?: ColourName };
-export type LightKind = "bulb" | "strip" | "lamp";
+export type LightKind = "bulb" | "strip";
 export type LightRole = "ceiling" | "lamp" | "strip";
 export type LightAdapter = {
   kind: LightKind;
   read(): Promise<LightState | null>;
   set(change: LightChange): Promise<boolean>;
 };
-export type RoomLight = { id: string; name: string; role: LightRole; adapter: LightAdapter; there?: () => boolean };
+export type RoomLight = { id: string; name: string; role: LightRole; adapter: LightAdapter };
 
 export const leastBrightness = 1;
 export const mostBrightness = 100;

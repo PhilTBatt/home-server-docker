@@ -306,7 +306,7 @@ test("the lesson's own board carries the real keypad on the pins the build guide
 
 test("every part the hub offers one of his gadgets has its own pins, so nothing fitted together ever shares one that isn't the I2C pair", () => {
   const listed = readFileSync(new URL("../api/src/modules/gadgets/pico.ts", import.meta.url), "utf8");
-  const offered = [...listed.matchAll(/^  \{ id: "(\w+)", name: "[^"]+", files: \[([^\]]*)\], kinds: \[([^\]]*)\](?:, presses: true)?(, reads: true)? \},$/gm)].map((found) => ({ id: found[1], reads: found[4] !== undefined, files: [...found[2].matchAll(/"([^"]+)"/g)].map((one) => one[1]), kinds: [...found[3].matchAll(/"([^"]+)"/g)].map((one) => one[1]) }));
+  const offered = [...listed.matchAll(/^  \{ id: "(\w+)", name: "[^"]+", files: \[([^\]]*)\], kinds: \[([^\]]*)\] \},$/gm)].map((found) => ({ id: found[1], files: [...found[2].matchAll(/"([^"]+)"/g)].map((one) => one[1]), kinds: [...found[3].matchAll(/"([^"]+)"/g)].map((one) => one[1]) }));
   assert.ok(offered.some((part) => part.id === "buzz" && part.kinds.includes("shortcuts")));
   /** @param {string} text */
   const pinsOf = (text) => {
@@ -316,31 +316,19 @@ test("every part the hub offers one of his gadgets has its own pins, so nothing 
     const keys = [...(/^KEYS = \((.*)\)$/m.exec(text)?.[1] ?? "").matchAll(/, (\d+)\)/g)].map((found) => Number(found[1]));
     return new Set([...used, ...rows, ...keys]);
   };
-  assert.equal(offered.length, [...listed.matchAll(/^  \{ id: "/gm)].length, "every part is read");
-  const apart = [...listed.matchAll(/^  \{ parts: \["(\w+)", "(\w+)"\], error: "[^"]*use the same pin, GP(\d+): fit one at a time" \},$/gm)].map((found) => `${found[1]} ${found[2]} ${found[3]}`);
-  assert.ok(apart.length > 0);
-  /** @type {Set<string>} */
-  const met = new Set();
   const shared = new Set([4, 5]);
-  for (const kind of [...(/^export const picoKinds = \[(.*)\] as const;$/m.exec(listed)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((found) => found[1])) {
-    const parts = offered.filter((one) => one.kinds.includes(kind) && one.files.length > 0);
-    /** @type {Map<number, any>} */
+  for (const kind of ["controller", "shortcuts", "roombox"]) {
+    /** @type {Map<number, string>} */
     const taken = new Map();
-    for (const part of parts) {
+    for (const part of offered.filter((one) => one.kinds.includes(kind) && one.files.length > 0)) {
       for (const pin of new Set(part.files.flatMap((/** @type {string} */ name) => [...pinsOf(onDisk(name))]))) {
         if (shared.has(pin)) continue;
-        for (const other of taken.get(pin) ?? []) {
-          if (other.reads && part.reads) continue;
-          const pair = `${other.id} ${part.id} ${pin}`;
-          assert.ok(apart.includes(pair), `GP${pin} on the ${kind} is both ${other.id} and ${part.id}, and the hub would take the two together`);
-          met.add(pair);
-        }
-        taken.set(pin, [...(taken.get(pin) ?? []), part]);
+        assert.equal(taken.get(pin), undefined, `GP${pin} on the ${kind} is both ${taken.get(pin)} and ${part.id}`);
+        taken.set(pin, part.id);
       }
     }
-    if (kind === "shortcuts") assert.deepEqual([22, 6, 13].map((pin) => taken.get(pin)?.map((/** @type {any} */ one) => one.id)), [["buzz"], ["keypad"], ["keypad"]]);
+    if (kind === "shortcuts") assert.deepEqual([taken.get(22), taken.get(6), taken.get(13)], ["buzz", "keypad", "keypad"]);
   }
-  assert.deepEqual([...met], apart, "the hub refuses together only what really shares a pin");
 });
 
 test("one bad transfer to the small screen costs that picture and nothing else: the keypad, the dial and the screen carry on", () => {

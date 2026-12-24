@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
-import { isLight, isLightsReply, lampSilentSays, lightLine, notAnsweringSays, setLine, stripSilentSays, waitingLine } from "./room-lights.js";
+import { isLight, isLightsReply, lightLine, notAnsweringSays, setLine, stripSilentSays, waitingLine } from "./room-lights.js";
 import { pageOf } from "./sections.js";
 
 const fromTheApi = {
@@ -84,24 +84,6 @@ test("a reply the card can't read, a refusal and no answer each say so, with Try
     assert.equal(page.text("lights-load"), says);
     assert.notEqual(page.byId("lights-card").querySelector(".try-again"), null, says);
   }
-});
-
-test("the room box's lamp is a light with one colour: its name, on or off and a brightness slider, with no warm, cool or palette, and its own words when it isn't answering", async () => {
-  const lamp = { id: "wooden-lamp", name: "wooden lamp", kind: "lamp", role: "lamp", answering: true, on: true, brightness: 40, warmth: null, colour: null };
-  assert.equal(isLight(lamp), true);
-  assert.equal(isLightsReply({ ...fromTheApi, lights: [lamp], groups: ["all", "lamps"] }), true);
-  assert.equal(lightLine(lamp), "On, 40%");
-  assert.equal(lightLine({ ...lamp, on: false }), "Off");
-  assert.equal(lightLine({ ...lamp, answering: false, on: null, brightness: null }), lampSilentSays);
-  assert.match(lampSilentSays, /room box is plugged in/);
-  const page = await openPage({ features: { lights: true }, replies: { ...pageReplies(), "/api/lights": { ...fromTheApi, lights: [lamp, { ...lamp, id: "other-lamp", name: "other lamp", answering: false, on: null, brightness: null }], groups: ["all", "lamps"] } } });
-  await page.open("room");
-  const rows = page.byId("lights-list").children;
-  assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelectorAll("button").map((/** @type {any} */ one) => one.getAttribute("aria-label"))), [["Turn Wooden lamp off"], ["Turn Other lamp on"]]);
-  assert.deepEqual(rows.map((/** @type {any} */ row) => row.querySelectorAll("input").map((/** @type {any} */ one) => [one.type, one.value])), [[["range", "40"]], []]);
-  assert.equal(rows[1].querySelector(".rl-line").textContent, lampSilentSays);
-  assert.equal(waitingLine(["LIGHTS_BULBS", "WLED", "PICO_GADGETS"]), "Waiting for LIGHTS_BULBS, or WLED for a light strip or PICO_GADGETS for the room box's lamp. Off until it has its line in api/.env on the server.");
-  assert.equal(waitingLine(["LIGHTS_BULBS", "WLED"]), "Waiting for LIGHTS_BULBS, or WLED for a light strip. Off until it has its line in api/.env on the server.");
 });
 
 test("the reply is read strictly", () => {

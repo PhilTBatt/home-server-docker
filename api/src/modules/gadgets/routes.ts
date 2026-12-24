@@ -26,7 +26,7 @@ export const joinNotSaved = { error: "The gadget couldn't be saved, so nothing j
 export const gadgetUnknown = { error: "There's no gadget with that id" };
 export const haveShape = { error: "have is the list a gadget's screen already holds: 1 to 8 of 0 to 9 and a to f, or left out" };
 
-export type GadgetsOptions = { gadgets: Gadgets; pairing: Pairing; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; shownOf?: (gadget: Gadget) => object; more?: () => object; mine?: (gadget: Gadget, query?: Readonly<Record<string, unknown>>) => object | Promise<object> };
+export type GadgetsOptions = { gadgets: Gadgets; pairing: Pairing; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; shownOf?: (gadget: Gadget) => object; more?: () => object; mine?: (gadget: Gadget, have?: unknown) => object | Promise<object> };
 
 function fields(body: unknown, keys: string): Record<string, unknown> | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
@@ -59,12 +59,11 @@ export const gadgetsRoutes: FastifyPluginAsync<GadgetsOptions> = async (app, opt
     return { gadgets: gadgets.list().map(shownOf), kinds: gadgetKinds, most: mostGadgets, asking: waiting, ...options.more?.() };
   });
 
-  app.get<{ Querystring: Record<string, unknown> }>("/mine", { logLevel: "warn" }, async (request, reply) => {
+  app.get<{ Querystring: { have?: string } }>("/mine", { logLevel: "warn" }, async (request, reply) => {
     const gadget = gadgetOf(gadgets, request.caller, request.headers.authorization);
     if (gadget === null) return reply.code(403).send(gadgetOnly);
-    const have = request.query.have;
-    if (have !== undefined && (typeof have !== "string" || !havePattern.test(have))) return reply.code(400).send(haveShape);
-    return reply.header("cache-control", "no-store").send({ id: gadget.id, name: gadget.name, kind: gadget.kind, ...(await options.mine?.(gadget, request.query)) });
+    if (request.query.have !== undefined && !havePattern.test(request.query.have)) return reply.code(400).send(haveShape);
+    return reply.header("cache-control", "no-store").send({ id: gadget.id, name: gadget.name, kind: gadget.kind, ...(await options.mine?.(gadget, request.query.have)) });
   });
 
   app.post("/pair/ask", { bodyLimit: 1024 }, async (request, reply) => {

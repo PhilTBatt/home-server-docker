@@ -35,10 +35,9 @@ export function tidyTarget(words: string): string {
   return words.toLowerCase().replace(/[^a-z0-9 -]+/g, " ").replace(/\s+/g, " ").trim().replace(/^(?:all (?:of )?)?(?:the|my) /, "");
 }
 
-export function createRoom(every: readonly RoomLight[]): Room {
+export function createRoom(all: readonly RoomLight[]): Room {
   const listeners: ((by: By, ids: readonly string[]) => void)[] = [];
-  const here = (): readonly RoomLight[] => (every.some((light) => light.there !== undefined) ? every.filter((light) => light.there === undefined || light.there()) : every);
-  const named = (words: string) => here().find((light) => light.id === words || light.name === words || light.id === words.replace(/ /g, "-"));
+  const named = (words: string) => all.find((light) => light.id === words || light.name === words || light.id === words.replace(/ /g, "-"));
 
   async function setEach(changes: readonly { light: RoomLight; change: LightChange }[], by: By = "hand"): Promise<SetResult> {
     const wanted = changes.filter((one) => !emptyChange(one.change));
@@ -49,10 +48,9 @@ export function createRoom(every: readonly RoomLight[]): Room {
   }
 
   return {
-    lights: () => here(),
-    groups: () => groupNames.filter((group) => here().some(inGroup[group])),
+    lights: () => all,
+    groups: () => groupNames.filter((group) => all.some(inGroup[group])),
     async list() {
-      const all = here();
       const states = await Promise.all(all.map((light) => light.adapter.read().catch(() => null)));
       return all.map((light, i) => {
         const state = states[i];
@@ -65,8 +63,8 @@ export function createRoom(every: readonly RoomLight[]): Room {
       if (tidy === "" || tidy.length > mostTargetChars) return null;
       const exact = named(tidy);
       if (exact !== undefined) return [exact];
-      if (Object.hasOwn(groupWords, tidy)) return here().filter(inGroup[groupWords[tidy]]);
-      const bare = named(tidy.replace(/ (?:light|lights|lamp|bulb|strip)$/, "")) ?? named(tidy.replace(/ lights?$/, " lamp"));
+      if (Object.hasOwn(groupWords, tidy)) return all.filter(inGroup[groupWords[tidy]]);
+      const bare = named(tidy.replace(/ (?:light|lights|lamp|bulb|strip)$/, ""));
       return bare === undefined ? null : [bare];
     },
     set: (lights, change, by) => setEach(lights.map((light) => ({ light, change })), by),

@@ -6,15 +6,12 @@ export const lightsMost = 20;
 export const noLightsSays = "No lights are set up yet.";
 export const notAnsweringSays = "Not answering. Is the wall switch on?";
 export const stripSilentSays = "Not answering.";
-/** @type {Record<string, string>} */
-const waitingFor = { WLED: " for a light strip", PICO_GADGETS: " for the room box's lamp" };
-export const lampSilentSays = "Not answering. Check the room box is plugged in and has its light ticked on the Gadgets page.";
 
 /**
  * @typedef {object} Light
  * @property {string} id
  * @property {string} name
- * @property {"bulb" | "strip" | "lamp"} kind
+ * @property {"bulb" | "strip"} kind
  * @property {"ceiling" | "lamp" | "strip"} role
  * @property {boolean} answering
  * @property {boolean | null} on
@@ -56,7 +53,7 @@ function wholeIn(value, least, most) {
 export function isLight(value) {
   if (!isObject(value) || typeof value.id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+){0,2}$/.test(value.id) || value.id.length > 24) return false;
   if (typeof value.name !== "string" || !/^[a-z0-9]+(?: [a-z0-9]+){0,2}$/.test(value.name) || value.name.length > 24) return false;
-  if (value.kind !== "bulb" && value.kind !== "strip" && value.kind !== "lamp") return false;
+  if (value.kind !== "bulb" && value.kind !== "strip") return false;
   if (value.role !== "ceiling" && value.role !== "lamp" && value.role !== "strip") return false;
   if (value.answering === false) return value.on === null && value.brightness === null && value.warmth === null && value.colour === null;
   if (value.answering !== true || typeof value.on !== "boolean" || !wholeIn(value.brightness, 1, 100)) return false;
@@ -90,7 +87,7 @@ export function lightTitle(name) {
  * @returns {string}
  */
 export function lightLine(light) {
-  if (!light.answering) return light.kind === "bulb" ? notAnsweringSays : light.kind === "lamp" ? lampSilentSays : stripSilentSays;
+  if (!light.answering) return light.kind === "bulb" ? notAnsweringSays : stripSilentSays;
   if (light.on !== true) return "Off";
   const look = light.colour === "other" ? "its own colour" : light.colour !== null ? light.colour : light.warmth === null ? "" : light.warmth >= 67 ? "warm" : light.warmth <= 33 ? "cool" : "white";
   return `On, ${light.brightness}%${look === "" ? "" : `, ${look}`}`;
@@ -103,7 +100,7 @@ export function lightLine(light) {
 export function waitingLine(waiting) {
   if (waiting.length === 0) return "";
   const [first, ...rest] = waiting;
-  return `Waiting for ${first}${rest.length === 0 ? "" : `, or ${rest.map((name) => `${name}${waitingFor[name] ?? ""}`).join(" or ")}`}. Off until it has its line in api/.env on the server.`;
+  return `Waiting for ${first}${rest.length === 0 ? "" : `, or ${rest.join(" or ")} for a light strip`}. Off until it has its line in api/.env on the server.`;
 }
 
 /**
@@ -194,10 +191,6 @@ function lightRow(light, colours) {
   slider.value = String(light.brightness ?? 100);
   slider.setAttribute("aria-label", `${title} brightness`);
   slider.addEventListener("change", () => void setLights(light.id, { brightness: Number(slider.value) }));
-  if (light.kind === "lamp") {
-    row.append(slider);
-    return row;
-  }
   const looks = document.createElement("div");
   looks.className = "rl-looks";
   looks.append(

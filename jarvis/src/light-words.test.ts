@@ -37,7 +37,6 @@ test("lights on and off are caught for all the lights, a group or one light, wit
   assert.deepEqual(lightWordIn("Turn the lamp off."), { kind: "power", target: "lamp", change: { on: false } });
   assert.deepEqual(lightWordIn("Turn off all the lights"), { kind: "power", target: "lights", change: { on: false } });
   assert.deepEqual(lightWordIn("Turn the ceiling light on."), { kind: "power", target: "ceiling light", change: { on: true } });
-  assert.deepEqual(lightWordIn("Turn the wooden light off"), { kind: "power", target: "wooden light", change: { on: false } }, "what he calls the room box's lamp");
   assert.deepEqual(lightWordIn("Switch on the desk lamp"), { kind: "power", target: "desk lamp", change: { on: true } });
   assert.deepEqual(lightWordIn("Put the led strip off."), { kind: "power", target: "led strip", change: { on: false } });
   assert.deepEqual(lightWordIn("I'm going to read. Turn the big light off."), { kind: "power", target: "big light", change: { on: false } });
@@ -81,12 +80,9 @@ test("the hub is asked once with the words for the light and only the change, an
     reply = { status: 200, body: { changed: [], silent: ["a secret name"] } };
     assert.deepEqual(await lightAction("t0k", word("Turn the lamp on"), signal, hub.url), { say: "The lamp isn't answering. Is the wall switch on?" });
     reply = { status: 404, body: { error: "There's no light or group of lights called that" } };
-    const unknown = await lightAction("t0k", word("Turn the hall light on"), signal, hub.url);
-    assert.equal(unknown.say, "I don't know a light called hall light.");
-    assert.match(unknown.note ?? "", /LIGHTS_BULBS and WLED_STRIPS.*wooden lamp once the room box has its Light part ticked/);
+    assert.equal((await lightAction("t0k", word("Turn the hall light on"), signal, hub.url)).say, "I don't know a light called hall light.");
     reply = { status: 404, body: { error: "No lights are set up yet" } };
-    const none = await lightAction("t0k", word("Lights on"), signal, hub.url);
-    assert.deepEqual([none.say, /PICO_GADGETS for the room box's lamp/.test(none.note ?? "")], ["No lights are set up yet.", true]);
+    assert.equal((await lightAction("t0k", word("Lights on"), signal, hub.url)).say, "No lights are set up yet.");
     reply = { status: 404, body: { error: "The room's lights are switched off: set LIGHTS to on in api/.env" } };
     assert.deepEqual(await lightAction("t0k", word("Lights on"), signal, hub.url), { say: "I couldn't set the lights. That's switched off in the hub.", note: lightsOffNote });
     reply = { status: 500, body: { error: "broken" } };

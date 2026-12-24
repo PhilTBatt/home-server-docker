@@ -100,7 +100,7 @@ export const roomBoxCode = `import secrets
 ${roomBoxFitted.map((part) => `import part_${part}`).join("\n")}
 
 secrets.GADGET = True
-secrets.FITTED = ${JSON.stringify(roomBoxFitted)}
+secrets.PARTS = ${JSON.stringify(roomBoxFitted)}
 
 ${gadgetProgram}`;
 

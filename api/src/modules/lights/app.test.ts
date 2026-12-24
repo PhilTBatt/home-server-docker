@@ -44,7 +44,7 @@ test("with LIGHTS off the routes are 404s that say so, and the features list is 
 test("with LIGHTS on and nothing set up, the list is empty and names what it's waiting for", async () => {
   const { app } = await appWith({ LIGHTS: "on" });
   const reply = await app.inject({ method: "GET", url: "/lights", headers: hub });
-  assert.deepEqual([reply.statusCode, reply.json()], [200, { lights: [], groups: [], colours: ["red", "orange", "yellow", "green", "mint", "blue", "purple", "pink"], waiting: ["LIGHTS_BULBS", "WLED", "PICO_GADGETS"] }]);
+  assert.deepEqual([reply.statusCode, reply.json()], [200, { lights: [], groups: [], colours: ["red", "orange", "yellow", "green", "mint", "blue", "purple", "pink"], waiting: ["LIGHTS_BULBS", "WLED"] }]);
   assert.deepEqual((await app.inject({ method: "POST", url: "/lights/set", headers: hub, payload: { target: "all", on: true } })).json(), lightsNone);
   assert.equal((await app.inject({ method: "GET", url: "/system/features", headers: hub })).json().lights, true);
 });
