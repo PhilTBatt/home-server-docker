@@ -166,6 +166,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: Once reading your email is switched on, open Email on your phone and press Look through my email. I go through two years of it for what you've missed, and your phone hears when something new looks worth reading.
 - 2026-12-23 EMAIL_READER: Ask me what's important in your email, to look something up in it, or to write a reply. Replies wait on your phone, and only you can send them.
 - 2026-12-23: The Email page on your phone also shows who fills your inbox and makes them stop, opens an email with its real sender, and pulls out dates and codes. I can write you a reply, and only you can send it.
+- 2026-12-23: There's a tiny AI to watch on your phone. Open Workshop and tap The tiny AI at the bottom: it writes a little dinosaur story and shows what it's thinking at every word, with ten short lessons.
 
 ## Already told
 
