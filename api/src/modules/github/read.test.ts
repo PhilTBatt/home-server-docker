@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { githubVersion } from "../catchup/github.js";
 import { createGithub, createGithubStore, githubWhys, keptRead, lastFile, lastReadFile, readPulls, readRepo, readRun, readWeeks, topLanguages, yearOf, type GithubFacts } from "./read.js";
+import { scanJob, scanWorkflow } from "./secret-scan.js";
 import { githubCaps, githubLimits, type GithubRead, type GithubRepo } from "./types.js";
 
 const token = "github_pat_test_0123456789abcdefghij";
@@ -53,7 +54,7 @@ function github(overrides: Partial<Record<string, Handler>> = {}, repos = names.
     asked.push(`${url.pathname}${url.search}`);
     headers.push(request.headers);
     const path = url.pathname;
-    const kind = path === "/user" ? "user" : path === "/user/repos" ? "repos" : path.endsWith("/languages") ? "languages" : path.endsWith("/pulls") ? "pulls" : path.endsWith("/actions/runs") ? "runs" : path.endsWith("/stats/commit_activity") ? "stats" : "";
+    const kind = path === "/user" ? "user" : path === "/user/repos" ? "repos" : path.endsWith("/languages") ? "languages" : path.endsWith("/pulls") ? "pulls" : path.endsWith("/actions/runs") ? "runs" : /\/actions\/(?:workflows|runs)\//.test(path) ? "scan" : path.endsWith("/stats/commit_activity") ? "stats" : "";
     const handler = handlers[kind];
     if (handler === undefined) return json(response, 404, { message: "Not Found" });
     handler(request, response, url);
@@ -455,4 +456,84 @@ test("counts are capped at what the hub takes: a day and a week at a million, th
   assert.ok(year.total <= githubLimits.year);
   assert.deepEqual([readRepo(repoEntry("alpha", 0, { stargazers_count: 2e15, open_issues_count: 3e12 }))?.stars, readRepo(repoEntry("alpha", 0, { open_issues_count: 3e12 }))?.openIssues], [githubLimits.count, githubLimits.count]);
   assert.deepEqual(readPulls([{ number: 2e9, title: "Too far" }, { number: 5, title: "Fine" }], false).items.map((pull) => pull.number), [5]);
+});
+
+function scanStand(jobs: unknown, runs: unknown = { workflow_runs: [{ id: 77, name: "Safety checks", status: "completed", conclusion: "failure" }] }) {
+  const state = { jobs, runs, broken: false };
+  const stand = github({
+    scan: (_request, response, url) => {
+      if (state.broken) return json(response, 500, {});
+      if (url.pathname.endsWith("/alpha/actions/workflows/safety.yaml/runs")) return json(response, 200, state.runs);
+      if (url.pathname.endsWith("/alpha/actions/runs/77/jobs")) return json(response, 200, state.jobs);
+      return json(response, 404, { message: "Not Found" });
+    },
+  }, names.slice(0, 2).map((name, at) => repoEntry(name, at)));
+  return { ...stand, state };
+}
+
+const secretsJob = (conclusion: string | null, status = "completed") => ({ jobs: [{ name: "personal", status: "completed", conclusion: "failure", completed_at: "2026-12-20T10:00:00Z" }, { name: "secrets", status, conclusion, completed_at: "2026-12-20T10:01:00Z" }] });
+
+test("the secret scan is its own job's result and time, never the other check's in the same run, and a repo without one isn't asked again that day", async () => {
+  const stand = scanStand(secretsJob("success"));
+  let at = Date.UTC(2026, 11, 20, 12);
+  const folder = await scratch();
+  try {
+    const reader = createGithub({ on: true, token }, { folder, fetcher: stand.fetcher, scan: true, now: () => at });
+    assert.deepEqual((await reader.refresh()).scan, { state: "passed", at: "2026-12-20T10:01:00.000Z", repos: 1 });
+    assert.ok(stand.asked.some((path) => path.endsWith("/alpha/actions/workflows/safety.yaml/runs?per_page=1&status=completed&branch=main")), stand.asked.join(" "));
+    const beta = () => stand.asked.filter((path) => path.includes("/beta/actions/workflows/")).length;
+    assert.equal(beta(), 1);
+    stand.state.jobs = secretsJob("failure");
+    at += 3_600_000;
+    assert.equal((await reader.refresh()).scan?.state, "failed");
+    assert.equal(beta(), 1);
+    const again = createGithub({ on: true, token }, { folder, fetcher: stand.fetcher, scan: true, now: () => at + 1000 });
+    again.start();
+    await new Promise((done) => setTimeout(done, 50));
+    again.stop();
+    assert.equal(again.read().scan?.state, "failed", "a restart keeps it");
+    stand.state.broken = true;
+    at += 25 * 3_600_000;
+    assert.equal((await reader.refresh()).scan?.state, "failed", "one that couldn't be read keeps the last, with its own time");
+    assert.equal(beta(), 2);
+  } finally {
+    await stand.close();
+  }
+});
+
+test("a scan that's missing, half done or an odd shape is not known, never a pass", async () => {
+  for (const [jobs, runs, found] of [
+    [secretsJob(null, "in_progress"), undefined, undefined],
+    [secretsJob("cancelled"), undefined, "other"],
+    [{ jobs: [] }, undefined, undefined],
+    [{}, undefined, undefined],
+    [secretsJob("success"), { workflow_runs: [] }, undefined],
+    [secretsJob("success"), { workflow_runs: [{ id: "77" }] }, undefined],
+  ] as const) {
+    const stand = scanStand(jobs, runs);
+    try {
+      const reader = createGithub({ on: true, token }, { folder: await scratch(), fetcher: stand.fetcher, scan: true });
+      assert.equal((await reader.refresh()).scan?.state, found, JSON.stringify([jobs, runs]));
+    } finally {
+      await stand.close();
+    }
+  }
+});
+
+test("without being asked to, no scan is read", async () => {
+  const stand = scanStand(secretsJob("success"));
+  try {
+    const read = await createGithub({ on: true, token }, { folder: await scratch(), fetcher: stand.fetcher }).refresh();
+    assert.equal("scan" in read, false);
+    assert.ok(!stand.asked.some((path) => path.includes("safety.yaml")));
+  } finally {
+    await stand.close();
+  }
+});
+
+test("the workflow and job the hub asks about are the ones this repo has", async () => {
+  const workflow = await readFile(new URL(`../../../../.github/workflows/${scanWorkflow}`, import.meta.url), "utf8").catch(() => null);
+  if (workflow === null) return;
+  assert.match(workflow, new RegExp(`^  ${scanJob}:$`, "m"));
+  assert.match(workflow, /gitleaks/);
 });

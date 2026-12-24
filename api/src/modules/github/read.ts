@@ -3,11 +3,12 @@ import { join } from "node:path";
 import { githubHost, githubVersion, readCapped, readRepos, waitUntil } from "../catchup/github.js";
 import { isObject } from "../network/ask.js";
 import { tidyText } from "../network/network.js";
+import { keptScan, readScanJob, readScanRun, scanMissingMs, scanWorkflow, worstScan, type RepoScan } from "./secret-scan.js";
 import { githubEveryMs } from "./settings.js";
 import { githubCaps, githubLimits, type Github, type GithubDetail, type GithubLanguage, type GithubPull, type GithubPulls, type GithubRead, type GithubRepo, type GithubRun, type GithubSettings, type GithubWeek, type GithubYear, type RunConclusion, type RunStatus } from "./types.js";
 
 export type GithubFacts = Record<string, number | string>;
-export type GithubOptions = { fetcher?: typeof fetch; now?: () => number; log?: (facts: GithubFacts) => void; everyMs?: number; ms?: number; folder?: string };
+export type GithubOptions = { fetcher?: typeof fetch; now?: () => number; log?: (facts: GithubFacts) => void; everyMs?: number; ms?: number; folder?: string; scan?: boolean };
 
 export const githubCallMs = 5_000;
 export const githubReplyMostBytes = 4 * 1024 * 1024;
@@ -277,7 +278,8 @@ export function keptRead(value: unknown): GithubRead | null {
   const languages = keptLanguages(value.languages);
   const year = keptYear(value.year);
   if (repos.includes(null) || languages === null || year === undefined) return null;
-  return { source: { state: "ok", why: null }, at: value.at, login: value.login, repos: repos as GithubRepo[], more: value.more, languages, year };
+  const scan = value.scan === undefined ? null : keptScan(value.scan);
+  return { source: { state: "ok", why: null }, at: value.at, login: value.login, repos: repos as GithubRepo[], more: value.more, languages, year, ...(scan === null ? {} : { scan }) };
 }
 
 export type GithubKept = { at: number | null; pausedUntil: number | null };
@@ -339,6 +341,8 @@ export function createGithub(settings: GithubSettings, options: GithubOptions = 
   let inFlight: Promise<GithubRead> | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   const bytesOf = new Map<string, [string, number][]>();
+  const noScan = new Map<string, number>();
+  const scans = new Map<string, RepoScan>();
 
   const ask = async (path: string, query: Record<string, string>, round: Round): Promise<Answer> => {
     if (pausedUntil !== null && now() < pausedUntil) throw new GithubAskFailed(githubWhys.waiting);
@@ -420,6 +424,29 @@ export function createGithub(settings: GithubSettings, options: GithubOptions = 
     return { languages, pulls, run, runKnown, weeks };
   };
 
+  const scanOf = async (repo: GithubRepo, round: Round): Promise<RepoScan | null> => {
+    const key = `${repo.owner}/${repo.name}`.toLowerCase();
+    const missing = noScan.get(key);
+    if (repo.defaultBranch === "" || (missing !== undefined && now() - missing < scanMissingMs && now() >= missing)) return null;
+    noScan.delete(key);
+    const base = `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/actions`;
+    try {
+      const run = readScanRun((await ask(`${base}/workflows/${scanWorkflow}/runs`, { per_page: "1", status: "completed", branch: repo.defaultBranch }, round)).body);
+      const scan = run === null ? null : readScanJob((await ask(`${base}/runs/${run}/jobs`, { per_page: "100" }, round)).body);
+      if (scan === null) scans.delete(key);
+      else scans.set(key, scan);
+      return scan;
+    } catch (error) {
+      if (error instanceof GithubAskFailed && error.status === 404) {
+        noScan.set(key, now());
+        scans.delete(key);
+        return null;
+      }
+      round.failedParts++;
+      return scans.get(key) ?? null;
+    }
+  };
+
   const keep = async (read: GithubRead | null) => {
     try {
       await store.save({ at: lastGoodAt, pausedUntil }, read);
@@ -467,7 +494,15 @@ export function createGithub(settings: GithubSettings, options: GithubOptions = 
       const repos = kept.map((repo, at) => (at < chosen.length ? { ...repo, detail: details[at] } : repo));
       const detailed = repos.slice(0, chosen.length);
       const year = yearOf(detailed);
-      lastGood = { source: { state: "ok", why: null }, at: new Date(now()).toISOString(), login, repos, more, languages: topLanguages([...bytesOf.values()].flat()), year };
+      const scanned: RepoScan[] = [];
+      if (options.scan === true) {
+        for (const repo of chosen) {
+          const one = await scanOf(repo, round);
+          if (one !== null) scanned.push(one);
+        }
+      }
+      const scan = worstScan(scanned);
+      lastGood = { source: { state: "ok", why: null }, at: new Date(now()).toISOString(), login, repos, more, languages: topLanguages([...bytesOf.values()].flat()), year, ...(scan === null ? {} : { scan }) };
       lastGoodAt = now();
       current = lastGood;
       good = true;

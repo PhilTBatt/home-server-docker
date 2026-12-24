@@ -720,7 +720,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   } : undefined });
   const beszelReader = options.config.beszel.on ? (options.beszel ?? createBeszel(options.config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel"), swap: options.config.memoryWatch?.on === true })) : undefined;
   app.register(containers, { prefix: "/containers", beszel: beszelReader });
-  const githubReader = options.config.github.on ? (options.github ?? createGithub(options.config.github, { log: (facts) => app.log.info({ github: facts }, "read github") })) : undefined;
+  const githubReader = options.config.github.on ? (options.github ?? createGithub(options.config.github, { scan: true, log: (facts) => app.log.info({ github: facts }, "read github") })) : undefined;
   app.register(github, { prefix: "/github", github: githubReader });
   const devicesTracker = options.config.devices.on ? (options.devices ?? createDevices({ log: (facts, line) => app.log.info({ devices: facts }, line) })) : undefined;
   const devicesNetwork = networkReader === undefined ? undefined : () => networkReader.page(false);

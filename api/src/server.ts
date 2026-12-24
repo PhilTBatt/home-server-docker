@@ -261,7 +261,7 @@ const drill = config.drill.on ? createDrill({ log: (facts) => app.log.info({ dri
 
 const forecast = config.forecast.on ? createForecast(config.forecast, { log: (facts) => app.log.info({ forecast: facts }, "read the forecast") }) : undefined;
 
-const github = config.github.on ? createGithub(config.github, { log: (facts) => app.log.info({ github: facts }, "read github") }) : undefined;
+const github = config.github.on ? createGithub(config.github, { scan: true, log: (facts) => app.log.info({ github: facts }, "read github") }) : undefined;
 const devices = config.devices.on ? createDevices({ send: config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(config.ntfyTopic, notification), joined: () => suggester?.newDevice(modes?.view().mode === "away"), log: (facts, line) => app.log.info({ devices: facts }, line) }) : undefined;
 
 const steam = config.steam?.on === true ? createSteam(config.steam, { log: (facts) => app.log.info({ steam: facts }, "read steam") }) : undefined;

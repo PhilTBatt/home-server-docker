@@ -1,3 +1,4 @@
+import type { SecretScan } from "./secret-scan.js";
 import type { SourceState } from "../beszel/types.js";
 
 export type { SourceState };
@@ -13,7 +14,7 @@ export type GithubWeek = { start: string; total: number; days: number[] };
 export type GithubDetail = { languages: GithubLanguage[] | null; pulls: GithubPulls | null; run: GithubRun | null; runKnown: boolean; weeks: GithubWeek[] | null };
 export type GithubRepo = { owner: string; name: string; private: boolean; fork: boolean; archived: boolean; language: string | null; pushedAt: string | null; stars: number; openIssues: number; defaultBranch: string; description: string | null; detail: GithubDetail | null };
 export type GithubYear = { weeks: GithubWeek[]; total: number; longestRunDays: number; repos: number; notReady: number };
-export type GithubRead = { source: SourceState; at: string | null; login: string | null; repos: GithubRepo[]; more: boolean; languages: GithubLanguage[]; year: GithubYear | null };
+export type GithubRead = { source: SourceState; at: string | null; login: string | null; repos: GithubRepo[]; more: boolean; languages: GithubLanguage[]; year: GithubYear | null; scan?: SecretScan };
 export type Github = { read(): GithubRead; refresh(): Promise<GithubRead>; start(): void; stop(): void };
 
 export type GithubPageRepo = { name: string | null; private: boolean; fork: boolean; archived: boolean; language: string | null; pushedAt: string | null; stars: number; openIssues: number; description: string | null; languages: GithubLanguage[] | null; pulls: { count: number; more: boolean; items: { number: number; title: string | null; draft: boolean; byBot: boolean }[] } | null; run: { name: string | null; status: RunStatus; conclusion: RunConclusion | null; updatedAt: string | null } | null; detailed: boolean };

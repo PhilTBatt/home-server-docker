@@ -1412,6 +1412,8 @@ Making the token on github.com (the names are GitHub's own, checked against docs
 6. **Permissions**, under repository permissions, each set to **Read-only**: **Metadata** (always on), **Pull requests** and **Actions**. Nothing else (not Contents: none of the calls needs it), and no account permissions.
 7. **Generate token**, copy it once into `api/.env` as `GITHUB_TOKEN`, and restart the API.
 
+The scan for secrets: every push here is scanned for keys and passwords by the `secrets` job of `.github/workflows/safety.yaml`. In the same round the hub asks each of the 12 newest repos for that workflow's last finished run and its `secrets` job, and keeps whether it passed and when, for the wall's Security page. It uses the Actions read permission the token already has. A repo with no such workflow is asked once a day. The other job in that file, which looks for personal words, is never counted. A scan that failed means it found something or couldn't run, so the wall says it didn't pass, and one it couldn't read is said to be not known, never a pass.
+
 What's read each round (the same API version and headers as catch-up, 5 seconds a call, never following a redirect):
 - `GET /user`, for the token's login only (never on the wall in guest mode).
 - Your own repos (`/user/repos`, owner only, newest push first, up to 2 pages of 100): name, private or public, fork, archived, main language, last push, stars, open issues, default branch and description (tidied, at most 100 characters). Up to 50 are kept.
