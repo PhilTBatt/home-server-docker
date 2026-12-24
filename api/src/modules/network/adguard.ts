@@ -1,8 +1,9 @@
 import { BlockList, isIP } from "node:net";
+import { lookupsOf, type Lookups } from "./lookup-kinds.js";
 import { askJson, isObject, SourceFailed, type Ask } from "./ask.js";
 
 export type AdguardClient = { name: string; ids: string[]; addresses: string[]; queries: number | null; blocked: number; domains: [string, number][] };
-export type AdguardRead = { queries: number | null; blocked: number | null; statsHours: number | null; logCapped: boolean; clients: AdguardClient[] };
+export type AdguardRead = { queries: number | null; blocked: number | null; statsHours: number | null; logCapped: boolean; clients: AdguardClient[]; lookups?: Lookups };
 export type AdguardAsk = Ask & { url: string; user: string; password: string; since: number };
 
 export const blockedReasons = ["FilteredBlackList", "FilteredSafeBrowsing", "FilteredParental", "FilteredBlockedService"] as const;
@@ -178,5 +179,6 @@ export async function readAdguard(ask: AdguardAsk): Promise<AdguardRead> {
   for (const [client, tally] of tallies) {
     client.domains = [...tally.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, mostDomainsKept);
   }
-  return { queries: count(stats.num_dns_queries), blocked: count(stats.num_blocked_filtering), statsHours, logCapped: log.capped, clients };
+  const lookups = lookupsOf(stats, ask.since + blockedWindowMs);
+  return { queries: count(stats.num_dns_queries), blocked: count(stats.num_blocked_filtering), statsHours, logCapped: log.capped, clients, ...(lookups === null ? {} : { lookups }) };
 }

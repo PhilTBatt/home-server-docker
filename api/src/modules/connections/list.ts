@@ -1,7 +1,6 @@
 import type { Config } from "../../config.js";
 import { sourcesOf } from "../forecast/settings.js";
 import { openXblLimitPerHour } from "../xbox/settings.js";
-import { coverHost } from "../spotify/covers.js";
 import { projectsOn } from "../projects/settings.js";
 
 export const limitPers = ["hour", "day"] as const;
@@ -20,7 +19,7 @@ export const connectionList: readonly Connection[] = [
   { id: "youtube", name: "YouTube pictures", hosts: ["ytimg.com", "youtube.com"], switches: ["LIBRARY_YOUTUBE"], on: (config) => (config.library?.youtube ?? null) !== null },
   { id: "github", name: "GitHub", hosts: ["api.github.com"], switches: ["GITHUB", "CATCH_UP_REPOS", "PROJECTS"], on: (config) => config.github.on || config.catchUp.repos.length > 0 || projectsOn(config.projects) },
   { id: "spotify", name: "Spotify", hosts: ["accounts.spotify.com", "api.spotify.com"], switches: ["SPOTIFY"], on: (config) => config.features.spotify },
-  { id: "spotifycovers", name: "Spotify album covers", hosts: [coverHost], switches: ["SPOTIFY"], on: (config) => config.features.spotify },
+  { id: "spotifycovers", name: "Spotify album covers", hosts: ["i.scdn.co"], switches: ["SPOTIFY"], on: (config) => config.features.spotify },
   { id: "tfgm", name: "Trams (TfGM)", hosts: ["tfgm.com"], switches: ["TRAMS", "TRAM_TIMETABLE"], on: (config) => config.trams !== undefined || config.tramTimetable !== undefined },
   { id: "trains", name: "Trains (Rail Data)", hosts: ["raildata.org.uk"], switches: ["RAIL_DATA_KEY", "TRAIN_ALERTS", "DISRUPTIONS"], on: (config) => config.features.trains || config.features.trainAlerts || config.stationBoards !== undefined || config.disruptions !== undefined, expiry: ["rail data"] },
   { id: "openmeteo", name: "Open-Meteo", hosts: ["api.open-meteo.com"], switches: ["FORECAST_LATITUDE", "FORECAST_LONGITUDE"], on: (config) => config.forecast.on && sourcesOf(config.forecast.source).includes("openmeteo") },

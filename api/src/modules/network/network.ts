@@ -1,6 +1,7 @@
 import { unseenCharacters } from "../../unseen.js";
 import { addressOf, blockedWindowMs, readAdguard, type AdguardRead } from "./adguard.js";
 import { whyOf, type Ask } from "./ask.js";
+import type { Lookups } from "./lookup-kinds.js";
 import { hubHostnameDefault } from "./hostname.js";
 import type { NetworkSettings } from "./settings.js";
 import { createTailscale, type TailscaleDevice } from "./tailscale.js";
@@ -29,7 +30,8 @@ export type NetworkPage = {
 };
 export type Outcome<T> = { state: "off" } | { state: "failed"; why: string } | { state: "ok"; value: T };
 export type NetworkReads = { adguard: Outcome<AdguardRead>; tailscale: Outcome<TailscaleDevice[]> };
-export type Network = { page: (guest: boolean) => Promise<NetworkPage> };
+export type LookupsView = Lookups & { statsHours: number | null; queries: number | null; blocked: number | null };
+export type Network = { page: (guest: boolean) => Promise<NetworkPage>; lookups?: () => Promise<LookupsView | null> };
 export type NetworkFacts = { devices: number; adguard: SourceState["state"]; tailscale: SourceState["state"] };
 
 export const keptMs = 60_000;
@@ -172,11 +174,19 @@ export function createNetwork(settings: NetworkSettings, options: Ask & { now?: 
     return reads;
   };
 
+  const reads = (): Promise<NetworkReads> => {
+    const at = now().getTime();
+    if (kept === null || at - kept.at >= keptMs || at < kept.at) kept = { at, reads: readBoth() };
+    return kept.reads;
+  };
+
   return {
-    page: async (guest) => {
-      const at = now().getTime();
-      if (kept === null || at - kept.at >= keptMs || at < kept.at) kept = { at, reads: readBoth() };
-      return networkPage(await kept.reads, guest, now(), options.server);
+    page: async (guest) => networkPage(await reads(), guest, now(), options.server),
+    lookups: async () => {
+      const { adguard } = await reads();
+      if (adguard.state !== "ok") return null;
+      const { lookups, statsHours, queries, blocked } = adguard.value;
+      return { today: lookups?.today ?? null, kinds: lookups?.kinds ?? null, statsHours, queries, blocked };
     },
   };
 }

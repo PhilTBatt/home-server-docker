@@ -26,6 +26,7 @@ paths:
 - `isPrivate`, `isPrivateTab`, `hiddenNow` and `hiddenLook` decide what guests don't get. Never `privatePages.includes(id)`: that misses a tab whose page is hidden, and an old name whose page moved. `privateNow` in `GET /wall/jarvis` is every name that's shut, old ones too, since an open screen checks its own cards by them.
   - "api/src/modules/wall/using.ts"
   - "jarvis/src/using.ts"
+  - "api/src/modules/network/lookup-kinds.ts"
 ---
 
 # The wall's new look
@@ -35,3 +36,7 @@ paths:
 - `yes` is `{ counts, from, ms }` from him and `{ say, counts, ms, ageMs, from }` to the wall. `ms` is null until he's really listening, and the hub starts `ageMs` when it changes, so the ring runs down over the listening and not over his asking. `counts` is `voice` only when ears checked the voice of the question itself; "tap yes" only with `from: "phone"`. Nothing here takes a yes: it only shows the one `chat.ts` is already waiting for.
 - `readReport` refuses unknown fields, so a new one has to be in `takesFromJarvis` on the hub and `wallExtras` in `jarvis/src/wall.ts`: he sends it only once `POST /wall/jarvis` has answered with it in `takes`, and after a 400 he drops the extras and sends the report again plain.
 - `answerPage(using)` gives the page and tab an answer turns into, or null; the caller still checks guests and private pages. `answerRows(using, readers)` takes plain functions, one per source, and gives three rows at most.
+
+## The small readers behind the pages
+- `api/src/modules/network/lookup-kinds.ts`: `network.lookups()` gives `today` (sums since London's midnight, or null when AdGuard keeps days) and `kinds` (counts by kind, "The rest" last). Never send a domain, matched or not. `kinds` covers `statsHours`, `today` only today: never divide one by the other. A new ending goes in the table; the hub's own outside hosts come from `connectionList` by themselves. The table is made on first use, because `connectionList` and this module can load each other.
+- `config.adminReach` is `lan`, `tailnet` or not there, from the same line Caddy is given; the API decides nothing by it. Not there means "can't check", never "Tailscale only".
