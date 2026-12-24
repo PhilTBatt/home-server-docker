@@ -823,12 +823,15 @@ A drawn wall with real words over it, on when `WALL_LOOK` says so (above). Every
 - A part that can't be read says so on its own tab and the rest carry on. A part that's switched off has no tab.
 - **Guests** get outside, the moon and "Busy" with a time: no titles, no trains, no server, no print, and no notes but a timer with no words.
 - **At bedtime** it's one line about tomorrow and nothing moves.
-### Good morning, in the new look
+### Good morning and Leave now, in the new look
 **Good morning** comes up on the days and at the time you're woken (`MORNING`, `MORNING_AT`, `MORNING_DAYS`), and now stays for 20 minutes after you say or tap "I'm up". Going back, opening any page or the time to leave puts it away for that morning. The old look still ends it the moment you're up.
 - **Today**: the day (office or home), the weather and how your train's running, then when to leave, the warmest hour and the rain. The hills carry up to six things: your train in, what's in your calendar and your usual train home ("Train, usually", once you've got the same one on three of your last ten evenings). A home day has your reminders instead of trains. "Take an umbrella" is there when rain's 50% or more in the next 14 hours.
 - **Your train**, on office days: the train you're leaving for, how long till you go, its platform, how many stops away it is (with the train explorer), the next one, your tram and when it gets in. A heads-up about trouble on your line goes here too.
 - **While you slept**, with `EVENTS=on`: what the hub did since bedtime, worst first. "Show me what happened while I slept" opens it at any time of day; it's never opened for guests.
 - The sun comes up over the hills at your real sunrise, and there's cloud, rain, snow or frost only when that's what it's doing. With no forecast there's no sun and no weather on it.
+**Leave now** comes up for the last 20 minutes before it's time to go, never at bedtime or with guests here. For a train it's decided exactly as before (`LEAVE_TRAIN` and the rest). It also comes up for anything in your calendar at a place you've saved, and whichever you must leave for first wins.
+- **How long**: the minutes left on a ring, when to leave, the walk, how long it's dry for and who's coming.
+- **The way**: the way you walked there last time, drawn with no map, streets or scale, turned so that home's always top left. If the hub hasn't seen you walk it, it's a plain dashed line and it says so. Football ends at a pitch, a train at a platform, and anything else at a lit marker with its own title. "Might be icy" needs 2° or less and rain or snow in the 12 hours before.
 ### Touch the wall
 `WAND=on` also puts a Touch the wall row (Claude's reading of the TouchWall board) on the phone's Wall tab, under the wand. It opens `/wall.html?touch=1`: the wall's own page, drawn by the phone from the same reads with the phone's login (no wall token, no pairing), letterboxed into the phone held sideways, with a Back link and, held upright, a note to turn it. Guest phones (Pong seats) can't open it: their seat reaches only the game's routes.
 - Every touch goes to the real wall through the wand's routes, and the phone's copy follows the same feed (`GET /wall/wand` with no `pointing`, so it never says what it points at), so both stay in step:

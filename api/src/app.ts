@@ -33,6 +33,7 @@ import { gameOn } from "./modules/look/pages/weather.js";
 import { lookRoutes } from "./modules/look/routes.js";
 import { startKey } from "./modules/look/pages/daymap.js";
 import { aheadOf } from "./modules/forecast/ahead.js";
+import { leaveLook, trainAlone } from "./modules/look/pages/leave.js";
 import { createUpHold, morningLook, type MorningParts } from "./modules/look/pages/morning.js";
 import { wakesTomorrow } from "./modules/look/day-night.js";
 import { printerFacts } from "./modules/printer/look-facts.js";
@@ -45,7 +46,7 @@ import type { ChangeFeed } from "./modules/trains/changes.js";
 import type { OnBoard } from "./modules/trains/change-watch.js";
 import { onBoardRoute } from "./modules/trains/on-board-routes.js";
 import { withLeave, type LeaveNudge } from "./modules/trains/leave.js";
-import { withLeavePage } from "./modules/trains/leave-page.js";
+import { wallLeave, withLeavePage } from "./modules/trains/leave-page.js";
 import { clockMinutes, londonNow } from "./modules/trains/alerts.js";
 import { monthsBefore } from "./modules/commute/month.js";
 import { leaveRoute } from "./modules/trains/leave-routes.js";
@@ -1252,10 +1253,21 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const lookMost = async (at: Date) => mostOpened((await appOpens.view(at)).opened, (id) => resolvePage(id)?.page ?? null, lookThere);
   const lookAhead = forecastReader === undefined ? undefined : (now: Date) => aheadOf(forecastReader.read(), now);
   const lookPast = forecastReader?.past === undefined ? undefined : () => (forecastReader.past as NonNullable<Forecast["past"]>)();
+  const lookLeaving = leaveLook({
+    train: leaveNudge === undefined || options.config.leave === undefined ? undefined : (now) => wallLeave(leaveNudge, options.config.leave as NonNullable<Config["leave"]>, now),
+    station: myTrain === undefined ? undefined : async (now) => {
+      const my = await myTrain.read(now, { live: false });
+      return my.way === "out" ? my.from : null;
+    },
+    outings,
+    ahead: lookAhead,
+    past: lookPast,
+    mode: wallMode,
+  });
   const lookMorningParts: MorningParts = {
     morning: shown.morning,
     office: officeDays === undefined ? undefined : (now) => officeDays.officeToday(now),
-    dropped: createUpHold(() => desk.view(Date.now())),
+    dropped: createUpHold(() => desk.view(Date.now()), (now) => leaveNudge !== undefined && options.config.leave !== undefined && trainAlone(wallLeave(leaveNudge, options.config.leave, now), now) !== null),
     leave: leaveNudge === undefined ? undefined : (now) => leaveNudge.view(now),
     train: myTrain === undefined ? undefined : (now) => myTrain.read(now),
     tram: tramsRead === undefined || !features.trains ? undefined : async (train) => {
@@ -1302,6 +1314,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       jarvis: () => desk.view(Date.now()),
       goodnight: goodnightRead,
       morning: lookMorning,
+      leave: lookLeaving,
     },
     daymap: {
       map: dayMapReader?.whole === undefined || options.config.dayMap?.wall !== true ? undefined : (choice) => (dayMapReader.whole as NonNullable<DayMap["whole"]>)(choice),
