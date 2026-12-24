@@ -50,10 +50,8 @@ const boardSteps = {
   check: (): GuideStep => ({ id: "check", short: "Meter check", say: "Before any power, put the meter on continuity. 3V3 to ground must not beep, and each wire you fitted should beep end to end.", done: "No beep from 3V3 to ground." }),
 };
 
-const onThePhone = (gadget: string) => `For the real one, add a ${gadget} on the Gadgets page, in the laptop's browser, and run its set-up file once, in Thonny.`;
-
-function run(program: string, real: string, sign: string): GuideStep {
-  return { id: "run", short: "Try it", say: `Plug in the USB lead and try it in the circuit studio first: the starter carries ${program}. ${real}`, done: sign };
+function run(program: string, sign: string): GuideStep {
+  return { id: "run", short: "Try it", say: `Plug in the USB lead and try it in the circuit studio first: the starter carries ${program}. On the real board it is saved as main.py.`, done: sign };
 }
 
 export const guides: readonly Guide[] = [
@@ -81,7 +79,7 @@ export const guides: readonly Guide[] = [
       { id: "motion-ground", short: "Black: motion", say: "Black wire from e48 to bn48.", done: "Its ground is on the minus rail.", wire: "w12" },
       { id: "motion-out", short: "Green: motion", say: "Green wire from d20, which is GP15, to d47, the motion sensor's middle pin.", done: "GP15 meets OUT.", wire: "w13" },
       boardSteps.check(),
-      run("the room program", onThePhone("room box"), "It joins the Wi-Fi and posts temperature, humidity, motion and light."),
+      run("the room program", "It joins the Wi-Fi and posts temperature, humidity, motion and light."),
     ],
   },
   {
@@ -97,7 +95,7 @@ export const guides: readonly Guide[] = [
       { id: "clock", short: "Yellow: clock", say: "Yellow wire from b7, which is GP5, to b33, the sensor's SCL.", done: "GP5 meets SCL.", wire: "w3" },
       { id: "data", short: "Blue: data", say: "Blue wire from e6, which is GP4, to e34, the sensor's SDA.", done: "GP4 meets SDA.", wire: "w4" },
       boardSteps.check(),
-      run("the filament box program", onThePhone("filament box"), "It posts the box's temperature and humidity once a minute."),
+      run("the filament box program", "It posts the box's temperature and humidity once a minute."),
       { id: "place", short: "Where it goes", say: "Keep the Pico outside the box. It runs warm, and warmth inside would make the humidity read low.", done: "Only the sensor is in with the filament." },
     ],
   },
@@ -112,7 +110,7 @@ export const guides: readonly Guide[] = [
       { id: "signal", short: "Yellow: signal", say: "Yellow wire from b19, which is GP14, to b30, the contact's first lead.", done: "GP14 meets the contact.", wire: "w1" },
       { id: "ground", short: "Black: ground", say: "Black wire from b18, the ground pin beside it, to b31, the other lead.", done: "The contact closes GP14 to ground.", wire: "w2" },
       boardSteps.check(),
-      run("the door program", onThePhone("door board"), "It posts open or shut the moment the magnet moves."),
+      run("the door program", "It posts open or shut the moment the magnet moves."),
       { id: "fix", short: "Fix it up", say: "Fix the switch to the frame and the magnet to the door, nearly touching when shut.", done: "Shut reads shut, and a centimetre ajar reads open." },
     ],
   },
@@ -127,7 +125,7 @@ export const guides: readonly Guide[] = [
       { id: "signal", short: "Green: signal", say: "Green wire from b19, which is GP14, to b30, the contact's first lead.", done: "GP14 meets the contact.", wire: "w1" },
       { id: "ground", short: "Black: ground", say: "Black wire from b18, the ground pin beside it, to b31, the other lead.", done: "The contact closes GP14 to ground.", wire: "w2" },
       boardSteps.check(),
-      run("the window program", onThePhone("window board"), "It posts open or shut the moment the magnet moves."),
+      run("the window program", "It posts open or shut the moment the magnet moves."),
       { id: "fix", short: "Fix it up", say: "Fix the switch to the frame and the magnet to the part that opens, nearly touching when shut.", done: "A broken wire reads open, never shut." },
     ],
   },
@@ -148,7 +146,7 @@ export const guides: readonly Guide[] = [
       { id: "receiver-signal", short: "White: answer", say: "White wire from j19, which is GP17, to e39, the receiver's white lead. That is its answer.", done: "GP17 meets the answer lead.", wire: "w6" },
       { id: "receiver-ground", short: "Green: receiver", say: "Green wire from j13, a ground pin, to e40, the receiver's black lead.", done: "The receiver is grounded.", wire: "w7" },
       boardSteps.check(),
-      run("the doorway program", "On the real board it is saved as main.py, by hand.", "It prints beam proven, then answering on port 80."),
+      run("the doorway program", "It prints beam proven, then answering on port 80."),
       { id: "swap", short: "The door's pair", say: "The small beam pair is for the bench: its sellers give it half a metre, and a doorway is about 76 centimetres. At the door a 12 volt pair rated for 5 metres takes its place. The program stays the same.", done: "An emitter and an NPN receiver, both rated 10 to 30 volts." },
       { id: "swap-emitter", short: "Emitter", say: "Emitter: brown to plus 12 volts, blue to the collector of a PN2222A transistor. The transistor's emitter goes to ground and its base goes through 1 kilohm to GP16. The orange and purple wires come off.", done: "The Pico still turns the emitter off once a second." },
       { id: "swap-check", short: "Meter first", say: "Red, white and green come off. Receiver: brown to plus 12 volts, blue to ground, its output to nothing yet. With 10 kilohms from the output to 3V3, measure output to ground: near 3.3 volts with the beam clear, under 0.6 with it broken.", done: "Low when broken, let go when clear, and never above 3.3 volts." },
@@ -182,7 +180,7 @@ export const guides: readonly Guide[] = [
       { id: "motion-out", short: "Green: motion", say: "Green wire from d20, which is GP15, to d47, the motion sensor's middle pin.", done: "GP15 meets OUT.", wire: "w13" },
       boardSteps.check(),
       { id: "server", short: "On the server", say: "On the server, PICO_GADGETS, SENSORS and LIGHTS each need to be on in the hub's settings, and the hub started again: lesson 21's build guide has the line. If the root certificate is missing, the Gadgets page shows its line when you set a gadget up.", done: "The Gadgets page has Add a gadget on it." },
-      run("the room box's own program", onThePhone("room box"), "It joins the Wi-Fi and posts temperature, humidity, pressure, light and motion."),
+      run("the room box's own program", "It joins the Wi-Fi and posts temperature, humidity, pressure, light and motion."),
       { id: "heat", short: "Away from heat", say: "Keep the air sensor on its lead, a hand's width from the Pico and not above it. The Pico runs warm, and the hub shows what the sensor reads, with nothing taken off.", done: "The sensor hangs clear of the Pico and the charger." },
       { id: "lamp", short: "The lamp", say: "The wooden lamp joins through the small switch board: its two wires under the board's load terminals, the board's lead to VBUS, ground and GP22. It is 5 volts from USB, never mains. Unplug everything first. Lesson 21's build guide has each step.", done: "The lamp dims from the phone's slider." },
       { id: "tags", short: "Tag reader last", say: "The tag reader is the one part that needs solder, for its header pins, so it waits for the soldering iron. The box is whole without it. Its seven wires are in lesson 21's build guide.", done: "Everything else works, and the reader is in its bag." },

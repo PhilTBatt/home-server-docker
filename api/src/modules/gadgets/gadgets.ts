@@ -8,7 +8,7 @@ import { hashOf, tidyName, tokenBytes } from "../sensors/boards.js";
 export const gadgetsFile = join(dataDir, "gadgets.json");
 export const mostGadgets = 16;
 export const gadgetIdPattern = /^[a-z0-9-]{1,24}$/;
-export const gadgetKinds = ["pad", "controller", "shortcuts", "roombox", "filamentbox", "doorboard", "windowboard", "test"] as const;
+export const gadgetKinds = ["pad", "controller", "shortcuts", "roombox", "test"] as const;
 export type GadgetKind = (typeof gadgetKinds)[number];
 const hashPattern = /^[0-9a-f]{64}$/;
 const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -21,12 +21,11 @@ export type Gadgets = {
   load(): Promise<void>;
   list(): Gadget[];
   find(id: string): Gadget | null;
-  add(ask: { name: string; kind: GadgetKind }, now: Date, taken?: (id: string) => boolean): Promise<GadgetAdded>;
-  addAs(id: string, ask: { name: string; kind: GadgetKind }, now: Date): Promise<GadgetAdded | "taken">;
+  add(ask: { name: string; kind: GadgetKind }, now: Date): Promise<GadgetAdded>;
   reissue(id: string, now: Date): Promise<string | "unknown" | "not saved">;
   remove(id: string): Promise<"removed" | "unknown" | "not saved">;
   whose(token: string): Gadget | null;
-  watch(listener: (id: string, gadget: Gadget) => void): void;
+  watch(listener: (id: string) => void): void;
 };
 
 export function isGadgetKind(value: unknown): value is GadgetKind {
@@ -63,7 +62,7 @@ export function createGadgets(options: { file?: string; save?: Save; read?: (fil
   const save = options.save ?? saveAtomically;
   const read = options.read ?? ((path: string) => readFile(path, "utf8"));
   const newToken = options.newToken ?? (() => randomBytes(tokenBytes).toString("base64url"));
-  const listeners: ((id: string, gadget: Gadget) => void)[] = [];
+  const listeners: ((id: string) => void)[] = [];
   const unread = "the gadgets file couldn't be read, so no gadget's token is taken and none can join until it's mended or removed";
   let held: Kept[] = [];
   let damaged = false;
@@ -86,17 +85,8 @@ export function createGadgets(options: { file?: string; save?: Save; read?: (fil
     held = next;
     return true;
   };
-  const freeId = (kind: GadgetKind, taken: (id: string) => boolean): string => {
-    for (let n = 1; ; n++) if (!held.some((gadget) => gadget.id === `${kind}-${n}`) && !taken(`${kind}-${n}`)) return `${kind}-${n}`;
-  };
-  const join = async (id: string, ask: { name: string; kind: GadgetKind }, now: Date): Promise<GadgetAdded> => {
-    if (held.length >= mostGadgets) return "full";
-    const token = newToken();
-    const at = now.toISOString();
-    const gadget: Kept = { id, name: ask.name, kind: ask.kind, addedAt: at, tokenAt: at, hash: hashOf(token) };
-    if (!(await keep([...held, gadget]))) return "not saved";
-    options.note?.({ event: "added", count: held.length }, "a gadget joined");
-    return { gadget: shown(gadget), token };
+  const freeId = (kind: GadgetKind): string => {
+    for (let n = 1; ; n++) if (!held.some((gadget) => gadget.id === `${kind}-${n}`)) return `${kind}-${n}`;
   };
 
   return {
@@ -123,8 +113,15 @@ export function createGadgets(options: { file?: string; save?: Save; read?: (fil
       const gadget = held.find((one) => one.id === id);
       return gadget === undefined ? null : shown(gadget);
     },
-    add: (ask, now, taken = () => false) => inTurn(async () => join(freeId(ask.kind, taken), ask, now)),
-    addAs: (id, ask, now) => inTurn(async () => (held.some((gadget) => gadget.id === id) ? "taken" : join(id, ask, now))),
+    add: (ask, now) => inTurn(async () => {
+      if (held.length >= mostGadgets) return "full";
+      const token = newToken();
+      const at = now.toISOString();
+      const gadget: Kept = { id: freeId(ask.kind), name: ask.name, kind: ask.kind, addedAt: at, tokenAt: at, hash: hashOf(token) };
+      if (!(await keep([...held, gadget]))) return "not saved";
+      options.note?.({ event: "added", count: held.length }, "a gadget joined");
+      return { gadget: shown(gadget), token };
+    }),
     reissue: (id, now) => inTurn(async () => {
       if (!held.some((gadget) => gadget.id === id)) return "unknown";
       const token = newToken();
@@ -133,11 +130,10 @@ export function createGadgets(options: { file?: string; save?: Save; read?: (fil
       return token;
     }),
     remove: (id) => inTurn(async () => {
-      const gone = held.find((gadget) => gadget.id === id);
-      if (gone === undefined) return "unknown";
+      if (!held.some((gadget) => gadget.id === id)) return "unknown";
       if (!(await keep(held.filter((gadget) => gadget.id !== id)))) return "not saved";
       options.note?.({ event: "removed", count: held.length }, "a gadget was removed, and its token stopped working");
-      for (const listener of listeners) listener(id, shown(gone));
+      for (const listener of listeners) listener(id);
       return "removed";
     }),
     whose(token) {

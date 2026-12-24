@@ -4,41 +4,27 @@ import { join } from "node:path";
 import { saveAtomically, type Save } from "../auth/sessions.js";
 import { boardShared, gadgetBoot, gadgetProgram, gadgetRun, gadgetUpdate } from "../circuits/board-files.js";
 import { dataDir } from "../modes/setup.js";
-import type { BoardRole } from "../sensors/boards.js";
 import { gadgetIdPattern, mostGadgets, type Gadget, type GadgetKind } from "./gadgets.js";
 
-export const picoKinds = ["controller", "shortcuts", "roombox", "filamentbox", "doorboard", "windowboard", "test"] as const;
+export const picoKinds = ["controller", "shortcuts", "roombox", "test"] as const;
 export type PicoKind = (typeof picoKinds)[number];
-export type GadgetPart = { id: string; name: string; files: readonly string[]; kinds: readonly PicoKind[]; presses?: true; reads?: true };
+export type GadgetPart = { id: string; name: string; files: readonly string[]; kinds: readonly PicoKind[] };
 
 export const gadgetParts: readonly GadgetPart[] = [
-  { id: "screen", name: "Screen", files: ["st7789.py", "part_screen.py"], kinds: ["controller"], presses: true },
-  { id: "keypad", name: "Keypad", files: ["part_keypad.py"], kinds: ["shortcuts", "test"], presses: true },
-  { id: "dial", name: "Dial", files: ["part_dial.py"], kinds: ["shortcuts", "test"], presses: true },
-  { id: "dialtwo", name: "Second dial", files: ["part_dialtwo.py", "part_dial.py"], kinds: ["shortcuts", "test"], presses: true },
+  { id: "screen", name: "Screen", files: ["st7789.py", "part_screen.py"], kinds: ["controller"] },
+  { id: "keypad", name: "Keypad", files: ["part_keypad.py"], kinds: ["shortcuts", "test"] },
+  { id: "dial", name: "Dial", files: ["part_dial.py"], kinds: ["shortcuts", "test"] },
+  { id: "dialtwo", name: "Second dial", files: ["part_dialtwo.py", "part_dial.py"], kinds: ["shortcuts", "test"] },
   { id: "oled", name: "Small screen", files: ["part_oled.py"], kinds: ["shortcuts", "test"] },
   { id: "buzz", name: "Buzz motor", files: ["part_buzz.py"], kinds: ["shortcuts", "test"] },
-  { id: "sensors", name: "Room sensors", files: ["part_sensors.py", "room_sensors.py", "bme280.py", "veml7700.py", "sht40.py", "bh1750.py"], kinds: ["roombox", "test"], reads: true },
-  { id: "filament", name: "Filament box sensor", files: ["part_filament.py", "part_sensors.py", "filament_box.py", "room_sensors.py", "bme280.py", "sht40.py"], kinds: ["filamentbox", "test"], reads: true },
-  { id: "door", name: "Door contact", files: ["part_door.py", "part_sensors.py", "door.py"], kinds: ["doorboard", "test"], reads: true },
-  { id: "window", name: "Window contact", files: ["part_window.py", "part_sensors.py", "window.py"], kinds: ["windowboard", "test"], reads: true },
+  { id: "sensors", name: "Room sensors", files: ["part_sensors.py", "room_sensors.py", "bme280.py", "veml7700.py", "sht40.py", "bh1750.py"], kinds: ["roombox", "test"] },
   { id: "light", name: "Light", files: ["part_light.py"], kinds: ["roombox", "test"] },
-  { id: "tags", name: "Tag reader", files: ["part_tags.py", "mfrc522.py"], kinds: ["roombox", "shortcuts", "test"], presses: true },
+  { id: "tags", name: "Tag reader", files: ["part_tags.py", "mfrc522.py"], kinds: ["roombox", "shortcuts", "test"] },
   { id: "run", name: "Run from the studio", files: ["part_run.py"], kinds: ["test"] },
 ];
 
-export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", filamentbox: "Filament box", doorboard: "Door board", windowboard: "Window board", test: "Test board" };
-export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "oled", "buzz"], roombox: ["sensors"], filamentbox: ["filament"], doorboard: ["door"], windowboard: ["window"], test: ["run"] };
-export const kindRoles: Readonly<Record<PicoKind, BoardRole>> = { controller: "other", shortcuts: "other", roombox: "room", filamentbox: "filament", doorboard: "door", windowboard: "window", test: "other" };
-export const kindSays: Readonly<Record<PicoKind, string>> = {
-  controller: "The 1.3 inch screen board on a Pico: a joystick, four buttons and a screen.",
-  shortcuts: "The 16-key keypad, a dial or two, a small screen and a buzz.",
-  roombox: "Your room's sensors, the wooden lamp and the tag reader.",
-  filamentbox: "How warm and how damp the filament box is, once a minute.",
-  doorboard: "A magnet switch that says your room's door is open or shut. It only watches, and moves nothing.",
-  windowboard: "A magnet switch that says your window is open or shut, the moment it changes.",
-  test: "A bare Pico, for whatever you're trying out.",
-};
+export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", test: "Test board" };
+export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "oled", "buzz"], roombox: ["sensors"], test: ["run"] };
 export const baseFiles: readonly { name: string; as: string }[] = [{ name: "gadget_link.py", as: "gadget_link.py" }, { name: "gadget_main.py", as: "gadget_main.py" }, { name: "gadget_update.py", as: "gadget_update.py" }];
 export const bootFile = { name: "gadget_boot.py", as: "main.py" } as const;
 export const programTexts: Readonly<Record<string, string>> = { ...boardShared, "gadget_main.py": gadgetProgram, "gadget_update.py": gadgetUpdate, "gadget_boot.py": gadgetBoot, "part_run.py": gadgetRun };
@@ -54,14 +40,10 @@ export function isPicoKind(value: unknown): value is PicoKind {
   return typeof value === "string" && (picoKinds as readonly string[]).includes(value);
 }
 
-export function readingParts(parts: readonly string[]): string[] {
-  return gadgetParts.filter((part) => part.reads === true && parts.includes(part.id)).map((part) => part.id);
-}
-
 export function readParts(value: unknown, kind: GadgetKind): string[] | null {
   if (!isPicoKind(kind) || !Array.isArray(value) || value.length > gadgetParts.length) return null;
   const fits = (id: unknown): id is string => typeof id === "string" && gadgetParts.some((part) => part.id === id && part.kinds.includes(kind));
-  if (!value.every(fits) || new Set(value).size !== value.length || pinShared(value) !== null || readingParts(value).length > 1) return null;
+  if (!value.every(fits) || new Set(value).size !== value.length || pinShared(value) !== null) return null;
   return gadgetParts.map((part) => part.id).filter((id) => value.includes(id));
 }
 

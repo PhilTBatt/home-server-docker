@@ -8,8 +8,7 @@ export const offSays = "Switched off, so the hub takes nothing from it.";
 export const onForMs = 90_000;
 export const onSays = "On.";
 export const asleepSays = "Off or asleep.";
-export const readingsOffSays = "Its readings are switched off: set SENSORS to on in api/.env on the server, then in ~/docker run docker compose up -d --wait api.";
-export const lampOffSays = "Its lamp is switched off: set LIGHTS to on in api/.env on the server, then in ~/docker run docker compose up -d --wait api.";
+export const readingsOffSays = "Its readings are switched off: set SENSORS to on in api/.env on the server.";
 export const unsavedSays = "The file was closed without being saved, so its token is lost.";
 export const lookAgainSays = "Still missing. Run the command, then tap Look again.";
 export const takenSoon = ["buzz"];
@@ -40,7 +39,7 @@ const panes = ["gadgets-form", "gadgets-add-form", "gadgets-setup-form", "gadget
  * @typedef {{ id: string, name: string, kinds: string[], reads?: boolean }} Part
  * @typedef {{ id: string, name: string, part: string, start: boolean }} Option
  * @typedef {{ id: string, name: string, kind: string | null, says: string }} OldBoard
- * @typedef {{ kinds: Kind[], parts: Part[], options: Option[], rootThere: boolean, sensors?: boolean, lights?: boolean, boards?: OldBoard[] }} PicoReply
+ * @typedef {{ kinds: Kind[], parts: Part[], options: Option[], rootThere: boolean, sensors?: boolean, boards?: OldBoard[] }} PicoReply
  * @typedef {{ what: "done" | "back", version: string, at: string }} Last
  * @typedef {{ runs: string | null, heardAt: string | null, ready: boolean, allowed: number, last: Last | null, board: string | null }} Update
  * @typedef {{ parts?: string[], version?: string, options?: Record<string, boolean>, labels?: Record<string, string>, update?: Update, addedAt?: string, tokenAt?: string }} PicoSide
@@ -98,8 +97,8 @@ export function isPicoReply(reply) {
   const { kinds, parts, options } = reply;
   if (!Array.isArray(kinds) || !Array.isArray(parts) || !Array.isArray(options) || [kinds, parts, options].some((list) => list.length > 40)) return false;
   const named = (/** @type {unknown} */ one, /** @type {number} */ most) => isObject(one) && typeof one.id === "string" && wordShape.test(one.id) && isWords(one.name, most);
-  const { sensors, lights, boards } = reply;
-  if ([sensors, lights].some((one) => one !== undefined && typeof one !== "boolean")) return false;
+  const { sensors, boards } = reply;
+  if (sensors !== undefined && typeof sensors !== "boolean") return false;
   if (boards !== undefined && !(Array.isArray(boards) && boards.length <= 40 && boards.every(isOldBoard))) return false;
   return kinds.every((one) => named(one, 40) && isIds(one.parts) && (one.says === undefined || isWords(one.says, 120))) && parts.every((one) => named(one, 40) && isIds(one.kinds) && (one.reads === undefined || typeof one.reads === "boolean")) && options.every((one) => named(one, 120) && typeof one.part === "string" && wordShape.test(one.part) && typeof one.start === "boolean");
 }
@@ -624,21 +623,6 @@ export function readingsLine(on) {
   link.href = "#room/sensors";
   line.append("What it reads is on ", link, ".");
   return line;
-}
-
-/**
- * @param {PicoReply | null} reply
- * @param {PicoSide} gadget
- * @returns {HTMLElement[]}
- */
-export function lampLines(reply, gadget) {
-  if (reply?.lights === undefined || !gadget.parts?.includes("light")) return [];
-  if (!reply.lights) return [made("p", "small", lampOffSays)];
-  const line = made("p", "small");
-  const link = made("a", "", "My room, under Lights");
-  link.href = "#room/lights";
-  line.append("Its lamp is one of the lights in ", link, ".");
-  return [line];
 }
 
 /**

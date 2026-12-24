@@ -279,7 +279,7 @@ test("in guest mode the list is blanked and nothing joins; locked down every gad
   const { token } = await guest.join();
   const waiting = (await guest.app.inject({ method: "POST", url: "/gadgets/pair/ask", headers: hub, payload: { kind: "pad", name: "Second" } })).json();
   await guest.modes.set({ mode: "guest", by: "phone", until: null }, new Date());
-  assert.deepEqual((await guest.app.inject({ url: "/gadgets", cookies: phone })).json(), { guest: true, gadgets: [], kinds: ["pad", "controller", "shortcuts", "roombox", "filamentbox", "doorboard", "windowboard", "test"], most: mostGadgets, asking: null });
+  assert.deepEqual((await guest.app.inject({ url: "/gadgets", cookies: phone })).json(), { guest: true, gadgets: [], kinds: ["pad", "controller", "shortcuts", "roombox", "test"], most: mostGadgets, asking: null });
   assert.deepEqual((await guest.app.inject({ method: "POST", url: "/gadgets/pair/ask", headers: hub, payload: { kind: "pad", name: "Third" } })).json(), gadgetsGuest);
   for (const [method, url, payload] of [["POST", "/gadgets/pair/allow", { ask: waiting.ask }], ["POST", "/gadgets/pad-1/token", undefined], ["DELETE", "/gadgets/pad-1", undefined]] as const) {
     const reply = await guest.app.inject({ method, url, cookies: phone, headers: page, ...(payload === undefined ? {} : { payload }) });

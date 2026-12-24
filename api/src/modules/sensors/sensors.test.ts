@@ -40,18 +40,6 @@ test("the latest reading of each board is kept: numbers as sent, when something 
   assert.equal(sensors.take({ board: "garage", uptime: 1, readings: { open: true } }, at(0)), "unknown");
 });
 
-test("with two boards of one kind the first that's still talking is the one read, so a board that was replaced and never removed doesn't hide the new one", async () => {
-  const { boards, sensors } = await made(null);
-  await boards.add({ id: "filamentbox-1", name: "New box", role: "filament" }, at(0));
-  sensors.take({ board: "filament-box", uptime: 1, readings: { humidity: 40 } }, at(0));
-  sensors.take({ board: "filamentbox-1", uptime: 1, readings: { humidity: 20 } }, at(quietAfterMs));
-  assert.equal(sensors.first("filament")?.board, "filament-box", "both talking: the first one added");
-  sensors.take({ board: "filamentbox-1", uptime: 1, readings: { humidity: 21 } }, at(quietAfterMs + gapMs));
-  assert.equal(sensors.first("filament")?.board, "filamentbox-1", "the first has gone quiet");
-  sensors.take({ board: "filament-box", uptime: 1, readings: { humidity: 41 } }, at(quietAfterMs + gapMs));
-  assert.equal(sensors.first("filament")?.board, "filament-box");
-});
-
 test("a board that posts again within two seconds is dropped, one board never slows another, and a later post is taken", async () => {
   const { sensors } = await made(null);
   assert.equal(gapMs, 2000);

@@ -33,7 +33,7 @@ export function createFilamentParts(options: FilamentPartsOptions): FilamentPart
   let ticking = false;
 
   function reading(): BoxReading | null {
-    const latest = options.sensors?.sensors.first("filament") ?? options.sensors?.sensors.latest(boxBoard) ?? null;
+    const latest = options.sensors?.sensors.latest(boxBoard) ?? null;
     return latest === null ? null : { at: latest.at, humidity: latest.humidity, temp: latest.temp };
   }
 

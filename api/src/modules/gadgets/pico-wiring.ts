@@ -4,7 +4,6 @@ import type { Gadget, Gadgets } from "./gadgets.js";
 import { dirname, join } from "node:path";
 import type { Lamp } from "./lamp.js";
 import { createSavedOptions, optionRoutes, optionsFileName, optionsOf } from "./options.js";
-import { setUpTheOldWay } from "./old-boards.js";
 import { createSavedParts, isPicoKind } from "./pico.js";
 import { picoMine, picoRoutes, picoShown } from "./pico-routes.js";
 import { createRuns } from "./run.js";
@@ -12,7 +11,7 @@ import { runRoutes, takesCode } from "./run-routes.js";
 import type { ScreenOf } from "./screen.js";
 import { createUpdates } from "./update.js";
 
-export type PicoWiring = { on: boolean; server: string; sensors?: SensorParts; lights?: boolean };
+export type PicoWiring = { on: boolean; server: string; sensors?: SensorParts };
 type Shared = { prefix: string; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; file?: string; root?: () => Promise<string | null>; screen?: () => ScreenOf | undefined };
 
 export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: PicoWiring = { on: false, server: "" }) {
@@ -32,15 +31,14 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
   };
   const runs = createRuns();
   const clock = shared.now ?? (() => new Date());
-  shared.gadgets.watch((id, gadget) => {
+  shared.gadgets.watch((id) => {
     void kept.clear(id);
     void saved.clear(id);
     updates.forget(id);
     runs.forget(id);
-    const board = wiring.sensors?.boards.find(id) ?? null;
-    if (board !== null && !setUpTheOldWay(board, gadget)) void wiring.sensors?.boards.remove(id);
+    if (wiring.sensors?.boards.find(id) != null) void wiring.sensors.boards.remove(id);
   });
-  app.register(picoRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, updates, code: (gadget, name) => (takesCode(gadget, saved) && !shared.locked() && !shared.guest() ? runs.file(gadget.id, name, clock().getTime()) : null), server: wiring.server, sensors: wiring.sensors, lights: wiring.lights, root: shared.root, now: shared.now });
+  app.register(picoRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, updates, code: (gadget, name) => (takesCode(gadget, saved) && !shared.locked() && !shared.guest() ? runs.file(gadget.id, name, clock().getTime()) : null), server: wiring.server, sensors: wiring.sensors, root: shared.root, now: shared.now });
   app.register(runRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, saved, updates, runs, now: shared.now });
   return {
     lamp(next: Lamp | undefined) {

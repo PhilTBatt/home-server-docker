@@ -13,5 +13,4 @@ def read():
     return {"open": is_open()}
 
 
-if __name__ == "__main__":
-    gadget_link.run("room-door", read, is_open)
+gadget_link.run("room-door", read, is_open)

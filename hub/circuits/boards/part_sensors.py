@@ -2,6 +2,8 @@ import time
 
 from machine import I2C, Pin
 
+import room_sensors
+
 SDA = 4
 SCL = 5
 MOTION = 15
@@ -17,9 +19,7 @@ LEAST = 10
 
 link = None
 board = None
-read = None
-moving = None
-glance = None
+sensors = None
 due = 0
 hold = 0
 looked = 0
@@ -31,38 +31,30 @@ posted = None
 backoff = BACKOFF_FIRST
 
 
-def begin(the_link, mine, the_read, the_moving=None, the_glance=None):
-    global link, board, read, moving, glance, due, hold, looked, glanced, seen, maybe
+def start(the_link, mine):
+    global link, board, sensors, due, hold, looked, glanced, seen, maybe
     link = the_link
     board = mine["id"]
-    read = the_read
-    moving = the_moving
-    glance = the_glance
-    now = time.ticks_ms()
-    due = hold = looked = glanced = now
-    seen = maybe = moving and moving()
-
-
-def start(the_link, mine):
-    import room_sensors
     i2c = I2C(0, sda=Pin(SDA), scl=Pin(SCL), freq=100000)
     sensors = room_sensors.Sensors(i2c, Pin(MOTION, Pin.IN, Pin.PULL_DOWN), want=())
     print("room sensors:", ", ".join(sensors.has()))
-    begin(the_link, mine, sensors.read, sensors.moving, sensors.glance)
+    now = time.ticks_ms()
+    due = hold = looked = glanced = now
+    seen = maybe = sensors.moving()
 
 
 def watch(now):
     global looked, glanced, seen, maybe, changed
-    if moving and time.ticks_diff(now, looked) >= LOOK:
+    if time.ticks_diff(now, looked) >= LOOK:
         looked = now
-        look = moving()
+        look = sensors.moving()
         if look != seen and look == maybe:
             seen = look
             changed = True
         maybe = look
-    if glance and time.ticks_diff(now, glanced) >= GLANCE:
+    if time.ticks_diff(now, glanced) >= GLANCE:
         glanced = now
-        lux = glance()
+        lux = sensors.glance()
         if lux is not None and posted is not None and abs(lux - posted) > max(LEAST, posted * MOVED):
             changed = True
 
@@ -73,7 +65,7 @@ def step(now):
     if time.ticks_diff(now, hold) < 0 or not (changed or time.ticks_diff(now, due) >= 0):
         return
     try:
-        values = read()
+        values = sensors.read()
     except OSError as problem:
         print("sensor not answering:", problem)
         values = {}

@@ -194,9 +194,11 @@ export function createSensors(options: { boards: Pick<Boards, "find" | "list" | 
     },
     latest: (boardId) => held.get(boardId)?.last ?? null,
     first(role) {
-      const all = options.boards.list().flatMap((board) => (board.role === role ? (held.get(board.id)?.last ?? []) : []));
-      const newest = Math.max(...all.map((last) => Date.parse(last.at)));
-      return all.find((last) => newest - Date.parse(last.at) <= quietAfterMs) ?? null;
+      for (const board of options.boards.list()) {
+        const last = board.role === role ? held.get(board.id)?.last : undefined;
+        if (last != null) return last;
+      }
+      return null;
     },
     heard(boardId, now) {
       const last = held.get(boardId)?.last;

@@ -1,21 +1,20 @@
-import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import type { FastifyPluginAsync } from "fastify";
 import { tidyName } from "../sensors/boards.js";
 import { mostPostBytes, readPost } from "../sensors/reader.js";
-import { boardFast, boardRefused, boardShape, boardUnknown, sensorsOff } from "../sensors/routes.js";
+import { boardFast, boardRefused, boardShape, sensorsOff } from "../sensors/routes.js";
 import type { SensorParts } from "../sensors/setup.js";
-import { gadgetIdPattern, mostGadgets, type Gadget, type GadgetAdded, type Gadgets } from "./gadgets.js";
+import { gadgetIdPattern, mostGadgets, type Gadget, type Gadgets } from "./gadgets.js";
 import type { Lamp } from "./lamp.js";
-import { againAlready, againNoKind, againShape, kindFor, oldBoards, setUpTheOldWay } from "./old-boards.js";
 import { gadgetOptions } from "./options.js";
-import { gadgetParts, isPicoKind, kindNames, kindParts, kindRoles, kindSays, manifestOf, picoKinds, pinShared, programTexts, readingParts, readParts, readRoot, type PicoKind, type SavedParts } from "./pico.js";
+import { gadgetParts, isPicoKind, kindNames, kindParts, manifestOf, picoKinds, pinShared, programTexts, readParts, readRoot, type SavedParts } from "./pico.js";
 import { readSetupAsk, secretsText, setupName, setupText } from "./pico-setup.js";
 import type { ScreenOf } from "./screen.js";
 import { readHeard, setupMs, tapMs, type Updates } from "./update.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsFull, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
 
 export const picoOff = { error: "Pico gadgets are switched off: set PICO_GADGETS to on in api/.env" };
-export const picoShape = { error: `Send exactly { kind, name, parts }: kind one of ${picoKinds.join(", ")}, name 1 to 40 characters, parts a list of what's fitted from GET /gadgets/pico; or exactly { board } to add an old sensor board again` };
-export const partsShape = { error: "Send exactly { parts }: a list of what's fitted, each once, from the parts GET /gadgets/pico gives for that kind, with one that sends readings at most" };
+export const picoShape = { error: `Send exactly { kind, name, parts }: kind one of ${picoKinds.join(", ")}, name 1 to 40 characters, parts a list of what's fitted from GET /gadgets/pico` };
+export const partsShape = { error: "Send exactly { parts }: a list of what's fitted, each once, from the parts GET /gadgets/pico gives for that kind" };
 export const notPico = { error: "That gadget isn't a Pico gadget, so it has no parts, files or set-up" };
 export const setupShape = { error: "Send exactly { wifiName, wifiPassword, address }: the Wi-Fi's name (1 to 32 characters) and password (up to 63), and the server's address on the home network" };
 export const noRoot = { error: "The hub's root certificate isn't in the API's data folder yet, so a gadget couldn't check it's talking to the hub: copy it there once, as the README's gadget steps say" };
@@ -23,7 +22,7 @@ export const noSensors = { error: "That gadget has no sensors fitted: add them t
 export const fileUnknown = { error: "That isn't one of this gadget's files" };
 export const noUpdate = { error: "There's no update waiting for that gadget: it runs this version already, or it hasn't been heard from since the hub started, so switch it on and wait a minute" };
 
-export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; updates: Updates; code?: (gadget: Gadget, name: string) => { text: string; sha256: string } | null; server: string; sensors?: SensorParts; lights?: boolean; root?: () => Promise<string | null>; now?: () => Date };
+export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; updates: Updates; code?: (gadget: Gadget, name: string) => { text: string; sha256: string } | null; server: string; sensors?: SensorParts; root?: () => Promise<string | null>; now?: () => Date };
 
 export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf | undefined = () => undefined, lamp: () => Lamp | undefined = () => undefined) {
   return (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
@@ -69,32 +68,8 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     if (!options.on) return reply.code(404).send(picoOff);
     if (request.caller !== "login" && request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(gadgetsCallers);
     if (options.locked()) return reply.code(423).send(gadgetsLocked);
-    const buttons = (id: PicoKind) => gadgetParts.some((part) => part.presses === true && part.kinds.includes(id));
-    return { kinds: picoKinds.map((id) => ({ id, name: kindNames[id], says: kindSays[id], parts: kindParts[id], buttons: buttons(id) })), parts: gadgetParts.map((part) => ({ id: part.id, name: part.name, kinds: part.kinds, reads: part.reads === true })), options: gadgetOptions, rootThere: (await root()) !== null, sensors: options.sensors !== undefined, lights: options.lights === true, boards: options.guest() ? [] : oldBoards(options.sensors, gadgets) };
+    return { kinds: picoKinds.map((id) => ({ id, name: kindNames[id], parts: kindParts[id] })), parts: gadgetParts.map((part) => ({ id: part.id, name: part.name, kinds: part.kinds })), options: gadgetOptions, rootThere: (await root()) !== null };
   });
-
-  const joined = async (added: GadgetAdded, parts: readonly string[], line: string, reply: FastifyReply) => {
-    if (added === "full") return reply.code(409).send(gadgetsFull);
-    if (added === "not saved") return reply.code(500).send(gadgetNotSaved);
-    if (!(await saved.set(added.gadget.id, parts))) {
-      await gadgets.remove(added.gadget.id);
-      return reply.code(500).send(gadgetNotSaved);
-    }
-    app.log.info({ gadgets: { event: "pico added", kind: added.gadget.kind } }, line);
-    return reply.code(201).send({ gadget: { ...added.gadget, parts, version: manifestOf(parts).version }, most: mostGadgets });
-  };
-
-  const again = async (ask: Record<string, unknown>, reply: FastifyReply) => {
-    if (Object.keys(ask).join(",") !== "board" || typeof ask.board !== "string" || !gadgetIdPattern.test(ask.board)) return reply.code(400).send(againShape);
-    if (options.sensors === undefined) return reply.code(404).send(sensorsOff);
-    const board = options.sensors.boards.find(ask.board);
-    if (board === null) return reply.code(404).send(boardUnknown);
-    const kind = kindFor(board.role);
-    if (kind === null) return reply.code(409).send(againNoKind);
-    const added = await gadgets.addAs(board.id, { name: board.name, kind }, now());
-    if (added === "taken") return reply.code(409).send(againAlready);
-    return joined(added, kindParts[kind], "a sensor board set up the old way was added again as a gadget from the phone, and waits to be set up", reply);
-  };
 
   app.post("/pico", { bodyLimit: 1024 }, async (request, reply) => {
     if (!options.on) return reply.code(404).send(picoOff);
@@ -103,12 +78,18 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     const body = request.body;
     if (typeof body !== "object" || body === null || Array.isArray(body)) return reply.code(400).send(picoShape);
     const ask = body as Record<string, unknown>;
-    if ("board" in ask) return again(ask, reply);
     const name = tidyName(ask.name);
     const parts = isPicoKind(ask.kind) ? readParts(ask.parts, ask.kind) : null;
     if (Object.keys(ask).sort().join(",") !== "kind,name,parts" || !isPicoKind(ask.kind) || name === null || parts === null) return reply.code(400).send(pinShared(ask.parts) ?? picoShape);
-    const added = await gadgets.add({ name, kind: ask.kind }, now(), (id) => options.sensors?.boards.find(id) != null);
-    return joined(added, parts, "a Pico gadget was added from the phone, and waits to be set up", reply);
+    const added = await gadgets.add({ name, kind: ask.kind }, now());
+    if (added === "full") return reply.code(409).send(gadgetsFull);
+    if (added === "not saved") return reply.code(500).send(gadgetNotSaved);
+    if (!(await saved.set(added.gadget.id, parts))) {
+      await gadgets.remove(added.gadget.id);
+      return reply.code(500).send(gadgetNotSaved);
+    }
+    app.log.info({ gadgets: { event: "pico added", kind: ask.kind } }, "a Pico gadget was added from the phone, and waits to be set up");
+    return reply.code(201).send({ gadget: { ...added.gadget, parts, version: manifestOf(parts).version }, most: mostGadgets });
   });
 
   app.put<{ Params: { id: string } }>("/:id/parts", { bodyLimit: 1024 }, async (request, reply) => {
@@ -164,19 +145,17 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     if (gadget === null) return reply.code(403).send(gadgetOnly);
     const sensors = options.sensors;
     if (sensors === undefined) return reply.code(404).send(sensorsOff);
-    if (readingParts(saved.of(gadget)).length === 0) return reply.code(403).send(noSensors);
+    if (!saved.of(gadget).includes("sensors")) return reply.code(403).send(noSensors);
     const post = readPost(request.body);
     if (post === null) return reply.code(400).send(boardShape);
     if (post.board !== gadget.id) return reply.code(401).send(boardRefused);
-    const board = sensors.boards.find(gadget.id);
-    if (board === null) {
-      const added = await sensors.boards.add({ id: gadget.id, name: gadget.name, role: isPicoKind(gadget.kind) ? kindRoles[gadget.kind] : "other" }, now());
+    if (sensors.boards.find(gadget.id) === null) {
+      const added = await sensors.boards.add({ id: gadget.id, name: gadget.name, role: gadget.kind === "roombox" ? "room" : "other" }, now());
       if (added === "full" || added === "not saved") return reply.code(409).send(gadgetNotSaved);
     }
     const taken = sensors.sensors.take(post, now());
     if (taken === "unknown") return reply.code(401).send(boardRefused);
     if (taken === "fast") return reply.code(429).send(boardFast);
-    if (board !== null && setUpTheOldWay(board, gadget)) await sensors.boards.reissue(board.id, now());
     return reply.code(204).send();
   });
 
