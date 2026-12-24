@@ -52,14 +52,14 @@ function barInside(screen) {
   return screen - 2 * Number(side[1]);
 }
 
-test("the lab notebook's filter chips and its kind and brain choices are at least 44px tall, and a chip at least 44px wide", () => {
+test("the log's filter chips and Log something's kind and brain choices are at least 44px tall, and a chip at least 44px wide", () => {
   const chip = ruleOf(".nb-chip");
   assert.ok(pxOf(chip, "min-height") >= least);
   assert.ok(pxOf(chip, "min-width") >= least);
   assert.ok(pxOf(ruleOf(".nb-kind-choice,\n.nb-check"), "min-height") >= least);
   assert.equal(html.match(/<label class="nb-kind-choice"><input type="radio" name="notebook-kind"/g)?.length, 4);
   assert.match(html, /<label id="notebook-brain-row" class="nb-check" hidden>/);
-  assert.match(readFileSync(new URL("./notebook-tab.js", import.meta.url), "utf8"), /make\("button", "nb-chip", words\)/);
+  assert.match(readFileSync(new URL("./worklog-card.js", import.meta.url), "utf8"), /made\("button", "nb-chip", /);
 });
 
 test("the Tags card's Write a tag summary is at least 44px tall", () => {
@@ -146,7 +146,7 @@ test("no text on the phone's pages is under 12px, and your things' small buttons
     const sizes = [...css.matchAll(/font(?:-size)?:[^;]*?([\d.]+)(px|rem)\b/g)].map((one) => Number(one[1]) * (one[2] === "rem" ? 16 : 1));
     assert.ok(sizes.every((size) => size >= 12), `${name}: ${Math.min(...sizes)}px`);
   }
-  for (const name of [".projects-wall", ".deckbuilder-edit-button", ".nb-send,\n.nb-remove"]) assert.ok(pxOf(ruleOf(name), "min-height") >= least, name);
+  for (const name of [".projects-wall", ".deckbuilder-edit-button"]) assert.ok(pxOf(ruleOf(name), "min-height") >= least, name);
 });
 
 /**

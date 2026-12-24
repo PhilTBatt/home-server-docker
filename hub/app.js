@@ -39,7 +39,7 @@ import { loadGuide, showGuideCard } from "./room-guide.js";
 import { designOn, openDesign, remixChips, showDesignSheet } from "./design-sheet.js";
 import { loadUpkeep, showUpkeepCard, upkeepEveryMs } from "./upkeep-card.js";
 import { filamentEveryMs, loadFilament, showFilamentCard } from "./filament-card.js";
-import { loadWorklog, showWorklogCard, worklogEveryMs } from "./worklog-card.js";
+import { canSendToBrain, loadWorklog, openLoggedPrint, showNewestLogged, showWorklogCard, worklogEveryMs } from "./worklog-card.js";
 import { loadMake, makeEveryMs, showMakeCard } from "./make-card.js";
 import { createOpenThing } from "./open-thing.js";
 import { loadChanges, showChanges } from "./changes-card.js";
@@ -78,7 +78,7 @@ import { deviceDetail, devicesAppView } from "./home-devices-app.js";
 import { lookedWords, readExplorerPage, serviceLine, useWords } from "./wall-explorer.js";
 import { createProjectsTab } from "./projects-tab.js";
 import { createLibraryCard } from "./library-card.js";
-import { createNotebookTab } from "./notebook-tab.js";
+import { wireLogSomething } from "./notebook-tab.js";
 import { featuresRetry, openRetry } from "./open-retry.js";
 import { loginGoneText, watchLogin } from "./login-watch.js";
 import { clearLoad, sayLoad } from "./load-line.js";
@@ -766,7 +766,7 @@ const recentSheet = createRecentSheet(sheets, (id, words) => followTalk(id, word
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true });
 const uses = createUses(byId("uses-card"));
 const libraryCard = createLibraryCard({ features: () => knownFeatures, over: levels.over });
-const notebookTab = createNotebookTab(sheets);
+wireLogSomething(sheets, { brain: canSendToBrain, saved: () => showNewestLogged() });
 /** @type {number | undefined} */ let refreshTimer;
 /** @type {Set<string>} */ const openDealSections = new Set();
 /** @type {Map<string, "counting" | string[]>} */ const dealCuts = new Map();
@@ -1925,12 +1925,17 @@ function hushClaude() {
   claudePagesMode(modeSeen ?? "");
 }
 
+/** @type {Record<string, string[]>} */
+const sheetsBeside = { "modellib-card": ["modellib-sheet", "design-sheet"], "printer-card": ["printer-past-sheet"] };
+
 /**
  * @param {string} card
  */
 function hush(card) {
   if (card === "canvas-card") return hushClaude();
   if (card === "make-card") levels.says("workshop", null);
+  const own = /** @type {HTMLDialogElement[]} */ ([...byId(card).querySelectorAll("dialog"), ...(sheetsBeside[card] ?? []).map(byId)]);
+  for (const sheet of own) if (sheet.open) sheet.close();
   byId(card).classList.add("hushed");
   forgetTile(card);
 }
@@ -2729,7 +2734,7 @@ const openThing = createOpenThing({
     if (model !== null) openLibraryModel(model, null);
     return model !== null;
   },
-  print: async (id) => (await openPastPrint(id, byId("printer-card"))) !== "gone",
+  print: async (id) => (await openLoggedPrint(id)) || (await openPastPrint(id, byId("worklog-card"))) !== "gone",
 });
 
 /**
@@ -2868,7 +2873,6 @@ function showHome(features) {
   showTrackpad(features.trackpad === true);
   showBins(features.bins === true);
   showDeckbuilder(features.deckbuilder === true, sheets);
-  notebookTab.show(features.labNotebook === true);
   showParts(features.parts === true, sheets);
   showCanvasCard(features.canvas === true);
   showClaudePages(features.canvasPages === true, levels.over);
@@ -2981,7 +2985,6 @@ const cardLoads = {
   "deals-worth": { every: slowEveryMs, load: () => loadWorth() },
   "watchers": { every: 0, load: () => loadWatchers() },
   "projects-card": { every: slowEveryMs, load: () => projectsTab.shown(), busy: () => projectsTab.busy() },
-  "notebook-card": { every: slowEveryMs, load: () => notebookTab.shown() },
   "printlist-card": { every: 0, load: () => loadPrintList() },
   "printer-card": { every: printerEveryMs, load: () => loadPrinter() },
   "models-card": { every: 0, load: () => loadModels() },

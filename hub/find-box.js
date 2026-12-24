@@ -40,6 +40,7 @@ const extraWords = /** @type {Readonly<Record<string, string>>} */ ({
   "lists/lists": "shopping",
   "lists/watching": "watchers tell me when",
   "projects/cards": "deckbuilder",
+  "workshop/log": "lab notebook boards simulations experiments what worked",
   "workshop/make": "studio studios carry on making",
   "workshop/print": "3d printer printing to print list",
   "workshop/models": "3d stl 3mf",

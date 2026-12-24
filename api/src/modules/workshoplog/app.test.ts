@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -9,11 +9,15 @@ import { readConfig } from "../../config.js";
 import { guideById } from "../guides/guides.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
+import { createNotebook } from "../notebook/book.js";
+import { noEntry, noPhoto } from "../notebook/routes.js";
 import { fileNameHeader } from "../printer/control-routes.js";
 import { cameraPicture } from "../printer/fixtures.js";
 import { slicedOf } from "../printer/test-files.js";
 import { liveRig, rigEnv, worked } from "../printer/test-rig.js";
-import { logBuildShape, logCallers, logEditShape, logFromPhone, logGuest, logLocked, logNoPhoto, logNoSuch, logNotAPhoto } from "./routes.js";
+import { logFileName } from "./log.js";
+import { marksFileName } from "./marks.js";
+import { logAllShape, logAlreadySent, logCallers, logEditShape, logFromPhone, logGuest, logHandShape, logLocked, logNoPhoto, logNoSuch, logNotAPhoto } from "./routes.js";
 import { projectSettingsName } from "./sliced-file.js";
 
 const fewest = { LOGIN_SESSIONS: "on", API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", PRIVACY: "on", PRIVACY_FORGET: "on" };
@@ -24,13 +28,16 @@ const phone = testPhone;
 const own = { origin: "https://hub.home", "sec-fetch-site": "same-origin" };
 const project = { layer_height: "0.2", nozzle_temperature: ["220"], curr_bed_type: "Textured PEI Plate", textured_plate_temp: ["65"], sparse_infill_density: "15%", wall_loops: "2", enable_support: "0", print_settings_id: "0.20mm Standard @BBL A1", filament_settings_id: ["Bambu PLA Basic @BBL A1"] };
 
-async function hubWith(more: { printer?: boolean; lockdown?: Lockdown } = {}) {
+const build = (id: string, title: string) => ({ id, kind: "build", at: "2026-12-20T10:00:00.000Z", title, own: true, print: null, guide: null, model: null, tag: null, notes: "", worked: null, wrong: [], photos: [] });
+
+async function hubWith(more: { printer?: boolean; lockdown?: Lockdown; builds?: ReturnType<typeof build>[] } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "workshop-log-app-"));
+  if (more.builds !== undefined) await writeFile(join(dir, logFileName), `${JSON.stringify({ v: 1, entries: more.builds })}\n`);
   const rig = more.printer === true ? await liveRig("developer", { dir }) : null;
   const config = readConfig({ ...fewest, ...(rig === null ? {} : rigEnv), ...(more.lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date("2026-12-30T10:00:00.000Z"));
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, workshopLogDir: dir, filamentDir: dir, filamentDealsDir: null, modelsDir: dir, printListFile: join(dir, "print-list.json"), ...(rig === null ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, filamentDir: dir, filamentDealsDir: null, modelsDir: dir, printListFile: join(dir, "print-list.json"), ...(rig === null ? {} : { printer: rig.parts }), ...(more.lockdown === undefined ? {} : { lockdown: more.lockdown }) });
   const tap = (method: "POST" | "PUT" | "DELETE", url: string, payload?: object) => app.inject({ method, url, headers: own, cookies: phone, ...(payload === undefined ? {} : { payload }) });
   const photo = (id: string, bytes: Buffer, headers: Record<string, string> = own, cookies: Record<string, string> | undefined = phone) => app.inject({ method: "POST", url: `/workshop-log/${id}/photos`, headers: { ...headers, "content-type": "image/jpeg" }, ...(cookies === undefined ? {} : { cookies }), payload: bytes });
   const read = async (url = "/workshop-log") => (await app.inject({ url, cookies: phone })).json();
@@ -56,12 +63,10 @@ test("the log needs no switch: empty at first, read by the phone, the hub and Ja
   assert.ok((await app.inject({ url: "/privacy", cookies: phone })).json().stores.some((row: { id: string; items: number }) => row.id === "workshop-log" && row.items === 0));
 });
 
-test("Log a build, mark whether it worked, add and remove a photo, all from the phone's own page only; Jarvis and the hub's token read the entry but never change it or see a photo", async () => {
-  const { app, tap, photo, read } = await hubWith();
-  const made = await tap("POST", "/workshop-log", { title: " Door  sensor board " });
-  assert.deepEqual([made.statusCode, made.json().entry.title, made.json().entry.kind, made.json().entry.own], [201, "Door sensor board", "build", true]);
-  const id = made.json().entry.id as string;
-  assert.deepEqual([(await tap("POST", "/workshop-log", { title: "" })).json(), (await tap("POST", "/workshop-log", { title: "x", kind: "print" })).json(), (await tap("PUT", `/workshop-log/${id}`, { worked: "nearly" })).json(), (await tap("PUT", "/workshop-log/00000000000f", { worked: "yes" })).json()], [logBuildShape, logBuildShape, logEditShape, logNoSuch]);
+test("a build is marked as working or not, with a photo added and removed, all from the phone's own page only; Jarvis and the hub's token read the entry but never change it or see a photo", async () => {
+  const id = "0123456789ab";
+  const { app, tap, photo, read } = await hubWith({ builds: [build(id, "Door sensor board")] });
+  assert.deepEqual([(await tap("PUT", `/workshop-log/${id}`, { worked: "nearly" })).json(), (await tap("PUT", "/workshop-log/00000000000f", { worked: "yes" })).json()], [logEditShape, logNoSuch]);
   const marked = await tap("PUT", `/workshop-log/${id}`, { worked: "no", wrong: ["wiring"], notes: "The beam was on the wrong pin", tag: "Sensor Board" });
   assert.deepEqual([marked.statusCode, marked.json().entry.worked, marked.json().entry.wrong, marked.json().entry.tag], [200, "no", ["wiring"], "sensor board"]);
   const added = await photo(id, cameraPicture(0));
@@ -72,7 +77,7 @@ test("Log a build, mark whether it worked, add and remove a photo, all from the 
   assert.deepEqual([shown.statusCode, shown.headers["content-type"], shown.headers["cache-control"], shown.headers["x-content-type-options"]], [200, "image/jpeg", "no-store", "nosniff"]);
   assert.deepEqual([(await app.inject({ url: "/workshop-log/photos/000000000000-00000000", cookies: phone })).json(), (await app.inject({ url: "/workshop-log/photos/..%2Fworkshop-log.json", cookies: phone })).statusCode], [logNoPhoto, 404]);
 
-  const changes: ["POST" | "PUT" | "DELETE", string, object | undefined][] = [["POST", "/workshop-log", { title: "x" }], ["PUT", `/workshop-log/${id}`, { notes: "x" }], ["DELETE", `/workshop-log/${id}`, undefined], ["DELETE", `/workshop-log/${id}/photos/${picture}`, undefined]];
+  const changes: ["POST" | "PUT" | "DELETE", string, object | undefined][] = [["POST", `/workshop-log/${id}/brain`, undefined], ["PUT", `/workshop-log/notebook/${id}`, { worked: "yes" }], ["DELETE", `/workshop-log/notebook/${id}`, undefined], ["DELETE", `/workshop-log/notebook/${id}/photos/0123456789abcdef`, undefined], ["PUT", `/workshop-log/${id}`, { notes: "x" }], ["DELETE", `/workshop-log/${id}`, undefined], ["DELETE", `/workshop-log/${id}/photos/${picture}`, undefined]];
   for (const headers of [hub, jarvis]) {
     for (const [method, url, payload] of changes) assert.deepEqual([(await app.inject({ method, url, headers, ...(payload === undefined ? {} : { payload }) })).statusCode, (await app.inject({ method, url, headers, ...(payload === undefined ? {} : { payload }) })).json()], [403, logFromPhone], `${method} ${url}`);
     assert.equal((await photo(id, cameraPicture(0), headers, undefined)).statusCode, 403);
@@ -190,15 +195,15 @@ test("a print's cost stays on its entry and in Past prints when its spool is rem
 });
 
 test("in guest mode the log reads blank and nothing changes or shows; locked down nothing is read; Forget empties it and its photos", async () => {
-  const { app, tap, photo, read } = await hubWith();
-  const id = (await tap("POST", "/workshop-log", { title: "Room sensor board" })).json().entry.id as string;
+  const id = "0123456789ab";
+  const { app, tap, photo, read } = await hubWith({ builds: [build(id, "Room sensor board")] });
   const picture = (await photo(id, cameraPicture(0))).json().photo as string;
   assert.equal((await app.inject({ method: "POST", url: "/mode", headers: hub, payload: { mode: "guest", by: "phone" } })).json().mode, "guest");
   for (const who of [{ cookies: phone }, { headers: jarvis }, { headers: hub }]) {
     const blank = (await app.inject({ url: "/workshop-log?q=room", ...who })).json();
     assert.deepEqual([blank.guest, blank.count, blank.entries, blank.best.builds], [true, 0, [], null]);
   }
-  assert.deepEqual([(await tap("POST", "/workshop-log", { title: "x" })).json(), (await tap("PUT", `/workshop-log/${id}`, { notes: "x" })).json(), (await tap("DELETE", `/workshop-log/${id}`)).json(), (await photo(id, cameraPicture(1))).json(), (await app.inject({ url: `/workshop-log/photos/${picture}`, cookies: phone })).json()], [logGuest, logGuest, logGuest, logGuest, logGuest]);
+  assert.deepEqual([(await tap("POST", `/workshop-log/${id}/brain`)).json(), (await tap("PUT", `/workshop-log/${id}`, { notes: "x" })).json(), (await tap("DELETE", `/workshop-log/${id}`)).json(), (await photo(id, cameraPicture(1))).json(), (await app.inject({ url: `/workshop-log/photos/${picture}`, cookies: phone })).json()], [logGuest, logGuest, logGuest, logGuest, logGuest]);
   assert.equal((await app.inject({ method: "POST", url: "/mode", headers: hub, payload: { mode: "normal", by: "phone" } })).json().mode, "normal");
   assert.equal((await read()).count, 1);
   const forgot = await app.inject({ method: "POST", url: "/privacy/workshop-log/forget", headers: own, cookies: phone, payload: { yes: "workshop-log" } });
@@ -208,7 +213,94 @@ test("in guest mode the log reads blank and nothing changes or shows; locked dow
   let locked = true;
   const lockdown = { load: async () => {}, locked: () => locked, view: () => ({ locked }), lock: async () => ({}), undo: async () => ({}) } as unknown as Lockdown;
   const shut = await hubWith({ lockdown });
-  assert.deepEqual([(await shut.app.inject({ url: "/workshop-log", cookies: phone })).statusCode, (await shut.app.inject({ url: "/workshop-log", headers: jarvis })).json(), (await shut.tap("POST", "/workshop-log", { title: "x" })).statusCode, (await shut.app.inject({ url: "/workshop-log/photos/000000000000-00000000", cookies: phone })).statusCode], [423, logLocked, 423, 423]);
+  assert.deepEqual([(await shut.app.inject({ url: "/workshop-log", cookies: phone })).statusCode, (await shut.app.inject({ url: "/workshop-log", headers: jarvis })).json(), (await shut.tap("POST", `/workshop-log/${id}/brain`)).statusCode, (await shut.app.inject({ url: "/workshop-log/photos/000000000000-00000000", cookies: phone })).statusCode], [423, logLocked, 423, 423]);
   locked = false;
   assert.equal((await shut.app.inject({ url: "/workshop-log", cookies: phone })).statusCode, 200);
+});
+
+test("one log: what was logged by hand and what logged itself are one list, newest first, with each entry's notes, photos, marks and when it went to the brain, narrowed by what it is and by words", async () => {
+  const { app, tap, read, dir } = await hubWith({ builds: [build("0123456789ab", "Room sensor board"), { ...build("0123456789ac", "Door board"), at: "2026-12-01T10:00:00.000Z", worked: "yes" } as never] });
+  const notebook = async (kind: string, title: string, notes = "") => (await tap("POST", "/notebook", { kind, title, notes })).json().entry.id as string;
+  const board = await notebook("board", "Lamp driver");
+  const experiment = await notebook("experiment", "Servo jitter", "a line\n  kept   as typed\n470 uF stopped it");
+  const simulation = await notebook("simulation", "RC filter", "cutoff 160 Hz");
+  const hand = await notebook("print", "Benchy at the library");
+  const sent = await app.inject({ method: "POST", url: `/notebook/${experiment}/brain`, headers: own, cookies: phone });
+  assert.equal(sent.statusCode, 201, sent.body);
+  const picture = (await app.inject({ method: "POST", url: `/notebook/${experiment}/photos`, headers: { ...own, "content-type": "image/jpeg" }, cookies: phone, payload: cameraPicture(0) })).json().photo as string;
+
+  const all = await read("/workshop-log/all");
+  assert.deepEqual(all.rows.map((row: { book: string; show: string; entry: { id: string } }) => [row.book, row.show, row.entry.id]), [["notebook", "prints", hand], ["notebook", "simulations", simulation], ["notebook", "experiments", experiment], ["notebook", "boards", board], ["log", "boards", "0123456789ab"], ["log", "boards", "0123456789ac"]]);
+  assert.deepEqual([all.count, all.counts, all.more, all.brain, all.damaged], [6, { boards: 3, prints: 1, simulations: 1, experiments: 1 }, 0, true, { log: false, notebook: false }]);
+  const kept = all.rows[2];
+  assert.deepEqual([kept.entry.notes, kept.entry.photos, kept.sentAt, kept.worked], ["a line\n  kept   as typed\n470 uF stopped it", [picture], kept.entry.sentAt, null]);
+  assert.equal(kept.sentAt, sent.json().entry.sentAt);
+
+  const only = async (query: string) => (await read(`/workshop-log/all${query}`)).rows.map((row: { entry: { id: string } }) => row.entry.id);
+  assert.deepEqual([await only("?show=boards"), await only("?show=prints"), await only("?show=simulations"), await only("?show=experiments"), await only("?upto=2")], [[board, "0123456789ab", "0123456789ac"], [hand], [simulation], [experiment], [hand, simulation]]);
+  assert.equal((await read("/workshop-log/all?upto=2")).more, 4);
+  const search = async (payload: object) => (await tap("POST", "/workshop-log/search", payload)).json();
+  assert.deepEqual([(await search({ q: "board" })).rows.length, (await search({ q: "servo JITTER" })).rows.map((row: { entry: { id: string } }) => row.entry.id), (await search({ q: "board", show: "experiments" })).rows, (await search({ q: "board" })).counts.boards], [3, [experiment], [], 3]);
+  for (const bad of ["?show=cakes", "?upto=0", "?upto=2001", "?upto=1.5", "?q=board"]) assert.deepEqual((await app.inject({ url: `/workshop-log/all${bad}`, cookies: phone })).json(), logAllShape, bad);
+  assert.deepEqual((await tap("POST", "/workshop-log/search", { q: "x".repeat(81) })).json(), logAllShape);
+  for (const headers of [hub, jarvis]) assert.equal((await app.inject({ url: "/workshop-log/all", headers })).json().count, 6);
+  assert.ok([401, 403].includes((await app.inject({ url: "/workshop-log/all", headers: wall })).statusCode));
+
+  assert.deepEqual([(await app.inject({ url: "/notebook", headers: jarvis })).json().count, (await read()).count, (await app.inject({ url: "/workshop-log?q=board", headers: jarvis })).json().entries.length], [4, 2, 2], "the two reads the tools use answer as they did");
+  const files = [await readFile(join(dir, logFileName), "utf8"), await readFile(join(dir, "notebook", "entries.json"), "utf8")];
+  assert.deepEqual([JSON.parse(files[0] as string).entries.length, JSON.parse(files[1] as string).entries.length], [2, 4], "and each book is kept as it was");
+});
+
+test("anything in the log can be marked, changed and sent to the brain, whichever book it's in, and a board logged by hand counts in what works best", async () => {
+  const { app, tap, read, dir } = await hubWith({ builds: [{ ...build("0123456789ab", "Room sensor board"), worked: "yes" } as never, { ...build("0123456789ac", "Door board"), worked: "no" } as never] });
+  const id = (await tap("POST", "/notebook", { kind: "board", title: "Lamp driver", notes: "" })).json().entry.id as string;
+  assert.deepEqual([(await read()).best.builds.line, (await read()).best.unmarked], ["Boards you've built: too few to say (1 of 2 worked so far)", 1]);
+  const marked = await tap("PUT", `/workshop-log/notebook/${id}`, { worked: "yes", title: "Lamp driver v2", notes: "Swapped the MOSFET" });
+  assert.deepEqual([marked.statusCode, marked.json().worked, marked.json().entry.title, marked.json().entry.notes], [200, "yes", "Lamp driver v2", "Swapped the MOSFET"]);
+  const all = await read("/workshop-log/all");
+  assert.deepEqual([all.rows[0].worked, all.best.builds.line, all.best.unmarked, (await read()).best.builds.line], ["yes", "Boards you've built: 2 of 3 worked", 0, "Boards you've built: 2 of 3 worked"], "the phone and Jarvis say the same");
+  assert.deepEqual(JSON.parse(await readFile(join(dir, marksFileName), "utf8")), { v: 1, worked: { [id]: "yes" }, sent: {} });
+  for (const bad of [{}, { worked: "nearly" }, { title: "" }, { title: "a\nb" }, { notes: 4 }, { kind: "print" }]) assert.deepEqual((await tap("PUT", `/workshop-log/notebook/${id}`, bad)).json(), logHandShape, JSON.stringify(bad));
+  assert.equal((await tap("PUT", "/workshop-log/notebook/0123456789ab", { worked: "yes" })).statusCode, 404, "an entry of the other book");
+
+  const sent = await tap("POST", "/workshop-log/0123456789ab/brain");
+  assert.equal(sent.statusCode, 201, sent.body);
+  const note = await readFile(join(dir, sent.json().saved), "utf8");
+  assert.match(note, /^# Workshop log: Room sensor board\n\n- Kind: Board\n- Logged: 2026-12-20 10:00 \(London\)\n- Worked\n- Photos: none\n/);
+  assert.equal((await read("/workshop-log/all")).rows.find((row: { entry: { id: string } }) => row.entry.id === "0123456789ab").sentAt, sent.json().sentAt);
+  assert.deepEqual([(await tap("POST", "/workshop-log/0123456789ab/brain")).json(), (await tap("POST", "/workshop-log/00000000000f/brain")).json()], [{ ...logAlreadySent, sentAt: sent.json().sentAt }, logNoSuch]);
+
+  const picture = (await app.inject({ method: "POST", url: `/notebook/${id}/photos`, headers: { ...own, "content-type": "image/jpeg" }, cookies: phone, payload: cameraPicture(0) })).json().photo as string;
+  assert.deepEqual([(await tap("DELETE", `/workshop-log/notebook/${id}/photos/${picture}`)).json().entry.photos, (await tap("DELETE", `/workshop-log/notebook/${id}/photos/${picture}`)).json()], [[], noPhoto]);
+  assert.deepEqual([(await tap("DELETE", `/workshop-log/notebook/${id}`)).json(), (await tap("DELETE", `/workshop-log/notebook/${id}`)).json(), (await tap("DELETE", "/workshop-log/notebook/0123456789ab")).json()], [{ removed: id }, noEntry, noEntry]);
+  assert.equal((await tap("POST", "/workshop-log/0123456789ac/brain")).statusCode, 201);
+  assert.deepEqual(Object.keys(JSON.parse(await readFile(join(dir, marksFileName), "utf8")).worked), [], "a mark goes once its entry has");
+  await tap("POST", "/privacy/workshop-log/forget", { yes: "workshop-log" });
+  assert.deepEqual(JSON.parse(await readFile(join(dir, marksFileName), "utf8")), { v: 1, worked: {}, sent: {} });
+  assert.equal((await read("/workshop-log/all")).count, 0);
+});
+
+test("a marks file that can't be read is never written over, and the log still shows; guests get none of it and a lockdown shuts it", async () => {
+  const { app, tap, read, dir } = await hubWith({ builds: [build("0123456789ab", "Room sensor board")] });
+  const id = (await tap("POST", "/notebook", { kind: "experiment", title: "Servo jitter", notes: "" })).json().entry.id as string;
+  assert.equal((await app.inject({ method: "POST", url: "/mode", headers: hub, payload: { mode: "guest", by: "phone" } })).json().mode, "guest");
+  for (const url of ["/workshop-log/all", "/workshop-log/all?show=boards"]) assert.deepEqual([(await read(url)).guest, (await read(url)).rows, (await read(url)).count, (await read(url)).best.builds], [true, [], 0, null]);
+  assert.deepEqual([(await tap("POST", "/workshop-log/search", { q: "servo" })).json().rows, (await tap("PUT", `/workshop-log/notebook/${id}`, { worked: "no" })).json(), (await tap("DELETE", `/workshop-log/notebook/${id}`)).json()], [[], logGuest, logGuest]);
+  await writeFile(join(dir, marksFileName), "not json");
+  const again = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig(fewest), workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, printListFile: join(dir, "print-list.json"), modelsDir: dir });
+  assert.equal((await again.inject({ url: "/workshop-log/all", cookies: phone })).json().count, 2);
+  assert.equal((await again.inject({ method: "PUT", url: `/workshop-log/notebook/${id}`, headers: own, cookies: phone, payload: { worked: "no" } })).statusCode, 409);
+  assert.equal(await readFile(join(dir, marksFileName), "utf8"), "not json");
+  await writeFile(join(dir, marksFileName), JSON.stringify({ v: 1, worked: { [id]: "yes" }, sent: {} }));
+  assert.equal((await again.inject({ url: "/workshop-log/all", cookies: phone })).json().rows.find((row: { entry: { id: string } }) => row.entry.id === id).worked, "yes", "a mended one shows at once, so saving an entry can't undo it");
+  const brain = () => again.inject({ method: "POST", url: "/workshop-log/0123456789ab/brain", headers: own, cookies: phone });
+  assert.deepEqual((await Promise.all([brain(), brain()])).map((one) => one.statusCode).sort(), [201, 409], "it goes once however fast he taps, and a file that's been put right is read again by itself");
+  await writeFile(join(dir, "notebook", "entries.json"), "not json");
+  await writeFile(join(dir, marksFileName), JSON.stringify({ v: 1, worked: { [id]: "yes" }, sent: {} }));
+  const hurt = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig(fewest), workshopLogDir: dir, notebook: createNotebook({ folder: join(dir, "notebook") }), notebookInbox: dir, printListFile: join(dir, "print-list.json"), modelsDir: dir });
+  assert.deepEqual((await hurt.inject({ url: "/workshop-log/all", cookies: phone })).json().damaged, { log: false, notebook: true });
+  assert.equal((await hurt.inject({ method: "POST", url: "/workshop-log/0123456789ab/brain", headers: own, cookies: phone })).statusCode, 201);
+  assert.deepEqual(JSON.parse(await readFile(join(dir, marksFileName), "utf8")).worked, { [id]: "yes" }, "a book that can't be read takes no marks with it");
+  const shut = await hubWith({ lockdown: { load: async () => {}, locked: () => true, view: () => ({ locked: true }), lock: async () => ({}), undo: async () => ({}) } as unknown as Lockdown });
+  assert.deepEqual([(await shut.app.inject({ url: "/workshop-log/all", cookies: phone })).json(), (await shut.tap("POST", "/workshop-log/search", { q: "x" })).json()], [logLocked, logLocked]);
 });

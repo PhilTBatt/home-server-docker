@@ -114,15 +114,17 @@ function folded(text: string): string {
   return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
+export function entryMatches(entry: NotebookEntry, words: readonly string[]): boolean {
+  const text = folded(`${entry.kind} ${entry.title} ${entry.notes}`);
+  return words.every((word) => text.includes(word));
+}
+
 export function searchEntries(entries: readonly NotebookEntry[], query: string, kind?: NotebookKind): { matches: NotebookEntry[]; more: number } {
   const words = searchWords(query);
   const found = [...entries]
     .reverse()
     .filter((entry) => kind === undefined || entry.kind === kind)
-    .filter((entry) => {
-      const text = folded(`${entry.kind} ${entry.title} ${entry.notes}`);
-      return words.every((word) => text.includes(word));
-    });
+    .filter((entry) => entryMatches(entry, words));
   return { matches: found.slice(0, mostMatches), more: Math.max(0, found.length - mostMatches) };
 }
 
@@ -133,7 +135,10 @@ export type Notebook = {
   addPhoto(id: string, bytes: Buffer): Promise<{ photo: string; entry: NotebookEntry; dropped: number }>;
   photo(photo: string): Promise<Buffer | null>;
   sent(id: string, at: Date): Promise<NotebookEntry>;
+  edit(id: string, words: { title?: string; notes?: string }): Promise<NotebookEntry>;
+  removePhoto(id: string, photo: string): Promise<NotebookEntry>;
   remove(id: string): Promise<boolean>;
+  damaged(): Promise<boolean>;
 };
 
 export function createNotebook(options: { folder?: string; note?: NotebookNote; makeId?: (bytes: number) => string } = {}): Notebook {
@@ -224,6 +229,30 @@ export function createNotebook(options: { folder?: string; note?: NotebookNote; 
         const changed: NotebookEntry = { ...entry, sentAt: at.toISOString() };
         await save(before.map((one) => (one.id === id ? changed : one)));
         return changed;
+      }),
+    edit: (id, words) =>
+      inTurn(async () => {
+        const before = await writable();
+        const entry = before.find((one) => one.id === id);
+        if (entry === undefined) throw new NotebookRefused("no entry");
+        const changed: NotebookEntry = { ...entry, ...words };
+        await save(before.map((one) => (one.id === id ? changed : one)));
+        return changed;
+      }),
+    removePhoto: (id, photo) =>
+      inTurn(async () => {
+        const before = await writable();
+        const entry = before.find((one) => one.id === id);
+        if (entry === undefined || !entry.photos.includes(photo)) throw new NotebookRefused("no entry");
+        const changed: NotebookEntry = { ...entry, photos: entry.photos.filter((one) => one !== photo) };
+        await save(before.map((one) => (one.id === id ? changed : one)));
+        await rm(join(photos, `${photo}.jpg`), { force: true });
+        return changed;
+      }),
+    damaged: () =>
+      inTurn(async () => {
+        await loaded();
+        return bad;
       }),
     remove: (id) =>
       inTurn(async () => {

@@ -76,9 +76,9 @@ test("a card is changed in a sheet, which a refresh leaves alone, and which clos
   assert.ok(page.asked("/api/deckbuilder") > 0, "and once it's closed the card keeps up again");
 });
 
-test("logging in the lab is a sheet behind +: what's wrong shows in it with the words kept, and it closes when the hub has it", async () => {
-  const page = await openPage({ features: { labNotebook: true }, replies: { ...pageReplies(), "POST /api/notebook": offline }, hash: "#notebook" });
-  assert.equal(page.shown("page-notebook"), true);
+test("logging something is a sheet behind the Log's +: what's wrong shows in it with the words kept, and it closes when the hub has it", async () => {
+  const page = await openPage({ features: {}, replies: { ...pageReplies(), "POST /api/notebook": offline }, hash: "#notebook" });
+  assert.deepEqual([page.shown("page-workshop"), page.shown("view-workshop-log"), page.shown("notebook-new")], [true, true, true], "the old page's link lands on the Log");
   await page.click("notebook-new");
   assert.equal(page.byId("notebook-sheet").open, true);
   const save = async () => {
@@ -95,7 +95,10 @@ test("logging in the lab is a sheet behind +: what's wrong shows in it with the 
   await save();
   assert.deepEqual(page.asks.findLast((one) => one.method === "POST" && one.path === "/api/notebook")?.body, { kind: "board", title: "The sensor board", notes: "" });
   assert.equal(page.byId("notebook-sheet").open, false);
-  assert.match(page.text("notebook-save-status"), /^Saved\./);
+  assert.match(page.text("worklog-status"), /^Saved\./);
+  assert.equal(page.asks.at(-1)?.path, "/api/workshop-log/all", "and the list is read again");
+  await page.open("workshop/print");
+  assert.equal(page.shown("notebook-new"), false, "the + is only on the Log");
 });
 
 test("a part is added or edited in a sheet, an unknown code opens it filled in, and its problems are said inside it", async () => {

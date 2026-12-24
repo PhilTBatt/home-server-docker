@@ -109,6 +109,22 @@ test("carrying on with a print that's running goes to the Print tab, and back co
   assert.deepEqual([page.shown("view-workshop-make"), page.view.location.hash], [true, "#workshop"]);
 });
 
+test("carrying on with a print that's ended opens its entry in the Log, where it can be said whether it worked, and one with no entry opens it from Past prints", async () => {
+  const logged = await workshop({ guest: false, last: { kind: "print", id: "0123456789ab", name: "Phone stand v3", changed: away(-hour) } });
+  await logged.click("make-carry");
+  await logged.pass(100);
+  assert.deepEqual([logged.shown("view-workshop-log"), logged.byId("worklog-sheet").open, logged.byId("worklog-title").value], [true, true, "Phone stand v3"]);
+  const all = pageReplies()["/api/workshop-log/all"];
+  const past = await workshop({ guest: false, last: { kind: "print", id: "0123456789ab", name: "Hallway hook", changed: away(-hour) } }, { "/api/workshop-log/all": { ...all, rows: [] } });
+  await past.click("make-carry");
+  await past.pass(100);
+  assert.deepEqual([past.byId("worklog-sheet").open, past.byId("printer-past-sheet").open], [false, true]);
+  const none = await workshop({ guest: false, last: { kind: "print", id: "ffffffffffff", name: "Gone", changed: away(-hour) } });
+  await none.click("make-carry");
+  await none.pass(100);
+  assert.equal(none.text("make-status"), goneWords);
+});
+
 test("carrying on with a model opens its sheet over the Models tab, and back closes the sheet, then the tab", async () => {
   const model = /** @type {any} */ (pageReplies()["/api/model-library"]).models[0];
   const page = await workshop({ guest: false, last: { kind: "model", id: model.id, name: model.title, changed: away(-hour) } });

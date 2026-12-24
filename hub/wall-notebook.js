@@ -123,5 +123,5 @@ export function notebookView(page, now) {
     more: entry.photos > 1 ? `+${entry.photos - 1}` : "",
   }));
   const shown = cards.length < page.count ? `The newest ${cards.length}. ` : "";
-  return { counts, note: `${shown}Log from the phone's Lab notebook. Ask Jarvis to find anything in it.`, empty: cards.length === 0 ? "Nothing logged yet: log a board, print, simulation or experiment from the phone's Lab notebook." : "", cards };
+  return { counts, note: `${shown}Log from the phone's Workshop. Ask Jarvis to find anything in it.`, empty: cards.length === 0 ? "Nothing logged yet: log a board, print, simulation or experiment with the + on the phone's Workshop page." : "", cards };
 }
