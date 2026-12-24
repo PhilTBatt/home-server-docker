@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { GoogleProblem, readLabel, type GoogleAuth } from "./auth.js";
-import { readDaysAsked, type Calendar } from "./calendar.js";
+import { plainEvent, readDaysAsked, type Calendar } from "./calendar.js";
 import { googleAccountIds, type GoogleAccountId } from "./settings.js";
 
 export const googleOff = { error: "Google sign-in is switched off: set GOOGLE_CALENDAR, GMAIL or LIBRARY_YOUTUBE_SUBS to on in api/.env" };
@@ -79,6 +79,9 @@ export const calendar: FastifyPluginAsync<{ calendar?: Calendar }> = async (app,
     const days = given === undefined || typeof given === "string" ? readDaysAsked(given) : null;
     if (days === null) return reply.code(400).send({ error: "days must be a whole number from 1 to 7" });
     const reader = options.calendar;
-    return answer(reply, async () => reply.header("cache-control", "no-store").send(await reader.read(days)));
+    return answer(reply, async () => {
+      const read = await reader.read(days);
+      return reply.header("cache-control", "no-store").send({ ...read, days: read.days.map((day) => ({ ...day, events: day.events.map(plainEvent) })) });
+    });
   });
 };

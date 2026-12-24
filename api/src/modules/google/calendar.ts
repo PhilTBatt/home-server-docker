@@ -11,18 +11,24 @@ export const calendarKeepMs = 5 * 60_000;
 export const calendarFailedKeepMs = 60_000;
 export const eventsAsked = 100;
 export const eventsPerDayMost = 30;
+export const monthEventsAsked = 250;
+export const monthPagesMost = 2;
+export const monthDaysShown = 42;
+export const monthKeepMs = 15 * 60_000;
 export const titleMost = 80;
 export const locationMost = 80;
 export const londonZone = "Europe/London";
-export const eventFields = "items(status,summary,location,start,end,eventType,attendees(self,responseStatus)),nextPageToken";
+export const eventFields = "items(status,summary,location,start,end,eventType,colorId,attendeesOmitted,attendees(self,resource,responseStatus)),nextPageToken";
 
 export const eventKinds = ["event", "birthday", "out-of-office", "focus", "from-gmail"] as const;
 export type EventKind = (typeof eventKinds)[number];
-export type CalendarEvent = { account: GoogleAccountId; title: string | null; start: string; end: string; allDay: boolean; kind: EventKind; tentative: boolean; location: string | null };
+export type EventGuests = { yes: number; asked: number };
+export type CalendarEvent = { account: GoogleAccountId; title: string | null; start: string; end: string; allDay: boolean; kind: EventKind; tentative: boolean; location: string | null; guests?: EventGuests; colour?: number };
 export type CalendarDay = { date: string; events: CalendarEvent[]; more: number };
 export type AccountState = { id: GoogleAccountId; label: string | null; state: "ok" | "failed" | "no-access"; why: string | null; more: boolean };
 export type CalendarRead = { source: SourceState; at: string | null; today: string; timeZone: typeof londonZone; accounts: AccountState[]; days: CalendarDay[] };
-export type Calendar = { read(days?: number): Promise<CalendarRead>; held?(): { events: number; at: string | null } | null; forget?(): void };
+export type CalendarMonth = CalendarRead & { month: string };
+export type Calendar = { read(days?: number): Promise<CalendarRead>; month?(): Promise<CalendarMonth>; yesterday?(): Promise<CalendarDay | null>; held?(): { events: number; at: string | null } | null; forget?(): void };
 
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const londonDays = new Intl.DateTimeFormat("en-CA", { timeZone: londonZone, year: "numeric", month: "2-digit", day: "2-digit" });
@@ -82,6 +88,22 @@ function whenOf(value: unknown): When | null {
   return null;
 }
 
+export function guestsOf(item: Record<string, unknown>): EventGuests | null {
+  if (!Array.isArray(item.attendees) || item.attendeesOmitted === true) return null;
+  const people = item.attendees.filter((one): one is Record<string, unknown> => isObject(one) && one.resource !== true);
+  if (!people.some((one) => one.self !== true)) return null;
+  return { yes: people.filter((one) => one.responseStatus === "accepted").length, asked: people.length };
+}
+
+function colourOf(value: unknown): number | null {
+  return typeof value === "string" && /^([1-9]|1[01])$/.test(value) ? Number(value) : null;
+}
+
+export function plainEvent(event: CalendarEvent): CalendarEvent {
+  const { guests: _guests, colour: _colour, ...plain } = event;
+  return plain;
+}
+
 export function readEvent(item: unknown, account: GoogleAccountId): CalendarEvent | null {
   if (!isObject(item)) return null;
   if (item.status === "cancelled") return null;
@@ -92,7 +114,9 @@ export function readEvent(item: unknown, account: GoogleAccountId): CalendarEven
   const end = whenOf(item.end);
   if (start === null || end === null || start.allDay !== end.allDay || end.ms < start.ms) return null;
   const tentative = item.status === "tentative" || (Array.isArray(item.attendees) && item.attendees.some((one) => isObject(one) && one.self === true && (one.responseStatus === "tentative" || one.responseStatus === "needsAction")));
-  return { account, title: cleanText(item.summary, titleMost), start: start.at, end: end.at, allDay: start.allDay, kind, tentative, location: cleanText(item.location, locationMost) };
+  const guests = guestsOf(item);
+  const colour = colourOf(item.colorId);
+  return { account, title: cleanText(item.summary, titleMost), start: start.at, end: end.at, allDay: start.allDay, kind, tentative, location: cleanText(item.location, locationMost), ...(guests === null ? {} : { guests }), ...(colour === null ? {} : { colour }) };
 }
 
 export function readEvents(body: unknown, account: GoogleAccountId): { events: CalendarEvent[]; more: boolean } | null {
@@ -119,6 +143,11 @@ export function byDay(events: CalendarEvent[], today: string, count: number): Ca
   });
 }
 
+export function monthStart(day: string): string {
+  const first = `${day.slice(0, 7)}-01`;
+  return addDays(first, -((new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7));
+}
+
 export function readDaysAsked(text: string | undefined): number | null {
   if (text === undefined || text === "") return calendarDaysDefault;
   if (!/^\d{1,2}$/.test(text)) return null;
@@ -128,16 +157,19 @@ export function readDaysAsked(text: string | undefined): number | null {
 
 export type CalendarOptions = { auth: GoogleAuth; fetcher?: Fetcher; now?: () => number; log?: GoogleLog; ms?: number };
 
+type Fetched = Omit<CalendarRead, "days"> & { events: CalendarEvent[] };
+type Span = { from: Date; to: Date; most: number; pages: number };
+type Kept = { read: Fetched; until: number; who: string };
+
 export function createCalendar(options: CalendarOptions): Calendar {
   const fetcher = options.fetcher ?? fetch;
   const now = options.now ?? (() => Date.now());
   const log = options.log ?? (() => undefined);
   const ms = options.ms ?? 8_000;
-  let kept: { read: Omit<CalendarRead, "days"> & { events: CalendarEvent[] }; until: number; who: string } | null = null;
-  let going: { who: string; read: Promise<Omit<CalendarRead, "days"> & { events: CalendarEvent[] }> } | null = null;
+  let lastDays: { day: CalendarDay; who: string }[] = [];
 
-  async function askOne(id: GoogleAccountId, from: Date, to: Date): Promise<{ events: CalendarEvent[]; more: boolean }> {
-    const query = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: String(eventsAsked), timeZone: londonZone, fields: eventFields });
+  async function askPage(id: GoogleAccountId, span: Span, page: string | null): Promise<{ body: unknown; events: CalendarEvent[]; more: boolean }> {
+    const query = new URLSearchParams({ timeMin: span.from.toISOString(), timeMax: span.to.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: String(span.most), timeZone: londonZone, fields: eventFields, ...(page === null ? {} : { pageToken: page }) });
     const url = `${eventsUrl}?${query.toString()}`;
     for (let attempt = 0; ; attempt += 1) {
       const token = await options.auth.accessToken(id);
@@ -151,15 +183,26 @@ export function createCalendar(options: CalendarOptions): Calendar {
       if (answer.status !== 200) throw new GoogleProblem(502, `Google's calendar answered ${answer.status}`);
       const read = readEvents(answer.body, id);
       if (read === null) throw new GoogleProblem(502, "Google's calendar reply wasn't a list of events");
-      return read;
+      return { body: answer.body, ...read };
     }
   }
 
-  async function fetchAll(): Promise<Omit<CalendarRead, "days"> & { events: CalendarEvent[] }> {
+  async function askOne(id: GoogleAccountId, span: Span): Promise<{ events: CalendarEvent[]; more: boolean }> {
+    const events: CalendarEvent[] = [];
+    let page: string | null = null;
+    for (let asked = 1; ; asked += 1) {
+      const read = await askPage(id, span, page);
+      events.push(...read.events);
+      const next = isObject(read.body) && typeof read.body.nextPageToken === "string" && read.body.nextPageToken.length <= 2_000 ? read.body.nextPageToken : null;
+      if (!read.more || next === null || asked >= span.pages) return { events, more: read.more };
+      page = next;
+    }
+  }
+
+  async function fetchAll(spanOf: (today: string) => Span): Promise<Fetched> {
     const at = now();
     const today = londonDay(new Date(at));
-    const from = londonMidnight(today);
-    const to = londonMidnight(addDays(today, calendarDaysMost));
+    const span = spanOf(today);
     const accounts = await options.auth.accounts();
     const states: AccountState[] = [];
     const events: CalendarEvent[] = [];
@@ -170,7 +213,7 @@ export function createCalendar(options: CalendarOptions): Calendar {
       }
       const started = now();
       try {
-        const read = await askOne(account.id, from, to);
+        const read = await askOne(account.id, span);
         events.push(...read.events);
         states.push({ id: account.id, label: account.label, state: "ok", why: null, more: read.more });
         log(`google: read ${read.events.length} events for account ${account.id} in ${Math.round(now() - started)} ms`);
@@ -185,33 +228,69 @@ export function createCalendar(options: CalendarOptions): Calendar {
     return { source, at: okCount === 0 ? null : new Date(at).toISOString(), today, timeZone: londonZone, accounts: states, events };
   }
 
+  const whoNow = async () => (await options.auth.accounts()).map((one) => `${one.id} ${one.signedInAt} ${one.scopes.includes(calendarScope)}`).join(",");
+
+  function keeper(spanOf: (today: string) => Span, keepMs: number, took: (fresh: Kept) => void = () => undefined) {
+    let kept: Kept | null = null;
+    let going: { who: string; read: Promise<Fetched> } | null = null;
+    return {
+      async read(): Promise<Fetched> {
+        const at = now();
+        const today = londonDay(new Date(at));
+        const who = await whoNow();
+        if (kept === null || kept.until <= at || kept.read.today !== today || kept.who !== who) {
+          if (going === null || going.who !== who) {
+            const asking = { who, read: fetchAll(spanOf) };
+            going = asking;
+            void asking.read.finally(() => {
+              if (going === asking) going = null;
+            }).catch(() => undefined);
+          }
+          const read = await going.read;
+          const failed = read.accounts.some((one) => one.state !== "ok") || read.source.state !== "ok";
+          kept = { read, until: now() + (failed ? calendarFailedKeepMs : keepMs), who };
+          took(kept);
+        }
+        return kept.read;
+      },
+      held: () => (kept === null || kept.until <= now() ? null : kept.read),
+      forget: () => {
+        kept = null;
+      },
+    };
+  }
+
+  const week = keeper((today) => ({ from: londonMidnight(today), to: londonMidnight(addDays(today, calendarDaysMost)), most: eventsAsked, pages: 1 }), calendarKeepMs, (fresh) => {
+    if (fresh.read.source.state !== "ok") return;
+    const oldest = addDays(fresh.read.today, -1);
+    lastDays = [{ day: byDay(fresh.read.events, fresh.read.today, 1)[0], who: fresh.who }, ...lastDays.filter((one) => one.day.date === oldest)];
+  });
+  const month = keeper((today) => ({ from: londonMidnight(monthStart(today)), to: londonMidnight(addDays(monthStart(today), monthDaysShown)), most: monthEventsAsked, pages: monthPagesMost }), monthKeepMs);
+
   return {
     async read(days = calendarDaysDefault) {
       const count = Math.min(Math.max(1, Math.floor(days)), calendarDaysMost);
-      const at = now();
-      const today = londonDay(new Date(at));
-      const who = (await options.auth.accounts()).map((one) => `${one.id} ${one.signedInAt} ${one.scopes.includes(calendarScope)}`).join(",");
-      if (kept === null || kept.until <= at || kept.read.today !== today || kept.who !== who) {
-        if (going === null || going.who !== who) {
-          const asking = { who, read: fetchAll() };
-          going = asking;
-          void asking.read.finally(() => {
-            if (going === asking) going = null;
-          }).catch(() => undefined);
-        }
-        const read = await going.read;
-        const failed = read.accounts.some((one) => one.state !== "ok") || read.source.state !== "ok";
-        kept = { read, until: now() + (failed ? calendarFailedKeepMs : calendarKeepMs), who };
-      }
-      const { events, ...rest } = kept.read;
+      const { events, ...rest } = await week.read();
       return { ...rest, days: byDay(events, rest.today, count) };
     },
+    async month() {
+      const { events, ...rest } = await month.read();
+      return { ...rest, month: rest.today.slice(0, 7), days: byDay(events, monthStart(rest.today), monthDaysShown) };
+    },
+    async yesterday() {
+      const date = addDays(londonDay(new Date(now())), -1);
+      const found = lastDays.find((one) => one.day.date === date);
+      return found !== undefined && found.who === (await whoNow()) ? found.day : null;
+    },
     held() {
-      if (kept === null || kept.until <= now()) return null;
-      return { events: kept.read.events.length, at: kept.read.at };
+      const reads = [week.held(), month.held()].filter((one) => one !== null);
+      if (reads.length === 0) return null;
+      return { events: Math.max(...reads.map((one) => one.events.length)), at: reads[0].at };
     },
     forget() {
-      kept = null;
+      week.forget();
+      month.forget();
+      lastDays = [];
     },
   };
 }

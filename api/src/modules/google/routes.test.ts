@@ -140,3 +140,11 @@ test("Jarvis's own token (171's JARVIS_API_TOKEN) counts as its own login: a Goo
     await app.close();
   }
 });
+
+test("GET /calendar never carries the guest counts or colours the wall's calendar keeps", async () => {
+  const event = { account: "a" as const, title: "Football", start: "2026-11-30T19:00:00.000Z", end: "2026-11-30T20:00:00.000Z", allDay: false, kind: "event" as const, tentative: false, location: null };
+  const app = Fastify();
+  app.register(calendar, { prefix: "/calendar", calendar: { read: async () => ({ ...emptyRead, days: [{ date: "2026-11-30", events: [{ ...event, guests: { yes: 9, asked: 10 }, colour: 3 }], more: 0 }] }) } });
+  assert.deepEqual((await app.inject({ method: "GET", url: "/calendar" })).json().days[0].events, [event]);
+  await app.close();
+});
