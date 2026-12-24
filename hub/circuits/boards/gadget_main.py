@@ -3,14 +3,8 @@ import time
 
 import gadget_link as link
 
-try:
-    import gadget_update as update
-except ImportError:
-    update = None
-
 KEPT = "mine.json"
 parts = []
-sound = True
 
 
 def kept():
@@ -32,24 +26,12 @@ def asked():
                 json.dump(mine, file)
         except OSError as problem:
             print("couldn't keep what the hub said:", problem)
-    if update:
-        update.check(link, mine)
+    try:
+        import gadget_update
+        gadget_update.check(link, mine)
+    except ImportError:
+        pass
     return mine
-
-
-def broke(problem):
-    global sound
-    if not isinstance(problem, OSError):
-        sound = False
-
-
-def rest():
-    for part in parts:
-        if hasattr(part, "rest"):
-            try:
-                part.rest()
-            except Exception as problem:
-                print("part", part.__name__, "couldn't wait:", problem)
 
 
 def load(mine):
@@ -61,7 +43,6 @@ def load(mine):
             parts.append(part)
         except Exception as problem:
             print("part", name, "not started:", problem)
-            broke(problem)
 
 
 def early(mine):
@@ -95,9 +76,6 @@ def main():
             except Exception as problem:
                 print("part", part.__name__, "stopped:", problem)
                 parts.remove(part)
-                broke(problem)
-        if update:
-            update.step(now, rest, sound)
         time.sleep_ms(10)
 
 

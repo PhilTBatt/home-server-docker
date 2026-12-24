@@ -186,7 +186,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: Tap an NFC tag or the fob on the room box's reader and it sets a scene, or does anything else a button can. A new tag shows on the Gadgets page when you tap it. Its number never leaves the box. The reader needs soldering first.
 - 2026-12-24: The wooden lamp runs off the room box and is a light like any other: lights off, the dimmer, scenes and the wake-up light all include it. With my light switched on it shows what I'm doing too, by brightness, then goes back to how it was.
 - 2026-12-24: Ask me what a sensor is reading, whether it's changing, or what the highest was in the last ten minutes: temperature, humidity, light and pressure, from the room box or a sensor board. With too few readings I say it's too soon to tell.
-- 2026-12-24: When a patch changes a gadget's program, your phone's Gadgets page says Update ready. Tap it and the gadget fetches it over Wi-Fi, checks it and restarts. If the new one won't start, it goes back to the old one by itself.
 
 ## Already told
 

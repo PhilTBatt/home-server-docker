@@ -562,17 +562,6 @@ test("the lamp's build steps say what keeps it safe: 5 V from USB and never main
   assert.match(guide.notCovered.join(" "), /The wooden lamp\. The studio has no switch board, so the Room box starter runs the sensors only/);
 });
 
-test("a part fitted later is ticked behind What's fitted, saved, then taken with Update now, by the buttons' own names, and seen to work without Thonny", () => {
-  const { setup } = course.lessonById("room-box").guide;
-  const page = readFileSync(new URL("./index.html", import.meta.url), "utf8") + readFileSync(new URL("./gadgets-pico.js", import.meta.url), "utf8") + readFileSync(new URL("./gadgets-card.js", import.meta.url), "utf8");
-  for (const name of ["What's fitted", "Save what's fitted", "Update ready", "Update now", "Its tags"]) assert.ok(page.includes(name), name);
-  for (const [start, part] of [["For the lamp: ", "Light"], ["After the soldering iron arrives: ", "Tag reader"]]) {
-    const line = setup.find((/** @type {string} */ one) => one.startsWith(start));
-    assert.match(line, new RegExp(`tap What's fitted.*tick ${part} and tap Save what's fitted\\. When it says Update ready, tap Update now:`), line);
-    assert.doesNotMatch(line, /prints/, "Thonny is shut by now");
-  }
-});
-
 test("a tag already lying on the reader as the box starts does nothing: it counts once it has been lifted and tapped", () => {
   const code = `import builtins
 import io

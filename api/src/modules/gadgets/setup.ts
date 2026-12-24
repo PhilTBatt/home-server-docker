@@ -66,7 +66,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
   });
   const shared = { gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked };
   const pico = await setUpPico(app, { prefix: wiring.prefix, ...shared, now: clock, file: wiring.parts?.partsFile, root: wiring.parts?.root, screen: () => screenOf }, wiring.pico);
-  app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.shown(gadget) }), mine: pico.mine });
+  app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.mine(gadget) }), mine: pico.mine });
   app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, waitMs: wiring.parts?.waitMs, screen: (gadget) => (wiring.pico?.on === true ? screenOf?.(gadget) : undefined) });
   return {
     gadgets,

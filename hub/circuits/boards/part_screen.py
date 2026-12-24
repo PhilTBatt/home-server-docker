@@ -287,13 +287,6 @@ def start(found, mine):
     show()
 
 
-def rest():
-    global dirty
-    if level:
-        say("Updating")
-        dirty = True
-
-
 def step(now):
     global dirty, up, asked
     for key in keys:

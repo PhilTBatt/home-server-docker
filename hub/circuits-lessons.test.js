@@ -1424,23 +1424,6 @@ test("the doorway board's guide keeps the small beam for the bench and puts a 12
   assert.ok(steps.indexOf(true) > guide.setup.findIndex((/** @type {string} */ line) => /the meter check on the receiver's output/.test(line)));
 });
 
-test("every guide names Thonny's menus as Thonny 5 does, and the ones that end in a set-up file say its red Connection lost is right, never to press Stop, and to look at the Gadgets page", () => {
-  const guides = course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined);
-  for (const { id, guide } of guides) {
-    assert.doesNotMatch(JSON.stringify(guide), /Select interpreter/i, id);
-    const thonny = guide.setup.filter((/** @type {string} */ line) => line.includes("thonny.org"));
-    assert.equal(thonny.length, 1, id);
-    assert.match(thonny[0], /In Run, Configure interpreter\.\.\., choose MicroPython \(Raspberry Pi Pico\), leave the port on < Try to detect port automatically > and press OK\./, id);
-  }
-  const setUp = guides.filter((/** @type {any} */ lesson) => lesson.guide.setup.some((/** @type {string} */ line) => line.includes("Set up. Restarting.")));
-  assert.deepEqual(setUp.map((/** @type {any} */ lesson) => lesson.number), [19, 20, 21]);
-  for (const { id, guide } of setUp) {
-    const at = guide.setup.findIndex((/** @type {string} */ line) => line.includes("Set up. Restarting."));
-    assert.match(guide.setup[at], /Set up\. Restarting\. Straight after, Thonny says Connection lost in red: that is the Pico restarting, not a fault\. Don't press Stop, which halts the Pico: close Thonny/, id);
-    for (const line of guide.setup.slice(at + 1)) assert.doesNotMatch(line, /the shell/, `${id}: the shell says nothing after the restart`);
-  }
-});
-
 test("wand, pad and mode lines are read strictly", () => {
   assert.deepEqual(course.parseWandLine("move 0.12 -0.40"), { kind: "move", x: 0.12, y: -0.4 });
   assert.deepEqual(course.parseWandLine("move -0.00 1\r"), { kind: "move", x: 0, y: 1 });

@@ -130,10 +130,6 @@ def start(the_link, the_mine):
     print("small screen at", hex(ADDRESS), "as an SH1106" if shifted else "as an SSD1306")
 
 
-def rest():
-    write("Updating")
-
-
 def step(now):
     global lit, until
     if lit and time.ticks_diff(now, until) >= 0:

@@ -34,9 +34,8 @@ def own_key():
     except OSError:
         pass
     made = os.urandom(32)
-    with open(KEPT + ".new", "wb") as file:
+    with open(KEPT, "wb") as file:
         file.write(made)
-    os.rename(KEPT + ".new", KEPT)
     return made
 
 
