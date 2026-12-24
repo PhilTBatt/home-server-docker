@@ -1,75 +1,25 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { PersonalStore } from "../privacy/stores.js";
-import type { WallDoes } from "../wall/routes.js";
-import { createSavedButtons, type SavedButtons } from "./buttons.js";
-import type { ButtonSet } from "./defaults.js";
 import { createGadgets, type Gadget, type Gadgets, type GadgetsNote } from "./gadgets.js";
-import { houseRunner, type HouseAsk } from "./house-moves.js";
-import { createRunners, type MoveGroup, type Runner } from "./moves.js";
 import { createPairing, type Pairing } from "./pairing.js";
-import { createPresses, type Presses } from "./presses.js";
-import { pressRoutes, shownGadget } from "./press-routes.js";
 import { gadgetsStore } from "./privacy.js";
 import { gadgetAt, ownNets, type Net } from "./reach.js";
 import { gadgetsRoutes } from "./routes.js";
-import { wallRunner } from "./wall-moves.js";
 
-export type GadgetParts = { gadgets?: Gadgets; pairing?: Pairing; file?: string; buttonsFile?: string; nets?: () => readonly Net[]; now?: () => Date; waitMs?: number; later?: (ms: number, work: () => void) => () => void };
-export type GadgetsWiring = { prefix: string; parts?: GadgetParts; origins: readonly string[]; guest: () => boolean; locked: () => boolean; tabs: () => boolean; as: () => string };
-export type GadgetsSetUp = {
-  gadgets: Gadgets;
-  presses: Presses;
-  stores: PersonalStore[];
-  seen(routeKey: string, bearer: string | undefined, request: FastifyRequest): Gadget | "refused" | null;
-  register(group: MoveGroup, runner: Runner): void;
-  menuUp(up: () => boolean): void;
-  takeOver(first: (press: { gadget: Gadget; button: string }) => ButtonSet | null): void;
-  wall(does: WallDoes): void;
-  wallNow(): WallDoes | undefined;
-  saved: SavedButtons;
-};
+export type GadgetParts = { gadgets?: Gadgets; pairing?: Pairing; file?: string; buttonsFile?: string; nets?: () => readonly Net[]; now?: () => Date };
+export type GadgetsWiring = { prefix: string; parts?: GadgetParts; origins: readonly string[]; guest: () => boolean; locked: () => boolean };
+export type GadgetsSetUp = { gadgets: Gadgets; stores: PersonalStore[]; seen(routeKey: string, bearer: string | undefined, request: FastifyRequest): Gadget | "refused" | null };
 
 export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring): Promise<GadgetsSetUp> {
   const note: GadgetsNote = (facts, line) => app.log.warn({ gadgets: facts }, line);
   const gadgets = wiring.parts?.gadgets ?? createGadgets({ file: wiring.parts?.file, note });
   if (wiring.parts?.gadgets === undefined) await gadgets.load();
-  const saved = createSavedButtons({ file: wiring.parts?.buttonsFile, note: (line) => app.log.warn({ gadgets: { event: "buttons" } }, line) });
-  await saved.load();
   const pairing = wiring.parts?.pairing ?? createPairing();
   const nets = wiring.parts?.nets ?? ownNets;
-  const clock = wiring.parts?.now;
-  const runners = createRunners();
-  let wallDoes: WallDoes | undefined;
-  const ask: HouseAsk = async (method, url, payload) => {
-    const reply = await app.inject({ method, url, headers: { authorization: `Bearer ${wiring.as()}` }, ...(payload === undefined ? {} : { payload }) });
-    let body: unknown = {};
-    try {
-      body = reply.json();
-    } catch {
-      body = {};
-    }
-    return { code: reply.statusCode, body: typeof body === "object" && body !== null ? body : {} };
-  };
-  runners.register("wall", wallRunner(() => wallDoes, { tabs: wiring.tabs, guest: wiring.guest }));
-  runners.register("house", houseRunner(ask, { guest: wiring.guest, now: clock === undefined ? undefined : () => clock().getTime() }));
-  const presses = createPresses({ saved, runners, locked: wiring.locked, now: clock === undefined ? undefined : () => clock().getTime(), later: wiring.parts?.later, note: (facts) => app.log.info({ gadgets: { event: "press", ...facts } }, "a gadget's button did something") });
-  gadgets.watch((id) => {
-    presses.forget(id);
-    void saved.clear(id);
-  });
-  const shared = { gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked };
-  app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, now: clock, shownOf: shownGadget(presses, saved) });
-  app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, waitMs: wiring.parts?.waitMs });
+  app.register(gadgetsRoutes, { prefix: wiring.prefix, gadgets, pairing, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, now: wiring.parts?.now });
   return {
     gadgets,
-    presses,
-    saved,
-    stores: [gadgetsStore(gadgets, wiring.parts?.file, saved, wiring.parts?.buttonsFile)],
+    stores: [gadgetsStore(gadgets, wiring.parts?.file)],
     seen: (routeKey, bearer, request) => gadgetAt(gadgets, routeKey, bearer, { protocol: request.protocol, ip: request.ip }, nets()),
-    register: (group, runner) => runners.register(group, runner),
-    menuUp: (up) => presses.menuUp(up),
-    takeOver: (first) => presses.takeOver(first),
-    wall: (does) => void (wallDoes = does),
-    wallNow: () => wallDoes,
   };
 }
