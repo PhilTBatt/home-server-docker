@@ -56,6 +56,7 @@ export const showTiles: readonly ShowTile[] = [
   { id: "music", head: "What’s playing", says: "show me the music", thing: "record", page: "music" },
 ];
 
+export const switchesTaken: readonly string[] = ["PROJECTOR"];
 export const mostTiles = 6;
 export const mostSaid = 48;
 

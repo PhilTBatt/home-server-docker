@@ -21,9 +21,10 @@ import { internetAnswer } from "./modules/connections/answer-times.js";
 import type { Downs } from "./modules/look/downs.js";
 import { namedDays } from "./modules/look/pages/server.js";
 import { guestSight, loginsOf } from "./modules/look/pages/security.js";
-import { lightToSay, type HubNeed } from "./modules/look/asks.js";
-import { listedNow, listedPages, mostOpened } from "./modules/look/listed.js";
+import { lightToSay, type HisNeed, type HubNeed } from "./modules/look/asks.js";
+import { listedNow, mostOpened } from "./modules/look/listed.js";
 import { createLook } from "./modules/look/look.js";
+import { hisNeeds } from "./modules/look/pages/ask.js";
 import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
 import { openedFor } from "./modules/look/pages/train.js";
 import { gameOn } from "./modules/look/pages/weather.js";
@@ -142,7 +143,7 @@ import { growthRoutes } from "./modules/wall/growth-routes.js";
 import { pageMap } from "./modules/wall/page-map.js";
 import { createFolderPick, folderMap, guessHome } from "./modules/wall/folders.js";
 import { mostToday, todayPage } from "./modules/wall/today.js";
-import { cardOnlyPages, hiddenLook, hiddenNow, isPrivate, openOnlyPages, wallPages, wordsNow, shownMsOf } from "./modules/wall/pages.js";
+import { cardOnlyPages, hiddenLook, hiddenNow, isPrivate, openOnlyPages, resolvePage, wallPages, wordsNow, shownMsOf } from "./modules/wall/pages.js";
 import { rememberPage } from "./modules/wall/remember.js";
 import { weatherPage, weatherTop } from "./modules/wall/weather.js";
 import { showMumPage, type TourStop } from "./modules/wall/show-mum.js";
@@ -317,6 +318,7 @@ import { patternRoutes } from "./modules/patterns/routes.js";
 import type { Patterns } from "./modules/patterns/service.js";
 import { imageUpdates } from "./modules/imagewatch/routes.js";
 import { createRestarts, isRestartJob, type Restarts } from "./modules/chores/restart.js";
+import { slowestConnection } from "./modules/connections/answer-times.js";
 import type { SwitchChanges } from "./modules/settings/switch-changes.js";
 import { restartRoutes } from "./modules/chores/restart-routes.js";
 import { nfc } from "./modules/nfc/routes.js";
@@ -1234,7 +1236,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const lookThere = (id: string) => wallLook.has(id) && !binnedPage(id);
   const guestHides = hiddenLook(options.config.wall.privatePages, "guest");
   const lookListed = (guest: boolean) => listedNow(lookThere, guest ? guestHides.page : () => false);
-  const lookMost = async (at: Date) => mostOpened((await appOpens.view(at)).opened, (id) => (listedPages.some((page) => page.id === id) ? id : null), lookThere);
+  const lookMost = async (at: Date) => mostOpened((await appOpens.view(at)).opened, (id) => resolvePage(id)?.page ?? null, lookThere);
   const lookParts: LookParts = {
     home: {
     },
@@ -1359,6 +1361,14 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     dealwatch: {
     },
     settings: {
+      connections: connectionsRead === undefined ? undefined : async () => connectionsPage(await connectionsRead(), false),
+      switches: (at) => (options.config.settings === undefined ? null : settingsPage(options.config.settings.seen, features, jarvisSwitches.view(at.getTime()))),
+      wifi: options.config.guestWifi === undefined || !features.modes || options.modes === undefined ? undefined : (guest) => wifiPage(options.config.guestWifi as GuestWifiSettings, guest && guestNow()),
+      slowest: connectionStatus === undefined ? undefined : () => slowestConnection(connectionStatus),
+      changed: () => options.switchChanges?.last() ?? null,
+      listed: lookListed,
+      most: lookMost,
+      asks: (at) => ["tools", "actions"].every((need) => hisNeeds(jarvisSwitches.view(at.getTime()))?.has(need as HisNeed) === true),
     },
     overnight: {
     },

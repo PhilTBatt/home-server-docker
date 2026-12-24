@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { codeWordIn, neverMindWords, type WallPageList } from "./code-words.js";
 import { allowedHubTools } from "./hub-tools.js";
@@ -6,10 +7,10 @@ import { matchers, phrases } from "./phrases.js";
 import { pageToolName } from "./wall-page.js";
 
 type Line = { id: string; tab: string; head: string; says: string; by: string | null; claude: string | null; tools: string[]; his: string[]; hub: string[]; guests?: string };
-type Asks = { askLines: Line[]; askTops: Line[]; showTiles: { id: string; says: string; page: string; tab?: string }[]; filled(words: string, names: Record<string, string | null>): string | null; said(words: string): string; lightToSay(names: string[]): string };
+type Asks = { askLines: Line[]; askTops: Line[]; showTiles: { id: string; says: string; page: string; tab?: string }[]; filled(words: string, names: Record<string, string | null>): string | null; said(words: string): string; lightToSay(names: string[]): string; switchesTaken: string[] };
 type Pages = { wallPages: { id: string; title: string; say: string[] }[] };
 
-const { askLines, askTops, showTiles, filled, said, lightToSay } = (await import(new URL("../../api/src/modules/look/asks.ts", import.meta.url).href)) as Asks;
+const { askLines, askTops, showTiles, filled, said, lightToSay, switchesTaken } = (await import(new URL("../../api/src/modules/look/asks.ts", import.meta.url).href)) as Asks;
 const { wallPages } = (await import(new URL("../../api/src/modules/wall/pages.ts", import.meta.url).href)) as Pages;
 const names = { light: "desk lamp", tv: "bedroom", app: "Jellyfin" };
 const lines = [...askLines, ...askTops];
@@ -64,6 +65,16 @@ test("each picture on Show me says a phrase that opens the page it shows", () =>
     assert.ok(JSON.stringify(word).includes(`"${tile.page}"`), `${tile.id}: ${JSON.stringify(word)}`);
     assert.equal(said(tile.says).charAt(1), "S");
   }
+});
+
+test("turning a switch off or on by its name, the example on Settings, isn't taken for anything else before it reaches Claude", async () => {
+  const config = readFileSync(new URL("../../api/src/config.ts", import.meta.url), "utf8");
+  const pairs = (name: string) => new Map([...(new RegExp(`${name}[^{]*\\{([^}]+)\\}`).exec(config)?.[1].matchAll(/(\w+): "([^"]+)"/g) ?? [])].map((found) => [found[1], found[2]]));
+  const keys = pairs("export const switchKeys");
+  const labels = [...pairs("export const featureLabels")].filter(([feature]) => keys.has(feature) && !switchesTaken.includes(keys.get(feature) ?? "")).map(([, label]) => label);
+  assert.equal(keys.size, 10);
+  assert.equal(labels.length, keys.size - switchesTaken.length);
+  for (const label of labels) for (const way of ["on", "off"]) assert.deepEqual(caughtBy(`turn ${way} ${label}`), [], label);
 });
 
 test("the other words the page quotes are his too", () => {

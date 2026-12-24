@@ -8,10 +8,13 @@ paths:
   - "hub/src/wall-look-view.tsx"
   - "hub/fonts/**"
   - "api/src/modules/look/**"
+  - "api/src/modules/wall/using.ts"
+  - "jarvis/src/using.ts"
   - "api/src/modules/wall/tabs.ts"
   - "api/src/modules/wall/pages.ts"
   - "api/src/modules/wall/using.ts"
   - "jarvis/src/using.ts"
+  - "api/src/modules/network/lookup-kinds.ts"
 ---
 
 # The wall's new look
@@ -36,11 +39,24 @@ paths:
 
 # The wall's new look
 
+## How Jarvis works, Ask Jarvis and Settings
+- `look/pages/how.ts` puts words to `howPage` and his own switches (`switches`, what he last told the hub). A time is `null` unless he sent it: never draw a usual one. `wireOf` always gives six balls, `off` when that part is switched off, and `built` is for when he hasn't told the hub anything. The brain is read only with `ask.tab === "brain"` and never for a guest: keep both checks here as well as `alwaysPrivate` in `wall/tabs.ts`.
+- `mostLinked` in the brain's summary is optional at both ends (`jarvis/src/brain-map.ts`, `wall/brain.ts`): the hub refuses a key it doesn't know, so `brainToHub` sends it again without the new one on a 400. Do the same for the next field. Never draw note-to-note lines: he only sends links between folders.
+- Several balls of grains in one drawing: `pen.swarm(..., { wait: true })` for each and one `pen.settle(a)` after. Settling each by itself copies the whole canvas every time and cost four times as much.
+- A phrase in quotes on the wall goes in `look/asks.ts`, never in a page file: `by` is the id in `jarvis/src/phrases.ts` that must catch it, or `claude` says why it goes to Claude; `his` and `hub` are everything it needs, and `guests` is for what a guest chat can really do. `jarvis/src/asks.test.ts` checks all of it, and that each tool named is one he has. A phrase is never cut short with an ellipsis: `filled` drops one that's too long.
+- `look/listed.ts` is the wall's 18 pages in their nine groups, and `listedNow` which are there: a page is there when its reader is (`look.has`), so a page's own file decides.
+- Settings in guest mode is the Wi-Fi tab alone, held in three places: `settingsLook` returns nothing else, `alwaysPrivate` in `wall/tabs.ts` trims the rest (`connections`, `switches`, `pages`), and `wifiPage` makes no code unless the hub itself is in guest mode. Never put `wifi` or `settings` in `alwaysPrivate`, never send its `draw` in another tab or page, and keep `createLookShow` forgetting its pages when guest mode turns on or off (`hub/wall-look-guests.test.js`), which is what takes his own pages off the screen at once too.
+- The code is drawn in whole-pixel squares, pure black on white with four clear squares round it and nothing over it: a glow, a grain or a half pixel stops a phone reading it.
+- A switch's example on Settings comes from a row whose `flip` isn't null, never a login or privacy one, and never one in `switchesTaken`: "turn off the projector" is his code's own words for the projector itself.
 ## What Jarvis is looking at, and his yes
 - `jarvis/src/using.ts` turns a tool's name into one of `usingIds` through one table; a tool in neither it nor `notLooking` is only `hub`, and `using.test.ts` fails when a new tool of his hasn't been given one or the other. He sends `{ id, state }` and nothing else: the words are `usingWords` in `api/src/modules/wall/using.ts`, and a test holds the two lists equal. **Never add a name, an input, a question or a result to what's sent.** The quiet chat (typed and phone questions) sends no `using`, but does send `yes`.
 - `yes` is `{ counts, from, ms }` from him and `{ say, counts, ms, ageMs, from }` to the wall. `ms` is null until he's really listening, and the hub starts `ageMs` when it changes, so the ring runs down over the listening and not over his asking. `counts` is `voice` only when ears checked the voice of the question itself; "tap yes" only with `from: "phone"`. Nothing here takes a yes: it only shows the one `chat.ts` is already waiting for.
 - `readReport` refuses unknown fields, so a new one has to be in `takesFromJarvis` on the hub and `wallExtras` in `jarvis/src/wall.ts`: he sends it only once `POST /wall/jarvis` has answered with it in `takes`, and after a 400 he drops the extras and sends the report again plain.
 - `answerPage(using)` gives the page and tab an answer turns into, or null; the caller still checks guests and private pages. `answerRows(using, readers)` takes plain functions, one per source, and gives three rows at most.
+## Names, tabs and what guests see
+- `api/src/modules/wall/tabs.ts` is the one table of tabs, Home's tabs, retired page names (`retiredPages`: where each one's page went and what it hides) and what's always private with guests here (`alwaysPrivate`). A page's or tab's id is never renamed or reused: favourites, pins, page review and `WALL_PRIVATE_PAGES` hold them. A page that goes gets a line in `retiredPages`, or the hub won't start for someone whose setting names it; `names.test.ts` walks every name there has ever been.
+- `resolvePage(name)` in `pages.ts` turns any page, tab or old name into `{ page, tab, what? }`: `tab` is null when the page picks for itself (Your day, a page with no tabs) and `what` is the thing to show (a circuit, a model, that train). Nothing else maps an old name.
+- `isPrivate`, `isPrivateTab`, `hiddenNow` and `hiddenLook` decide what guests don't get. Never `privatePages.includes(id)`: that misses a tab whose page is hidden, and an old name whose page moved. `privateNow` in `GET /wall/jarvis` is every name that's shut, old ones too, since an open screen checks its own cards by them.
 
 ## The small readers behind the pages
 - `api/src/modules/network/lookup-kinds.ts`: `network.lookups()` gives `today` (sums since London's midnight, or null when AdGuard keeps days) and `kinds` (counts by kind, "The rest" last). Never send a domain, matched or not. `kinds` covers `statsHours`, `today` only today: never divide one by the other. A new ending goes in the table; the hub's own outside hosts come from `connectionList` by themselves. The table is made on first use, because `connectionList` and this module can load each other.

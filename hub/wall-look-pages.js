@@ -16,4 +16,5 @@ export const lookPages = {
   music: () => import("./wall-look-music.js"),
   how: () => import("./wall-look-how.js"),
   ask: () => import("./wall-look-ask.js"),
+  settings: () => import("./wall-look-settings.js"),
 };
