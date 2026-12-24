@@ -815,6 +815,14 @@ A drawn wall with real words over it, on when `WALL_LOOK` says so (above). Every
 - Pages with no new drawing (football, mission control, email, the map and the like) open in their old one. In the old look a tab opens the page it used to be, and one that never had a page is drawn in the new look.
 - Both fonts, Chakra Petch and Sora, are the hub's own files in `hub/fonts/`, with their licences beside them.
 
+### Home and what comes up by itself, in the new look
+- **Home** has five tabs at most, put together on the hub (`api/src/modules/look/pages/home.ts`) from what it already reads: the next thing in your calendar, outside, the train, the server and the print. It opens on what's soonest (something to leave for in the next 30 minutes), then on what's wrong, then on what's next.
+- The first tab is named after the event itself, 14 letters of it. Football gets the pitch; anything else is a clock with the event's time, in the colour you gave it in Google or the colour of its kind. "Leave in" shows only when the hub knows the walk; otherwise it counts down to the start.
+- The train shows on office days, and in the evening on any day. The print shows while there is one and for 12 hours after. Say "restart them" is only written there when the hub can really restart those apps.
+- **Notes** under the panel, on any page, worst first, two at a time: an app that's stopped, an alert, a failed backup, a print that's gone wrong, a timer, a Claude session waiting for you, trouble on your trains, bins, a reminder in the next hour, parcels due today, Jarvis not running, and a countdown inside a week.
+- A part that can't be read says so on its own tab and the rest carry on. A part that's switched off has no tab.
+- **Guests** get outside, the moon and "Busy" with a time: no titles, no trains, no server, no print, and no notes but a timer with no words.
+- **At bedtime** it's one line about tomorrow and nothing moves.
 ### Touch the wall
 `WAND=on` also puts a Touch the wall row (Claude's reading of the TouchWall board) on the phone's Wall tab, under the wand. It opens `/wall.html?touch=1`: the wall's own page, drawn by the phone from the same reads with the phone's login (no wall token, no pairing), letterboxed into the phone held sideways, with a Back link and, held upright, a note to turn it. Guest phones (Pong seats) can't open it: their seat reaches only the game's routes.
 - Every touch goes to the real wall through the wand's routes, and the phone's copy follows the same feed (`GET /wall/wand` with no `pointing`, so it never says what it points at), so both stay in step:

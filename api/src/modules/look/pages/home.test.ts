@@ -1,0 +1,286 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { BeszelRead } from "../../beszel/types.js";
+import type { ForecastHour, ForecastRead } from "../../forecast/types.js";
+import type { CalendarEvent, CalendarRead } from "../../google/calendar.js";
+import type { GoodnightPage } from "../../goodnight/goodnight.js";
+import type { PrinterFacts } from "../../printer/look-facts.js";
+import type { Reminder } from "../../reminders/reminders.js";
+import { serverNodes } from "../../wall/server-map.js";
+import type { LookAsk, LookBody, LookHome } from "../types.js";
+import { homeNotes, listWords, serverSeen, sinceWhen, type HomeNotesRead } from "./home-notes.js";
+import { homeLook, isFootball, lengthWords, moonWords, opensAt, pickNext, printTab, scoreRow, trainTab, underOf, whereLine, type HomeParts, type HomePrint, type HomeTrain } from "./home.js";
+
+const now = new Date("2026-05-12T17:24:00Z");
+const ask: LookAsk = { tab: null, guest: false, now, picked: null };
+const asPrint = (facts: PrinterFacts): HomePrint => facts;
+
+function event(title: string | null, start: string, end: string, more: Partial<CalendarEvent> = {}): CalendarEvent {
+  return { account: "one", title, start: `2026-05-${start}:00Z`, end: `2026-05-${end}:00Z`, allDay: false, kind: "event", tentative: false, location: null, ...more } as CalendarEvent;
+}
+
+const five = event("Five-a-side", "12T18:00", "12T19:00", { guests: { yes: 9, asked: 10 } });
+
+function calendar(today: CalendarEvent[], tomorrow: CalendarEvent[] = [], more: Partial<CalendarRead> = {}): CalendarRead {
+  return { source: { state: "ok", why: null }, at: "2026-05-12T17:20:00Z", today: "2026-05-12", timeZone: "Europe/London", accounts: [], days: [{ date: "2026-05-12", events: today, more: 0 }, { date: "2026-05-13", events: tomorrow, more: 0 }], ...more };
+}
+
+function forecast(wet: (hour: number) => boolean = (hour) => hour === 3, more: Partial<ForecastHour> = {}): ForecastRead {
+  const hours = Array.from({ length: 24 }, (_, i): ForecastHour => ({ at: new Date(Date.parse("2026-05-12T17:00:00Z") + i * 3_600_000).toISOString(), temp: i < 13 ? 4 - Math.min(5, Math.floor(i / 2)) : 5, feels: 1, rainChance: wet(i) ? 80 : 5, rainMm: wet(i) ? 1 : 0, sky: wet(i) ? "rain" : "cloudy", windMph: 6, gustMph: 14, day: false }));
+  return { on: true, chosen: "openmeteo", credit: "Weather by a made-up source", summary: null, sources: [{ source: "openmeteo", state: "ok", why: null, fetchedAt: "2026-05-12T17:00:00Z", stale: false, now: { ...hours[0], ...more }, hours, days: [{ date: "2026-05-13", high: 5, low: -1, rainChance: 5, rainMm: 0, sky: "cloudy", sunrise: null, sunset: null }] }] };
+}
+
+function train(more: Partial<HomeTrain> = {}): HomeTrain {
+  const row = (leaves: string, cancelled = false) => ({ leaves, expected: cancelled ? null : leaves, late: 0, delayed: false, cancelled, platform: "2" });
+  return { state: "ok", way: "home", checked: "18:23", walk: 12, train: { ...row("18:51"), leaveBy: null, onIt: false }, legs: [{ where: { kind: "at", name: "Lakeside", nextName: "Millbank", reported: true } }], after: [row("19:06"), row("19:21", true)], last: null, ...more };
+}
+
+const always = serverNodes.filter((node) => node.container === "always").map((node) => node.id);
+
+function containers(down: string[] = [], unwell: string[] = []): BeszelRead {
+  return { source: { state: "ok", why: null }, host: { name: "x", status: "up", cpu: 10, memoryPct: 69, diskPct: 40, load: null, hottest: null, temperatures: [], uptimeSeconds: 1, updates: null, agent: null, seenAt: null }, containers: always.filter((id) => !down.includes(id)).map((name) => ({ name, health: unwell.includes(name) ? "unhealthy" : "healthy", status: "Up", cpu: 1, memoryMB: 100, image: "x", seenAt: "" })), dropped: 0, stale: 0 };
+}
+
+function printing(more: Partial<NonNullable<HomePrint["now"]>> = {}, rest: Partial<HomePrint> = {}): HomePrint {
+  return { live: true, now: { state: "printing", stopped: false, tone: "ok", word: "Printing", name: "Twisted lampshade", percent: 64, layer: 142, layers: 220, minutesLeft: 106, doneClock: "20:10", errors: [], ...more }, ended: null, spool: { type: "PLA", left: 412 }, shape: { key: "abc", state: "ready" }, ...rest };
+}
+
+function reminder(text: string, at: string, more: Partial<Reminder> = {}): Reminder {
+  return { id: text, text, kind: "reminder", mode: null, first: at, at, repeat: null, urgent: false, snoozedTo: null, firedAt: null, createdAt: now.toISOString(), ...more };
+}
+
+const all: HomeParts = {
+  calendar: async () => calendar([five], [event("Dentist", "13T11:30", "13T12:00")]),
+  outing: () => ({ start: five.start, leaveAt: "2026-05-12T17:40:00Z" }),
+  score: () => ({ us: 7, them: 5, at: "2026-05-05T18:00:00Z" }),
+  forecast: () => forecast(),
+  moon: () => ({ lit: 0.95, phase: "waxing gibbous" }),
+  train: async () => train(),
+  officeDay: () => true,
+  containers: async () => containers(["jellyfin", "qbittorrent"]),
+  events: () => [{ at: "2026-05-12T16:52:00Z", kind: "container.stopped", facts: { name: "jellyfin" } }],
+  memoryBytes: () => 8 * 1024 ** 3,
+  canRestart: () => true,
+  printer: async () => printing(),
+};
+
+const bodies = (home: LookHome): Record<string, LookBody> => Object.fromEntries(home.home.tabs.map((tab) => [tab.id, tab.body as LookBody]));
+
+test("home has five tabs in one order, each saying what's really known", async () => {
+  const home = await homeLook(all)(ask);
+  assert.deepEqual(home.home.tabs.map((tab) => [tab.id, tab.name]), [["next", "Five-a-side"], ["outside", "Outside"], ["train", "Train"], ["server", "Server"], ["print", "Print"]]);
+  assert.equal(home.home.under, "Tuesday evening");
+  const { next, outside, train: rail, server, print } = bodies(home);
+  assert.deepEqual([next.kick, next.big, next.sub, next.rows], ["Next, 19:00", "Leave in 16\u00a0min", "It\u2019s dry till nine.", [["Coming", "9 of 10"], ["Ends", "20:00"], ["Last week", "won 7\u20135"]]]);
+  assert.deepEqual([next.draw?.thing, next.draw?.label], ["football", "19:00"]);
+  assert.equal(outside.big, "4\u00b0, dry");
+  assert.match(outside.sub, /Rain likely at nine/);
+  assert.equal(outside.credit, "Weather by a made-up source");
+  assert.deepEqual([rail.kick, rail.big, rail.sub, rail.rows], ["Next train home", "18:51", "On time, platform 2. It\u2019s at Lakeside.", [["After that", "19:06"], ["Then", "19:21, cancelled"], ["Walk", "12 minutes"]]]);
+  assert.deepEqual([server.big, server.sub, server.rows], ["2 down", "Jellyfin and qBittorrent. Say \u201crestart them\u201d.", [["Stopped", "17:52"], ["Running", `${always.length - 2} of ${always.length}`], ["Memory", "5.5 of 8\u00a0GB"]]]);
+  assert.deepEqual([print.kick, print.big, print.sub, print.rows], ["Twisted lampshade", "64%", "Done at 20:10. Going well.", [["Layer", "142 of 220"], ["Left", "1\u00a0h\u00a046"], ["Filament", "about 412\u00a0g"]]]);
+  assert.equal(print.draw?.shape, "abc");
+});
+
+test("home opens on what's soonest, then what's wrong, then what's next, and never on a part that failed", async () => {
+  assert.equal((await homeLook(all)(ask)).home.opens, "next");
+  assert.equal((await homeLook({ ...all, outing: () => null, calendar: async () => calendar([event("Film", "12T19:30", "12T21:00")]) })(ask)).home.opens, "train");
+  const later = { ...all, outing: () => null, train: undefined, calendar: async () => calendar([event("Film", "12T19:30", "12T21:00")]) };
+  assert.equal((await homeLook(later)(ask)).home.opens, "server");
+  assert.equal((await homeLook({ ...later, containers: async () => containers() })(ask)).home.opens, "next");
+  assert.equal((await homeLook({ ...later, containers: undefined, calendar: async () => calendar([]) })(ask)).home.opens, "outside");
+  assert.equal((await homeLook({ calendar: async () => { throw new Error("no"); }, forecast: all.forecast })(ask)).home.opens, "outside");
+  assert.equal(opensAt([]), null);
+});
+
+test("a part that isn't there has no tab, and one that fails says so and leaves the rest alone", async () => {
+  const none = await homeLook({})(ask);
+  assert.deepEqual(none.home.tabs.map((tab) => tab.body?.state), ["empty"]);
+  const broken = async () => { throw new Error("a private thing"); };
+  const home = await homeLook({ ...all, calendar: broken, forecast: () => { throw new Error("no"); }, train: broken, containers: broken, printer: broken })(ask);
+  assert.deepEqual(home.home.tabs.map((tab) => [tab.id, tab.body?.state, tab.body?.big]), [["next", "failed", "From your calendar"], ["outside", "failed", "From the forecast"], ["train", "failed", "From the trains"], ["server", "failed", "From the server"]]);
+  assert.equal(JSON.stringify(home).includes("private thing"), false);
+  assert.match(bodies(await homeLook({ train: async () => train({ state: "failed", checked: "18:05", train: null }) })(ask)).train.sub, /^It last worked at 18:05\./);
+});
+
+test("nothing else today says so, with tomorrow's first thing", async () => {
+  const quiet = bodies(await homeLook({ calendar: async () => calendar([event("Stand-up", "12T08:30", "12T09:00")], [event("Dentist", "13T11:30", "13T12:00")]) })(ask)).next;
+  assert.deepEqual([quiet.state, quiet.big, quiet.sub], ["empty", "Nothing else today", "Tomorrow: Dentist at 12:30."]);
+  assert.equal(quiet.draw?.clock, null);
+});
+
+test("only football gets the pitch, whoever wrote it, and anything else is a clock in its own colour", async () => {
+  for (const title of ["Five-a-side", "5 a side", "Footy with the lads", "FOOTBALL", "five\u2011a\u2011side"]) assert.equal(isFootball(title), true, title);
+  for (const title of ["Dentist", "Footpath walk", "Sideways", "Barefoot run"]) assert.equal(isFootball(title), false, title);
+  const read = async (one: CalendarEvent) => (await homeLook({ calendar: async () => calendar([one]) })(ask)).home.tabs[0];
+  const film = await read(event("A film about a very long railway", "12T19:00", "12T21:00", { colour: 11 }));
+  assert.equal(film.name, "A film about\u2026");
+  assert.deepEqual([film.body?.draw?.thing, film.body?.draw?.tone, film.body?.big, film.body?.sub], ["clock", "#d50000", "In 1\u00a0h\u00a036", "A film about a very long railway."]);
+  assert.equal((await read(event("Dentist", "12T18:00", "12T18:30"))).body?.tone, "watch");
+});
+
+test("something on now says till when, unless the next thing is close", () => {
+  const work = event("Work", "12T08:00", "12T18:30");
+  assert.deepEqual(pickNext([work], now), { event: work, on: true });
+  assert.deepEqual(pickNext([work, five], now), { event: five, on: false });
+  const film = event("Film", "12T20:00", "12T22:00");
+  assert.deepEqual(pickNext([work, film], now), { event: work, on: true });
+  assert.deepEqual(pickNext([work, film], now, { start: film.start, leaveAt: "2026-05-12T18:10:00Z" }), { event: film, on: false });
+  assert.equal(pickNext([event("Gone", "12T08:00", "12T09:00")], now), null);
+});
+
+test("a leave time that has passed says it's time to go, and one for another event is ignored", async () => {
+  const big = async (leaveAt: string, start = five.start) => bodies(await homeLook({ calendar: async () => calendar([five]), outing: () => ({ start, leaveAt }) })(ask)).next.big;
+  assert.equal(await big("2026-05-12T17:20:00Z"), "Time to go");
+  assert.equal(await big("2026-05-12T17:40:00Z", "2026-05-12T20:00:00Z"), "In 36\u00a0min");
+});
+
+test("a score is last week's only when it was, and is never guessed", () => {
+  assert.deepEqual(scoreRow({ us: 5, them: 5, at: "2026-05-05T18:00:00Z" }, now), ["Last week", "drew 5\u20135"]);
+  assert.deepEqual(scoreRow({ us: 4, them: 6, at: "2026-04-21T18:00:00Z" }, now), ["Last time", "lost 4\u20136"]);
+  assert.equal(scoreRow(null, now), null);
+  assert.equal(scoreRow({ us: 1, them: 0, at: "2026-06-21T18:00:00Z" }, now), null);
+});
+
+test("the train is there on office days and in the evening, and only sends him off early on an office day", async () => {
+  const at = async (time: string, office: boolean) => (await homeLook({ train: async () => train(), officeDay: () => office, forecast: all.forecast })({ ...ask, now: new Date(time) })).home;
+  assert.deepEqual((await at("2026-05-12T10:00:00Z", false)).tabs.map((tab) => tab.id), ["outside"]);
+  assert.deepEqual((await at("2026-05-12T10:00:00Z", true)).tabs.map((tab) => tab.id), ["outside", "train"]);
+  assert.equal((await at("2026-05-12T17:24:00Z", true)).opens, "train");
+  const evening = await at("2026-05-12T17:24:00Z", false);
+  assert.deepEqual([evening.tabs.length, evening.opens], [2, "outside"]);
+});
+
+test("a late, delayed or cancelled train says so in words, and where it is only when it was seen", () => {
+  const row = { leaves: "18:51", expected: "18:58", late: 7, delayed: false, cancelled: false, platform: null, leaveBy: null, onIt: false };
+  const sub = (more: object) => trainTab(train({ train: { ...row, ...more }, legs: [] }), now, true).body;
+  assert.equal(sub({}).sub, "Now 18:58, 7\u00a0min late.");
+  assert.equal(sub({ delayed: true, expected: null, late: null }).sub, "Delayed, no new time yet.");
+  assert.deepEqual([sub({ cancelled: true }).sub, sub({ cancelled: true }).tone], ["Cancelled.", "bad"]);
+  assert.equal(whereLine({ kind: "between", name: "Lakeside", nextName: "Millbank", reported: true }), "It\u2019s between Lakeside and Millbank.");
+  assert.equal(whereLine({ kind: "unknown", name: "Lakeside", nextName: null, reported: false }), null);
+  assert.equal(trainTab(train({ state: "empty", train: null, last: "23:10" }), now, true).body.sub, "The last one\u2019s at 23:10.");
+});
+
+test("the server only offers a restart when the hub can really do it, and an app that's unwell isn't called stopped", async () => {
+  const server = async (parts: HomeParts) => bodies(await homeLook(parts)(ask)).server;
+  assert.equal((await server({ containers: async () => containers(["jellyfin"]), canRestart: () => false })).sub, "Jellyfin.");
+  assert.equal((await server({ containers: async () => containers(["jellyfin"]) })).sub, "Jellyfin.");
+  const asked: (readonly string[])[] = [];
+  assert.equal((await server({ containers: async () => containers(["jellyfin"]), canRestart: (down) => { asked.push(down); return true; } })).sub, "Jellyfin. Say \u201crestart it\u201d.");
+  assert.deepEqual(asked, [["jellyfin"]]);
+  const unwell = await server({ containers: async () => containers([], ["sonarr"]), canRestart: () => true });
+  assert.deepEqual([unwell.big, unwell.sub, unwell.rows[0]], ["1 not well", "Sonarr.", ["Running", `${always.length} of ${always.length}`]]);
+  assert.equal((await server({ containers: async () => containers() })).big, "All good");
+  assert.equal((await server({ containers: async () => containers(), problems: async () => [{ code: "disk-low", message: "Disk is low: 9 of 100 GB free." }] })).big, "Disk\u2019s nearly full");
+  assert.equal((await homeLook({ containers: async () => ({ ...containers(), source: { state: "off", why: null } }) })(ask)).home.tabs.some((tab) => tab.id === "server"), false);
+});
+
+test("when it stopped is only said while the last thing seen was a stop", () => {
+  const stop = { at: "2026-05-12T16:52:00Z", kind: "container.stopped", facts: { name: "jellyfin" } };
+  assert.equal(sinceWhen(["jellyfin"], [stop]), "17:52");
+  assert.equal(sinceWhen(["jellyfin"], [stop, { ...stop, at: "2026-05-12T17:00:00Z", kind: "container.started" }]), null);
+  assert.equal(sinceWhen(["sonarr"], [stop]), null);
+  assert.equal(listWords(["A", "B", "C", "D"]), "A, B and 2 more");
+});
+
+test("a print stays twelve hours after it ends, says how it ended, and goes", () => {
+  const ended = { result: "finished", name: "Bracket", at: "2026-05-12T08:00:00Z", clock: "09:00", minutes: 75, layer: 10, layers: 20 };
+  const over = (more: object) => printTab({ live: false, now: null, ended: { ...ended, ...more }, spool: null, shape: null }, now)?.body;
+  assert.deepEqual([over({})?.big, over({})?.sub, over({})?.rows], ["Done", "Finished at 09:00.", [["Took", "1\u00a0h\u00a015"]]]);
+  assert.deepEqual([over({ result: "failed" })?.big, over({ result: "failed" })?.tone, over({ result: "failed" })?.draw?.share], ["Didn\u2019t finish", "bad", 0.5]);
+  assert.equal(over({ result: "unknown" })?.sub, "I didn\u2019t see how it ended.");
+  assert.equal(over({ at: "2026-05-12T05:23:00Z" }), undefined);
+  assert.equal(printTab(null, now), null);
+  assert.equal(printTab(printing({ percent: null, state: "preparing" }), now)?.body.big, "Getting ready");
+  assert.equal(printTab(printing({ percent: null }), now)?.body.draw?.share, null);
+  assert.equal(printTab(printing({ tone: "red", errors: ["The nozzle's blocked."] }), now)?.body.sub, "Done at 20:10. The nozzle\u2019s blocked.");
+  assert.equal(printTab(printing({ tone: "red" }, { live: false }), now), null);
+  assert.equal(typeof asPrint, "function");
+});
+
+test("guests get times and Busy, three cards, and nothing private at all", async () => {
+  const home = await homeLook({ ...all, reminders: () => [reminder("a private thing", "2026-05-12T17:40:00Z"), reminder("a private timer", "2026-05-12T17:40:00Z", { timer: true })], sessions: () => [{ name: "private", state: "waiting", since: now.toISOString(), lastSeen: now.toISOString() }], morning: async () => (await homeLook({})(ask)).home, goodnight: async () => goodnight })({ ...ask, guest: true });
+  assert.deepEqual(home.home.tabs.map((tab) => [tab.id, tab.name]), [["outside", "Outside"], ["next", "Busy"]]);
+  const { outside, next } = bodies(home);
+  assert.deepEqual([outside.kick, outside.big, home.home.opens], ["Guests are here", "Hello", "outside"]);
+  assert.deepEqual((outside.draw?.cards as { name: string; words: string }[]).map((card) => [card.name, card.words]), [["Outside", "4\u00b0, dry"], ["The moon", "Nearly full"], ["Busy", "19:00"]]);
+  assert.deepEqual([next.kick, next.big, next.rows, next.draw?.thing], ["Next, 19:00", "In 36\u00a0min", [["Ends", "20:00"]], "clock"]);
+  assert.deepEqual(home.notes, [{ tone: "next", what: "Timer", since: "Goes off at 18:40", tab: "timer" }]);
+  assert.deepEqual([home.morning, home.leave], [null, null]);
+  for (const word of ["Five", "private", "won", "9 of 10", "Jellyfin", "lampshade", "Lakeside", "Dentist", "wake"]) assert.equal(JSON.stringify(home).includes(word), false, word);
+});
+
+test("a guest's page with nothing to show still says hello", async () => {
+  const home = await homeLook({})({ ...ask, guest: true });
+  assert.deepEqual([home.home.tabs.length, home.home.tabs[0].body?.state, home.home.tabs[0].body?.big], [1, "empty", "Hello"]);
+});
+
+const goodnight: GoodnightPage = {
+  kind: "goodnight",
+  at: now.toISOString(),
+  guest: false,
+  today: { date: "2026-05-12", weekday: "Tuesday", office: true, items: [], more: 0 },
+  tomorrow: { date: "2026-05-13", weekday: "Wednesday", office: false, items: [{ time: "09:30", title: "Dentist", note: null, kind: "event", done: false }], more: 0, afternoon: null, first: "09:30" },
+  wake: "07:45",
+  line: "",
+  sources: { calendar: "ok", office: "ok", reminders: "ok", trains: "ok" },
+};
+
+test("the night page is one line about tomorrow, and says only sleep well when it can't know", async () => {
+  const night = (await homeLook({ goodnight: async () => goodnight, moon: all.moon })(ask)).night;
+  const body = night?.tabs[0].body;
+  assert.deepEqual([night?.id, body?.kick, body?.big, body?.sub, body?.rows], ["night", "Tomorrow", "Home day", "I\u2019ll wake you at 07:45.", [["First thing", "09:30"]]]);
+  assert.deepEqual([body?.draw?.lit, body?.draw?.growing], [0.95, true]);
+  assert.equal((await homeLook({ goodnight: async () => ({ ...goodnight, wake: null }) })(ask)).night?.tabs[0].body?.sub, "First thing: Dentist at 09:30.");
+  assert.equal((await homeLook({})(ask)).night?.tabs[0].body?.big, "Sleep well");
+  assert.equal((await homeLook({ goodnight: async () => goodnight })({ ...ask, guest: true })).night?.tabs[0].body?.big, "Sleep well");
+});
+
+const quietRead: HomeNotesRead = { server: null, problems: null, backup: null, print: null, sessions: [], reminders: [], bins: null, parcels: null, countdowns: [], disruption: null, watched: [], jarvis: null };
+
+test("every kind of thing that needs him is a note, worst first, with what, since when and its kind", () => {
+  const notes = homeNotes({
+    server: serverSeen(containers(["jellyfin"]), [{ at: "2026-05-12T16:52:00Z", kind: "container.stopped", facts: { name: "jellyfin" } }]),
+    problems: [{ code: "wifi-reconnects", message: "Wi-Fi reconnected 3 times in the last 24 hours." }, { code: "backup-failed", message: "The last backup failed: x." }],
+    backup: { lastRun: { time: "2026-05-12T03:00:00Z", problem: "x" }, lastSuccess: null },
+    print: { word: "needs a look", name: "Bracket", error: null },
+    sessions: [{ name: "lab", state: "waiting", since: "2026-05-12T16:40:00Z", lastSeen: "" }, { name: "other", state: "working", since: "2026-05-12T16:40:00Z", lastSeen: "" }],
+    reminders: [reminder("Ring the bank", "2026-05-12T17:50:00Z"), reminder("Tomorrow's thing", "2026-05-13T17:50:00Z"), reminder("pasta", "2026-05-12T17:40:00Z", { timer: true })],
+    bins: { key: "2026-05-12", title: "Bins out tonight", bins: ["Green bin"], line: "", note: null },
+    parcels: { count: 2, shops: ["A shop"], more: 1 },
+    countdowns: [{ name: "Holiday", days: 3 }, { name: "Far off", days: 90 }],
+    disruption: { title: "Disruption today", kind: "strike", summary: "Fewer trains all day", way: "", more: 0 },
+    watched: [{ from: "Elmfield", at: "18:51", to: null, stop: "Elmfield", side: "leave", minutes: 5, expected: null, left: null, late: null, platform: null, state: "cancelled", standIn: false } as never],
+    jarvis: { running: false },
+  }, now, false);
+  assert.deepEqual(notes.map((note) => [note.tab, note.tone, note.what, note.since]), [
+    ["server", "bad", "Jellyfin\u2019s stopped", "Since 17:52"],
+    ["alerts", "bad", "Wi\u2011Fi reconnected 3 times in the last 24 hours", "Now"],
+    ["backup", "bad", "The backup failed", "At 04:00"],
+    ["print", "bad", "The print needs a look", "Bracket"],
+    ["train", "bad", "The 18:51 is cancelled", "From Elmfield"],
+    ["timer", "next", "Timer: pasta", "Goes off at 18:40"],
+    ["claude", "next", "Claude\u2019s waiting for you", "lab, since 17:40"],
+    ["train", "next", "Disruption today", "Fewer trains all day"],
+    ["reminder", "next", "Ring the bank", "At 18:50"],
+    ["bins", "next", "Bins go out tonight", "Green bin"],
+    ["parcels", "next", "2 parcels due today", "From A shop and 1 more"],
+    ["jarvis", "next", "Jarvis isn\u2019t running", "Start him on the server"],
+  ]);
+  assert.deepEqual(homeNotes({ ...quietRead, countdowns: [{ name: "Holiday", days: 3 }, { name: "Far off", days: 90 }] }, now, false).map((note) => [note.what, note.since]), [["Holiday", "In 3 days"]]);
+  assert.deepEqual(homeNotes(quietRead, now, false), []);
+});
+
+test("a timer leaves the notes for its last minute, and a yesterday's failed backup says the day", () => {
+  const at = (ms: number) => homeNotes({ ...quietRead, reminders: [reminder("pasta", new Date(now.getTime() + ms).toISOString(), { timer: true })] }, now, false).length;
+  assert.deepEqual([at(61_000), at(60_000), at(-1)], [1, 0, 0]);
+  assert.equal(homeNotes({ ...quietRead, backup: { lastRun: { time: "2026-05-11T03:00:00Z", problem: "x" }, lastSuccess: null } }, now, false)[0].since, "Monday, 04:00");
+});
+
+test("small words", () => {
+  assert.deepEqual([lengthWords(5), lengthWords(60), lengthWords(106)], ["5\u00a0min", "1\u00a0h", "1\u00a0h\u00a046"]);
+  assert.equal(moonWords({ lit: 0.95, phase: "waning gibbous" }), "Nearly full");
+  assert.equal(moonWords({ lit: 0.6, phase: "waxing gibbous" }), "Waxing gibbous");
+  assert.equal(underOf(new Date("2026-05-12T23:30:00Z")), "Tuesday night");
+});

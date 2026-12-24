@@ -108,3 +108,9 @@ paths:
 - Several balls of grains in one drawing: `pen.swarm(..., { wait: true })` for each and one `pen.settle(a)` after. Settling each by itself copies the whole canvas every time and cost four times as much.
 - A phrase in quotes on the wall goes in `look/asks.ts`, never in a page file: `by` is the id in `jarvis/src/phrases.ts` that must catch it, or `claude` says why it goes to Claude; `his` and `hub` are everything it needs, and `guests` is for what a guest chat can really do. `jarvis/src/asks.test.ts` checks all of it, and that each tool named is one he has. A phrase is never cut short with an ellipsis: `filled` drops one that's too long.
 - `look/listed.ts` is the wall's 18 pages in their nine groups, and `listedNow` which are there: a page is there when its reader is (`look.has`), so a page's own file decides.
+## Home, its notes and the night page
+- `api/src/modules/look/pages/home.ts` is pure words over `HomeParts`, plain readers handed in: each is optional, and one that's missing means no tab, one that throws or takes 5 seconds means "No answer" on that tab only. Good morning and Leave now come in the same way, as `morning` and `leave`.
+- A tab's `due` is how many minutes until he has to move. `opensAt` picks: due in 30 minutes, then red, then what's next. The order of the tabs never changes, only which one opens.
+- Notes are in `home-notes.ts`. A note's `tab` is its kind (`noteKinds`), which is how the guest rules hide it and how Home leaves out a note its open tab already says. `server`, `train` and `print` are both kinds and tabs. All of them are sent, worst first; the screen shows two.
+- `cut` in `parts.ts` keeps no-break spaces: "16 min" must never break over two lines.
+- For a guest the readers for the private parts aren't even asked. Test a new part there first.

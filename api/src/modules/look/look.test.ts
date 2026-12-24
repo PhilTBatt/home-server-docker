@@ -24,6 +24,7 @@ test("words are cut to the room they have, at a space when there's one near", ()
   assert.equal(cut("A really rather long name for a thing", 20), "A really rather…");
   assert.equal(cut("Supercalifragilistic", 10), "Supercali…");
   assert.equal(cut("x".repeat(400), 28).length, 28);
+  assert.equal(cut("Leave in\n 16\u00a0min", 28), "Leave in 16\u00a0min");
 });
 
 test("a row with nothing in it is left out, and there are never more than three", () => {
