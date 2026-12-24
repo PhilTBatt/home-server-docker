@@ -1,6 +1,6 @@
 # The PC studio
 
-A page on the phone (`hub/pc.html`, from the PC studio tile in the Workshop, under More) to plan a PC on an open case, see whether its parts fit together, start it step by step, see what it costs and learn to build one in 11 lessons. Jarvis and Claude Code can read and change the open build, the wall can show it in 3D and a photo of the real PC can be checked against it. The studio has no switch; the photo check has one (`PC_PHOTO_CHECK`).
+A page on the phone (`hub/pc.html`, from More's PC studio tile) to plan a PC on an open case, see whether its parts fit together, start it step by step, see what it costs and learn to build one in 11 lessons. Jarvis and Claude Code can read and change the open build, the wall can show it in 3D and a photo of the real PC can be checked against it. The studio has no switch; the photo check has one (`PC_PHOTO_CHECK`).
 
 Where things are:
 - `hub/src/pc/`: the pure parts (the model, checker, power figures, parts list reader, store, layout, Turn it on run, costs, lessons, photo check and 3D scene), no DOM. `hub/src/pc/ui/` is the Preact page, `hub/src/pc.tsx` its entry, `hub/pc*.css` its styles. `hub/pc-*.test.js` are its tests.

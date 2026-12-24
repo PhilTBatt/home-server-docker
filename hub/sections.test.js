@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PageDocument } from "./page-dom.js";
 import { featuresOf } from "./page-replies.js";
-import { cardOn, cardRules, hashOf, inside, isTab, movedHashes, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, viewsOn, wayTo } from "./sections.js";
+import { cardOn, cardRules, hashOf, isTab, movedHashes, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, viewsOn } from "./sections.js";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const page = new PageDocument(html, {});
@@ -39,7 +39,7 @@ test("every page on the map is in index.html with its name at the top, and a sec
 test("a section is there only while one of its cards is on, and a tab always is", () => {
   assert.deepEqual(sectionsOn({}).map((one) => one.id), ["workshop", "circuits", "pc", "room", "health", "security", "settings", "uses"]);
   for (const one of pages.filter((each) => !isTab(each.id) && each.file === undefined)) {
-    const cards = [one, ...inside(one.id)].flatMap((each) => each.views.flatMap((view) => view.cards));
+    const cards = [one, ...(one.inside ?? []).map((id) => pageOf(id))].flatMap((each) => each?.views.flatMap((view) => view.cards) ?? []);
     assert.ok(sectionsOn(all).includes(one), one.id);
     assert.equal(sectionsOn(all, new Set(cards)).includes(one), false, `${one.id} goes when all its cards have`);
     for (const card of cards) assert.ok(sectionsOn(all, new Set(cards.filter((other) => other !== card))).includes(one), `${one.id} stays for ${card}`);

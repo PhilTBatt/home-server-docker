@@ -580,25 +580,6 @@ details details {
   display: none;
 }
 
-.card.carry-on {
-  width: 100%;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-}
-
-.carry-on::after {
-  content: "";
-  flex: 0 0 8px;
-  width: 8px;
-  height: 8px;
-  margin-right: 2px;
-  border-right: 2px solid var(--accent);
-  border-top: 2px solid var(--accent);
-  transform: rotate(45deg);
-}
-
 .door {
   width: 100%;
   border: none;

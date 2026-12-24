@@ -120,13 +120,11 @@ test("a section's back button and its tile are at least 44px each way", () => {
   assert.ok(pxOf(ruleOf(".section-tile"), "min-height") >= least);
 });
 
-test("the shared parts are big enough to tap: a view's segment even with five at 320px wide, a dropdown and its options, See all, a folded section, a sheet's close button and the main button", () => {
+test("the shared parts are big enough to tap: a view's segment even with four at 360px wide, a dropdown and its options, See all, a folded section, a sheet's close button and the main button", () => {
   const box = ruleOf(".segments");
-  const inside = 320 - 2 * 16 - 2 * pxOf(box, "padding") - 2 - 4 * pxOf(box, "gap");
-  assert.ok(Math.max(...pages.map((page) => page.views.length)) <= 5, "with six or more the page needs rows instead");
-  assert.ok(inside / 5 >= least);
-  const letters = pages.filter((page) => page.views.length === 5).map((page) => page.views.map((view) => view.name).join("").length);
-  assert.ok(letters.every((count) => count <= 26), "five names any longer than the Workshop's don't fit at 320px wide, which was measured in Chrome");
+  const inside = 360 - 2 * 16 - 2 * pxOf(box, "padding") - 2 - 3 * pxOf(box, "gap");
+  assert.ok(Math.max(...pages.map((page) => page.views.length)) <= 4, "with five or more the page needs rows instead");
+  assert.ok(inside / 4 >= least);
   assert.ok(pxOf(ruleOf(".segment"), "height") >= least);
   for (const name of [".pick", ".option", ".see-all", ".fold > summary", ".primary"]) assert.ok(pxOf(ruleOf(name), "min-height") >= least, name);
   assert.equal(valueOf(ruleOf(".sheet-close"), "flex"), "0 0 44px");

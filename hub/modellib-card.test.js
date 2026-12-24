@@ -195,7 +195,7 @@ test("a model goes to the wall, onto the print list linked to itself, and is del
 test("a thing on the print list that's linked to a model in the library shows its picture and opens it", async () => {
   const list = pageReplies()["/api/print-list"];
   const page = await workshop({ "/api/print-list": { ...list, items: [{ ...list.items[0], model: { id: "printables-101", title: "Cable clip v3" } }, { ...list.items[1], model: { id: "000000ab", title: "my hook" } }, { ...list.items[2], model: { id: "printables-555", title: "Not in the library" } }] } });
-  await page.open("workshop/print");
+  await page.settle();
   const items = page.byId("printlist-rows").querySelectorAll("li");
   const links = items.map((/** @type {any} */ one) => one.querySelector(".printlist-model"));
   assert.deepEqual(links.map((/** @type {any} */ one) => (one === null ? null : [one.querySelector("img")?.src ?? null, one.getAttribute("aria-label")])), [["/api/model-library/000000aa/picture", "Open the model for A hook for the hallway"], [null, "Open the model for Cable clips"], null]);

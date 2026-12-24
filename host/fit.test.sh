@@ -83,17 +83,9 @@ echo '<!doctype html><title>Lost</title>' > "$copy/hub/lost.html"
 check_has "a page nothing opens" "wrong phone: nothing opens lost.html" "$(fit)"
 rm "$copy/hub/lost.html"
 
-change hub/sections.js 'tab: "more", place: "security"' 'tab: "more", place: "safety"'
+change hub/sections.js 'inside: ["privacy"]' 'inside: []'
 check_has "a page of the app nothing leads to" "wrong phone: nothing opens the page What the hub knows about me" "$(fit)"
 restore hub/sections.js
-
-change hub/index.html 'data-doors="workshop"' 'data-doors="workshops"'
-check_has "a studio, once the Workshop has no tiles" "wrong phone: nothing opens the page Circuit studio" "$(fit)"
-restore hub/index.html
-
-change hub/src/circuits/ui/top-bar.tsx 'href="/#more"' 'href="/#workshop"'
-check "a studio that goes back to the page its tile is on" "" "$(fit | grep '^wrong ')"
-restore hub/src/circuits/ui/top-bar.tsx
 
 change hub/sections.js 'icon: "bin"' 'icon: "dustbin"'
 check_has "a page whose picture doesn't exist" "wrong phone: the page Bins has no picture called dustbin" "$(fit)"
