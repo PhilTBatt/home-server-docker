@@ -90,7 +90,7 @@ test("the page is a full page, off targets(), and its CSS is prefixed pz- with t
   const css = readFileSync(new URL("./wall-party.css", import.meta.url), "utf8");
   const classes = [...css.matchAll(/\.([a-z][a-z0-9-]*)/g)].map((match) => match[1]).filter((name) => !["stage", "system", "jarvis", "top", "clock", "middle", "morning", "quiet"].includes(name));
   assert.ok(classes.every((name) => name.startsWith("pz-")), classes.filter((name) => !name.startsWith("pz-")).join(" "));
-  const others = ["wall.css", "style.css", ...["city", "devices", "football", "growth", "low-power", "morning", "pong", "room", "touch", "window", "dealwatch", "diagnostics", "gaming", "house", "mission", "mum", "projects", "sky", "train"].map((name) => `wall-${name}.css`)].map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8")).join("\n");
+  const others = ["wall.css", "style.css", ...["city", "devices", "football", "growth", "low-power", "morning", "room", "touch", "window", "dealwatch", "diagnostics", "gaming", "house", "mission", "mum", "projects", "sky", "train"].map((name) => `wall-${name}.css`)].map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(others, /\.pz-/, "no other stylesheet uses the prefix");
   for (const size of css.matchAll(/font-size: (\d+)px/g)) assert.ok(Number(size[1]) >= 14, size[0]);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n {2}\.pz-page,\n {2}\.pz-page \* \{\n {4}animation: none !important;/);

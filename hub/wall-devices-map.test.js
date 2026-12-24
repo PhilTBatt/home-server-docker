@@ -164,7 +164,7 @@ test("the new pages' CSS is prefixed, at least 14px, linked from the wall, and h
   const allowed = /^(dm|es)-|^(dv|ex)-page$|^dv-map$|^ex-sweep$/;
   assert.deepEqual(classes.filter((name) => !allowed.test(name)), []);
   for (const found of css.matchAll(/font-size: (\d+)px/g)) assert.ok(Number(found[1]) >= 14, found[0]);
-  const others = ["wall.css", "wall-low-power.css", "wall-pong.css", "wall-sky.css", "style.css"].map((name) => readFileSync(new URL(name, hubFolder), "utf8")).join("\n");
+  const others = ["wall.css", "wall-low-power.css", "wall-sky.css", "style.css"].map((name) => readFileSync(new URL(name, hubFolder), "utf8")).join("\n");
   assert.doesNotMatch(others, /\.(dm|es)-/);
   const html = readFileSync(new URL("wall.html", hubFolder), "utf8");
   assert.match(html, /<link rel="stylesheet" href="wall-devices.css">/);

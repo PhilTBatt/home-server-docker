@@ -68,7 +68,7 @@ test("the page is wired in: a detail page, on the map of maps, a full page that 
   assert.ok(!/style=/.test(section));
   assert.match(html, /<link rel="stylesheet" href="wall-dealwatch.css">/);
   const mine = readFileSync(new URL("./wall-dealwatch.css", import.meta.url), "utf8");
-  const others = ["wall.css", "style.css", "wall-low-power.css", "wall-pong.css", "wall-sky.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
+  const others = ["wall.css", "style.css", "wall-low-power.css", "wall-sky.css"].map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(others, /\.dw-|dw-shown/, "no other sheet uses the dw- prefix");
   for (const one of mine.match(/\.[a-z][a-z0-9-]*/g) ?? []) assert.ok(/^\.(dw-|stage$|system$|jarvis$|top$|clock$|middle$|morning$|quiet$)/.test(one), one);
   for (const size of mine.matchAll(/font-size: (\d+)px/g)) assert.ok(Number(size[1]) >= 14, size[0]);

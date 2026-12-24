@@ -11,7 +11,6 @@ import { clearOnNtfy, lockWith, lockedNtfyWhy, postToNtfy, sendToNtfy } from "..
 import { createLockdown, lockdownPath, type Lockdown } from "./lockdown.js";
 import { noPin, phoneOnly, pinShut, sessionsNeeded, switchedOff, wrongPin, wrongYes } from "./routes.js";
 import { lockedWallReads, wallLockedOut } from "./gate.js";
-import { gameOpenRoutes, gameWallRead } from "../games/routes.js";
 import { printerWallReads } from "../printer/routes.js";
 import { modelPictureRead } from "../models/routes.js";
 import { libraryWallReads } from "../modellibrary/routes.js";
@@ -233,7 +232,7 @@ test("while locked the wall's token reads only GET /wall and GET /wall/jarvis, w
   assert.equal((await app.inject({ method: "GET", url: "/wall", headers: wall })).statusCode, 200);
   const jarvis = await app.inject({ method: "GET", url: "/wall/jarvis?after=999999", headers: wall });
   assert.notEqual(jarvis.statusCode, 423);
-  for (const url of ["/wall/pages/server", "/wall/weather", "/wall/wand", "/wall/voice/next", "/wall/loudness", "/wall/sky", "/wall/pong"]) {
+  for (const url of ["/wall/pages/server", "/wall/weather", "/wall/wand", "/wall/voice/next", "/wall/loudness", "/wall/sky"]) {
     const reply = await app.inject({ method: "GET", url, headers: wall });
     assert.deepEqual([reply.statusCode, reply.json()], [423, wallLockedOut], url);
     const cookied = await app.inject({ method: "GET", url, cookies: { wall_token: wallToken } });
@@ -352,10 +351,10 @@ function routesOf(printed: string): [string, string][] {
 }
 
 test("while locked every route the wall's token can read gets the 423 but GET /wall and GET /wall/jarvis, found by sending it to every route the API has, the cards, pictures and pages from Claude included", async () => {
-  assert.deepEqual([...wallTokenRoutes].sort(), [...new Set([...wallReads, notebookPhotoRead, gameWallRead, wallOpenedRoute, ...printerWallReads, modelPictureRead, ...libraryWallReads, ...shapeWallReads])].sort());
+  assert.deepEqual([...wallTokenRoutes].sort(), [...new Set([...wallReads, notebookPhotoRead, wallOpenedRoute, ...printerWallReads, modelPictureRead, ...libraryWallReads, ...shapeWallReads])].sort());
   for (const route of lockedWallReads) assert.ok(wallTokenRoutes.has(route), route);
   const { lockdown } = await madeLockdown();
-  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", WALL_GAMES: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on", MODELS: "on" });
+  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on", MODELS: "on" });
   const app = await buildApp({ logger: false, config, lockdown, claudePagesFolder: await mkdtemp(join(tmpdir(), "lockdown-pages-")) });
   await app.ready();
   const routes = routesOf(app.printRoutes({ commonPrefix: false }));
@@ -382,7 +381,7 @@ test("while locked every route the wall's token can read gets the 423 but GET /w
 
 test("the routes that need no credential are a fixed list, found by sending nothing to every route the API has, and none of them reads a body over 1 KiB from a caller nobody has checked", async () => {
   const mostOpenBody = 1024;
-  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", WALL_GAMES: "on", WALL_PAIR_WINDOW: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on" });
+  const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", WALL_PAIR_WINDOW: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on" });
   const app = await buildApp({ logger: false, config, claudePagesFolder: await mkdtemp(join(tmpdir(), "open-pages-")) });
   await app.ready();
   const routes = routesOf(app.printRoutes({ commonPrefix: false }));
@@ -393,9 +392,9 @@ test("the routes that need no credential are a fixed list, found by sending noth
   for (const [method, path] of routes) {
     if (!turnedAway(await app.inject({ method: method as never, url: urlOf(path) }))) open.push(`${method} ${path.replace(/(.)\/$/, "$1")}`);
   }
-  assert.deepEqual(open.sort(), ["POST /auth/login", "POST /auth/logout", "POST /wall/pair", "GET /wall/pair", "POST /wall/logout", ...gameOpenRoutes, pageServeRoute].sort(), "a new route that needs no credential must be added to this list, with a small bodyLimit if it takes a body");
+  assert.deepEqual(open.sort(), ["POST /auth/login", "POST /auth/logout", "POST /wall/pair", "GET /wall/pair", "POST /wall/logout", pageServeRoute].sort(), "a new route that needs no credential must be added to this list, with a small bodyLimit if it takes a body");
   const withBody = open.filter((route) => !route.startsWith("GET "));
-  assert.deepEqual(withBody.sort(), ["POST /auth/login", "POST /auth/logout", "POST /games/pong/aim", "POST /games/pong/join", "POST /games/pong/leave", "POST /wall/logout", "POST /wall/pair"]);
+  assert.deepEqual(withBody.sort(), ["POST /auth/login", "POST /auth/logout", "POST /wall/logout", "POST /wall/pair"]);
   for (const route of withBody) {
     const [method, path] = route.split(" ") as [string, string];
     for (const type of ["application/json", "text/plain"]) {

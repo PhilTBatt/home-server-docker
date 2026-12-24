@@ -144,7 +144,7 @@ test("the wall's room page uses rt- classes only, its own stage word, and nothin
   const css = readFileSync(new URL("./wall-room.css", import.meta.url), "utf8");
   for (const selector of css.match(/\.[a-z][a-z-]*/g) ?? []) assert.match(selector, /^\.(?:rt-[a-z-]+|stage|system|jarvis|top|clock|middle|morning|quiet)$/, selector);
   assert.doesNotMatch(css, /infinite/);
-  const others = ["wall.css", "wall-low-power.css", "wall-pong.css", "wall-sky.css"].map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8")).join("\n");
+  const others = ["wall.css", "wall-low-power.css", "wall-sky.css"].map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(others, /\.rt-/, "no other wall styles use rt-");
   for (const size of css.match(/font-size:\s*(\d+)px/g) ?? []) assert.ok(Number(size.replace(/\D/g, "")) >= 14, size);
 });

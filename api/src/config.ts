@@ -153,7 +153,6 @@ export type WallSettings = {
   cityGrowth?: true;
   shapedOrbit?: true;
   voice?: true;
-  games?: true;
   musicBars?: true;
   sky?: SkySettings;
   cityWindow?: true;
@@ -596,8 +595,6 @@ function readSettings(env: Record<string, string | undefined>): Config {
   if (wall.cityStandby === true && wall.standby === null) notAllowed.push("WALL_CITY_STANDBY (on needs WALL_STANDBY set to minutes too)");
   if (readChoice("WALL_VOICE", ["off", "on"] as const, false) === "on") wall.voice = true;
   if (wall.voice === true && !features.wall) notAllowed.push("WALL_VOICE (on needs WALL_TOKEN set too)");
-  if (readChoice("WALL_GAMES", ["off", "on"] as const, false) === "on") wall.games = true;
-  if (wall.games === true && !features.wall) notAllowed.push("WALL_GAMES (on needs WALL_TOKEN set too)");
   const handsText = read("HANDS", false);
   picked.HANDS = handsText === "on" ? "on" : "off";
   if (handsText !== "" && handsText !== "off" && handsText !== "on") notAllowed.push("HANDS (in the top-level .env: off or on)");
