@@ -150,6 +150,15 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: Your models look right in 3D: crisp edges, smooth curves, in the colour you last printed them, on the printer's bed at its real size. On your phone, tap two points to measure in millimetres, and it says when one won't fit the printer.
 - 2026-12-24: Start a project in the Workshop on your phone and keep a thing's circuits, models, prints, log entries, notes and next step together. Add something from its own sheet, or just look at it on the wall and tell me which project.
 - 2026-12-24 JARVIS_HUB_ACTIONS: Say add this to the walker project and I put in what's on the workbench, or what you last worked on. Name a thing and I put that in instead. Ask what's next on it and I read you the next step.
+- 2026-12-24: There's a Design studio on your phone, under More. Tap a shape onto the printer's bed, drag it, pull a face to resize it, type an exact size, cut one from another, hollow a box and give it a lid that fits.
+- 2026-12-24: The Design studio checks a design as you change it: will it fit the bed, print without supports, are the walls thick enough, does a screw fit its hole, will it stand. Show me lights the place.
+- 2026-12-24: The Design studio has machines: gears, a rack, a hinge, a slider, a crank, a cam and a ratchet. Pick a gear and Mesh with another, or Make it move, then Run: it's worked out from the real shapes and stops where parts hit.
+- 2026-12-24: If you switch ideas from Claude on, the Design studio gives four different takes on what you ask for, as real designs. Open one, or grow four more from it. With a design open, type make that five millimetres thicker.
+- 2026-12-24 JARVIS_HUB_TOOLS: Ask me what's wrong with the design open in the Design studio, or to change it, like make the wall three millimetres.
+- 2026-12-24: The Design studio has real mechanisms to take apart: a lock, a clock escapement, a planetary gearbox, a ratchet spanner and a camshaft. Run one, pull it apart, tap a part, and build it back up piece by piece.
+- 2026-12-24: With ideas from Claude on, name a real thing in the Design studio and get a working model of how it works inside, marked well known or a best guess. There's a separate switch for doing it from a photo.
+- 2026-12-24: A design can leave the Design studio: under the three dots, Print it or show it saves it to your models, adds it to the print list, or puts it on the wall's workbench.
+- 2026-12-24 JARVIS_HUB_TOOLS: Once a design has been saved to your models from the Design studio, say show me my design and I'll put it on the wall.
 
 ## Already told
 

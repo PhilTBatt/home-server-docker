@@ -12,6 +12,7 @@ import { fiveASideNoYesTools, fiveASideReadTools } from "./five-a-side-tools.js"
 import { designNeverTools, designReadTools, modelsReadTools, printListNoYesTools, printListReadTools } from "./print-list-tools.js";
 import { printerNoYesTools, printerReadTools, printerYesTools } from "./printer-tools.js";
 import { changePcBuildText, pcNoYesTools, type PcGate } from "./pc-tools.js";
+import { changeStudioDesignText, forgeNoYesTools, showStudioDesignText, type ForgeGate } from "./forge-tools.js";
 import { lightNoYesTools, lightReadTools } from "./lights-tools.js";
 import { sceneActionTools, sceneReadTools, setSceneText } from "./scene-tools.js";
 import { restartActionTools, restartReadTools, restartText } from "./restart-tools.js";
@@ -34,9 +35,9 @@ export const hubToolPrefix = `mcp__${hubServerName}__`;
 export const hubMusicReadTools = ["get_spotify_playing", "get_spotify_devices", "get_spotify_queue", "get_spotify_search", "get_spotify_playlists"];
 export const hubMusicControls = ["spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat", "spotify_queue_add", "spotify_transfer", "party_skip_vote"];
 export const hubMusicChanges = ["spotify_playlist_add", "spotify_save"];
-export const hubReadTools = ["get_status", "get_build_guide", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_mission", "get_spend", "get_explanation", "get_timings", "get_phrases", "get_last_patch", "get_roadmap", "get_routines", "search_hub", "get_patterns", "get_app_opens", "get_deck", "get_dog_log", "get_house_sounds", "get_parts", "get_tvs", "get_goodnight", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_deal_page", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_house_map", "get_room_twin", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_friends_online", "get_calendar", "get_mail", ...deliveriesReadTools, ...listReadTools, ...printListReadTools, ...fiveASideReadTools, ...printerReadTools, ...circuitReadTools, "get_pc_build", "get_page_sets", "get_wall_pin", "get_lockdown", "get_trams", "get_planes", "get_bins", "get_city_growth", "get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube", "get_football", "get_connections", "get_personal_data", "get_commute", "get_recap", "get_wrapped", "get_diagnostics", "get_lab_notebook", "get_party", "get_station_board", ...countdownReadTools, "get_screens", "get_tram_radar", ...trainReadTools, ...trainShareReadTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...trainLinesReadTools, ...lightReadTools, ...sceneReadTools, ...doorReadTools, ...restartReadTools, ...modelsReadTools, ...sensorReadTools, ...filamentReadTools, ...workshopLogReadTools, ...designReadTools, ...makingReadTools, ...hubMusicReadTools];
+export const hubReadTools = ["get_status", "get_build_guide", "get_alerts", "get_features", "get_downloads", "get_library", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_mode", "get_held_notifications", "get_reminders", "get_chore", "get_nightly_tests", "get_sessions", "get_events", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_mission", "get_spend", "get_explanation", "get_timings", "get_phrases", "get_last_patch", "get_roadmap", "get_routines", "search_hub", "get_patterns", "get_app_opens", "get_deck", "get_dog_log", "get_house_sounds", "get_parts", "get_tvs", "get_goodnight", "get_office_days", "get_leave_nudge", "get_media", "search_media", "get_deal_status", "get_deal_searches", "get_deal_page", "get_catch_up", "get_github", "get_devices", "get_explorer", "get_xbox", "get_projects", "get_house_map", "get_room_twin", "get_deal_matches", "get_deal_listing", "get_deal_hidden", "get_forecast", "get_forecast_compare", "get_forecast_here", "get_image_updates", "get_sky", "get_steam", "get_play_time", "get_friends_online", "get_calendar", "get_mail", ...deliveriesReadTools, ...listReadTools, ...printListReadTools, ...fiveASideReadTools, ...printerReadTools, ...circuitReadTools, "get_pc_build", "get_studio_design", "get_page_sets", "get_wall_pin", "get_lockdown", "get_trams", "get_planes", "get_bins", "get_city_growth", "get_library_shelves", "search_library", "get_library_title", "get_youtube", "search_youtube", "get_football", "get_connections", "get_personal_data", "get_commute", "get_recap", "get_wrapped", "get_diagnostics", "get_lab_notebook", "get_party", "get_station_board", ...countdownReadTools, "get_screens", "get_tram_radar", ...trainReadTools, ...trainShareReadTools, ...railRadarReadTools, ...reachReadTools, ...leavePlanReadTools, ...trainLinesReadTools, ...lightReadTools, ...sceneReadTools, ...doorReadTools, ...restartReadTools, ...modelsReadTools, ...sensorReadTools, ...filamentReadTools, ...workshopLogReadTools, ...designReadTools, ...makingReadTools, ...hubMusicReadTools];
 export const hubActionTools = ["scan_library", "stop_download", "start_download", "add_watcher", "cancel_watcher", "cancel_reminder", "run_chore", "request_media", "accept_pattern", "update_container", "play_library", "save_room_layout", ...countdownActionTools, ...phoneInboxActionTools, ...listActionTools, ...trainWatchActionTools, ...leavePlanActionTools, ...hubMusicControls, ...hubMusicChanges, "save_routine", "remove_routine", ...sceneActionTools, ...doorActionTools, ...restartActionTools, ...printerYesTools];
-export const hubNoYesTools = ["set_reminder", "snooze_reminder", "offer_pattern", "party_playing", ...countdownNoYesTools, "stop_phone_ring", ...listNoYesTools, ...printListNoYesTools, ...fiveASideNoYesTools, ...printerNoYesTools, ...circuitNoYesTools, "change_pc_build", ...lightNoYesTools, ...doorNoYesTools, ...makingNoYesTools];
+export const hubNoYesTools = ["set_reminder", "snooze_reminder", "offer_pattern", "party_playing", ...countdownNoYesTools, "stop_phone_ring", ...listNoYesTools, ...printListNoYesTools, ...fiveASideNoYesTools, ...printerNoYesTools, ...circuitNoYesTools, "change_pc_build", "change_studio_design", "show_studio_design", ...lightNoYesTools, ...doorNoYesTools, ...makingNoYesTools];
 export const hubWallTools = ["open_wall_page", "show_library_title", "show_station_board", ...trainWallTools, ...trainLinesWallTools];
 export const hubDeckbuilderTools = ["get_deckbuilder", "get_deckbuilder_run"];
 export const hubNeverTools = ["set_deckbuilder_card", ...designNeverTools];
@@ -57,7 +58,7 @@ export const noTorrentError = "No torrent with that hash";
 export const typeYes = "Type yes to let him, or anything else to stop it";
 export const mostPhoneQuestion = 1500;
 
-export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; reminderYes?: boolean; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean; canvas?: boolean; mapMarks?: boolean; morning?: boolean; doorClose?: boolean; later?: boolean; circuitGate?: Pick<CircuitGate, "asks" | "saw">; pcGate?: Pick<PcGate, "asks" | "saw"> };
+export type HubServer = { command: string; args: string[]; token: string; actions?: boolean; musicYes?: MusicYes; reminderYes?: boolean; wallPages?: boolean; builtPages?: boolean; pageSets?: boolean; voiceMore?: boolean; lockdown?: boolean; deckbuilder?: boolean; places?: boolean; canvas?: boolean; mapMarks?: boolean; morning?: boolean; doorClose?: boolean; later?: boolean; circuitGate?: Pick<CircuitGate, "asks" | "saw">; pcGate?: Pick<PcGate, "asks" | "saw">; forgeGate?: ForgeGate };
 
 export function hubServerFor(token: string, actions = false, file = hubServerFile, musicYes: MusicYes = defaultMusicYes): HubServer {
   return { command: process.execPath, args: [file], token, actions, musicYes };
@@ -115,10 +116,11 @@ export function reminderLure(input: unknown): string[] {
   ];
 }
 
-export function needsHubYes(server: Pick<HubServer, "musicYes" | "reminderYes" | "circuitGate" | "pcGate"> | undefined, name: string, input?: unknown): boolean {
+export function needsHubYes(server: Pick<HubServer, "musicYes" | "reminderYes" | "circuitGate" | "pcGate" | "forgeGate"> | undefined, name: string, input?: unknown): boolean {
   if (hubLaterTools.includes(name)) return true;
   if (circuitNoYesTools.includes(name)) return server?.circuitGate?.asks() !== false;
   if (pcNoYesTools.includes(name)) return server?.pcGate?.asks() !== false;
+  if (forgeNoYesTools.includes(name)) return server?.forgeGate?.asks() !== false;
   if (name === "set_reminder") return server?.reminderYes === true && reminderLure(input).length > 0;
   if (sceneActionTools.includes(name)) return (server?.musicYes ?? defaultMusicYes) === "all";
   if (!isHubAction(name)) return false;
@@ -373,6 +375,8 @@ export function actionQuestion(name: string, input: unknown): string {
     clear_list: clearListText(input),
     change_circuit: changeCircuitText(input),
     change_pc_build: changePcBuildText(input),
+    change_studio_design: changeStudioDesignText(input),
+    show_studio_design: showStudioDesignText,
     ...doorQuestions,
   };
   if (name === "request_media") {

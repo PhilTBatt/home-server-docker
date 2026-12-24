@@ -34,6 +34,11 @@
 	header @hands_page Content-Security-Policy "connect-src 'self'" "connect-src 'self' ws://127.0.0.1:8787"
 }
 
+(forge_engine) {
+	@forge_engine path /dist/forge-worker.js
+	header @forge_engine Content-Security-Policy "script-src 'self'" "script-src 'self' 'wasm-unsafe-eval'"
+}
+
 http://home.home {
 	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy homepage:3000
@@ -133,6 +138,7 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 		import hub_compress_{$HUB_COMPRESS:off}
 		import hub_fresh_{$HUB_FRESH:off}
 		import hands_{$HANDS:off}
+		import forge_engine
 		root * /srv/hub
 		file_server {
 			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json

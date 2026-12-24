@@ -78,7 +78,7 @@ type Pending = {
 
 export const noYesNeeded = "Playback controls don't need Phil's yes";
 
-export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes" | "reminderYes" | "circuitGate" | "pcGate">): HookCallback {
+export function actionHook(confirm: Confirm, hub?: Pick<HubServer, "musicYes" | "reminderYes" | "circuitGate" | "pcGate" | "forgeGate">): HookCallback {
   return async (input) => {
     if (input.hook_event_name !== "PreToolUse") return {};
     if (!input.tool_name.startsWith(hubToolPrefix)) {
