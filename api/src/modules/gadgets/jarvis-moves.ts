@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { fromJarvis } from "../../caller.js";
 import { createJarvisDesk, deskIdPattern, jarvisOutcomes, lowestLevel, pickUpMs, pressWithinMs, type DeskAnswer, type JarvisDesk, type JarvisOutcome, type JarvisWhat } from "./jarvis-desk.js";
-import type { RunDone, Runner, Why } from "./moves.js";
+import { barredFor, barredSaid, type RunDone, type Runner, type Why } from "./moves.js";
 
 export const talkSwitch = "GADGETS_TALK_BUTTON";
 export const talkOff = "Hold to talk is switched off";
@@ -65,6 +65,7 @@ export function jarvisRunner(options: JarvisMovesOptions): Runner {
   return async (run) => {
     const id = run.move.id;
     if (run.how === "let-go" || run.how === "lost") return { ok: true, said: "" };
+    if (barredFor(run.gadget.kind, id, run.button)) return { ok: false, why: "never", said: barredSaid(run.gadget.kind, id) };
     if (options.locked()) return { ok: false, why: "locked", said: refusals.shut.said };
     const within = run.how === "hold" ? undefined : pressWithinMs;
     const asked = async (what: JarvisWhat) => saidOf(what, await desk.ask(what, undefined, within), within !== undefined);

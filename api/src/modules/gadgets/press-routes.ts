@@ -2,12 +2,13 @@ import type { FastifyPluginAsync } from "fastify";
 import { buttonPattern, type SavedButtons } from "./buttons.js";
 import { kindButtons, kindDefaults, type ButtonSet } from "./defaults.js";
 import { gadgetIdPattern, type Gadget, type Gadgets } from "./gadgets.js";
-import { moves, neverWords, readRef, type Runners } from "./moves.js";
+import { barredFor, barredSaid, benchSaid, moves, neverWords, readRef, type Runners } from "./moves.js";
 import { pressShape, readPress, type Presses } from "./presses.js";
 import { buttonLabels } from "./tags.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
 
 export const buttonShape = { error: "Send { press, hold, turn } or any of them: each is { move } with a move from GET /gadgets/moves that suits it, and with when the move takes something (a page, a scene, minutes, a percent or a playlist's spotify:playlist: address); turn is for a dial, a move that suits a dial, and never has with" };
+export const buttonBarred = { error: benchSaid };
 export const buttonUnknown = { error: "A button's name is up to 24 of a to z, 0 to 9 and dashes" };
 export const buttonsFull = { error: "That gadget has as many changed buttons as it can: put one back to default first" };
 export const liveShape = { error: "after is the seq the last answer gave, or left out" };
@@ -27,7 +28,7 @@ export function readButtonSet(body: unknown): ButtonSet | null {
 }
 
 export function movesView(runners: Runners) {
-  return { moves: moves.map((move) => ({ id: move.id, name: move.name, suits: move.suits, ...(move.takes === undefined ? {} : { takes: move.takes }), group: move.group, there: runners.there(move.group) })), never: neverWords };
+  return { moves: moves.map((move) => ({ id: move.id, name: move.name, suits: move.suits, ...(move.takes === undefined ? {} : { takes: move.takes }), group: move.group, there: runners.there(move.group), ...(move.notFor === undefined ? {} : { notFor: move.notFor }) })), never: neverWords };
 }
 
 export const pressRoutes: FastifyPluginAsync<PressOptions> = async (app, options) => {
@@ -69,6 +70,8 @@ export const pressRoutes: FastifyPluginAsync<PressOptions> = async (app, options
     if (!buttonPattern.test(request.params.button)) return reply.code(400).send(buttonUnknown);
     const set = readButtonSet(request.body);
     if (set === null) return reply.code(400).send(buttonShape);
+    const barred = Object.values(set).find((ref) => barredFor(gadget.kind, ref.move, request.params.button));
+    if (barred !== undefined) return reply.code(400).send({ error: barredSaid(gadget.kind, barred.move) });
     const done = await saved.set(gadget.id, request.params.button, set);
     if (done === "full") return reply.code(409).send(buttonsFull);
     if (done === "not saved") return reply.code(500).send(gadgetNotSaved);

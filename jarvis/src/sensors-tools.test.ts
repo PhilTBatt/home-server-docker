@@ -17,4 +17,7 @@ test("he says he can tell how warm the room is only while the hub's sensors are 
   assert.ok(hubAbilityNames.includes("sensors"));
   assert.equal(whatHeCanDo(config, new Set(["sensors"])).includes(says), true);
   assert.equal(whatHeCanDo(config, new Set(["lights"])).includes(says), false);
+  const bench = whatHeCanDo(config, new Set(["picoGadgets"]));
+  assert.deepEqual([bench.includes(says), bench.some((one) => one.startsWith("what his test board is reading"))], [false, true], "a bare test board gives him its own readings and claims nothing about the room");
+  assert.equal(whatHeCanDo(config, new Set(["sensors"])).some((one) => one.startsWith("what his test board is reading")), false);
 });

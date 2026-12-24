@@ -4,6 +4,8 @@ import { clockTime, codeBits, errorLine, friendlyError, keyEdit, keyRow, lineCou
 import { limits } from "../model.js";
 import { cleanCode } from "../store.js";
 import { CloseIcon, DownIcon, PauseIcon, PlayIcon, RedoIcon, UndoIcon, UpIcon } from "./icons.js";
+import { realNote } from "../real-pico.js";
+import { RealPicoButton, useRealPico } from "./real-pico.js";
 import type { RunController, RunSnapshot } from "./run-controller.js";
 
 const lineTall = 22;
@@ -12,7 +14,7 @@ const pushAfterMs = 450;
 const historyMost = 30;
 const sendMostChars = 512;
 export const firmwareWords = "Loading the Pico's firmware (341 KB)…";
-export const starterCode = 'from machine import Pin\nimport time\n\nled = Pin(25, Pin.OUT)\nwhile True:\n    led.toggle()\n    time.sleep(0.5)\n';
+export const starterCode = 'from machine import Pin\nimport time\n\nled = Pin("LED", Pin.OUT)\nwhile True:\n    led.toggle()\n    time.sleep(0.5)\n';
 
 const about: readonly string[] = [
   "This is a real RP2040 chip simulated on your phone, running real MicroPython v1.29.0. Pins, PWM, the ADC, I2C and light strips behave as the chip's own code makes them.",
@@ -84,6 +86,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
   const [browsing, setBrowsing] = useState<number | null>(null);
   const [sendNote, setSendNote] = useState<string | null>(null);
   const [sendFocus, setSendFocus] = useState(false);
+  const real = useRealPico(text);
 
   const push = () => {
     if (pending.current !== null) clearTimeout(pending.current);
@@ -173,7 +176,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
   useLayoutEffect(() => {
     const box = serial.current;
     if (box !== null && stuck.current) box.scrollTop = box.scrollHeight;
-  }, [snap.pico.serial, printsOpen]);
+  }, [snap.pico.serial, printsOpen, real.serial.lines.length, real.showing]);
   const look = snap.look;
   useLayoutEffect(() => {
     if (look === null) return;
@@ -181,10 +184,11 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
     setHushed(null);
     controller.looked();
   }, [look?.at]);
-  const errorAt = snap.pico.error === null ? null : snap.pico.error.line;
+  const stopped = real.showing ? real.error : snap.pico.error;
+  const errorAt = stopped === null ? null : stopped.line;
   useLayoutEffect(() => {
     if (errorAt !== null && snap.look === null) showLineAt(errorAt, lineTall * 2);
-  }, [errorAt, snap.pico.error]);
+  }, [errorAt, stopped?.message]);
   useEffect(() => {
     if (flash === null) return;
     const done = window.setTimeout(() => setFlash(null), 1600);
@@ -233,11 +237,13 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
   };
 
   const error = snap.pico.error;
-  const errorKey = error === null ? null : `${error.line}:${error.message}`;
+  const ran = real.showing ? real.sent : snap.pico.ranCode;
+  const errorKey = stopped === null ? (real.showing && real.words.bad ? real.words.says : null) : `${stopped.line}:${stopped.message}`;
   const status = snap.pico.status;
   const failed = status === "failed";
   const same = snap.pico.ranCode !== null && cleanCode(text) === snap.pico.ranCode;
-  const badLine = same ? errorLine(error, text) : null;
+  const asRan = ran !== null && cleanCode(text) === ran;
+  const badLine = asRan ? errorLine(stopped, text) : null;
   const programOn = status === "running";
   const changed = (programOn || status === "ready") && snap.pico.ranCode !== null && !same;
   const canRestart = snap.mode === "run" && (programOn || status === "ready") && text.trim() !== "";
@@ -246,7 +252,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
   const canSend = programOn;
   const reads = /\binput\s*\(|\bstdin\b/.test(snap.pico.ranCode ?? text);
   const sendWhy = status === "loading" ? "Wait for the program to start." : snap.running && snap.pico.ranCode !== null ? "The program has finished. Tap Restart to run it again, then type to it here." : "Press Play to run the program, then type to it here.";
-  const talk = error === null ? null : friendlyError(error, snap.pico.ranCode ?? text);
+  const talk = stopped === null ? (real.showing && real.words.bad && real.words.more !== "" ? { plain: real.words.more, raw: "" } : null) : friendlyError(stopped, ran ?? text);
   const hideWhileSending = (element: HTMLElement | null) => {
     if (element !== null) element.style.display = typingHere ? "none" : "";
   };
@@ -277,7 +283,10 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
                 : text.trim() === ""
                   ? "No code yet. Play runs just the circuit."
                   : "Play runs the circuit and this code.";
-  const printed = snap.pico.serial.lines.length;
+  const serialShown = real.showing ? real.serial : snap.pico.serial;
+  const realSays = real.showing ? real.words.says : "";
+  const note = realNote(real.words, real.showing);
+  const printed = serialShown.lines.length;
   return (
     <div class={`cs-code${props.typing && !sendFocus ? " cs-code-typing" : ""}${printsOpen ? " cs-prints-open" : ""}`}>
       <div class="cs-code-bar" data-speed={snap.pico.speed === null ? "" : snap.pico.speed.toFixed(2)}>
@@ -288,6 +297,7 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
           onClick={() => {
             push();
             setHushed(null);
+            real.hide();
             if (snap.running) controller.pause();
             else controller.play();
           }}
@@ -295,8 +305,17 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
           {snap.running ? <PauseIcon /> : <PlayIcon />}
           <span>{playWords}</span>
         </button>
-        <p class={`cs-code-says${error !== null || failed ? " cs-code-bad" : ""}`} role="status">
-          {says}
+        <RealPicoButton
+          real={real}
+          onRun={() => {
+            push();
+            setHushed(null);
+            foldPrints(true);
+            real.run(cleanCode(latest.current));
+          }}
+        />
+        <p class={`cs-code-says${(realSays === "" ? error !== null || failed : real.words.bad) ? " cs-code-bad" : ""}`} role="status">
+          {realSays === "" ? says : realSays}
         </p>
         {canRestart ? (
           <button
@@ -367,12 +386,12 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
           </button>
         ) : null}
       </div>
-      {error !== null && talk !== null && hushed !== errorKey && !typingHere ? (
+      {talk !== null && hushed !== errorKey && !typingHere ? (
         <div class="cs-code-fault" role="alert">
           <div class="cs-code-fault-top">
-            {error.line !== null ? (
-              <button type="button" class="cs-pill cs-code-line" aria-label={`Go to line ${error.line}`} onClick={() => goToLine(error.line ?? 1)}>
-                Line {error.line}
+            {errorAt !== null ? (
+              <button type="button" class="cs-pill cs-code-line" aria-label={`Go to line ${errorAt}`} onClick={() => goToLine(errorAt)}>
+                Line {errorAt}
               </button>
             ) : null}
             <p class="cs-code-plain">{talk.plain === null ? "Your code stopped with an error." : <Words text={talk.plain} />}</p>
@@ -381,7 +400,12 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
             </button>
           </div>
           {talk.raw !== "" ? <p class="cs-code-raw">{talk.raw}</p> : null}
-          {!same && snap.pico.ranCode !== null ? <p class="cs-code-raw-note">That was before your latest edits.</p> : null}
+          {stopped !== null && !asRan && ran !== null ? <p class="cs-code-raw-note">That was before your latest edits.</p> : null}
+          {stopped === null && real.words.go !== null ? (
+            <a class="cs-pill cs-code-go" href={real.words.go.href}>
+              {real.words.go.words}
+            </a>
+          ) : null}
         </div>
       ) : null}
       <div ref={hideWhileSending} class="cs-keys" role="toolbar" aria-label="Keys for code">
@@ -401,11 +425,11 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
         <div class="cs-serial-top">
           <button type="button" class="cs-serial-fold" aria-expanded={printsOpen ? "true" : "false"} aria-label={printsOpen ? "What it prints: fold it to two lines" : "What it prints: open it out"} onClick={() => foldPrints(!printsOpen)}>
             {printsOpen ? <DownIcon /> : <UpIcon />}
-            <h3>What it prints</h3>
+            <h3>{real.showing ? "What your Pico prints" : "What it prints"}</h3>
             {printed > 0 ? <span class="cs-serial-count">{printed}</span> : null}
           </button>
-          {snap.pico.serial.dropped > 0 ? <span class="cs-note">…dropped {snap.pico.serial.dropped}</span> : null}
-          <button type="button" class="cs-pill cs-serial-clear" disabled={printed === 0 && snap.pico.serial.marks.length === 0} onClick={() => controller.clearSerial()}>
+          {serialShown.dropped > 0 ? <span class="cs-note">…dropped {serialShown.dropped}</span> : null}
+          <button type="button" class="cs-pill cs-serial-clear" disabled={printed === 0 && serialShown.marks.length === 0 && (!real.showing || real.words.live)} onClick={() => (real.showing ? real.clear() : controller.clearSerial())}>
             Clear
           </button>
         </div>
@@ -420,9 +444,9 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
             stuck.current = box.scrollTop + box.clientHeight >= box.scrollHeight - 12;
           }}
         >
-          <Printed serial={snap.pico.serial} />
+          <Printed serial={serialShown} />
         </div>
-        {printsOpen || reads ? (
+        {!real.showing && (printsOpen || reads) ? (
           <>
             <div class="cs-value-box">
               <input
@@ -472,7 +496,12 @@ export function CodePanel(props: { code: string; onCode: (text: string) => void;
             )}
           </>
         ) : null}
-        {printsOpen ? (
+        {note === "" ? null : (
+          <p class="cs-real-note">
+            <Words text={note} />
+          </p>
+        )}
+        {printsOpen && !real.showing ? (
           <>
             {props.extra}
             <details class="cs-about">

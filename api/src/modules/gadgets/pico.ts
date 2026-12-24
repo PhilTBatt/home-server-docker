@@ -2,7 +2,7 @@ import { createHash, X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { saveAtomically, type Save } from "../auth/sessions.js";
-import { boardShared, gadgetBoot, gadgetProgram, gadgetUpdate } from "../circuits/board-files.js";
+import { boardShared, gadgetBoot, gadgetProgram, gadgetRun, gadgetUpdate } from "../circuits/board-files.js";
 import { dataDir } from "../modes/setup.js";
 import { gadgetIdPattern, mostGadgets, type Gadget, type GadgetKind } from "./gadgets.js";
 
@@ -20,13 +20,14 @@ export const gadgetParts: readonly GadgetPart[] = [
   { id: "sensors", name: "Room sensors", files: ["part_sensors.py", "room_sensors.py", "bme280.py", "veml7700.py", "sht40.py", "bh1750.py"], kinds: ["roombox", "test"] },
   { id: "light", name: "Light", files: ["part_light.py"], kinds: ["roombox", "test"] },
   { id: "tags", name: "Tag reader", files: ["part_tags.py", "mfrc522.py"], kinds: ["roombox", "shortcuts", "test"] },
+  { id: "run", name: "Run from the studio", files: ["part_run.py"], kinds: ["test"] },
 ];
 
 export const kindNames: Readonly<Record<PicoKind, string>> = { controller: "Controller", shortcuts: "Shortcut pad", roombox: "Room box", test: "Test board" };
-export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "oled", "buzz"], roombox: ["sensors"], test: [] };
+export const kindParts: Readonly<Record<PicoKind, readonly string[]>> = { controller: ["screen"], shortcuts: ["keypad", "dial", "oled", "buzz"], roombox: ["sensors"], test: ["run"] };
 export const baseFiles: readonly { name: string; as: string }[] = [{ name: "gadget_link.py", as: "gadget_link.py" }, { name: "gadget_main.py", as: "gadget_main.py" }, { name: "gadget_update.py", as: "gadget_update.py" }];
 export const bootFile = { name: "gadget_boot.py", as: "main.py" } as const;
-export const programTexts: Readonly<Record<string, string>> = { ...boardShared, "gadget_main.py": gadgetProgram, "gadget_update.py": gadgetUpdate, "gadget_boot.py": gadgetBoot };
+export const programTexts: Readonly<Record<string, string>> = { ...boardShared, "gadget_main.py": gadgetProgram, "gadget_update.py": gadgetUpdate, "gadget_boot.py": gadgetBoot, "part_run.py": gadgetRun };
 export const partsFile = join(dataDir, "gadget-parts.json");
 export const rootFile = join(dataDir, "hub-root.crt");
 export const mostRootBytes = 4096;
