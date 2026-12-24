@@ -55,22 +55,23 @@ export function createStage(context, parts, firstStep = 0) {
   let mood = { still: false, dim: false, awake: true };
   let changedAt = -Infinity;
   let drawnAt = -Infinity;
-  let loopedAt = -Infinity;
   let cost = 0;
   let frame = 0;
   /** @type {unknown} */
   let timer = null;
   let spin = 0;
-  let judged = false;
+  let going = false;
   let startedAt = -Infinity;
   let owed = true;
-  let pace = startPace(firstStep);
+  let step = firstStep;
+  let atRest = startPace(step);
+  let atChange = startPace(step);
   /** @type {LookSpot[]} */
   let spots = [];
   /** @type {Set<string>} */
   const broken = new Set();
 
-  const still = () => mood.still || pace.step >= 3;
+  const still = () => mood.still || step >= 3;
 
   /** @param {Scene} one @param {number} t @param {string} was @param {number} e @param {number} a @returns {LookFrame} */
   const frameOf = (one, t, was, e, a) => ({ t, tab: one.tab, from: was, e, a, draw: one.body.draw, draws: drawsOf(one), body: one.body, page: one.page, flip: one.flip, pick: one.pick, still: still(), spin, look: mood.turn ?? null });
@@ -117,7 +118,7 @@ export function createStage(context, parts, firstStep = 0) {
     k.setTransform(1, 0, 0, 1, 0, 0);
     k.globalCompositeOperation = "source-over";
     k.globalAlpha = 1;
-    pen.grains = pace.step === 0 ? 1 : pace.step === 1 ? 0.4 : 0;
+    pen.grains = step === 0 ? 1 : step === 1 ? 0.4 : 0;
     pen.scatter = 0;
     pen.bare = false;
     const e = ease(p);
@@ -171,29 +172,36 @@ export function createStage(context, parts, firstStep = 0) {
     }
   };
 
+  /** @param {{ cost: number, gap: number, changing: boolean }} drawn */
+  const judge = (drawn) => {
+    const { pace, stepped } = paceAfter(drawn.changing ? atChange : atRest, drawn);
+    if (drawn.changing) atChange = pace;
+    else atRest = pace;
+    if (!stepped) return;
+    step = pace.step;
+    atRest = startPace(step);
+    atChange = startPace(step);
+    owed = true;
+    parts.stepped?.(step);
+  };
+
   const loop = () => {
     frame = 0;
     const now = parts.now();
-    const gap = now - loopedAt;
-    loopedAt = now;
-    if (scene === null || !parts.visible()) return;
+    if (scene === null || !parts.visible()) {
+      going = false;
+      return;
+    }
     const changing = from !== null;
     if (owed || (moving() && now - drawnAt >= Math.max(changing ? changeGap : restGap, cost * 3))) {
       owed = false;
+      const gap = now - drawnAt;
       drawnAt = now;
       draw();
       const took = parts.now() - now;
       cost = cost * 0.8 + took * 0.2;
-      if (changing !== judged) pace = startPace(pace.step);
-      judged = changing;
-      if (!still() && gap < 5_000 && now - startedAt >= settlingMs) {
-        const after = paceAfter(pace, { cost: took, gap: Math.min(gap, 1_000), changing });
-        pace = after.pace;
-        if (after.stepped) {
-          owed = true;
-          parts.stepped?.(pace.step);
-        }
-      }
+      if (going && !still() && now - startedAt >= settlingMs) judge({ cost: took, gap, changing });
+      going = moving();
     }
     if (owed) wake();
     else if (moving()) rest(drawnAt + Math.max(from !== null ? changeGap : restGap, cost * 3) - parts.now() - frameMs);
@@ -224,7 +232,6 @@ export function createStage(context, parts, firstStep = 0) {
     wake();
   };
 
-  pen.again = () => { owed = true; wake(); };
   return {
     pen,
     /** @param {Scene} next */
@@ -268,6 +275,7 @@ export function createStage(context, parts, firstStep = 0) {
       unrest();
       scene = null;
       from = null;
+      going = false;
       spots = [];
       if (frame !== 0) parts.cancel(frame);
       frame = 0;
@@ -278,7 +286,7 @@ export function createStage(context, parts, firstStep = 0) {
       k.fillRect(0, 0, lookWide, lookTall);
     },
     spots: () => spots,
-    step: () => pace.step,
+    step: () => step,
     changing: () => from !== null,
     cost: () => cost,
     draw,

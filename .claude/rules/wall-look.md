@@ -25,7 +25,8 @@ paths:
 - `wall-look-pen.js` works on a 1920 by 1080 page with the drawing kept inside x 700 to 1824, y 180 to 900. The frame is laid out at that size too and scaled by two thirds onto the 1280 by 720 stage. Nothing to read is under 28 px there, but the step bar's neighbours at 26.
 - Grains are written straight into a pixel buffer and only during a change, except Jarvis's ball and the few drawings that are made of them.
 - A drawing that throws, or a `draw` it can't fit, becomes a grey outline with "can't read it". It never takes the page down.
-- Slow frames step it down by itself: fewer grains, none, then a still picture. The step is kept in that browser for a week.
+- Slow frames step it down by itself, one step at a time: fewer grains, none, then a still picture. It takes two slow looks in a row (`slowInARow`), at rest and while changing judged apart, and a frame that nothing was running before (a resting page sent something new) is never counted. The step is kept in that browser for a week.
+- Home answering 404 means a hub from before the new look: `homeNone()` puts the old look back by itself and asks again twice a minute. A page guests were shown is dropped the moment it closes; his own last four are kept for a minute and a half.
 - Nothing made up: a row with no real value isn't sent, a tab with nothing behind it isn't in the list, and a part that couldn't be read says so.
 
 ## Names, tabs and what guests see

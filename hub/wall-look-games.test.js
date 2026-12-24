@@ -27,6 +27,8 @@ test("a very long day still fits, everything else keeps its scale, and the games
   const [week] = sets.full.tabs, [monday] = sets.monday.tabs;
   assert.equal(hourHeight(week.body.draw.days), 1.15);
   assert.ok(Math.abs(hourHeight(monday.body.draw.days) * 11 - 5.2) < 1e-9);
+  const packed = Array.from({ length: 7 }, () => ({ name: "Mon", label: "9 h", parts: [9], best: false, ahead: false }));
+  assert.ok(Math.abs(hourHeight(packed) * 9 - 4.2) < 1e-9, "tall at both ends, it's shorter so the names have somewhere to go");
   assert.deepEqual([namesOnRight(week.body.draw.days), namesOnRight(monday.body.draw.days)], [false, true]);
 });
 

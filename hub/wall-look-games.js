@@ -9,19 +9,28 @@ import { ease, lookTheme } from "./wall-look-pen.js";
 /** @typedef {{ name: string, share: number, label: string, tone: string }} Band */
 
 const tallest = 5.2;
+const tallestBothEnds = 4.2;
+const inTheWay = 2.6;
 const anHour = 1.15;
 const full = Math.PI * 2;
 
 /** @param {Day[]} days @returns {number} */
+function mostOf(days) {
+  return days.reduce((top, day) => Math.max(top, day.parts.reduce((sum, one) => sum + one, 0)), 0);
+}
+
+/** @param {Day[]} days @returns {number} */
 export function hourHeight(days) {
-  const most = days.reduce((top, day) => Math.max(top, day.parts.reduce((sum, one) => sum + one, 0)), 0);
-  return most * anHour > tallest ? tallest / most : anHour;
+  const most = mostOf(days);
+  const plain = Math.min(anHour, tallest / Math.max(most, 0.01));
+  const bothEnds = mostOf(days.slice(0, 2)) * plain > inTheWay && mostOf(days.slice(-3)) * plain > inTheWay;
+  return bothEnds ? Math.min(plain, tallestBothEnds / most) : plain;
 }
 
 /** @param {Day[]} days @returns {boolean} */
 export function namesOnRight(days) {
   const scale = hourHeight(days);
-  return days.slice(0, 2).some((day) => day.parts.reduce((sum, one) => sum + one, 0) * scale > 2.6);
+  return mostOf(days.slice(0, 2)) * scale > inTheWay;
 }
 
 /** @param {Pen} pen @param {LookFrame} f @param {{ days: Day[], games: Game[] }} draw @param {number} whole */

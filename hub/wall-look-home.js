@@ -16,6 +16,8 @@ const usual = { next: "clock", outside: "outside", train: "train", server: "serv
 const sizes = { football: [48, 11.5], clock: [215, 58], timer: [215, 58], print: [54, 12.5] };
 /** @type {number[][][]} */
 const seats = [[], [[1635, 510]], [[1635, 330], [1635, 690]], [[1510, 330], [1760, 330], [1635, 690]], [[1510, 330], [1760, 330], [1510, 690], [1760, 690]]];
+const seatRoom = 206;
+const farthest = 1836;
 const cardWide = 320;
 const cardGap = 345;
 export const mostThings = 5;
@@ -135,9 +137,9 @@ function paintThings(pen, f) {
     }
     pen.bare = false;
     const a = f.a * (1 - Math.min(1, hero * 3));
-    const room = Math.min(216, (1848 - x) * 2);
-    pen.text(pen.clip(tab.name, room, 31, 500, true), x, y + 118, 31, lookTheme.soft, a, "center", 500, true);
-    pen.text(pen.clip(draw.label, room, grey ? 32 : 42, 700), x, y + 160, grey ? 32 : 42, grey ? lookTheme.soft : draw.tone === "bad" ? "bad" : lookTheme.ink, a, "center", 700);
+    const name = pen.clip(tab.name, seatRoom, 31, 500, true);
+    pen.text(name, Math.min(x, farthest - pen.wide(name, 31, 500, true) / 2), y + 118, 31, lookTheme.soft, a, "center", 500, true);
+    pen.text(pen.clip(draw.label, seatRoom, grey ? 32 : 42, 700), x, y + 160, grey ? 32 : 42, grey ? lookTheme.soft : draw.tone === "bad" ? "bad" : lookTheme.ink, a, "center", 700);
   }
 }
 

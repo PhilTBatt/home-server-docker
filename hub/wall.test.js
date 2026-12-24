@@ -852,12 +852,15 @@ test("in the new look the remote's left and right go along the tabs, up brings t
   fine(wall);
 });
 
-test("in the new look what he says goes in the frame, Jarvis and the old orbit do nothing behind it, and nothing asks for the old weather or details", async () => {
+test("in the new look what he says is the whole page with nothing else up and a caption over a page that is, Jarvis and the old orbit do nothing behind it, and nothing asks for the old weather or details", async () => {
   const wall = await openWall({ picture: { ...newLook, weatherTop: "on", sky: true, music: { progressMs: 1, durationMs: 2, device: null, next: [] }, playing: { title: "A song", by: "A band" } }, looks });
   await wall.pass(second);
   await wall.see(() => wall.hub.say({ activity: "speaking", said: "Dry, sir.", saidAgeMs: 0 }));
   await wall.pass(second);
-  assert.equal(frameNow(wall)?.caption?.text, "Dry, sir.");
+  assert.deepEqual([frameNow(wall)?.page.id, frameNow(wall)?.body.big, frameNow(wall)?.caption], ["talk", "Dry, sir", null]);
+  await wall.see(() => wall.hub.open("weather", "weather"));
+  await wall.pass(second);
+  assert.deepEqual([frameNow(wall)?.page.id, frameNow(wall)?.caption?.text], ["weather", "Dry, sir."]);
   assert.equal(wall.shown("caption"), false);
   assert.equal(wall.is("music-on"), false);
   assert.deepEqual(orbit(wall), []);
@@ -956,6 +959,22 @@ test("where the new look was never built the old wall stays up and says what to 
   const wall = await openWall({ picture: newLook, built: false, looks });
   await wall.pass(5 * minute, 2_000);
   assert.deepEqual([wall.shown("look"), noteNow(wall), orbit(wall)], [false, notBuiltNote, ["Deals", "Server"]]);
+  fine(wall);
+});
+
+test("a hub too old to know the new look gets the old one by itself, even where this screen was told to try the new one, and the new one comes with the update", async () => {
+  const wall = await openWall({ picture: { remote: true }, search: "?look=new" });
+  await wall.pass(2 * second);
+  assert.deepEqual([wall.shown("look"), pageNow(wall), orbit(wall)], [false, [], ["Deals", "Server"]]);
+  await wall.pass(minute);
+  assert.ok(wall.hub.lookAsks.length <= 4, "asked again now and then, not all the time");
+  await wall.see(() => wall.hub.open("server", "server"));
+  await wall.pass(2 * second);
+  assert.equal(wall.shown("look"), false);
+  await wall.see(() => wall.hub.back());
+  Object.assign(wall.hub.looks, looks);
+  await wall.pass(35 * second);
+  assert.equal(frameNow(wall)?.page.id, "home");
   fine(wall);
 });
 

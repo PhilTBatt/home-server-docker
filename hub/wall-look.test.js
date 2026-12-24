@@ -1,9 +1,10 @@
 // @ts-check
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { full } from "./wall-look-fixtures/home.js";
-import { barTabs, barWide, bigSize, captionMost, captionNow, captionPartMs, captionParts, fit, heldTurn, homeTabMs, homeTabNow, isLookHome, isLookPage, keepStep, keptLook, keptStep, lookFor, momentOf, paceAfter, paceLooked, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf } from "./wall-look.js";
+import { barTabs, barWide, bigRoom, bigSize, captionMost, captionNow, captionPartMs, captionParts, fit, heldTurn, homeTabMs, homeTabNow, isLookHome, isLookPage, keepStep, keptLook, keptStep, lookFor, momentOf, paceAfter, paceLooked, paceLookedChanging, slowInARow, soonTimer, standbyPage, startPace, stepKeptMs, tabBeside, tabOf, wordWide } from "./wall-look.js";
+import { lookFiles, lookPages } from "./wall-look-pages.js";
 import { facing, oldPageFor } from "./wall-look-places.js";
 
 /** @param {Record<string, string>} [from] */
@@ -50,9 +51,13 @@ test("his words are split where there's a space, in parts that fit, and none are
 
 test("a big line gets smaller for a long word, and a number and its unit count as one", () => {
   assert.equal(bigSize("Home day"), 80);
-  assert.equal(bigSize("qBittorrent’s"), 64);
-  assert.equal(bigSize("Supercalifragilistic"), 52);
-  assert.deepEqual([bigSize("1\u00a0h\u00a046\u00a0minutes"), bigSize("1 h 46 minutes")], [64, 80]);
+  for (const big of ["qBittorrent’s", "Supercalifragilistic", "The Extraordinarily Long One", "A Documentary", "MMMMMMMMMMMM", "1\u00a0h\u00a046\u00a0minutes"]) {
+    const size = bigSize(big);
+    assert.ok(size >= 34 && size < 80, `${big} ${size}`);
+    for (const word of big.split(" ")) assert.ok(wordWide(word) * size <= bigRoom, `${word} at ${size}`);
+  }
+  assert.ok(bigSize("qBittorrent’s") >= 60 && bigSize("Supercalifragilistic") >= 46);
+  assert.deepEqual([bigSize("Five-a-side"), bigSize("1 h 46 minutes")], [80, 80]);
 });
 
 test("Home's own tab stays two minutes after it's picked, here or by the hub, whichever came last", () => {
@@ -103,18 +108,25 @@ test("the look is what this address says, then what this browser kept, then what
 });
 
 test("slow frames step the drawing down, quick ones don't, and the step is kept a week", () => {
-  const run = (/** @type {number} */ step, /** @type {any} */ frame) => {
+  const run = (/** @type {number} */ step, /** @type {any} */ frame, looks = slowInARow, odd = frame) => {
     let pace = startPace(step);
-    let stepped = false;
-    for (let i = 0; i < paceLooked; i++) ({ pace, stepped } = paceAfter(pace, frame));
-    return [pace.step, stepped];
+    const each = frame.changing ? paceLookedChanging : paceLooked;
+    for (let i = 0; i < each * looks; i++) {
+      const after = paceAfter(pace, i % each === 5 ? odd : frame);
+      if (after.stepped) return after.pace.step;
+      pace = after.pace;
+    }
+    return "no";
   };
-  assert.deepEqual(run(0, { cost: 5, gap: 62, changing: false }), [0, false]);
-  assert.deepEqual(run(0, { cost: 70, gap: 62, changing: true }), [1, true]);
-  assert.deepEqual(run(1, { cost: 70, gap: 62, changing: true }), [2, true]);
-  assert.deepEqual(run(0, { cost: 50, gap: 62, changing: false }), [2, true], "slow at rest has no grains to lose, so it goes further");
-  assert.deepEqual(run(2, { cost: 50, gap: 62, changing: false }), [3, true]);
-  assert.deepEqual(run(3, { cost: 500, gap: 900, changing: false }), [3, false]);
+  const good = { cost: 5, gap: 70, changing: false };
+  assert.equal(run(0, good, 20), "no");
+  assert.equal(run(0, { cost: 70, gap: 62, changing: true }), 1);
+  assert.equal(run(1, { cost: 70, gap: 62, changing: true }), 2);
+  assert.equal(run(0, { cost: 50, gap: 62, changing: false }), 1);
+  assert.equal(run(2, { cost: 5, gap: 200, changing: false }), 3);
+  assert.equal(run(3, { cost: 500, gap: 900, changing: false }, 20), "no");
+  assert.equal(run(0, { cost: 50, gap: 62, changing: false }, slowInARow - 1), "no", "a slow couple of seconds isn't a slow TV");
+  assert.equal(run(0, good, 20, { cost: 4_000, gap: 4_900, changing: false }), "no", "nor is one long wait now and then");
   const kept = memory();
   keepStep(kept, 2, 1000);
   assert.equal(keptStep(kept, 1000 + stepKeptMs - 1), 2);
@@ -190,4 +202,13 @@ test("both fonts are the hub's own files with their licences beside them, and th
     assert.match(readFileSync(new URL(`./fonts/${name}`, import.meta.url), "utf8"), /SIL OPEN FONT LICENSE Version 1\.1/i);
   }
   for (const file of readdirSync(new URL("./", import.meta.url)).filter((one) => /^wall-look.*\.js$/.test(one) && !one.endsWith(".test.js"))) assert.doesNotMatch(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), /["'`]https?:\/\//, file);
+});
+
+test("every drawing's file is there, so one that failed to load is asked for again by its own name", () => {
+  for (const [id, file] of Object.entries(lookFiles)) {
+    const from = file.startsWith("./dist/") ? file.replace("./dist/", "./src/").replace(/\.js$/, ".ts") : file;
+    assert.ok(existsSync(new URL(from, import.meta.url)), `${id} ${file}`);
+  }
+  assert.deepEqual(Object.keys(lookPages), Object.keys(lookFiles));
+  assert.ok(readFileSync(new URL("./wall-look-wall.js", import.meta.url), "utf8").includes("import(`${lookFiles[id]}?r=${tries}`)"));
 });

@@ -152,3 +152,43 @@ test("a guest's page never takes words from the one before it", () => {
   assert.equal(joined(his, page("sky", { sky: "stars", moon: null }, true)).tabs[1].body, null);
   assert.equal(joined(his, page("sky", { sky: "stars", moon: null })).tabs[1].body?.big, "mine");
 });
+
+test("what guests were shown isn't kept once its page closes, nor an answer that comes after, and his own pages are for a moment", async () => {
+  const { answers, feed, settle } = fed();
+  answers["/api/wall/look/settings"] = { status: 200, body: page("settings", { wifi: "code" }, true) };
+  answers["/api/wall/look/sky"] = { status: 200, body: page("sky", { sky: "stars" }) };
+  feed.follow({ id: "settings", tab: null, home: false });
+  await settle();
+  assert.ok(feed.page("settings").page !== null);
+  feed.follow({ id: "sky", tab: null, home: false });
+  assert.equal(feed.page("settings").page, null);
+  await settle();
+  feed.follow({ id: "settings", tab: null, home: false });
+  feed.follow({ id: null, tab: null, home: false });
+  await settle();
+  assert.equal(feed.page("settings").page, null);
+  assert.ok(feed.page("sky").page !== null);
+});
+
+test("a hub that has never heard of the new look is told apart from one that can't answer just now, and is asked again twice a minute", async () => {
+  const { answers, feed, settle, clock, asked } = fed();
+  const want = { id: null, tab: null, home: true };
+  answers["/api/wall/look/home"] = { status: 502, body: null };
+  feed.follow(want);
+  await settle();
+  assert.equal(feed.homeNone(), false);
+  clock.move(askAgainMs);
+  answers["/api/wall/look/home"] = { status: 404, body: { message: "Route not found" } };
+  feed.follow(want);
+  await settle();
+  assert.equal(feed.homeNone(), true);
+  const before = asked.length;
+  clock.move(askAgainMs);
+  feed.follow(want);
+  assert.equal(asked.length, before);
+  delete answers["/api/wall/look/home"];
+  clock.move(homeEveryMs);
+  feed.follow(want);
+  await settle();
+  assert.equal(asked.length, before + 1);
+});

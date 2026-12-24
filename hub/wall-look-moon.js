@@ -7,7 +7,7 @@ import { noiseFrom } from "./wall-look-pen.js";
 
 const radians = Math.PI / 180;
 export const faceSize = 512;
-export const rowsAtOnce = 12;
+export const rowsAtOnce = 24;
 const mostKept = 24;
 
 /** @type {[number, number, number, number, number][]} */
@@ -45,16 +45,20 @@ const craters = (() => {
     return { at: onMoon(lon, lat), r: 0.012 + roll() * roll() * 0.05 };
   });
 })();
-const bright = rays.map(([lon, lat, reach, depth]) => ({ at: onMoon(lon, lat), reach, depth }));
+const bright = rays.map(([lon, lat, reach, depth]) => ({ at: onMoon(lon, lat), reach, depth, near: reach * 2.6 >= Math.PI ? -2 : Math.cos(reach * 2.6) }));
+const across = seas.map(([, y]) => Math.cos(y * radians));
 
 /** @param {number} lon @param {number} lat @returns {number} */
 export function seaAt(lon, lat) {
   const o = lon * radians, l = lat * radians;
-  const wobble = (rough(o * 4 + 9, l * 4 + 3) - 0.5) * 1.1 * 0.9 + (rough(o * 14 + 3, l * 14) - 0.5) * 0.35;
+  let wobble = NaN;
   let sea = 0;
-  for (const [x, y, w, h, depth] of seas) {
-    const u = ((lon - x) * Math.cos(y * radians)) / w;
+  for (let i = 0; i < seas.length; i++) {
+    const [x, y, w, h, depth] = seas[i];
+    const u = ((lon - x) * across[i]) / w;
     const v = (lat - y) / h;
+    if (u * u + v * v > 4) continue;
+    if (Number.isNaN(wobble)) wobble = (rough(o * 4 + 9, l * 4 + 3) - 0.5) * 1.1 * 0.9 + (rough(o * 14 + 3, l * 14) - 0.5) * 0.35;
     const e = Math.sqrt(u * u + v * v) + wobble;
     if (e >= 1.2) continue;
     const z = Math.min(1, (1.2 - e) / 0.55);
@@ -74,8 +78,13 @@ export function workFace(face, middleLat, middleLon, rows) {
   const until = Math.min(n, face.row + rows);
   const [cb, sb] = [Math.cos(middleLat * radians), Math.sin(middleLat * radians)];
   const [cl, sl] = [Math.cos(middleLon * radians), Math.sin(middleLon * radians)];
+  const seen = craters.map(({ at: [X, Y, Z], r }) => {
+    const back = X * sl + Z * cl;
+    return { at: [X, Y, Z], r, reach: r * 1.25, x: X * cl - Z * sl, y: Y * cb - back * sb };
+  });
   for (let j = face.row; j < until; j++) {
     const y = 1 - ((j + 0.5) / n) * 2;
+    const close = seen.filter((one) => Math.abs(one.y - y) <= one.reach);
     for (let i = 0; i < n; i++) {
       const x = ((i + 0.5) / n) * 2 - 1;
       const far = x * x + y * y;
@@ -88,20 +97,23 @@ export function workFace(face, middleLat, middleLon, rows) {
       const la = Math.asin(Math.max(-1, Math.min(1, Y)));
       const lo = Math.atan2(X, Z);
       const sea = seaAt(lo / radians, la / radians);
-      let light = 0.8 + (rough(lo * 11, la * 11) - 0.5) * 0.3 - sea * (0.27 + 0.16 * (rough(lo * 7 + 4, la * 7) - 0.5));
-      for (const { at, reach, depth } of bright) {
-        const c = Math.acos(Math.max(-1, Math.min(1, at[0] * X + at[1] * Y + at[2] * Z)));
+      let light = 0.8 + (rough(lo * 11, la * 11) - 0.5) * 0.3;
+      if (sea > 0) light -= sea * (0.27 + 0.16 * (rough(lo * 7 + 4, la * 7) - 0.5));
+      for (const { at, reach, depth, near } of bright) {
+        const facing = at[0] * X + at[1] * Y + at[2] * Z;
+        if (facing < near) continue;
+        const c = Math.acos(Math.max(-1, Math.min(1, facing)));
         if (c >= reach * 2.6) continue;
         const streak = Math.pow(smooth(Math.atan2(Y - at[1], X - at[0]) * 5 + 20 * at[0], 3), 2) * 1.6;
         light += depth * (0.26 * Math.exp((-c / reach) * 2.2) * (0.35 + streak) + (c < 0.05 ? 0.1 : 0));
       }
       const o = j * n + i;
-      for (const { at, r } of craters) {
-        const dy = Y - at[1];
-        if (dy > r * 1.25 || dy < r * -1.25) continue;
-        const dx = X - at[0], dz = Z - at[2];
+      for (const one of close) {
+        if (Math.abs(one.x - x) > one.reach) continue;
+        const { at, r } = one;
+        const dx = X - at[0], dy = Y - at[1], dz = Z - at[2];
         const off = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (off >= r * 1.25) continue;
+        if (off >= one.reach) continue;
         const f = off / r;
         if (f < 0.86) {
           light -= 0.05;
@@ -200,6 +212,7 @@ export function drawMoon(pen, x, y, r, moon, a, rows = rowsAtOnce) {
   }
   const picture = moonPicture(pen, moon, rows);
   if (picture === null) {
+    if (rows > 0) pen.again();
     pen.arc(x, y, r - 1, 0, Math.PI * 2, "#D9DDF5", 2, a * 0.5);
     return;
   }

@@ -77,7 +77,8 @@ export function pictureOf(pen, address) {
 export function tonesOf(title) {
   let sum = 7;
   for (const one of title) sum = (sum * 31 + (one.codePointAt(0) ?? 0)) >>> 0;
-  return tones[sum % tones.length];
+  sum = Math.imul(sum ^ (sum >>> 15), 0x9e3779b1);
+  return tones[((sum ^ (sum >>> 16)) >>> 0) % tones.length];
 }
 
 /** @type {WeakMap<HTMLImageElement, string[]>} */

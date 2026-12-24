@@ -187,6 +187,27 @@
   gap: 10px;
 }
 
+.lk-panel > * {
+  flex: none;
+}
+
+.lk-tight {
+  gap: 6px;
+  padding: 20px 34px 22px;
+}
+
+.lk-tight .lk-words {
+  gap: 6px;
+}
+
+.lk-tight .lk-row {
+  padding: 4px 0;
+}
+
+.lk-tight .lk-rows {
+  margin-top: 6px;
+}
+
 .lk-words {
   display: flex;
   flex-direction: column;

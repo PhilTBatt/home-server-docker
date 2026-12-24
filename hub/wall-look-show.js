@@ -170,7 +170,6 @@ export function createLookShow(parts) {
     stage,
     /** @param {LookNow | null} at */
     update(at) {
-      if (at !== null && last !== null && at.guest !== last.guest) feed.forget();
       last = at;
       if (at !== null && guest !== null && at.guest !== guest) {
         feed.forget();

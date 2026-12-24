@@ -33,8 +33,8 @@ export function joined(was, got) {
 
 /** @param {(address: string) => Promise<{ status: number, body: unknown }>} ask @param {() => number} now @param {() => void} heard */
 export function createLookFeed(ask, now, heard) {
-  /** @type {{ value: LookHome | null, askedAt: number, gotAt: number, asking: boolean }} */
-  const home = { value: null, askedAt: -Infinity, gotAt: -Infinity, asking: false };
+  /** @type {{ value: LookHome | null, askedAt: number, gotAt: number, asking: boolean, none: boolean }} */
+  const home = { value: null, askedAt: -Infinity, gotAt: -Infinity, asking: false, none: false };
   /** @type {KeptPage | null} */
   let open = null;
   let round = 0;
@@ -48,6 +48,7 @@ export function createLookFeed(ask, now, heard) {
     try {
       const got = await ask(lookAddress("home", null));
       if (started !== round) return;
+      home.none = got.status === 404;
       if (got.status === 200 && isLookHome(got.body)) {
         home.value = { ...got.body, home: joined(home.value?.home ?? null, got.body.home) };
         home.gotAt = now();
@@ -79,6 +80,7 @@ export function createLookFeed(ask, now, heard) {
       one.page = next === was && one.page !== null && was.tabs.every((tab, i) => tab === one.page?.tabs[i]) ? one.page : next;
       one.gotAt = at;
       one.failedAt = null;
+      if (one !== open && one.page.guest) kept.delete(id);
     } catch {
       if (started === round) one.failedAt ??= now();
     } finally {
@@ -94,7 +96,8 @@ export function createLookFeed(ask, now, heard) {
     /** @param {{ id: string | null, tab: string | null, home: boolean }} want */
     follow(want) {
       const at = now();
-      if (want.home && !home.asking && at - home.askedAt >= (at - home.gotAt < homeEveryMs * 2 || home.value === null ? (home.value === null ? askAgainMs : homeEveryMs) : askAgainMs)) void askHome();
+      if (want.home && !home.asking && at - home.askedAt >= (home.none || (home.value !== null && at - home.gotAt < homeEveryMs * 2) ? homeEveryMs : askAgainMs)) void askHome();
+      if (openId !== null && openId !== want.id && open?.page?.guest === true) kept.delete(openId);
       if (openId !== null && openId !== want.id && neverKept.includes(openId)) kept.delete(openId);
       if (want.id === null) {
         open = null;
@@ -128,6 +131,7 @@ export function createLookFeed(ask, now, heard) {
       openId = null;
     },
     home: () => (home.value !== null && now() - home.gotAt < keptAnswerMs ? home.value : null),
+    homeNone: () => home.none,
     homeAsked: () => home.gotAt > -Infinity || (home.askedAt > -Infinity && !home.asking),
     /** @param {string} id @returns {{ page: LookPage | null, failed: boolean, none: boolean }} */
     page: (id) => {

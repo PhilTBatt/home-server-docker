@@ -1,6 +1,6 @@
 // @ts-check
 import { heldTurn, keptLook, lookFor, momentOf, standbyPage, talkingNow } from "./wall-look.js";
-import { lookPages } from "./wall-look-pages.js";
+import { lookFiles, lookPages } from "./wall-look-pages.js";
 import { facing, stepsByPhone } from "./wall-look-places.js";
 import { createLookShow } from "./wall-look-show.js";
 import { ringPage } from "./wall-look-phone.js";
@@ -87,7 +87,7 @@ export function createWallLook(parts) {
       return isLookDrawer(views) ? Promise.resolve(views) : Promise.reject(new Error("not here yet"));
     },
     pages: lookPages,
-    reload: (id, tries) => import(`./wall-look-${id}.js?r=${tries}`),
+    reload: (id, tries) => import(`${lookFiles[id]}?r=${tries}`),
     ask: parts.fetch,
     storage: storage(),
     now: parts.now,
@@ -141,6 +141,9 @@ export function createWallLook(parts) {
     return true;
   };
 
+  /** @returns {"old" | "new"} */
+  const lookNow = () => (show.feed.homeNone() ? "old" : look);
+
   /** @param {Opened} opened @returns {{ id: string, tab?: string | null, what?: string | null }} */
   const asked = (opened) => opened.page.asked ?? opened.page;
 
@@ -148,9 +151,9 @@ export function createWallLook(parts) {
     /** @param {WallPicture} picture */
     took(picture) {
       look = lookFor({ picture, asked: parts.search, kept });
-      if (look === "new") Object.assign(picture, { weatherTop: "off", sky: false });
+      if (lookNow() === "new") Object.assign(picture, { weatherTop: "off", sky: false });
     },
-    look: () => look,
+    look: lookNow,
     /**
      * @param {Opened | null} opened
      * @param {unknown} [view]
@@ -165,7 +168,7 @@ export function createWallLook(parts) {
         page = { ...page, tab: typeof sent.tab === "string" ? sent.tab : null };
         base = { ...opened, page: { ...opened.page, ageMs: sent.ageMs - Math.max(0, parts.now() - opened.seenAt), ...(opened.page.asked === undefined ? { tab: page.tab } : {}) } };
       }
-      const face = facing(page, { look, none: show.none(page.id) });
+      const face = facing(page, { look: lookNow(), none: show.none(page.id) });
       if (face.id === opened.page.id && base === opened) return opened;
       const { asked: _was, ...plain } = base.page;
       return { ...base, page: face.id === page.id ? { ...plain, id: page.id, tab: page.tab } : { ...plain, id: face.id, asked: page } };
@@ -174,8 +177,8 @@ export function createWallLook(parts) {
     render(at) {
       const now = parts.now();
       const page = at.opened === null ? null : asked(at.opened);
-      const ours = page !== null && facing(page, { look, none: show.none(page.id) }).look;
-      const wanted = !at.locked && (page === null ? look === "new" : ours);
+      const ours = page !== null && facing(page, { look: lookNow(), none: show.none(page.id) }).look;
+      const wanted = !at.locked && (page === null ? lookNow() === "new" : ours);
       if (!wanted) {
         wantedAt = -Infinity;
         covering = false;

@@ -87,6 +87,17 @@ test("a step page has a bar of any length, each a button, with the ones reached 
   }
 });
 
+test("a panel too full for its room gets smaller letters and closer lines, only when its rows are open", () => {
+  const long = { ...full.home.tabs[0].body, big: "White: answer", sub: "White wire from j19, which is GP17, to e39, the receiver’s white lead. That is its answer.", rows: [["Pin 22", "GP17 in code"], ["Find it", "19th from the USB, j side"], ["Next", "Green: receiver"]] };
+  const page = { ...full.home, bar: "steps", tabs: [full.home.tabs[0], full.home.tabs[1]] };
+  const size = (/** @type {any} */ frame) => parseFloat(all(frame, "lk-big")[0].props.style.fontSize);
+  const shut = drawn({ page, body: long }), open = drawn({ page, body: long, more: true });
+  assert.deepEqual([all(shut, "lk-tight").length, size(shut)], [0, 80]);
+  assert.equal(all(open, "lk-tight").length, 1);
+  assert.ok(size(open) < 80);
+  assert.equal(all(drawn({ page, more: true }), "lk-tight").length, 0, "one that fits keeps its size");
+});
+
 test("a page with one tab has only its button, a moment that's over in seconds shows its rows at once with nothing to press, and one with no words has no panel", () => {
   const single = { ...full.home, tabs: [full.home.tabs[0]] };
   const alone = drawn({ page: single });

@@ -255,17 +255,56 @@ export function captionNow(text, ageMs, most = captionMost) {
   return parts[Math.min(parts.length - 1, Math.max(0, Math.floor(ageMs / captionPartMs)))] ?? "";
 }
 
+export const bigRoom = 460;
+const bigLeast = 34;
+/** @type {[number, string][]} */
+const letterWidths = [[0.3, "’'.,:;l!iI|j\u00a0"], [0.44, "()1frt-‑“”"], [0.54, "z7/xvs"], [0.6, "acehknoquybdgp234ZFJTL?+−"], [0.71, "BGRDHNOQU…w"], [0.89, "MmW%@"]];
+
+/** @param {string} word @returns {number} */
+export function wordWide(word) {
+  return Array.from(word).reduce((sum, letter) => sum + (letterWidths.find(([, letters]) => letters.includes(letter))?.[0] ?? (letter.charCodeAt(0) > 0x2e80 ? 1.05 : 0.66)), 0);
+}
+
 /** @param {string} big @returns {number} */
 export function bigSize(big) {
-  const longest = Math.max(0, ...big.split(/[ \t\n]+/).map((word) => word.length));
-  if (longest > 14 || big.length > 34) return 52;
-  if (longest > 11 || big.length > 24) return 64;
-  return 80;
+  const widest = Math.max(0.01, ...big.split(/[ \t\n]+|(?<=-)/).map(wordWide));
+  return Math.max(bigLeast, Math.min(big.length > 34 ? 52 : big.length > 24 ? 64 : 80, Math.floor(bigRoom / widest)));
 }
 
 /** @param {string} sub @returns {number} */
 export function subSize(sub) {
   return sub.length > 180 ? 28 : sub.length > 120 ? 30 : 33;
+}
+
+/** @param {string} words @param {number} size @param {number} room @returns {number} */
+function linesIn(words, size, room) {
+  let lines = words.trim() === "" ? 0 : 1;
+  let wide = 0;
+  for (const word of words.split(/[ \t\n]+/)) {
+    const next = wordWide(word) * size;
+    if (wide > 0 && wide + size * 0.3 + next > room) {
+      lines++;
+      wide = next;
+    } else wide += (wide > 0 ? size * 0.3 : 0) + next;
+  }
+  return lines;
+}
+
+const bodyWider = 1.08;
+export const panelRoom = { tabs: 724, steps: 696 };
+
+/**
+ * @param {import("./wall-look-pen.js").LookWords} words
+ * @param {[string, string][] | null} rows
+ * @param {{ steps: boolean, button: boolean }} on
+ * @returns {{ big: number, sub: number, tight: boolean }}
+ */
+export function panelSizes(words, rows, { steps, button }) {
+  const big = bigSize(words.big), sub = subSize(words.sub);
+  if (rows === null) return { big, sub, tight: false };
+  const listed = rows.reduce((sum, [name, value]) => sum + 16 + 39 * Math.max(1, linesIn(value, 31, bigRoom - 18 - wordWide(name) * 28)), 20);
+  const high = 60 + linesIn(words.kick, 36, bigRoom) * 44 + 10 + linesIn(words.big, big, bigRoom) * big * 1.03 + 10 + linesIn(words.sub, sub * bodyWider, bigRoom) * sub * 1.34 + listed + (button ? 88 : 0);
+  return high <= (steps ? panelRoom.steps : panelRoom.tabs) ? { big, sub, tight: false } : { big: Math.min(big, 62), sub: Math.min(sub, 30), tight: true };
 }
 
 /**
@@ -278,14 +317,17 @@ export function spotTargets(spots) {
 }
 
 /**
- * @typedef {{ step: number, frames: number, cost: number, gap: number }} Pace
+ * @typedef {{ step: number, frames: number, cost: number, gap: number, slow: number }} Pace
  * @returns {Pace}
  */
-export function startPace(step = 0) {
-  return { step, frames: 0, cost: 0, gap: 0 };
+export function startPace(step = 0, slow = 0) {
+  return { step, frames: 0, cost: 0, gap: 0, slow };
 }
 
 export const paceLooked = 24;
+export const paceLookedChanging = 10;
+export const slowInARow = 2;
+const slowGap = 120;
 
 /**
  * @param {Pace} pace
@@ -293,11 +335,11 @@ export const paceLooked = 24;
  * @returns {{ pace: Pace, stepped: boolean }}
  */
 export function paceAfter(pace, { cost, gap, changing }) {
-  const next = { step: pace.step, frames: pace.frames + 1, cost: pace.cost + cost, gap: pace.gap + gap };
-  if (next.frames < paceLooked) return { pace: next, stepped: false };
-  const meanCost = next.cost / next.frames;
-  const meanGap = next.gap / next.frames;
-  const slow = meanCost > (changing ? 55 : 40) || meanGap > 120;
+  const slowCost = changing ? 55 : 40;
+  const next = { ...pace, frames: pace.frames + 1, cost: pace.cost + Math.min(cost, slowCost * 2), gap: pace.gap + Math.min(gap, slowGap * 2) };
+  if (next.frames < (changing ? paceLookedChanging : paceLooked)) return { pace: next, stepped: false };
+  const slow = next.cost / next.frames > slowCost || next.gap / next.frames > slowGap;
   if (!slow || pace.step >= 3) return { pace: startPace(pace.step), stepped: false };
-  return { pace: startPace(changing ? pace.step + 1 : Math.max(2, pace.step + 1)), stepped: true };
+  if (pace.slow + 1 < slowInARow) return { pace: startPace(pace.step, pace.slow + 1), stepped: false };
+  return { pace: startPace(pace.step + 1), stepped: true };
 }

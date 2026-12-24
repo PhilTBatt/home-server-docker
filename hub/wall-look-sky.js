@@ -1,6 +1,6 @@
 // @ts-check
 import { ease, lookTheme } from "./wall-look-pen.js";
-import { drawMoon, faceSize, isMoon, rowsAtOnce } from "./wall-look-moon.js";
+import { drawMoon, isMoon } from "./wall-look-moon.js";
 
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
 /** @typedef {import("./wall-look-pen.js").LookFrame} LookFrame */
@@ -165,7 +165,6 @@ function sky(pen, f, draw) {
   const planet = draw.planets.find((/** @type {any} */ one) => one.name === draw.planet);
   const wanted = draw.pass !== undefined ? { facing: draw.facing, path: draw.pass.path } : { facing: draw.facing, alt: planet?.alt, lines: main?.lines };
   const view = viewFor(wanted);
-  const quick = f.still;
   /** @type {Box[]} */
   const taken = [];
   /** @type {(() => void)[]} */
@@ -199,7 +198,7 @@ function sky(pen, f, draw) {
     const near = box !== null && moonAt.x > box[0] - 70 && moonAt.x < box[2] + 70 && moonAt.y > box[1] - 70 && moonAt.y < box[3] + 70;
     const r = near ? 40 : 58;
     pen.lamp(moonAt.x, moonAt.y, r * 3.2, "#D9DDF5", 0.5 * a * Math.max(0.2, draw.moon.lit));
-    drawMoon(pen, moonAt.x, moonAt.y, r, draw.moon, a, quick ? faceSize : rowsAtOnce);
+    drawMoon(pen, moonAt.x, moonAt.y, r, draw.moon, a);
     taken.push(about(moonAt.x, moonAt.y, r * 2 + 8, r * 2 + 8));
     label("The moon", 32, [[moonAt.x, moonAt.y + r + 36], [moonAt.x, moonAt.y - r - 30], [moonAt.x + r + 14, moonAt.y, 1], [moonAt.x - r - 14, moonAt.y, -1]], lookTheme.ink, 600, false, a);
   }
@@ -284,7 +283,7 @@ function moonPage(pen, f, draw) {
   const shine = Math.max(0.12, draw.lit);
   pen.lamp(x, y, 620, "#C7CCF5", 0.34 * a * shine);
   pen.lamp(x, y, 350, "#FFFFFF", 0.22 * a * shine);
-  drawMoon(pen, x, y, r, /** @type {any} */ (draw), a * (1 - ease(pen.scatter)), f.still ? faceSize : rowsAtOnce);
+  drawMoon(pen, x, y, r, /** @type {any} */ (draw), a * (1 - ease(pen.scatter)));
   if (pen.scatter > 0.02) pen.grain([[x - r * 0.75, y - r * 0.75], [x + r * 0.75, y - r * 0.75], [x + r * 0.75, y + r * 0.75], [x - r * 0.75, y + r * 0.75]], "#D9DDF5", 40, 6000, pen.scatter);
   draw.nights.forEach((/** @type {any} */ night, /** @type {number} */ j) => {
     const g = ease(a * 1.7 - 0.3 - j * 0.06);

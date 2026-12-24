@@ -1,7 +1,7 @@
 import { render } from "preact";
 import type { LookBody, LookPage, LookTab, LookWords } from "../wall-look-pen.js";
 import { lookColours } from "../wall-look-pen.js";
-import { barTabs, barWide, bigSize, fit, subSize, type LookNote } from "../wall-look.js";
+import { barTabs, barWide, fit, panelSizes, type LookNote } from "../wall-look.js";
 
 export type FrameView = {
   page: LookPage;
@@ -56,21 +56,23 @@ function Panel({ view, acts, steps }: { view: FrameView; acts: FrameActs; steps:
   const flipped = view.flip && view.body.flip !== undefined;
   const words = view.picked ?? (flipped && view.body.flip !== undefined ? view.body.flip.words : view.body);
   const rows = (view.more || view.bare || flipped) && words.rows.length > 0 ? words.rows : null;
+  const button = steps && !view.bare;
+  const sizes = panelSizes(words, rows, { steps, button });
   return (
-    <section class="lk-panel" aria-live="polite" style={{ "--lk-tint": lookColours[view.body.tone] ?? lookColours.soft }}>
+    <section class={sizes.tight ? "lk-panel lk-tight" : "lk-panel"} aria-live="polite" style={{ "--lk-tint": lookColours[view.body.tone] ?? lookColours.soft }}>
       <div class="lk-words" key={view.wordsKey}>
         <span class="lk-kick">{words.kick}</span>
-        <span class="lk-big" style={{ fontSize: `${bigSize(words.big)}px` }}>
+        <span class="lk-big" style={{ fontSize: `${sizes.big}px` }}>
           {words.big}
         </span>
         {words.sub === "" ? null : (
-          <span class="lk-sub" style={{ fontSize: `${subSize(words.sub)}px` }}>
+          <span class="lk-sub" style={{ fontSize: `${sizes.sub}px` }}>
             {words.sub}
           </span>
         )}
       </div>
       {rows === null ? null : <Rows rows={rows} />}
-      {steps && !view.bare ? <More view={view} acts={acts} /> : null}
+      {button ? <More view={view} acts={acts} /> : null}
     </section>
   );
 }

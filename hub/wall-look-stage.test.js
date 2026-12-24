@@ -180,7 +180,12 @@ test("slow frames step it down to a still picture and it's told so, but not in t
   made.clock.pass(settlingMs - 200);
   assert.deepEqual(steps, []);
   made.clock.pass(paceLooked * 400);
-  assert.deepEqual(steps, [2, 3]);
+  assert.deepEqual(steps, [1]);
+  assert.equal(made.stage.pen.grains, 0.4, "the grains are thinner first");
+  made.clock.pass(paceLooked * 400);
+  assert.deepEqual([steps, made.stage.pen.grains], [[1, 2], 0], "then gone");
+  made.clock.pass(paceLooked * 400);
+  assert.deepEqual(steps, [1, 2, 3]);
   assert.equal(made.stage.step(), 3);
   made.clock.pass(1_000);
   assert.equal(made.clock.waiting(), 0, "a still picture has no loop");
@@ -188,6 +193,34 @@ test("slow frames step it down to a still picture and it's told so, but not in t
   kept.stage.show(scene({ look: slow }));
   kept.clock.pass(2_000);
   assert.equal(kept.frames(), 1, "a screen that needed it starts still");
+});
+
+test("changes that are slow step it down too, though each is over in a few frames", () => {
+  /** @type {number[]} */
+  const steps = [];
+  const made = staged({ stepped: (step) => void steps.push(step) });
+  const slow = drawing({ paint: () => made.clock.move(made.stage.changing() ? 70 : 0) });
+  const tabs = full.home.tabs.slice(0, 2);
+  made.stage.show(scene({ look: slow }));
+  made.clock.pass(settlingMs);
+  for (let i = 1; i <= 12; i++) {
+    made.stage.show(scene({ look: slow, tab: tabs[i % 2].id, body: tabs[i % 2].body }));
+    made.clock.pass(3_000);
+  }
+  assert.equal(steps[0], 1);
+});
+
+test("a resting page that's sent something new every few seconds is never taken for a slow one", () => {
+  /** @type {number[]} */
+  const steps = [];
+  const { stage, clock, frames } = staged({ stepped: (step) => void steps.push(step) });
+  const look = drawing({ rests: () => true });
+  for (let i = 0; i < 200; i++) {
+    stage.show(scene({ look, body: { ...full.home.tabs[0].body } }));
+    clock.pass(1_500);
+  }
+  assert.equal(frames(), 200);
+  assert.deepEqual(steps, []);
 });
 
 test("turning it glides to where he turned it and stops", () => {

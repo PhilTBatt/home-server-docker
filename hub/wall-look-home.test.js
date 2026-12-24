@@ -59,6 +59,10 @@ test("an odd drawing is turned down", () => {
 });
 
 const now = Date.parse("2026-05-12T17:24:00.000Z");
+test("a name of a dozen letters is never cut, whichever seat it has", () => {
+  for (const tab of ["outside", "train", "server"]) for (const name of ["timer", "over", "full"]) assert.ok(drawn(look, sets[name].home, tab).words.includes("Five-a-side"), `${name} ${tab}`);
+});
+
 const home = /** @type {any} */ (fixtures.full);
 
 test("a timer's last minute is the big thing on Home, then says time's up, then goes", () => {

@@ -122,10 +122,13 @@ test("the moon has its dark seas where they are, its rays, and is lit from the s
 test("the moon's face is worked out a few rows at a time, once, and then only shaded again when the light moves", () => {
   const { pen, pictures } = standIn();
   const moon = { lit: 0.8, tilt: 100, face: 10 };
+  let asked = 0;
+  pen.again = () => void asked++;
   for (let i = 0; i < Math.ceil(faceSize / rowsAtOnce) - 1; i++) drawMoon(pen, 1250, 440, 200, moon, 1);
   assert.equal(pictures.length, 0);
   drawMoon(pen, 1250, 440, 200, moon, 1);
   assert.deepEqual(pictures, [faceSize]);
+  assert.equal(asked, Math.ceil(faceSize / rowsAtOnce) - 1, "it asks for its next go, so a wall standing still gets its moon too, and stops asking once it's there");
   drawMoon(pen, 1250, 440, 50, { ...moon, lit: 0.3 }, 1);
   assert.equal(pictures.length, 2);
   const slow = standIn();

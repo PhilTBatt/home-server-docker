@@ -9,7 +9,7 @@ import { outside, pitch, trainStop } from "./wall-look-things.js";
 
 const ends = ["football", "marker", "train"];
 /** @type {Point} */
-const from = [872, 420];
+const from = [872, 476];
 /** @type {Point} */
 const to = [1500, 690];
 const widest = 150;
@@ -113,7 +113,7 @@ function way(pen, f, draw) {
     pen.line([pointOn(q, far, start), pointOn(q, far, (start + end) / 2), pointOn(q, far, end)], known === null ? "soft" : "#FFFFFF", known === null ? 5 : 7, a * (known === null ? 0.6 : 0.8));
   }
   const weather = draw.weather ?? {};
-  pen.model(outside({ cloud: weather.cloud ?? 0, wet: weather.wet ?? 0, snow: weather.snow, frost: weather.frost, sun: false }), t, 860, 330, 27, a, { c: "field", spin });
+  pen.model(outside({ cloud: weather.cloud ?? 0, wet: weather.wet ?? 0, snow: weather.snow, frost: weather.frost, sun: false }), t, 860, 386, 26, a, { c: "field", spin });
   const at = { football: [1510, 660, 34], train: [1500, 660, 40], marker: [1500, 690, 0] }[/** @type {"football" | "train" | "marker"} */ (draw.end)];
   if (draw.end === "marker") marker(pen, t, at[0], at[1], a);
   else pen.model(draw.end === "football" ? pitch : trainStop, t, at[0], at[1], at[2], a, { c: "grass", spin });
@@ -121,7 +121,7 @@ function way(pen, f, draw) {
     const dot = pointOn(q, far, ((t * 0.12) % 1) * whole);
     pen.lamp(dot[0], dot[1], 50, "next", a);
   }
-  pen.text("Home", 860, 508, 40, lookTheme.ink, a, "center", 700);
+  pen.text("Home", 860, 562, 40, lookTheme.ink, a, "center", 700);
   pen.text(pen.clip(`${draw.name}, ${draw.time}`, 560, 40, 700), at[0] > 1540 ? 1540 : at[0], 866, 40, "next", a, "center", 700);
   const middle = pointOn(q, far, whole / 2);
   pen.text(draw.walk, Math.min(1560, middle[0] + 90 + pen.wide(draw.walk, 44, 700) / 2), Math.min(372, middle[1] - 74), 44, lookTheme.ink, a, "center", 700);

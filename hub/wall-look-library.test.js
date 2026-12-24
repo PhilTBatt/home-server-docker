@@ -54,6 +54,10 @@ test("with no poster the card has its title on it, and a tab that can't be read 
   assert.ok(drawn(look, sets.plain, "library").words.includes("Ocean") || drawn(look, sets.plain, "library").words.includes("Ocean Documentary"));
   for (const tab of ["library", "downloads", "everything"]) assert.deepEqual(drawn(look, sets.failed, tab, { a: -1 }).words, []);
   assert.equal(tonesOf("A film")[0], tonesOf("A film")[0]);
+  const seen = (/** @type {string[]} */ titles) => titles.reduce((all, title) => all.set(tonesOf(title)[0], (all.get(tonesOf(title)[0]) ?? 0) + 1), /** @type {Map<string, number>} */ (new Map()));
+  const many = seen(Array.from({ length: 400 }, (_, i) => `Film ${i}`));
+  assert.ok(many.size >= 6 && Math.max(...many.values()) < 80, "the colours are shared out");
+  assert.ok(Math.max(...seen(sets.plain.tabs.flatMap((/** @type {any} */ tab) => (tab.body.draw?.posters ?? []).map((/** @type {any} */ one) => one.title))).values()) <= 5, "and a shelf isn't all one colour");
 });
 
 test("a picture is only ever one of the hub's own addresses", () => {

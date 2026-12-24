@@ -583,10 +583,18 @@ function symbol(k: CanvasRenderingContext2D, node: SymbolNode, ink: Ink, litId: 
   for (const kid of node.kids) symbol(k, kid, next, litId, here, called);
 }
 
+const laid = { key: "", drawn: null as ReturnType<typeof layoutSchematic> | null };
+
+function layoutOf(circuit: Circuit): ReturnType<typeof layoutSchematic> {
+  const key = JSON.stringify(circuit);
+  if (laid.drawn === null || laid.key !== key) Object.assign(laid, { key, drawn: layoutSchematic(circuit) });
+  return laid.drawn as ReturnType<typeof layoutSchematic>;
+}
+
 function diagram(pen: Pen, draw: Draw, a: number): void {
   const read = readCircuit(draw.circuit);
   if (!("circuit" in read)) throw new Error("not a circuit");
-  const drawn = pen.keep(`bench ${draw.id} ${JSON.stringify(draw.circuit).length} ${JSON.stringify(read.circuit.parts)}`, () => layoutSchematic(read.circuit)) as ReturnType<typeof layoutSchematic>;
+  const drawn = layoutOf(read.circuit);
   const k = pen.k;
   const bottom = footOf(pen, draw).top - 40;
   const top = draw.ends === null ? 220 : 290;
