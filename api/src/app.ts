@@ -1300,6 +1300,14 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       help: () => ({ finds: jarvisHas("JARVIS_HUB_TOOLS"), plays: jarvisHas("JARVIS_HUB_ACTIONS") }),
     },
     games: {
+      sessions: playTimeReader === undefined ? undefined : async () => {
+        await playTimeReader.load();
+        return { sessions: playTimeReader.sessions(), playing: gameNow(gameReaders) };
+      },
+      steam: steamReader === undefined ? undefined : () => steamReader.read(),
+      xbox: xboxReader === undefined ? undefined : () => xboxReader.read(),
+      bedtimeFrom: options.config.modes.bedtimeFrom,
+      alertsHeld: options.config.notifyBatch?.on === true && options.batcher !== undefined ? () => (options.batcher as Batcher).view().count : undefined,
     },
     music: {
     },

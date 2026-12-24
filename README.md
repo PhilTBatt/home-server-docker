@@ -1586,6 +1586,7 @@ How it counts:
 Where it shows:
 - `GET /playtime` (the hub's token, never the wall's): this week's total and each game's minutes with last week's beside it, last week's total, the last 8 weeks' totals, what's playing and the Steam check. Jarvis and Claude Code read it with `get_play_time`, and Jarvis answers "how long did I play this week?" from it only when you ask: it's not in his live facts and he never brings it up.
 - The play time page on the wall ("Pages on the wall", below) and "Play time this week" on the app's Your day page (Play time). The wall's page is always kept from guests.
+- In the wall's new look it's the **Games** page: **This week** (a stack a day by game, against the same point last week, the best day, the days with none and when you usually start), **Which games** (each one's hours, the total so far, when it was first seen and its achievements) and, only while you're playing, **Playing now** (how long, bedtime if `BEDTIME_FROM` is set, today's total and what you've unlocked since you sat down). An Xbox total is the hub's own count and says since when; Steam's is Steam's. It's never shown to guests, and there's nothing new to set.
 
 ### Achievements as sparks
 Each new achievement you unlock on Steam or Xbox goes into the events feed, bursts onto the wall for a few seconds, and Jarvis says it, once (record 0139). Switches, off by default:

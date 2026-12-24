@@ -124,6 +124,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23 PRINTER: Say show me the printer, and the wall draws the very thing you're printing, growing layer by layer, with the camera, the plate from above and the models you've got ready beside it.
 - 2026-12-23: Say show me my deals, and the wall has the best six under your prices, or everything I'm watching on one picture. Point at one to see how it compares with the price you set.
 - 2026-12-23 JARVIS_HUB_TOOLS: Say something funny and I find a few comedies in your library, or surprise me and I pick one thing you haven't watched. The wall's Library page has what's half watched, what's new and what's coming down.
+- 2026-12-23: The wall's Games page stacks up each day of your week by game, says how it compares with this point last week, and while you're playing shows how long you've been at it and how long till bed.
 
 ## Already told
 
