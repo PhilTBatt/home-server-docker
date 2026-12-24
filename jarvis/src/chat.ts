@@ -62,6 +62,7 @@ import { applyWord, levelFor, noVolumes, tellVolumes, volumeWordIn, type VolumeS
 import { alarmAnswerIn, alarmAnswers, alarmAskSay, alarmLeftSay, alarmOffIn, alarmWakingSay, louderBy, morningAnswerIn, morningFailedSay, morningLevel, morningSay, morningSnoozeSay, morningTrainMs, morningUpSay, soundLevel, wakingPhases, type MorningAnswer, type MorningDeps, type MorningEvent, type MorningPhase, morningAnswerOf, morningStopSay, type MorningWord } from "./morning.js";
 import { buildDoes, buildWordIn, type BuildWord } from "./build-list.js";
 import { emailAloudWords, emailCantSendSay, emailDoes, emailGoneIn, emailGoneSay, emailLookingSay, emailNotShownLine, emailNotYoursSay, emailSendWithinMs, emailWallWords, emailWordIn, saidAtHome, type EmailAct, type EmailWord } from "./email-words.js";
+import { favouriteDoes, favouriteWordIn, type FavouriteWord } from "./favourite-words.js";
 import { printDoes, printWordIn, type PrintWord } from "./print-list.js";
 import { modelDoes, modelWordIn, type ModelWord } from "./model-words.js";
 import { walkDoes, type BuildWalk } from "./build-walk.js";
@@ -409,6 +410,7 @@ export type ChatDeps = {
   dogWords?: boolean;
   officeDays?: (word: OfficeWord, signal: AbortSignal) => Promise<CodeWordReply>;
   buildList?: (word: BuildWord, signal: AbortSignal) => Promise<CodeWordReply>;
+  favouritePages?: (word: FavouriteWord, signal: AbortSignal) => Promise<CodeWordReply>;
   printList?: (word: PrintWord, signal: AbortSignal) => Promise<CodeWordReply>;
   modelPage?: (word: ModelWord, signal: AbortSignal) => Promise<CodeWordReply | null>;
   buildWalk?: BuildWalk;
@@ -2060,6 +2062,14 @@ async function routeHeard(deps: ChatDeps, state: ChatState, sent: Extract<Sent, 
     await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : buildWord.kind === "add" || buildWord.kind === "off" ? atHome(await deps.buildList(buildWord, deps.closing ?? new AbortController().signal)) : await deps.buildList(buildWord, deps.closing ?? new AbortController().signal));
     return "go";
   }
+  const favouriteWord = state.questions === null && deps.favouritePages !== undefined ? favouriteWordIn(sent.heard.text) : null;
+  if (favouriteWord !== null && deps.favouritePages !== undefined) {
+    counted(sent.heard, state);
+    state.turn++;
+    await hush(deps, state);
+    await sayLine(deps, state, state.guest || heldForGuest(state) ? { say: state.guest ? notInGuestSay : guestHeldSay } : await deps.favouritePages(favouriteWord, deps.closing ?? new AbortController().signal));
+    return "go";
+  }
   const printerWord = state.questions === null && deps.printer !== undefined ? printerWordIn(sent.heard.text) : null;
   if (printerWord !== null && deps.printer !== undefined) {
     counted(sent.heard, state);
@@ -3667,6 +3677,8 @@ function phoneWordOf(deps: ChatDeps, state: ChatState, text: string): PhoneWord 
   if (office !== null) return { does: officeDoes(office, new Date(nowMs(deps))) };
   const buildWord = deps.buildList === undefined ? null : buildWordIn(text);
   if (buildWord !== null) return { does: buildDoes(buildWord) };
+  const favouriteWord = deps.favouritePages === undefined ? null : favouriteWordIn(text);
+  if (favouriteWord !== null) return { does: favouriteDoes(favouriteWord) };
   const printerWord = deps.printer === undefined ? null : printerWordIn(text);
   if (printerWord !== null) return { does: printerDoes(printerWord) };
   const printWord = deps.printList === undefined ? null : printWordIn(text);

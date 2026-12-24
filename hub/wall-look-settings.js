@@ -5,7 +5,7 @@ import { quietZone, sizes } from "./wall-wifi.js";
 /** @typedef {import("./wall-look-pen.js").Pen} Pen */
 /** @typedef {{ name: string, line: string, state: "ok" | "bad" | "look" | "waiting" }} Link */
 /** @typedef {{ name: string, line: string, share: number }} Switches */
-/** @typedef {{ name: string, tone: string, pages: { name: string, open: string }[] }} Group */
+/** @typedef {{ name: string, tone: string, pages: { name: string, open: string, star?: true }[] }} Group */
 
 export const mostCells = 18;
 export const mostGroups = 9;
@@ -108,6 +108,11 @@ function groupAt(j) {
   return [700 + (j % 3) * 382, 184 + Math.floor(j / 3) * 244];
 }
 
+/** @param {{ star?: unknown }} page @param {{ tone: string }} cell @returns {string} */
+export function starTone(page, cell) {
+  return page.star === true ? cell.tone : lookTheme.ink;
+}
+
 /** @param {Pen} pen @param {Group[]} cells @param {number} a */
 function pages(pen, cells, a) {
   cells.forEach((cell, j) => {
@@ -115,7 +120,7 @@ function pages(pen, cells, a) {
     const [x, y] = groupAt(j);
     pen.card(x, y, 362, 226, g);
     pen.text(pen.clip(cell.name, 312, 36, 700), x + 26, y + 40, 36, cell.tone, g, "left", 700);
-    cell.pages.forEach((page, q) => pen.text(pen.clip(page.name, 316, 30, 500, true), x + 26, y + 90 + q * 44, 30, lookTheme.ink, g, "left", 500, true));
+    cell.pages.forEach((page, q) => pen.text(pen.clip(page.name, 316, 30, 500, true), x + 26, y + 90 + q * 44, 30, starTone(page, cell), g, "left", 500, true));
   });
 }
 
@@ -125,7 +130,7 @@ export const look = {
   fits(_tab, draw) {
     if (draw.kind === "links") return areCells(draw.cells, mostCells, (cell) => typeof cell.line === "string" && Object.hasOwn(linkTones, cell.state));
     if (draw.kind === "switches") return areCells(draw.cells, mostCells, (cell) => typeof cell.line === "string" && typeof cell.share === "number" && cell.share >= 0 && cell.share <= 1);
-    if (draw.kind === "pages") return areCells(draw.cells, mostGroups, (cell) => typeof cell.tone === "string" && Array.isArray(cell.pages) && cell.pages.length <= mostInGroup && cell.pages.every((page) => isObject(page) && typeof page.name === "string" && typeof page.open === "string"));
+    if (draw.kind === "pages") return areCells(draw.cells, mostGroups, (cell) => typeof cell.tone === "string" && Array.isArray(cell.pages) && cell.pages.length <= mostInGroup && cell.pages.every((page) => isObject(page) && typeof page.name === "string" && typeof page.open === "string" && (page.star === undefined || page.star === true)));
     return isCode(draw);
   },
   paint(pen, f) {

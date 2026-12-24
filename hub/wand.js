@@ -383,6 +383,57 @@ export function pagesFrom(reply) {
   return { pages, dropped };
 }
 
+export const starsPath = "/api/wall/favourites";
+export const mostStars = 40;
+
+/**
+ * @param {unknown} reply
+ * @returns {{ starred: string[], can: string[], read: boolean } | null}
+ */
+export function starsFrom(reply) {
+  if (!isRecord(reply) || !Array.isArray(reply.starred) || !Array.isArray(reply.folders) || reply.starred.length > mostStars) return null;
+  const isId = (/** @type {unknown} */ id) => typeof id === "string" && /^[a-z]{1,20}$/.test(id);
+  if (!reply.starred.every(isId) || new Set(reply.starred).size !== reply.starred.length) return null;
+  /** @type {string[]} */
+  const can = [];
+  for (const folder of reply.folders) {
+    if (!isRecord(folder) || !Array.isArray(folder.pages)) return null;
+    for (const page of folder.pages) {
+      if (!isRecord(page) || !isId(page.id)) return null;
+      can.push(/** @type {string} */ (page.id));
+    }
+  }
+  return { starred: /** @type {string[]} */ (reply.starred), can: [...new Set([...reply.starred, ...can])], read: reply.read !== false };
+}
+
+/**
+ * @template {{ id: string }} T
+ * @param {readonly T[]} pages
+ * @param {readonly string[]} starred
+ * @returns {T[]}
+ */
+export function starredRows(pages, starred) {
+  return [...starred.flatMap((id) => pages.filter((page) => page.id === id)), ...pages.filter((page) => !starred.includes(page.id))];
+}
+
+/**
+ * @param {string} title
+ * @param {boolean} starred
+ * @returns {string}
+ */
+export function starLabel(title, starred) {
+  return starred ? `Take ${title} off your favourites` : `Make ${title} a favourite`;
+}
+
+/**
+ * @param {string} page
+ * @param {boolean} on
+ * @returns {{ path: string, init: RequestInit }}
+ */
+export function starRequest(page, on) {
+  return { path: starsPath, init: { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ page, on }) } };
+}
+
 /**
  * @param {WandState | null} state
  * @param {readonly WallPageChoice[]} pages
