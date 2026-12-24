@@ -101,6 +101,21 @@ test("only a test board with running fitted takes code: the hub hands a finished
   await app.close();
 });
 
+test("while a program runs the test board still counts as heard from, and one that hasn't asked since it was set up doesn't", async () => {
+  const { app, id, token, idle, send, say, pass } = await bench();
+  const heardAt = async () => (await app.inject({ url: "/gadgets", cookies: phone })).json().gadgets.find((one: { id: string }) => one.id === id).update.heardAt;
+  await idle();
+  assert.equal(await heardAt(), null, "its first word for a set-up is its own asking");
+  await app.inject({ url: "/gadgets/update?have=0123456789ab", headers: overHttps(token) });
+  assert.equal(await heardAt(), "2026-12-24T10:00:00.000Z");
+  const run: string = (await send(blink)).json().run;
+  await idle();
+  pass(120_000);
+  await say({ run, state: "running", seq: 1, text: "light 1\n", dropped: 0 });
+  assert.equal(await heardAt(), "2026-12-24T10:02:00.000Z", "it can't ask for an update while the program runs");
+  await app.close();
+});
+
 test("what the board prints reaches the phone cleaned, in order and once, Stop is told to the board, and another program can follow straight after", async () => {
   const { app, dir, idle, send, stop, seen, say, pass } = await bench();
   await idle();

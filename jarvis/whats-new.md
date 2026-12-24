@@ -85,7 +85,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-22: Your models are kept on the Workshop page now. Add a 3MF or STL there, or share one to Home Hub from your downloads, and tap See it in 3D to turn it with a finger. Each keeps its author and licence.
 - 2026-12-22 JARVIS_HUB_TOOLS: Say show me the model and it is on the wall in 3D. Then turn it round, turn it left, tip it up, zoom in or next plate moves it. Show me the model for the hook finds the one linked on your print list.
 - 2026-12-22: Once your sensor boards are built and switched on, ask me how warm your room is, whether your window or door is open, or how damp the filament box is.
-- 2026-12-22: Your phone's My room page has a Sensors card once they're switched on. Add a board there and it shows the token to copy onto the board, once. Each board shows what it last said and when.
+- 2026-12-22: Your phone's My room page has a Sensors card once they're switched on: each board shows what it last said and when. Boards are added on the Gadgets page.
 - 2026-12-22: Say show me the sensors, and the wall shows your room's temperature and humidity, the door and window, and the filament box. Guests don't see it.
 - 2026-12-22: Your room's sensor can wake the wall when you walk in and rest it when the room's been still a while. It has its own switch, off to begin with, and never rests the wall over a page you opened.
 - 2026-12-22: Your door can turn the room's lights on when it opens after dark, if they're all off. It has its own switch, off to begin with, and it leaves you alone in bedtime mode.
@@ -189,6 +189,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: When a patch changes a gadget's program, your phone's Gadgets page says Update ready. Tap it and the gadget fetches it over Wi-Fi, checks it and restarts. If the new one won't start, it goes back to the old one by itself.
 - 2026-12-24: In the circuit studio's Code tab, Run on my Pico sends your code to the test board over Wi-Fi and shows what it prints. Stop stops it. Its own light is Pin("LED"), so you can blink it with nothing wired. Only your phone can.
 - 2026-12-24: There's a short check for every part in your kit: in the circuit studio on your phone, open the menu with three dots, then Kit checks. It has the wiring, the code and what should happen, and you tick each one off.
+- 2026-12-24: The Gadgets page on your phone is where you add your own Pico gadgets now: it makes the file that sets one up, draws it, lights each key, dial or tag as you use it, and updates it over Wi-Fi when you tap. Sensor boards moved there too.
+- 2026-12-24: A key on your pad, or a tag, can play one of your Spotify playlists. On the Gadgets page, tap it, choose Play a playlist and pick which one.
 - 2026-12-24: Ask me what your test board is reading, whether it's changing, or the highest in the last ten minutes. I go by what your code prints as a name and a number, like light 412 lux, so the Pico on its own is enough.
 
 ## Already told

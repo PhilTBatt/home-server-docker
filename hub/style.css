@@ -7572,7 +7572,12 @@ dialog::backdrop {
 }
 
 .gp-acts {
-  margin-top: 4px;
+  margin-top: 10px;
+}
+
+.gp-one + .gp-one {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
 }
 
 .gp-asking {
@@ -7611,6 +7616,127 @@ dialog::backdrop {
 
 .gp-lit + .gp-letter {
   fill: var(--ground);
+}
+
+.gp-big {
+  font-size: 22px;
+}
+
+.gp-part {
+  fill: var(--panel);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.gp-part.gp-lit {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.gp-glass {
+  fill: var(--ground);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.gp-update {
+  margin: 10px 0 12px;
+  padding: 12px 14px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--chosen-line);
+  background: var(--chosen);
+}
+
+.gp-update > p {
+  margin: 4px 0 10px;
+}
+
+.gp-update > p:last-child {
+  margin-bottom: 0;
+}
+
+.gp-update-title {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 1rem;
+}
+
+.gp-tick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 5px 0;
+  color: var(--text);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.gp-tick input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+}
+
+.gp-ticks {
+  margin-bottom: 8px;
+}
+
+.gp-setup {
+  flex: 1 1 100%;
+}
+
+.gp-masked {
+  -webkit-text-security: disc;
+}
+
+.gp-under {
+  margin: -0.5rem 0 0.9rem;
+}
+
+.gp-show {
+  display: block;
+  margin: -0.25rem 0 0.9rem;
+}
+
+.gp-go {
+  margin-top: 12px;
+}
+
+.gp-steps {
+  margin: 0 0 12px;
+  padding-left: 1.4rem;
+  font-size: 0.9rem;
+}
+
+.gp-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.gp-said:not(:empty) {
+  position: sticky;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  z-index: 1;
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--chosen-line);
+  background: var(--chosen);
+  color: var(--text);
+}
+
+#dashboard:has(.now-playing:not([hidden])) .gp-said:not(:empty) {
+  bottom: calc(154px + env(safe-area-inset-bottom, 0px));
+}
+
+.gp-boards {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 
 .lpl-form {
