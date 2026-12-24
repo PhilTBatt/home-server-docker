@@ -2910,9 +2910,9 @@ function showHome(features) {
   showDoorCard(features.door === true);
   showPrinterCard(features.printer === true, sheets, features.reminders === true);
   showModelsCard(features.models === true, sheets, () => loadPrintList(), { on: designOn, open: (request, button) => openDesign({ request, button }) });
-  showSensorsCard(features.sensors === true);
+  showSensorsCard(features.sensors === true, sheets);
   showGuideCard();
-  showGadgetsCard(sheets, () => loadCard("gadgets-card"), features.sensors === true);
+  showGadgetsCard(sheets, () => loadCard("gadgets-card"));
   showUpkeepCard(features.printer === true, sheets);
   showFilamentCard(features.printer === true, sheets);
   showWorklogCard(sheets, openPastPrint);

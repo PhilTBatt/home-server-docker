@@ -1783,16 +1783,47 @@
             <h2 id="sensors-heading" class="card-label">Sensors</h2>
             <div id="sensors-empty" hidden>
               <p>No boards yet.</p>
-              <p class="small">A board is a Pico you build yourself. <a href="#circuits">Lesson 21 in the circuit studio</a> builds the one for your room, and 15 to 17 the filament box, the door and the window.</p>
+              <p class="small">A board is a Pico you build yourself. <a href="#circuits">Lessons 14 to 17 in the circuit studio</a> build the four of them. Add one here to get the token it posts with.</p>
+              <button id="sensors-first" class="plain" type="button" aria-haspopup="dialog">Add a board</button>
             </div>
             <p id="sensors-guest" class="small" hidden>Hidden while the hub's in guest mode.</p>
             <ul id="sensors-list" class="rl-list"></ul>
+            <button id="sensors-add" class="rl-button rs-add" type="button" aria-haspopup="dialog" hidden>Add a board</button>
             <div id="sensors-rules" class="rs-rules" hidden>
               <h3 class="quiet-label">Done by itself</h3>
               <ul id="sensors-rules-list" class="rl-list"></ul>
             </div>
-            <p id="sensors-manage" class="small"><a class="gp-link" href="#gadgets">Add or remove a board in Gadgets</a></p>
+            <p id="sensors-status" class="small" aria-live="polite"></p>
             <p id="sensors-load" class="small" aria-live="polite"></p>
+            <dialog id="sensors-sheet" class="sheet" aria-labelledby="sensors-sheet-title">
+              <div class="sheet-top">
+                <h2 id="sensors-sheet-title">Add a board</h2>
+                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+              </div>
+              <form id="sensors-form">
+                <label for="sensors-id">Its id, as in the board's program</label>
+                <input id="sensors-id" type="text" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="room">
+                <label for="sensors-name">Your name for it</label>
+                <input id="sensors-name" type="text" maxlength="40" autocomplete="off" placeholder="My room">
+                <label for="sensors-role">What it's for</label>
+                <select id="sensors-role">
+                  <option value="room">A room's air, movement and light</option>
+                  <option value="door">A door</option>
+                  <option value="window">A window</option>
+                  <option value="filament">The filament box</option>
+                  <option value="other">Something else</option>
+                </select>
+                <p id="sensors-form-status" class="small" aria-live="polite"></p>
+                <button id="sensors-go" class="primary" type="submit">Add it and show its token</button>
+              </form>
+              <div id="sensors-token" hidden>
+                <p>These two lines go in the board's secrets.py, over the two that are there. The token is shown this once: the hub keeps only a fingerprint of it.</p>
+                <textarea id="sensors-lines" class="rs-lines" rows="3" readonly spellcheck="false" aria-label="The two lines for secrets.py"></textarea>
+                <button id="sensors-copy" class="primary" type="button">Copy the two lines</button>
+                <p id="sensors-copied" class="small" aria-live="polite"></p>
+                <p id="sensors-where" class="small"></p>
+              </div>
+            </dialog>
           </section>
         </div>
         <div id="view-room-build" class="stack view" hidden>
@@ -1840,15 +1871,11 @@
           </div>
           <div id="gadgets-empty" hidden>
             <p>No gadgets yet.</p>
-            <p class="small">A gadget is something with buttons that you've let join the hub. For a game pad, plug it into the server, then on the server run <span class="gp-command">bash host/pad.sh join</span>. It prints a 4-digit code, and the same code comes up here with an Allow button. If it says the pad service isn't installed, that comes first: ask in a chat for the steps.</p>
-            <p id="gadgets-empty-pico" class="small" hidden>For one you've built from a Pico, tap Add a gadget.</p>
+            <p class="small">A gadget is something with buttons that you've let join the hub. For now that's a game pad plugged into the server. Plug it in, then on the server run <span class="gp-command">bash host/pad.sh join</span>. It prints a 4-digit code, and the same code comes up here with an Allow button. README's "A game controller, straight to the server" has every step.</p>
           </div>
           <p id="gadgets-guest" class="small" hidden>Hidden while the hub's in guest mode.</p>
           <ul id="gadgets-list" class="rl-list"></ul>
-          <button id="gadgets-add" class="rl-button rs-add" type="button" aria-haspopup="dialog" hidden>Add a gadget</button>
-          <p id="gadgets-full" class="small" hidden>That's as many gadgets as the hub keeps. Remove one to add another.</p>
-          <p id="gadgets-pico-off" class="small" hidden>Gadgets you build from a Pico are switched off. To use them, set <span class="gp-command">PICO_GADGETS</span> to <span class="gp-command">on</span> in <span class="gp-command">api/.env</span> on the server, then in ~/docker run <span class="gp-command">docker compose up -d --wait api</span>. A game pad doesn't need it.</p>
-          <p id="gadgets-status" class="small gp-said" aria-live="polite"></p>
+          <p id="gadgets-status" class="small" aria-live="polite"></p>
           <p id="gadgets-load" class="small" aria-live="polite"></p>
           <dialog id="gadgets-sheet" class="sheet" aria-labelledby="gadgets-sheet-title">
             <div class="sheet-top">
@@ -1857,11 +1884,7 @@
             </div>
             <form id="gadgets-form">
               <p id="gadgets-usual" class="small"></p>
-              <div id="gadgets-turn-row" class="gp-with" hidden>
-                <label for="gadgets-turn">When it's turned</label>
-                <select id="gadgets-turn"></select>
-              </div>
-              <label id="gadgets-press-label" for="gadgets-press">When it's pressed</label>
+              <label for="gadgets-press">When it's pressed</label>
               <select id="gadgets-press"></select>
               <div id="gadgets-press-with" class="gp-with" hidden>
                 <label id="gadgets-press-choice-label" for="gadgets-press-choice">Which page</label>
@@ -1869,122 +1892,24 @@
                 <label id="gadgets-press-number-label" for="gadgets-press-number">How many</label>
                 <input id="gadgets-press-number" type="text" inputmode="numeric" maxlength="3" autocomplete="off">
               </div>
-              <div id="gadgets-hold-row">
-                <label for="gadgets-hold">When it's held down</label>
-                <select id="gadgets-hold"></select>
-                <div id="gadgets-hold-with" class="gp-with" hidden>
-                  <label id="gadgets-hold-choice-label" for="gadgets-hold-choice">Which page</label>
-                  <select id="gadgets-hold-choice"></select>
-                  <label id="gadgets-hold-number-label" for="gadgets-hold-number">How many</label>
-                  <input id="gadgets-hold-number" type="text" inputmode="numeric" maxlength="3" autocomplete="off">
-                </div>
-                <p class="small">With something set for a hold, the press happens as you let go, and holding it down no longer repeats the press.</p>
+              <label for="gadgets-hold">When it's held down</label>
+              <select id="gadgets-hold"></select>
+              <div id="gadgets-hold-with" class="gp-with" hidden>
+                <label id="gadgets-hold-choice-label" for="gadgets-hold-choice">Which page</label>
+                <select id="gadgets-hold-choice"></select>
+                <label id="gadgets-hold-number-label" for="gadgets-hold-number">How many</label>
+                <input id="gadgets-hold-number" type="text" inputmode="numeric" maxlength="3" autocomplete="off">
               </div>
+              <p class="small">With something set for a hold, the press happens as you let go, and holding it down no longer repeats the press.</p>
               <p id="gadgets-form-status" class="small" aria-live="polite"></p>
               <button id="gadgets-save" class="primary" type="submit">Save</button>
               <button id="gadgets-one-default" class="rl-button gp-back" type="button" hidden>Back to default</button>
-            </form>
-            <form id="gadgets-add-form" hidden>
-              <label for="gadgets-add-kind">What kind it is</label>
-              <select id="gadgets-add-kind"></select>
-              <p id="gadgets-add-about" class="small"></p>
-              <label for="gadgets-add-name">Your name for it</label>
-              <input id="gadgets-add-name" type="text" maxlength="40" autocomplete="off">
-              <div id="gadgets-add-fitted">
-                <h3 class="quiet-label">What's fitted</h3>
-                <div id="gadgets-add-parts" class="gp-ticks"></div>
-                <p class="small">Tick what's on it now. You can change this later.</p>
-              </div>
-              <p id="gadgets-add-status" class="small" aria-live="polite"></p>
-              <button id="gadgets-add-go" class="primary gp-go" type="submit">Add it</button>
-            </form>
-            <form id="gadgets-setup-form" autocomplete="off" hidden>
-              <p class="small">This makes one file, gadget-setup.py, to run once on the Pico from your laptop. Open this page in the laptop's browser and the file lands where you need it.</p>
-              <p id="gadgets-setup-again" class="small" hidden>Making the file gives this gadget a new token. The one it has now stops at once, so it does nothing until the new file has been run on it.</p>
-              <div id="gadgets-setup-noroot" class="gp-update" hidden>
-                <h3 class="gp-update-title">One step on the server is missing</h3>
-                <p class="small">The hub's root certificate is missing from the hub's data folder, so a gadget couldn't check it's talking to your hub. You do this once, for every gadget. On the server, in ~/docker, run:</p>
-                <p class="gp-command">sudo install -m 644 caddy/data/caddy/pki/authorities/local/root.crt api/data/hub-root.crt</p>
-                <button id="gadgets-root-again" class="rl-button gp-back" type="button">Look again</button>
-              </div>
-              <div id="gadgets-setup-fields">
-                <label for="gadgets-wifi-name">Your Wi-Fi's name</label>
-                <input id="gadgets-wifi-name" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
-                <p class="small gp-under">Exactly as your phone shows it. A Pico joins 2.4 GHz Wi-Fi only.</p>
-                <label for="gadgets-wifi-password">Your Wi-Fi's password</label>
-                <input id="gadgets-wifi-password" class="gp-masked" type="text" maxlength="63" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-                <button id="gadgets-wifi-show" class="rl-button gp-show" type="button" aria-pressed="false">Show the password</button>
-                <label for="gadgets-address">The server's address at home</label>
-                <input id="gadgets-address" type="text" inputmode="decimal" maxlength="15" autocomplete="off" spellcheck="false">
-                <p class="small gp-under">Four numbers with dots between, usually starting 192.168. On the server, <span class="gp-command">hostname -I</span> lists it with others: not one starting 172 or 100. Your router's list of what's connected has it too. The gadget uses it when it can't find the server by name.</p>
-                <p class="small">These go into the file and nowhere else. This page forgets them once the file's made, and the hub never keeps them.</p>
-                <button id="gadgets-setup-go" class="primary gp-go" type="submit">Make the file</button>
-              </div>
-              <p id="gadgets-setup-status" class="small" aria-live="polite"></p>
-            </form>
-            <div id="gadgets-file" hidden>
-              <p>The file's ready. It holds your Wi-Fi's password and this gadget's token, and it's gone from here once you close this.</p>
-              <button id="gadgets-file-save" class="primary gp-go" type="button">Save gadget-setup.py</button>
-              <p id="gadgets-file-saved" class="small" aria-live="polite"></p>
-              <h3 class="quiet-label">Then, on the laptop</h3>
-              <ol class="gp-steps">
-                <li>Plug the Pico in, with MicroPython already on it, and open Thonny. The first time, open its Run menu, choose Configure interpreter..., pick MicroPython (Raspberry Pi Pico) and press OK.</li>
-                <li>In the File menu choose Open..., then This computer, and open gadget-setup.py. In the Run menu choose Run current script, once. It prints wrote six times, then Set up. Restarting.</li>
-                <li>Thonny then says Connection lost in red. That's not a fault: the Pico has restarted. Don't press Stop, which halts the Pico. Close Thonny and leave the Pico plugged in.</li>
-                <li>Give it two or three minutes. It joins your Wi-Fi, fetches the rest of its program and restarts once more, all by itself. It has worked when this page says Heard just now under its name.</li>
-                <li>Delete gadget-setup.py from the laptop, and from your phone if you saved it there. It has your Wi-Fi's password in it.</li>
-              </ol>
-              <p id="gadgets-file-again" class="small" hidden>This Pico has a program running already, so Thonny loses it about 8 seconds after it connects. Open the file first, press Stop, then run it straight after. When it has said Set up, leave Stop alone.</p>
-              <p id="gadgets-file-guide" class="small"></p>
-            </div>
-            <form id="gadgets-fitted-form" hidden>
-              <div id="gadgets-fitted-parts" class="gp-ticks"></div>
-              <p class="small">Its program changes with what's fitted, so an update follows: tap Update now when it says Update ready.</p>
-              <p id="gadgets-fitted-status" class="small" aria-live="polite"></p>
-              <button id="gadgets-fitted-go" class="primary gp-go" type="submit">Save what's fitted</button>
             </form>
             <div id="gadgets-token" hidden>
               <textarea id="gadgets-lines" class="rs-lines" rows="2" readonly spellcheck="false" aria-label="The new token"></textarea>
               <button id="gadgets-copy" class="primary" type="button">Copy the token</button>
               <p id="gadgets-copied" class="small" aria-live="polite"></p>
               <p id="gadgets-where" class="small"></p>
-            </div>
-          </dialog>
-          <div id="gadgets-boards" class="gp-boards" hidden>
-            <h3 class="quiet-label">Sensor boards</h3>
-            <p class="small">Boards that only send readings. What they read is on <a href="#room/sensors">My room, under Sensors</a>.</p>
-            <p id="sensors-none" class="small" hidden>No boards yet. <a href="#circuits">Lesson 21 in the circuit studio</a> builds the one for your room, and 15 to 17 the filament box, the door and the window, each with its build guide beside it. Those guides use Add a gadget, which comes up once <span class="gp-command">PICO_GADGETS</span> is on. Add a board here only if you'll copy its files on by hand.</p>
-            <ul id="sensors-boards" class="rl-list"></ul>
-            <button id="sensors-add" class="rl-button rs-add" type="button" aria-haspopup="dialog">Add a board</button>
-            <p id="sensors-status" class="small gp-said" aria-live="polite"></p>
-          </div>
-          <dialog id="sensors-sheet" class="sheet" aria-labelledby="sensors-sheet-title">
-            <div class="sheet-top">
-              <h2 id="sensors-sheet-title">Add a board</h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-            </div>
-            <form id="sensors-form">
-              <label for="sensors-id">Its id, as in the board's program</label>
-              <input id="sensors-id" type="text" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="room">
-              <label for="sensors-name">Your name for it</label>
-              <input id="sensors-name" type="text" maxlength="40" autocomplete="off" placeholder="My room">
-              <label for="sensors-role">What it's for</label>
-              <select id="sensors-role">
-                <option value="room">A room's air, movement and light</option>
-                <option value="door">A door</option>
-                <option value="window">A window</option>
-                <option value="filament">The filament box</option>
-                <option value="other">Something else</option>
-              </select>
-              <p id="sensors-form-status" class="small" aria-live="polite"></p>
-              <button id="sensors-go" class="primary" type="submit">Add it and show its token</button>
-            </form>
-            <div id="sensors-token" hidden>
-              <p>These lines go in the board's secrets.py, over the same ones there. The token is shown this once: the hub keeps only a fingerprint of it.</p>
-              <textarea id="sensors-lines" class="rs-lines" rows="3" readonly spellcheck="false" aria-label="The lines for secrets.py"></textarea>
-              <button id="sensors-copy" class="primary" type="button">Copy the lines</button>
-              <p id="sensors-copied" class="small" aria-live="polite"></p>
-              <p id="sensors-where" class="small"></p>
             </div>
           </dialog>
         </section>

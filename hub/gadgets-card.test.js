@@ -56,7 +56,7 @@ const table = {
 
 const [pad] = fromTheApi.gadgets;
 const narrowestDrawing = 258;
-const desk = { ...pad, id: "shortcuts-1", name: "Desk keys", kind: "later", names: ["k1", "k2"], buttons: { k1: { press: { move: "home" } } }, defaults: {}, inMenu: {}, changed: ["k1"], seen: [] };
+const desk = { ...pad, id: "shortcuts-1", name: "Desk keys", kind: "shortcuts", names: ["k1", "k2"], buttons: { k1: { press: { move: "home" } } }, defaults: {}, inMenu: {}, changed: ["k1"], seen: [] };
 const asking = { ask: "abcdefghijklmnopqrstuv", code: "0482", kind: "pad", name: "Game pad", seconds: 97, allowed: false };
 const token = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO_-";
 const now = Date.parse("2026-12-14T08:05:00.000Z");
@@ -77,11 +77,11 @@ test("the phone takes only a gadgets reply, a list of moves and a live answer of
   assert.equal(isGadgetsReply({ guest: true, gadgets: [], kinds: ["pad"], most: 16, asking: null }), true);
   assert.equal(isGadgetsReply({ ...fromTheApi, gadgets: [{ ...pad, kind: "shortcuts", screen: { lines: 2 } }] }), true, "a later kind of gadget, with more of its own, is still read");
   for (const odd of [null, [], {}, { ...fromTheApi, gadgets: "none" }, { ...fromTheApi, gadgets: [pad, pad] }, { ...fromTheApi, guest: false }, { ...fromTheApi, asking: { ...asking, code: "12345" } }, { ...fromTheApi, gadgets: Array.from({ length: 17 }, (_, at) => ({ ...pad, id: `pad-${at}` })) }]) assert.equal(isGadgetsReply(odd), false, JSON.stringify(odd)?.slice(0, 60));
-  for (const bad of [{ ...pad, id: "Pad 1" }, { ...pad, name: "a\u202eb" }, { ...pad, name: "" }, { ...pad, name: "n".repeat(41) }, { ...pad, from: "f".repeat(61) }, { ...pad, from: "a\u0007b" }, { ...pad, heardAt: "today" }, { ...pad, seen: ["A"] }, { ...pad, buttons: { a: { press: { move: "<b>" } } } }, { ...pad, buttons: { a: { tap: { move: "home" } } } }, { ...pad, version: "newest" }, { ...pad, labels: { "tag-0123456789": "a\u202eb" } }, { ...pad, changed: "view" }, { ...pad, kind: "Pad!" }]) assert.equal(isGadget(bad), false, JSON.stringify(bad).slice(0, 80));
+  for (const bad of [{ ...pad, id: "Pad 1" }, { ...pad, name: "a\u202eb" }, { ...pad, name: "" }, { ...pad, name: "n".repeat(41) }, { ...pad, from: "f".repeat(61) }, { ...pad, from: "a\u0007b" }, { ...pad, heardAt: "today" }, { ...pad, seen: ["A"] }, { ...pad, buttons: { a: { press: { move: "<b>" } } } }, { ...pad, buttons: { a: { tap: { move: "home" } } } }, { ...pad, changed: "view" }, { ...pad, kind: "Pad!" }]) assert.equal(isGadget(bad), false, JSON.stringify(bad).slice(0, 80));
   for (const bad of [{ ...asking, ask: "short" }, { ...asking, code: "48 2" }, { ...asking, name: "a\u200bb" }, { ...asking, allowed: "yes" }]) assert.equal(isAsking(bad), false, JSON.stringify(bad));
   assert.deepEqual([isButtonSet({}), isButtonSet({ press: { move: "home" } }), isButtonSet({ hold: { move: "timer", with: 10 } }), isButtonSet({ press: { move: "home", extra: 1 } }), isButtonSet({ press: { move: "open-page", with: "a\u202eb" } })], [true, true, true, false, false]);
   assert.equal(isMovesReply(table), true);
-  for (const odd of [null, { moves: [] }, { ...table, never: ["Door!"] }, { ...table, moves: [{ ...table.moves[0], name: "a\u202eb" }] }, { ...table, moves: [{ ...table.moves[0], suits: ["shake"] }] }, { ...table, moves: [{ ...table.moves[0], there: "yes" }] }, { ...table, moves: [{ ...table.moves[0], notFor: "test" }] }]) assert.equal(isMovesReply(odd), false, JSON.stringify(odd)?.slice(0, 60));
+  for (const odd of [null, { moves: [] }, { ...table, never: ["Door!"] }, { ...table, moves: [{ ...table.moves[0], name: "a\u202eb" }] }, { ...table, moves: [{ ...table.moves[0], suits: ["shake"] }] }, { ...table, moves: [{ ...table.moves[0], there: "yes" }] }]) assert.equal(isMovesReply(odd), false, JSON.stringify(odd)?.slice(0, 60));
   assert.equal(isLiveReply(live(3, [["a", "down"]])), true);
   for (const odd of [null, { seq: -1, presses: [], heardAt: null }, { seq: 1, presses: [{ button: "<a>", action: "down" }], heardAt: null }, { seq: 1, presses: "none", heardAt: null }, { seq: 1, presses: [], heardAt: "now" }]) assert.equal(isLiveReply(odd), false, JSON.stringify(odd));
 });
@@ -97,7 +97,7 @@ test("the drawing has every button the pad service names, each once and each nam
   assert.equal(new Set(plain).size, sent.length);
   for (const name of plain) assert.doesNotMatch(name, /^Button /, name);
   assert.deepEqual([buttonName("pad", "xbox"), buttonName("pad", "ls"), buttonName("pad", "rstick-left"), buttonName("pad", "menu"), buttonName("pad", "key-13a"), buttonName("shortcuts", "a")], ["Middle button", "Left stick, pressed in", "Right stick left", "Menu button (three lines)", "Button key-13a", "Button a"]);
-  const card = ["./gadgets-card.js", "./gadgets-shapes.js"].map((name) => readFileSync(new URL(name, import.meta.url), "utf8")).join("");
+  const card = readFileSync(new URL("./gadgets-card.js", import.meta.url), "utf8");
   assert.doesNotMatch(card, /xbox\.com|microsoft|<image|href/i, "the drawing is the page's own shapes, with nobody's artwork or logo");
 });
 
@@ -123,7 +123,7 @@ test("what a button does is said in plain words, with the page's own name, and a
 });
 
 test("only moves that suit a press are offered for a press and only ones that suit a hold for a hold, never one on the never-list or one whose extra choice the page can't ask for", () => {
-  const more = [...table.moves, { id: "open-door", name: "Open the door", suits: ["press", "hold"], group: "house", there: true }, { id: "unmute", name: "Unmute", suits: ["press"], group: "jarvis", there: true }, { id: "paint", name: "Paint the lights", suits: ["press"], takes: "colour", group: "house", there: true }];
+  const more = [...table.moves, { id: "open-door", name: "Open the door", suits: ["press", "hold"], group: "house", there: true }, { id: "unmute", name: "Unmute", suits: ["press"], group: "jarvis", there: true }, { id: "playlist", name: "Play a playlist", suits: ["press"], takes: "playlist", group: "house", there: true }];
   const press = offered(more, table.never, "press").map((move) => move.id);
   const hold = offered(more, table.never, "hold").map((move) => move.id);
   assert.deepEqual(press, table.moves.map((move) => move.id));
@@ -473,10 +473,10 @@ test("with no gadget it says how one is added; guests see nothing; locked down o
 });
 
 test("everything from the hub and from a pad is drawn as text, and a token never goes into the address, storage or a log", async () => {
-  const card = ["./gadgets-card.js", "./gadgets-pico.js", "./gadgets-shapes.js"].map((name) => readFileSync(new URL(name, import.meta.url), "utf8")).join("");
+  const card = readFileSync(new URL("./gadgets-card.js", import.meta.url), "utf8");
   assert.doesNotMatch(card, /innerHTML|insertAdjacentHTML|document\.write|localStorage|sessionStorage|console\.|location\.(?:hash|search|href)/);
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  for (const id of ["gadgets-card", "gadgets-asking", "gadgets-code", "gadgets-allow", "gadgets-empty", "gadgets-guest", "gadgets-list", "gadgets-status", "gadgets-load", "gadgets-sheet", "gadgets-form", "gadgets-usual", "gadgets-save", "gadgets-one-default", "gadgets-token", "gadgets-lines", "gadgets-copy", "gadgets-copied", "gadgets-where"]) assert.ok(html.includes(`id="${id}"`) && (card.includes(`part("${id}")`) || card.includes(`showPane("${id}"`)), id);
+  for (const id of ["gadgets-card", "gadgets-asking", "gadgets-code", "gadgets-allow", "gadgets-empty", "gadgets-guest", "gadgets-list", "gadgets-status", "gadgets-load", "gadgets-sheet", "gadgets-form", "gadgets-usual", "gadgets-save", "gadgets-one-default", "gadgets-token", "gadgets-lines", "gadgets-copy", "gadgets-copied", "gadgets-where"]) assert.ok(html.includes(`id="${id}"`) && card.includes(`part("${id}")`), id);
   const sly = "<img src=x onerror=alert(1)>";
   const page = await opened({ "/api/gadgets": { ...fromTheApi, gadgets: [{ ...pad, name: sly, from: sly }], asking: { ...asking, name: sly } } });
   assert.equal(row(page).querySelector(".rl-name").textContent, sly);

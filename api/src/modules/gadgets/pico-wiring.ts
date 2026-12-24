@@ -24,7 +24,7 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
   const mine = picoMine(wiring.on, saved, shared.screen, () => lamp);
   app.register(optionRoutes, { prefix: shared.prefix, gadgets: shared.gadgets, origins: shared.origins, guest: shared.guest, locked: shared.locked, on: wiring.on, parts: saved, saved: kept });
   const updates = createUpdates();
-  const shown = picoShown(wiring.on, saved, updates, shared.now ?? (() => new Date()), (id) => runs.heardAt(id));
+  const shown = picoShown(wiring.on, saved, updates, shared.now ?? (() => new Date()));
   const withOptions = (gadget: Gadget, found: object): object => {
     const set = "parts" in found ? options(gadget) : {};
     return Object.keys(set).length === 0 ? found : { ...found, options: set };

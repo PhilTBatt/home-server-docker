@@ -21,7 +21,6 @@ const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour
  * @typedef {{ id: string, name: string, on: boolean, setting: string, detail: string }} Automation
  * @typedef {{ boards: Board[], roles: string[], most: number, quietAfterMinutes: number, automations?: Automation[], guest?: boolean }} SensorsReply
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void }} Sheets
- * @typedef {{ id: string, name: string, kind: string | null, says: string }} OldBoard
  */
 
 /**
@@ -148,33 +147,33 @@ export function trendPoints(trend) {
   return temps.map((step) => `${(((Date.parse(step.at) - first) / width) * 100).toFixed(1)},${(22 - ((Number(step.temp) - low) / span) * 20).toFixed(1)}`).join(" ");
 }
 
-export const hubName = "hub.home";
+export const homeOrigin = "https://hub.home";
 
 /**
  * @param {unknown} address
  * @returns {string | null}
  */
-export function serverName(address) {
-  return typeof address === "string" ? (/^https:\/\/([a-z0-9-]{1,63})$/.exec(address)?.[1] ?? null) : null;
+export function boardAddress(address) {
+  return typeof address === "string" && /^https:\/\/[a-z0-9-]{1,63}$/.test(address) ? address : null;
 }
 
 /**
- * @param {string | null} server
+ * @param {string | null} address
  * @returns {string}
  */
-export function whereLine(server) {
+export function whereLine(address) {
   const lost = "Lost it? Give the board a new token here.";
-  const rest = "The rest of secrets.py (the Wi-Fi, ADDRESS and ROOT) is as the board's lesson says.";
-  return `${server === null ? "SERVER in the same file is the server's own name: the board looks for that first, then for ADDRESS. " : ""}${rest} ${lost}`;
+  if (address !== null) return `The hub's address there is the server's own name, which your router can look up, as it does for the TVs. ${lost}`;
+  return `A board asks your router for this name, and most routers can't find ${homeOrigin}. If the board can't reach the hub, set HUB_HOSTNAME as README says, then give the board a new token. ${lost}`;
 }
 
 /**
- * @param {string | null} server
+ * @param {string} origin
  * @param {string} token
  * @returns {string}
  */
-export function secretsLines(server, token) {
-  return [`HUB = "${hubName}"`, ...(server === null ? [] : [`SERVER = "${server}"`]), `TOKEN = "${token}"`].join("\n");
+export function secretsLines(origin, token) {
+  return `HUB = "${origin}"\nTOKEN = "${token}"`;
 }
 
 /**
@@ -229,17 +228,6 @@ function button(text, label, tapped) {
 
 /** @type {Sheets | null} */
 let sheets = null;
-/** @type {() => unknown} */
-let changed = () => undefined;
-/** @type {string[]} */
-let gadgetBoards = [];
-/** @type {OldBoard[]} */
-let olds = [];
-let addedAbove = false;
-/** @type {(id: string, from: HTMLButtonElement) => void} */
-let addAgain = () => undefined;
-/** @type {SensorsReply | null} */
-let boardsNow = null;
 
 /**
  * @param {string} token
@@ -248,13 +236,13 @@ let boardsNow = null;
  * @param {HTMLElement | null} from
  */
 function showToken(token, address, name, from) {
-  const server = serverName(address);
+  const named = boardAddress(address);
   part("sensors-form").hidden = true;
   part("sensors-token").hidden = false;
   part("sensors-sheet-title").textContent = `${name}'s token`;
-  /** @type {HTMLTextAreaElement} */ (part("sensors-lines")).value = secretsLines(server, token);
+  /** @type {HTMLTextAreaElement} */ (part("sensors-lines")).value = secretsLines(named ?? homeOrigin, token);
   part("sensors-copied").textContent = "";
-  part("sensors-where").textContent = whereLine(server);
+  part("sensors-where").textContent = whereLine(named);
   const sheet = /** @type {HTMLDialogElement} */ (part("sensors-sheet"));
   if (!sheet.open) sheets?.open(sheet, from);
 }
@@ -303,66 +291,7 @@ async function removeBoard(board) {
   } catch {
     status.textContent = "Couldn't reach the API.";
   }
-  if ((await readSensors()) === null) changed();
-}
-
-/**
- * @param {Board} board
- * @param {number} now
- * @returns {HTMLElement}
- */
-function manageRow(board, now) {
-  const row = document.createElement("li");
-  row.className = "rl-light gp-one";
-  const name = document.createElement("h3");
-  name.className = "rl-name";
-  name.textContent = board.name;
-  const line = document.createElement("p");
-  line.className = "small rl-line";
-  line.textContent = `${roleNames[/** @type {keyof typeof roleNames} */ (board.role)] ?? roleNames.other} \u00b7 ${board.heardAt === null ? neverHeardSays : `Heard ${sensorWhen(board.heardAt, now)}`}`;
-  const acts = document.createElement("div");
-  acts.className = "rl-looks gp-acts";
-  const fresh = button("New token", `Give ${board.name} a new token`, () => void newToken(board, fresh));
-  acts.append(fresh, button("Remove", `Remove ${board.name}`, () => void removeBoard(board)));
-  row.append(name, line);
-  const old = olds.find((one) => one.id === board.id);
-  if (old !== undefined) {
-    const says = document.createElement("p");
-    says.className = "small rl-line";
-    says.textContent = old.says;
-    row.append(says);
-    if (old.kind !== null) {
-      const again = button("Add it again here", `Add ${board.name} again as a gadget`, () => addAgain(board.id, again));
-      acts.prepend(again);
-    }
-  }
-  row.append(acts);
-  return row;
-}
-
-/**
- * @param {SensorsReply} reply
- * @param {number} now
- */
-function showBoards(reply, now) {
-  if (reply.guest === true) {
-    emptyBoards();
-    return;
-  }
-  boardsNow = reply;
-  const boards = reply.boards.filter((board) => !gadgetBoards.includes(board.id));
-  part("gadgets-boards").hidden = addedAbove && boards.length === 0;
-  part("sensors-none").hidden = boards.length > 0;
-  part("sensors-add").hidden = addedAbove || reply.boards.length >= reply.most;
-  part("sensors-boards").replaceChildren(...boards.map((board) => manageRow(board, now)));
-}
-
-export function emptyBoards() {
-  boardsNow = null;
-  const sheet = /** @type {HTMLDialogElement} */ (part("sensors-sheet"));
-  if (sheet.open) sheet.close();
-  part("gadgets-boards").hidden = true;
-  part("sensors-boards").replaceChildren();
+  await loadSensors();
 }
 
 /**
@@ -401,6 +330,11 @@ function boardRow(board, now) {
     chart.append(line);
     row.append(chart);
   }
+  const acts = document.createElement("div");
+  acts.className = "rl-looks";
+  const fresh = button("New token", `Give ${board.name} a new token`, () => void newToken(board, fresh));
+  acts.append(fresh, button("Remove", `Remove ${board.name}`, () => void removeBoard(board)));
+  row.append(acts);
   return row;
 }
 
@@ -413,7 +347,7 @@ function showSensors(reply, now) {
   const none = reply.boards.length === 0 && !guest;
   part("sensors-empty").hidden = !none;
   part("sensors-guest").hidden = !guest;
-  part("sensors-manage").hidden = guest;
+  part("sensors-add").hidden = guest || none || reply.boards.length >= reply.most;
   part("sensors-list").replaceChildren(...reply.boards.map((board) => boardRow(board, now)));
   const rules = guest ? [] : (reply.automations ?? []);
   part("sensors-rules").hidden = rules.length === 0;
@@ -433,43 +367,27 @@ function showSensors(reply, now) {
   );
 }
 
-/**
- * @returns {Promise<string | null>}
- */
-export async function readSensors() {
+export async function loadSensors() {
+  const status = part("sensors-load");
   try {
     const response = await fetch("/api/sensors");
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (!response.ok) return `Couldn't load the sensors: ${errorText(reply, response.status)}.`;
-    if (!isSensorsReply(reply)) return "Couldn't read the API's reply.";
+    if (!response.ok) {
+      sayLoad(status, `Couldn't load the sensors: ${errorText(reply, response.status)}.`);
+      return false;
+    }
+    if (!isSensorsReply(reply)) {
+      sayLoad(status, "Couldn't read the API's reply.");
+      return false;
+    }
+    clearLoad(status);
     showSensors(reply, Date.now());
-    showBoards(reply, Date.now());
-    return null;
+    return true;
   } catch {
-    return "Couldn't reach the API.";
+    sayLoad(status, "Couldn't reach the API.");
+    return false;
   }
-}
-
-export async function loadSensors() {
-  const status = part("sensors-load");
-  const said = await readSensors();
-  if (said === null) clearLoad(status);
-  else sayLoad(status, said);
-  return said === null;
-}
-
-/**
- * @param {string[]} gadgets
- * @param {OldBoard[]} old
- * @param {boolean} above
- */
-export function leaveOut(gadgets, old, above) {
-  if (JSON.stringify([gadgets, old, above]) === JSON.stringify([gadgetBoards, olds, addedAbove])) return;
-  gadgetBoards = gadgets;
-  olds = old;
-  addedAbove = above;
-  if (boardsNow !== null) showBoards(boardsNow, Date.now());
 }
 
 /**
@@ -509,7 +427,7 @@ async function addBoard(event) {
   } finally {
     go.disabled = false;
   }
-  if ((await readSensors()) === null) changed();
+  await loadSensors();
 }
 
 async function copyLines() {
@@ -517,7 +435,7 @@ async function copyLines() {
   const said = part("sensors-copied");
   try {
     await navigator.clipboard.writeText(box.value);
-    said.textContent = "Copied. Paste them over the same lines in the board's secrets.py.";
+    said.textContent = "Copied. Paste them over the same two lines in the board's secrets.py.";
   } catch {
     box.focus();
     if (typeof box.select === "function") box.select();
@@ -529,27 +447,20 @@ let wired = false;
 
 /**
  * @param {boolean} on
- */
-export function showSensorsCard(on) {
-  part("sensors-card").hidden = !on;
-}
-
-/**
  * @param {Sheets} opener
- * @param {() => unknown} boardsChanged
- * @param {(id: string, from: HTMLButtonElement) => void} again
  */
-export function wireBoards(opener, boardsChanged, again) {
-  if (wired) return;
+export function showSensorsCard(on, opener) {
+  part("sensors-card").hidden = !on;
+  if (!on || wired) return;
   wired = true;
   sheets = opener;
-  changed = boardsChanged;
-  addAgain = again;
-  part("sensors-add").addEventListener("click", () => {
-    forgetToken();
-    part("sensors-form-status").textContent = "";
-    opener.open(/** @type {HTMLDialogElement} */ (part("sensors-sheet")), part("sensors-add"));
-  });
+  for (const id of ["sensors-add", "sensors-first"]) {
+    part(id).addEventListener("click", () => {
+      forgetToken();
+      part("sensors-form-status").textContent = "";
+      opener.open(/** @type {HTMLDialogElement} */ (part("sensors-sheet")), part(id));
+    });
+  }
   part("sensors-form").addEventListener("submit", (event) => void addBoard(/** @type {SubmitEvent} */ (event)));
   part("sensors-copy").addEventListener("click", () => void copyLines());
   part("sensors-sheet").addEventListener("close", forgetToken);
