@@ -15,11 +15,14 @@ export type Outcome = { ok: true; status: number | null } | { ok: false; why: Fa
 
 export type Kept = { calls: number; ok: number; failed: number; lastOkAt: number | null; lastFailedAt: number | null; last: "ok" | "failed" | null; why: FailWhy | null; status: number | null; stamps: number[] };
 
+export type AnswerTime = { at: number; ms: number };
+
 export type ConnectionStatus = {
   list: readonly Connection[];
   startedAt: number;
   seen(host: string): string | null;
-  answered(id: string, outcome: Outcome): void;
+  answered(id: string, outcome: Outcome, ms?: number): void;
+  times(id: string): readonly AnswerTime[];
   note(id: string, outcome: Outcome): void;
   kept(id: string): Readonly<Kept> | null;
   used(id: string, now: number): number;
@@ -29,6 +32,7 @@ export type ConnectionStatus = {
 export const hourMs = 3_600_000;
 export const dayMs = 24 * hourMs;
 export const stampsMost = 2;
+export const timesMost = 20;
 
 const unreachableCodes = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ECONNRESET", "EHOSTUNREACH", "ENETUNREACH", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"]);
 const privateHost = /^(?:localhost|\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:.]*\])$/i;
@@ -77,6 +81,7 @@ export function createConnectionStatus(options: { list?: readonly Connection[]; 
   const list = options.list ?? connectionList;
   const now = options.now ?? Date.now;
   const kept = new Map<string, Kept>(list.map((one) => [one.id, { calls: 0, ok: 0, failed: 0, lastOkAt: null, lastFailedAt: null, last: null, why: null, status: null, stamps: [] }]));
+  const answerTimes = new Map<string, AnswerTime[]>(list.map((one) => [one.id, []]));
   let others = 0;
 
   const prune = (connection: Connection, one: Kept, at: number) => {
@@ -95,10 +100,15 @@ export function createConnectionStatus(options: { list?: readonly Connection[]; 
     prune(connection, one, at);
   };
 
-  const answered = (id: string, outcome: Outcome) => {
+  const answered = (id: string, outcome: Outcome, ms?: number) => {
     const one = kept.get(id);
     if (one === undefined) return;
     const at = now();
+    const times = answerTimes.get(id);
+    if (times !== undefined && outcome.status !== null && ms !== undefined && Number.isFinite(ms) && ms >= 0) {
+      times.push({ at, ms: Math.round(ms) });
+      if (times.length > timesMost) times.shift();
+    }
     if (outcome.ok) {
       one.ok += 1;
       one.lastOkAt = at;
@@ -131,6 +141,7 @@ export function createConnectionStatus(options: { list?: readonly Connection[]; 
       called(connection);
       answered(id, outcome);
     },
+    times: (id) => [...(answerTimes.get(id) ?? [])],
     kept(id) {
       return kept.get(id) ?? null;
     },
@@ -151,33 +162,33 @@ export const fetchChannels = { create: "undici:request:create", headers: "undici
 
 type RequestMessage = { request?: { origin?: unknown } };
 
-export function watchFetches(status: ConnectionStatus): () => void {
-  const asking = new WeakMap<object, string>();
+export function watchFetches(status: ConnectionStatus, tick: () => number = () => performance.now()): () => void {
+  const asking = new WeakMap<object, { id: string; from: number }>();
   const created = (message: unknown) => {
     const request = (message as RequestMessage | null)?.request;
     if (typeof request !== "object" || request === null) return;
     const host = hostOf(request.origin);
     if (host === null) return;
     const id = status.seen(host);
-    if (id !== null) asking.set(request, id);
+    if (id !== null) asking.set(request, { id, from: tick() });
   };
   const headers = (message: unknown) => {
     const request = (message as RequestMessage | null)?.request;
     const code = (message as { response?: { statusCode?: unknown } } | null)?.response?.statusCode;
     if (typeof request !== "object" || request === null) return;
-    const id = asking.get(request);
-    if (id === undefined) return;
+    const asked = asking.get(request);
+    if (asked === undefined) return;
     asking.delete(request);
-    status.answered(id, typeof code === "number" ? statusOutcome(code) : { ok: false, why: "odd", status: null });
+    status.answered(asked.id, typeof code === "number" ? statusOutcome(code) : { ok: false, why: "odd", status: null }, tick() - asked.from);
   };
   const failed = (message: unknown) => {
     const request = (message as RequestMessage | null)?.request;
     if (typeof request !== "object" || request === null) return;
-    const id = asking.get(request);
-    if (id === undefined) return;
+    const asked = asking.get(request);
+    if (asked === undefined) return;
     asking.delete(request);
     const outcome = errorOutcome((message as { error?: unknown }).error);
-    if (outcome !== null) status.answered(id, outcome);
+    if (outcome !== null) status.answered(asked.id, outcome);
   };
   subscribe(fetchChannels.create, created);
   subscribe(fetchChannels.headers, headers);

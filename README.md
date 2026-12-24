@@ -1752,6 +1752,7 @@ The state is kept in `api/data/lockdown.json` (git-ignored, mode 600), so a rest
 
 ### Your connections
 "Are all my connections working?" One place for every outside account and service the hub talks to: Steam, Xbox (OpenXBL), Google (with YouTube's API), YouTube's pictures, GitHub, Spotify, the trams (TfGM), the train times and any station's board (Rail Data Marketplace, also the disruption warnings with `DISRUPTIONS`), the forecast (Open-Meteo and the Met Office), eBay, the HotUKDeals feed, the football (football-data.org), the planes (adsb.lol), the train explorer (Realtime Trains), the station places (NaPTAN), phone alerts (ntfy), Healthchecks, Tailscale, Docker Hub and GitHub's image registry (record 0156). No switch:
+- How long they take: the hub keeps the last 20 answer times of each connection, from asking to the first byte back, in memory only, with nothing about what was asked. The wall shows the slowest (by its middle time, once it has answered three times) on Settings, and on The server's Health the internet as a whole: "answering, 120 ms" is the middle time of every outside answer in the last ten minutes, "not answering" when calls only failed to get through, and "not asked lately" when there were none. It's how long services take to answer, not how fast your line is.
 - It's `GET /connections` (the hub's token, never the wall's), `get_connections` for Jarvis and Claude Code, and the wall's connections page ("Pages on the wall", above).
 
 How it knows:
