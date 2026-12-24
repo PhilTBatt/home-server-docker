@@ -345,7 +345,7 @@ function quietly<T>(read: (() => T) | undefined, instead: T): T {
 
 const asked = <T>(read: (() => Promise<T> | T) | undefined): Promise<T | null> => (read === undefined ? Promise.resolve(null) : within(Promise.resolve().then(read)));
 
-export function homeLook(parts: HomeParts): HomeReader {
+export function homeLook(parts: HomeParts): HomeReader | undefined {
   return async (ask) => {
     const { now, guest } = ask;
     const office = quietly(parts.officeDay === undefined ? undefined : () => parts.officeDay?.(now) ?? true, true);

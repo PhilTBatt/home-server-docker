@@ -132,6 +132,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: Say show me what you can do for me, and the wall has things to say to me, for your own lights, telly and pages. Anything that's switched off isn't on it, so whatever it says, try it.
 - 2026-12-23: Say show me my connections, the switches or every page, and they're tabs of one Settings page on the wall. With guests in, it's only the Wi-Fi code.
 - 2026-12-23: The wall's main page is yours now: what's next, outside, your train, the server and your print, one tab each. It opens on whatever's soonest or needs you, and up to two notes under it say what else does.
+- 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
 
 ## Already told
 

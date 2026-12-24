@@ -1,3 +1,4 @@
+import { totalmem } from "node:os";
 import { join } from "node:path";
 import Fastify, { type FastifyRequest } from "fastify";
 import { health } from "./modules/health/routes.js";
@@ -30,6 +31,7 @@ import { printerPartsOf } from "./modules/look/pages/printer.js";
 import { openedFor } from "./modules/look/pages/train.js";
 import { gameOn } from "./modules/look/pages/weather.js";
 import { lookRoutes } from "./modules/look/routes.js";
+import { printerFacts } from "./modules/printer/look-facts.js";
 import { boardFor, trains } from "./modules/trains/routes.js";
 import { createMyTrain, hisTrain } from "./modules/trains/my-train.js";
 import type { GuideBook } from "./modules/deals/guides.js";
@@ -92,7 +94,7 @@ import { kept, runDoctor, type DoctorSources, type Tries } from "./modules/syste
 import { featuresShown } from "./modules/system/shown.js";
 import { watchers } from "./modules/watchers/routes.js";
 import { createTrainFollow, watchReserve, watcherClient } from "./modules/watchers/train.js";
-import { withTrainWatchCard } from "./modules/watchers/train-card.js";
+import { wallTrainWatches, withTrainWatchCard } from "./modules/watchers/train-card.js";
 import type { Watchers } from "./modules/watchers/watchers.js";
 import { catchUpDoctorMs, createCatchUp, type CatchUp } from "./modules/catchup/catchup.js";
 import { catchUp } from "./modules/catchup/routes.js";
@@ -1238,8 +1240,30 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const guestHides = hiddenLook(options.config.wall.privatePages, "guest");
   const lookListed = (guest: boolean) => listedNow(lookThere, guest ? guestHides.page : () => false);
   const lookMost = async (at: Date) => mostOpened((await appOpens.view(at)).opened, (id) => resolvePage(id)?.page ?? null, lookThere);
+  const homePrinter = printerSet.parts;
   const lookParts: LookParts = {
     home: {
+      calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2),
+      forecast: forecastReader === undefined ? undefined : () => forecastReader.read(),
+      moon: skyReader === undefined ? undefined : () => skyReader.summary().moon,
+      train: myTrain === undefined ? undefined : (now) => myTrain.read(now),
+      officeDay: officeDays === undefined ? undefined : (now) => officeDays.officeToday(now),
+      containers: beszelRead,
+      events: feed === undefined ? undefined : () => feed.answer(0, "owner").events,
+      memoryBytes: totalmem,
+      canRestart: restarts === undefined ? undefined : (down) => restarts.canRestart(down),
+      problems: shown.problems,
+      backup: shown.backup,
+      printer: homePrinter === undefined ? undefined : () => printerFacts({ printer: homePrinter, stock: filamentSet.parts?.stock, shapes: shapeSet.shapes }),
+      reminders: shown.reminders,
+      sessions: shown.sessions,
+      bins: binsReader === undefined ? undefined : (now, guest) => binsReader.card(guest ? "guest" : (wallMode?.() ?? null), now),
+      parcels: deliveriesReader === undefined ? undefined : (guest) => deliveriesReader.card(guest),
+      countdowns: countdownStore === undefined ? undefined : async (now) => (await countdownStore.view(now)).countdowns,
+      disruption: disruptionWatch === undefined ? undefined : (now, guest) => disruptionWatch.card(now, guest),
+      watched: options.config.watchTrains === true && watching !== undefined ? (now, guest) => wallTrainWatches(watching, guest, now) : undefined,
+      jarvis: () => desk.view(Date.now()),
+      goodnight: goodnightRead,
     },
     daymap: {
     },

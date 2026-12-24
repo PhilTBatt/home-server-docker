@@ -6,14 +6,17 @@ import type { CalendarEvent, CalendarRead } from "../../google/calendar.js";
 import type { GoodnightPage } from "../../goodnight/goodnight.js";
 import type { PrinterFacts } from "../../printer/look-facts.js";
 import type { Reminder } from "../../reminders/reminders.js";
+import type { MyTrain } from "../../trains/my-train.js";
 import { serverNodes } from "../../wall/server-map.js";
 import type { LookAsk, LookBody, LookHome } from "../types.js";
 import { homeNotes, listWords, serverSeen, sinceWhen, type HomeNotesRead } from "./home-notes.js";
-import { homeLook, isFootball, lengthWords, moonWords, opensAt, pickNext, printTab, scoreRow, trainTab, underOf, whereLine, type HomeParts, type HomePrint, type HomeTrain } from "./home.js";
+import { homeLook as readerOf, isFootball, lengthWords, moonWords, opensAt, pickNext, printTab, scoreRow, trainTab, underOf, whereLine, type HomeParts, type HomePrint, type HomeTrain } from "./home.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask: LookAsk = { tab: null, guest: false, now, picked: null };
+const homeLook = (parts: HomeParts) => readerOf(parts) as NonNullable<ReturnType<typeof readerOf>>;
 const asPrint = (facts: PrinterFacts): HomePrint => facts;
+const asTrain = (mine: MyTrain): HomeTrain => mine;
 
 function event(title: string | null, start: string, end: string, more: Partial<CalendarEvent> = {}): CalendarEvent {
   return { account: "one", title, start: `2026-05-${start}:00Z`, end: `2026-05-${end}:00Z`, allDay: false, kind: "event", tentative: false, location: null, ...more } as CalendarEvent;
@@ -196,7 +199,7 @@ test("a print stays twelve hours after it ends, says how it ended, and goes", ()
   assert.equal(printTab(printing({ percent: null }), now)?.body.draw?.share, null);
   assert.equal(printTab(printing({ tone: "red", errors: ["The nozzle's blocked."] }), now)?.body.sub, "Done at 20:10. The nozzle\u2019s blocked.");
   assert.equal(printTab(printing({ tone: "red" }, { live: false }), now), null);
-  assert.equal(typeof asPrint, "function");
+  assert.deepEqual([typeof asPrint, typeof asTrain], ["function", "function"]);
 });
 
 test("guests get times and Busy, three cards, and nothing private at all", async () => {
