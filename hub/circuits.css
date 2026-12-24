@@ -976,6 +976,28 @@
   color: var(--text);
 }
 
+.cs-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(46px, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+}
+
+.cs-keys[hidden] {
+  display: none;
+}
+
+.cs-key {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-weight: 600;
+  touch-action: none;
+}
+
 .cs-views {
   flex: 0 1 auto;
 }

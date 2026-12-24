@@ -27,7 +27,7 @@ function withPart(fields: Record<string, unknown>): Record<string, unknown> {
 
 test("the limits are the ones the notes give", () => {
   assert.deepEqual([liveFreshMs, frameMostBytes, frameMost], [10_000, 24 * 1024, { parts: 60, wires: 160, faults: 20, pins: 30, rgb: 180 }]);
-  assert.deepEqual([partStates.length, faultKinds.length], [8, 7]);
+  assert.deepEqual([partStates.length, faultKinds.length], [8, 8]);
 });
 
 test("a good frame is read as it is, with nothing running and no speed allowed", () => {

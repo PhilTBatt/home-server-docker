@@ -1,3 +1,4 @@
+import type { KitReport, KitSetting } from "./kit-types.js";
 import { gpioCount } from "./pico-protocol.js";
 import type { DialMove, Gadget } from "./gadget-devices.js";
 import type { Air, I2cSensor, ImuSetting, Motion, PicoCommand, PicoError, PicoEvent, PicoFault, PicoFrame, PicoState, PinReport } from "./pico-protocol.js";
@@ -5,6 +6,7 @@ import type { Air, I2cSensor, ImuSetting, Motion, PicoCommand, PicoError, PicoEv
 export type PicoHandlers = {
   onState?: (state: PicoState) => void;
   onFrame?: (frame: PicoFrame, pins: readonly PinReport[]) => void;
+  onKit?: (kit: KitReport) => void;
   onEnded?: (error: PicoError | null, stopped: boolean) => void;
   onFault?: (reason: PicoFault, message: string) => void;
 };
@@ -24,6 +26,7 @@ export type PicoClient = {
   setImu(imu: ImuSetting | null): void;
   setMotion(motion: Motion): void;
   setStrips(gpios: readonly number[]): void;
+  setKit(kit: KitSetting): void;
   setSensors(sensors: readonly I2cSensor[]): void;
   setAir(air: Air): void;
   setGadgets(gadgets: readonly Gadget[]): void;
@@ -68,7 +71,8 @@ export async function startPico(handlers: PicoHandlers, place: PicoPlace = {}): 
       state = event.state;
       if (state === "booting") mergePins(pins, restingPins());
       handlers.onState?.(state);
-    } else if (event.type === "ended") handlers.onEnded?.(event.error, event.stopped);
+    } else if (event.type === "kit") handlers.onKit?.(event.kit);
+    else if (event.type === "ended") handlers.onEnded?.(event.error, event.stopped);
     else handlers.onFault?.(event.reason, event.message);
   };
   worker.onerror = () => handlers.onFault?.("crash", "The Pico's worker stopped.");
@@ -86,6 +90,7 @@ export async function startPico(handlers: PicoHandlers, place: PicoPlace = {}): 
     setImu: (imu) => send({ type: "imu", imu }),
     setMotion: (motion) => send({ type: "motion", motion }),
     setStrips: (gpios) => send({ type: "strips", gpios: [...gpios] }),
+    setKit: (kit) => send({ type: "kit", kit }),
     setSensors: (sensors) => send({ type: "sensors", sensors: [...sensors] }),
     setAir: (air) => send({ type: "air", air }),
     setGadgets: (gadgets) => send({ type: "gadgets", gadgets: [...gadgets] }),

@@ -1,4 +1,5 @@
 import type { DialMove, Gadget, Screen } from "./gadget-devices.js";
+import type { KitReport, KitSetting } from "./kit-types.js";
 
 export type PinMode = "out" | "in";
 export type PinPull = "up" | "down" | "none";
@@ -16,6 +17,7 @@ export type PicoFrame = { type: "frame"; time: number; speed: number; pins: PinR
 export type PicoEvent =
   | { type: "state"; state: PicoState }
   | PicoFrame
+  | { type: "kit"; kit: KitReport }
   | { type: "ended"; error: PicoError | null; stopped: boolean }
   | { type: "fault"; reason: PicoFault; message: string };
 export type PicoCommand =
@@ -32,6 +34,7 @@ export type PicoCommand =
   | { type: "imu"; imu: ImuSetting | null }
   | { type: "motion"; motion: Motion }
   | { type: "strips"; gpios: number[] }
+  | { type: "kit"; kit: KitSetting }
   | { type: "sensors"; sensors: I2cSensor[] }
   | { type: "air"; air: Air }
   | { type: "gadgets"; gadgets: Gadget[] }

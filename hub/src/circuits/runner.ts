@@ -1,6 +1,8 @@
 import { buzzer, catalogue, humidityOf, ldrOhms, luxOf, models, netlistOf, openOhms, picoElectrics, picoPins, stripElectrics, stripOf } from "./model.js";
 import type { Circuit, Element, Kind, Live, MotorModel, Netlist, Part, PinDrive } from "./model.js";
 import type { PinReport } from "./pico-protocol.js";
+import { createKitRun, isKit, kitNouns, kitPlain, kitPress } from "./kit.js";
+import type { KitReport, KitShow } from "./kit-types.js";
 import { ledLimit, pinLevel, ratings } from "./ratings.js";
 import type { RatingId } from "./ratings.js";
 import { createSim, solverConstants } from "./solver.js";
@@ -10,7 +12,7 @@ import { trimmed } from "./words.js";
 import { gadgetLines, gadgetReading, gadgetRules, isGadget } from "./gadget-parts.js";
 
 export type PartState = "ok" | "off" | "lit" | "burnt" | "smoking" | "pressed" | "spinning" | "sounding";
-export type FaultKind = "led-burnt" | "resistor-hot" | "short" | "pin-over" | "supply-limited" | "reversed-cap" | "transistor-over";
+export type FaultKind = "led-burnt" | "resistor-hot" | "short" | "pin-over" | "supply-limited" | "reversed-cap" | "transistor-over" | "wired-wrong";
 export type PartReading = { id: string; volts: number; amps: number; watts: number; state: PartState; light?: number; rgb?: number[]; heat?: number; screen?: string };
 export type Fault = { part: string; kind: FaultKind; words: string; why: string; rating: string };
 export type PinReading = { gpio: number; volts: number; amps: number; mode: "in" | "out"; level: number };
@@ -22,6 +24,7 @@ export type RunFrame = {
   wires: { id: string; amps: number }[];
   legs: { part: string; leg: string; amps: number }[];
   strips: Record<string, number>;
+  kit?: Record<string, KitShow>;
   faults: Fault[];
   pins: PinReading[];
 };
@@ -33,6 +36,7 @@ export type Runner = {
   setPins(pins: readonly PinReport[]): void;
   setStrip(id: string, rgb: Uint8Array | null): void;
   setScreen(id: string, path: string | null, level?: number): void;
+  setKit(report: KitReport): void;
   mend(id?: string): void;
   reset(): void;
   probe(strip: string): number;
@@ -111,6 +115,7 @@ const nouns: Readonly<Record<Kind, string>> = {
   sht: "temperature and humidity sensor",
   lux: "light sensor",
   pir: "PIR sensor",
+  ...(kitNouns as { joystick: string; keypad: string; lcd: string; servo: string; sonar: string }),
   reed: "door contact",
   beam: "break beam",
   bme: "BME280 sensor",
@@ -262,6 +267,7 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
   let onBoard: PinReport | undefined;
   const pixels = new Map<string, Uint8Array>();
   const screens = new Map<string, { path: string; level: number }>();
+  const kit = createKitRun();
   const heat = new Map<string, number>();
   const burnt = new Map<string, number>();
   const smoking = new Set<string>();
@@ -1250,6 +1256,8 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
         reading.state = reading.light > runnerRules.spinAbove ? "spinning" : "off";
       } else if (part.kind === "buzzer") {
         reading.state = reading.volts >= buzzer.soundsAbove ? "sounding" : "off";
+      } else if (isKit(part.kind)) {
+        (frame.kit ??= {})[id] = kit.read(circuit, part, reading, { volts: (leg) => voltsOf(at[leg]), amp, watt, solved: blend !== null, pressed, rated: { lcd: "lcdMinVolts", servo: "servoMinVolts", sonar: "sonarMinVolts", adc: "adcPins", pin: "pinMaxVolts", high: "pinHighVolts" }, faults: frame.faults, into });
       } else if (part.kind === "strip") {
         const count = part.count ?? 1;
         const ground = voltsOf(at[2]);
@@ -1465,6 +1473,7 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
       solve(step);
       time += step;
       warm(step);
+      kit.step(step, circuit);
       current = build();
       burn();
       return current;
@@ -1483,7 +1492,7 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
       changed(true);
     },
     press(id: string, down: boolean): void {
-      if (pressed.has(id) === down || !circuit.parts.some((part) => part.id === id && part.kind === "button")) return;
+      if (pressed.has(id) === down || !(circuit.parts.some((part) => part.id === id && part.kind === "button") || kitPress(circuit, id))) return;
       if (down) pressed.add(id);
       else pressed.delete(id);
       changed(true);
@@ -1531,6 +1540,10 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
       }
       changed(false);
     },
+    setKit(report: KitReport): void {
+      kit.hear(report);
+      current = null;
+    },
     mend(id?: string): void {
       for (const store of [heat, burnt] as Map<string, unknown>[]) {
         if (id === undefined) store.clear();
@@ -1545,6 +1558,7 @@ export function createRunner(start: Circuit, makeSim: (netlist: Netlist) => Sim 
       burnt.clear();
       smoking.clear();
       levels.clear();
+      kit.forget();
       comboSims.length = 0;
       sim = null;
       turn = 0;
@@ -1689,6 +1703,9 @@ export function plainReading(circuit: Circuit, frame: RunFrame, partId: string):
     else if (reading.state === "sounding") lines.push(`This buzzer is sounding on ${ampsWords(amps)}. ${ratings.buzzerMaxAmps.words}`);
     else if (volts < -runnerRules.reversedVolts) lines.push("This buzzer is the wrong way round, so it stays quiet.");
     else lines.push(`This buzzer is quiet. It has ${voltsWords(volts)} and wants ${voltsWords(buzzer.soundsAbove)} or more.`);
+  } else if (isKit(part.kind)) {
+    lines.push(...kitPlain(circuit, frame, part, reading));
+    numbers = "";
   } else if (part.kind === "strip") {
     if (volts < ratings.stripMinVolts.value) lines.push(`This strip has ${voltsWords(volts)} on its power wire, which isn't enough. ${ratings.stripMinVolts.words}`);
     else if (reading.state === "lit") lines.push(`This strip is lit and drawing ${ampsWords(amps)}. ${ratings.stripAmpsEach.words}`);
