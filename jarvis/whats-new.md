@@ -131,12 +131,15 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
 - 2026-12-23: Say show me what you can do for me, and the wall has things to say to me, for your own lights, telly and pages. Anything that's switched off isn't on it, so whatever it says, try it.
 - 2026-12-23: Say show me my connections, the switches or every page, and they're tabs of one Settings page on the wall. With guests in, it's only the Wi-Fi code.
+- 2026-12-23 PRINTER: Say show me the printer, and the wall draws the very thing you're printing, growing layer by layer, with the camera, the plate from above and the models you've got ready beside it.
+- 2026-12-23: Say show me my deals, and the wall has the best six under your prices, or everything I'm watching on one picture. Point at one to see how it compares with the price you set.
 - 2026-12-23: Say show me my day and the wall walks through it a step at a time: your train in, the office, lunch, whatever was on, on your own map. Then your commute this month, what happened around the hub, and goodnight.
 - 2026-12-23: The wall's main page is yours now: what's next, outside, your train, the server and your print, one tab each. It opens on whatever's soonest or needs you, and up to two notes under it say what else does.
 - 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
 - 2026-12-23: Good morning stays on the wall for twenty minutes after you say I'm up: today on the hills, your train and how far away it is, and what happened while you slept. Say back when you've seen it.
 - 2026-12-23: When something in your calendar is at a place you've saved, the wall counts you down to leaving for it, and draws the way you walked there last time.
 - 2026-12-23 JARVIS_HUB_ACTIONS: Tell me how the five-a-side went, like we won 6-4, and I keep the score. Tell me again if I got it wrong. The wall says how you did, and how last week went before the next one.
+- 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
 
 ## Already told
 

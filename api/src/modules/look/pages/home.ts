@@ -5,11 +5,13 @@ import type { DeliveriesCard } from "../../deliveries/deliveries.js";
 import type { DisruptionCard } from "../../disruptions/disruptions.js";
 import { aheadOf, type Ahead } from "../../forecast/ahead.js";
 import { dryLine, outsideWords, rainRow } from "../../forecast/said.js";
+import type { Score } from "../../fiveaside/scores.js";
 import type { ForecastRead } from "../../forecast/types.js";
 import { capital, degreesWords, isWetSky } from "../../forecast/words.js";
 import { londonDay, type CalendarEvent, type CalendarRead } from "../../google/calendar.js";
 import { clockIn, comingWords, dayKind, nextEvent, ownColour, type DayKind } from "../../google/day-facts.js";
 import type { GoodnightPage } from "../../goodnight/goodnight.js";
+import { isFootball, type Outing } from "../../outings/outings.js";
 import type { Reminder } from "../../reminders/reminders.js";
 import type { Session } from "../../sessions/sessions.js";
 import type { SkyMoon } from "../../sky/sky.js";
@@ -41,14 +43,13 @@ export type HomePrint = {
   spool: { type: string; left: number } | null;
   shape: { key: string; state: string } | null;
 };
-export type HomeOuting = { start: string; leaveAt: string; football?: boolean };
-export type HomeScore = { us: number; them: number; at: string };
+export type HomeOuting = Pick<Outing, "title" | "startMs" | "leaveMs" | "football"> & { walk: Pick<Outing["walk"], "minutes" | "about"> };
+export type HomeScore = Pick<Score, "us" | "them" | "day">;
 export type HomeMoon = Pick<SkyMoon, "lit" | "phase">;
 export type HomeParts = {
   calendar?: () => Promise<CalendarRead>;
   outing?: (now: Date) => Promise<HomeOuting | null> | HomeOuting | null;
-  score?: () => Promise<HomeScore | null> | HomeScore | null;
-  football?: (title: string) => boolean;
+  score?: (now: Date) => Promise<HomeScore | null> | HomeScore | null;
   forecast?: () => ForecastRead | null;
   moon?: (now: Date) => HomeMoon | null;
   train?: (now: Date) => Promise<HomeTrain>;
@@ -73,7 +74,7 @@ export type HomeParts = {
   leave?: (ask: LookAsk) => Promise<LookPage | null>;
 };
 export type HomeTab = LookTab & { body: LookBody; due: number };
-export type NextRead = { calendar: CalendarRead | null; outing: HomeOuting | null; score: HomeScore | null; ahead: Ahead | null; football: (title: string) => boolean; guest: boolean };
+export type NextRead = { calendar: CalendarRead | null; outing: HomeOuting | null; score: HomeScore | null; ahead: Ahead | null; guest: boolean };
 
 export const soonMinutes = 30;
 export const onOverMinutes = 60;
@@ -84,13 +85,8 @@ export const never = 1_000_000;
 const minuteMs = 60_000;
 const dayMs = 24 * 60 * minuteMs;
 const gigabyte = 1024 ** 3;
-const footballPattern = /(^|[^a-z0-9])(foot(y|ball)|five[ -]a[ -]side|5[ -]a[ -]side|futsal)($|[^a-z0-9])/i;
 const kindTones: Readonly<Record<DayKind, LookTone>> = { work: "jarvis", out: "watch", fun: "next", home: "media", none: "civic" };
 const weekdayWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long" });
-
-export function isFootball(title: string): boolean {
-  return footballPattern.test(title.normalize("NFKC").replace(/[\u2010-\u2015]/g, "-"));
-}
 
 export function lengthWords(minutes: number): string {
   const whole = Math.max(0, Math.round(minutes));
@@ -98,9 +94,13 @@ export function lengthWords(minutes: number): string {
   return whole % 60 === 0 ? `${whole / 60}\u00a0h` : `${Math.floor(whole / 60)}\u00a0h\u00a0${String(whole % 60).padStart(2, "0")}`;
 }
 
-const until = (at: string, now: Date) => Math.ceil((Date.parse(at) - now.getTime()) / minuteMs);
+const until = (at: number, now: Date) => Math.ceil((at - now.getTime()) / minuteMs);
 const said = (...parts: (string | null | undefined | false)[]) => parts.filter((part): part is string => typeof part === "string" && part !== "").join(" ");
 const plain = (title: string) => title.replace(/'/g, "\u2019").replace(/\s+/g, " ").trim();
+
+function goesTo(outing: HomeOuting | null, event: CalendarEvent): outing is HomeOuting {
+  return outing !== null && outing.startMs === Date.parse(event.start) && outing.title === event.title;
+}
 
 export function pickNext(events: readonly CalendarEvent[], now: Date, outing: HomeOuting | null = null): { event: CalendarEvent; on: boolean } | null {
   const timed = events.filter((event) => !event.allDay && Date.parse(event.end) > now.getTime()).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
@@ -108,14 +108,14 @@ export function pickNext(events: readonly CalendarEvent[], now: Date, outing: Ho
   const on = started[started.length - 1];
   const coming = timed.find((event) => Date.parse(event.start) > now.getTime());
   if (coming === undefined) return on === undefined ? null : { event: on, on: true };
-  const leaves = outing !== null && outing.start === coming.start ? outing.leaveAt : coming.start;
+  const leaves = goesTo(outing, coming) ? outing.leaveMs : Date.parse(coming.start);
   return on === undefined || until(leaves, now) <= onOverMinutes ? { event: coming, on: false } : { event: on, on: true };
 }
 
 export function scoreRow(score: HomeScore | null, now: Date): [string, string] | null {
-  if (score === null || !Number.isFinite(Date.parse(score.at))) return null;
-  const days = Math.round((now.getTime() - Date.parse(score.at)) / dayMs);
-  if (days < 0) return null;
+  if (score === null) return null;
+  const days = Math.round((Date.parse(`${londonDay(now)}T12:00:00Z`) - Date.parse(`${score.day}T12:00:00Z`)) / dayMs);
+  if (!(days > 0)) return null;
   const how = score.us === score.them ? "drew" : score.us > score.them ? "won" : "lost";
   return [days >= 5 && days <= 9 ? "Last week" : "Last time", `${how} ${score.us}\u2013${score.them}`];
 }
@@ -143,12 +143,12 @@ export function nextTab(read: NextRead, now: Date): HomeTab {
   const start = clockIn(event.start);
   const end = londonDay(new Date(event.end)) === londonDay(now) ? clockIn(event.end) : null;
   const title = guest || event.title === null ? "Busy" : plain(event.title);
-  const football = !guest && event.title !== null && (outing?.start === event.start && outing.football === true ? true : read.football(event.title));
-  const mine = !guest && !on && outing !== null && outing.start === event.start ? outing : null;
-  const starts = until(event.start, now);
-  const leaves = mine === null ? starts : until(mine.leaveAt, now);
+  const football = !guest && event.title !== null && ((goesTo(outing, event) && outing.football) || isFootball(event.title));
+  const mine = !guest && !on && goesTo(outing, event) ? outing : null;
+  const starts = until(Date.parse(event.start), now);
+  const leaves = mine === null ? starts : until(mine.leaveMs, now);
   const long = title.length > nextNameMost;
-  const goAt = mine === null ? new Date(event.start) : new Date(mine.leaveAt);
+  const goAt = mine === null ? new Date(event.start) : new Date(mine.leaveMs);
   const dry = guest || ahead === null || on || (!football && mine === null) ? null : dryLine(ahead, goAt);
   const then = guest ? undefined : (today?.events ?? []).filter((one) => !one.allDay && one !== event && Date.parse(one.start) >= Math.max(now.getTime(), Date.parse(event.start))).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
   const tone = guest ? "next" : football ? "next" : kindTones[dayKind(event)];
@@ -157,7 +157,7 @@ export function nextTab(read: NextRead, now: Date): HomeTab {
   const body = bodyOf({
     kick: on ? "On now" : `Next, ${start}`,
     big,
-    sub: said(guest ? null : long || (on && !football) ? `${title}.` : null, dry, missing),
+    sub: said(guest ? null : long || (on && !football) ? `${title}.` : null, mine !== null && mine.walk.about ? `It\u2019s about a ${mine.walk.minutes}\u00a0minute walk.` : null, dry, missing),
     rows: [
       guest ? null : ["Coming", comingWords(event)],
       on ? ["Started", start] : ["Ends", end],
@@ -208,7 +208,7 @@ export function guestTab(tab: HomeTab | null, next: HomeTab | null, moon: HomeMo
   const body = bodyOf({
     kick: "Guests are here",
     big: "Hello",
-    sub: said(ok === null ? null : `It\u2019s ${ok.big} outside.`, ok?.sub, "Private pages are hidden."),
+    sub: said(ok === null ? null : `It\u2019s ${ok.big.replace(", ", " and ")} outside.`, ok?.sub, "Private pages are hidden."),
     rows: [["Ask Jarvis", "the weather, a song"], ...(ok?.rows ?? [])],
     tone: "watch",
     draw: cards.length === 0 ? null : { thing: "cards", label: "", tone: "watch", cards },
@@ -264,7 +264,7 @@ export function serverTab(seen: ServerSeen, problems: readonly Problem[] | null,
   const bad = down.length + unwell.length > 0;
   const big = down.length > 0 ? `${down.length} down` : unwell.length > 0 ? `${unwell.length} not well` : worry === null ? "All good" : worry.code === "disk-low" ? "Disk\u2019s nearly full" : "Memory\u2019s nearly full";
   const sub = bad ? said(`${listWords(down.length > 0 ? down : unwell)}.`, restart) : worry === null ? `Everything\u2019s running.` : plain(worry.message);
-  const label = down.length > 0 ? `${down.length} down` : unwell.length > 0 ? `${unwell.length} unwell` : worry === null ? "All good" : "Look";
+  const label = down.length > 0 ? `${down.length} down` : unwell.length > 0 ? `${unwell.length} unwell` : worry === null ? "Fine" : "Look";
   const tone: LookTone = bad ? "bad" : worry === null ? "watch" : "next";
   return tab(bodyOf({ kick: "The server", big, sub, rows: [["Stopped", seen.since], ["Running", `${seen.running} of ${seen.all}`], ["Memory", memory]], tone, draw: { thing: "server", label, tone, down: seen.down.length + seen.unwell.length } }));
 }
@@ -354,7 +354,7 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
     const [calendar, outing, score, train, containers, problems, backup, print, bins, countdowns, goodnight, morning, leave] = await Promise.all([
       asked(parts.calendar),
       his(() => parts.outing?.(now) ?? null),
-      his(parts.score),
+      his(() => parts.score?.(now) ?? null),
       trainsNow ? asked(() => parts.train?.(now) as Promise<HomeTrain>) : null,
       his(parts.containers),
       his(parts.problems),
@@ -370,7 +370,7 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
     const ahead = quietly(() => aheadOf(forecast, now), null);
     const moon = quietly(parts.moon === undefined ? undefined : () => parts.moon?.(now) ?? null, null);
     const seen = guest || parts.containers === undefined ? null : serverSeen(containers, quietly(parts.events, []));
-    const next = parts.calendar === undefined ? null : nextTab({ calendar, outing, score, ahead, football: parts.football ?? isFootball, guest }, now);
+    const next = parts.calendar === undefined ? null : nextTab({ calendar, outing, score, ahead, guest }, now);
     const outside = parts.forecast === undefined ? null : ahead === null ? { id: "outside", name: "Outside", body: failedBody("the forecast"), due: never } : outsideTab(ahead, now);
     const printed = guest ? null : printTab(print, now);
     const tabs = guest

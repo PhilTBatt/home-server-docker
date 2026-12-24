@@ -10,6 +10,7 @@ paths:
   - "api/src/modules/look/**"
   - "api/src/modules/wall/using.ts"
   - "jarvis/src/using.ts"
+  - "api/src/modules/network/lookup-kinds.ts"
   - "api/src/modules/wall/tabs.ts"
   - "api/src/modules/wall/pages.ts"
   - "api/src/modules/wall/using.ts"
@@ -108,6 +109,19 @@ paths:
 - Several balls of grains in one drawing: `pen.swarm(..., { wait: true })` for each and one `pen.settle(a)` after. Settling each by itself copies the whole canvas every time and cost four times as much.
 - A phrase in quotes on the wall goes in `look/asks.ts`, never in a page file: `by` is the id in `jarvis/src/phrases.ts` that must catch it, or `claude` says why it goes to Claude; `his` and `hub` are everything it needs, and `guests` is for what a guest chat can really do. `jarvis/src/asks.test.ts` checks all of it, and that each tool named is one he has. A phrase is never cut short with an ellipsis: `filled` drops one that's too long.
 - `look/listed.ts` is the wall's 18 pages in their nine groups, and `listedNow` which are there: a page is there when its reader is (`look.has`), so a page's own file decides.
+## What Jarvis is looking at, and his yes
+- `jarvis/src/using.ts` turns a tool's name into one of `usingIds` through one table; a tool in neither it nor `notLooking` is only `hub`, and `using.test.ts` fails when a new tool of his hasn't been given one or the other. He sends `{ id, state }` and nothing else: the words are `usingWords` in `api/src/modules/wall/using.ts`, and a test holds the two lists equal. **Never add a name, an input, a question or a result to what's sent.** The quiet chat (typed and phone questions) sends no `using`, but does send `yes`.
+- `yes` is `{ counts, from, ms }` from him and `{ say, counts, ms, ageMs, from }` to the wall. `ms` is null until he's really listening, and the hub starts `ageMs` when it changes, so the ring runs down over the listening and not over his asking. `counts` is `voice` only when ears checked the voice of the question itself; "tap yes" only with `from: "phone"`. Nothing here takes a yes: it only shows the one `chat.ts` is already waiting for.
+- `readReport` refuses unknown fields, so a new one has to be in `takesFromJarvis` on the hub and `wallExtras` in `jarvis/src/wall.ts`: he sends it only once `POST /wall/jarvis` has answered with it in `takes`, and after a 400 he drops the extras and sends the report again plain.
+- `answerPage(using)` gives the page and tab an answer turns into, or null; the caller still checks guests and private pages. `answerRows(using, readers)` takes plain functions, one per source, and gives three rows at most.
+
+## The small readers behind the pages
+- `api/src/modules/network/lookup-kinds.ts`: `network.lookups()` gives `today` (sums since London's midnight, or null when AdGuard keeps days) and `kinds` (counts by kind, "The rest" last). Never send a domain, matched or not. `kinds` covers `statsHours`, `today` only today: never divide one by the other. A new ending goes in the table; the hub's own outside hosts come from `connectionList` by themselves. The table is made on first use, because `connectionList` and this module can load each other.
+- `config.adminReach` is `lan`, `tailnet` or not there, from the same line Caddy is given; the API decides nothing by it. Not there means "can't check", never "Tailscale only".
+## Names, tabs and what guests see
+- `api/src/modules/wall/tabs.ts` is the one table of tabs, Home's tabs, retired page names (`retiredPages`: where each one's page went and what it hides) and what's always private with guests here (`alwaysPrivate`). A page's or tab's id is never renamed or reused: favourites, pins, page review and `WALL_PRIVATE_PAGES` hold them. A page that goes gets a line in `retiredPages`, or the hub won't start for someone whose setting names it; `names.test.ts` walks every name there has ever been.
+- `resolvePage(name)` in `pages.ts` turns any page, tab or old name into `{ page, tab, what? }`: `tab` is null when the page picks for itself (Your day, a page with no tabs) and `what` is the thing to show (a circuit, a model, that train). Nothing else maps an old name.
+- `isPrivate`, `isPrivateTab`, `hiddenNow` and `hiddenLook` decide what guests don't get. Never `privatePages.includes(id)`: that misses a tab whose page is hidden, and an old name whose page moved. `privateNow` in `GET /wall/jarvis` is every name that's shut, old ones too, since an open screen checks its own cards by them.
 ## Your day, Good morning and Leave now
 - `look/pages/daymap.ts` joins; the choosing is in pure files with it: `day-bits.ts` (which four bits of the day, and their words), `day-things.ts` (What happened), `day-night.ts` (Goodnight), `day-trail.ts` (the trail thinned to at most 240 points). `DayMap.whole` is `read` plus each leg's metres and each stop's place id, for the hub only: ids and metres by leg never go to the screen, and `GET /daymap` and the old page are unchanged.
 - The trail goes once, in the first map tab's `draw.map`; the other tabs carry only which place and which minutes, and the drawing finds the map among every tab's `draw`. Names on it are his saved places' only: never a station, a street or an event's location. The land (`wall-look-daymap.js`) is a fixed made-up shape; never draw a road, a river, a scale or a north on it.

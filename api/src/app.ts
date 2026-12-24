@@ -36,6 +36,7 @@ import { aheadOf } from "./modules/forecast/ahead.js";
 import { leaveLook, trainAlone } from "./modules/look/pages/leave.js";
 import { createUpHold, morningLook, type MorningParts } from "./modules/look/pages/morning.js";
 import { wakesTomorrow } from "./modules/look/day-night.js";
+import { modelShapeFor } from "./modules/look/pages/printer.js";
 import { printerFacts } from "./modules/printer/look-facts.js";
 import { boardFor, trains } from "./modules/trains/routes.js";
 import { createMyTrain, hisTrain } from "./modules/trains/my-train.js";
@@ -1293,6 +1294,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const lookParts: LookParts = {
     home: {
       calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2),
+      outing: outings === undefined ? undefined : (now) => outings.next(now),
+      score: (now) => fiveASide.before(londonNow(now).day),
       forecast: forecastReader === undefined ? undefined : () => forecastReader.read(),
       moon: skyReader === undefined ? undefined : () => skyReader.summary().moon,
       train: myTrain === undefined ? undefined : (now) => myTrain.read(now),
@@ -1303,7 +1306,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       canRestart: restarts === undefined ? undefined : (down) => restarts.canRestart(down),
       problems: shown.problems,
       backup: shown.backup,
-      printer: homePrinter === undefined ? undefined : () => printerFacts({ printer: homePrinter, stock: filamentSet.parts?.stock, shapes: shapeSet.shapes }),
+      printer: homePrinter === undefined ? undefined : () => printerFacts({ printer: homePrinter, stock: filamentSet.parts?.stock, shapes: shapeSet.shapes, model: (names) => modelShapeFor(names, modelLibrary) }),
       reminders: shown.reminders,
       sessions: shown.sessions,
       bins: binsReader === undefined ? undefined : (now, guest) => binsReader.card(guest ? "guest" : (wallMode?.() ?? null), now),

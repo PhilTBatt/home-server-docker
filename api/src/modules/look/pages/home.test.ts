@@ -10,10 +10,11 @@ import type { MyTrain } from "../../trains/my-train.js";
 import { serverNodes } from "../../wall/server-map.js";
 import type { LookAsk, LookBody, LookHome } from "../types.js";
 import { homeNotes, listWords, serverSeen, sinceWhen, type HomeNotesRead } from "./home-notes.js";
-import { homeLook as readerOf, isFootball, lengthWords, moonWords, opensAt, pickNext, printTab, scoreRow, trainTab, underOf, whereLine, type HomeParts, type HomePrint, type HomeTrain } from "./home.js";
+import { homeLook as readerOf, lengthWords, moonWords, opensAt, pickNext, printTab, scoreRow, trainTab, underOf, whereLine, type HomeOuting, type HomeParts, type HomePrint, type HomeTrain } from "./home.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask: LookAsk = { tab: null, guest: false, now, picked: null };
+const going = (event: CalendarEvent, leaveAt: string, more: Partial<HomeOuting> = {}): HomeOuting => ({ title: event.title ?? "", startMs: Date.parse(event.start), leaveMs: Date.parse(leaveAt), football: false, walk: { minutes: 20, about: false }, ...more });
 const homeLook = (parts: HomeParts) => readerOf(parts) as NonNullable<ReturnType<typeof readerOf>>;
 const asPrint = (facts: PrinterFacts): HomePrint => facts;
 const asTrain = (mine: MyTrain): HomeTrain => mine;
@@ -54,8 +55,8 @@ function reminder(text: string, at: string, more: Partial<Reminder> = {}): Remin
 
 const all: HomeParts = {
   calendar: async () => calendar([five], [event("Dentist", "13T11:30", "13T12:00")]),
-  outing: () => ({ start: five.start, leaveAt: "2026-05-12T17:40:00Z" }),
-  score: () => ({ us: 7, them: 5, at: "2026-05-05T18:00:00Z" }),
+  outing: () => going(five, "2026-05-12T17:40:00Z"),
+  score: () => ({ us: 7, them: 5, day: "2026-05-05" }),
   forecast: () => forecast(),
   moon: () => ({ lit: 0.95, phase: "waxing gibbous" }),
   train: async () => train(),
@@ -113,13 +114,13 @@ test("nothing else today says so, with tomorrow's first thing", async () => {
 });
 
 test("only football gets the pitch, whoever wrote it, and anything else is a clock in its own colour", async () => {
-  for (const title of ["Five-a-side", "5 a side", "Footy with the lads", "FOOTBALL", "five\u2011a\u2011side"]) assert.equal(isFootball(title), true, title);
-  for (const title of ["Dentist", "Footpath walk", "Sideways", "Barefoot run"]) assert.equal(isFootball(title), false, title);
   const read = async (one: CalendarEvent) => (await homeLook({ calendar: async () => calendar([one]) })(ask)).home.tabs[0];
   const film = await read(event("A film about a very long railway", "12T19:00", "12T21:00", { colour: 11 }));
   assert.equal(film.name, "A film about\u2026");
   assert.deepEqual([film.body?.draw?.thing, film.body?.draw?.tone, film.body?.big, film.body?.sub], ["clock", "#d50000", "In 1\u00a0h\u00a036", "A film about a very long railway."]);
   assert.equal((await read(event("Dentist", "12T18:00", "12T18:30"))).body?.tone, "watch");
+  for (const title of ["5 a side", "FOOTBALL"]) assert.equal((await read(event(title, "12T18:00", "12T18:30"))).body?.draw?.thing, "football", title);
+  for (const title of ["Footpath walk", "Barefoot run"]) assert.equal((await read(event(title, "12T18:00", "12T18:30"))).body?.draw?.thing, "clock", title);
 });
 
 test("something on now says till when, unless the next thing is close", () => {
@@ -128,21 +129,24 @@ test("something on now says till when, unless the next thing is close", () => {
   assert.deepEqual(pickNext([work, five], now), { event: five, on: false });
   const film = event("Film", "12T20:00", "12T22:00");
   assert.deepEqual(pickNext([work, film], now), { event: work, on: true });
-  assert.deepEqual(pickNext([work, film], now, { start: film.start, leaveAt: "2026-05-12T18:10:00Z" }), { event: film, on: false });
+  assert.deepEqual(pickNext([work, film], now, going(film, "2026-05-12T18:10:00Z")), { event: film, on: false });
   assert.equal(pickNext([event("Gone", "12T08:00", "12T09:00")], now), null);
 });
 
 test("a leave time that has passed says it's time to go, and one for another event is ignored", async () => {
-  const big = async (leaveAt: string, start = five.start) => bodies(await homeLook({ calendar: async () => calendar([five]), outing: () => ({ start, leaveAt }) })(ask)).next.big;
+  const next = async (leaveAt: string, more: Partial<HomeOuting> = {}) => bodies(await homeLook({ calendar: async () => calendar([five]), outing: () => going(five, leaveAt, more) })(ask)).next;
+  const big = async (leaveAt: string, more: Partial<HomeOuting> = {}) => (await next(leaveAt, more)).big;
   assert.equal(await big("2026-05-12T17:20:00Z"), "Time to go");
-  assert.equal(await big("2026-05-12T17:40:00Z", "2026-05-12T20:00:00Z"), "In 36\u00a0min");
+  assert.equal(await big("2026-05-12T17:40:00Z", { startMs: 5 }), "In 36\u00a0min");
+  assert.equal(await big("2026-05-12T17:40:00Z", { title: "Something else then" }), "In 36\u00a0min");
+  assert.equal((await next("2026-05-12T17:40:00Z", { walk: { minutes: 20, about: true } })).sub, "It\u2019s about a 20\u00a0minute walk.");
 });
 
 test("a score is last week's only when it was, and is never guessed", () => {
-  assert.deepEqual(scoreRow({ us: 5, them: 5, at: "2026-05-05T18:00:00Z" }, now), ["Last week", "drew 5\u20135"]);
-  assert.deepEqual(scoreRow({ us: 4, them: 6, at: "2026-04-21T18:00:00Z" }, now), ["Last time", "lost 4\u20136"]);
+  assert.deepEqual(scoreRow({ us: 5, them: 5, day: "2026-05-05" }, now), ["Last week", "drew 5\u20135"]);
+  assert.deepEqual(scoreRow({ us: 4, them: 6, day: "2026-04-21" }, now), ["Last time", "lost 4\u20136"]);
   assert.equal(scoreRow(null, now), null);
-  assert.equal(scoreRow({ us: 1, them: 0, at: "2026-06-21T18:00:00Z" }, now), null);
+  assert.equal(scoreRow({ us: 1, them: 0, day: "2026-06-21" }, now), null);
 });
 
 test("the train is there on office days and in the evening, and only sends him off early on an office day", async () => {
