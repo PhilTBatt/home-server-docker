@@ -3,5 +3,9 @@
   { "file": "filament-box.scad", "title": "Filament box board case" },
   { "file": "room-door.scad", "title": "Room door board case" },
   { "file": "room-window.scad", "title": "Room window board case" },
-  { "file": "doorway.scad", "title": "Doorway board case" }
+  { "file": "doorway.scad", "title": "Doorway board case" },
+  { "file": "controller.scad", "title": "Controller case" },
+  { "file": "shortcut-pad.scad", "title": "Shortcut pad case and knob" },
+  { "file": "room-box.scad", "title": "Room box case" },
+  { "file": "light-dome.scad", "title": "Light dome" }
 ]

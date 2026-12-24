@@ -483,8 +483,45 @@ All in `hub/circuits/boards/`, plain MicroPython v1.29.0 with no comments (the l
 | `hub/circuits/boards/sim/socket.py` | the stand-in for `socket`, for the simulated Pico only: the doorway board's callers, and for a connection going out a pretend hub |
 | `hub/circuits/boards/sim/network.py`, `hub/circuits/boards/sim/ssl.py`, `hub/circuits/boards/sim/ntptime.py` | stand-ins for the simulated Pico only (below). Never copied to a real board |
 | `hub/circuits/boards/cases/`, one `.scad` a board | a plain parametric OpenSCAD box per board, sizes named at the top, for the model designer to offer as a starting design. Written by hand and not rendered: nobody has opened them in OpenSCAD yet |
+| `hub/circuits/boards/cases/controller.scad`, `shortcut-pad.scad`, `room-box.scad`, `light-dome.scad` | the gadgets' printable cases and the wooden light's dome ("The gadget cases" below) |
 
 On a real board the program is saved as `main.py` beside `gadget_link.py`, the drivers it imports and `secrets.py`. Each lesson's build guide gives the steps.
+
+### The gadget cases
+
+Four more files in `hub/circuits/boards/cases/`, listed in its `index.json` so the model designer offers them. The designer turns the first twelve numbers at the top of a file into sliders, so each file starts with the sizes most likely to need changing. Every other size is a named number below those, changed in the file.
+
+| File | What prints | Laid out, mm (made 24 Dec 2026) |
+|---|---|---|
+| `controller.scad` | a back shell 55.7 × 30.2 × 20.2 and a cap 59.4 × 33.9 × 10.1 | 59.4 × 70.1 × 20.2 |
+| `shortcut-pad.scad` | a base 118.7 × 130.6 × 33.6, a lid 118.7 × 130.6 × 9.2 and a 22 × 15 knob for each dial | 243.4 × 158.6 × 33.6 |
+| `room-box.scad` | a base 134.8 × 65.2 × 37.6 and a lid 134.8 × 65.2 × 4.6 | 134.8 × 136.4 × 37.6 |
+| `light-dome.scad` | one dome, 48 across and 68 tall at a 40 mm hole | 48 × 48 × 68 |
+
+All fit a 256 mm bed as laid out and need no supports: bases open side up, lids and the cap outer face down, the knob top down, the dome plug down. The dome's last few millimetres are near flat and may come out rough. They were made with OpenSCAD 2026.09 (WebAssembly), each at its own sizes and again with two sizes changed, with no warnings; each lid was also checked to sit in its base without overlapping it. They have not been made in the designer's own OpenSCAD 2021.01 (they keep to what that version has: cubes, cylinders, one turned outline), sliced, printed, or tried against a real part.
+
+**How each goes together**
+- Controller: the Pico's pins go into the screen board's sockets, and the pair drops in screen up, resting by the screen board's two long edges on a ledge down each side, with the Pico hanging between the ledges and its USB socket at the slot. The cap pushes on over the outside and can go on either way round, so if the joystick turns out to be at the other end, turn the cap.
+- Shortcut pad: the keypad sticks to the lid's top with its tail down through the slot at the front. Under the lid, corner fences hold each dial board and the small screen; two rests rise from the base under each dial board's front and back edges so a press on the dial has something to push against. The small screen and the buzz disc want a dab of glue or tape. The Pico sits on a half-size breadboard between low rails, USB to the slot in the left wall; the breadboard is also where the buzz motor's transistor and diode go without solder. `dial_count` 1 leaves out the left dial's hole, rests and knob.
+- Room box: breadboard and Pico at the USB end, the light's driver board in its fence beside the notch for the light's lead. A wall lower than the sides divides off a pocket at the far end for the air sensor, whose lead goes over the wall; the pocket has slots in its end wall and its lid, and the motion sensor's dome comes through the lid there too. The light sensor sits in a fence under its window, and the tag reader's fence under the lid is simply empty until it is fitted. Boards under the lid want tape.
+- Dome: the plug goes into the hole until the flare above it sits on the hole's edge.
+
+**Sizes taken from a maker's or seller's page (looked up 24 Dec 2026)**
+- Pico, 51 × 21 mm, 1 mm thick: Raspberry Pi's Pico datasheet.
+- Screen board 52 × 26.5 mm, picture 23.4 × 23.4 mm: Waveshare's Pico-LCD-1.3 wiki.
+- Dial board 38 × 38 mm, holes for M3: docs.soldered.com, the rotary encoder's hardware page.
+- Light's driver board 25.4 × 17.7 × 7.2 mm and light sensor board 16.6 × 16.5 × 4.0 mm: Adafruit's sizes as The Pi Hut lists them.
+- Air sensor board 27 × 20 mm: Waveshare's BME280 Environmental Sensor wiki.
+- Buzz disc 10 mm across, 2.7 mm thick: Adafruit's page for its vibrating mini motor disc. His may be another make.
+- Tag reader board 60 × 40 mm and motion sensor lens 12 mm: sellers' pages for the generic parts (protosupplies.com, universal-solder.ca), not a maker's drawing.
+
+**Guesses, to measure before printing** (none of these is on a page that was found)
+- Dome: `base_hole_diameter` (40), and with it `plug_depth` and `rim_width`.
+- Controller: where things are on the screen board (`screen_from_end`, `joystick_from_end`, `joystick_hole`, `button_from_end`, `button_pitch`, `button_hole`), that the buttons are a column across the board and the picture is centred, the heights (`stack_gap`, `front_room`, `back_room`), and that nothing under the screen board's long edges is in the ledges' way.
+- Shortcut pad: the kit's keypad (`keypad_length`, `keypad_width`, `keypad_tail_width`, `keypad_tail_slot`, and that it is the thin stick-on kind with a tail at the front edge; a keypad on a circuit board won't suit this lid), the dial's shaft and body (`dial_shaft_hole`, `dial_body_height`, `knob_shaft_diameter`, `knob_shaft_flat`; set the flat equal to the diameter for a round shaft), what is on the back of a dial board where the rests touch, the small screen (`oled_board_length`, `oled_board_width`, `oled_window_length`, `oled_window_width`, `oled_window_shift`), and the breadboard (`breadboard_length`, `breadboard_width`, `breadboard_height`).
+- Room box: `motion_hole` (12.2, from the seller's 12 mm), the breadboard as above, `inner_height` (room for leads plugged on end), and `light_from_end`.
+- All three boxes: `usb_slot_width` and `usb_slot_height` (12 × 7.5, for a lead's moulded plug) and `usb_lift`.
+
 
 ### In the circuit studio
 
