@@ -1,7 +1,7 @@
 // @ts-check
 import { drawDoors } from "./doors.js";
 import { slideView, swapPage } from "./motion.js";
-import { cardOn, hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, tilesOn, viewsOn } from "./sections.js";
+import { cardOn, hashOf, isTab, pageOf, pages, routeFrom, sectionsOn, settled, tabIds, tilesOn, viewsOn, wayTo } from "./sections.js";
 
 /**
  * @typedef {import("./sections.js").Route} Route
@@ -170,7 +170,7 @@ export function createLevels(deps) {
   const drawTiles = () => {
     const on = deps.flags();
     const open = on === null ? [] : sectionsOn(on, gone);
-    for (const box of doors) drawDoors(box, open.filter((page) => page.place === box.dataset.doors), { open: (page) => down({ page, view: null }), line: lineOf });
+    for (const box of doors) drawDoors(box, open.filter((page) => page.place === box.dataset.doors).sort((a, b) => Number(b.file !== undefined) - Number(a.file !== undefined)), { open: (page) => down({ page, view: null }), line: lineOf });
     deps.tiles(on === null ? [] : tilesOn(on, gone));
   };
 
@@ -325,7 +325,8 @@ export function createLevels(deps) {
     start() {
       const asked = settle(routeFrom(location.hash));
       const page = pageOf(asked.page);
-      const route = page?.file === undefined ? asked : { page: page.tab, view: null };
+      const way = page === null || isTab(page.id) ? [] : wayTo(page);
+      const route = page?.file === undefined ? asked : settle({ page: way.pop() ?? page.tab, view: null });
       const state = /** @type {{ level?: unknown, over?: unknown } | null} */ (history.state);
       const at = typeof state?.level === "number" ? state.level : 0;
       if (state?.over === true && at > 0) {
@@ -334,7 +335,8 @@ export function createLevels(deps) {
       } else if (isTab(route.page)) put(route, 0);
       else if (at > 0) level = at;
       else {
-        put({ page: pageOf(route.page)?.tab ?? "home", view: null }, 0);
+        put({ page: way[0] ?? "home", view: null }, 0);
+        for (const over of way.slice(1)) push(settle({ page: over, view: null }), false);
         push(route, false);
       }
       drawTiles();

@@ -168,6 +168,7 @@ export function pageReplies() {
     "/api/parts": fixture("parts-card", "fixture"),
     "/api/deckbuilder": fixture("deckbuilder-card", "all"),
     "/api/notebook": fixture("notebook", "list"),
+    "/api/projects/last": { guest: false, last: { kind: "circuit", id: "0a1b2c3d", name: "Night light", changed: away(-2 * hour) } },
     "/api/projects": JSON.parse(fixture("projects", "answerText")),
     "/api/deals/status": { lastRun: away(-4 * minute), callsToday: 120, callsPerDay: 1000, alertsToday: 2, alertsPerDay: 20, note: null, problems: [], quiet: null, digest: null },
     "/api/deals/matches": [matches("ram", "DDR4 RAM", "ram", 23), matches("sff", "Small PC", "whole pc", 4), matches("ssd", "NVMe SSD", "storage", 0)],

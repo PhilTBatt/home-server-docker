@@ -40,6 +40,8 @@ import { designOn, openDesign, remixChips, showDesignSheet } from "./design-shee
 import { loadUpkeep, showUpkeepCard, upkeepEveryMs } from "./upkeep-card.js";
 import { filamentEveryMs, loadFilament, showFilamentCard } from "./filament-card.js";
 import { loadWorklog, showWorklogCard, worklogEveryMs } from "./worklog-card.js";
+import { loadMake, makeEveryMs, showMakeCard } from "./make-card.js";
+import { createOpenThing } from "./open-thing.js";
 import { loadChanges, showChanges } from "./changes-card.js";
 import { createRecentSheet } from "./recent-sheet.js";
 import { loadCantDo, showCantDo } from "./cantdo-card.js";
@@ -1928,6 +1930,7 @@ function hushClaude() {
  */
 function hush(card) {
   if (card === "canvas-card") return hushClaude();
+  if (card === "make-card") levels.says("workshop", null);
   byId(card).classList.add("hushed");
   forgetTile(card);
 }
@@ -2700,6 +2703,35 @@ function pageShown(route, move) {
   refreshHome();
 }
 
+/** @type {{ page: string, id: string } | null} */
+let opening = null;
+
+/**
+ * @param {string} page
+ * @returns {Promise<boolean>}
+ */
+async function pageVisible(page) {
+  for (let tries = 0; byId(`page-${page}`).hidden && tries < 40; tries += 1) await new Promise((done) => setTimeout(done, 25));
+  return levels.now().page === page && !byId(`page-${page}`).hidden;
+}
+
+const openThing = createOpenThing({
+  go: (route) => levels.down(route),
+  studio: (page, id) => {
+    opening = { page, id };
+    levels.down({ page, view: null });
+  },
+  ask: async (url, body) => (await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null))?.status ?? null,
+  visible: pageVisible,
+  model: async (id) => {
+    await loadCard("modellib-card");
+    const model = libraryModelFor(id);
+    if (model !== null) openLibraryModel(model, null);
+    return model !== null;
+  },
+  print: async (id) => (await openPastPrint(id, byId("printer-card"))) !== "gone",
+});
+
 /**
  * @param {string} page
  * @param {string} file
@@ -2707,7 +2739,8 @@ function pageShown(route, move) {
  */
 function leaveFor(page, file, instead) {
   opens.count(page);
-  const address = `${file}?from=app`;
+  const address = `${file}?from=app${opening?.page === page ? `&open=${encodeURIComponent(opening.id)}` : ""}`;
+  opening = null;
   if (instead) location.replace(address);
   else location.assign(address);
 }
@@ -2816,6 +2849,7 @@ function showHome(features) {
   showUpkeepCard(features.printer === true, sheets);
   showFilamentCard(features.printer === true, sheets);
   showWorklogCard(sheets, openPastPrint);
+  showMakeCard({ open: openThing, says: (line) => levels.says("workshop", line) });
   spotifyCard.hidden = features.spotify !== true;
   projectorCard.hidden = features.projector !== true;
   tvsCard.hidden = features.tvs !== true;
@@ -2876,7 +2910,7 @@ const alsoNeeds = {
   media: ["downloads-card"],
   calendar: ["mail-card"],
   workshop: ["modellib-card"],
-  more: ["doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "home-devices", "image-updates"],
+  more: ["make-card", "doctor-card", "alerts-card", "backup-card", "status-card", "lockdown-card", "devices", "home-devices", "image-updates"],
 };
 
 /** @typedef {{ every: number, load: (tapped: boolean) => unknown, busy?: () => boolean, host?: string }} CardLoad */
@@ -2955,6 +2989,7 @@ const cardLoads = {
   "upkeep-card": { every: upkeepEveryMs, load: () => loadUpkeep() },
   "filament-card": { every: filamentEveryMs, load: () => loadFilament() },
   "worklog-card": { every: worklogEveryMs, load: () => loadWorklog() },
+  "make-card": { every: makeEveryMs, load: () => loadMake() },
   "uses-card": { every: slowEveryMs, load: () => uses.load(knownFeatures ?? {}, levels.allGone()) },
 };
 

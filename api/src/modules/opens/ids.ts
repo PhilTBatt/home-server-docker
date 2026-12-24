@@ -15,7 +15,7 @@ export const openPages: Readonly<Record<string, readonly string[]>> = {
   projects: ["list", "cards", "catch-up"],
   notebook: [],
   parts: [],
-  workshop: ["print", "models", "filament", "log"],
+  workshop: ["make", "print", "models", "filament", "log"],
   circuits: [],
   pc: [],
   room: ["lights", "door", "sensors", "build"],
@@ -50,6 +50,7 @@ export const openCards = [
   "upkeep-card",
   "filament-card",
   "worklog-card",
+  "make-card",
 ] as const;
 
 export const openPlaces: readonly string[] = [...Object.entries(openPages).flatMap(([page, views]) => [page, ...views.map((view) => `${page}/${view}`)]), ...openTiles.map((tile) => `tile:${tile}`)];

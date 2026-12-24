@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { build } from "esbuild";
 
@@ -106,4 +107,32 @@ test("opened from the app, the mark rides on the step and the arrow goes back ov
   globalThis.history.state = null;
   assert.deepEqual([click(), went], [false, [-1]], "opened some other way, the link is followed");
   Reflect.deleteProperty(globalThis, "history");
+});
+
+test("a studio opened on one thing from the app drops the copy it kept of another and the lesson it was in, but never changes that aren't saved", async () => {
+  const built = await build({ entryPoints: [new URL("./src/opened-from-app.ts", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent" });
+  const { openAsked } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+  /** @type {unknown[]} */
+  const puts = [];
+  const run = (/** @type {string} */ search, /** @type {Record<string, unknown>} */ kept) => {
+    const shelf = new Map(Object.entries(kept).map(([key, value]) => [key, typeof value === "string" ? value : JSON.stringify(value)]));
+    puts.length = 0;
+    const id = openAsked({ location: { search }, fetch: async (/** @type {string} */ url, /** @type {RequestInit} */ init) => void puts.push([url, init.method, init.body]), sessionStorage: { getItem: (/** @type {string} */ key) => shelf.get(key) ?? null, removeItem: (/** @type {string} */ key) => void shelf.delete(key) } }, { kept: "cs-unsaved", lesson: "cs-lesson", open: "/api/circuits/open" });
+    return [id, [...shelf.keys()].sort()];
+  };
+  const old = { v: 1, doc: { id: "0a1b2c3d", name: "Night light", rev: 2 }, circuit: {}, dirty: false };
+  const all = { "cs-unsaved": old, "cs-lesson": "blink", "cs-lesson-blink": {} };
+  assert.deepEqual(run("?from=app&open=00000001", all), ["00000001", ["cs-lesson-blink"]]);
+  assert.deepEqual(run("?from=app&open=0a1b2c3d", all), ["0a1b2c3d", ["cs-lesson-blink", "cs-unsaved"]]);
+  assert.deepEqual(run("?from=app&open=00000001", { ...all, "cs-unsaved": { ...old, dirty: true } }), [null, ["cs-lesson", "cs-lesson-blink", "cs-unsaved"]]);
+  assert.deepEqual(puts, [["/api/circuits/open", "PUT", '{"id":"0a1b2c3d"}']], "and the hub's told which one he's really looking at");
+  for (const search of ["?from=app", "", "?open=../x", "?open=constructor"]) assert.deepEqual(run(search, all), [null, ["cs-lesson", "cs-lesson-blink", "cs-unsaved"]], search);
+  assert.deepEqual(run("?open=00000001", { "cs-unsaved": "not json" }), ["00000001", []]);
+  assert.equal(openAsked({ location: { search: "?open=00000001" }, get sessionStorage() { throw new Error("shut"); } }, { kept: "a", lesson: "b", open: "c" }), null);
+  assert.deepEqual(puts, []);
+  const read = (/** @type {string} */ file) => readFileSync(new URL(file, import.meta.url), "utf8");
+  for (const [entry, studio, kept, lesson, lessons, open] of [["./src/circuits.tsx", "./src/circuits/ui/studio.tsx", "cs-unsaved", "cs-lesson", "./src/circuits/ui/studio.tsx", "/api/circuits/open"], ["./src/pc.tsx", "./src/pc/ui/studio.tsx", "pc-unsaved", "pc-lesson", "./src/pc/ui/lessons-view.tsx", "/api/pc/open"]]) {
+    assert.ok(read(entry).includes(`openAsked(window, { kept: "${kept}", lesson: "${lesson}", open: "${open}" });\narrive(window);`), entry);
+    assert.ok(read(studio).includes(`const keepKey = "${kept}";`) && read(lessons).includes(`const lessonKey = "${lesson}";`), `${studio} keeps them under those names`);
+  }
 });

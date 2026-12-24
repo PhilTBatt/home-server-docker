@@ -4,8 +4,8 @@
  * @typedef {Record<string, unknown>} Flags
  * @typedef {"home" | "media" | "wall" | "more"} TabId
  * @typedef {{ id: string, name: string, cards: string[] }} View
- * @typedef {"tab" | "home" | "things" | "server" | "settings" | "security"} Place
- * @typedef {{ id: string, tab: TabId, place: Place, name: string, about: string, icon: string, tone: string, views: View[], inside?: string[], file?: string }} Page
+ * @typedef {"tab" | "home" | "things" | "workshop" | "server" | "settings" | "security"} Place
+ * @typedef {{ id: string, tab: TabId, place: Place, name: string, about: string, icon: string, tone: string, views: View[], file?: string, holds?: true }} Page
  * @typedef {{ page: string, view: string | null }} Route
  * @typedef {"" | "tall" | "wide"} Shape
  * @typedef {{ id: string, name: string, cards: string[], page: string, view: string | null, tone: string, shape: Shape }} Tile
@@ -96,6 +96,7 @@ export const cardRules = {
   "upkeep-card": (on) => on.printer === true,
   "filament-card": (on) => on.printer === true,
   "worklog-card": always,
+  "make-card": always,
 };
 
 export const guestCards = [
@@ -109,6 +110,7 @@ export const guestCards = [
   "modellib-card",
   "filament-card",
   "worklog-card",
+  "make-card",
 ];
 
 /** @type {Page[]} */
@@ -127,15 +129,15 @@ export const pages = [
   { id: "day", tab: "home", place: "home", name: "Your day", about: "Where you've been, and what happened", icon: "clock", tone: "yellow", views: [{ id: "map", name: "Map", cards: ["daymap-card"] }, { id: "timeline", name: "Timeline", cards: ["today-card"] }, { id: "play", name: "Play time", cards: ["playtime-card"] }, { id: "year", name: "Year", cards: ["wrapped-card"] }] },
   { id: "deals", tab: "more", place: "things", name: "Deals", about: "What's cheap now", icon: "tag", tone: "warm", views: [{ id: "best", name: "Best now", cards: ["deals"] }, { id: "type", name: "By type", cards: ["deals-types"] }, { id: "searches", name: "Searches", cards: ["deals-watching"] }, { id: "worth", name: "Worth it", cards: ["deals-worth"] }] },
   { id: "projects", tab: "more", place: "things", name: "Projects", about: "What you're building", icon: "folder", tone: "accent", views: [{ id: "list", name: "Projects", cards: ["projects-card"] }, { id: "cards", name: "Card game data", cards: ["deckbuilder-card"] }, { id: "catch-up", name: "Where was I?", cards: ["catch-up"] }] },
-  { id: "notebook", tab: "more", place: "things", name: "Lab notebook", about: "Boards, prints and tests", icon: "flask", tone: "mint", views: [{ id: "all", name: "Lab notebook", cards: ["notebook-card"] }] },
-  { id: "parts", tab: "more", place: "things", name: "Parts drawer", about: "What you've got in", icon: "chip", tone: "blue", views: [{ id: "all", name: "Parts drawer", cards: ["parts-card"] }] },
-  { id: "workshop", tab: "more", place: "things", name: "Workshop", about: "Things to make and print", icon: "printer", tone: "warm", views: [{ id: "print", name: "Print", cards: ["printlist-card", "printer-card"] }, { id: "models", name: "Models", cards: ["modellib-card", "models-card"] }, { id: "filament", name: "Filament", cards: ["filament-card", "upkeep-card"] }, { id: "log", name: "Log", cards: ["worklog-card"] }] },
-  { id: "circuits", tab: "more", place: "things", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [], file: "circuits.html" },
-  { id: "pc", tab: "more", place: "things", name: "PC studio", about: "Plan a PC, check it fits, learn to build it", icon: "chip", tone: "accent", views: [], file: "pc.html" },
+  { id: "notebook", tab: "more", place: "workshop", name: "Lab notebook", about: "Boards, prints and tests", icon: "flask", tone: "mint", views: [{ id: "all", name: "Lab notebook", cards: ["notebook-card"] }] },
+  { id: "parts", tab: "more", place: "workshop", name: "Parts drawer", about: "What you've got in", icon: "chip", tone: "blue", views: [{ id: "all", name: "Parts drawer", cards: ["parts-card"] }] },
+  { id: "workshop", tab: "more", place: "things", name: "Workshop", about: "Everything you make with", icon: "wrench", tone: "warm", holds: true, views: [{ id: "make", name: "Make", cards: ["make-card"] }, { id: "print", name: "Print", cards: ["printlist-card", "printer-card"] }, { id: "models", name: "Models", cards: ["modellib-card", "models-card"] }, { id: "filament", name: "Filament", cards: ["filament-card", "upkeep-card"] }, { id: "log", name: "Log", cards: ["worklog-card"] }] },
+  { id: "circuits", tab: "more", place: "workshop", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [], file: "circuits.html" },
+  { id: "pc", tab: "more", place: "workshop", name: "PC studio", about: "Plan a PC, check it fits, learn to build it", icon: "chip", tone: "accent", views: [], file: "pc.html" },
   { id: "room", tab: "more", place: "things", name: "My room", about: "Lights, scenes, the door, sensors and build walk-throughs", icon: "bulb", tone: "warm", views: [{ id: "lights", name: "Lights", cards: ["lights-card", "wake-card", "scenes-card"] }, { id: "door", name: "Door", cards: ["door-card"] }, { id: "sensors", name: "Sensors", cards: ["sensors-card"] }, { id: "build", name: "Build", cards: ["guide-card"] }] },
   { id: "health", tab: "more", place: "server", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card"] }] },
   { id: "house", tab: "more", place: "server", name: "Around the house", about: "What's on the network", icon: "network", tone: "mint", views: [{ id: "devices", name: "Devices", cards: ["home-devices"] }, { id: "explorer", name: "Out there", cards: ["home-explorer"] }, { id: "map", name: "House map", cards: ["house-map"] }, { id: "room", name: "3D room", cards: ["room-twin-card"] }] },
-  { id: "security", tab: "more", place: "server", name: "Security", about: "Lockdown, and who's logged in", icon: "shield", tone: "blue", inside: ["privacy"], views: [{ id: "all", name: "Security", cards: ["lockdown-card", "devices", "expiry"] }] },
+  { id: "security", tab: "more", place: "server", name: "Security", about: "Lockdown, and who's logged in", icon: "shield", tone: "blue", holds: true, views: [{ id: "all", name: "Security", cards: ["lockdown-card", "devices", "expiry"] }] },
   { id: "privacy", tab: "more", place: "security", name: "What the hub knows about me", about: "Everything it keeps, and how to forget it", icon: "eye", tone: "purple", views: [{ id: "all", name: "What the hub knows about me", cards: ["privacy"] }] },
   { id: "updates", tab: "more", place: "server", name: "Updates", about: "Newer versions of what's running", icon: "refresh", tone: "accent", views: [{ id: "all", name: "Updates", cards: ["image-updates"] }] },
   { id: "settings", tab: "more", place: "settings", name: "Switches and settings", about: "What's switched on, and logging out", icon: "toggle", tone: "muted", views: [{ id: "all", name: "Switches and settings", cards: ["switches-card"] }] },
@@ -183,6 +185,23 @@ export function pageOf(id) {
 
 /**
  * @param {string} id
+ * @returns {Page[]}
+ */
+export function inside(id) {
+  return pageOf(id)?.holds === true ? pages.filter((page) => page.place === id) : [];
+}
+
+/**
+ * @param {Page} page
+ * @returns {string[]}
+ */
+export function wayTo(page) {
+  const over = pageOf(page.place);
+  return over?.holds === true ? [...wayTo(over), over.id] : [page.tab];
+}
+
+/**
+ * @param {string} id
  * @returns {id is TabId}
  */
 export function isTab(id) {
@@ -225,10 +244,7 @@ export function sectionsOn(on, gone) {
  * @returns {boolean}
  */
 export function pageOn(page, on, gone) {
-  return isTab(page.id) || page.file !== undefined || viewsOn(page, on, gone).length > 0 || (page.inside ?? []).some((id) => {
-    const inner = pageOf(id);
-    return inner !== null && pageOn(inner, on, gone);
-  });
+  return isTab(page.id) || page.file !== undefined || viewsOn(page, on, gone).length > 0 || inside(page.id).some((inner) => inner.file === undefined && pageOn(inner, on, gone));
 }
 
 /**

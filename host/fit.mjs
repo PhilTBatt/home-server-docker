@@ -37,11 +37,10 @@ async function phone() {
   const { iconNames } = await load("hub/icons.js");
   const ids = await load("api/src/modules/opens/ids.ts");
   const html = read("hub/index.html");
-  const places = new Set(["home", "things", "server", "settings"]);
+  const doorsFor = (place) => place === "home" || html.includes(`data-doors="${place}"`);
   for (const page of pages) {
     if (isTab(page.id)) continue;
-    const inside = pages.find((one) => one.id === page.place);
-    if (!places.has(page.place) && !(inside?.inside ?? []).includes(page.id)) wrong.push(`phone: nothing opens the page ${page.name}`);
+    if (!doorsFor(page.place)) wrong.push(`phone: nothing opens the page ${page.name}`);
     if (!iconNames.includes(page.icon)) wrong.push(`phone: the page ${page.name} has no picture called ${page.icon}`);
     if (page.file !== undefined && !existsSync(join(root, "hub", page.file))) wrong.push(`phone: the page ${page.name} opens ${page.file}, which isn't there`);
     if (page.file === undefined && !html.includes(`id="page-${page.id}"`)) wrong.push(`phone: the page ${page.name} is on the map but not in index.html`);
@@ -67,7 +66,7 @@ async function phone() {
     const text = read(`hub/${name}`) + (name === "circuits.html" ? studio : "");
     const back = [...text.matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => routeFrom(one[1] ?? "").page);
     if (back.length === 0) wrong.push(`phone: ${name} has no way back to the app`);
-    else if (!back.includes(on)) wrong.push(`phone: ${name} is opened from ${on} and goes back to ${back[0]}`);
+    else if (!back.includes(on) && !(door !== undefined && back.includes(door.place))) wrong.push(`phone: ${name} is opened from ${on} and goes back to ${back[0]}`);
   }
 }
 
