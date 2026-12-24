@@ -143,7 +143,7 @@ export function createJarvisDesk(): JarvisDesk {
   let lastAt: number | null = null;
   let wasRunning = false;
   let forgotten: Forgotten = { heard: null, said: null };
-  let page: { id: string; tab: string | null; what?: string; by: PageBy; at: number; since: number; shownMs: number } | null = null;
+  let page: { id: string; tab: string | null; what?: string; by: PageBy; at: number; shownMs: number } | null = null;
   let homeTab: { tab: string; at: number } | null = null;
   let rows: Row[] = [];
   let opens = 0;
@@ -234,7 +234,7 @@ export function createJarvisDesk(): JarvisDesk {
     },
     openPage(id, by, at, forMs = usualShownMs(id), tab) {
       const place = placeOf(id, tab);
-      page = { id: place.page, tab: place.tab, ...(place.what === undefined ? {} : { what: place.what }), by, at, since: at, shownMs: Math.max(0, forMs) };
+      page = { id: place.page, tab: place.tab, ...(place.what === undefined ? {} : { what: place.what }), by, at, shownMs: Math.max(0, forMs) };
       opens++;
       seq++;
       stir();
@@ -245,8 +245,7 @@ export function createJarvisDesk(): JarvisDesk {
       const place = resolvePage(tab);
       if (page === null || place === null || place.tab === null || place.page !== page.id) return false;
       const leftMs = page.shownMs - (at - page.at);
-      const renewedMs = Math.min(pageShownMs, page.since + pageHeldLongestMs - at);
-      page = { id: page.id, tab: place.tab, by: page.by, since: page.since, ...(leftMs >= renewedMs ? { at: page.at, shownMs: page.shownMs } : { at, shownMs: renewedMs }) };
+      page = { id: page.id, tab: place.tab, by: page.by, ...(leftMs >= pageShownMs ? { at: page.at, shownMs: page.shownMs } : { at, shownMs: pageShownMs }) };
       seq++;
       stir();
       return true;

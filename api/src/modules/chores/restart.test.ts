@@ -8,7 +8,7 @@ import { readConfig } from "../../config.js";
 import { serverNodes } from "../wall/server-map.js";
 import { choreJobFor, createChores, readResult } from "./chores.js";
 import { restartCallers, restartOff } from "./restart-routes.js";
-import { appsAsked, canAgainMs, canFirstMs, canFreshMs, canJob, canKeepMs, canLookIn, createRestarts, downNow, isRestartJob, neverRestarted, readCan, restartApps, restartJobOf, restartWaitMs, restartWhys, type DownTile } from "./restart.js";
+import { appsAsked, canJob, createRestarts, downNow, isRestartJob, neverRestarted, readCan, restartApps, restartJobOf, restartWhys, type DownTile } from "./restart.js";
 
 const start = Date.parse("2026-12-20T18:00:00Z");
 const stamp = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -54,7 +54,7 @@ async function setUp(runner: Runner = "new", options: { fails?: string[]; tiles?
     },
     log: { info: (fields, message) => lines.push(`${message} ${JSON.stringify(fields)}`) },
   });
-  return { dir, restarts, state, lines, canPath, pickUp };
+  return { dir, restarts, state, lines, canPath };
 }
 
 test("the apps that can be restarted are a fixed list, every container of the server's is on it or named as one that never is, and nothing of Jarvis's is", () => {
@@ -181,9 +181,7 @@ test("guests or a lockdown refuse a restart, and stop the ones still waiting par
     assert.deepEqual(await restarts.ask(["jellyfin"]), { refused: why, status });
     state[key] = false;
     await restarts.ask(["jellyfin", "sonarr"]);
-    const giveUpAt = performance.now() + 20_000;
-    while (!state.ran.includes("restart-jellyfin") && performance.now() < giveUpAt) await new Promise((done) => setImmediate(done));
-    assert.ok(state.ran.includes("restart-jellyfin"), `${key}: the first restart was never asked for`);
+    while (!state.ran.includes("restart-jellyfin")) await new Promise((done) => setImmediate(done));
     state[key] = true;
     await restarts.settled();
     assert.deepEqual(state.ran, [canJob, "restart-jellyfin"], key);
@@ -243,41 +241,4 @@ test("a runner that knows some of the apps is never asked for one it doesn't", a
   await writeFile(canPath, JSON.stringify({ at: stamp(start), restart: ["jellyfin"] }));
   assert.deepEqual(await restarts.ask(["jellyfin", "sonarr"]), { refused: restartWhys.notSetUp, status: 409 });
   assert.deepEqual([restarts.canRestart(["jellyfin"]), restarts.canRestart(["jellyfin", "sonarr"]), state.ran], [true, false, []]);
-});
-
-test("a runner's file more than a day old counts as not set up, until a runner that's alive writes a new one", async () => {
-  const { restarts, state, pickUp } = await setUp();
-  assert.equal(await restarts.refresh(), true);
-  state.runner = "gone";
-  state.ms += canFreshMs - 60_000;
-  assert.deepEqual([restarts.setUp(), restarts.canRestart(["jellyfin"])], [true, true]);
-  state.ms += 2 * 60_000;
-  assert.deepEqual([restarts.setUp(), restarts.canRestart(["jellyfin"])], [false, false]);
-  const view = await restarts.view();
-  assert.deepEqual([view.ready, view.why], [false, restartWhys.notSetUp]);
-  assert.deepEqual(await restarts.ask(["jellyfin"]), { refused: restartWhys.notSetUp, status: 409 });
-  assert.ok(!state.ran.includes("restart-jellyfin"));
-  state.runner = "new";
-  state.ms += 2 * 60_000;
-  await pickUp();
-  assert.equal(await restarts.refresh(), true);
-  assert.equal(restarts.canRestart(["jellyfin"]), true);
-});
-
-test("the hub keeps asking what the runner can do while it's set up, often enough that a live runner's file is never a day old", () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 9].map(canLookIn), [canFirstMs, ...canAgainMs, canAgainMs[2], canAgainMs[2]]);
-  assert.equal(canLookIn(-1), canKeepMs);
-  assert.ok(canKeepMs * 3 < canFreshMs);
-});
-
-test("when the runner never answers the first app, the rest are not done at once, never seven minutes each", async () => {
-  const { restarts, state } = await setUp();
-  await restarts.refresh();
-  state.runner = "gone";
-  const from = state.ms;
-  await restarts.ask(["jellyfin", "sonarr", "radarr"]);
-  await restarts.settled();
-  assert.deepEqual((await restarts.view()).last.map((row) => [row.service, row.state, row.why]), [["jellyfin", "failed", restartWhys.slow], ["sonarr", "not done", restartWhys.afterSlow], ["radarr", "not done", restartWhys.afterSlow]]);
-  assert.ok(state.ms - from < restartWaitMs + 60_000, `${state.ms - from} ms`);
-  assert.equal((await restarts.view()).last.every((row) => row.endedAt !== null), true);
 });

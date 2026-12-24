@@ -1,13 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import { createRttClient } from "../rtt/client.js";
 import { londonLocalMs } from "../rtt/clock.js";
 import { createRttStandIn, standInDelay } from "../rtt/stand-in.js";
 import { createTrainExplorer, type RunView, type TrainExplorer } from "../trainexplorer/explorer.js";
-import { createPlatformMemory } from "../trainexplorer/platforms.js";
 import type { RunStop } from "../trainexplorer/run.js";
 import type { JourneySearch } from "../journeys/search.js";
 import type { TrainSettings } from "./board.js";
@@ -227,7 +223,7 @@ test("it reads the stand-in's trains from end to end, says they're made up, and 
   const minute = Array.from({ length: 8 }, (_, step) => start + step * 15).find((one) => standInDelay(`SA${Math.floor(one / 60)}${String(one % 60).padStart(2, "0")}`, day) < 5) as number;
   const leaves = `${String(Math.floor((minute + 18) / 60)).padStart(2, "0")}:${String((minute + 18) % 60).padStart(2, "0")}`;
   const now = () => londonLocalMs(day, minute + 12);
-  const explorer = createTrainExplorer(createRttClient({ standIn: true, token: "", tokenKind: "access" }, { fetcher: createRttStandIn(now), now }), { now, platforms: createPlatformMemory({ file: join(await mkdtemp(join(tmpdir(), "my-train-")), "platforms.json") }) });
+  const explorer = createTrainExplorer(createRttClient({ standIn: true, token: "", tokenKind: "access" }, { fetcher: createRttStandIn(now), now }), { now });
   const my = createMyTrain({ out: { settings: trains("XCP", "XEB"), walk: 0, spare: 0 }, home: null, morningEnds: 540, explorer, board: async () => ({ ...board([departure(leaves)]) }), ahead: async () => [] });
   const read = await my.read(new Date(now()));
   assert.deepEqual([read.state, read.standIn, read.legs[0].source, read.legs[0].coaches, read.cantSee], ["ok", true, "live", 4, false]);

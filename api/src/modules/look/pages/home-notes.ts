@@ -9,8 +9,8 @@ import type { Session } from "../../sessions/sessions.js";
 import type { Problem } from "../../system/alerts.js";
 import type { BackupState } from "../../system/backup.js";
 import { londonNow } from "../../trains/alerts.js";
+import { containerTiles } from "../../wall/container-states.js";
 import type { WallTrainWatch } from "../../watchers/train-card.js";
-import { appsFrom } from "../apps.js";
 import { clockOf, cut } from "../parts.js";
 import type { LookNote } from "../types.js";
 
@@ -18,9 +18,7 @@ export const noteKinds = ["server", "alerts", "backup", "print", "timer", "claud
 export type NoteKind = (typeof noteKinds)[number];
 export type StoppedEvent = { at: string; kind: string; facts: Readonly<Record<string, unknown>> };
 export type ServerSeen = { state: "ok"; down: string[]; unwell: string[]; running: number; all: number; since: string | null; memoryPct: number | null} | { state: "failed" };
-export type Unheard = "alerts" | "backup";
 export type HomeNotesRead = {
-  unheard?: readonly Unheard[];
   server: ServerSeen | null;
   problems: readonly Problem[] | null;
   backup: BackupState | null;
@@ -64,12 +62,13 @@ export function sinceWhen(ids: readonly string[], events: readonly StoppedEvent[
 }
 
 export function serverSeen(read: BeszelRead | null, events: readonly StoppedEvent[] = []): ServerSeen | null {
-  const apps = appsFrom(null, read);
-  if (apps.sees === "failed") return { state: "failed" };
-  if (apps.sees === "off") return null;
-  const down = apps.down.map((app) => app.id);
-  const memory = read?.host?.memoryPct ?? null;
-  return { state: "ok", down, unwell: apps.unwell.map((app) => app.id), running: apps.running, all: apps.meant, since: sinceWhen(down, events), memoryPct: memory !== null && Number.isFinite(memory) ? memory : null };
+  if (read === null || read.source.state === "failed") return { state: "failed" };
+  if (read.source.state === "off") return null;
+  const tiles = [...containerTiles(read)].filter(([, tile]) => tile.state !== "off");
+  const down = tiles.filter(([, tile]) => tile.state === "problem" && tile.line === "Not running").map(([id]) => id);
+  const unwell = tiles.filter(([, tile]) => tile.state === "problem" && tile.line !== "Not running").map(([id]) => id);
+  const memory = read.host?.memoryPct ?? null;
+  return { state: "ok", down, unwell, running: tiles.length - down.length, all: tiles.length, since: sinceWhen(down, events), memoryPct: memory !== null && Number.isFinite(memory) ? memory : null };
 }
 
 const sentence = (message: string) => message.replace(/\bWi-Fi\b/g, "Wi‑Fi").replace(/'/g, "’").replace(/\s+/g, " ").trim();
@@ -149,33 +148,22 @@ function countdownNote(countdowns: HomeNotesRead["countdowns"]): LookNote[] {
   return near === undefined ? [] : [{ tone: "next", what: sentence(near.name), since: near.days === 0 ? "Today" : near.days === 1 ? "Tomorrow" : `In ${near.days} days`, tab: "countdown" }];
 }
 
-function each(...builders: (() => LookNote[])[]): LookNote[] {
-  return builders.flatMap((build) => {
-    try {
-      return build();
-    } catch {
-      return [];
-    }
-  });
-}
-
 export function homeNotes(read: HomeNotesRead, now: Date, guest: boolean): LookNote[] {
   const all: LookNote[] = guest
-    ? each(() => timerNotes(read.reminders, now, true))
-    : each(
-        () => serverNotes(read.server),
-        () => problemNotes(read.problems),
-        () => backupNote(read.backup, now),
-        () => (read.unheard ?? []).map((one) => ({ tone: "next" as const, what: `No answer from the ${one}`, since: "I’ll keep trying", tab: one })),
-        () => (read.print === null ? [] : [{ tone: "bad" as const, what: `The print ${read.print.word}`, since: read.print.error ?? read.print.name ?? "Have a look at it", tab: "print" }]),
-        () => timerNotes(read.reminders, now, false).filter((note) => note.tab === "timer"),
-        () => claudeNotes(read.sessions),
-        () => trainNotes(read),
-        () => timerNotes(read.reminders, now, false).filter((note) => note.tab === "reminder"),
-        () => binsNote(read.bins),
-        () => parcelNote(read.parcels),
-        () => (read.jarvis !== null && !read.jarvis.running ? [{ tone: "next" as const, what: "Jarvis isn’t running", since: "Start him on the server", tab: "jarvis" }] : []),
-        () => countdownNote(read.countdowns),
-      );
+    ? timerNotes(read.reminders, now, true)
+    : [
+        ...serverNotes(read.server),
+        ...problemNotes(read.problems),
+        ...backupNote(read.backup, now),
+        ...(read.print === null ? [] : [{ tone: "bad" as const, what: `The print ${read.print.word}`, since: read.print.error ?? read.print.name ?? "Have a look at it", tab: "print" }]),
+        ...timerNotes(read.reminders, now, false).filter((note) => note.tab === "timer"),
+        ...claudeNotes(read.sessions),
+        ...trainNotes(read),
+        ...timerNotes(read.reminders, now, false).filter((note) => note.tab === "reminder"),
+        ...binsNote(read.bins),
+        ...parcelNote(read.parcels),
+        ...(read.jarvis !== null && !read.jarvis.running ? [{ tone: "next" as const, what: "Jarvis isn’t running", since: "Start him on the server", tab: "jarvis" }] : []),
+        ...countdownNote(read.countdowns),
+      ];
   return [...all.filter((note) => note.tone === "bad"), ...all.filter((note) => note.tone === "next")].slice(0, notesMost).map((note) => ({ ...note, what: cut(note.what, whatMost), since: cut(note.since, sinceMost) }));
 }

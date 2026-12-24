@@ -1,7 +1,7 @@
 // @ts-check
 import { lapseFrameAddress } from "./lapse.js";
 import { ease, lookTheme } from "./wall-look-pen.js";
-import { drawAbove, drawPrint, dropShapes, printBed, shapeKeyPattern, shapeOf, shapesKept, solidOf } from "./wall-look-print.js";
+import { drawAbove, drawPrint, printBed, shapeKeyPattern, shapeOf, solidOf } from "./wall-look-print.js";
 
 export { drawPrint, holdShape, isOutline, printThing, shapeOf } from "./wall-look-print.js";
 
@@ -39,18 +39,6 @@ export function printerSeams(parts) {
   slots.clear();
   reel.id = "";
   reel.shots.clear();
-}
-
-export function forgetPrinter() {
-  slots.clear();
-  reel.id = "";
-  reel.shots.clear();
-  dropShapes();
-}
-
-/** @returns {{ shots: number, frames: number, shapes: number }} */
-export function printerKept() {
-  return { shots: slots.size, frames: reel.shots.size, shapes: shapesKept() };
 }
 
 /** @param {string} name @param {string} address @param {() => void} again @returns {Slot} */

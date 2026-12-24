@@ -281,13 +281,3 @@ test("the names on the city match the ones he restarts by, and every building ha
   assert.deepEqual([upFor(90), upFor(4 * 3600), upFor(null)], ["1\u00a0minute", "4\u00a0hours", null]);
   assert.deepEqual(namedDays([{ file: "0020-jarvis-speaks-through-kokoro-in-its-own-container", number: "0020", date: "2026-11-15", title: "x" }]).filter((one) => one.date === "2026-11-15"), [{ date: "2026-11-15", words: "His voice" }]);
 });
-
-test("Beszel answering with every app's row gone old is can't see the apps, never a count of them down", async () => {
-  const quiet: BeszelRead = { ...beszel(), containers: [], stale: 16 };
-  const body = bodyOn(await page({ beszel: async () => quiet }), "server");
-  assert.deepEqual([body.state, body.big, body.tone], ["failed", "Can’t see the apps", "stone"]);
-  assert.match(body.sub, /^Beszel’s agent has gone quiet\./);
-  assert.doesNotMatch(JSON.stringify(body), /\bdown\b|stopped/);
-  const some: BeszelRead = { ...beszel(["jellyfin"]), stale: 1 };
-  assert.equal(bodyOn(await page({ beszel: async () => some }), "server").big, "1 down", "one old row among fresh ones is still a stop");
-});

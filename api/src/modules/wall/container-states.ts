@@ -22,14 +22,6 @@ export function matchesContainer(nodeId: string, name: string): boolean {
   return new RegExp(`^${projectPattern}-${id}-(?:[0-9]{1,6}|run-[0-9a-f]{1,64})$`).test(name);
 }
 
-export const quietWhy = "Beszel's agent has gone quiet";
-
-export function seeing<T extends BeszelRead | null | undefined>(read: T): T {
-  if (read === null || read === undefined || read.source.state !== "ok" || !(read.stale > 0)) return read;
-  const fresh = read.containers.some((container) => serverNodes.some((node) => node.container !== undefined && matchesContainer(node.id, container.name)));
-  return fresh ? read : ({ ...read, source: { state: "failed", why: quietWhy }, containers: [] } as T);
-}
-
 function cut(text: string, most: number): string {
   return text.length > most ? `${cutWhole(text, most - 1)}\u2026` : text;
 }

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cardOnlyPages, hiddenLook, hiddenNow, isPrivate, isPrivateName, privateIdsOf, privateNames, readPrivatePages, resolvePage, tabsOf, wallPages, withForcedPrivate } from "./pages.js";
 import { alwaysPrivate, homeTabs, retiredPages, wallTabs } from "./tabs.js";
-import { oldPagesOf, readsHidden } from "./places.js";
 
 const oldNames = ["server", "train", "backup", "alerts", "deals", "reminder", "music", "switches", "security", "health", "code", "how", "brain", "timeline", "roadmap", "pages", "phone", "today", "network", "media", "weather", "github", "memory", "built", "modes", "remember", "wifi", "sky", "devices", "explorer", "playtime", "projects", "calendar", "mail", "sets", "growth", "window", "library", "football", "dealwatch", "connections", "commute", "house", "daymap", "wrapped", "mum", "showoff", "diagnostics", "mission", "room", "notebook", "goodnight", "party", "canvas", "claudepage", "departures", "map", "trams", "trainrun", "railradar", "reach", "traindiagram", "trainmap", "shared", "circuit", "pc", "printer", "model", "models", "sensors", "timelapse"];
 
@@ -82,7 +81,7 @@ test("an old name in WALL_PRIVATE_PAGES still hides what it hid, wherever that w
     const own = wallTabs.find((tab) => tab.id === id);
     const whole = own === undefined || own.page === id;
     assert.equal(hiddenNow([id], "guest")(id), true, id);
-    if (own !== undefined && !whole) assert.deepEqual(shutBy(id), wallTabs.filter((tab) => tab.id === id || tab.of === id || tab.was?.includes(id) === true).map((tab) => `${tab.page} ${tab.id}`), `${id} hides its tab and any other that was the same old page`);
+    if (own !== undefined && !whole) assert.deepEqual(shutBy(id), wallTabs.filter((tab) => tab.id === id || tab.of === id).map((tab) => `${tab.page} ${tab.id}`), `${id} hides its tab alone`);
     if (own !== undefined && whole) assert.deepEqual(shutBy(id), wallTabs.filter((tab) => tab.page === id).map((tab) => `${tab.page} ${tab.id}`), `${id} is a page and its first tab, so it hides the whole page`);
   }
   assert.equal(isPrivate(["phone"], "phone"), true);
@@ -93,25 +92,6 @@ test("an old name in WALL_PRIVATE_PAGES still hides what it hid, wherever that w
   assert.equal(hiddenLook(["connections"], "guest").tab("settings", "settings"), true);
   assert.equal(isPrivate(tabsOf("games").map((tab) => tab.id).slice(1), "games"), false);
   assert.equal(isPrivate(tabsOf("settings").map((tab) => tab.id === "settings" ? "connections" : tab.id), "settings"), true, "a page with every tab hidden is hidden");
-});
-
-test("a name that's read from an old page is hidden whenever that old page is, for every name against every other", () => {
-  const pairs = privateNames.flatMap((old) => privateNames.filter((name) => resolvePage(name) !== null && oldPagesOf(name).includes(old)).map((name) => [old, name] as const));
-  assert.ok(pairs.length >= wallTabs.filter((tab) => tab.was !== undefined).length, "every tab with an old page is tried");
-  assert.ok(pairs.some(([old, name]) => old === "media" && name === "downloads") && pairs.some(([old, name]) => old === "devices" && name === "blocked"));
-  const open: string[] = [];
-  const listedOpen: string[] = [];
-  for (const [old, name] of pairs) {
-    if (!readsHidden(name, hiddenNow([old], "guest"))) open.push(`${old} leaves ${name} open`);
-    if (readsHidden(name, hiddenNow([old], "normal"))) open.push(`${old} shuts ${name} with no guests`);
-    if (!isPrivate([old], name)) listedOpen.push(`${old} ${name}`);
-  }
-  assert.deepEqual(open, []);
-  assert.deepEqual(listedOpen, ["connections settings"], "Settings stays a page guests can open, for its Wi-Fi tab, with its own first tab shut");
-  assert.equal(hiddenLook(["connections"], "guest").tab("settings", "settings"), true);
-  assert.deepEqual(privateIdsOf(["media"]).sort(), ["downloads", "media"]);
-  assert.equal(isPrivate(["downloads"], "media"), false, "a new tab's name hides only itself");
-  assert.equal(readsHidden("stars", () => false), false);
 });
 
 test("what's private for the new pages is private in code, tab by tab, and the rest isn't", () => {

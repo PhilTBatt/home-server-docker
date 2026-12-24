@@ -26,9 +26,9 @@ const wall = { cookie: `wall_token=${fewest.WALL_TOKEN}` };
 const phone = testPhone;
 const routes = ["/printer/camera", "/printer/camera/last"] as const;
 
-async function hubWith(more: { clock?: { now: number }; lockdown?: Lockdown; on?: boolean } = {}) {
+async function hubWith(more: { lockdown?: Lockdown; on?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "camera-app-"));
-  const rig = await liveRig("cloud", { dir, ...(more.clock === undefined ? {} : { clock: more.clock }) });
+  const rig = await liveRig("cloud", { dir });
   const config = readConfig({ ...fewest, ...(more.on === false ? {} : rigEnv), PRIVACY: "on", ...(more.lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date("2026-12-30T10:00:00.000Z"));
@@ -73,7 +73,7 @@ test("the camera's two reads are in the wall's list and the camera's own list, a
 });
 
 test("the phone and the wall get the newest picture as a JPEG that's never cached; Jarvis's token, the hub's token and no token get nothing", async () => {
-  const { app, rig } = await hubWith({ clock: { now: Date.now() } });
+  const { app, rig } = await hubWith();
   const first = await app.inject({ url: "/printer/camera", cookies: phone });
   assert.deepEqual([first.statusCode, first.json(), first.headers["cache-control"]], [404, noPicture, "no-store"]);
   assert.equal(rig.standIn.cameraWatchers(), 0, "nothing was open before anyone looked");

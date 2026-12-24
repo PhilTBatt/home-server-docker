@@ -183,10 +183,6 @@ export function withForcedPrivate(privatePages: readonly string[]): string[] {
 type Shut = { page(id: string): boolean; tab(page: string, tab: string): boolean; name(id: string): boolean };
 
 function partsHiddenBy(name: string): readonly HiddenPart[] {
-  return [...ownParts(name), ...wallTabs.filter((tab) => tab.was?.includes(name) === true).map((tab) => ({ page: tab.page, tab: tab.id }))];
-}
-
-function ownParts(name: string): readonly HiddenPart[] {
   const tab = tabNamed(name);
   if (tab !== undefined) return [tab.page === name ? { page: name } : { page: tab.page, tab: name }];
   const gone = retiredNamed(name);

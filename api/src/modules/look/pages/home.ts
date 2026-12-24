@@ -24,8 +24,7 @@ import type { WallTrainWatch } from "../../watchers/train-card.js";
 import type { HomeReader } from "../look.js";
 import { bodyOf, cut, emptyBody, failedBody, pageOf, within } from "../parts.js";
 import type { LookAsk, LookBody, LookPage, LookTab, LookTone } from "../types.js";
-import { goingWell } from "./printer.js";
-import { appName, homeNotes, listWords, serverSeen, type ServerSeen, type StoppedEvent, type Unheard } from "./home-notes.js";
+import { appName, homeNotes, listWords, serverSeen, type ServerSeen, type StoppedEvent } from "./home-notes.js";
 
 export type HomeTrainRow = { leaves: string; expected: string | null; late: number | null; delayed: boolean; cancelled: boolean; platform: string | null };
 export type HomeTrain = {
@@ -45,7 +44,6 @@ export type HomePrint = {
   ended: { result: string; name: string | null; at: string; clock: string | null; minutes: number | null; layer: number | null; layers: number | null } | null;
   spool: { type: string; left: number } | null;
   shape: { key: string; state: string } | null;
-  watch?: { verdict: string | null; at: string | null; everyMinutes: number } | null;
 };
 export type HomeOuting = Pick<Outing, "title" | "startMs" | "leaveMs" | "football"> & { walk: Pick<Outing["walk"], "minutes" | "about"> };
 export type HomeScore = Pick<Score, "us" | "them" | "day">;
@@ -273,7 +271,7 @@ export function trainTab(read: HomeTrain | null, now: Date, office: boolean): Ho
   }), office && due >= 0 ? due : never);
 }
 
-export function serverTab(seen: ServerSeen, problems: readonly Problem[] | null, canRestart: (down: readonly string[]) => boolean, memoryBytes: number | null, unheard: readonly Unheard[] = []): HomeTab {
+export function serverTab(seen: ServerSeen, problems: readonly Problem[] | null, canRestart: (down: readonly string[]) => boolean, memoryBytes: number | null): HomeTab {
   const tab = (body: LookBody): HomeTab => ({ id: "server", name: "Server", body, due: never });
   if (seen.state === "failed") return tab(failedBody("the server"));
   const down = seen.down.map(appName);
@@ -283,17 +281,15 @@ export function serverTab(seen: ServerSeen, problems: readonly Problem[] | null,
   const memory = seen.memoryPct === null ? null : total === null ? `${Math.round(seen.memoryPct)}%` : `${((seen.memoryPct * total) / 100).toFixed(1)} of ${Math.round(total)}\u00a0GB`;
   const restart = seen.down.length > 0 && canRestart(seen.down) ? `Say \u201crestart ${seen.down.length === 1 ? "it" : "them"}\u201d.` : null;
   const bad = down.length + unwell.length > 0;
-  const quiet = unheard.length === 0 ? null : `No answer from the ${listWords(unheard)}.`;
-  const big = down.length > 0 ? `${down.length} down` : unwell.length > 0 ? `${unwell.length} not well` : worry !== null ? (worry.code === "disk-low" ? "Disk\u2019s nearly full" : "Memory\u2019s nearly full") : quiet === null ? "All good" : "Apps are running";
-  const sub = bad ? said(`${listWords(down.length > 0 ? down : unwell)}.`, restart, quiet) : worry === null ? (quiet ?? `Everything\u2019s running.`) : said(plain(worry.message), quiet);
-  const label = down.length > 0 ? `${down.length} down` : unwell.length > 0 ? `${unwell.length} unwell` : worry !== null ? "Look" : quiet === null ? "Fine" : "Running";
+  const big = down.length > 0 ? `${down.length} down` : unwell.length > 0 ? `${unwell.length} not well` : worry === null ? "All good" : worry.code === "disk-low" ? "Disk\u2019s nearly full" : "Memory\u2019s nearly full";
+  const sub = bad ? said(`${listWords(down.length > 0 ? down : unwell)}.`, restart) : worry === null ? `Everything\u2019s running.` : plain(worry.message);
+  const label = down.length > 0 ? `${down.length} down` : unwell.length > 0 ? `${unwell.length} unwell` : worry === null ? "Fine" : "Look";
   const tone: LookTone = bad ? "bad" : worry === null ? "watch" : "next";
   return tab(bodyOf({ kick: "The server", big, sub, rows: [["Stopped", seen.since], ["Running", `${seen.running} of ${seen.all}`], ["Memory", memory]], tone, draw: { thing: "server", label, tone, down: seen.down.length + seen.unwell.length } }));
 }
 
 const shapeKey = (print: HomePrint) => (print.shape !== null && print.shape.state === "ready" ? print.shape.key : null);
 const busyStates = ["preparing", "printing", "paused"];
-const watched = (watch: HomePrint["watch"]) => (watch === undefined || watch === null ? null : { at: watch.at, everyMinutes: watch.everyMinutes, verdict: watch.verdict === "fine" ? ("fine" as const) : null });
 
 export function printTab(print: HomePrint | null, now: Date): HomeTab | null {
   if (print === null) return null;
@@ -302,13 +298,13 @@ export function printTab(print: HomePrint | null, now: Date): HomeTab | null {
   if (live !== null) {
     const bad = live.tone === "red";
     const fault = live.errors[0];
-    const going = bad || live.tone === "amber" ? (fault === undefined ? `${live.word}.` : `${plain(fault).replace(/\.$/, "")}.`) : live.state === "paused" ? "It\u2019s paused." : live.percent !== null && goingWell({ tone: live.tone === "ok" ? "ok" : "amber", errors: live.errors }, watched(print.watch), now.getTime()) ? "Going well." : null;
+    const going = bad || live.tone === "amber" ? (fault === undefined ? `${live.word}.` : `${plain(fault).replace(/\.$/, "")}.`) : live.state === "paused" ? "It\u2019s paused." : live.percent === null ? null : "Going well.";
     const big = live.state === "paused" ? "Paused" : live.percent === null || live.state === "preparing" ? "Getting ready" : `${live.percent}%`;
     const share = live.percent === null ? null : live.percent / 100;
     return tab(bodyOf({
       kick: plain(live.name ?? "Printing"),
       big,
-      sub: said(live.doneClock === null || live.state === "paused" ? null : `Done at about ${live.doneClock}.`, going),
+      sub: said(live.doneClock === null || live.state === "paused" ? null : `Done at ${live.doneClock}.`, going),
       rows: [live.layer === null || live.layers === null ? null : ["Layer", `${live.layer} of ${live.layers}`], live.minutesLeft === null ? null : ["Left", lengthWords(live.minutesLeft)], print.spool === null ? null : ["Filament", `about ${print.spool.left}\u00a0g`]],
       tone: bad ? "bad" : "media",
       draw: { thing: "print", label: live.percent === null ? big : `${live.percent}%`, share, shape: shapeKey(print), done: false, tone: bad ? "bad" : "media" },
@@ -366,17 +362,6 @@ function quietly<T>(read: (() => T) | undefined, instead: T): T {
   }
 }
 
-function safely<T>(build: () => T, instead: () => T): T {
-  try {
-    return build();
-  } catch {
-    return instead();
-  }
-}
-
-const lost = (id: string, name: string, from: string) => (): HomeTab => ({ id, name, body: failedBody(from), due: never });
-const hello = (): HomeTab => ({ id: "outside", name: "Hello", body: emptyBody({ kick: "Guests are here", big: "Hello", sub: "Private pages are hidden.", tone: "watch", draw: null }), due: never });
-
 const asked = <T>(read: (() => Promise<T> | T) | undefined): Promise<T | null> => (read === undefined ? Promise.resolve(null) : within(Promise.resolve().then(read)));
 
 export function homeLook(parts: HomeParts): HomeReader | undefined {
@@ -404,26 +389,24 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
     const forecast = quietly(parts.forecast, null);
     const ahead = quietly(() => aheadOf(forecast, now), null);
     const moon = quietly(parts.moon === undefined ? undefined : () => parts.moon?.(now) ?? null, null);
-    const seen = guest || parts.containers === undefined ? null : safely<ServerSeen | null>(() => serverSeen(containers, quietly(parts.events, [])), () => ({ state: "failed" }));
-    const unheard: Unheard[] = guest ? [] : [...(parts.problems !== undefined && problems === null ? ["alerts" as const] : []), ...(parts.backup !== undefined && backup === null ? ["backup" as const] : [])];
-    const next = parts.calendar === undefined ? null : safely(() => nextTab({ calendar, worked: worked === null ? null : sinceWords(worked, now), outing, score, ahead, guest }, now), lost("next", "Next", "your calendar"));
-    const outside = parts.forecast === undefined ? null : ahead === null ? lost("outside", "Outside", "the forecast")() : safely(() => outsideTab(ahead, now), lost("outside", "Outside", "the forecast"));
-    const printed = guest ? null : safely(() => printTab(print, now), lost("print", "Print", "the printer"));
+    const seen = guest || parts.containers === undefined ? null : serverSeen(containers, quietly(parts.events, []));
+    const next = parts.calendar === undefined ? null : nextTab({ calendar, worked: worked === null ? null : sinceWords(worked, now), outing, score, ahead, guest }, now);
+    const outside = parts.forecast === undefined ? null : ahead === null ? { id: "outside", name: "Outside", body: failedBody("the forecast"), due: never } : outsideTab(ahead, now);
+    const printed = guest ? null : printTab(print, now);
     const tabs = guest
-      ? [safely(() => guestTab(outside, next, moon), hello), next]
-      : [next, outside, trainsNow ? safely(() => trainTab(train, now, office), lost("train", "Train", "the trains")) : null, seen === null ? null : safely(() => serverTab(seen, problems, (down) => quietly(() => parts.canRestart?.(down) ?? false, false), quietly(parts.memoryBytes, 0) || null, unheard), lost("server", "Server", "the server")), printed];
+      ? [guestTab(outside, next, moon), next]
+      : [next, outside, trainsNow ? trainTab(train, now, office) : null, seen === null ? null : serverTab(seen, problems, (down) => quietly(() => parts.canRestart?.(down) ?? false, false), quietly(parts.memoryBytes, 0) || null), printed];
     const there = tabs.filter((tab): tab is HomeTab => tab !== null);
     const under = underOf(now);
-    const failing = printed?.body.state === "failed" ? null : print?.live === true && print.now?.tone === "red" ? { word: "needs a look", name: print.now.name, error: print.now.errors[0] ?? null } : printed?.body.tone === "bad" ? { word: "didn\u2019t finish", name: print?.ended?.name ?? null, error: print?.ended?.clock == null ? null : `At ${print.ended.clock}` } : null;
+    const failing = print?.live === true && print.now?.tone === "red" ? { word: "needs a look", name: print.now.name, error: print.now.errors[0] ?? null } : printed?.body.tone === "bad" ? { word: "didn\u2019t finish", name: print?.ended?.name ?? null, error: print?.ended?.clock == null ? null : `At ${print.ended.clock}` } : null;
     const nothing: LookTab = { id: "next", name: "Home", body: emptyBody({ kick: under, big: "All quiet", sub: "Say \u201cshow me every page\u201d.", draw: null }) };
     return {
       kind: "home",
-      home: pageOf({ id: "home", title: "Home", under, now, guest, opens: guest ? "outside" : safely(() => opensAt(there), () => there[0]?.id ?? null), tabs: there.length === 0 ? [nothing] : there.map(({ due: _due, ...tab }) => tab) }),
+      home: pageOf({ id: "home", title: "Home", under, now, guest, opens: guest ? "outside" : opensAt(there), tabs: there.length === 0 ? [nothing] : there.map(({ due: _due, ...tab }) => tab) }),
       notes: homeNotes({
         server: seen,
         problems,
         backup,
-        unheard,
         print: failing,
         sessions: guest ? [] : quietly(parts.sessions, []),
         reminders: quietly(parts.reminders, []),
@@ -436,7 +419,7 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
       }, now, guest),
       morning,
       leave,
-      night: safely(() => nightPage(goodnight, ahead, moon, now, under, guest, guest ? null : quietly(() => parts.wakeAt?.(now) ?? null, null)), () => nightPage(null, null, null, now, under, guest)),
+      night: nightPage(goodnight, ahead, moon, now, under, guest, guest ? null : quietly(() => parts.wakeAt?.(now) ?? null, null)),
     };
   };
 }

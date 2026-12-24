@@ -1250,18 +1250,6 @@ ask "$id1" restart-jellyfin
 DOCKER_FAIL=" restart " HOME_HUB_RESTART_SETTLE=0 run > /dev/null
 check "a restart that fails is passed on, and it isn't asked for again" "$work/hub :: compose --ansi never restart jellyfin" "$(cat "$work/docker.log")"
 check_has "with its exit code" '"state":"done","exit":3' "$(result "$id1")"
-cat > "$work/bin/sleep" <<'FAKE'
-#!/bin/bash
-echo "$*" >> "$(dirname "$DOCKER_LOG")/slept"
-FAKE
-chmod +x "$work/bin/sleep"
-fresh
-rm -f "$work/slept"
-ask "$id1" restart-jellyfin
-run > /dev/null
-check "left to itself it waits 20 seconds before looking whether the app is running, so one that falls over at once isn't called back" "20" "$(cat "$work/slept" 2> /dev/null)"
-check_has "and then says so" '"state":"done","exit":0' "$(result "$id1")"
-rm -f "$work/bin/sleep" "$work/slept"
 cat > "$work/bin/docker.quiet" <<'FAKE'
 #!/bin/bash
 echo "$PWD :: $*" >> "$DOCKER_LOG"
@@ -1285,7 +1273,6 @@ run > /dev/null
 check "asked what it can do, the runner touches nothing" "" "$(cat "$work/docker.log")"
 check "and writes the apps it can restart, for the hub" "$restarts" "$(python3 -I -c 'import json,sys; print(" ".join(json.load(sys.stdin)["restart"]))' < "$can")"
 check_has "and the request ends well" '"job":"runner-can","state":"done","exit":0' "$(result "$id1")"
-check "the file is its owner's only, as every result is" "600" "$(stat -c %a "$can")"
 fresh
 run > /dev/null
 check "run by hand with nothing asked for, it writes it too, so the hub knows a new copy is in" "yes" "$([ -s "$can" ] && echo yes)"

@@ -11,8 +11,7 @@ import type { Bench } from "../../bench/types.js";
 import { nullFacts, type Build } from "../../pc/model.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookBody, LookPage } from "../types.js";
-import { mostSteps } from "../../guides/routes.js";
-import { benchBody, benchLook, benchTabs, endLabel, fitted, stepTab } from "./bench.js";
+import { benchBody, benchLook, endLabel, fitted, stepTab } from "./bench.js";
 
 const now = new Date("2026-12-20T18:24:00Z");
 const walks = guides.map((guide) => ({ title: guide.title, steps: guide.steps.length }));
@@ -151,13 +150,4 @@ test("the place on the bar is always the tab called bench, and the others' ids a
   assert.equal(new Set(ids).size, 40);
   assert.equal(ids[7], "bench");
   for (const id of ids) assert.match(id, /^[a-z]{2,20}$/);
-});
-
-test("the longest walk-through there can be is the parts and its steps, 41 tabs, each with its own id, which is what the wall takes", () => {
-  const bench = walkAt("door-opener", 1);
-  const long: Bench = { ...bench, at: mostSteps, steps: Array.from({ length: mostSteps }, (_, index) => ({ ...bench.steps[0], short: `Step ${index + 1}` })) };
-  const tabs = benchTabs(long, benchBody(bench, walks));
-  assert.deepEqual([mostSteps, tabs.length, new Set(tabs.map((tab) => tab.id)).size], [40, 41, 41]);
-  assert.deepEqual([tabs[0].name, tabs[40].id, tabs.filter((tab) => tab.body !== null).length], ["The parts", "bench", 1]);
-  assert.ok(tabs.every((tab) => tab.id.length <= 20 && tab.name.length <= 60 && (tab.chip ?? "").length <= 12));
 });

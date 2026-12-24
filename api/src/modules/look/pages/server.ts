@@ -15,7 +15,6 @@ import type { CodeCounts } from "../../wall/code-counts.js";
 import { cityStages, type GrowthPage } from "../../wall/growth.js";
 import { milestones, type DecisionRecord } from "../../wall/timeline.js";
 import { healthPage, type HealthPage } from "../../wall/health.js";
-import { seeing } from "../../wall/container-states.js";
 import { appName, appsBig, appsNow, countWord, downLine, namesOf, toFix, whenWords, type App, type Apps, type RestartWays } from "../apps.js";
 import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader, LookTone, LookWords } from "../types.js";
@@ -458,10 +457,9 @@ export function serverLook(parts: ServerParts): LookReader | undefined {
     const page = (tabs: Parameters<typeof pageOf>[0]["tabs"]) => pageOf({ id: "server", title: "The server", under: "Everything about it in one place", now, guest, opens: ask.tab, tabs });
     if (guest) return page([{ id: "server", name: "The city", body: guestCity() }]);
     const read = async <T>(asked: (() => Promise<T | null>) | undefined): Promise<T | null | undefined> => (asked === undefined ? undefined : within(asked()));
-    const [report, status, heard, kuma, updates, day, network, kinds, devices, growth, counts, named] = await Promise.all([
+    const [report, status, beszel, kuma, updates, day, network, kinds, devices, growth, counts, named] = await Promise.all([
       read(parts.doctor), read(parts.status), read(parts.beszel), read(parts.kuma), read(parts.updates), read(parts.memoryDay), read(parts.network), read(parts.kinds), read(parts.devices), read(parts.growth), read(parts.code), read(parts.named),
     ]);
-    const beszel = seeing(heard);
     const health = healthPage(report ?? null, status ?? null, beszel, kuma);
     const apps = appsNow(health, beszel);
     if (apps.sees === "ok") worked.set("apps", now.toISOString());

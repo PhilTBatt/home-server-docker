@@ -3,13 +3,11 @@ import { isLookHome, isLookPage } from "./wall-look.js";
 
 /** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
 /** @typedef {import("./wall-look.js").LookHome} LookHome */
-/** @typedef {{ page: LookPage | null, tab: string | null, askedAt: number, gotAt: number, failedAt: number | null, asking: boolean, none: boolean, odd: number, misses: number, bodies: Map<string, number>, thin: Set<string> }} KeptPage */
+/** @typedef {{ page: LookPage | null, tab: string | null, askedAt: number, gotAt: number, failedAt: number | null, asking: boolean, none: boolean, bodies: Map<string, number>, thin: Set<string> }} KeptPage */
 
 export const homeEveryMs = 30_000;
 export const pageEveryMs = 30_000;
 export const askAgainMs = 5_000;
-export const askAgainMost = 60_000;
-export const oddMost = 3;
 export const keptAnswerMs = 90_000;
 export const mostKeptPages = 4;
 /** @type {Record<string, number>} */
@@ -33,20 +31,10 @@ export function joined(was, got) {
   return JSON.stringify(next) === JSON.stringify(was) ? was : { ...next, at: got.at };
 }
 
-/** @param {number} misses @returns {number} */
-export function askAgainIn(misses) {
-  return Math.min(askAgainMost, askAgainMs * 2 ** Math.max(0, Math.min(10, misses - 1)));
-}
-
-/** @param {number} status @returns {boolean} */
-function answered(status) {
-  return status === 200 || status === 404;
-}
-
 /** @param {(address: string) => Promise<{ status: number, body: unknown }>} ask @param {() => number} now @param {() => void} heard */
 export function createLookFeed(ask, now, heard) {
-  /** @type {{ value: LookHome | null, askedAt: number, gotAt: number, asking: boolean, none: boolean, odd: number, misses: number }} */
-  const home = { value: null, askedAt: -Infinity, gotAt: -Infinity, asking: false, none: false, odd: 0, misses: 0 };
+  /** @type {{ value: LookHome | null, askedAt: number, gotAt: number, asking: boolean, none: boolean }} */
+  const home = { value: null, askedAt: -Infinity, gotAt: -Infinity, asking: false, none: false };
   /** @type {KeptPage | null} */
   let open = null;
   let round = 0;
@@ -60,16 +48,13 @@ export function createLookFeed(ask, now, heard) {
     try {
       const got = await ask(lookAddress("home", null));
       if (started !== round) return;
-      home.misses = answered(got.status) ? 0 : home.misses + 1;
-      const read = got.status === 200 && isLookHome(got.body) ? got.body : null;
-      if (got.status === 200) home.odd = read === null ? home.odd + 1 : 0;
-      home.none = got.status === 404 || home.odd >= oddMost;
-      if (read !== null) {
-        home.value = { ...read, home: joined(home.value?.home ?? null, read.home) };
+      home.none = got.status === 404;
+      if (got.status === 200 && isLookHome(got.body)) {
+        home.value = { ...got.body, home: joined(home.value?.home ?? null, got.body.home) };
         home.gotAt = now();
       }
     } catch {
-      if (started === round) home.misses++;
+      return;
     } finally {
       home.asking = false;
       heard();
@@ -82,14 +67,10 @@ export function createLookFeed(ask, now, heard) {
     one.askedAt = now();
     one.tab = tab;
     const started = round;
-    let heardBack = false;
     try {
       const got = await ask(lookAddress(id, tab));
       if (started !== round) return;
-      heardBack = answered(got.status);
-      const good = got.status === 200 && isLookPage(got.body);
-      if (got.status === 200) one.odd = good ? 0 : one.odd + 1;
-      one.none = (got.status === 404 && typeof got.body === "object" && got.body !== null && /** @type {{ none?: unknown }} */ (got.body).none === true) || one.odd >= oddMost;
+      one.none = got.status === 404 && typeof got.body === "object" && got.body !== null && /** @type {{ none?: unknown }} */ (got.body).none === true;
       if (got.status !== 200 || !isLookPage(got.body) || got.body.id !== id) throw new Error("not a page");
       const at = now();
       one.thin = new Set(got.body.tabs.filter((tab) => tab.body === null).map((tab) => tab.id));
@@ -103,7 +84,6 @@ export function createLookFeed(ask, now, heard) {
     } catch {
       if (started === round) one.failedAt ??= now();
     } finally {
-      if (started === round) one.misses = heardBack ? 0 : one.misses + 1;
       one.asking = false;
       if (one === open) heard();
     }
@@ -116,7 +96,7 @@ export function createLookFeed(ask, now, heard) {
     /** @param {{ id: string | null, tab: string | null, home: boolean }} want */
     follow(want) {
       const at = now();
-      if (want.home && !home.asking && at - home.askedAt >= (home.none || (home.value !== null && at - home.gotAt < homeEveryMs * 2) ? homeEveryMs : askAgainIn(home.misses))) void askHome();
+      if (want.home && !home.asking && at - home.askedAt >= (home.none || (home.value !== null && at - home.gotAt < homeEveryMs * 2) ? homeEveryMs : askAgainMs)) void askHome();
       if (openId !== null && openId !== want.id && open?.page?.guest === true) kept.delete(openId);
       if (openId !== null && openId !== want.id && neverKept.includes(openId)) kept.delete(openId);
       if (want.id === null) {
@@ -125,7 +105,7 @@ export function createLookFeed(ask, now, heard) {
         return;
       }
       if (open === null || openId !== want.id) {
-        open = kept.get(want.id) ?? { page: null, tab: null, askedAt: -Infinity, gotAt: -Infinity, failedAt: null, asking: false, none: false, odd: 0, misses: 0, bodies: new Map(), thin: new Set() };
+        open = kept.get(want.id) ?? { page: null, tab: null, askedAt: -Infinity, gotAt: -Infinity, failedAt: null, asking: false, none: false, bodies: new Map(), thin: new Set() };
         openId = want.id;
         open.askedAt = -Infinity;
         open.failedAt = null;
@@ -135,7 +115,7 @@ export function createLookFeed(ask, now, heard) {
       }
       if (open.asking) return;
       const missing = want.tab !== null && open.page !== null && open.tab !== want.tab && open.thin.has(want.tab);
-      const every = open.failedAt !== null ? askAgainIn(open.misses) : (quickPages[want.id] ?? pageEveryMs);
+      const every = open.failedAt !== null ? askAgainMs : (quickPages[want.id] ?? pageEveryMs);
       if (missing || at - open.askedAt >= every) void askPage(open, want.id, want.tab);
     },
     again() {

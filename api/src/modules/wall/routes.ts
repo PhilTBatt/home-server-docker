@@ -7,7 +7,7 @@ import { codePattern, createPairWindow, createPairings, pairCookie, pairIdPatter
 import type { WallPicture } from "./picture.js";
 import type { EventSink } from "../events/feed.js";
 import { cardOnlyPages, hiddenLook, isPageBy, isPageSeconds, isPrivate, isPrivateTab, openOnlyPages, outsideTextPages, pageBys, pageIds, pageLongestSeconds, pageShortestSeconds, pageShownMs, privateIdsOf, privateNames, resolvePage, shownMsOf, tabsOf, usualShownMs, wallPages, type PageBy } from "./pages.js";
-import { barTabOf, homePage, isUp, listedTabs, nameOf, nameThere, oldPagesOf, openingTab, pageOf, placeHidden, readsHidden, tabThere, titleOfPlace, titleOfTab, type OpenPlace, type PageParts } from "./places.js";
+import { barTabOf, homePage, isUp, listedTabs, nameOf, nameThere, oldPagesOf, openingTab, pageOf, placeHidden, tabThere, titleOfPlace, titleOfTab, type OpenPlace, type PageParts } from "./places.js";
 import { homeTabs, phoneMoment, stationTabs } from "./tabs.js";
 import { ringKeptMs, type Ringing } from "./phone-page.js";
 import { answeredBodyLimit, type Answered } from "./answered.js";
@@ -84,7 +84,7 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   if (place === null && id !== phoneMoment) return { code: 404, body: noSuchPage };
   const from = oldPagesOf(id);
   if (ask.caller === "jarvis" && [id, ...from].some((one) => outsideTextPages.includes(one))) return { code: 403, body: notForJarvis };
-  if (readsHidden(id, ask.hidden)) return { code: 403, body: privateInGuest };
+  if (ask.hidden(id)) return { code: 403, body: privateInGuest };
   if (place !== null && (from.length === 0 || from.some((one) => openOnlyPages.includes(one)))) {
     const open = ask.desk.view(ask.now()).page;
     if (open === null || open.id !== place.page || open.ageMs >= shownMsOf(open)) return { code: 404, body: notOpenNow };

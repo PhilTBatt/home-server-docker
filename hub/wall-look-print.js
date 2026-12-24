@@ -58,11 +58,6 @@ export function dropShapes() {
   pictures.clear();
 }
 
-/** @returns {number} */
-export function shapesKept() {
-  return held.size + pictures.size;
-}
-
 /** @param {string} key @returns {Promise<unknown>} */
 async function askHub(key) {
   const reply = await fetch(`/api/shapes/${key}`);

@@ -187,7 +187,6 @@ export function howLook(parts: HowParts): LookReader {
         return failedBody("the brain");
       }
     };
-    const brain = brainUp ? readBrain() : null;
     return pageOf({
       id: "how",
       title: "How Jarvis works",
@@ -200,7 +199,7 @@ export function howLook(parts: HowParts): LookReader {
         { id: "listens", name: "He listens", body: bodies.listens },
         { id: "thinks", name: "He thinks", body: bodies.thinks },
         { id: "answers", name: "He answers", body: bodies.answers },
-        !ask.guest && parts.brain !== undefined && { id: "brain", name: "What he knows", body: brain },
+        !ask.guest && parts.brain !== undefined && { id: "brain", name: "What he knows", body: brainUp ? readBrain() : null },
       ],
     });
   };
