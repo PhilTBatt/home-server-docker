@@ -69,7 +69,7 @@ test("a board is added on the phone and its token is shown once: no list, reply 
   assert.deepEqual([there.json().address, again.json().address], ["https://my-server", "https://my-server"], "the name a home router can look up");
   assert.equal(added.headers["cache-control"], "no-store");
   const list = await app.inject({ method: "GET", url: "/sensors", cookies: phone });
-  assert.deepEqual(list.json().boards, [{ id: "room", name: "My room", role: "room", heardAt: null, quiet: true, temp: null, humidity: null, light: null, motion: null, open: null, trend: [] }]);
+  assert.deepEqual(list.json().boards, [{ id: "room", name: "My room", role: "room", heardAt: null, quiet: true, temp: null, humidity: null, light: null, pressure: null, motion: null, open: null, trend: [] }]);
   assert.equal(list.body.includes(token) || list.body.includes(hashOf(token)), false);
   const kept = await readFile(files.boards, "utf8");
   assert.equal(kept.includes(token), false);

@@ -16,8 +16,8 @@ const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
- * @typedef {{ at: string, temp: number | null, humidity: number | null }} Step
- * @typedef {{ id: string, name: string, role: string, heardAt: string | null, quiet: boolean, temp: number | null, humidity: number | null, light: number | null, motion: { now: boolean, lastAt: string | null } | null, open: { now: boolean, since: string } | null, trend: Step[] }} Board
+ * @typedef {{ at: string, temp: number | null, humidity: number | null, pressure: number | null }} Step
+ * @typedef {{ id: string, name: string, role: string, heardAt: string | null, quiet: boolean, temp: number | null, humidity: number | null, light: number | null, pressure: number | null, motion: { now: boolean, lastAt: string | null } | null, open: { now: boolean, since: string } | null, trend: Step[] }} Board
  * @typedef {{ id: string, name: string, on: boolean, setting: string, detail: string }} Automation
  * @typedef {{ boards: Board[], roles: string[], most: number, quietAfterMinutes: number, automations?: Automation[], guest?: boolean }} SensorsReply
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void }} Sheets
@@ -54,14 +54,14 @@ function numberOrNone(value, least, most) {
  * @returns {value is Board}
  */
 export function isBoard(value) {
-  if (!isObject(value) || Object.keys(value).sort().join(",") !== "heardAt,humidity,id,light,motion,name,open,quiet,role,temp,trend") return false;
+  if (!isObject(value) || Object.keys(value).sort().join(",") !== "heardAt,humidity,id,light,motion,name,open,pressure,quiet,role,temp,trend") return false;
   if (typeof value.id !== "string" || !idShape.test(value.id) || typeof value.name !== "string" || value.name === "" || [...value.name].length > 40 || hidden.test(value.name)) return false;
   if (typeof value.role !== "string" || !sensorRoles.includes(value.role) || typeof value.quiet !== "boolean" || !(value.heardAt === null || isStamp(value.heardAt))) return false;
-  if (!numberOrNone(value.temp, -40, 85) || !numberOrNone(value.humidity, 0, 100) || !numberOrNone(value.light, 0, 100000)) return false;
+  if (!numberOrNone(value.temp, -40, 85) || !numberOrNone(value.humidity, 0, 100) || !numberOrNone(value.light, 0, 100000) || !numberOrNone(value.pressure, 300, 1100)) return false;
   const { motion, open, trend } = value;
   if (motion !== null && !(isObject(motion) && typeof motion.now === "boolean" && (motion.lastAt === null || isStamp(motion.lastAt)))) return false;
   if (open !== null && !(isObject(open) && typeof open.now === "boolean" && isStamp(open.since))) return false;
-  return Array.isArray(trend) && trend.length <= 192 && trend.every((step) => isObject(step) && isStamp(step.at) && numberOrNone(step.temp, -40, 85) && numberOrNone(step.humidity, 0, 100));
+  return Array.isArray(trend) && trend.length <= 192 && trend.every((step) => isObject(step) && isStamp(step.at) && numberOrNone(step.temp, -40, 85) && numberOrNone(step.humidity, 0, 100) && numberOrNone(step.pressure, 300, 1100));
 }
 
 /**
@@ -115,6 +115,7 @@ export function readingsLine(board, now) {
   const parts = [];
   if (board.temp !== null) parts.push(`${board.temp.toFixed(1)}\u00b0C`);
   if (board.humidity !== null) parts.push(`${Math.round(board.humidity)}% humidity`);
+  if (board.pressure !== null) parts.push(`${Math.round(board.pressure)} hPa`);
   if (board.light !== null) parts.push(`${board.light} lux`);
   if (board.motion !== null) parts.push(board.motion.now ? "movement now" : board.motion.lastAt === null ? "no movement yet" : `last moved ${sensorWhen(board.motion.lastAt, now)}`);
   if (board.open !== null) parts.push(`${board.open.now ? "Open" : "Shut"} since ${sensorWhen(board.open.since, now)}`);

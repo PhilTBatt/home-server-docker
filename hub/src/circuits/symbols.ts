@@ -393,8 +393,8 @@ export const breakoutChips: Readonly<Record<string, { name: string; top: string;
   sht: { name: "SHT40", top: "vin", always: ["scl", "sda"], least: 84 },
   lux: { name: "Light", top: "vin", always: ["scl", "sda"], least: 84 },
   pir: { name: "PIR", top: "vcc", always: ["out"], least: 64 },
-  bme: { name: "BME280", top: "vcc", always: ["scl", "sda"], least: 84 },
-  veml: { name: "VEML7700", top: "vin", always: ["scl", "sda"], least: 84 },
+  bme: { name: "BME", top: "vcc", always: ["scl", "sda"], least: 84 },
+  veml: { name: "VEML", top: "vin", always: ["scl", "sda"], least: 84 },
   oled: { name: "OLED", top: "vcc", always: ["scl", "sda"], least: 84 },
   dial: { name: "Dial", top: "3v3", always: ["scl", "sda"], least: 84 },
 };

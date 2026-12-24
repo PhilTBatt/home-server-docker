@@ -1,15 +1,9 @@
 from machine import I2C, Pin
 
 import gadget_link
-import sht40
+import room_sensors
 
 i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
-air = sht40.SHT40(i2c)
+sensors = room_sensors.Sensors(i2c, want=("air",), find=("air",))
 
-
-def read():
-    temp, humidity = air.read()
-    return {"temp": temp, "humidity": humidity}
-
-
-gadget_link.run("filament-box", read)
+gadget_link.run("filament-box", sensors.read)

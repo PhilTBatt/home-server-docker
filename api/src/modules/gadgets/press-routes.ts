@@ -4,6 +4,7 @@ import { kindButtons, kindDefaults, type ButtonSet } from "./defaults.js";
 import { gadgetIdPattern, type Gadget, type Gadgets } from "./gadgets.js";
 import { moves, neverWords, readRef, type Runners } from "./moves.js";
 import { pressShape, readPress, type Presses } from "./presses.js";
+import { buttonLabels } from "./tags.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
 
 export const buttonShape = { error: "Send { press, hold, turn } or any of them: each is { move } with a move from GET /gadgets/moves that suits it, and with when the move takes something (a page, a scene, minutes, a percent or a playlist's spotify:playlist: address); turn is for a dial, a move that suits a dial, and never has with" };
@@ -60,7 +61,7 @@ export const pressRoutes: FastifyPluginAsync<PressOptions> = async (app, options
     return reply.header("cache-control", "no-store").send({ ...heard, heardAt: presses.heard(gadget.id).heardAt });
   });
 
-  app.put<{ Params: { id: string; button: string } }>("/:id/buttons/:button", { bodyLimit: 1024 }, async (request, reply) => {
+  app.put<{ Params: { id: string; button: string } }>("/:id/buttons/:button", { bodyLimit: 1024, logLevel: "warn" }, async (request, reply) => {
     const refused = refusedTap(options, request.caller, request.headers);
     if (refused !== null) return reply.code(refused.code).send(refused.body);
     const gadget = found(request.params.id);
@@ -74,7 +75,7 @@ export const pressRoutes: FastifyPluginAsync<PressOptions> = async (app, options
     return { button: request.params.button, set, changed: true };
   });
 
-  app.delete<{ Params: { id: string; button: string } }>("/:id/buttons/:button", async (request, reply) => {
+  app.delete<{ Params: { id: string; button: string } }>("/:id/buttons/:button", { logLevel: "warn" }, async (request, reply) => {
     const refused = refusedTap(options, request.caller, request.headers);
     if (refused !== null) return reply.code(refused.code).send(refused.body);
     const gadget = found(request.params.id);
@@ -95,5 +96,5 @@ export const pressRoutes: FastifyPluginAsync<PressOptions> = async (app, options
 };
 
 export function shownGadget(presses: Presses, saved: SavedButtons) {
-  return (gadget: Parameters<Presses["buttonsOf"]>[0]) => ({ ...gadget, ...presses.heard(gadget.id), buttons: presses.buttonsOf(gadget), changed: Object.keys(saved.of(gadget.id)), defaults: kindDefaults[gadget.kind].buttons, inMenu: kindDefaults[gadget.kind].inMenu, names: kindButtons[gadget.kind] });
+  return (gadget: Parameters<Presses["buttonsOf"]>[0]) => ({ ...gadget, ...presses.heard(gadget.id), buttons: presses.buttonsOf(gadget), changed: Object.keys(saved.of(gadget.id)), defaults: kindDefaults[gadget.kind].buttons, inMenu: kindDefaults[gadget.kind].inMenu, names: kindButtons[gadget.kind], labels: buttonLabels([...presses.heard(gadget.id).seen, ...Object.keys(saved.of(gadget.id))]) });
 }

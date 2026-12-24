@@ -23,7 +23,7 @@ export const walkGuestSay = "A walk-through starts from your phone while guests 
 export const walkNoPcSay = "There's no PC build open. Open one in the PC studio on your phone.";
 export const walkLockedSay = "The house is locked down, so there's no walk-through.";
 
-const starting = /^(?:walk me through|take me through|talk me through|guide me through|let's build|lets build|let us build|help me build|help me wire(?: up)?|let's wire(?: up)?|start the walk ?through for)(?: building| wiring(?: up)?)? (?:the |my |a |an |some |more )?((?:[a-z']+ ){0,3}(?:board|boards|sensor|sensors|strip|strips|opener|operator|beam|case|pad|controller))$/;
+const starting = /^(?:walk me through|take me through|talk me through|guide me through|let's build|lets build|let us build|help me build|help me wire(?: up)?|let's wire(?: up)?|start the walk ?through for)(?: building| wiring(?: up)?)? (?:the |my |a |an |some |more )?((?:[a-z']+ ){0,3}(?:board|boards|sensor|sensors|strip|strips|opener|operator|beam|case|pad|controller|box))$/;
 const startingPc = /^(?:walk|take|talk|guide) me through (?:building )?(?:my |the )(?:pc|computer)(?: build)?$/;
 const stepNumbers: readonly string[] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty one", "twenty two", "twenty three", "twenty four"];
 const stepping = /^(?:(?:go|jump|skip|take me|move) (?:on |back |straight )?to |show me |put up )?step (?:number )?([a-z]+(?:[ -][a-z]+)?|[0-9]{1,2})$/;
@@ -95,7 +95,7 @@ export function createBuildWalk(token: string, deps: { now?: () => number; url?:
             return { say };
           }
           if (status === 404 && word.name === "pc") return { say: walkNoPcSay };
-          if (status === 404) return { say: "I've no walk-through by that name. I have the room, filament box, door, window and doorway boards, the light strips, the door opener, the shortcut pad and the controller, and a case for each board." };
+          if (status === 404) return { say: "I've no walk-through by that name. I have the room, filament box, door, window and doorway boards, the light strips, the door opener, the shortcut pad, the controller and the room box, and a case for each board." };
           if (status === 409) return { say: walkGuestSay };
           if (status === 423) return { say: walkLockedSay };
           return { say: failed(walkFailedSay, hubErrorWhy), note: `the hub said: ${errorOf(fields, status)}` };
