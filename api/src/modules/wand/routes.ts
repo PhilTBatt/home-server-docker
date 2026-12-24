@@ -134,7 +134,7 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
   app.get("/wand/state", quiet, async (_request, reply) => {
     const at = now();
     const pointing = shownPointing(at);
-    return reply.header("cache-control", "no-store").send({ pointing: pointing === null ? null : { ...pointing, title: titleOf(pointing) }, open: openNow(at) });
+    return reply.header("cache-control", "no-store").send({ pointing: pointing === null ? null : { ...pointing, title: titleOf(pointing, openNow(at) === null) }, open: openNow(at) });
   });
 
   app.get("/wand/take", quiet, async (request, reply) => {

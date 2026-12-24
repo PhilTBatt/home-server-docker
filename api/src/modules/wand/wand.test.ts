@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activeMs, createWand, fireflyTitle, flickNeedsPage, gestureKeptMs, gestureKinds, gestureWrong, itemTitles, mostGestures, mostGesturesPerSecond, mostMovesPerSecond, mostScreens, moveWrong, pageOfPointing, pointingKeptMs, readGesture, readMove, readPointing, titleOf, twistNeedsTurns } from "./wand.js";
+import { activeMs, createWand, fireflyTitle, flickNeedsPage, gestureKeptMs, gestureKinds, gestureWrong, itemTitles, mostGestures, mostGesturesPerSecond, mostMovesPerSecond, moreTitle, mostScreens, moveWrong, pageOfPointing, pointingKeptMs, readGesture, readMove, readPointing, spotTitle, stepTitle, titleOf, twistNeedsTurns } from "./wand.js";
 import { pageIds } from "../wall/pages.js";
 
 test("a move is exactly a whole seq from 0 and x and y from -1 to 1, and nothing else", () => {
@@ -33,6 +33,20 @@ test("what the wall points at is a known item, a page's card, a firefly by numbe
   assert.equal(readPointing("none"), null);
   assert.equal(readPointing("none:"), null);
   for (const text of ["", "card:", "card:nowhere", "item:jellyfin", "firefly:12", "firefly:01", "fit:fit", "card:Server", "card:server:x", `card:${"a".repeat(33)}`, "item:music ", "none:x"]) assert.equal(readPointing(text), "wrong", text);
+});
+
+test("a tab, a page's button and a thing in a drawing can be pointed at, and only a tab says which", () => {
+  assert.deepEqual(readPointing("tab:memory"), { kind: "tab", key: "memory" });
+  assert.deepEqual(readPointing("spot:spot"), { kind: "spot", key: "spot" });
+  assert.deepEqual(readPointing("more:more"), { kind: "more", key: "more" });
+  for (const text of ["tab:", "tab:Memory", "tab:a b", "spot:wednesday", "more:less", `tab:${"a".repeat(33)}`]) assert.equal(readPointing(text), "wrong", text);
+  assert.equal(titleOf({ kind: "tab", key: "memory" }), "Memory");
+  assert.deepEqual([titleOf({ kind: "tab", key: "server" }), titleOf({ kind: "tab", key: "server" }, true)], ["The city", "Server"], "Home has a tab of its own by that name");
+  assert.equal(titleOf({ kind: "tab", key: "print" }), "Print");
+  assert.equal(titleOf({ kind: "tab", key: "step-4" }), stepTitle, "words a screen sends are never shown");
+  assert.deepEqual([titleOf({ kind: "spot", key: "spot" }), titleOf({ kind: "more", key: "more" })], [spotTitle, moreTitle]);
+  assert.equal(pageOfPointing({ kind: "tab", key: "memory" }), "memory", "so a private one is hidden from guests like its page");
+  for (const pointing of [{ kind: "tab", key: "outside" }, { kind: "spot", key: "spot" }, { kind: "more", key: "more" }] as const) assert.equal(pageOfPointing(pointing), null);
 });
 
 test("a pointing's title is fixed by the hub, never sent by a screen, and only cards and items name a page", () => {

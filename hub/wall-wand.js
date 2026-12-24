@@ -14,7 +14,7 @@
 
 export const gestureKinds = ["tap", "flick-up", "flick-down", "twist", "hold-start", "hold-end", "swipe", "pinch"];
 export const zoomMost = 3;
-export const pointingKinds = ["item", "card", "firefly"];
+export const pointingKinds = ["item", "card", "firefly", "tab", "spot", "more"];
 export const stage = { width: 1280, height: 720 };
 export const wandLimitMs = 30_000;
 export const spinMs = 900;
@@ -164,6 +164,7 @@ export function pointable(boxes, privateNow) {
  */
 export function pointingOf(reached) {
   if (reached === null || !pointingKinds.includes(reached.kind)) return "none:";
+  if (reached.kind === "spot" || reached.kind === "more") return `${reached.kind}:${reached.kind}`;
   const key = reached.key.length > keyMost || !/^[A-Za-z0-9_-]+$/.test(reached.key) ? "" : reached.key;
   return key === "" ? "none:" : `${reached.kind}:${key}`;
 }

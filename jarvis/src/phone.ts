@@ -46,7 +46,7 @@ export function withPhoneTag(text: string): string {
   return `${text}\n\n${phoneTag}`;
 }
 
-export const pointingKinds = ["item", "card", "firefly"] as const;
+export const pointingKinds = ["item", "card", "firefly", "tab", "spot", "more"] as const;
 export type PhonePointing = { kind: (typeof pointingKinds)[number]; key: string; title: string };
 export const pointingHeader = "talk-pointing";
 export const mostPointingTitle = 80;

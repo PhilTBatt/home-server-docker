@@ -508,7 +508,7 @@ test("the hub's desk passes on what the wand pointed at from the recording's hea
 });
 
 test("pointing is read strictly, its title tidied and cut to 80 UTF-16 units without splitting a pair", () => {
-  for (const kind of ["item", "card", "firefly"]) assert.equal(readPointed({ kind, key: "a-1", title: "x" })?.kind, kind);
+  for (const kind of ["item", "card", "firefly", "tab", "spot", "more"]) assert.equal(readPointed({ kind, key: "a-1", title: "x" })?.kind, kind);
   for (const bad of [null, [], "x", { kind: "none", key: "a", title: "x" }, { kind: "item", key: "A", title: "x" }, { kind: "item", key: "a".repeat(41), title: "x" }, { kind: "item", key: "a", title: 1 }, { kind: "item", key: "a", title: "\u200b " }]) assert.equal(readPointed(bad), null, JSON.stringify(bad));
   assert.equal(pointedFromHeader(null), null);
   assert.equal(pointedFromHeader("x".repeat(1025)), null);

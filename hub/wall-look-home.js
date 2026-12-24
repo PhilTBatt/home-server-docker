@@ -144,6 +144,7 @@ function paintThings(pen, f) {
 /** @type {import("./wall-look-pen.js").Look} */
 export const look = {
   cont: 2,
+  turns: true,
   fits: (_tab, draw) => kinds.includes(draw.thing) && typeof draw.label === "string" && typeof draw.tone === "string" && (draw.thing !== "cards" || (Array.isArray(draw.cards) && draw.cards.length > 0)),
   paint(pen, f) {
     const cards = cardsOf(f.draws);

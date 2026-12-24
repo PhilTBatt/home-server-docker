@@ -77,6 +77,9 @@ test("what's pointed at goes in the query as kind:key, or none", () => {
   assert.equal(pointingOf({ kind: "item", key: "train" }), "item:train");
   assert.equal(pointingOf({ kind: "card", key: "server" }), "card:server");
   assert.equal(pointingOf({ kind: "firefly", key: "2" }), "firefly:2");
+  assert.equal(pointingOf({ kind: "tab", key: "memory" }), "tab:memory");
+  assert.equal(pointingOf({ kind: "spot", key: "home-server" }), "spot:spot", "what's in a drawing is never named to the hub");
+  assert.equal(pointingOf({ kind: "more", key: "more" }), "more:more");
   assert.equal(pointingOf({ kind: "fit", key: "fit" }), "none:");
   assert.equal(pointingOf(null), "none:");
   assert.equal(pointingOf({ kind: "item", key: "a&b=c" }), "none:");

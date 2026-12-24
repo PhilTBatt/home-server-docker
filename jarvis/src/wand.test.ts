@@ -64,7 +64,7 @@ test("with nothing pointed at he says so, and opens nothing", async () => {
 });
 
 test("a firefly, or an item that isn't one of the wall's pages, can't be opened, and nothing is asked of the wall", async () => {
-  for (const pointing of [{ kind: "firefly", key: "server", title: "A firefly" }, { kind: "item", key: "weather", title: "Weather" }]) {
+  for (const pointing of [{ kind: "firefly", key: "server", title: "A firefly" }, { kind: "item", key: "weather", title: "Weather" }, { kind: "spot", key: "server", title: "Something on this page" }, { kind: "more", key: "server", title: "The page's own button" }, { kind: "tab", key: "outside", title: "Outside" }]) {
     const hub = await wandHub(pointing);
     assert.deepEqual(await openPointed(token, pages, false, signal, hub.url), { say: cantOpenSay }, pointing.kind);
     assert.deepEqual(hub.asked.map((one) => one.url), ["/wand/state"]);

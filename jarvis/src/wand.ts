@@ -27,8 +27,8 @@ export async function openPointed(token: string | null, pages: readonly WallPage
   }
   if (state === null) return { say: failed(wandFailedSay, hubOddWhy), note: "the hub's answer about the wand couldn't be read" };
   if (state.pointing === null) return { say: notPointingSay };
-  const key = state.pointing.key;
-  const page = state.pointing.kind === "firefly" ? undefined : pages?.find((one) => one.id === key);
+  const { key, kind } = state.pointing;
+  const page = kind === "firefly" || kind === "spot" || kind === "more" ? undefined : pages?.find((one) => one.id === key);
   if (page === undefined) return { say: cantOpenSay };
   if (guest && page.private) return { say: pagePrivateSay };
   return openWallPage(token, page.id, signal, url, "wand");

@@ -805,6 +805,7 @@ Patch 112 adds Preact and esbuild for the wall's pages. Pages that are redone ar
 A drawn wall with real words over it, on when `WALL_LOOK` says so (above). Every page has the same frame: Jarvis's ring and the page's title top left, the clock top right, one panel on the left, the drawing on the right and tabs along the bottom.
 
 - Tabs: point and tap, or use the TV remote's left and right. They stop at the ends and never move the workbench, whose steps go by phone or voice. Up or down brings up the pointer, and while it's showing all four arrows move it. Home goes back to its own first tab two minutes after you last picked one. A tab picked on the TV is told to the hub (`POST /wall/opened`), so the phone and Jarvis know what's up.
+- From the phone: the wand and the touch copy press tabs, the button and the things in a drawing the same way, and the phone names the tab it's on. Turning the wand, or drawing a finger round the drawing in the touch copy, turns what's up where it can be turned. On the touch copy the tiles on Ask Jarvis and Every page open their pages; on the TV they only show what to say.
 - **Tell me more** opens up to three more lines. Some pages have a button of their own there instead, which turns the picture over.
 - Under the panel go at most two notes: what needs you, worst first. They're left off when there isn't room.
 - What Jarvis says goes in a box at the top, two lines at a time.

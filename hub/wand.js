@@ -4,7 +4,7 @@
  * @typedef {{ alpha: number, beta: number, gamma: number }} Reading
  * @typedef {{ yaw: number, pitch: number }} Centre
  * @typedef {{ x: number, y: number }} Point
- * @typedef {{ kind: "item" | "card" | "firefly" | "none", key: string | null, title: string }} Pointing
+ * @typedef {{ kind: "item" | "card" | "firefly" | "tab" | "spot" | "more" | "none", key: string | null, title: string }} Pointing
  * @typedef {{ pointing: Pointing | null, open: string | null }} WandState
  * @typedef {{ id: string, title: string, private: boolean }} WallPageChoice
  */
@@ -18,7 +18,7 @@ export const mostTitleChars = 80;
 export const mostTakeLines = 8;
 export const flickSettings = { rate: 300, still: 140, samples: 2, refractoryMs: 700 };
 export const twistSettings = { startDeg: 35, endDeg: 15, mostMs: 1500, refractoryMs: 500, restTauMs: 800 };
-export const pointingKinds = ["item", "card", "firefly", "none"];
+export const pointingKinds = ["item", "card", "firefly", "tab", "spot", "more", "none"];
 export const pointingKeyPattern = /^[a-z0-9-]{1,40}$/;
 export const backoffSettings = { firstMs: 1000, mostMs: 8000 };
 

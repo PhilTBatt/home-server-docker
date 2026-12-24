@@ -6,6 +6,7 @@ import { pageEvent } from "./page-dom.js";
 import { replied } from "./page-rig.js";
 import { gettingNote, notBuiltNote } from "./wall-retry.js";
 import { oldPlaces } from "./wall-look-places.js";
+import * as drawnHome from "./wall-look-fixtures/home.js";
 import { openWall, wallItem } from "./wall-rig.js";
 
 /** @typedef {Awaited<ReturnType<typeof openWall>>} Wall */
@@ -962,6 +963,32 @@ test("each of the wall's switches on in the new look throws nothing", async () =
     const wall = await openWall({ picture: every, search, looks });
     await wall.pass(5 * second);
     assert.equal(frameNow(wall)?.moves, false, search);
+    fine(wall, search);
+  }
+});
+
+/** @param {number} seq @param {{ x: number, y: number }} spot @param {Record<string, unknown>[]} [gestures] */
+function wandAt(seq, spot, gestures = []) {
+  return { seq, at: new Date().toISOString(), x: spot.x / 640 - 1, y: spot.y / 360 - 1, active: true, gestures };
+}
+
+test("the phone's wand presses what it's on in the new look, a twist turns what's up, and the TV tells the hub the tab but the phone's own copy doesn't", async () => {
+  for (const search of ["", "?touch=1"]) {
+    let answer = wandAt(1, { x: 640, y: 360 });
+    const wall = await openWall({ picture: { ...newLook, wand: true, touch: true }, search, looks: { ...looks, home: drawnHome.full }, replies: { "/api/wall/wand": () => answer } });
+    await wall.pass(3 * second);
+    const outside = { x: 1510 / 1.5, y: 330 / 1.5 };
+    answer = wandAt(2, outside);
+    await wall.pass(2 * second);
+    if (search === "") assert.ok(wall.asks.some((/** @type {any} */ ask) => ask.path.includes("pointing=spot%3Aspot")), "the hub is told it's on something");
+    answer = wandAt(3, outside, [{ seq: 3, kind: "tap" }]);
+    await wall.pass(2 * second);
+    assert.equal(frameNow(wall)?.tab.id, "outside", search);
+    const told = wall.asks.filter((/** @type {any} */ ask) => ask.path === "/api/wall/opened").map((/** @type {any} */ ask) => ask.body);
+    assert.equal(told.length, search === "" ? 1 : 0, search);
+    if (search === "") assert.deepEqual(typeof told[0] === "string" ? JSON.parse(told[0]) : told[0], { page: "home", tab: "outside" });
+    answer = wandAt(4, outside, [{ seq: 4, kind: "twist", turns: 0.5 }]);
+    await wall.pass(2 * second);
     fine(wall, search);
   }
 });

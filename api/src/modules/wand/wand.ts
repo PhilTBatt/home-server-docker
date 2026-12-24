@@ -1,5 +1,6 @@
-import { cardOnlyPages, isPageId, wallPages } from "../wall/pages.js";
+import { cardOnlyPages, isPageId, tabNamed, wallPages } from "../wall/pages.js";
 import type { WallItem } from "../wall/picture.js";
+import { homeTabs } from "../wall/tabs.js";
 
 export const gestureKinds = ["tap", "flick-up", "flick-down", "twist", "hold-start", "hold-end"] as const;
 export const touchKinds = ["swipe", "pinch"] as const;
@@ -12,7 +13,7 @@ export const leastStretch = 0.2;
 export const mostStretch = 5;
 export const mostStretchTurn = 2;
 export const mostSpin = 4;
-export const pointingKinds = ["item", "card", "firefly", "none"] as const;
+export const pointingKinds = ["item", "card", "firefly", "tab", "spot", "more", "none"] as const;
 export const activeMs = 3_000;
 export const gestureKeptMs = 10_000;
 export const mostGestures = 20;
@@ -24,6 +25,9 @@ export const mostEndingsPerSecond = 10;
 export const mostScreens = 4;
 export const screenPattern = /^[a-z0-9]{1,16}$/;
 export const fireflyPattern = /^(?:[0-9]|1[01])$/;
+export const spotTitle = "Something on this page";
+export const moreTitle = "The page's own button";
+export const stepTitle = "A step";
 export const fireflyTitle = "A note waiting in the brain's inbox";
 
 export const itemTitles: Record<WallItem["key"], string> = {
@@ -115,22 +119,36 @@ export function readGesture(body: unknown, touch = false, hands = false): Gestur
 
 export function readPointing(text: string): Pointing | "wrong" {
   if (text === "none" || text === "none:") return null;
-  const match = /^(item|card|firefly):([a-z0-9-]{1,32})$/.exec(text);
+  const match = /^(item|card|firefly|tab):([a-z0-9-]{1,32})$/.exec(text);
+  if (text === "spot:spot") return { kind: "spot", key: "spot" };
+  if (text === "more:more") return { kind: "more", key: "more" };
   if (match === null) return "wrong";
   const [, kind, key] = match;
+  if (kind === "tab") return { kind, key };
   if (kind === "item") return Object.hasOwn(itemTitles, key) ? { kind, key } : "wrong";
   if (kind === "card") return isPageId(key) ? { kind, key } : "wrong";
   return fireflyPattern.test(key) ? { kind: "firefly", key } : "wrong";
 }
 
-export function titleOf(pointing: Exclude<Pointing, null>): string {
+function tabTitle(key: string, onHome: boolean): string {
+  const home = homeTabs.find((tab) => tab.id === key)?.title;
+  const named = tabNamed(key)?.title;
+  return (onHome ? (home ?? named) : (named ?? home)) ?? stepTitle;
+}
+
+export function titleOf(pointing: Exclude<Pointing, null>, onHome = false): string {
   if (pointing.kind === "firefly") return fireflyTitle;
+  if (pointing.kind === "spot") return spotTitle;
+  if (pointing.kind === "more") return moreTitle;
+  if (pointing.kind === "tab") return tabTitle(pointing.key, onHome);
   if (pointing.kind === "item") return itemTitles[pointing.key as WallItem["key"]];
   return wallPages.find((page) => page.id === pointing.key)?.title ?? pointing.key;
 }
 
 export function pageOfPointing(pointing: Pointing): string | null {
-  return pointing !== null && pointing.kind !== "firefly" && isPageId(pointing.key) ? pointing.key : null;
+  if (pointing === null) return null;
+  if (pointing.kind === "tab") return tabNamed(pointing.key) === undefined ? null : pointing.key;
+  return (pointing.kind === "item" || pointing.kind === "card") && isPageId(pointing.key) ? pointing.key : null;
 }
 
 function extrasOf(given: Gesture): Omit<ShownGesture, "seq" | "kind"> {

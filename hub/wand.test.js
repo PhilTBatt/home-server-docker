@@ -264,6 +264,7 @@ test("pointing is only sent with a key the API takes, and the title is kept", ()
   assert.equal(String(pointingKeyPattern), String(/^[a-z0-9-]{1,40}$/));
   for (const key of [null, "", "x".repeat(41), "Deals", "a b", "a_b", "../x"]) assert.equal(pointingHeader({ kind: "card", key, title: "Deals" }), null, String(key));
   assert.deepEqual(JSON.parse(decodeURIComponent(String(pointingHeader({ kind: "firefly", key: "3", title: "A note" })))), { kind: "firefly", key: "3", title: "A note" });
+  assert.deepEqual(JSON.parse(decodeURIComponent(String(pointingHeader({ kind: "tab", key: "memory", title: "Memory" })))), { kind: "tab", key: "memory", title: "Memory" });
   assert.notEqual(pointingHeader({ kind: "card", key: "x".repeat(40), title: "x" }), null);
 });
 
