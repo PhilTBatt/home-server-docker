@@ -1,0 +1,43 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { isLookPage } from "./wall-look.js";
+import { look, typed } from "./wall-look-ask.js";
+import * as fixtures from "./wall-look-fixtures/ask.js";
+import { drawn, onTop, outsideArea } from "./wall-look-fixtures/drawn.js";
+
+test("every page of Ask Jarvis is one the screen takes, and what it draws fits with no label on another and no phrase cut short", () => {
+  for (const [name, page] of Object.entries(fixtures)) {
+    assert.ok(isLookPage(page), name);
+    for (const tab of page.tabs) {
+      if (tab.body.draw === null) continue;
+      assert.ok(look.fits(tab.id, tab.body.draw), `${name} ${tab.id}`);
+      const { written, words } = drawn(look, page, tab.id);
+      assert.deepEqual([onTop(written), outsideArea(written)], [[], []], `${name} ${tab.id}`);
+      assert.deepEqual(words.filter((one) => one.includes("…")), [], `${name} ${tab.id}`);
+      const all = words.join(" ");
+      for (const tile of tab.body.draw.tiles) assert.ok(all.includes(tile.say), tile.say);
+    }
+  }
+});
+
+test("the words at the top are marked as an example, type themselves once, and are whole when nothing moves", () => {
+  assert.deepEqual([typed("Show me", 0, false), typed("Show me", 0.25, false), typed("Show me", 60, false), typed("Show me", 0, true)], ["", "Show", "Show me", "Show me"]);
+  for (const page of [fixtures.full, fixtures.guest, fixtures.quiet]) assert.ok(drawn(look, page, "ask").words.includes("for example"));
+  const { words } = drawn(look, fixtures.full, "doit", { still: false, t: 5, a: 0.5 });
+  assert.ok(!words.includes("Turn the desk lamp down"));
+});
+
+test("each picture opens its own page when it's touched, and nothing can be touched while he isn't running", () => {
+  const { spots } = drawn(look, fixtures.full, "ask");
+  assert.deepEqual(spots.map((spot) => spot.open), ["weather", "server", "printer", "train", "calendar", "sky"]);
+  assert.ok(spots.every(({ box: [x, y, X, Y] }) => x >= 700 && X <= 1824 && y >= 180 && Y <= 900));
+  assert.deepEqual(drawn(look, fixtures.full, "doit").spots, []);
+  assert.deepEqual(drawn(look, fixtures.quiet, "ask").spots, []);
+});
+
+test("a drawing it can't read is turned down, and the grey outline says nothing", () => {
+  const good = /** @type {any} */ (fixtures.full.tabs[0].body.draw);
+  for (const bad of [{}, { ...good, tiles: [] }, { ...good, tiles: [...good.tiles, good.tiles[0]] }, { ...good, tiles: [{ ...good.tiles[0], thing: "cannon" }] }, { ...good, example: null }, { ...good, tiles: [{ ...good.tiles[0], open: 3 }] }]) assert.equal(look.fits("ask", bad), false);
+  assert.deepEqual(drawn(look, fixtures.full, "ask", { a: -1 }).words, []);
+});

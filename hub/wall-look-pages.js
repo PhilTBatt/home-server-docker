@@ -15,4 +15,5 @@ export const lookPages = {
   library: () => import("./wall-look-library.js"),
   music: () => import("./wall-look-music.js"),
   how: () => import("./wall-look-how.js"),
+  ask: () => import("./wall-look-ask.js"),
 };

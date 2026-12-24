@@ -128,6 +128,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
 - 2026-12-23 JARVIS_HUB_ACTIONS: The wall's Now playing page has the real album cover, and Up next has the next six songs and when they finish. Say next song to skip, or play something after this.
 - 2026-12-23: Say show me how you work, and the wall follows your voice through me a step at a time, with how long each one really takes. The last step is what I know, drawn from your notes.
+- 2026-12-23 JARVIS_HUB_ACTIONS: When something on the server has stopped, say restart Jellyfin, or restart them for everything that's down. I say which and ask you once. It needs the new runner installed on the server first.
+- 2026-12-23: Say show me what you can do for me, and the wall has things to say to me, for your own lights, telly and pages. Anything that's switched off isn't on it, so whatever it says, try it.
 
 ## Already told
 

@@ -21,6 +21,8 @@ import { internetAnswer } from "./modules/connections/answer-times.js";
 import type { Downs } from "./modules/look/downs.js";
 import { namedDays } from "./modules/look/pages/server.js";
 import { guestSight, loginsOf } from "./modules/look/pages/security.js";
+import { lightToSay, type HubNeed } from "./modules/look/asks.js";
+import { listedNow, listedPages, mostOpened } from "./modules/look/listed.js";
 import { createLook } from "./modules/look/look.js";
 import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
 import { openedFor } from "./modules/look/pages/train.js";
@@ -1229,6 +1231,10 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   }
   app.register(privacy, { prefix: "/privacy", stores: privacyStores, forget: options.config.privacy?.forget === true, jarvis: privacyDesk, guest: () => guestNow() });
   const jarvisHas = (key: string) => (jarvisSwitches.view(Date.now())?.switches ?? []).some(([name, value]) => name === key && value === "on");
+  const lookThere = (id: string) => wallLook.has(id) && !binnedPage(id);
+  const guestHides = hiddenLook(options.config.wall.privatePages, "guest");
+  const lookListed = (guest: boolean) => listedNow(lookThere, guest ? guestHides.page : () => false);
+  const lookMost = async (at: Date) => mostOpened((await appOpens.view(at)).opened, (id) => (listedPages.some((page) => page.id === id) ? id : null), lookThere);
   const lookParts: LookParts = {
     home: {
     },
@@ -1298,6 +1304,33 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       music: spotifyParts === undefined ? undefined : async () => (await spotifyParts.auth.status()).signedIn,
     },
     ask: {
+      phrases: phrasesStore === undefined ? undefined : (at) => phrasesStore.view(at),
+      switches: (at) => jarvisSwitches.view(at.getTime()),
+      pages: (guest) => lookListed(guest).groups.flatMap((group) => group.pages),
+      hub: async () => {
+        const has: [HubNeed, boolean][] = [
+          ["lights", room !== undefined && room.lights().length > 0],
+          ["spotify", spotifyParts !== undefined && (await spotifyParts.auth.status().catch(() => null))?.signedIn === true],
+          ["reminders", features.reminders && options.reminders !== undefined],
+          ["printer", options.config.printer !== undefined && options.config.printer.settings !== null],
+          ["restart", restarts?.canRestart() === true],
+          ["tvs", features.projector && (options.config.projectorTvs?.open ?? null) !== null],
+          ["commute", commuteLog !== undefined],
+          ["calendar", calendarReader !== undefined],
+          ["lists", options.config.lists !== undefined],
+          ["design", options.config.modelDesign !== undefined],
+          ["parts", partsDrawer !== undefined],
+          ["backup", true],
+        ];
+        return new Set(has.filter(([, on]) => on).map(([need]) => need));
+      },
+      names: () => ({ light: lightToSay(room?.lights().map((one) => one.name) ?? []), tv: options.config.projectorTvs?.list[0]?.name ?? null, app: "Jellyfin" }),
+      most: lookMost,
+      made: async (at) => {
+        const written = claudePagesStore?.list(false, at.getTime()) ?? [];
+        const cards = builtStore === undefined ? 0 : (await builtStore.list()).length;
+        return { waiting: written.filter((one) => one.state === "draft").length, kept: written.filter((one) => one.state === "kept").length + cards };
+      },
     },
     library: {
       library: libraryReader,
