@@ -33,6 +33,13 @@ export const eachKeySays = "What each key does";
 export const noTagsSays = "Tap a tag or the fob on the reader and it shows up here.";
 export const goneFromSpotify = "a playlist that's gone (not in your Spotify now)";
 export const noNameSays = "a playlist with no name";
+export const eachItsOwnSays = "Each controller below has its own buttons. Two of the same name share theirs.";
+export const quietSays = "The pad service on the server has gone quiet, so nothing counts as connected. On the server, bash host/pad.sh status says what's wrong.";
+export const notToldSays = "The server hasn't said what's plugged in yet. If this stays for more than a minute, the pad service needs putting in again. On the server, in ~/docker: sudo install host/pad.py /usr/local/bin/home-hub-pad, then sudo systemctl restart home-hub-pad@$USER.service.";
+export const padsFullSays = "That's as many controllers as the hub keeps. Forget one to give a new one its own buttons.";
+export const plainSays = "One that gives no name, or that there's no room for, uses these buttons, and so does a new one to begin with.";
+export const notPressedSays = "Nothing pressed on it since the hub last started.";
+export const padsMost = 32;
 export const playlistsWaitSays = "Asking Spotify for your playlists";
 export const noPlaylistsSays = "You have no playlists on Spotify to pick from yet";
 export const spotifyOffSays = "Spotify is switched off, so there are no playlists to pick from";
@@ -51,20 +58,23 @@ const tokenShape = /^[A-Za-z0-9_-]{43}$/;
 const pageShape = /^[a-z]{1,20}$/;
 const sceneShape = /^[a-z0-9]+(?:-[a-z0-9]+){0,2}$/;
 const playlistShape = /^spotify:playlist:[A-Za-z0-9]{22}$/;
+const padIdShape = /^[0-9a-f]{8}$/;
 const suits = ["press", "hold", "dial"];
 
 /**
  * @typedef {{ move: string, with?: string | number }} Ref
  * @typedef {{ press?: Ref, hold?: Ref, turn?: Ref }} ButtonSet
  * @typedef {"press" | "hold" | "turn"} How
- * @typedef {{ id: string, name: string, kind: string, heardAt: string | null, from: string | null, seen: string[], buttons: Record<string, ButtonSet>, changed: string[], defaults: Record<string, ButtonSet>, inMenu: Record<string, ButtonSet>, names: string[] } & import("./gadgets-pico.js").PicoSide} Gadget
+ * @typedef {{ id: string, name: string, connected: number, heardAt: string | null, seen: string[], changed: string[], buttons: Record<string, ButtonSet> }} Pad
+ * @typedef {{ pads?: Pad[], told?: boolean | null, plugged?: number, plain?: boolean, padsFull?: boolean, pad?: string, connected?: number }} PadSide
+ * @typedef {{ id: string, name: string, kind: string, heardAt: string | null, from: string | null, seen: string[], buttons: Record<string, ButtonSet>, changed: string[], defaults: Record<string, ButtonSet>, inMenu: Record<string, ButtonSet>, names: string[] } & PadSide & import("./gadgets-pico.js").PicoSide} Gadget
  * @typedef {{ ask: string, code: string, kind: string, name: string, seconds: number, allowed: boolean }} Asking
  * @typedef {{ gadgets: Gadget[], most: number, asking: Asking | null, guest?: boolean }} GadgetsReply
  * @typedef {{ id: string, name: string, suits: string[], takes?: string, group: string, there: boolean, notFor?: string[] }} Move
  * @typedef {{ moves: Move[], never: string[] }} MovesReply
  * @typedef {{ id: string, name: string }} Choice
  * @typedef {{ pages: Choice[], scenes: Choice[], playlists?: Choice[] | null }} Choices
- * @typedef {{ seq: number, presses: { button: string, action: string }[], heardAt: string | null }} LiveReply
+ * @typedef {{ seq: number, presses: { button: string, action: string, pad?: string }[], heardAt: string | null }} LiveReply
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void }} Sheets
  * @typedef {import("./gadgets-shapes.js").Shape} Shape
  * @typedef {import("./gadgets-shapes.js").Drawing} Drawing
@@ -131,12 +141,37 @@ function isButtonList(value) {
 
 /**
  * @param {unknown} value
+ * @returns {value is number}
+ */
+const isCount = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 64;
+
+/**
+ * @param {unknown} value
+ * @returns {value is Pad}
+ */
+function isPad(value) {
+  if (!isObject(value) || typeof value.id !== "string" || !padIdShape.test(value.id) || !isWords(value.name, 60) || !isCount(value.connected)) return false;
+  return (value.heardAt === null || isStamp(value.heardAt)) && isButtonList(value.seen) && isButtonList(value.changed) && isButtons(value.buttons);
+}
+
+/**
+ * @param {Record<string, unknown>} value
+ * @returns {boolean}
+ */
+function isPadSide(value) {
+  if (value.pads === undefined) return true;
+  if (!Array.isArray(value.pads) || value.pads.length > padsMost || !value.pads.every(isPad) || new Set(value.pads.map((one) => one.id)).size !== value.pads.length) return false;
+  return (value.told === null || typeof value.told === "boolean") && isCount(value.plugged) && typeof value.plain === "boolean" && typeof value.padsFull === "boolean";
+}
+
+/**
+ * @param {unknown} value
  * @returns {value is Gadget}
  */
 export function isGadget(value) {
   if (!isObject(value) || typeof value.id !== "string" || !idShape.test(value.id) || !isWords(value.name, 40)) return false;
   if (typeof value.kind !== "string" || !kindShape.test(value.kind) || !(value.heardAt === null || isStamp(value.heardAt))) return false;
-  if (!(value.from === null || isWords(value.from, 60)) || !isPicoSide(value)) return false;
+  if (!(value.from === null || isWords(value.from, 60)) || !isPicoSide(value) || !isPadSide(value)) return false;
   return isButtonList(value.seen) && isButtonList(value.changed) && isButtonList(value.names) && isButtons(value.buttons) && isButtons(value.defaults) && isButtons(value.inMenu);
 }
 
@@ -182,7 +217,7 @@ export function isMovesReply(reply) {
 export function isLiveReply(reply) {
   if (!isObject(reply) || typeof reply.seq !== "number" || !Number.isInteger(reply.seq) || reply.seq < 0 || !Array.isArray(reply.presses) || reply.presses.length > 64) return false;
   if (!(reply.heardAt === null || isStamp(reply.heardAt))) return false;
-  return reply.presses.every((one) => isObject(one) && typeof one.button === "string" && buttonShape.test(one.button) && typeof one.action === "string");
+  return reply.presses.every((one) => isObject(one) && typeof one.button === "string" && buttonShape.test(one.button) && typeof one.action === "string" && (one.pad === undefined || (typeof one.pad === "string" && padIdShape.test(one.pad))));
 }
 
 const sides = /** @type {const} */ ([["up", "up"], ["down", "down"], ["left", "left"], ["right", "right"]]);
@@ -383,11 +418,64 @@ export function tagsOf(gadget) {
 
 /**
  * @param {Gadget} gadget
+ * @returns {Gadget[]}
+ */
+export function controllersOf(gadget) {
+  const { pads = [], ...rest } = gadget;
+  return pads.map((one) => ({ ...rest, ...one, id: gadget.id, pad: one.id, from: null }));
+}
+
+/**
+ * @param {Gadget} gadget
+ * @returns {Gadget[]}
+ */
+const cardsOf = (gadget) => [gadget, ...controllersOf(gadget)];
+
+/**
+ * @param {Gadget} gadget
+ * @returns {string}
+ */
+const cardId = (gadget) => (gadget.pad === undefined ? gadget.id : `${gadget.id}.${gadget.pad}`);
+
+/**
+ * @param {Gadget} gadget
+ * @param {string} [name]
+ * @returns {string}
+ */
+const buttonsAt = (gadget, name) => `/api/gadgets/${gadget.id}/buttons${name === undefined ? "" : `/${name}`}${gadget.pad === undefined ? "" : `?pad=${gadget.pad}`}`;
+
+/**
+ * @param {Gadget} gadget
+ * @returns {string}
+ */
+function pluggedLine(gadget) {
+  if (gadget.told === true) return gadget.plugged === 0 ? "No controller is connected now." : `${gadget.plugged} ${gadget.plugged === 1 ? "controller" : "controllers"} connected now.`;
+  return gadget.told === false ? quietSays : notToldSays;
+}
+
+/**
+ * @param {Gadget} gadget
  * @param {number} now
  * @param {boolean} [off]
  * @returns {string}
  */
 export function heardLine(gadget, now, off = false) {
+  if (gadget.pads !== undefined && gadget.pads.length > 0) return pluggedLine(gadget);
+  if (typeof gadget.told === "boolean") {
+    const many = gadget.connected ?? gadget.plugged ?? 0;
+    const plugged = many === 0 ? "Not connected." : many === 1 ? "Connected." : `Connected, ${many} of them.`;
+    return `${plugged} ${gadget.heardAt === null ? notPressedSays : `${heardWords({ ...gadget, from: null }, now, false)}.`}`;
+  }
+  return heardWords(gadget, now, off);
+}
+
+/**
+ * @param {Gadget} gadget
+ * @param {number} now
+ * @param {boolean} off
+ * @returns {string}
+ */
+function heardWords(gadget, now, off) {
   if (off) return offSays;
   const heardAt = lastHeard(gadget);
   if (heardAt === null) return gadget.parts === undefined ? neverHeardSays : isSetUp(gadget) ? notHeardSays : notSetUpSays;
@@ -604,6 +692,17 @@ function letGo(id, name) {
 }
 
 /**
+ * @param {Gadget} gadget
+ * @param {number} now
+ */
+function sayHeard(gadget, now) {
+  for (const card of cardsOf(gadget)) {
+    const parts = shown.get(cardId(card));
+    if (parts !== undefined) parts.heard.textContent = heardLine(card, now, isOff(card));
+  }
+}
+
+/**
  * @param {string} id
  * @param {LiveReply} reply
  * @param {boolean} old
@@ -614,14 +713,16 @@ function heardLive(id, reply, old) {
   if (gadget === undefined || parts === undefined) return;
   if (reply.heardAt !== null) {
     gadget.heardAt = reply.heardAt;
-    parts.heard.textContent = heardLine(gadget, Date.now(), isOff(gadget));
+    for (const one of gadget.pads ?? []) if (!old && reply.presses.some((press) => press.pad === one.id)) one.heardAt = reply.heardAt;
+    sayHeard(gadget, Date.now());
   }
   let fresh = false;
   for (const press of reply.presses) {
-    if (!parts.keys.has(press.button)) fresh = true;
+    const card = press.pad === undefined ? id : `${id}.${press.pad}`;
+    if (shown.get(card)?.keys.has(press.button) !== true) fresh = true;
     if (old) continue;
-    if (press.action === "up") letGo(id, press.button);
-    else light(id, press.button, true);
+    if (press.action === "up") letGo(card, press.button);
+    else light(card, press.button, true);
   }
   if (fresh) void loadGadgets();
 }
@@ -770,7 +871,7 @@ async function openButton(gadget, name, from) {
     playlistsAt = Number.NEGATIVE_INFINITY;
   }
   part("gadgets-form-status").textContent = "";
-  part("gadgets-usual").textContent = `${gadget.changed.includes(name) ? "You've changed this one. Its default" : "Default"}: ${setWords(usual, moves, choices)}.${menu === undefined ? "" : ` While the menu is up on the TV: ${setWords(menu, moves, choices)}.`}`;
+  part("gadgets-usual").textContent = `${gadget.pad === undefined ? "" : `On ${gadget.name}. `}${gadget.changed.includes(name) ? "You've changed this one. Its default" : "Default"}: ${setWords(usual, moves, choices)}.${menu === undefined ? "" : ` While the menu is up on the TV: ${setWords(menu, moves, choices)}.`}`;
   part("gadgets-one-default").hidden = !gadget.changed.includes(name);
   for (const how of /** @type {const} */ (["press", "hold"])) {
     fillMoves(/** @type {HTMLSelectElement} */ (part(`gadgets-${how}`)), how, set?.[how]);
@@ -779,7 +880,7 @@ async function openButton(gadget, name, from) {
   const sheet = /** @type {HTMLDialogElement} */ (part("gadgets-sheet"));
   if (!sheet.open) sheets?.open(sheet, from);
   await loadChoices();
-  if (editing?.gadget.id !== gadget.id || editing.button !== name) return;
+  if (editing === null || cardId(editing.gadget) !== cardId(gadget) || editing.button !== name) return;
   listCame(["page", "scene"]);
 }
 
@@ -894,7 +995,7 @@ async function saveButton(event) {
   if (turn !== null) set.turn = turn;
   const go = /** @type {HTMLButtonElement} */ (part("gadgets-save"));
   go.disabled = true;
-  const path = `/api/gadgets/${gadget.id}/buttons/${name}`;
+  const path = buttonsAt(gadget, name);
   const done = sameSet(set, gadget.defaults[name]) ? await change("DELETE", path, status, "Couldn't save it") : await change("PUT", path, status, "Couldn't save it", set);
   go.disabled = false;
   if (done === null) return;
@@ -906,7 +1007,7 @@ async function saveButton(event) {
 async function oneToDefault() {
   if (editing === null) return;
   const { gadget, button: name } = editing;
-  const done = await change("DELETE", `/api/gadgets/${gadget.id}/buttons/${name}`, part("gadgets-form-status"), "Couldn't put it back");
+  const done = await change("DELETE", buttonsAt(gadget, name), part("gadgets-form-status"), "Couldn't put it back");
   if (done === null) return;
   /** @type {HTMLDialogElement} */ (part("gadgets-sheet")).close();
   part("gadgets-status").textContent = `${nameOn(gadget, name)} on ${gadget.name} is back to its default: ${setWords(gadget.defaults[name], moves, choices)}.`;
@@ -918,9 +1019,10 @@ async function oneToDefault() {
  */
 async function allToDefault(gadget) {
   const count = gadget.changed.length;
-  if (!window.confirm(`Put every button on ${gadget.name} back to its default? ${count === 1 ? "The one you changed is" : `The ${count} you changed are`} forgotten.`)) return;
-  const done = await change("DELETE", `/api/gadgets/${gadget.id}/buttons`, part("gadgets-status"), "Couldn't put them back");
-  if (done !== null) part("gadgets-status").textContent = `Every button on ${gadget.name} is back to its default.`;
+  const fresh = (gadget.pads ?? []).length > 0 && gadget.plain !== true;
+  if (fresh ? !window.confirm("Start new controllers from the default buttons? The ones already here keep theirs.") : !window.confirm(`Put every button on ${gadget.name} back to its default? ${count === 1 ? "The one you changed is" : `The ${count} you changed are`} forgotten.`)) return;
+  const done = await change("DELETE", buttonsAt(gadget), part("gadgets-status"), "Couldn't put them back");
+  if (done !== null) part("gadgets-status").textContent = fresh ? "New controllers start from the default buttons now." : `Every button on ${gadget.name} is back to its default.`;
   await loadGadgets();
 }
 
@@ -972,10 +1074,20 @@ async function copyToken() {
  */
 async function removeGadget(gadget) {
   const readings = sendsReadings(picoRead?.reply ?? null, gadget) ? " So are its readings." : "";
-  if (!window.confirm(`Remove ${gadget.name}? Its token stops working at once and its button changes are forgotten.${readings}`)) return;
+  if (!window.confirm(`Remove ${gadget.name}? Its token stops working at once and ${(gadget.pads ?? []).length > 0 ? "every controller's" : "its"} button changes are forgotten.${readings}`)) return;
   const done = await change("DELETE", `/api/gadgets/${gadget.id}`, part("gadgets-status"), "Couldn't remove it");
   if (done !== null) part("gadgets-status").textContent = `Removed ${gadget.name}.`;
   readAllAgain();
+  await loadGadgets();
+}
+
+/**
+ * @param {Gadget} gadget
+ */
+async function forgetPad(gadget) {
+  if (!window.confirm(`Forget ${gadget.name}? Its button changes go, and it starts afresh if it's plugged in again.`)) return;
+  const done = await change("DELETE", `/api/gadgets/${gadget.id}/pads/${gadget.pad}`, part("gadgets-status"), "Couldn't forget it");
+  if (done !== null) part("gadgets-status").textContent = `Forgot ${gadget.name}.`;
   await loadGadgets();
 }
 
@@ -1071,10 +1183,41 @@ function picoWords(gadget, now, off) {
 
 /**
  * @param {Gadget} gadget
+ * @returns {HTMLElement[]}
+ */
+function padsNotes(gadget) {
+  if (gadget.pads === undefined || gadget.pads.length === 0) return [];
+  return [eachItsOwnSays, ...(gadget.padsFull === true ? [padsFullSays] : []), ...(gadget.plain === true ? [plainSays] : [])].map((text) => made("p", "small", text));
+}
+
+/**
+ * @param {Gadget} gadget
+ * @param {number} now
+ * @returns {HTMLElement}
+ */
+function padsRow(gadget, now) {
+  const row = made("li", "rl-light gp-one");
+  const heard = made("p", "small rl-line", heardLine(gadget, now));
+  const count = gadget.changed.length;
+  row.append(made("h3", "rl-name", gadget.name), heard, ...padsNotes(gadget));
+  const acts = made("div", "rl-looks gp-acts");
+  if (count > 0) {
+    row.append(made("p", "small", `A new one starts with the ${count === 1 ? "button" : `${count} buttons`} you changed before each had its own.`));
+    acts.append(button("Start new ones from default", "Start new controllers from the default buttons", () => void allToDefault(gadget)));
+  }
+  acts.append(button("Remove", `Remove ${gadget.name}`, () => void removeGadget(gadget)));
+  row.append(acts);
+  shown.set(gadget.id, { keys: new Map(), heard });
+  return row;
+}
+
+/**
+ * @param {Gadget} gadget
  * @param {number} now
  * @returns {HTMLElement}
  */
 function gadgetRow(gadget, now) {
+  if (gadget.pads !== undefined && gadget.pads.length > 0 && gadget.plain !== true) return padsRow(gadget, now);
   const pico = gadget.parts !== undefined;
   const off = isOff(gadget);
   const row = made("li", "rl-light gp-one");
@@ -1083,7 +1226,7 @@ function gadgetRow(gadget, now) {
   const heard = made("p", "small rl-line", heardLine(gadget, now, off));
   words.append(made("h3", "rl-name", gadget.name), heard);
   head.append(words);
-  row.append(head);
+  row.append(head, ...padsNotes(gadget));
   const more = picoWords(gadget, now, !pico);
   row.append(...more.row);
   /** @type {Map<string, Element[]>} */
@@ -1113,14 +1256,14 @@ function gadgetRow(gadget, now) {
   if (drawnAll.length > 0) {
     const fold = folded(eachKeySays, `${drawnAll.length} to look through`, rows(drawnAll));
     row.append(fold);
-    folds.set(`${gadget.id} all`, fold);
+    folds.set(`${cardId(gadget)} all`, fold);
   }
   if (plain.length > 0) row.append(made("h4", "quiet-label", "What its buttons do"), rows(plain));
   const spare = spareButtons(gadget);
   if (spare.length > 0) {
     const fold = folded(spareSays, `${spare.length} to give a job to`, rows(spare));
     row.append(fold);
-    folds.set(`${gadget.id} spare`, fold);
+    folds.set(`${cardId(gadget)} spare`, fold);
   }
   const tags = tagsOf(gadget);
   if (tags.length > 0 || gadget.parts?.includes("tags")) row.append(made("h4", "quiet-label", "Its tags"), tags.length > 0 ? rows(tags) : made("p", "small", noTagsSays));
@@ -1130,9 +1273,10 @@ function gadgetRow(gadget, now) {
   if (gadget.changed.length > 0) acts.append(button("All buttons back to default", `Put every button on ${gadget.name} back to its default`, () => void allToDefault(gadget)));
   const fresh = button("New token", `Give ${gadget.name} a new token`, () => void newToken(gadget, fresh));
   if (!joinsAgain.includes(gadget.kind) && !off && (!pico || isSetUp(gadget))) acts.append(fresh);
-  acts.append(button("Remove", `Remove ${gadget.name}`, () => void removeGadget(gadget)));
-  row.append(acts);
-  shown.set(gadget.id, { keys, heard });
+  if (gadget.pad === undefined) acts.append(button("Remove", `Remove ${gadget.name}`, () => void removeGadget(gadget)));
+  else if (gadget.connected === 0) acts.append(button("Forget", `Forget ${gadget.name}`, () => void forgetPad(gadget)));
+  if (acts.children.length > 0) row.append(acts);
+  shown.set(cardId(gadget), { keys, heard });
   return row;
 }
 
@@ -1141,8 +1285,8 @@ function gadgetRow(gadget, now) {
  * @returns {object}
  */
 function steady(gadget) {
-  const { update } = gadget;
-  return { ...gadget, heardAt: null, ...(update === undefined ? {} : { update: { ...update, heardAt: null, allowed: Math.ceil(update.allowed / 60) } }) };
+  const { update, pads } = gadget;
+  return { ...gadget, heardAt: null, ...(pads === undefined ? {} : { pads: pads.map((one) => ({ ...one, heardAt: null })) }), ...(update === undefined ? {} : { update: { ...update, heardAt: null, allowed: Math.ceil(update.allowed / 60) } }) };
 }
 
 const isOff = (/** @type {Gadget} */ gadget) => picoRead?.off === true && !joinsAgain.includes(gadget.kind);
@@ -1188,7 +1332,7 @@ function showGadgets(reply, now) {
     const held = focused();
     shown.clear();
     folds.clear();
-    part("gadgets-list").replaceChildren(...reply.gadgets.map((gadget) => gadgetRow(gadget, now)));
+    part("gadgets-list").replaceChildren(...reply.gadgets.flatMap(cardsOf).map((gadget) => gadgetRow(gadget, now)));
     for (const id of open) {
       const fold = folds.get(id);
       if (fold !== undefined) fold.open = true;
@@ -1199,10 +1343,7 @@ function showGadgets(reply, now) {
       for (const one of shown.get(id)?.keys.get(name) ?? []) one.classList.add("gp-lit");
     }
   } else {
-    for (const gadget of reply.gadgets) {
-      const parts = shown.get(gadget.id);
-      if (parts !== undefined) parts.heard.textContent = heardLine(gadget, now, isOff(gadget));
-    }
+    for (const gadget of reply.gadgets) sayHeard(gadget, now);
   }
   watchAll();
 }
@@ -1307,7 +1448,7 @@ async function readGadgets() {
  * @param {GadgetsReply} reply
  */
 async function nameChoices(reply) {
-  const uses = (/** @type {string} */ takes) => reply.gadgets.some((gadget) => Object.values(gadget.buttons).some((set) => [set.press, set.hold].some((ref) => ref !== undefined && moves.some((move) => move.id === ref.move && move.takes === takes))));
+  const uses = (/** @type {string} */ takes) => reply.gadgets.flatMap(cardsOf).some((gadget) => Object.values(gadget.buttons).some((set) => [set.press, set.hold].some((ref) => ref !== undefined && moves.some((move) => move.id === ref.move && move.takes === takes))));
   const named = async (/** @type {() => Promise<void>} */ load) => {
     await load();
     if (lastReply !== null) showGadgets(lastReply, Date.now());

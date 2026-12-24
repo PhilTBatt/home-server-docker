@@ -203,6 +203,8 @@ class Stand:
         self.delay = lambda body: 0.0
         self.token = TOKEN
         self.close_each = False
+        self.told = []
+        self.tell_wait = 0.0
         self.last = {}
         self.lock = threading.Lock()
         self.pairing = None
@@ -235,6 +237,8 @@ class Stand:
         if bearer != "Bearer " + self.token:
             self.turned_away.append(path)
             return 401, {"message": "Unauthorized"}
+        if method == "POST" and path == "/gadgets/pads" and not self.door_shut:
+            return self.tells(body, got)
         if self.door_shut:
             return 401, self.door_says
         if method == "GET" and path == "/gadgets/mine":
@@ -311,6 +315,15 @@ class Stand:
             return 201, {"token": TOKEN, "id": "g1"}
         return 404, {}
 
+    def tells(self, body, got):
+        pads = body.get("pads") if isinstance(body, dict) and set(body) == {"pads"} else None
+        if not isinstance(pads, list) or len(pads) > 8 or not all(set(one) == {"from", "name"} and all(isinstance(said, str) and len(said) <= 60 for said in one.values()) for one in pads):
+            self.wrong.append("pads %r" % (body,))
+            return 400, {}
+        self.told.append((got, [(one["from"], one["name"]) for one in pads]))
+        time.sleep(self.tell_wait)
+        return 200, {"ok": True}
+
     def seen(self, **want):
         with self.lock:
             return [request for request in self.requests if all(request.get(key) == value for key, value in want.items())]
@@ -335,7 +348,7 @@ class Case(unittest.TestCase):
         self.rig = Rig()
         self.rig.keep_token()
         self.stand = Stand()
-        self.kept = {name: getattr(pad, name) for name in ("RESCAN", "ALIVE_EVERY", "REPEAT_WAIT", "HUB_WAIT", "HELD_WAIT")}
+        self.kept = {name: getattr(pad, name) for name in ("RESCAN", "ALIVE_EVERY", "REPEAT_WAIT", "HUB_WAIT", "HELD_WAIT", "TELL_EVERY", "TELL_AGAIN")}
         pad.RESCAN = 0.05
         self.said = []
         self.service = None
@@ -1282,6 +1295,108 @@ class HubTrouble(Case):
         self.assertEqual(self.said, ["A game controller is plugged in. 1 now.", "A game controller has gone. 0 now."])
 
 
+class Telling(Case):
+    def start(self):
+        super().start()
+        self.service.teller = pad.Teller(pad.Hub(self.stand.address, self.rig.token))
+        self.service.teller.thread.start()
+        self.service.tell_pads()
+        return self.service
+
+    def last(self):
+        return self.stand.told[-1][1] if self.stand.told else None
+
+    def wait_told(self, *names):
+        want = [(name, own) for name, own in names]
+        self.assertTrue(self.spin(until=lambda: self.last() == want), "wanted %r, the hub was told %r" % (want, self.stand.told))
+
+    def test_the_hub_is_told_at_the_start_and_each_time_a_controller_comes_goes_or_changes_its_name(self):
+        self.start()
+        self.wait_told()
+        self.rig.add(3)
+        self.rig.add(5)
+        self.rig.add(6, name="Other pad")
+        self.wait_told((XBOX, XBOX), (XBOX + " 2", XBOX), ("Other pad", "Other pad"))
+        self.rig.remove(3)
+        self.wait_told((XBOX + " 2", XBOX), ("Other pad", "Other pad"))
+        with open(os.path.join(self.rig.root, "sys", "class", "input", "event6", "device", "name"), "w") as file:
+            file.write("New name\n")
+        self.wait_told((XBOX + " 2", XBOX), ("New name", "New name"))
+        self.rig.key(6, 0x130, 1)
+        self.wait_for("a down")
+        self.assertEqual(self.stand.requests[-1]["from"], "New name")
+
+    def test_it_says_it_again_before_the_hub_stops_believing_it_and_soon_after_a_hub_that_was_down_is_back(self):
+        pad.TELL_EVERY = 0.2
+        pad.TELL_AGAIN = 0.05
+        self.rig.add(3)
+        self.start()
+        self.assertTrue(self.spin(until=lambda: len(self.stand.told) >= 4))
+        port = self.stand.port
+        self.stand.stop()
+        self.spin(0.3)
+        self.stand = Stand(port)
+        self.wait_told((XBOX, XBOX))
+
+    def test_a_token_the_hub_refused_is_not_offered_again_and_again_and_a_new_join_is_used_at_once(self):
+        pad.TELL_EVERY = 0.03
+        pad.TELL_AGAIN = 0.03
+        self.rig.keep_token("old-pad-token-" + "o" * 29)
+        self.rig.add(3)
+        self.start()
+        self.assertTrue(self.spin(until=lambda: self.stand.turned_away))
+        self.spin(0.4)
+        self.assertEqual(self.stand.turned_away, ["/gadgets/pads"], "every one of these is a wrong token on the Security page")
+        self.rig.keep_token()
+        self.wait_told((XBOX, XBOX))
+
+    def test_a_hub_that_is_slow_to_hear_what_is_plugged_in_never_holds_up_a_press(self):
+        self.stand.tell_wait = 1.0
+        self.rig.add(3)
+        self.start()
+        self.assertTrue(self.spin(until=lambda: self.stand.told))
+        for turn in range(5):
+            self.rig.add(10 + turn)
+            wrote = time.monotonic()
+            self.rig.key(3, 0x130, 1)
+            self.assertTrue(self.spin(until=lambda: len(self.stand.seen(action="down")) == turn + 1))
+            self.assertLess(self.stand.seen(action="down")[-1]["got"] - wrote, 0.5)
+            self.rig.key(3, 0x130, 0)
+            self.spin(0.02)
+        self.stand.tell_wait = 0.0
+
+    def test_with_no_token_nothing_is_told_and_after_a_join_it_is(self):
+        pad.TELL_AGAIN = 0.05
+        os.unlink(self.rig.token)
+        self.rig.add(3)
+        self.start()
+        self.spin(0.3)
+        self.assertEqual(self.stand.told, [])
+        self.rig.keep_token()
+        self.wait_told((XBOX, XBOX))
+
+    def test_the_real_service_says_nothing_is_plugged_in_as_it_stops_and_the_hub_down_does_not_hold_the_stop_up(self):
+        self.rig.add(3)
+        child = self.child("run")
+        end = time.monotonic() + 5
+        while time.monotonic() < end and self.last() != [(XBOX, XBOX)]:
+            time.sleep(0.02)
+        self.assertEqual(self.last(), [(XBOX, XBOX)])
+        child.send_signal(signal.SIGTERM)
+        self.assertEqual(child.wait(5), 0)
+        self.assertEqual(self.last(), [])
+        port = self.stand.port
+        child = self.child("run")
+        time.sleep(0.6)
+        self.stand.stop()
+        asked = time.monotonic()
+        child.send_signal(signal.SIGTERM)
+        self.assertEqual(child.wait(6), 0)
+        self.assertLess(time.monotonic() - asked, 4)
+        self.assertNotIn("Traceback", child.stderr.read().decode())
+        self.stand = Stand(port)
+
+
 class Running(Case):
     def test_the_real_service_sends_up_when_it_is_stopped_and_only_ever_uses_its_own_token(self):
         self.rig.add(3)
@@ -1325,7 +1440,7 @@ class Running(Case):
         took.sort()
         print("\npad latency over %d presses, bytes written to request received: median %.2f ms, 95th %.2f ms, worst %.2f ms" % (len(took), statistics.median(took), took[int(len(took) * 0.95)], took[-1]), file=sys.stderr)
         self.assertLess(statistics.median(took), 50)
-        self.assertEqual(self.stand.links, 1)
+        self.assertEqual(self.stand.links, 2, "one connection for presses, and one of its own for saying what's plugged in")
 
     def test_watch_prints_each_buttons_name_with_the_hub_down_and_nothing_private(self):
         self.stand.stop()
