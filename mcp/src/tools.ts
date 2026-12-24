@@ -20,6 +20,7 @@ import { registerPrintListActions, registerPrintListReads } from "./print-list-t
 import { registerFiveASideActions, registerFiveASideReads } from "./five-a-side-tools.js";
 import { registerLightActions, registerLightReads } from "./lights-tools.js";
 import { registerSceneActions, registerSceneReads } from "./scene-tools.js";
+import { registerRestartActions, registerRestartReads } from "./restart-tools.js";
 import { registerDoorActions, registerDoorReads, stopDoorTool } from "./door-tools.js";
 import { registerModelsReads } from "./models-tools.js";
 import { registerSensorReads } from "./sensors-tools.js";
@@ -1233,6 +1234,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerLightReads(server, get);
   registerSceneReads(server, get);
   registerDoorReads(server, get);
+  registerRestartReads(server, get);
   registerSensorReads(server, get);
   registerFilamentReads(server, get);
   registerWorkshopLogReads(server, get);
@@ -1466,6 +1468,7 @@ export function buildServer(get: ApiGet, post: ApiPost, actions: boolean, slowGe
   registerLightActions(server, post);
   registerSceneActions(server, post);
   registerDoorActions(server, post, doorClose);
+  registerRestartActions(server, post);
   if (!wallPages) registerSlideshow(server, post, "claude");
   if (!wallPages) registerPinActions(server, post);
   if (!wallPages) registerMapTools(server, post, "claude", places);

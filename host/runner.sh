@@ -11,6 +11,8 @@ output_lines=40
 output_bytes=4000
 stale_seconds=120
 watched_images="adguard=adguard/adguardhome homepage=ghcr.io/gethomepage/homepage jellyfin=jellyfin/jellyfin qbittorrent=lscr.io/linuxserver/qbittorrent prowlarr=lscr.io/linuxserver/prowlarr sonarr=lscr.io/linuxserver/sonarr radarr=lscr.io/linuxserver/radarr byparr=ghcr.io/thephaseless/byparr seerr=ghcr.io/seerr-team/seerr"
+restart_services="homepage kuma jellyfin qbittorrent prowlarr sonarr radarr byparr seerr beszel beszel-agent"
+restart_settle="${HOME_HUB_RESTART_SETTLE:-5}"
 switches="DAILY_SUMMARY DEALS TRAIN_ALERTS CHORES SESSIONS SPOTIFY TALK PROJECTOR MORNING SWITCHES"
 apply_both="MORNING GOODNIGHT RECAP WRAPPED TRAIN_ALERTS WATCHERS_TRAINS WALL_GLOW_STATES WALL_LOW_POWER WALL_SURFACES WALL_CITY_STANDBY WALL_MAP WALL_ROOM_TWIN WALL_GAME_CARD NFC SPOTIFY LIBRARY PARTY_LIGHTS WLED NETWORK_ADGUARD DAILY_SUMMARY SERVER_BESZEL HEALTH_KUMA ROADMAP DEALS TRAIN_JOURNEYS TRAIN_DIAGRAM TRAIN_MAP_LINE RAIL_RADAR TRAINS_HOME TRAINS_CHANGE_WATCH MEDIA_JELLYFIN MEDIA_QBIT MEDIA_RADARR MEDIA_SONARR MEDIA_SEERR"
 apply_off_only="REMINDERS_LATER GOOGLE_CALENDAR GMAIL RECAP_SUNDAY DIARY DOG_LOG FORECAST_HERE TALK PATTERNS EXPLAIN TEACH TIMINGS HOUSE_SOUNDS WAND WALL_VOICE WALL_PINS WALL_TRACKPAD WALL_CAST_TALK MUSIC_BARS WALL_PROJECTS_BRAIN WALL_MAP_MARKS WALL_GAMES GUEST_WIFI MISSION SHARED DECK LIBRARY_PLAY LIBRARY_PHONE LIBRARY_YOUTUBE LIBRARY_YOUTUBE_SUBS STEAM XBOX ACHIEVEMENTS GAMES_FRIENDS FOOTBALL PARTY DEVICES DEVICES_PING EXPLORER ROOM_TWIN PROJECTOR PROJECTOR_OPEN_HUB NETWORK_TAILSCALE NOTIFY_BATCH WATCHERS_ACT UPDATE_WATCH API_QUIET_LOGS NIGHTLY_TESTS CANVAS MCP_CANVAS CANVAS_PICTURES CANVAS_PAGES CANVAS_JARVIS_PAGES SESSIONS GITHUB PROJECTS_BRAIN DEALS_PAGE PARTS_DEALS DECKBUILDER DELIVERIES DAY_MAP DAY_MAP_MUSIC TRAMS TRAM_TIMETABLE TRAIN_EXPLORER TRAIN_SHARE RAIL_STATIONS REACH_MAP DISRUPTIONS LEAVE_PLANNER PLANES WALL_DAY_MAP LOCATION WHO_HOME MEDIA_REQUESTS MCP_PLACES LOCATION_HOME"
@@ -67,7 +69,12 @@ limit_for() {
     echo 1200
     return
   fi
+  if [[ "$1" =~ ^restart-[a-z0-9-]{2,30}$ ]]; then
+    echo 240
+    return
+  fi
   case "$1" in
+    runner-can) echo 30 ;;
     image-digests) echo 120 ;;
     rebuild-api) echo 900 ;;
     run-tests) echo 2400 ;;
@@ -478,6 +485,41 @@ update_job() {
   return "$status"
 }
 
+restart_service() {
+  local service
+  for service in $restart_services; do
+    if [ "$service" = "$1" ]; then
+      printf '%s' "$service"
+      return 0
+    fi
+  done
+  return 1
+}
+
+restart_job() {
+  local service status
+  service=$(restart_service "$1") || { echo "that app isn't on the runner's list of ones it restarts"; return 65; }
+  echo "restarting $service"
+  timeout --kill-after=30 180 docker compose --ansi never restart "$service"
+  status=$?
+  if [ "$status" != 0 ]; then
+    echo "the restart of $service failed (exit $status): see docker compose ps"
+    return "$status"
+  fi
+  sleep "$restart_settle"
+  if [ -z "$(timeout --kill-after=5 15 docker compose --ansi never ps --status running -q "$service" 2> /dev/null)" ]; then
+    echo "$service was restarted but isn't running: see docker compose ps and its logs"
+    return 76
+  fi
+  echo "$service is running again"
+}
+
+write_can() {
+  local service list=""
+  for service in $restart_services; do list+="\"$service\","; done
+  printf '{"at":"%s","restart":[%s]}\n' "$(now)" "${list%,}" > "$results/.runner-can.json.tmp" && mv -f "$results/.runner-can.json.tmp" "$results/runner-can.json"
+}
+
 test_package() {
   (
     set -o pipefail
@@ -519,6 +561,12 @@ run_job() {
       ;;
     update-*)
       update_job "${1#update-}"
+      ;;
+    restart-*)
+      restart_job "${1#restart-}"
+      ;;
+    runner-can)
+      write_can && echo "wrote which apps this runner can restart"
       ;;
     session-start-*)
       session_job start "${1#session-start-}"
@@ -617,6 +665,11 @@ handle() {
     say "request $id refused: a container that isn't on the update watch's list"
     return
   fi
+  if [[ "$job" =~ ^restart-(.*)$ ]] && ! restart_service "${BASH_REMATCH[1]}" > /dev/null; then
+    write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"refused\",\"why\":\"that app isn't on the runner's list of ones it restarts\",\"endedAt\":\"$(now)\"}"
+    say "request $id refused: an app that isn't on the list of ones it restarts"
+    return
+  fi
   if [[ "$job" =~ ^session-(start|stop)-(.*)$ ]] && ! session_line "${BASH_REMATCH[2]}" > /dev/null; then
     write_result "$id" "{\"id\":\"$id\",\"job\":\"$job\",\"state\":\"refused\",\"why\":\"that session isn't in the runner's settings\",\"endedAt\":\"$(now)\"}"
     say "request $id refused: a session that isn't in the settings"
@@ -680,6 +733,8 @@ case "$(lock_state)" in
     exit 0
     ;;
 esac
+
+write_can || say "couldn't write $results/runner-can.json"
 
 shopt -s nullglob
 count=0

@@ -4,6 +4,7 @@ import { actionQuestion, describeAction, hubActionTools, hubLaterTools, lookupMs
 import { lookUpToolName } from "./look-up-tool.js";
 import { fitsPhone, phoneQuestion } from "./phone.js";
 import { phoneWordQuestion } from "./phone-words.js";
+import { restartNames } from "./restart-tools.js";
 import { pageToolName } from "./wall-page.js";
 
 const wide = "\u{1f600}";
@@ -61,6 +62,7 @@ async function longestOfEach(): Promise<Record<string, string>> {
     spotify_queue_add: actionQuestion("spotify_queue_add", { uri, device }),
     spotify_transfer: actionQuestion("spotify_transfer", { device, play: true }),
     party_skip_vote: actionQuestion("party_skip_vote", {}),
+    restart_apps: actionQuestion("restart_apps", { apps: Object.keys(restartNames) }),
     open_door: actionQuestion("open_door", {}),
     close_door: actionQuestion("close_door", {}),
     spotify_playlist_add: actionQuestion("spotify_playlist_add", { uris: Array.from({ length: 100 }, () => track), playlist: "a".repeat(22) }),

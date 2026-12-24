@@ -26,6 +26,8 @@ export const toolFeatures: Readonly<Record<string, ToolFeature>> = {
   snooze_reminder: "reminders",
   get_chore: "chores",
   run_chore: "chores",
+  get_restarts: "chores",
+  restart_apps: "chores",
   get_nightly_tests: "chores",
   get_sessions: "sessions",
   get_events: "events",

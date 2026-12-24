@@ -117,7 +117,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "The server",
     says: "Health, alerts, downloads, backups, containers, updates, the network and watchers; anything that changes asks your yes",
     switches: ["JARVIS_HUB_TOOLS", "JARVIS_HUB_ACTIONS"],
-    tools: ["get_status", "get_alerts", "get_features", "get_downloads", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_held_notifications", "get_chore", "get_nightly_tests", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_image_updates", "get_diagnostics", "get_explorer", "get_screens", "get_connections", "get_parts", "get_app_opens", "stop_download", "start_download", "add_watcher", "cancel_watcher", "run_chore", "update_container"],
+    tools: ["get_status", "get_alerts", "get_features", "get_downloads", "get_wifi_reconnects", "get_backup", "get_watchers", "get_expiries", "get_doctor", "get_held_notifications", "get_chore", "get_restarts", "restart_apps", "get_nightly_tests", "get_network", "get_containers", "get_memory_watch", "get_monitors", "get_updates", "get_backup_drill", "get_image_updates", "get_diagnostics", "get_explorer", "get_screens", "get_connections", "get_parts", "get_app_opens", "stop_download", "start_download", "add_watcher", "cancel_watcher", "run_chore", "update_container"],
   },
   {
     id: "time",

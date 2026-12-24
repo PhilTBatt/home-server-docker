@@ -333,7 +333,7 @@ rm -f "$work/hub/chores/requests/$id1.job"
 mkfifo "$work/hub/chores/requests/$id1.job"
 output=$(timeout 20 bash -c "$(declare -f run); work='$work'; script='$script'; run")
 check "a pipe named like a request is set aside, never read" "" "$(cat "$work/docker.log")"
-check "with no result for it" "" "$(ls "$work/hub/chores/results" | grep -v '^\.')"
+check "with no result for it" "" "$(ls -I runner-can.json "$work/hub/chores/results" | grep -v '^\.')"
 
 fresh
 printf 'rebuild-api' > "$work/hub/chores/requests/$id1.job"
@@ -346,7 +346,7 @@ echo rebuild-api > "$work/hub/chores/requests/abc.job"
 echo rebuild-api > "$work/hub/chores/requests/0123456789ABCDEF.job"
 output=$(run)
 check "a request whose name isn't 16 hex characters is set aside without running" "" "$(cat "$work/docker.log")$(ls "$work/hub/chores/requests")"
-check "and gets no result" "" "$(ls "$work/hub/chores/results")"
+check "and gets no result" "" "$(ls -I runner-can.json "$work/hub/chores/results")"
 check_has "and the log says so" "set aside something in chores/requests that isn't a request" "$output"
 
 fresh
@@ -420,7 +420,7 @@ for i in $(seq 1 25); do
 done
 echo keep > "$work/hub/chores/results/README.md"
 run > /dev/null
-check "it keeps the last 20 results and their output" "20 20" "$(ls "$work/hub/chores/results" | grep -c '\.json$') $(ls "$work/hub/chores/results" | grep -c '\.out$')"
+check "it keeps the last 20 results and their output" "20 20" "$(ls -I runner-can.json "$work/hub/chores/results" | grep -c '\.json$') $(ls -I runner-can.json "$work/hub/chores/results" | grep -c '\.out$')"
 check "the newest ones" "yes" "$([ -e "$work/hub/chores/results/$(printf '%016x' 25).json" ] && [ ! -e "$work/hub/chores/results/$(printf '%016x' 1).json" ] && echo yes || echo no)"
 check "and never removes anything else" "keep" "$(cat "$work/hub/chores/results/README.md")"
 
@@ -1182,7 +1182,7 @@ check "and the runner's main switches that aren't in its list of those the phone
 check "and Jarvis's own list, which words his yes question, is the same" "$hub_by_hand" "$(sed -n -E 's/^export const switchesOnByHand = \[(.*)\];$/\1/p' "$here/../jarvis/src/hub-tools.ts" | tr -d '",')"
 check "and each of the others is one the phone switches both ways" "" "$(for key in $hub_switches; do [[ " $hub_by_hand " == *" $key "* ]] || grep -q "^  { key: \"$key\",.* phone: \"both\" },$" "$registry" || printf '%s ' "$key"; done)"
 
-for job in rebuild-api run-tests pull-images image-digests explain session-start-docker; do
+for job in rebuild-api run-tests pull-images image-digests explain session-start-docker restart-jellyfin runner-can; do
   for env in '' 'CHORES=off\nSESSIONS=on\n' 'SESSIONS=on\n' '#CHORES=on\nSESSIONS=on\n'; do
     fresh
     sessions_ok
@@ -1211,6 +1211,74 @@ printf 'export CHORES = "on"\n' > "$work/hub/api/.env"
 ask "$id1" rebuild-api
 run > /dev/null
 check_has "the line is read the way the lockdown check reads api/.env, so export, spaces and quotes are fine" '"state":"done"' "$(result "$id1")"
+
+restart_ts="$here/../api/src/modules/chores/restart.ts"
+restarts=$(sed -n 's/^restart_services="\(.*\)"$/\1/p' "$script")
+check "the runner restarts only these" "homepage kuma jellyfin qbittorrent prowlarr sonarr radarr byparr seerr beszel beszel-agent" "$restarts"
+check "the hub's list is the runner's, in the same order" "$restarts" "$(sed -n 's/^  { service: "\([a-z0-9-]*\)", name: ".*" },$/\1/p' "$restart_ts" | paste -sd ' ')"
+check "the tools' list is the runner's too" "$restarts" "$(sed -n 's/^export const restartServices = \[\(.*\)\] as const;$/\1/p' "$here/../mcp/src/restart-tools.ts" | tr -d '",')"
+check "and Jarvis's" "$restarts" "$(sed -n 's/^export const restartNames: .* = { \(.*\) };$/\1/p' "$here/../jarvis/src/restart-tools.ts" | grep -oE '(^|, )("[a-z-]+"|[a-z]+):' | tr -d '", :' | paste -sd ' ')"
+services=$(awk '/^services:/ { on = 1; next } /^[a-z]/ { on = 0 } on && /^  [a-z][a-z0-9-]*:$/ { print substr($1, 1, length($1) - 1) }' "$here/../docker-compose.yaml")
+never=$(sed -n 's/^export const neverRestarted = \[\(.*\)\] as const;$/\1/p' "$restart_ts" | tr -d '",')
+check "every service in the compose file is on the list, or named in the hub as one that's never restarted" "$(sort <<< "$services" | paste -sd ' ')" "$(tr ' ' '\n' <<< "$restarts $never" | sort | paste -sd ' ')"
+for service in $restarts; do
+  fresh
+  ask "$id1" "restart-$service"
+  HOME_HUB_RESTART_SETTLE=0 run > /dev/null
+  check "restart-$service restarts that one app and looks whether it's running, and nothing else" "$work/hub :: compose --ansi never restart $service
+$work/hub :: compose --ansi never ps --status running -q $service" "$(cat "$work/docker.log")"
+  check_has "and says so" "\"job\":\"restart-$service\",\"state\":\"done\",\"exit\":0" "$(result "$id1")"
+  check_has "with 4 minutes at most" '"limitSeconds":240}' "$(result "$id1")"
+done
+for service in api caddy adguard jarvis ears whisper openwakeword kokoro piper mcp openscad; do
+  fresh
+  ask "$id1" "restart-$service"
+  output=$(run)
+  check "restart-$service is never run" "" "$(cat "$work/docker.log")"
+  check_has "$service is refused, by name" "\"job\":\"restart-$service\",\"state\":\"refused\",\"why\":\"that app isn't on the runner's list of ones it restarts\"" "$(result "$id1")"
+  check_has "and the log says why" "request $id1 refused: an app that isn't on the list of ones it restarts" "$output"
+done
+for job in 'restart-jellyfin;id' 'restart-$(id)' 'restart-JELLYFIN' 'restart-' 'restart-jellyfin api' 'restart-*' 'restart' 'restart---help' ' restart-jellyfin'; do
+  fresh
+  ask "$id1" "$job"
+  run > /dev/null
+  check "\"$job\" runs nothing" "" "$(cat "$work/docker.log")"
+  check_has "and is refused" '"state":"refused"' "$(result "$id1")"
+done
+fresh
+ask "$id1" restart-jellyfin
+DOCKER_FAIL=" restart " HOME_HUB_RESTART_SETTLE=0 run > /dev/null
+check "a restart that fails is passed on, and it isn't asked for again" "$work/hub :: compose --ansi never restart jellyfin" "$(cat "$work/docker.log")"
+check_has "with its exit code" '"state":"done","exit":3' "$(result "$id1")"
+cat > "$work/bin/docker.quiet" <<'FAKE'
+#!/bin/bash
+echo "$PWD :: $*" >> "$DOCKER_LOG"
+exit 0
+FAKE
+chmod +x "$work/bin/docker.quiet"
+mv "$work/bin/docker" "$work/bin/docker.kept"
+cp "$work/bin/docker.quiet" "$work/bin/docker"
+fresh
+ask "$id1" restart-sonarr
+HOME_HUB_RESTART_SETTLE=0 run > /dev/null
+check_has "an app that isn't running after its restart is a failure, never called back up" '"state":"done","exit":76' "$(result "$id1")"
+check_has "in words" "sonarr was restarted but isn't running" "$(cat "$work/hub/chores/results/$id1.out")"
+mv -f "$work/bin/docker.kept" "$work/bin/docker"
+check "nothing in a restart ever starts, builds or recreates anything" "0" "$(sed -n '/^restart_job() {/,/^}/p' "$script" | grep -cE 'compose .* (up|run|build|pull|down|start|rm|exec)( |$)')"
+
+can="$work/hub/chores/results/runner-can.json"
+fresh
+ask "$id1" runner-can
+run > /dev/null
+check "asked what it can do, the runner touches nothing" "" "$(cat "$work/docker.log")"
+check "and writes the apps it can restart, for the hub" "$restarts" "$(python3 -I -c 'import json,sys; print(" ".join(json.load(sys.stdin)["restart"]))' < "$can")"
+check_has "and the request ends well" '"job":"runner-can","state":"done","exit":0' "$(result "$id1")"
+fresh
+run > /dev/null
+check "run by hand with nothing asked for, it writes it too, so the hub knows a new copy is in" "yes" "$([ -s "$can" ] && echo yes)"
+ask "$id1" rebuild-api
+run > /dev/null
+check "and pruning old results leaves it" "yes" "$([ -s "$can" ] && echo yes)"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]
