@@ -20,6 +20,7 @@ export const lookPages = {
   how: () => import("./wall-look-how.js"),
   ask: () => import("./wall-look-ask.js"),
   settings: () => import("./wall-look-settings.js"),
+  departures: () => import("./wall-look-departures.js"),
   sky: () => import("./wall-look-sky.js"),
   morning: () => import("./wall-look-morning.js"),
   daymap: () => import("./wall-look-daymap.js"),

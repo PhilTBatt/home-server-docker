@@ -7,13 +7,13 @@ import { matchers, phrases } from "./phrases.js";
 import { pageToolName } from "./wall-page.js";
 
 type Line = { id: string; tab: string; head: string; says: string; by: string | null; claude: string | null; tools: string[]; his: string[]; hub: string[]; guests?: string };
-type Asks = { askLines: Line[]; askTops: Line[]; showTiles: { id: string; says: string; page: string; tab?: string }[]; filled(words: string, names: Record<string, string | null>): string | null; said(words: string): string; lightToSay(names: string[]): string; switchesTaken: string[] };
+type Asks = { askLines: Line[]; askTops: Line[]; stationAsks: { from: Line; show: Line }; showTiles: { id: string; says: string; page: string; tab?: string }[]; filled(words: string, names: Record<string, string | null>): string | null; said(words: string): string; lightToSay(names: string[]): string; switchesTaken: string[] };
 type Pages = { wallPages: { id: string; title: string; say: string[] }[] };
 
-const { askLines, askTops, showTiles, filled, said, lightToSay, switchesTaken } = (await import(new URL("../../api/src/modules/look/asks.ts", import.meta.url).href)) as Asks;
+const { askLines, askTops, stationAsks, showTiles, filled, said, lightToSay, switchesTaken } = (await import(new URL("../../api/src/modules/look/asks.ts", import.meta.url).href)) as Asks;
 const { wallPages } = (await import(new URL("../../api/src/modules/wall/pages.ts", import.meta.url).href)) as Pages;
-const names = { light: "desk lamp", tv: "bedroom", app: "Jellyfin" };
-const lines = [...askLines, ...askTops];
+const names = { light: "desk lamp", tv: "bedroom", app: "Jellyfin", station: "Lakeside" };
+const lines = [...askLines, ...askTops, ...Object.values(stationAsks)];
 
 function caughtBy(words: string): string[] {
   return phrases

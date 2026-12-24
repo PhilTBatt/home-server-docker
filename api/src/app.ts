@@ -61,7 +61,7 @@ import { createPlanes, within, type Planes } from "./modules/planes/feed.js";
 import { planesRoute } from "./modules/planes/routes.js";
 import { createStationBoards, type StationBoards } from "./modules/stations/board.js";
 import { departuresWallPage } from "./modules/stations/page.js";
-import { createStationFavourites, type StationFavourites } from "./modules/stations/favourites.js";
+import { createStationFavourites, favouritesNow, type StationFavourites } from "./modules/stations/favourites.js";
 import { stationRoutes } from "./modules/stations/routes.js";
 import { createBins, type Bins } from "./modules/bins/collections.js";
 import { binsRoutes, withBinsCard } from "./modules/bins/routes.js";
@@ -1379,6 +1379,11 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       wanted: (ask) => ask.picked === "trainrun" || openedFor(desk.view(ask.now.getTime()).page?.ageMs ?? null, trainExplorer?.shownAt() ?? null, ask.now),
     },
     departures: {
+      boards: stationWall ? stationBoards : undefined,
+      favourites: stationBoards === undefined ? undefined : () => favouritesNow(stationBoards, stationFavourites, ownStations),
+      own: ownStations,
+      search: journeySearch === undefined ? undefined : (asked) => journeySearch.search(asked),
+      asks: (at) => hisNeeds(jarvisSwitches.view(at.getTime()))?.has("tools") ?? null,
     },
     server: {
       doctor: doctorShown,

@@ -4,7 +4,7 @@ export type HubNeed = "lights" | "spotify" | "reminders" | "printer" | "restart"
 export type AskLine = { id: string; tab: AskTab; head: string; says: string; by: string | null; claude: string | null; tools: readonly string[]; his: readonly HisNeed[]; hub: readonly HubNeed[]; guests?: "too" | "only" };
 export type ShowTile = { id: string; head: string; says: string; thing: ShowThing; page: string; tab?: string };
 export type ShowThing = "outside" | "city" | "print" | "train" | "week" | "moon" | "films" | "game" | "record";
-export type AskNames = { light: string | null; tv: string | null; app: string | null };
+export type AskNames = { light: string | null; tv: string | null; app: string | null; station?: string | null };
 
 const code = (id: string, tab: AskTab, head: string, says: string, by: string, more: Partial<AskLine> = {}): AskLine => ({ id, tab, head, says, by, claude: null, tools: [], his: [], hub: [], ...more });
 const claude = (id: string, tab: AskTab, head: string, says: string, why: string, more: Partial<AskLine> = {}): AskLine => ({ id, tab, head, says, by: null, claude: why, tools: [], his: [], hub: [], ...more });
@@ -45,6 +45,11 @@ export const askTops: readonly AskLine[] = [
   code("light-down", "doit", "", "Turn the {light} down", "lights-level", { hub: ["lights"], guests: "too" }),
 ];
 
+export const stationAsks = {
+  from: claude("trains-from", "findout", "Trains", "Trains from {station}", "he works out which station is meant and reads its board", { tools: ["get_station_board"], his: ["tools"] }),
+  show: claude("station-board", "ask", "Trains", "Show me the board at {station}", "he works out which station is meant and puts its board up", { tools: ["show_station_board"], his: ["tools"] }),
+} as const;
+
 export const showTiles: readonly ShowTile[] = [
   { id: "weather", head: "The weather", says: "show me the weather", thing: "outside", page: "weather" },
   { id: "city", head: "The city", says: "show me the server", thing: "city", page: "server" },
@@ -65,7 +70,7 @@ export function said(words: string): string {
 }
 
 export function filled(words: string, names: AskNames): string | null {
-  const whole = words.replace(/\{(light|tv|app)\}/g, (_, name: keyof AskNames) => names[name] ?? "{}");
+  const whole = words.replace(/\{(light|tv|app|station)\}/g, (_, name: keyof AskNames) => names[name] ?? "{}");
   return whole.includes("{}") || whole.length > mostSaid ? null : whole;
 }
 
