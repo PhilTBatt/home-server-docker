@@ -2,7 +2,7 @@ import type { BeszelRead } from "../beszel/types.js";
 import type { DoctorReport } from "../system/doctor.js";
 import { healthPage, type HealthPage } from "../wall/health.js";
 import { districtOfGroup, type District } from "../wall/growth.js";
-import { matchesContainer } from "../wall/container-states.js";
+import { matchesContainer, seeing } from "../wall/container-states.js";
 import { serverNodes, type MapGroup } from "../wall/server-map.js";
 import { clockOf } from "./parts.js";
 
@@ -70,7 +70,8 @@ export function appsNow(health: HealthPage, beszel: BeszelRead | null | undefine
 }
 
 export function appsFrom(report: DoctorReport | null, beszel: BeszelRead | null | undefined): Apps {
-  return appsNow(healthPage(report, null, beszel), beszel);
+  const seen = seeing(beszel);
+  return appsNow(healthPage(report, null, seen), seen);
 }
 
 export function namesOf(apps: readonly { name: string }[]): string {

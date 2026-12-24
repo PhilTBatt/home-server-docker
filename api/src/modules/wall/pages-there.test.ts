@@ -74,7 +74,7 @@ const switchedOffWords = [["GET", "/page-review", pageReviewOff], ["GET", "/city
 const wallPagesOff = [["/stations/show", { station: "GGG" }, stationWallOff], ["/train-explorer/show", { from: "XAC", at: "12:33" }, explorerWallOff]] as const;
 
 const dir = await mkdtemp(join(tmpdir(), "pages-there-"));
-after(() => rm(dir, { recursive: true, force: true }));
+after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
 
 const at = "2026-12-18T10:00:00.000Z";
 const league = { source: { state: "ok" as const, why: null }, at, season: 2026, matchday: 1, round: [], roundRead: true, recent: [], team: [], table: null, dropped: 0 };
@@ -105,6 +105,8 @@ async function hubWith(lines: Record<string, string>, mode = "normal") {
     events: createEventFeed({ store: createEventStore(join(dir, "events")) }),
     notebook: createNotebook({ folder: join(dir, "notebook") }),
     builtPagesFile: join(dir, "built.json"),
+    opensFile: join(dir, "app-opens.json"),
+    printerDir: dir,
     pageReviewFile: join(dir, "review.json"),
     partyFile: join(dir, "party.json"),
     circuitsFile: join(dir, "circuits.json"),

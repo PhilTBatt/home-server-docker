@@ -21,6 +21,8 @@ export const restartJobPattern = /^restart-([a-z0-9-]{2,30})$/;
 export const mostCanBytes = 2_048;
 export const canFirstMs = 90_000;
 export const canAgainMs = [10 * 60_000, 60 * 60_000, 12 * 60 * 60_000] as const;
+export const canKeepMs = 6 * 60 * 60_000;
+export const canFreshMs = 24 * 60 * 60_000;
 export const canLookMs = 2_000;
 export const canWaitMs = 20_000;
 export const canAskGapMs = 60_000;
@@ -37,7 +39,12 @@ export const restartWhys = {
   going: "A restart is still going: one lot at a time",
   gone: "The runner's answer was lost",
   slow: "It took too long",
+  afterSlow: "The one before it took too long, so this one wasn't tried",
 } as const;
+
+export function canLookIn(turn: number): number {
+  return turn < 0 ? canKeepMs : turn === 0 ? canFirstMs : canAgainMs[Math.min(turn - 1, canAgainMs.length - 1)];
+}
 
 export type RestartState = "waiting" | "restarting" | "back" | "failed" | "not done";
 export type RestartRow = RestartApp & { state: RestartState; why: string | null; endedAt: string | null };
@@ -118,7 +125,7 @@ export function createRestarts(options: {
   let timer: NodeJS.Timeout | null = null;
   let stopped = false;
 
-  const setUp = () => can !== null && can.apps.length > 0 && can.at >= oldAt;
+  const setUp = () => can !== null && can.apps.length > 0 && can.at >= oldAt && clock().getTime() - can.at <= canFreshMs;
   const shut = () => (options.locked() ? restartWhys.locked : options.guest() ? restartWhys.guest : null);
 
   async function look(): Promise<void> {
@@ -159,12 +166,13 @@ export function createRestarts(options: {
     return asking;
   }
 
-  async function one(row: RestartRow): Promise<void> {
-    const end = (state: RestartState, why: string | null) => {
+  async function one(row: RestartRow): Promise<boolean> {
+    const end = (state: RestartState, why: string | null, silent = false) => {
       row.state = state;
       row.why = why;
       row.endedAt = clock().toISOString();
       options.log?.info?.({ app: row.service, state }, "a restart ended");
+      return silent;
     };
     for (let waited = 0; ; waited += restartLookMs) {
       const no = shut();
@@ -178,6 +186,7 @@ export function createRestarts(options: {
       row.state = "restarting";
       const result = await ended(asked.id, restartWaitMs, restartLookMs);
       if (result === null) return end("failed", restartWhys.gone);
+      if (result.state === "waiting" || result.state === "running") return end("failed", restartWhys.slow, true);
       if (result.state === "done") return end(result.exit === 0 ? "back" : "failed", result.exit === 0 ? null : result.timedOut === true ? restartWhys.slow : "It didn't come back up");
       if (tooOld(result)) oldAt = clock().getTime();
       return end(result.state === "refused" || result.state === "dropped" ? "not done" : "failed", tooOld(result) ? restartWhys.notSetUp : (result.why ?? restartWhys.slow));
@@ -185,7 +194,11 @@ export function createRestarts(options: {
   }
 
   async function run(): Promise<void> {
-    for (const row of rows) await one(row).catch(() => Object.assign(row, { state: "failed", why: restartWhys.gone, endedAt: clock().toISOString() }));
+    let silent = false;
+    for (const row of rows) {
+      if (silent) Object.assign(row, { state: "not done", why: restartWhys.afterSlow, endedAt: clock().toISOString() });
+      else silent = await one(row).catch(() => (Object.assign(row, { state: "failed", why: restartWhys.gone, endedAt: clock().toISOString() }), false));
+    }
   }
 
   function shownRows(): RestartRow[] {
@@ -198,9 +211,9 @@ export function createRestarts(options: {
       void refresh()
         .catch(() => false)
         .then((ready) => {
-          if (!stopped && !ready) plan(turn + 1);
+          if (!stopped) plan(ready ? -1 : Math.max(turn, 0) + 1);
         });
-    }, turn === 0 ? canFirstMs : canAgainMs[Math.min(turn - 1, canAgainMs.length - 1)]);
+    }, canLookIn(turn));
     timer.unref();
   }
 

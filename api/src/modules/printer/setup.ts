@@ -299,11 +299,11 @@ export function createPrinterParts(options: PartsOptions & { connect?: Connect }
   };
 }
 
-export type PrinterWiring = { prefix: string; config: Config; parts?: PrinterParts; guest: () => boolean; locked: () => boolean; phoneLogin?: (request: FastifyRequest) => Promise<string | null> };
+export type PrinterWiring = { prefix: string; config: Config; parts?: PrinterParts; dir?: string; guest: () => boolean; locked: () => boolean; phoneLogin?: (request: FastifyRequest) => Promise<string | null> };
 export type PrinterSetUp = { parts?: PrinterParts; wallPage: (() => Promise<PrinterWallPage>) | undefined; lapsePage?: () => Promise<LapseWallPage>; stores: PersonalStore[]; receiveSliced: PrinterParts["receiveSliced"] | undefined };
 
 export function setUpPrinter(app: FastifyInstance, wiring: PrinterWiring): PrinterSetUp {
-  const parts = wiring.config.printer === undefined ? undefined : (wiring.parts ?? createPrinterParts({ settings: wiring.config.printer, shut: wiring.locked, watch: wiring.config.printWatch?.settings }));
+  const parts = wiring.config.printer === undefined ? undefined : (wiring.parts ?? createPrinterParts({ settings: wiring.config.printer, shut: wiring.locked, watch: wiring.config.printWatch?.settings, dir: wiring.dir }));
   const origins = ownOrigins(wiring.config.hubHostname);
   app.register(printerRoutes, { prefix: wiring.prefix, on: parts !== undefined, watch: parts?.watch, guest: wiring.guest, locked: wiring.locked, origins });
   app.register(printerControlRoutes, { prefix: wiring.prefix, on: parts !== undefined, control: parts?.control, guest: wiring.guest, locked: wiring.locked, origins, who: async (request) => (await wiring.phoneLogin?.(request)) ?? "login" });

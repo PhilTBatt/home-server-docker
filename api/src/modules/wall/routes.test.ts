@@ -491,6 +491,23 @@ test("only a listed page, opened in a known way, is taken", async () => {
   assert.equal((await app.inject({ method: "GET", url: "/wall/jarvis" })).json().page, null);
 });
 
+test("with guests here an old page that's hidden is hidden under every name it's read by", async () => {
+  const watching = { kind: "media", playing: [{ who: "MADE-UP-WATCHER" }] };
+  const { app, mode } = await pagesApp({ privatePages: ["media"], mode: "guest", pageDetails: { media: async () => watching, library: async () => ({ kind: "library" }) } });
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "library", by: "words" } })).statusCode, 200);
+  for (const name of ["media", "downloads"]) {
+    const read = await app.inject({ method: "GET", url: `/wall/pages/${name}` });
+    assert.deepEqual([read.statusCode, read.json()], [403, privateInGuest], name);
+    assert.ok(!read.body.includes("MADE-UP-WATCHER"));
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/wall/pages/everything" })).statusCode, 200, "the rest of the page is still read");
+  const listed = (await app.inject({ method: "GET", url: "/wall/pages" })).json().pages.find((page: { id: string }) => page.id === "library");
+  assert.deepEqual(listed.tabs.filter((tab: { private: boolean }) => tab.private).map((tab: { id: string }) => tab.id), ["media", "downloads"], "and Jarvis is told both are private");
+  mode.now = "normal";
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", payload: { page: "library", by: "words" } })).statusCode, 200);
+  for (const name of ["media", "downloads"]) assert.deepEqual((await app.inject({ method: "GET", url: `/wall/pages/${name}` })).json().details, watching, name);
+});
+
 test("a private page isn't opened in guest mode, and one already open disappears when guest mode starts", async () => {
   const { app, mode } = await pagesApp({ privatePages: ["deals"], mode: "guest" });
   const refused = await app.inject({ method: "POST", url: "/wall/page", payload: { page: "deals", by: "words" } });

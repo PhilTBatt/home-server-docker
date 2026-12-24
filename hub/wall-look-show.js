@@ -2,6 +2,7 @@
 import { lookTall, lookWide, lookColours } from "./wall-look-pen.js";
 import { createStage } from "./wall-look-stage.js";
 import { createLookFeed } from "./wall-look-feed.js";
+import { forgetPrinter } from "./wall-look-printer.js";
 import { stepsByPhone } from "./wall-look-places.js";
 import { barTabs, captionLine, captionNow, homeTabNow, keepStep, keptStep, lookScale, spotTargets, tabBeside, tabOf } from "./wall-look.js";
 
@@ -173,13 +174,17 @@ export function createLookShow(parts) {
       last = at;
       if (at !== null && guest !== null && at.guest !== guest) {
         feed.forget();
+        forgetPrinter();
         mine = null;
         myHome = null;
         held = null;
       }
       if (at !== null) guest = at.guest;
       if (at === null || at.moment === "locked") {
-        if (at !== null) feed.forget();
+        if (at !== null) {
+          feed.forget();
+          forgetPrinter();
+        }
         if (shown || up !== null) {
           stage?.blank();
           views?.forgetFrame(parts.holder);

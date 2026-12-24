@@ -75,7 +75,7 @@ function layerWords(layer: number | null, layers: number | null): string | null 
   return layer === null || layers === null || layers === 0 ? null : `${Math.min(layer, layers)} of ${layers}`;
 }
 
-function goingWell(now: NowFacts, watch: WatchFacts | null, at: number): boolean {
+export function goingWell(now: Pick<NowFacts, "tone"> & { errors: readonly string[] }, watch: Pick<WatchFacts, "verdict" | "at" | "everyMinutes"> | null, at: number): boolean {
   return now.errors.length === 0 && now.tone === "ok" && watch !== null && watch.verdict === "fine" && watch.at !== null && at - Date.parse(watch.at) < 2 * watch.everyMinutes * 60_000;
 }
 

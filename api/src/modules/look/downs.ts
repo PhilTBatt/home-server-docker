@@ -2,7 +2,7 @@ import { mkdir, readFile, rename } from "node:fs/promises";
 import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import type { BeszelRead } from "../beszel/types.js";
-import { matchesContainer } from "../wall/container-states.js";
+import { matchesContainer, seeing } from "../wall/container-states.js";
 import { cityApps } from "./apps.js";
 
 export const downsFile = "/data/apps-down.json";
@@ -47,7 +47,7 @@ export function createDowns(options: { read: () => Promise<BeszelRead>; file?: s
 
   const once = async () => {
     downs ??= await load();
-    const read = await options.read().catch(() => null);
+    const read = seeing(await options.read().catch(() => null));
     if (read === null || read.source.state !== "ok") return;
     const at = now();
     const running = new Set(cityApps.filter((app) => read.containers.some((container) => matchesContainer(app.id, container.name))).map((app) => app.id));

@@ -16,7 +16,8 @@ export const changeMs = 1_300;
 export const barWide = 1728;
 export const stepKeptMs = 7 * 24 * 60 * 60 * 1000;
 export const looks = ["old", "new"];
-export const mostTabs = 40;
+export const mostTabs = 41;
+export const overKeptMs = 10_000;
 const lookKey = "home-hub-wall-look";
 const stepKey = "home-hub-wall-look-step";
 
@@ -124,6 +125,13 @@ export function momentOf(now) {
   return "home";
 }
 
+/** @param {LookPage} page @returns {string} */
+export function leaveKeyOf(page) {
+  const way = page.tabs.find((tab) => tab.id === "theway")?.body?.draw;
+  if (isObject(way) && typeof way.name === "string" && typeof way.time === "string") return `${String(way.end)}/${way.name}/${way.time}`;
+  return `${page.id}/${page.tabs[0]?.body?.kick ?? ""}`;
+}
+
 /** @param {{ yaw: number, pitch: number, zoom: number }} turn @returns {{ yaw: number, pitch: number, zoom: number } | null} */
 export function heldTurn({ yaw, pitch, zoom }) {
   const near = Math.min(3, Math.max(1, zoom));
@@ -137,7 +145,7 @@ export function heldTurn({ yaw, pitch, zoom }) {
  * @returns {{ text: string, due: string, from: string } | null}
  */
 export function soonTimer(timers, now, hidden) {
-  const running = timers.filter((one) => one.timer === true && Date.parse(one.due) > now).sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
+  const running = timers.filter((one) => one.timer === true && Date.parse(one.due) > now - overKeptMs).sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
   const first = running[0];
   return first === undefined ? null : { text: hidden || first.text.trim() === "" ? "Timer" : first.text, due: first.due, from: first.from };
 }

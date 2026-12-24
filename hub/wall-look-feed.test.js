@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handClock } from "./wall-look-canvas-rig.js";
 import { full } from "./wall-look-fixtures/home.js";
-import { askAgainMs, createLookFeed, homeEveryMs, joined, keptAnswerMs, mostKeptPages, pageEveryMs, quickPages } from "./wall-look-feed.js";
+import { askAgainIn, askAgainMost, askAgainMs, createLookFeed, homeEveryMs, oddMost, joined, keptAnswerMs, mostKeptPages, pageEveryMs, quickPages } from "./wall-look-feed.js";
 
 /** @param {string} id @param {Record<string, string | null>} tabs @returns {import("./wall-look-pen.js").LookPage} */
 function page(id, tabs, guest = false) {
@@ -155,18 +155,18 @@ test("a guest's page never takes words from the one before it", () => {
 
 test("what guests were shown isn't kept once its page closes, nor an answer that comes after, and his own pages are for a moment", async () => {
   const { answers, feed, settle } = fed();
-  answers["/api/wall/look/settings"] = { status: 200, body: page("settings", { wifi: "code" }, true) };
+  answers["/api/wall/look/calendar"] = { status: 200, body: page("calendar", { calendar: "busy" }, true) };
   answers["/api/wall/look/sky"] = { status: 200, body: page("sky", { sky: "stars" }) };
-  feed.follow({ id: "settings", tab: null, home: false });
+  feed.follow({ id: "calendar", tab: null, home: false });
   await settle();
-  assert.ok(feed.page("settings").page !== null);
+  assert.ok(feed.page("calendar").page !== null);
   feed.follow({ id: "sky", tab: null, home: false });
-  assert.equal(feed.page("settings").page, null);
+  assert.equal(feed.page("calendar").page, null);
   await settle();
-  feed.follow({ id: "settings", tab: null, home: false });
+  feed.follow({ id: "calendar", tab: null, home: false });
   feed.follow({ id: null, tab: null, home: false });
   await settle();
-  assert.equal(feed.page("settings").page, null);
+  assert.equal(feed.page("calendar").page, null);
   assert.ok(feed.page("sky").page !== null);
 });
 
@@ -191,4 +191,105 @@ test("a hub that has never heard of the new look is told apart from one that can
   feed.follow(want);
   await settle();
   assert.equal(asked.length, before + 1);
+});
+
+test("Home answering with something the screen can't read three times running puts the old look back, as a hub without the new look does, and it keeps asking until one it can read comes", async () => {
+  const { answers, feed, settle, clock, asked } = fed();
+  const want = { id: null, tab: null, home: true };
+  const tab = full.home.tabs[0];
+  const odd = { status: 200, body: { ...full, home: { ...full.home, tabs: [{ ...tab, body: { ...tab.body, state: "busy" } }] } } };
+  answers["/api/wall/look/home"] = odd;
+  for (let tries = 1; tries <= oddMost; tries++) {
+    feed.follow(want);
+    await settle();
+    assert.deepEqual([asked.length, feed.home(), feed.homeNone()], [tries, null, tries === oddMost], `try ${tries}`);
+    clock.move(askAgainMs);
+  }
+  feed.follow(want);
+  assert.equal(asked.length, oddMost, "then twice a minute, as for a hub from before the new look");
+  clock.move(homeEveryMs);
+  feed.follow(want);
+  await settle();
+  assert.deepEqual([asked.length, feed.homeNone()], [oddMost + 1, true]);
+  answers["/api/wall/look/home"] = { status: 200, body: full };
+  clock.move(homeEveryMs);
+  feed.follow(want);
+  await settle();
+  assert.deepEqual([feed.homeNone(), feed.home()?.home.id], [false, "home"]);
+  answers["/api/wall/look/home"] = odd;
+  clock.move(homeEveryMs);
+  feed.follow(want);
+  await settle();
+  assert.equal(feed.homeNone(), false, "one odd answer after a good one starts the count again");
+});
+
+test("a page whose answers the screen can't read three times running is given its old drawing, and comes back when one can be read", async () => {
+  const { answers, feed, settle, clock } = fed();
+  const want = { id: "bench", tab: null, home: false };
+  const good = page("bench", { bench: "Step 1" });
+  answers["/api/wall/look/bench"] = { status: 200, body: { ...good, tabs: Array(60).fill(good.tabs[0]) } };
+  for (let tries = 1; tries <= oddMost; tries++) {
+    feed.follow(want);
+    await settle();
+    assert.deepEqual(feed.page("bench"), { page: null, failed: true, none: tries === oddMost }, `try ${tries}`);
+    clock.move(askAgainMs);
+  }
+  answers["/api/wall/look/bench"] = { status: 200, body: good };
+  feed.follow(want);
+  await settle();
+  assert.deepEqual([feed.page("bench").page?.id, feed.page("bench").none], ["bench", false]);
+});
+
+/** @param {{ id: string | null, tab: null, home: boolean }} want @param {string} address */
+function paced(want, address) {
+  const clock = handClock();
+  /** @type {number[]} */
+  const times = [];
+  /** @type {{ answer: any }} */
+  const hub = { answer: undefined };
+  const feed = createLookFeed(async (asked) => {
+    if (asked !== address) return { status: 404, body: null };
+    times.push(clock.now());
+    if (hub.answer === undefined) throw new Error("away");
+    return hub.answer;
+  }, clock.now, () => undefined);
+  const run = async (/** @type {number} */ seconds) => {
+    for (let second = 0; second < seconds; second++) {
+      feed.follow(want);
+      await new Promise((resolve) => setImmediate(resolve));
+      clock.move(1_000);
+    }
+  };
+  const gaps = () => times.slice(1).map((at, index) => (at - times[index]) / 1000);
+  return { times, hub, feed, run, gaps };
+}
+
+test("while the hub doesn't answer, Home is asked for less and less often, a minute apart at most, and at the usual pace again from its first answer", async () => {
+  const { times, hub, feed, run, gaps } = paced({ id: null, tab: null, home: true }, "/api/wall/look/home");
+  await run(3_600);
+  assert.deepEqual(gaps().slice(0, 7), [5, 10, 20, 40, 60, 60, 60]);
+  assert.ok(times.length < 70, `${times.length} asks in an hour with nothing there`);
+  assert.equal(askAgainIn(0), askAgainMs);
+  assert.equal(askAgainIn(400), askAgainMost);
+  hub.answer = { status: 502, body: null };
+  await run(180);
+  assert.deepEqual(gaps().slice(-2), [60, 60], "a hub that can't be reached through Caddy is no answer either");
+  hub.answer = { status: 200, body: full };
+  await run(61);
+  assert.equal(feed.home()?.home.id, "home");
+  const back = times.length;
+  hub.answer = undefined;
+  await run(200);
+  assert.deepEqual(gaps().slice(back - 1, back + 4), [homeEveryMs / 1000, homeEveryMs / 1000, 10, 20, 40], "the count starts again: two usual reads that miss, then it doubles from there");
+});
+
+test("a page that's open backs off the same way, and any answer at all, even a refusal, puts it back to five seconds", async () => {
+  const { hub, run, gaps, times } = paced({ id: "sky", tab: null, home: false }, "/api/wall/look/sky");
+  await run(400);
+  assert.deepEqual(gaps().slice(0, 6), [5, 10, 20, 40, 60, 60]);
+  hub.answer = { status: 404, body: { error: "not open" } };
+  await run(61);
+  const from = times.length;
+  await run(20);
+  assert.deepEqual(gaps().slice(from - 1), [5, 5, 5, 5]);
 });

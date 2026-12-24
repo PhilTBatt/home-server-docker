@@ -45,7 +45,7 @@ test("a print started from the phone has its shape made from its own file, read 
   assert.equal(asked.statusCode, 200, asked.body);
   const started = await worked(rig, app.inject({ method: "POST", url: "/printer/start", cookies: testPhone, headers: own, payload: { challenge: asked.json().challenge } }));
   assert.equal(started.statusCode, 200, started.body);
-  for (let turns = 0; turns < 60 && (await app.inject({ url, headers: wall })).statusCode === 404; turns++) {
+  for (const until = performance.now() + 20_000; performance.now() < until && (await app.inject({ url, headers: wall })).statusCode === 404; ) {
     await rig.tick(1000);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }

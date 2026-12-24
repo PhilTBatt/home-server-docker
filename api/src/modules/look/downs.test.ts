@@ -69,3 +69,20 @@ test("a damaged file is put aside, and only the names of the hub's own apps are 
   assert.deepEqual(readDowns('{"jellyfin":"2026-05-12T16:52:00Z","someone":"2026-05-12T16:52:00Z"}'), { jellyfin: "2026-05-12T16:52:00.000Z" });
   for (const bad of ["[]", "null", '{"jellyfin":4}', '{"jellyfin":"soon"}']) assert.equal(readDowns(bad), null, bad);
 });
+
+test("Beszel going quiet stamps no stop time on anything", async (t) => {
+  const file = join(await folder(t), "apps-down.json");
+  let at = Date.parse("2026-05-12T16:51:00Z");
+  let answer = read(["jellyfin", "kuma", "caddy"]);
+  const downs = createDowns({ file, now: () => new Date(at), read: async () => answer });
+  await downs.look();
+  at += 60_000;
+  answer = { ...read([]), stale: 3 };
+  await downs.look();
+  assert.deepEqual(["jellyfin", "kuma", "caddy"].map((id) => downs.since(id)), [null, null, null]);
+  assert.deepEqual((await readdir(join(file, ".."))).filter((name) => name === "apps-down.json"), []);
+  at += 60_000;
+  answer = read(["jellyfin", "kuma", "caddy"]);
+  await downs.look();
+  assert.deepEqual(["jellyfin", "kuma", "caddy"].map((id) => downs.since(id)), [null, null, null]);
+});

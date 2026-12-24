@@ -21,7 +21,7 @@ test("Night sky and Departures answer the wall once they're open, his favourites
     return new Response(JSON.stringify({ crs, locationName: names[crs], trainServices: [] }));
   }) as typeof fetch;
   let kept: { crs: string; name: string }[] = [];
-  const app = await buildApp({ logger: false, modes, config, spaceStation: { view: () => null, ready: async () => null }, stationBoards: createStationBoards(config.stationBoards as NonNullable<typeof config.stationBoards>, { fetcher }), stationFavourites: { list: async () => kept, set: async (list) => void (kept = [...list]) } });
+  const app = await buildApp({ logger: false, modes, config, spaceStation: { view: () => null, ready: async () => null }, stationBoards: createStationBoards(config.stationBoards as NonNullable<typeof config.stationBoards>, { fetcher }), stationFavourites: { list: async () => kept, set: async (list) => void (kept = [...list]), forget: async () => void (kept = []) } });
   const ask = async (page: string) => app.inject({ method: "GET", url: `/wall/look/${page}`, cookies: wall });
   const open = async (page: string) => assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page, by: "words" } })).statusCode, 200, page);
   await open("sky");

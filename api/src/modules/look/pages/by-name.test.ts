@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "../../../app.js";
 import { readConfig, switchKeys } from "../../../config.js";
+import { dealWatcherFor } from "../../deals/setup.js";
 import { createEventFeed } from "../../events/feed.js";
 import { createReminders } from "../../reminders/reminders.js";
 import { createJarvisDesk } from "../../wall/jarvis.js";
@@ -23,7 +27,10 @@ async function hubWith(lines: Record<string, string>) {
   const desk = createJarvisDesk();
   const events = createEventFeed({ store: { load: async () => "missing", append: async () => {}, prune: async () => 0 } });
   await events.load();
-  const app = await buildApp({ logger: false, config: readConfig({ ...env, ...lines }), jarvisDesk: desk, ...(lines.LIBRARY === undefined ? {} : { events }), reminders: createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {} }) });
+  const config = readConfig({ ...env, ...lines });
+  const dir = await mkdtemp(join(tmpdir(), "by-name-"));
+  const dealWatcher = config.features.deals ? dealWatcherFor(config, join(dir, "deals")) : undefined;
+  const app = await buildApp({ logger: false, config, dealWatcher, jarvisDesk: desk, opensFile: join(dir, "app-opens.json"), printerDir: dir, workshopLogDir: dir, filamentDir: dir, modelsDir: dir, ...(lines.LIBRARY === undefined ? {} : { events }), reminders: createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {} }) });
   const open = async (page: string, more: object = {}) => app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page, by: "words", ...more } });
   const look = async (page: string) => app.inject({ method: "GET", url: `/wall/look/${page}`, headers: screen });
   return { app, desk, open, look };
@@ -33,7 +40,7 @@ test("with everything on, every main page and While you slept opens by name and 
   const { app, open, look } = await hubWith(everything);
   for (const page of [...main, "overnight"]) {
     assert.equal((await open(page)).statusCode, 200, page);
-    if (page !== "dealwatch") assert.equal((await look(page)).statusCode, 200, `${page} is drawn`);
+    assert.equal((await look(page)).statusCode, 200, `${page} is drawn`);
   }
   for (const tab of wallTabs) {
     const reply = await open(tab.id);
@@ -45,11 +52,14 @@ test("with everything on, every main page and While you slept opens by name and 
 test("with next to nothing on, a page that opens is one the new look has, and the ones that are always there open", async () => {
   const { app, open, look } = await hubWith({});
   for (const page of ["ask", "settings", "bench", "server", "security", "how", "overnight"]) assert.equal((await open(page)).statusCode, 200, page);
+  const went: Record<string, string> = {};
   for (const page of main) {
-    if ((await open(page)).statusCode !== 200) continue;
-    const answer = await look(page);
-    if (answer.statusCode !== 200) assert.ok(["train", "music", "dealwatch", "calendar", "daymap"].includes(page), `${page}: only one with a card of its own opens with nothing behind it`);
+    const opened = (await open(page)).statusCode;
+    went[page] = opened === 200 ? `opens, look ${(await look(page)).statusCode}` : `${opened}`;
   }
+  const drawn = "opens, look 200";
+  const cardOnly = "opens, look 404";
+  assert.deepEqual(went, { daymap: cardOnly, calendar: cardOnly, weather: "404", train: cardOnly, departures: "404", server: drawn, security: drawn, how: drawn, ask: drawn, library: "404", games: "404", music: cardOnly, bench: drawn, printer: "404", sky: "404", dealwatch: cardOnly, settings: drawn }, "only one with a card of its own opens with nothing behind it, and the new look says it has nothing for it");
   await app.close();
 });
 

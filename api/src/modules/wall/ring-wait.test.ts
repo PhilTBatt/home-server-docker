@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import cookie from "@fastify/cookie";
+import Fastify from "fastify";
+import type { Features, PhoneSettings, WallSettings } from "../../config.js";
+import { createPhoneWatch } from "../phone/watch.js";
+import { createJarvisDesk } from "./jarvis.js";
+import { ringingNow } from "./phone-page.js";
+import { privacyCheckMs, wall } from "./routes.js";
+
+const allOn = { wall: true } as Features;
+const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
+const ring: PhoneSettings = { ring: "repeat", seconds: 30 };
+const waitMs = 30_000;
+
+test("a screen that's waiting is told a ring has run out at its next look, long before its wait is up, with nothing to stir it", async () => {
+  const clock = { at: 1_000_000 };
+  const desk = createJarvisDesk();
+  const watch = createPhoneWatch(() => clock.at);
+  const app = Fastify();
+  await app.register(cookie);
+  app.decorateRequest("caller", "wall");
+  let looks = 0;
+  app.register(wall, { prefix: "/wall", features: allOn, settings, desk, now: () => clock.at, waitMs, ringing: () => ((looks += 1), ringingNow(watch.view(), ring)) });
+  await app.ready();
+  watch.rang();
+  const before = (await app.inject({ url: "/wall/jarvis" })).json();
+  assert.equal(before.ringing.state, "once");
+  const started = performance.now();
+  const looked = looks;
+  const waiting = app.inject({ url: `/wall/jarvis?after=${before.seq}` });
+  while (looks === looked) await new Promise((resolve) => setImmediate(resolve));
+  clock.at += 60_000;
+  const after = (await waiting).json();
+  const took = performance.now() - started;
+  assert.equal(after.ringing, null);
+  assert.equal(after.seq, before.seq, "nothing stirred the desk");
+  assert.ok(took < waitMs / 3, `it took ${Math.round(took)} ms of a ${waitMs} ms wait, when a look comes every ${privacyCheckMs} ms`);
+  await app.close();
+});
