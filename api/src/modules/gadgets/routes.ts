@@ -3,6 +3,7 @@ import type { Caller } from "../../caller.js";
 import { tokenFromHeader } from "../../token.js";
 import { fromOwnPage } from "../settings/flip.js";
 import { tidyName } from "../sensors/boards.js";
+import type { Cable } from "./cable.js";
 import { gadgetIdPattern, gadgetKinds, isGadgetKind, mostGadgets, type Gadget, type Gadgets } from "./gadgets.js";
 import { askPattern, secretPattern, type Pairing } from "./pairing.js";
 import { havePattern } from "./screen.js";
@@ -26,7 +27,7 @@ export const joinNotSaved = { error: "The gadget couldn't be saved, so nothing j
 export const gadgetUnknown = { error: "There's no gadget with that id" };
 export const haveShape = { error: "have is the list a gadget's screen already holds: 1 to 8 of 0 to 9 and a to f, or left out" };
 
-export type GadgetsOptions = { gadgets: Gadgets; pairing: Pairing; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; shownOf?: (gadget: Gadget) => object; more?: () => object; mine?: (gadget: Gadget, query?: Readonly<Record<string, unknown>>) => object | Promise<object> };
+export type GadgetsOptions = { gadgets: Gadgets; pairing: Pairing; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; shownOf?: (gadget: Gadget) => object; more?: () => object; cable: Cable; mine?: (gadget: Gadget, query?: Readonly<Record<string, unknown>>) => object | Promise<object> };
 
 function fields(body: unknown, keys: string): Record<string, unknown> | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
@@ -64,7 +65,14 @@ export const gadgetsRoutes: FastifyPluginAsync<GadgetsOptions> = async (app, opt
     if (gadget === null) return reply.code(403).send(gadgetOnly);
     const have = request.query.have;
     if (have !== undefined && (typeof have !== "string" || !havePattern.test(have))) return reply.code(400).send(haveShape);
-    return reply.header("cache-control", "no-store").send({ id: gadget.id, name: gadget.name, kind: gadget.kind, ...(await options.mine?.(gadget, request.query)) });
+    reply.header("cache-control", "no-store");
+    const named = request.query.for !== undefined;
+    const bare = named && request.query.mark === undefined && request.query.proof === undefined && have === undefined;
+    const shown = !named ? gadget : bare ? options.cable.whose(gadget, request.query.for) : options.cable.asked(gadget, request.query);
+    if ("code" in shown) return reply.code(shown.code).send(shown.body);
+    if (bare) return reply.send({ id: shown.id, kind: shown.kind });
+    const cabled = named ? [] : options.cable.names(gadget);
+    return reply.send({ id: shown.id, name: shown.name, kind: shown.kind, ...(cabled.length === 0 ? {} : { cable: cabled }), ...(await options.mine?.(shown, request.query)) });
   });
 
   app.post("/pair/ask", { bodyLimit: 1024 }, async (request, reply) => {

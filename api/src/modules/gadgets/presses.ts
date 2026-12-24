@@ -1,7 +1,8 @@
 import { cutWhole, unseenCharacters } from "../../unseen.js";
 import { buttonPattern, type SavedButtons } from "./buttons.js";
+import { markPattern, mostWaitedMs, proofPattern, type Lead } from "./cable.js";
 import { kindDefaults, type ButtonSet } from "./defaults.js";
-import type { Gadget } from "./gadgets.js";
+import { gadgetIdPattern, type Gadget } from "./gadgets.js";
 import { barredFor, barredSaid, benchSaid, holdAfterMs, isNever, moveOf, neverSaid, runsAny, type MoveEntry, type MoveRef, type RunAsk, type RunDone, type Runners, type Why } from "./moves.js";
 import { createTurns, type Levels } from "./turns.js";
 
@@ -16,11 +17,11 @@ export const mostWaiting = 32;
 export const mostFroms = 8;
 export const pressActions = ["down", "up", "held", "again", "alive", "turn"] as const;
 export type PressAction = (typeof pressActions)[number];
-export type Press = { boot: string; n: number; ago: number; button: string; action: PressAction; from?: string; steps?: number };
+export type Press = { boot: string; n: number; ago: number; button: string; action: PressAction; from?: string; steps?: number; lead?: Lead };
 export type PressReply = { ok: boolean; why?: Why; did: string | null; said: string; again: number | null; hold: number | null; holding: boolean; level?: number };
 export type LiveEntry = { seq: number; button: string; action: PressAction; at: string };
 export type Heard = { heardAt: string | null; from: string | null; seen: string[] };
-export const pressShape = { error: `Send exactly { boot, n, ago, button, action } and from or steps if there are any: boot 8 to 32 of a to z and 0 to 9, n a whole number that only goes up, ago whole milliseconds, button up to 24 of a to z, 0 to 9 and dashes, action one of ${pressActions.join(", ")}, steps -20 to 20 with turn only` };
+export const pressShape = { error: `Send exactly { boot, n, ago, button, action } and from or steps if there are any: boot 8 to 32 of a to z and 0 to 9, n a whole number that only goes up, ago whole milliseconds, button up to 24 of a to z, 0 to 9 and dashes, action one of ${pressActions.join(", ")}, steps -20 to 20 with turn only. The pad service passes on a press from its cable with for, the controller's id, the mark it gave that controller, the controller's own proof and waited, 0 to ${mostWaitedMs} ms, and never with from` };
 export const lockedSaid = "The hub is locked down, so buttons wait until that's undone";
 export const nothingSet = "Nothing is set for that button";
 export const turnSaid = "Nothing is set for turning that";
@@ -43,18 +44,32 @@ function fromOfKey(key: string): string {
   return key.slice(key.indexOf(" ") + 1);
 }
 
+const leadKeys = ["for", "mark", "proof", "waited"];
+
+function readLead(one: Record<string, unknown>): Lead | undefined | null {
+  if (leadKeys.every((key) => one[key] === undefined)) return undefined;
+  if (typeof one.for !== "string" || !gadgetIdPattern.test(one.for)) return null;
+  if (one.mark !== undefined && (typeof one.mark !== "string" || !markPattern.test(one.mark))) return null;
+  if (one.proof !== undefined && (typeof one.proof !== "string" || !proofPattern.test(one.proof))) return null;
+  const waited = one.waited ?? 0;
+  if (!Number.isInteger(waited) || (waited as number) < 0 || (waited as number) > mostWaitedMs) return null;
+  return { for: one.for, waited: waited as number, ...(one.mark === undefined ? {} : { mark: one.mark }), ...(one.proof === undefined ? {} : { proof: one.proof }) };
+}
+
 export function readPress(body: unknown): Press | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
   const one = body as Record<string, unknown>;
-  if (Object.keys(one).some((key) => !["boot", "n", "ago", "button", "action", "from", "steps"].includes(key))) return null;
+  if (Object.keys(one).some((key) => !["boot", "n", "ago", "button", "action", "from", "steps", ...leadKeys].includes(key))) return null;
   if (typeof one.boot !== "string" || !bootPattern.test(one.boot) || typeof one.button !== "string" || !buttonPattern.test(one.button)) return null;
   if (!Number.isInteger(one.n) || (one.n as number) < 0 || (one.n as number) > mostN || !Number.isInteger(one.ago) || (one.ago as number) < 0 || (one.ago as number) > mostN) return null;
   const action = pressActions.find((name) => name === one.action);
   if (action === undefined) return null;
   if (one.from !== undefined && (typeof one.from !== "string" || one.from.length > mostFromChars * 8)) return null;
+  const lead = readLead(one);
+  if (lead === null || (lead !== undefined && one.from !== undefined)) return null;
   if ((action === "turn") !== (one.steps !== undefined)) return null;
   if (one.steps !== undefined && (!Number.isInteger(one.steps) || Math.abs(one.steps as number) > 20 || one.steps === 0)) return null;
-  return { boot: one.boot, n: one.n as number, ago: one.ago as number, button: one.button, action, ...(one.from === undefined ? {} : { from: one.from }), ...(one.steps === undefined ? {} : { steps: one.steps as number }) };
+  return { boot: one.boot, n: one.n as number, ago: one.ago as number, button: one.button, action, ...(one.from === undefined ? {} : { from: one.from }), ...(one.steps === undefined ? {} : { steps: one.steps as number }), ...(lead === undefined ? {} : { lead }) };
 }
 
 type End = (how: "let-go" | "lost") => Promise<RunDone>;

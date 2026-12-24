@@ -36,6 +36,7 @@ WORDS = {
     "no-hub": "Can't find the hub",
     "not-hub": "That isn't my hub: set me up again",
     "refused": "The hub refused my token: set me up again",
+    "cable": "On the cable, but the hub isn't answering",
     "ok": "Connected",
 }
 
@@ -55,11 +56,43 @@ waiting = None
 beats = 0
 boot = None
 count = 0
+cable = None
+seal = b""
 
 
 def feed():
     if dog:
         dog.feed()
+    if cable:
+        cable.step()
+
+
+def wired():
+    return cable is not None and cable.up
+
+
+def keyed(secret, data):
+    block = secret + bytes(64 - len(secret))
+    inner = hashlib.sha256(bytes(byte ^ 0x36 for byte in block) + data).digest()
+    return hashlib.sha256(bytes(byte ^ 0x5C for byte in block) + inner).digest()
+
+
+def sign(*words):
+    return binascii.hexlify(keyed(seal, "\n".join(str(word) for word in words).encode())).decode()
+
+
+def wire(mine):
+    global cable, seal
+    if not mine or mine.get("kind") != "controller":
+        return
+    try:
+        import gadget_cable
+    except ImportError:
+        return
+    if cable is None:
+        seal = hashlib.sha256(secrets.TOKEN.encode()).digest()
+        cable = gadget_cable.Cable(feed, sign)
+    cable.name = mine.get("id")
 
 
 def lately(then, ms):
@@ -98,8 +131,12 @@ def flash(ms):
     led.off()
 
 
+def standing():
+    return cable.state if wired() else state
+
+
 def said():
-    return WORDS[state]
+    return WORDS[standing()]
 
 
 def tell(hook):
@@ -109,7 +146,7 @@ def tell(hook):
 
 def idle(ms):
     end = time.ticks_add(time.ticks_ms(), ms)
-    while time.ticks_diff(end, time.ticks_ms()) > 0:
+    while time.ticks_diff(end, time.ticks_ms()) > 0 and not wired():
         if waiting:
             waiting()
         nap(100)
@@ -119,16 +156,16 @@ def join(tries=None):
     global state
     wlan.active(True)
     wait = 1
-    while not wlan.isconnected():
+    while not wlan.isconnected() and not wired():
         close()
         print("joining Wi-Fi")
         wlan.connect(secrets.WIFI_NAME, secrets.WIFI_PASSWORD)
         for _ in range(20):
-            if wlan.isconnected():
+            if wlan.isconnected() or wired():
                 break
             flash(250)
             idle(250)
-        if not wlan.isconnected():
+        if not wlan.isconnected() and not wired():
             state = "no-wifi"
             wlan.disconnect()
             if tries is not None:
@@ -138,7 +175,7 @@ def join(tries=None):
             print("no Wi-Fi, trying again in", wait, "s")
             idle(wait * 1000)
             wait = min(wait * 2, 60)
-    print("joined Wi-Fi")
+    print("joined Wi-Fi" if wlan.isconnected() else "on the cable")
     return True
 
 
@@ -429,6 +466,10 @@ def exchange(method, path, body, into):
 
 
 def ask(method, path, body=None):
+    if cable and cable.takes(path):
+        status, reply = cable.ask(path, body() if callable(body) else body)
+        if wired() or body is not None:
+            return status, reply
     status, data = exchange(method, path, body, None)
     if not data:
         return status, None
@@ -465,10 +506,12 @@ def guard():
     dog = machine.WDT(timeout=8000)
 
 
-def start():
+def start(mine=None):
     guard()
+    wire(mine)
     join()
-    clock()
+    if wlan.isconnected():
+        clock()
 
 
 def run(board, read, watch=None):

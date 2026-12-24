@@ -26,7 +26,7 @@ def asked():
     if status != 200 or not isinstance(mine, dict):
         print(link.said())
         return None
-    if mine != kept():
+    if mine != kept() and not link.wired():
         try:
             with open(KEPT, "w") as file:
                 json.dump(mine, file)
@@ -76,13 +76,14 @@ def early(mine):
 
 def main():
     early(kept())
-    link.start()
+    link.start(kept())
     mine = asked() or kept()
     wait = 1
     while mine is None:
         link.nap(wait * 1000)
         wait = min(wait * 2, 60)
         mine = asked()
+    link.wire(mine)
     print("I am", mine.get("id"), "with", len(mine.get("parts", [])), "parts")
     load(mine)
     while True:

@@ -1,5 +1,4 @@
 import binascii
-import hashlib
 import os
 import time
 
@@ -40,14 +39,8 @@ def own_key():
     return made
 
 
-def keyed(secret, data):
-    block = secret + bytes(64 - len(secret))
-    inner = hashlib.sha256(bytes(byte ^ 0x36 for byte in block) + data).digest()
-    return hashlib.sha256(bytes(byte ^ 0x5C for byte in block) + inner).digest()
-
-
 def name_of(number):
-    return "tag-" + binascii.hexlify(keyed(key, number)[:5]).decode()
+    return "tag-" + binascii.hexlify(link.keyed(key, number)[:5]).decode()
 
 
 def start(the_link, mine):

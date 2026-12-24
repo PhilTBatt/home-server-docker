@@ -11,6 +11,8 @@ import signal
 import stat
 import struct
 import sys
+import termios
+import threading
 import time
 
 EVENT = struct.Struct("llHHi")
@@ -68,17 +70,43 @@ STOP_WAIT = 1.0
 MOST_REPLY = 65536
 MOST_NAME = 60
 MOST_PADS = 8
+REFUSED = 3600.0
 MOST_A_SECOND = 40
 READ_BYTES = EVENT.size * 128
 SLEPT = 5.0
 PACE_MS = (50, 5000)
 HOLD_MS = (100, 5000)
 
+USB_BOARDS = (("2e8a", "0005"),)
+PORT_MAJOR = 166
+MARK = b"@hub "
+LISTEN = 15.0
+LATER = 30.0
+NOT_OURS = 300.0
+HELLO_EVERY = 1.5
+START_AGAIN = 5.0
+CHECK = 10.0
+CHECK_WAIT = 0.3
+WRITE_WAIT = 1.0
+GIVEN_UP = 0.4
+READ_PORT = 4096
+MOST_LINE = 512
+MOST_BYTES = 16384
+MOST_DOWN = 8192
+MOST_PORTS = 4
+MOST_COUNT = 2 ** 53
+CABLE_ACTIONS = ("down", "up", "held", "again", "alive")
+
 event_name = re.compile(r"^event[0-9]{1,4}$")
 hub_address = re.compile(r"^http://(localhost|127\.0\.0\.1)(:([0-9]{1,5}))?$")
 token_shape = re.compile(r"^[A-Za-z0-9_-]{43}$")
 code_shape = re.compile(r"^[0-9]{4}$")
 part_shape = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+port_name = re.compile(r"^ttyACM[0-9]{1,3}$")
+gadget_shape = re.compile(r"^[a-z0-9-]{1,24}\Z")
+boot_shape = re.compile(r"^[a-z0-9]{8,32}\Z")
+have_shape = re.compile(r"^[0-9a-f]{1,8}\Z")
+proof_shape = re.compile(r"^[0-9a-f]{64}\Z")
 
 
 def ioc_read(number, size):
@@ -118,9 +146,16 @@ def looks_like_pad(keys, rel):
 class Devices:
     dev = "/dev/input"
     sys = "/sys/class/input"
+    tty = "/sys/class/tty"
 
     def right_kind(self, mode):
         return stat.S_ISCHR(mode)
+
+    def port(self, name):
+        return os.path.join("/dev", name)
+
+    def right_port(self, seen):
+        return stat.S_ISCHR(seen.st_mode) and os.major(seen.st_rdev) == PORT_MAJOR
 
     def key_bits(self, fd, name):
         try:
@@ -158,9 +193,16 @@ class MadeUpDevices(Devices):
         self.root = root
         self.dev = os.path.join(root, "dev", "input")
         self.sys = os.path.join(root, "sys", "class", "input")
+        self.tty = os.path.join(root, "sys", "class", "tty")
 
     def right_kind(self, mode):
         return stat.S_ISFIFO(mode)
+
+    def port(self, name):
+        return os.path.realpath(os.path.join(self.root, "dev", name))
+
+    def right_port(self, seen):
+        return stat.S_ISCHR(seen.st_mode)
 
     def said(self, name):
         return [line.split() for line in text_of(os.path.join(self.root, "ioctl", name), 65536).splitlines()]
@@ -195,6 +237,22 @@ def candidates(devices):
         rel = bits_of(text_of(os.path.join(base, "capabilities", "rel")))
         if looks_like_pad(keys, rel):
             found[name] = clean(text_of(os.path.join(base, "name"), 512))
+    return found
+
+
+def boards(devices):
+    try:
+        names = os.listdir(devices.tty)
+    except OSError:
+        return {}
+    found = {}
+    for name in sorted(names):
+        if not port_name.match(name):
+            continue
+        usb = os.path.join(devices.tty, name, "device", "..")
+        ids = tuple(text_of(os.path.join(usb, file), 64).strip().lower() for file in ("idVendor", "idProduct"))
+        if ids in USB_BOARDS:
+            found[name] = " ".join(text_of(os.path.join(usb, file), 64).strip() for file in ("busnum", "devnum"))
     return found
 
 
@@ -523,6 +581,7 @@ class Hub:
         self.token_path = token_path
         self.link = None
         self.kept = (None, None)
+        self.refused = None
 
     def token(self):
         try:
@@ -580,6 +639,10 @@ class Hub:
         return None, None, sent
 
 
+def shut_out(hub, token):
+    return hub.refused is not None and hub.refused[0] == token and time.monotonic() < hub.refused[1]
+
+
 def wrong_door(status, data):
     return status == 401 and data is not None and data.get("door") in DOORS
 
@@ -592,6 +655,343 @@ def whole_ms(value, bounds):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
         return None
     return int(min(max(value, bounds[0]), bounds[1]))
+
+
+def whole_number(value):
+    return type(value) is int and 0 <= value <= MOST_COUNT
+
+
+def heard(line):
+    at = line.rfind(MARK)
+    if at < 0:
+        return None
+    try:
+        found = json.loads(line[at + len(MARK):].decode("ascii"))
+    except (ValueError, RecursionError):
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def cable_press(one):
+    if not isinstance(one, dict) or set(one) != {"boot", "n", "ago", "button", "action"}:
+        return None
+    if not isinstance(one["boot"], str) or not boot_shape.match(one["boot"]) or not isinstance(one["button"], str) or not gadget_shape.match(one["button"]):
+        return None
+    if one["action"] not in CABLE_ACTIONS or not whole_number(one["n"]) or not whole_number(one["ago"]):
+        return None
+    return dict(one)
+
+
+def make_raw(fd):
+    mode = termios.tcgetattr(fd)
+    mode[0] = mode[1] = mode[3] = 0
+    mode[2] = (mode[2] & ~(termios.CSIZE | termios.PARENB | termios.CSTOPB | termios.CRTSCTS)) | termios.CS8 | termios.CREAD | termios.CLOCAL | termios.HUPCL
+    mode[4] = mode[5] = termios.B115200
+    mode[6][termios.VMIN] = 1
+    mode[6][termios.VTIME] = 0
+    termios.tcsetattr(fd, termios.TCSANOW, mode)
+
+
+class Port:
+    def __init__(self, fd, plugged, now):
+        self.fd = fd
+        self.plugged = plugged
+        self.until = now + LISTEN
+        self.empty = now
+        self.left = b""
+        self.skipping = False
+        self.second = now
+        self.bytes = 0
+        self.gadget = None
+        self.session = None
+        self.ask_at = now
+        self.checked = now
+        self.lately = []
+        self.told = False
+        self.stuck = False
+
+    def lines(self, data):
+        pieces = (self.left + data).split(b"\n")
+        self.left = pieces.pop()
+        for piece in pieces:
+            if self.skipping or len(piece) > MOST_LINE:
+                self.skipping = False
+            else:
+                yield piece
+        if len(self.left) > MOST_LINE:
+            self.left = b""
+            self.skipping = True
+
+
+class Cable:
+    def __init__(self, devices, hub, clock=time.monotonic, say=None):
+        self.devices = devices
+        self.hub = hub
+        self.clock = clock
+        self.say = say or (lambda words: print(words, flush=True))
+        self.ports = {}
+        self.alone = {}
+        self.shut = {}
+        self.scan_at = 0.0
+        self.stopping = False
+        self.worded = ""
+        self.wake, self.waker = os.pipe()
+        os.set_blocking(self.wake, False)
+        os.set_blocking(self.waker, False)
+
+    def once(self, words):
+        if words != self.worded:
+            self.worded = words
+            if words:
+                self.say(words)
+
+    def scan(self):
+        found = boards(self.devices)
+        now = self.clock()
+        for name in list(self.ports):
+            if found.get(name) != self.ports[name].plugged:
+                self.lose(name)
+        self.shut = {name: seen for name, seen in self.shut.items() if seen[0] == found.get(name)}
+        self.alone = {name: seen for name, seen in self.alone.items() if seen[0] == found.get(name) and seen[1] > now}
+        for name, plugged in found.items():
+            if name not in self.ports and name not in self.alone and len(self.ports) < MOST_PORTS:
+                self.open(name, plugged)
+
+    def open(self, name, plugged):
+        now = self.clock()
+        try:
+            fd = os.open(self.devices.port(name), os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK | os.O_CLOEXEC | os.O_NOFOLLOW)
+        except PermissionError:
+            tries = self.shut.get(name, (plugged, 0))[1] + 1
+            self.shut[name] = (plugged, tries)
+            if tries == 3:
+                self.say("A Pico is on the USB but can't be opened, so nothing comes down its cable. The service's unit needs installing again: README's \"The controller by cable\" has the steps.")
+            return
+        except OSError:
+            return
+        try:
+            if not self.devices.right_port(os.fstat(fd)):
+                raise ValueError("not a USB serial port")
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            make_raw(fd)
+        except BlockingIOError:
+            os.close(fd)
+            self.alone[name] = (plugged, now + LATER)
+            return
+        except (OSError, ValueError, termios.error):
+            os.close(fd)
+            self.alone[name] = (plugged, float("inf"))
+            return
+        self.ports[name] = Port(fd, plugged, now)
+
+    def lose(self, name, alone=None):
+        port = self.ports.pop(name, None)
+        if port is None:
+            return
+        if alone is not None:
+            self.alone[name] = (port.plugged, self.clock() + alone)
+        try:
+            if port.stuck:
+                termios.tcflush(port.fd, termios.TCOFLUSH)
+        except (OSError, termios.error):
+            pass
+        try:
+            os.close(port.fd)
+        except OSError:
+            pass
+        if port.told:
+            self.say("The controller on the cable has gone.")
+
+    def tell(self, port, what):
+        data = MARK + json.dumps(what, separators=(",", ":")).encode("ascii") + b"\n"
+        end = self.clock() + WRITE_WAIT
+        while data:
+            try:
+                data = data[os.write(port.fd, data):]
+            except BlockingIOError:
+                left = end - self.clock()
+                if left <= 0 or not select.select([], [port.fd], [], left)[1]:
+                    port.session = None
+                    port.stuck = True
+                    return False
+            except OSError:
+                port.session = None
+                return False
+        return True
+
+    def bye(self, port):
+        if port.session is not None:
+            self.tell(port, {"bye": 1})
+            port.session = None
+
+    def mine(self, gadget, port=None, have=None, proof=None, wait=None):
+        token = self.hub.token()
+        if token is None or shut_out(self.hub, token):
+            return 401, None
+        path = "/gadgets/mine?for=" + gadget
+        if port is not None:
+            path += "&mark=" + port.session
+            if isinstance(proof, str) and proof_shape.match(proof):
+                path += "&proof=" + proof
+            if isinstance(have, str) and have_shape.match(have):
+                path += "&have=" + have
+        status, data, _ = self.hub.ask("GET", path, None, token, wait)
+        if status == 401 and not wrong_door(status, data):
+            self.hub.refused = (token, time.monotonic() + REFUSED)
+        if status == 200 and (data is None or data.get("id") != gadget):
+            return 404, None
+        return status or 0, data if status == 200 else None
+
+    def hello(self, name, port, gadget):
+        now = self.clock()
+        if not isinstance(gadget, str) or not gadget_shape.match(gadget) or now < port.ask_at:
+            return
+        port.ask_at = now + HELLO_EVERY
+        port.until = None
+        port.session = None
+        status, _ = self.mine(gadget)
+        if status in (400, 403, 404):
+            self.once("A Pico on the cable says it's a controller, but the hub has no such controller or has Pico gadgets switched off, so it's left alone.")
+            self.lose(name, NOT_OURS)
+        elif status == 401:
+            port.ask_at = now + LATER
+            self.once("A controller is on the cable, but the hub won't take this service's token, so its presses go over Wi-Fi. From ~/docker: bash host/pad.sh status says what to do.")
+        elif status == 200:
+            port.gadget = gadget
+            port.session = secrets.token_hex(8)
+            port.checked = now - CHECK
+            self.tell(port, {"hello": gadget, "s": port.session})
+
+    def press(self, port, one, proof, waited):
+        body = cable_press(one)
+        if body is None:
+            return 400, None
+        token = self.hub.token()
+        if token is None:
+            return 401, None
+        body.update({"for": port.gadget, "mark": port.session, "waited": int(waited * 1000)})
+        if isinstance(proof, str) and proof_shape.match(proof):
+            body["proof"] = proof
+        status, data, _ = self.hub.ask("POST", "/gadgets/presses", body, token, HELD_WAIT if body["action"] == "held" else None)
+        return status or 0, data if status == 200 else None
+
+    def too_many(self, port, one):
+        press = one.get("press")
+        if isinstance(press, dict) and press.get("action") in ("up", "alive"):
+            return False
+        now = self.clock()
+        port.lately = [when for when in port.lately if when > now - 1.0]
+        if len(port.lately) >= MOST_A_SECOND:
+            return True
+        port.lately.append(now)
+        return False
+
+    def take(self, name, port, one, at):
+        if "hello" in one:
+            self.hello(name, port, one["hello"])
+            return
+        number = one.get("id")
+        waited = max(0.0, self.clock() - at)
+        if waited > GIVEN_UP or port.session is None or one.get("s") != port.session or not whole_number(number) or not self.tell(port, {"id": number}):
+            return
+        asks = "press" in one or "mine" in one
+        if not asks and self.clock() - port.checked < CHECK:
+            return
+        if self.too_many(port, one):
+            status, reply = 429, None
+        elif "press" in one:
+            status, reply = self.press(port, one["press"], one.get("p"), waited)
+        else:
+            status, reply = self.mine(port.gadget, port, one.get("mine"), one.get("p"), None if asks else CHECK_WAIT)
+        port.checked = self.clock()
+        if asks:
+            what = {"id": number, "status": status, "reply": reply}
+            if len(json.dumps(what)) > MOST_DOWN - 32:
+                what = {"id": number, "status": 0, "reply": None}
+            self.tell(port, what)
+        if status == 200 and not port.told:
+            port.told = True
+            self.once("")
+            self.say("A controller is on the cable.")
+        if status in (401, 403, 404):
+            self.bye(port)
+        if status == 403:
+            self.once("A Pico on the cable says it's a controller but can't prove it, so nothing it says is done and it's left alone. If it is the controller, set it up again from the Gadgets page.")
+            self.lose(name, NOT_OURS)
+
+    def read(self, name, port, at):
+        try:
+            data = os.read(port.fd, READ_PORT)
+        except BlockingIOError:
+            return
+        except OSError:
+            data = b""
+        if not data:
+            self.lose(name)
+            self.scan_at = 0.0
+            return
+        now = self.clock()
+        port.empty = now
+        if now - port.second >= 1.0:
+            port.second = now
+            port.bytes = 0
+        port.bytes += len(data)
+        if port.bytes > MOST_BYTES:
+            self.bye(port)
+            self.lose(name, float("inf"))
+            return
+        for line in port.lines(data):
+            one = heard(line)
+            if one is not None and self.ports.get(name) is port:
+                self.take(name, port, one, at)
+
+    def step(self, most=None):
+        if self.clock() >= self.scan_at:
+            self.scan()
+            self.scan_at = self.clock() + RESCAN
+        for name, port in list(self.ports.items()):
+            if port.until is not None and self.clock() >= port.until:
+                self.lose(name, float("inf"))
+        names = {port.fd: name for name, port in self.ports.items()}
+        waited = False
+        ready = select.select(list(names), [], [], 0)[0]
+        now = self.clock()
+        for fd, name in names.items():
+            if fd not in ready:
+                self.ports[name].empty = now
+        if not ready:
+            wait = max(0.0, min([self.scan_at] + [port.until for port in self.ports.values() if port.until is not None]) - now)
+            ready = select.select(list(names) + [self.wake], [], [], wait if most is None else min(wait, most))[0]
+            waited = True
+            now = self.clock()
+        for fd in ready:
+            port = self.ports.get(names.get(fd))
+            if port is not None:
+                self.read(names[fd], port, now if waited else port.empty)
+
+    def run(self):
+        while not self.stopping:
+            try:
+                self.step()
+            except Exception as problem:
+                self.say("Reading the cable went wrong (%s), so it starts again in a few seconds." % type(problem).__name__)
+                self.close()
+                select.select([self.wake], [], [], START_AGAIN)
+        self.close()
+
+    def close(self):
+        for name in list(self.ports):
+            self.bye(self.ports[name])
+            self.ports[name].told = False
+            self.lose(name)
+        self.hub.drop()
+
+    def stop(self):
+        self.stopping = True
+        try:
+            os.write(self.waker, b".")
+        except OSError:
+            pass
 
 
 class Press:
@@ -898,7 +1298,7 @@ class Service:
         self.presses.clear()
         self.hub.drop()
 
-    def run(self):
+    def run(self, cable=None):
         reader, writer = os.pipe()
         os.set_blocking(reader, False)
         os.set_blocking(writer, False)
@@ -911,11 +1311,19 @@ class Service:
         signal.signal(signal.SIGTERM, asked)
         signal.signal(signal.SIGINT, asked)
         signal.signal(signal.SIGHUP, asked)
+        reading = None
+        if cable is not None:
+            reading = threading.Thread(target=cable.run, daemon=True)
+            reading.start()
         try:
             while not self.stopping:
                 self.step()
         finally:
+            if cable is not None:
+                cable.stop()
             self.stop()
+            if reading is not None:
+                reading.join(STOP_WAIT)
 
 
 class Watcher(Service):
@@ -983,7 +1391,7 @@ def run():
         return 2
     service = Service(the_devices(), hub)
     print("Waiting for game controllers.", flush=True)
-    service.run()
+    service.run(Cable(the_devices(), the_hub()))
     return 0
 
 
@@ -1112,6 +1520,9 @@ def status():
         print("Game controllers plugged in: %d (%s)." % (len(found), ", ".join(label or "no name" for label in found.values())))
     else:
         print("No game controller is plugged in.")
+    picos = len(boards(the_devices()))
+    if not picos:
+        print("No Pico is on the server's USB, so no controller is on the cable.")
     path = token_file()
     try:
         seen = os.lstat(path)
@@ -1137,6 +1548,12 @@ def status():
     if code == 200 and data is not None:
         name = clean(str(data.get("name", "")))
         print("The hub knows it%s." % (" as " + name if name else ""))
+        cabled = data.get("cable")
+        names = [clean(str(one)) for one in cabled] if isinstance(cabled, list) else []
+        if names:
+            print("On the cable: %s. Its presses come that way, not over Wi-Fi." % ", ".join(names))
+        elif picos:
+            print("A Pico is on the server's USB, but no controller is on the cable: the hub hasn't heard from one that way in the last 20 seconds. A Pico that isn't this hub's controller is left alone. If it is the controller, take its lead out, put it back in, wait 15 seconds and run this again.")
         return 0
     if wrong_door(code, data):
         print("The hub has its token, but won't take it over http://localhost: Caddy didn't tell the hub this came from the server itself, so no press gets through.")
