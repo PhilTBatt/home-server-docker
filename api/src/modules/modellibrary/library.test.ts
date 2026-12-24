@@ -203,9 +203,7 @@ test("the wall's page shows the model that was asked for, or the newest, with it
   await library.add(binaryStl(), "hook.stl", { origin: "own" });
   views.show(clip.id);
   const page = await modelWallPage(library, views, false);
-  assert.deepEqual(page.model, { id: clip.id, title: "Cable clip", author: "maker_one", licence: "CC BY", from: "printables.com", type: "3mf", plates: [1, 2], picture: true, colour: null });
-  assert.equal((await modelWallPage(library, views, false, async () => new Map([[clip.id, "#e2572b"]]))).model?.colour, "#e2572b");
-  assert.equal((await modelWallPage(library, views, false, async () => { throw new Error("Example failure"); })).model?.colour, null);
+  assert.deepEqual(page.model, { id: clip.id, title: "Cable clip", author: "maker_one", licence: "CC BY", from: "printables.com", type: "3mf", plates: [1, 2], picture: true });
   assert.deepEqual((await modelWallPage(library, views, true)).model, null);
   assert.deepEqual([views.step("left", [1, 2]).yaw, views.step("round", [1, 2]).yaw, views.step("right", [1, 2]).yaw], [350, 170, 215]);
   for (let i = 0; i < 9; i++) views.step("up", [1, 2]);

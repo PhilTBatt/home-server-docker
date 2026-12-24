@@ -21,7 +21,6 @@ export type BenchDeps = {
   total?: (build: Build) => Promise<PcTotal | null>;
   library: Pick<ModelLibrary, "list" | "get" | "find" | "mesh" | "path">;
   views: Pick<ModelViews, "view" | "show">;
-  colours?: () => Promise<ReadonlyMap<string, string>>;
   heard?: (id: string) => string | null | undefined;
   changed?: () => void;
 };
@@ -125,7 +124,7 @@ export function createBench(deps: BenchDeps): BenchDesk {
       const model = await modelOf(asked.id);
       if (model !== null) {
         const view = deps.views.view();
-        return { made: fromModel(model, await shapeOf(model, view.id === model.id ? view.plate : null), (await deps.colours?.().catch(() => null))?.get(model.id) ?? null), heard: null };
+        return { made: fromModel(model, await shapeOf(model, view.id === model.id ? view.plate : null)), heard: null };
       }
     }
     const circuit = asked === null || asked.what === "circuit" ? await pick(deps.circuits, asked?.id ?? null) : null;

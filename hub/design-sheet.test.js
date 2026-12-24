@@ -133,7 +133,7 @@ test("a finished design shows in 3D with a slider for each size; letting go of o
   const drawnStl = [];
   let closed = 0;
   let state = /** @type {any} */ ({ ...idle, design });
-  viewer(async () => ({ openModel: async (/** @type {any} */ _canvas, /** @type {any} */ asked, /** @type {any} */ _hooks, /** @type {any} */ get) => { drawnStl.push(`open ${asked.type} ${(await get()).status}`); return { viewer: { setStl: () => { drawnStl.push("set"); return true; } }, header: null, about: () => ({ size: `${drawnStl.length * 10} × 8 × 4 mm.`, fit: null }), close: () => void (closed += 1) }; }, sendThumb: async () => false }));
+  viewer(async () => ({ openModel: async (/** @type {any} */ _canvas, /** @type {any} */ asked, /** @type {any} */ _hooks, /** @type {any} */ get) => { drawnStl.push(`open ${asked.type} ${(await get()).status}`); return { viewer: { setStl: () => { drawnStl.push("set"); return true; } }, header: null, close: () => void (closed += 1) }; }, sendThumb: async () => false }));
   const page = await workshop({
     "/api/design": () => state,
     "/api/design/stl": () => new Response(new Uint8Array(134), { status: 200 }),
@@ -164,7 +164,7 @@ test("a finished design shows in 3D with a slider for each size; letting go of o
   await page.pass(slideWaitMs + 50);
   assert.deepEqual(sent, [{ values: { width: 45 } }], "one request after the last release");
   assert.equal(page.asks.some((/** @type {any} */ one) => one.path.includes("/design/ask") || one.path.includes("/design/change")), false);
-  assert.deepEqual([drawnStl, page.text("design-size")], [["open stl 200", "set"], "20 × 8 × 4 mm."], "the size follows the slider");
+  assert.deepEqual(drawnStl, ["open stl 200", "set"]);
   page.byId("design-sheet").close();
   await page.settle();
   assert.equal(closed, 1, "closing the sheet lets the 3D view go");

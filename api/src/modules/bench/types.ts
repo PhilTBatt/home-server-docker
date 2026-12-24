@@ -7,7 +7,7 @@ export type Fact = [string, string];
 export type OutlineBox = { role: "wall" | "floor" | "lid" | "rail" | "hole" | "round" | "board" | "metal" | "chip" | "sensor"; at: [number, number, number]; size: [number, number, number] };
 export type OutlineLayer = { z: number; loops: number[][] };
 export type OutlinePiece = { id: string; name: string; colour: string; boxes: OutlineBox[]; layers: OutlineLayer[]; high: number };
-export type Outline = { size: [number, number, number]; pieces: OutlinePiece[]; bed?: number };
+export type Outline = { size: [number, number, number]; pieces: OutlinePiece[] };
 export type BenchDraw =
   | { by: "circuit"; circuit: Circuit; frame: Frame | null }
   | { by: "pc"; build: Build }

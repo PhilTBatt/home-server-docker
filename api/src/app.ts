@@ -705,7 +705,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const modelLibrary = options.modelLibrary ?? createModelLibrary({ dir: options.modelsDir ?? dataDir, note: (facts, line) => app.log.info({ modelLibrary: facts }, line) });
   const modelViews = createModelViews((id) => bench.picked("model", id));
   const slicedTaker: { take?: TakesSliced } = {};
-  app.register(modelLibraryRoutes, { prefix: "/model-library", library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, sliced: (model) => handSliced(modelLibrary, model, slicedTaker.take, (facts, line) => app.log.info({ modelLibrary: facts }, line)), found: modelParts === undefined ? undefined : foundBy(modelParts.models), pageOpen: () => desk.view(Date.now()).page?.id === "bench", colours: () => workshopLogSet.parts.colours() });
+  app.register(modelLibraryRoutes, { prefix: "/model-library", library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, sliced: (model) => handSliced(modelLibrary, model, slicedTaker.take, (facts, line) => app.log.info({ modelLibrary: facts }, line)), found: modelParts === undefined ? undefined : foundBy(modelParts.models), pageOpen: () => desk.view(Date.now()).page?.id === "bench" });
   const designParts = options.designParts ?? createDesignParts({ dir: options.modelsDir ?? dataDir, most: options.config.modelDesign?.most });
   app.register(designRoutes, { prefix: "/design", on: options.config.modelDesign?.on === true, ...designParts, library: modelLibrary, views: modelViews, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, pageOpen: () => desk.view(Date.now()).page?.id === "bench" });
   app.register(printListRoutes, { prefix: "/print-list", list: printList, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
@@ -992,7 +992,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     },
     notebook: notebook === undefined ? undefined : async () => notebookPage(await notebook.list(), guestNow()),
     circuit: async () => guidePage(guideWalk, desk, options.wallNow?.() ?? Date.now()) ?? keepCircuitUp(desk, guestNow() ? circuitPage(null, null, true) : circuitPage(await circuitStore.opened(), circuitLive.get(), false, circuitLive.age()), options.wallNow?.() ?? Date.now()),
-    model: features.wall ? async () => modelWallPage(modelLibrary, modelViews, guestNow(), () => workshopLogSet.parts.colours()) : undefined,
+    model: features.wall ? async () => modelWallPage(modelLibrary, modelViews, guestNow()) : undefined,
     models: features.wall && modelParts !== undefined ? async () => modelsWallPage(modelParts.models.last(), guestNow()) : undefined,
     sensors: sensorsKept === undefined ? undefined : async () => sensorsWallPage(guestNow() ? [] : sensorsKept.sensors.view(new Date())),
     pc: async () => (guestNow() ? pcWallPage(await pcBuilds.opened(), true, noPrices) : pcWallPage(await pcBuilds.opened(), false, dealsPage ? await pcPrices({ watcher: dealWatcher, drawer: partsDrawer, now: new Date() }) : noPrices)),
@@ -1237,7 +1237,6 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     total: async (build) => totalOf(build, dealsPage ? await pcPrices({ watcher: dealWatcher, drawer: partsDrawer, now: new Date() }) : noPrices),
     library: modelLibrary,
     views: modelViews,
-    colours: () => workshopLogSet.parts.colours(),
     heard: heardFrom({ sensors: sensorsKept === undefined ? undefined : (now) => sensorsKept.sensors.view(now), door: options.config.door === undefined || options.door === undefined ? undefined : () => options.door?.door.view().doorway.at ?? null }),
     changed: () => benchLook.stir(),
   });

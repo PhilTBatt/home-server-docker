@@ -1,11 +1,9 @@
-import { fitWords, sizeWords } from "./model/bed.js";
-import { measureWords } from "./model/measure.js";
 import { filePath, meshPath, notReadLine, readMesh, type MeshHeader } from "./model/view.js";
 import type { Hooks, Model3d } from "./model/viewer3d.js";
 
-export type Opened = { viewer: Model3d; header: MeshHeader | null; about(): { size: string; fit: string | null }; close(): void };
+export type Opened = { viewer: Model3d; header: MeshHeader | null; close(): void };
 export type OpenFailed = { failed: "no 3d" | "not read"; says: string };
-export type Asked = { id: string; type: "3mf" | "stl"; plate: number | null; colour?: string | null };
+export type Asked = { id: string; type: "3mf" | "stl"; plate: number | null };
 
 export const thumbSide = 384;
 
@@ -27,20 +25,15 @@ export async function loadInto(viewer: Model3d, asked: Asked, get: typeof fetch 
   } catch {
     return { failed: "not read", says: "The model stopped part way through arriving from the hub." };
   }
-  if (asked.type === "stl") return viewer.setStl(bytes, asked.colour) ? null : { failed: "not read", says: notReadLine };
+  if (asked.type === "stl") return viewer.setStl(bytes) ? null : { failed: "not read", says: notReadLine };
   const mesh = readMesh(bytes);
-  if (mesh === null || !viewer.setMesh(mesh, asked.colour)) return { failed: "not read", says: notReadLine };
+  if (mesh === null || !viewer.setMesh(mesh)) return { failed: "not read", says: notReadLine };
   return mesh.header;
 }
 
-export function aboutIt(viewer: Pick<Model3d, "size">): { size: string; fit: string | null } {
-  const size = viewer.size();
-  return size === null ? { size: "", fit: null } : { size: `${sizeWords(size)}.`, fit: fitWords(size) };
-}
-
-export async function openModel(canvas: HTMLCanvasElement, asked: Asked, hooks: Hooks & { said?: (words: string) => void } = {}, get: typeof fetch = fetch): Promise<Opened | OpenFailed> {
+export async function openModel(canvas: HTMLCanvasElement, asked: Asked, hooks: Hooks = {}, get: typeof fetch = fetch): Promise<Opened | OpenFailed> {
   const { createModel3d } = await import("./model/viewer3d.js");
-  const viewer = createModel3d(canvas, { ...hooks, measured: (marks) => (hooks.measured ?? ((now) => hooks.said?.(measureWords(now))))(marks) });
+  const viewer = createModel3d(canvas, hooks);
   if (viewer === null) return { failed: "no 3d", says: "" };
   viewer.resize();
   const loaded = await loadInto(viewer, asked, get);
@@ -53,7 +46,6 @@ export async function openModel(canvas: HTMLCanvasElement, asked: Asked, hooks: 
   return {
     viewer,
     header: loaded,
-    about: () => aboutIt(viewer),
     close() {
       watcher?.disconnect();
       viewer.dispose();

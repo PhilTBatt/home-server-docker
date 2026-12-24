@@ -14,8 +14,6 @@ export const pitchLimits: readonly [number, number] = [-10, 85];
 export const zoomLimits: readonly [number, number] = [0.4, 4];
 export const fov = 32;
 export const fallbackColour = "#8c97a3";
-export const darkestShown = 0x44;
-export const brightestShown = 0xea;
 export const no3dLine = "This screen can't draw 3D, so here's the model's picture instead.";
 export const noPictureLine = "This screen can't draw 3D, and this model has no picture yet.";
 export const notReadLine = "The hub couldn't read this model for drawing.";
@@ -62,9 +60,9 @@ export function readMesh(buffer: ArrayBuffer): PlateMesh | null {
   return { header: header as unknown as MeshHeader, positions, indices };
 }
 
-export function clampOrbit(orbit: Orbit, least: number = zoomLimits[0]): Orbit {
+export function clampOrbit(orbit: Orbit): Orbit {
   const yaw = ((orbit.yaw % 360) + 360) % 360;
-  return { yaw, pitch: Math.min(pitchLimits[1], Math.max(pitchLimits[0], orbit.pitch)), zoom: Math.min(zoomLimits[1], Math.max(Math.min(zoomLimits[0], least), orbit.zoom)) };
+  return { yaw, pitch: Math.min(pitchLimits[1], Math.max(pitchLimits[0], orbit.pitch)), zoom: Math.min(zoomLimits[1], Math.max(zoomLimits[0], orbit.zoom)) };
 }
 
 export function readOrbit(value: unknown): Orbit | null {
@@ -77,24 +75,12 @@ export function sameOrbit(a: Orbit, b: Orbit): boolean {
   return Math.abs(a.yaw - b.yaw) < 0.01 && Math.abs(a.pitch - b.pitch) < 0.01 && Math.abs(a.zoom - b.zoom) < 0.0001;
 }
 
-export function turned(orbit: Orbit, dx: number, dy: number, least?: number): Orbit {
-  return clampOrbit({ yaw: orbit.yaw - dx * 0.4, pitch: orbit.pitch + dy * 0.4, zoom: orbit.zoom }, least);
+export function turned(orbit: Orbit, dx: number, dy: number): Orbit {
+  return clampOrbit({ yaw: orbit.yaw - dx * 0.4, pitch: orbit.pitch + dy * 0.4, zoom: orbit.zoom });
 }
 
-export function zoomed(orbit: Orbit, factor: number, least?: number): Orbit {
-  return clampOrbit({ ...orbit, zoom: orbit.zoom * (Number.isFinite(factor) && factor > 0 ? factor : 1) }, least);
-}
-
-export function shownColour(hex: string): string {
-  const rgb = [1, 3, 5].map((from) => parseInt(hex.slice(from, from + 2), 16));
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) return fallbackColour;
-  const by = Math.max(0, darkestShown - Math.max(...rgb)) - Math.max(0, Math.min(...rgb) - brightestShown);
-  return `#${rgb.map((one) => (one + by).toString(16).padStart(2, "0")).join("")}`;
-}
-
-export function paintOf<Part extends { colour: string }>(parts: readonly Part[], colour: string | null | undefined): Part[] {
-  const own = new Set(parts.map((part) => part.colour)).size > 1;
-  return parts.map((part) => ({ ...part, colour: shownColour(own ? part.colour : (colour ?? fallbackColour)) }));
+export function zoomed(orbit: Orbit, factor: number): Orbit {
+  return clampOrbit({ ...orbit, zoom: orbit.zoom * (Number.isFinite(factor) && factor > 0 ? factor : 1) });
 }
 
 export function centreOf(bounds: Bounds): Vec {
@@ -120,47 +106,10 @@ export function eyeOf(orbit: Orbit, bounds: Bounds, aspect: number): Vec {
   return [centre[0] + distance * Math.cos(pitch) * Math.sin(yaw), centre[1] - distance * Math.cos(pitch) * Math.cos(yaw), centre[2] + distance * Math.sin(pitch)];
 }
 
-function away(from: Vec, to: Vec): Vec {
-  const by: Vec = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
-  const long = Math.hypot(by[0], by[1], by[2]) || 1;
-  return [by[0] / long, by[1] / long, by[2] / long];
-}
-
-function facing(orbit: Orbit, bounds: Bounds, aspect: number): { eye: Vec; ahead: Vec; right: Vec; up: Vec } {
-  const eye = eyeOf(orbit, bounds, aspect);
-  const ahead = away(eye, centreOf(bounds));
-  const flat = Math.hypot(ahead[0], ahead[1]) || 1;
-  const right: Vec = [ahead[1] / flat, -ahead[0] / flat, 0];
-  const up: Vec = [right[1] * ahead[2], -right[0] * ahead[2], right[0] * ahead[1] - right[1] * ahead[0]];
-  return { eye, ahead, right, up };
-}
-
-export function rayAt(orbit: Orbit, bounds: Bounds, aspect: number, x: number, y: number): { eye: Vec; way: Vec } {
-  const { eye, ahead, right, up } = facing(orbit, bounds, aspect);
-  const tall = Math.tan((fov * Math.PI) / 360);
-  const wide = tall * aspect;
-  const way = [0, 1, 2].map((axis) => ahead[axis] + right[axis] * x * wide + up[axis] * y * tall) as Vec;
-  return { eye, way: away([0, 0, 0], way) };
-}
-
-export function screenOf(orbit: Orbit, bounds: Bounds, aspect: number): (x: number, y: number, z: number) => Vec {
-  const { eye, ahead, right, up } = facing(orbit, bounds, aspect);
-  const tall = Math.tan((fov * Math.PI) / 360);
-  const wide = tall * aspect;
-  return (x, y, z) => {
-    const dx = x - eye[0];
-    const dy = y - eye[1];
-    const dz = z - eye[2];
-    const deep = dx * ahead[0] + dy * ahead[1] + dz * ahead[2];
-    if (deep <= 0) return [Infinity, Infinity, deep];
-    return [(dx * right[0] + dy * right[1] + dz * right[2]) / (deep * wide), (dx * up[0] + dy * up[1] + dz * up[2]) / (deep * tall), deep];
-  };
-}
-
-export function clipPlanes(orbit: Orbit, bounds: Bounds, aspect: number, around = 0): { near: number; far: number } {
+export function clipPlanes(orbit: Orbit, bounds: Bounds, aspect: number): { near: number; far: number } {
   const distance = homeDistance(bounds, aspect) / orbit.zoom;
   const reach = reachOf(bounds);
-  return { near: Math.max(reach / 500, distance - Math.max(reach * 1.5, around + reach)), far: distance + Math.max(reach * 2, around + reach) };
+  return { near: Math.max(reach / 500, distance - reach * 1.5), far: distance + reach * 2 };
 }
 
 export function boundsOf(positions: ArrayLike<number>): Bounds | null {
@@ -178,49 +127,24 @@ export function boundsOf(positions: ArrayLike<number>): Bounds | null {
   return { min, max };
 }
 
-const grid = 1e4;
-
 export function weld(positions: ArrayLike<number>): { positions: Float32Array; indices: Uint32Array } {
-  const corners = Math.floor(positions.length / 3);
-  const indices = new Uint32Array(corners);
-  let kept = new Float32Array(Math.max(12, Math.ceil(corners / 4) * 3));
-  let slots = new Int32Array(1 << Math.max(4, Math.ceil(Math.log2(corners / 2 + 1)))).fill(-1);
-  let made = 0;
-  const near = (value: number) => Math.round(Math.fround(value) * grid);
-  const slotFor = (x: number, y: number, z: number): number => {
-    let at = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) >>> 0;
-    at = (at ^ (at >>> 15)) & (slots.length - 1);
-    for (;;) {
-      const held = slots[at] * 3;
-      if (held < 0 || (near(kept[held]) === x && near(kept[held + 1]) === y && near(kept[held + 2]) === z)) return at;
-      at = (at + 1) & (slots.length - 1);
+  const seen = new Map<string, number>();
+  const kept: number[] = [];
+  const indices = new Uint32Array(Math.floor(positions.length / 3));
+  for (let i = 0; i < indices.length; i++) {
+    const x = positions[i * 3];
+    const y = positions[i * 3 + 1];
+    const z = positions[i * 3 + 2];
+    const key = `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`;
+    let at = seen.get(key);
+    if (at === undefined) {
+      at = kept.length / 3;
+      seen.set(key, at);
+      kept.push(x, y, z);
     }
-  };
-  for (let i = 0; i < corners; i++) {
-    const x = near(positions[i * 3]);
-    const y = near(positions[i * 3 + 1]);
-    const z = near(positions[i * 3 + 2]);
-    let slot = slotFor(x, y, z);
-    if (slots[slot] < 0) {
-      if ((made + 1) * 3 > kept.length) {
-        const wider = new Float32Array(kept.length * 2);
-        wider.set(kept);
-        kept = wider;
-      }
-      kept[made * 3] = positions[i * 3];
-      kept[made * 3 + 1] = positions[i * 3 + 1];
-      kept[made * 3 + 2] = positions[i * 3 + 2];
-      slots[slot] = made;
-      made++;
-      if (made * 2 > slots.length) {
-        slots = new Int32Array(slots.length * 2).fill(-1);
-        for (let one = 0; one < made; one++) slots[slotFor(near(kept[one * 3]), near(kept[one * 3 + 1]), near(kept[one * 3 + 2]))] = one;
-      }
-      slot = slotFor(x, y, z);
-    }
-    indices[i] = slots[slot];
+    indices[i] = at;
   }
-  return { positions: kept.slice(0, made * 3), indices };
+  return { positions: new Float32Array(kept), indices };
 }
 
 export function pixelRatioFor(ratio: number | undefined, still: boolean): number {

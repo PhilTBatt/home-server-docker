@@ -8,7 +8,6 @@ import { testPhone, testSessions } from "../auth/test-phone.js";
 import { readConfig } from "../../config.js";
 import { guideById } from "../guides/guides.js";
 import type { Lockdown } from "../lockdown/lockdown.js";
-import { binaryStl } from "../modellibrary/fixtures.js";
 import { createModes } from "../modes/modes.js";
 import { createNotebook } from "../notebook/book.js";
 import { noEntry, noPhoto } from "../notebook/routes.js";
@@ -31,7 +30,7 @@ const project = { layer_height: "0.2", nozzle_temperature: ["220"], curr_bed_typ
 
 const build = (id: string, title: string) => ({ id, kind: "build", at: "2026-12-20T10:00:00.000Z", title, own: true, print: null, guide: null, model: null, tag: null, notes: "", worked: null, wrong: [], photos: [] });
 
-async function hubWith(more: { printer?: boolean; lockdown?: Lockdown; builds?: object[] } = {}) {
+async function hubWith(more: { printer?: boolean; lockdown?: Lockdown; builds?: ReturnType<typeof build>[] } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "workshop-log-app-"));
   if (more.builds !== undefined) await writeFile(join(dir, logFileName), `${JSON.stringify({ v: 1, entries: more.builds })}\n`);
   const rig = more.printer === true ? await liveRig("developer", { dir }) : null;
@@ -304,21 +303,4 @@ test("a marks file that can't be read is never written over, and the log still s
   assert.deepEqual(JSON.parse(await readFile(join(dir, marksFileName), "utf8")).worked, { [id]: "yes" }, "a book that can't be read takes no marks with it");
   const shut = await hubWith({ lockdown: { load: async () => {}, locked: () => true, view: () => ({ locked: true }), lock: async () => ({}), undo: async () => ({}) } as unknown as Lockdown });
   assert.deepEqual([(await shut.app.inject({ url: "/workshop-log/all", cookies: phone })).json(), (await shut.tap("POST", "/workshop-log/search", { q: "x" })).json()], [logLocked, logLocked]);
-});
-
-test("a model tied to a print is given in that print's filament colour to the phone and the workbench, and one with no print is plain", async () => {
-  const printed = { ...build("0123456789ab", "Example hook"), kind: "print", print: { id: "0123456789cd", name: "example-hook", plate: 1, result: "finished", minutes: 12, grams: 4, filament: { type: "PLA", colour: "Orange", hex: "#E2572B", brand: null, spool: null }, settings: null, cost: null } };
-  const { app, tap } = await hubWith({ builds: [printed] });
-  const add = async (name: string) => (await app.inject({ method: "POST", url: "/model-library/upload", headers: { ...own, "content-type": "application/octet-stream", "file-name": name }, cookies: phone, payload: binaryStl() })).json().model as { id: string; colour: string | null };
-  const [hook, plain] = [await add("hook.stl"), await add("other.stl")];
-  assert.equal(hook.colour, null);
-  assert.equal((await tap("PUT", "/workshop-log/0123456789ab", { model: { kind: "library", id: hook.id, title: "hook" } })).statusCode, 200);
-  const listed = (await app.inject({ url: "/model-library", cookies: phone })).json().models as { id: string; colour: string | null }[];
-  assert.deepEqual([listed.find((one) => one.id === hook.id)?.colour, listed.find((one) => one.id === plain.id)?.colour], ["#e2572b", null]);
-  assert.equal((await app.inject({ method: "PUT", url: `/model-library/${hook.id}/details`, headers: own, cookies: phone, payload: { title: "Hall hook" } })).json().model.colour, "#e2572b");
-  for (const [id, colour] of [[hook.id, "#e2572b"], [plain.id, "#8c97a3"]] as const) {
-    assert.equal((await tap("POST", "/bench/show", { what: "model", id })).statusCode, 200);
-    const up = (await app.inject({ url: "/bench", cookies: phone })).json();
-    assert.deepEqual([up.id, up.draw.outline.bed, [...new Set(up.draw.outline.pieces.map((piece: { colour: string }) => piece.colour))]], [id, 256, [colour]]);
-  }
 });

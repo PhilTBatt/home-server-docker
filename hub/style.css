@@ -6633,15 +6633,6 @@ dialog::backdrop {
   touch-action: none;
 }
 
-.modellib-size {
-  margin: 0 0 0.6rem;
-  font-size: 0.9rem;
-}
-
-.modellib-size.is-too-big {
-  color: var(--warm);
-}
-
 .modellib-source {
   display: inline-flex;
   align-items: center;

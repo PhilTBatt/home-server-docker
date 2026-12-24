@@ -6,9 +6,9 @@ export const guestLine = "Hidden in guest mode";
 export const sayLine = "Say turn it round, tip it up, zoom in or next plate";
 
 /**
- * @typedef {{ id: string, title: string, author: string | null, licence: string, from: string | null, type: "3mf" | "stl", plates: number[], picture: boolean, colour?: string | null }} WallModel
+ * @typedef {{ id: string, title: string, author: string | null, licence: string, from: string | null, type: "3mf" | "stl", plates: number[], picture: boolean }} WallModel
  * @typedef {{ kind: "model", guest: boolean, model: WallModel | null, view: { plate: number | null, yaw: number, pitch: number, zoom: number, rev: number } }} ModelPage
- * @typedef {{ title: string, by: string, licence: string, plateWords: string, line: string, hint: string, model: { id: string, type: "3mf" | "stl", colour: string | null } | null, plate: number | null, orbit: { yaw: number, pitch: number, zoom: number }, key: string, picture: string | null }} ModelWallView
+ * @typedef {{ title: string, by: string, licence: string, plateWords: string, line: string, hint: string, model: { id: string, type: "3mf" | "stl" } | null, plate: number | null, orbit: { yaw: number, pitch: number, zoom: number }, key: string, picture: string | null }} ModelWallView
  */
 
 /**
@@ -33,8 +33,7 @@ function isWords(value, most) {
  * @returns {value is WallModel}
  */
 function isModel(value) {
-  if (!isObject(value) || Object.keys(value).filter((key) => key !== "colour").sort().join(",") !== "author,from,id,licence,picture,plates,title,type") return false;
-  if (!(value.colour === undefined || value.colour === null || (typeof value.colour === "string" && /^#[0-9a-f]{6}$/.test(value.colour)))) return false;
+  if (!isObject(value) || Object.keys(value).sort().join(",") !== "author,from,id,licence,picture,plates,title,type") return false;
   if (typeof value.id !== "string" || !/^[0-9a-f]{8}$/.test(value.id) || !isWords(value.title, 80) || !isWords(value.licence, 40)) return false;
   if (!(value.author === null || isWords(value.author, 40)) || !(value.from === null || (typeof value.from === "string" && /^[a-z0-9]([a-z0-9.-]{0,58}[a-z0-9])?$/.test(value.from)))) return false;
   if ((value.type !== "3mf" && value.type !== "stl") || typeof value.picture !== "boolean") return false;
@@ -72,10 +71,10 @@ export function modelView(page) {
     plateWords: model.plates.length > 1 && shownPlate !== null ? `Plate ${model.plates.indexOf(shownPlate) + 1} of ${model.plates.length}` : "",
     line: "",
     hint: sayLine,
-    model: { id: model.id, type: model.type, colour: model.colour ?? null },
+    model: { id: model.id, type: model.type },
     plate,
     orbit,
-    key: `${model.id}:${plate ?? "first"}${typeof model.colour === "string" ? `:${model.colour}` : ""}`,
+    key: `${model.id}:${plate ?? "first"}`,
     picture: model.picture && shownPlate !== null ? `/api/model-library/${model.id}/plates/${shownPlate}` : null,
   };
 }

@@ -1,5 +1,5 @@
 import type { ModelWallView } from "../wall-model.js";
-import { aboutIt, loadInto } from "./model-viewer.js";
+import { loadInto } from "./model-viewer.js";
 import { no3dLine, noPictureLine } from "./model/view.js";
 import type { Model3d } from "./model/viewer3d.js";
 
@@ -53,7 +53,7 @@ export function drawModel(box: HTMLElement, view: ModelWallView): void {
       held.viewer = viewer;
       viewer.resize();
       viewer.look(view.orbit);
-      const loaded = await loadInto(viewer, { id: model.id, type: model.type, plate: view.plate, colour: model.colour });
+      const loaded = await loadInto(viewer, { id: model.id, type: model.type, plate: view.plate });
       if (!held.live) return viewer.dispose();
       if (loaded !== null && "failed" in loaded) {
         viewer.dispose();
@@ -62,8 +62,6 @@ export function drawModel(box: HTMLElement, view: ModelWallView): void {
         return;
       }
       viewer.look(held.orbit);
-      const { fit } = aboutIt(viewer);
-      if (fit !== null) box.append(made("p", "wmd-fit", fit));
     },
     () => {
       if (held.live) fallback(box, view, null);

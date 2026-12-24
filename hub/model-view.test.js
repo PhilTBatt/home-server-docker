@@ -11,7 +11,7 @@ const here = new URL(".", import.meta.url).pathname;
 
 /** @returns {Promise<any>} */
 async function bundled() {
-  const contents = ["model/view", "model/crease", "model/bed", "model/measure", "model/viewer3d", "model-viewer"].map((name) => `export * from "./src/${name}.js";`).join("\n");
+  const contents = ["model/view", "model/viewer3d", "model-viewer"].map((name) => `export * from "./src/${name}.js";`).join("\n");
   const built = await build({ stdin: { contents, resolveDir: here, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: here });
   return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 }
@@ -211,7 +211,7 @@ test("the view is a turn, a tip and a zoom kept inside limits, and the whole mod
   assert.deepEqual([lib.meshPath("0000000a", null), lib.meshPath("0000000a", 2), lib.filePath("0000000a")], ["/api/model-library/0000000a/mesh/first", "/api/model-library/0000000a/mesh/2", "/api/model-library/0000000a/file"]);
 });
 
-test("an STL's loose corners are welded into shared ones, and a corner where sharp faces meet has a normal for each of them", () => {
+test("an STL's loose corners are welded into shared ones before its normals are worked out", () => {
   const loose = [0, 0, 0, 0, 10, 0, 10, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 10, 0, 10, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10];
   const welded = lib.weld(loose);
   assert.deepEqual([welded.positions.length / 3, welded.indices.length, [...welded.indices]], [4, 12, [0, 1, 2, 0, 2, 3, 0, 3, 1, 2, 1, 3]]);
@@ -223,8 +223,7 @@ test("an STL's loose corners are welded into shared ones, and a corner where sha
   assert.equal(made.view.setStl(stlBytes()), true);
   made.run();
   const mesh = everything(made.renderer.world).find((one) => one.isMesh);
-  assert.deepEqual([mesh.geometry.getAttribute("position").count, mesh.geometry.index.count, mesh.geometry.getAttribute("normal").count], [12, 12, 12]);
-  assert.deepEqual(mesh.material.map((/** @type {any} */ one) => [one.color.getHexString(), one.flatShading]), [["8c97a3", false]]);
+  assert.deepEqual([mesh.geometry.getAttribute("position").count, mesh.geometry.index.count, mesh.geometry.getAttribute("normal").count], [4, 12, 4]);
   assert.equal(made.view.setStl(new ArrayBuffer(10)), false, "a file that isn't an STL draws nothing and throws nothing");
 });
 
@@ -355,188 +354,6 @@ test("one finger turns it, two pinch to zoom, a double tap goes back to the whol
   made.canvas.fire("pointerdown", { clientX: 10, clientY: 10, timeStamp: 5200 });
   assert.deepEqual(made.view.orbit(), lib.homeOrbit);
   assert.equal(made.run(), 1);
-  made.canvas.fire("pointerup", { clientX: 10, clientY: 10, timeStamp: 5250 });
-  const double = (/** @type {number} */ at, x = 10) => {
-    for (const [name, when, where] of /** @type {[string, number, number][]} */ ([["pointerdown", at, 10], ["pointerup", at + 40, 10], ["pointerdown", at + 160, x], ["pointerup", at + 200, x]])) made.canvas.fire(name, { clientX: where, clientY: 10, timeStamp: when });
-  };
-  double(8000);
-  assert.ok(made.view.orbit().zoom < 0.1 && made.view.orbit().zoom > 0.03, "from home, a double tap goes back far enough to see the whole bed");
-  double(9000, 80);
-  assert.ok(made.view.orbit().zoom < 0.1, "two taps apart aren't a double tap");
-  double(10000);
-  assert.deepEqual(made.view.orbit(), lib.homeOrbit);
-});
-
-const cube = (() => {
-  const positions = new Float32Array([0, 0, 0, 10, 0, 0, 10, 10, 0, 0, 10, 0, 0, 0, 10, 10, 0, 10, 10, 10, 10, 0, 10, 10]);
-  const indices = new Uint32Array([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
-  return { positions, indices };
-})();
-
-/** @param {number} sides */
-function drum(sides) {
-  const positions = [0, 0, 0, 0, 0, 10];
-  const indices = [];
-  for (let i = 0; i < sides; i += 1) {
-    const at = (i / sides) * 2 * Math.PI;
-    positions.push(Math.cos(at) * 10, Math.sin(at) * 10, 0, Math.cos(at) * 10, Math.sin(at) * 10, 10);
-  }
-  for (let i = 0; i < sides; i += 1) {
-    const [a, b] = [2 + i * 2, 2 + ((i + 1) % sides) * 2];
-    indices.push(0, b, a, 1, a + 1, b + 1, a, b, b + 1, a, b + 1, a + 1);
-  }
-  return { positions: new Float32Array(positions), indices: new Uint32Array(indices) };
-}
-
-test("flat faces stay flat and round ones run smooth: a cube's normals are its faces' own, and a drum's sides turn with it while its ends are straight up and down", () => {
-  const boxed = lib.creased(cube.positions, cube.indices);
-  assert.deepEqual([boxed.positions.length / 3, boxed.normals.length, boxed.indices.length], [24, 72, 36]);
-  for (let c = 0; c < 36; c += 1) {
-    const face = Math.floor(c / 6);
-    const want = [[0, 0, -1], [0, 0, 1], [0, -1, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0]][face];
-    const at = boxed.indices[c] * 3;
-    want.forEach((value, axis) => assert.ok(Math.abs(boxed.normals[at + axis] - value) < 1e-6, `corner ${c}`));
-    for (let axis = 0; axis < 3; axis += 1) assert.equal(boxed.positions[at + axis], cube.positions[cube.indices[c] * 3 + axis], "no corner moves");
-  }
-  const smooth = drum(24);
-  const round = lib.creased(smooth.positions, smooth.indices);
-  assert.equal(round.positions.length / 3, 2 + 24 * 4, "each rim corner has one normal for the end and one for the side");
-  for (let i = 0; i < round.positions.length; i += 3) {
-    const [x, y] = [round.positions[i], round.positions[i + 1]];
-    const [nx, ny, nz] = [round.normals[i], round.normals[i + 1], round.normals[i + 2]];
-    if (Math.abs(nz) > 0.5) assert.ok(Math.abs(nz) > 0.9999);
-    else assert.ok(Math.abs(nx * 10 - x) < 0.01 && Math.abs(ny * 10 - y) < 0.01, "a side's normal points straight out from the middle");
-  }
-  assert.equal(lib.creased(drum(8).positions, drum(8).indices).positions.length / 3, 2 + 8 * 6, "eight sides meet at 45 degrees, so each stays flat");
-  const thin = lib.creased(new Float32Array([0, 0, 0, 1, 0, 0, 2, 0, 0]), new Uint32Array([0, 1, 2]));
-  assert.ok([...thin.normals].every(Number.isFinite), "a triangle with no width doesn't spoil anything");
-});
-
-test("welding keeps up with a big file and gives the same corners as before, and a model too big to work out is drawn in flat faces instead", () => {
-  const ball = [];
-  for (let i = 0; i < 60; i += 1) for (let j = 0; j < 120; j += 1) {
-    const at = (/** @type {number} */ u, /** @type {number} */ v) => [20 * Math.sin((u / 60) * Math.PI) * Math.cos((v / 60) * Math.PI), 20 * Math.sin((u / 60) * Math.PI) * Math.sin((v / 60) * Math.PI), 20 * Math.cos((u / 60) * Math.PI)];
-    ball.push(...at(i, j), ...at(i + 1, j), ...at(i + 1, j + 1));
-  }
-  const loose = new Float32Array(ball);
-  const welded = lib.weld(loose);
-  const keys = new Set();
-  for (let i = 0; i < loose.length; i += 3) keys.add([0, 1, 2].map((axis) => Math.round(loose[i + axis] * 1e4) + 0).join(","));
-  assert.equal(welded.positions.length / 3, keys.size);
-  welded.indices.forEach((/** @type {number} */ at, /** @type {number} */ corner) => [0, 1, 2].forEach((axis) => assert.ok(Math.abs(welded.positions[at * 3 + axis] - loose[corner * 3 + axis]) <= 1e-4)));
-  const huge = fakeView();
-  huge.view.resize();
-  huge.view.setMesh({ header: { parts: [{ colour: "#00ae42", first: 0, count: (lib.mostCreased + 1) * 3 }], min: [0, 0, 0], max: [10, 10, 10] }, positions: new Float32Array(9), indices: new Uint32Array((lib.mostCreased + 1) * 3) });
-  huge.run();
-  const mesh = everything(huge.renderer.world).find((one) => one.isMesh);
-  assert.deepEqual([mesh.geometry.getAttribute("normal"), mesh.material[0].flatShading, mesh.geometry.getAttribute("position").count], [undefined, true, 3]);
-  assert.ok(lib.mostCreased >= 1_000_000 && lib.mostCreased < lib.mostTriangles);
-});
-
-test("a model is its filament's colour when it's known and plain when it isn't, one with colours of its own keeps them, and black and white are nudged so the shape still shows", () => {
-  const one = [{ colour: "#00ae42", first: 0, count: 3 }, { colour: "#00ae42", first: 3, count: 3 }];
-  assert.deepEqual(lib.paintOf(one, "#e2572b").map((/** @type {any} */ part) => part.colour), ["#e2572b", "#e2572b"]);
-  assert.deepEqual(lib.paintOf(one, null).map((/** @type {any} */ part) => part.colour), [lib.fallbackColour, lib.fallbackColour]);
-  assert.deepEqual(lib.paintOf([one[0], { ...one[1], colour: "#ff0000" }], "#e2572b").map((/** @type {any} */ part) => part.colour), ["#00ae42", "#ff0000"]);
-  assert.deepEqual([lib.shownColour("#161616"), lib.shownColour("#000000"), lib.shownColour("#ffffff"), lib.shownColour("#1a2b80"), lib.shownColour("red")], ["#444444", "#444444", "#eaeaea", "#1a2b80", lib.fallbackColour]);
-  const made = fakeView();
-  made.view.resize();
-  made.view.setStl(stlBytes(), "#e2572b");
-  made.run();
-  assert.equal(everything(made.renderer.world).find((thing) => thing.isMesh).material[0].color.getHexString(), "e2572b");
-});
-
-test("the printer's bed is under the model at its real size, 1 cm a square, and the words say when it won't fit and what would", () => {
-  const made = fakeView();
-  made.view.resize();
-  made.view.setMesh(lib.readMesh(meshBytes()));
-  made.run();
-  const lines = everything(made.renderer.world).filter((one) => one.isLineSegments);
-  assert.equal(lines.length, 2);
-  const [squares, edge] = lines.map((one) => one.geometry.getAttribute("position"));
-  assert.deepEqual([squares.count, edge.count], [25 * 4, 8]);
-  const xs = Array.from({ length: edge.count }, (_, i) => edge.getX(i));
-  const zs = Array.from({ length: edge.count }, (_, i) => edge.getZ(i));
-  assert.deepEqual([Math.max(...xs) - Math.min(...xs), (Math.max(...xs) + Math.min(...xs)) / 2], [256, 105], "256 mm across, with the model in the middle");
-  assert.ok(Math.max(...zs) < 0 && Math.max(...zs) > -0.1, "just under it");
-  assert.deepEqual(made.view.size(), [10, 10, 10]);
-  assert.deepEqual([lib.sizeWords([84, 56.04, 24]), lib.sizeWords([9.96, 0.42, 300])], ["84 × 56 × 24 mm", "10 × 0.4 × 300 mm"]);
-  assert.deepEqual([lib.fitWords([256, 256, 256]), lib.fitWords([10, 10, 10])], [null, null]);
-  assert.equal(lib.fitWords([300, 24, 80]), "It's 300 mm long, so it only fits the 256 mm bed turned corner to corner.");
-  assert.equal(lib.fitWords([24, 80, 300]), "It won't fit this way up: it's 300 mm tall and the printer stops at 256. On its side it would.");
-  assert.equal(lib.fitWords([300, 280, 40]), "It won't fit the printer: it's 300 × 280 × 40 mm and the bed's 256 mm each way.");
-  assert.match(lib.fitWords([300, 250, 250]) ?? "", /^It won't fit the printer/);
-  assert.match(lib.fitWords([40, 300, 280]) ?? "", /won't fit the printer/);
-  assert.deepEqual([lib.fitWords([256.3, 10, 10]), lib.fitWords([24, 80, 256.3]), lib.fitWords([256.3, 256.4, 40])], ["It's 256.3 mm long, so it only fits the 256 mm bed turned corner to corner.", "It won't fit this way up: it's 256.3 mm tall and the printer stops at 256. On its side it would.", "It won't fit the printer: it's 256.3 × 256.4 × 40 mm and the bed's 256 mm each way."], "a hair over says by how much");
-});
-
-test("the phone and the workbench say the same about what fits, over every shape from small to too big", async () => {
-  const built = await build({ entryPoints: [new URL("../api/src/modules/modellibrary/bed.ts", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent" });
-  const wall = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
-  assert.equal(wall.bedSide, lib.bedSide);
-  const says = { fits: null, "corner to corner": /corner to corner/, "on its side": /On its side it would/, no: /won't fit the printer/ };
-  for (const x of [20, 200, 256, 257, 330, 360, 400]) for (const y of [5, 100, 256, 300]) for (const z of [10, 255, 257, 340]) {
-    const want = says[/** @type {keyof typeof says} */ (wall.bedFit([x, y, z]))];
-    const words = lib.fitWords([x, y, z]);
-    if (want === null) assert.equal(words, null, `${x} ${y} ${z}`);
-    else assert.match(words ?? "", want, `${x} ${y} ${z}`);
-  }
-});
-
-test("two taps measure between two points in mm, a corner near the tap is the point, a third starts again, and a tap off the model or a double tap clears it", () => {
-  const says = /** @type {string[]} */ ([]);
-  const made = fakeView({ measured: (/** @type {any} */ marks) => says.push(lib.measureWords(marks)) });
-  made.view.resize();
-  assert.equal(made.view.setStl(stlBytes()), true);
-  made.run();
-  const bounds = { min: [0, 0, 0], max: [10, 10, 10] };
-  const screen = lib.screenOf(lib.homeOrbit, bounds, 412 / 500);
-  let clock = 1000;
-  const tap = (/** @type {number[]} */ at, dx = 0, dy = 0) => {
-    const [x, y] = screen(at[0], at[1], at[2]);
-    const spot = { clientX: ((x + 1) / 2) * 412 + dx, clientY: ((1 - y) / 2) * 500 + dy };
-    clock += 1000;
-    made.canvas.fire("pointerdown", { ...spot, timeStamp: clock });
-    made.canvas.fire("pointerup", { ...spot, timeStamp: clock + 60 });
-  };
-  const pins = () => everything(made.renderer.world).filter((one) => one.isMesh && one.material.depthTest === false).length;
-  tap([10, 0, 0], 5, -4);
-  assert.deepEqual([says.at(-1), pins(), made.run()], ["Tap a second point to measure to it, or off the model to clear it.", 1, 1]);
-  tap([0, 0, 10], 6, 3);
-  assert.equal(says.at(-1), "14.1 mm between them: 10 across and 10 up.", "both snapped to the corners");
-  assert.deepEqual([pins(), made.run(), made.run()], [3, 1, 0], "the line is drawn once");
-  tap([10, 0, 0]);
-  assert.equal(pins(), 1);
-  tap([0, 0, 0]);
-  assert.equal(says.at(-1), "10 mm between them.");
-  tap([60, 60, 60]);
-  assert.deepEqual([says.at(-1), pins()], ["", 0]);
-  tap([10, 0, 0]);
-  const before = says.length;
-  const [x, y] = screen(0, 0, 10);
-  const spot = { clientX: ((x + 1) / 2) * 412, clientY: ((1 - y) / 2) * 500 };
-  for (const [name, at] of /** @type {[string, number][]} */ ([["pointerdown", 90_000], ["pointerup", 90_050], ["pointerdown", 90_150], ["pointerup", 90_190]])) made.canvas.fire(name, { ...spot, timeStamp: at });
-  assert.deepEqual([says.slice(before).at(-1), pins()], ["Tap a second point to measure to it, or off the model to clear it.", 1], "the first half of a double tap is taken back");
-  made.canvas.fire("pointerdown", { ...spot, timeStamp: 95_000 });
-  made.canvas.fire("pointermove", { clientX: spot.clientX + 40, clientY: spot.clientY, timeStamp: 95_050 });
-  made.canvas.fire("pointerup", { clientX: spot.clientX + 40, clientY: spot.clientY, timeStamp: 95_090 });
-  assert.equal(pins(), 1, "a drag turns it and marks nothing");
-  made.view.setStl(stlBytes());
-  assert.deepEqual([says.at(-1), pins()], ["", 0], "a new model starts with nothing measured");
-});
-
-test("a point behind the model isn't picked through it, and a tap in the middle of a flat face is the point under the finger", () => {
-  const orbit = { yaw: 0, pitch: 0, zoom: 1 };
-  const bounds = { min: [0, 0, 0], max: [10, 10, 10] };
-  const middle = lib.rayAt(orbit, bounds, 1, 0, 0);
-  const hit = lib.hitOf(cube.positions, cube.indices, middle.eye, middle.way);
-  assert.ok(Math.abs(hit.at[0] - 5) < 1e-4 && Math.abs(hit.at[1]) < 1e-4 && Math.abs(hit.at[2] - 5) < 1e-4, "the near face, not the far one");
-  const screen = lib.screenOf(orbit, bounds, 1);
-  const half = { wide: 200, tall: 200 };
-  const [bx, by] = screen(10, 10, 10);
-  const nearFar = lib.pointAt(cube, lib.rayAt(orbit, bounds, 1, bx, by), screen, { x: bx, y: by }, half, 8.7);
-  assert.ok(nearFar[1] < 1e-3, "the far corner is hidden behind the front face");
-  assert.equal(lib.hitOf(cube.positions, cube.indices, [50, 50, 50], [1, 0, 0]), null);
 });
 
 test("a lost context stops drawing until it's back, and dispose lets go of everything", () => {
@@ -557,7 +374,6 @@ test("a lost context stops drawing until it's back, and dispose lets go of every
   made.view.dispose();
   made.view.dispose();
   assert.deepEqual([let_go, made.renderer.disposed, made.renderer.let, made.canvas.names(), made.frames.size], [3, 1, 0, [], 0]);
-  assert.equal(everything(made.renderer.world).some((one) => one.isMesh), false);
   assert.equal(made.view.setMesh(lib.readMesh(meshBytes())), false);
   made.view.resize();
   assert.equal(made.run(), 0);
@@ -593,10 +409,7 @@ test("the wall's model page takes its details only in their exact shape and show
   assert.equal(isModelPage(page), true);
   assert.equal(isModelPage({ kind: "model", guest: true, model: null, view: { plate: null, yaw: 35, pitch: 25, zoom: 1, rev: 0 } }), true);
   for (const bad of [null, { ...page, kind: "pc" }, { ...page, guest: true }, { ...page, model: { ...model, link: "https://example.com" } }, { ...page, model: { ...model, id: "../etc" } }, { ...page, model: { ...model, title: "a\u202eb" } }, { ...page, model: { ...model, from: "evil.example/x" } }, { ...page, model: { ...model, type: "step" } }, { ...page, view: { ...page.view, yaw: 400 } }, { ...page, view: { ...page.view, zoom: 9 } }, { ...page, view: { ...page.view, plate: 0 } }, { ...page, view: { ...page.view, extra: 1 } }]) assert.equal(isModelPage(bad), false, JSON.stringify(bad)?.slice(0, 120));
-  assert.deepEqual(modelView(/** @type {any} */ (page)), { title: "Cable clip", by: "By maker_one, from printables.com", licence: "CC BY-NC", plateWords: "Plate 2 of 2", line: "", hint: sayLine, model: { id: "0000000a", type: "3mf", colour: null }, plate: 2, orbit: { yaw: 215, pitch: 25, zoom: 1.3 }, key: "0000000a:2", picture: "/api/model-library/0000000a/plates/2" });
-  const painted = { ...page, model: { ...model, colour: "#e2572b" } };
-  assert.deepEqual([isModelPage(painted), isModelPage({ ...page, model: { ...model, colour: null } }), isModelPage({ ...page, model: { ...model, colour: "red;x" } })], [true, true, false]);
-  assert.deepEqual([modelView(/** @type {any} */ (painted)).model?.colour, modelView(/** @type {any} */ (painted)).key], ["#e2572b", "0000000a:2:#e2572b"], "a new colour is a new drawing");
+  assert.deepEqual(modelView(/** @type {any} */ (page)), { title: "Cable clip", by: "By maker_one, from printables.com", licence: "CC BY-NC", plateWords: "Plate 2 of 2", line: "", hint: sayLine, model: { id: "0000000a", type: "3mf" }, plate: 2, orbit: { yaw: 215, pitch: 25, zoom: 1.3 }, key: "0000000a:2", picture: "/api/model-library/0000000a/plates/2" });
   const first = modelView(/** @type {any} */ ({ ...page, view: { ...page.view, plate: null } }));
   assert.deepEqual([first.plate, first.key, first.plateWords, first.picture], [null, "0000000a:first", "Plate 1 of 2", "/api/model-library/0000000a/plates/1"]);
   const turned = modelView(/** @type {any} */ ({ ...page, view: { ...page.view, yaw: 260, rev: 8 } }));

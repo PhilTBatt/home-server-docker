@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { decodeMesh } from "../modellibrary/mesh.js";
-import { bedFacts, bedFit, bedSide, onTheBed } from "../modellibrary/bed.js";
 import type { LibraryModel, ModelLibrary } from "../modellibrary/library.js";
 import { ModelRefused } from "../modellibrary/threemf.js";
 import { modelText } from "../models/text.js";
@@ -75,23 +74,16 @@ export async function modelShape(library: Pick<ModelLibrary, "mesh" | "path">, m
   }
 }
 
-function bedded(outline: Outline, colour: string | null): Outline {
-  const own = new Set(outline.pieces.map((piece) => piece.colour.toLowerCase())).size > 1;
-  return { ...outline, bed: bedSide, pieces: own ? outline.pieces : outline.pieces.map((piece) => ({ ...piece, colour: colour ?? plainPiece })) };
-}
-
-export function fromModel(model: LibraryModel, shape: ModelShape, colour: string | null = null): Adapted & { problem: string | null } {
+export function fromModel(model: LibraryModel, shape: ModelShape): Adapted & { problem: string | null } {
   const notes: Fact[] = [];
   if ("outline" in shape) notes.push(["Size", `${shape.outline.size.map((one) => Math.round(one)).join(" × ")} mm`]);
-  const fit = "outline" in shape ? bedFacts[bedFit(shape.outline.size)] : null;
-  if (fit !== null) notes.push([onTheBed, fit]);
   if (shape.plates.length > 1 && shape.plate !== null) notes.push(["Plate", `${shape.plates.indexOf(shape.plate) + 1} of ${shape.plates.length}`]);
   notes.push([model.author === null ? "Licence" : "By", cut(model.author ?? model.licence, valueMost)]);
   return {
     what: "model",
     id: model.id,
     title: model.title,
-    draw: "outline" in shape ? { by: "outline", outline: bedded(shape.outline, colour) } : { by: "words" },
+    draw: "outline" in shape ? { by: "outline", outline: shape.outline } : { by: "words" },
     parts: "outline" in shape ? shape.outline.pieces.map((piece) => ({ id: piece.id, name: piece.name, facts: [] })) : [],
     joins: [],
     steps: [],

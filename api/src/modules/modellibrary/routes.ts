@@ -23,7 +23,7 @@ export const libraryNotOpen = { error: "The wall isn't showing the model page, s
 export const libraryNotDrawn = { error: "That model is an STL, which the page reads itself: ask for its file" };
 
 export type FoundModel = { title: string; author: string | null; licence: string; link: string };
-export type LibraryRouteOptions = { library: ModelLibrary; views: ModelViews; guest: () => boolean; locked: () => boolean; found?: (ref: string) => Promise<FoundModel | null>; pageOpen?: () => boolean; sliced: (model: LibraryModel) => Promise<HandedOn>; colours?: () => Promise<ReadonlyMap<string, string>> };
+export type LibraryRouteOptions = { library: ModelLibrary; views: ModelViews; guest: () => boolean; locked: () => boolean; found?: (ref: string) => Promise<FoundModel | null>; pageOpen?: () => boolean; sliced: (model: LibraryModel) => Promise<HandedOn> };
 
 const pictureHeaders = { "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, max-age=300" };
 const bytesHeaders = { "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, no-cache", "content-disposition": "attachment" };
@@ -43,14 +43,13 @@ function nameSent(request: FastifyRequest): string | null {
   }
 }
 
-export function shownModel(model: LibraryModel, colour: string | null = null): LibraryModel & { type: "3mf" | "stl"; sliced: boolean; plates: number[]; bytes: number; colour: string | null } {
+export function shownModel(model: LibraryModel): LibraryModel & { type: "3mf" | "stl"; sliced: boolean; plates: number[]; bytes: number } {
   const file = model.files[0];
-  return { ...model, colour, type: file.kind, sliced: file.sliced, plates: file.plates, bytes: model.files.reduce((sum, one) => sum + one.bytes, 0) };
+  return { ...model, type: file.kind, sliced: file.sliced, plates: file.plates, bytes: model.files.reduce((sum, one) => sum + one.bytes, 0) };
 }
 
 export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app, options) => {
   const { library, views } = options;
-  const colours = async () => (await options.colours?.().catch(() => null)) ?? new Map<string, string>();
   const owner = (caller: string) => caller === "login" || caller === "hub";
   const taken = new WeakMap<FastifyRequest, { id: string; name: string; as: string }>();
   const keyOf = (request: FastifyRequest) => `${request.method} ${(request.routeOptions.url ?? "").replace(/(.)\/$/, "$1")}`;
@@ -70,8 +69,7 @@ export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async
     reply.header("cache-control", "no-store");
     if (options.guest()) return { guest: true, models: [], room: null, mostFileBytes: libraryFileMost };
     try {
-      const painted = await colours();
-      return { guest: false, models: (await library.list()).sort((a, b) => b.added.localeCompare(a.added)).map((model) => shownModel(model, painted.get(model.id) ?? null)), room: await library.room(), mostFileBytes: libraryFileMost };
+      return { guest: false, models: (await library.list()).sort((a, b) => b.added.localeCompare(a.added)).map(shownModel), room: await library.room(), mostFileBytes: libraryFileMost };
     } catch {
       return reply.code(500).send({ error: "The model library's list couldn't be read just now" });
     }
@@ -127,7 +125,7 @@ export const modelLibraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async
       about = { title: found.title, ...about, author: found.author, licence: found.licence, source: found.link, ref, origin: "found" };
     }
     const model = await library.describe(request.params.id, about);
-    return model === null ? reply.code(404).send(libraryNoSuch) : { model: shownModel(model, (await colours()).get(model.id) ?? null) };
+    return model === null ? reply.code(404).send(libraryNoSuch) : { model: shownModel(model) };
   });
 
   app.delete<{ Params: { id: string } }>("/:id", async (request, reply) => {

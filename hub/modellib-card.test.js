@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { creditWords, fileProblem, fileWords, isLibraryModel, isLibraryReply, libraryEmptyWords, libraryMatch, no3dNoPictureWords, no3dWords, sizeWords, viewerHook, look3dWords } from "./modellib-card.js";
+import { creditWords, fileProblem, fileWords, isLibraryModel, isLibraryReply, libraryEmptyWords, libraryMatch, no3dNoPictureWords, no3dWords, sizeWords, viewerHook } from "./modellib-card.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
 import { offline, openPage, replied } from "./page-rig.js";
@@ -116,7 +116,7 @@ test("See it in 3D loads the viewer only then; a phone that can't draw 3D gets t
     assert.equal(calls.length, 0, "nothing is loaded until it's asked for");
     page.byId("modellib-3d").click();
     await page.settle();
-    assert.deepEqual(calls, [{ id: "000000aa", type: "3mf", plate: null, colour: "#e2572b" }], "it's drawn in its filament's colour");
+    assert.deepEqual(calls, [{ id: "000000aa", type: "3mf", plate: null }]);
     assert.deepEqual([page.text("modellib-sheet-note"), page.shown("modellib-canvas"), page.shown("modellib-sheet-picture")], [no3dWords, false, true]);
     page.byId("modellib-sheet").close();
     await page.settle();
@@ -129,12 +129,10 @@ test("See it in 3D loads the viewer only then; a phone that can't draw 3D gets t
     let closed = 0;
     /** @type {string[]} */
     const thumbs = [];
-    let said = (/** @type {string} */ _words) => {};
     viewerLoader.load = async () => ({
-      openModel: async (/** @type {any} */ _canvas, /** @type {any} */ asked, /** @type {any} */ how) => {
+      openModel: async (/** @type {any} */ _canvas, /** @type {any} */ asked) => {
         calls.push(asked);
-        said = how.said;
-        return { viewer: {}, header: asked.type === "stl" ? null : { plates: [1, 2], plate: asked.plate ?? 1 }, about: () => (asked.type === "stl" ? { size: "84 × 56 × 24 mm.", fit: null } : { size: "300 × 24 × 80 mm.", fit: "It's 300 mm long." }), close: () => void (closed += 1) };
+        return { viewer: {}, header: asked.type === "stl" ? null : { plates: [1, 2], plate: asked.plate ?? 1 }, close: () => void (closed += 1) };
       },
       sendThumb: async (/** @type {any} */ _viewer, /** @type {string} */ id) => { thumbs.push(id); return true; },
     });
@@ -142,50 +140,18 @@ test("See it in 3D loads the viewer only then; a phone that can't draw 3D gets t
     page.byId("modellib-3d").click();
     await page.settle();
     assert.deepEqual([page.shown("modellib-canvas"), page.shown("modellib-plate"), thumbs], [true, false, ["000000ab"]]);
-    assert.equal(page.text("modellib-sheet-note"), look3dWords);
-    assert.deepEqual([page.text("modellib-sheet-size"), page.shown("modellib-sheet-size"), page.byId("modellib-sheet-size").classList.contains("is-too-big")], ["84 × 56 × 24 mm.", true, false]);
-    said("42.3 mm between them.");
-    assert.equal(page.text("modellib-sheet-note"), "42.3 mm between them.");
-    said("");
-    assert.equal(page.text("modellib-sheet-note"), look3dWords);
-    page.replies["PUT /api/model-library/000000ab/details"] = (/** @type {any} */ _ask) => replied(200, { model: { ...hook, title: "Renamed" } });
-    await page.click("modellib-save");
-    said("12 mm between them.");
-    assert.deepEqual([page.text("modellib-sheet-title"), page.text("modellib-sheet-note")], ["Renamed", "12 mm between them."], "it goes on measuring once he's said which model it is");
+    assert.match(page.text("modellib-sheet-note"), /Drag to turn it, pinch to zoom/);
     page.byId("modellib-sheet").close();
     await page.settle();
     assert.equal(closed, 1, "closing the sheet lets the 3D view go");
-    assert.equal(page.shown("modellib-sheet-size"), false);
     rows(page)[0].querySelector("button").click();
     page.byId("modellib-3d").click();
     await page.settle();
     assert.deepEqual([page.shown("modellib-plate"), thumbs.length], [true, 1]);
-    assert.deepEqual([page.text("modellib-sheet-size"), page.byId("modellib-sheet-size").classList.contains("is-too-big")], ["300 × 24 × 80 mm. It's 300 mm long.", true]);
     page.byId("modellib-plate").click();
     await page.settle();
-    assert.deepEqual(calls.at(-1), { id: "000000aa", type: "3mf", plate: 2, colour: "#e2572b" });
+    assert.deepEqual(calls.at(-1), { id: "000000aa", type: "3mf", plate: 2 });
     assert.equal(closed, 2);
-    page.byId("modellib-sheet").close();
-    await page.settle();
-    /** @type {((value: unknown) => void)[]} */
-    const landing = [];
-    let shut = 0;
-    viewerLoader.load = async () => ({ openModel: () => new Promise((done) => landing.push(done)), sendThumb: async () => false });
-    const drawn = { viewer: {}, header: null, about: () => ({ size: "", fit: null }), close: () => void (shut += 1) };
-    rows(page)[0].querySelector("button").click();
-    page.byId("modellib-3d").click();
-    await page.settle();
-    page.byId("modellib-sheet").close();
-    await page.settle();
-    rows(page)[0].querySelector("button").click();
-    landing[0](drawn);
-    await page.settle();
-    assert.deepEqual([shut, page.shown("modellib-sheet-picture"), page.shown("modellib-canvas"), page.byId("modellib-3d").disabled], [1, true, false, false], "one that lands after he's left and come back is let go, and it can be asked for again");
-    page.byId("modellib-3d").click();
-    await page.settle();
-    landing[1](drawn);
-    await page.settle();
-    assert.equal(page.shown("modellib-canvas"), true);
     viewerLoader.load = async () => { throw new Error("no such file"); };
     page.byId("modellib-sheet").close();
     await page.settle();

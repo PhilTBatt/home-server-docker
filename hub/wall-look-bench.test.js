@@ -103,32 +103,6 @@ test("a case is flipped the right way round: its lid is over its base, its USB s
   assert.deepEqual(apart, [...apart].sort((a, b) => a - b));
 });
 
-test("a model sits on the printer's bed at its real size, 1 cm a square, and one plain piece is plain where several get a colour each to tell them apart", () => {
-  const page = /** @type {any} */ (structuredClone(fixtures.caselid));
-  const body = page.tabs.find((/** @type {any} */ tab) => tab.id === "bench").body;
-  const square = { z: 5, loops: [[0, 0, 20, 0, 20, 20, 0, 20]] };
-  const piece = (/** @type {string} */ id, colour = drawing.plainPiece) => ({ id, name: id, colour, boxes: [], layers: [square], high: 5 });
-  const painted = (/** @type {any[]} */ pieces, /** @type {number | undefined} */ bed) => {
-    const { pen } = fake();
-    /** @type {{ q: number[][], c: string, shut: boolean }[]} */
-    const lines = [];
-    pen.line = (/** @type {any} */ q, /** @type {any} */ c, /** @type {any} */ _w, /** @type {any} */ _a, /** @type {any} */ o) => void lines.push({ q: q.map((/** @type {any} */ at) => [...at]), c, shut: o?.shut === 1 });
-    body.draw = { ...body.draw, id: `made up ${pieces.length} ${bed} ${pieces[0].colour}`, apart: false, lit: { parts: [], joins: [] }, foot: [], names: {}, outline: { size: [20, 20, 5], pieces, ...(bed === undefined ? {} : { bed }) } };
-    drawing.look.paint(pen, frame(page));
-    return lines;
-  };
-  const alone = painted([piece("p1")], 256);
-  assert.equal(alone.filter((one) => one.c === "grid").length, 25 * 2);
-  const edge = alone.find((one) => one.c === "civic");
-  const outside = alone.filter((one) => one.shut && one.c !== "civic").at(-1);
-  const wide = (/** @type {any} */ one) => Math.hypot(one.q[1][0] - one.q[0][0], one.q[1][1] - one.q[0][1]);
-  assert.ok(Math.abs(wide(edge) / wide(outside) - 12.8) < 0.1, "256 mm beside 20 mm");
-  assert.ok(alone.some((one) => one.c === "#a3b0be") && !alone.some((one) => one.c === "media"));
-  assert.ok(painted([piece("p1"), piece("p2")], 256).some((one) => one.c === "media"));
-  assert.ok(painted([piece("p1", "#e2572b")], 256).some((one) => one.c === "#e2572b"));
-  assert.ok(!painted([piece("p1")], undefined).some((one) => one.c === "civic"), "a board's case isn't on the bed");
-});
-
 test("two names never sit on each other or off the picture, however close the things they name are", () => {
   const ys = drawing.spaced([500, 501, 502, 503, 840, 845, 850, 300], 60, 230, 850);
   const sorted = [...ys].sort((a, b) => a - b);
