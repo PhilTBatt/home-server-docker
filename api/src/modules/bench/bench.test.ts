@@ -10,13 +10,15 @@ import type { LibraryModel } from "../modellibrary/library.js";
 import { createModelViews } from "../modellibrary/view.js";
 import { nullFacts, type Build } from "../pc/model.js";
 import { createBench, heardFrom, type BenchDeps } from "./bench.js";
-import { modelTooBig, stlBytesMost } from "./from-model.js";
+import { bedFacts, onTheBed } from "../modellibrary/bed.js";
+import { fromModel, modelTooBig, plainPiece, stlBytesMost } from "./from-model.js";
+import { valueMost } from "./types.js";
 import { boxMesh, stlOf } from "./test-shapes.js";
 
 const circuit: Circuit = { v: 1, board: "half", parts: [{ id: "bat1", kind: "battery", at: ["tp1", "tn1"], value: 9 }, { id: "r1", kind: "resistor", at: ["a5", "a9"], value: 330 }], wires: [{ id: "w1", from: "tp5", to: "b5", colour: "red" }], code: "secret = 1" };
 const build: Build = { v: 1, parts: [{ id: "case1", kind: "case", name: "Example case", ref: null, guess: false, have: "need", paid: null, at: null, facts: nullFacts("case") }, { id: "board1", kind: "board", name: "Example board", ref: null, guess: false, have: "need", paid: null, at: "tray", facts: nullFacts("board") }], plugs: [], standoffs: true, budget: null };
 
-async function rig(more: { circuitAt?: string; pcAt?: string; frame?: Frame | null; heard?: (id: string) => string | null | undefined; bytes?: number } = {}) {
+async function rig(more: { circuitAt?: string; pcAt?: string; frame?: Frame | null; heard?: (id: string) => string | null | undefined; bytes?: number; colours?: Map<string, string> } = {}) {
   let at = Date.parse("2026-12-20T18:00:00Z");
   let changes = 0;
   const saved = { id: "0123abcd", name: "Example lamp", rev: 1, changed: more.circuitAt ?? "2026-12-20T10:00:00.000Z", circuit };
@@ -38,6 +40,7 @@ async function rig(more: { circuitAt?: string; pcAt?: string; frame?: Frame | nu
     pcs: { opened: async () => (gone.pc ? null : pc), get: async (id) => (id === pc.id && !gone.pc ? pc : null) },
     library: { list: async () => [model], get: async (id) => (id === model.id ? model : null), find: async () => null, mesh: async () => null, path: async () => ((reads.path += 1), { path, file }) },
     views,
+    ...(more.colours === undefined ? {} : { colours: async () => more.colours as Map<string, string> }),
     ...(more.heard === undefined ? {} : { heard: more.heard }),
     changed: () => void (changes += 1),
   };
@@ -128,6 +131,26 @@ test("a model goes up as its own pieces, cut once however often the wall reads i
   const refused = await big.bench.view(false);
   assert.deepEqual([refused.what, refused.draw, refused.problem, big.reads.path], ["model", { by: "words" }, modelTooBig, 0]);
   assert.equal(await bench.showOnBench("model", "99999999"), "missing");
+});
+
+test("a model on the bench is its filament's colour when one of its prints says so and plain when none does, on the printer's bed at its real size, and says when it won't fit", async () => {
+  const drawn = async (colours?: Map<string, string>) => {
+    const { bench } = await rig(colours === undefined ? {} : { colours });
+    await bench.showOnBench("model", "00000001");
+    const up = await bench.view(false);
+    return up.draw.by === "outline" ? { bed: up.draw.outline.bed, colours: up.draw.outline.pieces.map((piece) => piece.colour), notes: up.notes.map(([name]) => name) } : null;
+  };
+  assert.deepEqual(await drawn(), { bed: 256, colours: [plainPiece, plainPiece], notes: ["Size", "Licence"] });
+  assert.deepEqual((await drawn(new Map([["00000001", "#e2572b"]])))?.colours, ["#e2572b", "#e2572b"]);
+  assert.deepEqual((await drawn(new Map([["00000002", "#e2572b"]])))?.colours, [plainPiece, plainPiece]);
+  const model = { id: "00000001", title: "Example shelf", author: null, licence: "Your own" } as unknown as LibraryModel;
+  const outline = (size: [number, number, number], colours: string[]) => ({ outline: { size, pieces: colours.map((colour, index) => ({ id: `p${index + 1}`, name: `Piece ${index + 1}`, colour, boxes: [], layers: [], high: 1 })) }, plate: null, plates: [], whole: false });
+  const two = fromModel(model, outline([20, 20, 20], ["#112233", "#445566"]), "#e2572b");
+  assert.deepEqual(two.draw.by === "outline" ? two.draw.outline.pieces.map((piece) => piece.colour) : null, ["#112233", "#445566"], "a model with colours of its own keeps them");
+  for (const [size, says] of [[[256, 256, 256], undefined], [[300, 24, 80], "Fits corner to corner only"], [[24, 80, 300], "Won’t fit unless on its side"], [[300, 280, 40], "Won’t fit the printer"]] as [[number, number, number], string | undefined][]) {
+    assert.equal(fromModel(model, outline(size, [plainPiece])).notes.find(([name]) => name === onTheBed)?.[1], says, size.join("×"));
+  }
+  for (const says of Object.values(bedFacts)) assert.ok(says === null || says.length <= valueMost, String(says));
 });
 
 test("a model picked by voice or made by Claude is what's on the bench next", async () => {

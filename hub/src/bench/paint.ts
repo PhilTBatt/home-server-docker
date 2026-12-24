@@ -191,7 +191,7 @@ function levelled(group: Group): void {
 
 export type OutlineBox = { role: string; at: Vec; size: Vec };
 export type OutlinePiece = { id: string; name: string; colour: string; boxes: OutlineBox[]; layers: { z: number; loops: number[][] }[]; high: number };
-export type Outline = { size: Vec; pieces: OutlinePiece[] };
+export type Outline = { size: Vec; pieces: OutlinePiece[]; bed?: number };
 export const outlineTones: Readonly<Record<string, string>> = { wall: "case", floor: "case", lid: "case", rail: "case", hole: "line", round: "line", board: "board", metal: "metal", chip: "chip", sensor: "sense" };
 
 export function outlined(outline: Outline): Painted {

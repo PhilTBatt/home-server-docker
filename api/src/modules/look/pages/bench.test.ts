@@ -130,6 +130,8 @@ test("a PC and a case each have their steps, a guest's PC has no name, and a mod
   const model = made({ what: "model", id: "00000001", title: "Example hook", draw: { by: "words" }, parts: [], joins: [], steps: [], at: 0, flash: null, notes: [["By", "maker_one"]] }, { problem: "It’s too big to draw here. It opens on your phone." });
   const shown = await page(model);
   assert.deepEqual([shown.tabs.length, shown.tabs[0]?.body?.sub, (shown.tabs[0]?.body?.draw as { say: string }).say], [1, "It’s too big to draw here. It opens on your phone.", "It’s under Your models on your phone."]);
+  const long = await page(made({ what: "model", id: "00000001", title: "Example shelf", draw: { by: "words" }, parts: [{ id: "p1", name: "One piece", facts: [] }], joins: [], steps: [], at: 0, flash: null, notes: [["Size", "300 × 24 × 80 mm"], ["On the bed", "Fits corner to corner only"]] }));
+  assert.equal(long.tabs[0]?.body?.sub, "Fits corner to corner only. One piece.");
 });
 
 test("nothing on it says what to say and lists what can be built; a hub that can't read it says so and draws nothing", async () => {

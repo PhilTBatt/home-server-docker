@@ -7,6 +7,7 @@ export const libraryEmptyWords = "No models yet. Add a 3MF or STL file here, or 
 export const libraryFileMost = 100 * 1024 * 1024;
 export const no3dWords = "This phone can't draw 3D, so here's the model's picture instead.";
 export const no3dNoPictureWords = "This phone can't draw 3D, and this model has no picture yet.";
+export const look3dWords = "Drag to turn it, pinch to zoom, double tap for the whole bed and back. Tap two points to measure between them. Each square is 1 cm.";
 export const viewerHook = "hubModelViewer";
 export const sheetSwapMs = 120;
 
@@ -19,7 +20,7 @@ export function loadViewer() {
 }
 
 /**
- * @typedef {{ id: string, title: string, author: string | null, licence: string, source: string | null, ref: string | null, origin: string, added: string, remixOf?: string | null, type: "3mf" | "stl", sliced: boolean, plates: number[], bytes: number, picture: "plate" | "made" | null }} LibraryModel
+ * @typedef {{ id: string, title: string, author: string | null, licence: string, source: string | null, ref: string | null, origin: string, added: string, remixOf?: string | null, type: "3mf" | "stl", sliced: boolean, plates: number[], bytes: number, picture: "plate" | "made" | null, colour?: string | null }} LibraryModel
  * @typedef {{ guest: boolean, models: LibraryModel[], room: { bytes: number, mostBytes: number, models: number, mostModels: number, full: boolean } | null }} LibraryReply
  * @typedef {{ open: (sheet: HTMLDialogElement, from?: HTMLElement | null) => void }} Sheets
  * @typedef {{ ref: string, title: string, source: string }} FoundChoice
@@ -53,6 +54,7 @@ export function isLibraryModel(value) {
   if (!(value.source === null || (typeof value.source === "string" && value.source.length <= 400 && value.source.startsWith("https://") && !/[\s<>"'\\]/.test(value.source)))) return false;
   if ((value.type !== "3mf" && value.type !== "stl") || typeof value.sliced !== "boolean" || typeof value.bytes !== "number" || !(value.bytes > 0)) return false;
   if (!Array.isArray(value.plates) || value.plates.length > 36 || !value.plates.every((one) => Number.isInteger(one) && one >= 1 && one <= 999)) return false;
+  if (!(value.colour === undefined || value.colour === null || (typeof value.colour === "string" && /^#[0-9a-f]{6}$/.test(value.colour)))) return false;
   return value.picture === null || value.picture === "plate" || value.picture === "made";
 }
 
@@ -149,8 +151,9 @@ let links = {};
 let held = [];
 /** @type {LibraryModel | null} */
 let opened = null;
-/** @type {{ viewer: any, header: { plates: number[], plate: number } | null, close: () => void } | null} */
+/** @type {{ viewer: any, header: { plates: number[], plate: number } | null, about: () => { size: string, fit: string | null }, close: () => void } | null} */
 let drawing = null;
+let drawn = 0;
 let plateNow = /** @type {number | null} */ (null);
 let known = "";
 
@@ -162,9 +165,21 @@ export function libraryModelFor(link) {
   return libraryMatch(held, link);
 }
 
+/**
+ * @param {HTMLElement} line
+ * @param {{ size: string, fit: string | null } | null} about
+ */
+export function sayFit(line, about) {
+  line.hidden = about === null || about.size === "";
+  line.classList.toggle("is-too-big", about !== null && about.fit !== null);
+  line.textContent = about === null ? "" : about.fit === null ? about.size : `${about.size} ${about.fit}`;
+}
+
 function stopDrawing() {
+  drawn += 1;
   drawing?.close();
   drawing = null;
+  sayFit(part("modellib-sheet-size"), null);
   const canvas = /** @type {HTMLCanvasElement} */ (part("modellib-canvas"));
   canvas.hidden = true;
   part("modellib-plate").hidden = true;
@@ -234,14 +249,17 @@ async function see3d() {
   if (model === null || drawing !== null) return;
   const button = /** @type {HTMLButtonElement} */ (part("modellib-3d"));
   const note = part("modellib-sheet-note");
+  const turn = drawn;
   const canvas = /** @type {HTMLCanvasElement} */ (part("modellib-canvas"));
   button.disabled = true;
   note.textContent = "Getting it ready…";
   canvas.hidden = false;
   try {
     const lib = await loadViewer();
-    const got = await lib.openModel(canvas, { id: model.id, type: model.type, plate: plateNow });
-    if (opened !== model) {
+    const got = await lib.openModel(canvas, { id: model.id, type: model.type, plate: plateNow, colour: model.colour ?? null }, { said: (/** @type {string} */ words) => {
+      if (drawing !== null && turn === drawn) note.textContent = words === "" ? look3dWords : words;
+    } });
+    if (turn !== drawn) {
       if (!("failed" in got)) got.close();
       return;
     }
@@ -252,12 +270,14 @@ async function see3d() {
       return;
     }
     drawing = got;
-    note.textContent = "Drag to turn it, pinch to zoom, double tap to see it whole.";
+    note.textContent = look3dWords;
+    sayFit(part("modellib-sheet-size"), got.about());
     /** @type {HTMLImageElement} */ (part("modellib-sheet-picture")).hidden = true;
     part("modellib-plate").hidden = (got.header?.plates.length ?? 0) < 2;
     if (got.header !== null) plateNow = got.header.plate;
     if (model.picture === null && (await lib.sendThumb(got.viewer, model.id))) void loadModelLibrary();
   } catch {
+    if (turn !== drawn) return;
     canvas.hidden = true;
     note.textContent = "The 3D view couldn't be loaded.";
     button.disabled = false;
