@@ -1,4 +1,5 @@
 import type { Config } from "../../config.js";
+import { lampLights } from "../gadgets/lamp.js";
 import type { JarvisLight } from "../jarvislight/light.js";
 import { createStripShow } from "../jarvislight/strip.js";
 import { createStrip, everyLights, type Lights, type LightsLog } from "../wled/lights.js";
@@ -15,7 +16,7 @@ export function stripsOf(config: Pick<Config, "wled" | "room">): Strip[] {
   return config.wled === undefined ? [] : [{ id: firstStripName, name: firstStripName, url: config.wled.url }];
 }
 
-export function roomParts(config: Pick<Config, "wled" | "room">, deps: { log?: LightsLog; wiz?: WizAsk; fetcher?: typeof fetch } = {}): RoomParts {
+export function roomParts(config: Pick<Config, "wled" | "room" | "picoGadgets">, deps: { log?: LightsLog; wiz?: WizAsk; fetcher?: typeof fetch } = {}): RoomParts {
   const strips = stripsOf(config).map((strip) => {
     const parts = createStrip({ url: strip.url, log: deps.log, fetcher: deps.fetcher });
     return { strip, lights: parts.lights, show: createStripShow({ url: strip.url, strip: parts, log: deps.log, fetcher: deps.fetcher }) };
@@ -29,6 +30,7 @@ export function roomParts(config: Pick<Config, "wled" | "room">, deps: { log?: L
     ...bulbs.filter((bulb) => bulb.role === "ceiling").map((bulb) => ({ id: bulb.id, name: bulb.name, role: bulb.role, adapter: createWizBulb(bulb.host, ask) })),
     ...bulbs.filter((bulb) => bulb.role === "lamp").map((bulb) => ({ id: bulb.id, name: bulb.name, role: bulb.role, adapter: createWizBulb(bulb.host, ask) })),
     ...strips.map((one) => ({ id: one.strip.id, name: one.strip.name, role: "strip" as const, adapter: createStripLight({ url: one.strip.url, lights: one.lights, fetcher: deps.fetcher, under: one.show.under }) })),
+    ...lampLights(config, [...bulbs.map((bulb) => bulb.id), ...strips.map((one) => one.strip.id)]),
   ];
   return { lights, room: createRoom(all), ...shows };
 }

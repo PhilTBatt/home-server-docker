@@ -5,6 +5,7 @@ import { createSavedButtons, type SavedButtons } from "./buttons.js";
 import type { ButtonSet } from "./defaults.js";
 import { createGadgets, type Gadget, type Gadgets, type GadgetsNote } from "./gadgets.js";
 import { houseLevels, houseRunner, type HouseAsk } from "./house-moves.js";
+import type { Lamp } from "./lamp.js";
 import { createRunners, type MoveGroup, type Runner } from "./moves.js";
 import { createPairing, type Pairing } from "./pairing.js";
 import { setUpPico, type PicoWiring } from "./pico-wiring.js";
@@ -30,6 +31,7 @@ export type GadgetsSetUp = {
   wallNow(): WallDoes | undefined;
   screen(of: ScreenOf): void;
   saved: SavedButtons;
+  lamp(lamp: Lamp | undefined): void;
 };
 
 export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring): Promise<GadgetsSetUp> {
@@ -78,5 +80,6 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     wall: (does) => void (wallDoes = does),
     wallNow: () => wallDoes,
     screen: (of) => void (screenOf = of),
+    lamp: (lamp) => pico.lamp(lamp),
   };
 }

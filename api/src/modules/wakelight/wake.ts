@@ -145,7 +145,7 @@ export function createWakeLight(options: { settings: WakeSettings; room: Room; m
       const seen = await room.list();
       const lit = room.lights().flatMap((light) => {
         const state = seen.find((one) => one.id === light.id);
-        return state?.answering === true && state.on === true && light.adapter.kind === "bulb" ? [{ light, start: state.brightness ?? 100 }] : [];
+        return state?.answering === true && state.on === true && light.adapter.kind !== "strip" ? [{ light, start: state.brightness ?? 100 }] : [];
       });
       if (lit.length === 0) return;
       active = { key: found.key, kind: "wind", last: -1, lights: lit };
