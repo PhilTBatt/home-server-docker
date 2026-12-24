@@ -16,7 +16,7 @@ export type OpsDone = { saved: Saved; made: string[]; before: Circuit } | { prob
 
 export const circuitsFile = "/data/circuits.json";
 export const mostCircuits = 30;
-export const mostLessons = 40;
+export const mostLessons = 100;
 export const circuitsFileMostBytes = 2 * 1024 * 1024;
 export const circuitIdPattern = /^[0-9a-f]{8}$/;
 export const lessonPattern = /^[a-z0-9-]{1,32}$/;

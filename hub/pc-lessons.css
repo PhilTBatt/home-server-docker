@@ -102,6 +102,22 @@
   font-weight: 400;
 }
 
+.pc-lesson-guided {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.pc-lesson-guided .pc-lesson-row {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+.pc-lesson-guide {
+  flex: 0 0 auto;
+}
+
 .pc-lesson-done {
   background: #0e1c1d;
 }
@@ -552,6 +568,7 @@
 .pc-lesson-foot[hidden],
 .pc-steps[hidden],
 .pc-lesson-row[hidden],
+.pc-lesson-guided[hidden],
 .pc-lessons-go[hidden],
 .pc-source-link[hidden],
 .pc-guide-list[hidden],

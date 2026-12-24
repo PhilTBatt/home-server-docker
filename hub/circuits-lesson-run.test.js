@@ -9,10 +9,11 @@ const folder = new URL("./circuits/pico/", import.meta.url);
 
 /**
  * @param {string} entry
+ * @param {import("esbuild").BuildOptions} [more]
  * @returns {Promise<any>}
  */
-async function bundled(entry) {
-  const built = await build({ entryPoints: [new URL(entry, import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: here });
+async function bundled(entry, more = {}) {
+  const built = await build({ entryPoints: [new URL(entry, import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: here, ...more });
   return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 }
 
@@ -22,6 +23,15 @@ const running = await bundled("./src/circuits/runner.ts");
 const course = await bundled("./src/circuits/lessons.ts");
 const lessonRun = await bundled("./src/circuits/lesson-run.ts");
 const loop = await bundled("./src/circuits/run-loop.ts");
+/** @type {import("esbuild").Plugin} */
+const stubHooks = {
+  name: "stub-hooks",
+  setup(one) {
+    one.onResolve({ filter: /^preact\/hooks$/ }, () => ({ path: "hooks", namespace: "stub" }));
+    one.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const useState = (v) => [typeof v === 'function' ? v() : v, () => {}]; export const useEffect = () => {}; export const useLayoutEffect = () => {}; export const useMemo = (make) => make(); export const useCallback = (work) => work; export const useRef = (v) => ({ current: v });", loader: "js" }));
+  },
+};
+const screens = await bundled("./src/circuits/ui/lesson-strip.tsx", { jsx: "automatic", jsxImportSource: "preact", plugins: [stubHooks] });
 const bootrom = readFileSync(new URL("bootrom-b1.bin", folder));
 const firmware = readFileSync(new URL("micropython-rp2-pico-v1.29.0.bin", folder));
 
@@ -499,6 +509,31 @@ test("the pretend hub and wall read the printed lines: keys down, mute, the mode
   assert.deepEqual(lessonRun.wallPoint({ x: 0, y: 0 }, 320, 180), { x: 160, y: 90 });
   assert.deepEqual(lessonRun.wallPoint({ x: 5, y: -5 }, 320, 180), { x: 320, y: 0 });
   for (const name of course.gestureNames) assert.ok(lessonRun.gestureWords[name].length > 0, name);
+});
+
+test("the list of lessons has a Build guide button beside every lesson with one, before any is finished, and it opens the guide and not the lesson", () => {
+  /** @type {string[]} */
+  const did = [];
+  const props = { done: [], current: null, note: null, onClose() {}, onAgain() {}, onLeave() {}, onOpen: (/** @type {any} */ lesson) => did.push(`lesson ${lesson.id}`), onGuide: (/** @type {any} */ lesson) => did.push(`guide ${lesson.id}`) };
+  /** @param {any} node @returns {any[]} */
+  const buttons = (node) => (Array.isArray(node) ? node.flatMap(buttons) : node === null || typeof node !== "object" ? [] : [...(node.type === "button" ? [node] : []), ...buttons(node.props?.children)]);
+  const drawn = (/** @type {any} */ more = {}) => {
+    const sheet = screens.LessonsSheet({ ...props, ...more });
+    return buttons(sheet.type(sheet.props)).filter((one) => String(one.props.class).includes("cs-lesson-guide"));
+  };
+  const guides = drawn();
+  const guided = course.lessons.filter((/** @type {any} */ lesson) => lesson.guide !== undefined);
+  assert.deepEqual(guides.map((one) => [one.props.children, one.props["aria-label"]]), guided.map((/** @type {any} */ lesson) => ["Build guide", `Build guide for lesson ${lesson.number}, ${lesson.title}`]));
+  guides.at(-1).props.onClick();
+  assert.deepEqual(did, ["guide room-box"]);
+  assert.equal(drawn({ done: ["pad"], current: "room-box" }).length, guided.length, "and they stay as lessons are opened and finished");
+});
+
+test("the studio opens at its lessons or at any lesson's build guide by address, whether it's finished or not, and at nothing else", () => {
+  assert.deepEqual(lessonRun.askedPlace("#lessons"), { sheet: "lessons", guide: null });
+  for (const lesson of course.lessons) assert.deepEqual(lessonRun.askedPlace(`#guide/${lesson.id}`), lesson.guide === undefined ? { sheet: "lessons", guide: null } : { sheet: "guide", guide: lesson.id }, lesson.id);
+  for (const gone of ["#guide/nope", "#guide/kit-led"]) assert.deepEqual(lessonRun.askedPlace(gone), { sheet: "lessons", guide: null }, gone);
+  for (const odd of ["", "#", "#guide", "#guide/", "#guide/Room Box", "#guide/../x", `#guide/${"a".repeat(33)}`, "#lessons/room-box"]) assert.equal(lessonRun.askedPlace(odd), null, odd);
 });
 
 test("progress is a list of finished ids and nothing else; a kept lesson is checked before it is trusted", () => {

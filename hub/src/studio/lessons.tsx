@@ -5,7 +5,7 @@ import { Sheet } from "./sheet.js";
 
 export type StripStep<P> = { id: string; say: string; hint?: string; points?: P };
 export type StripLesson<P> = { number: number; title: string; after: string; steps: readonly StripStep<P>[]; guide?: unknown };
-export type ListedLesson = { id: string; number: number; title: string; about: string };
+export type ListedLesson = { id: string; number: number; title: string; about: string; guide?: unknown };
 export type LessonsWords = { again: string; leave: string; intro: string };
 
 export type LessonStripProps<P> = {
@@ -36,6 +36,7 @@ export type LessonsSheetProps<L extends ListedLesson> = {
   note: string | null;
   onClose: () => void;
   onOpen: (lesson: L) => void;
+  onGuide?: (lesson: L) => void;
   onAgain: () => void;
   onLeave: () => void;
 };
@@ -123,7 +124,7 @@ export function LessonStrip<P>(props: LessonStripProps<P>) {
   );
 }
 
-export function LessonsSheet<L extends ListedLesson>({ prefix: p, focusBack, lessons, words, done, current, note, onClose, onOpen, onAgain, onLeave }: LessonsSheetProps<L>) {
+export function LessonsSheet<L extends ListedLesson>({ prefix: p, focusBack, lessons, words, done, current, note, onClose, onOpen, onGuide, onAgain, onLeave }: LessonsSheetProps<L>) {
   const first = lessons.find((lesson) => !done.includes(lesson.id)) ?? null;
   const here = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -164,8 +165,9 @@ export function LessonsSheet<L extends ListedLesson>({ prefix: p, focusBack, les
         {lessons.map((lesson) => {
           const finished = done.includes(lesson.id);
           const open = lesson.id === current;
+          const guided = onGuide !== undefined && lesson.guide !== undefined;
           return (
-            <li key={lesson.id} ref={open ? here : undefined}>
+            <li key={lesson.id} ref={open ? here : undefined} class={guided ? `${p}-lesson-guided` : undefined}>
               <button type="button" class={`${p}-lesson-row${open ? ` ${p}-lesson-row-open` : ""}${finished ? ` ${p}-lesson-row-done` : ""}`} aria-current={open ? "true" : undefined} aria-label={`Lesson ${lesson.number}: ${lesson.title}.${finished ? " Done." : ""}${open ? " Open now." : ""}`} onClick={() => onOpen(lesson)}>
                 <span class={`${p}-lesson-n`}>{lesson.number}</span>
                 <span class={`${p}-lesson-words`}>
@@ -177,6 +179,11 @@ export function LessonsSheet<L extends ListedLesson>({ prefix: p, focusBack, les
                   </span>
                 ) : null}
               </button>
+              {guided ? (
+                <button type="button" class={`${p}-pill ${p}-lesson-guide`} aria-label={`Build guide for lesson ${lesson.number}, ${lesson.title}`} onClick={() => onGuide(lesson)}>
+                  Build guide
+                </button>
+              ) : null}
             </li>
           );
         })}
