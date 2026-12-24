@@ -1,8 +1,11 @@
 import { askJson, isObject, SourceFailed, whyOf, type Ask } from "../network/ask.js";
 import { tidyText } from "../network/network.js";
+import { londonDay, londonMidnight } from "../google/calendar.js";
+import { dayBefore } from "../events/feed.js";
+import { historyKeptMs, longType, memoryHistory, memoryRecords, mostRecords, shortType } from "./history.js";
 import type { BeszelSettings } from "./settings.js";
 import { swapOf } from "./swap.js";
-import type { Beszel, BeszelContainer, BeszelHost, BeszelRead, ContainerHealth, Temperature } from "./types.js";
+import type { Beszel, BeszelContainer, BeszelHost, BeszelRead, ContainerHealth, MemoryHistory, Temperature } from "./types.js";
 
 export type BeszelFacts = Record<string, number | string>;
 export type BeszelOptions = { fetcher?: typeof fetch; now?: () => number; log?: (facts: BeszelFacts) => void; swap?: boolean };
@@ -191,6 +194,8 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
   let held: string = beszelWhys.unknown;
   let refused: { at: number; why: string } | null = null;
   let kept: { at: number; read: Promise<BeszelRead> } | null = null;
+  let systemId: string | null = null;
+  let keptHistory: { at: number; ms: number; read: Promise<MemoryHistory | null> } | null = null;
 
   const signIn = async (): Promise<string> => {
     triedAt = now();
@@ -236,6 +241,7 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
     if (system === undefined) throw new SourceFailed(settings.system !== "" ? beszelWhys.noSuchSystem : systems.length === 0 ? beszelWhys.noSystems : beszelWhys.manySystems(systems.length));
     if (typeof system.id !== "string" || !systemIdPattern.test(system.id)) throw new SourceFailed(beszelWhys.oddId);
     const id = system.id;
+    systemId = id;
     const bare = hostOf(system, null, now());
     const notUp = whyForStatus(bare.status);
     if (notUp !== null) return failed(notUp, bare);
@@ -294,11 +300,35 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
     return read;
   };
 
+  const read = (): Promise<BeszelRead> => {
+    const at = now();
+    if (kept === null || at - kept.at >= keptMs || at < kept.at) kept = { at, read: fresh() };
+    return kept.read;
+  };
+
+  const historyOf = async (at: number): Promise<MemoryHistory | null> => {
+    if ((await read()).source.state !== "ok" || systemId === null) return null;
+    const id = systemId;
+    const value = await tokenNow();
+    const today = londonDay(new Date(at));
+    const [yesterday, midnight] = [londonMidnight(dayBefore(today)).getTime(), londonMidnight(today).getTime()];
+    const of = (type: string, from: number) =>
+      records("system_stats", { page: "1", perPage: String(mostRecords), sort: "-created", filter: `(system='${id}' && type='${type}' && created>='${new Date(from).toISOString().replace("T", " ")}')`, fields: "stats,created" }, value).then(memoryRecords);
+    const [long, short] = await Promise.all([of(longType, yesterday), of(shortType, midnight)]);
+    return long === null || short === null ? null : memoryHistory(long, short, yesterday, midnight, at);
+  };
+
   return {
-    read: () => {
+    read,
+    memoryHistory() {
       const at = now();
-      if (kept === null || at - kept.at >= keptMs || at < kept.at) kept = { at, read: fresh() };
-      return kept.read;
+      if (keptHistory !== null && at - keptHistory.at < keptHistory.ms && at >= keptHistory.at) return keptHistory.read;
+      const one = { at, ms: historyKeptMs, read: historyOf(at).catch(() => null) };
+      keptHistory = one;
+      void one.read.then((found) => {
+        if (found === null) one.ms = signInAgainMs;
+      });
+      return one.read;
     },
   };
 }
