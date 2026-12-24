@@ -1,6 +1,6 @@
 from machine import Pin
 
-import gadget_link
+import hub_link
 
 reed = Pin(14, Pin.IN, Pin.PULL_UP)
 
@@ -13,4 +13,4 @@ def read():
     return {"open": is_open()}
 
 
-gadget_link.run("room-window", read, is_open)
+hub_link.run("room-window", read, is_open)

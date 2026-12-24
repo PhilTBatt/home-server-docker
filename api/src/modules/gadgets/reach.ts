@@ -3,7 +3,7 @@ import { isIPv4 } from "node:net";
 import { plainAddress } from "../../proxy.js";
 import type { Gadget, Gadgets } from "./gadgets.js";
 
-export const gadgetRoutes: readonly string[] = ["POST /gadgets/presses", "GET /gadgets/mine", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file"];
+export const gadgetRoutes: readonly string[] = ["POST /gadgets/presses", "GET /gadgets/mine"];
 export const gadgetRefused = { error: "A gadget's token is taken over https, or from the server itself, and only on a gadget's own routes" };
 
 export type Net = { address: string; netmask: string };

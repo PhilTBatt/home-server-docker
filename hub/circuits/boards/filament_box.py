@@ -1,6 +1,6 @@
 from machine import I2C, Pin
 
-import gadget_link
+import hub_link
 import sht40
 
 i2c = I2C(0, sda=Pin(4), scl=Pin(5), freq=100000)
@@ -12,4 +12,4 @@ def read():
     return {"temp": temp, "humidity": humidity}
 
 
-gadget_link.run("filament-box", read)
+hub_link.run("filament-box", read)

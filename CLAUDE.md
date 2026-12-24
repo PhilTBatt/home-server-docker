@@ -31,7 +31,6 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | settings, chores, sessions | `settings-and-chores.md` |
 | projector, screens, network, whohome, wled, devices, explorer, housemap, roomtwin, wifi, sensors | `house.md` |
 | gadgets | `gadgets.md` |
-| gadgets on a Pico: the link, the parts, updates over Wi-Fi, running code | `gadgets-pico.md` |
 | spotify, mediapage, library | `media.md` |
 | steam, xbox, games, playtime, achievements, friends, football, fiveaside, party, deckbuilder | `games.md` |
 | deals, parts | `deals-and-parts.md` |

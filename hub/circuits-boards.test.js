@@ -164,27 +164,25 @@ function isPost(post, board, readings, status = 204) {
 }
 
 test("the board files in the studio are the files in the repo, byte for byte, with no comments and no real secrets", () => {
-  assert.deepEqual(Object.keys(files.boardShared), ["gadget_link.py", "sht40.py", "bh1750.py"]);
+  assert.deepEqual(Object.keys(files.boardShared), ["hub_link.py", "sht40.py", "bh1750.py"]);
   for (const [name, text] of Object.entries(files.boardShared)) assert.equal(text, onDisk(name), name);
   assert.equal(files.boardSim["network.py"], onDisk("sim/network.py"));
-  assert.equal(files.boardSim["ssl.py"], onDisk("sim/ssl.py"));
-  assert.equal(files.boardSim["ntptime.py"], onDisk("sim/ntptime.py"));
-  assert.equal(files.gadgetProgram, onDisk("gadget_main.py"));
+  assert.equal(files.boardSim["requests.py"], onDisk("sim/requests.py"));
   assert.equal(files.boardSim["socket.py"], onDisk("sim/socket.py"));
   assert.equal(files.boardSim["secrets.py"], onDisk("secrets.example.py"));
   assert.deepEqual(Object.keys(files.boardPrograms), ["room", "filament-box", "room-door", "room-window", "doorway"]);
   for (const [board, name] of Object.entries(files.boardProgramFiles)) {
     assert.equal(files.boardPrograms[board], onDisk(/** @type {string} */ (name)), board);
     if (board === "doorway") assert.ok(!files.boardPrograms[board].includes("requests") && !files.boardPrograms[board].includes("secrets.") && files.boardPrograms[board].includes('asked[1] == b"/doorway"'), "the doorway board is asked and posts nothing");
-    else assert.ok(files.boardPrograms[board].includes(`gadget_link.run("${board}"`), board);
+    else assert.ok(files.boardPrograms[board].includes(`hub_link.run("${board}"`), board);
     assert.match(board, /^[a-z0-9-]{1,24}$/);
     assert.ok(files.boardPrograms[board].length <= model.limits.codeChars);
   }
   const python = [...readdirSync(folder), ...readdirSync(new URL("sim/", folder)).map((name) => `sim/${name}`)].filter((name) => name.endsWith(".py"));
-  assert.deepEqual(python.sort(), ["bh1750.py", "door.py", "doorway.py", "filament_box.py", "gadget_link.py", "gadget_main.py", "room.py", "secrets.example.py", "sht40.py", "sim/network.py", "sim/ntptime.py", "sim/socket.py", "sim/ssl.py", "window.py"]);
+  assert.deepEqual(python.sort(), ["bh1750.py", "door.py", "doorway.py", "filament_box.py", "hub_link.py", "room.py", "secrets.example.py", "sht40.py", "sim/network.py", "sim/requests.py", "sim/socket.py", "window.py"]);
   for (const name of python) assert.equal(/(^|\s)#/.test(onDisk(name)), false, `${name} has no comments`);
   assert.equal(existsSync(new URL("secrets.py", folder)), false, "secrets.py lives on the board, never in the repo");
-  assert.equal(onDisk("secrets.example.py"), 'WIFI_NAME = "example-wifi"\nWIFI_PASSWORD = "example-wifi-password"\nHUB = "hub.home"\nSERVER = "your-server"\nADDRESS = "192.0.2.10"\nTOKEN = "example-board-token"\nROOT = "ZXhhbXBsZS1yb290"\nSINCE = 0\n');
+  assert.equal(onDisk("secrets.example.py"), 'WIFI_NAME = "example-wifi"\nWIFI_PASSWORD = "example-wifi-password"\nHUB = "https://hub.home"\nTOKEN = "example-board-token"\n');
   const ignore = readFileSync(new URL("../.gitignore", import.meta.url), "utf8").split("\n");
   assert.ok(ignore.includes("hub/circuits/boards/secrets.py"));
   assert.equal(ignore.some((line) => line.includes("secrets.example")), false);
@@ -212,8 +210,8 @@ test("no file for the boards, or the studio's copy of it, holds a network name, 
 });
 
 test("only code that imports a board file gets the files, and the installer refuses odd names", () => {
-  assert.equal(files.boardFilesFor('from machine import Pin\nprint("gadget_link")\n'), null);
-  assert.deepEqual(Object.keys(files.boardFilesFor("import gadget_link\n")).sort(), ["bh1750.py", "gadget_link.py", "network.py", "ntptime.py", "secrets.py", "sht40.py", "socket.py", "ssl.py"]);
+  assert.equal(files.boardFilesFor('from machine import Pin\nprint("hub_link")\n'), null);
+  assert.deepEqual(Object.keys(files.boardFilesFor("import hub_link\n")).sort(), ["bh1750.py", "hub_link.py", "network.py", "requests.py", "secrets.py", "sht40.py", "socket.py"]);
   assert.ok(files.boardFilesFor("    from sht40 import SHT40\n") !== null);
   assert.equal(engine.installer(null), null);
   assert.equal(engine.installer({}), null);
@@ -222,17 +220,15 @@ test("only code that imports a board file gets the files, and the installer refu
   assert.equal(engine.installer({ "big.py": "x".repeat(engine.fileRules.chars + 1) }), null);
   const made = engine.installer({ "b.py": "import a\n", "a.py": 'x = "é"\r\n' });
   assert.ok(made.endsWith('    sys.modules[name] = _Module(names)\n_put("b", "import a\\n")\n_put("a", "x = \\"\\u00e9\\"\\n")\ndel _put\n'), made);
-  assert.deepEqual(Object.keys(files.boardFilesFor("import gadget_link\n")), ["secrets.py", "network.py", "socket.py", "ssl.py", "ntptime.py", "sht40.py", "bh1750.py", "gadget_link.py"], "each file after the ones it imports");
+  assert.deepEqual(Object.keys(files.boardFilesFor("import hub_link\n")), ["secrets.py", "network.py", "requests.py", "socket.py", "sht40.py", "bh1750.py", "hub_link.py"], "each file after the ones it imports");
 });
 
 test("the contract in the notes is the one the firmware keeps", () => {
-  const link = onDisk("gadget_link.py");
+  const link = onDisk("hub_link.py");
   for (const [name, value] of [["EVERY", 60], ["QUIET", 5], ["REFUSED", 300], ["BACKOFF_FIRST", 10], ["BACKOFF_MOST", 300]]) assert.ok(link.includes(`${name} = ${value}\n`), String(name));
-  assert.ok(link.includes('"/sensors/readings"') && link.includes('"%s /api%s HTTP/1.1\\r\\nHost: %s\\r\\nAuthorization: Bearer %s\\r\\n" % (method, path, secrets.HUB, secrets.TOKEN)'));
-  assert.ok(link.includes("made.verify_mode = ssl.CERT_REQUIRED") && link.includes("context.wrap_socket(sock, server_hostname=secrets.HUB)"), "the hub's certificate is checked, and the hub is asked for by name");
-  assert.equal(link.split("ssl.CERT_").length, 2, "nothing in the link turns the check off");
-  assert.equal(link.split("secrets.TOKEN").length, 2, "the token is written in one place: send, which only ever has the checked connection");
-  assert.ok(link.includes('{"v": 1, "board": board, "uptime": int(time.time() - started), "readings": readings}'));
+  assert.ok(link.includes('secrets.HUB + "/api/sensors/readings"'));
+  assert.ok(link.includes('{"Authorization": "Bearer " + secrets.TOKEN}'));
+  assert.ok(link.includes('{"v": 1, "board": board, "uptime": time.time() - started, "readings": readings}'));
   assert.ok(link.includes("machine.WDT(timeout=8000)"));
   for (const words of ["`<hub>/api/sensors/readings`", "every 60 s", "at most one post every 5 s", "`Authorization: Bearer <that board's own token>`", '{"v":1,"board":"<id>","uptime":<s>,"readings":{', "204", "401", "every 5 minutes, never faster", "10 s, then 20, 40, doubling to 5 minutes", "`secrets.py`", "`secrets.example.py`"]) assert.ok(notes.includes(words), `docs/circuits.md says: ${words}`);
 });
@@ -388,20 +384,15 @@ test("any other answer, or none: the board backs off 10 s, 20 s, 40 s, then carr
 });
 
 test("the pretend hub refuses a wrong token and a wrong address", () => {
-  const code = `import gadget_link as link
+  const code = `import requests
 import secrets
-link.start()
-good = secrets.TOKEN
-print(link.ask("POST", "/sensors/readings", {"v": 1})[0])
-secrets.TOKEN = "nope"
-print(link.ask("POST", "/sensors/readings", {"v": 1})[0])
-secrets.TOKEN = ""
-print(link.ask("POST", "/sensors/readings", {"v": 1})[0])
-secrets.TOKEN = good
-print(link.ask("POST", "/other", {"v": 1})[0])
+print(requests.post(secrets.HUB + "/api/sensors/readings", json={"v": 1}, headers={"Authorization": "Bearer " + secrets.TOKEN}).status_code)
+print(requests.post(secrets.HUB + "/api/sensors/readings", json={"v": 1}, headers={"Authorization": "Bearer nope"}).status_code)
+print(requests.post(secrets.HUB + "/api/sensors/readings", json={"v": 1}).status_code)
+print(requests.post(secrets.HUB + "/api/other", json={"v": 1}, headers={"Authorization": "Bearer " + secrets.TOKEN}).status_code)
 `;
   const run = bench(starter("door-board"), { code });
-  assert.equal(run.until(() => run.state.ended, 8), true, run.state.text);
+  assert.equal(run.until(() => run.state.ended, 5), true, run.state.text);
   assert.equal(run.state.error, null, run.state.text);
   assert.deepEqual(run.lines().filter((line) => /^\d+$/.test(line)), ["204", "401", "401", "404"]);
 });
@@ -607,8 +598,8 @@ test("without its check the same faults would read clear: the receiver alone can
   assert.ok(eye.volts > 3.2, "blocked, yet the pin reads high with the receiver's ground gone");
   const code = files.boardPrograms.doorway;
   assert.match(code, /def clear\(\):\n    if proven is None or time\.ticks_diff\(time\.ticks_ms\(\), proven\) >= PROVEN_FOR:\n        return False\n    return lamp\.value\(\) == 1 and eye\.value\(\) == 1\n/);
-  assert.match(code, /gadget_link\.guard\(\)/);
-  assert.match(files.boardShared["gadget_link.py"], /def guard\(\):\n    global dog\n    dog = machine\.WDT\(timeout=8000\)/);
+  assert.match(code, /hub_link\.guard\(\)/);
+  assert.match(files.boardShared["hub_link.py"], /def guard\(\):\n    global dog\n    dog = machine\.WDT\(timeout=8000\)/);
   assert.match(code, /door\.setblocking\(False\)/);
   assert.match(code, /door\.listen\(1\)/);
 });
@@ -627,323 +618,4 @@ test("the beam's sender is fed from a pin within its limit, and the receiver's a
   frame = runner.tick(1 / 60);
   assert.ok(pin(17).volts < 0.3, "dark sender, low answer");
   assert.equal(frame.parts.find((/** @type {any} */ one) => one.id === "beam1").state, "off");
-});
-
-test("a hub that isn't his: the board says so, sends nothing and never writes its token, then carries on when the real one is back", () => {
-  const run = bench(starter("door-board"), { reply: 2 });
-  run.go(9);
-  assert.equal(run.posts().length, 0, "nothing was written to a hub whose certificate was refused");
-  assert.ok(run.lines().includes("not my hub: The certificate is not correctly signed by the trusted CA"), run.state.text);
-  assert.ok(run.lines().includes("That isn't my hub: set me up again"));
-  assert.deepEqual(run.lines().filter((line) => line.startsWith("trying again in")), ["trying again in 10 s"]);
-  run.pico.setHubReply(0);
-  assert.equal(run.until(() => run.posts().length === 1 && run.posts()[0].status !== null, 12), true);
-  isPost(run.posts()[0], "room-door", { open: false });
-  assert.equal(run.state.text.includes("never checked"), false);
-  assert.equal(run.state.error, null);
-});
-
-test("the link finds the hub by trying the server's name, the name with .local, then its address, and keeps one connection for every ask", () => {
-  const code = `import gadget_link as link
-import socket
-import secrets
-link.start()
-asked = []
-real = socket.getaddrinfo
-def spy(name, port):
-    asked.append(name)
-    return real(name, port)
-socket.getaddrinfo = spy
-print(link.ask("GET", "/gadgets/mine"))
-first = link.line
-print(link.press("a", "down")["ok"], link.press("a", "up")["ok"], link.count, len(link.boot))
-print(asked, link.line is first, link.state, link.said())
-`;
-  const run = bench(starter("door-board"), { code });
-  assert.equal(run.until(() => run.state.ended, 8), true, run.state.text);
-  assert.equal(run.state.error, null, run.state.text);
-  const lines = run.lines().filter((line) => !line.startsWith("would post") && !line.startsWith("hub said") && !line.startsWith("not my hub") && !line.startsWith("join"));
-  assert.ok(lines[0].startsWith("(200, {") && lines[0].includes("'id': 'test-1'") && lines[0].includes("'parts': []"), lines[0]);
-  assert.equal(lines[1], "True True 2 16");
-  assert.equal(lines[2], "['your-server', 'your-server.local', '192.0.2.10'] True ok Connected");
-  assert.equal(run.state.text.includes("never checked"), false);
-});
-
-test("a gadget's own program brings the link up first, asks the hub what it is, then runs its parts", () => {
-  const run = bench(starter("door-board"), { code: files.gadgetProgram });
-  assert.equal(run.until(() => run.lines().includes("I am test-1 with 0 parts"), 6), true, run.state.text);
-  const lines = run.lines();
-  assert.ok(lines.indexOf("joined Wi-Fi") < lines.indexOf("I am test-1 with 0 parts"));
-  run.go(10);
-  assert.equal(run.state.error, null, run.state.text);
-  assert.equal(run.state.running, true, "the watchdog is fed while the parts take their turns");
-  const main = files.gadgetProgram;
-  const up = main.indexOf("    link.start()\n    mine = asked() or kept()\n");
-  assert.ok(up > 0 && up < main.lastIndexOf("    load(mine)\n"), "no part is loaded before the link is up and the hub was asked");
-  assert.equal(/^import part_|^from part_/m.test(main), false);
-});
-
-/** @param {string} code @param {number} most @param {number} [reply] */
-function tried(code, most, reply = 0) {
-  const run = bench(starter("door-board"), { code, reply });
-  run.until(() => run.state.ended, most);
-  assert.equal(run.state.error, null, run.state.text);
-  assert.equal(run.state.text.includes("never checked"), false, "no token went to a hub that wasn't checked");
-  return run;
-}
-
-test("a Wi-Fi that drops and comes back: every gadget joins again by itself, asks at most every 20 seconds, and an ask never waits for it", () => {
-  const code = `import time
-import gadget_link as link
-import network
-joins = [0]
-real = link.wlan.connect
-def spy(name, password):
-    joins[0] += 1
-    real(name, password)
-link.wlan.connect = spy
-link.start()
-print("asked", link.ask("GET", "/gadgets/mine")[0], joins[0])
-line = link.line
-slowest = 0
-while True:
-    began = time.ticks_ms()
-    status = link.ask("GET", "/gadgets/mine")[0]
-    slowest = max(slowest, time.ticks_diff(time.ticks_ms(), began))
-    print("now", status, link.said(), "joins", joins[0], "slowest", slowest, "same", link.line is line)
-    link.nap(1000)
-`;
-  const run = bench(starter("door-board"), { code });
-  const last = () => run.lines().filter((line) => line.startsWith("now ")).pop() ?? "";
-  assert.equal(run.until(() => last() === "now 200 Connected joins 1 slowest 0 same True" || /^now 200 Connected joins 1 slowest \d+ same True$/.test(last()), 8), true, run.state.text);
-  run.pico.setHubReply(3);
-  assert.equal(run.until(() => last().startsWith("now 0 No Wi-Fi joins 2 "), 3), true, last());
-  run.go(17);
-  assert.ok(last().startsWith("now 0 No Wi-Fi joins 2 "), `one try in the first 20 s: ${last()}`);
-  run.go(24);
-  assert.ok(last().startsWith("now 0 No Wi-Fi joins 4 "), `then one each 20 s: ${last()}`);
-  const slowest = Number(/slowest (\d+)/.exec(last())?.[1]);
-  assert.ok(slowest < 900, `no ask waited for the Wi-Fi: ${slowest} ms`);
-  run.pico.setHubReply(0);
-  assert.equal(run.until(() => /^now 200 Connected joins \d /.test(last()), 26), true, last());
-  assert.ok(last().endsWith("same False"), "on a new connection");
-  assert.equal(run.state.ended, false, "the watchdog was fed all the while");
-  assert.equal(run.state.error, null, run.state.text);
-});
-
-test("a gadget's own program with nothing to send keeps looking after the Wi-Fi too", () => {
-  const run = bench(starter("door-board"), { code: files.gadgetProgram });
-  assert.equal(run.until(() => run.lines().includes("I am test-1 with 0 parts"), 8), true, run.state.text);
-  run.pico.setHubReply(3);
-  run.go(2);
-  assert.ok(run.lines().includes("the Wi-Fi went, joining again"), run.state.text);
-  run.go(3);
-  run.pico.setHubReply(0);
-  run.go(24);
-  assert.equal(run.lines().filter((line) => line === "the Wi-Fi went, joining again").length, 2, "it tried again once the router was back, and then stopped trying");
-  assert.equal(run.state.error, null, run.state.text);
-});
-
-const clockwork = `import machine, time
-import gadget_link as link
-import ntptime, socket
-sets = [0]
-right = ntptime.settime
-def spy():
-    sets[0] += 1
-    right()
-ntptime.settime = spy
-def shift(hours):
-    now = time.gmtime(time.time() + hours * 3600)
-    machine.RTC().datetime((now[0], now[1], now[2], now[6] + 1, now[3], now[4], now[5], 0))
-`;
-
-test("a clock 8 hours behind: the certificate is refused, the clock is set again and the hub is asked once more before anything is said to be wrong", () => {
-  const run = tried(`${clockwork}link.start()
-print("first", link.ask("GET", "/gadgets/mine")[0], sets[0])
-shift(-8)
-link.close()
-print("behind", link.ask("GET", "/gadgets/mine")[0], link.said(), sets[0])
-shift(-8)
-link.close()
-link.slept()
-print("slept", link.ask("GET", "/gadgets/mine")[0], sets[0])
-`, 12);
-  assert.ok(run.lines().includes("first 200 1"), run.state.text);
-  assert.ok(run.lines().includes("not my hub: The certificate validity starts in the future"), run.state.text);
-  assert.ok(run.lines().includes("behind 200 Connected 2"), run.state.text);
-  assert.equal(run.lines().filter((line) => line.startsWith("not my hub")).length, 1, "after a sleep the clock is set before the hub is met, so nothing is refused");
-  assert.ok(run.lines().includes("slept 200 3"), run.state.text);
-});
-
-test("one false time reply at the start is put right at the first refusal, not carried until the power is pulled", () => {
-  const run = tried(`${clockwork}def liar():
-    machine.RTC().datetime((2037, 12, 24, 5, 10, 0, 0, 0))
-    ntptime.settime = spy
-ntptime.settime = liar
-link.start()
-print("year", time.gmtime()[0])
-print("first", link.ask("GET", "/gadgets/mine")[0], link.said(), time.gmtime()[0])
-`, 8);
-  assert.deepEqual(run.lines().filter((line) => /^(year|not|first)/.test(line)), ["year 2037", "not my hub: The certificate validity has expired", "first 200 Connected 2026"], run.state.text);
-});
-
-test("a certificate that's really wrong is still refused whatever the clock says, the clock is asked about at most once a minute, and nothing is ever sent", () => {
-  const run = tried(`${clockwork}link.start()
-for hours in (0, -8, 8, 24 * 365):
-    shift(hours)
-    print("wrong", link.ask("POST", "/gadgets/presses", {"button": "a"})[0], link.said(), "line", link.line)
-print("sets", sets[0])
-`, 16, 2);
-  assert.deepEqual(run.lines().filter((line) => line.startsWith("wrong ")), Array(4).fill("wrong 0 That isn't my hub: set me up again line None"), run.state.text);
-  assert.ok(run.lines().includes("sets 2"), "at the start, and once more at the first refusal");
-  assert.equal(run.posts().length, 0);
-});
-
-test("what's sent is counted in bytes: a degree sign, a pound sign and an accent arrive whole", () => {
-  const run = tried(`import gadget_link as link
-link.start()
-print("status", link.ask("POST", "/gadgets/readings", {"said": "21 \\u00b0C \\u00a35 caf\\u00e9"})[0])
-print("next", link.ask("POST", "/gadgets/readings", {"said": "plain"})[0])
-`, 8);
-  assert.deepEqual(run.posts().map((/** @type {any} */ post) => [post.body.said, post.status]), [["21 \u00b0C \u00a35 caf\u00e9", 204], ["plain", 204]], run.state.text);
-  assert.ok(run.lines().includes("status 204") && run.lines().includes("next 204"));
-});
-
-test("names nobody answers take 7 and 14 seconds and the watchdog is fed through them, the address that worked is tried first after that, and a lookup that never ends is still ended", () => {
-  const run = tried(`import secrets
-secrets.NAMES_UNANSWERED = True
-import time
-import gadget_link as link
-def took(work):
-    began = time.ticks_ms()
-    got = work()
-    return got, time.ticks_diff(time.ticks_ms(), began) // 1000
-link.start()
-print("time from the hub", link.timed, time.gmtime()[0])
-print("first", took(lambda: link.ask("GET", "/gadgets/mine")[0]))
-link.close()
-print("again", took(lambda: link.ask("GET", "/gadgets/mine")[0]))
-`, 80);
-  assert.ok(run.lines().includes("time from the hub True 2026"), run.state.text);
-  assert.ok(run.lines().includes("first (200, 0)"), "the port-80 answer already said which address is there");
-  assert.ok(run.lines().includes("again (200, 0)"), run.state.text);
-  const hung = bench(starter("door-board"), { code: `import time
-import gadget_link as link
-import socket
-link.start()
-def never(name, port):
-    while True:
-        time.sleep_ms(10)
-socket.getaddrinfo = never
-print("going in")
-link.ask("GET", "/gadgets/mine")
-print("never here")
-` });
-  assert.equal(hung.until(() => hung.lines().includes("going in"), 8), true, hung.state.text);
-  hung.go(20);
-  assert.equal(hung.state.ended, false, "20 seconds are allowed");
-  assert.equal(hung.until(() => hung.state.ended, 12), true, "and no more: the watchdog ends it");
-  assert.equal(hung.lines().includes("never here"), false);
-});
-
-test("a press held up by a dead connection says how old it really is by the time it's sent, so the hub can drop it as late", () => {
-  const run = tried(`import time
-import gadget_link as link
-link.start()
-link.press("a", "down", 20)
-def dead(data):
-    time.sleep_ms(3000)
-    raise OSError(110)
-link.line.write = dead
-print("answered", link.press("a", "held") is not None)
-`, 12);
-  assert.ok(run.lines().includes("answered True"), run.state.text);
-  const [quick, slow] = run.posts().map((/** @type {any} */ post) => post.body);
-  assert.deepEqual([quick.n, quick.action, slow.n, slow.action], [1, "down", 2, "held"]);
-  assert.ok(quick.ago >= 20 && slow.ago >= 3000 && slow.ago < 6000, `${quick.ago} then ${slow.ago}`);
-});
-
-test("a handshake slowed by lost packets doesn't trip the watchdog", () => {
-  const run = tried(`import time
-import gadget_link as link
-link.start()
-link.ask("GET", "/gadgets/mine")
-real = link.context.wrap_socket
-def slow(sock, server_hostname=None):
-    time.sleep_ms(9500)
-    print("a slow handshake")
-    return real(sock, server_hostname=server_hostname)
-link.context.wrap_socket = slow
-link.close()
-print("slow", link.ask("GET", "/gadgets/mine")[0])
-`, 20);
-  assert.deepEqual(run.lines().slice(-2), ["a slow handshake", "slow 200"], run.state.text);
-});
-
-test("with no answer from any address the slow names are tried once a minute, so a gadget whose hub is away isn't stuck in lookups", () => {
-  const run = tried(`import secrets
-import time
-import gadget_link as link
-link.start()
-print("first", link.ask("GET", "/gadgets/mine")[0])
-secrets.NAMES_UNANSWERED = True
-import socket
-class Gone:
-    def __init__(self):
-        pass
-    def settimeout(self, seconds):
-        pass
-    def connect(self, where):
-        raise OSError(113)
-    def close(self):
-        pass
-real = socket.socket
-socket.socket = Gone
-link.close()
-def took():
-    began = time.ticks_ms()
-    status = link.ask("GET", "/gadgets/mine")[0]
-    return status, link.said(), time.ticks_diff(time.ticks_ms(), began) // 1000
-print("away", took(), took(), took())
-socket.socket = real
-print("back", took())
-`, 60);
-  assert.ok(run.lines().includes(`away (0, "Can't find the hub", 21) (0, "Can't find the hub", 0) (0, "Can't find the hub", 0)`), run.state.text);
-  assert.ok(run.lines().includes("back (200, 'Connected', 0)"), run.state.text);
-});
-
-test("a time reply with no end or a huge header is cut off and passed over, and the gadget carries on", () => {
-  const run = tried(`import machine, time
-import gadget_link as link
-import ntptime, socket
-def none():
-    raise OSError(110)
-ntptime.settime = none
-read = [0]
-class Endless:
-    def __init__(self):
-        self.real = whole()
-        self.port = 0
-    def __getattr__(self, name):
-        return getattr(self.real, name)
-    def connect(self, where):
-        self.port = where[1]
-        self.real.connect(where)
-    def recv(self, most):
-        read[0] += most
-        return b"a" * most
-    def readline(self, most=None):
-        if self.port == 443:
-            return self.real.readline()
-        return b"a" * (most or 1000000)
-whole = socket.socket
-socket.socket = Endless
-link.start()
-print("clock", link.timed, "read", read[0])
-socket.socket = whole
-print("then", link.ask("GET", "/gadgets/mine")[0], link.timed)
-`, 20);
-  assert.ok(run.lines().some((line) => /^clock False read \d{3,4}$/.test(line)), run.state.text);
-  assert.ok(run.lines().includes("then 200 True"), run.state.text);
 });

@@ -312,7 +312,7 @@ const picoSetup = [
   "Hold the BOOTSEL button on the Pico while you plug its USB lead into the laptop. Let go when a drive called RPI-RP2 appears.",
   "If the drive is called RP2350 instead, it is a Pico 2, a different chip. It needs the v1.29.0 file from the RPI_PICO2 page, RPI_PICO2-20260824-v1.29.0.uf2, not the Pico's. The studio simulates the original Pico (RP2040) only.",
   "Drag the .uf2 file onto RPI-RP2. The drive goes away and the Pico restarts running MicroPython. This is needed once per Pico.",
-  "Install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. The shell at the bottom should show the >>> prompt.",
+  "Install Thonny from thonny.org. In Run, Select interpreter, choose the MicroPython entry for the Raspberry Pi Pico and the Pico's port. The shell at the bottom should show the >>> prompt.",
   "Copy the code below into a new Thonny file and press Run: printed lines appear in the shell. Ctrl-C in the shell stops it.",
   "To keep it, save it onto the Pico, not the laptop, as main.py. MicroPython runs main.py at every power-up, so it then starts without Thonny. Stop it before saving a new version.",
 ];
@@ -847,10 +847,10 @@ function sensorSetup(program: string, files: readonly string[], scad: string): s
     "On the laptop: from micropython.org/download/RPI_PICO2_W get RPI_PICO2_W-20260824-v1.29.0.uf2. It is MicroPython v1.29.0, the version the studio runs, built for the Pico 2 W. Done when: the file is in Downloads.",
     "On the Pico 2 W: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RP2350 appears on the laptop.",
     "On the laptop: drag the .uf2 file onto the RP2350 drive. Done when: the drive goes away by itself. This is needed once per board.",
-    "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
+    "On the laptop: install Thonny from thonny.org. In Run, Select interpreter, choose the MicroPython entry for the Raspberry Pi Pico and the Pico's port. Done when: the shell at the bottom shows >>>.",
     `On the laptop: get the files from the hub's repo, folder hub/circuits/boards, or in a browser from the hub's own address followed by /circuits/boards/ and the name: ${files.join(", ")} and ${program}. Done when: they are in one folder on the laptop.`,
     `In Thonny: open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico) under its own name, except ${program}, which is saved as main.py. Done when: View, Files shows ${files.join(", ")} and main.py on the Pico.`,
-    "In Thonny: open secrets.example.py, put in your Wi-Fi's name and password, the server's own name and its address at home, this board's own token from the hub, and the hub's root certificate as one line of letters (on the server, in the hub's folder: openssl x509 -in caddy/root.crt -outform DER | base64 -w0), and save it onto the Pico as secrets.py. Done when: secrets.py is on the Pico and nowhere on the laptop or in the repo.",
+    "In Thonny: open secrets.example.py, put in your Wi-Fi's name and password, the hub's address and this board's own token from the hub, and save it onto the Pico as secrets.py. Done when: secrets.py is on the Pico and nowhere on the laptop or in the repo.",
     "On the Pico: with main.py open, press Run. Done when: the shell prints joined Wi-Fi, the LED gives one short flash, and the hub shows the board's reading.",
     "Where it will live: unplug it from the laptop and feed it from any USB charger. main.py starts by itself. Done when: readings keep arriving with the laptop shut.",
     `A case: search the models page for "Pico 2 W case", or start from this board's own box in the model designer, hub/circuits/boards/cases/${scad}. Done when: the board sits in it with its USB socket reachable.`,
@@ -858,16 +858,16 @@ function sensorSetup(program: string, files: readonly string[], scad: string): s
 }
 
 const sensorTrouble = [
-  "It prints not my hub: the certificate in secrets.py isn't the one your hub shows, or the board's clock is wrong. Make ROOT again from the hub's root certificate. The board never sends its token until that check passes.",
+  "The shell says ImportError: no module named requests: with the Pico on Wi-Fi, type import mip and then mip.install(\"requests\") in the shell, once.",
   "It prints joining Wi-Fi over and over: the name or password in secrets.py is wrong, or the board is out of range. A Pico 2 W joins 2.4 GHz networks only.",
-  "It prints no answer from the hub, or Can't find the hub: check SERVER and ADDRESS in secrets.py, the server's own name and its address at home. The board tries the name, the name with .local, then the address, and waits 10 s, then 20, up to 5 minutes.",
+  "It prints no answer from the hub: check the hub's address in secrets.py from the laptop's browser first. The board waits 10 s, then 20, up to 5 minutes.",
   "The LED blinks slowly, a second on and a second off: the hub refused this board's token. Fix the token in secrets.py. The board asks again every 5 minutes.",
   "Thonny loses the board a few seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang. Press Stop again once it is back.",
   "It prints sensor not answering: a wire is off or SDA and SCL are swapped. With the program stopped, i2c.scan() in the shell should list 68 for the SHT40 and 35 for the BH1750.",
 ];
 
 const sensorNotCovered = [
-  "Wi-Fi and the encrypted connection. The studio's network, socket and ssl are stand-ins that always join, check nothing and only print the post. The real ones take seconds and can fail.",
+  "Wi-Fi. The studio's network and requests are stand-ins that always join and only print the post. The real ones take seconds and can fail.",
   "The Pico 2 W itself. The studio simulates the original Pico (RP2040). This code uses nothing that differs between them, but it has not run on a real Pico 2 W.",
   "The hub's side. The pretend hub answers 204, 401 or 500 as you tell it, and checks only the address and the token's shape.",
   "A sensor's warm-up, drift and placement. A real SHT40 near a warm Pico reads high, and a PIR takes up to a minute to settle after power-up.",
@@ -881,11 +881,11 @@ const sensorSafety = [
 ];
 
 const sensorUnconfirmed = [
-  "How long the encrypted connection takes to open on a real Pico, and that it fits beside the rest in a Pico W's memory: both were measured on a desktop build of the same MicroPython, never on a board.",
+  "Whether requests is built into the Pico 2 W firmware (the quick reference says to use it; if it is missing, the fix is above).",
   "The SHT40 and BH1750 formulas, written from memory of the datasheets. Check the first readings against a thermometer and a bright window.",
   "The pin order on your breakout boards. Go by the names printed on the board, not by position.",
   "That the watchdog allows 8 seconds on a Pico 2 W as it does on the original Pico.",
-  "Thonny's menu words: read in the source of Thonny 5.0.1, not seen on a screen. Another version may word them differently.",
+  "Thonny's menu words for the Pico.",
 ];
 
 function sensorGuide(title: string, intro: string, parts: { what: string; count: number; note?: string }[], wiring: string[], checks: string[], board: string, program: string, files: readonly string[], scad: string): BuildGuide {
@@ -928,7 +928,7 @@ const roomGuide = sensorGuide(
   ],
   "room",
   "room.py",
-  ["gadget_link.py", "sht40.py", "bh1750.py"],
+  ["hub_link.py", "sht40.py", "bh1750.py"],
   "room.scad",
 );
 
@@ -949,7 +949,7 @@ const filamentGuide = sensorGuide(
   ],
   "filament-box",
   "filament_box.py",
-  ["gadget_link.py", "sht40.py"],
+  ["hub_link.py", "sht40.py"],
   "filament-box.scad",
 );
 
@@ -971,7 +971,7 @@ function reedGuide(title: string, where: string, board: string, program: string,
     ],
     board,
     program,
-    ["gadget_link.py"],
+    ["hub_link.py"],
     scad,
   );
 }
@@ -1047,10 +1047,10 @@ const doorwayGuide: BuildGuide = {
     "On the laptop: from micropython.org/download/RPI_PICO2_W get RPI_PICO2_W-20260824-v1.29.0.uf2. It is MicroPython v1.29.0, the version the studio runs, built for the Pico 2 W. Done when: the file is in Downloads.",
     "On the Pico 2 W: hold BOOTSEL while you plug its USB lead into the laptop, then let go. Done when: a drive called RP2350 appears on the laptop.",
     "On the laptop: drag the .uf2 file onto the RP2350 drive. Done when: the drive goes away by itself. This is needed once per board.",
-    "On the laptop: install Thonny from thonny.org. In Run, Configure interpreter..., choose MicroPython (Raspberry Pi Pico), leave the port on < Try to detect port automatically > and press OK. Done when: the shell at the bottom shows >>>.",
-    "On the laptop: get the files from the hub's repo, folder hub/circuits/boards, or in a browser from the hub's own address followed by /circuits/boards/ and the name: gadget_link.py and doorway.py. Done when: they are in one folder on the laptop.",
-    "In Thonny: open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico), gadget_link.py under its own name and doorway.py as main.py. Done when: View, Files shows gadget_link.py and main.py on the Pico.",
-    "In Thonny: open secrets.example.py, put in your Wi-Fi's name and password, and save it onto the Pico as secrets.py. This board posts nothing, so every other line can stay as it is. Done when: secrets.py is on the Pico and nowhere on the laptop or in the repo.",
+    "On the laptop: install Thonny from thonny.org. In Run, Select interpreter, choose the MicroPython entry for the Raspberry Pi Pico and the Pico's port. Done when: the shell at the bottom shows >>>.",
+    "On the laptop: get the files from the hub's repo, folder hub/circuits/boards, or in a browser from the hub's own address followed by /circuits/boards/ and the name: hub_link.py and doorway.py. Done when: they are in one folder on the laptop.",
+    "In Thonny: open each file and save it onto the Pico (File, Save as, Raspberry Pi Pico), hub_link.py under its own name and doorway.py as main.py. Done when: View, Files shows hub_link.py and main.py on the Pico.",
+    "In Thonny: open secrets.example.py, put in your Wi-Fi's name and password, and save it onto the Pico as secrets.py. This board posts nothing, so its hub address and token lines can stay as they are. Done when: secrets.py is on the Pico and nowhere on the laptop or in the repo.",
     "On the Pico: with main.py open, press Run. Done when: the shell prints joined Wi-Fi, then beam proven, then answering on port 80.",
     "On the router: give the board a fixed address on your home network (a reserved address for its MAC), and put that address in the hub's setting for the door's sensor. Done when: a browser on the laptop shows clear and shut at that address followed by /doorway.",
     "Where it will live: unplug it from the laptop and feed it from a USB charger by the door. main.py starts by itself. Done when: the browser still gets an answer with the laptop's lead out.",
@@ -1091,7 +1091,7 @@ const doorwayGuide: BuildGuide = {
     "That a Pico pin feeds the small sender well enough on the bench. The beam's page gives about 9 mA at 3.3 V, inside a pin's 12 mA.",
     "The lead colours on your beam pair. Go by the seller's page: the sender has two leads and the receiver three.",
     "That the watchdog allows 8 seconds on a Pico 2 W as it does on the original Pico, and that sockets behave on it as the MicroPython documents say.",
-    "That gadget_link, which this board imports for its Wi-Fi and watchdog only, loads on a real Pico 2 W: it has only run in the studio and on a desktop build of the same MicroPython.",
+    "Whether requests is built into the Pico 2 W firmware: hub_link imports it even though this board never posts.",
   ],
 };
 
@@ -1296,7 +1296,7 @@ const padGuide: BuildGuide = {
     "Sending real key presses as a USB keyboard. MicroPython has packages for it; which version they need was not confirmed.",
     "The computer's side. A small program reading the serial port is my design, not something from a source, and it is not built.",
     "The 10 µF. Adafruit's 500 to 1000 µF is for whole strips. That USB allows about 10 µF at plug-in is from memory: the page I opened says USB limits the current at plug-in and gives no figure.",
-    "Thonny's menu words: read in the source of Thonny 5.0.1, not seen on a screen. Another version may word them differently.",
+    "Thonny's menu words. Its wiki says to choose the interpreter under Run, Select interpreter, but does not name the Pico's entry or the place to save; check the words on your version.",
     "That a Pico H comes with its pins fitted is from memory, not from a page I opened.",
   ],
 };
@@ -1370,7 +1370,7 @@ const lightsGuide: BuildGuide = {
     "A breadboard clip's 1 A. That is a typical figure for unbranded boards; one maker rates theirs at 2 A.",
     "Reading sys.stdin through select.poll on a Pico. The select page describes poll for streams and does not name USB serial. In the simulator, on MicroPython v1.29.0, this exact code was sent mode lines over the simulated USB serial and followed them. It is still unconfirmed on a real Pico.",
     "The supply's plug size and the strip's 3-pin plug with a loose power pair. Both are typical, from memory; check what you have.",
-    "Thonny's menu words: read in the source of Thonny 5.0.1, not seen on a screen. Another version may word them differently.",
+    "Thonny's menu words. Its wiki says to choose the interpreter under Run, Select interpreter, but does not name the Pico's entry or the place to save; check the words on your version.",
   ],
 };
 
@@ -1444,7 +1444,7 @@ const gloveGuide: BuildGuide = {
     "When a power bank switches off. Many cut out when the load is small, and a Pico with this sensor draws only tens of milliamps. No figure was confirmed; if yours cuts out, use the AA holder.",
     "That yaw drifts. It follows from two facts, no compass in the chip and gravity saying nothing about turning on the spot, rather than from a sentence I can point to.",
     "That a GY-521 ships with its header loose. Typical, from memory.",
-    "Thonny's menu words: read in the source of Thonny 5.0.1, not seen on a screen. Another version may word them differently.",
+    "Thonny's menu words. Its wiki says to choose the interpreter under Run, Select interpreter, but does not name the Pico's entry or the place to save; check the words on your version.",
   ],
 };
 
@@ -2168,14 +2168,14 @@ export const lessons: readonly Lesson[] = [
       },
       {
         id: "post",
-        say: "Now the hub. gadget_link.py joins the Wi-Fi named in secrets.py, then every 60 s posts what read() returns, with this board's own token. Swap the loop for a read() that returns temp, humidity, motion and light, and hand it over: gadget_link.run(\"room\", read).",
-        hint: "import gadget_link. def read(): temp, humidity = air.read() then return {\"temp\": temp, \"humidity\": humidity, \"motion\": pir.value() == 1, \"light\": light.lux()}. Last line: gadget_link.run(\"room\", read)",
+        say: "Now the hub. hub_link.py joins the Wi-Fi named in secrets.py, then every 60 s posts what read() returns, with this board's own token. Swap the loop for a read() that returns temp, humidity, motion and light, and hand it over: hub_link.run(\"room\", read).",
+        hint: "import hub_link. def read(): temp, humidity = air.read() then return {\"temp\": temp, \"humidity\": humidity, \"motion\": pir.value() == 1, \"light\": light.lux()}. Last line: hub_link.run(\"room\", read)",
         done: (seen) => taken(seen, "room", ["temp", "humidity", "motion", "light"], (readings) => typeof readings.temp === "number" && typeof readings.humidity === "number" && typeof readings.motion === "boolean" && typeof readings.light === "number"),
       },
       {
         id: "motion",
         say: "Movement can't wait a minute. Give run() a third thing, a function that says whether anything is moving: when its answer changes, the board posts at once, at most once every 5 s. Then tap the PIR and pick Movement.",
-        hint: "def moving(): return pir.value() == 1. Then gadget_link.run(\"room\", read, moving). Run it, wait for the first post, then pick Movement on the PIR.",
+        hint: "def moving(): return pir.value() == 1. Then hub_link.run(\"room\", read, moving). Run it, wait for the first post, then pick Movement on the PIR.",
         points: { part: "pir1" },
         done: (seen) => part(seen, "pir1")?.set === 1 && lastTaken(seen, "room")?.motion === true && postsOf(seen).length >= 2,
       },
@@ -2208,8 +2208,8 @@ export const lessons: readonly Lesson[] = [
       },
       {
         id: "post",
-        say: "Send it to the hub. Swap the loop for a read() that returns temp and humidity, and hand it to gadget_link.run(\"filament-box\", read). It joins the Wi-Fi, posts at once, then every 60 s. Nothing here changes in a hurry, so there is nothing to watch.",
-        hint: "import gadget_link. def read(): temp, humidity = air.read() then return {\"temp\": temp, \"humidity\": humidity}. Last line: gadget_link.run(\"filament-box\", read)",
+        say: "Send it to the hub. Swap the loop for a read() that returns temp and humidity, and hand it to hub_link.run(\"filament-box\", read). It joins the Wi-Fi, posts at once, then every 60 s. Nothing here changes in a hurry, so there is nothing to watch.",
+        hint: "import hub_link. def read(): temp, humidity = air.read() then return {\"temp\": temp, \"humidity\": humidity}. Last line: hub_link.run(\"filament-box\", read)",
         done: (seen) => taken(seen, "filament-box", ["temp", "humidity"]),
       },
       {
@@ -2250,8 +2250,8 @@ export const lessons: readonly Lesson[] = [
       },
       {
         id: "post",
-        say: "Tell the hub. Swap the loop for is_open(), which is reed.value() == 1, and a read() that returns open. Then gadget_link.run(\"room-door\", read, is_open): it joins the Wi-Fi, posts every 60 s, and watches is_open for a change.",
-        hint: "import gadget_link. def is_open(): return reed.value() == 1. def read(): return {\"open\": is_open()}. Last line: gadget_link.run(\"room-door\", read, is_open)",
+        say: "Tell the hub. Swap the loop for is_open(), which is reed.value() == 1, and a read() that returns open. Then hub_link.run(\"room-door\", read, is_open): it joins the Wi-Fi, posts every 60 s, and watches is_open for a change.",
+        hint: "import hub_link. def is_open(): return reed.value() == 1. def read(): return {\"open\": is_open()}. Last line: hub_link.run(\"room-door\", read, is_open)",
         done: (seen) => taken(seen, "room-door", ["open"], (readings) => typeof readings.open === "boolean"),
       },
       {
