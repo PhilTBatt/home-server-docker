@@ -413,6 +413,16 @@ git -C "$work/laptop" push -q 2>/dev/null
 output=$(update)
 check_has "the explorer's helper is offered for /usr/local/bin as home-hub-explorer" "Skipped. To install it later: sudo install host/explorer.py /usr/local/bin/home-hub-explorer" "$output"
 
+fresh_repos
+printf '#!/usr/bin/python3\n' > "$work/laptop/host/pad.py"
+printf '[Service]\n' > "$work/laptop/host/home-hub-pad@.service"
+git -C "$work/laptop" add -A
+git -C "$work/laptop" commit -q -m pad
+git -C "$work/laptop" push -q 2>/dev/null
+output=$(update)
+check_has "the pad service is offered for /usr/local/bin as home-hub-pad" "Skipped. To install it later: sudo install host/pad.py /usr/local/bin/home-hub-pad" "$output"
+check_has "and its template service for systemd's folder" "Skipped. To install it later: sudo install -m 644 host/home-hub-pad@.service /etc/systemd/system/home-hub-pad@.service" "$output"
+
 with_hub() {
   mkdir -p "$work/laptop/hub/src"
   echo "{}" > "$work/laptop/hub/package.json"
