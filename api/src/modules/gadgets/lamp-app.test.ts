@@ -159,10 +159,10 @@ test("the lamp's ask, the controller's and a gadget's options share one read wit
     assert.equal((await made.app.inject({ method: "PUT", url: `/gadgets/${added.gadget.id}/parts`, cookies: phone, headers: page, payload: { parts } })).statusCode, 200);
     return (query: string) => made.app.inject({ url: `/gadgets/mine${query}`, headers: overHttps(added.token) });
   };
-  const bench = await add("Bench", "test", ["light", "oled"]);
+  const bench = await add("Bench", "test", ["light", "buzz"]);
   const both = (await bench("?light=0.0&have=0")).json();
   assert.deepEqual(Object.keys(both).sort(), ["id", "kind", "light", "name", "options", "parts", "version"]);
-  assert.deepEqual(both.options, { shifted: false });
+  assert.deepEqual(both.options, { buzz: true });
   assert.equal(typeof both.light.v, "number");
   assert.deepEqual((await bench("?have=0")).json().light, undefined, "no lamp ask, no lamp answer");
   assert.deepEqual((await bench("?light=0.0&have=!")).json(), haveShape);

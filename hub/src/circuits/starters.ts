@@ -552,7 +552,7 @@ export const starters: readonly Starter[] = [
   {
     id: "tilt-sensor",
     name: "Tilt sensor",
-    about: "An MPU-6050 on I2C0, on 3V3, prints pitch and roll. Past 30° either way the LED on GP16 lights.",
+    about: "An MPU-6050 on I2C0, on 3V3 here (VBUS on a real GY-521), prints pitch and roll. Past 30° either way the LED on GP16 lights.",
     circuit: {
       v: 1,
       board: "full",
