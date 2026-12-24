@@ -1,7 +1,8 @@
 import type { LookReader } from "../types.js";
+import { sleptLook, type MorningParts } from "./morning.js";
 
-export type OvernightParts = { made?: never };
+export type OvernightParts = Pick<MorningParts, "slept" | "morning" | "ahead">;
 
-export function overnightLook(_parts: OvernightParts): LookReader | undefined {
-  return undefined;
+export function overnightLook(parts: OvernightParts): LookReader | undefined {
+  return sleptLook(parts);
 }

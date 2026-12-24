@@ -31,9 +31,11 @@ import { printerPartsOf } from "./modules/look/pages/printer.js";
 import { openedFor } from "./modules/look/pages/train.js";
 import { gameOn } from "./modules/look/pages/weather.js";
 import { lookRoutes } from "./modules/look/routes.js";
-import { printerFacts } from "./modules/printer/look-facts.js";
 import { startKey } from "./modules/look/pages/daymap.js";
+import { aheadOf } from "./modules/forecast/ahead.js";
+import { createUpHold, morningLook, type MorningParts } from "./modules/look/pages/morning.js";
 import { wakesTomorrow } from "./modules/look/day-night.js";
+import { printerFacts } from "./modules/printer/look-facts.js";
 import { boardFor, trains } from "./modules/trains/routes.js";
 import { createMyTrain, hisTrain } from "./modules/trains/my-train.js";
 import type { GuideBook } from "./modules/deals/guides.js";
@@ -45,6 +47,7 @@ import { onBoardRoute } from "./modules/trains/on-board-routes.js";
 import { withLeave, type LeaveNudge } from "./modules/trains/leave.js";
 import { withLeavePage } from "./modules/trains/leave-page.js";
 import { clockMinutes, londonNow } from "./modules/trains/alerts.js";
+import { monthsBefore } from "./modules/commute/month.js";
 import { leaveRoute } from "./modules/trains/leave-routes.js";
 import { createTramsBody, tramsOfBody, type TramsView } from "./modules/trams/board.js";
 import { radarFor, type TramRadar } from "./modules/trams/radar.js";
@@ -192,7 +195,6 @@ import { createMission } from "./modules/mission/mission.js";
 import { mission } from "./modules/mission/routes.js";
 import type { Mission } from "./modules/mission/types.js";
 import { missionPage } from "./modules/wall/mission.js";
-import { aheadOf } from "./modules/forecast/ahead.js";
 import { createForecast } from "./modules/forecast/forecast.js";
 import { forecast as forecastRoutes } from "./modules/forecast/routes.js";
 import type { Forecast } from "./modules/forecast/types.js";
@@ -1248,6 +1250,33 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const guestHides = hiddenLook(options.config.wall.privatePages, "guest");
   const lookListed = (guest: boolean) => listedNow(lookThere, guest ? guestHides.page : () => false);
   const lookMost = async (at: Date) => mostOpened((await appOpens.view(at)).opened, (id) => resolvePage(id)?.page ?? null, lookThere);
+  const lookAhead = forecastReader === undefined ? undefined : (now: Date) => aheadOf(forecastReader.read(), now);
+  const lookPast = forecastReader?.past === undefined ? undefined : () => (forecastReader.past as NonNullable<Forecast["past"]>)();
+  const lookMorningParts: MorningParts = {
+    morning: shown.morning,
+    office: officeDays === undefined ? undefined : (now) => officeDays.officeToday(now),
+    dropped: createUpHold(() => desk.view(Date.now())),
+    leave: leaveNudge === undefined ? undefined : (now) => leaveNudge.view(now),
+    train: myTrain === undefined ? undefined : (now) => myTrain.read(now),
+    tram: tramsRead === undefined || !features.trains ? undefined : async (train) => {
+      const tram = tramOfTrain(await doctor.trains?.(), train);
+      return tram === null ? null : { leaves: tram.leaves, scheduled: tram.scheduled === true };
+    },
+    disruption: disruptionWatch === undefined ? undefined : (now) => disruptionWatch.card(now, guestNow()),
+    ahead: lookAhead,
+    calendar: calendarReader === undefined ? undefined : async () => {
+      const read = await calendarReader.read(1);
+      return read.source.state === "ok" ? (read.days.find((one) => one.date === read.today) ?? null) : null;
+    },
+    reminders: features.reminders && options.reminders !== undefined ? () => (options.reminders as Reminders).list() : undefined,
+    commute: commuteLog === undefined ? undefined : async (now) => {
+      const month = londonNow(now).day.slice(0, 7);
+      const [mine, before] = await Promise.all([commuteLog.view(now, month), commuteLog.view(now, monthsBefore(month, 2)[0])]);
+      return { journeys: [...mine.journeys, ...before.journeys] };
+    },
+    slept: lastNight === undefined ? undefined : (now) => lastNight(now, wallReach(wallMode)),
+  };
+  const lookMorning = morningLook(lookMorningParts);
   const homePrinter = printerSet.parts;
   const lookParts: LookParts = {
     home: {
@@ -1272,6 +1301,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       watched: options.config.watchTrains === true && watching !== undefined ? (now, guest) => wallTrainWatches(watching, guest, now) : undefined,
       jarvis: () => desk.view(Date.now()),
       goodnight: goodnightRead,
+      morning: lookMorning,
     },
     daymap: {
       map: dayMapReader?.whole === undefined || options.config.dayMap?.wall !== true ? undefined : (choice) => (dayMapReader.whole as NonNullable<DayMap["whole"]>)(choice),
@@ -1293,7 +1323,6 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
         return today.day === day ? today.events : feed.previous(0, reach).filter((event) => londonNow(new Date(event.at)).day === day);
       },
       changed: (day) => jarvisChanges.view(false, Date.now()).changes.filter((one) => londonNow(new Date(one.at)).day === day).map((one) => one.at),
-      past: forecastReader?.past === undefined ? undefined : () => (forecastReader.past as NonNullable<Forecast["past"]>)(),
       football: (event) => isFootball(event.title),
       leaveBy: outings === undefined ? undefined : async (day) => new Map((await outings.forDay(day)).map((one) => [startKey({ title: one.title, start: new Date(one.startMs).toISOString() }), one.leaveAt])),
       goodnight: goodnightRead,
@@ -1302,6 +1331,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       mode: wallMode,
       held: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().held : undefined,
       bedtimeFrom: features.modes ? options.config.modes.bedtimeFrom : null,
+      past: lookPast,
     },
     calendar: {
       calendar: calendarReader,
@@ -1432,8 +1462,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       most: lookMost,
       asks: (at) => ["tools", "actions"].every((need) => hisNeeds(jarvisSwitches.view(at.getTime()))?.has(need as HisNeed) === true),
     },
-    overnight: {
-    },
+    overnight: lookMorningParts,
   };
   const wallLook = createLook(lookPages(lookParts), lookHome(lookParts), (facts, line) => app.log.warn(facts, line));
   app.register(lookRoutes, { prefix: "/wall/look", look: wallLook, on: features.wall, guest: () => guestNow(), hides: () => hiddenLook(options.config.wall.privatePages, wallMode?.() ?? null, binnedPage), open: () => {
