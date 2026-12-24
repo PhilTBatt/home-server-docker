@@ -152,7 +152,6 @@ export type Config = {
   lists?: true;
   lights?: true;
   printer?: true;
-  emailReader?: true;
   pageReview?: true;
   pageSets?: "on";
   lockdown?: true;

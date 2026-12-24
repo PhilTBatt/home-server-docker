@@ -11,7 +11,7 @@ export const keptKeeps = "until newer ones replace them, or logging out, guest m
 
 /**
  * @typedef {{ at: string, reply: unknown }} Kept
- * @typedef {{ caches?: CacheStorage, now?: () => number, guest: () => boolean | null, loggedIn: () => boolean, locked?: (locked: boolean) => void }} KeptNeeds
+ * @typedef {{ caches?: CacheStorage, now?: () => number, guest: () => boolean | null, loggedIn: () => boolean }} KeptNeeds
  */
 
 /**
@@ -131,7 +131,6 @@ export function createKept(given) {
   const lock = { seen: null };
   let modeRead = false;
   let turn = 0;
-  let locksHeard = 0;
 
   const box = async () => (given.caches === undefined ? null : await given.caches.open(keptCache).catch(() => null));
 
@@ -145,11 +144,8 @@ export function createKept(given) {
    * @param {boolean | null} locked
    */
   const lockSeen = (locked) => {
-    const was = lock.seen;
-    locksHeard += 1;
     lock.seen = locked;
     if (locked === true) void forget();
-    if (locked !== null && locked !== (was === true)) given.locked?.(locked);
   };
 
   /** @returns {boolean | null} */
@@ -229,12 +225,10 @@ export function createKept(given) {
      * @param {(input: string, init?: RequestInit) => Promise<Response>} ask
      */
     async askLock(ask) {
-      const before = locksHeard;
       const response = await ask("/api/lockdown", { cache: "no-store", signal: within(cardWaitMs) }).catch(() => null);
       /** @type {unknown} */
       const reply = response?.ok === true ? await response.json().catch(() => null) : null;
-      const locked = response?.status === 404 ? false : isObject(reply) && typeof reply.locked === "boolean" ? reply.locked : null;
-      if (locked === true || before === locksHeard) lockSeen(locked);
+      lockSeen(response?.status === 404 ? false : isObject(reply) && typeof reply.locked === "boolean" ? reply.locked : null);
       await settle();
     },
     /**

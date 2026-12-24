@@ -163,9 +163,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23 JARVIS_VOICE: If I say a word wrong, tell me: it's pronounced chumley, or Cholmondeley is pronounced chumley. I say it back your way and keep to it. Say undo that and it goes back.
 - 2026-12-23 JARVIS_VOICE: I can speak in a voice you've designed yourself, made online, once you've given me a key for it. If it can't be reached I carry on in my usual spare one, and tell you why just the once.
 - 2026-12-23: On your phone, Settings has a card for my voice. With the online voice on, you can play each one and pick it there. If I say a word wrong, type how it sounds, hear it first, and I'll say it that way.
-- 2026-12-23: Once reading your email is switched on, open Email on your phone and press Look through my email. I go through two years of it for what you've missed, and your phone hears when something new looks worth reading.
-- 2026-12-23 EMAIL_READER: Ask me what's important in your email, to look something up in it, or to write a reply. Replies wait on your phone, and only you can send them.
-- 2026-12-23: The Email page on your phone also shows who fills your inbox and makes them stop, opens an email with its real sender, and pulls out dates and codes. I can write you a reply, and only you can send it.
 
 ## Already told
 

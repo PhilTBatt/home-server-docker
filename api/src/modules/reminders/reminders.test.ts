@@ -60,18 +60,6 @@ async function modesFor(start: Mode = "normal") {
   return modes;
 }
 
-test("a reminder about an email opens that email when it's tapped, with nothing of the email in the link, and is kept over a restart", { timeout: 5_000 }, async () => {
-  const { reminders, sent, saves } = setUp();
-  await reminders.load(at("2026-11-27T12:00:00.000Z"));
-  await reminders.add(ask({ text: "An email to deal with: the car one", email: true }), at("2026-11-27T12:00:00.000Z"));
-  const kept = readKept(JSON.stringify(saves.at(-1)));
-  assert.equal(kept?.reminders[0].email, true);
-  await reminders.tick(at("2026-11-27T19:00:03.000Z"));
-  assert.deepEqual([sent[0].message, sent[0].click], ["An email to deal with: the car one", "https://hub.home/#calendar/email/0000000a"]);
-  assert.equal(snoozedNotification(reminders.list()[0], at("2026-11-27T19:10:00.000Z")).click, "https://hub.home/#calendar/email/0000000a");
-  assert.equal(readKept(JSON.stringify({ ...kept, reminders: [{ ...kept?.reminders[0], email: "yes" }] })), null);
-});
-
 test("a reminder is sent to the phone as Reminder at its time, and goes in the feed for Jarvis", { timeout: 5_000 }, async () => {
   const { reminders, sent } = setUp();
   await reminders.load(at("2026-11-27T12:00:00.000Z"));

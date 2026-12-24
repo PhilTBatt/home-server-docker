@@ -31,12 +31,8 @@ export function onlyAddressed(text: string): boolean {
   return /\S/.test(text) && address.test(text) && text.replace(address, "").replace(/[\s,.!?]+/g, "") === "" && /\b(?:hey|hi)\b|vis\b/i.test(text);
 }
 
-export function unaddressed(text: string): string {
-  return text.replace(/[\u2018\u2019]/g, "'").replace(address, "");
-}
-
 export function requestIn(text: string): string {
-  return asked(trimmed(unaddressed(text)));
+  return asked(trimmed(text.replace(/[\u2018\u2019]/g, "'").replace(address, "")));
 }
 
 const trainAsking = /^(?:(?:tell me|give me|check|get|show me) (?:the |my )?|(?:what are|what're|what's|what is) (?:the|my) |(?:the|my) )/;
@@ -296,8 +292,8 @@ async function hubPost(path: string, body: unknown, token: string, signal: Abort
   return hubAsk(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }, signal, url);
 }
 
-export async function hubAsk(path: string, init: RequestInit, signal: AbortSignal, url: string, ms = codeWordMs): Promise<{ status: number; fields: Record<string, unknown> }> {
-  const response = await fetch(`${url}${path}`, { ...init, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(ms)]) });
+export async function hubAsk(path: string, init: RequestInit, signal: AbortSignal, url: string): Promise<{ status: number; fields: Record<string, unknown> }> {
+  const response = await fetch(`${url}${path}`, { ...init, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(codeWordMs)]) });
   const parsed: unknown = await response.json().catch(() => null);
   return { status: response.status, fields: typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {} };
 }

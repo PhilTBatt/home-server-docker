@@ -6,8 +6,6 @@ import { shortName } from "./modules/daymap/daymap.js";
 import { cleanText as dealText } from "./modules/deals/source.js";
 import { tidyDeviceName } from "./modules/devices/track.js";
 import { tidyText as explorerText } from "./modules/explorer/read.js";
-import { replySubject } from "./modules/email/message.js";
-import { readWant } from "./modules/email/reply.js";
 import { steamPlaying } from "./modules/games/now.js";
 import { cleanText as calendarText } from "./modules/google/calendar.js";
 import { tidyText as arrText } from "./modules/mediapage/arr.js";
@@ -24,15 +22,12 @@ import { libraryWords } from "./modules/modellibrary/library.js";
 import { text as railText } from "./modules/trains/board.js";
 import { sharedWords } from "./modules/shared/shared.js";
 import { tidyText as talkText } from "./modules/talk/desk.js";
-import { tidyBlock, tidyLine } from "./modules/email/shapes.js";
 import { recordText } from "./modules/teach/teach.js";
 import { explanationText } from "./modules/explain/explain.js";
 import { copyName } from "./modules/circuits/store.js";
 import { notebookNote } from "./modules/notebook/brain.js";
 import { cutNotes } from "./modules/wall/notebook.js";
 import { plainStop } from "./modules/trams/gtfs.js";
-import { plainWords } from "./modules/email/head.js";
-import { tidyLines } from "./modules/email/html.js";
 import { cellPattern, linePattern, paraPattern } from "./modules/canvas/format.js";
 import { cutWhole, lineBreaks, unseenCharacters } from "./unseen.js";
 
@@ -109,8 +104,6 @@ test("every reader of outside text that reaches Jarvis's tools strips hidden pay
     ["the LAN explorer", (text) => explorerText(text)],
     ["what's playing", (text) => steamPlaying({ now: { playing: { appid: 1, name: text, since: null } } } as never)?.name ?? null],
     ["calendar and mail", (text) => calendarText(text, 120)],
-    ["what he wants said in an email", (text) => readWant(text)],
-    ["the subject of a reply", (text) => replySubject([{ name: "Subject", value: text }]).slice("Re: ".length)],
     ["rail and tram messages", (text) => railText(text)],
     ["tram stop names and headsigns", (text) => plainStop(text)],
     ["things shared from other apps", (text) => sharedWords(text, 120)],
@@ -118,11 +111,7 @@ test("every reader of outside text that reaches Jarvis's tools strips hidden pay
     ["search everything's titles", (text) => searchTitle(text)],
     ["a linked model's title on the print list", (text) => printTitle(text)],
     ["the printer's file and print names", (text) => printName(text)],
-    ["a line about an email", (text) => tidyLine(text, 120)],
-    ["an email's words and a reply to it", (text) => tidyBlock(text, 4000)],
     ["a found model's title, author and words", (text) => modelTitle(text)],
-    ["an email's sender, subject and snippet", (text) => plainWords(text, 120)],
-    ["an email's own words", (text) => tidyLines(text)],
     ["a library model's title, author, licence and file name", (text) => libraryWords(text, 80)],
   ];
   for (const [name, read] of readers) {

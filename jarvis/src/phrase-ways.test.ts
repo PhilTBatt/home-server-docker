@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { phrasesListed } from "./live-facts.js";
 import { phraseToolDescription } from "./phrase-tool.js";
-import { isSetPhrase, changesThings, emailNone, freeAfterOutside, ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.js";
+import { isSetPhrase, changesThings, freeAfterOutside, ownTools, phraseList, phraseWays, wayOf, wayOfId } from "./phrase-ways.js";
 import { phrases } from "./phrases.js";
 import { followedNames } from "./twins.js";
 
@@ -12,7 +12,7 @@ const config = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8"
 const everything = Object.fromEntries([...[...config.matchAll(/env\.(JARVIS_[A-Z_]+)/g)].map((found) => found[1]), ...followedNames].map((name) => [name, name === "JARVIS_EARS" ? "wake" : "on"]));
 
 test("every set phrase is in exactly one group, so a new one has to be given a group before it can be used through the tool", () => {
-  const listed = [...Object.values(phraseWays).flat(), ...emailNone] as string[];
+  const listed = Object.values(phraseWays).flat() as string[];
   assert.equal(new Set(listed).size, listed.length, "none is in two groups");
   assert.deepEqual(phrases.map((phrase) => phrase.id).filter((id) => !listed.includes(id)), [], "add it to phraseWays in jarvis/src/phrase-ways.ts");
   assert.deepEqual(listed.filter((id) => !phrases.some((phrase) => phrase.id === id)), [], "a phrase that's gone");
@@ -26,7 +26,7 @@ test("the ones only Phil can say, and the ones that need his yes, are the ones h
 test("what has a tool of his own that asks first is in a group of its own, off the list, and every phrase that's free after someone else's words is a real one Claude can use", () => {
   assert.deepEqual([...phraseWays.tools].sort(), ["list-remove", "reminder-cancel", "reminder-stop", "that-phone"]);
   for (const id of phraseWays.tools) assert.ok(!phraseList(everything).some((line) => line.endsWith(`: ${phrases.find((one) => one.id === id)?.does}`)), id);
-  for (const id of freeAfterOutside) assert.ok(([...phraseWays.does, "research-findings", "email-important"] as string[]).includes(id), id);
+  for (const id of freeAfterOutside) assert.ok(([...phraseWays.does, "research-findings"] as string[]).includes(id), id);
   for (const [said, changes] of [["gaming mode", true], ["set the alarm volume to 10", true], ["undo that", true], ["note this buy milk", true], ["what's your volume", false], ["train times", false], ["what did you find", false], ["faster", false], ["stop ringing my phone", false], ["go on", false], ["stop", false], ["keep the calendar up for 12 hours", true], ["words that fit nothing", true]] as const) assert.equal(changesThings(said), changes, said);
 });
 
@@ -51,7 +51,7 @@ test("the list has what he can do with the settings that are on, never what only
   const all = phraseList(everything);
   const ids = new Set([...phraseWays.does, ...phraseWays.asks, ...phraseWays.after]);
   assert.equal(all.length, ids.size);
-  for (const id of [...phraseWays.never, ...phraseWays.none, ...emailNone]) {
+  for (const id of [...phraseWays.never, ...phraseWays.none]) {
     const phrase = phrases.find((one) => one.id === id);
     assert.ok(!all.some((line) => line.endsWith(`: ${phrase?.does}`)), id);
   }
@@ -65,21 +65,6 @@ test("the list has what he can do with the settings that are on, never what only
   const modes = (hubTools: string) => phraseList({ JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: hubTools }).some((line) => line.includes("gaming"));
   assert.deepEqual([modes("on"), modes("off")], [true, false], "the modes come with the hub's tools, and not without them");
   assert.ok(!phraseList({ JARVIS_EARS: "wake", JARVIS_HUB_TOOLS: "on" }).some((line) => line.includes("the dogs were fed")), "not with the dog log off");
-});
-
-test("with the hub's email reader off the email phrases are none of his: not on the list, not known to the tool, and not set phrases when he says one", () => {
-  const off = ["EMAIL_READER"];
-  const email = phrases.filter((phrase) => phrase.hub?.includes("EMAIL_READER") === true);
-  const shared = phrases.filter((phrase) => !email.includes(phrase)).flatMap((phrase) => phrase.says);
-  const says = email.flatMap((phrase) => phrase.says).filter((said) => !shared.includes(said));
-  assert.ok(says.length > 15);
-  for (const said of says) {
-    assert.ok(isSetPhrase(said) && wayOf(said) !== null, said);
-    assert.deepEqual([isSetPhrase(said, off), wayOf(said, off), changesThings(said, off)], [false, null, true], said);
-  }
-  assert.deepEqual([wayOf("gaming mode", off), isSetPhrase("find my phone", off), changesThings("train times", off)], ["does", true, false]);
-  const about = (list: string[]) => list.filter((line) => /email|^reply to \[who\]/.test(line)).length;
-  assert.deepEqual([about(phraseList(everything)), about(phraseList({ ...everything, EMAIL_READER: "off" }))], [3, 0]);
 });
 
 test("the list goes in his instructions, since the engine cuts a tool's description at 4,096 characters, and both stay small and name no settings", () => {

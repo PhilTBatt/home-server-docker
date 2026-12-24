@@ -1,13 +1,12 @@
 import { hubAsk, londonStamp, requestIn, spokenTrainsOf } from "./code-words.js";
-import { emailCountsOf, type EmailMorning } from "./email-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 
-export type DayPartName = "calendar" | "reminders" | "trains" | "bins" | "deliveries" | "countdowns" | "email";
+export type DayPartName = "calendar" | "reminders" | "trains" | "bins" | "deliveries" | "countdowns";
 export type DayPart = { part: DayPartName; state: "ok"; lines: string[] } | { part: DayPartName; state: "off" } | { part: DayPartName; state: "failed" };
 export type DayReply = { status: number; fields: Record<string, unknown> };
 export type DayAsk = (path: string, signal: AbortSignal) => Promise<DayReply>;
 export type DayGather = (now: Date, signal: AbortSignal) => Promise<DayPart[]>;
-export type DayDeps = { gather: DayGather; told?(parts: readonly DayPart[]): void };
+export type DayDeps = { gather: DayGather };
 
 type Fields = Record<string, unknown>;
 type DayReader = (fields: Fields, now: Date) => string[] | null;
@@ -29,7 +28,6 @@ export const dayLabels: Readonly<Record<DayPartName, string>> = {
   bins: "bins",
   deliveries: "deliveries",
   countdowns: "countdowns",
-  email: "his email (kinds and counts only, in your own code's words)",
 };
 
 export function outside(text: string): string {
@@ -145,36 +143,27 @@ export const readCountdowns: DayReader = (fields) => {
     .map((one) => `${outside(one.name as string)} ${daysSaid(one.days as number)}`);
 };
 
-export const readEmail: DayReader = (fields) => {
-  if (!("say" in fields)) return null;
-  if (fields.say === null) return [];
-  const line = emailCountsOf(fields.say);
-  return line === null ? null : [line];
-};
-
-export const dayReads: readonly { part: DayPartName; path: string; read: DayReader; quiet?: readonly number[] }[] = [
+export const dayReads: readonly { part: DayPartName; path: string; read: DayReader }[] = [
   { part: "calendar", path: "/calendar", read: readCalendar },
   { part: "reminders", path: "/reminders", read: readReminders },
   { part: "trains", path: "/trains", read: readTrains },
   { part: "bins", path: "/bins", read: readBins },
   { part: "deliveries", path: "/deliveries", read: readDeliveries },
   { part: "countdowns", path: "/countdowns", read: readCountdowns },
-  { part: "email", path: "/email/morning", read: readEmail, quiet: [403, 409, 423] },
 ];
 
 export function allFailed(): DayPart[] {
   return dayReads.map(({ part }) => ({ part, state: "failed" }));
 }
 
-export async function gatherDay(ask: DayAsk, now: Date, signal: AbortSignal, ms = dayPartMs, withEmail = true): Promise<DayPart[]> {
+export async function gatherDay(ask: DayAsk, now: Date, signal: AbortSignal, ms = dayPartMs): Promise<DayPart[]> {
   return Promise.all(
-    dayReads.filter(({ part }) => withEmail || part !== "email").map(async ({ part, path, read, quiet }): Promise<DayPart> => {
+    dayReads.map(async ({ part, path, read }): Promise<DayPart> => {
       try {
         const reply = await ask(path, AbortSignal.any([signal, AbortSignal.timeout(ms)]));
-        if (reply.status === 404 || quiet?.includes(reply.status) === true) return { part, state: "off" };
+        if (reply.status === 404) return { part, state: "off" };
         if (reply.status !== 200) return { part, state: "failed" };
         const lines = read(reply.fields, now);
-        if (quiet !== undefined && lines?.length === 0) return { part, state: "off" };
         return lines === null ? { part, state: "failed" } : { part, state: "ok", lines };
       } catch {
         return { part, state: "failed" };
@@ -187,18 +176,9 @@ export function askHubForDay(token: string, url = hubApiUrl): DayAsk {
   return (path, signal) => hubAsk(path, { headers: { Authorization: `Bearer ${token}` } }, signal, url);
 }
 
-export function dayGatherer(token: string, emailOn: () => boolean, url = hubApiUrl): DayGather {
+export function dayGatherer(token: string, url = hubApiUrl): DayGather {
   const ask = askHubForDay(token, url);
-  return (now, signal) => gatherDay(ask, now, signal, dayPartMs, emailOn());
-}
-
-export function dayWiring(token: string, email: EmailMorning, signal: AbortSignal, emailOn: () => boolean, url = hubApiUrl): DayDeps {
-  return {
-    gather: dayGatherer(token, emailOn, url),
-    told(parts) {
-      if (parts.some((one) => one.part === "email" && one.state === "ok" && one.lines.length > 0)) void email.said(signal).catch(() => {});
-    },
-  };
+  return (now, signal) => gatherDay(ask, now, signal);
 }
 
 export function dayNote(parts: readonly DayPart[]): string {

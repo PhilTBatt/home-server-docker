@@ -59,7 +59,7 @@ const gathered: DayPart[] = [
   { part: "countdowns", state: "off" },
 ];
 
-function dayChat(options: { day?: DayGather | "off"; told?: (parts: readonly DayPart[]) => void; missed?: boolean; modes?: boolean; looking?: LookingView | null; pageWords?: readonly WallPageWords[]; aloud?: boolean; due?: DueReminder[]; web?: ChatDeps["web"]; outside?: ChatDeps["outside"]; confirm?: ChatDeps["confirm"]; newChat?: () => Pick<ChatDeps, "web" | "outside">; during?: (question: string) => Promise<void> } = {}) {
+function dayChat(options: { day?: DayGather | "off"; missed?: boolean; modes?: boolean; looking?: LookingView | null; pageWords?: readonly WallPageWords[]; aloud?: boolean; due?: DueReminder[]; web?: ChatDeps["web"]; outside?: ChatDeps["outside"]; confirm?: ChatDeps["confirm"]; newChat?: () => Pick<ChatDeps, "web" | "outside">; during?: (question: string) => Promise<void> } = {}) {
   const lines = channel<string>();
   const phoneEvents = channel<PhoneEvent>();
   const modeEvents = channel<ModeEvent>();
@@ -108,7 +108,7 @@ function dayChat(options: { day?: DayGather | "off"; told?: (parts: readonly Day
     talk,
     clock: () => new Date("2026-12-05T12:00:00Z"),
     closing: new AbortController().signal,
-    ...(options.day === "off" ? {} : { day: { gather, ...(options.told === undefined ? {} : { told: options.told }) } }),
+    ...(options.day === "off" ? {} : { day: { gather } }),
     ...(options.looking === undefined ? {} : { looking: { gather: async () => options.looking ?? null } }),
     ...(options.pageWords === undefined ? {} : { pageWords: () => options.pageWords ?? null }),
     guest: { open: async () => ({ session, record: undefined, rate: undefined, failureHint: undefined, lengthNote: undefined, recordNewChat: undefined, knownSize: undefined, rememberSize: undefined, recordSpeech: undefined, notes: [] }) },
@@ -478,19 +478,3 @@ for (const way of ways) {
     }
   });
 }
-
-test("what the day held is told as gone out only once he's answered: not when Claude couldn't, and not again for the next question", { timeout: 5_000 }, async () => {
-  const told: DayPart[][] = [];
-  const parts: DayPart[] = [{ part: "email", state: "ok", lines: ["One bill, in your email."] }];
-  const chat = dayChat({ day: async () => parts, told: (one) => void told.push([...one]) });
-  await chat.say("how's my day");
-  assert.deepEqual(told, [parts]);
-  assert.ok(chat.asked[0].includes("One bill, in your email."));
-  await chat.type("And tomorrow?");
-  assert.equal(told.length, 1);
-  await chat.end();
-  const failing = dayChat({ day: async () => parts, told: (one) => void told.push([...one]), during: async () => Promise.reject(new Error("the API is overloaded")) });
-  await failing.say("how's my day");
-  assert.equal(told.length, 1, "it wasn't said, so it can come again");
-  await failing.end();
-});

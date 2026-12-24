@@ -1,7 +1,7 @@
 # 0143. Gmail, two accounts
 
 - Date: 2026-11-29
-- Status: accepted; `gmail.metadata` as the only permission replaced by 0335 while EMAIL_READER is on
+- Status: accepted
 
 ## Context
 Phil asked for his unread email on the hub, from both of the Google accounts patch 108 (record 0142) signs in: the phone app lists unread senders and subjects with a one-tap switch between the two accounts, the wall shows unread counts only, and Jarvis reads subjects only when asked ("any new email?", "check my other email"). Email is the most sensitive thing the hub has read so far: it is where password resets, bank letters and other people's private words arrive. This is security-sensitive.

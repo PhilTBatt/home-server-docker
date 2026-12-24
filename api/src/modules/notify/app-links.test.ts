@@ -5,8 +5,6 @@ import { test } from "node:test";
 import { reportReadyPing } from "../canvas/report.js";
 import { capNotification, digestNotification, watchingNotification } from "../deals/alert.js";
 import { floodAlert, newDeviceAlert } from "../devices/devices.js";
-import { worthReadingNote } from "../email/daily.js";
-import { lookDoneNote } from "../email/look.js";
 import { warningFor } from "../expiry/checker.js";
 import { updatesNotification } from "../imagewatch/watch.js";
 import { inboxBuzz } from "../inbox/routes.js";
@@ -34,8 +32,6 @@ const opens: Record<string, string> = {
   "devices/devices.ts": "Every device",
   "disruptions/disruptions.ts": "Travel, at Now",
   "door/notes.ts": "My room",
-  "email/daily.ts": "Calendar, at Email",
-  "email/look.ts": "Calendar, at Email",
   "expiry/checker.ts": "Security",
   "imagewatch/watch.ts": "Updates",
   "inbox/routes.ts": "Jarvis's inbox",
@@ -98,7 +94,6 @@ test("each notification opens its page", () => {
   assert.deepEqual(clicks([notificationFor([], [{ code: "disk-low", message: "Disk is low." }]), notificationFor(["disk-low"], [])]), Array(2).fill(appLinks.health));
   assert.deepEqual(clicks([batchNotification([{ at: day.toISOString(), title: "Two things" }], 1), heldNotification([], 0, 2)]), Array(2).fill(appLinks.home));
   assert.deepEqual(clicks([inboxBuzz]), [appLinks.inbox]);
-  assert.deepEqual(clicks([lookDoneNote(0), lookDoneNote(23), worthReadingNote(1), worthReadingNote(3)]), Array(4).fill(appLinks.email));
   const printed = { name: "hook", minutes: 95, layer: 12, layers: 40, errors: [], hot: false };
   assert.deepEqual(clicks([printNotification({ ...printed, result: "finished" }), printNotification({ ...printed, result: "failed" })]), [appLinks.printer, appLinks.printer]);
   assert.deepEqual(clicks([reportReadyPing]), [appLinks.claudePages]);

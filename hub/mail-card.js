@@ -4,11 +4,11 @@ export const cardMessagesMost = 15;
 const hidden = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{DI}\u2800]/u;
 
 /**
- * @typedef {{ id?: string, from: string | null, subject: string | null, at: string | null }} MailItem
+ * @typedef {{ from: string | null, subject: string | null, at: string | null }} MailItem
  * @typedef {{ id: "a" | "b", label: string | null, state: "ok" | "failed" | "no-access", why: string | null, unread: number | null, messages: MailItem[], more: number }} MailAccount
  * @typedef {{ source: { state: string, why: string | null }, at: string | null, accounts: MailAccount[] }} MailReply
  * @typedef {{ id: "a" | "b", name: string, badge: string, chosen: boolean }} MailTab
- * @typedef {{ id?: string, from: string, subject: string, when: string }} MailLine
+ * @typedef {{ from: string, subject: string, when: string }} MailLine
  * @typedef {{ tabs: MailTab[], chosen: "a" | "b" | null, lines: MailLine[], more: string, problem: string, empty: string, addGmail: boolean }} MailCardView
  */
 
@@ -42,7 +42,7 @@ function isCount(value) {
  * @returns {boolean}
  */
 function isItem(value) {
-  return isObject(value) && (value.id === undefined || (typeof value.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value.id))) && isTextOrNull(value.from, 60) && isTextOrNull(value.subject, 100) && (value.at === null || (typeof value.at === "string" && !Number.isNaN(Date.parse(value.at))));
+  return isObject(value) && isTextOrNull(value.from, 60) && isTextOrNull(value.subject, 100) && (value.at === null || (typeof value.at === "string" && !Number.isNaN(Date.parse(value.at))));
 }
 
 /**
@@ -89,7 +89,7 @@ export function mailCard(reply, wanted, now) {
   const chosenAccount = reply.accounts.find((one) => one.id === wanted) ?? reply.accounts[0] ?? null;
   const tabs = reply.accounts.map((one) => ({ id: one.id, name: one.label ?? (one.id === "a" ? "First" : "Second"), badge: one.state === "ok" && one.unread !== null ? (one.unread > 999 ? "999+" : String(one.unread)) : one.state === "no-access" ? "!" : "?", chosen: one.id === chosenAccount?.id }));
   if (chosenAccount === null) return { tabs, chosen: null, lines: [], more: "", problem: reply.source.why ?? "No Google account is signed in yet", empty: "", addGmail: false };
-  const lines = chosenAccount.messages.map((one) => ({ ...(one.id === undefined ? {} : { id: one.id }), from: one.from ?? "(No sender)", subject: one.subject ?? "(No subject)", when: mailWhen(one.at, now) }));
+  const lines = chosenAccount.messages.map((one) => ({ from: one.from ?? "(No sender)", subject: one.subject ?? "(No subject)", when: mailWhen(one.at, now) }));
   const problem = chosenAccount.state === "ok" ? "" : (chosenAccount.why ?? "This account couldn't be read just now");
   const empty = chosenAccount.state === "ok" && chosenAccount.unread === 0 ? "Nothing unread in the inbox." : "";
   return { tabs, chosen: chosenAccount.id, lines, more: chosenAccount.more > 0 ? `+ ${chosenAccount.more} more unread` : "", problem, empty, addGmail: chosenAccount.state === "no-access" && /tick every box$/.test(chosenAccount.why ?? "") && !/older, wider Gmail permission/.test(chosenAccount.why ?? "") };
@@ -121,12 +121,11 @@ export function mailUnread(reply) {
 }
 
 /**
- * @param {MailReply | { hidden: string }} reply
+ * @param {MailReply} reply
  * @param {number} now
  * @returns {import("./home-tiles.js").Part[]}
  */
 export function mailTile(reply, now) {
-  if ("hidden" in reply) return [{ is: "line", text: reply.hidden }];
   const { tabs, problem } = mailCard(reply, null, now);
   if (tabs.length === 0) return [{ is: "look", text: problem }];
   const unread = mailUnread(reply);

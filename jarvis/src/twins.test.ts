@@ -18,9 +18,9 @@ const allOn = readHubFeatures(Object.fromEntries(hubFeatureNames.map((name) => [
 const only = (key: HubFeature): HubFeatures => ({ ...allOff, [key]: true });
 const onAt = (config: Config): string[] => twins.filter((twin) => Boolean(config[twin.field])).map((twin) => twin.hub);
 
-test("each of the 21 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
+test("each of the 20 follows the hub's own switch, and no other: on there it's his, off there it isn't", () => {
   const config = readConfig(his);
-  assert.equal(twins.length, 21);
+  assert.equal(twins.length, 20);
   assert.deepEqual(onAt(config), [], "none of them is read from his settings");
   assert.deepEqual(onAt(withHub(config, allOff)), []);
   assert.deepEqual(onAt(withHub(config, allOn)), followedNames);
@@ -50,18 +50,16 @@ test("the hub's switch isn't enough where he needs something of his own: the hub
 
 test("a line left for any of them changes nothing, whatever it says, and he says which can go and which switch it follows", () => {
   const plain = readConfig(his);
-  const renamed = twins.flatMap((twin) => (twin.was === undefined ? [] : [twin.was]));
-  assert.deepEqual(twins.filter((twin) => twin.was === undefined).map((twin) => twin.hub), ["EMAIL_READER"], "the one he never had a line for");
   const registry = readFileSync(new URL("../../api/src/modules/settings/registry.ts", import.meta.url), "utf8");
-  for (const value of ["on", "off", " ", "maybe later"]) assert.deepEqual(readConfig({ ...his, ...Object.fromEntries(renamed.map((name) => [name, value])) }), plain, JSON.stringify(value));
+  for (const value of ["on", "off", " ", "maybe later"]) assert.deepEqual(readConfig({ ...his, ...Object.fromEntries(twins.map((twin) => [twin.was, value])) }), plain, JSON.stringify(value));
   assert.equal(followedLine({ ...his, JARVIS_LISTS: "  " }), null);
   assert.equal(followedLine({ ...his, JARVIS_LISTS: "off" }), "This follows the hub's own switch now, so this line in jarvis/.env does nothing. It can go once you're sure you won't undo this: JARVIS_LISTS (LISTS)");
   assert.equal(followedLine({ ...his, JARVIS_LISTS: "my secret", JARVIS_PHONE: "on" }), "These follow the hub's own switches now, so these lines in jarvis/.env do nothing. They can go once you're sure you won't undo this: JARVIS_PHONE (TALK), JARVIS_LISTS (LISTS)", "never what a line says");
-  for (const was of renamed) {
-    assert.ok(!source("config.ts").includes(`env.${was}?`), `${was} isn't read any more`);
-    assert.ok(!(builtInSettings as readonly string[]).includes(was), "it's on one list, not both");
-    assert.ok(!(was in switchesOf(withHub(plain, allOn))), "the hub isn't told a setting that's gone");
-    assert.ok(!registry.includes(`  ${was}: "`), `${was} isn't on the hub's list of his settings`);
+  for (const twin of twins) {
+    assert.ok(!source("config.ts").includes(`env.${twin.was}?`), `${twin.was} isn't read any more`);
+    assert.ok(!(builtInSettings as readonly string[]).includes(twin.was), "it's on one list, not both");
+    assert.ok(!(twin.was in switchesOf(withHub(plain, allOn))), "the hub isn't told a setting that's gone");
+    assert.ok(!registry.includes(`  ${twin.was}: "`), `${twin.was} isn't on the hub's list of his settings`);
   }
 });
 
@@ -116,7 +114,7 @@ test("his words follow too: each phrase is listed only while every one of the hu
   const listed = (hub: HubFeatures) => phrasesNow(offeredBy(withHub(readConfig(his), hub))).map((view) => view.id);
   const everyOne = listed(allOn);
   const none = listed(allOff);
-  for (const [key, ids] of [["printer", ["printer-status", "printer-what", "printer-when", "printer-light", "printer-needs"]], ["lights", ["lights-power", "room-scene"]], ["lists", ["list-add", "list-read", "list-remove", "list-clear"]], ["wallPins", ["keep-up", "let-go"]], ["trackpad", ["up-a-level"]], ["lockdown", ["lockdown", "lockdown-yes"]], ["morning", ["morning-up"]], ["dogLog", ["dogs-fed"]], ["emailReader", ["email-important", "email-question", "email-reply", "email-send", "email-gone"]]] as const) {
+  for (const [key, ids] of [["printer", ["printer-status", "printer-what", "printer-when", "printer-light", "printer-needs"]], ["lights", ["lights-power", "room-scene"]], ["lists", ["list-add", "list-read", "list-remove", "list-clear"]], ["wallPins", ["keep-up", "let-go"]], ["trackpad", ["up-a-level"]], ["lockdown", ["lockdown", "lockdown-yes"]], ["morning", ["morning-up"]], ["dogLog", ["dogs-fed"]]] as const) {
     for (const id of ids) {
       assert.ok(everyOne.includes(id), id);
       assert.ok(!none.includes(id), id);
@@ -138,15 +136,13 @@ test("what's new waits on the hub's switch by its name, and one for a switch tha
 test("a change at the hub is told to Claude for what could follow it, on or off as the chat started, and never to a guest's", () => {
   const follows = canFollow(readConfig(his));
   const relevant = (guest: boolean) => factsWiring(withHub(readConfig(his), allOff), { voice: "off", guest, hubOn: !guest, atHub: allOff, follows }).relevant;
-  for (const key of ["lists", "talk", "trainAlerts", "spend", "emailReader"] as const) assert.ok(relevant(false).includes(key), key);
+  for (const key of ["lists", "talk", "trainAlerts", "spend"] as const) assert.ok(relevant(false).includes(key), key);
   assert.deepEqual(relevant(true), ["wall"]);
 });
 
 test("every chat is built from the hub's answer as it is then, the things he says by himself always watch, and look-ups wait on the lockdown whatever the hub's switches say", () => {
   const jarvis = source("jarvis.ts");
   const open = jarvis.slice(jarvis.indexOf("  const open = ("), jarvis.indexOf("  const chats = await setUpChats("));
-  for (const email of ["email: his.emailReader === true ? (word, signal) => onEmailWord(", "const noEmail = emailOff(his);", "setPhrase: (said) => isSetPhrase(said, noEmail),", "createPhraseTool(phraseToolDescription, (said) => wayOf(said, noEmail), (said) => changesThings(said, noEmail));"]) assert.ok(open.includes(email), email);
-  assert.ok(jarvis.includes("dayWiring(config.hubToken, emailMorning(config.hubToken), closing.signal, () => followed().emailReader === true)"));
   assert.ok(open.includes("const his = followed();") && open.includes("const parts: HubParts = {") && open.includes("      ...parts,\n"));
   for (const wired of ["lists: his.lists === true ? listWords : undefined,", "pins: his.wallPins === true ? pinned : undefined,", "later: his.later === true,", "tapAnswers: his.phone ? tapAnswers : undefined,", "thinking: his.phone ? thinking : undefined,", "photos: his.phone ? photos : undefined,", "dogWords: his.dogLog === true,", "lights: his.lights === true ? (word, signal) => lightAction(", "scenes: his.lights === true ? (word, signal) => sceneAction(", "wakeLight: his.lights === true && !guest ?", "printer: his.printer === true ? (word, signal) => onPrinterWord(", "codeWords: guest ? undefined : { note:", "lockdown: his.lockdown !== true ||", "hub: guest ? undefined : hubNow,"]) assert.ok(open.includes(wired), wired);
   for (const watched of ["trains: config.hubToken !== null ? watchTrainChanges(", "sessions: config.hubToken !== null ? watchSessions(", "achievements: config.hubToken !== null ? watchAchievements(", "recap: config.hubToken !== null ? watchSundayRecap(", "disruptions: config.hubToken !== null ? watchDisruptions(", "morning: config.hubToken !== null ? officeMorning(", 'phone: follows.includes("talk") && config.hubToken !== null ? { news: watchPhone(', "lockdownWatch = config.hubToken !== null ? watchLockdown(", "config.hubToken !== null ? lockedHelper(helper, () => lockdownWatch?.shut() ?? true) : helper", "hubSwitches?.again(closing.signal)", "if (researcher !== undefined && atStart.lockdown !== true) warn(", "off: () => lockdownWatch?.off() ?? false, shut: () => lockdownWatch?.shut() ?? true, guest: () => guestNow, outside:"]) assert.ok(jarvis.includes(watched), watched);

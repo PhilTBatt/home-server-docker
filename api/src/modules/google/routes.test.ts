@@ -3,10 +3,10 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify from "fastify";
 import { createGoogleAuth } from "./auth.js";
 import type { Calendar, CalendarRead } from "./calendar.js";
-import { alreadySignedIn, calendar, calendarOff, google, googleFromPage, googleGuest, googleOff } from "./routes.js";
+import { alreadySignedIn, calendar, calendarOff, google, googleGuest, googleOff } from "./routes.js";
 import { grantReply, standInGoogle, standInSettings } from "./stand-in.js";
 import { youtubeScope } from "./settings.js";
 import { addGmail } from "./gmail.js";
@@ -19,16 +19,6 @@ import type { SpotifyAuth } from "../spotify/auth.js";
 
 const emptyRead: CalendarRead = { source: { state: "ok", why: null }, at: "2026-11-30T08:00:00.000Z", today: "2026-11-30", timeZone: "Europe/London", accounts: [], days: [] };
 
-const origins = ["https://hub.home"];
-const page = { origin: "https://hub.home", "sec-fetch-site": "same-origin" };
-
-function fromThePage(app: FastifyInstance): void {
-  app.addHook("onRequest", async (request) => {
-    request.caller = "login";
-    Object.assign(request.headers, page);
-  });
-}
-
 async function setUp(on = true) {
   const dir = await mkdtemp(join(tmpdir(), "google-routes-"));
   const stand = standInGoogle(() => grantReply("ya29.access", "1//refresh-not-real"));
@@ -36,8 +26,7 @@ async function setUp(on = true) {
   const asked: number[] = [];
   const reader: Calendar = { read: async (days = 7) => (asked.push(days), { ...emptyRead, days: [] }) };
   const app = Fastify();
-  fromThePage(app);
-  app.register(google, { prefix: "/google", auth: on ? auth : undefined, origins });
+  app.register(google, { prefix: "/google", auth: on ? auth : undefined });
   app.register(calendar, { prefix: "/calendar", calendar: on ? reader : undefined });
   await app.ready();
   return { app, asked, stand };
@@ -87,8 +76,7 @@ test("in guest mode the sign-in and its callback are refused, and the callback m
   const auth = createGoogleAuth({ settings: standInSettings, dir, fetcher: stand.fetcher });
   let guest = false;
   const app = Fastify();
-  fromThePage(app);
-  app.register(google, { prefix: "/google", auth, origins, guest: () => guest, sessionOf: async (request) => String(request.headers["x-session"] ?? "none") });
+  app.register(google, { prefix: "/google", auth, guest: () => guest, sessionOf: async (request) => String(request.headers["x-session"] ?? "none") });
   await app.ready();
   const started = (await app.inject({ method: "POST", url: "/google/sign-in", headers: { "x-session": "one" }, payload: { account: "a" } })).json();
   const state = new URL(started.url).searchParams.get("state");
@@ -122,7 +110,7 @@ test("an account that's signed in has to be signed out before it's signed in aga
   assert.equal((await app.inject({ method: "POST", url: "/google/sign-in", payload: { account: "a", label: "Home" } })).statusCode, 200, "once it's signed out it can be signed in again");
 });
 
-test("a Google sign-in is started, finished and signed out only from the hub's own page by his login, never with the hub's token or Jarvis's, and Jarvis's token counts as its own login for Spotify's", async () => {
+test("Jarvis's own token (171's JARVIS_API_TOKEN) counts as its own login: a Google or Spotify sign-in the hub's token starts can't be finished with Jarvis's, or the other way round, with the YouTube box asked for too", async () => {
   const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "WALL", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES"];
   const hubToken = "test-token-0123456789abcdef0123456789";
   const jarvisToken = "jarvis-token-0123456789abcdef0123456789";
@@ -136,22 +124,14 @@ test("a Google sign-in is started, finished and signed out only from the hub's o
     const who: string[] = [];
     const spotifyAuth: SpotifyAuth = { startSignIn: (from) => (who.push(`start ${from}`), { url: "https://accounts.spotify.com/authorize?x=1", expiresAt: "2026-12-03T00:10:00.000Z" }), finishSignIn: async (_answer, from) => (who.push(`finish ${from}`), { signedIn: true as const, scopes: [] }), signOut: async () => undefined, status: async () => ({ signedIn: false, scopes: null, signedInAt: null, refreshedAt: null, signingIn: false, problem: null }), accessToken: async () => "unused", forgetAccess: () => undefined };
     const app = await buildApp({ logger: false, config: { ...config, google: settings, features: { ...config.features, spotify: true } }, google: { auth }, spotify: { auth: spotifyAuth, client: {} as never }, loginSessions: sessions === "on" ? createLoginSessions({ file: join(dir, "sessions.json") }) : undefined });
-    const post = async (url: string, headers: Record<string, string>, payload: object) => {
-      const got = await app.inject({ method: "POST", url, headers, payload });
-      return { status: got.statusCode, body: got.json() };
-    };
-    const { cookies } = await app.inject({ method: "POST", url: "/auth/login", payload: { token: hubToken } });
-    const cookie = cookies.filter((one) => one.value !== "").map((one) => `${one.name}=${one.value}`).join("; ");
-    const signedIn = { cookie, ...page };
-    const started = await post("/google/sign-in", signedIn, { account: "a" });
-    const asked = new URL(started.body.url).searchParams;
-    assert.equal(asked.get("scope"), `${standInSettings.scopes[0]} ${youtubeScope}`, sessions);
-    const others: [string, Record<string, string>][] = [["the hub's token", hub], ["Jarvis's token", jarvis], ["the hub's token dressed as the page", { ...hub, ...page }], ["Jarvis's dressed as the page", { ...jarvis, ...page }], ["another site with his login", { cookie, origin: "https://evil.example", "sec-fetch-site": "cross-site" }], ["his login with no page", { cookie }]];
-    for (const [name, headers] of others) for (const [url, payload] of [["/google/sign-in", { account: "a" }], ["/google/callback", { state: asked.get("state"), code: "4/code-not-real" }], ["/google/sign-out", { account: "a" }]] as const) assert.deepEqual(await post(url, headers, payload), { status: 403, body: googleFromPage }, `${name} ${url} ${sessions}`);
-    const own = await post("/google/callback", signedIn, { state: asked.get("state"), code: "4/code-not-real" });
-    assert.deepEqual([own.status, own.body.id], [200, "a"], `${sessions}: and none of those spoiled his`);
-    assert.equal((await app.inject({ method: "GET", url: "/google/accounts", headers: hub })).statusCode, 200);
-    assert.equal((await post("/google/sign-out", signedIn, { account: "a" })).status, 200, sessions);
+    const start = async (headers: Record<string, string>) => new URL((await app.inject({ method: "POST", url: "/google/sign-in", headers, payload: { account: "a" } })).json().url);
+    const fromHub = await start(hub);
+    assert.equal(fromHub.searchParams.get("scope"), `${standInSettings.scopes[0]} ${youtubeScope}`, sessions);
+    assert.equal((await app.inject({ method: "POST", url: "/google/callback", headers: jarvis, payload: { state: fromHub.searchParams.get("state"), code: "4/code-not-real" } })).statusCode, 400, sessions);
+    const fromJarvis = await start(jarvis);
+    assert.equal((await app.inject({ method: "POST", url: "/google/callback", headers: hub, payload: { state: fromJarvis.searchParams.get("state"), code: "4/code-not-real" } })).statusCode, 400, sessions);
+    const own = await app.inject({ method: "POST", url: "/google/callback", headers: hub, payload: { state: (await start(hub)).searchParams.get("state"), code: "4/code-not-real" } });
+    assert.deepEqual([own.statusCode, own.json().id], [200, "a"], sessions);
     for (const headers of [hub, jarvis]) {
       assert.equal((await app.inject({ method: "POST", url: "/spotify/sign-in", headers })).statusCode, 200);
       assert.equal((await app.inject({ method: "POST", url: "/spotify/callback", headers, payload: { state: "abc", code: "def" } })).statusCode, 200);

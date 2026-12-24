@@ -31,9 +31,6 @@ export const phraseNoYes = "Phil didn't say yes, so nothing was done.";
 export const phraseRoomOnly = "That one only starts when Phil asks out loud in the room, so nothing was done. Tell him so.";
 export const phraseUndoYours = "Your last change was made with one of your own tools, so his code can't put it back. Undo it yourself with the tool that can, then tell him.";
 export const phraseAfter = "It starts as soon as your answer ends, so answer in two or three words and ask nothing.";
-export const phraseEmail = "Phil's own code says the answer to him itself, as soon as yours ends. It comes from an email, so you aren't told what it is. Answer anything else he asked, or say two words, then stop: say nothing more about it and never guess it.";
-export const phraseEmailTyped = "What's in his email is only ever said out loud in the room or shown on his phone, never in this window, so nothing was done. Tell him to ask there.";
-export const phraseEmailOne = "One email question to an answer, and you've already asked one, so this one wasn't done. Tell him to ask it next.";
 export const phraseDoneQuietly = "Done.";
 
 export function afterOthersWordsDoes(phrase: string): string {

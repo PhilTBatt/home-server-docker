@@ -125,7 +125,7 @@ for (const [how, fails] of /** @type {[string, () => unknown][]} */ ([["the hub 
     const good = { ...pageReplies(), "/api/wall/pair/open": { open: false, seconds: 0, refused: 0 } };
     const failing = new Set(Object.values(routes).flat());
     const answer = (/** @type {string} */ path) => (/** @type {any} */ one) => (failing.has(path) ? fails() : typeof good[path] === "function" ? good[path](one) : good[path]);
-    const page = await openPage({ features: { ...featuresOf("all"), projects: false, emailReader: false }, replies: { ...good, ...Object.fromEntries([...failing].map((path) => [path, answer(path)])) } });
+    const page = await openPage({ features: { ...featuresOf("all"), projects: false }, replies: { ...good, ...Object.fromEntries([...failing].map((path) => [path, answer(path)])) } });
     let tried = 0;
     for (const one of pages) {
       for (const view of one.views) {

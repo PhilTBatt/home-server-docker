@@ -14,7 +14,6 @@ import { mapMarksFact, type MapMarksFacts } from "./map-marks.js";
 import { phonePageId } from "./code-words.js";
 import { tramRadarFact } from "./tram-radar.js";
 import { interruptFact } from "./interrupt.js";
-import { emailReaderFact } from "./email-words.js";
 import { phraseToolName } from "./phrase-tool.js";
 
 export type FactsInput = {
@@ -60,7 +59,6 @@ export type FactsInput = {
   disruptions?: boolean;
   setPhrases?: readonly string[];
   abilities?: readonly string[];
-  emailReader?: true;
 };
 
 const voiceNames: Record<Exclude<VoiceMode, "off">, string> = { kokoro: "Kokoro", piper: "Piper", elevenlabs: "ElevenLabs, or by Kokoro, your spare voice, when ElevenLabs can't" };
@@ -92,7 +90,6 @@ export function liveFacts(input: FactsInput): string {
   facts.push(input.hubTools ? `You have the hub's read-only tools${input.hubActions ? `, and actions that each need his yes before they run${free.length === 0 ? "" : `, apart from ${free.join(" and ")}, which don't`}` : ""}.` : "You don't have the hub's tools in this chat.");
   if (input.hubTools && input.hubActions && input.remindersAtHub !== false) facts.push("For remind me on my next office day, or remind me when I'm home, set_reminder takes wait (office or home) instead of a time; the hub refuses office while office days are off and home while who's home is off, so tell him which.");
   if (set) facts.push(phrasesFact);
-  if (input.emailReader === true) facts.push(emailReaderFact(set ? phraseToolName : null));
   if (input.ears !== "off") {
     if (!set) facts.push(`Some things he says out loud never reach you, because your own code acts on them first when they're all he says or the last sentence of it: note this, followed by anything, saves it as a voice note in his brain's inbox; find my phone sends his phone a notification; train times reads out his next three trains; server check, or how's the server, reads out the hub's check of the home server; never mind or that's all asks nothing; and stop listening, said on its own, makes ears mute itself until he unmutes it on the server.`);
     if (!set && !input.codeWordsReachHub) facts.push("Notes, finding his phone, train times and the server check go through the hub, so they won't work until he turns your hub tools on.");
@@ -154,7 +151,7 @@ export function withLiveFacts(system: string, facts: string | null): string {
   return facts === null ? system : `${system}\n\n${facts}`;
 }
 
-export type FactsConfig = Pick<Config, "ears" | "followUp" | "interrupt" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "modes" | "guest" | "reminders" | "later" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "officeDays" | "tvs" | "pageSets" | "wallPins" | "disruptions" | "emailReader">;
+export type FactsConfig = Pick<Config, "ears" | "followUp" | "interrupt" | "hubActions" | "hubToken" | "trainAlerts" | "web" | "webAfterOutside" | "brainQuestions" | "teach" | "modes" | "guest" | "reminders" | "later" | "morning" | "voices" | "otherVoices" | "musicYes" | "phone" | "wall" | "wallBrain" | "projector" | "wallPages" | "officeDays" | "tvs" | "pageSets" | "wallPins" | "disruptions">;
 
 export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest: boolean; hubOn: boolean; atHub: HubFeatures | null; wallPageIds?: readonly string[] | null; wallPageTabs?: Readonly<Record<string, readonly string[]>>; showCards?: boolean; pagesWeb?: boolean; betterLookUps?: boolean; mapMarks?: MapMarksFacts; setPhrases?: readonly string[]; abilities?: readonly string[]; follows?: readonly HubFeature[] }): { input: FactsInput; relevant: HubFeature[] } {
   const { guest, hubOn, atHub } = chat;
@@ -173,7 +170,6 @@ export function factsWiring(config: FactsConfig, chat: { voice: VoiceMode; guest
     ...(!guest && chat.betterLookUps === true ? { betterLookUps: true } : {}),
     brainQuestions: !guest && config.brainQuestions,
     ...(!guest && config.teach === true ? { teach: true } : {}),
-    ...(!guest && config.hubToken !== null && config.emailReader === true ? { emailReader: true as const } : {}),
     clock: true,
     modes: !guest && config.modes && atHub?.modes !== false,
     guest: config.guest,

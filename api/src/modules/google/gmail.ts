@@ -1,7 +1,7 @@
 import type { SourceState } from "../beszel/types.js";
 import { accountName, askGoogle, GoogleProblem, type Fetcher, type GoogleAuth, type GoogleLog } from "./auth.js";
 import { cleanText } from "./calendar.js";
-import { gmailScope, hasScope, oldGmailScope, type GoogleAccountId } from "./settings.js";
+import { gmailScope, oldGmailScope, type GoogleAccountId } from "./settings.js";
 
 export const gmailHost = "gmail.googleapis.com";
 export const gmailBase = `https://${gmailHost}/gmail/v1/users/me`;
@@ -20,70 +20,42 @@ export const messageFields = "id,internalDate,payload/headers";
 export const addGmail = "sign out, then sign in again and tick every box";
 export const narrowGmail = "sign out, then sign in again and tick every box";
 
-export type MailMessage = { id?: string; from: string | null; subject: string | null; at: string | null };
+export type MailMessage = { from: string | null; subject: string | null; at: string | null };
 export type MailAccount = { id: GoogleAccountId; label: string | null; state: "ok" | "failed" | "no-access"; why: string | null; unread: number | null; messages: MailMessage[]; more: number };
 export type MailRead = { source: SourceState; at: string | null; accounts: MailAccount[] };
-export type SubjectsRead = { source: SourceState; at: string | null; accounts: (Omit<MailAccount, "messages"> & { messages: Omit<MailMessage, "id" | "from">[] })[] };
-export type CountsRead = { source: SourceState; at: string | null; countsOnly: true; accounts: Omit<MailAccount, "messages" | "more">[] };
+export type SubjectsRead = { source: SourceState; at: string | null; accounts: (Omit<MailAccount, "messages"> & { messages: Omit<MailMessage, "from">[] })[] };
 export type Mail = { read(): Promise<MailRead>; held?(): { messages: number; at: string | null } | null; forget?(): void };
 
 const idPattern = /^[A-Za-z0-9_-]{1,64}$/;
-const encodedWord = /=\?([A-Za-z0-9_:.-]{1,40})(?:\*[A-Za-z0-9-]{1,20})?\?([BbQq])\?([^?\s]{0,1000})\?=/g;
+const encodedWord = /=\?([A-Za-z0-9_-]{1,40})\?([BbQq])\?([^?\s]{0,1000})\?=/g;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function decoderFor(charset: string): TextDecoder | null {
-  try {
-    return new TextDecoder(charset);
-  } catch {
-    return null;
-  }
-}
-
-function bytesOf(kind: string, data: string): Uint8Array {
-  if (kind === "B" || kind === "b") return Buffer.from(data, "base64");
-  const bytes: number[] = [];
-  for (let i = 0; i < data.length; i += 1) {
-    const char = data[i];
-    if (char === "_") bytes.push(0x20);
-    else if (char === "=" && /^[0-9A-Fa-f]{2}$/.test(data.slice(i + 1, i + 3))) {
-      bytes.push(parseInt(data.slice(i + 1, i + 3), 16));
-      i += 2;
-    } else bytes.push(char.charCodeAt(0) & 0xff);
-  }
-  return Uint8Array.from(bytes);
+function charsetOf(name: string): BufferEncoding | null {
+  const lower = name.toLowerCase();
+  if (lower === "utf-8" || lower === "utf8") return "utf8";
+  if (lower === "us-ascii" || lower === "iso-8859-1" || lower === "latin1" || lower === "windows-1252") return "latin1";
+  return null;
 }
 
 export function decodeWords(text: string): string {
-  let out = "";
-  let at = 0;
-  let held: { charset: string; bytes: Uint8Array[] } | null = null;
-  const finish = () => {
-    if (held !== null) out += decoderFor(held.charset)?.decode(Buffer.concat(held.bytes)) ?? "";
-    held = null;
-  };
-  for (const found of text.matchAll(encodedWord)) {
-    const between = text.slice(at, found.index);
-    const [whole, name, kind, data] = found;
-    const charset = name.toLowerCase();
-    if (held === null || between.trim() !== "") {
-      finish();
-      out += between;
+  return text.replace(/\?=\s+=\?/g, "?==?").replace(encodedWord, (whole, charset: string, kind: string, data: string) => {
+    const encoding = charsetOf(charset);
+    if (encoding === null) return whole;
+    if (kind === "B" || kind === "b") return Buffer.from(data, "base64").toString(encoding);
+    const bytes: number[] = [];
+    for (let i = 0; i < data.length; i += 1) {
+      const char = data[i];
+      if (char === "_") bytes.push(0x20);
+      else if (char === "=" && /^[0-9A-Fa-f]{2}$/.test(data.slice(i + 1, i + 3))) {
+        bytes.push(parseInt(data.slice(i + 1, i + 3), 16));
+        i += 2;
+      } else bytes.push(char.charCodeAt(0) & 0xff);
     }
-    if (decoderFor(charset) === null) {
-      finish();
-      out += whole;
-    } else {
-      if (held !== null && held.charset !== charset) finish();
-      held ??= { charset, bytes: [] };
-      held.bytes.push(bytesOf(kind, data));
-    }
-    at = found.index + whole.length;
-  }
-  finish();
-  return out + text.slice(at);
+    return Buffer.from(bytes).toString(encoding);
+  });
 }
 
 export function senderOf(value: unknown): string | null {
@@ -110,7 +82,7 @@ export function readMessage(body: unknown): MailMessage | null {
   if (!isObject(body) || typeof body.id !== "string") return null;
   const headers = isObject(body.payload) && Array.isArray(body.payload.headers) ? body.payload.headers : [];
   const ms = typeof body.internalDate === "string" && /^\d{1,16}$/.test(body.internalDate) ? Number(body.internalDate) : Number.NaN;
-  return { ...(idPattern.test(body.id) ? { id: body.id } : {}), from: senderOf(headerOf(headers, "from")), subject: subjectOf(headerOf(headers, "subject")), at: Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null };
+  return { from: senderOf(headerOf(headers, "from")), subject: subjectOf(headerOf(headers, "subject")), at: Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null };
 }
 
 export function readIds(body: unknown): string[] | null {
@@ -138,26 +110,15 @@ export function unreadListUrl(): string {
 
 export const gmailApiOff = "The Gmail API isn't enabled in the Google Cloud project: enable it under APIs & Services, Library";
 
-export function reasonsIn(body: unknown): string[] {
-  if (!isObject(body) || !isObject(body.error)) return [];
-  const listed = [...(Array.isArray(body.error.errors) ? body.error.errors : []), ...(Array.isArray(body.error.details) ? body.error.details : [])];
-  return listed.map((one) => (isObject(one) && typeof one.reason === "string" ? one.reason : "")).filter((one) => /^[A-Za-z_]{1,60}$/.test(one));
-}
-
 export function apiSwitchedOff(body: unknown): boolean {
-  return reasonsIn(body).some((reason) => reason === "accessNotConfigured" || reason === "SERVICE_DISABLED");
-}
-
-export function askedTooFast(body: unknown): boolean {
-  return reasonsIn(body).some((reason) => reason === "userRateLimitExceeded" || reason === "rateLimitExceeded");
+  if (!isObject(body) || !isObject(body.error)) return false;
+  const error = body.error;
+  const reasons = [...(Array.isArray(error.errors) ? error.errors : []), ...(Array.isArray(error.details) ? error.details : [])].map((one) => (isObject(one) && typeof one.reason === "string" ? one.reason : ""));
+  return reasons.some((reason) => reason === "accessNotConfigured" || reason === "SERVICE_DISABLED");
 }
 
 export function subjectsOnly(read: MailRead): SubjectsRead {
   return { ...read, accounts: read.accounts.map((one) => ({ ...one, messages: one.messages.map((message) => ({ subject: message.subject, at: message.at })) })) };
-}
-
-export function countsOnly(read: MailRead): CountsRead {
-  return { source: read.source, at: read.at, countsOnly: true, accounts: read.accounts.map(({ id, label, state, why, unread }) => ({ id, label, state, why, unread })) };
 }
 
 export type MailOptions = { auth: GoogleAuth; fetcher?: Fetcher; now?: () => number; log?: GoogleLog; ms?: number };
@@ -169,7 +130,6 @@ export function createMail(options: MailOptions): Mail {
   const ms = options.ms ?? 8_000;
   let kept: { read: MailRead; until: number; who: string } | null = null;
   let going: { who: string; read: Promise<MailRead> } | null = null;
-  let forgotten = 0;
 
   async function ask(id: GoogleAccountId, url: string): Promise<unknown> {
     for (let attempt = 0; ; attempt += 1) {
@@ -180,8 +140,8 @@ export function createMail(options: MailOptions): Mail {
         continue;
       }
       if (answer.status === 403 && apiSwitchedOff(answer.body)) throw new GoogleProblem(502, gmailApiOff);
-      if (answer.status === 429 || (answer.status === 403 && askedTooFast(answer.body))) throw new GoogleProblem(429, "Google asked the hub to slow down");
       if (answer.status === 403) throw new GoogleProblem(403, `Google refused to share ${accountName(id)}'s email: ${addGmail}`);
+      if (answer.status === 429) throw new GoogleProblem(429, "Google asked the hub to slow down");
       if (answer.status !== 200) throw new GoogleProblem(502, `Gmail answered ${answer.status}`);
       return answer.body;
     }
@@ -208,7 +168,7 @@ export function createMail(options: MailOptions): Mail {
     const accounts = await options.auth.accounts();
     const states: MailAccount[] = [];
     for (const account of accounts) {
-      if (!hasScope(account.scopes, gmailScope)) {
+      if (!account.scopes.includes(gmailScope)) {
         const name = accountName(account.id).replace(/^./, (first) => first.toUpperCase());
         const why = account.scopes.includes(oldGmailScope) ? `${name} was signed in with the older, wider Gmail permission: ${narrowGmail}` : `${name} was signed in without Gmail: ${addGmail}`;
         states.push({ id: account.id, label: account.label, state: "no-access", why, unread: null, messages: [], more: 0 });
@@ -232,7 +192,7 @@ export function createMail(options: MailOptions): Mail {
 
   return {
     async read() {
-      const who = (await options.auth.accounts()).map((one) => `${one.id} ${one.signedInAt} ${hasScope(one.scopes, gmailScope)}`).join(",");
+      const who = (await options.auth.accounts()).map((one) => `${one.id} ${one.signedInAt} ${one.scopes.includes(gmailScope)}`).join(",");
       if (kept === null || kept.until <= now() || kept.who !== who) {
         if (going === null || going.who !== who) {
           const asking = { who, read: fetchAll() };
@@ -241,9 +201,7 @@ export function createMail(options: MailOptions): Mail {
             if (going === asking) going = null;
           }).catch(() => undefined);
         }
-        const since = forgotten;
         const read = await going.read;
-        if (since !== forgotten) return read;
         const failed = read.source.state !== "ok" || read.accounts.some((one) => one.state !== "ok");
         kept = { read, until: now() + (failed ? mailFailedKeepMs : mailKeepMs), who };
       }
@@ -254,9 +212,7 @@ export function createMail(options: MailOptions): Mail {
       return { messages: kept.read.accounts.reduce((sum, one) => sum + one.messages.length, 0), at: kept.read.at };
     },
     forget() {
-      forgotten += 1;
       kept = null;
-      going = null;
     },
   };
 }

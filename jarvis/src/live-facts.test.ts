@@ -580,12 +580,3 @@ test("what he can do is in the facts when it's known, in plain words, and never 
   const source = readFileSync(new URL("../src/live-facts.ts", import.meta.url), "utf8");
   assert.ok(source.includes("...(!guest && hubOn && chat.abilities !== undefined ? { abilities: chat.abilities } : {})"));
 });
-
-test("with the email reader on he's told he never sees what's in an email and how it's asked, through the tool when he has it and never by naming one he hasn't; off, or in a guest chat, nothing's added", () => {
-  const plain = liveFacts({ ...typed, hubTools: true, emailReader: true });
-  assert.ok(plain.includes("You never see what's in Phil's email") && plain.includes("Tell him to say check my email for") && !plain.includes("use_phrase"), plain);
-  const withTool = liveFacts({ ...all, setPhrases: ["x: y"], emailReader: true });
-  assert.ok(withTool.includes("Use use_phrase with check my email for [his whole question]") && withTool.includes("leans on the last answer") && withTool.includes("he sends it himself"), withTool);
-  const wired = (guest: boolean, emailReader: boolean) => factsWiring({ ...wiringConfig, ...(emailReader ? { emailReader } : {}) }, { voice: "off", guest, hubOn: true, atHub: null }).input.emailReader;
-  assert.deepEqual([wired(false, true), wired(false, false), wired(true, true)], [true, undefined, undefined]);
-});

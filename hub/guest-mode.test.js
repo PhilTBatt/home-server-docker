@@ -42,7 +42,6 @@ function guestReplies() {
     "/api/projects/making": { ...good["/api/projects/making"], guest: true, projects: [] },
     "/api/routines": () => replied(403, { error: "Routines can't be seen or changed in guest mode" }),
     "/api/privacy": () => replied(409, { error: "Not in guest mode" }),
-    "/api/email": () => replied(409, { error: "The hub's in guest mode, so no email is shown until that's off" }),
   };
 }
 
@@ -63,13 +62,12 @@ function holding(page, path) {
 
 test("each card whose routes the hub answers differently with guests here is on the list, and a new one goes on it or gets a reason here", () => {
   const told = {
-    "/email": null, "/mail": null,
     "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/print-list": "printlist-card", "/printer": "printer-card", "/models": "models-card", "/model-library": "modellib-card", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": null, "/projects": "projects-card", "/projects/making": "making-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card", "/wake-light": "wake-card", "/scenes": "scenes-card", "/sensors": "sensors-card", "/filament": "filament-card", "/workshop-log": "worklog-card",
     "/bench": null, "/circuits": null, "/door": null, "/design": null, "/five-a-side": null, "/forge": null, "/forge/ideas": null, "/google": null, "/guides": null, "/opens": "uses-card", "/page-review": null, "/pc/photo-check": null, "/restart": null, "/roadmap": null, "/robots": null, "/room-twin": null, "/search": null, "/settings": null, "/shapes": null, "/spotify": null, "/train-explorer": null, "/train-lines": null, "/train-share": null, "/voice": null, "/wall": null, "/wall/claudepage": null, "/wall/look": null, "/wall/map/marks": null, "/wall/opened": null,
   };
   const found = new Set([...api.matchAll(/prefix: "(\/[a-z/-]+)".*\bguest(?:Now)?(?::|,)/g)].map((one) => one[1]));
   assert.deepEqual([...found].sort(), Object.keys(told).sort(), "a route with no card here only refuses a change, answers what he types, or is another page's");
-  const bySetting = ["bins-card", "here-card", "daymap-card", "mail-card"];
+  const bySetting = ["bins-card", "here-card", "daymap-card"];
   const shares = ["make-card"];
   assert.deepEqual([...guestCards].sort(), [...Object.values(told).filter((card) => card !== null), ...bySetting, ...shares].sort());
   for (const card of guestCards) assert.ok(card in cardRules && pages.some((page) => page.views.some((view) => view.cards.includes(card))), card);
@@ -88,13 +86,13 @@ test("switching guest mode on from this phone hides every private card and tile 
   await page.open("jarvis/routines");
   await page.click("tab-button-home");
   assert.match(tile(page, "deliveries"), /today|way/);
-  const gives = Object.fromEntries(["/api/inbox", "/api/deliveries", "/api/bins", "/api/forecast/here", "/api/email"].map((path) => [path, holding(page, path)]));
+  const gives = Object.fromEntries(["/api/inbox", "/api/deliveries", "/api/bins", "/api/forecast/here"].map((path) => [path, holding(page, path)]));
   page.replies["/api/mode"] = mode("guest");
   page.forget();
   await page.click("mode-pill");
   await page.click(page.byId("mode-buttons").children[1]);
   assert.deepEqual(hushed(page), guestCards.filter((card) => card !== "canvas-card"), "the cards on every page, not only the one that's showing");
-  for (const one of ["inbox", "deliveries", "bins", "weather", "email"]) assert.equal(tile(page, one), "Loading...", one);
+  for (const one of ["inbox", "deliveries", "bins", "weather"]) assert.equal(tile(page, one), "Loading...", one);
   for (const path of ["/api/inbox", "/api/deliveries", "/api/bins", "/api/forecast/here", "/api/calendar", "/api/reminders"]) assert.equal(page.asked(path), 1, `${path} is asked for again straight away`);
   const guest = guestReplies();
   await gives["/api/inbox"](0, guest["/api/inbox"]);

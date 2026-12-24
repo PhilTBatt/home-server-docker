@@ -155,7 +155,6 @@ export const hubSettings: readonly SettingEntry[] = [
   { key: "DECKBUILDER", name: "your deckbuilder game's runs", category: "building", phone: "off-only" },
   { key: "SETTINGS_FLIP", name: "flipping a switch from that page, with a yes", category: "phone", phone: "desk" },
   { key: "DELIVERIES", name: "deliveries found in your email", category: "day", phone: "off-only" },
-  { key: "EMAIL_READER", name: "finding what matters in your email, by Claude", category: "day", phone: "desk" },
   { key: "DAY_MAP", name: "the map of your day", category: "day", phone: "off-only" },
   { key: "DAY_MAP_MUSIC", name: "music on the map of your day", category: "day", phone: "off-only" },
   { key: "TRAMS", name: "the tram after the train", category: "commute", phone: "off-only" },

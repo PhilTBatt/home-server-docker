@@ -38,7 +38,7 @@ export function away(ms) {
 
 const offNow = ["trainExplorer", "trainJourneys", "trainShare", "trainDiagram", "leavePlan", "shared", "projector", "tvs"];
 const always = ["alerts", "heartbeat", "dailySummary", "memoryInbox", "memoryUpload", "deals", "findPhone", "trains", "reminders", "chores", "sessions", "spotify", "talk", "wall", "events", "morning", "switches", "modes", "settings", "loginSessions"];
-const others = ["lights", "scenes", "door", "sensors", "trainAlerts", "search", "expiryAlerts", "watchers", "catchUp", "phrases", "routines", "imageUpdates", "nfc", "trainJourneys", "labNotebook", "bins", "tvs", "trainDiagram", "cast", "trainShare", "trainExplorer", "trackpad", "touch", "hands", "stationBoards", "shared", "settingsGeneral", "roomTwin", "privacy", "phoneInbox", "parts", "leavePlan", "explain", "deliveries", "deckbuilder", "dealsPage", "countdowns", "commute", "canvasPages", "canvas", "calendar", "dayMap", "devices", "explorer", "forecastHere", "houseMap", "mail", "playTime", "projects", "wand", "wrapped", "projector", "lists", "pageReview", "pairWindow", "library", "libraryYoutube", "printer", "models", "emailReader"];
+const others = ["lights", "scenes", "door", "sensors", "trainAlerts", "search", "expiryAlerts", "watchers", "catchUp", "phrases", "routines", "imageUpdates", "nfc", "trainJourneys", "labNotebook", "bins", "tvs", "trainDiagram", "cast", "trainShare", "trainExplorer", "trackpad", "touch", "hands", "stationBoards", "shared", "settingsGeneral", "roomTwin", "privacy", "phoneInbox", "parts", "leavePlan", "explain", "deliveries", "deckbuilder", "dealsPage", "countdowns", "commute", "canvasPages", "canvas", "calendar", "dayMap", "devices", "explorer", "forecastHere", "houseMap", "mail", "playTime", "projects", "wand", "wrapped", "projector", "lists", "pageReview", "pairWindow", "library", "libraryYoutube", "printer", "models"];
 const rest = ["libraryPhone", "libraryPlay", "libraryWall"];
 
 /**
@@ -165,31 +165,6 @@ function eachReply() {
     "/api/watchers": { most: 10, watchers: [{ id: "w1", what: "the 17:12 is cancelled", expiresAt: away(9 * hour), lastCheck: { at: away(-minute), ok: true }, waitingToSend: false }, { id: "w2", what: "the backup finishes", expiresAt: away(day), lastCheck: null, waitingToSend: false }] },
     "/api/calendar": { source: { state: "ok", why: null }, at: away(-5 * minute), today: "2026-12-14", timeZone: "Europe/London", accounts: [{ id: "a", label: "Home", state: "ok", why: null, more: false }, { id: "b", label: "Work", state: "ok", why: null, more: false }], days: [{ date: "2026-12-14", more: 0, events: [event("b", "Stand-up", "2026-12-14", "09:30", "09:45"), event("b", "Sprint review", "2026-12-14", "14:00", "15:00", "Room 4"), event("a", "Five-a-side", "2026-12-14", "19:00", "20:00", "Sports hall")] }, { date: "2026-12-15", more: 0, events: [event("a", "Birthday tea", "2026-12-15", "17:30", "19:00", null, true)] }, { date: "2026-12-16", more: 1, events: [event("b", "Planning", "2026-12-16", "10:00", "11:00")] }] },
     "/api/mail": { source: { state: "ok", why: null }, at: away(-2 * minute), accounts: [{ id: "a", label: "Home", state: "ok", why: null, unread: 6, more: 3, messages: [{ id: "m1", from: "Parcel Co", subject: "Your parcel is out for delivery", at: away(-40 * minute) }, { id: "m2", from: "Book Club", subject: "December picks", at: away(-3 * hour) }, { id: "m3", from: "Energy Ltd", subject: "Your bill is ready", at: away(-9 * hour) }] }, { id: "b", label: "Work", state: "ok", why: null, unread: 3, more: 1, messages: [{ id: "m5", from: "Team", subject: "Sprint notes", at: away(-hour) }, { id: "m6", from: "IT desk", subject: "Laptop update tonight", at: away(-12 * hour) }] }] },
-    "/api/email": {
-      on: true,
-      jarvis: true,
-      accounts: [{ id: "a", label: "Home", ready: true, why: null }, { id: "b", label: "Work", ready: false, why: "Sign out, then sign in again on the hub's Google page" }],
-      look: { state: "done", why: null, counted: 12_400, heads: 9_000, costMostUsd: 0.61, minutesAbout: 45, done: 12_400, total: 12_400, asked: 480, spentUsd: 0.41, skipped: 0, skippedWhy: null, finishedAt: away(-2 * day) },
-      important: [
-        { key: "a-m10", from: "Hollin Lettings", address: "office@hollinlettings.example", subject: "Boiler visit", at: away(-3 * day), kind: "home", line: "The letting agent wants to know which day suits for the boiler visit", doBy: "2026-12-18", waiting: true, secret: false, warn: null, remindAt: null, proved: true, stopped: false },
-        { key: "a-m11", from: "Moor Insurance", address: "renewals@moor.example", subject: "Your renewal", at: away(-5 * day), kind: "insurance", line: "Your car insurance renews on 14 January and has gone up to £412", doBy: "2027-01-14", waiting: false, secret: false, warn: null, remindAt: away(day), proved: true, stopped: false },
-        { key: "a-m12", from: "Bank", address: "alerts@bank.example", subject: null, at: away(-hour), kind: "account", line: null, doBy: null, waiting: false, secret: true, warn: null, remindAt: null, proved: true, stopped: false },
-      ],
-      importantOf: 3,
-      lately: 1,
-      warned: [{ key: "a-m20", from: "Parcel Co", address: "help@parcel-co.invalid", subject: "Pay to redeliver", at: away(-day), why: "It says it's Parcel Co, but it came from parcel-co.invalid" }],
-      drafts: [{ id: "d1", to: "office@hollinlettings.example", subject: "Re: Boiler visit", state: "ready", why: null }],
-      undo: [{ id: "u1", what: "archived", name: "Book Club", count: 214, at: away(-day), until: away(29 * day) }],
-      undoMore: 0,
-      late: [],
-      missed: [],
-      forClaude: 0,
-      unread: [],
-      aside: [],
-    },
-    "/api/email/lately": { mail: [{ key: "a-m13", from: "Hollin Dental", address: "desk@hollindental.example", subject: "Your check-up", at: away(-2 * day), secret: false, proved: true, openedAt: away(-hour) }] },
-    "/api/email/told": { told: [] },
-    "/api/email/senders": { ready: true, why: null, senders: [{ id: "s1", name: "Book Club", address: "hello@bookclub.example", aMonth: 31, unopened: 214, total: 260, stop: "one-press", suspicious: false, proved: true }, { id: "s2", name: "Prize Desk", address: "win@prize.invalid", aMonth: 9.3, unopened: 80, total: 80, stop: "archive-only", suspicious: true, proved: true }], stopped: [{ id: "s9", name: "Shoe Shop", address: "news@shoes.example", proved: true, how: "asked", at: away(-9 * day), archivedSince: 4 }] },
     "/api/deliveries": { source: { state: "ok", why: null }, at: away(-10 * minute), guest: false, today: "2026-12-14", count: 3, todayCount: 1, deliveries: [{ id: "0000000a", shop: "Hollin Tea", ref: "1234", item: "Wool socks", status: "out", day: "2026-12-14", lastDay: null, at: away(-hour), today: true, said: "out for delivery today" }, { id: "0000000b", shop: "Parts Box", ref: "5512", item: "USB-C cables", status: "dated", day: "2026-12-16", lastDay: "2026-12-17", at: away(-day), today: false, said: "due Wed or Thu" }, { id: "0000000c", shop: "Bookshop", ref: null, item: "A novel", status: "dispatched", day: null, lastDay: null, at: away(-day), today: false, said: "on its way" }] },
     "/api/events/today": { events: [{ at: away(-5 * hour), kind: "note.arrived", title: "Nightly tests: all passed" }, { at: away(-3 * hour), kind: "deal.found", title: "Deal: 2x16GB DDR4 at £38" }, { at: away(-2 * hour), kind: "backup.ran", title: "Backup finished in 6 minutes" }, { at: away(-hour), kind: "morning.up", title: "Good morning: you said you're up" }, { at: away(-12 * minute), kind: "lookup.finished", title: "Jarvis answered a question from the phone" }], more: 0 },
     "/api/daymap": { ...fixture("wall-daymap", "page")(), day: "2026-12-14", now: 485 },

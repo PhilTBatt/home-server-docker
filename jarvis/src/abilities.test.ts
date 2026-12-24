@@ -57,11 +57,3 @@ test("what's on at the hub is read once with his token, only the names he needs,
   await new Promise((resolve) => server.close(resolve));
   assert.equal(await hubSwitchedOn("t", signal, url), null);
 });
-
-test("with the email reader on he offers what's in it and not his newest emails by sender, which he's no longer given; with it off it's as before", () => {
-  const newest = "his newest emails, by who sent them and the subject";
-  const reader = whatHeCanDo(off, new Set(["mail", "emailReader"]));
-  assert.ok(reader.some((one) => one.includes("what matters in his email") && one.includes("he sends himself")) && !reader.includes(newest));
-  assert.ok(whatHeCanDo(off, new Set(["mail"])).includes(newest));
-  assert.ok(!whatHeCanDo(off, new Set(["mail"])).some((one) => one.includes("what matters")));
-});

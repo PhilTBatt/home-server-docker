@@ -1,11 +1,9 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import { phoneTap } from "../printer/routes.js";
 import { GoogleProblem, readLabel, type GoogleAuth } from "./auth.js";
 import { plainEvent, readDaysAsked, type Calendar } from "./calendar.js";
 import { googleAccountIds, type GoogleAccountId } from "./settings.js";
 
 export const googleOff = { error: "Google sign-in is switched off: set GOOGLE_CALENDAR, GMAIL or LIBRARY_YOUTUBE_SUBS to on in api/.env" };
-export const googleFromPage = { error: "Signing in to Google and out again is only done on the hub's own Google page, on a phone or laptop that's logged in, never with a token" };
 export const googleGuest = { error: "Google sign-in is refused while the hub is in guest mode: switch guest mode off first" };
 
 export function alreadySignedIn(id: GoogleAccountId): { error: string } {
@@ -24,10 +22,9 @@ async function answer(reply: FastifyReply, work: () => Promise<unknown>): Promis
 
 const account = { type: "string", enum: [...googleAccountIds] };
 
-export const google: FastifyPluginAsync<{ auth?: GoogleAuth; origins: readonly string[]; guest?: () => boolean; sessionOf?: (request: FastifyRequest) => Promise<string> }> = async (app, options) => {
+export const google: FastifyPluginAsync<{ auth?: GoogleAuth; guest?: () => boolean; sessionOf?: (request: FastifyRequest) => Promise<string> }> = async (app, options) => {
   app.addHook("onRequest", async (request, reply) => {
     if (options.auth === undefined) return reply.code(404).send(googleOff);
-    if (request.method === "POST" && !phoneTap(request, options.origins)) return reply.code(403).send(googleFromPage);
     if (request.method === "POST" && (request.routeOptions.url?.endsWith("/sign-in") || request.routeOptions.url?.endsWith("/callback")) && options.guest?.() === true) return reply.code(403).send(googleGuest);
   });
 

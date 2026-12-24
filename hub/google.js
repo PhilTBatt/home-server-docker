@@ -53,11 +53,6 @@ async function reasonOf(response) {
   return body?.error ?? body?.message ?? `the API replied ${response.status}`;
 }
 
-const seesHeaders = "https://www.googleapis.com/auth/gmail.metadata";
-const readsAndSends = "https://www.googleapis.com/auth/gmail.modify";
-const olderReads = "https://www.googleapis.com/auth/gmail.readonly";
-const youtube = "https://www.googleapis.com/auth/youtube.readonly";
-
 /**
  * @param {AccountStatus} account
  * @returns {string}
@@ -66,27 +61,11 @@ export function accountLine(account) {
   const name = account.label ?? (account.id === "a" ? "First account" : "Second account");
   if (!account.signedIn) return `${name}: not signed in${account.problem === null ? "" : `. ${account.problem}`}`;
   const since = account.signedInAt === null ? "" : ` since ${new Date(account.signedInAt).toLocaleDateString()}`;
-  const without = account.missing.filter((scope) => scope !== readsAndSends);
-  const noGmail = without.includes(seesHeaders);
-  const wideGmail = account.scopes.includes(olderReads);
-  const noYoutube = without.includes(youtube);
-  const missing = without.length === 0 ? "" : noGmail && wideGmail ? ", but with the older, wider Gmail permission: sign out, then sign in again and tick every box" : noGmail && without.length === 1 ? ", but without Gmail: sign out, then sign in again and tick every box" : noYoutube && without.length === 1 ? ", but without YouTube: sign out, then sign in again and tick every box" : `, but without ${without.length === 1 ? "one permission" : `${without.length} permissions`} the hub asks for: sign out, then sign in again and tick every box`;
+  const noGmail = account.missing.includes("https://www.googleapis.com/auth/gmail.metadata");
+  const wideGmail = account.scopes.includes("https://www.googleapis.com/auth/gmail.readonly");
+  const noYoutube = account.missing.includes("https://www.googleapis.com/auth/youtube.readonly");
+  const missing = account.missing.length === 0 ? "" : noGmail && wideGmail ? ", but with the older, wider Gmail permission: sign out, then sign in again and tick every box" : noGmail && account.missing.length === 1 ? ", but without Gmail: sign out, then sign in again and tick every box" : noYoutube && account.missing.length === 1 ? ", but without YouTube: sign out, then sign in again and tick every box" : `, but without ${account.missing.length === 1 ? "one permission" : `${account.missing.length} permissions`} the hub asks for: sign out, then sign in again and tick every box`;
   return `${name}: signed in${since}${missing}`;
-}
-
-/**
- * @param {AccountStatus} account
- * @returns {string}
- */
-export function gmailLine(account) {
-  if (!account.signedIn) return "";
-  const narrow = account.scopes.includes(seesHeaders);
-  const wide = account.scopes.includes(readsAndSends);
-  const more = "read, archive and send, but never delete for good";
-  const steps = `press Sign out here, choose ${account.id === "a" ? "First account" : "Second account"} below, press Sign in with Google and tick every box`;
-  if (wide && !narrow) return `Gmail: this lets the hub ${more}.`;
-  if (!wide && !account.missing.includes(readsAndSends)) return narrow ? "Gmail: this lets the hub see who wrote and the subject, nothing more." : "";
-  return `Gmail: ${narrow ? "this only lets the hub see who wrote and the subject" : "nothing the hub can use yet"}. To let it ${more}, ${steps}.`;
 }
 
 /**
@@ -95,17 +74,8 @@ export function gmailLine(account) {
  */
 function accountItem(account) {
   const item = document.createElement("li");
-  const words = document.createElement("div");
-  const line = document.createElement("span");
-  line.textContent = accountLine(account);
-  words.append(line);
-  const gmail = gmailLine(account);
-  if (gmail !== "") {
-    const note = document.createElement("p");
-    note.className = "small";
-    note.textContent = gmail;
-    words.append(note);
-  }
+  const words = document.createElement("span");
+  words.textContent = accountLine(account);
   item.append(words);
   if (account.signedIn) {
     const out = document.createElement("button");

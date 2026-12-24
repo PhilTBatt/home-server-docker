@@ -297,29 +297,6 @@ test("nothing is kept until the lockdown is known to be off and the mode has bee
   assert.deepEqual(guest.caches.kept(), [], "a mode read that says guest clears it, even with no change seen");
 });
 
-test("who asks to hear of a lockdown is told as it starts and as it ends, again after a look that couldn't tell, and never of one that isn't known", async () => {
-  /** @type {boolean[]} */
-  const told = [];
-  const kept = createKept({ guest: () => false, loggedIn: () => true, locked: (locked) => told.push(locked) });
-  for (const seen of [null, false, false, true, true, null, true, false, false]) kept.lockSeen(seen);
-  assert.deepEqual(told, [true, true, false]);
-});
-
-test("an answer from before a lockdown, come late, never says it's over", async () => {
-  /** @type {boolean[]} */
-  const told = [];
-  const kept = createKept({ guest: () => false, loggedIn: () => true, locked: (locked) => told.push(locked) });
-  /** @type {(response: Response) => void} */
-  let answer = () => {};
-  const asked = kept.askLock(() => new Promise((done) => (answer = done)));
-  kept.lockSeen(true);
-  answer(new Response(JSON.stringify({ locked: false })));
-  await asked;
-  assert.deepEqual(told, [true]);
-  await kept.askLock(async () => new Response(JSON.stringify({ locked: false })));
-  assert.deepEqual(told, [true, false], "the next one asked does");
-});
-
 test("a lockdown said while the app sits on Home clears the copy within seconds, and nothing's kept while it lasts, reload or not", async () => {
   const caches = fakeCaches();
   const page = await online(caches);

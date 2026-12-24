@@ -15,7 +15,6 @@ import type { DueReminder, ReminderEvent } from "./reminders.js";
 import type { NewThing } from "./whats-new.js";
 import type { CantDo } from "./cant-do.js";
 import { clearedCantDoSay } from "./cant-do.js";
-import type { EmailMorning } from "./email-words.js";
 import { alarmWakingSay, morningStopSay, morningFailedSay, morningHint, morningSnoozeSay, morningTrainMs, morningUpSay, type MorningAnswer, type MorningEvent, type MorningPhase } from "./morning.js";
 import type { ModeEvent, ModeHub, ModeState } from "./modes.js";
 
@@ -95,7 +94,7 @@ function heldSpeech(log: string[]) {
   return { speech, finish: () => finish() };
 }
 
-function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; phrases?: string; cantDo?: CantDo[]; reply?: string; sayAgain?: boolean; journal?: boolean; why?: boolean; bins?: BinsEvening[]; disruptions?: DisruptionHeadsUp[]; clock?: () => Date; tools?: [string, unknown][] | ((question: string) => [string, unknown][]); train?: (signal: AbortSignal) => Promise<string | null>; email?: EmailMorning; routines?: { id: string; name: string; steps: string[] }[]; dayOff?: string[] } = {}) {
+function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean; aloud?: boolean; listen?: number; follows?: (number | null)[]; volumes?: { saved: Volumes; levels: string[] }; due?: DueReminder[]; missed?: boolean; news?: { things: NewThing[]; told: number }; phrases?: string; cantDo?: CantDo[]; reply?: string; sayAgain?: boolean; journal?: boolean; why?: boolean; bins?: BinsEvening[]; disruptions?: DisruptionHeadsUp[]; clock?: () => Date; tools?: [string, unknown][] | ((question: string) => [string, unknown][]); train?: (signal: AbortSignal) => Promise<string | null>; routines?: { id: string; name: string; steps: string[] }[]; dayOff?: string[] } = {}) {
   const lines = channel<string>();
   const wake = channel<WakeEvent>();
   const news = channel<MorningEvent>();
@@ -153,7 +152,6 @@ function morningChat(options: { fail?: string; modes?: boolean; guest?: boolean;
       loud: async (level) => void loud.push(level),
       sound: async () => void events.push("sound"),
       train: options.train ?? (async () => "From Northgate: the 07:14 is on time."),
-      ...(options.email === undefined ? {} : { email: options.email }),
       volume: 80,
     },
     ...(options.modes === true ? { modes: { hub, events: modeEvents.items } } : {}),
@@ -956,34 +954,4 @@ test("turn off the morning alarm while he's saying morning does what stop does, 
   assert.ok(chat.output().includes(`Jarvis: ${morningStopSay}\n`), chat.output());
   assert.equal(chat.asked.length, 0);
   await chat.end();
-});
-
-test("the first good morning has the hub's one line about his email after the train, tells the hub it was said, and leaves it out when there's none or it can't be read", { timeout: 5_000 }, async () => {
-  let said = 0;
-  const line = "Two bills, and one thing that wants an answer, in your email";
-  const chat = morningChat({ email: { read: async () => line, said: async () => void said++ } });
-  await settled();
-  await chat.morning("speaking", 0);
-  assert.ok(chat.output().includes(`From Northgate: the 07:14 is on time. ${line}. ${morningHint}`), chat.output());
-  assert.equal(said, 1);
-  chat.finishAll();
-  await settled();
-  await chat.morning("speaking", 1);
-  assert.equal(chat.output().split(line).length, 2, "only the first time");
-  assert.equal(said, 1);
-  await chat.end();
-  for (const read of [async () => null, async () => Promise.reject(new Error("no hub"))]) {
-    const without = morningChat({ email: { read, said: async () => void said++ } });
-    await settled();
-    await without.morning("speaking", 0);
-    assert.ok(without.output().includes(`the 07:14 is on time. ${morningHint}`), without.output());
-    await without.end();
-  }
-  assert.equal(said, 1);
-  const guest = morningChat({ guest: true, modes: true, email: { read: async () => assert.fail("asked in guest mode"), said: async () => void said++ } });
-  await settled();
-  await guest.type("/guest");
-  await guest.morning("speaking", 0);
-  assert.ok(!guest.output().includes("Good morning."), guest.output());
-  await guest.end();
 });

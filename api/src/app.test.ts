@@ -3427,13 +3427,12 @@ test("with Google on, a sign-in started by one login can't be finished by anothe
   const app = await buildRealApp({ logger: false, config: { ...config, google: standInSettings, login: { guard: false, sessions: true } }, modes, google: parts, loginSessions });
   const login = async () => (await app.inject({ method: "POST", url: "/auth/login", payload: { token: "test-token" } })).cookies.find((one) => one.name === "hub_session")?.value ?? "";
   const [one, two] = [await login(), await login()];
-  const page = { origin: "https://hub.home" };
-  const start = async () => new URL((await app.inject({ method: "POST", url: "/google/sign-in", cookies: { hub_session: one }, headers: page, payload: { account: "a" } })).json().url).searchParams.get("state");
-  assert.equal((await app.inject({ method: "POST", url: "/google/callback", cookies: { hub_session: two }, headers: page, payload: { state: await start(), code: "4/code-not-real" } })).statusCode, 400);
-  assert.equal((await app.inject({ method: "POST", url: "/google/callback", cookies: { hub_session: one }, headers: page, payload: { state: await start(), code: "4/code-not-real" } })).statusCode, 200);
+  const start = async () => new URL((await app.inject({ method: "POST", url: "/google/sign-in", cookies: { hub_session: one }, payload: { account: "a" } })).json().url).searchParams.get("state");
+  assert.equal((await app.inject({ method: "POST", url: "/google/callback", cookies: { hub_session: two }, payload: { state: await start(), code: "4/code-not-real" } })).statusCode, 400);
+  assert.equal((await app.inject({ method: "POST", url: "/google/callback", cookies: { hub_session: one }, payload: { state: await start(), code: "4/code-not-real" } })).statusCode, 200);
   mode = "guest";
-  assert.equal((await app.inject({ method: "POST", url: "/google/sign-in", cookies: { hub_session: one }, headers: page, payload: { account: "a" } })).statusCode, 403);
-  assert.equal((await app.inject({ method: "POST", url: "/google/callback", cookies: { hub_session: one }, headers: page, payload: { state: "abc", code: "4/x" } })).statusCode, 403);
+  assert.equal((await app.inject({ method: "POST", url: "/google/sign-in", cookies: { hub_session: one }, payload: { account: "a" } })).statusCode, 403);
+  assert.equal((await app.inject({ method: "POST", url: "/google/callback", headers: goodHeader, payload: { state: "abc", code: "4/x" } })).statusCode, 403);
 });
 
 test("with GMAIL on, the mail page is listed with show me my email, gives unread counts only while open, nothing in guest mode, and /mail is the hub's alone", async () => {

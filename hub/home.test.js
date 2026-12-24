@@ -288,7 +288,7 @@ test("Home asks for what its tiles and the top of the page need, and for nothing
   const asked = (/** @type {Awaited<ReturnType<typeof openPage>>} */ page) => [...new Set(page.asks.map((one) => one.path.split("?")[0]))].filter((path) => !background.includes(path)).sort();
   const none = await openPage({ features: featuresOf("none"), replies: pageReplies() });
   assert.deepEqual(asked(none), [...top].sort());
-  const wanted = ["/api/mode", "/api/morning", "/api/office-days", "/api/trains", "/api/trains/leave", "/api/reminders", "/api/calendar", "/api/mail", "/api/email", "/api/forecast/here", "/api/bins", "/api/inbox", "/api/deliveries", "/api/countdowns", "/api/phrases", "/api/events/today", "/api/playtime"];
+  const wanted = ["/api/mode", "/api/morning", "/api/office-days", "/api/trains", "/api/trains/leave", "/api/reminders", "/api/calendar", "/api/mail", "/api/forecast/here", "/api/bins", "/api/inbox", "/api/deliveries", "/api/countdowns", "/api/phrases", "/api/events/today", "/api/playtime"];
   const all = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   assert.deepEqual(asked(all), [...top, ...wanted, "/api/nfc"].sort(), "the tags are listened for from the start");
   all.forget();
