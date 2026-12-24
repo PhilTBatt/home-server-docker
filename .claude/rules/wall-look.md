@@ -48,3 +48,6 @@ paths:
 - `look.turns: true` on a drawing lets a twist, a hand's stretch and a finger round it turn it (`f.spin`, `f.look`). A spot with `open: "<page or tab id>"` is a button only on the phone's copy, which posts it to `/wall/page`.
 - `pen.again()` asks for one more frame, for a picture that loads late.
 - `hub/wall-look-canvas-rig.js` is the stand-in canvas and clock for tests; `openWall({ picture: { look: "new" }, looks: {...} })` in `wall-rig.js` runs the real page in the new look.
+## Weather, Your trains and Calendar
+- `look/pages/weather.ts` only joins: the sentences are `forecast/said.ts`'s. `skyNow`, `skyTonight` and `skyOnDay` decide what falls: `wet` is above 0 only when it's raining, or on a night or day likely to be wet, so the drawing never rains by itself. `hours` holds at most 15 and a temperature or a chance that isn't known is `null`, which the drawing leaves out.
+- `hub/wall-look-fixtures/drawn.js` paints a page onto a pretend canvas for tests and gives back every word with its box: `onTop` finds labels on each other and `outsideArea` words outside the drawing's area. Its letters are a little wider than the real ones. Every fixture goes through both.

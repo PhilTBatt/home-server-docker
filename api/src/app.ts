@@ -1226,6 +1226,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     calendar: {
     },
     weather: {
+      read: forecastReader === undefined || !options.config.wall.weather ? undefined : () => forecastReader.read(),
     },
     train: {
     },

@@ -4,4 +4,5 @@
 export const lookPages = {
   home: () => import("./wall-look-home.js"),
   standby: () => import("./wall-look-standby.js"),
+  weather: () => import("./wall-look-weather.js"),
 };

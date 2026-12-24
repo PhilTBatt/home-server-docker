@@ -1205,6 +1205,8 @@ The tracker, with `FORECAST_SOURCE=both`: every fetch keeps each source's temper
 
 The key goes only in `api/.env`. The key, the latitude and longitude, the URLs asked (they hold the location) and the replies are never logged, never put in an error and never sent to the wall or the phone; the log has the source, its state, how long it took and counts only. The Met Office's reply names a nearby place; the hub drops it.
 
+- In the wall's new look, Weather has four tabs. **Now** and **Tonight** draw the house under the sky as it is (rain or snow falls only while it's falling, or on a night it's likely; the ground goes white with frost; stars only when the night's clear) with a line of the hours and any chance of rain of 20% or more. **Tomorrow** is the same for 07:00 to 21:00, and **The week** is seven columns with the coldest marked. Each has the forecast's credit, and an old forecast says when it's from. "Fine for football" is said only when there's football in the calendar that day and every hour of it is forecast dry and calm, and never to guests. From 18 to 25 December the week says whether snow is forecast for Christmas.
+
 ### Planes over the house
 `PLANES` (patch 149, record 0180) shows the planes flying near home, from adsb.lol's free live feed, with no hardware. Off unless set. With it off nothing is asked, `GET /planes` is a 404 and the window over the city has no planes. It isn't a switch chore.
 - `PLANES`: `off` unless set, or `on`. This is a new outside connection, outbound only, over https, to `api.adsb.lol` and nowhere else.
