@@ -97,6 +97,12 @@ test("every size of list fits: none, five, eighty and a hundred and fifty", asyn
   assert.deepEqual([off.tabs.length, off.tabs[0].body?.big, off.tabs[0].body?.state], [1, "No searches on", "empty"]);
 });
 
+test("a snoozed one isn't counted as worth it on one tab and missing from the other", async () => {
+  const page = await read(pageWith([row("asleep", { snoozed: true }), over("near", 4, { snoozed: true }), over("far", 40)]));
+  assert.deepEqual([body(page, "dealwatch")?.big, body(page, "dealwatch")?.rows[0]], ["None just now", ["Under your price", "0 of 3"]]);
+  assert.deepEqual([body(page, "everydeal")?.big, body(page, "everydeal")?.rows.map(([name]) => name)], ["None under yet", ["Checked"]]);
+});
+
 test("none worth it says what's nearest, and one that can't be read never passes for nothing listed", async () => {
   const none = body(await read(pageWith([over("ssd", 4, { name: "1 TB SSD" }), over("fan", 12), over("pc", 60)])), "dealwatch");
   assert.deepEqual([none?.state, none?.big, none?.sub, none?.draw], ["empty", "None just now", "2 are getting close. The nearest is 1 TB SSD, 4% over.", null]);

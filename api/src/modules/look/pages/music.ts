@@ -59,7 +59,7 @@ export function musicLook(parts: MusicParts): LookReader | undefined {
   const { music } = parts;
   if (music === undefined) return undefined;
   return async ({ guest, now: at }) => {
-    const says = parts.says?.() ?? { moves: false, adds: false };
+    const says = guest ? { moves: false, adds: false } : (parts.says?.() ?? { moves: false, adds: false });
     const now = await within(music.read());
     const song = now?.song ?? null;
     const up = now !== null && song !== null && (now.state === "playing" || now.state === "paused");

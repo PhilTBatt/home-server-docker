@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { withForcedPrivate } from "../../wall/pages.js";
 import { bigMost, kickMost, rowNameMost, rowValueMost, subMost } from "../parts.js";
 import type { LookAsk, LookBody } from "../types.js";
+import { withForcedPrivate } from "../../wall/pages.js";
 import { guestSight, loginsOf, securityLook, wallsBig, wallsLine, wallsOf, type SecurityFacts, type SecurityParts, type WallId } from "./security.js";
 
 const now = new Date("2026-05-12T17:20:00Z");
@@ -121,6 +122,11 @@ test("each tab says what was really read", async () => {
   assert.deepEqual([all.guests.big, all.guests.sub], ["Guest mode’s off", "When it’s on, your private pages hide. They’re still on your Wi\u2011Fi."]);
   assert.deepEqual(all.guests.rows, [["They’d see", "9 of 18 pages"], ["They wouldn’t", "your day, trains, games"], ["Not named", "1 device here"]]);
   assert.deepEqual(all.backup.rows, [["Last good one", "today, 02:00"], ["Test restore", "worked, 2\u00a0days ago"], ["Keeps", "7 days, 4 weeks"]]);
+});
+
+test("how long ago goes by the day on the calendar, so the day before yesterday is never called yesterday", async () => {
+  const said = async (newest: string) => (await bodies({ logins: async () => ({ count: 1, newest }) })).frontdoor.rows[1][1];
+  assert.deepEqual([await said("2026-05-12T08:00:00Z"), await said("2026-05-11T21:00:00Z"), await said("2026-05-11T09:00:00Z"), await said("2026-05-10T18:00:00Z")], ["today, 09:00", "yesterday, 22:00", "yesterday", "2\u00a0days ago"]);
 });
 
 test("wrong tries say since when they've been counted, and with no backups it says what would be lost", async () => {

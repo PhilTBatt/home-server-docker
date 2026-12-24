@@ -81,9 +81,11 @@ test("the rows under his answer come one from each source in turn, three at most
 
 test("the ready-made rows fit, whatever the title, and say nothing when nothing's known", () => {
   assert.deepEqual(nextEventRow({ title: "Dinner at Lakeside with everybody from work", clock: "18:30" }), [["Next", "18:30 Dinner at Lakeside with…"]]);
-  assert.deepEqual([nextEventRow(null), nextTrainRow(null), serverRows(null), serverRows([{ id: "a", state: "unchecked", line: "" }])], [[], [], null, null]);
+  assert.deepEqual([nextEventRow(null), nextTrainRow(null), serverRows(null), serverRows({ sees: "failed", running: 2, meant: 2 })], [[], [], null, null]);
   assert.deepEqual(nextTrainRow({ leaves: "17:42", platform: "4", cancelled: false }), [["Your train", "17:42, platform 4"]]);
   assert.deepEqual(nextTrainRow({ leaves: "17:42", platform: null, cancelled: true }), [["Your train", "17:42, cancelled"]]);
-  assert.deepEqual(serverRows([{ id: "jellyfin", state: "problem", line: "Not running" }, { id: "sonarr", state: "ok", line: "Running" }, { id: "piper", state: "off", line: "Not running" }]), [["Running", "1 of 2"]]);
+  assert.deepEqual(nextTrainRow({ leaves: "17:42", expected: "17:49", platform: "4", cancelled: false }), [["Your train", "17:42, now 17:49"]]);
+  assert.deepEqual(nextTrainRow({ leaves: "17:42", expected: null, delayed: true, platform: "4", cancelled: false }), [["Your train", "17:42, delayed"]]);
+  assert.deepEqual(serverRows({ sees: "ok", running: 19, meant: 21 }), [["Running", "19 of 21"]]);
   for (const [name, value] of [...nextEventRow({ title: "x".repeat(90), clock: "18:30" }), ...nextTrainRow({ leaves: "17:42", platform: "x".repeat(40), cancelled: false })]) assert.ok([...name].length <= mostRowName && [...value].length <= mostRowValue, value);
 });

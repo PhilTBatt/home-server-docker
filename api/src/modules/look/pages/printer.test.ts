@@ -37,6 +37,8 @@ const idle: PrinterFacts = { ...full, now: { ...nowFacts, state: "idle", percent
 const file = (id: string, title: string, minutes: number | null, day = 1): PrintFile => ({ id, title, sendAs: "x.gcode.3mf", at: `2026-05-0${day}T10:00:00.000Z`, bytes: 5, plates: [{ plate: 1, minutes, grams: 10, filaments: [], picture: true }] });
 const model = (id: string, title: string, day: number): LibraryModel => ({ id, title, author: null, licence: "Your own", source: null, ref: null, origin: "own", added: `2026-05-0${day}T10:00:00.000Z`, remixOf: null, files: [{ name: `${id}-1.3mf`, as: "a.3mf", kind: "3mf", bytes: 5, sha256: "0".repeat(64), sliced: false, plates: [2] }], picture: "plate" });
 
+const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value).replaceAll("\u00a0", " ")) as T;
+
 async function read(facts: PrinterFacts | null | "slow", more: Partial<PrinterLookParts> = {}, asked: Partial<LookAsk> = {}): Promise<LookPage> {
   const look = printerLook({ facts: facts === null || facts === "slow" ? async () => Promise.reject(new Error("no")) : async () => facts, files: { list: async () => [file("0000000a", "Cable clips", 22, 3), file("0000000b", "Sensor case", 48, 2)] }, library: { list: async () => [model("0000000c", "Headphone hook", 1), model("0000000d", "Cable clips", 2)] }, ...more });
   assert.ok(look !== undefined);
@@ -48,7 +50,7 @@ async function read(facts: PrinterFacts | null | "slow", more: Partial<PrinterLo
       assert.equal(/['"]|undefined|null|NaN/.test([words.kick, words.big, words.sub, ...words.rows.flat()].join(" ")), false, JSON.stringify(words));
     }
   }
-  return page;
+  return plain(page);
 }
 const body = (page: LookPage, id: string) => page.tabs.find((tab) => tab.id === id)?.body ?? null;
 
@@ -116,6 +118,7 @@ test("a finished print stays for twelve hours with its time, its cost and its ti
   assert.deepEqual([main?.kick, main?.big, main?.sub, main?.rows, main?.draw?.share], ["Finished 16:10", "It’s done", "It took 5 h 12. Take it off once the bed’s cool.", [["Took", "5 h 12"], ["Cost", "£1.84"], ["Used", "86 g"]], 1]);
   const frame = body(page, "frame");
   assert.deepEqual([frame?.kick, frame?.big, frame?.draw?.lapse], ["The camera, 16:10", "The whole print", { id: ended.id, frames: [1, 2, 3], fps: 10 }]);
+  assert.equal(body(await read({ ...over, ended: { ...ended, result: "stopped", layer: 40 } }), "frame")?.big, "As far as it got");
   const off = await read({ ...over, live: false, why: "unreachable", now: null, camera: null });
   assert.deepEqual([body(off, "printer")?.big, off.opens], ["It’s done", "printer"], "turned off at the plug after it finished, it still finished");
   const unseen = body(await read({ ...over, ended: { ...ended, clock: null, minutes: null, pence: null } }), "printer");
@@ -168,11 +171,12 @@ test("not connected, it says why in plain words with no setting's name, and when
   const lost = await read(null);
   assert.deepEqual([body(lost, "printer")?.big, lost.under, lost.opens], ["From the printer", "Not answering", "printer"]);
   const dropped = await read({ ...full, live: false, why: "unreachable" });
+  assert.equal(body(dropped, "plate")?.rows.some(([name]) => name === "Left on the reel"), false, "what's left is worked out from how far it's got, which isn't known now");
   assert.deepEqual([body(dropped, "printer")?.state, body(dropped, "frame")], ["failed", null], "a percent from before the line went isn't shown as now");
 });
 
 test("times and money read the way they're said", () => {
-  assert.deepEqual([0.5, 5, 60, 65, 106, 1500].map(spanWords), ["under a minute", "5 min", "1 h", "1 h 05", "1 h 46", "25 h"]);
+  assert.deepEqual([0.5, 5, 60, 65, 106, 1500].map(spanWords), ["under a minute", "5\u00a0min", "1\u00a0h", "1\u00a0h\u00a005", "1\u00a0h\u00a046", "25\u00a0h"], "never broken across two lines");
   assert.deepEqual([4, 99.4, 184].map(moneyWords), ["4p", "99p", "£1.84"]);
 });
 

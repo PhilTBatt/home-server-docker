@@ -7,6 +7,7 @@ import { backupGraceMs, lastGoodTime, type BackupState } from "../../system/back
 import type { UpdatesRead } from "../../updates/types.js";
 import { countWord, whenWords } from "../apps.js";
 import { hiddenLook } from "../../wall/pages.js";
+import { daysBetween } from "../media-words.js";
 import { bodyOf, clockOf, pageOf, within } from "../parts.js";
 import type { LookBody, LookReader, LookTab, LookTone } from "../types.js";
 
@@ -133,8 +134,8 @@ export function wallsLine(walls: readonly Wall[], expected: boolean): string {
 }
 
 function sinceDay(at: string, now: Date): string {
-  const days = Math.floor((now.getTime() - Date.parse(at)) / dayMs);
-  if (days < 1) return whenWords(at, now).replace(/^at /, "today, ").replace(" at ", ", ");
+  const days = daysBetween(new Date(at), now);
+  if (now.getTime() - Date.parse(at) < dayMs) return whenWords(at, now).replace(/^at /, "today, ").replace(" at ", ", ");
   if (days < 14) return days === 1 ? "yesterday" : `${days}\u00a0days ago`;
   return days < 60 ? `${Math.floor(days / 7)}\u00a0weeks ago` : `${Math.floor(days / 30)}\u00a0months ago`;
 }

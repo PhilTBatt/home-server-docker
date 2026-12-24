@@ -163,6 +163,7 @@ test("a title put up by name or as a surprise takes Everything over and the page
 
 test("guests lose Carry on, Downloads, who asked and what isn't watched, and nothing of them is anywhere on the page", async () => {
   const page = await read({ library: library(), media: media({ newest: [fresh(1)], requests: [asked()], downloads: [down("Secret.Raw.Name")] }) }, { guest: true });
+  assert.deepEqual([body(page, "everything")?.sub, body(page, "everything")?.rows], ["The best rated ones are up here.", [["Longest", "A Space Film"]]], "he finds nothing for a guest, so it isn't offered");
   assert.deepEqual(page.tabs.map((tab) => tab.id), ["media", "everything"]);
   assert.equal(page.opens, "media");
   assert.doesNotMatch(JSON.stringify(page), /Ocean|Secret|asked for|Not watched|surprise|You’ve seen/);

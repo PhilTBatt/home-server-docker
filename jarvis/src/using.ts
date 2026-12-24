@@ -29,7 +29,7 @@ const table: Readonly<Record<Exclude<UsingId, "hub">, readonly string[]>> = {
   circuit: ["get_circuit", "change_circuit"],
   pc: ["get_pc_build", "change_pc_build", "get_build_guide"],
   parts: ["get_parts"],
-  day: ["get_day_map", "get_places", "get_commute", "get_goodnight", "get_recap"],
+  day: ["get_day_map", "get_places", "get_commute", "get_goodnight", "get_recap", "get_five_a_side", "note_score"],
   house: ["get_tvs", "get_screens", "get_sensors", "get_house_map", "get_room_twin", "save_room_layout", "get_house_sounds", "get_dog_log"],
   lights: ["get_lights", "set_lights", "get_wake_light", "get_scenes", "set_scene"],
   door: ["get_door", "open_door", "close_door", "stop_door"],

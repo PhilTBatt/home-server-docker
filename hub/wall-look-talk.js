@@ -130,11 +130,17 @@ function thinking(jarvis) {
   });
 }
 
+/** @param {unknown} rows @returns {[string, string][]} */
+function factsOf(rows) {
+  if (!Array.isArray(rows)) return [];
+  return /** @type {[string, string][]} */ (rows.filter((row) => Array.isArray(row) && row.length === 2 && row.every((part) => tidy(part) !== "")).map(([name, value]) => [tidy(name), tidy(value)]));
+}
+
 /** @param {Record<string, any>} jarvis @returns {LookPage} */
 function talking(jarvis) {
   const { big, sub } = saidParts(tidy(jarvis.said));
   const names = usingOf(jarvis).filter((one) => one.state === "done").map((one) => one.name);
-  return pageOf("talking", "Talking", { kick: "Jarvis", big: big === "" ? "Answering" : big, sub, rows: real([names.length === 0 ? null : ["Looked at", cutAt(joined(names.map((name, i) => (i === 0 ? name : name.replace(/^(The|Your) /, (word) => word.toLowerCase())))), 30)], ["To stop", "say “stop”"]]), draw: { thing: "talking" } });
+  return pageOf("talking", "Talking", { kick: "Jarvis", big: big === "" ? "Answering" : big, sub, rows: real([...factsOf(jarvis.rows), names.length === 0 ? null : ["Looked at", cutAt(joined(names.map((name, i) => (i === 0 ? name : name.replace(/^(The|Your) /, (word) => word.toLowerCase())))), 30)], ["To stop", "say “stop”"]]), draw: { thing: "talking" } });
 }
 
 /** @param {unknown} yes @returns {YesAsked | null} */

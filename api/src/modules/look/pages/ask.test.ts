@@ -14,7 +14,7 @@ const pages = ["home", "daymap", "calendar", "weather", "train", "server", "how"
 const forGuests = ["home", "calendar", "weather", "server", "how", "ask", "sky"];
 
 function told(names: readonly string[] = ids, stale = false): PhrasesView {
-  return { phrases: names.map((id) => ({ id }) as Phrase), toldAt: now.toISOString(), stale };
+  return { phrases: names.map((id) => ({ id, hub: id === "find-phone" ? ["FIND_PHONE"] : id === "gaming" ? ["MODES"] : [] as string[] }) as Phrase), toldAt: now.toISOString(), stale };
 }
 
 function parts(more: Partial<AskParts> = {}, switches: Record<string, string> | null = his): AskParts {
@@ -45,6 +45,13 @@ test("with everything on there are four tabs of six, with his own names in them,
   assert.deepEqual(body(page, "ask").rows, [["Pages", "13"], ["You open most", "The server"], ["Guests see", "7 of them"]]);
   assert.deepEqual(body(page, "doit").rows, [["Always asks first", "restarts"], ["Never does", "buying"], ["Stop him", "“never mind”"]]);
   assert.deepEqual(body(page, "makeme").rows, [["Waiting for you", "1"], ["Kept", "2"], ["To keep it", "“keep this page”"]]);
+});
+
+test("a phrase of his own that needs something the hub has off isn't offered, however sure he is of it", async () => {
+  const says = async (off: string[]) => draw(await read(parts({ off: () => off, hub: async () => new Set() })), "doit").tiles.map((tile) => tile.say);
+  assert.ok((await says([])).includes("“Find my phone”"));
+  const without = await says(["FIND_PHONE", "MODES"]);
+  assert.ok(!without.includes("“Find my phone”") && !without.includes("“Gaming mode”") && without.includes("“How’s the server?”"), without.join());
 });
 
 test("each line goes when the one thing it needs isn't on, and nothing it needs is forgotten", () => {

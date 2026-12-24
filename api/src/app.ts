@@ -31,6 +31,9 @@ import { printerPartsOf } from "./modules/look/pages/printer.js";
 import { openedFor } from "./modules/look/pages/train.js";
 import { gameOn } from "./modules/look/pages/weather.js";
 import { answeringDesk } from "./modules/look/answer.js";
+import { answerReaders } from "./modules/look/answer-rows.js";
+import { appsFrom } from "./modules/look/apps.js";
+import { answerRows, type AnswerReaders } from "./modules/wall/using.js";
 import { lookRoutes } from "./modules/look/routes.js";
 import { startKey } from "./modules/look/pages/daymap.js";
 import { aheadOf } from "./modules/forecast/ahead.js";
@@ -1026,10 +1029,12 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const bareDesk = benchedDesk(plainDesk, (what) => void bench.showOnBench(what, null).catch(() => undefined));
   const shownDesk = pageReview === undefined ? bareDesk : binnedDesk(bareDesk, binnedPage, (id) => app.log.info({ page: { id, refused: "binned" } }, "a binned page wasn't opened on the wall"));
   const appOpens = options.opens ?? createOpens({ file: options.opensFile, log: (facts, line) => app.log.warn({ opens: facts }, line) });
+  const answerParts: AnswerReaders = {};
   const desk = answeringDesk(countedDesk(shownDesk, (id, at) => void appOpens.add({ [wallOpenId(id)]: 1 }, new Date(at)).catch(() => app.log.warn({ opens: { event: "not counted", ids: 1 } }, "a page opened on the wall couldn't be counted")), () => guestNow() || lockdownStore?.locked() === true), {
     open: (place, at, forMs) => void shownDesk.openPage(place.tab, "jarvis", at, forMs),
     there: (place) => wallLook.has(pageOf(place.tab)) && nameThere(place.tab, pageDetails) && !binnedPage(place.tab),
     quiet: () => guestNow() || lockdownStore?.locked() === true || wallMode?.() === "bedtime" || (options.config.wall as { look?: string }).look === "old",
+    rows: (using) => answerRows(using, answerParts),
   });
   const dealPick = createFolderPick();
   const slideShow = features.wall && options.config.wall.pageSets === true ? createSlideShow(shownDesk, Math.random, (facts, line) => app.log.info(facts, line)) : undefined;
@@ -1332,6 +1337,12 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     slept: lastNight === undefined ? undefined : (now) => lastNight(now, wallReach(wallMode)),
   };
   const lookMorning = morningLook(lookMorningParts);
+  Object.assign(answerParts, answerReaders({
+    ahead: lookAhead,
+    today: lookMorningParts.calendar,
+    train: myTrain === undefined ? undefined : (now) => myTrain.read(now, { live: false }),
+    apps: beszelRead === undefined ? undefined : async () => appsFrom(await doctorShown?.().catch(() => null) ?? null, await beszelRead().catch(() => null)),
+  }));
   const homePrinter = printerSet.parts;
   const lookWakes = shown.morning === undefined ? undefined : (now: Date) => wakesTomorrow((shown.morning as (now: Date) => MorningView)(now), options.config.morning.days, now);
   const lookParts: LookParts = {
@@ -1484,6 +1495,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
         ];
         return new Set(has.filter(([, on]) => on).map(([need]) => need));
       },
+      off: () => ([["FIND_PHONE", features.findPhone], ["MODES", features.modes], ["TRAINS", features.trains], ["MEMORY_UPLOAD", features.memoryUpload], ["WALL_BUILT_PAGES", builtStore !== undefined || claudePagesStore !== undefined]] as const).filter(([, on]) => !on).map(([name]) => name),
       names: () => ({ light: lightToSay(room?.lights().map((one) => one.name) ?? []), tv: options.config.projectorTvs?.list[0]?.name ?? null, app: "Jellyfin" }),
       most: lookMost,
       made: async (at) => {

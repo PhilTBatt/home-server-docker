@@ -195,6 +195,18 @@ export function createWall(deps: WallDeps): Wall {
     bookTimer = null;
     book = null;
   };
+  const saying = () => counts.playing > 0 || voices > 0 || now() < counts.speakingUntil;
+  const lingerBook = () => {
+    if (bookTimer !== null) clearTimeout(bookTimer);
+    const timer = setTimeout(() => {
+      if (bookTimer !== timer) return;
+      if (saying()) return lingerBook();
+      dropBook();
+      pump();
+    }, usingLingerMs);
+    timer.unref?.();
+    bookTimer = timer;
+  };
   const extras = (): Pick<WallReport, WallExtra> => {
     const using = book?.list() ?? [];
     return { ...(takes.includes("using") && using.length > 0 ? { using } : {}), ...(takes.includes("yes") && yes !== null ? { yes: { ...yes } } : {}) };
@@ -394,15 +406,7 @@ export function createWall(deps: WallDeps): Wall {
             counts.thinking--;
             if (answered) doneDue = true;
             mine?.finish();
-            if (mine !== null && book === mine) {
-              const timer = setTimeout(() => {
-                if (bookTimer !== timer) return;
-                dropBook();
-                pump();
-              }, usingLingerMs);
-              timer.unref?.();
-              bookTimer = timer;
-            }
+            if (mine !== null && book === mine) lingerBook();
             if (words && captions && !captioned && answered && text.trim() !== "") said = text.trim();
             if (words && said !== null) forgetLater("said");
             pump();

@@ -66,5 +66,6 @@ test("nothing playing, not signed in, asked to wait and no answer are four diffe
 
 test("guests see the song, and a playlist's name is never on the page for anybody", async () => {
   assert.equal(body(await read(playing(), undefined, true), "music")?.big, "Midnight Arcade");
+  for (const given of [playing(), playing({ state: "paused" }), none()]) assert.doesNotMatch(JSON.stringify(await read(given, undefined, true)), /“(?:resume|next|play)/, "he turns those down for a guest, so none is offered");
   assert.deepEqual([lengthOf(192_000), lengthOf(3_725_000), lettersOf("“Heroes”"), lettersOf("!!!")], ["3:12", "1:02:05", "H", "♪"]);
 });

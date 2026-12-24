@@ -71,6 +71,14 @@ test("what he says is a short first line and all the rest of it, never a headlin
   assert.equal(cutAt("one two three four", 10), "one two…");
 });
 
+test("the hub's own facts come under his words first, then what he looked at, and odd ones are left out", () => {
+  const using = [{ id: "server", name: "The server", state: "done" }];
+  const rows = (/** @type {unknown} */ given) => bodyOf({ activity: "speaking", said: "Two are down.", using, rows: given }).rows;
+  assert.deepEqual(rows([["Running", "19 of 21"]]), [["Running", "19 of 21"], ["Looked at", "The server"], ["To stop", "say “stop”"]]);
+  assert.deepEqual(rows([["Wind", "strong now"], ["Next", "18:30 Five-a-side"], ["Rain", "none"]]), [["Wind", "strong now"], ["Next", "18:30 Five-a-side"], ["Rain", "none"]]);
+  for (const odd of [undefined, null, "x", [["one"], ["", "x"], [1, 2], null]]) assert.deepEqual(rows(odd), [["Looked at", "The server"], ["To stop", "say “stop”"]]);
+});
+
 test("a yes says how it counts, and only a question from his phone says to tap", () => {
   const room = { say: "“yes, go ahead”", counts: "only in your voice", ms: 10_000, ageMs: 2_000, from: "room" };
   const spoken = bodyOf({ activity: "needs", said: "Restart Jellyfin, sir?", yes: room, sinceMs: 500 });

@@ -119,7 +119,7 @@ export function cityDraw(apps: Apps): Record<string, unknown> {
 
 export function cityBody(health: HealthPage, apps: Apps, more: Pick<ServerParts, "restarts" | "since">, now: Date, worked: string | null = null): LookBody {
   const bad = apps.down.length + apps.unwell.length > 0;
-  if (!bad && apps.sees === "failed") return { ...failedBody("the apps", worked, [["Up for", upFor(health.upSeconds)], ["Memory", memoryLine(health)]]), kick: "The server", big: appsBig(apps), sub: cut(`${apps.why ?? "Beszel didn’t answer"}. ${failedBody("the apps", worked).sub}`, 200) };
+  if (!bad && apps.sees === "failed") return { ...failedBody("the apps", worked, [["Up for", upFor(health.upSeconds)], ["Memory", memoryLine(health)]]), kick: "The server", big: appsBig(apps), sub: cut(`${apps.why?.replace(/'/g, "’") ?? "Beszel didn’t answer"}. ${failedBody("the apps", worked).sub}`, 200) };
   const running = apps.sees === "ok" ? `${apps.running} of ${apps.meant}` : null;
   const lines = [
     downLine(apps.down, more.since ?? (() => null), now),
@@ -197,7 +197,7 @@ export function healthBody(health: HealthPage, apps: Apps, report: DoctorReport,
     health.heat === null ? null : { name: "Heat", says: `${Math.round(health.heat.celsius)}°`, share: Math.max(0, health.heat.celsius) / 100, tone: checkTone[health.heatState] },
     memory === null ? null : { name: "Memory", says: `${Math.round(memory * 100)}%`, share: memory, tone: health.memoryState === "problem" ? "bad" : memory >= nearFull ? "next" : "watch" },
     disk === null ? null : { name: "Disk", says: `${Math.round(disk * 100)}%`, share: disk, tone: health.diskState === "problem" ? "bad" : health.diskState === "warn" || disk >= nearFull ? "next" : "watch" },
-    health.cpu === null ? null : { name: "Processor", says: `${health.cpu}%`, share: health.cpu / 100, tone: health.cpuState === "ok" ? "jarvis" : checkTone[health.cpuState] },
+    health.cpu === null ? null : { name: "CPU", says: `${health.cpu}%`, share: health.cpu / 100, tone: health.cpuState === "ok" ? "jarvis" : checkTone[health.cpuState] },
   ].filter((dial) => dial !== null);
   const front = apps.all.find((app) => app.id === "caddy");
   const wifi = wifiWords(report);

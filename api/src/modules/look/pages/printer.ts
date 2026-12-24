@@ -12,6 +12,7 @@ export const endedShownMs = 12 * 60 * 60_000;
 export const foundShownMs = 30 * 60_000;
 export const modelsShown = 3;
 export const cardNameMost = 28;
+const gap = "\u00a0";
 
 export type ModelCard = { name: string; note: string; more: string | null; tone: LookTone; shape: string | null; picture: string | null };
 export type ModelsFacts = { ready: { title: string; minutes: number }[]; readyCount: number; saved: number; cards: ModelCard[]; finds: boolean; found: { query: string; count: number; cards: ModelCard[]; at: string } | null };
@@ -48,7 +49,7 @@ export function spanWords(minutes: number): string {
   if (minutes < 1) return "under a minute";
   const hours = Math.floor(minutes / 60);
   const rest = Math.round(minutes % 60);
-  return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, "0")}`;
+  return hours === 0 ? `${rest}${gap}min` : rest === 0 ? `${hours}${gap}h` : `${hours}${gap}h${gap}${String(rest).padStart(2, "0")}`;
 }
 
 export function moneyWords(pence: number): string {
@@ -106,7 +107,7 @@ function endedBody(facts: PrinterFacts): LookBody | null {
   const { ended } = facts;
   if (ended === null) return null;
   const share = ended.result === "finished" ? 1 : ended.layer !== null && ended.layers !== null && ended.layers > 0 ? Math.min(1, ended.layer / ended.layers) : null;
-  const rows: [string, string | null][] = [["Took", ended.minutes === null ? null : spanWords(ended.minutes)], ["Cost", ended.pence === null ? null : moneyWords(ended.pence)], ["Used", ended.grams === null || ended.result !== "finished" ? null : `${Math.round(ended.grams)} g`], ["Got to layer", ended.result === "finished" ? null : layerWords(ended.layer, ended.layers)]];
+  const rows: [string, string | null][] = [["Took", ended.minutes === null ? null : spanWords(ended.minutes)], ["Cost", ended.pence === null ? null : moneyWords(ended.pence)], ["Used", ended.grams === null || ended.result !== "finished" ? null : `${Math.round(ended.grams)}${gap}g`], ["Got to layer", ended.result === "finished" ? null : layerWords(ended.layer, ended.layers)]];
   const at = ended.clock === null ? "" : ` ${ended.clock}`;
   if (ended.result === "finished") return bodyOf({ kick: `Finished${at}`, big: "It’s done", sub: ended.minutes === null ? "Take it off once the bed’s cool." : `It took ${spanWords(ended.minutes)}. Take it off once the bed’s cool.`, rows, tone: "watch", draw: drawn(facts, share, "ended") });
   if (ended.result === "stopped") return bodyOf({ kick: `Stopped${at}`, big: "Stopped", sub: "It was stopped before it was done.", rows, tone: "soft", draw: drawn(facts, share, "ended") });
@@ -115,8 +116,8 @@ function endedBody(facts: PrinterFacts): LookBody | null {
 }
 
 function idleBody(facts: PrinterFacts): LookBody {
-  const loaded = facts.loaded === null ? null : facts.loaded.left === null ? facts.loaded.type : `${facts.loaded.type}, about ${facts.loaded.left} g`;
-  return emptyBody({ kick: "The printer", big: "Nothing printing", sub: `${facts.loaded === null ? "" : facts.loaded.left === null ? `${facts.loaded.type} is loaded. ` : `${facts.loaded.type} is loaded, about ${facts.loaded.left} g of it. `}Start one from your phone.`, rows: [["Loaded", loaded], ["Needs doing", facts.upkeep[0] === undefined ? null : typed(facts.upkeep[0])], ["Using", facts.watts === null ? null : `${Math.round(facts.watts)} watts`]], tone: "media", draw: { ...drawn(facts, null, "idle"), shape: null, plate: null, camera: null, words: null } });
+  const loaded = facts.loaded === null ? null : facts.loaded.left === null ? facts.loaded.type : `${facts.loaded.type}, about ${facts.loaded.left}${gap}g`;
+  return emptyBody({ kick: "The printer", big: "Nothing printing", sub: `${facts.loaded === null ? "" : facts.loaded.left === null ? `${facts.loaded.type} is loaded. ` : `${facts.loaded.type} is loaded, about ${facts.loaded.left}${gap}g of it. `}Start one from your phone.`, rows: [["Loaded", loaded], ["Needs doing", facts.upkeep[0] === undefined ? null : typed(facts.upkeep[0])], ["Using", facts.watts === null ? null : `${Math.round(facts.watts)}${gap}watts`]], tone: "media", draw: { ...drawn(facts, null, "idle"), shape: null, plate: null, camera: null, words: null } });
 }
 
 export function printingBody(facts: PrinterFacts, at: Date): LookBody {
@@ -140,7 +141,7 @@ export function frameBody(facts: PrinterFacts, at: Date): LookBody | null {
   const pictures = facts.lapseCount === 0 ? null : busy ? `${facts.lapseCount} picture${facts.lapseCount === 1 ? "" : "s"} so far` : lapse === null ? null : `${lapse.frames.length} pictures`;
   if (!busy) {
     const clock = camera?.last?.clock ?? facts.ended?.clock ?? null;
-    return bodyOf({ kick: clock === null ? "The camera" : `The camera, ${clock}`, big: lapse === null ? "The last picture" : "The whole print", sub: lapse === null ? "Taken as it ended." : "Every picture I kept, from the first layer to the last.", rows: [["Timelapse", pictures], ["Ended", facts.ended?.clock]], tone: "jarvis", draw: { ...drawn(facts, share, "ended"), lapse, look: null } });
+    return bodyOf({ kick: clock === null ? "The camera" : `The camera, ${clock}`, big: lapse === null ? "The last picture" : facts.ended?.result === "finished" ? "The whole print" : "As far as it got", sub: lapse === null ? "Taken as it ended." : "Every picture I kept, from the first layer to the last.", rows: [["Timelapse", pictures], ["Ended", facts.ended?.clock]], tone: "jarvis", draw: { ...drawn(facts, share, "ended"), lapse, look: null } });
   }
   if (camera === null) return null;
   const kick = camera.live && camera.at !== null ? `The camera, ${clockOf(camera.at)}` : "The camera";
@@ -166,14 +167,14 @@ export function plateBody(facts: PrinterFacts, at: Date): LookBody | null {
   const busy = facts.now !== null && isBusy(facts.now.state);
   const { shape } = facts;
   if ((!busy && !endedLately(facts, at)) || ((shape === null || shape.state !== "ready" || shape.size === null) && facts.plate === null)) return null;
-  const rows: [string, string | null][] = [["Sliced for", shape?.bed == null ? null : plateWords(shape.bed)], [busy ? "Uses" : "Used", facts.grams === null ? null : `${Math.round(facts.grams)} g`], ["Left on the reel", facts.spool === null ? null : `about ${facts.spool.left} g`]];
+  const rows: [string, string | null][] = [["Sliced for", shape?.bed == null ? null : plateWords(shape.bed)], [busy ? "Uses" : "Used", facts.grams === null ? null : `${Math.round(facts.grams)}${gap}g`], ["Left on the reel", facts.spool === null || (busy && !facts.live) ? null : `about ${facts.spool.left}${gap}g`]];
   const share = busy && facts.now !== null ? shareOf(facts.now) : 1;
   if (shape === null || shape.state !== "ready" || shape.size === null) return bodyOf({ kick: "The slicer’s picture", big: "The plate", sub: "How it looked when you sliced it.", rows, tone: "civic", draw: drawn(facts, share, "plate") });
   const [wide, deep, tall] = shape.size.map((side) => Math.max(1, Math.round(side / 10)));
-  const size = `${wide} × ${deep} mm`;
-  if (shape.from === "mesh") return bodyOf({ kick: "From above", big: size, sub: `And ${tall} mm tall. It’s from your model’s own file, so I can’t say where on the plate it sits.`, rows, tone: "civic", draw: drawn(facts, share, "plate") });
+  const size = `${wide} × ${deep}${gap}mm`;
+  if (shape.from === "mesh") return bodyOf({ kick: "From above", big: size, sub: `And ${tall}${gap}mm tall. It’s from your model’s own file, so I can’t say where on the plate it sits.`, rows, tone: "civic", draw: drawn(facts, share, "plate") });
   const pieces = shape.pieces;
-  return bodyOf({ kick: "From above", big: pieces === null ? size : pieces === 1 ? "One part" : `${numbers[pieces] ?? pieces} parts`, sub: pieces === null ? `On a ${facts.bed} plate, ${tall} mm tall.` : `${size}, on a ${facts.bed} plate.`, rows, tone: "civic", draw: { ...drawn(facts, share, "plate"), words: `${facts.bed} mm` } });
+  return bodyOf({ kick: "From above", big: pieces === null ? size : pieces === 1 ? "One part" : `${numbers[pieces] ?? pieces} parts`, sub: pieces === null ? `On a ${facts.bed} plate, ${tall}${gap}mm tall.` : `${size}, on a ${facts.bed} plate.`, rows, tone: "civic", draw: { ...drawn(facts, share, "plate"), words: `${facts.bed}${gap}mm` } });
 }
 
 const cardTones: readonly LookTone[] = ["watch", "jarvis", "civic"];
@@ -214,7 +215,7 @@ export async function modelsFacts(parts: PrinterLookParts, now: Date): Promise<M
 export function modelsBody(models: ModelsFacts | null, facts: PrinterFacts | null): LookBody {
   if (models === null) return failedBody("your models");
   const busy = facts?.now != null && isBusy(facts.now.state);
-  const loaded = facts?.loaded == null ? null : facts.loaded.left === null ? facts.loaded.type : `${facts.loaded.type}, about ${facts.loaded.left} g`;
+  const loaded = facts?.loaded == null ? null : facts.loaded.left === null ? facts.loaded.type : `${facts.loaded.type}, about ${facts.loaded.left}${gap}g`;
   const { ready, readyCount, saved, found } = models;
   const kick = busy ? "Your models" : facts !== null && facts.live ? "Nothing printing" : "Your models";
   const draw = { kind: "models", cards: models.cards, found: found?.cards ?? null };

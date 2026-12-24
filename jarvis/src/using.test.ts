@@ -82,6 +82,35 @@ test("what he's looking at goes to a hub that said it takes it, by id and state 
   wall.close();
 });
 
+test("a long answer keeps what he looked at till he's finished saying it", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let at = 0;
+  const sent: WallReport[] = [];
+  const wall = createWall({ now: () => at, gapMs: 0, heartbeatMs: 60_000, send: async (report) => (sent.push(report), ["using"]) });
+  const pass = async () => {
+    at += usingLingerMs + 1;
+    t.mock.timers.tick(usingLingerMs + 1);
+    await settled();
+  };
+  await wall.ready();
+  const answer = wall.chat.answer();
+  answer.looking?.("get_forecast");
+  answer.looked?.("get_forecast", true);
+  let over: () => void = () => undefined;
+  const said = wall.during("speaking", () => new Promise<void>((done) => (over = done)));
+  answer.end(true);
+  await pass();
+  await pass();
+  wall.chat.listening(true);
+  await settled();
+  assert.deepEqual([sent.at(-1)?.activity, sent.at(-1)?.using], ["speaking", [{ id: "weather", state: "done" }]]);
+  over();
+  await said;
+  await pass();
+  assert.equal("using" in (sent.at(-1) as WallReport), false);
+  wall.close();
+});
+
 test("a new question starts with nothing looked at, and an old answer's late tool never shows on it", async () => {
   const { wall, last } = wallFor(() => ["using"]);
   await wall.ready();

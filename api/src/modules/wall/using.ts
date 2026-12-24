@@ -186,12 +186,8 @@ function cut(text: string, most: number): string {
   return points.length <= most ? points.join("") : `${points.slice(0, most - 1).join("").trimEnd()}…`;
 }
 
-export function serverRows(tiles: readonly { id: string; state: string; line: string }[] | null): Row[] | null {
-  if (tiles === null) return null;
-  const seen = tiles.filter((tile) => tile.state !== "unchecked" && tile.state !== "off");
-  if (seen.length === 0) return null;
-  const down = seen.filter((tile) => tile.state === "problem").length;
-  return [["Running", `${seen.length - down} of ${seen.length}`]];
+export function serverRows(apps: { sees: string; running: number; meant: number } | null): Row[] | null {
+  return apps === null || apps.sees !== "ok" ? null : [["Running", `${apps.running} of ${apps.meant}`]];
 }
 
 export function nextEventRow(event: { title: string; clock: string } | null): Row[] {
@@ -200,7 +196,8 @@ export function nextEventRow(event: { title: string; clock: string } | null): Ro
   return [["Next", `${event.clock} ${cut(event.title, room)}`]];
 }
 
-export function nextTrainRow(train: { leaves: string; platform: string | null; cancelled: boolean } | null): Row[] {
+export function nextTrainRow(train: { leaves: string; expected?: string | null; delayed?: boolean; platform: string | null; cancelled: boolean } | null): Row[] {
   if (train === null) return [];
-  return [["Your train", train.cancelled ? `${train.leaves}, cancelled` : train.platform === null ? train.leaves : cut(`${train.leaves}, platform ${train.platform}`, mostRowValue)]];
+  const now = train.cancelled ? "cancelled" : train.delayed === true ? "delayed" : train.expected != null && train.expected !== train.leaves ? `now ${train.expected}` : train.platform === null ? null : `platform ${train.platform}`;
+  return [["Your train", now === null ? train.leaves : cut(`${train.leaves}, ${now}`, mostRowValue)]];
 }

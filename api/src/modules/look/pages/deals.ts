@@ -35,6 +35,10 @@ function worthIt(row: DealPageRow): boolean {
   return row.verdict === "great" || row.verdict === "under";
 }
 
+function worthCount(page: DealPage): number {
+  return page.rows.filter((row) => priced(row) && worthIt(row) && !row.snoozed).length;
+}
+
 function dayWords(day: string, now: Date): string {
   const at = new Date(`${day}T12:00:00Z`);
   return `${days.format(at)}${at.getUTCFullYear() === now.getUTCFullYear() ? "" : ` ${at.getUTCFullYear()}`}`;
@@ -108,7 +112,7 @@ function picked(rows: readonly DealPageRow[], now: Date): { picks: Record<string
 export function worthBody(page: DealPage, alerts: number | null, now: Date): LookBody {
   const good = page.rows.filter(priced).filter((row) => worthIt(row) && !row.snoozed);
   const close = page.rows.filter(priced).filter((row) => row.under < 0 && row.under >= -closeWithin && !row.snoozed).sort((a, b) => b.under - a.under);
-  const rows: [string, string | null][] = [["Under your price", `${page.worth} of ${page.watching}`], ["Alerts today", alerts === null ? null : String(alerts)]];
+  const rows: [string, string | null][] = [["Under your price", `${good.length} of ${page.watching}`], ["Alerts today", alerts === null ? null : String(alerts)]];
   if (good.length === 0) {
     const near = close[0];
     return emptyBody({ kick: "Nothing under your prices", big: "None just now", sub: near === undefined ? "I’m still looking, and I’ll buzz you when one turns up." : `${close.length === 1 ? "One is" : `${close.length} are`} getting close. The nearest is ${cut(near.name, 40)}, ${-near.under}% over.`, rows, tone: "watch" });
@@ -118,11 +122,12 @@ export function worthBody(page: DealPage, alerts: number | null, now: Date): Loo
 }
 
 export function everyBody(page: DealPage, now: Date): LookBody {
-  const close = page.rows.filter((row) => priced(row) && row.under < 0 && row.under >= -closeWithin).length;
+  const close = page.rows.filter((row) => priced(row) && row.under < 0 && row.under >= -closeWithin && !row.snoozed).length;
   const none = page.rows.filter((row) => row.matches === 0).length;
   const groups = groupsOf(page.rows);
+  const worth = worthCount(page);
   const top = page.rows.filter(priced).find((row) => worthIt(row) && !row.snoozed) ?? null;
-  return bodyOf({ kick: page.watching === 1 ? "The one I’m watching" : `All ${page.watching}`, big: page.worth === 0 ? "None under yet" : `${page.worth} worth it`, sub: groups.length === 0 ? "None of them has a price to compare just now." : "Left of the line is under your price.", rows: [["Getting close", close === 0 ? null : String(close)], ["Nothing listed", none === 0 ? null : String(none)], ["Checked", page.at === null ? null : clockOf(page.at)]], tone: "jarvis", draw: { kind: "all", groups, parked: parkedOf(page.rows), best: top === null ? null : { key: top.id, name: cut(top.name, 24), price: poundsOf(top.best) }, ...picked(page.rows, now) } });
+  return bodyOf({ kick: page.watching === 1 ? "The one I’m watching" : `All ${page.watching}`, big: worth === 0 ? "None under yet" : `${worth} worth it`, sub: groups.length === 0 ? "None of them has a price to compare just now." : "Left of the line is under your price.", rows: [["Getting close", close === 0 ? null : String(close)], ["Nothing listed", none === 0 ? null : String(none)], ["Checked", page.at === null ? null : clockOf(page.at)]], tone: "jarvis", draw: { kind: "all", groups, parked: parkedOf(page.rows), best: top === null ? null : { key: top.id, name: cut(top.name, 24), price: poundsOf(top.best) }, ...picked(page.rows, now) } });
 }
 
 export function dealsLook(parts: DealsLookParts): LookReader | undefined {

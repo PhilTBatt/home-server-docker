@@ -136,10 +136,10 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const old = (open.id === "bench" && open.what === undefined ? [options.oldBench?.() ?? "circuit"] : oldPagesOf(nameOf(open))).find((one) => !openOnlyPages.includes(one) || options.pageDetails?.[one] !== undefined);
     return old === undefined ? {} : { old };
   };
-  const shownView = () => {
-    const whole = deskNow();
-    const { using, ...rest } = whole;
-    const view = using === undefined || wasLocked ? rest : options.mode?.() === "guest" ? { ...rest, using: guestUsing(using) } : whole;
+  const shownView = (caller?: string) => {
+    const { using, rows, ...rest } = deskNow();
+    const guest = options.mode?.() === "guest";
+    const view = wasLocked ? rest : { ...rest, ...(using === undefined ? {} : { using: guest ? guestUsing(using) : using }), ...(rows === undefined || guest || caller === "jarvis" ? {} : { rows }) };
     const privateNow = privateIds.filter(hidden);
     if (wasLocked) return withShow({ ...view, page: null, privateNow, lockdown: true as const });
     if (view.page === null || shut().open(view.page)) return withShow({ ...view, page: null, privateNow });
@@ -329,7 +329,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     while (!signal.aborted && deskNow().seq === Number(after) && privateKey() === privateBefore && presenceKey() === presenceBefore && ringKey() === ringBefore && Date.now() - started < waitMs) {
       await desk.waitForChange(Number(after), Math.min(privacyCheckMs, waitMs - (Date.now() - started)), signal);
     }
-    return reply.header("cache-control", "no-store").send(shownView());
+    return reply.header("cache-control", "no-store").send(shownView(request.caller));
   });
 
   app.get("/weather", quiet, async (_request, reply) => {

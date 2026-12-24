@@ -878,6 +878,28 @@ test("what he's looking at and the yes he waits for reach the wall; guests see o
   assert.match(bad.json().error, /^using must be a list/);
 });
 
+test("the facts under his words reach a screen, never Jarvis, guests or a locked wall", async () => {
+  const desk = createJarvisDesk();
+  const now: { mode: string; locked: boolean; caller: "wall" | "jarvis" } = { mode: "normal", locked: false, caller: "wall" };
+  const app = Fastify();
+  await app.register(cookie);
+  app.decorateRequest("caller", "wall");
+  app.addHook("onRequest", async (request) => void (request.caller = now.caller));
+  app.register(wall, { prefix: "/wall", features: allOn, settings, desk, now: () => 1000, waitMs: 20, mode: () => now.mode, locked: () => now.locked });
+  const rows = async () => (await app.inject({ method: "GET", url: "/wall/jarvis" })).json().rows;
+  desk.report({ activity: "speaking", muted: false, heard: null, said: "Just the one.", lookUp: null }, 1000);
+  desk.tellRows?.([["Next", "18:30 Dentist"]]);
+  assert.deepEqual(await rows(), [["Next", "18:30 Dentist"]]);
+  now.caller = "jarvis";
+  assert.equal(await rows(), undefined);
+  now.caller = "wall";
+  now.mode = "guest";
+  assert.equal(await rows(), undefined);
+  now.mode = "normal";
+  now.locked = true;
+  assert.equal(await rows(), undefined);
+});
+
 test("in lockdown the wall isn't told what he's looking at", async () => {
   const desk = createJarvisDesk();
   let locked = false;

@@ -263,7 +263,7 @@ export function libraryLook(parts: LibraryParts): LookReader | undefined {
   };
 
   return async ({ tab, guest, now }) => {
-    const help = parts.help?.() ?? noHelp;
+    const help = guest ? noHelp : (parts.help?.() ?? noHelp);
     const shown = library?.shown() ?? null;
     const downloads = sources.downloads && !guest;
     const newest = sources.newest || sources.coming;

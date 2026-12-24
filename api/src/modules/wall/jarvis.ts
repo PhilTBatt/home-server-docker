@@ -1,7 +1,7 @@
 import { readAnswers, tidyText } from "../talk/desk.js";
 import { pageHeldLongestMs, pageShownMs, resolvePage, usualShownMs, type PageBy } from "./pages.js";
 import { pageOf, placeOf } from "./places.js";
-import { readUsing, readYes, sameUsing, sameYes, yesView, type Using, type YesAsked, type YesView } from "./using.js";
+import { readUsing, readYes, sameUsing, sameYes, yesView, type Row, type Using, type YesAsked, type YesView } from "./using.js";
 
 export const activities = ["waiting", "heard", "listening", "thinking", "looking", "speaking", "done", "needs"] as const;
 export const voices = ["owner", "other", "unknown"] as const;
@@ -28,7 +28,7 @@ export type LookUp = { step: LookUpStep; searches: number; cards: LookUpCard[] }
 export type JarvisReport = { activity: Activity; muted: boolean | null; heard: Heard | null; said: string | null; lookUp: LookUp | null; answers?: string[]; using?: Using[]; yes?: YesAsked };
 export type OpenPage = { id: string; by: PageBy; ageMs: number; shownMs?: number; tab?: string; what?: string };
 export type HomeTab = { tab: string; ageMs: number };
-export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; lookUp: LookUp | null; page: OpenPage | null; homeTab: HomeTab | null; opens: number; backs: number; answers?: string[]; using?: Using[]; yes?: YesView };
+export type JarvisView = { seq: number; running: boolean; activity: Activity; muted: boolean | null; heard: (Heard & { ageMs: number }) | null; said: string | null; saidAgeMs: number | null; lookUp: LookUp | null; page: OpenPage | null; homeTab: HomeTab | null; opens: number; backs: number; answers?: string[]; using?: Using[]; rows?: Row[]; yes?: YesView };
 
 const fields = ["activity", "muted", "heard", "said", "lookUp", "answers", "using", "yes"];
 const heardFields = ["text", "voice", "slot"];
@@ -111,6 +111,7 @@ type Forgotten = { heard: Heard | null; said: string | null };
 
 export type JarvisDesk = {
   report(report: JarvisReport, at: number): number;
+  tellRows?(rows: readonly Row[]): void;
   view(at: number): JarvisView;
   waitForChange(after: number, ms: number, signal: AbortSignal): Promise<void>;
   openPage(id: string, by: PageBy, at: number, forMs?: number, tab?: string): number;
@@ -144,6 +145,7 @@ export function createJarvisDesk(): JarvisDesk {
   let forgotten: Forgotten = { heard: null, said: null };
   let page: { id: string; tab: string | null; what?: string; by: PageBy; at: number; shownMs: number } | null = null;
   let homeTab: { tab: string; at: number } | null = null;
+  let rows: Row[] = [];
   let opens = 0;
   let backs = 0;
   const waiters = new Set<() => void>();
@@ -187,11 +189,18 @@ export function createJarvisDesk(): JarvisDesk {
       kept = { report, heardAt, saidAt, lookUpAt, yesAt };
       lastAt = at;
       wasRunning = true;
+      if (report.activity !== "speaking") rows = [];
       if (changed) {
         seq++;
         stir();
       }
       return seq;
+    },
+    tellRows(next) {
+      if (kept.report.activity !== "speaking" || JSON.stringify(next) === JSON.stringify(rows)) return;
+      rows = next.map(([name, value]) => [name, value]);
+      seq++;
+      stir();
     },
     view(at) {
       forget(at);
@@ -199,6 +208,7 @@ export function createJarvisDesk(): JarvisDesk {
       if (wasRunning && !running(at)) {
         wasRunning = false;
         kept = { report: nothing, heardAt: null, saidAt: null, lookUpAt: null, yesAt: null };
+        rows = [];
         seq++;
         stir();
       }
@@ -218,6 +228,7 @@ export function createJarvisDesk(): JarvisDesk {
         backs,
         ...(report.answers === undefined ? {} : { answers: [...report.answers] }),
         ...(report.using === undefined ? {} : { using: report.using.map((one) => ({ ...one })) }),
+        ...(rows.length === 0 ? {} : { rows: rows.map(([name, value]): Row => [name, value]) }),
         ...(report.yes === undefined || yesAt === null ? {} : { yes: yesView(report.yes, at - yesAt) }),
       };
     },

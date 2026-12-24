@@ -123,7 +123,7 @@ test("without Beszel nothing is ever called up: the city goes grey and says why"
   await reader({ ...ask, now: new Date("2026-05-12T17:05:00Z") });
   const lost = (await reader(ask)).tabs[0].body;
   assert.equal(lost?.state, "failed");
-  assert.equal(lost?.sub, "Beszel can't reach its agent just now. It last worked at 18:05. I’ll keep trying.");
+  assert.equal(lost?.sub, "Beszel can’t reach its agent just now. It last worked at 18:05. I’ll keep trying.");
   assert.equal(lost?.draw, null);
 });
 
@@ -148,7 +148,7 @@ test("when it stopped is said plainly, and never guessed", () => {
 
 test("Health says only what was read: no dial, no cell and no row for what wasn't", async () => {
   const all = await page();
-  assert.deepEqual(drawn(all, "health").dials.map((dial) => dial.name), ["Heat", "Memory", "Disk", "Processor"]);
+  assert.deepEqual(drawn(all, "health").dials.map((dial) => dial.name), ["Heat", "Memory", "Disk", "CPU"]);
   assert.deepEqual(drawn(all, "health").cells.map((cell) => [cell.name, cell.says]), [["Apps", "14 of 16"], ["Front door", "answering"], ["Internet", "answers, 0.1\u00a0s"], ["Wi\u2011Fi", "steady"], ["Updates", "3 waiting"], ["Backups", "none yet"]]);
   assert.deepEqual([bodyOn(all, "health").big, bodyOn(all, "health").sub], ["Needs a look", "Two apps aren’t running. The rest’s fine."]);
   assert.deepEqual(rowsOn(all, "health"), { Backups: "none yet", Updates: "3\u00a0waiting, 2 security", "Last checked": "18:20" });

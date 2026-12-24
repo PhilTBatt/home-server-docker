@@ -11,6 +11,7 @@ export type AskParts = {
   switches: (now: Date) => JarvisSwitchesView | null;
   pages: (guest: boolean) => readonly ListedPage[];
   hub: () => Promise<ReadonlySet<HubNeed>>;
+  off?: () => readonly string[];
   names: () => AskNames | Promise<AskNames>;
   most?: (now: Date) => Promise<string | null>;
   made?: (now: Date) => Promise<AskMade>;
@@ -93,7 +94,8 @@ const none: AskNames = { light: null, tv: null, app: null };
 export function askLook(parts: AskParts): LookReader {
   return async (ask) => {
     const heard = parts.phrases?.(ask.now);
-    const told = heard === undefined || heard.stale || heard.phrases.length === 0 ? null : new Set(heard.phrases.map((one) => one.id));
+    const off = parts.off?.() ?? [];
+    const told = heard === undefined || heard.stale || heard.phrases.length === 0 ? null : new Set(heard.phrases.filter((one) => !one.hub.some((name) => off.includes(name))).map((one) => one.id));
     const [hub, names, most, made] = await Promise.all([within(parts.hub()), within(Promise.resolve(parts.names())), ask.guest ? null : within(parts.most?.(ask.now)), ask.guest ? null : within(parts.made?.(ask.now))]);
     const real = names ?? none;
     const can: AskCan = { told, his: hisNeeds(parts.switches(ask.now)), hub: hub ?? new Set(), names: ask.guest ? { light: real.light === null ? null : "lights", tv: null, app: null } : real, guest: ask.guest };
