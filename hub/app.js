@@ -38,7 +38,6 @@ import { foundChoices, lastModelRef, loadModels, showModelsCard } from "./models
 import { libraryModelFor, loadModelLibrary, openLibraryModel, showModelLibraryCard } from "./modellib-card.js";
 import { loadSensors, showSensorsCard } from "./room-sensors.js";
 import { loadGuide, showGuideCard } from "./room-guide.js";
-import { loadGadgets, showGadgetsCard, stopGadgets } from "./gadgets-card.js";
 import { designOn, openDesign, remixChips, showDesignSheet } from "./design-sheet.js";
 import { loadUpkeep, showUpkeepCard, upkeepEveryMs } from "./upkeep-card.js";
 import { filamentEveryMs, loadFilament, showFilamentCard } from "./filament-card.js";
@@ -813,7 +812,6 @@ function showView(loggedIn) {
   if (!loggedIn) levels.leaveOvers();
   if (!loggedIn) stopScan();
   if (!loggedIn) void emailPage.load(false);
-  if (!loggedIn) stopGadgets();
   if (!loggedIn) wandTab(false);
 
   if (loggedIn) {
@@ -2727,7 +2725,6 @@ function pageShown(route, move) {
   if (counting && move !== "up" && move !== "still") countShown(route, move);
   if (route.page !== "parts") stopScan();
   byId("workshop-said").hidden = true;
-  if (route.page !== "gadgets") stopGadgets();
   if (route.page === "media" && route.view === "watch" && libraryCard.arrived()) loadedAt.delete("lib-card");
   wandTab(route.page === "wall" && route.view === "wand");
   refreshHome();
@@ -2911,7 +2908,6 @@ function showHome(features) {
   showModelsCard(features.models === true, sheets, () => loadPrintList(), { on: designOn, open: (request, button) => openDesign({ request, button }) });
   showSensorsCard(features.sensors === true, sheets);
   showGuideCard();
-  showGadgetsCard(sheets, () => loadCard("gadgets-card"));
   showUpkeepCard(features.printer === true, sheets);
   showFilamentCard(features.printer === true, sheets);
   showWorklogCard(sheets, openPastPrint);
@@ -2998,7 +2994,6 @@ const cardLoads = {
   "door-card": { every: leastEveryMs, load: () => loadDoor() },
   "sensors-card": { every: 60_000, load: () => loadSensors() },
   "guide-card": { every: leastEveryMs, load: () => loadGuide() },
-  "gadgets-card": { every: leastEveryMs, load: () => loadGadgets() },
   "here-card": { every: hereEveryMs, load: () => loadHere() },
   "calendar-card": { every: calendarEveryMs, load: () => loadCalendar() },
   "mail-card": { every: mailEveryMs, load: () => loadMail() },

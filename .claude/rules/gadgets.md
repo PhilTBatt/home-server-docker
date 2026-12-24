@@ -1,8 +1,6 @@
 ---
 paths:
   - "api/src/modules/gadgets/**"
-  - "hub/gadgets-card.js"
-  - "hub/gadgets-card.test.js"
 ---
 
 # Gadgets
@@ -52,4 +50,3 @@ paths:
 - The hub hears from a pad only on a press, so the page says when it was last heard and never "connected". A heartbeat would be the gadget's own route in `gadgetRoutes`, with a record.
 - Every label on the page is in `hub/index.html` or a constant at the top of `hub/gadgets-card.js`; outside text (a gadget's name, the pad's own name, an asker's name) goes in with `textContent` only.
 - A dial's `turn` is refused with `turnSaid` until dials are built: `presses.ts` never runs a press move for a turn.
-- When the screen comes back on with the Gadgets page open, the card's own `visibilitychange` listener starts the listening and the re-reads itself (`watchAll`, `readSoon`): the app's reload is skipped inside its five seconds, so don't lean on it. A redraw keeps each gadget's open fold (`folds`) and the focused button (`focused`). A saved page the wall hasn't got is worded by `pageWords` ("not on the wall now") in the row and the sheet, and only when the page has a list of pages to compare with. Kinds in `joinsAgain` (the pad) get no New token button: their service keeps the token in its own file, so it's Remove and join again. The drawing's letters are sized in the drawing's own units, so `hub/gadgets-card.test.js` works out what they come to on a 320 px phone (the drawing is 258 px wide there, measured in Chrome) and holds them to 12 px.

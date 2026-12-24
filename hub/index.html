@@ -1842,65 +1842,6 @@
         </div>
       </div>
 
-      <div id="page-gadgets" class="tab" hidden>
-        <header class="page-top">
-          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
-          <h1>Gadgets</h1>
-        </header>
-        <section id="gadgets-card" class="card" aria-labelledby="gadgets-heading" hidden>
-          <h2 id="gadgets-heading" class="card-label">Gadgets</h2>
-          <div id="gadgets-asking" class="gp-asking" hidden>
-            <p id="gadgets-asking-name"></p>
-            <p id="gadgets-code" class="gp-code" aria-label="The code"></p>
-            <p id="gadgets-asking-how" class="small"></p>
-            <button id="gadgets-allow" class="primary" type="button">Allow</button>
-          </div>
-          <div id="gadgets-empty" hidden>
-            <p>No gadgets yet.</p>
-            <p class="small">A gadget is something with buttons that you've let join the hub. For now that's a game pad plugged into the server. Plug it in, then on the server run <span class="gp-command">bash host/pad.sh join</span>. It prints a 4-digit code, and the same code comes up here with an Allow button. README's "A game controller, straight to the server" has every step.</p>
-          </div>
-          <p id="gadgets-guest" class="small" hidden>Hidden while the hub's in guest mode.</p>
-          <ul id="gadgets-list" class="rl-list"></ul>
-          <p id="gadgets-status" class="small" aria-live="polite"></p>
-          <p id="gadgets-load" class="small" aria-live="polite"></p>
-          <dialog id="gadgets-sheet" class="sheet" aria-labelledby="gadgets-sheet-title">
-            <div class="sheet-top">
-              <h2 id="gadgets-sheet-title">A button</h2>
-              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
-            </div>
-            <form id="gadgets-form">
-              <p id="gadgets-usual" class="small"></p>
-              <label for="gadgets-press">When it's pressed</label>
-              <select id="gadgets-press"></select>
-              <div id="gadgets-press-with" class="gp-with" hidden>
-                <label id="gadgets-press-choice-label" for="gadgets-press-choice">Which page</label>
-                <select id="gadgets-press-choice"></select>
-                <label id="gadgets-press-number-label" for="gadgets-press-number">How many</label>
-                <input id="gadgets-press-number" type="text" inputmode="numeric" maxlength="3" autocomplete="off">
-              </div>
-              <label for="gadgets-hold">When it's held down</label>
-              <select id="gadgets-hold"></select>
-              <div id="gadgets-hold-with" class="gp-with" hidden>
-                <label id="gadgets-hold-choice-label" for="gadgets-hold-choice">Which page</label>
-                <select id="gadgets-hold-choice"></select>
-                <label id="gadgets-hold-number-label" for="gadgets-hold-number">How many</label>
-                <input id="gadgets-hold-number" type="text" inputmode="numeric" maxlength="3" autocomplete="off">
-              </div>
-              <p class="small">With something set for a hold, the press happens as you let go, and holding it down no longer repeats the press.</p>
-              <p id="gadgets-form-status" class="small" aria-live="polite"></p>
-              <button id="gadgets-save" class="primary" type="submit">Save</button>
-              <button id="gadgets-one-default" class="rl-button gp-back" type="button" hidden>Back to default</button>
-            </form>
-            <div id="gadgets-token" hidden>
-              <textarea id="gadgets-lines" class="rs-lines" rows="2" readonly spellcheck="false" aria-label="The new token"></textarea>
-              <button id="gadgets-copy" class="primary" type="button">Copy the token</button>
-              <p id="gadgets-copied" class="small" aria-live="polite"></p>
-              <p id="gadgets-where" class="small"></p>
-            </div>
-          </dialog>
-        </section>
-      </div>
-
       <div id="page-health" class="tab" hidden>
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
