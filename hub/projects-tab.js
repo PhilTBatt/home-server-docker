@@ -37,7 +37,7 @@ async function reasonOf(response) {
 }
 
 /**
- * @param {{ ideas: () => boolean, over: (close: () => void) => () => void, wall?: () => boolean }} options
+ * @param {{ ideas: () => boolean, over: (close: () => void) => () => void, wall?: () => boolean, addTo?: (piece: import("./making.js").Piece, from: HTMLElement) => void }} options
  */
 export function createProjectsTab(options) {
   /** @type {(() => void) | null} */
@@ -323,6 +323,9 @@ export function createProjectsTab(options) {
     saveNext(text);
   });
   nextClear.addEventListener("click", () => saveNext(null));
+  byId("project-making").addEventListener("click", () => {
+    if (state.open !== null) options.addTo?.({ kind: "repo", id: projectKey(state.open), name: state.open.name }, byId("project-making"));
+  });
   back.addEventListener("click", () => {
     leave?.();
     leave = null;
@@ -366,6 +369,18 @@ export function createProjectsTab(options) {
       } catch {
         return false;
       }
+    },
+    /**
+     * @param {string} key
+     * @returns {Promise<"open" | "gone" | "unread">}
+     */
+    async open(key) {
+      const find = () => state.projects.find((one) => projectKey(one) === key);
+      const read = find() !== undefined || (await loadList()) !== false;
+      const project = find();
+      if (project === undefined) return read ? "gone" : "unread";
+      openProject(project);
+      return "open";
     },
     busy: () => state.open !== null,
     close() {

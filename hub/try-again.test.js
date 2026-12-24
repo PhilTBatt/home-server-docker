@@ -70,7 +70,8 @@ const routes = {
   "upkeep-card": ["/api/printer/upkeep"],
   "filament-card": ["/api/filament"],
   "worklog-card": ["/api/workshop-log/all"],
-  "make-card": ["/api/projects/last"],
+  "make-card": ["/api/projects/last", "/api/projects/making"],
+  "making-card": ["/api/projects/making"],
   "image-updates": ["/api/image-updates"],
   "lib-card": ["/api/library", "/api/library/youtube"],
   "library-card": ["/api/media/library"],
@@ -174,7 +175,7 @@ test("a card that reads has no Try again, nor has one that's off at the hub, and
 
 test("the projects, which are only there once they've been read, have it when a later read fails", async () => {
   const page = await openPage({ features: { projects: true }, replies: pageReplies() });
-  await page.open("projects");
+  await page.open("projects/list");
   page.replies["/api/projects"] = offline;
   await page.pass(6 * 60_000, 60_000);
   page.forget();

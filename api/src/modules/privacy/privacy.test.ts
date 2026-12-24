@@ -66,7 +66,7 @@ test("the list says what each store holds, how much, how long it's kept and whet
   assert.equal(reply.headers["cache-control"], "no-store");
   const body = reply.json();
   assert.equal(body.forget, false);
-  assert.deepEqual(body.stores.map((row: { id: string }) => row.id), ["dogs", "notebook", "phone-inbox", "app-opens", "month-tally", "circuits", "pc", "model-library", "model-designs", "print-list", "five-a-side", "shapes", "workshop-log", "page-review", "phone-cant-do"], "Jarvis's logs are listed only once he reports, so only with JARVIS_PRIVACY on");
+  assert.deepEqual(body.stores.map((row: { id: string }) => row.id), ["dogs", "notebook", "phone-inbox", "app-opens", "month-tally", "circuits", "pc", "making", "model-library", "model-designs", "print-list", "five-a-side", "shapes", "workshop-log", "page-review", "phone-cant-do"], "Jarvis's logs are listed only once he reports, so only with JARVIS_PRIVACY on");
   const dogs = body.stores[0];
   assert.deepEqual({ ...dogs, oldest: typeof dogs.oldest, bytes: dogs.bytes > 0 }, { id: "dogs", title: "The dog log", holds: "When the dogs were fed and walked, and whether it was logged by phone or by voice", kept: "8 days, at most 100 entries", place: "disk", read: "ok", items: 1, unit: "entries", bytes: true, oldest: "string", forget: "no", why: null }, "the list's own forget says forgetting is off");
   assert.equal((await app.inject({ url: "/privacy", cookies: phone })).statusCode, 200);

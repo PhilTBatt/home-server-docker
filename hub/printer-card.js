@@ -1,4 +1,5 @@
 // @ts-check
+import { addToProject } from "./making-card.js";
 import { openLapse } from "./printer-lapse.js";
 import { readPrintWatch } from "./printer-watch.js";
 import { costFacts, isCost, isPower, showPower, wirePower } from "./printer-power.js";
@@ -770,11 +771,15 @@ function showPast() {
   }));
 }
 
+/** @type {import("./making.js").Piece | null} */
+let pastOpened = null;
+
 /**
  * @param {HTMLElement} from
  * @param {PastRow} view
  */
 function openPast(from, view) {
+  pastOpened = { kind: "print", id: view.id, name: view.name };
   part("printer-past-title").textContent = view.name;
   const holder = part("printer-past-picture");
   holder.replaceChildren();
@@ -1180,6 +1185,9 @@ export function showPrinterCard(on, sheets, reminders = false) {
   part("printer-past-more").addEventListener("click", () => {
     pastAll = !pastAll;
     showPast();
+  });
+  part("printer-past-project").addEventListener("click", () => {
+    if (pastOpened !== null) void addToProject(pastOpened, part("printer-past-project"));
   });
   part("printer-trust").addEventListener("click", () => askFirst(sheets, part("printer-trust"), trustAskFor(shownReply), trustAgain));
   for (const id of ["printer-again", "printer-start-again"]) part(id).addEventListener("click", () => void send("/api/printer/again", {}, "Tap it again now: the hub will ask the printer afresh.", "Nothing to try again", null));

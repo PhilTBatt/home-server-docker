@@ -146,8 +146,10 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-23: Drag on your phone to turn what's on the workbench, and pinch to zoom. Your phone stays on the page it's on.
 - 2026-12-23: The wall has a new look: a drawing on each page, tabs along the bottom, and left and right on the TV's remote go along them. If you'd rather have the old one back, ask Claude Code.
 - 2026-12-24: Everything you make with is in the Workshop on your phone now: the studios, the parts drawer, printing and your log. It opens with what you last worked on, and a tap takes you straight back into it.
-- 2026-12-24: The Lab notebook and the workshop log are one Log in the Workshop on your phone: every print and board that logged itself and everything you logged by hand, in one list you can search. Its + logs something new, and any entry can go to the brain.
+- 2026-12-24: The Lab notebook and the workshop log are one Log in the Workshop on your phone: every print and board that logged itself and everything you logged by hand, in one list you can search. Any of it can go to the brain.
 - 2026-12-24: Your models look right in 3D: crisp edges, smooth curves, in the colour you last printed them, on the printer's bed at its real size. On your phone, tap two points to measure in millimetres, and it says when one won't fit the printer.
+- 2026-12-24: Start a project in the Workshop on your phone and keep a thing's circuits, models, prints, log entries, notes and next step together. Add something from its own sheet, or just look at it on the wall and tell me which project.
+- 2026-12-24 JARVIS_HUB_ACTIONS: Say add this to the walker project and I put in what's on the workbench, or what you last worked on. Name a thing and I put that in instead. Ask what's next on it and I read you the next step.
 
 ## Already told
 
