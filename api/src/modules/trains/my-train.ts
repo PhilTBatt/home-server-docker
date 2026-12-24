@@ -1,4 +1,5 @@
-import { londonDayOf } from "../rtt/clock.js";
+import { sinceWords } from "../forecast/ahead.js";
+import { dayAfter, londonDayOf } from "../rtt/clock.js";
 import { createKeptPage } from "../rtt/kept-page.js";
 import type { RunView, TrainExplorer } from "../trainexplorer/explorer.js";
 import type { RunAsk, WhereKind } from "../trainexplorer/run.js";
@@ -15,7 +16,7 @@ export type MyStop = { name: string; booked: string | null; expected: string | n
 export type MyWhere = { kind: WhereKind; stop: number | null; next: number | null; fraction: number; reported: boolean; name: string | null; nextName: string | null };
 export type MyLeg = { leaves: string; from: string; to: string; stops: MyStop[]; before: number; where: MyWhere | null; away: number | null; reported: { at: string; late: number | null } | null; coaches: number | null; source: "live" | "board" | "ends" };
 export type MyRow = { leaves: string; expected: string | null; late: number | null; delayed: boolean; cancelled: boolean; bus: boolean; platform: string | null; platformWas: string | null; leaveBy: string | null; getsIn: string | null; minutes: number | null };
-export type MyChange = { at: string; arrives: string | null; leaves: string; expected: string | null; platform: string | null; platformWas: string | null; minutes: number | null; tight: boolean; fallback: { leaves: string; getsIn: string | null } | null };
+export type MyChange = { at: string; arrives: string | null; leaves: string; expected: string | null; platform: string | null; platformWas: string | null; minutes: number | null; bus: boolean; tight: boolean; fallback: { leaves: string; getsIn: string | null } | null };
 export type MyTrain = {
   state: "ok" | "empty" | "failed";
   way: MyWay;
@@ -59,6 +60,8 @@ export const liveWithinMinutes = 40;
 export const dayReadsLeft = 160;
 export const lastAgainMs = 30 * 60_000;
 export const mostBefore = 4;
+export const tightSpare = 2;
+export const nightEnds = 3 * 60;
 
 export function hisTrain(nudge: Pick<LeaveNudge, "view"> | undefined, now: Date): { train: string; going: boolean } | null {
   const view = nudge?.view(now);
@@ -71,6 +74,12 @@ export function gapFrom(now: number, clock: string): number | null {
   if (at === null) return null;
   const gap = at - now;
   return gap < -720 ? gap + 1440 : gap > 720 ? gap - 1440 : gap;
+}
+
+export function dayOfTrain(now: Date, clock: string): string {
+  const { day, minutes } = londonNow(now);
+  const at = minutes + (gapFrom(minutes, clock) ?? 0);
+  return at >= 1440 ? dayAfter(day, 1) : at < 0 ? dayAfter(day, -1) : day;
 }
 
 const minutesBetween = (from: string | null, to: string | null) => (from === null || to === null || clockMinutes(from) === null ? null : gapFrom(clockMinutes(from) as number, to));
@@ -150,7 +159,7 @@ function changeOf(row: TrainRowMore, page: TrainPageMore, legs: MyLeg[]): MyChan
   const change = row.change;
   const second = legs[1];
   const on = second?.stops.find((stop) => stop.me === "on");
-  return { at: page.via, arrives: change.arrives, leaves: change.leaves, expected: clockIn(change.leaves, change.expected), platform: change.platform ?? on?.platform ?? null, platformWas: change.platformWas, minutes: change.minutes, tight: row.tight, fallback: row.fallback === null ? null : { leaves: row.fallback.leaves, getsIn: row.fallback.reaches } };
+  return { at: page.via, arrives: change.arrives, leaves: change.leaves, expected: clockIn(change.leaves, change.expected), platform: change.platform ?? on?.platform ?? null, platformWas: change.platformWas, minutes: change.minutes, bus: change.bus, tight: change.minutes !== null && page.walk !== null && change.minutes < page.walk + tightSpare, fallback: row.fallback === null ? null : { leaves: row.fallback.leaves, getsIn: row.fallback.reaches } };
 }
 
 export async function askMyBoard(settings: TrainSettings, now: Date): Promise<BoardReply> {
@@ -175,7 +184,10 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
   let held: Held | null = null;
   let queue: Promise<unknown> = Promise.resolve();
 
-  const wayAt = (now: Date): MyWay => (options.home !== null && londonNow(now).minutes > options.morningEnds ? "home" : "out");
+  const wayAt = (now: Date): MyWay => {
+    const { minutes } = londonNow(now);
+    return options.home !== null && (minutes > options.morningEnds || minutes < nightEnds) ? "home" : "out";
+  };
   const settingsOf = (way: MyWay): TrainSettings => (way === "home" && options.home !== null ? options.home : options.out.settings);
 
   const boardOf = async (way: MyWay, now: Date): Promise<Boarded | null> => {
@@ -219,17 +231,17 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
     return { leg: fallback, blind: live !== null };
   };
 
-  const legsOf = async (row: TrainRowMore, mine: MyRow, page: TrainPageMore, settings: TrainSettings, day: string, minutes: number, live: boolean): Promise<{ legs: MyLeg[]; cantSee: boolean }> => {
-    const due = gapFrom(minutes, mine.expected ?? mine.leaves) ?? 0;
+  const legsOf = async (row: TrainRowMore, mine: MyRow, page: TrainPageMore, settings: TrainSettings, now: Date, live: boolean): Promise<{ legs: MyLeg[]; cantSee: boolean }> => {
+    const due = gapFrom(londonNow(now).minutes, mine.expected ?? mine.leaves) ?? 0;
     const near = live && due <= liveWithinMinutes && !row.bus;
     const via = page.via !== null && settings.journey !== undefined ? settings.journey.at : null;
-    const first = await legOf(0, { from: settings.from, at: row.leaves, day, to: via ?? settings.to }, settings, near ? "live" : null);
+    const first = await legOf(0, { from: settings.from, at: row.leaves, day: dayOfTrain(now, row.leaves), to: via ?? settings.to }, settings, near ? "live" : null);
     const bare = bareLeg({ name: page.from, leaves: row.leaves, expected: mine.expected }, via === null ? { name: page.to, arrives: mine.getsIn, expected: mine.getsIn } : { name: page.via as string, arrives: row.change?.arrives ?? null, expected: null });
     const legs = [first.leg ?? bare];
     const change = row.change;
     if (via !== null && change !== null) {
       const done = first.leg?.where !== undefined && first.leg.where !== null && first.leg.where.stop !== null && first.leg.where.stop >= first.leg.stops.length - 1;
-      const second = await legOf(1, { from: via, at: change.leaves, day, to: settings.to }, settings, near && !change.bus ? (done ? "live" : "quiet") : null);
+      const second = await legOf(1, { from: via, at: change.leaves, day: dayOfTrain(now, change.leaves), to: settings.to }, settings, near && !change.bus ? (done ? "live" : "quiet") : null);
       legs.push(second.leg ?? bareLeg({ name: page.via as string, leaves: change.leaves, expected: clockIn(change.leaves, change.expected) }, { name: page.to, arrives: mine.getsIn, expected: mine.getsIn }));
     }
     return { legs, cantSee: first.leg?.where === undefined || first.leg.where === null || first.leg.where.kind === "unknown" };
@@ -258,7 +270,7 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
     const timing = way === "out" ? { walk: options.out.walk, spare: options.out.spare } : { walk: 0, spare: 0 };
     const { minutes, day } = londonNow(now);
     const board = await boardOf(way, now);
-    const checked = boards[way].last === null ? null : clockText(londonNow(new Date((boards[way].last as Boarded).at)).minutes);
+    const checked = boards[way].last === null ? null : sinceWords(new Date((boards[way].last as Boarded).at).toISOString(), now);
     const blank: MyTrain = { state: "failed", way, from: boards[way].last?.page.from ?? null, via: boards[way].last?.page.via ?? null, to: boards[way].last?.page.to ?? null, checked, standIn: false, credit: null, walk: timing.walk > 0 ? timing.walk : null, train: null, legs: [], cantSee: false, after: [], board: [], last: null };
     if (board === null) return blank;
     const page = board.page;
@@ -280,7 +292,7 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
     if (source === null) return { ...blank, state: "empty", board: rows, last };
     const mine = heldRow === null ? rows[index] : myRow(heldRow, way, timing, page.via !== null);
     const left = (gapFrom(minutes, mine.expected ?? mine.leaves) ?? 0) < 0;
-    const { legs, cantSee } = await legsOf(source, mine, page, settings, day, minutes, ask.live !== false);
+    const { legs, cantSee } = await legsOf(source, mine, page, settings, now, ask.live !== false);
     const on = legs[0].stops.find((stop) => stop.me === "on");
     const off = legs[legs.length - 1].stops.find((stop) => stop.me === "off");
     const getsIn = mine.getsIn ?? off?.expected ?? null;
@@ -294,7 +306,7 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
       state: "ok",
       standIn: live && options.explorer?.client.standIn === true,
       credit: live ? (options.explorer?.client.credit ?? null) : null,
-      train: { ...mine, leaveBy: heldRow !== null || left ? null : mine.leaveBy, platform: mine.platform ?? on?.platform ?? null, getsIn, minutes: minutesBetween(mine.expected ?? mine.leaves, getsIn), onIt: heldRow !== null || (goingIndex !== -1 && left), stops: counted, coaches: legs[0].coaches, change: changeOf(source, page, legs) },
+      train: { ...mine, leaveBy: heldRow !== null || goingIndex !== -1 || left ? null : mine.leaveBy, platform: mine.platform ?? on?.platform ?? null, getsIn, minutes: minutesBetween(mine.expected ?? mine.leaves, getsIn), onIt: heldRow !== null || (goingIndex !== -1 && left), stops: counted, coaches: legs[0].coaches, change: changeOf(source, page, legs) },
       legs,
       cantSee,
       after: rows.filter((row, place) => (heldRow === null ? place > index : (gapFrom(minutes, row.expected ?? row.leaves) ?? -1) >= 0)),

@@ -7,7 +7,7 @@ import { scoreWords } from "../fiveaside/scores.js";
 import { rainWas, wasWords, type PastHour } from "../forecast/past.js";
 import { capital, numberWords } from "../forecast/words.js";
 import type { LeaveView } from "../trains/leave.js";
-import { clockMinutes, clockText } from "../trains/alerts.js";
+import { clockMinutes } from "../trains/alerts.js";
 import { clockOf, cut, rowsOf } from "./parts.js";
 import type { LookTone } from "./types.js";
 
@@ -39,6 +39,7 @@ export const lunchLeast = 8;
 export const lunchMost = 150;
 export const placeLeast = 10;
 export const workLeast = 180;
+export const workBefore = 14 * 60;
 export const nbsp = "\u00a0";
 
 type Stay = { id: string; name: string; home: boolean; from: number; to: number | null };
@@ -74,7 +75,7 @@ function workStays(stays: Stay[], work: string | null, minute: number, day: stri
   if (work !== null) return stays.filter((stay) => stay.id === work);
   if ([0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay())) return [];
   const totals = new Map<string, number>();
-  for (const stay of stays) if (!stay.home) totals.set(stay.id, (totals.get(stay.id) ?? 0) + (stay.to ?? minute) - stay.from);
+  for (const stay of stays) if (!stay.home && stay.from < workBefore) totals.set(stay.id, (totals.get(stay.id) ?? 0) + (stay.to ?? minute) - stay.from);
   const longest = [...totals].sort((a, b) => b[1] - a[1])[0];
   return longest === undefined || longest[1] < workLeast ? [] : stays.filter((stay) => stay.id === longest[0]);
 }
@@ -100,7 +101,7 @@ function trainBit(from: BitsFrom, stays: Stay[], legs: readonly Leg[]): DayBit |
   if (journey === null && ride === null && from.minute < at) {
     const expected = nudge?.expected ?? null;
     const late = expected === null ? null : expected === "On time" ? 0 : clockMinutes(expected) === null ? null : (clockMinutes(expected) as number) - at;
-    return { ...base, to: null, words: { kick: "Your train in", big: train, sub: [between === null ? null : `${between}${late === null ? "" : `, ${runningLate(late)}`}.`, cancelled].filter(Boolean).join(" "), rows: rowsOf([leftAt === null ? ["Leave by", nudge?.leaveAt ?? null] : ["Left home", clockText(Math.round(leftAt))], ["Platform", nudge?.platform ?? null]]) } };
+    return { ...base, to: null, words: { kick: "Your train in", big: train, sub: [between === null ? null : `${between}${late === null ? "" : `, ${runningLate(late)}`}.`, cancelled].filter(Boolean).join(" "), rows: rowsOf([leftAt === null ? ["Leave by", nudge?.leaveAt ?? null] : ["Left home", clockAt(from, leftAt)], ["Platform", nudge?.platform ?? null]]) } };
   }
   const minutes = journey?.ride ?? (ride === null ? null : Math.round(ride.to - ride.from));
   const late = journey === null ? null : journey.late;
@@ -114,7 +115,7 @@ function trainBit(from: BitsFrom, stays: Stay[], legs: readonly Leg[]): DayBit |
       kick: "This morning",
       big: minutes === null ? train : spanWords(minutes),
       sub: [line, cancelled, guess].filter(Boolean).join(" "),
-      rows: rowsOf([["Left home", leftAt === null ? null : clockText(Math.round(leftAt))], ["Platform", journey?.platform ?? nudge?.platform ?? null], ["Got in", ride === null ? null : `about ${clockText(Math.round(ride.to))}`], ["Train", minutes === null ? null : `the ${train}`]]),
+      rows: rowsOf([["Left home", leftAt === null ? null : clockAt(from, leftAt)], ["Platform", journey?.platform ?? nudge?.platform ?? null], ["Got in", ride === null ? null : `about ${clockAt(from, ride.to)}`], ["Train", minutes === null ? null : `the ${train}`]]),
     },
   };
 }
@@ -129,7 +130,7 @@ function trainHomeBit(from: BitsFrom, stays: Stay[], legs: readonly Leg[]): DayB
   const home = stays.find((stay) => stay.home && stay.from >= at)?.from ?? null;
   const between = from.stations === null ? null : `${from.stations.to} to ${from.stations.from}`;
   const line = between === null ? (running === null ? null : `${capital(running)}.`) : `${between}${running === null ? "" : `, ${running}`}.`;
-  return { kind: "trainhome", from: at, to: ride?.to ?? at + (minutes ?? 30), name: "Train home", chip: journey.taken, tone: "civic", place: null, weight: 55, words: { kick: "On the way home", big: minutes === null ? journey.taken : spanWords(minutes), sub: [line, journey.by === "usual" ? "Your usual train." : null].filter(Boolean).join(" "), rows: rowsOf([["Train", `the ${journey.taken}`], ["Platform", journey.platform], ["Home by", home === null ? null : clockText(Math.round(home))]]) } };
+  return { kind: "trainhome", from: at, to: ride?.to ?? at + (minutes ?? 30), name: "Train home", chip: journey.taken, tone: "civic", place: null, weight: 55, words: { kick: "On the way home", big: minutes === null ? journey.taken : spanWords(minutes), sub: [line, journey.by === "usual" ? "Your usual train." : null].filter(Boolean).join(" "), rows: rowsOf([["Train", `the ${journey.taken}`], ["Platform", journey.platform], ["Home by", home === null ? null : clockAt(from, home)]]) } };
 }
 
 function officeBit(from: BitsFrom, work: Stay[]): DayBit | null {
@@ -142,7 +143,7 @@ function officeBit(from: BitsFrom, work: Stay[]): DayBit | null {
   const gap = there ? null : longestGap(events);
   const count = from.calendar === null ? null : events.length;
   const sub = [there ? "You’re still there." : null, count === null ? null : count === 0 ? "Nothing in your calendar." : `${capital(numberWords(count))} thing${count === 1 ? "" : "s"} in your calendar.`, gap === null ? null : `Longest gap was ${gapWords(gap.minutes)}.`].filter(Boolean).join(" ");
-  return { kind: "office", from: first.from, to: until, name: cut(first.name, 14), chip: clockText(Math.round(first.from)), tone: "jarvis", place: first.name, weight: 90, words: { kick: first.name, big: there ? `${spanWords(until - first.from)} so far` : spanWords(until - first.from), sub, rows: rowsOf([["Got there", clockText(Math.round(first.from))], ["Left", there || last.to === null ? null : clockText(Math.round(last.to))], ["In your calendar", count === null || count === 0 ? null : String(count)]]) } };
+  return { kind: "office", from: first.from, to: until, name: cut(first.name, 14), chip: clockAt(from, first.from), tone: "jarvis", place: first.name, weight: 90, words: { kick: first.name, big: there ? `${spanWords(until - first.from)} so far` : spanWords(until - first.from), sub, rows: rowsOf([["Got there", clockAt(from, first.from)], ["Left", there || last.to === null ? null : clockAt(from, last.to)], ["In your calendar", count === null || count === 0 ? null : String(count)]]) } };
 }
 
 function lunchBit(from: BitsFrom, work: Stay[], stays: Stay[], legs: readonly Leg[]): DayBit | null {
@@ -156,12 +157,16 @@ function lunchBit(from: BitsFrom, work: Stay[], stays: Stay[], legs: readonly Le
   const metres = walkedIn(legs, lunch.left, lunch.back);
   const at = (minute: number) => new Date(from.midnight + minute * 60_000);
   const gone = work[work.length - 1].to !== null;
-  return { kind: "lunch", from: lunch.left, to: lunch.back, name: "Lunch", chip: clockText(Math.round(lunch.left)), tone: "watch", place: place?.name ?? null, weight: 70, words: { kick: place?.name ?? "Out for lunch", big: `${spanWords(lunch.back - lunch.left)} out`, sub: outs.length === 1 ? `The only time you${gone ? "" : "’ve"} left ${work[0].name.replace(/^The /, "the ")}.` : `You were out ${outs.length === 2 ? "twice" : `${numberWords(outs.length)} times`} today.`, rows: rowsOf([["Walked", metres < 50 ? null : kmWords(metres)], ["Back by", clockText(Math.round(lunch.back))], ["Weather", wasWords(from.past, at(lunch.left), at(lunch.back))]]) } };
+  return { kind: "lunch", from: lunch.left, to: lunch.back, name: "Lunch", chip: clockAt(from, lunch.left), tone: "watch", place: place?.name ?? null, weight: 70, words: { kick: place?.name ?? "Out for lunch", big: `${spanWords(lunch.back - lunch.left)} out`, sub: outs.length === 1 ? `The only time you${gone ? "" : "’ve"} left ${work[0].name.replace(/^The /, "the ")}.` : `You were out ${outs.length === 2 ? "twice" : `${numberWords(outs.length)} times`} today.`, rows: rowsOf([["Walked", metres < 50 ? null : kmWords(metres)], ["Back by", clockAt(from, lunch.back)], ["Weather", wasWords(from.past, at(lunch.left), at(lunch.back))]]) } };
 }
 
-function homeAfter(stays: Stay[], minute: number): string | null {
+function clockAt(from: BitsFrom, minute: number): string {
+  return clockOf(from.midnight + Math.round(minute) * 60_000);
+}
+
+function homeAfter(from: BitsFrom, stays: Stay[], minute: number): string | null {
   const next = stays.find((stay) => stay.from >= minute - 1);
-  return next === undefined || !next.home ? null : `Home by ${clockText(Math.round(next.from))}.`;
+  return next === undefined || !next.home ? null : `Home by ${clockAt(from, next.from)}.`;
 }
 
 function eventBit(from: BitsFrom, event: CalendarEvent, stays: Stay[], work: Stay[], legs: readonly Leg[]): DayBit {
@@ -185,13 +190,13 @@ function eventBit(from: BitsFrom, event: CalendarEvent, stays: Stay[], work: Sta
   const before = stay === null ? null : [...stays].reverse().find((one) => one.to !== null && one.to <= stay.from + 1 && one !== stay) ?? null;
   const metres = stay === null || before === null || before.to === null ? 0 : walkedIn(legs, before.to, stay.from);
   const at = (minute: number) => new Date(from.midnight + minute * 60_000);
-  const home = homeAfter(stays, stay?.to ?? span.to);
+  const home = homeAfter(from, stays, stay?.to ?? span.to);
   const walked: [string, string | null] = ["Walked there", metres < 100 ? null : kmWords(metres)];
   if (football) {
     const rain = rainWas(from.past, at(span.from), at(span.to));
     return { ...base, words: { kick: title, big: from.score !== null ? capital(scoreWords(from.score)) : there === null ? "All done" : spanWords(there), sub: [from.score === null ? "How did you get on? Tell me the score." : null, home].filter(Boolean).join(" "), rows: rowsOf([[`At ${stay === null ? "it" : "the pitch"}`, there === null ? null : `${Math.round(there)}${nbsp}minutes`], walked, ["Rain", rain], ["Ended", there === null ? end : null]]) } };
   }
-  return { ...base, words: { kick: `${start} to ${end}`, big: title, sub: [stay === null ? null : `You were at ${stay.name.replace(/^The /, "the ")} for ${spanWords(there ?? 0)}.`, home].filter(Boolean).join(" "), rows: rowsOf([["Got there", stay === null ? null : clockText(Math.round(stay.from))], walked, ["Weather", stay === null ? null : wasWords(from.past, at(span.from), at(span.to))]]) } };
+  return { ...base, words: { kick: `${start} to ${end}`, big: title, sub: [stay === null ? null : `You were at ${stay.name.replace(/^The /, "the ")} for ${spanWords(there ?? 0)}.`, home].filter(Boolean).join(" "), rows: rowsOf([["Got there", stay === null ? null : clockAt(from, stay.from)], walked, ["Weather", stay === null ? null : wasWords(from.past, at(span.from), at(span.to))]]) } };
 }
 
 function placeBit(from: BitsFrom, stay: Stay, stays: Stay[], legs: readonly Leg[]): DayBit {
@@ -199,7 +204,7 @@ function placeBit(from: BitsFrom, stay: Stay, stays: Stay[], legs: readonly Leg[
   const until = stay.to ?? from.minute;
   const before = [...stays].reverse().find((one) => one.to !== null && one.to <= stay.from + 1 && one !== stay) ?? null;
   const metres = before === null || before.to === null ? 0 : walkedIn(legs, before.to, stay.from);
-  return { kind: "place", from: stay.from, to: until, name: cut(stay.name, 14), chip: clockText(Math.round(stay.from)), tone: "watch", place: stay.name, weight: 30 + Math.min(20, (until - stay.from) / 10), words: { kick: stay.name, big: `${spanWords(until - stay.from)}${there ? " so far" : ""}`, sub: there ? "You’re still there." : (homeAfter(stays, until) ?? ""), rows: rowsOf([["Got there", clockText(Math.round(stay.from))], ["Left", there ? null : clockText(Math.round(until))], ["Walked there", metres < 100 ? null : kmWords(metres)]]) } };
+  return { kind: "place", from: stay.from, to: until, name: cut(stay.name, 14), chip: clockAt(from, stay.from), tone: "watch", place: stay.name, weight: 30 + Math.min(20, (until - stay.from) / 10), words: { kick: stay.name, big: `${spanWords(until - stay.from)}${there ? " so far" : ""}`, sub: there ? "You’re still there." : (homeAfter(from, stays, until) ?? ""), rows: rowsOf([["Got there", clockAt(from, stay.from)], ["Left", there ? null : clockAt(from, until)], ["Walked there", metres < 100 ? null : kmWords(metres)]]) } };
 }
 
 function homeBit(from: BitsFrom, stays: Stay[]): DayBit | null {

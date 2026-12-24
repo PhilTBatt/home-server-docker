@@ -20,9 +20,9 @@ export function runningWords(row: Pick<MyRow, "cancelled" | "delayed" | "late" |
   return row.late > 0 ? `${row.late} min late, expected ${row.expected}` : "On time";
 }
 
-export function platformWords(row: Pick<MyRow, "platform" | "platformWas" | "bus">): string {
+export function platformWords(row: Pick<MyRow, "platform" | "platformWas" | "bus">, seen = true): string | null {
   if (row.bus) return "replacement bus";
-  if (row.platform === null) return "no platform yet";
+  if (row.platform === null) return seen ? "no platform yet" : null;
   return row.platformWas === null || row.platformWas === row.platform ? `platform ${row.platform}` : `platform ${row.platform}, moved from ${row.platformWas}`;
 }
 
@@ -81,20 +81,42 @@ function listWords(items: string[]): string {
 
 const sentences = (parts: (string | null)[]) => parts.filter((part) => part !== null && part !== "").join(" ");
 
+export function changeLine(my: Pick<MyTrain, "via" | "train">): string | null {
+  const train = my.train;
+  if (train === null || my.via === null) return null;
+  const { change } = train;
+  if (change === null) return `I can\u2019t see a train on from ${my.via} yet.`;
+  return `Change at ${change.at} for the ${change.leaves}${change.bus ? ", a replacement bus" : ""}${change.tight ? ", and it\u2019s tight" : ""}.`;
+}
+
+type Going = Pick<MyRow, "leaves" | "expected" | "cancelled" | "delayed">;
+
+export function goesFirst(train: Pick<MyRow, "leaves" | "expected">, row: Going): boolean {
+  return !row.cancelled && !row.delayed && (gapBetween(train.expected ?? train.leaves, row.expected ?? row.leaves) ?? 0) < 0;
+}
+
+export function firstLine(train: Pick<MyRow, "leaves" | "expected">, after: readonly Going[]): string | null {
+  const first = after.find((row) => goesFirst(train, row));
+  return first === undefined ? null : `The ${first.leaves} goes first.`;
+}
+
+export function afterWords(row: Going): string {
+  return `${row.leaves}${row.cancelled ? ", cancelled" : row.delayed ? ", delayed" : row.expected !== null && row.expected !== row.leaves ? `, now ${row.expected}` : ""}`;
+}
+
 export function yourTrainWords(my: MyTrain): TrainWords {
   if (my.state === "failed") return failedWords(my);
   const train = my.train;
   if (train === null) return emptyWords(my);
   const leg = my.legs.find((one) => one.where !== null && one.where.kind !== "arrived") ?? my.legs[0];
   const change = train.change;
-  const changeLine = change === null ? null : `Change at ${change.at} for the ${change.leaves}${change.tight ? ", and it\u2019s tight" : ""}.`;
   const seen = leg === undefined ? null : whereLine(leg.where, leg === my.legs[0] && !train.onIt ? leg.away : null);
   const made = my.standIn ? "These are made-up trains." : null;
   const reported = reportedWords(leg);
   return {
     kick: train.onIt ? "You\u2019re on it" : my.way === "home" ? "Your way home" : "Next train",
     big: train.leaves,
-    sub: short(sentences([`${runningWords(train)}, ${platformWords(train)}.`, seen ?? (my.cantSee ? "Can\u2019t see where it is just now." : null), changeLine, made]), 200),
+    sub: short(sentences([`${[runningWords(train), platformWords(train, my.via === null)].filter((part) => part !== null).join(", ")}.`, train.onIt ? null : firstLine(train, my.after), seen ?? (my.cantSee ? "Can\u2019t see where it is just now." : null), changeLine(my), made]), 200),
     rows: keep([
       train.leaveBy === null ? null : ["Leave by", train.leaveBy],
       train.getsIn === null ? null : ["Gets in", train.getsIn],
@@ -122,7 +144,7 @@ export function afterThatWords(my: MyTrain): TrainWords {
   const follow = gone.length > 0
     ? `The ${listWords(gone.map((row) => row.leaves))}${gone.length === 1 ? "\u2019s" : " are"} cancelled${then === undefined ? "." : `, so then it\u2019s ${then.leaves}.`}`
     : then === undefined ? null : gap === then.leaves ? `Then nothing till ${then.leaves}.` : `Then the ${then.leaves}.`;
-  return { kick: "If you miss it", big: next.leaves, sub: sentences([next.late === 0 || next.late === null ? null : `${runningWords(next)}.`, before, follow]), rows: keep([next.leaveBy === null ? null : ["Leave by", next.leaveBy], timed, last]) };
+  return { kick: my.train !== null && goesFirst(my.train, next) ? "This one goes first" : "If you miss it", big: next.leaves, sub: sentences([next.delayed || (next.late !== null && next.late > 0) ? `${runningWords(next)}.` : null, before, follow]), rows: keep([next.leaveBy === null ? null : ["Leave by", next.leaveBy], timed, last]) };
 }
 
 export function askedWords(asked: AskedTrain): TrainWords | null {

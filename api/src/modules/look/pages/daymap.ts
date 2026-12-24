@@ -39,6 +39,7 @@ export type DaymapParts = {
 
 export const bitIds = ["stopa", "stopb", "stopc", "stopd"] as const;
 export const lateOpens = 22 * 60;
+export const quietFrom = 10 * 60;
 export const marksMost = 24;
 const monthShort = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "short" });
 const monthLong = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long" });
@@ -96,6 +97,12 @@ function quietSub(whole: DayMapWhole | null, calendar: CalendarDay | null): stri
   return stayed ? `You stayed in${free ? ", and nothing was booked" : ""}.` : free ? "Nothing was booked." : "I didn’t see much of it.";
 }
 
+function soFar(whole: DayMapWhole | null, calendar: CalendarDay | null, unread: string | null, early: boolean): { big: string; sub: string } {
+  if (early && unread === null) return { big: "Just starting", sub: "Nothing’s happened yet. Your day fills in as it goes." };
+  const parts = [whole !== null && whole.view.stops.length === 0 ? "I haven’t seen you go anywhere yet." : null, calendar?.events.length === 0 ? "Nothing’s booked today." : null, unread].filter(Boolean);
+  return { big: early ? "Just starting" : "Quiet so far", sub: parts.length === 0 ? "Your day fills in as it goes." : parts.join(" ") };
+}
+
 function placeIndex(names: string[], place: string | null): number | null {
   const at = place === null ? -1 : names.indexOf(place);
   return at === -1 ? null : at;
@@ -108,7 +115,7 @@ export function daymapLook(parts: DaymapParts): LookReader | undefined {
     const over = time.minutes < nightEnds;
     const day = over ? addDays(time.day, -1) : time.day;
     const midnight = londonMidnight(day).getTime();
-    const minute = Math.min(1440, Math.round((ask.now.getTime() - midnight) / 60_000));
+    const minute = Math.round((Math.min(ask.now.getTime(), londonMidnight(addDays(day, 1)).getTime()) - midnight) / 60_000);
     const [whole, calendar, commuteNow, stations, score, leaves, goodnight] = await Promise.all([
       within(parts.map?.(over ? "yesterday" : "today")),
       within(parts.calendar?.(day, ask.now)),
@@ -129,11 +136,13 @@ export function daymapLook(parts: DaymapParts): LookReader | undefined {
     const drawn = map !== null && (map.pieces.length > 0 || map.places.length > 0);
     const beads = bits.map((bit) => ({ time: bit.chip, name: bit.name, tone: bit.tone }));
     const drawOf = (bit: DayBit, index: number): Record<string, unknown> => ({ kind: drawn ? "map" : "line", at: placeIndex(names, bit.place), from: bit.from, upto: Math.min(minute, bit.to ?? minute), on: index, ...(drawn ? {} : { beads }) });
-    const lost = mapFailed ? "I can’t see where you’ve been today." : null;
+    const unread = parts.calendar !== undefined && calendar === null && !over ? "I couldn’t read your calendar." : null;
+    const lost = [mapFailed ? "I can’t see where you’ve been today." : null, unread].filter(Boolean).join(" ");
     const bodies = bits.map((bit, index) => bodyOf({ ...bit.words, sub: [bit.words.sub, index === 0 ? lost : null].filter(Boolean).join(" "), tone: bit.tone, draw: drawOf(bit, index) }));
     const tabs: LookTab[] = bits.map((bit, index) => ({ id: bitIds[index], name: bit.name, chip: bit.chip, body: bodies[index] }));
     if (tabs.length === 0 && (parts.map !== undefined || parts.calendar !== undefined)) {
-      const body = mapFailed ? { ...failedBody("your map"), sub: "I can’t see where you’ve been today. I’ll keep trying." } : emptyBody({ kick: "Today", big: over ? "A quiet one" : "Just starting", sub: over ? quietSub(whole, calendar) : "Nothing’s happened yet. Your day fills in as it goes.", tone: "field", draw: drawn ? { kind: "map", at: null, from: 0, upto: minute, on: 0 } : { kind: "line", beads: [], on: 0, at: null, from: 0, upto: 0 } });
+      const now = soFar(whole, calendar, unread, time.minutes < quietFrom);
+      const body = mapFailed ? { ...failedBody("your map"), sub: `${lost} I’ll keep trying.` } : emptyBody({ kick: "Today", big: over ? "A quiet one" : now.big, sub: over ? quietSub(whole, calendar) : now.sub, tone: "field", draw: drawn ? { kind: "map", at: null, from: 0, upto: minute, on: 0 } : { kind: "line", beads: [], on: 0, at: null, from: 0, upto: 0 } });
       tabs.push({ id: bitIds[0], name: "Today", chip: "So far", body });
     }
     if (parts.commute !== undefined) tabs.push({ id: "commute", name: "My commute", chip: monthShort.format(new Date(`${(commute?.month ?? month)}-15T12:00:00Z`)), body: commuteBody(commute, month, drawn && (map?.pieces.some((piece) => piece.k === "ride") ?? false)) });
@@ -151,7 +160,7 @@ export function daymapLook(parts: DaymapParts): LookReader | undefined {
     if (parts.goodnight !== undefined) tabs.push({ id: "goodnight", name: "Goodnight", chip: nightChip(parts.bedtimeFrom ?? null), body: nightBody({ page: goodnight, now: ask.now, wakeAt: parts.wakeAt?.(ask.now) ?? null, bedtime: parts.mode?.() === "bedtime", held: parts.held?.() ?? null, lights: parts.lights?.(ask.now) ?? null }) });
     const first = tabs.find((tab) => tab.body?.draw !== null && tab.body?.draw?.kind === "map") ?? tabs.find((tab) => tab.id === "commute" && drawn && tab.body?.draw?.rail === true);
     if (first?.body?.draw && map !== null) first.body.draw.map = map;
-    const night = parts.goodnight !== undefined && (over || minute >= lateOpens || parts.mode?.() === "bedtime");
+    const night = parts.goodnight !== undefined && (over || time.minutes >= lateOpens || parts.mode?.() === "bedtime");
     return pageOf({ id: "daymap", title: "Your day", under: dayUnder(day), bar: "steps", now: ask.now, opens: night ? "goodnight" : bits.length === 0 ? null : bitIds[bitNow(bits, minute)], guest: ask.guest, tabs });
   };
 }

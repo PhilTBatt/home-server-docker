@@ -37,6 +37,7 @@ export const mostAsksAnHour = 240;
 export const shownKeptMs = 15 * 60_000;
 export const wholeBoardRows = 60;
 export const wholeRestMs = 3_600_000;
+export const failedRestMs = 5 * 60_000;
 export const towardsKeptMs = 2 * 60_000;
 export const mostRecent = 3;
 export const mostNamesKept = 60;
@@ -177,7 +178,7 @@ export function createStationBoards(settings: StationBoardSettings, deps: { fetc
       const found = await keptRead(wholeKept, crs, stationKeptMs, (at) => ask(crs, at, stationBoardUrl(settings.boardUrl, crs, wholeBoardRows), wholeBoardRows, true));
       if ("board" in found || found.why === "busy") return found;
       const plain = await read(crs);
-      if ("board" in plain) wholeRests = clock() + wholeRestMs;
+      if ("board" in plain || plain.why === "failed") wholeRests = clock() + ("board" in plain ? wholeRestMs : failedRestMs);
       return plain;
     },
     towards: (crs, to) => (crsPattern.test(crs) && crsPattern.test(to) ? keptRead(towardsKept, `${crs} ${to}`, towardsKeptMs, (at) => ask(crs, at, stationTowardsUrl(settings.boardUrl, crs, to), stationBoardRows, false)) : notACode()),

@@ -73,7 +73,7 @@ export function moonBody(sky: SkyTonight): LookBody {
   const now = Date.parse(sky.now);
   const { moon, noon } = sky;
   const percent = Math.round(moon.lit * 100);
-  const nightDay = (night: number) => (night === 0 ? "tonight" : night === 1 ? "tomorrow night" : night < 7 ? `on ${longDay.format(new Date(noon + night * dayMs))} night` : `on ${dayAndMonth.format(new Date(noon + night * dayMs))}`);
+  const nightDay = (night: number) => (night === 0 ? "tonight" : night === 1 && days(noon, now) === 0 ? "tomorrow night" : night < 7 ? `on ${longDay.format(new Date(noon + night * dayMs))} night` : `on ${dayAndMonth.format(new Date(noon + night * dayMs))}`);
   const closest = moon.full?.closest === true ? ", and the closest of the year" : "";
   const full = moon.full === null ? "" : `Full ${nightDay(moon.full.night)}${closest}.`;
   const sub = moon.full?.night === 0 ? full : `${moon.angle < 180 ? "Getting bigger" : "Getting smaller"}. ${full}`.trim();

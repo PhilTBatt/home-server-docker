@@ -100,6 +100,7 @@ test("one account that can't be read is said, and none at all says why, with the
   const old = await page({ calendar: { read: async () => readOf([], down), month: async () => monthRead(), last: async () => readOf(events, { at: "2026-12-22T14:20:00.000Z" }) } });
   assert.equal(bodyIn(old, "calendar").sub, "From 14:20, since Google isn\u2019t answering. Three working days, then Christmas.");
   assert.match(bodyIn(old, "wednesday").sub, /^From 14:20/);
+  assert.match(bodyIn(half, "wednesday").sub, /there may be more\.$/);
   const ancient = await page({ calendar: { read: async () => readOf([], down), month: async () => monthRead(), last: async () => readOf(events, { at: "2026-12-20T14:20:00.000Z" }) } });
   assert.equal(bodyIn(ancient, "calendar").state, "failed");
   const thrown = await page({ calendar: { read: async () => Promise.reject(new Error("no")), month: async () => monthRead(), last: async () => null } });

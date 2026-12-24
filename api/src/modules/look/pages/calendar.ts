@@ -1,4 +1,4 @@
-import type { Ahead } from "../../forecast/ahead.js";
+import { sinceWords, type Ahead } from "../../forecast/ahead.js";
 import { capital, numberWords } from "../../forecast/words.js";
 import { dayLine } from "../../forecast/said.js";
 import { addDays, londonDay, type Calendar, type CalendarDay, type CalendarEvent, type CalendarMonth, type CalendarRead } from "../../google/calendar.js";
@@ -156,10 +156,14 @@ export function dayWords(day: CalendarDay, more: DayExtras): LookWords & { tone:
   return { ...wordsOf({ kick: dayKick(day, more), big: count === 0 ? "Nothing booked" : thingsWords(count), sub: daySub(day, main, more), rows: [...factRows(dayFacts(day)), ...extras] }), tone: count === 0 ? "civic" : kind === "none" ? "jarvis" : kindTones[kind] };
 }
 
+function missingWords(read: CalendarRead): string | null {
+  const lost = read.accounts.filter((one) => one.state !== "ok").length;
+  return lost === 0 ? null : lost === 1 ? "One calendar couldn\u2019t be read, so there may be more." : `${capital(numberWords(lost))} calendars couldn\u2019t be read, so there may be more.`;
+}
+
 export function weekWords(read: CalendarRead, days: CalendarDay[], guest: boolean, now: Date): LookWords {
   const count = days.reduce((sum, day) => sum + day.events.length + day.more, 0);
-  const lost = read.accounts.filter((one) => one.state !== "ok").length;
-  const missing = lost === 0 ? null : lost === 1 ? "One calendar couldn\u2019t be read, so there may be more." : `${capital(numberWords(lost))} calendars couldn\u2019t be read, so there may be more.`;
+  const missing = missingWords(read);
   const next = nextEvent(days, now);
   const busy = busiestDay(days);
   const free = freeDay(days);
@@ -184,7 +188,7 @@ const monthName = (month: string) => new Intl.DateTimeFormat("en-GB", { timeZone
 
 export function monthWords(read: CalendarMonth, guest: boolean): LookWords {
   const facts = monthFacts(read);
-  const lost = read.accounts.some((one) => one.state !== "ok") ? "One calendar couldn\u2019t be read, so there may be more." : null;
+  const lost = missingWords(read);
   const next = facts.nextMonth;
   const when = next === null ? "" : `, the ${ordinal(Number(next.date.slice(8)))}`;
   return wordsOf({
@@ -291,7 +295,7 @@ export function calendarLook(parts: CalendarParts): LookReader | undefined {
     const kept = good ? null : await within(calendar.last?.() ?? null);
     const old = kept !== null && kept.at !== null && now.getTime() - Date.parse(kept.at) < oldWeekMs ? kept : null;
     const shown = good ? read : old;
-    const since = good || old === null || old.at === null ? null : `From ${clockOf(old.at)}, since Google isn\u2019t answering.`;
+    const since = good || old === null || old.at === null ? null : `From ${sinceWords(old.at, now)}, since Google isn\u2019t answering.`;
     const failed = (): LookBody => ({ ...failedBody("Google"), sub: read !== null && read.source.why !== null ? cut(`${read.source.why.replace(/[.\s]+$/, "")}.`, 200) : "I\u2019ll keep trying." });
 
     const binned = new Map((bins?.next ?? []).map((day) => [day.date, day.bins]));
@@ -331,7 +335,7 @@ export function calendarLook(parts: CalendarParts): LookReader | undefined {
       shut,
       ...days.map((day, index) => {
         const { tone, ...said } = dayWords(day, extras[index]);
-        return { id: dayTab(day.date), name: weekdayName(day.date), of: "calendar", body: { ...said, sub: cut(sentences([since, said.sub]), 200), state: "ok" as const, tone, draw: { on: index } } };
+        return { id: dayTab(day.date), name: weekdayName(day.date), of: "calendar", body: { ...said, sub: cut(sentences([since, said.sub, missingWords(shown)]), 200), state: "ok" as const, tone, draw: { on: index } } };
       }),
     ]);
   };

@@ -48,6 +48,7 @@ test("midsummer says it won't get properly dark, and no dark at all is one plain
 test("the moon: how much is lit, when it's full, and its times with the day when that isn't today", () => {
   const body = moonBody(at(evening));
   assert.deepEqual([body.kick, body.big, body.sub], ["Tonight’s moon", "98% lit", "Getting bigger. Full tomorrow night, and the closest of the year."]);
+  assert.match(moonBody(at("2026-12-23T06:30:00Z")).sub, /Full on Wednesday night/, "after midnight tomorrow night would be a night late");
   assert.deepEqual(body.rows, [["Up since", "13:17"], ["Sets", "08:02 tomorrow"], ["Highest", "22:35"]]);
   const draw = body.draw as { nights: { day: string; full: boolean }[]; lit: number };
   assert.deepEqual(draw.nights.map((one) => one.day), ["Tonight", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon"]);

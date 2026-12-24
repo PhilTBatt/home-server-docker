@@ -62,7 +62,7 @@ test("once he's on it the train is him, and it counts the stops to go", async ()
 test("a change is two lines, and only the train he's waiting for or on is marked", async () => {
   const first = leg({ to: "Millbank", stops: [stop("Elmfield", "18:51", { me: "on" }), stop("Millbank", "19:05", { me: "off" })], where: { kind: "arrived", stop: 1, next: null, fraction: 1, reported: true, name: "Millbank", nextName: null }, away: null });
   const second = leg({ from: "Millbank", away: 0, stops: [stop("Millbank", "19:12", { me: "on" }), stop("City", "19:31", { me: "off" })], where: { kind: "at", stop: 0, next: null, fraction: 0, reported: true, name: "Millbank", nextName: null } });
-  const change = { at: "Millbank", arrives: "19:05", leaves: "19:12", expected: "19:12", platform: "3", platformWas: null, minutes: 7, tight: false, fallback: null };
+  const change = { at: "Millbank", arrives: "19:05", leaves: "19:12", expected: "19:12", platform: "3", platformWas: null, minutes: 7, bus: false, tight: false, fallback: null };
   const lines = linesIn(await read({ read: async () => my({ via: "Millbank", legs: [first, second], train: { ...(my().train as NonNullable<MyTrain["train"]>), change } }) }));
   assert.equal(lines.length, 2);
   assert.deepEqual(lines.map((line) => [line.at, line.mark === null]), [[1, true], [0, false]]);

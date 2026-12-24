@@ -81,13 +81,13 @@ export function longestGap(spans: { from: number; to: number }[]): Gap | null {
 
 export function dayFacts(day: CalendarDay): DayFacts {
   const spans = day.events.flatMap((event) => spanOn(event, day.date) ?? []);
-  const starts = spans.map((span) => span.from);
+  const starts = day.events.flatMap((event) => (event.allDay || londonDay(new Date(event.start)) !== day.date ? [] : [minutesOf(clockIn(event.start))]));
   const last = Math.max(...spans.map((span) => span.to));
   return {
     count: day.events.length + day.more,
     allDay: day.events.filter((event) => event.allDay).length,
-    first: spans.length === 0 ? null : clockAt(Math.min(...starts)),
-    last: spans.length === 0 ? null : clockAt(Math.max(...starts)),
+    first: starts.length === 0 ? null : clockAt(Math.min(...starts)),
+    last: starts.length === 0 ? null : clockAt(Math.max(...starts)),
     doneBy: spans.length === 0 || last >= 24 * 60 || day.more > 0 ? null : clockAt(last),
     gap: day.more > 0 ? null : longestGap(spans),
   };

@@ -33,7 +33,7 @@ export function sightingOfBoard(board: Board): Sighting {
 
 export function sightingOfJourneys(boards: JourneyBoards): Sighting {
   return {
-    trains: boards.arrivals.legs.map((leg) => ({ leaves: leg.leaves, expected: leg.expected, cancelled: leg.cancelled, arrives: leg.arrives, arrivesExpected: leg.arrivesExpected, platform: platformOf(leg.platform) })),
+    trains: boards.arrivals.legs.map((leg) => ({ leaves: leg.leaves, expected: leg.expected, cancelled: leg.cancelled, arrives: leg.arrives, arrivesExpected: leg.arrivesExpected, platform: null })),
     connections: boards.departures.legs.map((leg) => ({ leaves: leg.leaves, expected: leg.expected, cancelled: leg.cancelled, arrives: leg.arrives, arrivesExpected: leg.arrivesExpected })),
   };
 }

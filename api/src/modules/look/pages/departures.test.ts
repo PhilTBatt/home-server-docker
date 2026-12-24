@@ -52,6 +52,8 @@ test("anywhere else says how it's running: well, one late, mostly late, or cance
   assert.deepEqual(howItRuns([...all, train("18:40", "d", { expected: "18:45" })]), { big: "Running well", sub: "One’s late, nothing’s cancelled.", tone: "civic" });
   assert.deepEqual(howItRuns([all[0], train("18:40", "d", { expected: "18:45" }), train("18:41", "e", { expected: "Delayed" })]), { big: "Running late", sub: "Two of the next three are late.", tone: "next" });
   assert.deepEqual(howItRuns([...all, train("18:40", "d", { cancelled: true })]), { big: "1 cancelled", sub: "The rest are on time.", tone: "bad" });
+  assert.deepEqual(howItRuns(all.map((one) => ({ ...one, cancelled: true }))), { big: "All cancelled", sub: "None of the next three are running.", tone: "bad" });
+  assert.equal(howItRuns([train("18:40", "d", { cancelled: true })]).sub, "It’s the only one on the board.");
   assert.equal(howItRuns([train("18:40", "d", { expected: "18:45" })]).sub, "The next one’s late.");
 });
 
@@ -68,9 +70,9 @@ test("nothing on the board is one useful thing, with the buses if there are any,
 });
 
 test("a board that can't be read says who didn't answer and when it last worked, and a full hour says when it's back", () => {
-  const failed = unreadBody("Lakeside", "failed", Date.parse("2026-05-12T17:05:00Z"), null);
-  assert.deepEqual([failed.state, failed.kick, failed.big, failed.sub, failed.draw], ["failed", "Lakeside", "From National Rail", "It last worked at 18:05. I’ll keep trying.", null]);
-  assert.equal(unreadBody("Lakeside", "busy", null, Date.parse("2026-05-12T17:40:00Z")).big, "Back at 18:40");
+  const failed = unreadBody("Lakeside", "failed", Date.parse("2026-05-12T17:05:00Z"), null, new Date("2026-05-12T17:30:00Z"));
+  assert.deepEqual([failed.state, failed.kick, failed.big, failed.sub, failed.draw], ["failed", "No answer for Lakeside", "From National Rail", "It last worked at 18:05. I’ll keep trying.", null]);
+  assert.equal(unreadBody("Lakeside", "busy", null, Date.parse("2026-05-12T17:40:00Z"), now).big, "Back at 18:40");
 });
 
 test("another station offers his own words to say, what he asked for today, and guests get no names", () => {

@@ -11,7 +11,7 @@ import type { Reminder } from "../../reminders/reminders.js";
 import { clockMinutes, londonNow } from "../../trains/alerts.js";
 import type { LeaveView } from "../../trains/leave.js";
 import { gapFrom, type MyTrain } from "../../trains/my-train.js";
-import { awayWords, whereLine } from "../../trains/my-train-words.js";
+import { afterWords, awayWords, changeLine, firstLine, goesFirst, whereLine } from "../../trains/my-train-words.js";
 import { nbsp } from "../day-bits.js";
 import { bodyOf, clockOf, cut, failedBody, pageOf, within } from "../parts.js";
 import type { LookAsk, LookBody, LookPage, LookReader, LookTab, LookTone } from "../types.js";
@@ -180,13 +180,13 @@ function trainBody(from: { now: Date; my: MyTrain | null; tram: { leaves: string
   const away = leg === undefined ? null : awayWords(leg.away);
   const where = leg === undefined || leg.where === null || !leg.where.reported ? null : away !== null ? `It’s ${away}.` : whereLine(leg.where, leg.away);
   const late = train.late !== null && train.late > 0 && train.expected !== null ? `${train.late}${nbsp}min late, so ${train.expected}.` : train.delayed ? "Delayed, no new time yet." : null;
-  const change = train.change === null ? null : `Change at ${train.change.at} for the ${train.change.leaves}.`;
-  const missed = my.after.find((row) => !row.cancelled) ?? null;
+  const change = changeLine(my);
+  const missed = my.after.find((row) => !row.cancelled && !goesFirst(train, row)) ?? null;
   return bodyOf({
     kick: train.onIt ? "You’re on it" : left === null ? "Your train" : left > 0 ? `Leave in ${left}${nbsp}min` : "Leave now",
     big: train.leaves,
-    sub: [train.bus ? "It’s a replacement bus." : train.platform === null ? null : `Platform ${train.platform}.`, late ?? where ?? (train.late !== null ? "On time." : null), warned, warned === null ? change : null].filter(Boolean).join(" "),
-    rows: [["If you miss it", missed?.leaves ?? null], ["Tram", from.tram === null ? null : `${from.tram.leaves}${from.tram.scheduled ? ", by the timetable" : ""}`], ["Gets in", train.getsIn], ["Coaches", train.coaches === null ? null : String(train.coaches)]],
+    sub: [train.bus ? "It’s a replacement bus." : train.platform === null ? null : `Platform ${train.platform}.`, late ?? where ?? (train.late !== null ? "On time." : "No live time yet."), train.onIt ? null : firstLine(train, my.after), warned, warned === null ? change : null].filter(Boolean).join(" "),
+    rows: [["If you miss it", missed === null ? null : afterWords(missed)], ["Tram", from.tram === null ? null : `${from.tram.leaves}${from.tram.scheduled ? ", by the timetable" : ""}`], ["Gets in", train.getsIn], ["Coaches", train.coaches === null ? null : String(train.coaches)]],
     tone: late === null && warned === null ? "watch" : "next",
     draw: { kind: "hills", beads: stopBeads(my, left !== null && left > 0 ? train.leaveBy : null), ...sky },
   });

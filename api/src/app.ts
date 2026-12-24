@@ -1333,9 +1333,11 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   };
   const lookMorning = morningLook(lookMorningParts);
   const homePrinter = printerSet.parts;
+  const lookWakes = shown.morning === undefined ? undefined : (now: Date) => wakesTomorrow((shown.morning as (now: Date) => MorningView)(now), options.config.morning.days, now);
   const lookParts: LookParts = {
     home: {
       calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2),
+      calendarWorked: calendarReader?.last === undefined ? undefined : async () => (await calendarReader.last?.())?.at ?? null,
       outing: outings === undefined ? undefined : (now) => outings.next(now),
       score: (now) => fiveASide.before(londonNow(now).day),
       forecast: forecastReader === undefined ? undefined : () => forecastReader.read(),
@@ -1358,6 +1360,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       watched: options.config.watchTrains === true && watching !== undefined ? (now, guest) => wallTrainWatches(watching, guest, now) : undefined,
       jarvis: () => desk.view(Date.now()),
       goodnight: goodnightRead,
+      wakeAt: lookWakes,
       morning: lookMorning,
       leave: lookLeaving,
     },
@@ -1385,7 +1388,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       score: (day) => fiveASide.on(day),
       leaveBy: outings === undefined ? undefined : async (day) => new Map((await outings.forDay(day)).map((one) => [startKey({ title: one.title, start: new Date(one.startMs).toISOString() }), one.leaveAt])),
       goodnight: goodnightRead,
-      wakeAt: shown.morning === undefined ? undefined : (now) => wakesTomorrow((shown.morning as (now: Date) => MorningView)(now), options.config.morning.days, now),
+      wakeAt: lookWakes,
       lights: options.wakeLight === undefined ? undefined : (now) => (options.wakeLight as WakeLight).view(now),
       mode: wallMode,
       held: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().held : undefined,

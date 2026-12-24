@@ -8,7 +8,7 @@ import type { RunStop } from "../trainexplorer/run.js";
 import type { JourneySearch } from "../journeys/search.js";
 import type { TrainSettings } from "./board.js";
 import type { LeaveView } from "./leave.js";
-import { createMyTrain, hisTrain, legOfRun, leaveBy, runRereadMs, type MyTrainOptions } from "./my-train.js";
+import { createMyTrain, dayOfTrain, hisTrain, legOfRun, leaveBy, runRereadMs, type MyTrainOptions } from "./my-train.js";
 import { afterThatWords, askedWords, nothingTill, whereLine, yourTrainWords } from "./my-train-words.js";
 import { readRunsAhead } from "./stops-ahead.js";
 
@@ -72,7 +72,8 @@ test("the train his leave nudge follows wins, and once he's tapped it stays his 
   const { my } = reader({ his: () => his }, () => board(rows));
   assert.equal((await my.read(at("18:25"))).train?.leaves, "19:06");
   his = { train: "19:06", going: true };
-  assert.equal((await my.read(at("18:58"))).train?.onIt, false);
+  const left = await my.read(at("18:58"));
+  assert.deepEqual([left.train?.onIt, left.train?.leaveBy], [false, null], "he's told it he's gone, so there's no leaving time to give");
   rows = evening.slice(2);
   const gone = await my.read(at("19:10"));
   assert.deepEqual([gone.train?.leaves, gone.train?.onIt, gone.train?.leaveBy, gone.after[0].leaves], ["19:06", true, null, "19:21"]);
@@ -118,12 +119,29 @@ test("a journey with a change is two lines joined there, one train followed live
   const { my } = reader({ out: { settings: withChange, walk: 12, spare: 0 }, explorer: fakeExplorer((from) => (from === "XAA" ? first : second), runs) }, () => journey);
   const read = await my.read(at("18:25"));
   assert.deepEqual(read.legs.map((leg) => [leg.from, leg.to]), [["Elmfield", "Millbank"], ["Millbank", "City"]]);
-  assert.deepEqual(read.train?.change, { at: "Millbank", arrives: "19:05", leaves: "19:12", expected: "19:12", platform: "3", platformWas: null, minutes: 7, tight: false, fallback: { leaves: "19:27", getsIn: "19:45" } });
+  assert.deepEqual(read.train?.change, { at: "Millbank", arrives: "19:05", leaves: "19:12", expected: "19:12", platform: "3", platformWas: null, minutes: 7, bus: false, tight: false, fallback: { leaves: "19:27", getsIn: "19:45" } });
   assert.deepEqual([read.train?.platform, read.train?.getsIn, read.train?.stops], [null, "19:31", 2], "5 is where it comes in at the change, not where he gets on");
   assert.match(yourTrainWords(read).sub, /Change at Millbank for the 19:12\./);
   await my.read(at("18:29"));
   await my.read(at("18:33"));
   assert.deepEqual(runs, ["XAA 18:51", "XMM 19:12", "XAA 18:51", "XAA 18:51"]);
+});
+
+test("a change is tight by its own minutes, never says a platform nobody knows, and says when there's no train on", async () => {
+  const words = async (more: object) => yourTrainWords(await reader({ out: { settings: withChange, walk: 12, spare: 0 }, explorer: undefined }, () => ({ ...journey, journeys: [{ ...journey.journeys[0], ...more }] })).my.read(at("18:25"))).sub;
+  const best = journey.journeys[0].best;
+  assert.equal(await words({ tight: { ...best, leaves: "19:07", change: 2 } }), "On time. Can\u2019t see where it is just now. Change at Millbank for the 19:12.", "the tight one is the one before his");
+  assert.match(await words({ best: { ...best, change: 4 } }), /for the 19:12, and it\u2019s tight\.$/);
+  assert.match(await words({ best: { ...best, bus: true } }), /for the 19:12, a replacement bus\.$/);
+  assert.match(await words({ best: null, fallback: null }), /I can\u2019t see a train on from Millbank yet\.$/);
+});
+
+test("a late train that a later one overtakes says so, and that one is never what's left if he misses it", async () => {
+  const read = await reader({}, () => board([departure("18:51", "19:20"), departure("19:06"), departure("19:36", "Delayed")])).my.read(at("18:25"));
+  assert.match(yourTrainWords(read).sub, /The 19:06 goes first\./);
+  assert.deepEqual([afterThatWords(read).kick, afterThatWords(read).big], ["This one goes first", "19:06"]);
+  const delayed = await reader({}, () => board([departure("18:51"), departure("19:06", "Delayed")])).my.read(at("18:25"));
+  assert.equal(afterThatWords(delayed).sub, "Delayed, no new time yet.");
 });
 
 test("the way home is its own board from the end of the morning, with no leave time", async () => {
@@ -133,6 +151,16 @@ test("the way home is its own board from the end of the morning, with no leave t
   assert.deepEqual([read.way, read.from, read.train?.leaves, read.train?.leaveBy, read.walk], ["home", "XBB", "18:51", null, null]);
   assert.deepEqual(asked.board, ["XAA", "XBB"]);
   assert.equal(yourTrainWords(read).kick, "Your way home");
+});
+
+test("a train just after midnight is tomorrow's, one still running from before it is yesterday's, and the way home lasts into the night", async () => {
+  const days: string[] = [];
+  const explorer = { ...fakeExplorer(() => runView(), []), run: async (ask: { day: string }) => (days.push(ask.day), runView()) } as unknown as TrainExplorer;
+  const { my } = reader({ explorer, home: trains("XBB", "XAA") }, () => board([departure("00:10")]));
+  await my.read(at("23:50"));
+  assert.deepEqual(days, ["2026-12-23"]);
+  assert.deepEqual([dayOfTrain(at("00:05"), "23:58"), dayOfTrain(at("00:05"), "00:20"), dayOfTrain(at("18:25"), "18:51")], ["2026-12-21", day, day]);
+  assert.deepEqual(["00:30", "02:59", "03:00", "08:59", "09:01"].map((clock) => my.way(at(clock))), ["home", "home", "out", "out", "home"]);
 });
 
 test("a board that stops answering says when it last worked, and never shows its old trains as now", async () => {

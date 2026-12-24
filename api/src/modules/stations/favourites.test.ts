@@ -157,6 +157,14 @@ test("the whole board asks for 60 rows, and when that's refused the ten-row one 
   assert.deepEqual(await strict.whole("lak"), { why: "failed", error: "a station code is three capital letters" });
 });
 
+test("a station that isn't answering is asked for once at a time, not twice", async () => {
+  const asked: string[] = [];
+  let at = 1_000_000;
+  const down = createStationBoards(settings, { fetcher: standIn(asked, { fails: () => true }), clock: () => at });
+  for (let i = 0; i < 4; i++, at += 40_000) assert.equal("why" in (await down.whole("LAK")), true);
+  assert.deepEqual(asked.map((url) => url.split("?")[1]), ["numRows=60", "numRows=10", "numRows=10", "numRows=10", "numRows=10"]);
+});
+
 test("trains towards one station are asked for every two minutes at most, with both codes strict, inside the same hourly count", async () => {
   const asked: string[] = [];
   let at = 1_000_000;

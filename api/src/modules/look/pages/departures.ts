@@ -1,3 +1,4 @@
+import { sinceWords } from "../../forecast/ahead.js";
 import type { StationBoard, StationBoards, StationDeparture } from "../../stations/board.js";
 import type { OwnStations, StationFavourite, StationFavouritesView } from "../../stations/favourites.js";
 import { clockMinutes, clockText, londonNow } from "../../trains/alerts.js";
@@ -22,6 +23,7 @@ export const anyTab = "anystation";
 export const linesShown = 7;
 export const soonMinutes = 60;
 export const drawnNameMost = 32;
+export const unnamed = "The one you asked for";
 const farBehind = 180;
 const partWaitMs = 6_000;
 const lastWaitMs = 1_500;
@@ -68,6 +70,7 @@ export function howItRuns(shown: readonly StationDeparture[]): { big: string; su
   const late = shown.filter((one) => !one.cancelled && lateMinutes(one) !== 0).length;
   const lateWords = late === 0 ? "none" : late === 1 ? "one" : (smallNumbers[late] ?? String(late));
   const all = shown.length - cancelled;
+  if (all === 0) return { big: cancelled === 1 ? "It’s cancelled" : "All cancelled", sub: cancelled === 1 ? "It’s the only one on the board." : `None of the next ${smallNumbers[cancelled] ?? cancelled} are running.`, tone: "bad" };
   if (cancelled > 0) return { big: `${cancelled} cancelled`, sub: late === 0 ? "The rest are on time." : `${capital(lateWords)} more ${late === 1 ? "is" : "are"} late.`, tone: "bad" };
   if (all === 1 && late === 1) return { big: "Running late", sub: "The next one’s late.", tone: "next" };
   if (late * 2 > all) return { big: "Running late", sub: `${late === all && all > 1 ? "All" : capital(lateWords)} of the next ${smallNumbers[all] ?? all} ${late === 1 ? "is" : "are"} late.`, tone: "next" };
@@ -105,8 +108,8 @@ export function boardBody(kick: string, board: StationBoard, now: Date, home: Ho
   return bodyOf({ kick, big: home.to === "home" ? `${first.due} home` : `${first.due} to ${home.to}`, sub: `${platformWords(first)}.${second === undefined ? "" : ` Then the ${second.due}.`}`, tone, rows, draw });
 }
 
-export function unreadBody(kick: string, why: "busy" | "failed", worked: number | null, back: number | null): LookBody {
-  if (why === "failed") return { ...failedBody("National Rail", worked === null ? null : new Date(worked)), kick: cut(kick, 34) };
+export function unreadBody(kick: string, why: "busy" | "failed", worked: number | null, back: number | null, now: Date): LookBody {
+  if (why === "failed") return { ...failedBody("National Rail"), ...(worked === null ? {} : { sub: `It last worked at ${sinceWords(new Date(worked).toISOString(), now)}. I’ll keep trying.` }), kick: kick === unnamed ? "No answer" : cut(`No answer for ${kick}`, 34) };
   return bodyOf({ state: "failed", tone: "stone", kick, big: back === null ? "Back soon" : `Back at ${clockOf(back)}`, sub: "I’ve asked for as many boards as I’m allowed this hour." });
 }
 
@@ -184,7 +187,7 @@ export function departuresLook(parts: DeparturesParts): LookReader | undefined {
 
   const stationBody = async (kick: string, crs: string, now: Date, guest: boolean): Promise<LookBody> => {
     const [read, mine] = await Promise.all([within(boards.whole(crs), partWaitMs), guest ? null : within(homeTrains(crs, now), partWaitMs)]);
-    if (read === null || !("board" in read)) return unreadBody(kick, read?.why ?? "failed", boards.worked(crs), boards.back());
+    if (read === null || !("board" in read)) return unreadBody(kick, read?.why ?? "failed", boards.worked(crs), boards.back(), now);
     return boardBody(kick, read.board, now, mine);
   };
 
@@ -207,7 +210,7 @@ export function departuresLook(parts: DeparturesParts): LookReader | undefined {
       (async (): Promise<LookTab> => {
         const shown = asked !== null && (ask.guest || !favourites.some((one) => one.crs === asked)) ? asked : null;
         if (shown === null) return { id: anyTab, name: "Another station", body: anyBody(boards.recent(), chosen, ask.now, ask.guest, parts.asks?.(ask.now) ?? null) };
-        return { id: anyTab, name: "Another station", body: up === anyTab ? await stationBody(boards.nameOf(shown) ?? "The one you asked for", shown, ask.now, ask.guest) : null };
+        return { id: anyTab, name: "Another station", body: up === anyTab ? await stationBody(boards.nameOf(shown) ?? unnamed, shown, ask.now, ask.guest) : null };
       })(),
     ]);
     return pageOf({ id: "departures", title: "Departures", under: ask.guest ? "Any station" : "Your favourites, or any station", now: ask.now, opens: first, guest: ask.guest, tabs });

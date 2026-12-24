@@ -42,6 +42,20 @@ export function dayFrom(date: string, count: number): string {
   return new Date(Date.parse(`${date}T12:00:00Z`) + count * dayMs).toISOString().slice(0, 10);
 }
 
+export function sinceWords(at: string | null, now: Date): string | null {
+  const clock = clockOf(at);
+  if (at === null || clock === null) return null;
+  const today = londonNow(now).day;
+  const { day } = londonNow(new Date(at));
+  return day === today ? clock : day === dayFrom(today, -1) ? `${clock} yesterday` : `${clock} on ${dayName(day, today)}`;
+}
+
+function asSeen(hours: AheadHour[], seen: AheadHour | null, now: Date): AheadHour[] {
+  const [first, ...rest] = hours;
+  if (first === undefined || seen === null || !isWetSky(seen.sky) || Date.parse(first.at) > now.getTime() || wetnessOf(first) !== "dry") return hours;
+  return [{ ...first, sky: seen.sky, rainChance: null }, ...rest];
+}
+
 function hourOf(hour: ForecastHour): AheadHour | null {
   const time = clockOf(hour.at);
   return time === null ? null : { ...hour, date: londonNow(new Date(hour.at)).day, time };
@@ -51,14 +65,15 @@ export function aheadOf(read: ForecastRead | null, now: Date): Ahead | null {
   const view = read === null ? undefined : read.sources.find((one) => one.source === read.chosen);
   if (read === null || view === undefined) return null;
   const today = londonNow(now).day;
+  const seen = view.now === null ? null : hourOf(view.now);
   return {
     state: view.state,
     why: view.why,
     credit: read.credit,
-    from: clockOf(view.fetchedAt),
+    from: sinceWords(view.fetchedAt, now),
     stale: view.stale,
-    now: view.now === null ? null : hourOf(view.now),
-    hours: view.hours.flatMap((hour) => hourOf(hour) ?? []),
+    now: seen,
+    hours: asSeen(view.hours.flatMap((hour) => hourOf(hour) ?? []), seen, now),
     days: view.days.map((day) => ({ date: day.date, name: dayName(day.date, today), high: day.high, low: day.low, sky: day.sky, rainChance: day.rainChance, rainMm: day.rainMm, sunrise: clockOf(day.sunrise), sunset: clockOf(day.sunset) })),
   };
 }

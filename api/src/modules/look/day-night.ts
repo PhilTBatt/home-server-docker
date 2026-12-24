@@ -2,6 +2,7 @@ import type { GoodnightPage, NightItem } from "../goodnight/goodnight.js";
 import type { MorningView } from "../morning/morning.js";
 import { clockMinutes, clockText, londonNow } from "../trains/alerts.js";
 import type { WakeView } from "../wakelight/wake.js";
+import { spanWords } from "./day-bits.js";
 import { bodyOf, cut, failedBody } from "./parts.js";
 import type { LookBody, LookTone } from "./types.js";
 
@@ -12,7 +13,7 @@ export const tideMost = 3;
 export const tideNameMost = 14;
 export const eveningFrom = 20 * 60;
 export const nightEnds = 4 * 60;
-const nbsp = "\u00a0";
+export const mostSleep = 14 * 60;
 
 export function wakesTomorrow(view: MorningView, days: readonly string[], now: Date): string | null {
   const time = londonNow(now);
@@ -29,11 +30,10 @@ function tideItem(item: NightItem): TideItem {
   return { time: item.time ?? "All day", name: cut(item.kind === "leave" ? "Leave" : item.kind === "train" ? (item.title.endsWith("home") ? "Train home" : "Train") : item.title, tideNameMost), tone: toneFor(item) };
 }
 
-function sleepWords(wakeAt: string, minutes: number): string {
+export function sleepWords(wakeAt: string, minutes: number): string | null {
   const wake = clockMinutes(wakeAt) ?? 0;
   const left = (wake - minutes + 1440) % 1440;
-  const hours = Math.floor(left / 60);
-  return `${left % 60 === 0 ? `${hours} hours` : `${hours}${nbsp}h${nbsp}${left % 60}`} if you go now`;
+  return left === 0 || left > mostSleep ? null : `${spanWords(left)} if you go now`;
 }
 
 function dayLine(page: GoodnightPage): string | null {

@@ -34,8 +34,8 @@ test("late means 5 minutes or more, as Phil said, and a train's lateness is neve
 
 test("a board's departures and a journey's two boards become one shape, with the change's legs only for a journey", () => {
   assert.deepEqual(sightingOfBoard({ from: "A", to: "B", departures: [{ due: "07:14", expected: "07:20", platform: "2", cancelled: false, reason: null, destination: "Example Town" }], buses: 0, messages: [] }), { trains: [train("07:14", "07:20", { platform: "2" })], connections: null });
-  const boards = { arrivals: { from: "A", via: "C", legs: [{ leaves: "07:14", expected: "On time", cancelled: false, bus: false, reason: null, arrives: "07:40", arrivesExpected: "07:42", platform: null }], messages: [] }, departures: { to: "B", legs: [{ leaves: "07:46", expected: "On time", platform: "1", destination: null, arrives: "08:10", arrivesExpected: "On time", cancelled: false, bus: false, reason: null }], messages: [] } };
-  assert.deepEqual(sightingOfJourneys(boards), { trains: [train("07:14", "On time", { arrives: "07:40", arrivesExpected: "07:42" })], connections: [leg("07:46", "08:10")] });
+  const boards = { arrivals: { from: "A", via: "C", legs: [{ leaves: "07:14", expected: "On time", cancelled: false, bus: false, reason: null, arrives: "07:40", arrivesExpected: "07:42", platform: "5" }], messages: [] }, departures: { to: "B", legs: [{ leaves: "07:46", expected: "On time", platform: "1", destination: null, arrives: "08:10", arrivesExpected: "On time", cancelled: false, bus: false, reason: null }], messages: [] } };
+  assert.deepEqual(sightingOfJourneys(boards), { trains: [train("07:14", "On time", { arrives: "07:40", arrivesExpected: "07:42" })], connections: [leg("07:46", "08:10")] }, "5 is where it comes in at the change, not where he got on");
 });
 
 test("with no tap, the train taken is the usual one, its lateness the last time the board gave before it left, and only trains in the window are kept", () => {

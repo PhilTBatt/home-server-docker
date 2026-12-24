@@ -35,6 +35,12 @@ test("a day's facts are its first, last, longest gap between nine and six, and w
   assert.deepEqual([dayFacts({ date: wednesday, events: events.slice(0, 3), more: 2 }).gap, dayFacts({ date: wednesday, events: events.slice(0, 3), more: 2 }).doneBy], [null, null]);
 });
 
+test("something left over from last night isn't the day's first thing", () => {
+  const party = timed("Party", "2026-12-22T20:00", "2026-12-23T01:30");
+  assert.deepEqual(dayFacts({ date: wednesday, events: [party, timed("Dentist", "2026-12-23T12:30", "2026-12-23T13:15")], more: 0 }), { count: 2, allDay: 0, first: "12:30", last: "12:30", doneBy: "13:15", gap: { from: "09:00", to: "12:30", minutes: 210 } });
+  assert.deepEqual(factRows(dayFacts({ date: wednesday, events: [party], more: 0 })), [["Done by", "01:30"]]);
+});
+
 test("a summer day's facts are in London's time, not the server's", () => {
   assert.deepEqual(dayFacts({ date: "2026-07-01", events: [timed("Lunch", "2026-07-01T11:00", "2026-07-01T12:00")], more: 0 }).first, "12:00");
 });

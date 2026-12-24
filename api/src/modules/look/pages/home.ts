@@ -3,7 +3,7 @@ import type { BinsCard } from "../../bins/collections.js";
 import type { CountdownView } from "../../countdowns/countdowns.js";
 import type { DeliveriesCard } from "../../deliveries/deliveries.js";
 import type { DisruptionCard } from "../../disruptions/disruptions.js";
-import { aheadOf, type Ahead } from "../../forecast/ahead.js";
+import { aheadOf, clockOf, sinceWords, type Ahead } from "../../forecast/ahead.js";
 import { dryLine, outsideWords, rainRow } from "../../forecast/said.js";
 import type { Score } from "../../fiveaside/scores.js";
 import type { ForecastRead } from "../../forecast/types.js";
@@ -18,6 +18,7 @@ import type { SkyMoon } from "../../sky/sky.js";
 import type { Problem } from "../../system/alerts.js";
 import type { BackupState } from "../../system/backup.js";
 import { londonNow } from "../../trains/alerts.js";
+import { afterWords, firstLine } from "../../trains/my-train-words.js";
 import { partOfDay } from "../../wall/picture.js";
 import type { WallTrainWatch } from "../../watchers/train-card.js";
 import type { HomeReader } from "../look.js";
@@ -34,6 +35,7 @@ export type HomeTrain = {
   train: (HomeTrainRow & { leaveBy: string | null; onIt: boolean }) | null;
   legs: readonly { where: { kind: string; name: string | null; nextName: string | null; reported: boolean } | null }[];
   after: readonly HomeTrainRow[];
+  board?: readonly HomeTrainRow[];
   last: string | null;
 };
 export type HomePrint = {
@@ -48,6 +50,7 @@ export type HomeScore = Pick<Score, "us" | "them" | "day">;
 export type HomeMoon = Pick<SkyMoon, "lit" | "phase">;
 export type HomeParts = {
   calendar?: () => Promise<CalendarRead>;
+  calendarWorked?: () => Promise<string | null>;
   outing?: (now: Date) => Promise<HomeOuting | null> | HomeOuting | null;
   score?: (now: Date) => Promise<HomeScore | null> | HomeScore | null;
   forecast?: () => ForecastRead | null;
@@ -70,11 +73,12 @@ export type HomeParts = {
   watched?: (now: Date, guest: boolean) => readonly WallTrainWatch[];
   jarvis?: () => { running: boolean };
   goodnight?: (now: Date) => Promise<GoodnightPage>;
+  wakeAt?: (now: Date) => string | null;
   morning?: (ask: LookAsk) => Promise<LookPage | null>;
   leave?: (ask: LookAsk) => Promise<LookPage | null>;
 };
 export type HomeTab = LookTab & { body: LookBody; due: number };
-export type NextRead = { calendar: CalendarRead | null; outing: HomeOuting | null; score: HomeScore | null; ahead: Ahead | null; guest: boolean };
+export type NextRead = { calendar: CalendarRead | null; worked: string | null; outing: HomeOuting | null; score: HomeScore | null; ahead: Ahead | null; guest: boolean };
 
 export const soonMinutes = 30;
 export const onOverMinutes = 60;
@@ -96,6 +100,7 @@ export function lengthWords(minutes: number): string {
 
 const until = (at: number, now: Date) => Math.ceil((at - now.getTime()) / minuteMs);
 const said = (...parts: (string | null | undefined | false)[]) => parts.filter((part): part is string => typeof part === "string" && part !== "").join(" ");
+const keepTrying = (from: string, worked: string | null): LookBody => ({ ...failedBody(from), ...(worked === null ? {} : { sub: `It last worked at ${worked}. I\u2019ll keep trying.` }) });
 const plain = (title: string) => title.replace(/'/g, "\u2019").replace(/\s+/g, " ").trim();
 
 function goesTo(outing: HomeOuting | null, event: CalendarEvent): outing is HomeOuting {
@@ -120,24 +125,32 @@ export function scoreRow(score: HomeScore | null, now: Date): [string, string] |
   return [days >= 5 && days <= 9 ? "Last week" : "Last time", `${how} ${score.us}\u2013${score.them}`];
 }
 
-function tomorrowLine(read: CalendarRead, now: Date, guest: boolean): { line: string | null; time: string | null } {
-  const next = nextEvent(read.days.filter((day) => day.date > londonDay(now)).slice(0, 1), now);
-  if (next === null) return { line: null, time: null };
-  return { line: guest ? null : `Tomorrow: ${plain(next.event.title ?? "Busy")} at ${next.time}.`, time: next.time };
+function tomorrowLine(read: CalendarRead, now: Date): string {
+  const tomorrow = read.days.filter((day) => day.date > londonDay(now)).slice(0, 1);
+  const next = nextEvent(tomorrow, now);
+  if (next !== null) return `Tomorrow: ${plain(next.event.title ?? "Busy")} at ${next.time}.`;
+  const allDay = tomorrow[0]?.events.find((event) => event.allDay);
+  return allDay === undefined ? "Nothing in tomorrow\u2019s calendar yet." : `Tomorrow: ${plain(allDay.title ?? "Busy")}, all day.`;
+}
+
+export function tillWords(end: string, now: Date): string {
+  const at = Date.parse(end);
+  const { day } = londonNow(new Date(at));
+  if (day === londonDay(now) || at - now.getTime() < dayMs / 2) return `Till ${clockIn(end)}`;
+  return at - now.getTime() < 2 * dayMs && day === londonDay(new Date(now.getTime() + dayMs)) ? "Till tomorrow" : at - now.getTime() < 6 * dayMs ? `Till ${weekdayWords.format(new Date(at))}` : "All day";
 }
 
 export function nextTab(read: NextRead, now: Date): HomeTab {
   const { calendar, outing, ahead, guest } = read;
   const broken = (body: LookBody): HomeTab => ({ id: "next", name: "Next", body, due: never });
   if (calendar === null) return broken(failedBody("your calendar"));
-  if (calendar.source.state !== "ok") return broken(failedBody("your calendar", calendar.at));
+  if (calendar.source.state !== "ok") return broken(keepTrying("your calendar", read.worked));
   const today = calendar.days.find((day) => day.date === londonDay(now)) ?? null;
   const missing = calendar.accounts.some((account) => account.state !== "ok") ? "One of your calendars didn\u2019t answer." : null;
   const picked = pickNext(today?.events ?? [], now, guest ? null : outing);
   if (picked === null) {
-    const tomorrow = tomorrowLine(calendar, now, guest);
     const allDay = guest ? undefined : today?.events.find((event) => event.allDay && event.title !== null);
-    return { id: "next", name: "Today", due: never, body: emptyBody({ kick: "Today", big: "Nothing else today", sub: said(tomorrow.line ?? (guest ? null : "Nothing in tomorrow\u2019s calendar yet."), missing), rows: allDay === undefined ? [] : [["All day", plain(allDay.title as string)]], tone: "civic", draw: { thing: "clock", clock: null, share: 0, label: "Clear", title: "", tone: "civic" } }) };
+    return { id: "next", name: "Today", due: never, body: emptyBody({ kick: "Today", big: "Nothing else today", sub: said(guest ? null : tomorrowLine(calendar, now), missing), rows: allDay === undefined ? [] : [["All day", plain(allDay.title as string)]], tone: "civic", draw: { thing: "clock", clock: null, share: 0, label: "Clear", title: "", tone: "civic" } }) };
   }
   const { event, on } = picked;
   const start = clockIn(event.start);
@@ -152,7 +165,7 @@ export function nextTab(read: NextRead, now: Date): HomeTab {
   const dry = guest || ahead === null || on || (!football && mine === null) ? null : dryLine(ahead, goAt);
   const then = guest ? undefined : (today?.events ?? []).filter((one) => !one.allDay && one !== event && Date.parse(one.start) >= Math.max(now.getTime(), Date.parse(event.start))).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
   const tone = guest ? "next" : football ? "next" : kindTones[dayKind(event)];
-  const big = on ? (end === null ? "All evening" : `Till ${end}`) : mine === null ? (starts < 1 ? "Starting now" : `In ${lengthWords(starts)}`) : leaves < 1 ? "Time to go" : `Leave in ${lengthWords(leaves)}`;
+  const big = on ? tillWords(event.end, now) : mine === null ? (starts < 1 ? "Starting now" : `In ${lengthWords(starts)}`) : leaves < 1 ? "Time to go" : `Leave in ${lengthWords(leaves)}`;
   const share = on ? Math.max(0, Math.min(1, (Date.parse(event.end) - now.getTime()) / Math.max(minuteMs, Date.parse(event.end) - Date.parse(event.start)))) : Math.max(0, Math.min(1, leaves / 60));
   const body = bodyOf({
     kick: on ? "On now" : `Next, ${start}`,
@@ -189,7 +202,8 @@ export function outsideDraw(ahead: Ahead): Record<string, unknown> | null {
 
 export function outsideTab(ahead: Ahead, now: Date): HomeTab {
   const words = outsideWords(ahead, now);
-  const body = words === null ? failedBody("the forecast") : { ...bodyOf({ kick: "Outside", ...words, tone: "field", draw: outsideDraw(ahead) }), credit: ahead.credit };
+  const none = () => (ahead.state === "waiting" ? bodyOf({ state: "waiting", tone: "jarvis", kick: "Outside", big: "Not yet", sub: "The hub hasn\u2019t had a forecast yet. It\u2019s asking now." }) : keepTrying("the forecast", ahead.from));
+  const body = words === null ? none() : { ...bodyOf({ kick: "Outside", ...words, tone: "field", draw: outsideDraw(ahead) }), credit: ahead.credit };
   return { id: "outside", name: "Outside", body, due: never };
 }
 
@@ -208,7 +222,7 @@ export function guestTab(tab: HomeTab | null, next: HomeTab | null, moon: HomeMo
   const body = bodyOf({
     kick: "Guests are here",
     big: "Hello",
-    sub: said(ok === null ? null : `It\u2019s ${ok.big.replace(", ", " and ")} outside.`, ok?.sub, "Private pages are hidden."),
+    sub: said(ok === null ? null : `It\u2019s ${ok.big.charAt(0).toLowerCase()}${ok.big.slice(1).replace(", ", " and ")} outside.`, ok?.sub, "Private pages are hidden."),
     rows: [["Ask Jarvis", "the weather, a song"], ...(ok?.rows ?? [])],
     tone: "watch",
     draw: cards.length === 0 ? null : { thing: "cards", label: "", tone: "watch", cards },
@@ -218,10 +232,10 @@ export function guestTab(tab: HomeTab | null, next: HomeTab | null, moon: HomeMo
   return { id: "outside", name: ok === null ? "Hello" : "Outside", body, due: never };
 }
 
-const rowWords = (row: HomeTrainRow) => `${row.leaves}${row.cancelled ? ", cancelled" : row.delayed ? ", delayed" : row.expected !== null && row.expected !== row.leaves ? `, now ${row.expected}` : ""}`;
+const intoDay = (clock: string) => (Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)) - 180 + 1440) % 1440;
 
 export function whereLine(where: HomeTrain["legs"][number]["where"]): string | null {
-  if (where === null || where === undefined || where.name === null) return null;
+  if (where === null || where === undefined || where.name === null || !where.reported) return null;
   if (where.kind === "at") return `It\u2019s at ${plain(where.name)}.`;
   if (where.kind === "waiting") return `It\u2019s waiting at ${plain(where.name)}.`;
   return where.kind === "between" && where.nextName !== null ? `It\u2019s between ${plain(where.name)} and ${plain(where.nextName)}.` : null;
@@ -229,11 +243,16 @@ export function whereLine(where: HomeTrain["legs"][number]["where"]): string | n
 
 export function trainTab(read: HomeTrain | null, now: Date, office: boolean): HomeTab {
   const tab = (body: LookBody, due = never): HomeTab => ({ id: "train", name: "Train", body, due });
-  if (read === null || read.state === "failed") return tab({ ...failedBody("the trains"), ...(read === null || read.checked === null ? {} : { sub: `It last worked at ${read.checked}. I\u2019ll keep trying.` }) });
+  if (read === null || read.state === "failed") return tab(keepTrying("the trains", read?.checked ?? null));
   const train = read.train;
-  if (read.state === "empty" || train === null) return tab(emptyBody({ kick: "Trains", big: "None left", sub: read.last === null ? "Nothing on the board just now." : `The last one\u2019s at ${read.last}.`, tone: "watch", draw: { thing: "train", label: "None", tone: "watch" } }));
+  if (read.state === "empty" || train === null) {
+    const off = (read.board ?? []).filter((row) => row.cancelled);
+    if (off.length > 0) return tab(emptyBody({ kick: read.way === "home" ? "Your way home" : "Trains", big: off.length === 1 ? "It\u2019s cancelled" : "All cancelled", sub: `The ${listWords(off.map((row) => row.leaves), 3)} ${off.length === 1 ? "is" : "are"} cancelled, with nothing after on the board yet.`, tone: "bad", draw: { thing: "train", label: "None", tone: "bad" } }));
+    const gone = read.last !== null && intoDay(read.last) < intoDay(clockOf(now.toISOString()) as string);
+    return tab(emptyBody({ kick: "Trains", big: gone ? "None left" : "None for now", sub: read.last === null ? "Nothing on the board just now." : gone ? `The last one went at ${read.last}.` : `The last one\u2019s at ${read.last}.`, tone: "watch", draw: { thing: "train", label: "None", tone: "watch" } }));
+  }
   const late = train.late !== null && train.late > 0;
-  const time = train.cancelled ? "Cancelled." : train.delayed ? "Delayed, no new time yet" : late ? `Now ${train.expected}, ${train.late}\u00a0min late` : "On time";
+  const time = train.cancelled ? "Cancelled." : train.delayed ? "Delayed, no new time yet" : late ? `Now ${train.expected}, ${train.late}\u00a0min late` : train.late === null ? "No live time yet" : "On time";
   const first = train.cancelled ? time : `${time}${train.platform === null ? "" : `, platform ${train.platform}`}.`;
   const tone: LookTone = train.cancelled ? "bad" : late || train.delayed ? "next" : "watch";
   const minutes = (clock: string | null) => {
@@ -245,8 +264,8 @@ export function trainTab(read: HomeTrain | null, now: Date, office: boolean): Ho
   return tab(bodyOf({
     kick: train.onIt ? "Your train" : read.way === "home" ? "Next train home" : "Next train",
     big: train.leaves,
-    sub: said(first, train.cancelled ? null : whereLine(read.legs[0]?.where ?? null)),
-    rows: [read.after[0] === undefined ? null : ["After that", rowWords(read.after[0])], read.after[1] === undefined ? null : ["Then", rowWords(read.after[1])], train.leaveBy !== null ? ["Leave by", train.leaveBy] : read.walk === null || read.walk <= 0 ? null : ["Walk", `${read.walk} minute${read.walk === 1 ? "" : "s"}`]],
+    sub: said(first, train.cancelled || train.onIt ? null : firstLine(train, read.after), train.cancelled ? null : whereLine(read.legs[0]?.where ?? null)),
+    rows: [read.after[0] === undefined ? null : ["After that", afterWords(read.after[0])], read.after[1] === undefined ? null : ["Then", afterWords(read.after[1])], train.leaveBy !== null ? ["Leave by", train.leaveBy] : read.walk === null || read.walk <= 0 ? null : ["Walk", `${read.walk} minute${read.walk === 1 ? "" : "s"}`]],
     tone,
     draw: { thing: "train", label: train.leaves, tone },
   }), office && due >= 0 ? due : never);
@@ -316,14 +335,14 @@ export function opensAt(tabs: readonly HomeTab[]): string | null {
   return (soon ?? bad ?? next ?? after ?? working.find((tab) => tab.id === "outside") ?? working[0] ?? tabs[0])?.id ?? null;
 }
 
-export function nightPage(goodnight: GoodnightPage | null, ahead: Ahead | null, moon: HomeMoon | null, now: Date, under: string, guest: boolean): LookPage {
+export function nightPage(goodnight: GoodnightPage | null, ahead: Ahead | null, moon: HomeMoon | null, now: Date, under: string, guest: boolean, wakeAt: string | null = null): LookPage {
   const tomorrow = goodnight?.tomorrow ?? null;
   const known = !guest && goodnight !== null && goodnight.guest !== true && tomorrow !== null;
   const first = known ? (tomorrow.items.find((item) => item.time !== null && item.kind === "event") ?? tomorrow.afternoon?.items.find((item) => item.time !== null && item.kind === "event") ?? null) : null;
   const leave = known ? (tomorrow.items.find((item) => item.kind === "leave") ?? null) : null;
   const rain = guest || ahead === null ? null : rainRow(ahead, now);
   const big = !known ? "Sleep well" : tomorrow.office === null ? tomorrow.weekday : tomorrow.office ? "Office day" : "Home day";
-  const line = !known ? null : goodnight.wake !== null ? `I\u2019ll wake you at ${goodnight.wake}.` : first !== null ? `First thing: ${plain(first.title)} at ${first.time}.` : null;
+  const line = !known ? null : wakeAt !== null ? `I\u2019ll wake you at ${wakeAt}.` : first !== null ? `First thing: ${plain(first.title)} at ${first.time}.` : null;
   const draw = { thing: "night", words: "Goodnight", lit: moon?.lit ?? null, growing: moon === null ? null : moon.phase.startsWith("waxing") || moon.phase === "first quarter" };
   const body = bodyOf({ kick: known ? "Tomorrow" : "Goodnight", big, sub: line ?? "", rows: [first === null ? null : ["First thing", `${first.time}`], leave === null || leave.time === null ? null : ["Leave by", leave.time], rain], tone: "civic", draw });
   return pageOf({ id: "night", title: "Goodnight", under, now, guest, tabs: [{ id: "night", name: "Goodnight", body }] });
@@ -366,11 +385,12 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
       his(() => parts.morning?.(ask) ?? null),
       his(() => parts.leave?.(ask) ?? null),
     ]);
+    const worked = calendar === null || calendar.source.state !== "ok" ? await his(parts.calendarWorked) : null;
     const forecast = quietly(parts.forecast, null);
     const ahead = quietly(() => aheadOf(forecast, now), null);
     const moon = quietly(parts.moon === undefined ? undefined : () => parts.moon?.(now) ?? null, null);
     const seen = guest || parts.containers === undefined ? null : serverSeen(containers, quietly(parts.events, []));
-    const next = parts.calendar === undefined ? null : nextTab({ calendar, outing, score, ahead, guest }, now);
+    const next = parts.calendar === undefined ? null : nextTab({ calendar, worked: worked === null ? null : sinceWords(worked, now), outing, score, ahead, guest }, now);
     const outside = parts.forecast === undefined ? null : ahead === null ? { id: "outside", name: "Outside", body: failedBody("the forecast"), due: never } : outsideTab(ahead, now);
     const printed = guest ? null : printTab(print, now);
     const tabs = guest
@@ -399,7 +419,7 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
       }, now, guest),
       morning,
       leave,
-      night: nightPage(goodnight, ahead, moon, now, under, guest),
+      night: nightPage(goodnight, ahead, moon, now, under, guest, guest ? null : quietly(() => parts.wakeAt?.(now) ?? null, null)),
     };
   };
 }
