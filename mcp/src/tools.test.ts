@@ -1672,18 +1672,23 @@ test("the library's tools read the hub's library routes, say their text is untru
   assert.match(tools.find((one) => one.name === "search_youtube")?.description ?? "", /50 searches a London day/);
   assert.ok(!tools.some((one) => one.name === "play_library"), "read-only leaves play_library out");
   await callTool("search_library", { query: "lanterns of the sea" });
+  await callTool("search_library", { genre: "Comedy" });
+  await callTool("search_library", { surprise: true, genre: "Science Fiction" });
+  await callTool("search_library", { surprise: true });
   await callTool("get_library_title", { id: "aaaaaaaabbbbccccddddeeeeeeeeeeee" });
   await callTool("search_youtube", { query: "sauropods" });
-  assert.deepEqual(fake.calls, ["GET /library/search?q=lanterns+of+the+sea", "GET /library/titles/aaaaaaaabbbbccccddddeeeeeeeeeeee", "GET /library/youtube/search?q=sauropods"]);
+  assert.deepEqual(fake.calls, ["GET /library/search?q=lanterns+of+the+sea", "GET /library/search?genre=Comedy", "GET /library/search?genre=Science+Fiction&surprise=yes", "GET /library/search?surprise=yes", "GET /library/titles/aaaaaaaabbbbccccddddeeeeeeeeeeee", "GET /library/youtube/search?q=sauropods"]);
+  assert.ok(refused(await callTool("search_library", { genre: "<b>" })));
+  for (const words of [/something funny/, /surprise me/, /show_library_title/]) assert.match(tools.find((one) => one.name === "search_library")?.description ?? "", words);
   for (const id of ["../x", "AAAAAAAABBBBCCCCDDDDEEEEEEEEEEEE", ""]) assert.ok(refused(await callTool("get_library_title", { id })), id);
-  assert.equal(fake.calls.length, 3);
+  assert.equal(fake.calls.length, 6);
 });
 
 test("play_library asks Phil every time, sends only the ids and fromStart, and refuses ids that aren't Jellyfin's", async () => {
   const fake = fakeApi({ ok: true, state: "playing", device: null });
   const { listTools, callTool } = await connect(fake, true);
   const description = (await listTools()).find((one) => one.name === "play_library")?.description ?? "";
-  for (const words of [/Phil's yes every time/, /obeys is true/, /no answer/, /LIBRARY_PLAY/]) assert.match(description, words);
+  for (const words of [/Phil's yes every time/, /obeys is true/, /play it/, /carry on with/, /no answer/, /LIBRARY_PLAY/]) assert.match(description, words);
   await callTool("play_library", { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee", sessionId: "5e55105e55105e55105e55105e551050", fromStart: true });
   assert.deepEqual(fake.calls, ['POST /library/play {"itemId":"aaaaaaaabbbbccccddddeeeeeeeeeeee","sessionId":"5e55105e55105e55105e55105e551050","fromStart":true}']);
   for (const args of [{ itemId: "x", sessionId: "5e55105e55105e55105e55105e551050" }, { itemId: "aaaaaaaabbbbccccddddeeeeeeeeeeee", sessionId: "a b c d e f g" }]) assert.ok(refused(await callTool("play_library", args)), JSON.stringify(args));

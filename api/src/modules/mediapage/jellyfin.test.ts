@@ -29,8 +29,8 @@ function json(response: ServerResponse, body: unknown, status = 200) {
   response.end(JSON.stringify(body));
 }
 
-const film = { Name: "Northern Lights", Id: filmId, Type: "Movie", ProductionYear: 2024, DateCreated: "2026-11-27T20:15:00.0000000Z", ImageTags: { Primary: "tag1" } };
-const episode = { Name: "The Lantern Road", Id: episodeId, Type: "Episode", SeriesName: "Harbour Town", SeriesId: seriesId, SeriesPrimaryImageTag: "tag2", ParentIndexNumber: 2, IndexNumber: 5, ProductionYear: 2025, DateCreated: "2026-11-28T08:00:00Z", ImageTags: { Primary: "tag3" } };
+const film = { Name: "Northern Lights", Id: filmId, Type: "Movie", ProductionYear: 2024, DateCreated: "2026-11-27T20:15:00.0000000Z", RunTimeTicks: 67_200_000_000, ProviderIds: { Tmdb: "1001", Imdb: "tt1" }, ImageTags: { Primary: "tag1" } };
+const episode = { Name: "The Lantern Road", Id: episodeId, Type: "Episode", SeriesName: "Harbour Town", SeriesId: seriesId, SeriesPrimaryImageTag: "tag2", ParentIndexNumber: 2, IndexNumber: 5, ProductionYear: 2025, DateCreated: "2026-11-28T08:00:00Z", ProviderIds: { Tmdb: "77" }, ImageTags: { Primary: "tag3" } };
 const playingFilm = { Id: "s1", UserName: "Sam", DeviceName: "Living Room TV", Client: "Jellyfin Android TV", PlayState: { PositionTicks: 18_000_000_000, IsPaused: false }, NowPlayingItem: { Name: "Northern Lights", Type: "Movie", Id: filmId, RunTimeTicks: 72_000_000_000, ImageTags: { Primary: "tag1" } } };
 const playingEpisode = { Id: "s2", UserName: "Guest", DeviceName: null, Client: "Jellyfin Web", PlayState: { PositionTicks: 6_000_000_000, IsPaused: true }, NowPlayingItem: { Name: "The Lantern Road", Type: "Episode", SeriesName: "Harbour Town", SeriesId: seriesId, SeriesPrimaryImageTag: "tag2", Id: episodeId, RunTimeTicks: 24_000_000_000 } };
 const idle = { Id: "s3", UserName: "Sam", DeviceName: "Phone", PlayState: {} };
@@ -65,7 +65,7 @@ test("Jellyfin is asked for its newest films and episodes by date added and for 
     for (const value of one.query.values()) assert.ok(!value.includes(key));
   }
   const items = asked.find((one) => one.path === "/Items")?.query;
-  assert.deepEqual(Object.fromEntries(items ?? []), { SortBy: "DateCreated", SortOrder: "Descending", IncludeItemTypes: "Movie,Episode", ExcludeLocationTypes: "Virtual", Recursive: "true", Fields: "DateCreated", EnableImageTypes: "Primary", ImageTypeLimit: "1", EnableUserData: "false", EnableTotalRecordCount: "false", Limit: String(newestAsked) });
+  assert.deepEqual(Object.fromEntries(items ?? []), { SortBy: "DateCreated", SortOrder: "Descending", IncludeItemTypes: "Movie,Episode", ExcludeLocationTypes: "Virtual", Recursive: "true", Fields: "DateCreated,ProviderIds", EnableImageTypes: "Primary", ImageTypeLimit: "1", EnableUserData: "false", EnableTotalRecordCount: "false", Limit: String(newestAsked) });
   assert.equal(asked.find((one) => one.path === "/Sessions")?.query.get("ActiveWithinSeconds"), "960");
   assert.equal(newestUrl("http://192.0.2.5:8096//"), `http://192.0.2.5:8096/Items?${new URL(newestUrl("http://x")).search.slice(1)}`);
   assert.equal(sessionsUrl("http://192.0.2.5:8096/"), "http://192.0.2.5:8096/Sessions?ActiveWithinSeconds=960");
@@ -75,10 +75,10 @@ test("every field of a new item and a playing session is read, newest first, pla
   const { url } = await standIn(t, jellyfin({ Items: [film, episode, { Name: "Odd Folder", Id: "ffffffff-ffff-ffff-ffff-FFFFFFFFFFFF", Type: "Series", ImageTags: { Primary: "x" } }, { Name: "Clip", Type: "Video" }] }));
   const read = await readJellyfin({ url, key });
   assert.deepEqual(read.newest, [
-    { title: "The Lantern Road", kind: "episode", series: "Harbour Town", season: 2, episode: 5, year: 2025, addedAt: "2026-11-28T08:00:00.000Z", poster: `jellyfin-item-${seriesId}` },
-    { title: "Northern Lights", kind: "film", series: null, season: null, episode: null, year: 2024, addedAt: "2026-11-27T20:15:00.000Z", poster: `jellyfin-item-${filmId}` },
-    { title: "Odd Folder", kind: "series", series: null, season: null, episode: null, year: null, addedAt: null, poster: "jellyfin-item-ffffffffffffffffffffffffffffffff" },
-    { title: "Clip", kind: "other", series: null, season: null, episode: null, year: null, addedAt: null, poster: null },
+    { title: "The Lantern Road", kind: "episode", series: "Harbour Town", season: 2, episode: 5, year: 2025, addedAt: "2026-11-28T08:00:00.000Z", poster: `jellyfin-item-${seriesId}`, minutes: null, tmdb: null },
+    { title: "Northern Lights", kind: "film", series: null, season: null, episode: null, year: 2024, addedAt: "2026-11-27T20:15:00.000Z", poster: `jellyfin-item-${filmId}`, minutes: 112, tmdb: 1001 },
+    { title: "Odd Folder", kind: "series", series: null, season: null, episode: null, year: null, addedAt: null, poster: "jellyfin-item-ffffffffffffffffffffffffffffffff", minutes: null, tmdb: null },
+    { title: "Clip", kind: "other", series: null, season: null, episode: null, year: null, addedAt: null, poster: null, minutes: null, tmdb: null },
   ]);
   assert.deepEqual(read.playing, [
     { title: "Northern Lights", series: null, who: "Sam", device: "Living Room TV", progress: 0.25, paused: false, poster: `jellyfin-item-${filmId}` },
@@ -96,9 +96,9 @@ test("an episode without a series poster falls back to its own, and nothing with
 test("odd items and sessions are dropped or their odd fields blanked, never blanking the rest", async (t) => {
   const items = [
     null, 7, "text", [], { Id: filmId }, { Name: "" }, { Name: 5 }, { Name: "\u200b\u202e " },
-    { ...film, Name: "Kept", ProductionYear: "2024", DateCreated: "yesterday" },
+    { ...film, Name: "Kept", ProductionYear: "2024", DateCreated: "yesterday", RunTimeTicks: -1, ProviderIds: { Tmdb: "../1" } },
     { ...episode, Name: "Also Kept", ParentIndexNumber: -1, IndexNumber: 1.5, SeriesName: { a: 1 }, ProductionYear: 99999, DateCreated: "0001-01-01T00:00:00.0000000Z" },
-    { ...film, Name: "Third", ProductionYear: 1500, DateCreated: "2026-13-45T99:99:99Z", ImageTags: "x", Type: { x: 1 } },
+    { ...film, Name: "Third", ProductionYear: 1500, DateCreated: "2026-13-45T99:99:99Z", ImageTags: "x", RunTimeTicks: "9", Type: { x: 1 } },
   ];
   const sessions = [
     null, "x", { NowPlayingItem: null }, { NowPlayingItem: { Name: "" } }, { NowPlayingItem: "x" },
@@ -110,9 +110,9 @@ test("odd items and sessions are dropped or their odd fields blanked, never blan
   const { url } = await standIn(t, jellyfin({ Items: items }, sessions));
   const read = await readJellyfin({ url, key });
   assert.deepEqual(read.newest, [
-    { title: "Kept", kind: "film", series: null, season: null, episode: null, year: null, addedAt: null, poster: `jellyfin-item-${filmId}` },
-    { title: "Also Kept", kind: "episode", series: null, season: null, episode: null, year: null, addedAt: null, poster: `jellyfin-item-${seriesId}` },
-    { title: "Third", kind: "other", series: null, season: null, episode: null, year: null, addedAt: null, poster: null },
+    { title: "Kept", kind: "film", series: null, season: null, episode: null, year: null, addedAt: null, poster: `jellyfin-item-${filmId}`, minutes: null, tmdb: null },
+    { title: "Also Kept", kind: "episode", series: null, season: null, episode: null, year: null, addedAt: null, poster: `jellyfin-item-${seriesId}`, minutes: null, tmdb: null },
+    { title: "Third", kind: "other", series: null, season: null, episode: null, year: null, addedAt: null, poster: null, minutes: null, tmdb: null },
   ]);
   assert.deepEqual(read.playing, [
     { title: "Kept Playing", series: null, who: null, device: null, progress: null, paused: false, poster: null },

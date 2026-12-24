@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
-import { arrPoster, arrWhys, mostCalendarItems, mostComing, mostTitleLength, posterFile, posterMostBytes, readRadarr, readSonarr, smallPosterFile, tidyText, type Coming } from "./arr.js";
+import { arrPoster, arrWhys, mostCalendarItems, mostComing, mostTitleLength, posterFile, posterMostBytes, readQueue, readRadarr, readSonarr, smallPosterFile, tidyText, type Coming } from "./arr.js";
 import { mediaCallMs, replyMostBytes } from "./ask.js";
 
 const key = "0123456789abcdef0123456789abcdef";
@@ -286,7 +286,7 @@ test("an odd poster id or kind is refused before anything is asked", async (t) =
 test("every why is fixed wording, at most 80 characters, and never holds a key", () => {
   for (const who of ["Sonarr", "Radarr"] as const) {
     const whys = arrWhys(who);
-    assert.equal(whys.length, 15);
+    assert.equal(whys.length, 16);
     for (const why of whys) {
       assert.ok(why.length <= 80, why);
       assert.ok(!why.includes(key));
@@ -300,4 +300,41 @@ test("the window takes its start and leaves out its end, so something at the sta
   assert.deepEqual((await readSonarr({ url, key, from, to })).map((one) => one.title), ["At The Start"]);
   const films = await standIn(t, serve([movie({ id: 46, title: "Starts Today", inCinemas: null, digitalRelease: from.toISOString(), physicalRelease: null }), movie({ id: 47, title: "Starts Next Week", inCinemas: null, digitalRelease: to.toISOString(), physicalRelease: null })]));
   assert.deepEqual((await readRadarr({ url: films.url, key, from, to })).map((one) => one.title), ["Starts Today"]);
+});
+
+const hash = "ABCDEF0123456789ABCDEF0123456789ABCDEF01";
+const queuedSeries = (over: Record<string, unknown> = {}) => ({ downloadId: hash, seasonNumber: 2, series: { id: 12, title: "Harbour Town", images: [{ coverType: "poster" }] }, episode: { seasonNumber: 2, episodeNumber: 5, title: "x" }, title: "Harbour.Town.S02E05.1080p", ...over });
+
+test("what Sonarr and Radarr are downloading comes back by its torrent's hash, with their own clean name and poster", async (t) => {
+  const sonarr = await standIn(t, (_q, r) => json(r, { records: [queuedSeries()] }));
+  assert.deepEqual(await readQueue({ url: sonarr.url, key }, "Sonarr"), [{ hash: hash.toLowerCase(), title: "Harbour Town", season: 2, episode: 5, poster: "sonarr-series-12" }]);
+  assert.equal(sonarr.asked[0].path, "/api/v3/queue");
+  assert.equal(sonarr.asked[0].key, key);
+  assert.ok(!sonarr.asked[0].raw.includes(key));
+  assert.deepEqual(Object.fromEntries(sonarr.asked[0].query), { page: "1", pageSize: "200", includeUnknownSeriesItems: "false", includeSeries: "true", includeEpisode: "true" });
+  const radarr = await standIn(t, (_q, r) => json(r, { records: [{ downloadId: hash, movie: { id: 45, title: "Winter\u200b Road", images: [] } }] }));
+  assert.deepEqual(await readQueue({ url: radarr.url, key }, "Radarr"), [{ hash: hash.toLowerCase(), title: "Winter Road", season: null, episode: null, poster: null }]);
+  assert.deepEqual(Object.fromEntries(radarr.asked[0].query), { page: "1", pageSize: "200", includeUnknownMovieItems: "false", includeMovie: "true" });
+});
+
+test("a whole series in one torrent keeps the series but no one episode, and an odd record is left out", async (t) => {
+  const { url } = await standIn(t, (_q, r) => json(r, { records: [queuedSeries(), queuedSeries({ episode: { episodeNumber: 6 } }), null, 5, queuedSeries({ downloadId: "../x" }), queuedSeries({ downloadId: "f".repeat(40), series: null }), queuedSeries({ downloadId: "e".repeat(40), series: { title: " " } }), queuedSeries({ downloadId: "d".repeat(40), seasonNumber: -1, series: { id: "7", title: "Quiet Hills", images: [{ coverType: "poster" }] }, episode: null })] }));
+  assert.deepEqual(await readQueue({ url, key }, "Sonarr"), [{ hash: hash.toLowerCase(), title: "Harbour Town", season: 2, episode: null, poster: "sonarr-series-12" }, { hash: "d".repeat(40), title: "Quiet Hills", season: null, episode: null, poster: null }]);
+  const two = await standIn(t, (_q, r) => json(r, { records: [queuedSeries(), queuedSeries({ seasonNumber: 3, episode: { episodeNumber: 5 } })] }));
+  assert.deepEqual((await readQueue({ url: two.url, key }, "Sonarr")).map((one) => [one.season, one.episode]), [[null, null]]);
+});
+
+test("a queue that redirects, isn't JSON, has the wrong shape or is refused fails in fixed words, never with the key", async (t) => {
+  const cases: [Handler, string][] = [
+    [(_q, r) => (r.writeHead(302, { location: "/elsewhere" }), r.end()), "Radarr answered with a redirect, which isn't followed"],
+    [(_q, r) => r.end("nope"), "Radarr's reply wasn't JSON"],
+    [(_q, r) => json(r, []), "Radarr's queue wasn't what the hub expected"],
+    [(_q, r) => json(r, { message: key }, 401), "Radarr refused the hub's key: check RADARR_API_KEY"],
+  ];
+  for (const [handler, why] of cases) {
+    const { asked, url } = await standIn(t, handler);
+    await assert.rejects(readQueue({ url, key }, "Radarr"), { message: why });
+    assert.ok(!asked.some((one) => one.path === "/elsewhere"));
+    assert.ok(arrWhys("Radarr").includes(why));
+  }
 });

@@ -4,18 +4,18 @@ import { SourceFailed } from "./ask.js";
 import { comingDays, comingWindow, couldntCheck, createMedia, keptMs, mediaPage, mostComing, mostDownloads, mostNewest, mostPlaying, mostRequests, requestAnswer, safeWhy, type MediaFacts, type MediaReaders, type MediaReads } from "./page.js";
 import { mediaOff, type MediaSettings } from "./settings.js";
 import { readConfig } from "../../config.js";
-import type { Coming, Download, NewItem, Playing, Request } from "./types.js";
+import type { Coming, Download, NewItem, Playing, Request, Torrent } from "./types.js";
 
 const keys = { jellyfin: "jellyfin-key-0123456789", qbit: "qbit-key-0123456789" };
 const allOn: MediaSettings = { ...mediaOff, jellyfin: true, sonarr: true, sonarrKey: "sonarr-key-0123456789", radarr: true, radarrKey: "radarr-key-0123456789", qbit: true, seerr: true, seerrKey: "seerr-key-0123456789", requests: true };
 const now = new Date("2026-11-28T18:00:00Z");
 const hour = 60 * 60 * 1000;
 
-const newItem = (n: number, extra: Partial<NewItem> = {}): NewItem => ({ title: `Northern Lights ${n}`, kind: "episode", series: "Northern Lights", season: 1, episode: n, year: 2026, addedAt: new Date(now.getTime() - n * hour).toISOString(), poster: `jellyfin-item-${"a".repeat(31)}${n % 10}`, ...extra });
+const newItem = (n: number, extra: Partial<NewItem> = {}): NewItem => ({ title: `Northern Lights ${n}`, kind: "episode", series: "Northern Lights", season: 1, episode: n, year: 2026, addedAt: new Date(now.getTime() - n * hour).toISOString(), poster: `jellyfin-item-${"a".repeat(31)}${n % 10}`, minutes: 24, tmdb: null, ...extra });
 const playing = (n: number, extra: Partial<Playing> = {}): Playing => ({ title: `The Glass Orchard ${n}`, series: null, who: "Guest One", device: "Living Room", progress: 0.5, paused: false, poster: null, ...extra });
 const coming = (hours: number, title: string, extra: Partial<Coming> = {}): Coming => ({ title, kind: "episode", series: "Harbour Watch", season: 2, episode: 3, at: new Date(now.getTime() + hours * hour).toISOString(), hasFile: false, poster: "sonarr-series-12", ...extra });
-const download = (name: string, state: Download["state"]): Download => ({ name, progress: 0.25, state, etaSeconds: 60, sizeBytes: 1000 });
-const request = (n: number, extra: Partial<Request> = {}): Request => ({ title: `Paper Moons ${n}`, kind: "film", status: "pending", requestedAt: new Date(now.getTime() - n * hour).toISOString(), by: "Housemate", ...extra });
+const download = (name: string, state: Download["state"], extra: Partial<Torrent> = {}): Torrent => ({ name, progress: 0.25, state, etaSeconds: 60, sizeBytes: 1000, speed: 500, seeds: 3, doneAt: null, hash: null, ...extra });
+const request = (n: number, extra: Partial<Request> = {}): Request => ({ title: `Paper Moons ${n}`, kind: "film", status: "pending", requestedAt: new Date(now.getTime() - n * hour).toISOString(), by: "Housemate", tmdb: 1000 + n, owner: false, ...extra });
 
 function stand(overrides: Partial<MediaReaders> = {}) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
@@ -24,6 +24,7 @@ function stand(overrides: Partial<MediaReaders> = {}) {
     readJellyfin: async (o) => (note("readJellyfin", o), { newest: [newItem(1)], playing: [playing(1)] }),
     jellyfinPoster: async (o) => (note("jellyfinPoster", o), { type: "image/jpeg", body: new Uint8Array([1]) }),
     readSonarr: async (o) => (note("readSonarr", o), [coming(5, "Sonarr one")]),
+    readQueue: async (o, who) => (note("readQueue", { ...o, who }), []),
     readRadarr: async (o) => (note("readRadarr", o), [coming(2, "Radarr one", { kind: "film", series: null, season: null, episode: null, poster: "radarr-movie-4" })]),
     arrPoster: async (o) => (note("arrPoster", o), { type: "image/png", body: new Uint8Array([2]) }),
     readQbit: async (o) => (note("readQbit", o), [download("Item A", "downloading")]),
@@ -41,7 +42,7 @@ test("with every source off nothing is asked and each source says off", async ()
   const { readers, calls } = stand();
   const media = createMedia(mediaOff, keys, { readers, now: () => now });
   const page = await media.page();
-  assert.deepEqual(page, { kind: "media", sources: { jellyfin: { state: "off", why: null }, sonarr: { state: "off", why: null }, radarr: { state: "off", why: null }, qbit: { state: "off", why: null }, seerr: { state: "off", why: null } }, playing: [], newest: [], coming: [], downloads: [], requests: [], requestsOn: false });
+  assert.deepEqual(page, { kind: "media", sources: { jellyfin: { state: "off", why: null }, sonarr: { state: "off", why: null }, radarr: { state: "off", why: null }, qbit: { state: "off", why: null }, seerr: { state: "off", why: null } }, playing: [], newest: [], coming: [], downloads: [], downloadTotals: { coming: 0, stuck: 0, speed: null }, requests: [], requestsOn: false });
   assert.equal(await media.poster("sonarr-series-1"), null);
   assert.equal(await media.poster(`jellyfin-item-${"b".repeat(32)}`), null);
   assert.equal(await media.poster("radarr-movie-1"), null);
@@ -53,7 +54,7 @@ test("each reader is asked with its own address and key, London's today and the 
   const fetcher = (async () => Response.json({})) as typeof fetch;
   const page = await createMedia(allOn, keys, { readers, now: () => now, fetcher }).page();
   const byName = Object.fromEntries(calls.map((call) => [call.name, call.args]));
-  assert.deepEqual(Object.keys(byName).sort(), ["readJellyfin", "readQbit", "readRadarr", "readSeerrRequests", "readSonarr"]);
+  assert.deepEqual(Object.keys(byName).sort(), ["readJellyfin", "readQbit", "readQueue", "readRadarr", "readSeerrRequests", "readSonarr"]);
   assert.deepEqual([byName.readJellyfin.url, byName.readJellyfin.key], ["http://jellyfin:8096", keys.jellyfin]);
   assert.deepEqual([byName.readQbit.url, byName.readQbit.key], ["http://qbittorrent:8081", keys.qbit]);
   assert.deepEqual([byName.readSonarr.url, byName.readSonarr.key], ["http://sonarr:8989", allOn.sonarrKey]);
@@ -180,22 +181,22 @@ test("the page is read once a minute for every screen, and again when the clock 
   const clock = { at: now.getTime() };
   const media = createMedia(allOn, keys, { readers, now: () => new Date(clock.at) });
   await Promise.all([media.page(), media.page(), media.page()]);
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 7);
   clock.at += keptMs - 1;
   await media.page();
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 7);
   clock.at += 1;
   await media.page();
-  assert.equal(calls.length, 10);
+  assert.equal(calls.length, 14);
   clock.at -= 1000;
   await media.page();
-  assert.equal(calls.length, 15);
+  assert.equal(calls.length, 21);
   assert.equal(keptMs, 60_000);
 });
 
 test("the log gets each source's state and counts only, never a title, name or key", async () => {
   const facts: MediaFacts[] = [];
-  const { readers } = stand({ readQbit: async () => [download("Secret Download", "downloading"), { bad: true } as unknown as Download] });
+  const { readers } = stand({ readQbit: async () => [download("Secret Download", "downloading"), { bad: true } as unknown as Torrent] });
   await createMedia(allOn, keys, { readers, now: () => now, log: (one) => facts.push(one) }).page();
   assert.deepEqual(facts, [{ jellyfin: "ok", sonarr: "ok", radarr: "ok", qbit: "ok", seerr: "ok", shown: 6, dropped: 1 }]);
 });
@@ -297,4 +298,32 @@ test("a page read that throws isn't kept, so the next ask reads again at once", 
   await assert.rejects(media.page());
   fail = false;
   assert.equal((await media.page()).kind, "media");
+});
+
+test("a download gets Sonarr's or Radarr's name and poster by its hash, keeps its own when there's no match, and the hash goes no further", async () => {
+  const names = { Sonarr: [{ hash: "a".repeat(40), title: "Harbour Town", season: 2, episode: 5, poster: "sonarr-series-12" }], Radarr: [{ hash: "b".repeat(40), title: "Winter Road", season: null, episode: null, poster: "radarr-movie-4" }] };
+  const { readers } = stand({ readQbit: async () => [download("Harbour.Town.S02E05", "downloading", { hash: "a".repeat(40) }), download("Winter.Road.2026", "stalled", { hash: "b".repeat(40), speed: 0, seeds: 0 }), download("Raw.Name", "queued", { hash: "c".repeat(40) })], readQueue: async (_o, who) => names[who] });
+  const media = createMedia(allOn, keys, { readers, now: () => now });
+  const page = await media.page();
+  assert.deepEqual(page.downloads.map((one) => [one.name, one.title, one.season, one.episode, one.poster]), [["Harbour.Town.S02E05", "Harbour Town", 2, 5, "sonarr-series-12"], ["Winter.Road.2026", "Winter Road", null, null, "radarr-movie-4"], ["Raw.Name", null, null, null, null]]);
+  assert.ok(!JSON.stringify(page).includes("a".repeat(40)));
+  assert.deepEqual(page.downloadTotals, { coming: 3, stuck: 1, speed: 500 });
+  assert.notEqual(await media.poster("radarr-movie-4"), null, "its poster can be asked for");
+});
+
+test("names that can't be read leave the downloads as they are, and with qBittorrent off nobody's asked for them", async () => {
+  const { readers } = stand({ readQueue: async () => { throw new SourceFailed("couldn't reach Sonarr"); } });
+  const page = await createMedia(allOn, keys, { readers, now: () => now }).page();
+  assert.deepEqual([page.downloads[0].name, page.downloads[0].title, page.sources.sonarr.state], ["Item A", null, "ok"]);
+  const off = stand();
+  await createMedia({ ...allOn, qbit: false }, keys, { readers: off.readers, now: () => now }).page();
+  assert.ok(!off.calls.some((call) => call.name === "readQueue"));
+});
+
+test("the totals count every download, not only the ones the page has room for, and leave the speed out when one can't be read", () => {
+  const many = Array.from({ length: 40 }, (_, n) => download(`D${n}`, n % 10 === 0 ? "error" : "downloading"));
+  const { page } = mediaPage(okReads({ qbit: { state: "ok", value: [...many, download("Old", "seeding", { progress: 1 }), download("Done", "done", { progress: 1 })] } }), false, now);
+  assert.equal(page.downloads.length, mostDownloads);
+  assert.deepEqual(page.downloadTotals, { coming: 40, stuck: 4, speed: 36 * 500 });
+  assert.equal(mediaPage(okReads({ qbit: { state: "ok", value: [...many, download("x", "downloading", { speed: null })] } }), false, now).page.downloadTotals.speed, null);
 });

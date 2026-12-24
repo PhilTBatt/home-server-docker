@@ -46,15 +46,17 @@ test("qBittorrent is asked once for every torrent, newest added first, with the 
 test("each torrent gives its name, progress from 0 to 1, mapped state, ETA in seconds and selected size in bytes", async (t) => {
   const { url } = await standIn(t, (_q, r) => json(r, [
     torrent(),
-    torrent({ name: "Harbour Town", progress: 1, state: "uploading", eta: 3600, size: 700 }),
-    torrent({ name: "Quiet Hills", progress: 0.25, state: "stalledDL", eta: qbitNoEta, size: 0 }),
-    torrent({ name: "Glass River", progress: 0.1, state: "queuedDL", eta: qbitNoEta + 1, size: -5 }),
+    torrent({ name: "Harbour Town", progress: 1, state: "uploading", eta: 3600, size: 700, completion_on: 1_778_605_200 }),
+    torrent({ name: "Quiet Hills", progress: 0.25, state: "stalledDL", eta: qbitNoEta, size: 0, dlspeed: 0, num_seeds: 0, num_complete: 0, hash: "B".repeat(40) }),
+    torrent({ name: "Glass River", progress: 0.1, state: "queuedDL", eta: qbitNoEta + 1, size: -5, num_seeds: 1, num_complete: -1, completion_on: -1, hash: "../x", dlspeed: "fast" }),
+    torrent({ name: "Slow River", num_seeds: 2, num_complete: 9, completion_on: 1_778_605_200 }),
   ]));
   assert.deepEqual(await readQbit({ url, key }), [
-    { name: "Northern Lights S01E02 1080p", progress: 0.5, state: "downloading", etaSeconds: 120, sizeBytes: 1_500_000_000 },
-    { name: "Harbour Town", progress: 1, state: "seeding", etaSeconds: null, sizeBytes: 700 },
-    { name: "Quiet Hills", progress: 0.25, state: "stalled", etaSeconds: null, sizeBytes: 0 },
-    { name: "Glass River", progress: 0.1, state: "queued", etaSeconds: null, sizeBytes: null },
+    { name: "Northern Lights S01E02 1080p", progress: 0.5, state: "downloading", etaSeconds: 120, sizeBytes: 1_500_000_000, speed: 1024, seeds: null, doneAt: null, hash: "a".repeat(40) },
+    { name: "Harbour Town", progress: 1, state: "seeding", etaSeconds: null, sizeBytes: 700, speed: 1024, seeds: null, doneAt: "2026-05-12T17:00:00.000Z", hash: "a".repeat(40) },
+    { name: "Quiet Hills", progress: 0.25, state: "stalled", etaSeconds: null, sizeBytes: 0, speed: 0, seeds: 0, doneAt: null, hash: "b".repeat(40) },
+    { name: "Glass River", progress: 0.1, state: "queued", etaSeconds: null, sizeBytes: null, speed: null, seeds: null, doneAt: null, hash: null },
+    { name: "Slow River", progress: 0.5, state: "downloading", etaSeconds: 120, sizeBytes: 1_500_000_000, speed: 1024, seeds: 9, doneAt: null, hash: "a".repeat(40) },
   ]);
 });
 
@@ -79,8 +81,8 @@ test("a bad torrent is dropped and the rest still show; odd numbers are made saf
     torrent({ name: "Under", progress: -0.2, eta: -1, size: "9" }),
   ]));
   assert.deepEqual(await readQbit({ url, key }), [
-    { name: "Over", progress: 1, state: "downloading", etaSeconds: null, sizeBytes: null },
-    { name: "Under", progress: 0, state: "downloading", etaSeconds: null, sizeBytes: null },
+    { name: "Over", progress: 1, state: "downloading", etaSeconds: null, sizeBytes: null, speed: 1024, seeds: null, doneAt: null, hash: "a".repeat(40) },
+    { name: "Under", progress: 0, state: "downloading", etaSeconds: null, sizeBytes: null, speed: 1024, seeds: null, doneAt: null, hash: "a".repeat(40) },
   ]);
 });
 
@@ -146,10 +148,10 @@ test("each request gives its title, kind, status, when it was asked and who aske
     request(4, { type: "tv", status: 3, requestedBy: { email: "guest@example.org", displayName: "guest@example.org", plexUsername: "Sam \u202eQ" } }, { mediaType: "tv" }),
   ]));
   assert.deepEqual(await readSeerrRequests({ url, key }), [
-    { title: "Northern Lights", kind: "film", status: "pending", requestedAt: "2026-11-27T18:30:00.000Z", by: "you" },
-    { title: "Harbour Town", kind: "series", status: "partly available", requestedAt: "2026-11-26T09:00:00.000Z", by: "you" },
-    { title: "Quiet Hills", kind: "film", status: "available", requestedAt: "2026-11-27T18:30:00.000Z", by: "you" },
-    { title: "Glass River", kind: "series", status: "declined", requestedAt: "2026-11-27T18:30:00.000Z", by: "Sam Q" },
+    { title: "Northern Lights", kind: "film", status: "pending", requestedAt: "2026-11-27T18:30:00.000Z", by: "you", tmdb: 1001, owner: true },
+    { title: "Harbour Town", kind: "series", status: "partly available", requestedAt: "2026-11-26T09:00:00.000Z", by: "you", tmdb: 1002, owner: true },
+    { title: "Quiet Hills", kind: "film", status: "available", requestedAt: "2026-11-27T18:30:00.000Z", by: "you", tmdb: 1003, owner: true },
+    { title: "Glass River", kind: "series", status: "declined", requestedAt: "2026-11-27T18:30:00.000Z", by: "Sam Q", tmdb: 1004, owner: false },
   ]);
 });
 
@@ -175,8 +177,8 @@ test("a bad request is dropped, odd fields are made null, and a title that can't
     request(6, { type: "tv", createdAt: 5, requestedBy: { email: "only@example.org", displayName: "only@example.org" } }),
   ]));
   assert.deepEqual(await readSeerrRequests({ url, key }), [
-    { title: unknownTitle.film, kind: "film", status: "processing", requestedAt: null, by: null },
-    { title: unknownTitle.series, kind: "series", status: "processing", requestedAt: null, by: null },
+    { title: unknownTitle.film, kind: "film", status: "processing", requestedAt: null, by: null, tmdb: 1005, owner: false },
+    { title: unknownTitle.series, kind: "series", status: "processing", requestedAt: null, by: null, tmdb: 1006, owner: false },
   ]);
   for (const words of Object.values(unknownTitle)) assert.ok(words.length <= 80);
 });

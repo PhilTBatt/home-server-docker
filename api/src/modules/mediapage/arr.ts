@@ -1,7 +1,7 @@
 import { unseenCharacters } from "../../unseen.js";
 import { mediaCallMs, replyMostBytes } from "./ask.js";
 import { smallPosterHeight } from "./settings.js";
-import type { Ask, Coming, Poster } from "./types.js";
+import type { Ask, Coming, Poster, Queued } from "./types.js";
 
 export type { Coming } from "./types.js";
 
@@ -11,6 +11,7 @@ export type PosterAsk = ArrAsk & { kind: "series" | "movie"; id: number; size?: 
 
 export const mostComing = 14;
 export const mostCalendarItems = 2000;
+export const mostQueued = 200;
 export const mostTitleLength = 80;
 export const posterMostBytes = 2 * 1024 * 1024;
 export const posterFile = "poster-500.jpg";
@@ -42,6 +43,7 @@ export function arrWhys(who: Who): string[] {
     `${who}'s reply was too big`,
     `${who}'s reply wasn't JSON`,
     `${who}'s calendar wasn't what the hub expected`,
+    `${who}'s queue wasn't what the hub expected`,
     `${who} has no key: set ${keyName[who]}`,
     `${who}'s address isn't a web address`,
     `the hub asked ${who} for an odd time window`,
@@ -178,6 +180,41 @@ async function readCalendar(o: CalendarAsk, who: Who, query: Record<string, stri
   }
   if (!Array.isArray(body)) throw new ArrFailed(`${who}'s calendar wasn't what the hub expected`);
   return { items: body.slice(0, mostCalendarItems), ...span };
+}
+
+export async function readQueue(o: ArrAsk, who: Who): Promise<Queued[]> {
+  const base = baseOf(o.url, who);
+  const headers = headersFor(o.key, who, "application/json");
+  const more: Record<string, string> = who === "Sonarr" ? { includeUnknownSeriesItems: "false", includeSeries: "true", includeEpisode: "true" } : { includeUnknownMovieItems: "false", includeMovie: "true" };
+  const response = await ask(`${base}/api/v3/queue?${new URLSearchParams({ page: "1", pageSize: String(mostQueued), ...more }).toString()}`, headers, who, o, null);
+  const bytes = await readCapped(response, who, o, replyMostBytes, `${who}'s reply was too big`);
+  let body: unknown;
+  try {
+    body = JSON.parse(Buffer.from(bytes).toString("utf8"));
+  } catch {
+    throw new ArrFailed(`${who}'s reply wasn't JSON`);
+  }
+  if (!isObject(body) || !Array.isArray(body.records)) throw new ArrFailed(`${who}'s queue wasn't what the hub expected`);
+  const byHash = new Map<string, Queued>();
+  for (const record of body.records.slice(0, mostQueued)) {
+    const one = queuedOf(record, who);
+    if (one === null) continue;
+    const before = byHash.get(one.hash);
+    byHash.set(one.hash, before === undefined ? one : { ...before, season: before.season === one.season ? before.season : null, episode: before.season === one.season && before.episode === one.episode ? before.episode : null });
+  }
+  return [...byHash.values()];
+}
+
+export function queuedOf(record: unknown, who: Who): Queued | null {
+  if (!isObject(record) || typeof record.downloadId !== "string" || !/^[0-9a-f]{40,64}$/i.test(record.downloadId)) return null;
+  const thing = who === "Sonarr" ? record.series : record.movie;
+  if (!isObject(thing)) return null;
+  const title = tidyText(thing.title, mostTitleLength);
+  if (title === "") return null;
+  const id = idOf(thing.id);
+  const poster = id === null || !hasPoster(thing.images) ? null : who === "Sonarr" ? `sonarr-series-${id}` : `radarr-movie-${id}`;
+  const part = who === "Sonarr" && isObject(record.episode) ? record.episode : {};
+  return { hash: record.downloadId.toLowerCase(), title, season: who === "Sonarr" ? (numberOf(record.seasonNumber) ?? numberOf(part.seasonNumber)) : null, episode: numberOf(part.episodeNumber), poster };
 }
 
 function soonestFirst(list: (Coming & { time: number })[]): Coming[] {

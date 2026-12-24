@@ -1228,6 +1228,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     for (const store of leftoverStores({ party: options.partyFile, deliveries: options.deliveriesFile, phoneInbox: options.phoneInboxFile, shared: options.sharedFile, lists: options.listsFile, pageReview: options.pageReviewFile, houseMap: options.houseMapFile, claudePages: options.claudePagesFolder, ...options.privacyFiles })) if (!privacyStores.has(store.id)) privacyStores.add(store);
   }
   app.register(privacy, { prefix: "/privacy", stores: privacyStores, forget: options.config.privacy?.forget === true, jarvis: privacyDesk, guest: () => guestNow() });
+  const jarvisHas = (key: string) => (jarvisSwitches.view(Date.now())?.switches ?? []).some(([name, value]) => name === key && value === "on");
   const lookParts: LookParts = {
     home: {
     },
@@ -1292,6 +1293,11 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     ask: {
     },
     library: {
+      library: libraryReader,
+      media: mediaReader,
+      sources: { newest: options.config.media.jellyfin, coming: options.config.media.sonarr || options.config.media.radarr, downloads: options.config.media.qbit },
+      spaceGB: async () => (await (options.status ?? readStatus)()).diskAvailableGB,
+      help: () => ({ finds: jarvisHas("JARVIS_HUB_TOOLS"), plays: jarvisHas("JARVIS_HUB_ACTIONS") }),
     },
     games: {
     },

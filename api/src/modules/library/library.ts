@@ -2,7 +2,7 @@ import { SourceFailed, whyOf } from "../mediapage/ask.js";
 import { createPosterCache, type PosterCache } from "../mediapage/posters.js";
 import type { Picture } from "../mediapage/types.js";
 import type { Subscriptions, SubscriptionsRead } from "../google/youtube.js";
-import { browse, checkNotAdmin, headersOf, libraryPoster, play, readSessions, readShelves, readTitle, search, sessionPlaying, streamItem, type LibraryAsk } from "./jellyfin.js";
+import { browse, checkNotAdmin, headersOf, libraryPoster, pick, play, readSessions, readShelves, readTitle, search, sessionPlaying, streamItem, type LibraryAsk, type Wanted } from "./jellyfin.js";
 import type { LibrarySettings } from "./settings.js";
 import { libraryPosterAddress, type Found, type LibraryShelves, type LibraryTitle, type Page, type PlayOutcome, type Session, type Shelf, type SourceState, type Video } from "./types.js";
 import { readChannels, searchVideos, youtubePicture, type Channel, type YoutubeAuth } from "./youtube.js";
@@ -38,6 +38,7 @@ export type LibraryLog = (facts: Record<string, string | number | boolean | null
 export type Library = {
   shelves: (guest: boolean) => Promise<LibraryShelves>;
   search: (query: string) => Promise<Found>;
+  pick: (wanted: Wanted) => Promise<Found>;
   browse: (viewId: string, start: number) => Promise<Page>;
   title: (itemId: string, guest: boolean) => Promise<LibraryTitle>;
   sessions: () => Promise<Session[]>;
@@ -68,7 +69,8 @@ export function subscribedState(read: SubscriptionsRead | null): SubscribedState
 }
 
 export function guestShelves(page: LibraryShelves): LibraryShelves {
-  return { ...page, shelves: page.shelves.filter((shelf) => shelf.kind !== "continue" && shelf.kind !== "again"), sessions: [] };
+  const shelves = page.shelves.filter((shelf) => shelf.kind !== "continue" && shelf.kind !== "again").map((shelf) => ({ ...shelf, items: shelf.items.map((item) => ({ ...item, lastPlayed: null })) }));
+  return { ...page, unwatched: null, shelves, sessions: [] };
 }
 
 export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {}): Library {
@@ -178,7 +180,7 @@ export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {})
   const youtubeShelf = (shelf: YoutubeShelf, guest: boolean): Shelf[] => {
     const videos = shelf.channels.filter((channel) => !guest || channel.from === "chosen").flatMap((channel) => channel.videos.slice(0, 3));
     videos.sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
-    return videos.length === 0 ? [] : [{ id: "youtube", name: "New on YouTube", kind: "youtube", total: null, items: videos.slice(0, 16).map((video) => ({ id: video.id, title: video.title, kind: "other", series: video.channel, season: null, episode: null, year: null, poster: video.poster, progress: null, minutesLeft: null, played: false })) }];
+    return videos.length === 0 ? [] : [{ id: "youtube", name: "New on YouTube", kind: "youtube", total: null, items: videos.slice(0, 16).map((video) => ({ id: video.id, title: video.title, kind: "other", series: video.channel, season: null, episode: null, year: null, poster: video.poster, progress: null, minutesLeft: null, played: false, seriesId: null, lastPlayed: null, minutes: null })) }];
   };
 
   const readPage = async (): Promise<{ full: LibraryShelves; guest: LibraryShelves }> => {
@@ -191,10 +193,10 @@ export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {})
     const both = (page: Omit<LibraryShelves, "shelves">, shelves: Shelf[]) => ({ full: { ...page, shelves: [...shelves, ...(youtube === null ? [] : youtubeShelf(youtube, false))] }, guest: { ...page, shelves: [...shelves, ...(youtube === null ? [] : youtubeShelf(youtube, true))] } });
     if (read.page === null) {
       log({ shelves: null }, "couldn't read the library");
-      return both({ kind: "library", source: { state: "failed", why: read.why }, counts: { films: null, shows: null }, libraries: [], sessions, playOn: settings.play, phoneOn: settings.phone, youtube: youtubeState }, []);
+      return both({ kind: "library", source: { state: "failed", why: read.why }, counts: { films: null, shows: null }, unwatched: null, funny: null, longest: null, libraries: [], sessions, playOn: settings.play, phoneOn: settings.phone, youtube: youtubeState }, []);
     }
     log({ shelves: read.page.shelves.length, items: read.page.shelves.reduce((sum, shelf) => sum + shelf.items.length, 0), dropped: read.page.dropped, sessions: sessions.length }, "read the library");
-    return both({ kind: "library", source: okState, counts: read.page.counts, libraries: read.page.libraries, sessions, playOn: settings.play, phoneOn: settings.phone, youtube: youtubeState }, read.page.shelves);
+    return both({ kind: "library", source: okState, counts: read.page.counts, unwatched: read.page.unwatched, funny: read.page.funny, longest: read.page.longest, libraries: read.page.libraries, sessions, playOn: settings.play, phoneOn: settings.phone, youtube: youtubeState }, read.page.shelves);
   };
 
   const posters = createPosterCache(
@@ -222,6 +224,7 @@ export function createLibrary(settings: LibrarySettings, deps: LibraryDeps = {})
       return guest ? guestShelves(pages.guest) : pages.full;
     },
     search: (query) => sure(() => search({ ...o, query })),
+    pick: (wanted) => sure(() => pick({ ...o, ...wanted })),
     browse: (viewId, start) => sure(() => browse({ ...o, viewId, start })),
     title: async (itemId, guest) => {
       const [title, sessions] = await Promise.all([sure(() => readTitle({ ...o, itemId })), guest ? Promise.resolve([] as Session[]) : sessionsNow().catch(() => [] as Session[])]);

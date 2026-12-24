@@ -90,6 +90,15 @@ export function posterOf(item: Record<string, unknown>): Poster {
   return own !== null && hasPrimary(item) ? `jellyfin-item-${own}` : null;
 }
 
+function minutesOf(ticks: unknown): number | null {
+  return typeof ticks === "number" && Number.isFinite(ticks) && ticks > 0 && ticks < 1e15 ? Math.max(1, Math.round(ticks / 600_000_000)) : null;
+}
+
+function tmdbOf(ids: unknown): number | null {
+  const id = isObject(ids) ? ids.Tmdb : null;
+  return typeof id === "string" && /^[1-9]\d{0,8}$/.test(id) ? Number(id) : null;
+}
+
 export function newItemOf(value: unknown): NewItem | null {
   if (!isObject(value)) return null;
   const title = tidy(value.Name, nameMost);
@@ -105,6 +114,8 @@ export function newItemOf(value: unknown): NewItem | null {
     year: yearOf(value.ProductionYear),
     addedAt: dateOf(value.DateCreated),
     poster: posterOf(value),
+    minutes: minutesOf(value.RunTimeTicks),
+    tmdb: kind === "film" ? tmdbOf(value.ProviderIds) : null,
   };
 }
 
@@ -139,7 +150,7 @@ export function newestUrl(base: string): string {
     IncludeItemTypes: "Movie,Episode",
     ExcludeLocationTypes: "Virtual",
     Recursive: "true",
-    Fields: "DateCreated",
+    Fields: "DateCreated,ProviderIds",
     EnableImageTypes: "Primary",
     ImageTypeLimit: "1",
     EnableUserData: "false",

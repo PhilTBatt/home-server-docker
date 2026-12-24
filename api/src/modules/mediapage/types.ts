@@ -2,11 +2,14 @@ export type SourceState = { state: "ok" | "off" | "failed"; why: string | null }
 export type Poster = string | null;
 export type Ask = { fetcher?: typeof fetch; now?: () => number; ms?: number };
 
-export type NewItem = { title: string; kind: "film" | "episode" | "series" | "other"; series: string | null; season: number | null; episode: number | null; year: number | null; addedAt: string | null; poster: Poster };
+export type NewItem = { title: string; kind: "film" | "episode" | "series" | "other"; series: string | null; season: number | null; episode: number | null; year: number | null; addedAt: string | null; poster: Poster; minutes: number | null; tmdb: number | null };
 export type Playing = { title: string; series: string | null; who: string | null; device: string | null; progress: number | null; paused: boolean; poster: Poster };
 export type Coming = { title: string; kind: "episode" | "film"; series: string | null; season: number | null; episode: number | null; at: string; hasFile: boolean; poster: Poster };
-export type Download = { name: string; progress: number; state: "downloading" | "paused" | "seeding" | "stalled" | "queued" | "done" | "error" | "other"; etaSeconds: number | null; sizeBytes: number | null };
-export type Request = { title: string; kind: "film" | "series"; status: "pending" | "approved" | "available" | "partly available" | "declined" | "processing" | "other"; requestedAt: string | null; by: string | null };
+export type Download = { name: string; progress: number; state: "downloading" | "paused" | "seeding" | "stalled" | "queued" | "done" | "error" | "other"; etaSeconds: number | null; sizeBytes: number | null; speed: number | null; seeds: number | null; doneAt: string | null; title: string | null; season: number | null; episode: number | null; poster: Poster };
+export type Torrent = Omit<Download, "title" | "season" | "episode" | "poster"> & { hash: string | null };
+export type Queued = { hash: string; title: string; season: number | null; episode: number | null; poster: Poster };
+export type DownloadTotals = { coming: number; stuck: number; speed: number | null };
+export type Request = { title: string; kind: "film" | "series"; status: "pending" | "approved" | "available" | "partly available" | "declined" | "processing" | "other"; requestedAt: string | null; by: string | null; tmdb: number; owner: boolean };
 export type Found = { mediaId: number; kind: "film" | "series"; title: string; year: number | null; status: "available" | "requested" | "none" | "other" };
 export type Picture = { type: string; body: Uint8Array };
 export type RequestOutcome = { ok: true; status: string } | { ok: false; why: string };
@@ -19,6 +22,7 @@ export type MediaPage = {
   newest: NewItem[];
   coming: Coming[];
   downloads: Download[];
+  downloadTotals: DownloadTotals;
   requests: Request[];
   requestsOn: boolean;
 };

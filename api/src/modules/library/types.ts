@@ -1,7 +1,7 @@
 export type SourceState = { state: "ok" | "off" | "failed"; why: string | null };
 export type ItemKind = "film" | "series" | "episode" | "other";
 
-export type ShelfItem = { id: string; title: string; kind: ItemKind; series: string | null; season: number | null; episode: number | null; year: number | null; poster: string | null; progress: number | null; minutesLeft: number | null; played: boolean };
+export type ShelfItem = { id: string; title: string; kind: ItemKind; series: string | null; season: number | null; episode: number | null; year: number | null; poster: string | null; progress: number | null; minutesLeft: number | null; played: boolean; seriesId: string | null; lastPlayed: string | null; minutes: number | null };
 export type Shelf = { id: string; name: string; kind: "continue" | "newest" | "library" | "genre" | "again" | "youtube"; total: number | null; items: ShelfItem[] };
 export type Session = { id: string; device: string | null; client: string | null; obeys: boolean; ignoredLately: boolean; playing: string | null };
 export type Video = { id: string; title: string; channel: string | null; publishedAt: string | null; poster: string | null; url: string };
@@ -10,6 +10,9 @@ export type LibraryShelves = {
   kind: "library";
   source: SourceState;
   counts: { films: number | null; shows: number | null };
+  unwatched: number | null;
+  funny: number | null;
+  longest: { id: string; title: string; minutes: number } | null;
   shelves: Shelf[];
   libraries: { id: string; name: string; total: number | null }[];
   sessions: Session[];

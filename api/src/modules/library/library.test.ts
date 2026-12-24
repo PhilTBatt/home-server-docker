@@ -44,6 +44,9 @@ test("in guest mode the wall leaves out what's been watched and the open apps, a
   assert.ok(page.shelves.some((shelf) => shelf.kind === "newest"));
   assert.deepEqual(page.sessions, []);
   assert.deepEqual(guestShelves({ ...page, shelves: [{ id: "continue", name: "c", kind: "continue", total: null, items: [] }] }).shelves, []);
+  assert.equal((await library.shelves(false)).unwatched, 188);
+  assert.equal(page.unwatched, null, "guests never learn how much he's watched");
+  assert.ok(page.shelves.length > 0 && page.shelves.every((shelf) => shelf.items.every((item) => item.lastPlayed === null)), "nor when he watched something");
   const title = await library.title(seriesId, true);
   assert.deepEqual(title.sessions, [], "nor on a title page");
 });

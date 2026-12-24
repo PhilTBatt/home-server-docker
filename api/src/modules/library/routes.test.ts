@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
 import { createPosterCache } from "../mediapage/posters.js";
+import { SourceFailed } from "../mediapage/ask.js";
 import { RangeRefused, type Library } from "./library.js";
-import { badPlay, badQuery, libraryOff, libraryRoutes, noItem, noPoster, phoneOff, playOff, privateNow, readPlay, readQuery, readShow, streamSecurity, wallOff, youtubeOff, type LibraryRouteOptions } from "./routes.js";
+import { badPick, badPlay, badQuery, libraryOff, libraryRoutes, noItem, noPoster, phoneOff, playOff, privateNow, readPlay, readQuery, readShow, streamSecurity, wallOff, youtubeOff, type LibraryRouteOptions } from "./routes.js";
 import type { LibraryShelves, LibraryTitle, PlayOutcome } from "./types.js";
 
 const itemId = "aaaaaaaabbbbccccddddeeeeeeeeeeee";
 const sessionId = "5e55105e55105e55105e55105e551050";
-const shelves: LibraryShelves = { kind: "library", source: { state: "ok", why: null }, counts: { films: 1, shows: 0 }, shelves: [], libraries: [], sessions: [], playOn: true, phoneOn: true, youtube: { state: "off", why: null } };
+const shelves: LibraryShelves = { kind: "library", source: { state: "ok", why: null }, counts: { films: 1, shows: 0 }, unwatched: null, funny: null, longest: null, shelves: [], libraries: [], sessions: [], playOn: true, phoneOn: true, youtube: { state: "off", why: null } };
 const title: LibraryTitle = { kind: "title", id: itemId, title: "The Glass Orchard", type: "film", year: 2024, overview: null, genres: [], poster: null, minutes: 120, progress: null, played: false, seasons: [], next: null, sessions: [], playOn: true, phoneOn: true };
 
 function standLibrary(parts: Partial<Library> = {}) {
@@ -16,6 +17,7 @@ function standLibrary(parts: Partial<Library> = {}) {
   const library: Library = {
     shelves: async (guest) => (asked.push({ what: "shelves", with: guest }), shelves),
     search: async (query) => (asked.push({ what: "search", with: query }), { items: [], dropped: 0 }),
+    pick: async (wanted) => (asked.push({ what: "pick", with: wanted }), { items: [], dropped: 0 }),
     browse: async (viewId, start) => (asked.push({ what: "browse", with: [viewId, start] }), { items: [], total: 0, start }),
     title: async (id, guest) => (asked.push({ what: "title", with: [id, guest] }), title),
     sessions: async () => [],
@@ -175,4 +177,25 @@ test("YouTube's search is capped, and says so with a 429", async () => {
   const { library } = standLibrary({ youtubeSearch: async () => ({ why: "the hub's 50 YouTube searches for today are used up", searchesLeft: 0 }) });
   const reply = await (await appWith({ library, youtube: true })).inject({ method: "GET", url: "/library/youtube/search?q=dinosaurs" });
   assert.deepEqual([reply.statusCode, reply.json()], [429, { error: "the hub's 50 YouTube searches for today are used up", searchesLeft: 0 }]);
+});
+
+test("a genre or a surprise goes to the reader's pick, never with a search, and an odd one is refused before anything is asked", async () => {
+  const lines: string[] = [];
+  const { library, asked } = standLibrary();
+  const app = await appWith({ library }, lines);
+  const answers: [string, unknown][] = [["genre=Comedy", { genre: "Comedy", surprise: false }], ["surprise=yes", { genre: null, surprise: true }], ["genre=Science%20Fiction&surprise=yes", { genre: "Science Fiction", surprise: true }], ["genre=Comedy&surprise=no", { genre: "Comedy", surprise: false }]];
+  for (const [query, wanted] of answers) {
+    assert.deepEqual((await app.inject({ method: "GET", url: `/library/search?${query}` })).json(), { items: [] });
+    assert.deepEqual(asked.at(-1), { what: "pick", with: wanted }, query);
+  }
+  const before = asked.length;
+  for (const query of ["genre=x", "genre=%3Cb%3E", "genre=a%7Cb", "surprise=1", "surprise=no", "q=lamp&genre=Comedy", "q=lamp&surprise=yes", `genre=${"x".repeat(31)}`, "genre=Comedy&genre=Drama"]) {
+    const reply = await app.inject({ method: "GET", url: `/library/search?${query}` });
+    assert.deepEqual([reply.statusCode, reply.json()], [400, badPick], query);
+  }
+  assert.equal(asked.length, before);
+  assert.ok(!lines.join("").includes("Comedy"));
+  const failing = standLibrary({ pick: async () => { throw new SourceFailed("couldn't reach Jellyfin"); } }).library;
+  const reply = await (await appWith({ library: failing })).inject({ method: "GET", url: "/library/search?surprise=yes" });
+  assert.deepEqual([reply.statusCode, reply.json()], [502, { error: "couldn't reach Jellyfin" }]);
 });

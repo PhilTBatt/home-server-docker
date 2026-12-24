@@ -22,6 +22,7 @@ export const hubClient = "Home Hub";
 export const ticksPerMinute = 600_000_000;
 export const directContainers = ["mp4", "m4v", "webm"];
 export const shelfTypes = "Movie,Series";
+export const funnyGenre = "Comedy";
 export const browsedCollections = ["movies", "tvshows", "boxsets", "homevideos", "mixed"];
 
 export function libraryRefused(status: number): string {
@@ -89,6 +90,13 @@ function userDataOf(item: Record<string, unknown>): Record<string, unknown> {
   return isObject(item.UserData) ? item.UserData : {};
 }
 
+function lastPlayedOf(item: Record<string, unknown>): string | null {
+  const text = userDataOf(item).LastPlayedDate;
+  if (typeof text !== "string" || text.length > 40 || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) return null;
+  const at = Date.parse(text);
+  return Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : null;
+}
+
 function progressOf(item: Record<string, unknown>): number | null {
   const at = userDataOf(item).PlaybackPositionTicks;
   const length = item.RunTimeTicks;
@@ -122,6 +130,9 @@ export function itemOf(value: unknown): ShelfItem | null {
     progress: progressOf(value),
     minutesLeft: minutesLeftOf(value),
     played: userDataOf(value).Played === true,
+    seriesId: episodic ? itemIdOf(value.SeriesId) : null,
+    lastPlayed: lastPlayedOf(value),
+    minutes: minutesOf(value.RunTimeTicks),
   };
 }
 
@@ -183,16 +194,24 @@ function viewOf(value: unknown): { id: string; name: string; collection: string 
   return id === null || name === null || !browsedCollections.includes(collection) ? null : { id, name, collection };
 }
 
-export async function readShelves(o: LibraryAsk & { genres: readonly string[] }): Promise<{ shelves: Shelf[]; libraries: { id: string; name: string; total: number | null }[]; counts: { films: number | null; shows: number | null }; dropped: number }> {
+export function longestOf(value: unknown): { id: string; title: string; minutes: number } | null {
+  const first = isObject(value) && Array.isArray(value.Items) ? itemOf(value.Items[0]) : null;
+  return first === null || first.kind !== "film" || first.minutes === null ? null : { id: first.id, title: first.title, minutes: first.minutes };
+}
+
+export async function readShelves(o: LibraryAsk & { genres: readonly string[] }): Promise<{ shelves: Shelf[]; libraries: { id: string; name: string; total: number | null }[]; counts: { films: number | null; shows: number | null }; unwatched: number | null; funny: number | null; longest: { id: string; title: string; minutes: number } | null; dropped: number }> {
   const views = await ask(o, "/UserViews", {});
   if (!isObject(views) || !Array.isArray(views.Items)) throw new SourceFailed("Jellyfin's libraries weren't what the hub expected");
   const libraries = views.Items.slice(0, 50).map(viewOf).filter((one): one is NonNullable<ReturnType<typeof viewOf>> => one !== null).slice(0, viewsMost);
   const queries = shelfQueries(o.genres);
-  const [read, perLibrary, films, shows] = await Promise.all([
+  const [read, perLibrary, films, shows, unwatched, funny, longest] = await Promise.all([
     Promise.all(queries.map((one) => ask(o, one.path, one.query))),
     Promise.all(libraries.map((view) => ask(o, "/Items", { ...itemFields, ParentId: view.id, Recursive: "true", IncludeItemTypes: shelfTypes, SortBy: "CommunityRating,SortName", SortOrder: "Descending", Limit: String(shelfMost), EnableTotalRecordCount: "true" }))),
     ask(o, "/Items", { Recursive: "true", IncludeItemTypes: "Movie", Limit: "0", EnableTotalRecordCount: "true" }),
     ask(o, "/Items", { Recursive: "true", IncludeItemTypes: "Series", Limit: "0", EnableTotalRecordCount: "true" }),
+    ask(o, "/Items", { Recursive: "true", IncludeItemTypes: shelfTypes, Filters: "IsUnplayed", Limit: "0", EnableTotalRecordCount: "true" }).catch(() => null),
+    ask(o, "/Items", { Recursive: "true", IncludeItemTypes: shelfTypes, Genres: funnyGenre, Limit: "0", EnableTotalRecordCount: "true" }).catch(() => null),
+    ask(o, "/Items", { ...itemFields, Recursive: "true", IncludeItemTypes: "Movie", SortBy: "Runtime,SortName", SortOrder: "Descending", Limit: "1", EnableTotalRecordCount: "false" }).catch(() => null),
   ]);
   let dropped = 0;
   const shelves: Shelf[] = queries.map((one, i) => {
@@ -208,7 +227,7 @@ export async function readShelves(o: LibraryAsk & { genres: readonly string[] })
   const totalOf = (value: unknown) => (isObject(value) ? count(value.TotalRecordCount, 9_999_999) : null);
   const again = shelves.findIndex((one) => one.kind === "again");
   const ordered = [...shelves.slice(0, again), ...libraryShelves, ...shelves.slice(again)];
-  return { shelves: ordered, libraries: libraries.map((view, i) => ({ id: view.id, name: view.name, total: libraryShelves[i].total })), counts: { films: totalOf(films), shows: totalOf(shows) }, dropped };
+  return { shelves: ordered, libraries: libraries.map((view, i) => ({ id: view.id, name: view.name, total: libraryShelves[i].total })), counts: { films: totalOf(films), shows: totalOf(shows) }, unwatched: totalOf(unwatched), funny: totalOf(funny), longest: longestOf(longest), dropped };
 }
 
 export async function browse(o: LibraryAsk & { viewId: string; start: number }): Promise<Page> {
@@ -221,6 +240,14 @@ export async function browse(o: LibraryAsk & { viewId: string; start: number }):
 export async function search(o: LibraryAsk & { query: string }): Promise<Found> {
   const got = itemsOf(await ask(o, "/Items", { ...itemFields, searchTerm: o.query, Recursive: "true", IncludeItemTypes: "Movie,Series,Episode", Limit: String(searchMost), EnableTotalRecordCount: "false" }), "search results");
   return { items: got.items.slice(0, searchMost), dropped: got.dropped };
+}
+
+export type Wanted = { genre: string | null; surprise: boolean };
+
+export async function pick(o: LibraryAsk & Wanted): Promise<Found> {
+  const query = { ...itemFields, Recursive: "true", IncludeItemTypes: shelfTypes, SortBy: "Random", EnableTotalRecordCount: "false", ...(o.genre === null ? {} : { Genres: o.genre }), ...(o.surprise ? { Filters: "IsUnplayed", Limit: "1" } : { Limit: String(searchMost) }) };
+  const got = itemsOf(await ask(o, "/Items", query), "picks");
+  return { items: got.items.slice(0, o.surprise ? 1 : searchMost), dropped: got.dropped };
 }
 
 function episodeOf(value: unknown): Episode | null {

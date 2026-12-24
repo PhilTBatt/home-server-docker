@@ -21,7 +21,7 @@ export function json(response: ServerResponse, body: unknown, status = 200) {
 
 export const film = { Name: "The Glass Orchard", Id: filmId, Type: "Movie", ProductionYear: 2024, RunTimeTicks: 72_000_000_000, ImageTags: { Primary: "t1" }, UserData: { PlaybackPositionTicks: 36_000_000_000, Played: false }, Overview: "A made-up film about an orchard.", Genres: ["Fantasy", "Drama"], MediaType: "Video", Container: "mkv" };
 export const series = { Name: "Lanterns of the Ninth Sea", Id: seriesId, Type: "Series", ProductionYear: 2023, ImageTags: { Primary: "t2" }, UserData: { Played: false }, Overview: "A made-up series.", Genres: ["Anime"] };
-export const episode = { Name: "The Far Lamp", Id: episodeId, Type: "Episode", SeriesName: "Lanterns of the Ninth Sea", SeriesId: seriesId, SeriesPrimaryImageTag: "t2", ParentIndexNumber: 2, IndexNumber: 6, RunTimeTicks: 14_400_000_000, UserData: { PlaybackPositionTicks: 3_600_000_000, Played: false }, MediaType: "Video", Container: "mp4" };
+export const episode = { Name: "The Far Lamp", Id: episodeId, Type: "Episode", SeriesName: "Lanterns of the Ninth Sea", SeriesId: seriesId, SeriesPrimaryImageTag: "t2", ParentIndexNumber: 2, IndexNumber: 6, RunTimeTicks: 14_400_000_000, UserData: { PlaybackPositionTicks: 3_600_000_000, Played: false, LastPlayedDate: "2026-11-29T21:10:00.0000000Z" }, MediaType: "Video", Container: "mp4" };
 export const episodeTwo = { Name: "Harbour Light", Id: episodeTwoId, Type: "Episode", SeriesName: "Lanterns of the Ninth Sea", SeriesId: seriesId, SeriesPrimaryImageTag: "t2", ParentIndexNumber: 1, IndexNumber: 1, RunTimeTicks: 14_400_000_000, UserData: { Played: true } };
 
 export function sessions(playing: string | null = null) {
@@ -39,6 +39,9 @@ export function jellyfinRoutes(state: { playing: string | null; obey: boolean; a
     if (path === "/UserViews") return json(response, { Items: [{ Id: viewId, Name: "Films", CollectionType: "movies" }, { Id: "dddddddddddddddddddddddddddddddd", Name: "Music", CollectionType: "music" }] });
     if (path === "/UserItems/Resume") return json(response, { Items: [episode, film] });
     if (path === "/Items/Latest") return json(response, [film, series]);
+    if (path === "/Items" && url.searchParams.get("Limit") === "0" && url.searchParams.get("Filters") === "IsUnplayed") return json(response, { Items: [], TotalRecordCount: 188 });
+    if (path === "/Items" && url.searchParams.get("Limit") === "0" && url.searchParams.get("Genres") === "Comedy") return json(response, { Items: [], TotalRecordCount: 21 });
+    if (path === "/Items" && url.searchParams.get("SortBy") === "Runtime,SortName") return json(response, { Items: [film] });
     if (path === "/Items" && url.searchParams.get("Limit") === "0") return json(response, { Items: [], TotalRecordCount: url.searchParams.get("IncludeItemTypes") === "Movie" ? 312 : 48 });
     if (path === "/Items") return json(response, { Items: [series, film, { Name: "", Id: "nope" }], TotalRecordCount: 14 });
     if (path === `/Items/${filmId}`) return json(response, film);

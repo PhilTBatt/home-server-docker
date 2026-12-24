@@ -1,17 +1,18 @@
-import { readRadarr, readSonarr, arrPoster } from "./arr.js";
+import { readQueue, readRadarr, readSonarr, arrPoster } from "./arr.js";
 import { readQbit, readSeerrRequests } from "./downloads-requests.js";
 import { jellyfinPoster, readJellyfin } from "./jellyfin.js";
 import { requestSeerr, searchSeerr } from "./seerr-request.js";
 import { fitWhy, isObject, mostNameLength, mostWhoLength, tidyText, whyOf } from "./ask.js";
 import { createPosterCache, type PosterCache } from "./posters.js";
 import type { MediaSettings } from "./settings.js";
-import { posterPattern, type Ask, type Coming, type Download, type Found, type MediaPage, type MediaSources, type NewItem, type Picture, type Playing, type Poster, type Request, type RequestOutcome, type SourceState } from "./types.js";
+import { posterPattern, type Ask, type Coming, type Download, type DownloadTotals, type Found, type MediaPage, type MediaSources, type NewItem, type Picture, type Playing, type Poster, type Queued, type Request, type RequestOutcome, type SourceState } from "./types.js";
 
 export type MediaReaders = {
   readJellyfin: typeof readJellyfin;
   jellyfinPoster: typeof jellyfinPoster;
   readSonarr: typeof readSonarr;
   readRadarr: typeof readRadarr;
+  readQueue: typeof readQueue;
   arrPoster: typeof arrPoster;
   readQbit: typeof readQbit;
   readSeerrRequests: typeof readSeerrRequests;
@@ -19,7 +20,7 @@ export type MediaReaders = {
   requestSeerr: typeof requestSeerr;
 };
 
-export const realReaders: MediaReaders = { readJellyfin, jellyfinPoster, readSonarr, readRadarr, arrPoster, readQbit, readSeerrRequests, searchSeerr, requestSeerr };
+export const realReaders: MediaReaders = { readJellyfin, jellyfinPoster, readSonarr, readRadarr, readQueue, arrPoster, readQbit, readSeerrRequests, searchSeerr, requestSeerr };
 
 export type MediaKeys = { jellyfin: string; qbit: string };
 export type MediaFacts = { jellyfin: SourceState["state"]; sonarr: SourceState["state"]; radarr: SourceState["state"]; qbit: SourceState["state"]; seerr: SourceState["state"]; shown: number; dropped: number };
@@ -125,7 +126,7 @@ export function checkNewItem(item: Record<string, unknown>): NewItem | null {
   const year = wholeOrNull(item.year, 1800, 2200);
   const addedAt = timeOrNull(item.addedAt);
   if (title === "" || kind === null || series === undefined || season === undefined || episode === undefined || year === undefined || addedAt === undefined) return null;
-  return { title, kind, series, season, episode, year, addedAt, poster: posterOf(item.poster) };
+  return { title, kind, series, season, episode, year, addedAt, poster: posterOf(item.poster), minutes: wholeOrNull(item.minutes, 1, 100_000) ?? null, tmdb: wholeOrNull(item.tmdb, 1, 999_999_999) ?? null };
 }
 
 export function checkPlaying(item: Record<string, unknown>): Playing | null {
@@ -156,7 +157,20 @@ export function checkDownload(item: Record<string, unknown>): Download | null {
   const etaSeconds = wholeOrNull(item.etaSeconds, 0, 100 * 365 * 24 * 3600);
   const sizeBytes = wholeOrNull(item.sizeBytes, 0, Number.MAX_SAFE_INTEGER);
   if (name === "" || progress === undefined || progress === null || state === null || etaSeconds === undefined || sizeBytes === undefined) return null;
-  return { name, progress, state, etaSeconds, sizeBytes };
+  return {
+    name,
+    progress,
+    state,
+    etaSeconds,
+    sizeBytes,
+    speed: wholeOrNull(item.speed, 0, Number.MAX_SAFE_INTEGER) ?? null,
+    seeds: wholeOrNull(item.seeds, 0, Number.MAX_SAFE_INTEGER) ?? null,
+    doneAt: timeOrNull(item.doneAt) ?? null,
+    title: textOrNull(item.title, mostNameLength) ?? null,
+    season: wholeOrNull(item.season, 0, 9999) ?? null,
+    episode: wholeOrNull(item.episode, 0, 99999) ?? null,
+    poster: posterOf(item.poster),
+  };
 }
 
 export function checkRequest(item: Record<string, unknown>): Request | null {
@@ -165,8 +179,9 @@ export function checkRequest(item: Record<string, unknown>): Request | null {
   const status = oneOf(item.status, requestStates);
   const requestedAt = timeOrNull(item.requestedAt);
   const by = textOrNull(item.by, mostWhoLength);
-  if (title === "" || kind === null || status === null || requestedAt === undefined || by === undefined) return null;
-  return { title, kind, status, requestedAt, by };
+  const tmdb = wholeOrNull(item.tmdb, 1, 999_999_999);
+  if (title === "" || kind === null || status === null || requestedAt === undefined || by === undefined || tmdb === undefined || tmdb === null) return null;
+  return { title, kind, status, requestedAt, by, tmdb, owner: item.owner === true };
 }
 
 export function checkFound(item: Record<string, unknown>): Found | null {
@@ -193,6 +208,7 @@ export type MediaReads = {
   radarr: Outcome<unknown>;
   qbit: Outcome<unknown>;
   seerr: Outcome<unknown>;
+  queued?: readonly Queued[];
 };
 
 export function safeWhy(why: unknown, secrets: readonly string[]): string {
@@ -211,6 +227,29 @@ function valueOf(outcome: Outcome<unknown>): unknown {
   return outcome.state === "ok" ? outcome.value : undefined;
 }
 
+export function comingDown(download: Pick<Download, "state" | "progress">): boolean {
+  return download.progress < 1 && download.state !== "seeding" && download.state !== "done" && download.state !== "other";
+}
+
+export function stuckDown(download: Pick<Download, "state">): boolean {
+  return download.state === "stalled" || download.state === "error";
+}
+
+export function totalsOf(downloads: readonly Download[]): DownloadTotals {
+  const speeds = downloads.filter((one) => one.state === "downloading").map((one) => one.speed);
+  return { coming: downloads.filter(comingDown).length, stuck: downloads.filter((one) => comingDown(one) && stuckDown(one)).length, speed: speeds.length === 0 || speeds.includes(null) ? null : speeds.reduce<number>((sum, speed) => sum + (speed ?? 0), 0) };
+}
+
+function named(torrents: unknown, queued: readonly Queued[]): unknown {
+  if (!Array.isArray(torrents)) return torrents;
+  const byHash = new Map(queued.map((one) => [one.hash, one]));
+  return torrents.map((torrent: unknown) => {
+    if (!isObject(torrent)) return torrent;
+    const known = typeof torrent.hash === "string" ? byHash.get(torrent.hash) : undefined;
+    return { ...torrent, title: known?.title ?? null, season: known?.season ?? null, episode: known?.episode ?? null, poster: known?.poster ?? null };
+  });
+}
+
 export function mediaPage(reads: MediaReads, requestsOn: boolean, now: Date, secrets: readonly string[] = []): { page: MediaPage; dropped: number } {
   const tally: Tally = { dropped: 0 };
   const jellyfin = valueOf(reads.jellyfin);
@@ -227,7 +266,8 @@ export function mediaPage(reads: MediaReads, requestsOn: boolean, now: Date, sec
     })
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
     .slice(0, mostComing);
-  const downloads = each(valueOf(reads.qbit), checkDownload, tally)
+  const everyDownload = each(named(valueOf(reads.qbit), reads.queued ?? []), checkDownload, tally);
+  const downloads = everyDownload
     .map((item, place) => ({ item, place }))
     .sort((a, b) => activeOrder[a.item.state] - activeOrder[b.item.state] || a.place - b.place)
     .map(({ item }) => item)
@@ -240,7 +280,7 @@ export function mediaPage(reads: MediaReads, requestsOn: boolean, now: Date, sec
     qbit: stateOf(reads.qbit, secrets),
     seerr: stateOf(reads.seerr, secrets),
   };
-  return { page: { kind: "media", sources, playing, newest, coming, downloads, requests, requestsOn }, dropped: tally.dropped };
+  return { page: { kind: "media", sources, playing, newest, coming, downloads, downloadTotals: totalsOf(everyDownload), requests, requestsOn }, dropped: tally.dropped };
 }
 
 export function requestAnswer(answer: unknown, secrets: readonly string[]): RequestOutcome {
@@ -274,16 +314,19 @@ export function createMedia(settings: MediaSettings, keys: MediaKeys, options: {
   const readAll = async (): Promise<MediaPage> => {
     const at = now();
     const { from: since, to: until } = comingWindow(at);
-    const [jellyfin, sonarr, radarr, qbit, seerr] = await Promise.all([
+    const naming = (on: boolean, url: string, key: string, who: "Sonarr" | "Radarr") => (settings.qbit && on ? readers.readQueue({ ...ask, url, key }, who).catch(() => []) : Promise.resolve([]));
+    const [jellyfin, sonarr, radarr, qbit, seerr, fromSonarr, fromRadarr] = await Promise.all([
       outcome(settings.jellyfin ? () => readers.readJellyfin({ ...ask, url: settings.jellyfinUrl, key: keys.jellyfin }) : null, "Jellyfin"),
       outcome(settings.sonarr ? () => readers.readSonarr({ ...ask, url: settings.sonarrUrl, key: settings.sonarrKey, from: since, to: until }) : null, "Sonarr"),
       outcome(settings.radarr ? () => readers.readRadarr({ ...ask, url: settings.radarrUrl, key: settings.radarrKey, from: since, to: until }) : null, "Radarr"),
       outcome(settings.qbit ? () => readers.readQbit({ ...ask, url: settings.qbitUrl, key: keys.qbit }) : null, "qBittorrent"),
       outcome(settings.seerr ? () => readers.readSeerrRequests({ ...ask, url: settings.seerrUrl, key: settings.seerrKey }) : null, "Seerr"),
+      naming(settings.sonarr, settings.sonarrUrl, settings.sonarrKey, "Sonarr"),
+      naming(settings.radarr, settings.radarrUrl, settings.radarrKey, "Radarr"),
     ]);
-    const { page, dropped } = mediaPage({ jellyfin, sonarr, radarr, qbit, seerr }, settings.requests, at, secrets);
+    const { page, dropped } = mediaPage({ jellyfin, sonarr, radarr, qbit, seerr, queued: [...fromSonarr, ...fromRadarr] }, settings.requests, at, secrets);
     const shown = page.playing.length + page.newest.length + page.coming.length + page.downloads.length + page.requests.length;
-    shownPosters = new Set([...page.playing, ...page.newest, ...page.coming].flatMap((item) => (item.poster === null ? [] : [item.poster])));
+    shownPosters = new Set([...page.playing, ...page.newest, ...page.coming, ...page.downloads].flatMap((item) => (item.poster === null ? [] : [item.poster])));
     options.log?.({ jellyfin: page.sources.jellyfin.state, sonarr: page.sources.sonarr.state, radarr: page.sources.radarr.state, qbit: page.sources.qbit.state, seerr: page.sources.seerr.state, shown, dropped });
     return page;
   };

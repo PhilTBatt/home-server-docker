@@ -1653,7 +1653,7 @@ test("a real Kuma read logs only counts, milliseconds and the state, never a mon
   for (const hidden of ["secret-title", "secret-group", "secret-monitor", "secret-incident", "uptime.example"]) assert.ok(!all.includes(hidden), hidden);
 });
 
-const mediaPageShown = { kind: "media" as const, sources: { jellyfin: { state: "ok" as const, why: null }, sonarr: { state: "off" as const, why: null }, radarr: { state: "off" as const, why: null }, qbit: { state: "off" as const, why: null }, seerr: { state: "off" as const, why: null } }, playing: [], newest: [], coming: [], downloads: [], requests: [], requestsOn: false };
+const mediaPageShown = { kind: "media" as const, sources: { jellyfin: { state: "ok" as const, why: null }, sonarr: { state: "off" as const, why: null }, radarr: { state: "off" as const, why: null }, qbit: { state: "off" as const, why: null }, seerr: { state: "off" as const, why: null } }, playing: [], newest: [], coming: [], downloads: [], downloadTotals: { coming: 0, stuck: 0, speed: null }, requests: [], requestsOn: false };
 
 function standMedia() {
   const asked: string[] = [];

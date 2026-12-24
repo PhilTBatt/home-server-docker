@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { browse, itemOf, libraryRefused, play, readSessions, readShelves, readTitle, search, seasonsOf, sessionOf, streamPlan, ticksPerMinute } from "./jellyfin.js";
+import { browse, itemOf, libraryRefused, longestOf, pick, play, readSessions, readShelves, readTitle, search, seasonsOf, sessionOf, streamPlan, ticksPerMinute } from "./jellyfin.js";
 import { episode, episodeId, film, filmId, jellyfinRoutes, phoneSession, projectorSession, seriesId, standIn, standToken, standUser, viewId, type Handler } from "./stand-in.js";
 
 async function jellyfin(t: TestContext, handler: Handler = jellyfinRoutes()) {
@@ -38,7 +38,7 @@ test("the shelves ask Jellyfin as the hub's own user, by userId in the query, wi
   assert.equal(asked.find((one) => one.query.get("Genres") === "Fantasy")?.query.get("IncludeItemTypes"), "Movie,Series");
   assert.equal(asked.find((one) => one.path === "/Items" && one.query.get("Filters") === "IsPlayed")?.query.get("SortBy"), "DatePlayed");
   const resume = read.shelves[0].items;
-  assert.deepEqual(resume[0], { id: episodeId, title: "The Far Lamp", kind: "episode", series: "Lanterns of the Ninth Sea", season: 2, episode: 6, year: null, poster: `jellyfin-item-${seriesId}`, progress: 0.25, minutesLeft: 18, played: false });
+  assert.deepEqual(resume[0], { id: episodeId, title: "The Far Lamp", kind: "episode", series: "Lanterns of the Ninth Sea", season: 2, episode: 6, year: null, poster: `jellyfin-item-${seriesId}`, progress: 0.25, minutesLeft: 18, played: false, seriesId, lastPlayed: "2026-11-29T21:10:00.000Z", minutes: 24 });
   assert.deepEqual([resume[1].minutesLeft, resume[1].progress, resume[1].poster], [60, 0.5, `jellyfin-item-${filmId}`]);
 });
 
@@ -123,4 +123,38 @@ test("the phone gets mp4 and webm files as they are, so it can seek, and anythin
   assert.equal(made.path, `/Videos/${filmId}/stream.mp4`);
   assert.deepEqual([made.query.videoCodec, made.query.audioCodec, made.query.container], ["h264", "aac", "mp4"]);
   assert.equal(streamPlan(filmId, null).direct, false);
+});
+
+test("the same read counts what isn't watched and the comedies and finds the longest film, and any of them that fails is left out, never the shelves", async (t) => {
+  const { asked, o } = await jellyfin(t);
+  const read = await readShelves({ ...o, genres: [] });
+  assert.deepEqual([read.unwatched, read.funny, read.longest], [188, 21, { id: filmId, title: "The Glass Orchard", minutes: 120 }]);
+  assert.equal(asked.find((one) => one.query.get("Filters") === "IsUnplayed")?.query.get("IncludeItemTypes"), "Movie,Series");
+  const routes = jellyfinRoutes();
+  const broken = await jellyfin(t, (request, response, url) => {
+    if (url.searchParams.get("Filters") === "IsUnplayed" || url.searchParams.get("Genres") === "Comedy" || url.searchParams.get("SortBy") === "Runtime,SortName") {
+      response.writeHead(500);
+      response.end();
+      return;
+    }
+    return routes(request, response, url);
+  });
+  const without = await readShelves({ ...broken.o, genres: [] });
+  assert.deepEqual([without.unwatched, without.funny, without.longest, without.counts.films], [null, null, null, 312]);
+  assert.equal(longestOf({ Items: [] }), null);
+  assert.equal(longestOf({ Items: [{ ...film, RunTimeTicks: undefined }] }), null);
+});
+
+test("a pick by genre is shuffled, and a surprise is one thing he hasn't watched", async (t) => {
+  const { o, asked } = await jellyfin(t);
+  assert.equal((await pick({ ...o, genre: "Comedy", surprise: false })).items.length, 2);
+  assert.deepEqual(["Genres", "SortBy", "Filters", "Limit"].map((name) => asked[0].query.get(name)), ["Comedy", "Random", null, "24"]);
+  assert.equal((await pick({ ...o, genre: null, surprise: true })).items.length, 1);
+  assert.deepEqual(["Genres", "SortBy", "Filters", "Limit"].map((name) => asked[1].query.get(name)), [null, "Random", "IsUnplayed", "1"]);
+});
+
+test("when something was last watched is a real date or nothing", () => {
+  const last = (LastPlayedDate: unknown) => itemOf({ ...film, UserData: { LastPlayedDate } })?.lastPlayed;
+  assert.equal(last("2026-11-29T21:10:00.0000000Z"), "2026-11-29T21:10:00.000Z");
+  for (const bad of [undefined, 5, "yesterday", "0001-01-01T00:00:00Z", "2026-99-99T00:00:00Z"]) assert.equal(last(bad), null, String(bad));
 });

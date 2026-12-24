@@ -1,6 +1,6 @@
 import { cutUnits, unseenCharacters } from "../../unseen.js";
 import { askJson as askSourceJson, isObject, SourceFailed } from "./ask.js";
-import type { Ask, Download, Request } from "./types.js";
+import type { Ask, Download, Request, Torrent } from "./types.js";
 
 export type { Download, Request } from "./types.js";
 
@@ -15,6 +15,7 @@ export const requestsTaken = 8;
 export const nameMost = 80;
 export const byMost = 40;
 export const titlesAtOnce = 4;
+export const seerrOwner = 1;
 
 export const qbitStates: Record<string, Download["state"]> = {
   downloading: "downloading",
@@ -64,21 +65,42 @@ export function seerrRefused(status: number): string {
   return `Seerr replied ${status}`;
 }
 
-export function downloadOf(value: unknown): Download | null {
+function sharingOf(value: Record<string, unknown>): number | null {
+  const connected = wholeAtLeast(value.num_seeds, 0);
+  const everyone = wholeAtLeast(value.num_complete, 0);
+  return connected === null || everyone === null ? null : Math.max(connected, everyone);
+}
+
+function doneAtOf(value: unknown): string | null {
+  const seconds = wholeAtLeast(value, 1);
+  return seconds === null || seconds > 10_000_000_000 ? null : new Date(seconds * 1000).toISOString();
+}
+
+export function downloadOf(value: unknown): Torrent | null {
   if (!isObject(value)) return null;
   const name = tidy(value.name, nameMost);
   const progress = typeof value.progress === "number" && Number.isFinite(value.progress) ? Math.min(1, Math.max(0, value.progress)) : null;
   if (name === null || progress === null) return null;
   const state = typeof value.state === "string" && Object.hasOwn(qbitStates, value.state) ? qbitStates[value.state] : "other";
   const eta = wholeAtLeast(value.eta, 0);
-  return { name, progress, state, etaSeconds: eta === null || eta >= qbitNoEta || progress >= 1 ? null : eta, sizeBytes: wholeAtLeast(value.size, 0) };
+  return {
+    name,
+    progress,
+    state,
+    etaSeconds: eta === null || eta >= qbitNoEta || progress >= 1 ? null : eta,
+    sizeBytes: wholeAtLeast(value.size, 0),
+    speed: wholeAtLeast(value.dlspeed, 0),
+    seeds: sharingOf(value),
+    doneAt: progress >= 1 ? doneAtOf(value.completion_on) : null,
+    hash: typeof value.hash === "string" && /^[0-9a-f]{40,64}$/i.test(value.hash) ? value.hash.toLowerCase() : null,
+  };
 }
 
 export function qbitUrl(url: string): string {
   return `${baseOf(url)}/api/v2/torrents/info?filter=all&sort=added_on&reverse=true`;
 }
 
-export async function readQbit(o: Ask & { url: string; key: string }): Promise<Download[]> {
+export async function readQbit(o: Ask & { url: string; key: string }): Promise<Torrent[]> {
   const body = await askJson(qbitUrl(o.url), { authorization: `Bearer ${o.key}` }, "qBittorrent", qbitRefused, o);
   if (!Array.isArray(body)) throw new SourceFailed("qBittorrent's torrent list wasn't what the hub expected");
   return body.slice(0, mostTorrents).flatMap((one) => downloadOf(one) ?? []);
@@ -109,7 +131,7 @@ function whenOf(value: unknown): string | null {
   return Number.isNaN(at) ? null : new Date(at).toISOString();
 }
 
-type Asked = { kind: Request["kind"]; tmdbId: number; status: Request["status"]; requestedAt: string | null; by: string | null };
+type Asked = { kind: Request["kind"]; tmdbId: number; status: Request["status"]; requestedAt: string | null; by: string | null; owner: boolean };
 
 export function askedOf(value: unknown): Asked | null {
   if (!isObject(value)) return null;
@@ -120,7 +142,7 @@ export function askedOf(value: unknown): Asked | null {
   const tmdbId = wholeAtLeast(media.tmdbId, 1);
   if (kind === null || tmdbId === null || tmdbId > 999_999_999) return null;
   const mediaStatus = wholeAtLeast(value.is4k === true ? media.status4k : media.status, 0);
-  return { kind, tmdbId, status: requestStatusOf(wholeAtLeast(value.status, 0), mediaStatus), requestedAt: whenOf(value.createdAt), by: personOf(value.requestedBy) };
+  return { kind, tmdbId, status: requestStatusOf(wholeAtLeast(value.status, 0), mediaStatus), requestedAt: whenOf(value.createdAt), by: personOf(value.requestedBy), owner: isObject(value.requestedBy) && value.requestedBy.id === seerrOwner };
 }
 
 export function seerrRequestsUrl(url: string): string {
@@ -156,5 +178,7 @@ export async function readSeerrRequests(o: Ask & { url: string; key: string }): 
     status: one.status,
     requestedAt: one.requestedAt,
     by: one.by,
+    tmdb: one.tmdbId,
+    owner: one.owner,
   }));
 }

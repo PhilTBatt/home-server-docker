@@ -14,6 +14,7 @@ export const wallOff = { error: "The library's wall page is switched off: it nee
 export const noPoster = { error: "No such poster" };
 export const noItem = { error: "Ask for a Jellyfin item by its 32-character id, as the library gives it" };
 export const badQuery = { error: "Send ?q= with what to look for, 1 to 100 characters" };
+export const badPick = { error: "Send one of ?q= (what to look for, 1 to 100 characters), ?genre= (a genre's name, 2 to 30 letters) or ?surprise=yes (one thing not watched yet, with ?genre= too if you like)" };
 export const badPlay = { error: "Send { itemId, sessionId } (fromStart true to start again): the item's id from the library and an open app's id from its sessions" };
 export const badShow = { error: "Send { itemId }: the item's id from the library" };
 export const privateNow = { error: "The library is private in guest mode, so it can't be put on the wall now" };
@@ -33,6 +34,13 @@ export function readQuery(value: unknown): string | null {
   if (typeof value !== "string" || value.length > mostQuery * 2) return null;
   const query = value.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+/gu, " ").replace(/\s+/g, " ").trim();
   return query.length >= 1 && query.length <= mostQuery ? query : null;
+}
+
+export function readWanted(genre: unknown, surprise: unknown): { genre: string | null; surprise: boolean } | null {
+  if (genre === undefined && surprise === undefined) return null;
+  if (surprise !== undefined && surprise !== "yes" && surprise !== "no") return null;
+  if (genre !== undefined && (typeof genre !== "string" || !/^[A-Za-z][A-Za-z &'-]{0,28}[A-Za-z]$/.test(genre) || /\s{2}/.test(genre))) return null;
+  return genre === undefined && surprise !== "yes" ? null : { genre: genre ?? null, surprise: surprise === "yes" };
 }
 
 export function readPlay(body: unknown): { itemId: string; sessionId: string; fromStart: boolean } | null {
@@ -66,8 +74,20 @@ export const libraryRoutes: FastifyPluginAsync<LibraryRouteOptions> = async (app
     return reply.headers(noStore).send(await library.shelves(false));
   });
 
-  app.get<{ Querystring: { q?: string } }>("/search", { logLevel: "warn" }, async (request, reply) => {
+  app.get<{ Querystring: { q?: string; genre?: string; surprise?: string } }>("/search", { logLevel: "warn" }, async (request, reply) => {
     if (library === undefined) return reply.code(404).send(libraryOff);
+    if (request.query.genre !== undefined || request.query.surprise !== undefined) {
+      const wanted = request.query.q === undefined ? readWanted(request.query.genre, request.query.surprise) : null;
+      if (wanted === null) return reply.code(400).send(badPick);
+      try {
+        const found = await library.pick(wanted);
+        app.log.info({ library: { found: found.items.length, dropped: found.dropped, surprise: wanted.surprise } }, "picked from the library");
+        return reply.headers(noStore).send({ items: found.items });
+      } catch (error) {
+        const answer = failed(error);
+        return reply.code(answer.code).send(answer.body);
+      }
+    }
     const query = readQuery(request.query.q);
     if (query === null) return reply.code(400).send(badQuery);
     try {

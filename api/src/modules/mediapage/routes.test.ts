@@ -7,7 +7,7 @@ import { badFound, badRequest, badSearch, createSearched, mediaOff, mediaPageRou
 import type { MediaPage, RequestOutcome } from "./types.js";
 
 const off = { state: "off" as const, why: null };
-const empty: MediaPage = { kind: "media", sources: { jellyfin: { state: "ok", why: null }, sonarr: off, radarr: off, qbit: off, seerr: off }, playing: [], newest: [], coming: [], downloads: [], requests: [], requestsOn: false };
+const empty: MediaPage = { kind: "media", sources: { jellyfin: { state: "ok", why: null }, sonarr: off, radarr: off, qbit: off, seerr: off }, playing: [], newest: [], coming: [], downloads: [], downloadTotals: { coming: 0, stuck: 0, speed: null }, requests: [], requestsOn: false };
 
 function standMedia(parts: Partial<Media> = {}) {
   const asked: { what: string; with: unknown }[] = [];
