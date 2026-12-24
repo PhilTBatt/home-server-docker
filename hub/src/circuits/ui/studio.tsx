@@ -33,9 +33,7 @@ import { NeedsSheet } from "./needs-sheet.js";
 import type { Decoration } from "./part-shapes.js";
 import { TopBar, type SaveStatus } from "./top-bar.js";
 import { askerLesson, lessonById, lessons, modeLine, pretend, type Lesson, type LessonStep } from "../lessons.js";
-import { askedPlace, doneAfter, doneWith, fed, fromLessonKept, isFinished, lessonAfter, startRun, ticked, toLessonKept, type LessonKept, type LessonRun } from "../lesson-run.js";
-import { kitCheckById, kitLesson, type KitCheck } from "../kit-checks.js";
-import { KitChecksSheet, KitCheckSheet, KitCheckStrip } from "./kit-checks.js";
+import { doneWith, fed, fromLessonKept, isFinished, lessonAfter, startRun, ticked, toLessonKept, type LessonKept, type LessonRun } from "../lesson-run.js";
 import { GuideSheet, LessonsSheet, LessonStrip, SourcesSheet } from "./lesson-strip.js";
 import { PretendAsker, PretendHub, PretendModes, PretendPad, PretendWall } from "./pretend.js";
 import { Sheet } from "./sheet.js";
@@ -157,7 +155,7 @@ function keepLesson(kept: LessonKept | null): void {
 }
 
 function lessonState(lesson: Lesson, circuit: Circuit): StudioState {
-  return initialState(circuit, { id: null, name: `${kitCheckById(lesson.id) === null ? "Lesson" : "Kit check"} ${lesson.number}`, rev: 0 });
+  return initialState(circuit, { id: null, name: `Lesson ${lesson.number}`, rev: 0 });
 }
 
 type Learning = { id: string; reached: number };
@@ -201,9 +199,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   const [loadNote, setLoadNote] = useState<string | null>(null);
   const [loggedOut, setLoggedOut] = useState(false);
   const [sending, setSending] = useState(false);
-  const asked = useMemo(() => (typeof location === "undefined" ? null : askedPlace(location.hash)), []);
-  const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "checks" | "check" | "sources" | "guide" | "photo" | "wall" | null>(asked?.sheet ?? null);
-  const [guide, setGuide] = useState<{ lesson: string; back: "lessons" | null } | null>(asked === null || asked.guide === null ? null : { lesson: asked.guide, back: null });
+  const [sheet, setSheet] = useState<"circuits" | "needs" | "lessons" | "sources" | "guide" | "photo" | "wall" | null>(() => (typeof location !== "undefined" && location.hash === "#lessons" ? "lessons" : null));
   const [menu, setMenu] = useState(false);
   const [showJoined, setShowJoined] = useState(false);
   const [listing, setListing] = useState<Summary[] | null>(null);
@@ -269,7 +265,6 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   useEffect(() => () => controller.dispose(), [controller]);
   useEffect(() => onRun?.(controller), [controller, onRun]);
   const lesson = learning === null ? null : lessonById(learning.id);
-  const check = learning === null ? null : kitCheckById(learning.id);
   const saveDoneNow = useRef<() => Promise<void>>(async () => undefined);
   saveDoneNow.current = async () => {
     const trying = doneTry.current;
@@ -283,10 +278,11 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     if (reply.ok) {
       trying.attempt = 0;
       setDoneNote(null);
-      const after = doneAfter(reply.value, sent, doneNow.current);
-      doneNow.current = after.done;
-      setDone(after.done);
-      if (after.more) void saveDoneNow.current();
+      const merged = [...new Set([...reply.value, ...doneNow.current])];
+      const more = merged.length !== reply.value.length;
+      doneNow.current = merged;
+      setDone(merged);
+      if (more) void saveDoneNow.current();
       return;
     }
     setDoneNote(reply.why === "login" ? `Couldn't save that you finished this. ${loginWords}` : `Couldn't save that you finished this: ${reply.words}. Still trying.`);
@@ -334,19 +330,11 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
   }, [finished, lessonId]);
   useEffect(() => {
     const hashed = () => {
-      const place = askedPlace(location.hash);
-      if (place === null) return;
-      if (place.guide !== null) setGuide({ lesson: place.guide, back: null });
-      setSheet(place.sheet);
+      if (location.hash === "#lessons") setSheet("lessons");
     };
     window.addEventListener("hashchange", hashed);
     return () => window.removeEventListener("hashchange", hashed);
   }, []);
-  const guided = guide === null ? undefined : lessonById(guide.lesson)?.guide;
-  const openGuide = (one: Lesson, back: "lessons" | null) => {
-    setGuide({ lesson: one.id, back });
-    setSheet("guide");
-  };
   const enterLesson = (next: Lesson, again: boolean) => {
     controller.reset();
     const before = again ? null : keptLesson(next.id);
@@ -380,17 +368,6 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     setSheet(null);
     setMode(null);
     setReading(null);
-  };
-  const openCheck = (next: KitCheck) => {
-    const found = kitLesson(next.id);
-    if (found === null) return;
-    if (learningNow.current?.id !== next.id) enterLesson(found, false);
-    setSheet("check");
-  };
-  const tickCheck = (id: string, on: boolean) => {
-    doneNow.current = on ? doneWith(doneNow.current, id) : doneNow.current.filter((one) => one !== id);
-    setDone(doneNow.current);
-    void saveDoneNow.current();
   };
   const pickMode = (name: string) => {
     const line = modeLine(name);
@@ -974,7 +951,6 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
     if (lesson === null || learning === null) return;
     const total = lesson.steps.length;
     const now = lesson.steps[learning.reached];
-    if (check !== null) return announce(`Kit check ${check.number}: ${check.name}`);
     announce(isFinished(lesson, learning.reached) || now === undefined ? `Lesson ${lesson.number} done. ${lesson.after}` : `Lesson ${lesson.number}, step ${learning.reached + 1} of ${total}: ${now.say}`);
   }, [stepKey]);
   const chosenLabel = state.selected === null ? null : state.selected.what === "part" ? (() => {
@@ -1012,7 +988,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
         onRedo={redoNow}
         onName={() => {
           setMenu(false);
-          if (lesson !== null) return setSheet(check === null ? "lessons" : "checks");
+          if (lesson !== null) return setSheet("lessons");
           setSheet("circuits");
           setSheetNote(null);
           void refresh();
@@ -1020,10 +996,6 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
         onLessons={() => {
           setMenu(false);
           setSheet("lessons");
-        }}
-        onChecks={() => {
-          setMenu(false);
-          setSheet("checks");
         }}
         onPhoto={
           photoOn && lesson === null
@@ -1070,8 +1042,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
           ))}
         </nav>
       ) : null}
-      {check !== null ? <KitCheckStrip check={check} ticked={done.includes(check.id)} shut={stripShut || typing} note={doneNote} onShut={setStripShut} onHow={() => setSheet("check")} onTick={(on) => tickCheck(check.id, on)} onNext={openCheck} /> : null}
-      {lesson !== null && learning !== null && check === null ? (
+      {lesson !== null && learning !== null ? (
         <LessonStrip
           lesson={lesson}
           reached={learning.reached}
@@ -1082,7 +1053,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
           onShut={setStripShut}
           onLessons={() => setSheet("lessons")}
           onSources={() => setSheet("sources")}
-          onGuide={() => openGuide(lesson, null)}
+          onGuide={() => setSheet("guide")}
           onShow={() => {
             setViewId("board");
             setShownAgain((count) => count + 1);
@@ -1273,46 +1244,15 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
       </div>
       {trayShown ? <Tray hand={state.hand} marks={trayMarks} onPick={(kind) => setState((before) => pickKind(before, kind))} /> : null}
       {sheet === "circuits" ? (
-        <CircuitsSheet current={state.doc} circuits={listing} note={sheetNote} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={onNew} onStarter={onStarter} onLessons={() => setSheet("lessons")} onChecks={() => setSheet("checks")} />
-      ) : null}
-      {sheet === "checks" ? (
-        <KitChecksSheet
-          done={done}
-          current={check?.id ?? null}
-          note={doneNote}
-          onClose={() => setSheet(null)}
-          onOpen={openCheck}
-          onAgain={() => {
-            if (lesson !== null) enterLesson(lesson, true);
-          }}
-          onLeave={leaveLesson}
-        />
-      ) : null}
-      {sheet === "check" && check !== null ? (
-        <KitCheckSheet
-          check={check}
-          ticked={done.includes(check.id)}
-          note={doneNote}
-          onTick={(on) => tickCheck(check.id, on)}
-          onClose={() => setSheet(null)}
-          onBoard={() => {
-            setSheet(null);
-            setViewId("board");
-          }}
-          onCode={() => {
-            setSheet(null);
-            setViewId("code");
-          }}
-        />
+        <CircuitsSheet current={state.doc} circuits={listing} note={sheetNote} busy={busy} now={clock} onClose={() => setSheet(null)} onOpen={onOpen} onRename={onRename} onCopy={onCopy} onBin={onBin} onNew={onNew} onStarter={onStarter} onLessons={() => setSheet("lessons")} />
       ) : null}
       {sheet === "lessons" ? (
         <LessonsSheet
           done={done}
-          current={check === null ? (lesson?.id ?? null) : null}
+          current={lesson?.id ?? null}
           note={doneNote}
           onClose={() => setSheet(null)}
           onOpen={(next) => (lesson !== null && next.id === lesson.id ? setSheet(null) : enterLesson(next, false))}
-          onGuide={(one) => openGuide(one, "lessons")}
           onAgain={() => {
             if (lesson !== null) enterLesson(lesson, true);
           }}
@@ -1320,7 +1260,7 @@ export function Studio({ hub: givenHub, views: givenViews = views, bottomBar, ov
         />
       ) : null}
       {sheet === "sources" && lesson !== null ? <SourcesSheet lesson={lesson} onClose={() => setSheet(null)} /> : null}
-      {sheet === "guide" && guided !== undefined ? <GuideSheet guide={guided} onClose={() => setSheet(guide?.back ?? null)} /> : null}
+      {sheet === "guide" && lesson?.guide !== undefined ? <GuideSheet guide={lesson.guide} onClose={() => setSheet(null)} /> : null}
       {sheet === "photo" ? (
         <PhotoCheckSheet circuit={state.circuit} id={state.doc.id} rev={state.doc.rev} unsaved={dirty} onClose={() => setSheet(null)}
           onMarks={onPhotoMarks}

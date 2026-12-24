@@ -40,7 +40,7 @@ function fileOf(circuits: unknown[], open: unknown = null, lessons: unknown = []
 }
 
 test("the file lives in /data and the limits are the ones the notes give", () => {
-  assert.deepEqual([circuitsFile, mostCircuits, mostLessons, circuitsFileMostBytes], ["/data/circuits.json", 30, 100, 2 * 1024 * 1024]);
+  assert.deepEqual([circuitsFile, mostCircuits, mostLessons, circuitsFileMostBytes], ["/data/circuits.json", 30, 40, 2 * 1024 * 1024]);
 });
 
 test("the file is read strictly: one odd key, a circuit the model refuses, a repeated id, an open id that isn't there or anything over a limit makes the whole file bad", () => {

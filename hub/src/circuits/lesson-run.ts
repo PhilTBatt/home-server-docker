@@ -5,11 +5,8 @@ import type { PinReport } from "./pico-protocol.js";
 import type { RunFrame } from "./runner.js";
 
 export const eventsKeep = 4000;
-export const doneMost = 100;
 export const wallTauMs = 70;
 export const padKeys = 4;
-
-export type AskedPlace = { sheet: "lessons"; guide: null } | { sheet: "guide"; guide: string };
 
 export type LessonRun = {
   lesson: string;
@@ -42,13 +39,6 @@ export type RunInput =
   | { type: string };
 
 const restingPins: readonly PinReport[] = Array.from({ length: 30 }, (_, gpio) => ({ gpio, mode: "in" as const, pull: "none" as const, level: 0 as const, duty: 0, edges: 0, use: "none" as const }));
-
-export function askedPlace(hash: string): AskedPlace | null {
-  if (hash === "#lessons") return { sheet: "lessons", guide: null };
-  const id = /^#guide\/([a-z0-9-]{1,32})$/.exec(hash)?.[1];
-  if (id === undefined) return null;
-  return lessonById(id)?.guide === undefined ? { sheet: "lessons", guide: null } : { sheet: "guide", guide: id };
-}
 
 function withPico(circuit: Circuit): boolean {
   return circuit.parts.some((part) => part.kind === "pico");
@@ -140,12 +130,7 @@ export function readDone(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const done: string[] = [];
   for (const one of value as unknown[]) if (typeof one === "string" && /^[a-z0-9-]{1,32}$/.test(one) && !done.includes(one)) done.push(one);
-  return done.slice(0, doneMost);
-}
-
-export function doneAfter(kept: readonly string[], sent: readonly string[], now: readonly string[]): { done: string[]; more: boolean } {
-  const done = [...new Set([...kept.filter((id) => now.includes(id) || !sent.includes(id)), ...now])];
-  return { done, more: done.length !== kept.length || done.some((id) => !kept.includes(id)) };
+  return done.slice(0, 40);
 }
 
 export function doneWith(done: readonly string[], id: string): string[] {

@@ -141,7 +141,7 @@ The studio is kinder than a bench, and the lessons say where:
 - the motion sensor runs on 3V3 in the studio, but a real GY-521 goes on VBUS;
 - VSYS is treated as unconnected.
 
-For anything real, send him to the lesson's build guide on the phone (⋯, Lessons, then Build guide beside it: it opens whether or not the lesson is done) rather than writing your own: lesson 11 for the button pad, 12 for the room lights, 13 for the motion glove (the text is `padGuide`, `lightsGuide` and `gloveGuide` in `hub/src/circuits/lessons.ts`). Quote its safety list, and cite sources as `docs/circuits.md` lists them ("Limits and where they come from", "Lesson sources"). If a figure isn't there, say it isn't confirmed rather than supplying one.
+For anything real, send him to the lesson's build guide on the phone rather than writing your own: lesson 11 for the button pad, 12 for the room lights, 13 for the motion glove (the text is `padGuide`, `lightsGuide` and `gloveGuide` in `hub/src/circuits/lessons.ts`). Quote its safety list, and cite sources as `docs/circuits.md` lists them ("Limits and where they come from", "Lesson sources"). If a figure isn't there, say it isn't confirmed rather than supplying one.
 
 - **Power: USB 5 V and AA cells only.** Never mains: never open a supply, and never wire anything on its mains side. No loose lithium cells, which lack the protection against over-charge, over-discharge and short circuit that they need (lesson 13's guide).
 - **Cells on VSYS:** three AA through a Schottky diode, never four (over 6 V fresh; VSYS stops at 5.5 V). Never the bare holder and the USB lead together (lesson 13).

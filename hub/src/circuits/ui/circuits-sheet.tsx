@@ -3,11 +3,9 @@ import { BinAsk, nameProblem, RenameRow, savedOrder } from "../../studio/saved.j
 import type { Board } from "../model.js";
 import type { Summary } from "../api.js";
 import { readName } from "../store.js";
-import { kitChecks } from "../kit-checks.js";
-import { lessons } from "../lessons.js";
 import { starters, type Starter } from "../starters.js";
 import { ago, counted } from "../words.js";
-import { DownIcon, LessonIcon, TickIcon } from "./icons.js";
+import { DownIcon, LessonIcon } from "./icons.js";
 import { Sheet } from "./sheet.js";
 
 export { nameProblem, savedOrder };
@@ -26,7 +24,6 @@ export type CircuitsSheetProps = {
   onNew: (board: Board) => void;
   onStarter: (starter: Starter) => void;
   onLessons: () => void;
-  onChecks: () => void;
 };
 
 export function CircuitsSheet(props: CircuitsSheetProps) {
@@ -149,16 +146,7 @@ export function CircuitsSheet(props: CircuitsSheetProps) {
         </span>
         <span class="cs-lesson-words">
           <strong>Lessons</strong>
-          <span>{lessons.length} circuits to fix, finish or break.</span>
-        </span>
-      </button>
-      <button type="button" class="cs-lesson-row cs-lessons-door cs-lessons-slim" onClick={props.onChecks}>
-        <span class="cs-lesson-n">
-          <TickIcon size={18} />
-        </span>
-        <span class="cs-lesson-words">
-          <strong>Kit checks</strong>
-          <span>{kitChecks.length} short ones, one for each part in your kit.</span>
+          <span>Thirteen circuits to fix, finish or break.</span>
         </span>
       </button>
       <h3 class="cs-sheet-head">Saved{props.circuits !== null && props.circuits.length > 0 ? ` · ${props.circuits.length}` : ""}</h3>

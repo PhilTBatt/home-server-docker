@@ -169,10 +169,10 @@ test("odd shapes, unknown ids and circuits the model refuses are turned away wit
     assert.deepEqual([(await as("login", "PUT", "/circuits/open", payload)).statusCode, (await as("login", "PUT", "/circuits/open", payload)).json()], [400, openShape], JSON.stringify(payload));
   }
   assert.deepEqual([(await as("login", "PUT", "/circuits/open", { id: "0000ffff" })).statusCode, (await as("login", "PUT", "/circuits/open", { id: "0000ffff" })).json()], [404, noSuchCircuit]);
-  for (const payload of [{}, [], { done: "first-led" }, { done: ["First LED"] }, { done: ["a", "a"] }, { done: ["x".repeat(33)] }, { done: [1] }, { done: Array.from({ length: 101 }, (_, i) => `l-${i}`) }, { done: [], more: 1 }, { lessons: [] }]) {
+  for (const payload of [{}, [], { done: "first-led" }, { done: ["First LED"] }, { done: ["a", "a"] }, { done: ["x".repeat(33)] }, { done: [1] }, { done: Array.from({ length: 41 }, (_, i) => `l-${i}`) }, { done: [], more: 1 }, { lessons: [] }]) {
     assert.deepEqual([(await as("login", "PUT", "/circuits/lessons", payload)).statusCode, (await as("login", "PUT", "/circuits/lessons", payload)).json()], [400, lessonsShape], JSON.stringify(payload).slice(0, 60));
   }
-  assert.equal((await as("login", "PUT", "/circuits/lessons", { done: Array.from({ length: 100 }, (_, i) => `l-${i}`) })).statusCode, 200);
+  assert.equal((await as("login", "PUT", "/circuits/lessons", { done: Array.from({ length: 40 }, (_, i) => `l-${i}`) })).statusCode, 200);
   const unknown: [("GET" | "POST" | "PUT" | "DELETE"), string, unknown][] = [
     ["GET", "/circuits/0000ffff", undefined],
     ["GET", "/circuits/NOTANID", undefined],

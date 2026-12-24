@@ -1,6 +1,5 @@
 import { boardPrograms, boardSaid, gadgetProgram, hubPosts, type BoardSaid, type HubPost } from "./board-files.js";
 import { footprint, humidityOf, luxOf, picoPins, pressureOf, stripOf } from "./model.js";
-import { kitLesson } from "./kit-checks.js";
 import { shortcutLesson, shortcutPretend } from "./shortcut-lesson.js";
 import { boardParts, boardWires, roomBoxCode } from "./starters.js";
 import type { Board, Circuit, Hole, LedColour, Part, Wire, WireColour } from "./model.js";
@@ -2681,7 +2680,7 @@ export const pretend: Readonly<Record<string, string>> = {
 };
 
 export function lessonById(id: string): Lesson | null {
-  return lessons.find((lesson) => lesson.id === id) ?? kitLesson(id);
+  return lessons.find((lesson) => lesson.id === id) ?? null;
 }
 
 export function stepNow(lesson: Lesson, seen: Seen, reached: number): number {
