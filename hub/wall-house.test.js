@@ -117,5 +117,5 @@ test("the page has its own stylesheet with hm- names only, one moving layer, tex
   for (const name of section.match(/class="([^"]+)"/g) ?? []) for (const one of name.slice(7, -1).split(" ")) assert.match(one, /^hm-/, one);
   assert.match(js, /^fullPages\.push\("hm-shown"\);$/m, "a full page, so the remote's targets skip the orbit while it shows");
   assert.match(js, /stage\.classList\.toggle\("hm-shown", shown\)/);
-  for (const other of ["wall.css", "style.css", "wall-sky.css", "wall-pong.css", "wall-low-power.css"]) assert.doesNotMatch(readFileSync(new URL(`./${other}`, import.meta.url), "utf8"), /\.hm-/, `no hm- class in ${other}`);
+  for (const other of ["wall.css", "style.css", "wall-sky.css", "wall-low-power.css"]) assert.doesNotMatch(readFileSync(new URL(`./${other}`, import.meta.url), "utf8"), /\.hm-/, `no hm- class in ${other}`);
 });

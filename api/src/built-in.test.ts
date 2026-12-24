@@ -158,7 +158,7 @@ test("half of a pair, or a key without the stations that go with it, still stops
 
 test("a switch that's still one says which setting it needs when what it needs is built in", () => {
   const wrong = (env: Record<string, string>) => assert.throws(() => readConfig({ ...fewest, ...env }), new RegExp(`${Object.keys(env)[0]} \\((?:dim or )?on needs (?:ROOM_TWIN=on and )?(?:NTFY_TOPIC|RAIL_DATA_KEY|WALL_TOKEN|FORECAST_LATITUDE)`), Object.keys(env)[0]);
-  for (const name of ["WAND", "WALL_GLOW", "WALL_TRACKPAD", "WALL_VOICE", "WALL_GAMES", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_MAP", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "WALL_PINS", "REMINDERS_LATER", "FORECAST_HERE"]) wrong({ [name]: "on" });
+  for (const name of ["WAND", "WALL_GLOW", "WALL_TRACKPAD", "WALL_VOICE", "MUSIC_BARS", "WALL_ROOM_TWIN", "WALL_MAP", "WALL_CAST_TALK", "WALL_PAIR_WINDOW", "WALL_PINS", "REMINDERS_LATER", "FORECAST_HERE"]) wrong({ [name]: "on" });
   wrong({ TRAIN_ALERTS: "on", NTFY_TOPIC: "test-topic", TRAIN_ALERT_DAYS: "tue", TRAIN_ALERT_WINDOW: "07:00-08:30", TRAIN_ALERT_REMINDER: "06:45" });
   wrong({ DISRUPTIONS: "on" });
   for (const text of sources(src).map((file) => readFileSync(file, "utf8"))) assert.doesNotMatch(text, new RegExp(`\\(on (?:only )?needs [^)"]*\\b(?:${builtInHub.join("|")})=on`));

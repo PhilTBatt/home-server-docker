@@ -97,7 +97,7 @@ test("the page is wired into the wall: details read, on the map of maps with the
   const classes = [...shown.matchAll(/(?:made\("[a-z]+", |line\()[`"]([^`"$]*)/g)].flatMap((one) => one[1].split(" ").filter((word) => word !== ""));
   assert.ok(classes.length >= 10);
   for (const one of classes) assert.match(one, /^msn-/, one);
-  for (const file of ["wall.css", "wall-sky.css", "wall-pong.css", "wall-low-power.css"]) assert.doesNotMatch(readFileSync(`${hubFolder}/${file}`, "utf8"), /\.msn-|msn-shown/, `nothing in ${file} uses the msn- prefix`);
+  for (const file of ["wall.css", "wall-sky.css", "wall-low-power.css"]) assert.doesNotMatch(readFileSync(`${hubFolder}/${file}`, "utf8"), /\.msn-|msn-shown/, `nothing in ${file} uses the msn- prefix`);
   for (const rule of css.match(/^[^\s@}][^{]*\{/gm) ?? []) for (const one of rule.replace("{", "").split(",")) assert.match(one.trim(), /^(\.stage\.msn-shown > \.[a-z]+|\.msn-[a-z-]+(\[hidden\]|::before)?( \.msn-[a-z-]+)?)$/, one);
   assert.equal((css.match(/@keyframes/g) ?? []).length, 0, "no animation of its own");
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n  \.msn-page \{\n    animation: none;/);

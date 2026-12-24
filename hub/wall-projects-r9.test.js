@@ -163,7 +163,7 @@ test("words for activity, the week and days read naturally", () => {
 test("the pages' CSS is its own file, linked from wall.html, with prefixed classes, text of 14px or more, paused when hidden and stepping aside for the caption", () => {
   const css = readFileSync(`${hubFolder}/wall-projects.css`, "utf8");
   const html = readFileSync(`${hubFolder}/wall.html`, "utf8");
-  const wallCss = readFileSync(`${hubFolder}/wall.css`, "utf8") + readFileSync(`${hubFolder}/wall-sky.css`, "utf8") + readFileSync(`${hubFolder}/wall-pong.css`, "utf8") + readFileSync(`${hubFolder}/wall-low-power.css`, "utf8") + readFileSync(`${hubFolder}/style.css`, "utf8");
+  const wallCss = readFileSync(`${hubFolder}/wall.css`, "utf8") + readFileSync(`${hubFolder}/wall-sky.css`, "utf8") + readFileSync(`${hubFolder}/wall-low-power.css`, "utf8") + readFileSync(`${hubFolder}/style.css`, "utf8");
   assert.match(html, /<link rel="stylesheet" href="wall-projects.css">/);
   assert.match(html, /<div id="pjr-orbit" class="pjr-box" hidden><\/div>/);
   assert.match(html, /<div id="pjr-project" class="pjr-box" hidden><\/div>/);

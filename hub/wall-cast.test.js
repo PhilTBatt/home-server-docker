@@ -83,7 +83,7 @@ test("the panel's markup starts hidden, its classes are prefixed and clash with 
   assert.match(css, /\.wcast\[hidden\],\n\.wcast-note\[hidden\] \{\n  display: none;\n\}/);
   const classes = [...html.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(" ")).filter((name) => name.startsWith("wcast"));
   assert.deepEqual([...new Set(classes)].sort(), ["wcast", "wcast-heading", "wcast-note", "wcast-start", "wcast-steps"]);
-  for (const file of ["wall-low-power.css", "wall-pong.css", "wall-sky.css"]) assert.doesNotMatch(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), /\.wcast/, file);
+  for (const file of ["wall-low-power.css", "wall-sky.css"]) assert.doesNotMatch(readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), /\.wcast/, file);
   const sizes = [...css.matchAll(/\n\.wcast[^{]*\{([^}]*)\}/g)].flatMap((match) => [...match[1].matchAll(/font(?:-size)?: (?:600 )?(\d+)px/g)].map((size) => Number(size[1])));
   assert.ok(sizes.length >= 4);
   for (const size of sizes) assert.ok(size >= 14, `${size}px`);

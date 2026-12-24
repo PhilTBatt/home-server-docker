@@ -201,7 +201,7 @@ test("titles go in as text, never markup, and every class the page uses is the l
   const css = readFileSync(new URL("./wall.css", import.meta.url), "utf8");
   const used = new Set([...source.matchAll(/lb-[a-z-]+/g)].map((match) => match[0]).filter((name) => !name.endsWith("-")));
   for (const name of used) if (name !== "lb-tone") assert.ok(css.includes(`.${name}`), `${name} is styled in wall.css`);
-  const others = ["style.css", "wall-low-power.css", "wall-sky.css", "wall-pong.css", "pong.css"].map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8")).join("\n");
+  const others = ["style.css", "wall-low-power.css", "wall-sky.css"].map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(others, /\.lb-/, "no other style sheet uses the library's prefix");
   const html = readFileSync(new URL("./wall.html", import.meta.url), "utf8");
   for (const id of ["library", "lb-by", "lb-counts", "lb-box", "lb-problem", "lb-note", "lb-left"]) assert.match(html, new RegExp(`id="${id}"`), id);

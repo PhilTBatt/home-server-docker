@@ -104,7 +104,7 @@ test("the page is a full page on the wall, under The server, out of the pointer'
   const js = readFileSync(`${folder}wall.js`, "utf8");
   const html = readFileSync(`${folder}wall.html`, "utf8");
   const css = readFileSync(`${folder}wall-diagnostics.css`, "utf8");
-  const others = ["wall.css", "wall-low-power.css", "wall-pong.css", "wall-sky.css", "style.css", "pong.css"].map((name) => readFileSync(`${folder}${name}`, "utf8")).join("\n");
+  const others = ["wall.css", "wall-low-power.css", "wall-sky.css", "style.css"].map((name) => readFileSync(`${folder}${name}`, "utf8")).join("\n");
   const tsx = readFileSync(`${folder}src/wall-diagnostics-view.tsx`, "utf8");
   assert.match(js, /export const fullPages = \[[^\]]*"dg-shown"/, "a full page, so nothing behind it is pointable");
   assert.match(js, /stage\.classList\.toggle\("dg-shown", shown\)/);

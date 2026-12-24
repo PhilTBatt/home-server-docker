@@ -268,17 +268,16 @@ test("tw- class names are new: none is used by the wall's, the phone's or the ga
   const ours = readFileSync(new URL("./wall-touch.css", import.meta.url), "utf8");
   const classes = [...new Set([...ours.matchAll(/\.(tw-[a-z-]+)/g)].map((one) => one[1]))];
   assert.ok(classes.length >= 8);
-  for (const file of ["wall.css", "wall-low-power.css", "wall-pong.css", "wall-sky.css", "style.css", "pong.css"]) {
+  for (const file of ["wall.css", "wall-low-power.css", "wall-sky.css", "style.css"]) {
     const css = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
     assert.ok(!/\.tw-/.test(css), file);
   }
   assert.ok(/body\.tw-touch \* \{[^}]*touch-action: none/.test(ours), "every element, or the browser takes a drag as a scroll and cancels it");
 });
 
-test("wall.js in touch mode: no voice, no Pong, no pairing code, no keystone set-up, the plain letterbox, and pointing never sent", () => {
+test("wall.js in touch mode: no voice, no pairing code, no keystone set-up, the plain letterbox, and pointing never sent", () => {
   const wall = readFileSync(new URL("./wall.js", import.meta.url), "utf8");
   assert.ok(wall.includes("if (!touching) void followVoice("));
-  assert.ok(wall.includes("if (!touching) void followPong("));
   assert.ok(wall.includes("if (touchControl !== null) touchControl.refuse();\n  else if (login.hidden) showLogin();"));
   assert.ok(wall.includes("if (touching) return letterbox(window.innerWidth, window.innerHeight, width, height);"));
   assert.ok(wall.includes("if (touching || !setup.hidden || !login.hidden) return;"));

@@ -183,7 +183,7 @@ function routesOf(printed: string): [string, string][] {
 }
 
 test("a board's token opens exactly one route, found by sending it to every route the API has", async () => {
-  const { app, add } = await appWith({ SENSORS: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", WALL_GAMES: "on", CANVAS: "on", CANVAS_PICTURES: "on", SHARED: "on", LISTS: "on", LIGHTS: "on" });
+  const { app, add } = await appWith({ SENSORS: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", CANVAS: "on", CANVAS_PICTURES: "on", SHARED: "on", LISTS: "on", LIGHTS: "on" });
   const token = await add("room", "My room", "room");
   await app.ready();
   const routes = routesOf(app.printRoutes({ commonPrefix: false }));
