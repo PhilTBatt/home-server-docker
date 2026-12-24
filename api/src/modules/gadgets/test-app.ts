@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { sessionsOn, testPhone, testSessions } from "../auth/test-phone.js";
 import { buildApp } from "../../app.js";
 import { readConfig, switchKeys } from "../../config.js";
+import { createGadgets } from "./gadgets.js";
 import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
 import { createModes } from "../modes/modes.js";
 
@@ -29,12 +30,14 @@ export async function gadgetsApp(settings: Record<string, string> = {}, more: { 
   await lockdown?.load();
   if (more.locked === true) await lockdown?.lock("phone", new Date());
   const file = join(dir, "gadgets.json");
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, gadgets: { file, nets, now: more.now, buttonsFile: join(dir, "gadget-buttons.json") }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
+  const gadgets = createGadgets({ file });
+  await gadgets.load();
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, gadgets: { gadgets, file, nets, now: more.now, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json") }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
   const join1 = async (name = "Sofa pad") => {
     const asked = (await app.inject({ method: "POST", url: "/gadgets/pair/ask", headers: hub, payload: { kind: "pad", name } })).json();
     await app.inject({ method: "POST", url: "/gadgets/pair/allow", cookies: phone, headers: page, payload: { ask: asked.ask } });
     const claimed = (await app.inject({ method: "POST", url: "/gadgets/pair/claim", headers: hub, payload: { ask: asked.ask, secret: asked.secret } })).json();
     return claimed as { token: string; id: string };
   };
-  return { app, modes, lockdown, file, dir, join: join1 };
+  return { app, modes, lockdown, file, dir, gadgets, join: join1 };
 }

@@ -100,7 +100,14 @@ export async function readPageDetails(id: string, ask: PageDetailsAsk): Promise<
   }
 }
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined }> = async (app, options) => {
+export type WallDoes = {
+  move(move: Move, by: PageBy): Promise<{ code: number; body: object }>;
+  open(body: Record<string, unknown>): Promise<{ code: number; body: object }>;
+  home(by: PageBy): Promise<{ code: number; body: object }>;
+  at(): { open: string | null; tab: string | null; folder: string | null };
+};
+
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -470,42 +477,63 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return { back: goBack(body.by) };
   });
 
-  app.post("/page/move", { bodyLimit }, async (request, reply) => {
-    const asked = readMove(request.body);
-    const tabMove = asked !== null && tabMoves.includes(asked.move);
-    if (options.settings.trackpad !== true && !tabMove) return reply.code(404).send(trackpadOff);
-    if (request.caller !== "login" && request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(moveCallers);
-    if (asked === null) return reply.code(400).send(moveShape);
-    if (tabMove) {
-      const moved = moveTab(asked.move, asked.by);
-      return reply.code(moved.code).send(moved.body);
-    }
+  const openNow = (at: number): { view: ReturnType<typeof desk.view>; open: string | null; tab: string | null; folder: string | null } => {
+    const view = desk.view(at);
+    const page = view.page === null || view.page.ageMs >= shownMsOf(view.page) || shut().open(view.page) ? null : view.page;
+    const open = page === null ? null : page.tab === "pages" ? "pages" : page.id;
+    return { view, open, tab: page === null ? (view.homeTab?.tab ?? null) : (page.tab ?? null), folder: open === "pages" ? (options.folders?.opened(view.opens) ?? null) : null };
+  };
+
+  const movePage = async (asked: { move: Move; by: PageBy }): Promise<{ code: number; body: object }> => {
+    if (tabMoves.includes(asked.move)) return moveTab(asked.move, asked.by);
     const phrase = movePhrases[asked.move];
     if (asked.move === "close") {
       const was = goBack(asked.by);
       app.log.info({ move: { do: asked.move, by: asked.by, phrase } }, "the wall's page was moved");
-      return { move: asked.move, phrase, back: was };
+      return { code: 200, body: { move: asked.move, phrase, back: was } };
     }
     const at = now();
     if (asked.move !== "up") {
       const stepped = show?.control(asked.move === "next" ? "next" : "back", gone, at) ?? null;
       if (stepped !== null) {
         app.log.info({ move: { do: asked.move, by: asked.by, phrase, show: true } }, "the wall's page was moved");
-        return stepped === "ended" ? { move: asked.move, phrase, ended: true } : { move: asked.move, phrase, show: stepped };
+        return { code: 200, body: stepped === "ended" ? { move: asked.move, phrase, ended: true } : { move: asked.move, phrase, show: stepped } };
       }
     }
-    const view = desk.view(at);
-    const open = view.page === null || view.page.ageMs >= shownMsOf(view.page) || shut().open(view.page) ? null : view.page.tab === "pages" ? "pages" : view.page.id;
-    const level = { open, folder: open === "pages" ? (options.folders?.opened(view.opens) ?? null) : null };
+    const { open, folder } = openNow(at);
+    const level = { open, folder };
     const canShow = (id: string) => !notSwiped.includes(id) && !cardOnlyPages.includes(id) && !switchedOffPage(id) && !gone(id);
     const target = asked.move === "up" ? upTarget(level) : sideTarget(level, asked.move === "next" ? "next" : "previous", canShow);
-    if (target === "nothing") return reply.code(409).send(nothingOpen);
-    if (target === "top") return reply.code(409).send(atTheTop);
-    if (target === null) return reply.code(409).send(nothingBesideAt(level));
+    if (target === "nothing") return { code: 409, body: nothingOpen };
+    if (target === "top") return { code: 409, body: atTheTop };
+    if (target === null) return { code: 409, body: nothingBesideAt(level) };
     const answer = await openAsked({ page: target, by: asked.by });
-    if (!("open" in answer.body)) return reply.code(answer.code).send(answer.body);
+    if (!("open" in answer.body)) return answer;
     app.log.info({ move: { do: asked.move, by: asked.by, phrase, open: answer.body.open } }, "the wall's page was moved");
-    return { move: asked.move, phrase, open: answer.body.open, seconds: answer.body.seconds, title: titleOfTarget(answer.body.open) };
+    return { code: 200, body: { move: asked.move, phrase, open: answer.body.open, seconds: answer.body.seconds, title: titleOfTarget(answer.body.open) } };
+  };
+
+  options.handed?.({
+    move: (move, by) => movePage({ move, by }),
+    open: (body) => openAsked(body),
+    home: async (by) => {
+      goBack(by);
+      return { code: 200, body: { open: homePage } };
+    },
+    at: () => {
+      const { open, tab, folder } = openNow(now());
+      return { open, tab, folder };
+    },
+  });
+
+  app.post("/page/move", { bodyLimit }, async (request, reply) => {
+    const asked = readMove(request.body);
+    const tabMove = asked !== null && tabMoves.includes(asked.move);
+    if (options.settings.trackpad !== true && !tabMove) return reply.code(404).send(trackpadOff);
+    if (request.caller !== "login" && request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(moveCallers);
+    if (asked === null) return reply.code(400).send(moveShape);
+    const moved = await movePage(asked);
+    return reply.code(moved.code).send(moved.body);
   });
 
 
