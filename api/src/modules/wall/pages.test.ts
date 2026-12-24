@@ -4,7 +4,7 @@ import { cardOnlyPages, hiddenNow, isPageBy, isPageId, openOnlyPages, outsideTex
 import { retiredPages, wallTabs } from "./tabs.js";
 
 const mainPages = ["daymap", "calendar", "weather", "train", "departures", "server", "security", "how", "ask", "library", "games", "music", "bench", "printer", "sky", "dealwatch", "settings"];
-const offTheList = ["football", "mission", "mail", "window", "room", "map", "traindiagram", "trainmap", "showoff", "diagnostics", "explorer", "projects", "roadmap", "shared", "sensors", "built", "canvas", "claudepage", "overnight", "robots"];
+const offTheList = ["football", "mission", "mail", "window", "room", "map", "traindiagram", "trainmap", "showoff", "diagnostics", "explorer", "projects", "roadmap", "shared", "sensors", "built", "canvas", "claudepage", "overnight"];
 const allSaid = [...wallPages.flatMap((page) => page.say.map((words) => [words, page.id])), ...wallTabs.flatMap((tab) => tab.say.map((words) => [words, tab.id])), ...retiredPages.flatMap((one) => (one.say ?? []).map((words) => [words, one.id]))];
 const opens = (words: string) => allSaid.filter(([one]) => one === words).map(([, id]) => id);
 

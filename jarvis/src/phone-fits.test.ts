@@ -65,8 +65,6 @@ async function longestOfEach(): Promise<Record<string, string>> {
     restart_apps: actionQuestion("restart_apps", { apps: Object.keys(restartNames) }),
     open_door: actionQuestion("open_door", {}),
     close_door: actionQuestion("close_door", {}),
-    start_robot_run: actionQuestion("start_robot_run", { robot: "0000000c", goal: "push", generations: 2000 }),
-    stop_robot_run: actionQuestion("stop_robot_run", {}),
     spotify_playlist_add: actionQuestion("spotify_playlist_add", { uris: Array.from({ length: 100 }, () => track), playlist: "a".repeat(22) }),
     spotify_save: actionQuestion("spotify_save", { uris: Array.from({ length: 40 }, () => track) }),
     save_routine: actionQuestion("save_routine", { name: wide.repeat(400), steps: Array.from({ length: 5 }, () => wide.repeat(400)) }),

@@ -39,11 +39,6 @@
 	header @forge_engine Content-Security-Policy "script-src 'self'" "script-src 'self' 'wasm-unsafe-eval'"
 }
 
-(robots_page) {
-	@robots path /robots.html /dist/robots-worker.js
-	header @robots Content-Security-Policy "script-src 'self'" "script-src 'self' 'wasm-unsafe-eval'"
-}
-
 http://home.home {
 	import admin_{$ADMIN_REACH:lan}
 	reverse_proxy homepage:3000
@@ -144,7 +139,6 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 		import hub_fresh_{$HUB_FRESH:off}
 		import hands_{$HANDS:off}
 		import forge_engine
-		import robots_page
 		root * /srv/hub
 		file_server {
 			hide caddy-root.crt node_modules src package.json package-lock.json tsconfig.json

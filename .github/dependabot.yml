@@ -7,7 +7,6 @@ updates:
       - /jarvis
       - /ears
       - /hub
-      - /robots
     schedule:
       interval: weekly
     groups:
@@ -34,7 +33,6 @@ updates:
       - /jarvis
       - /ears
       - /openscad
-      - /robots
     schedule:
       interval: weekly
     groups:

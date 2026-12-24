@@ -15,7 +15,7 @@ export const restartApps: readonly RestartApp[] = [
   { service: "beszel", name: "Beszel" },
   { service: "beszel-agent", name: "Beszel’s agent" },
 ];
-export const neverRestarted = ["api", "caddy", "adguard", "mcp", "jarvis", "kokoro", "piper", "ears", "whisper", "openwakeword", "openscad", "robots"] as const;
+export const neverRestarted = ["api", "caddy", "adguard", "mcp", "jarvis", "kokoro", "piper", "ears", "whisper", "openwakeword", "openscad"] as const;
 export const canJob = "runner-can";
 export const restartJobPattern = /^restart-([a-z0-9-]{2,30})$/;
 export const mostCanBytes = 2_048;

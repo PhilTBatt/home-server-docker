@@ -1,6 +1,6 @@
 import { hubWallTools } from "./hub-tools.js";
 
-export const usingIds = ["calendar", "reminders", "lists", "weather", "sky", "trains", "departures", "server", "network", "backup", "code", "connections", "library", "downloads", "music", "games", "deals", "printer", "models", "circuit", "pc", "robots", "parts", "day", "house", "lights", "door", "mail", "notes", "web", "hub"] as const;
+export const usingIds = ["calendar", "reminders", "lists", "weather", "sky", "trains", "departures", "server", "network", "backup", "code", "connections", "library", "downloads", "music", "games", "deals", "printer", "models", "circuit", "pc", "parts", "day", "house", "lights", "door", "mail", "notes", "web", "hub"] as const;
 export type UsingId = (typeof usingIds)[number];
 export type UsingState = "looking" | "done" | "failed";
 export type Using = { id: UsingId; state: UsingState };
@@ -28,7 +28,6 @@ const table: Readonly<Record<Exclude<UsingId, "hub">, readonly string[]>> = {
   models: ["search_models", "get_design", "get_making", "add_to_project", "get_studio_design", "change_studio_design", "show_studio_design"],
   circuit: ["get_circuit", "change_circuit"],
   pc: ["get_pc_build", "change_pc_build", "get_build_guide"],
-  robots: ["get_robot", "get_robot_run", "start_robot_run", "stop_robot_run"],
   parts: ["get_parts"],
   day: ["get_day_map", "get_places", "get_commute", "get_goodnight", "get_recap", "get_five_a_side", "note_score"],
   house: ["get_tvs", "get_screens", "get_sensors", "get_house_map", "get_room_twin", "save_room_layout", "get_house_sounds", "get_dog_log"],

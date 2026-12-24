@@ -163,7 +163,7 @@ export const howGroups: readonly HowGroup[] = [
     name: "Cards and pages",
     says: "Cards you can tap, pages Claude Code writes (web too, like another page), page-making mode, ideas, circuits, PCs, design",
     switches: ["JARVIS_CANVAS", "JARVIS_PAGES", "JARVIS_PAGES_WEB", "JARVIS_PAGE_LIKE", "JARVIS_PAGE_MODE", "JARVIS_MAKE_IDEAS"],
-    tools: ["show_on_wall", "get_wall_answers", "get_circuit", "change_circuit", "get_pc_build", "change_pc_build", "get_build_guide", "get_making", "add_to_project", "get_studio_design", "change_studio_design", "show_studio_design", "get_robot", "get_robot_run", "start_robot_run", "stop_robot_run", "show_robot_run"],
+    tools: ["show_on_wall", "get_wall_answers", "get_circuit", "change_circuit", "get_pc_build", "change_pc_build", "get_build_guide", "get_making", "add_to_project", "get_studio_design", "change_studio_design", "show_studio_design"],
   },
   {
     id: "phone",

@@ -22,7 +22,6 @@ export const oldPlaces = {
   dealwatch: { dealwatch: "dealwatch" },
   settings: { settings: "connections", switches: "switches", wifi: "wifi", pages: "pages" },
   overnight: {},
-  robots: {},
 };
 export const oldWhats = ["trainrun", "circuit", "pc", "model"];
 export const stepsByPhone = ["bench"];

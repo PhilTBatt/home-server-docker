@@ -20,7 +20,6 @@ export const usingWords = {
   models: "Models",
   circuit: "Your circuit",
   pc: "Your PC build",
-  robots: "Your robots",
   parts: "The parts drawer",
   day: "Your day",
   house: "The house",
@@ -140,7 +139,6 @@ const places: Partial<Record<UsingId, AnswerPlace>> = {
   models: { page: "printer", tab: "models" },
   circuit: { page: "bench", tab: "bench" },
   pc: { page: "bench", tab: "bench" },
-  robots: { page: "robots", tab: "robots" },
   day: { page: "daymap", tab: "today" },
 };
 
