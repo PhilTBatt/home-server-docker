@@ -35,8 +35,6 @@ export type SpeechQueueDeps = {
   bundle?: boolean;
   bundleLimit?: number;
   after?: Promise<void>;
-  last?: (ended: string) => string | null;
-  lastUnsaid?: () => void;
 };
 
 export type SpeechQueue = {
@@ -62,7 +60,7 @@ export function startSpeechQueue(deps: SpeechQueueDeps): SpeechQueue {
   const makingOff = new AbortController();
   const making = AbortSignal.any([calledOff.signal, makingOff.signal]);
   const waiting: string[] = [];
-  const ready: { sound: Uint8Array; sentences: number; text?: string; last?: true }[] = [];
+  const ready: { sound: Uint8Array; sentences: number; text: string }[] = [];
   const report: SpeechReport = { firstSentenceMs: null, firstSoundMadeMs: null, firstSoundMs: null, longestSilenceMs: null, spoken: 0, failed: 0, failedMaking: 0, failedPlaying: 0, left: 0, requests: 0, requestedSentences: 0, problem: null, gaveUp: false, tooLong: false, stopped: false };
   let taken = 0;
   let ended = false;
@@ -73,9 +71,7 @@ export function startSpeechQueue(deps: SpeechQueueDeps): SpeechQueue {
   let playFailures = 0;
   let playing = false;
   let makingPiece = false;
-  let lastLine: "unasked" | "making" | "made" | "playing" | "said" = "unasked";
   let lastPiece = 0;
-  let lastText = "";
   let clear = deps.after === undefined;
   let waking: (() => void)[] = [];
   const sinceMs = () => deps.now() - deps.since;
@@ -123,35 +119,12 @@ export function startSpeechQueue(deps: SpeechQueueDeps): SpeechQueue {
     return { text: parts.join(" "), sentences: parts.length, length };
   };
 
-  const onlyLastLeft = () => (lastLine === "making" || lastLine === "made" || lastLine === "playing") && ready.every((made) => made.last === true) && (!playing || lastLine === "playing");
-
-  async function makeLast(): Promise<void> {
-    if (over || report.gaveUp || (report.spoken === 0 && !playing && ready.length === 0)) return;
-    const text = deps.last?.(lastText) ?? null;
-    if (text === null) return;
-    lastLine = "making";
-    makingPiece = true;
-    try {
-      const sound = await unlessCalledOff(deps.make(text, making), making);
-      if (over) return;
-      lastLine = "made";
-      ready.push({ sound, sentences: 0, last: true });
-    } catch {
-      return;
-    } finally {
-      makingPiece = false;
-    }
-  }
-
   async function makeAll(): Promise<void> {
     try {
       for (;;) {
         while (!over && ((waiting.length === 0 && !ended) || ready.length >= ahead)) await change();
         const piece = over ? undefined : nextPiece();
-        if (piece === undefined) {
-          await makeLast();
-          return;
-        }
+        if (piece === undefined) return;
         makingPiece = true;
         report.firstSentenceMs ??= sinceMs();
         report.requests++;
@@ -165,7 +138,6 @@ export function startSpeechQueue(deps: SpeechQueueDeps): SpeechQueue {
           report.firstSoundMadeMs ??= sinceMs();
           makeFailures = 0;
           lastPiece = piece.length;
-          lastText = piece.text;
           ready.push({ sound, sentences: piece.sentences, text: piece.text });
         } catch (error) {
           if (over) {
@@ -201,14 +173,8 @@ export function startSpeechQueue(deps: SpeechQueueDeps): SpeechQueue {
         const made = over ? undefined : ready.shift();
         if (made === undefined) return;
         changed();
-        if (made.last === true && report.spoken === 0) return;
         playing = true;
-        if (made.last === true) lastLine = "playing";
         await deps.beforePlay?.(calledOff.signal).catch(() => {});
-        if (made.last === true) {
-          await unlessCalledOff(deps.play(made.sound, calledOff.signal), calledOff.signal).then(() => (lastLine = "said"), () => {}).finally(() => (playing = false));
-          return;
-        }
         if (calledOff.signal.aborted) {
           report.left += made.sentences;
           return;
@@ -241,9 +207,7 @@ export function startSpeechQueue(deps: SpeechQueueDeps): SpeechQueue {
     }
   }
 
-  const done = Promise.all([makeAll(), playAll()]).then(() => {
-    if (lastLine === "making" || lastLine === "made") deps.lastUnsaid?.();
-  });
+  const done = Promise.all([makeAll(), playAll()]).then(() => {});
 
   return {
     add(sentence) {
@@ -267,7 +231,7 @@ export function startSpeechQueue(deps: SpeechQueueDeps): SpeechQueue {
     },
     stop() {
       if (playedAll) return;
-      if (!onlyLastLeft()) report.stopped = true;
+      report.stopped = true;
       leaveAll();
       calledOff.abort(new Error("Speech was stopped"));
       changed();
@@ -275,7 +239,7 @@ export function startSpeechQueue(deps: SpeechQueueDeps): SpeechQueue {
     finish() {
       if (playedAll) return false;
       if (madeAll && ready.length === 0) return playing;
-      if (lastLine === "unasked" || !ready.every((made) => made.last === true)) report.stopped = true;
+      report.stopped = true;
       leaveAll();
       makingOff.abort(new Error("Speech was stopped"));
       changed();

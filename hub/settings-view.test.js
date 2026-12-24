@@ -87,7 +87,7 @@ test("the words are plain", () => {
   for (const [file, what] of [["settings.js", "the settings"], ["switches.js", "the switches"]]) assert.match(readFileSync(new URL(file, import.meta.url), "utf8"), new RegExp(`if \\(!response\\.ok\\) \\{\\n      message\\.textContent = loadWords\\("${what}", reply, response\\.status\\);`), file);
 });
 
-test("the Settings page draws with textContent only, makes one read and changes nothing but through his voice's own card, and the phone links to it only when the hub says it's on", () => {
+test("the Settings page draws with textContent only, makes one read and changes nothing, and the phone links to it only when the hub says it's on", () => {
   const script = readFileSync(new URL("./settings.js", import.meta.url), "utf8");
   assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
   assert.deepEqual([...script.matchAll(/fetch\(([^)]*)\)/g)].map(([, asked]) => asked), ['"/api/settings/general"'], "one read, and no POST, PUT or DELETE");
@@ -95,7 +95,6 @@ test("the Settings page draws with textContent only, makes one read and changes 
   assert.match(script, /link\.href = row\.link;/, "a link is only ever one the shape check let through");
   const html = readFileSync(new URL("./settings.html", import.meta.url), "utf8");
   assert.match(html, /<script type="module" src="settings\.js"><\/script>/);
-  assert.match(html, /Only Jarvis's voice, and how he says a word, are changed from this page\. A key is never shown\./);
   assert.doesNotMatch(html, /<script(?! type="module" src="settings\.js")/, "no inline script, so it runs under the hub's content security policy");
   assert.doesNotMatch(html, / style="| on[a-z]+="/);
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");

@@ -160,12 +160,11 @@ function joined(pieces: Uint8Array[]): Uint8Array {
   return whole;
 }
 
-export type InstantOptions = { voice: string | (() => string); speed: number; store: LineStore; lines?: (text: string) => boolean; said?: (text: string) => string; whole?: (said: string, sound: Uint8Array) => boolean };
+export type InstantOptions = { voice: string; speed: number; store: LineStore; lines?: (text: string) => boolean };
 
 export function withInstantLines(engine: SpeechEngine, options: InstantOptions): SpeechEngine {
   const lines = options.lines ?? isInstantLine;
-  const { voice } = options;
-  const keyOf = (words: string) => lineKey({ engine: engine.name, voice: typeof voice === "string" ? voice : voice(), speed: options.speed, rate: engine.sampleRate }, words);
+  const voice: LineVoice = { engine: engine.name, voice: options.voice, speed: options.speed, rate: engine.sampleRate };
   return {
     name: engine.name,
     sampleRate: engine.sampleRate,
@@ -178,13 +177,10 @@ export function withInstantLines(engine: SpeechEngine, options: InstantOptions):
           yield* engine.speak(oneText(piece), signal);
           continue;
         }
-        const saidNow = () => options.said?.(words) ?? words;
-        const keyNow = () => keyOf(saidNow());
-        const whole = (sound: Uint8Array) => options.whole?.(saidNow(), sound) ?? true;
-        const key = keyNow();
+        const key = lineKey(voice, words);
         const kept = await options.store.get(key).catch(() => null);
         signal.throwIfAborted();
-        if (kept !== null && whole(kept)) {
+        if (kept !== null) {
           yield kept;
           continue;
         }
@@ -193,16 +189,14 @@ export function withInstantLines(engine: SpeechEngine, options: InstantOptions):
           made.push(sound);
           yield sound;
         }
-        if (made.length === 0 || signal.aborted || keyNow() !== key) continue;
-        const sound = joined(made);
-        if (whole(sound)) void options.store.put(key, sound).catch(() => {});
+        if (made.length > 0 && !signal.aborted) void options.store.put(key, joined(made)).catch(() => {});
       }
     },
   };
 }
 
-export function instantEngine(config: Pick<Config, "voice" | "kokoroVoice" | "kokoroSpeed" | "piperVoice">, engine: SpeechEngine, store: () => LineStore = () => lineStore(), said?: (text: string) => string): SpeechEngine {
+export function instantEngine(config: Pick<Config, "voice" | "kokoroVoice" | "kokoroSpeed" | "piperVoice">, engine: SpeechEngine, store: () => LineStore = () => lineStore()): SpeechEngine {
   if (config.voice === "off") return engine;
   const piper = config.voice === "piper";
-  return withInstantLines(engine, { voice: piper ? config.piperVoice : config.kokoroVoice, speed: piper ? 1 : config.kokoroSpeed, store: store(), said });
+  return withInstantLines(engine, { voice: piper ? config.piperVoice : config.kokoroVoice, speed: piper ? 1 : config.kokoroSpeed, store: store() });
 }

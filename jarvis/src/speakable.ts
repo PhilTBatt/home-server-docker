@@ -26,7 +26,6 @@ function platformsSaid(text: string): string {
 function isPath(word: string): boolean {
   const core = word.replace(edgeMarks, "");
   if (core.includes("\\")) return true;
-  if (/^w\/$/i.test(core)) return false;
   if (!core.includes("/") || /^[\d.,/]+$/.test(core)) return false;
   return core.includes("://") || /^(~|\.{1,2})?\//.test(core) || core.endsWith("/") || /\.[A-Za-z][A-Za-z0-9]{0,4}$/.test(core) || /^[^/]*\.[A-Za-z]{2,}(:\d+)?\//.test(core) || wholeCodeSpan.test(word);
 }

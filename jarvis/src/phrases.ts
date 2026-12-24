@@ -9,7 +9,6 @@ import { lightWordIn, type LightWord } from "./light-words.js";
 import { wakeLightWordIn } from "./wake-light-words.js";
 import { sceneWordIn, type SceneWord } from "./scene-words.js";
 import { findingsWords, researchWordIn, type ResearchWord } from "./research-words.js";
-import { correctWordWays, forgetWordWays, saidWordIn, teachWordWays, type SaidHeard } from "./say-it.js";
 import { louderWords, quieterWords, quietOffWords, quietOnWords, tellWords, volumeWordIn, type VolumeWord } from "./volumes.js";
 import { away, awake, back, bedtime, coding, gaming, guestOff, guestOn, modeWordIn, normal, type Mode, type ModeWord } from "./modes.js";
 import { buildNextWords, buildWordIn, offWords, waitingWords, wentWords } from "./build-list.js";
@@ -115,7 +114,6 @@ export const matchers = {
   startWordOf: { run: (said) => startWordIn(said, routineExamples), kinds: { next: true, due: true, skip: true, run: true } satisfies Record<StartWord["kind"], boolean> },
   dayOffWordIn: { run: (said) => { const word = dayOffWordIn(said); return word === null ? null : { kind: word.off ? "off" : "back", when: word.when }; }, kinds: { off: true, back: true } },
   volumeWordIn: { run: (said) => volumeWordIn(said), kinds: { step: true, set: true, quiet: true, tell: true } satisfies Record<VolumeWord["kind"], boolean> },
-  saidWordOf: { run: (said) => saidWordIn(said), kinds: { teach: true, correct: true, forget: true } satisfies Record<SaidHeard["kind"], boolean> },
   screenWordIn: { run: (said) => screenWordIn(said), kinds: { see: true, not: true } satisfies Record<ScreenWord["kind"], boolean> },
   moreNewsIn: { run: (said) => yes("yes", moreNewsIn(said)), kinds: { yes: true } },
   whatsNewIn: { run: (said) => yes("yes", whatsNewIn(said)), kinds: { yes: true } },
@@ -239,9 +237,6 @@ export const phrases: readonly Phrase[] = [
   { id: "quiet-mode-on", matcher: "volumeWordIn", kind: "quiet", is: { on: true }, does: "turn everything he says down", says: quietOnWords, phone: "asks first", typed: "to Claude", switches: [] },
   { id: "quiet-mode-off", matcher: "volumeWordIn", kind: "quiet", is: { on: false }, does: "put his volumes back", says: quietOffWords, phone: "asks first", typed: "to Claude", switches: [] },
   { id: "volume-tell", matcher: "volumeWordIn", kind: "tell", does: "say his volumes", says: tellWords, phone: "asks first", typed: "to Claude", switches: [] },
-  { id: "say-word", matcher: "saidWordOf", kind: "teach", does: "say a word your way from now on", says: teachWordWays, parts: "[a word] is pronounced [how it sounds]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOICE"] },
-  { id: "say-that-word", matcher: "saidWordOf", kind: "correct", does: "say a word he just got wrong your way from now on", says: correctWordWays, parts: "it's pronounced [how it sounds]", phone: "asks first", typed: "to Claude", when: "when it's in the last thing he said", switches: ["JARVIS_VOICE"] },
-  { id: "forget-word", matcher: "saidWordOf", kind: "forget", does: "go back to the usual way of saying a word", says: forgetWordWays, parts: "forget how to say [a word]", phone: "asks first", typed: "to Claude", switches: ["JARVIS_VOICE"] },
   { id: "volume-set", matcher: "volumeWordIn", kind: "set", does: "set one of his volumes", says: ["set your volume to 60", "alarm volume 40", "set the reminders volume to 30"], parts: "set [your, the alarm's or the reminders'] volume to [a number]", phone: "asks first", typed: "to Claude", switches: [] },
   { id: "whats-new", matcher: "whatsNewIn", kind: "yes", does: "say what's new in him since you last asked, three things at a time", says: whatsNewWords, phone: "asks first", typed: "to Claude", switches: [] },
   { id: "whats-new-more", matcher: "moreNewsIn", kind: "yes", does: "say the rest of what's new in him", says: moreWords, phone: "asks first", typed: "to Claude", when: "straight after he offers the rest of what's new", switches: [] },

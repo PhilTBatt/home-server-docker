@@ -276,7 +276,7 @@ test("Claude reads the lists and adds one thing with no yes, taking one thing of
 
 test("the read-out is said as outside text, so what he's said aloud marks a list's words as data for Claude, and a refusal or any other reply is his own", () => {
   const chat = readFileSync(new URL("../src/chat.ts", import.meta.url), "utf8");
-  assert.match(chat, /await sayLine\(deps, state, listWord\.kind === "read" \? listReply : atHome\(listReply\), !refused && listWord\.kind === "read" \? "outside" : "own"\);/);
+  assert.match(chat, /await sayLine\(deps, state, listReply, !refused && listWord\.kind === "read" \? "outside" : "own"\);/);
 });
 
 test("accents and decimals survive being said: the letters are kept plain, a decimal stays one number, and both are found again", () => {

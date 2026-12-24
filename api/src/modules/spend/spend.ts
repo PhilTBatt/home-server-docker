@@ -84,9 +84,9 @@ export function spendNotification(totals: SpendTotals, warn: SpendWarn): Notific
   const which = warn.period === "day" ? "today" : "this month";
   const line =
     warn.percent === 100
-      ? `Jarvis has cost ${money(spent)} ${which}, past the ${money(most)} limit.`
-      : `Jarvis has cost ${money(spent)} ${which}, ${warn.percent}% of the ${money(most)} limit.`;
-  return { title: "What Jarvis costs", message: `${line} That counts his thinking, and his online voice if he uses one. He keeps answering: the limit only warns.`, tags: "moneybag", sequence: `spend-${warn.period}`, unbatched: true };
+      ? `Jarvis has spent ${money(spent)} of API credit ${which}, past the ${money(most)} limit.`
+      : `Jarvis has spent ${money(spent)} of API credit ${which}, ${warn.percent}% of the ${money(most)} limit.`;
+  return { title: "Jarvis's API spend", message: `${line} He keeps answering: the limit only warns.`, tags: "moneybag", sequence: `spend-${warn.period}`, unbatched: true };
 }
 
 export function isRepeat(sent: SpendSent, totals: SpendTotals, warn: SpendWarn): boolean {

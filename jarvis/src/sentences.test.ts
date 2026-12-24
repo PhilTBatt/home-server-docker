@@ -291,17 +291,3 @@ test("with the first-clause setting, a clause end is looked for only in a line's
     [[399], [], [77]],
   );
 });
-
-test("a web address with a question mark in it is one piece however it arrives, so none of it is read out, and a sentence still ends after one", () => {
-  for (const [text, pieces] of [
-    ["Search https://example.com/search?q=mot+test&hl=en for it. Then ring.", ["Search for it.", "Then ring."]],
-    ["It's at example.com/a?b=1. Next.", ["It's at.", "Next."]],
-    ["Look at www.example.com/?q=1 now. All right.", ["Look at now.", "All right."]],
-    ["Have you seen https://example.com/a? It's good.", ["Have you seen?", "It's good."]],
-    ["Is it at example.com/a?\u00a0Yes. No.", ["Is it at", "Yes.", "No."]],
-    ["Is it? Yes. Good!", ["Is it?", "Yes.", "Good!"]],
-  ] as const) {
-    assert.deepEqual(whole(text, { skipCode: true }), pieces, text);
-    assert.deepEqual(fed([...text], { skipCode: true }).flat(), pieces, `${text} a letter at a time`);
-  }
-});

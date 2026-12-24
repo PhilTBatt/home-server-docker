@@ -233,7 +233,7 @@ export function codeWordIn(said: string, clock = false, web = false, projector =
   return last === null ? null : codeWordAlone(last, false, false, projector, pages, dogs, sets, moves);
 }
 
-export type CodeWordReply = { say: string; home?: boolean; names?: string; note?: string; did?: Did; rang?: true; ringSeconds?: number; stopped?: boolean };
+export type CodeWordReply = { say: string; note?: string; did?: Did; rang?: true; ringSeconds?: number; stopped?: boolean };
 export const longestRingSeconds = 120;
 
 export const stopMyselfReply: CodeWordReply = { say: "Say just stop listening, and ears will stop.", note: "ears only mutes itself when stop listening is all you say, or mute it on the server with bash host/ears.sh mute" };

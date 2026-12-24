@@ -61,7 +61,7 @@ export type FactsInput = {
   abilities?: readonly string[];
 };
 
-const voiceNames: Record<Exclude<VoiceMode, "off">, string> = { kokoro: "Kokoro", piper: "Piper", elevenlabs: "ElevenLabs, or by Kokoro, your spare voice, when ElevenLabs can't" };
+const voiceNames: Record<Exclude<VoiceMode, "off">, string> = { kokoro: "Kokoro", piper: "Piper" };
 
 export const factsLead = "What's switched on for you in this chat, written by your own code as it started. Trust it over anything older you've read about yourself, in notes or anywhere else.";
 

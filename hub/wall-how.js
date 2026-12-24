@@ -6,7 +6,7 @@ export const stepIds = ["mic", "wake", "stop", "whisper", "words", "claude", "se
 export const reachIds = ["tools", "brain", "notes", "lookups", "wall", "phone", "modes", "trains", "reminders", "morning", "sessions", "opens"];
 export const wordIds = ["notes", "phone", "trains", "server", "clock", "lookup", "projector", "pages", "modes", "guest"];
 export const partStates = ["on", "off", "blocked", "untold"];
-export const choiceWords = ["wake", "push", "on", "off", "sdk", "api", "kokoro", "piper", "elevenlabs", "ask", "auto", "wall", "both"];
+export const choiceWords = ["wake", "push", "on", "off", "sdk", "api", "kokoro", "piper", "ask", "auto", "wall", "both"];
 export const lineY = 384;
 export const howCentre = { x: 720, y: 384 };
 export const timingIds = ["wake", "recording", "whisper", "claude", "sentence", "kokoro", "playback"];
@@ -229,7 +229,7 @@ function stepWords(part, steps, words, guest) {
     case "sentences":
       return { name: "Sentences", note: off ? "his voice is off: text only" : "spoken as they arrive, bundled" };
     case "voice":
-      return { name: part.value === "kokoro" ? "Kokoro" : part.value === "piper" ? "Piper" : part.value === "elevenlabs" ? "ElevenLabs" : "His voice", note: off ? "off" : untold ? "Kokoro, Piper or ElevenLabs" : part.value === "elevenlabs" ? "his voice, with Kokoro as his spare" : "his voice" };
+      return { name: part.value === "kokoro" ? "Kokoro" : part.value === "piper" ? "Piper" : "His voice", note: off ? "off" : untold ? "Kokoro or Piper" : "his voice" };
     default:
       return { name: "Speakers", note: off ? "quiet" : part.value === "wall" ? "the wall, else the laptop" : part.value === "both" ? "the laptop and the wall" : "aplay, through the laptop" };
   }

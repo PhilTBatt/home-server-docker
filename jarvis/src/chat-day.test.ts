@@ -67,7 +67,6 @@ function dayChat(options: { day?: DayGather | "off"; missed?: boolean; modes?: b
   const asked: string[] = [];
   const calls: unknown[][] = [];
   const gathers: string[] = [];
-  const marks: ("answer" | "home" | undefined)[] = [];
   let heard = "";
   let waiting: PhoneRequest | null = null;
   let output = "";
@@ -104,7 +103,7 @@ function dayChat(options: { day?: DayGather | "off"; missed?: boolean; modes?: b
     write: (text) => void (output += text),
     prompt: () => void (output += "You: "),
     questionTimeoutMs: 1000,
-    speak: (_after, _caption, answer) => (marks.push(answer), speech()),
+    speak: () => speech(),
     talk,
     clock: () => new Date("2026-12-05T12:00:00Z"),
     closing: new AbortController().signal,
@@ -143,7 +142,6 @@ function dayChat(options: { day?: DayGather | "off"; missed?: boolean; modes?: b
     asked,
     calls,
     gathers,
-    marks,
     output: () => output,
     async say(text: string) {
       heard = text;
@@ -178,15 +176,6 @@ function dayChat(options: { day?: DayGather | "off"; missed?: boolean; modes?: b
     },
   };
 }
-
-test("only the speech of a real answer is marked as one, so a line about his voice never follows one of his code's own lines", async () => {
-  const chat = dayChat({ day: "off" });
-  await chat.say("what time is it");
-  await chat.say("what do you make of the weather");
-  await chat.say("what time is it");
-  await chat.end();
-  assert.deepEqual([chat.asked.length, chat.marks], [1, [undefined, "answer", undefined]]);
-});
 
 test("said aloud, how's my day gathers the hub's parts and asks Claude with them marked as data, and the terminal shows only the parts' states", { timeout: 5_000 }, async () => {
   const chat = dayChat();

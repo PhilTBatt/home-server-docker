@@ -123,10 +123,6 @@ export function isNewChatLine(value: unknown): value is NewChatLine {
   );
 }
 
-export function isOnlineVoiceLine(value: unknown): boolean {
-  return typeof value === "object" && value !== null && (value as Record<string, unknown>).v === logVersion && (value as Record<string, unknown>).kind === "online-voice";
-}
-
 export function isSpeechLine(value: unknown): value is SpeechLine {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const line = value as Record<string, unknown>;
@@ -178,7 +174,6 @@ export function readLog(text: string): ReadLog {
     else if (isNewChatLine(parsed)) newChats.push(parsed);
     else if (isSpeechLine(parsed)) speech.push(parsed);
     else if (isLookUpLine(parsed)) lookUps.push(parsed);
-    else if (isOnlineVoiceLine(parsed)) continue;
     else if (isLogLine(parsed)) lines.push(parsed);
     else skipped++;
   }
@@ -205,8 +200,8 @@ const hintNames: Record<LengthHints, string> = { note: "length note", jarvis: "J
 const hubNames: Record<HubToolsMode, string> = { off: "no hub tools", on: "hub tools" };
 const actionNames: Record<HubActionsMode, string> = { off: "no hub actions", on: "hub actions" };
 const notesNames: Record<SessionNotesMode, string> = { off: "no session notes", on: "session notes" };
-const voiceNames: Record<VoiceMode, string> = { off: "no voice", kokoro: "Kokoro voice", piper: "Piper voice", elevenlabs: "ElevenLabs voice" };
-const engineNames: Record<VoiceMode, string> = { off: "The speech engine", kokoro: "Kokoro", piper: "Piper", elevenlabs: "ElevenLabs" };
+const voiceNames: Record<VoiceMode, string> = { off: "no voice", kokoro: "Kokoro voice", piper: "Piper voice" };
+const engineNames: Record<VoiceMode, string> = { off: "The speech engine", kokoro: "Kokoro", piper: "Piper" };
 const startNames: Record<SpeechStart, string> = { sentence: "whole first sentence", clause: "first clause early" };
 const stopNames: Record<SpeechStop, string> = { now: "stops at once", sentence: "finishes the sentence" };
 const bundleNames: Record<SpeechBundleMode, string> = { off: "a sentence at a time", on: "sentences bundled" };

@@ -159,10 +159,6 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: With ideas from Claude on, name a real thing in the Design studio and get a working model of how it works inside, marked well known or a best guess. There's a separate switch for doing it from a photo.
 - 2026-12-24: A design can leave the Design studio: under the three dots, Print it or show it saves it to your models, adds it to the print list, or puts it on the wall's workbench.
 - 2026-12-24 JARVIS_HUB_TOOLS: Once a design has been saved to your models from the Design studio, say show me my design and I'll put it on the wall.
-- 2026-12-23 JARVIS_VOICE: I say times, dates, money and part names the way a person would: the eighteen oh five, not eighteen colon zero five. The words on the wall and your phone stay as written.
-- 2026-12-23 JARVIS_VOICE: If I say a word wrong, tell me: it's pronounced chumley, or Cholmondeley is pronounced chumley. I say it back your way and keep to it. Say undo that and it goes back.
-- 2026-12-23 JARVIS_VOICE: I can speak in a voice you've designed yourself, made online, once you've given me a key for it. If it can't be reached I carry on in my usual spare one, and tell you why just the once.
-- 2026-12-23: On your phone, Settings has a card for my voice. With the online voice on, you can play each one and pick it there. If I say a word wrong, type how it sounds, hear it first, and I'll say it that way.
 
 ## Already told
 

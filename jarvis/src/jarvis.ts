@@ -80,11 +80,8 @@ import { pageReviewWords } from "./page-review.js";
 import { dayGatherer } from "./day.js";
 import { earsMuter, hubLockdownAsk, lockedHelper, lockYesNeeded, onLockdownWord, watchLockdown, withLockdownLine, type LockdownWatch } from "./lockdown.js";
 import { setVolume } from "./sound-card.js";
-import { warmSaid } from "./said-properly.js";
-import { createSaidWords } from "./said-words.js";
 import { fileVolumes } from "./volumes.js";
 import { tellHubVolumes, volumesToHub, watchedVolumes, type VolumesTeller } from "./volumes-told.js";
-import { voiceDesk, watchVoiceDesk } from "./voice-desk.js";
 import { loadWhatsNew } from "./whats-new.js";
 import { cacheLine } from "./cache.js";
 import { cantDoFile, cantDoStore } from "./cant-do.js";
@@ -117,10 +114,7 @@ import { startTalk } from "./talk.js";
 import { askHubForChanges, watchTrainChanges } from "./train-news.js";
 import { turnCheck } from "./turn-check.js";
 import { followOnCheck } from "./look-up-follow.js";
-import { homeFirst, houseVoice, linesSaying, lostVoice, spareKokoro, tellNoVoice, voiceFor } from "./voice.js";
-import { createElevenLabs } from "./elevenlabs.js";
-import type { OnlineVoiceControl } from "./online-voice.js";
-import { createOnlineVoice, fileOnlineVoice, type OnlineVoiceMade } from "./online-voice-book.js";
+import { lostVoice, tellNoVoice, voiceFor } from "./voice.js";
 import { createFollowAsk, eager, mutedFrom, spokenOf, startWakeHold, stopOnCutIn, watchWake } from "./wake.js";
 import { createYesListen } from "./spoken-yes.js";
 import { conversation } from "./conversation.js";
@@ -131,8 +125,7 @@ import { dipWall, hubDip, withDip } from "./music-dip.js";
 import { hubClips, hubStops, speakingOnWall, wallVoiceLine } from "./wall-voice.js";
 import { earsLevel, levelToHub, relayBars, type BarsRelay } from "./music-bars.js";
 import { switchesOf, switchesToHub, tellSwitches, type SwitchesTeller } from "./switches.js";
-import { houseWordsOf } from "./stays-home.js";
-import { phrases, phrasesNow, phrasesSay, phrasesToHub, tellPhrases, type PhrasesTeller } from "./phrases.js";
+import { phrasesNow, phrasesSay, phrasesToHub, tellPhrases, type PhrasesTeller } from "./phrases.js";
 import { createPhraseTool, phraseToolDescription, withPhraseTool } from "./phrase-tool.js";
 import { phraseServer } from "./phrase-tool-sdk.js";
 import { changesThings, isSetPhrase, phraseList, wayOf } from "./phrase-ways.js";
@@ -176,7 +169,6 @@ let barsRelay: BarsRelay | undefined;
 let soundsRelay: SoundsRelay | undefined;
 let pageMaker: PageMaker | undefined;
 let researcher: Researcher | undefined;
-let online: OnlineVoiceMade | null = null;
 let researchOutsideNow: () => boolean = () => true;
 let pageMode: PageMode | undefined;
 lines.on("close", () => closing.abort());
@@ -193,7 +185,6 @@ try {
   const config = readConfig(process.env);
   const projectorWiring = projectorCodeWords(config.projector, config.hubToken);
   delete process.env.JARVIS_WEB_TOKEN;
-  delete process.env.JARVIS_ELEVENLABS_KEY;
   if (!existsSync(`${brainDir}/index.md`)) throw new Error(`No brain at ${brainDir}. Mount ~/hub-memory there, read-only.`);
   const now = () => performance.now();
   const warn = (message: string) => process.stdout.write(`  (${printable(message)})\n`);
@@ -263,9 +254,9 @@ try {
   const pagesWhy = config.pages === true ? await pagesProblem(pagesWeb) : null;
   const pagesOn = config.pages === true && pagesWhy === null;
   const wallRules = config.canvas === true ? rulesFor(await readWallRules(), pagesOn, pagesOn && better) : null;
-  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), ...(better ? { better: betterPages({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }) } : {}), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken]), ...(config.elevenlabs === undefined ? [] : [config.elevenlabs.key])], shut: () => lockdownWatch?.shut() ?? true, ...(config.pageLike === true ? { like: createPageLike(likeFromHub(config.hubToken), noteLine) } : {}), guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
+  pageMaker = pagesOn && config.hubToken !== null && config.webToken !== null ? createPageMaker({ helper: claudePageHelper({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }), ...(better ? { better: betterPages({ credential: { [planToken]: config.webToken }, web: pagesWeb, ...(pagesWeb && config.foundOnly === true ? { onlyResults: true } : {}) }) } : {}), send: pageToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], shut: () => lockdownWatch?.shut() ?? true, ...(config.pageLike === true ? { like: createPageLike(likeFromHub(config.hubToken), noteLine) } : {}), guest: () => guestNow, note: noteLine, ...(pagesWeb ? { web: true as const } : {}) }) : undefined;
   const researchWhy = config.research === true ? await researchProblem() : null;
-  researcher = config.research === true && researchWhy === null && config.hubToken !== null && config.webToken !== null ? createResearcher({ counts: researchCountsIn(), helper: claudeResearchHelper({ credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) }), send: reportToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken]), ...(config.elevenlabs === undefined ? [] : [config.elevenlabs.key])], off: () => lockdownWatch?.off() ?? false, shut: () => lockdownWatch?.shut() ?? true, guest: () => guestNow, outside: () => researchOutsideNow(), note: noteLine }) : undefined;
+  researcher = config.research === true && researchWhy === null && config.hubToken !== null && config.webToken !== null ? createResearcher({ counts: researchCountsIn(), helper: claudeResearchHelper({ credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) }), send: reportToHub(config.hubToken), now, secrets: [config.apiKey, config.hubToken, config.webToken, ...(config.earsToken === null ? [] : [config.earsToken])], off: () => lockdownWatch?.off() ?? false, shut: () => lockdownWatch?.shut() ?? true, guest: () => guestNow, outside: () => researchOutsideNow(), note: noteLine }) : undefined;
   let voice: VoiceMode = "off";
   let speaker: Speaker | null = null;
   const anyHelper = config.web === "off" ? undefined : config.webBy === "api" ? apiHelper({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel] }) : config.webToken === null ? undefined : claudeHelper({ model: chatModel, credential: { [planToken]: config.webToken }, ...(config.foundOnly === true ? { onlyResults: true } : {}) });
@@ -437,19 +428,7 @@ try {
   lockdownWatch = config.hubToken !== null ? watchLockdown({ ask: hubLockdownAsk(config.hubToken), signal: closing.signal, mute: earsCall === null ? undefined : earsMuter(earsCall), note: noteLine }) : undefined;
   const hold = earsCall === null || config.voice === "off" ? undefined : startWakeHold(earsCall);
   wakeHold = hold;
-  const saidWords = await createSaidWords();
-  if (config.voice !== "off") warmSaid(saidWords.all());
-  const recordAside = async (line: object) => {
-    const text = `${JSON.stringify(line)}\n`;
-    if (config.log) await appendPrivate(answerLogFile, text);
-    spendWatch?.saw(text);
-  };
-  if (config.elevenlabs !== undefined) {
-    const onlineStore = fileOnlineVoice(undefined, noteLine);
-    online = createOnlineVoice({ eleven: createElevenLabs({ key: config.elevenlabs.key }), spare: spareKokoro(config, saidWords.all), lined: linesSaying(saidWords.all), most: config.elevenlabs.most, kept: await onlineStore.load(), save: onlineStore.save, record: recordAside, shut: () => lockdownWatch?.shut() ?? true, quiet: () => guestNow || morningLoud, note: noteLine });
-  }
-  const onlineVoice: OnlineVoiceControl | null = online?.control ?? null;
-  const starts = voiceFor(config, starting.signal, (line) => process.stdout.write(`${line}\n`), undefined, undefined, saidWords.all, online);
+  const starts = voiceFor(config, starting.signal, (line) => process.stdout.write(`${line}\n`));
   hold?.during(() => starts.then(() => {}));
   const started = await starts;
   ({ mode: voice, speaker } = started);
@@ -458,14 +437,10 @@ try {
   if (config.hubToken !== null) void watchPcPhotos({ desk: pcPhotoDesk(config.hubToken), look: pcPhotoLook({ apiKey: config.apiKey, prices: pricesPerMTok[pcPhotoModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchDesigns({ desk: designDesk(config.hubToken), look: designLook({ apiKey: config.apiKey, prices: pricesPerMTok[designModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchForge({ desk: forgeDesk(config.hubToken), look: forgeLook({ apiKey: config.apiKey, prices: pricesPerMTok[forgeModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
-  if (config.hubToken !== null) void watchVoiceDesk({ desk: voiceDesk(config.hubToken), uses: config.voice, engine: () => speaker?.engine ?? null, online: onlineVoice, words: saidWords, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   if (config.hubToken !== null) void watchPrintLooks({ desk: printWatchDesk(config.hubToken), look: printWatchLook({ apiKey: config.apiKey, prices: pricesPerMTok[printWatchModel] }), record: async (line) => { const text = `${JSON.stringify(line)}\n`; if (config.log) await appendPrivate(answerLogFile, text); spendWatch?.saw(text); }, note: noteLine, signal: closing.signal, shut: () => (guestNow ? "guest" : lockdownWatch?.locked() === true ? "locked" : null) });
   let morningLoud = false;
   const speaking = speaker === null || config.speaksOn === undefined || config.hubToken === null ? speaker : speakingOnWall(speaker, { where: config.speaksOn, send: hubClips(config.hubToken), stop: hubStops(config.hubToken), guest: () => guestNow, server: () => morningLoud, note: noteLine });
   if (speaking !== null && config.speaksOn !== undefined) process.stdout.write(`${wallVoiceLine(config.speaksOn)}\n`);
-  const homeEngine = online === null ? null : houseVoice(config, saidWords.all);
-  const homely = (usual: Speaker): Speaker => (homeEngine === null ? usual : { ...usual, engine: homeFirst(homeEngine, usual.engine) });
-  const houseWords = houseWordsOf(phrases.flatMap((one) => [one.does, one.parts ?? "", ...one.says]));
   const soundCard = started.card ?? null;
   const levels = { answers: config.volume };
   shown?.voiced(speaking !== null);
@@ -485,6 +460,11 @@ try {
   });
   const followSeconds = config.followUp;
   const once = askClaudeOnce({ apiKey: config.apiKey, model: chatModel, now, prices: pricesPerMTok[chatModel], skipThinking: config.skipThinking === true });
+  const recordAside = async (line: object) => {
+    const text = `${JSON.stringify(line)}\n`;
+    if (config.log) await appendPrivate(answerLogFile, text);
+    spendWatch?.saw(text);
+  };
   const pageModeToken = config.hubToken;
   const modeMaker = pageMaker;
   pageMode = pageModeOn && follow !== undefined && wake !== undefined && modeMaker !== undefined && pageModeToken !== null ? createPageMode({ maker: modeMaker, read: draftFromHub(pageModeToken), replace: replaceOnHub(pageModeToken), listen: () => follow.ask(pageListenMs), glow: () => glowState({ wall: withDip(shown?.chat, dipWatch?.chat) }, "listening", { held: true }), now: () => Date.now(), web: modeMaker.web, shut: () => lockdownWatch?.shut() ?? true, note: noteLine }) : undefined;
@@ -517,9 +497,8 @@ try {
     speak:
       speaking === null
         ? undefined
-        : (after, caption, as) => {
-            const from = as === "home" ? homely(speaking) : speaking;
-            const speech = startAnswerSpeech({ ...(as === "answer" && online !== null ? { last: online.last, lastUnsaid: online.unsaid } : {}), ...playOnWall(playOnWall(speakerParts(from), dipWatch), shown, speaking.engine.sampleRate, caption), now, start: config.speechStart, skipCode: true, bundle: true, after, filler: fillerFor(speaking) });
+        : (after, caption) => {
+            const speech = startAnswerSpeech({ ...playOnWall(playOnWall(speakerParts(speaking), dipWatch), shown, speaking.engine.sampleRate, caption), now, start: config.speechStart, skipCode: true, bundle: true, after, filler: fillerFor(speaking) });
             speeches.add(speech);
             const over = spokenOf(speech)().finally(() => speeches.delete(speech));
             hold?.during(() => over);
@@ -527,7 +506,6 @@ try {
             return speech;
           },
     speechStop: config.speechStop,
-    houseWords,
     talk,
     closing: closing.signal,
     wake,
@@ -576,7 +554,6 @@ try {
     journal: true,
     why: true,
     whatsNew: await loadWhatsNew({ switches: offeredBy(atStart) }),
-    saidWords: voice === "off" ? undefined : saidWords,
     volumes: {
       usual: config.volume,
       store: volumesSeen === undefined ? fileVolumes() : watchedVolumes(fileVolumes(), (volumes) => volumesSeen.now(volumes)),
@@ -607,7 +584,7 @@ try {
     pageReview: config.pageReview === true ? pageReviewWords({ token: config.hubToken }) : undefined,
     wall: withDip(quieting?.chat ?? shown?.chat, dipWatch?.chat),
     features: hubSwitches?.events,
-    phone: follows.includes("talk") && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake", true, true, true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece, home) => phoneVoice((home === true ? homely(speaking) : speaking).engine, text, signal, true, piece, undefined, online === null || home === true ? {} : { last: online.last, lastUnsaid: online.unsaid }) } : undefined,
+    phone: follows.includes("talk") && config.hubToken !== null ? { news: watchPhone({ desk: hubDesk(config.hubToken, undefined, tapAnswers !== undefined, config.ears === "wake", true, true, true), signal: closing.signal }), desk: hubDesk(config.hubToken), hear: whisperHears(), mode: hubModeCheck(config.hubToken), voice: speaking === null ? null : (text, signal, piece) => phoneVoice(speaking.engine, text, signal, true, piece) } : undefined,
     newChat: async () => {
       const setup = await setUpNewChat(config.chats, config.engine);
       const [hubNow] = await Promise.all([readHub(closing.signal), hubSwitches?.again(closing.signal)]);
@@ -650,7 +627,6 @@ try {
   pageMode?.close();
   pageMaker?.close();
   researcher?.close();
-  await online?.close();
   lines.close();
   await hubTools?.close().catch(() => {});
 }

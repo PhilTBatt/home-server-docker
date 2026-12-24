@@ -923,7 +923,7 @@ test("get_spend asks GET /spend, returns it as text, and says where the totals c
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_spend");
-  for (const words of [/answer log/, /London time/, /leave out/, /his online voice's characters/, /console and the voice company's site have the real bills/, /80% and at 100%/, /never stops answering/, /toldAt/, /more than 15 minutes ago/, /null until/, /only reads/, /SPEND, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/answer log/, /London time/, /leave out/, /console is the real bill/, /80% and at 100%/, /never stops answering/, /toldAt/, /more than 15 minutes ago/, /null until/, /only reads/, /SPEND, off by default/, /404 while it's off/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_spend", {});
   assert.deepEqual(fake.calls, ["GET /spend"]);

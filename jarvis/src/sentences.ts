@@ -1,5 +1,4 @@
 import type { SpeechStart } from "./config.js";
-import { noteCut } from "./pauses.js";
 import { codeSpansIn, looseMarkIn, speakable } from "./speakable.js";
 
 export const maxPieceChars = 400;
@@ -36,14 +35,7 @@ function unclosed(text: string): boolean {
   return count("[") > count("]") || count("(") > count(")") || count("`") % 2 === 1;
 }
 
-const linkStart = /:\/\/|\bwww\.|\p{L}\.\p{L}{2,}[/?]/u;
-
-function insideLink(piece: string): boolean {
-  return linkStart.test(piece.split(/\s/).at(-1) ?? "");
-}
-
 function joinsNext(piece: string): boolean {
-  if (insideLink(piece)) return true;
   const end = piece.trimEnd();
   return shortForm.test(end) || initial.test(end) || listNumber.test(piece);
 }
@@ -84,14 +76,9 @@ export function createSentences(options: { start: SpeechStart; skipCode?: boolea
   let code: string | null = null;
   let given = 0;
 
-  const say = (pieces: string[], open = false): string[] => {
-    const parts = pieces.flatMap((piece) => {
-      const fits = fitting(piece, limit);
-      return fits.map((text, index) => ({ text, cut: open || index < fits.length - 1 }));
-    });
-    const spoken = parts.flatMap(({ text: piece, cut }) => {
+  const say = (pieces: string[]): string[] => {
+    const spoken = pieces.flatMap((piece) => fitting(piece, limit)).flatMap((piece) => {
       const text = speakable(piece, { skipCode });
-      if (cut) noteCut(text, /[,;:\u2013\u2014-]\s*$/.test(piece));
       return text === "" ? [] : [text];
     });
     given += spoken.length;
@@ -144,14 +131,14 @@ export function createSentences(options: { start: SpeechStart; skipCode?: boolea
     if (options.start === "clause" && given === 0) {
       const end = firstClause(line.slice(0, limit), least, skipCode);
       if (end !== null) {
-        out.push(...say([line.slice(0, end)], true));
+        out.push(...say([line.slice(0, end)]));
         line = line.slice(end);
         midLine = true;
       }
     }
     while (line.length > limit) {
       const cut = cutPoint(line, limit);
-      out.push(...say([line.slice(0, cut)], true));
+      out.push(...say([line.slice(0, cut)]));
       line = line.slice(cut);
       midLine = true;
     }

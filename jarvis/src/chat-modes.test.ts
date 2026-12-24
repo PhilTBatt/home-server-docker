@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { walkWordIn, type WalkWord } from "./build-walk.js";
-import { saidNotYoursSay, fullLengthNote, recentHeld, ringGoing, ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
+import { fullLengthNote, recentHeld, ringGoing, ringLine, routineNotYoursSay, routineNothingSay, routineUnjudgedSay } from "./chat.js";
 import { stoppedNote } from "./interrupt.js";
 import { notMeAlreadySay, notMeDroppedSay, notMeFollowNothingSay, notMeFollowSay, notMeGoneSay, notMeMarkedSay, notMeNote, notMeNothingSay, notMeWithinMs, wakeNothingSay, wakeUnjudgedSay, type Marked, type WakeNumbers, type WakeWhy } from "./wake-why.js";
 import { freshNote, loneNoiseNote, misheardLine, misheardMineSay, misheardNothingSay, misheardNote, misheardSay, misheardUnjudgedSay, notForMeNote, wakeTailNote } from "./hearing.js";
@@ -23,8 +23,6 @@ import type { BuildWord } from "./build-list.js";
 import { nothingFiledReply, openQuestionMs, guestLeftUntoldNote, guestModesOffNote, guestModesOffSay, guestToldNote, guestUnheardNote, guestUnheardSay, unjudgedModeNote, unjudgedModeSay, strangerGuestNote, voiceNote, guestHeldNote, guestHeldSay, guestOffNote, guestOffSay, guestOnNote, guestTrainsNote, heardPrefix, modeFailedSay, modeNote, modeUsageNote, notInGuestSay, runChat, unsaidNote, type ChatDeps, type NewChat , phonePageNote } from "./chat.js";
 import type { EarsAnswer, EarsVoice } from "./ears-client.js";
 import { createSnoozes } from "./snooze.js";
-import { createSaidWords } from "./said-words.js";
-import { whichWordSay } from "./say-it.js";
 import { noVolumes } from "./volumes.js";
 import { researchWordIn } from "./research-words.js";
 import type { RecentSaid } from "./recent.js";
@@ -974,50 +972,6 @@ test("with voices on, the owner's voice can end guest mode and change modes in i
   assert.deepEqual(chat.hub.sets.at(-1), { mode: "bedtime", until: null, by: "owner" }, "the hub lets only the owner's voice out of guest mode");
   assert.deepEqual(chat.spoken.slice(-2), [modeSays.bedtime, "Guest mode is off."]);
   assert.deepEqual(chat.opened, ["guest", "normal", "guest", "normal"], "his own voice can move him out of guest mode into another");
-  await chat.end();
-});
-
-test("told how a word is pronounced he keeps it, says it back and can undo it, and only for Phil's own voice and never in a guest chat", { timeout: 5_000 }, async () => {
-  const words = await createSaidWords({ load: async () => [], save: async () => {} });
-  const codeWords = { trains: async () => ({ say: "The 18:12 to Testham is on time." }) } as unknown as ChatDeps["codeWords"];
-  const chat = modeChat({ modes: true, voices: "answer", extra: { saidWords: words, codeWords, journal: true } });
-  await chat.say("Testham is pronounced tess um.", stranger);
-  assert.equal(chat.spoken.at(-1), saidNotYoursSay);
-  await chat.say("It's pronounced tess um.", mine);
-  assert.equal(chat.spoken.at(-1), whichWordSay, "nothing said yet for it to be in");
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(chat.follows.length, 1, "and he listens for the word");
-  await chat.say("Testham, tess um.", mine);
-  assert.equal(chat.spoken.at(-1), "Testham it is, sir.", "and takes it the way it's said back");
-  await chat.say("Forget how to say Testham.", mine);
-  await chat.say("What time is it?", mine);
-  await chat.say("It's pronounced tess um.", mine);
-  assert.equal(chat.spoken.at(-1), whichWordSay);
-  await chat.say("Testham.", stranger);
-  assert.equal(chat.spoken.at(-1), saidNotYoursSay, "only Phil's voice can answer it");
-  await chat.say("Train times.", mine);
-  await chat.say("No, it's pronounced tess um.", mine);
-  assert.equal(chat.spoken.at(-1), "Testham it is.", "the caption keeps the spelling");
-  assert.deepEqual(words.own(), [{ word: "Testham", said: "tess um" }]);
-  await chat.say("What did you just do?", mine);
-  assert.match(chat.spoken.at(-1) ?? "", /learnt how you say Testham \(can be undone\)/);
-  await chat.say("Undo that.", mine);
-  assert.equal(chat.spoken.at(-1), "Back to how I said Testham before.");
-  assert.deepEqual(words.own(), []);
-  assert.deepEqual(chat.asked, [], "none of it went to Claude");
-  await chat.say("How is Testham pronounced?", mine);
-  assert.equal(chat.asked.length, 1, "a question does");
-  await chat.say("Testham.", mine);
-  assert.equal(chat.asked.length, 2, "and with nothing asked, so does the word by itself");
-  await chat.say("It's pronounced tess um.", mine);
-  assert.equal(chat.spoken.at(-1), whichWordSay);
-  await chat.say("What time is it?", mine);
-  await chat.say("Testham.", mine);
-  assert.deepEqual([chat.asked.length, words.own()], [3, []], "once he's talked about something else, the word isn't an answer any more");
-  await chat.say("Guest mode.", mine);
-  await chat.say("Testham is pronounced tess um.", mine);
-  assert.equal(chat.spoken.at(-1), notInGuestSay);
-  assert.deepEqual(words.own(), []);
   await chat.end();
 });
 
@@ -2885,7 +2839,6 @@ test("with JARVIS_GUEST off and the hub in guest mode, even with a question of h
       questions: { exists: async () => true, file: async () => (marks.push("questions filed"), { say: "Filed.", saved: true }), now: () => now },
       teach: { latest: mark("lesson"), file: async () => (marks.push("lesson filed"), { say: "Filed.", saved: true }), now: () => now },
       volumes: { store: { load: async () => noVolumes, save: async () => void marks.push("volumes") }, usual: 80, set: async () => {} },
-      saidWords: { all: () => [], own: () => [{ word: "Cholmondeley", said: "chumley" }], add: async (word, said) => (marks.push("word added"), { added: { word, said } }), remove: async () => (marks.push("word removed"), true), changed: () => () => {} },
       research: { wordIn: researchWordIn, act: mark("research") },
       journal: true,
     } });

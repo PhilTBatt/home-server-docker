@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import type { JournalStore } from "./changes-told.js";
 import type { RecentSaid } from "./recent.js";
 import { changeId, type ChangeView, type Done, type HubStep } from "./journal.js";
-import { createSaidWords, type SaidWords } from "./said-words.js";
 import { noVolumes, type Volumes } from "./volumes.js";
 import { test } from "node:test";
 import type { BuildWord } from "./build-list.js";
@@ -123,7 +122,7 @@ const recording: PhoneRequest = { id: "00000000000000a1", audio: new Uint8Array(
 
 const fromPhone = (text: string) => `normal: ${text}\n\n${phoneTag}`;
 
-function phoneChat(options: { photos?: Photos; that?: string[]; thinking?: Thinking; hearing?: () => Promise<string>; journalStore?: JournalStore; told?: ChangeView[][]; putBacks?: { steps: string[]; problem?: string | null }; volumes?: Volumes[]; saidWords?: SaidWords; spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[]; hisWords?: (string | null)[]; gone?: boolean; extra?: Partial<ChatDeps> } = {}) {
+function phoneChat(options: { photos?: Photos; that?: string[]; thinking?: Thinking; hearing?: () => Promise<string>; journalStore?: JournalStore; told?: ChangeView[][]; putBacks?: { steps: string[]; problem?: string | null }; volumes?: Volumes[]; spokenYes?: string[]; review?: boolean; heard?: string | Error; phrases?: string; voice?: boolean; voiceFails?: boolean; voiceNull?: boolean; voicePieces?: number; voiceFailsAfter?: boolean; refusePart?: number; answers?: Array<"yes" | "no" | null>; answering?: Answering; failTelling?: boolean; guestChat?: boolean; modesOff?: boolean; hubMode?: () => Promise<Mode | "off">; words?: boolean; clock?: boolean; aloud?: boolean; morning?: MorningAnswer[]; pointedOff?: boolean; journal?: boolean; stop?: boolean; pins?: string[]; moves?: string[]; pageMode?: boolean; dayOff?: string[]; routines?: boolean; voices?: boolean; wakeWhy?: WakeWhy; built?: string[]; hisWords?: (string | null)[]; gone?: boolean; extra?: Partial<ChatDeps> } = {}) {
   const wakeEvents = channel<WakeEvent>();
   const records: Outcome[] = [];
   const lines = channel<string>();
@@ -163,7 +162,6 @@ function phoneChat(options: { photos?: Photos; that?: string[]; thinking?: Think
     ...(options.told === undefined ? {} : { changesTold: (changes: () => ChangeView[]) => void options.told?.push(changes()) }),
     ...(options.putBacks === undefined ? {} : { putBack: async (steps: readonly HubStep[]) => (options.putBacks?.steps.push(...steps.map((step) => `${step.method} ${step.path}`)), options.putBacks?.problem ?? null) }),
     ...(options.volumes === undefined ? {} : { volumes: { store: { load: async () => noVolumes, save: async (one: Volumes) => void options.volumes?.push(one) }, usual: 80, set: async () => {} } }),
-    ...(options.saidWords === undefined ? {} : { saidWords: options.saidWords }),
     ...(options.stop === true ? { stopWords: true as const } : {}),
     ...(options.pins === undefined ? {} : { pins: { wordIn: (said: string) => pinWordIn(said, examplePages, false), act: async (word: PinWord) => (options.pins?.push(word.kind), { say: "Keeping it up." }) } }),
     ...(options.dayOff === undefined ? {} : { dayOff: async (word: { when: string | null; off: boolean }) => (options.dayOff?.push(`${word.off ? "off" : "back"} ${word.when ?? "next"}`), { say: "Got it, tomorrow's a day off." }) }),
@@ -923,27 +921,6 @@ test("his volumes go back from the phone, a hub that refuses leaves the change o
   await chat.record(backRequest(changeId(listAdd), "00000000000000c3"));
   assert.equal(putBacks.steps.length, 1, "tried once, and not again for a guest");
   await chat.end();
-});
-
-test("a word's sound said on the phone is asked about first, then kept, and put back from the phone's list as it was", { timeout: 5_000 }, async () => {
-  const words = await createSaidWords({ load: async () => [{ word: "Testham", said: "test ham" }], save: async () => {} });
-  const chat = phoneChat({ words: true, journal: true, clock: true, saidWords: words, heard: "Testham is pronounced tess um.", answers: ["no", "yes"] });
-  await chat.record();
-  assert.deepEqual(chat.calls.filter((call) => call[0] === "ask"), [["ask", recording.id, 'Heard "Testham is pronounced tess um.": say Testham the way you just said it?']]);
-  assert.deepEqual(words.own(), [{ word: "Testham", said: "test ham" }], "a no changes nothing");
-  await chat.record();
-  assert.deepEqual(words.own(), [{ word: "Testham", said: "tess um" }]);
-  assert.equal(chat.calls.filter((call) => call[0] === "reply").at(-1)?.[2], "Testham it is, sir.");
-  await chat.end();
-  const kept: Done = { at: "06:30", ms: morningAt, by: "code", what: "learnt how you say Testham", undo: { kind: "said", word: "Testham", before: "test ham" } };
-  const store = journalOf(kept);
-  const back = phoneChat({ journal: true, clock: true, journalStore: store, saidWords: words });
-  await settled();
-  await back.record(backRequest(changeId(kept)));
-  assert.equal(back.calls.filter((call) => call[0] === "reply").at(-1)?.[2], "Back to how I said Testham before.");
-  assert.deepEqual(words.own(), [{ word: "Testham", said: "test ham" }]);
-  assert.deepEqual(store.saved.at(-1), []);
-  await back.end();
 });
 
 test("with the hub's WALL_TRACKPAD on, up a level from the phone is asked about first, then done and answered on the phone, and a no moves nothing", { timeout: 5_000 }, async () => {

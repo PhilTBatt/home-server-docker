@@ -86,7 +86,6 @@ check_has() {
 }
 
 card=pci-0000:04:00.6
-not_shown="What it says now isn't shown, since a line with two settings stuck together can hold a key."
 
 fresh() {
   rm -rf "$work/repo" "$work/snd" "$work/claude" "$work/hub-memory" "$work/docker.log" "$work/docker.log.piper" "$work/docker.log.ears" "$work/curl.log"
@@ -185,7 +184,7 @@ printf 'JARVIS_SOUND_CARD=pci-0000:00:1f.3\n' > "$work/repo/jarvis/.env"
 output=$(run sound-test)
 check "a name that isn't in by-path stops it" "1" "$?"
 check "and runs nothing" "" "$(cat "$work/docker.log")"
-check_has "naming it, and where to look" "JARVIS_SOUND_CARD in jarvis/.env isn't a name in /dev/snd/by-path. ls /dev/snd/by-path lists them. $not_shown" "$output"
+check_has "naming it, and where to look" "JARVIS_SOUND_CARD is pci-0000:00:1f.3, which isn't in /dev/snd/by-path. ls /dev/snd/by-path lists the names." "$output"
 
 for name in ../controlC1 by-path/x /etc/passwd "../by-path/$card"; do
   fresh
@@ -415,64 +414,13 @@ kill "$(cat "$work/chat.pid")" 2> /dev/null
 wait 2> /dev/null
 check "if the script is ended while the chat is open, it still stops the Kokoro it started" "$stop_line" "$(tail -n 1 "$work/docker.log")"
 
-for value in on Kokoro KOKORO Piper PIPER ElevenLabs eleven kokoro,piper 'kokoro#mine' true; do
+for value in on Kokoro KOKORO Piper PIPER kokoro,piper 'kokoro#mine' true; do
   fresh
   voice_on "$value"
   output=$(run)
   check "a JARVIS_VOICE the script doesn't know is refused: $value" "1" "$?"
   check "and runs nothing: $value" "" "$(cat "$work/docker.log")"
-  check_has "naming it: $value" "JARVIS_VOICE in jarvis/.env must be off, kokoro, piper or elevenlabs, on a line of its own. $not_shown" "$output"
-done
-
-for name in JARVIS_VOICE=kokoro JARVIS_VOICE=elevenlabs JARVIS_EARS=wake JARVIS_SOUND_CARD=$card JARVIS_PIPER_VOICE=en_GB-alan-medium; do
-  fresh
-  voice_on "$([ "${name%%=*}" = JARVIS_PIPER_VOICE ] && echo piper)"
-  stuck="made-up-key-$RANDOM$RANDOM"
-  echo "${name}JARVIS_ELEVENLABS_KEY=$stuck" >> "$work/repo/jarvis/.env"
-  output=$(run; [ "${name%%=*}" = JARVIS_SOUND_CARD ] && run sound-test; [ "${name%%=*}" = JARVIS_PIPER_VOICE ] && run piper-voice)
-  check "a key stuck on the end of ${name%%=*} is never printed" "0" "$(grep -c "$stuck" <<< "$output")"
-  check_has "but the setting is named: ${name%%=*}" "${name%%=*} in jarvis/.env" "$output"
-done
-
-online_voice() {
-  voice_on elevenlabs
-  echo "JARVIS_ELEVENLABS_KEY=${1-not-a-real-key-for-tests}" >> "$work/repo/jarvis/.env"
-}
-
-fresh
-online_voice
-output=$(run)
-status=$?
-check "with JARVIS_VOICE=elevenlabs, Kokoro is started and stopped around the chat as his spare, and the chat gets the same sound" \
-  "$build_line
-$ps_line
-$up_line
-$voice_run | card=1 group=$(group 1) token=hub-test-token
-$stop_line" "$(cat "$work/docker.log")"
-check "and succeeds" "0" "$status"
-check_has "it says why Kokoro is there" "Jarvis speaks with ElevenLabs, over the internet. Kokoro runs here too, as his spare voice for whenever that can't be used." "$output"
-check_has "and that it's starting it as the spare" "Starting kokoro, Jarvis's spare voice..." "$output"
-check "the key is never printed, nor handed to Docker on a command line" "0" "$(cat "$work/docker.log" - <<< "$output" | grep -c 'not-a-real-key-for-tests')"
-
-fresh
-online_voice
-output=$(DOCKER_RUNNING=kokoro run)
-check "a Kokoro that was already running is left running after an online chat too" "$kept_line" "$(grep ' up -d ' "$work/docker.log")"
-check "and isn't stopped" "0" "$(grep -c ' stop ' "$work/docker.log")"
-
-fresh
-online_voice
-output=$(DOCKER_FAIL="up -d" run)
-check "without Kokoro, Jarvis still starts in his online voice" "1" "$(grep -c ' run --rm ' "$work/docker.log")"
-check_has "and it says what he's missing, not that his voice is off" "kokoro isn't ready, so Jarvis has no spare voice, and is silent whenever ElevenLabs can't be used. If the lines above don't say why" "$output"
-
-for key in "" "  " '""'; do
-  fresh
-  online_voice "$key"
-  output=$(run)
-  check "JARVIS_VOICE=elevenlabs with no key stops: '$key'" "1" "$?"
-  check "before anything is built or started: '$key'" "" "$(cat "$work/docker.log")"
-  check_has "naming the setting: '$key'" "JARVIS_VOICE is elevenlabs, but there's no JARVIS_ELEVENLABS_KEY in jarvis/.env. The README's voice settings say how to make one." "$output"
+  check_has "naming it: $value" "JARVIS_VOICE is $value in jarvis/.env, but it must be off, kokoro or piper." "$output"
 done
 
 for value in off ""; do
@@ -541,7 +489,7 @@ while IFS='|' read -r line shown; do
   output=$(run)
   check "a value Jarvis himself would refuse is refused by the script first: $line" "1" "$?"
   check "and runs nothing: $line" "" "$(cat "$work/docker.log")"
-  check_has "naming it as Docker would read it: $line" "JARVIS_VOICE in jarvis/.env must be off, kokoro, piper or elevenlabs, on a line of its own. $not_shown" "$output"
+  check_has "naming it as Docker would read it: $line" "JARVIS_VOICE is $shown in jarvis/.env, but it must be off, kokoro or piper." "$output"
 done << 'LINES'
 JARVIS_VOICE=kok oro|kok oro
 JARVIS_VOICE=kokoro#mine|kokoro#mine
@@ -721,7 +669,7 @@ for value in alan en_GB-alan en_GB-alan-Medium en_gb-alan-medium ../en_GB-alan-m
   output=$(run)
   check "with JARVIS_VOICE=piper, a JARVIS_PIPER_VOICE that isn't a voice name stops it: $value" "1" "$?"
   check "before running anything: $value" "" "$(cat "$work/docker.log")"
-  check_has "naming it: $value" "JARVIS_PIPER_VOICE in jarvis/.env must be a Piper voice name, its language, speaker and quality, like en_GB-alan-medium. $not_shown" "$output"
+  check_has "naming it: $value" "JARVIS_PIPER_VOICE is $value in jarvis/.env, but it must be a Piper voice name, its language, speaker and quality, like en_GB-alan-medium." "$output"
   check "and nothing else is looked for: $value" "0" "$(grep -c "isn't in piper/voices" <<< "$output")"
 done
 
@@ -812,7 +760,7 @@ for value in alan en_GB-alan-Medium ../en_GB-alan-medium 'en_GB/alan/medium' 'en
   output=$(run piper-voice)
   check "piper-voice refuses a JARVIS_PIPER_VOICE that isn't a voice name: $value" "1" "$?"
   check "and downloads nothing: $value" "" "$(cat "$work/curl.log")"
-  check_has "naming it: $value" "JARVIS_PIPER_VOICE in jarvis/.env must be a Piper voice name" "$output"
+  check_has "naming it: $value" "JARVIS_PIPER_VOICE is $value in jarvis/.env, but it must be a Piper voice name" "$output"
 done
 
 script_pattern=$(grep -o "^piper_voice_pattern='.*'$" "$here/jarvis.sh" | cut -d"'" -f2)
@@ -998,7 +946,7 @@ for value in "on" "PUSH" "Wake" "hey"; do
   output=$(run)
   check "JARVIS_EARS=$value is refused" "1" "$?"
   check "and runs nothing: $value" "" "$(cat "$work/docker.log")"
-  check_has "saying what it must be: $value" "JARVIS_EARS in jarvis/.env must be off, push or wake, on a line of its own. $not_shown" "$output"
+  check_has "saying what it must be: $value" "JARVIS_EARS is $value in jarvis/.env, but it must be off, push or wake." "$output"
 done
 
 for mode in push wake; do

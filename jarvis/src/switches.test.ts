@@ -48,14 +48,6 @@ test("a setting with choices sends its choice, and anything that's a name, a num
   assert.ok(Object.keys(switches).length <= 110, "the hub takes at most 110");
 });
 
-test("the online voice is told by name only: never its key, nor how much of the month it may use", () => {
-  const secret = "k".repeat(40);
-  const switches = switchesOf(readConfig({ ...base, JARVIS_VOICE: "elevenlabs", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token", JARVIS_ELEVENLABS_KEY: secret, JARVIS_ELEVENLABS_CHARACTERS: "123456" }));
-  assert.equal(switches.JARVIS_VOICE, "elevenlabs");
-  assert.ok(!JSON.stringify(switches).includes(secret) && !JSON.stringify(switches).includes("123456"));
-  assert.match(switches.JARVIS_VOICE, /^[a-z]{1,12}$/);
-});
-
 test("the hub is told with his token, as JSON, and its answers are read in plain words", async () => {
   const seen: { auth: string | undefined; type: string | undefined; body: string; url: string | undefined }[] = [];
   const statuses = [200, 404, 401, 400, 500];

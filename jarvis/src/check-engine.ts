@@ -298,8 +298,8 @@ try {
   });
   const webApi = await startStandInWeb();
   apis.push(webApi);
-  const secrets = { ANTHROPIC_API_KEY: `sk-ant-jarvis-${randomUUID()}`, API_TOKEN: `hub-${randomUUID()}`, JARVIS_WEB_TOKEN: `plan-${randomUUID()}`, JARVIS_ELEVENLABS_KEY: `voice-${randomUUID()}` };
-  const kept = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, API_TOKEN: process.env.API_TOKEN, JARVIS_WEB_TOKEN: process.env.JARVIS_WEB_TOKEN, JARVIS_ELEVENLABS_KEY: process.env.JARVIS_ELEVENLABS_KEY };
+  const secrets = { ANTHROPIC_API_KEY: `sk-ant-jarvis-${randomUUID()}`, API_TOKEN: `hub-${randomUUID()}`, JARVIS_WEB_TOKEN: `plan-${randomUUID()}` };
+  const kept = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, API_TOKEN: process.env.API_TOKEN, JARVIS_WEB_TOKEN: process.env.JARVIS_WEB_TOKEN };
   Object.assign(process.env, secrets);
   const guards = await mkdtemp(join(tmpdir(), "jarvis-check-guards-"));
   folders.push(guards);

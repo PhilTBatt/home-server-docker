@@ -73,7 +73,7 @@ test("until Jarvis tells the hub his switches, the page draws how he's built, da
     ["words", "Code words", "notes, find my phone, train times: his own code"],
     ["claude", "Claude", "thinks: Agent SDK or the plain API"],
     ["sentences", "Sentences", "spoken as they arrive, bundled"],
-    ["voice", "His voice", "Kokoro, Piper or ElevenLabs"],
+    ["voice", "His voice", "Kokoro or Piper"],
     ["speakers", "Speakers", "aplay, through the laptop"],
   ]);
   assert.deepEqual(view.sats.map((one) => [one.id, one.name, one.state]), [
@@ -112,8 +112,6 @@ test("with everything on, each part says what it is and how it's set, and the co
   assert.deepEqual(view.pills[1], { text: "His switches, told a minute ago", tone: "plain" });
   assert.match(view.note, /^Drawn from the switches Jarvis last told the hub, and what he's doing now\./);
   assert.equal(howView(page({ voice: { value: "piper" }, claude: { value: "sdk" }, tools: { value: "on" }, lookups: { value: "ask" } }), "waiting", null).steps.find((one) => one.id === "voice")?.name, "Piper");
-  const online = howView(page({ voice: { value: "elevenlabs" } }), "waiting", null).steps.find((one) => one.id === "voice");
-  assert.deepEqual([online?.name, online?.note], ["ElevenLabs", "his voice, with Kokoro as his spare"]);
   const other = howView(page({ claude: { value: "sdk" }, tools: { value: "on" }, lookups: { value: "ask" } }), "waiting", null);
   assert.deepEqual([spot(other, "claude").note, spot(other, "tools").note, spot(other, "lookups").note], ["thinks: the Agent SDK", "most actions ask your yes", "when you say look up: a guarded helper"]);
   const readOnly = howView(page({ tools: { value: "off" }, opens: { state: "off" } }), "waiting", null);

@@ -225,8 +225,8 @@ test("a wrong JARVIS_VOLUME stops the chat too, voice on or off", () => {
   }
 });
 
-test("the voice is off unless JARVIS_VOICE names a speech engine, Kokoro, Piper or ElevenLabs", () => {
-  assert.deepEqual(voiceModes, ["off", "kokoro", "piper", "elevenlabs"]);
+test("the voice is off unless JARVIS_VOICE names a speech engine, Kokoro or Piper", () => {
+  assert.deepEqual(voiceModes, ["off", "kokoro", "piper"]);
   assert.equal(readConfig(base).voice, "off");
   assert.equal(readConfig({ ...base, JARVIS_VOICE: "" }).voice, "off");
   assert.equal(readConfig({ ...base, JARVIS_VOICE: "  " }).voice, "off");
@@ -238,39 +238,9 @@ test("the voice is off unless JARVIS_VOICE names a speech engine, Kokoro, Piper 
 });
 
 test("anything else in JARVIS_VOICE stops Jarvis and is named", () => {
-  for (const value of ["on", "Kokoro", "KOKORO", "Piper", "PIPER", "kokoro,piper", "ElevenLabs", "eleven", "wyoming", "yes", "true", "bm_george", "en_GB-alan-medium"]) {
-    assert.throws(() => readConfig({ ...base, JARVIS_VOICE: value }), { message: `JARVIS_VOICE must be off, kokoro, piper or elevenlabs, not "${value}"` });
+  for (const value of ["on", "Kokoro", "KOKORO", "Piper", "PIPER", "kokoro,piper", "wyoming", "yes", "true", "bm_george", "en_GB-alan-medium"]) {
+    assert.throws(() => readConfig({ ...base, JARVIS_VOICE: value }), { message: `JARVIS_VOICE must be off, kokoro or piper, not "${value}"` });
   }
-});
-
-const elevenKey = ["stand", "in", "for", "tests", "0".repeat(20)].join("_");
-
-test("the online voice needs its key, and without that voice the key is never even read", () => {
-  const online = { ...base, JARVIS_VOICE: "elevenlabs", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token" };
-  assert.deepEqual(readConfig({ ...online, JARVIS_ELEVENLABS_KEY: ` ${elevenKey} ` }).elevenlabs, { key: elevenKey, most: 140_000 });
-  assert.equal(readConfig({ ...online, JARVIS_ELEVENLABS_KEY: elevenKey }).voice, "elevenlabs");
-  for (const missing of [undefined, "", "  "]) assert.throws(() => readConfig({ ...online, JARVIS_ELEVENLABS_KEY: missing }), /^Error: JARVIS_VOICE is elevenlabs, but there's no JARVIS_ELEVENLABS_KEY\. Make a key on their site, as the README says, and put it in jarvis\/\.env, or set JARVIS_VOICE=kokoro$/);
-  for (const voice of ["off", "kokoro", "piper"]) assert.equal("elevenlabs" in readConfig({ ...base, JARVIS_VOICE: voice, JARVIS_ELEVENLABS_KEY: "not a key" }), false, voice);
-});
-
-test("the online voice needs the hub's tools, since a voice can only be picked through them", () => {
-  for (const tools of [{}, { JARVIS_HUB_TOOLS: "off", API_TOKEN: "hub-token" }]) assert.throws(() => readConfig({ ...base, ...tools, JARVIS_VOICE: "elevenlabs", JARVIS_ELEVENLABS_KEY: elevenKey }), { message: "JARVIS_VOICE is elevenlabs, but his voice is picked on the phone, through the hub, so it needs JARVIS_HUB_TOOLS=on too. Set that, or set JARVIS_VOICE=kokoro" });
-});
-
-test("a key of the wrong shape is refused by the setting's name, and the message never holds it", () => {
-  for (const bad of ["short", `${elevenKey} JARVIS_LOG=on`, `"${elevenKey}"`, `${elevenKey}\nx`, "k".repeat(201), `${elevenKey}é`]) {
-    assert.throws(
-      () => readConfig({ ...base, JARVIS_VOICE: "elevenlabs", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token", JARVIS_ELEVENLABS_KEY: bad }),
-      (error: Error) => error.message.startsWith("JARVIS_ELEVENLABS_KEY doesn't look like a key. ") && !error.message.includes(bad) && !error.message.includes(elevenKey),
-      bad,
-    );
-  }
-});
-
-test("JARVIS_ELEVENLABS_CHARACTERS is the most in a month, 140,000 unless it's set, and a whole number from a thousand to five million, voice or not", () => {
-  const most = (value?: string) => readConfig({ ...base, JARVIS_VOICE: "elevenlabs", JARVIS_HUB_TOOLS: "on", API_TOKEN: "hub-token", JARVIS_ELEVENLABS_KEY: elevenKey, JARVIS_ELEVENLABS_CHARACTERS: value }).elevenlabs?.most;
-  assert.deepEqual([most(), most(""), most(" 1000 "), most("5000000")], [140_000, 140_000, 1_000, 5_000_000]);
-  for (const value of ["999", "5000001", "140,000", "1e5", "-5000", "lots", "1500.5"]) assert.throws(() => readConfig({ ...base, JARVIS_ELEVENLABS_CHARACTERS: value }), { message: `JARVIS_ELEVENLABS_CHARACTERS must be a whole number from 1000 to 5000000, like 140000, with no commas, not "${value}"` });
 });
 
 test("JARVIS_KOKORO_SPEED is how fast Kokoro speaks, 1 when it's missing or blank, and any plain number from 0.25 to 4", () => {
@@ -333,7 +303,7 @@ test("a JARVIS_PIPER_VOICE that isn't shaped like a Piper voice name stops Jarvi
 
 test("the voice settings are checked after the earlier ones and before JARVIS_LOG", () => {
   assert.throws(() => readConfig({ ...base, JARVIS_MUSIC_YES: "maybe", JARVIS_VOICE: "loud" }), { message: 'JARVIS_MUSIC_YES must be changes or all, not "maybe"' });
-  assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_VOICE: "loud", JARVIS_KOKORO_VOICE: "a b", JARVIS_VOLUME: "loud" }), { message: 'JARVIS_VOICE must be off, kokoro, piper or elevenlabs, not "loud"' });
+  assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_VOICE: "loud", JARVIS_KOKORO_VOICE: "a b", JARVIS_VOLUME: "loud" }), { message: 'JARVIS_VOICE must be off, kokoro or piper, not "loud"' });
   assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_KOKORO_VOICE: "a b", JARVIS_KOKORO_SPEED: "fast", JARVIS_PIPER_VOICE: "alan", JARVIS_VOLUME: "loud" }), { message: `JARVIS_KOKORO_VOICE must be one of Kokoro's voice names, like bm_george, or a blend like bm_george(2)+bm_fable(1), not "a b"` });
   assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_KOKORO_SPEED: "fast", JARVIS_PIPER_VOICE: "alan", JARVIS_VOLUME: "loud" }), { message: 'JARVIS_KOKORO_SPEED must be a number from 0.25 to 4, like 1 or 0.9, not "fast"' });
   assert.throws(() => readConfig({ ANTHROPIC_API_KEY: key, JARVIS_PIPER_VOICE: "alan", JARVIS_VOLUME: "loud" }), { message: 'JARVIS_PIPER_VOICE must be a Piper voice name, its language, speaker and quality, like en_GB-alan-medium, not "alan"' });
@@ -348,13 +318,6 @@ test("an answer's speech starts with its whole first sentence unless JARVIS_SPEE
   assert.equal(readConfig({ ...base, JARVIS_SPEECH_START: "  " }).speechStart, "sentence");
   assert.equal(readConfig({ ...base, JARVIS_SPEECH_START: "sentence" }).speechStart, "sentence");
   assert.equal(readConfig({ ...base, JARVIS_SPEECH_START: " clause " }).speechStart, "clause");
-});
-
-test("with the online voice a clause start is left alone, since each piece has a voice of its own and one sentence must never have two", () => {
-  const online = { ...base, JARVIS_HUB_TOOLS: "on", API_TOKEN: "t".repeat(40), JARVIS_VOICE: "elevenlabs", JARVIS_ELEVENLABS_KEY: `sk_${"0a".repeat(24)}` };
-  assert.equal(readConfig({ ...online, JARVIS_SPEECH_START: "clause" }).speechStart, "sentence");
-  assert.equal(readConfig({ ...online, JARVIS_VOICE: "kokoro", JARVIS_SPEECH_START: "clause" }).speechStart, "clause");
-  assert.throws(() => readConfig({ ...online, JARVIS_SPEECH_START: "word" }), { message: 'JARVIS_SPEECH_START must be sentence or clause, not "word"' });
 });
 
 test("anything else in JARVIS_SPEECH_START stops Jarvis and is named, voice on or off", () => {

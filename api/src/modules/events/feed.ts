@@ -215,7 +215,7 @@ export function titleFor(kind: EventKind, facts: Facts): string {
     case "watcher.fired":
       return `Watcher ${String(facts.id)} fired`;
     case "spend.warned":
-      return `Jarvis's spend reached ${String(facts.percent)}% of a limit`;
+      return `Jarvis's API spend reached ${String(facts.percent)}% of a limit`;
     case "reminder.snoozed":
       return "A reminder was snoozed";
     case "dogs.fed":

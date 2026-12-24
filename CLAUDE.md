@@ -37,7 +37,6 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | location, daymap, outings | `location.md` |
 | lockdown, privacy | `privacy-and-lockdown.md` |
 | opens, deck | `hub-pages.md` |
-| voice (Jarvis's voice on the phone) | `jarvis-voice.md` |
 | circuits, guides, bench | `circuits.md`, then `docs/circuits.md` |
 | pc | `pc.md`, then `docs/pc.md` |
 | forge (the Design studio) | `forge.md`, then `docs/forge.md` |
