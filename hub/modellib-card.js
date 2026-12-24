@@ -89,14 +89,6 @@ export function creditWords(model) {
  * @param {LibraryModel} model
  * @returns {string}
  */
-export function licenceWords(model) {
-  return model.licence === creditWords(model) ? "" : model.licence;
-}
-
-/**
- * @param {LibraryModel} model
- * @returns {string}
- */
 export function fileWords(model) {
   return [model.type === "stl" ? "STL" : model.sliced ? "Sliced 3MF" : "3MF", sizeWords(model.bytes), model.plates.length > 1 ? `${model.plates.length} plates` : null].filter((one) => one !== null).join(" · ");
 }
@@ -197,17 +189,6 @@ function stopDrawing() {
 /**
  * @param {LibraryModel} model
  */
-function showCredit(model) {
-  const licence = licenceWords(model);
-  part("modellib-sheet-by").textContent = creditWords(model);
-  part("modellib-sheet-licence").textContent = licence;
-  part("modellib-sheet-licence").hidden = licence === "";
-  part("modellib-sheet-terms").hidden = licence === "" && model.source === null;
-}
-
-/**
- * @param {LibraryModel} model
- */
 function showPicture(model) {
   const picture = /** @type {HTMLImageElement} */ (part("modellib-sheet-picture"));
   picture.hidden = model.picture === null;
@@ -225,7 +206,8 @@ export function openLibraryModel(model, from) {
   plateNow = null;
   part("modellib-turn").hidden = true;
   part("modellib-sheet-title").textContent = model.title;
-  showCredit(model);
+  part("modellib-sheet-by").textContent = creditWords(model);
+  part("modellib-sheet-licence").textContent = model.licence;
   part("modellib-sheet-file").textContent = fileWords(model);
   part("modellib-sheet-note").textContent = "";
   part("modellib-sheet-status").textContent = "";
@@ -341,7 +323,8 @@ async function saveWhich() {
   const model = sent.reply.model;
   opened = model;
   part("modellib-sheet-title").textContent = model.title;
-  showCredit(model);
+  part("modellib-sheet-by").textContent = creditWords(model);
+  part("modellib-sheet-licence").textContent = model.licence;
   status.textContent = ref === "" ? "Saved as your own." : "Saved, with its author and licence.";
   await loadModelLibrary();
 }
@@ -423,10 +406,10 @@ function showLibrary(reply) {
       }
       const words = made("span", "models-words");
       const line = made("span", "models-line");
-      if (licenceWords(model) !== "") line.append(made("span", "models-licence", licenceWords(model)));
+      line.append(made("span", "models-licence", model.licence));
       if (model.sliced) line.append(made("span", "models-source", "Sliced"));
       if (model.origin === "designed") line.append(made("span", "models-source", typeof model.remixOf === "string" ? "Remix" : "Designed"));
-      words.append(made("span", "models-title", model.title), made("span", "models-by", creditWords(model)), ...(line.children.length === 0 ? [] : [line]), made("span", "models-facts", fileWords(model)));
+      words.append(made("span", "models-title", model.title), made("span", "models-by", creditWords(model)), line, made("span", "models-facts", fileWords(model)));
       open.append(words);
       open.addEventListener("click", () => openLibraryModel(model, open));
       row.append(open);

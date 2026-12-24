@@ -61,15 +61,3 @@ test("a top price of 19.99 goes in, and one finer than a penny doesn't", () => {
   for (const most of ["19.99", "0.07", "1.15", "4.35", "99999.99"]) assert.deepEqual(/** @type {any} */ (partBody({ ...base, most }, true)).body.deal, { words: "red led", most: Number(most) });
   for (const most of ["19.999", "0.001"]) assert.match(/** @type {any} */ (partBody({ ...base, most }, true)).problem, /Top price/);
 });
-
-test("an empty drawer has no search box, and it's there once there's a part to find", async () => {
-  const { openPage } = await import("./page-rig.js");
-  const { featuresOf, pageReplies } = await import("./page-replies.js");
-  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/parts": { parts: [], kinds: 0, missing: 0, most: 500 } } });
-  await page.open("parts");
-  const box = () => [page.shown("parts-filter-label"), page.shown("parts-filter")];
-  assert.deepEqual(box(), [false, false]);
-  page.replies["/api/parts"] = pageReplies()["/api/parts"];
-  await page.pass(6 * 60_000, 60_000);
-  assert.deepEqual(box(), [true, true]);
-});

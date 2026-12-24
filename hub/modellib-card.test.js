@@ -69,7 +69,7 @@ test("each model shows its picture from the hub, its title, who made it and its 
   assert.equal(page.text("modellib-count"), "3 models, 2.4 MB");
   assert.deepEqual(rows(page).map((one) => one.querySelector(".models-title").textContent), [hostile, "my hook", "Cable clip v3"]);
   assert.deepEqual(rows(page).map((one) => one.querySelector(".models-by").textContent), [`By ${hostile}`, "Your own", "By maker_one"]);
-  assert.deepEqual(rows(page).map((one) => one.querySelector(".models-licence")?.textContent ?? null), ["CC BY-NC", null, "CC BY-NC"], "one of his own says so once");
+  assert.deepEqual(rows(page).map((one) => one.querySelector(".models-licence").textContent), ["CC BY-NC", "Your own", "CC BY-NC"]);
   assert.deepEqual(rows(page).map((one) => one.querySelector(".models-source")?.textContent ?? null), [null, null, "Sliced"]);
   assert.deepEqual(rows(page).map((one) => one.querySelector("img")?.src ?? one.querySelector(".models-no-picture")?.textContent), ["/api/model-library/000000aa/picture", "STL", "/api/model-library/000000ac/picture"]);
   assert.deepEqual(rows(page).map((one) => one.querySelectorAll("*").filter((/** @type {any} */ each) => !["BUTTON", "SPAN", "IMG"].includes(each.tagName)).length), [0, 0, 0]);
@@ -90,7 +90,7 @@ test("a model's sheet says who made it and under what licence with a link to its
   assert.deepEqual([page.text("modellib-sheet-title"), page.text("modellib-sheet-by"), page.text("modellib-sheet-licence"), page.text("modellib-sheet-file"), page.byId("modellib-sheet-source").href, page.shown("modellib-sheet-source"), page.byId("modellib-sheet-picture").src], ["Cable clip v3", "By maker_one", "CC BY-NC", "3MF · 2.3 MB · 2 plates", "https://www.printables.com/model/101-cable-clip-v3", true, "/api/model-library/000000aa/picture"]);
   page.byId("modellib-sheet").close();
   rows(page)[1].querySelector("button").click();
-  assert.deepEqual([page.text("modellib-sheet-by"), page.shown("modellib-sheet-terms"), page.shown("modellib-sheet-source"), page.shown("modellib-sheet-picture")], ["Your own", false, false, false]);
+  assert.deepEqual([page.text("modellib-sheet-by"), page.shown("modellib-sheet-source"), page.shown("modellib-sheet-picture")], ["Your own", false, false]);
   const which = page.byId("modellib-which");
   assert.deepEqual(which.querySelectorAll("option").map((/** @type {any} */ one) => [one.value, one.textContent]), [["", "My own"], ["printables-101", "Cable clip v3 (Printables)"], ["printables-102", "Desk cable comb (Printables)"], ["makerworld-55", "Snap cable clip (MakerWorld)"]]);
   which.value = "printables-101";
