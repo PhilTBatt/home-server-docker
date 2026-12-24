@@ -35,5 +35,7 @@ const pad: KindDefaults = {
   },
 };
 
-export const kindDefaults: Readonly<Record<GadgetKind, KindDefaults>> = { pad };
-export const kindButtons: Readonly<Record<GadgetKind, readonly string[]>> = { pad: padButtons };
+const bare: KindDefaults = { buttons: {}, inMenu: {} };
+
+export const kindDefaults: Readonly<Record<GadgetKind, KindDefaults>> = { pad, controller: bare, shortcuts: bare, roombox: bare, test: bare };
+export const kindButtons: Readonly<Record<GadgetKind, readonly string[]>> = { pad: padButtons, controller: [], shortcuts: [], roombox: [], test: [] };

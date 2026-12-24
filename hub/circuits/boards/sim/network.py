@@ -1,5 +1,9 @@
 import time
 
+import machine
+
+SCRIPT = 0x4005800C
+NO_WIFI = 3
 STA_IF = 0
 JOIN_MS = 1500
 
@@ -23,6 +27,8 @@ class WLAN:
         self.name = None
 
     def isconnected(self):
+        if machine.mem32[SCRIPT] == NO_WIFI:
+            self.name = None
         return self.on and self.name is not None and time.ticks_diff(time.ticks_ms(), self.since) >= JOIN_MS
 
     def status(self):

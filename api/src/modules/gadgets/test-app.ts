@@ -22,7 +22,7 @@ export const nets = () => [{ address: "172.30.0.5", netmask: "255.255.0.0" }];
 export const overHttps = (token: string) => ({ authorization: `Bearer ${token}`, "x-forwarded-proto": "https", "x-forwarded-for": "192.168.50.7" });
 export const fromServer = (token: string) => ({ authorization: `Bearer ${token}`, "x-forwarded-proto": "http", "x-forwarded-for": serverDoor });
 
-export async function gadgetsApp(settings: Record<string, string> = {}, more: { locked?: boolean; now?: () => Date } = {}) {
+export async function gadgetsApp(settings: Record<string, string> = {}, more: { locked?: boolean; now?: () => Date; root?: () => Promise<string | null> } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "gadgets-app-"));
   const config = readConfig({ ...fewest, ...sessionsOn, ...settings, ...(more.locked === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
@@ -32,7 +32,7 @@ export async function gadgetsApp(settings: Record<string, string> = {}, more: { 
   const file = join(dir, "gadgets.json");
   const gadgets = createGadgets({ file });
   await gadgets.load();
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, gadgets: { gadgets, file, nets, now: more.now, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json") }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json") });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, gadgets: { gadgets, file, nets, now: more.now, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json"), partsFile: join(dir, "gadget-parts.json"), root: more.root }, sensorsFiles: { boards: join(dir, "sensor-boards.json"), readings: null }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json"), pageFavouritesFile: join(dir, "wall-favourites.json") });
   const join1 = async (name = "Sofa pad") => {
     const asked = (await app.inject({ method: "POST", url: "/gadgets/pair/ask", headers: hub, payload: { kind: "pad", name } })).json();
     await app.inject({ method: "POST", url: "/gadgets/pair/allow", cookies: phone, headers: page, payload: { ask: asked.ask } });

@@ -1,0 +1,156 @@
+import type { FastifyPluginAsync } from "fastify";
+import { tidyName } from "../sensors/boards.js";
+import { mostPostBytes, readPost } from "../sensors/reader.js";
+import { boardFast, boardRefused, boardShape, sensorsOff } from "../sensors/routes.js";
+import type { SensorParts } from "../sensors/setup.js";
+import { gadgetIdPattern, mostGadgets, type Gadget, type Gadgets } from "./gadgets.js";
+import { gadgetParts, isPicoKind, kindNames, kindParts, manifestOf, picoKinds, programTexts, readParts, readRoot, type SavedParts } from "./pico.js";
+import { readSetupAsk, secretsText, setupName, setupText } from "./pico-setup.js";
+import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsFull, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
+
+export const picoOff = { error: "Pico gadgets are switched off: set PICO_GADGETS to on in api/.env" };
+export const picoShape = { error: `Send exactly { kind, name, parts }: kind one of ${picoKinds.join(", ")}, name 1 to 40 characters, parts a list of what's fitted from GET /gadgets/pico` };
+export const partsShape = { error: "Send exactly { parts }: a list of what's fitted, each once, from the parts GET /gadgets/pico gives for that kind" };
+export const notPico = { error: "That gadget isn't a Pico gadget, so it has no parts, files or set-up" };
+export const setupShape = { error: "Send exactly { wifiName, wifiPassword, address }: the Wi-Fi's name (1 to 32 characters) and password (up to 63), and the server's address on the home network" };
+export const noRoot = { error: "The hub's root certificate isn't in the API's data folder yet, so a gadget couldn't check it's talking to the hub: copy it there once, as the README's gadget steps say" };
+export const noSensors = { error: "That gadget has no sensors fitted: add them to its parts on the phone first" };
+export const fileUnknown = { error: "That isn't one of this gadget's files" };
+
+export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; server: string; sensors?: SensorParts; root?: () => Promise<string | null>; now?: () => Date };
+
+export function picoMine(on: boolean, saved: SavedParts) {
+  return (gadget: Gadget): object => {
+    if (!on || !isPicoKind(gadget.kind)) return {};
+    const parts = saved.of(gadget);
+    return { parts, version: manifestOf(parts).version };
+  };
+}
+
+export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) => {
+  const { gadgets, saved } = options;
+  const now = options.now ?? (() => new Date());
+  const root = options.root ?? (() => readRoot());
+  const pico = (id: string) => {
+    const gadget = gadgetIdPattern.test(id) ? gadgets.find(id) : null;
+    return gadget === null ? null : gadget;
+  };
+  const own = (caller: Parameters<typeof gadgetOf>[1], authorization: string | undefined) => {
+    const gadget = gadgetOf(gadgets, caller, authorization);
+    return gadget !== null && isPicoKind(gadget.kind) ? gadget : null;
+  };
+
+  app.addHook("onSend", async (_request, reply) => {
+    reply.header("cache-control", "no-store");
+  });
+
+  app.get("/pico", async (request, reply) => {
+    if (!options.on) return reply.code(404).send(picoOff);
+    if (request.caller !== "login" && request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(gadgetsCallers);
+    if (options.locked()) return reply.code(423).send(gadgetsLocked);
+    return { kinds: picoKinds.map((id) => ({ id, name: kindNames[id], parts: kindParts[id] })), parts: gadgetParts.map((part) => ({ id: part.id, name: part.name, kinds: part.kinds })), rootThere: (await root()) !== null };
+  });
+
+  app.post("/pico", { bodyLimit: 1024 }, async (request, reply) => {
+    if (!options.on) return reply.code(404).send(picoOff);
+    const refused = refusedTap(options, request.caller, request.headers);
+    if (refused !== null) return reply.code(refused.code).send(refused.body);
+    const body = request.body;
+    if (typeof body !== "object" || body === null || Array.isArray(body)) return reply.code(400).send(picoShape);
+    const ask = body as Record<string, unknown>;
+    const name = tidyName(ask.name);
+    const parts = isPicoKind(ask.kind) ? readParts(ask.parts, ask.kind) : null;
+    if (Object.keys(ask).sort().join(",") !== "kind,name,parts" || !isPicoKind(ask.kind) || name === null || parts === null) return reply.code(400).send(picoShape);
+    const added = await gadgets.add({ name, kind: ask.kind }, now());
+    if (added === "full") return reply.code(409).send(gadgetsFull);
+    if (added === "not saved") return reply.code(500).send(gadgetNotSaved);
+    if (!(await saved.set(added.gadget.id, parts))) {
+      await gadgets.remove(added.gadget.id);
+      return reply.code(500).send(gadgetNotSaved);
+    }
+    app.log.info({ gadgets: { event: "pico added", kind: ask.kind } }, "a Pico gadget was added from the phone, and waits to be set up");
+    return reply.code(201).send({ gadget: { ...added.gadget, parts, version: manifestOf(parts).version }, most: mostGadgets });
+  });
+
+  app.put<{ Params: { id: string } }>("/:id/parts", { bodyLimit: 1024 }, async (request, reply) => {
+    if (!options.on) return reply.code(404).send(picoOff);
+    const refused = refusedTap(options, request.caller, request.headers);
+    if (refused !== null) return reply.code(refused.code).send(refused.body);
+    const gadget = pico(request.params.id);
+    if (gadget === null) return reply.code(404).send(gadgetUnknown);
+    if (!isPicoKind(gadget.kind)) return reply.code(409).send(notPico);
+    const body = request.body as Record<string, unknown> | null;
+    const parts = typeof body === "object" && body !== null && !Array.isArray(body) && Object.keys(body).join(",") === "parts" ? readParts(body.parts, gadget.kind) : null;
+    if (parts === null) return reply.code(400).send(partsShape);
+    if (!(await saved.set(gadget.id, parts))) return reply.code(500).send(gadgetNotSaved);
+    return { id: gadget.id, parts, version: manifestOf(parts).version };
+  });
+
+  app.get<{ Params: { id: string } }>("/:id/files", async (request, reply) => {
+    if (!options.on) return reply.code(404).send(picoOff);
+    if (request.caller !== "login") return reply.code(403).send(gadgetsCallers);
+    if (options.locked()) return reply.code(423).send(gadgetsLocked);
+    if (options.guest()) return reply.code(409).send(gadgetsGuest);
+    const gadget = pico(request.params.id);
+    if (gadget === null) return reply.code(404).send(gadgetUnknown);
+    if (!isPicoKind(gadget.kind)) return reply.code(409).send(notPico);
+    return manifestOf(saved.of(gadget));
+  });
+
+  app.post<{ Params: { id: string } }>("/:id/setup", { bodyLimit: 1024, logLevel: "warn" }, async (request, reply) => {
+    if (!options.on) return reply.code(404).send(picoOff);
+    const refused = refusedTap(options, request.caller, request.headers);
+    if (refused !== null) return reply.code(refused.code).send(refused.body);
+    const gadget = pico(request.params.id);
+    if (gadget === null) return reply.code(404).send(gadgetUnknown);
+    if (!isPicoKind(gadget.kind)) return reply.code(409).send(notPico);
+    const ask = readSetupAsk(request.body);
+    if (ask === null) return reply.code(400).send(setupShape);
+    const pinned = await root();
+    if (pinned === null) return reply.code(409).send(noRoot);
+    const at = now();
+    const token = await gadgets.reissue(gadget.id, at);
+    if (token === "unknown") return reply.code(404).send(gadgetUnknown);
+    if (token === "not saved") return reply.code(500).send(gadgetNotSaved);
+    const manifest = manifestOf(saved.of(gadget));
+    const secrets = secretsText(ask, { server: options.server, token, root: pinned, since: Math.floor(at.getTime() / 1000) });
+    return { id: gadget.id, name: setupName, text: setupText(secrets, manifest, programTexts), version: manifest.version };
+  });
+
+  app.post("/readings", { bodyLimit: mostPostBytes, logLevel: "warn" }, async (request, reply) => {
+    if (!options.on) return reply.code(404).send(picoOff);
+    const gadget = own(request.caller, request.headers.authorization);
+    if (gadget === null) return reply.code(403).send(gadgetOnly);
+    const sensors = options.sensors;
+    if (sensors === undefined) return reply.code(404).send(sensorsOff);
+    if (!saved.of(gadget).includes("sensors")) return reply.code(403).send(noSensors);
+    const post = readPost(request.body);
+    if (post === null) return reply.code(400).send(boardShape);
+    if (post.board !== gadget.id) return reply.code(401).send(boardRefused);
+    if (sensors.boards.find(gadget.id) === null) {
+      const added = await sensors.boards.add({ id: gadget.id, name: gadget.name, role: gadget.kind === "roombox" ? "room" : "other" }, now());
+      if (added === "full" || added === "not saved") return reply.code(409).send(gadgetNotSaved);
+    }
+    const taken = sensors.sensors.take(post, now());
+    if (taken === "unknown") return reply.code(401).send(boardRefused);
+    if (taken === "fast") return reply.code(429).send(boardFast);
+    return reply.code(204).send();
+  });
+
+  app.get("/update", { logLevel: "warn" }, async (request, reply) => {
+    if (!options.on) return reply.code(404).send(picoOff);
+    const gadget = own(request.caller, request.headers.authorization);
+    if (gadget === null) return reply.code(403).send(gadgetOnly);
+    return manifestOf(saved.of(gadget));
+  });
+
+  app.get<{ Params: { file: string } }>("/update/:file", { logLevel: "warn" }, async (request, reply) => {
+    if (!options.on) return reply.code(404).send(picoOff);
+    const gadget = own(request.caller, request.headers.authorization);
+    if (gadget === null) return reply.code(403).send(gadgetOnly);
+    const file = manifestOf(saved.of(gadget)).files.find((one) => one.name === request.params.file);
+    const text = file === undefined ? undefined : programTexts[file.name];
+    if (file === undefined || text === undefined) return reply.code(404).send(fileUnknown);
+    return reply.header("x-sha256", file.sha256).type("text/plain; charset=utf-8").send(text);
+  });
+};

@@ -7,6 +7,7 @@ import { createGadgets, type Gadget, type Gadgets, type GadgetsNote } from "./ga
 import { houseRunner, type HouseAsk } from "./house-moves.js";
 import { createRunners, type MoveGroup, type Runner } from "./moves.js";
 import { createPairing, type Pairing } from "./pairing.js";
+import { setUpPico, type PicoWiring } from "./pico-wiring.js";
 import { createPresses, type Presses } from "./presses.js";
 import { pressRoutes, shownGadget } from "./press-routes.js";
 import { gadgetsStore } from "./privacy.js";
@@ -14,8 +15,8 @@ import { gadgetAt, ownNets, type Net } from "./reach.js";
 import { gadgetsRoutes } from "./routes.js";
 import { wallRunner } from "./wall-moves.js";
 
-export type GadgetParts = { gadgets?: Gadgets; pairing?: Pairing; file?: string; buttonsFile?: string; nets?: () => readonly Net[]; now?: () => Date; waitMs?: number; later?: (ms: number, work: () => void) => () => void };
-export type GadgetsWiring = { prefix: string; parts?: GadgetParts; origins: readonly string[]; guest: () => boolean; locked: () => boolean; tabs: () => boolean; as: () => string };
+export type GadgetParts = { gadgets?: Gadgets; pairing?: Pairing; file?: string; buttonsFile?: string; nets?: () => readonly Net[]; now?: () => Date; waitMs?: number; partsFile?: string; root?: () => Promise<string | null>; later?: (ms: number, work: () => void) => () => void };
+export type GadgetsWiring = { prefix: string; parts?: GadgetParts; origins: readonly string[]; guest: () => boolean; locked: () => boolean; tabs: () => boolean; as: () => string; pico?: PicoWiring };
 export type GadgetsSetUp = {
   gadgets: Gadgets;
   presses: Presses;
@@ -58,14 +59,15 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     void saved.clear(id);
   });
   const shared = { gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked };
-  app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, now: clock, shownOf: shownGadget(presses, saved) });
+  const pico = await setUpPico(app, { prefix: wiring.prefix, ...shared, now: clock, file: wiring.parts?.partsFile, root: wiring.parts?.root }, wiring.pico);
+  app.register(gadgetsRoutes, { prefix: wiring.prefix, ...shared, pairing, now: clock, shownOf: (gadget) => ({ ...shownGadget(presses, saved)(gadget), ...pico.mine(gadget) }), mine: pico.mine });
   app.register(pressRoutes, { prefix: wiring.prefix, ...shared, presses, saved, runners, waitMs: wiring.parts?.waitMs });
   return {
     gadgets,
     presses,
     saved,
-    stores: [gadgetsStore(gadgets, wiring.parts?.file, saved, wiring.parts?.buttonsFile)],
-    seen: (routeKey, bearer, request) => gadgetAt(gadgets, routeKey, bearer, { protocol: request.protocol, ip: request.ip }, nets()),
+    stores: [gadgetsStore(gadgets, wiring.parts?.file, saved, wiring.parts?.buttonsFile, wiring.parts?.partsFile)],
+    seen: (routeKey, bearer, request) => pico.seen(gadgetAt(gadgets, routeKey, bearer, { protocol: request.protocol, ip: request.ip }, nets())),
     register: (group, runner) => runners.register(group, runner),
     menuUp: (up) => presses.menuUp(up),
     takeOver: (first) => presses.takeOver(first),

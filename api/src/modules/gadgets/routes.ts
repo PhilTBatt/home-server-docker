@@ -24,7 +24,7 @@ export const gadgetNotSaved = { error: "The gadgets couldn't be saved, so nothin
 export const joinNotSaved = { error: "The gadget couldn't be saved, so nothing joined and the ask is used up: ask again" };
 export const gadgetUnknown = { error: "There's no gadget with that id" };
 
-export type GadgetsOptions = { gadgets: Gadgets; pairing: Pairing; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; shownOf?: (gadget: Gadget) => object; more?: () => object };
+export type GadgetsOptions = { gadgets: Gadgets; pairing: Pairing; origins: readonly string[]; guest: () => boolean; locked: () => boolean; now?: () => Date; shownOf?: (gadget: Gadget) => object; more?: () => object; mine?: (gadget: Gadget) => object };
 
 function fields(body: unknown, keys: string): Record<string, unknown> | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
@@ -60,7 +60,7 @@ export const gadgetsRoutes: FastifyPluginAsync<GadgetsOptions> = async (app, opt
   app.get("/mine", async (request, reply) => {
     const gadget = gadgetOf(gadgets, request.caller, request.headers.authorization);
     if (gadget === null) return reply.code(403).send(gadgetOnly);
-    return reply.header("cache-control", "no-store").send({ id: gadget.id, name: gadget.name, kind: gadget.kind });
+    return reply.header("cache-control", "no-store").send({ id: gadget.id, name: gadget.name, kind: gadget.kind, ...options.mine?.(gadget) });
   });
 
   app.post("/pair/ask", { bodyLimit: 1024 }, async (request, reply) => {

@@ -3,7 +3,7 @@ import time
 
 import machine
 
-import hub_link
+import gadget_link
 
 PORT = 80
 PROVE_EVERY = 1000
@@ -25,7 +25,7 @@ def settle(level):
     while eye.value() != level:
         if time.ticks_diff(end, time.ticks_ms()) <= 0:
             return False
-        hub_link.feed()
+        gadget_link.feed()
         time.sleep_ms(1)
     return True
 
@@ -100,14 +100,14 @@ def listen():
 
 
 def run():
-    hub_link.guard()
-    hub_link.join()
+    gadget_link.guard()
+    gadget_link.join()
     door = listen()
     print("answering on port", PORT)
     while True:
-        hub_link.feed()
-        if not hub_link.wlan.isconnected():
-            hub_link.join()
+        gadget_link.feed()
+        if not gadget_link.wlan.isconnected():
+            gadget_link.join()
         check()
         try:
             caller, _ = door.accept()

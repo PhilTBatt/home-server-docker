@@ -1,0 +1,184 @@
+import assert from "node:assert/strict";
+import { createHash, X509Certificate } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import test from "node:test";
+import { boardShared, gadgetProgram } from "../circuits/board-files.js";
+import { boardRefused, sensorsOff } from "../sensors/routes.js";
+import { gadgetParts, manifestOf, readParts, readSaved, rootOf } from "./pico.js";
+import { fileUnknown, noRoot, noSensors, notPico, partsShape, picoOff, picoShape, setupShape } from "./pico-routes.js";
+import { readSetupAsk, secretsText, setupText } from "./pico-setup.js";
+import { gadgetRoutes } from "./reach.js";
+import { gadgetOnly, gadgetsFromPhone, gadgetsGuest, gadgetsLocked } from "./routes.js";
+import { fromServer, gadgetsApp, hub, jarvis, overHttps, page, phone } from "./test-app.js";
+
+const made = "TUFERS1VUC1ST09ULUZPUi1BLVRFU1Q=";
+const root = async () => made;
+const on = { PICO_GADGETS: "on" };
+const wifi = { wifiName: "made-up wifi", wifiPassword: "made up words", address: "192.168.50.2" };
+const tap = { cookies: phone, headers: page };
+
+test("with the switch off the Pico routes say so, nothing can be added, and a pad still joins, reads and presses as before", async () => {
+  const { app, gadgets, join: joined } = await gadgetsApp();
+  const { token, id } = await joined();
+  for (const [method, url] of [["GET", "/gadgets/pico"], ["POST", "/gadgets/pico"], ["PUT", `/gadgets/${id}/parts`], ["GET", `/gadgets/${id}/files`], ["POST", `/gadgets/${id}/setup`]] as const) {
+    const reply = await app.inject({ method, url, ...tap, payload: {} });
+    assert.deepEqual([reply.statusCode, reply.json()], [404, picoOff], `${method} ${url}`);
+  }
+  for (const [method, url] of [["POST", "/gadgets/readings"], ["GET", "/gadgets/update"], ["GET", "/gadgets/update/gadget_link.py"]] as const) assert.deepEqual((await app.inject({ method, url, headers: fromServer(token), ...(method === "POST" ? { payload: {} } : {}) })).json(), picoOff);
+  assert.deepEqual((await app.inject({ url: "/gadgets/mine", headers: fromServer(token) })).json(), { id, name: "Sofa pad", kind: "pad" });
+  const press = await app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(token), payload: { boot: "abcdefgh", n: 1, ago: 0, button: "y", action: "down" } });
+  assert.equal(press.statusCode, 200);
+  const built = await gadgets.add({ name: "Built before it was switched off", kind: "controller" }, new Date());
+  assert.ok(typeof built === "object");
+  assert.equal((await app.inject({ url: "/gadgets/mine", headers: overHttps(built.token) })).statusCode, 401, "a Pico gadget's token isn't taken while the switch is off");
+  assert.equal((await app.inject({ method: "POST", url: "/gadgets/presses", headers: overHttps(built.token), payload: { boot: "abcdefgh", n: 1, ago: 0, button: "a", action: "down" } })).statusCode, 401);
+  await app.close();
+});
+
+test("a Pico gadget is added, has its parts changed and is set up only by the phone's tap, and the pad has none of it", async () => {
+  const { app, modes, join: joined, dir, file } = await gadgetsApp(on, { root });
+  const pad = await joined();
+  const seen = await app.inject({ url: "/gadgets/pico", headers: hub });
+  assert.equal(seen.statusCode, 200);
+  assert.deepEqual(seen.json().kinds.map((kind: { id: string }) => kind.id), ["controller", "shortcuts", "roombox", "test"]);
+  assert.deepEqual(seen.json().parts.map((part: { id: string }) => part.id), ["screen", "keypad", "dial", "sensors", "light", "tags"]);
+  assert.equal(seen.json().rootThere, true);
+  const ask = { method: "POST" as const, url: "/gadgets/pico", payload: { kind: "controller", name: "Sofa controller", parts: ["screen"] } };
+  for (const who of [{ headers: hub }, { headers: jarvis }, { cookies: phone }, { headers: fromServer(pad.token) }]) assert.ok([401, 403].includes((await app.inject({ ...ask, ...who })).statusCode));
+  assert.deepEqual((await app.inject({ ...ask, headers: hub })).json(), gadgetsFromPhone);
+  for (const payload of [{ kind: "pad", name: "x", parts: [] }, { kind: "controller", name: "x", parts: ["sensors"] }, { kind: "controller", name: "x", parts: ["screen", "screen"] }, { kind: "controller", name: "", parts: [] }, { kind: "controller", name: "x" }, { kind: "controller", name: "x", parts: [], more: 1 }]) assert.deepEqual((await app.inject({ ...ask, ...tap, payload })).json(), picoShape, JSON.stringify(payload));
+  await modes.set({ mode: "guest", by: "phone", until: null }, new Date());
+  assert.deepEqual((await app.inject({ ...ask, ...tap })).json(), gadgetsGuest);
+  await modes.set({ mode: "normal", by: "phone", until: null }, new Date());
+  const added = await app.inject({ ...ask, ...tap });
+  assert.equal(added.statusCode, 201);
+  assert.equal(added.json().gadget.id, "controller-1");
+  assert.deepEqual(added.json().gadget.parts, ["screen"]);
+  assert.equal(/"token":/.test(added.body), false, "no token until it's set up");
+  const parts = { method: "PUT" as const, url: "/gadgets/controller-1/parts" };
+  assert.deepEqual((await app.inject({ ...parts, headers: hub, payload: { parts: [] } })).json(), gadgetsFromPhone);
+  assert.deepEqual((await app.inject({ ...parts, ...tap, payload: { parts: ["keypad"] } })).json(), partsShape);
+  assert.deepEqual((await app.inject({ ...parts, url: `/gadgets/${pad.id}/parts`, ...tap, payload: { parts: [] } })).json(), notPico);
+  const changed = await app.inject({ ...parts, ...tap, payload: { parts: [] } });
+  assert.deepEqual(changed.json(), { id: "controller-1", parts: [], version: manifestOf([]).version });
+  const files = await app.inject({ url: "/gadgets/controller-1/files", cookies: phone });
+  assert.deepEqual(files.json(), manifestOf([]));
+  assert.equal((await app.inject({ url: "/gadgets/controller-1/files", headers: hub })).statusCode, 403);
+  assert.deepEqual((await app.inject({ url: `/gadgets/${pad.id}/files`, cookies: phone })).json(), notPico);
+  const setup = { method: "POST" as const, url: "/gadgets/controller-1/setup", payload: wifi };
+  assert.deepEqual((await app.inject({ ...setup, headers: hub })).json(), gadgetsFromPhone);
+  assert.deepEqual((await app.inject({ ...setup, headers: jarvis })).json(), gadgetsFromPhone);
+  for (const payload of [{ ...wifi, address: "8.8.8.8" }, { ...wifi, address: "hub.home" }, { ...wifi, wifiName: "" }, { ...wifi, wifiName: 'a"\nTOKEN = "x' }, { ...wifi, wifiPassword: "x".repeat(64) }, { wifiName: "a", wifiPassword: "b" }]) assert.deepEqual((await app.inject({ ...setup, ...tap, payload })).json(), setupShape, JSON.stringify(payload));
+  assert.deepEqual((await app.inject({ ...setup, url: `/gadgets/${pad.id}/setup`, ...tap })).json(), notPico);
+  const first = await app.inject({ ...setup, ...tap });
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.headers["cache-control"], "no-store");
+  const text: string = first.json().text;
+  assert.equal(first.json().name, "gadget-setup.py");
+  const token = /TOKEN = \\"([A-Za-z0-9_-]{43})\\"/.exec(text)?.[1] ?? "";
+  assert.equal(token.length, 43, "the set-up file holds the gadget's new token");
+  for (const words of ['WIFI_NAME = \\"made-up wifi\\"', 'HUB = \\"hub.home\\"', 'ADDRESS = \\"192.168.50.2\\"', `ROOT = \\"${made}\\"`, "GADGET = True", '"gadget_link.py": "import binascii', '"main.py": "import json', "machine.reset()"]) assert.ok(text.includes(words), words);
+  assert.deepEqual((await app.inject({ url: "/gadgets/mine", headers: overHttps(token) })).json(), { id: "controller-1", name: "Sofa controller", kind: "controller", parts: [], version: manifestOf([]).version });
+  const again = await app.inject({ ...setup, ...tap });
+  assert.equal((await app.inject({ url: "/gadgets/mine", headers: overHttps(token) })).statusCode, 401, "setting it up again stops the old token");
+  assert.equal(again.json().text.includes(token), false);
+  for (const name of ["gadgets.json", "gadget-parts.json"]) {
+    const kept = await readFile(name === "gadgets.json" ? file : join(dir, name), "utf8");
+    assert.equal(kept.includes("made up words") || kept.includes("made-up wifi") || kept.includes(token), false, `${name} keeps no Wi-Fi name, password or token`);
+  }
+  assert.deepEqual(readSaved(await readFile(join(dir, "gadget-parts.json"), "utf8")), { "controller-1": [] });
+  assert.equal((await app.inject({ method: "DELETE", url: "/gadgets/controller-1", ...tap })).statusCode, 200);
+  await new Promise((done) => setTimeout(done, 50));
+  assert.deepEqual(readSaved(await readFile(join(dir, "gadget-parts.json"), "utf8")), {});
+  await app.close();
+});
+
+test("without the hub's root certificate no set-up file is made and the gadget's token is left alone; locked down, nothing is", async () => {
+  const { app, gadgets } = await gadgetsApp(on, { root: async () => null });
+  const built = await gadgets.add({ name: "Bench", kind: "test" }, new Date());
+  assert.ok(typeof built === "object");
+  const reply = await app.inject({ method: "POST", url: `/gadgets/${built.gadget.id}/setup`, ...tap, payload: wifi });
+  assert.deepEqual([reply.statusCode, reply.json()], [409, noRoot]);
+  assert.equal((await app.inject({ url: "/gadgets/mine", headers: overHttps(built.token) })).statusCode, 200);
+  assert.equal((await app.inject({ url: "/gadgets/pico", headers: hub })).json().rootThere, false);
+  await app.close();
+  const locked = await gadgetsApp(on, { root, locked: true });
+  for (const [method, url] of [["POST", "/gadgets/pico"], ["PUT", "/gadgets/test-1/parts"], ["POST", "/gadgets/test-1/setup"], ["GET", "/gadgets/test-1/files"], ["GET", "/gadgets/pico"]] as const) assert.deepEqual((await locked.app.inject({ method, url, ...tap, payload: {} })).json(), gadgetsLocked, `${method} ${url}`);
+  await locked.app.close();
+});
+
+test("a gadget fetches only its own files, and sends readings only for itself, only with sensors fitted, into the sensors the hub already keeps", async () => {
+  const { app, gadgets, join: joined } = await gadgetsApp({ ...on, SENSORS: "on" }, { root });
+  const pad = await joined();
+  const box = await gadgets.add({ name: "Room box", kind: "roombox" }, new Date());
+  const bench = await gadgets.add({ name: "Bench", kind: "test" }, new Date());
+  assert.ok(typeof box === "object" && typeof bench === "object");
+  const mine = overHttps(box.token);
+  const update = await app.inject({ url: "/gadgets/update", headers: mine });
+  assert.deepEqual(update.json(), manifestOf(["sensors"]));
+  assert.deepEqual(update.json().files.map((one: { name: string; as: string }) => [one.name, one.as]), [["gadget_link.py", "gadget_link.py"], ["gadget_main.py", "main.py"]]);
+  for (const one of update.json().files as { name: string; size: number; sha256: string }[]) {
+    const got = await app.inject({ url: `/gadgets/update/${one.name}`, headers: mine });
+    assert.equal(got.statusCode, 200);
+    assert.equal(got.headers["x-sha256"], one.sha256);
+    assert.equal(createHash("sha256").update(got.rawPayload).digest("hex"), one.sha256);
+    assert.equal(got.rawPayload.length, one.size);
+    assert.equal(got.body, one.name === "gadget_main.py" ? gadgetProgram : boardShared[one.name]);
+  }
+  for (const name of ["secrets.py", "sht40.py", "main.py", "..%2Fgadgets.json"]) assert.deepEqual((await app.inject({ url: `/gadgets/update/${name}`, headers: mine })).json(), fileUnknown, name);
+  for (const url of ["/gadgets/update", "/gadgets/update/gadget_link.py"]) {
+    assert.deepEqual((await app.inject({ url, headers: fromServer(pad.token) })).json(), gadgetOnly, "a pad has no program to fetch");
+    assert.deepEqual((await app.inject({ url, headers: hub })).json(), gadgetOnly);
+    assert.deepEqual((await app.inject({ url, cookies: phone })).json(), gadgetOnly);
+  }
+  const post = (headers: Record<string, string>, board: string) => app.inject({ method: "POST", url: "/gadgets/readings", headers, payload: { v: 1, board, uptime: 12, readings: { temp: 20.5, humidity: 40 } } });
+  assert.equal((await post(mine, box.gadget.id)).statusCode, 204);
+  const read = (await app.inject({ url: "/sensors", headers: hub })).json();
+  assert.deepEqual(read.boards.map((board: { id: string; name: string; role: string }) => [board.id, board.name, board.role]), [["roombox-1", "Room box", "room"]]);
+  assert.deepEqual([(await post(mine, "test-1")).statusCode, (await post(mine, "test-1")).json()], [401, boardRefused], "never for another board");
+  const next = await gadgets.add({ name: "Other room box", kind: "roombox" }, new Date());
+  assert.ok(typeof next === "object");
+  assert.equal((await post(overHttps(next.token), next.gadget.id)).statusCode, 204);
+  assert.deepEqual([(await post(mine, next.gadget.id)).statusCode, (await post(mine, next.gadget.id)).json()], [401, boardRefused], "never for another gadget's board, even one the hub knows");
+  assert.deepEqual((await post(overHttps(bench.token), bench.gadget.id)).json(), noSensors);
+  assert.deepEqual((await post(fromServer(pad.token), pad.id)).json(), gadgetOnly);
+  assert.deepEqual((await post(hub, box.gadget.id)).json(), gadgetOnly);
+  assert.equal((await app.inject({ method: "POST", url: "/gadgets/readings", headers: mine, payload: { v: 1, board: box.gadget.id, uptime: 12, readings: { volts: 3 } } })).statusCode, 400);
+  assert.equal((await app.inject({ method: "DELETE", url: "/gadgets/roombox-1", ...tap })).statusCode, 200);
+  await new Promise((done) => setTimeout(done, 50));
+  assert.deepEqual((await app.inject({ url: "/sensors", headers: hub })).json().boards.map((board: { id: string }) => board.id), [next.gadget.id], "removing the gadget removes its board");
+  await app.close();
+  const off = await gadgetsApp(on, { root });
+  const lone = await off.gadgets.add({ name: "Room box", kind: "roombox" }, new Date());
+  assert.ok(typeof lone === "object");
+  const refused = await off.app.inject({ method: "POST", url: "/gadgets/readings", headers: overHttps(lone.token), payload: { v: 1, board: "roombox-1", uptime: 1, readings: { temp: 20 } } });
+  assert.deepEqual([refused.statusCode, refused.json()], [404, sensorsOff]);
+  await off.app.close();
+});
+
+test("the same parts ticked in another order are the same gadget, so saving them again is never a new version", () => {
+  assert.deepEqual([readParts(["tags", "keypad", "dial"], "test"), readParts(["dial", "tags", "keypad"], "test")], [["keypad", "dial", "tags"], ["keypad", "dial", "tags"]]);
+  assert.equal(manifestOf(readParts(["tags", "sensors", "light"], "roombox") ?? []).version, manifestOf(readParts(["light", "sensors", "tags"], "roombox") ?? []).version);
+});
+
+test("the registry, the manifest and the set-up file hold together", () => {
+  assert.deepEqual(gadgetRoutes, ["POST /gadgets/presses", "GET /gadgets/mine", "POST /gadgets/readings", "GET /gadgets/update", "GET /gadgets/update/:file"]);
+  assert.equal(new Set(gadgetParts.map((part) => part.id)).size, gadgetParts.length);
+  for (const part of gadgetParts) assert.match(part.id, /^[a-z]{1,12}$/);
+  assert.deepEqual(readParts(["screen", "tags"], "shortcuts"), ["screen", "tags"]);
+  for (const [parts, kind] of [[["sensors"], "controller"], [["nope"], "test"], [["screen"], "pad"], ["screen", "test"]] as const) assert.equal(readParts(parts, kind as never), null);
+  const both = manifestOf(["screen"], { "gadget_link.py": "a = 1\n", "gadget_main.py": "b = 2\n" });
+  assert.deepEqual(both.files, [{ name: "gadget_link.py", as: "gadget_link.py", size: 6, sha256: createHash("sha256").update("a = 1\n").digest("hex") }, { name: "gadget_main.py", as: "main.py", size: 6, sha256: createHash("sha256").update("b = 2\n").digest("hex") }]);
+  assert.notEqual(both.version, manifestOf([], { "gadget_link.py": "a = 2\n", "gadget_main.py": "b = 2\n" }).version, "a changed file is a new version");
+  assert.match(both.version, /^[0-9a-f]{12}$/);
+  assert.equal(readSetupAsk({ ...wifi, extra: 1 }), null);
+  assert.equal(readSetupAsk({ ...wifi, wifiName: "caf\u00e9 \u200b" }), null);
+  const secrets = secretsText({ wifiName: 'say "hi"\\', wifiPassword: "", address: "192.168.50.2" }, { server: "your-server", token: "t".repeat(43), root: made, since: 1798000000 });
+  assert.equal(secrets, `WIFI_NAME = "say \\"hi\\"\\\\"\nWIFI_PASSWORD = ""\nHUB = "hub.home"\nSERVER = "your-server"\nADDRESS = "192.168.50.2"\nTOKEN = "${"t".repeat(43)}"\nROOT = "${made}"\nSINCE = 1798000000\nGADGET = True\n`);
+  const text = setupText(secrets, both, { "gadget_link.py": "a = 1\n", "gadget_main.py": "b = 2\n" });
+  assert.equal(text, `import machine\n\nFILES = {\n    "secrets.py": ${JSON.stringify(secrets)},\n    "gadget_link.py": "a = 1\\n",\n    "main.py": "b = 2\\n",\n}\n\nfor name in FILES:\n    with open(name, "w") as file:\n        file.write(FILES[name])\n    print("wrote", name)\nprint("Set up. Restarting.")\nmachine.reset()\n`);
+  assert.equal(rootOf("not a certificate"), null);
+  assert.equal(rootOf(""), null);
+  assert.equal(typeof X509Certificate, "function");
+});
