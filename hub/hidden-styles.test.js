@@ -39,8 +39,3 @@ test("the two round buttons, which the page hides by script, really go when hidd
   assert.deepEqual(rule?.selectors, [".round[hidden]"]);
   assert.match(rule?.body ?? "", /^\s*display:\s*none;\s*$/);
 });
-
-test("a box the page starts hidden really is, since every input, dropdown and text box is given a display of its own", () => {
-  for (const name of ["input", "select", "textarea"]) assert.ok(rules.some((rule) => rule.selectors.includes(`${name}[hidden]`) && /display:\s*none/.test(rule.body)), name);
-  assert.match(html, /<input id="worklog-photo-file"[^>]*\shidden>/);
-});

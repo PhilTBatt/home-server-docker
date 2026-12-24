@@ -135,4 +135,17 @@ export const notebookRoutes: FastifyPluginAsync<{ notebook?: Notebook; brain?: (
       return refused(error, reply, "sent");
     }
   });
+
+  app.delete<{ Params: { id: string } }>("/:id", async (request, reply) => {
+    const notebook = options.notebook;
+    if (notebook === undefined) return reply.code(404).send(notebookOff);
+    if (!isEntryId(request.params.id)) return reply.code(404).send(noEntry);
+    try {
+      if (!(await notebook.remove(request.params.id))) return reply.code(404).send(noEntry);
+    } catch (error) {
+      return refused(error, reply, "remove");
+    }
+    app.log.info({ notebook: { id: request.params.id } }, "removed a lab notebook entry");
+    return { removed: request.params.id };
+  });
 };

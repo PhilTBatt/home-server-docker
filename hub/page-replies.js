@@ -54,23 +54,6 @@ export function featuresOf(how) {
  * @returns {Record<string, any>}
  */
 export function pageReplies() {
-  const replies = eachReply();
-  const log = replies["/api/workshop-log"];
-  const byHand = [
-    { ...fixture("notebook", "entry"), at: away(-26 * hour) },
-    { id: "0123456789ae", kind: "experiment", title: "Servo jitter", notes: "A 470 uF capacitor stopped it", at: away(-4 * day), photos: ["0123456789abcdee", "0123456789abcded"], sentAt: away(-3 * day) },
-  ];
-  const shows = { build: "boards", board: "boards", print: "prints", simulation: "simulations", experiment: "experiments" };
-  const rows = [...log.entries.map((/** @type {any} */ entry) => ({ book: "log", at: entry.at, show: shows[/** @type {keyof typeof shows} */ (entry.kind)], worked: entry.worked, sentAt: null, entry })), ...byHand.map((/** @type {any} */ entry) => ({ book: "notebook", at: entry.at, show: shows[/** @type {keyof typeof shows} */ (entry.kind)], worked: null, sentAt: entry.sentAt, entry }))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const counts = Object.fromEntries(["boards", "prints", "simulations", "experiments"].map((show) => [show, rows.filter((row) => row.show === show).length]));
-  replies["/api/workshop-log/all"] = { at: log.at, damaged: { log: false, notebook: false }, count: rows.length, counts, rows, more: 0, best: log.best, wrong: log.wrong, most: { ...log.most, handNotes: 4000 }, brain: true, show: null, asked: null };
-  return replies;
-}
-
-/**
- * @returns {Record<string, any>}
- */
-function eachReply() {
   const check = (/** @type {string} */ name, /** @type {string} */ state = "ok", /** @type {string} */ detail = "fine", /** @type {string | null} */ next = null) => ({ name, state, detail, next });
   const event = (/** @type {string} */ account, /** @type {string} */ title, /** @type {string} */ on, /** @type {string} */ from, /** @type {string} */ to, /** @type {string | null} */ location = null, tentative = false) => ({ account, title, start: `${on}T${from}:00.000Z`, end: `${on}T${to}:00.000Z`, allDay: false, kind: "event", tentative, location });
   const film = (/** @type {string} */ title, /** @type {number} */ at, more = {}) => ({ id: `${at}`.padStart(32, "a"), title, kind: "film", series: null, season: null, episode: null, year: 2024, poster: null, progress: null, minutesLeft: null, played: false, ...more });
@@ -184,6 +167,7 @@ function eachReply() {
     "/api/canvas/pages": { drafts: [], kept: [] },
     "/api/parts": fixture("parts-card", "fixture"),
     "/api/deckbuilder": fixture("deckbuilder-card", "all"),
+    "/api/notebook": fixture("notebook", "list"),
     "/api/projects/last": { guest: false, last: { kind: "circuit", id: "0a1b2c3d", name: "Night light", changed: away(-2 * hour) } },
     "/api/projects": JSON.parse(fixture("projects", "answerText")),
     "/api/deals/status": { lastRun: away(-4 * minute), callsToday: 120, callsPerDay: 1000, alertsToday: 2, alertsPerDay: 20, note: null, problems: [], quiet: null, digest: null },

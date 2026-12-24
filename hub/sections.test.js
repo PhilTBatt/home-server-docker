@@ -53,9 +53,8 @@ test("a hash is read as a page and a view the map has, the old tabs' hashes land
     for (const view of one.views) assert.deepEqual(routeFrom(`#${one.id}/${view.id}`), { page: one.id, view: view.id });
     assert.deepEqual(routeFrom(`#${one.id}/nowhere`), { page: one.id, view: null });
   }
-  assert.deepEqual(["#media", "#deals", "#server", "#wand", "#deck", "#projects", "#notebook"].map((hash) => routeFrom(hash).page), ["media", "deals", "more", "wall", "wall", "projects", "workshop"]);
-  assert.deepEqual([routeFrom("#notebook"), routeFrom("#notebook/all"), routeFrom("#server/anything")], [{ page: "workshop", view: "log" }, { page: "workshop", view: "log" }, { page: "more", view: null }]);
-  for (const to of Object.values(movedHashes)) assert.notEqual(pageOf(to.split("/")[0]), null);
+  assert.deepEqual(["#media", "#deals", "#server", "#wand", "#deck", "#projects", "#notebook"].map((hash) => routeFrom(hash).page), ["media", "deals", "more", "wall", "wall", "projects", "notebook"]);
+  for (const to of Object.values(movedHashes)) assert.notEqual(pageOf(to), null);
   for (const odd of ["", "#", "#on-my-way", "#nowhere", "#constructor", "#__proto__", "#deals/../more"]) assert.equal(routeFrom(odd).page, odd.startsWith("#deals") ? "deals" : "home", odd);
 });
 

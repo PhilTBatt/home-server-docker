@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { saveAtomically } from "../auth/sessions.js";
 import { bytesOn, type PersonalStore } from "../privacy/stores.js";
 import { londonNow } from "../trains/alerts.js";
-import { movedOpens, openIds, openPlaces } from "./ids.js";
+import { openIds, openPlaces } from "./ids.js";
 
 export type OpenCounts = Record<string, number>;
 export type OpenedRow = { id: string; total: number; last30: number; days: number; last: string };
@@ -61,22 +61,13 @@ function daysBefore(day: string, count: number): string {
   return new Date(Date.parse(`${day}T12:00:00Z`) - count * 86_400_000).toISOString().slice(0, 10);
 }
 
-export function asNow(counts: OpenCounts): OpenCounts {
-  const now: OpenCounts = {};
-  for (const [id, count] of Object.entries(counts)) {
-    const to = Object.hasOwn(movedOpens, id) ? movedOpens[id] : id;
-    now[to] = (now[to] ?? 0) + count;
-  }
-  return now;
-}
-
 export type WallOpens = { there: () => readonly string[]; titles: Readonly<Record<string, string>> };
 
 export function opensView(days: ReadonlyMap<string, OpenCounts>, today: string, wall: { there: readonly string[]; titles: Readonly<Record<string, string>> } = { there: [], titles: {} }): OpensView {
   const from = daysBefore(today, lately - 1);
   const rows = new Map<string, OpenedRow>();
   for (const day of [...days.keys()].sort()) {
-    for (const [id, count] of Object.entries(asNow(days.get(day) ?? {}))) {
+    for (const [id, count] of Object.entries(days.get(day) ?? {})) {
       const row = rows.get(id) ?? { id, total: 0, last30: 0, days: 0, last: day };
       rows.set(id, { id, total: row.total + count, last30: row.last30 + (day >= from ? count : 0), days: row.days + 1, last: day });
     }
@@ -136,7 +127,7 @@ export function createOpens(options: { file?: string; log?: OpensLog; save?: (fi
     between: (from, to) =>
       inTurn(async () => {
         const totals: OpenCounts = {};
-        for (const [day, counts] of await loaded()) if (day >= from && day <= to) for (const [id, count] of Object.entries(asNow(counts))) totals[id] = (totals[id] ?? 0) + count;
+        for (const [day, counts] of await loaded()) if (day >= from && day <= to) for (const [id, count] of Object.entries(counts)) totals[id] = (totals[id] ?? 0) + count;
         return totals;
       }),
     kept: () =>

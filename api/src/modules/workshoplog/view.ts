@@ -25,9 +25,9 @@ export function entryView(entry: LogEntry, facts: PrintFacts | undefined): Entry
   return { ...entry, suggest: entry.tag === null ? suggestTag(entry.model?.title ?? entry.title) : null, settingsLine: entry.print === null ? null : settingsLine(entry.print.settings), cost: entry.print?.cost ?? facts?.cost ?? null, frame: facts?.frame === true, inPast: facts !== undefined };
 }
 
-export function logView(now: number, entries: readonly LogEntry[], facts: ReadonlyMap<string, PrintFacts>, damaged: boolean, words: readonly string[], handLogged: readonly LogEntry[] = []): LogView {
+export function logView(now: number, entries: readonly LogEntry[], facts: ReadonlyMap<string, PrintFacts>, damaged: boolean, words: readonly string[]): LogView {
   const found = words.length === 0 ? entries : entries.filter((entry) => matches(entry, words));
-  return { at: new Date(now).toISOString(), damaged, count: entries.length, entries: found.slice(0, shownMost).map((entry) => entryView(entry, entry.print === null ? undefined : facts.get(entry.print.id))), more: Math.max(0, found.length - shownMost), best: whatWorksBest([...entries, ...handLogged]), wrong: wrongChoices, most: { entries: mostEntries, photos: mostEntryPhotos, notes: mostNotes }, asked: words.length === 0 ? null : words.join(" ") };
+  return { at: new Date(now).toISOString(), damaged, count: entries.length, entries: found.slice(0, shownMost).map((entry) => entryView(entry, entry.print === null ? undefined : facts.get(entry.print.id))), more: Math.max(0, found.length - shownMost), best: whatWorksBest(entries), wrong: wrongChoices, most: { entries: mostEntries, photos: mostEntryPhotos, notes: mostNotes }, asked: words.length === 0 ? null : words.join(" ") };
 }
 
 export function guestLog(now: number): LogView {

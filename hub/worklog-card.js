@@ -1,6 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
-import { entryFrom, mostNotes as mostHandNotes, photoLongSide } from "./notebook.js";
+import { photoLongSide } from "./notebook.js";
 import { drawnOn, jpegOf, wiped } from "./photo-in.js";
 
 /**
@@ -13,11 +13,9 @@ import { drawnOn, jpegOf, wiped } from "./photo-in.js";
  * @typedef {{ id: string, kind: "print" | "build", at: string, title: string, own: boolean, print: LogPrint | null, guide: string | null, model: LogModel | null, tag: string | null, notes: string, worked: Worked | null, wrong: string[], photos: string[], suggest: string | null, settingsLine: string | null, cost: Cost | null, frame: boolean, inPast: boolean }} Entry
  * @typedef {{ what: string, judged: number, worked: number, enough: boolean, line: string, entries: string[] }} BestRow
  * @typedef {{ fewest: number, filaments: BestRow[], kinds: BestRow[], builds: BestRow | null, picks: { type: string, line: string, brand: string | null, entries: string[] }[], unmarked: number }} Best
- * @typedef {"boards" | "prints" | "simulations" | "experiments"} Show
- * @typedef {{ at: string, show: Show, worked: Worked | null, sentAt: string | null } & ({ book: "log", entry: Entry } | { book: "notebook", entry: import("./notebook.js").NotebookEntry })} Row
- * @typedef {{ guest?: true, damaged: { log: boolean, notebook: boolean }, count: number, counts: Record<Show, number>, rows: Row[], more: number, best: Best, wrong: string[], brain: boolean, show: Show | null, asked: string | null }} LogReply
+ * @typedef {{ guest?: true, damaged: boolean, count: number, entries: Entry[], more: number, best: Best, wrong: string[], most: { entries: number, photos: number, notes: number } }} LogReply
  * @typedef {"all" | "worked" | "not" | "unmarked"} Filter
- * @typedef {{ key: string, title: string, meta: string, chip: string, tone: "ok" | "warn" | "bad" | "quiet", picture: string | null, pictures: number }} LogRow
+ * @typedef {{ id: string, title: string, meta: string, chip: string, tone: "ok" | "warn" | "bad" | "quiet" }} LogRow
  * @typedef {{ line: string, counted: string[] }} BestLine
  * @typedef {{ kind: "library" | "list", id: string, title: string }} ModelLink
  * @typedef {{ value: string, label: string, link: ModelLink | null }} ModelChoice
@@ -27,16 +25,12 @@ export const worklogEveryMs = 60_000;
 export const worklogShownFirst = 6;
 export const entryPattern = /^[0-9a-f]{12}$/;
 export const photoPattern = /^[0-9a-f]{12}-[0-9a-f]{8}$/;
-export const emptyWords = "Nothing logged yet. Each print gets an entry when it ends, and so does each board you build with a walk-through. Tap + for anything else.";
-export const damagedWords = "The hub couldn't read the prints and builds it logged itself, so those aren't here and can't be changed. Forget Your workshop log under What the hub knows about me to start them again.";
-export const handDamagedWords = "The hub couldn't read what you logged by hand, so none of that is here and nothing new is saved until its file is fixed.";
-export const showWords = /** @type {const} */ ({ boards: "Boards", prints: "Prints", simulations: "Simulations", experiments: "Experiments" });
-export const mostLogNotes = 600;
+export const emptyWords = "Nothing logged yet. Each print gets an entry when it ends, and so does each board you build.";
+export const damagedWords = "The hub couldn't read its workshop log, so nothing can be changed. Forget Your workshop log under What the hub knows about me to start again.";
 export const workedWords = /** @type {const} */ ({ yes: "Worked", partly: "Partly", no: "Didn't work" });
 export const resultWords = /** @type {const} */ ({ finished: "Finished", failed: "Failed", stopped: "Stopped", unknown: "Ended, the hub didn't see how" });
 const hiddenCharacters = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
 const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric" });
-const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
  * @param {unknown} value
@@ -116,34 +110,14 @@ function isRow(value) {
 }
 
 /**
- * @param {unknown} value
- * @returns {boolean}
- */
-function timeOrNone(value) {
-  return value === null || (typeof value === "string" && Number.isFinite(Date.parse(value)));
-}
-
-/**
- * @param {unknown} value
- * @returns {value is Row}
- */
-export function isRowReply(value) {
-  if (!isObject(value) || typeof value.show !== "string" || !Object.hasOwn(showWords, value.show) || value.at === null || !timeOrNone(value.at) || !timeOrNone(value.sentAt)) return false;
-  if (!(value.worked === null || (typeof value.worked === "string" && Object.hasOwn(workedWords, value.worked)))) return false;
-  return value.book === "log" ? isEntry(value.entry) : value.book === "notebook" && entryFrom(value.entry) !== null;
-}
-
-/**
  * @param {unknown} reply
  * @returns {reply is LogReply}
  */
 export function isLogReply(reply) {
-  if (!isObject(reply) || (reply.guest !== undefined && reply.guest !== true) || !isObject(reply.damaged) || typeof reply.damaged.log !== "boolean" || typeof reply.damaged.notebook !== "boolean" || typeof reply.brain !== "boolean" || !numberOrNone(reply.count, 2000) || reply.count === null || !numberOrNone(reply.more, 2000) || reply.more === null) return false;
-  const counts = reply.counts;
-  if (!isObject(counts) || !Object.keys(showWords).every((show) => counts[show] !== null && numberOrNone(counts[show], 2000))) return false;
+  if (!isObject(reply) || (reply.guest !== undefined && reply.guest !== true) || typeof reply.damaged !== "boolean" || !numberOrNone(reply.count, 1000) || reply.count === null || !numberOrNone(reply.more, 1000) || reply.more === null) return false;
   const best = reply.best;
   if (!isObject(best) || !Array.isArray(best.filaments) || !Array.isArray(best.kinds) || !Array.isArray(best.picks) || [best.filaments, best.kinds, best.picks].some((rows) => rows.length > 100 || !rows.every(isRow)) || !(best.builds === null || isRow(best.builds))) return false;
-  return Array.isArray(reply.rows) && reply.rows.length <= 2000 && reply.rows.every(isRowReply) && Array.isArray(reply.wrong) && reply.wrong.length <= 20 && reply.wrong.every((one) => words(one, 30));
+  return Array.isArray(reply.entries) && reply.entries.length <= 100 && reply.entries.every(isEntry) && Array.isArray(reply.wrong) && reply.wrong.length <= 20 && reply.wrong.every((one) => words(one, 30));
 }
 
 /**
@@ -174,54 +148,33 @@ export function filamentWords(filament) {
 }
 
 /**
- * @param {Row} row
- * @returns {string[]}
- */
-export function picturesOf(row) {
-  return row.entry.photos.map((photo) => (row.book === "log" ? `/api/workshop-log/photos/${photo}` : `/api/notebook/photos/${photo}`));
-}
-
-/**
- * @param {Row} row
- * @returns {string}
- */
-export function kindOf(row) {
-  if (row.book === "log") return row.entry.print === null ? "A board you built" : "A print";
-  return { board: "A board you built", print: "A print you logged", simulation: "A simulation", experiment: "An experiment" }[row.entry.kind];
-}
-
-/**
- * @param {Row} row
+ * @param {Entry} entry
  * @returns {LogRow}
  */
-export function logRow(row) {
-  const when = day.format(new Date(row.at));
-  const print = row.book === "log" ? row.entry.print : null;
-  const about = print === null ? kindOf(row) : `${resultWords[print.result]}${print.minutes === null ? "" : ` in ${tookWords(print.minutes)}`} · ${filamentWords(print.filament)}`;
-  const asks = row.show === "boards" || row.show === "prints";
-  const pictures = picturesOf(row);
-  return { key: `${row.book}:${row.entry.id}`, title: row.entry.title, meta: `${about} · ${when}${row.sentAt === null ? "" : " · in the brain's inbox"}`, chip: row.worked === null ? (asks ? "Did it work?" : "") : workedWords[row.worked], tone: row.worked === null ? "quiet" : row.worked === "yes" ? "ok" : row.worked === "partly" ? "warn" : "bad", picture: pictures[0] ?? null, pictures: pictures.length };
+export function logRow(entry) {
+  const when = day.format(new Date(entry.at));
+  const about = entry.print === null ? "A board you built" : `${resultWords[entry.print.result]}${entry.print.minutes === null ? "" : ` in ${tookWords(entry.print.minutes)}`} · ${filamentWords(entry.print.filament)}`;
+  return { id: entry.id, title: entry.title, meta: `${about} · ${when}`, chip: entry.worked === null ? "Did it work?" : workedWords[entry.worked], tone: entry.worked === null ? "quiet" : entry.worked === "yes" ? "ok" : entry.worked === "partly" ? "warn" : "bad" };
 }
 
 /**
- * @param {Row} row
+ * @param {Entry} entry
  * @param {Filter} filter
  * @returns {boolean}
  */
-export function passes(row, filter) {
-  return filter === "all" || (filter === "worked" && row.worked === "yes") || (filter === "not" && (row.worked === "no" || row.worked === "partly")) || (filter === "unmarked" && row.worked === null && (row.show === "boards" || row.show === "prints"));
+export function passes(entry, filter) {
+  return filter === "all" || (filter === "worked" && entry.worked === "yes") || (filter === "not" && (entry.worked === "no" || entry.worked === "partly")) || (filter === "unmarked" && entry.worked === null);
 }
 
 /**
- * @param {Row} row
+ * @param {Entry} entry
  * @returns {string[]}
  */
-export function entryFacts(row) {
-  const print = row.book === "log" ? row.entry.print : null;
+export function entryFacts(entry) {
   /** @type {string[]} */
-  const facts = [`${print === null ? "Logged" : "Ended"} on ${day.format(new Date(row.at))} at ${clock.format(new Date(row.at))}`];
-  if (row.book === "log" && print !== null) {
-    const { entry } = row;
+  const facts = [`${entry.kind === "print" ? "Ended" : "Logged"} on ${day.format(new Date(entry.at))}`];
+  if (entry.print !== null) {
+    const print = entry.print;
     facts.push(`${resultWords[print.result]}${print.minutes === null ? "" : ` in ${tookWords(print.minutes)}`}${print.plate === null ? "" : `, plate ${print.plate}`}`);
     const filament = filamentWords(print.filament);
     facts.push(`${filament.startsWith("filament not known") ? `F${filament.slice(1)}` : `Filament: ${filament}`}${print.grams === null ? ", grams not known" : `, ${Math.round(print.grams * 10) / 10} g`}`);
@@ -231,20 +184,19 @@ export function entryFacts(row) {
     else facts.push("Cost: not known");
     if (print.name !== null && print.name !== entry.title) facts.push(`File: ${print.name}`);
   }
-  if (row.book === "log" && row.entry.guide !== null) facts.push("Built with the hub's walk-through");
-  if (row.book === "log" && row.entry.model !== null) facts.push(`${row.entry.model.kind === "library" ? "Model" : "On the print list"}: ${row.entry.model.title}${row.entry.model.by === "name" ? " (matched by its name)" : ""}`);
-  if (row.sentAt !== null) facts.push(`In the brain's inbox since ${day.format(new Date(row.sentAt))}`);
+  if (entry.guide !== null) facts.push("Built with the hub's walk-through");
+  if (entry.model !== null) facts.push(`${entry.model.kind === "library" ? "Model" : "On the print list"}: ${entry.model.title}${entry.model.by === "name" ? " (matched by its name)" : ""}`);
   return facts;
 }
 
 /**
  * @param {Best} best
- * @param {Row[]} rows
+ * @param {Entry[]} entries
  * @returns {BestLine[]}
  */
-export function bestLines(best, rows) {
+export function bestLines(best, entries) {
   /** @type {Map<string, string>} */
-  const titles = new Map(rows.map((row) => [row.entry.id, `${row.entry.title}: ${row.worked === null ? "not marked" : workedWords[row.worked].toLowerCase()}`]));
+  const titles = new Map(entries.map((entry) => [entry.id, `${entry.title}: ${entry.worked === null ? "not marked" : workedWords[entry.worked].toLowerCase()}`]));
   const counted = (/** @type {string[]} */ ids) => {
     const known = ids.filter((id) => titles.has(id)).map((id) => /** @type {string} */ (titles.get(id)));
     return ids.length > known.length ? [...known, `and ${ids.length - known.length} older ${ids.length - known.length === 1 ? "entry" : "entries"}`] : known;
@@ -299,10 +251,9 @@ export function modelEdit(value, model, choices) {
  */
 export function logView(reply, filter) {
   if (reply.guest === true) return { guest: true, count: "", empty: "", damaged: "", rows: [], none: "", best: [], unmarked: "" };
-  const rows = reply.rows.filter((row) => passes(row, filter)).map(logRow);
+  const rows = reply.entries.filter((entry) => passes(entry, filter)).map(logRow);
   const unmarked = reply.best.unmarked;
-  const damaged = [...(reply.damaged.log ? [damagedWords] : []), ...(reply.damaged.notebook ? [handDamagedWords] : [])].join(" ");
-  return { guest: false, count: reply.count === 0 ? "" : `${reply.count} ${reply.count === 1 ? "entry" : "entries"}`, empty: reply.count === 0 && damaged === "" ? emptyWords : "", damaged, rows, none: reply.count > 0 && rows.length === 0 ? "Nothing in the log fits that." : "", best: bestLines(reply.best, reply.rows), unmarked: unmarked === 0 ? "" : `${unmarked} ${unmarked === 1 ? "entry isn't" : "entries aren't"} marked yet, so ${unmarked === 1 ? "it isn't" : "they aren't"} counted. Under ${reply.best.fewest} marked is too few to say.` };
+  return { guest: false, count: reply.count === 0 ? "" : `${reply.count} ${reply.count === 1 ? "entry" : "entries"}`, empty: reply.count === 0 && !reply.damaged ? emptyWords : "", damaged: reply.damaged ? damagedWords : "", rows, none: reply.count > 0 && rows.length === 0 ? "Nothing in the log fits that." : "", best: bestLines(reply.best, reply.entries), unmarked: unmarked === 0 ? "" : `${unmarked} ${unmarked === 1 ? "entry isn't" : "entries aren't"} marked yet, so ${unmarked === 1 ? "it isn't" : "they aren't"} counted. Under ${reply.best.fewest} marked is too few to say.` };
 }
 
 /**
@@ -328,21 +279,15 @@ function made(tag, className, text) {
   return element;
 }
 
-export function canSendToBrain() {
-  return shown?.brain === true;
-}
-
 /** @type {Sheets | null} */
 let cardSheets = null;
 /** @type {LogReply | null} */
 let shown = null;
 /** @type {Filter} */
 let filter = "all";
-/** @type {{ show: Show | null, words: string, run: number }} */
-const asked = { show: null, words: "", run: 0 };
 let showAll = false;
-/** @type {Row | null} */
-let opened = null;
+/** @type {string | null} */
+let openId = null;
 let removeAsked = false;
 /** @type {ModelChoice[]} */
 let choices = [];
@@ -352,7 +297,6 @@ const lapseWords = {
   gone: "That print isn't in Past prints on the Printer card any more, so its timelapse has gone.",
   unread: "Couldn't read the past prints just now, so the timelapse didn't open. Try again in a moment.",
 };
-const handPhotoPattern = /^[0-9a-f]{16}$/;
 
 /**
  * @param {string} url
@@ -373,41 +317,23 @@ async function send(url, method, body, photo) {
 }
 
 /**
- * @param {Row} row
- * @returns {string | null}
+ * @param {Entry} entry
  */
-function bookOf(row) {
-  if (!entryPattern.test(row.entry.id)) return null;
-  return row.book === "log" ? `/api/workshop-log/${row.entry.id}` : `/api/notebook/${row.entry.id}`;
-}
-
-/**
- * @param {Row} row
- * @returns {string | null}
- */
-function changeOf(row) {
-  if (bookOf(row) === null) return null;
-  return row.book === "log" ? bookOf(row) : `/api/workshop-log/notebook/${row.entry.id}`;
-}
-
-/**
- * @param {Row} row
- */
-function drawPhotos(row) {
-  part("worklog-photos").replaceChildren(...picturesOf(row).map((src, index) => {
+function drawPhotos(entry) {
+  part("worklog-photos").replaceChildren(...entry.photos.map((photo, index) => {
     const item = made("li", "worklog-photo", "");
     const picture = document.createElement("img");
-    picture.alt = `Photo ${index + 1} of ${row.entry.title}`;
+    picture.alt = `Photo ${index + 1} of ${entry.title}`;
     picture.loading = "lazy";
-    picture.src = src;
+    picture.src = `/api/workshop-log/photos/${photo}`;
     const remove = /** @type {HTMLButtonElement} */ (made("button", "lists-tick", "×"));
     remove.type = "button";
     remove.setAttribute("aria-label", `Remove photo ${index + 1}`);
-    remove.addEventListener("click", () => void removePhoto(row, row.entry.photos[index]));
+    remove.addEventListener("click", () => void removePhoto(entry.id, photo));
     item.append(picture, remove);
     return item;
   }));
-  part("worklog-photo-add").hidden = row.entry.photos.length >= 6;
+  part("worklog-photo-add").hidden = entry.photos.length >= 6;
 }
 
 /**
@@ -445,96 +371,57 @@ async function readJson(url) {
  */
 async function loadChoices(entry) {
   const [library, list] = await Promise.all([readJson("/api/model-library"), readJson("/api/print-list")]);
-  if (opened?.entry.id !== entry.id) return;
+  if (openId !== entry.id) return;
   drawChoices(entry, linksFrom(library, list));
   if (library === null && list === null) part("worklog-sheet-status").textContent = "Couldn't read your models and print list, so there's nothing new to link it to just now.";
 }
 
 /**
- * @param {Row} row
- */
-function drawSent(row) {
-  part("worklog-facts").replaceChildren(...entryFacts(row).map((fact) => made("li", "small", fact)));
-  part("worklog-brain").hidden = row.sentAt !== null || shown?.brain !== true;
-}
-
-/**
  * @param {HTMLElement | null} from
- * @param {Row} row
+ * @param {Entry} entry
  */
-function openRow(from, row) {
-  opened = row;
+function openEntry(from, entry) {
+  openId = entry.id;
   removeAsked = false;
-  const log = row.book === "log" ? row.entry : null;
-  /** @type {HTMLInputElement} */ (part("worklog-title")).value = row.entry.title;
-  part("worklog-sheet-title").textContent = kindOf(row);
-  drawSent(row);
+  /** @type {HTMLInputElement} */ (part("worklog-title")).value = entry.title;
+  part("worklog-sheet-title").textContent = entry.kind === "print" ? "A print" : "A build";
+  part("worklog-facts").replaceChildren(...entryFacts(entry).map((fact) => made("li", "small", fact)));
   const holder = part("worklog-picture");
   holder.replaceChildren();
-  if (log !== null && log.print !== null && log.frame) {
+  if (entry.print !== null && entry.frame) {
     const picture = document.createElement("img");
     picture.className = "printer-camera-img";
     picture.alt = "The last picture the printer's camera took of this print";
-    picture.src = `/api/printer/prints/${log.print.id}/frame`;
+    picture.src = `/api/printer/prints/${entry.print.id}/frame`;
     holder.append(picture);
   }
-  part("worklog-lapse").hidden = log === null || log.print === null || !log.inPast;
-  /** @type {HTMLSelectElement} */ (part("worklog-worked")).value = row.worked ?? "";
+  part("worklog-lapse").hidden = entry.print === null || !entry.inPast;
+  /** @type {HTMLSelectElement} */ (part("worklog-worked")).value = entry.worked ?? "";
   const wrong = part("worklog-wrong");
-  wrong.replaceChildren(...(log === null ? [] : (shown?.wrong ?? [])).map((choice) => {
+  wrong.replaceChildren(...(shown?.wrong ?? []).map((choice) => {
     const label = made("label", "worklog-choice", "");
     const box = document.createElement("input");
     box.type = "checkbox";
     box.value = choice;
-    box.checked = log?.wrong.includes(choice) === true;
+    box.checked = entry.wrong.includes(choice);
     label.append(box, made("span", "", choice));
     return label;
   }));
-  wrong.hidden = log === null || (row.worked !== "no" && row.worked !== "partly");
-  part("worklog-tag-row").hidden = log === null;
-  /** @type {HTMLInputElement} */ (part("worklog-tag")).value = log?.tag ?? "";
+  wrong.hidden = entry.worked !== "no" && entry.worked !== "partly";
+  /** @type {HTMLInputElement} */ (part("worklog-tag")).value = entry.tag ?? "";
   const suggest = part("worklog-suggest");
-  suggest.hidden = log === null || log.suggest === null;
-  suggest.textContent = log === null || log.suggest === null ? "" : `Use “${log.suggest}”`;
-  suggest.dataset.tag = log?.suggest ?? "";
-  const notes = /** @type {HTMLTextAreaElement} */ (part("worklog-notes"));
-  notes.maxLength = log === null ? mostHandNotes : mostLogNotes;
-  notes.value = row.entry.notes;
-  drawPhotos(row);
-  part("worklog-model-row").hidden = log === null || log.print === null;
+  suggest.hidden = entry.suggest === null;
+  suggest.textContent = entry.suggest === null ? "" : `Use “${entry.suggest}”`;
+  suggest.dataset.tag = entry.suggest ?? "";
+  /** @type {HTMLTextAreaElement} */ (part("worklog-notes")).value = entry.notes;
+  drawPhotos(entry);
+  part("worklog-model-row").hidden = entry.print === null;
   choices = [];
-  if (log !== null) drawChoices(log, []);
+  drawChoices(entry, []);
   part("worklog-remove").textContent = "Delete this entry";
   part("worklog-sheet-status").textContent = "";
-  if (log !== null && log.print !== null) void loadChoices(log);
-  cardSheets?.open(/** @type {HTMLDialogElement} */ (part("worklog-sheet")), from);
-}
-
-/**
- * @param {string} print
- * @returns {Promise<boolean>}
- */
-export async function openLoggedPrint(print) {
-  const find = () => shown?.rows.find((row) => row.book === "log" && row.entry.print?.id === print);
-  if (find() === undefined) await loadWorklog();
-  const row = find();
-  if (row !== undefined) openRow(null, row);
-  return row !== undefined;
-}
-
-/**
- * @param {LogRow} row
- * @returns {HTMLElement}
- */
-function rowPicture(row) {
-  const box = made("span", "worklog-thumb", "");
-  const picture = document.createElement("img");
-  picture.alt = "";
-  picture.loading = "lazy";
-  picture.src = /** @type {string} */ (row.picture);
-  box.append(picture);
-  if (row.pictures > 1) box.append(made("span", "worklog-thumbs", `+${row.pictures - 1}`));
-  return box;
+  if (entry.print !== null) void loadChoices(entry);
+  if (from !== null) cardSheets?.open(/** @type {HTMLDialogElement} */ (part("worklog-sheet")), from);
 }
 
 /**
@@ -542,25 +429,19 @@ function rowPicture(row) {
  */
 export function showWorklog(reply) {
   shown = reply;
-  if (reply.guest === true) shutSheet();
   const view = logView(reply, filter);
   part("worklog-guest").hidden = !view.guest;
   part("worklog-count").textContent = view.count;
-  for (const id of ["worklog-find", "worklog-tools"]) part(id).hidden = view.guest;
-  for (const chip of /** @type {HTMLElement[]} */ ([...part("worklog-kinds").children])) {
-    chip.setAttribute("aria-pressed", String((chip.dataset.show ?? "") === (asked.show ?? "")));
-    const show = /** @type {Show | undefined} */ (chip.dataset.show);
-    chip.textContent = show === undefined ? "All" : `${showWords[show]}${reply.guest === true ? "" : ` ${reply.counts[show]}`}`;
-  }
+  part("worklog-tools").hidden = view.guest || reply.damaged;
+  part("worklog-build").hidden = view.guest || reply.damaged;
   for (const [id, text] of /** @type {const} */ ([["worklog-empty", view.empty], ["worklog-damaged", view.damaged], ["worklog-none", view.none], ["worklog-unmarked", view.unmarked]])) {
     part(id).textContent = text;
     part(id).hidden = text === "";
   }
   const more = part("worklog-more");
-  const all = view.rows.length + (filter === "all" ? reply.more : 0);
-  more.hidden = all <= worklogShownFirst && reply.more === 0;
-  more.textContent = showAll && reply.more === 0 ? "Show fewer" : filter === "all" ? `Show all ${all}` : reply.more === 0 ? `Show all ${all}` : "Look through all of them";
-  const rows = reply.rows.filter((row) => passes(row, filter));
+  more.hidden = view.rows.length <= worklogShownFirst;
+  more.textContent = showAll ? "Show fewer" : `Show all ${view.rows.length}`;
+  const entries = reply.entries.filter((entry) => passes(entry, filter));
   part("worklog-rows").replaceChildren(...view.rows.slice(0, showAll ? view.rows.length : worklogShownFirst).map((row, index) => {
     const item = made("li", "", "");
     const button = /** @type {HTMLButtonElement} */ (made("button", "upkeep-row", ""));
@@ -568,10 +449,8 @@ export function showWorklog(reply) {
     button.setAttribute("aria-haspopup", "dialog");
     const text = made("span", "upkeep-words", "");
     text.append(made("span", "printer-file-title", row.title), made("span", "printer-past-more", row.meta));
-    if (row.picture !== null) button.append(rowPicture(row));
-    button.append(text);
-    if (row.chip !== "") button.append(made("span", `upkeep-chip upkeep-${row.tone}`, row.chip));
-    button.addEventListener("click", () => openRow(button, rows[index]));
+    button.append(text, made("span", `upkeep-chip upkeep-${row.tone}`, row.chip));
+    button.addEventListener("click", () => openEntry(button, entries[index]));
     item.append(button);
     return item;
   }));
@@ -586,56 +465,25 @@ export function showWorklog(reply) {
     item.append(details);
     return item;
   }));
-  const open = opened === null ? undefined : reply.rows.find((row) => row.book === opened?.book && row.entry.id === opened.entry.id);
-  if (open !== undefined && /** @type {HTMLDialogElement} */ (part("worklog-sheet")).open) {
-    opened = open;
-    drawPhotos(open);
-    drawSent(open);
-  }
+  const open = openId === null ? undefined : reply.entries.find((entry) => entry.id === openId);
+  if (open !== undefined && /** @type {HTMLDialogElement} */ (part("worklog-sheet")).open) drawPhotos(open);
 }
 
 function hideEntries() {
   shown = null;
   part("worklog-count").textContent = "";
   for (const id of ["worklog-rows", "worklog-best"]) part(id).replaceChildren();
-  for (const id of ["worklog-find", "worklog-tools", "worklog-more", "worklog-best-head", "worklog-none", "worklog-unmarked", "worklog-empty", "worklog-damaged"]) part(id).hidden = true;
-  shutSheet();
-}
-
-function shutSheet() {
+  for (const id of ["worklog-tools", "worklog-build", "worklog-more", "worklog-best-head", "worklog-none", "worklog-unmarked", "worklog-empty", "worklog-damaged"]) part(id).hidden = true;
   const sheet = /** @type {HTMLDialogElement} */ (part("worklog-sheet"));
   if (sheet.open) sheet.close();
 }
 
-export async function showNewestLogged() {
-  asked.words = "";
-  asked.show = null;
-  filter = "all";
-  showAll = false;
-  /** @type {HTMLInputElement} */ (part("worklog-query")).value = "";
-  /** @type {HTMLSelectElement} */ (part("worklog-filter")).value = "all";
-  return loadWorklog();
-}
-
-/**
- * @returns {Promise<Response>}
- */
-function ask() {
-  const upto = showAll ? { upto: 2000 } : {};
-  const show = asked.show === null ? {} : { show: asked.show };
-  if (asked.words !== "") return fetch("/api/workshop-log/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q: asked.words, ...show, ...upto }) });
-  const query = new URLSearchParams(Object.entries({ ...show, ...upto }).map(([key, value]) => [key, String(value)])).toString();
-  return fetch(`/api/workshop-log/all${query === "" ? "" : `?${query}`}`);
-}
-
 export async function loadWorklog() {
   const status = part("worklog-status");
-  const run = ++asked.run;
   try {
-    const response = await ask();
+    const response = await fetch("/api/workshop-log");
     /** @type {unknown} */
     const reply = await response.json().catch(() => null);
-    if (run !== asked.run) return null;
     if (!response.ok) {
       if (response.status === 423) hideEntries();
       sayLoad(status, `Couldn't load the workshop log: ${isObject(reply) && typeof reply.error === "string" ? reply.error : `the API replied ${response.status}`}.`);
@@ -649,33 +497,28 @@ export async function loadWorklog() {
     showWorklog(reply);
     return true;
   } catch {
-    if (run !== asked.run) return null;
     sayLoad(status, "Couldn't reach the API.");
     return false;
   }
 }
 
 /**
- * @param {Row} row
- * @returns {{ url: string, body: Record<string, unknown> }}
+ * @returns {{ title?: string, tag: string | null, notes: string, worked: Worked | null, wrong: string[], model?: ModelLink | null }}
  */
-function typed(row) {
+function typed() {
+  const entry = shown?.entries.find((one) => one.id === openId);
   const worked = /** @type {HTMLSelectElement} */ (part("worklog-worked")).value;
   const title = /** @type {HTMLInputElement} */ (part("worklog-title")).value.trim();
-  const notes = /** @type {HTMLTextAreaElement} */ (part("worklog-notes")).value;
-  const said = { ...(title === "" ? {} : { title }), notes, worked: worked === "yes" || worked === "partly" || worked === "no" ? worked : null };
-  if (row.book === "notebook") return { url: `/api/workshop-log/notebook/${row.entry.id}`, body: said };
   const tag = /** @type {HTMLInputElement} */ (part("worklog-tag")).value.trim();
   const wrong = [...part("worklog-wrong").querySelectorAll("input")].filter((box) => box.checked).map((box) => box.value);
-  return { url: `/api/workshop-log/${row.entry.id}`, body: { ...said, tag: tag === "" ? null : tag, wrong: worked === "no" || worked === "partly" ? wrong : [], ...(row.entry.print === null ? {} : modelEdit(/** @type {HTMLSelectElement} */ (part("worklog-model")).value, row.entry.model, choices)) } };
+  return { ...(title === "" ? {} : { title }), tag: tag === "" ? null : tag, notes: /** @type {HTMLTextAreaElement} */ (part("worklog-notes")).value, worked: worked === "yes" || worked === "partly" || worked === "no" ? worked : null, wrong: worked === "no" || worked === "partly" ? wrong : [], ...(entry === undefined || entry.print === null ? {} : modelEdit(/** @type {HTMLSelectElement} */ (part("worklog-model")).value, entry.model, choices)) };
 }
 
 async function save() {
-  if (opened === null || bookOf(opened) === null) return;
+  if (openId === null || !entryPattern.test(openId)) return;
   const button = /** @type {HTMLButtonElement} */ (part("worklog-save"));
-  const { url, body } = typed(opened);
   button.disabled = true;
-  const done = await send(url, "PUT", body);
+  const done = await send(`/api/workshop-log/${openId}`, "PUT", typed());
   button.disabled = false;
   if (!done.ok) {
     part("worklog-sheet-status").textContent = done.says;
@@ -686,26 +529,14 @@ async function save() {
   await loadWorklog();
 }
 
-async function toBrain() {
-  const url = opened === null ? null : bookOf(opened);
-  if (url === null) return;
-  const button = /** @type {HTMLButtonElement} */ (part("worklog-brain"));
-  button.disabled = true;
-  const done = await send(`${url}/brain`, "POST");
-  button.disabled = false;
-  part("worklog-sheet-status").textContent = done.ok ? "Sent to the brain's inbox, as it was last saved." : done.says;
-  await loadWorklog();
-}
-
 async function remove() {
-  const url = opened === null ? null : changeOf(opened);
-  if (url === null) return;
+  if (openId === null || !entryPattern.test(openId)) return;
   if (!removeAsked) {
     removeAsked = true;
     part("worklog-remove").textContent = "Tap again to delete it and its photos";
     return;
   }
-  const done = await send(url, "DELETE");
+  const done = await send(`/api/workshop-log/${openId}`, "DELETE");
   if (!done.ok) {
     part("worklog-sheet-status").textContent = done.says;
     return;
@@ -716,13 +547,12 @@ async function remove() {
 }
 
 /**
- * @param {Row} row
+ * @param {string} id
  * @param {string} photo
  */
-async function removePhoto(row, photo) {
-  const url = changeOf(row);
-  if (url === null || !(row.book === "log" ? photoPattern : handPhotoPattern).test(photo)) return;
-  const done = await send(`${url}/photos/${photo}`, "DELETE");
+async function removePhoto(id, photo) {
+  if (!entryPattern.test(id) || !photoPattern.test(photo)) return;
+  const done = await send(`/api/workshop-log/${id}/photos/${photo}`, "DELETE");
   part("worklog-sheet-status").textContent = done.ok ? "Photo removed." : done.says;
   await loadWorklog();
 }
@@ -733,9 +563,9 @@ async function removePhoto(row, photo) {
 async function addPhoto(input) {
   const file = input.files?.[0];
   input.value = "";
-  const url = opened === null ? null : bookOf(opened);
+  const id = openId;
   const status = part("worklog-sheet-status");
-  if (file === undefined || url === null) return;
+  if (file === undefined || id === null || !entryPattern.test(id)) return;
   const canvas = /** @type {HTMLCanvasElement} */ (part("worklog-canvas"));
   status.textContent = "Adding the photo…";
   try {
@@ -748,12 +578,22 @@ async function addPhoto(input) {
       status.textContent = "That picture couldn't be made into a photo the hub takes.";
       return;
     }
-    const done = await send(`${url}/photos`, "POST", undefined, jpeg);
+    const done = await send(`/api/workshop-log/${id}/photos`, "POST", undefined, jpeg);
     status.textContent = done.ok ? "Photo added." : done.says;
   } catch {
     wiped(canvas);
     status.textContent = "That file isn't a picture this phone can read.";
   }
+  await loadWorklog();
+}
+
+async function logBuild() {
+  const input = /** @type {HTMLInputElement} */ (part("worklog-build-title"));
+  const title = input.value.trim();
+  if (title === "") return;
+  const done = await send("/api/workshop-log", "POST", { title });
+  part("worklog-status").textContent = done.ok ? "Logged. Tap it to say whether it worked and add photos." : done.says;
+  if (done.ok) input.value = "";
   await loadWorklog();
 }
 
@@ -769,40 +609,18 @@ export function showWorklogCard(sheets, openPast) {
   wired = true;
   cardSheets = sheets;
   playPast = openPast ?? playPast;
-  part("worklog-kinds").replaceChildren(.../** @type {(Show | null)[]} */ ([null, ...Object.keys(showWords)]).map((show) => {
-    const chip = /** @type {HTMLButtonElement} */ (made("button", "nb-chip", show === null ? "All" : showWords[show]));
-    chip.type = "button";
-    if (show !== null) chip.dataset.show = show;
-    chip.setAttribute("aria-pressed", String(show === null));
-    chip.addEventListener("click", () => {
-      asked.show = show;
-      showAll = false;
-      void loadWorklog();
-    });
-    return chip;
-  }));
-  const words = /** @type {HTMLInputElement} */ (part("worklog-query"));
-  const find = () => {
-    if (words.value.trim() === asked.words) return;
-    asked.words = words.value.trim();
-    showAll = false;
-    void loadWorklog();
-  };
-  part("worklog-search").addEventListener("submit", (event) => {
-    event.preventDefault();
-    find();
-  });
-  words.addEventListener("search", find);
   const pick = /** @type {HTMLSelectElement} */ (part("worklog-filter"));
   pick.addEventListener("change", () => {
     filter = pick.value === "worked" || pick.value === "not" || pick.value === "unmarked" ? pick.value : "all";
     if (shown !== null) showWorklog(shown);
   });
   part("worklog-more").addEventListener("click", () => {
-    const waiting = (shown?.more ?? 0) > 0;
-    showAll = waiting || !showAll;
-    if (waiting) void loadWorklog();
-    else if (shown !== null) showWorklog(shown);
+    showAll = !showAll;
+    if (shown !== null) showWorklog(shown);
+  });
+  part("worklog-build").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void logBuild();
   });
   part("worklog-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -810,22 +628,21 @@ export function showWorklogCard(sheets, openPast) {
   });
   part("worklog-worked").addEventListener("change", () => {
     const worked = /** @type {HTMLSelectElement} */ (part("worklog-worked")).value;
-    part("worklog-wrong").hidden = opened?.book !== "log" || (worked !== "no" && worked !== "partly");
+    part("worklog-wrong").hidden = worked !== "no" && worked !== "partly";
   });
   const suggest = part("worklog-suggest");
   suggest.addEventListener("click", () => {
     /** @type {HTMLInputElement} */ (part("worklog-tag")).value = suggest.dataset.tag ?? "";
   });
-  part("worklog-brain").addEventListener("click", () => void toBrain());
   part("worklog-remove").addEventListener("click", () => void remove());
   const file = /** @type {HTMLInputElement} */ (part("worklog-photo-file"));
   part("worklog-photo-add").addEventListener("click", () => file.click());
   file.addEventListener("change", () => void addPhoto(file));
   const lapse = part("worklog-lapse");
   lapse.addEventListener("click", () => {
-    const row = opened;
-    if (row === null || row.book !== "log" || row.entry.print === null) return;
-    const { id } = row.entry.print;
+    const entry = shown?.entries.find((one) => one.id === openId);
+    if (entry === undefined || entry.print === null) return;
+    const { id } = entry.print;
     const sheet = /** @type {HTMLDialogElement} */ (part("worklog-sheet"));
     sheet.addEventListener("close", () => void playPast(id, part("worklog-card")).then((how) => {
       if (how !== "open") part("worklog-status").textContent = lapseWords[how];

@@ -7,7 +7,7 @@ import Fastify from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import { createModes } from "../modes/modes.js";
-import { movedOpens, openCards, openIds, openPlaces, openSheets } from "./ids.js";
+import { openCards, openIds, openPlaces, openSheets } from "./ids.js";
 import { createOpens, mostEach, mostInBatch, mostInDay, opensStore, opensView, readBatch, readOpensFile, type OpenCounts } from "./opens.js";
 import { opensGuest, opensPhoneOnly, opensReaders, opensRoutes, opensShape, opensUnread } from "./routes.js";
 
@@ -120,19 +120,6 @@ test("the counts survive a restart, go by London's day, and batches at the same 
   assert.deepEqual([view.today, view.since, view.days], ["2026-12-15", "2026-07-02", 3]);
   assert.deepEqual(view.opened, [{ id: "lists/reminders", total: 40, last30: 40, days: 1, last: "2026-12-14" }, { id: "home", total: 26, last30: 25, days: 3, last: "2026-12-15" }]);
   assert.deepEqual(await after.kept(), { items: 3, oldest: "2026-07-02T00:00:00.000Z" });
-});
-
-test("what was counted for a page that's since moved counts for where it is now, in the list and between two days, and the file isn't rewritten", async () => {
-  const file = join(await mkdtemp(join(tmpdir(), "opens-")), "app-opens.json");
-  const text = JSON.stringify({ days: { "2026-12-12": { notebook: 4 }, "2026-12-13": { notebook: 2, "workshop/log": 3 } } });
-  await writeFile(file, text);
-  const opens = createOpens({ file });
-  const view = await opens.view(first);
-  assert.deepEqual(view.opened, [{ id: "workshop/log", total: 9, last30: 9, days: 2, last: "2026-12-13" }]);
-  assert.ok(!view.never.includes("workshop/log") && !view.never.includes("notebook"));
-  assert.deepEqual(await opens.between("2026-12-13", "2026-12-14"), { "workshop/log": 5 });
-  assert.equal(await readFile(file, "utf8"), text);
-  for (const [from, to] of Object.entries(movedOpens)) assert.deepEqual([openIds.has(from), openIds.has(to)], [false, true], from);
 });
 
 test("a day's count stops at the most, and what can't be saved isn't counted, so it isn't told twice", async () => {

@@ -81,6 +81,7 @@ export const cardRules = {
   "deals-worth": (on) => on.dealsPage === true,
   "watchers": (on) => on.watchers === true,
   "projects-card": (on) => on.projects === true,
+  "notebook-card": (on) => on.labNotebook === true,
   "uses-card": always,
   "printlist-card": always,
   "lights-card": (on) => on.lights === true,
@@ -99,7 +100,7 @@ export const cardRules = {
 };
 
 export const guestCards = [
-  "inbox-card", "shared-card", "changes-card", "lists-section", "bins-card", "deliveries-card", "here-card", "daymap-card", "wrapped-card", "routines-card", "projects-card", "home-devices", "home-explorer", "house-map", "privacy", "canvas-card", "uses-card",
+  "inbox-card", "shared-card", "changes-card", "lists-section", "bins-card", "deliveries-card", "here-card", "daymap-card", "wrapped-card", "routines-card", "notebook-card", "projects-card", "home-devices", "home-explorer", "house-map", "privacy", "canvas-card", "uses-card",
   "cantdo-card", "sensors-card",
   "printlist-card",
   "wake-card",
@@ -128,6 +129,7 @@ export const pages = [
   { id: "day", tab: "home", place: "home", name: "Your day", about: "Where you've been, and what happened", icon: "clock", tone: "yellow", views: [{ id: "map", name: "Map", cards: ["daymap-card"] }, { id: "timeline", name: "Timeline", cards: ["today-card"] }, { id: "play", name: "Play time", cards: ["playtime-card"] }, { id: "year", name: "Year", cards: ["wrapped-card"] }] },
   { id: "deals", tab: "more", place: "things", name: "Deals", about: "What's cheap now", icon: "tag", tone: "warm", views: [{ id: "best", name: "Best now", cards: ["deals"] }, { id: "type", name: "By type", cards: ["deals-types"] }, { id: "searches", name: "Searches", cards: ["deals-watching"] }, { id: "worth", name: "Worth it", cards: ["deals-worth"] }] },
   { id: "projects", tab: "more", place: "things", name: "Projects", about: "What you're building", icon: "folder", tone: "accent", views: [{ id: "list", name: "Projects", cards: ["projects-card"] }, { id: "cards", name: "Card game data", cards: ["deckbuilder-card"] }, { id: "catch-up", name: "Where was I?", cards: ["catch-up"] }] },
+  { id: "notebook", tab: "more", place: "workshop", name: "Lab notebook", about: "Boards, prints and tests", icon: "flask", tone: "mint", views: [{ id: "all", name: "Lab notebook", cards: ["notebook-card"] }] },
   { id: "parts", tab: "more", place: "workshop", name: "Parts drawer", about: "What you've got in", icon: "chip", tone: "blue", views: [{ id: "all", name: "Parts drawer", cards: ["parts-card"] }] },
   { id: "workshop", tab: "more", place: "things", name: "Workshop", about: "Everything you make with", icon: "wrench", tone: "warm", holds: true, views: [{ id: "make", name: "Make", cards: ["make-card"] }, { id: "print", name: "Print", cards: ["printlist-card", "printer-card"] }, { id: "models", name: "Models", cards: ["modellib-card", "models-card"] }, { id: "filament", name: "Filament", cards: ["filament-card", "upkeep-card"] }, { id: "log", name: "Log", cards: ["worklog-card"] }] },
   { id: "circuits", tab: "more", place: "workshop", name: "Circuit studio", about: "Build circuits, run them, learn them", icon: "bolt", tone: "yellow", views: [], file: "circuits.html" },
@@ -161,7 +163,7 @@ export const tiles = [
 export const tabIds = ["home", "media", "wall", "more"];
 
 /** @type {Record<string, string>} */
-export const movedHashes = { server: "more", wand: "wall", deck: "wall", notebook: "workshop/log" };
+export const movedHashes = { server: "more", wand: "wall", deck: "wall" };
 
 export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet"];
 
@@ -299,9 +301,8 @@ export function tilesOn(on, gone) {
  * @returns {Route}
  */
 export function routeFrom(hash) {
-  const [asked, view] = hash.replace(/^#/, "").split("/");
-  const [first, second = view] = (Object.hasOwn(movedHashes, asked) ? movedHashes[asked] : asked).split("/");
-  const page = pageOf(first);
+  const [first, second] = hash.replace(/^#/, "").split("/");
+  const page = pageOf(movedHashes[first] ?? first);
   if (page === null) return { page: "home", view: null };
   return { page: page.id, view: page.views.find((view) => view.id === second)?.id ?? null };
 }

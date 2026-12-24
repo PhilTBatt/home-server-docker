@@ -971,6 +971,53 @@
         </div>
       </div>
 
+      <div id="page-notebook" class="tab" hidden>
+        <header class="page-top">
+          <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+          <h1>Lab notebook</h1>
+          <button id="notebook-new" class="round page-action" type="button" aria-label="Log something" aria-haspopup="dialog" data-card="notebook-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+        </header>
+        <div id="notebook-card" class="stack">
+          <p id="notebook-status" class="small" aria-live="polite">Loading...</p>
+          <p id="notebook-save-status" class="small" aria-live="polite"></p>
+          <dialog id="notebook-sheet" class="sheet" aria-labelledby="notebook-new-heading">
+            <div class="sheet-top">
+              <h2 id="notebook-new-heading">Log something</h2>
+              <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+            </div>
+            <form id="notebook-form">
+              <fieldset class="nb-kinds">
+                <legend>What is it?</legend>
+                <label class="nb-kind-choice"><input type="radio" name="notebook-kind" value="board" checked> Board</label>
+                <label class="nb-kind-choice"><input type="radio" name="notebook-kind" value="print"> Print</label>
+                <label class="nb-kind-choice"><input type="radio" name="notebook-kind" value="simulation"> Simulation</label>
+                <label class="nb-kind-choice"><input type="radio" name="notebook-kind" value="experiment"> Experiment</label>
+              </fieldset>
+              <label for="notebook-title">Title</label>
+              <input id="notebook-title" maxlength="80" required>
+              <label for="notebook-notes">Notes (optional)</label>
+              <textarea id="notebook-notes" maxlength="4000" rows="4"></textarea>
+              <label for="notebook-photos">Photos (optional, up to 6)</label>
+              <input id="notebook-photos" type="file" accept="image/*" multiple>
+              <p id="notebook-chosen" class="small" aria-live="polite"></p>
+              <p class="small">Photos are made smaller on this phone and kept on the hub without their location or camera details.</p>
+              <label id="notebook-brain-row" class="nb-check" hidden><input id="notebook-brain" type="checkbox" checked> Send to the brain's inbox too</label>
+              <p id="notebook-form-status" class="small" aria-live="polite"></p>
+              <button id="notebook-save" class="primary" type="submit">Save</button>
+            </form>
+          </dialog>
+          <section class="card" aria-labelledby="notebook-find-heading">
+            <h2 id="notebook-find-heading">Find</h2>
+            <form id="notebook-search" class="nb-search" role="search">
+              <input id="notebook-query" type="search" maxlength="100" aria-label="Search the lab notebook" placeholder="resistor, PLA, servo">
+              <button type="submit">Search</button>
+            </form>
+            <div id="notebook-filter" class="nb-filter" role="group" aria-label="Show only"></div>
+          </section>
+          <div id="notebook-timeline" class="nb-timeline"></div>
+        </div>
+      </div>
+
       <div id="page-parts" class="tab" hidden>
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
@@ -1032,7 +1079,6 @@
         <header class="page-top">
           <button class="page-back" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
           <h1>Workshop</h1>
-          <button id="notebook-new" class="round page-action" type="button" aria-label="Log something" aria-haspopup="dialog" data-view="log" data-card="worklog-card" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
         </header>
         <div id="segments-workshop" class="segments" role="group" aria-label="Workshop" hidden></div>
         <div id="view-workshop-make" class="stack view" hidden>
@@ -1354,13 +1400,6 @@
             <p id="worklog-guest" class="small" hidden>Your workshop log is hidden while the hub's in guest mode.</p>
             <p id="worklog-damaged" class="small" hidden></p>
             <p id="worklog-empty" class="small" hidden></p>
-            <div id="worklog-find">
-              <form id="worklog-search" class="nb-search" role="search">
-                <input id="worklog-query" type="search" maxlength="80" aria-label="Search the log" placeholder="resistor, PLA, servo">
-                <button type="submit">Find</button>
-              </form>
-              <div id="worklog-kinds" class="nb-filter" role="group" aria-label="Show only"></div>
-            </div>
             <div id="worklog-tools" class="worklog-tools">
               <label for="worklog-filter">Show</label>
               <select id="worklog-filter">
@@ -1376,33 +1415,14 @@
             <h3 id="worklog-best-head" class="printer-sub" hidden>What works best</h3>
             <ul id="worklog-best" class="worklog-best"></ul>
             <p id="worklog-unmarked" class="small" hidden></p>
-            <p id="worklog-status" class="small" aria-live="polite"></p>
-            <dialog id="notebook-sheet" class="sheet" aria-labelledby="notebook-new-heading">
-              <div class="sheet-top">
-                <h2 id="notebook-new-heading">Log something</h2>
-                <button class="sheet-close round" type="button" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+            <form id="worklog-build" class="lists-form">
+              <label for="worklog-build-title">Log a build</label>
+              <div class="lists-add-row">
+                <input id="worklog-build-title" maxlength="80" autocomplete="off" placeholder="Room sensor board">
+                <button id="worklog-build-add" type="submit">Add</button>
               </div>
-              <form id="notebook-form">
-                <fieldset class="nb-kinds">
-                  <legend>What is it?</legend>
-                  <label class="nb-kind-choice"><input type="radio" name="notebook-kind" value="board" checked> Board</label>
-                  <label class="nb-kind-choice"><input type="radio" name="notebook-kind" value="print"> Print</label>
-                  <label class="nb-kind-choice"><input type="radio" name="notebook-kind" value="simulation"> Simulation</label>
-                  <label class="nb-kind-choice"><input type="radio" name="notebook-kind" value="experiment"> Experiment</label>
-                </fieldset>
-                <label for="notebook-title">Title</label>
-                <input id="notebook-title" maxlength="80" required>
-                <label for="notebook-notes">Notes (optional)</label>
-                <textarea id="notebook-notes" maxlength="4000" rows="4"></textarea>
-                <label for="notebook-photos">Photos (optional, up to 6)</label>
-                <input id="notebook-photos" type="file" accept="image/*" multiple>
-                <p id="notebook-chosen" class="small" aria-live="polite"></p>
-                <p class="small">Photos are made smaller on this phone and kept on the hub without their location or camera details.</p>
-                <label id="notebook-brain-row" class="nb-check" hidden><input id="notebook-brain" type="checkbox" checked> Send to the brain's inbox too</label>
-                <p id="notebook-form-status" class="small" aria-live="polite"></p>
-                <button id="notebook-save" class="primary" type="submit">Save</button>
-              </form>
-            </dialog>
+            </form>
+            <p id="worklog-status" class="small" aria-live="polite"></p>
             <dialog id="worklog-sheet" class="sheet" aria-labelledby="worklog-sheet-title">
               <div class="sheet-top">
                 <h2 id="worklog-sheet-title"></h2>
@@ -1422,11 +1442,9 @@
                   <option value="no">No</option>
                 </select>
                 <div id="worklog-wrong" class="worklog-wrong" role="group" aria-label="What went wrong" hidden></div>
-                <div id="worklog-tag-row" class="worklog-model-row">
-                  <label for="worklog-tag">Kind of thing (your tag, like phone stand)</label>
-                  <input id="worklog-tag" maxlength="30" autocomplete="off" autocapitalize="off">
-                  <button id="worklog-suggest" class="plain" type="button" hidden></button>
-                </div>
+                <label for="worklog-tag">Kind of thing (your tag, like phone stand)</label>
+                <input id="worklog-tag" maxlength="30" autocomplete="off" autocapitalize="off">
+                <button id="worklog-suggest" class="plain" type="button" hidden></button>
                 <div id="worklog-model-row" class="worklog-model-row">
                   <label for="worklog-model">The model it was</label>
                   <select id="worklog-model"></select>
@@ -1439,7 +1457,6 @@
                 <canvas id="worklog-canvas" class="worklog-file" width="1" height="1" hidden></canvas>
                 <p id="worklog-sheet-status" class="small" aria-live="polite"></p>
                 <button id="worklog-save" class="primary" type="submit">Save</button>
-                <button id="worklog-brain" type="button" hidden>Send to the brain</button>
                 <button id="worklog-remove" class="plain" type="button">Delete this entry</button>
               </form>
             </dialog>
