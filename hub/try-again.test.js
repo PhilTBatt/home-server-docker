@@ -49,7 +49,7 @@ const routes = {
   "door-card": ["/api/door"],
   "sensors-card": ["/api/sensors"],
   "guide-card": ["/api/guides"],
-  "gadgets-card": ["/api/gadgets", "/api/gadgets/moves"],
+  "gadgets-card": ["/api/gadgets", "/api/gadgets/moves", "/api/gadgets/pico", "/api/sensors"],
   "doctor-card": ["/api/system/doctor"],
   "explain-card": ["/api/explain/latest"],
   "alerts-card": ["/api/system/alerts"],

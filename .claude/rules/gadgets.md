@@ -3,6 +3,9 @@ paths:
   - "api/src/modules/gadgets/**"
   - "hub/gadgets-card.js"
   - "hub/gadgets-card.test.js"
+  - "hub/gadgets-pico.js"
+  - "hub/gadgets-pico.test.js"
+  - "hub/gadgets-shapes.js"
 ---
 
 # Gadgets
@@ -60,4 +63,8 @@ paths:
 - `music-playlist` (patch 743) takes a `playlist`: exactly `spotify:playlist:` and 22 letters and digits (`playlistPattern` in `moves.ts`), checked when it's saved and again when the press runs (a file edited by hand is only checked for its outline when it's read, and the play route would take a track or an album), and never an album, a link or a name. It runs `POST /spotify/play` with that `uri`, the route Jarvis's `spotify_play` calls, and is the music's fifth move in `guestRefusedMoves`. Its words are fixed ("Playing the playlist"): never fetch or show the playlist's name on a gadget, since that is a second call to Spotify on every press and outside text on its screen.
 - The page picks a playlist from `GET /spotify/playlists`, which refuses the phone's login in guest mode (`playlistsGuest`, 409); the hub's token and Jarvis's still read it. No default key plays a playlist: it would be a guess.
 - A playlist Spotify won't start is told in `client.ts` (`playlistGone`), for voice and buttons alike, only when Spotify gave no reason code and no device was named. Whether Spotify really answers 404 or 400 for a deleted or private playlist isn't in its documentation and hasn't been tried.
+- One dialog, `gadgets-sheet`, holds every pane, and `showPane` shows exactly one. Shutting it (`forgetToken`, then `forgetPico`) empties the token, the Wi-Fi boxes and the set-up file: a new pane that holds anything secret is emptied there too. The set-up text is never put in the page, only in a `Blob` for the save link; closing without saving says the token is lost, because making the file has already stopped the old one.
+- A move may carry `notFor` (kinds that may not have it): `offered` leaves it out for them. `takes: "playlist"` is asked from `GET /spotify/playlists` only once that move is picked, or once when a saved button has one; a saved address is never shown, only its name, "a playlist that's gone", or nothing when the list couldn't be read.
 - **A test board runs no move** (record 0344): a program on it holds its token and can send any press. `notFor` on each entry of `moves` in `moves.ts` (the kinds that may not have it, from `runsNothing`) is the one table: `barredFor(kind, id)` is asked when a button is set (400 `buttonBarred`), when the buttons are read (`buttonsOf` drops the move), as a press runs (`run` in `presses.ts`) and in `jarvisRunner`, and `GET /gadgets/moves` sends the same `notFor` for the page to offer from. Never give the kind `test` a move, and never check a kind anywhere else.
+- `sensors-sheet` and `gadgets-sheet` are direct children of `gadgets-card`, never inside a box the page hides: an open dialog in a hidden box draws nothing and still takes every tap. `emptyBoards` shuts the first, `shutSheet` the second, and guests and a lockdown do both.
+- A list that lands late (`listCame`) redraws the choice with what the box holds now, never the saved value over it. The card draws before it asks for names (`nameChoices`), so a slow Spotify never leaves it blank.

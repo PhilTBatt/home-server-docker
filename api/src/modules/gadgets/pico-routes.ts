@@ -35,12 +35,15 @@ export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf 
   };
 }
 
-export function picoShown(on: boolean, saved: SavedParts, updates: Updates, now: () => Date) {
+export function picoShown(on: boolean, saved: SavedParts, updates: Updates, now: () => Date, running: (id: string) => number | null = () => null) {
   return (gadget: Gadget): object => {
     if (!on || !isPicoKind(gadget.kind)) return {};
     const parts = saved.of(gadget);
     const version = manifestOf(parts).version;
-    return { parts, version, update: updates.view(gadget.id, version, now().getTime()) };
+    const update = updates.view(gadget.id, version, now().getTime());
+    const ran = running(gadget.id);
+    const later = update.heardAt !== null && ran !== null && ran > Date.parse(update.heardAt);
+    return { parts, version, update: later ? { ...update, heardAt: new Date(ran).toISOString() } : update };
   };
 }
 
