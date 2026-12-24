@@ -97,7 +97,7 @@ test("More's row keeps up with the lockdown after you've left a PIN half typed o
 
 test("a tap on Try again always asks, whatever's open or was just said on that card", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "POST /api/explain": offline } });
-  await page.open("projects");
+  await page.open("projects/list");
   page.replies["/api/projects"] = offline;
   await page.pass(6 * 60_000, 30_000);
   const again = () => page.byId("projects-card").querySelector(".try-again");
@@ -283,7 +283,7 @@ test("while a film search is up YouTube is read once a minute, as it is without 
 
 test("an open project keeps the next step you're typing, and the list's own header stays away", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  await page.open("projects");
+  await page.open("projects/list");
   const late = await held(page, "/api/projects");
   await page.click(page.byId("projects-list").children[0]);
   page.byId("project-next-text").value = "half typed words";
@@ -367,7 +367,7 @@ test("the barcode camera stops as you leave the Parts drawer, even one still sta
 
 test("a next step half typed as the login ran out is there when that project's next opened", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
-  await page.open("projects");
+  await page.open("projects/list");
   await page.click(page.byId("projects-list").children[0]);
   page.byId("project-next-text").value = "half typed words";
   page.replies["/api/talk/status"] = () => replied(401, { error: "log in" });
@@ -376,7 +376,7 @@ test("a next step half typed as the login ran out is there when that project's n
   page.byId("token").value = "made-up";
   page.byId("login-form").requestSubmit();
   await page.settle();
-  await page.open("projects");
+  await page.open("projects/list");
   await page.click(page.byId("projects-list").children[0]);
   assert.equal(page.byId("project-next-text").value, "half typed words");
 });
@@ -512,7 +512,7 @@ test("when the hub can't say what's switched on, every tab says so, and the line
 
 test("logging in again after the login ran out on a device's page leaves no page of the old visit open", async () => {
   const page = await openPage({ features: { ...featuresOf("all") }, replies: pageReplies() });
-  await page.open("projects");
+  await page.open("projects/list");
   await page.click(page.byId("projects-list").children[0]);
   assert.equal(page.shown("project-page"), true);
   page.byId("project-next-text").value = "half typed words";
@@ -525,7 +525,7 @@ test("logging in again after the login ran out on a device's page leaves no page
   await page.settle();
   assert.equal(page.shown("dashboard"), true);
   assert.equal(page.byId("project-page").hidden, true);
-  await page.open("projects");
+  await page.open("projects/list");
   await page.click(page.byId("projects-list").children[1]);
   assert.notEqual(page.byId("project-next-text").value, "half typed words", "another project's next step is its own");
   await page.back();

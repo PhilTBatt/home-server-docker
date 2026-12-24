@@ -151,7 +151,7 @@ test("the leave nudge's link says he's on his way once, whether the app was open
 
 test("a section's tile and page are there exactly while one of its cards is on, and a link to one that's off lands on its tab", async () => {
   const sections = pages.filter((one) => !isTab(one.id));
-  const always = ["circuits", "health", "pc", "room", "security", "settings", "uses", "workshop"];
+  const always = ["circuits", "health", "pc", "projects", "room", "security", "settings", "uses", "workshop"];
   const none = await openPage({ features: featuresOf("none"), replies: pageReplies() });
   assert.deepEqual(tiles(none).sort(), always);
   const all = await openPage({ features: featuresOf("all"), replies: pageReplies() });
@@ -164,14 +164,13 @@ test("a section's tile and page are there exactly while one of its cards is on, 
   }
 });
 
-test("a projects link waits for the hub's projects, and goes up to More with no tile if the hub has none after all", async () => {
-  const page = await openPage({ features: { projects: true }, replies: pageReplies(), hash: "#projects" });
+test("a link to his code waits for the hub's projects, and goes to what he's making if the hub has none after all", async () => {
+  const page = await openPage({ features: { projects: true }, replies: pageReplies(), hash: "#projects/list" });
   assert.equal(where(page), "projects");
   assert.ok(page.byId("projects-list").children.length > 0);
-  const none = await openPage({ features: { projects: true }, replies: { ...pageReplies(), "/api/projects": () => replied(404, { error: "switched off" }) }, hash: "#projects" });
+  const none = await openPage({ features: { projects: true }, replies: { ...pageReplies(), "/api/projects": () => replied(404, { error: "switched off" }) }, hash: "#projects/list" });
   await none.pass(5);
-  assert.equal(where(none), "more");
-  assert.equal(tiles(none).includes("projects"), false);
+  assert.deepEqual([where(none), none.shown("view-projects-making"), none.shown("projects-card")], ["projects", true, false]);
 });
 
 test("opening the app asks for each thing once, and so does opening a page", async () => {

@@ -39,6 +39,7 @@ function guestReplies() {
     "/api/cant-do": { ...good["/api/cant-do"], lines: [], guest: true },
     "/api/daymap": { kind: "daymap", guest: true, day: "today" },
     "/api/projects/last": { guest: true, last: null },
+    "/api/projects/making": { ...good["/api/projects/making"], guest: true, projects: [] },
     "/api/routines": () => replied(403, { error: "Routines can't be seen or changed in guest mode" }),
     "/api/privacy": () => replied(409, { error: "Not in guest mode" }),
   };
@@ -61,7 +62,7 @@ function holding(page, path) {
 
 test("each card whose routes the hub answers differently with guests here is on the list, and a new one goes on it or gets a reason here", () => {
   const told = {
-    "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/print-list": "printlist-card", "/printer": "printer-card", "/models": "models-card", "/model-library": "modellib-card", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": null, "/projects": "projects-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card", "/wake-light": "wake-card", "/scenes": "scenes-card", "/sensors": "sensors-card", "/filament": "filament-card", "/workshop-log": "worklog-card",
+    "/inbox": "inbox-card", "/shared": "shared-card", "/changes": "changes-card", "/lists": "lists-section", "/print-list": "printlist-card", "/printer": "printer-card", "/models": "models-card", "/model-library": "modellib-card", "/deliveries": "deliveries-card", "/wrapped": "wrapped-card", "/routines": "routines-card", "/notebook": null, "/projects": "projects-card", "/projects/making": "making-card", "/devices": "home-devices", "/explorer": "home-explorer", "/house-map": "house-map", "/privacy": "privacy", "/canvas/pages": "canvas-card", "/cant-do": "cantdo-card", "/wake-light": "wake-card", "/scenes": "scenes-card", "/sensors": "sensors-card", "/filament": "filament-card", "/workshop-log": "worklog-card",
     "/bench": null, "/circuits": null, "/door": null, "/design": null, "/five-a-side": null, "/google": null, "/guides": null, "/opens": "uses-card", "/page-review": null, "/pc/photo-check": null, "/restart": null, "/roadmap": null, "/room-twin": null, "/search": null, "/settings": null, "/shapes": null, "/spotify": null, "/train-explorer": null, "/train-lines": null, "/train-share": null, "/wall": null, "/wall/claudepage": null, "/wall/look": null, "/wall/map/marks": null, "/wall/opened": null,
   };
   const found = new Set([...api.matchAll(/prefix: "(\/[a-z/-]+)".*\bguest(?:Now)?(?::|,)/g)].map((one) => one[1]));
@@ -251,7 +252,7 @@ test("an inbox item or a project that's open shuts as guests come, and a half-ty
   assert.equal(page.byId("read-sheet").open, false);
   Object.assign(page.replies, pageReplies());
   await page.pass(10_000, 1_000);
-  await page.open("projects");
+  await page.open("projects/list");
   await page.click(page.byId("projects-list").children[0]);
   page.byId("project-next-text").value = "Order the";
   page.replies["/api/mode"] = mode("guest");

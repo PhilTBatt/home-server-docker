@@ -1,5 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
+import { addToProject } from "./making-card.js";
 import { entryFrom, mostNotes as mostHandNotes, photoLongSide } from "./notebook.js";
 import { drawnOn, jpegOf, wiped } from "./photo-in.js";
 
@@ -510,16 +511,51 @@ function openRow(from, row) {
   cardSheets?.open(/** @type {HTMLDialogElement} */ (part("worklog-sheet")), from);
 }
 
+/** @typedef {"open" | "gone" | "unread"} Opened */
+
 /**
  * @param {string} print
- * @returns {Promise<boolean>}
+ * @returns {Promise<Opened>}
  */
 export async function openLoggedPrint(print) {
-  const find = () => shown?.rows.find((row) => row.book === "log" && row.entry.print?.id === print);
-  if (find() === undefined) await loadWorklog();
+  return openFound((row) => row.book === "log" && row.entry.print?.id === print);
+}
+
+/**
+ * @param {(row: Row) => boolean} wanted
+ * @returns {Promise<Opened>}
+ */
+async function openFound(wanted) {
+  const find = () => shown?.rows.find(wanted);
+  let read = find() !== undefined || (await loadWorklog()) !== false;
+  if (find() === undefined && (asked.words !== "" || asked.show !== null || (shown?.more ?? 0) > 0)) {
+    asked.words = "";
+    asked.show = null;
+    showAll = true;
+    /** @type {HTMLInputElement} */ (part("worklog-query")).value = "";
+    read = (await loadWorklog()) !== false;
+  }
   const row = find();
-  if (row !== undefined) openRow(null, row);
-  return row !== undefined;
+  if (row === undefined) return read ? "gone" : "unread";
+  openRow(null, row);
+  return "open";
+}
+
+/**
+ * @param {string} id
+ * @returns {Promise<Opened>}
+ */
+export async function openLoggedEntry(id) {
+  const [book, entry] = id.split("/");
+  return openFound((row) => row.book === book && row.entry.id === entry);
+}
+
+/**
+ * @param {Row} row
+ * @returns {import("./making.js").Piece}
+ */
+export function pieceOf(row) {
+  return row.book === "log" && row.entry.print !== null ? { kind: "print", id: row.entry.print.id, name: row.entry.title } : { kind: "log", id: `${row.book}/${row.entry.id}`, name: row.entry.title };
 }
 
 /**
@@ -817,6 +853,9 @@ export function showWorklogCard(sheets, openPast) {
     /** @type {HTMLInputElement} */ (part("worklog-tag")).value = suggest.dataset.tag ?? "";
   });
   part("worklog-brain").addEventListener("click", () => void toBrain());
+  part("worklog-project").addEventListener("click", () => {
+    if (opened !== null) void addToProject(pieceOf(opened), part("worklog-project"));
+  });
   part("worklog-remove").addEventListener("click", () => void remove());
   const file = /** @type {HTMLInputElement} */ (part("worklog-photo-file"));
   part("worklog-photo-add").addEventListener("click", () => file.click());

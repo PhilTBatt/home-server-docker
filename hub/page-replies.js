@@ -185,6 +185,7 @@ function eachReply() {
     "/api/parts": fixture("parts-card", "fixture"),
     "/api/deckbuilder": fixture("deckbuilder-card", "all"),
     "/api/projects/last": { guest: false, last: { kind: "circuit", id: "0a1b2c3d", name: "Night light", changed: away(-2 * hour) } },
+    "/api/projects/making": { guest: false, damaged: false, projects: [{ id: "0a0b0c0d", name: "Walker", next: { text: "Order the servos", at: away(-hour) }, notes: "Four legs", made: away(-3 * day), changed: away(-hour), links: [{ kind: "circuit", id: "0a1b2c3d", name: "Night light", at: away(-2 * day), here: true }, { kind: "model", id: "000000aa", name: "Cable clip v3", at: away(-day), here: true }] }, { id: "0a0b0c0e", name: "Desk lamp", next: null, notes: "", made: away(-5 * day), changed: away(-4 * day), links: [] }], most: { projects: 60, links: 200, name: 60, next: 200, notes: 4000 } },
     "/api/projects": JSON.parse(fixture("projects", "answerText")),
     "/api/deals/status": { lastRun: away(-4 * minute), callsToday: 120, callsPerDay: 1000, alertsToday: 2, alertsPerDay: 20, note: null, problems: [], quiet: null, digest: null },
     "/api/deals/matches": [matches("ram", "DDR4 RAM", "ram", 23), matches("sff", "Small PC", "whole pc", 4), matches("ssd", "NVMe SSD", "storage", 0)],

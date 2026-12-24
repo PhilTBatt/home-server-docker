@@ -73,7 +73,8 @@
       "mcp__hub__set_lights",
       "mcp__hub__set_scene",
       "mcp__hub__open_door",
-      "mcp__hub__stop_door"
+      "mcp__hub__stop_door",
+      "mcp__hub__add_to_project"
     ],
     "allow": [
       "mcp__hub__get_status",

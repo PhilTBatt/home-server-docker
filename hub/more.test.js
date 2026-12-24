@@ -89,14 +89,14 @@ test("a row is there exactly when one of its cards is on: Health, Security and t
     return { page, rows: Object.keys({ ...doors(page, "things"), ...doors(page, "server"), ...doors(page, "settings") }) };
   };
   const none = await of({});
-  assert.deepEqual(none.rows, ["Workshop", "My room", "Health", "Security", "Switches and settings", "What I use"]);
+  assert.deepEqual(none.rows, ["Projects", "Workshop", "My room", "Health", "Security", "Switches and settings", "What I use"]);
   assert.equal(none.page.shown("your-things"), true);
-  for (const [flag, name] of /** @type {const} */ ([["deals", "Deals"], ["projects", "Projects"], ["devices", "Around the house"], ["explorer", "Around the house"], ["houseMap", "Around the house"], ["roomTwin", "Around the house"], ["imageUpdates", "Updates"]])) {
+  for (const [flag, name] of /** @type {const} */ ([["deals", "Deals"], ["devices", "Around the house"], ["explorer", "Around the house"], ["houseMap", "Around the house"], ["roomTwin", "Around the house"], ["imageUpdates", "Updates"]])) {
     const on = await of({ [flag]: true });
     assert.deepEqual(on.rows.filter((one) => !none.rows.includes(one)), [name], flag);
   }
   const { "/api/lockdown": _off, ...unlocked } = pageReplies();
-  assert.deepEqual((await of({}, unlocked)).rows, ["Workshop", "My room", "Health", "Switches and settings", "What I use"], "with the lockdown's routes off and nothing else on, Security goes");
+  assert.deepEqual((await of({}, unlocked)).rows, ["Projects", "Workshop", "My room", "Health", "Switches and settings", "What I use"], "with the lockdown's routes off and nothing else on, Security goes");
   const knows = await of({ privacy: true }, unlocked);
   assert.ok(knows.rows.includes("Security"), "its one row is still reached through it");
   await knows.page.open("privacy");
