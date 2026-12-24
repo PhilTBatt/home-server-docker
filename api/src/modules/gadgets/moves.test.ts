@@ -41,7 +41,7 @@ function rig(more: { locked?: () => boolean; saved?: string; answer?: (ask: RunA
 }
 
 test("the list of moves has every move the brief names, each once, with a plain name, and nothing on the never-list", () => {
-  assert.deepEqual(moves.map((move) => move.id), ["next-page", "previous-page", "next-tab", "previous-tab", "up", "close", "home", "open-page", "menu", "pick", "tell-me-more", "menu-up", "menu-down", "menu-left", "menu-right", "menu-close", "scene", "lights-on", "lights-off", "lights-dim", "music-play-pause", "music-next", "music-previous", "music-volume", "timer", "talk", "stop-talking", "mute", "louder", "quieter"]);
+  assert.deepEqual(moves.map((move) => move.id), ["next-page", "previous-page", "next-tab", "previous-tab", "up", "close", "home", "open-page", "menu", "pick", "tell-me-more", "menu-up", "menu-down", "menu-left", "menu-right", "menu-close", "scene", "lights-on", "lights-off", "lights-switch", "lights-dim", "music-play-pause", "music-next", "music-previous", "music-volume", "music-playlist", "timer", "talk", "stop-talking", "mute", "louder", "quieter"]);
   for (const move of moves) {
     assert.match(move.id, /^[a-z-]{1,32}$/);
     assert.match(move.name, /^[\x20-\x7E]{2,60}$/);
@@ -71,6 +71,10 @@ test("a button can only be set to a move on the list that suits it, with what it
   assert.deepEqual(readButtonSet({ press: { move: "open-page", with: "weather" }, hold: { move: "timer", with: 10 } }), { press: { move: "open-page", with: "weather" }, hold: { move: "timer", with: 10 } });
   assert.deepEqual(readButtonSet({}), {});
   for (const bad of [null, [], { press: { move: "unmute" } }, { press: { move: "door-open" } }, { press: { move: "nonsense" } }, { hold: { move: "next-page" } }, { press: { move: "open-page" } }, { press: { move: "open-page", with: "Not A Page" } }, { press: { move: "next-page", with: "weather" } }, { press: { move: "timer", with: 0 } }, { press: { move: "timer", with: 181 } }, { press: { move: "timer", with: "10" } }, { press: { move: "music-volume", with: 101 } }, { press: { move: "scene", with: "a b" } }, { press: { move: "close", extra: 1 } }, { tap: { move: "close" } }]) assert.equal(readButtonSet(bad), null, JSON.stringify(bad));
+  const playlist = "spotify:playlist:0123456789abcdefghijAB";
+  assert.deepEqual(readButtonSet({ press: { move: "music-playlist", with: playlist }, hold: { move: "music-playlist", with: playlist } }), { press: { move: "music-playlist", with: playlist }, hold: { move: "music-playlist", with: playlist } });
+  assert.equal(readButtonSet({ turn: { move: "music-playlist" } }), null, "a dial can't play one");
+  for (const odd of [undefined, "", 7, "0123456789abcdefghijAB", "spotify:playlist:0123456789abcdefghijA", "spotify:playlist:0123456789abcdefghijABC", "spotify:playlist:0123456789abcdefghij-B", `${playlist}\n`, ` ${playlist}`, "spotify:album:0123456789abcdefghijAB", "spotify:track:0123456789abcdefghijAB", "spotify:artist:0123456789abcdefghijAB", "https://open.spotify.com/playlist/0123456789abcdefghijAB", "My morning mix"]) assert.equal(readButtonSet({ press: { move: "music-playlist", with: odd } }), null, String(odd));
   assert.deepEqual([withFits("percent", 0), withFits("percent", 100), withFits("minutes", 180), withFits("playlist", "spotify:playlist:0123456789abcdefghijAB"), withFits("playlist", "https://example.com")], [true, true, true, true, false]);
 });
 

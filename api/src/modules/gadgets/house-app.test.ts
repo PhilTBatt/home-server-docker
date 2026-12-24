@@ -10,12 +10,15 @@ import { roomParts } from "../lights/setup.js";
 import { pretendWiz } from "../lights/stand-in.js";
 import { createModes } from "../modes/modes.js";
 import { createReminders } from "../reminders/reminders.js";
-import type { SignInStatus, SpotifyAuth } from "../spotify/auth.js";
-import { createSpotifyClient } from "../spotify/client.js";
-import { standInClientId, standInRedirect, standInSpotify } from "../spotify/stand-in.js";
+import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
+import { notSignedIn, SpotifyProblem, type SignInStatus, type SpotifyAuth } from "../spotify/auth.js";
+import { createSpotifyClient, noDevice, playlistGone } from "../spotify/client.js";
+import { playlistsGuest, switchedOffError } from "../spotify/routes.js";
+import { standInClientId, standInRedirect, standInSpotify, type StandInReply } from "../spotify/stand-in.js";
 import { createGadgets } from "./gadgets.js";
-import { guestRefusedMoves, notInGuestSaid } from "./house-moves.js";
-import { nothingSet, turnSaid } from "./presses.js";
+import { guestRefusedMoves, houseRunner, notInGuestSaid, oddPlaylist } from "./house-moves.js";
+import { moveOf } from "./moves.js";
+import { lockedSaid, nothingSet, turnSaid } from "./presses.js";
 import { fewest, fromServer, hub, jarvis, nets, page, phone } from "./test-app.js";
 
 const ceiling = "192.168.1.50";
@@ -23,10 +26,15 @@ const desk = "192.168.1.51";
 const lit = { LIGHTS: "on", LIGHTS_BULBS: `ceiling:big light@${ceiling},desk@${desk}` };
 const music = { SPOTIFY: "on", SPOTIFY_CLIENT_ID: standInClientId, SPOTIFY_REDIRECT_URI: standInRedirect };
 
-function spotifyParts(state: { playing: boolean; active: boolean }) {
+const mix = "spotify:playlist:0123456789abcdefghijAB";
+
+function spotifyParts(state: { playing: boolean; active: boolean; play?: StandInReply; signedOut?: boolean }) {
   const spotify = standInSpotify((request) => {
     const path = request.url.pathname.replace(/^\/v1/, "");
     if (request.method === "GET" && path === "/me/player") return state.active ? { status: 200, body: { is_playing: state.playing, progress_ms: 1, device: { id: "0d1841b0976bae2a3a310dd74c0f3df354899bc8", name: "Desk speaker", type: "Speaker", is_active: true, volume_percent: 40 } } } : { status: 204 };
+    if (path === "/me/player/play" && state.play !== undefined) return state.play;
+    if (path === "/me") return { status: 200, body: { id: "me" } };
+    if (path === "/me/playlists") return { status: 200, body: { total: 1, items: [{ id: mix.slice(-22), name: "Morning\u202e\u0007 mix", uri: mix, owner: { id: "me" }, collaborative: false, public: false, tracks: { total: 12 } }] } };
     if (path === "/me/player/play") state.playing = true;
     if (path === "/me/player/pause") state.playing = false;
     return { status: 204 };
@@ -36,23 +44,28 @@ function spotifyParts(state: { playing: boolean; active: boolean }) {
     finishSignIn: async () => ({ signedIn: true, scopes: [] }),
     signOut: async () => undefined,
     status: async (): Promise<SignInStatus> => ({ signedIn: true, scopes: [], signedInAt: "2026-11-27T00:00:00.000Z", refreshedAt: null, signingIn: false, problem: null }),
-    accessToken: async () => "access-1",
+    accessToken: async () => {
+      if (state.signedOut === true) throw new SpotifyProblem(409, notSignedIn);
+      return "access-1";
+    },
     forgetAccess: () => undefined,
   };
   const calls = () => spotify.seen.map((one) => `${one.method} ${one.url.pathname.replace(/^\/v1/, "")}${one.url.search}`);
   return { parts: { auth, client: createSpotifyClient({ auth, fetcher: spotify.fetcher, now: () => 0 }) }, calls, seen: spotify.seen };
 }
 
-async function houseApp(settings: Record<string, string>, more: { spotify?: ReturnType<typeof spotifyParts> } = {}) {
+async function houseApp(settings: Record<string, string>, more: { spotify?: ReturnType<typeof spotifyParts>; lockdown?: true } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "gadgets-house-"));
-  const config = readConfig({ ...fewest, ...sessionsOn, ...settings });
+  const config = readConfig({ ...fewest, ...sessionsOn, ...settings, ...(more.lockdown === undefined ? {} : { LOCKDOWN: "on" }) });
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
+  const lockdown = more.lockdown === undefined ? undefined : createLockdown({ file: lockdownPath(dir) });
+  await lockdown?.load();
   const wiz = pretendWiz();
   const reminders = createReminders({ store: { load: async () => "missing", save: async () => {} }, send: async () => {} });
   const file = join(dir, "gadgets.json");
   const gadgets = createGadgets({ file });
   await gadgets.load();
-  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, reminders, spotify: more.spotify?.parts, room: config.room?.lights === undefined || config.room.lights === null ? undefined : roomParts(config, { wiz: wiz.ask }).room, scenesFile: join(dir, "scenes.json"), gadgets: { gadgets, file, nets, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json") }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
+  const app = await buildApp({ logger: false, loginSessions: testSessions(), config, modes, lockdown, reminders, spotify: more.spotify?.parts, room: config.room?.lights === undefined || config.room.lights === null ? undefined : roomParts(config, { wiz: wiz.ask }).room, scenesFile: join(dir, "scenes.json"), gadgets: { gadgets, file, nets, waitMs: 60, buttonsFile: join(dir, "gadget-buttons.json") }, pcFile: join(dir, "pc.json"), circuitsFile: join(dir, "circuits.json"), opensFile: join(dir, "opens.json") });
   const asked = (await app.inject({ method: "POST", url: "/gadgets/pair/ask", headers: hub, payload: { kind: "pad", name: "Sofa pad" } })).json();
   await app.inject({ method: "POST", url: "/gadgets/pair/allow", cookies: phone, headers: page, payload: { ask: asked.ask } });
   const { token, id } = (await app.inject({ method: "POST", url: "/gadgets/pair/claim", headers: hub, payload: { ask: asked.ask, secret: asked.secret } })).json() as { token: string; id: string };
@@ -66,7 +79,7 @@ async function houseApp(settings: Record<string, string>, more: { spotify?: Retu
     const reply = await app.inject({ method: "PUT", url: `/gadgets/${id}/buttons/${button}`, cookies: phone, headers: page, payload: to });
     assert.equal(reply.statusCode, 200, reply.body);
   };
-  return { app, wiz, send, set, modes, id };
+  return { app, wiz, send, set, modes, lockdown, id };
 }
 
 const pilot = (wiz: ReturnType<typeof pretendWiz>, address: string) => wiz.bulbs.get(address)?.pilot;
@@ -154,6 +167,85 @@ test("with nothing playing anywhere, play or pause asks Spotify to play and pass
   await pad.app.close();
 });
 
+test("a button set to a playlist plays it by the one call POST /spotify/play makes when Jarvis asks for it, once a press or a hold, and says so without its name", async () => {
+  const spotify = spotifyParts({ playing: false, active: true });
+  const voice = spotifyParts({ playing: false, active: true });
+  const pad = await houseApp(music, { spotify });
+  const other = await houseApp(music, { spotify: voice });
+  await pad.set("lt", { press: { move: "music-playlist", with: mix } });
+  await pad.set("view", { press: { move: "home" }, hold: { move: "music-playlist", with: mix } });
+  const pressed = await pad.send("lt");
+  assert.deepEqual([pressed.ok, pressed.did, pressed.said, pressed.again, pressed.hold, pressed.holding], [true, "music-playlist", "Playing the playlist", null, null, false]);
+  for (const action of ["again", "up", "alive"]) await pad.send("lt", action);
+  assert.equal((await other.app.inject({ method: "POST", url: "/spotify/play", headers: jarvis, payload: { uri: mix } })).statusCode, 200);
+  const sent = (one: ReturnType<typeof spotifyParts>) => one.seen.map((each) => `${each.method} ${each.url.pathname}${each.url.search} ${each.body}`);
+  assert.deepEqual(sent(spotify), [`PUT /v1/me/player/play {"context_uri":"${mix}"}`]);
+  assert.deepEqual(sent(spotify), sent(voice), "one call, and the same one the route makes for Jarvis");
+  assert.equal((await pad.send("view")).hold !== null, true);
+  const held = await pad.send("view", "held");
+  assert.deepEqual([held.ok, held.did, held.said, held.holding, spotify.seen.length], [true, "music-playlist", "Playing the playlist", false, 2]);
+  await pad.app.close();
+  await other.app.close();
+});
+
+test("a playlist button is refused in the words the play route gives Jarvis: Spotify switched off, not signed in, nothing to play on, and a playlist that's gone or private; locked down nothing is asked", async () => {
+  const refusals: [string, Parameters<typeof spotifyParts>[0] | null, string, string][] = [
+    ["switched off", null, switchedOffError, "switched off"],
+    ["signed out", { playing: false, active: true, signedOut: true }, notSignedIn, "nothing there"],
+    ["nothing to play on", { playing: false, active: false, play: { status: 404, body: { error: { status: 404, message: "No active device found", reason: "NO_ACTIVE_DEVICE" } } } }, noDevice, "nothing there"],
+    ["gone", { playing: false, active: true, play: { status: 404, body: { error: { status: 404, message: "Not found" } } } }, playlistGone, "nothing there"],
+    ["not allowed", { playing: false, active: true, play: { status: 400, body: { error: { status: 400, message: "Bad request" } } } }, playlistGone, "nothing there"],
+  ];
+  for (const [what, state, said, why] of refusals) {
+    const pad = await houseApp(state === null ? {} : music, state === null ? {} : { spotify: spotifyParts(state) });
+    await pad.set("lt", { press: { move: "music-playlist", with: mix } });
+    const pressed = await pad.send("lt");
+    const route = await pad.app.inject({ method: "POST", url: "/spotify/play", headers: jarvis, payload: { uri: mix } });
+    assert.deepEqual([pressed.ok, pressed.did, pressed.why, pressed.said, route.json().error], [false, "music-playlist", why, said, said], what);
+    await pad.app.close();
+  }
+  const spotify = spotifyParts({ playing: false, active: true });
+  const pad = await houseApp(music, { spotify, lockdown: true });
+  await pad.set("lt", { press: { move: "music-playlist", with: mix } });
+  await pad.lockdown?.lock("phone", new Date());
+  const pressed = await pad.send("lt");
+  assert.deepEqual([pressed.ok, pressed.why, pressed.said, spotify.calls()], [false, "locked", lockedSaid, []]);
+  await pad.app.close();
+});
+
+test("only a playlist's own address is kept on a button or played: anything else is refused when it's saved, and one written into the file by hand is never sent to Spotify", async () => {
+  const pad = await houseApp(music, { spotify: spotifyParts({ playing: false, active: true }) });
+  for (const odd of [mix.replace("playlist", "album"), mix.replace("playlist", "track"), `${mix}A`, "https://open.spotify.com/playlist/0123456789abcdefghijAB", "Morning mix"]) {
+    const reply = await pad.app.inject({ method: "PUT", url: `/gadgets/${pad.id}/buttons/lt`, cookies: phone, headers: page, payload: { press: { move: "music-playlist", with: odd } } });
+    assert.equal(reply.statusCode, 400, odd);
+  }
+  await pad.app.close();
+  const asked: string[] = [];
+  const run = houseRunner(async (method, url) => (asked.push(`${method} ${url}`), { code: 200, body: {} }), { guest: () => false });
+  const move = moveOf("music-playlist");
+  assert.ok(move !== null);
+  const press = (what: string) => run({ move, how: "press", with: what, button: "lt", gadget: { id: "pad-1", name: "Sofa pad", kind: "pad", addedAt: "2026-12-24T10:00:00.000Z", tokenAt: "2026-12-24T10:00:00.000Z" } });
+  for (const odd of [mix.replace("playlist", "album"), mix.replace("playlist", "track"), `${mix}/../next`]) assert.deepEqual(await press(odd), { ok: false, why: "nothing there", said: oddPlaylist }, odd);
+  assert.deepEqual(asked, []);
+  assert.equal((await press(mix)).ok, true);
+  assert.deepEqual(asked, ["POST /spotify/play"]);
+});
+
+test("the phone is told the move takes a playlist and reads the ones to choose from with its login, cleaned; with guests here the phone's list is shut and the hub's own read isn't", async () => {
+  const pad = await houseApp(music, { spotify: spotifyParts({ playing: false, active: true }) });
+  const { moves } = (await pad.app.inject({ url: "/gadgets/moves", cookies: phone, headers: page })).json() as { moves: { id: string }[] };
+  assert.deepEqual(moves.find((move) => move.id === "music-playlist"), { id: "music-playlist", name: "Play a playlist", suits: ["press", "hold"], takes: "playlist", group: "house", there: true });
+  const read = (who: object) => pad.app.inject({ url: "/spotify/playlists?limit=50&offset=0", ...who });
+  const list = await read({ cookies: phone, headers: page });
+  assert.equal(list.statusCode, 200, list.body);
+  assert.deepEqual(list.json(), { playlists: [{ id: mix.slice(-22), name: "Morning mix", uri: mix, yours: true, collaborative: false, public: false, tracks: 12 }], total: 1, more: false });
+  await pad.modes.set({ mode: "guest", by: "phone", until: null }, new Date());
+  const shut = await read({ cookies: phone, headers: page });
+  assert.deepEqual([shut.statusCode, shut.json()], [409, playlistsGuest]);
+  assert.equal((await read({ headers: hub })).statusCode, 200);
+  await pad.app.close();
+});
+
 test("a timer button starts the same timer POST /reminders makes: a reminder marked as a timer, that many minutes from now, once a press", async () => {
   const pad = await houseApp({});
   await pad.set("lt", { press: { move: "timer", with: 10 } });
@@ -180,7 +272,7 @@ test("a timer button starts the same timer POST /reminders makes: a reminder mar
   await pad.app.close();
 });
 
-test("a dial's turn on a button, even one set to a move that suits a dial, changes nothing and says plainly that turning isn't here yet", async () => {
+test("a dial's turn on a button that has only a press set, even a press that suits a dial, changes nothing and says plainly that nothing is set for turning it", async () => {
   const spotify = spotifyParts({ playing: true, active: true });
   const pad = await houseApp({ ...lit, ...music }, { spotify });
   await pad.set("lt", { press: { move: "lights-dim", with: 40 } });
@@ -208,10 +300,11 @@ test("with guests here the lights' and scenes' buttons do exactly what the route
   await pad.set("ls", { press: { move: "music-play-pause" } });
   await pad.set("rs", { press: { move: "music-previous" } });
   await pad.set("menu", { press: { move: "music-volume", with: 30 } });
+  await pad.set("lb", { press: { move: "music-playlist", with: mix } });
   await pad.modes.set({ mode: "guest", by: "phone", until: null }, new Date());
   const routes: Record<string, [string, object]> = { lt: ["/lights/set", { target: "all", on: false }], view: ["/spotify/next", {}], share: ["/reminders", { text: "5 minute timer", at: new Date(Date.now() + 5 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"), timer: true }], xbox: ["/scenes/film/set", {}] };
   const timersBefore = (await pad.app.inject({ url: "/reminders", headers: hub })).body;
-  const refused = { view: "music-next", share: "timer", ls: "music-play-pause", rs: "music-previous", menu: "music-volume" };
+  const refused = { view: "music-next", share: "timer", ls: "music-play-pause", rs: "music-previous", menu: "music-volume", lb: "music-playlist" };
   for (const [button, move] of Object.entries(refused)) {
     const pressed = await pad.send(button);
     assert.deepEqual([pressed.ok, pressed.why, pressed.said, pressed.did], [false, "guest", notInGuestSaid, move], button);

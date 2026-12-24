@@ -179,6 +179,8 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-24: Your light strip can show what I'm doing, in the wall's own blue: steady while I listen, breathing while I think, a gentle beat while I talk, then back to exactly what it was. It starts off: switch it on from your phone's Switches page.
 - 2026-12-24: There are cases to print for the controller, the shortcut pad with a knob for each dial, and the room box, and a frosted dome for the wooden light. Open the model designer on your phone and start from a board case.
 - 2026-12-24: The circuit studio has your starter kit's joystick, keypad, screen, servo and distance sensor. Each has a starter that runs, and it warns you when one's wired wrong, like the distance sensor's 5 volt echo going straight into the Pico.
+- 2026-12-24: There's a shortcut pad to build: sixteen keys for pages, scenes, music and a timer, a dial that dims the lights, a small screen that says what a key did, and a buzz. A new lesson in the circuit studio walks you through it.
+- 2026-12-24: Say walk me through the shortcut pad and I take you through building it a step at a time, the buzz motor last. Its lesson in the circuit studio now has the real keypad on the board to press.
 
 ## Already told
 

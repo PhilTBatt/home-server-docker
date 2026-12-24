@@ -9,6 +9,7 @@ import { libraryMost, playlistAddMost, playlistsMost, repeatModes, searchDefault
 
 export const switchedOffError = "Spotify is switched off";
 export const spotifyGuest = { error: "Spotify sign-in is refused while the hub is in guest mode: switch guest mode off first" };
+export const playlistsGuest = { error: "Your playlists aren't shown while the hub is in guest mode" };
 export const queryMost = 200;
 export const seekMostMs = 24 * 60 * 60 * 1000;
 export const noCover = { error: "No such cover" };
@@ -143,6 +144,7 @@ export const spotify: FastifyPluginAsync<{ features: Features; spotify?: Spotify
   });
 
   app.get("/playlists", async (request, reply) => {
+    if (request.caller === "login" && options.guest?.() === true) return reply.code(409).send(playlistsGuest);
     const page = readPage(request.query);
     if (typeof page === "string") return reply.code(400).send({ error: page });
     return answer(reply, () => use().client.playlists(page.limit, page.offset));
