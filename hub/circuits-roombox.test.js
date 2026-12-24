@@ -257,9 +257,9 @@ test("the filament box program takes a BME280 as well as an SHT40, and posts onl
   near(post.body.readings.pressure, 1013, 0.2, "pressure");
 });
 
-const partsOn = (/** @type {string[]} */ parts) => {
-  const given = files.boardFilesFor("import gadget_link\nimport part_sensors\n");
-  return { ...given, "secrets.py": `${given["secrets.py"]}GADGET = True\nPARTS = ${JSON.stringify(parts)}\n` };
+const partsOn = (/** @type {string[]} */ parts, more = "") => {
+  const given = files.boardFilesFor(`import gadget_link\n${parts.map((part) => `import part_${part}`).join("\n")}\n`);
+  return { ...given, "secrets.py": `${given["secrets.py"]}GADGET = True\nFITTED = ${JSON.stringify(parts)}\n${more}` };
 };
 
 test("the room box's own program: the link first, then the sensors part, which posts as the gadget and at once when something moves or the light changes a lot", () => {
@@ -306,8 +306,8 @@ test("a room box with a sensor missing posts what it has, and one with none says
 });
 
 test("a room box set up by its fitted parts gets each part's files after the ones they import, and the whole set fits the simulated Pico", () => {
-  const given = files.boardFilesFor(files.gadgetProgramWith(["sensors", "tags"]));
-  assert.deepEqual(Object.keys(given), ["secrets.py", "network.py", "socket.py", "ssl.py", "ntptime.py", "gadget_link.py", "sht40.py", "bh1750.py", "bme280.py", "veml7700.py", "room_sensors.py", "part_sensors.py", "mfrc522.py", "part_tags.py"]);
+  const given = files.boardFilesFor(files.gadgetProgramWith(["sensors", "tags", "light"]));
+  assert.deepEqual(Object.keys(given), ["secrets.py", "network.py", "socket.py", "ssl.py", "ntptime.py", "gadget_link.py", "sht40.py", "bh1750.py", "bme280.py", "veml7700.py", "room_sensors.py", "part_sensors.py", "mfrc522.py", "part_tags.py", "part_light.py"]);
   assert.ok(Object.keys(given).length <= engine.fileRules.most);
   assert.notEqual(engine.installer(given), null);
   assert.deepEqual(Object.keys(files.boardFilesFor("import gadget_link\nimport part_sensors\n")).slice(8), ["bme280.py", "veml7700.py", "room_sensors.py", "part_sensors.py"]);
@@ -453,6 +453,113 @@ print("back", *state())
   assert.equal(run.until(() => run.state.ended, 8), true, run.state.text);
   assert.equal(run.state.error, null, run.state.text);
   assert.deepEqual(run.lines().slice(-2), ["start 1 131 128 64", "back 2 131 128 64"]);
+});
+
+/** @param {number} level */
+const dutyOf = (level) => (level / 100) ** 2.2;
+
+test("the lamp part on the simulated Pico: off at boot and until told, then PWM on GP22 at the level the hub gives, faded there", () => {
+  const untold = bench(box, { code: files.gadgetProgram, files: partsOn(["light"]) });
+  untold.go(4);
+  assert.ok(untold.lines().includes("I am test-1 with 1 parts"), untold.state.text);
+  assert.equal(untold.state.error, null, untold.state.text);
+  assert.equal(untold.pins[22].use, "pwm");
+  assert.equal(untold.pins[22].duty, 0, "a hub that has said no level leaves the lamp off");
+  const told = bench(box, { code: files.gadgetProgram, files: partsOn(["light"], 'LAMP = {"v": 3, "level": 60}\n') });
+  /** @type {number[]} */
+  const seen = [];
+  for (let step = 0; step < 100; step += 1) {
+    told.go(0.05);
+    seen.push(told.pins[22].duty);
+  }
+  assert.equal(told.state.error, null, told.state.text);
+  near(seen[seen.length - 1], dutyOf(60), 0.01, "the duty for 60 percent");
+  const rising = seen.filter((duty) => duty > 0.001 && duty < dutyOf(60) - 0.01);
+  assert.ok(rising.length >= 1, "it fades up through levels in between, never one jump");
+  assert.equal(told.state.running, true);
+});
+
+test("the lamp part shows what Jarvis is doing with brightness, drawn on the Pico from a state: breathing while he thinks, steady while he listens", () => {
+  /** @param {string} lamp @param {number} seconds */
+  const duties = (lamp, seconds) => {
+    const run = bench(box, { code: files.gadgetProgram, files: partsOn(["light"], `LAMP = ${lamp}\n`) });
+    run.go(6);
+    /** @type {number[]} */
+    const seen = [];
+    for (let step = 0; step < seconds * 20; step += 1) {
+      run.go(0.05);
+      seen.push(run.pins[22].duty);
+    }
+    assert.equal(run.state.error, null, run.state.text);
+    return seen;
+  };
+  const thinking = duties('{"v": 4, "level": 0, "show": "thinking"}', 5);
+  near(Math.max(...thinking), dutyOf(70), 0.02, "the top of a breath");
+  near(Math.min(...thinking), dutyOf(70 * 0.25), 0.02, "the bottom of a breath");
+  const listening = duties('{"v": 5, "level": 0, "show": "listening", "dim": True}', 2);
+  near(Math.max(...listening), dutyOf(15), 0.005, "steady and dim at bedtime");
+  near(Math.min(...listening), dutyOf(15), 0.005, "steady and dim at bedtime");
+  for (const [level, seen] of [[20, 10], [5, 2.5]]) {
+    const low = duties(`{"v": 7, "level": ${level}, "show": "listening", "dim": True}`, 1);
+    near(Math.max(...low), dutyOf(seen), 0.0002, `a lamp at ${level} goes down at bedtime, never up`);
+    near(Math.min(...low), dutyOf(seen), 0.0002, `a lamp at ${level} goes down at bedtime, never up`);
+  }
+  const odd = duties('{"v": 6, "level": 250, "show": "dancing"}', 1);
+  assert.equal(Math.max(...odd), 0, "a level or a show it doesn't know is not taken");
+});
+
+test("dim at bedtime never makes the lamp brighter than 15 or than it already was, at any level, and there's always a change to see", () => {
+  const run = bench(box, { code: `import gadget_link
+import part_light
+peaks = {}
+for dim in (True, False):
+    part_light.names["dim"] = dim
+    found = []
+    for level in range(101):
+        part_light.names["level"] = level
+        found.append(part_light.peak())
+    print("dim" if dim else "bright", found)
+` });
+  assert.equal(run.until(() => run.state.ended, 8), true, run.state.text);
+  assert.equal(run.state.error, null, run.state.text);
+  /** @param {string} word @returns {number[]} */
+  const peaks = (word) => JSON.parse(run.lines().find((line) => line.startsWith(`${word} [`))?.slice(word.length + 1) ?? "[]");
+  const dim = peaks("dim");
+  assert.equal(dim.length, 101);
+  assert.equal(dim[0], 15, "a lamp that's off comes on at 15");
+  for (let level = 1; level <= 100; level += 1) assert.ok(dim[level] > 0 && dim[level] <= 15 && dim[level] <= level / 2, `${level} goes to ${dim[level]}`);
+  assert.deepEqual([dim[1], dim[4], dim[8], dim[30], dim[100]], [0.5, 2, 4, 15, 15]);
+  const bright = peaks("bright");
+  for (let level = 0; level <= 100; level += 1) assert.ok(Math.abs(bright[level] - level) >= 20, `${level} goes to ${bright[level]}`);
+});
+
+test("the lamp part keeps to what the notes say: off at boot, one ask on the link's own connection, a state not frames, and no second connection", () => {
+  const text = onDisk("part_light.py");
+  assert.equal(files.boardShared["part_light.py"], text);
+  assert.ok(text.includes("lamp.duty_u16(0)") && text.indexOf("lamp.duty_u16(0)") < text.indexOf("def take("), "the lamp is put at nothing before anything else");
+  assert.ok(text.includes('link.ask("GET", "/gadgets/mine?light=%d.%d" % (have, level))'), "the level rides on the gadget's own read");
+  assert.equal(/import (socket|ssl|network|requests)/.test(text), false, "it opens nothing of its own");
+  assert.equal(/open\(|json\.dump/.test(text), false, "it keeps no level on the Pico, so it is off again after a restart");
+  assert.ok(text.includes('look in ("listening", "thinking", "speaking")'));
+  assert.ok(notes.includes("`part_light.py`"));
+});
+
+test("the lamp's build steps say what keeps it safe: 5 V from USB and never mains, everything unplugged, the plus wire found with the meter, the resistor left in line, and plainly what needs solder", () => {
+  const guide = course.lessonById("room-box").guide;
+  const from = guide.wiring.findIndex((/** @type {string} */ line) => line.startsWith("The lamp, with everything unplugged first"));
+  const lamp = guide.wiring.slice(from, from + 6).join(" ");
+  assert.ok(from > 0 && from + 6 === guide.wiring.length - 1, "the lamp's six steps come just before the soldering step, which stays last");
+  for (const words of [/everything unplugged first/, /5 V USB light/, /Nothing here is mains/, /43 ohm resistor stays on the lamp, in line/, /meter on DC volts/, /plus 5 V, the red probe is on plus/, /lever connector/, /VBUS \(pin 40\)/, /GND \(pin 38\)/, /GP22 \(pin 29\)/, /names printed beside the board's socket/, /What needs solder for the lamp: nothing, if its wires hold/, /Never twist and tape them/]) assert.match(lamp, words);
+  assert.equal(/\b(230|240) ?V\b|live wire|neutral/i.test(lamp), false, "no step goes near mains");
+  assert.equal(Number(/^SIGNAL = (\d+)$/m.exec(onDisk("part_light.py"))?.[1]), 22, "the code switches the pin the steps wire");
+  assert.ok(guide.safety.some((/** @type {string} */ line) => line.includes("never join it to anything with a mains plug")));
+  assert.ok(guide.checks.some((/** @type {string} */ line) => line.includes("4.5 to 5.2 V")));
+  assert.ok(guide.unconfirmed.some((/** @type {string} */ line) => line.includes("about 40 mA is a guess")));
+  assert.ok(guide.setup.some((/** @type {string} */ line) => line.startsWith("For the lamp: ")));
+  assert.match(lamp, /Put each of the plug end's two bare wires in a lever connector of its own, so they can't touch\. Only then plug it into a USB charger/);
+  assert.match(guide.parts.find((/** @type {any} */ part) => part.what.startsWith("Lever connectors")).note, /^For finding the plus wire/);
+  assert.match(guide.trouble.join(" "), /After a restart it goes back to the level it had, unless the hub has restarted too/);
+  assert.match(guide.notCovered.join(" "), /The wooden lamp\. The studio has no switch board, so the Room box starter runs the sensors only/);
 });
 
 test("a tag already lying on the reader as the box starts does nothing: it counts once it has been lifted and tapped", () => {

@@ -4,8 +4,9 @@ import { mostPostBytes, readPost } from "../sensors/reader.js";
 import { boardFast, boardRefused, boardShape, sensorsOff } from "../sensors/routes.js";
 import type { SensorParts } from "../sensors/setup.js";
 import { gadgetIdPattern, mostGadgets, type Gadget, type Gadgets } from "./gadgets.js";
+import type { Lamp } from "./lamp.js";
 import { gadgetOptions } from "./options.js";
-import { gadgetParts, isPicoKind, kindNames, kindParts, manifestOf, picoKinds, programTexts, readParts, readRoot, type SavedParts } from "./pico.js";
+import { gadgetParts, isPicoKind, kindNames, kindParts, manifestOf, picoKinds, pinShared, programTexts, readParts, readRoot, type SavedParts } from "./pico.js";
 import { readSetupAsk, secretsText, setupName, setupText } from "./pico-setup.js";
 import type { ScreenOf } from "./screen.js";
 import { gadgetNotSaved, gadgetOf, gadgetOnly, gadgetsCallers, gadgetsFull, gadgetsGuest, gadgetsLocked, gadgetUnknown, refusedTap, type GadgetsOptions } from "./routes.js";
@@ -21,12 +22,13 @@ export const fileUnknown = { error: "That isn't one of this gadget's files" };
 
 export type PicoOptions = Pick<GadgetsOptions, "gadgets" | "origins" | "guest" | "locked"> & { on: boolean; saved: SavedParts; server: string; sensors?: SensorParts; root?: () => Promise<string | null>; now?: () => Date };
 
-export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf | undefined = () => undefined) {
-  return (gadget: Gadget, have?: unknown): object | Promise<object> => {
+export function picoMine(on: boolean, saved: SavedParts, screen: () => ScreenOf | undefined = () => undefined, lamp: () => Lamp | undefined = () => undefined) {
+  return (gadget: Gadget, query?: Readonly<Record<string, unknown>>): object | Promise<object> => {
     if (!on || !isPicoKind(gadget.kind)) return {};
     const parts = saved.of(gadget);
-    const mine = { parts, version: manifestOf(parts).version };
-    const more = have === undefined || !parts.includes("screen") ? undefined : screen()?.(gadget, have);
+    const asked = typeof query?.light === "string" && parts.includes("light") ? lamp()?.asked(query.light) : undefined;
+    const mine = { parts, version: manifestOf(parts).version, ...(asked == null ? {} : { light: asked }) };
+    const more = query?.have === undefined || !parts.includes("screen") ? undefined : screen()?.(gadget, query.have);
     return more === undefined ? mine : more.then((shown) => ({ ...mine, ...shown }));
   };
 }
@@ -64,7 +66,7 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     const ask = body as Record<string, unknown>;
     const name = tidyName(ask.name);
     const parts = isPicoKind(ask.kind) ? readParts(ask.parts, ask.kind) : null;
-    if (Object.keys(ask).sort().join(",") !== "kind,name,parts" || !isPicoKind(ask.kind) || name === null || parts === null) return reply.code(400).send(picoShape);
+    if (Object.keys(ask).sort().join(",") !== "kind,name,parts" || !isPicoKind(ask.kind) || name === null || parts === null) return reply.code(400).send(pinShared(ask.parts) ?? picoShape);
     const added = await gadgets.add({ name, kind: ask.kind }, now());
     if (added === "full") return reply.code(409).send(gadgetsFull);
     if (added === "not saved") return reply.code(500).send(gadgetNotSaved);
@@ -85,7 +87,7 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     if (!isPicoKind(gadget.kind)) return reply.code(409).send(notPico);
     const body = request.body as Record<string, unknown> | null;
     const parts = typeof body === "object" && body !== null && !Array.isArray(body) && Object.keys(body).join(",") === "parts" ? readParts(body.parts, gadget.kind) : null;
-    if (parts === null) return reply.code(400).send(partsShape);
+    if (parts === null) return reply.code(400).send(pinShared(body?.parts) ?? partsShape);
     if (!(await saved.set(gadget.id, parts))) return reply.code(500).send(gadgetNotSaved);
     return { id: gadget.id, parts, version: manifestOf(parts).version };
   });

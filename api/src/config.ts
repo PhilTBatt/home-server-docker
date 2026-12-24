@@ -859,7 +859,7 @@ function readSettings(env: Record<string, string | undefined>): Config {
   const wledText = wledOn ? read("WLED_URL", true) : "";
   const wledUrl = wledText === "" ? "" : readWledUrl(wledText);
   if (wledUrl === null) notAllowed.push("WLED_URL (the WLED controller's own address on your home network, http with an IPv4 address in 10.x, 172.16.x to 172.31.x or 192.168.x and an optional port, like http://192.168.1.40)");
-  const jarvisLight = readJarvisLight(readChoice("JARVIS_LIGHT", ["off", "on"] as const, false) === "on", { strip: wledOn });
+  const jarvisLight = readJarvisLight(readChoice("JARVIS_LIGHT", ["off", "on"] as const, false) === "on", { strip: wledOn, lamp: env.PICO_GADGETS === "on" });
   notAllowed.push(...jarvisLight.notAllowed);
   const roomRead = readRoom(env, { lightsOn: readChoice("LIGHTS", ["off", "on"] as const, false) === "on", wledUrl: wledOn ? wledUrl : null, wakeOn: readChoice("WAKE_LIGHT", ["off", "on"] as const, false) === "on" }, privateIPv4);
   notAllowed.push(...roomRead.notAllowed);

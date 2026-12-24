@@ -1552,6 +1552,7 @@ const gloveGuide: BuildGuide = {
 
 const bme280Sheet = { title: "Bosch Sensortec: BME280 data sheet", url: "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf" };
 const veml7700Note = { title: "Vishay: Designing the VEML7700 Into an Application (document 84323)", url: "https://www.vishay.com/docs/84323/designingveml7700.pdf" };
+const mosfetDriver = { title: "Adafruit: MOSFET driver for motors, solenoids and LEDs (product 5648)", url: "https://www.adafruit.com/product/5648" };
 const mfrc522Sheet = { title: "NXP: MFRC522 data sheet", url: "https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf" };
 
 export const roomBoxPins: readonly { what: string; pin: string; solder: boolean }[] = [
@@ -1574,7 +1575,7 @@ export const roomBoxSolder = "NEEDS SOLDER, so it comes last and the box is whol
 
 const roomBoxGuide: BuildGuide = {
   title: "The real room box",
-  intro: "A Pico on a shelf in your room, fed by a USB charger: a BME280 for temperature, humidity and air pressure, a VEML7700 for light and a small motion sensor. It is one of your gadgets, so it joins through the gadget link and takes only the parts you say are fitted. The tag reader is the one part that needs solder, so it comes last.",
+  intro: "A Pico on a shelf in your room, fed by a USB charger: a BME280 for temperature, humidity and air pressure, a VEML7700 for light and a small motion sensor, and the wooden lamp through a small switch board. It is one of your gadgets, so it joins through the gadget link and takes only the parts you say are fitted. The tag reader is the one part that needs solder, so it comes last.",
   parts: [
     { what: "Raspberry Pi Pico WH, or the Pico 2 W until the WHs come", count: 1, note: "With its header pins fitted. The W matters: it is the one with Wi-Fi." },
     { what: "Waveshare BME280 temperature, humidity and pressure sensor, with its own lead", count: 1, note: "No solder: the lead plugs onto the board." },
@@ -1582,6 +1583,9 @@ const roomBoxGuide: BuildGuide = {
     { what: "Small motion sensor (AM312 type), 3 pins", count: 1, note: "No solder. 3.3 V is fine for this one, unlike the kit's bigger motion sensor, which needs 5 V." },
     { what: "Breadboard and jumper wires", count: 1 },
     { what: "Micro-USB lead that carries data, and a USB charger", count: 1 },
+    { what: "Adafruit MOSFET driver board and a 3-pin JST PH lead for it", count: 1, note: "No solder: the lead plugs in and the lamp's two wires go under its screw terminals." },
+    { what: "Wooden USB light base, with the frosted dome printed for it", count: 1, note: "5 V from USB, never mains. Its lead is cut, so check you are happy to before you start." },
+    { what: "Lever connectors, 2 of them", count: 1, note: "For finding the plus wire, and if the lamp's wires don't reach the board." },
     { what: "RC522 tag reader with its fob, from the kit", count: 1, note: `${roomBoxSolder}: its header pins come loose in the bag.` },
   ],
   wiring: [
@@ -1590,7 +1594,12 @@ const roomBoxGuide: BuildGuide = {
     "VEML7700 by its STEMMA QT lead: red to the plus rail, black to the minus rail, blue (SDA) to GP4 and yellow (SCL) to GP5. The two sensors share those two pins.",
     `Motion sensor: its plus pin to the plus rail, its minus pin to the minus rail, OUT to ${boxPin("Motion sensor OUT")}. Read the three names on yours before it goes in: the order differs between makers.`,
     "Keep the BME280 on its lead, a hand's width from the Pico and not above it. The Pico runs warm, which would make the temperature read high and the humidity low. The hub shows what the sensor reads, with nothing taken off, so where the sensor sits is the whole fix.",
-    `${boxPin("Lamp switch board signal")}, with ${boxPin("Lamp switch board power")} and a GND pin beside it, is kept for the lamp's switch board. Leave them free.`,
+    "The lamp, with everything unplugged first: the Pico's USB lead out, and the lamp's own plug out of any charger. It is a 5 V USB light. Nothing here is mains, and nothing with a mains plug on it is part of this.",
+    "Cut the lamp's lead a hand's width from its USB plug and strip 6 mm from the two wires on both cut ends. The round white board with the 43 ohm resistor stays on the lamp, in line, as it is: it is what limits the LED's current.",
+    "Find the lamp's plus wire. Put each of the plug end's two bare wires in a lever connector of its own, so they can't touch. Only then plug it into a USB charger, and with the meter on DC volts put a probe in each connector: when it reads plus 5 V, the red probe is on plus. That wire's colour is plus on the lamp's side too. Unplug the offcut and put it away.",
+    "Lamp to the switch board's screw terminals, the two marked for the load: plus wire to its plus, the other to its minus. If the wires don't reach, join each to a length of wire with a lever connector. Tug each one: it must not pull out.",
+    `The switch board's 3-pin lead to the Pico: its power wire to ${boxPin("Lamp switch board power")}, its ground wire to GND (pin 38), its signal wire to ${boxPin("Lamp switch board signal")}. Go by the names printed beside the board's socket, not by wire colour. VBUS is the USB's own 5 V, so the lamp is fed by whatever feeds the Pico.`,
+    "What needs solder for the lamp: nothing, if its wires hold in the screw terminals or the lever connectors. If they are too thin to grip, they need tinning or a soldered joint, so leave the lamp until the soldering iron arrives. Never twist and tape them.",
     `${roomBoxSolder}: the RC522 tag reader. Solder its 8-pin header first. Then 3.3V to the plus rail and GND to the minus rail, SDA (its chip select) to ${boxPin("Tag reader SDA, its chip select")}, SCK to ${boxPin("Tag reader SCK")}, MOSI to ${boxPin("Tag reader MOSI")}, MISO to ${boxPin("Tag reader MISO")} and RST to ${boxPin("Tag reader RST")}. Leave IRQ alone. Never give it 5 V: that kills the reader.`,
   ],
   meter: meterPrimer,
@@ -1598,6 +1607,8 @@ const roomBoxGuide: BuildGuide = {
     "Continuity, power off: the plus rail to the minus rail must not beep.",
     "Continuity: GP4 to both SDA pins beeps, GP5 to both SCL pins beeps, and GP4 to GP5 does not.",
     "DC volts, powered: plus rail to minus rail reads 3.2 to 3.4 V.",
+    "The lamp, before any power: continuity from the lamp's plus wire to its other wire must not beep, and neither wire beeps to a Pico GND pin.",
+    "The lamp, powered and switched on at full from the phone: DC volts across the switch board's two load terminals reads 4.5 to 5.2 V. Switched off: under half a volt.",
     "With the tag reader fitted: its 3.3V pin to its GND pin reads 3.2 to 3.4 V, never 5.",
   ],
   setup: [
@@ -1612,6 +1623,7 @@ const roomBoxGuide: BuildGuide = {
     "On the laptop: delete gadget-setup.py. It holds your Wi-Fi password and the box's token. Done when: it is nowhere on the laptop or in the repo.",
     "On the phone: open My room, then Sensors. Done when: the room box shows a temperature, humidity, pressure, light and whether anything moved.",
     "Where it will live: unplug it from the laptop and feed it from any USB charger. It starts by itself. Done when: readings keep arriving with the laptop shut.",
+    "For the lamp: on the phone tick Light for the box on the Gadgets page, and add part_light.py on the Pico if it says part light not started. Done when: My room, Lights shows Wooden lamp with a slider, the slider dims the real lamp, and Turn off puts it out.",
     `After the soldering iron arrives: wire the tag reader, then on the phone tick Tag reader for the box, and on the Pico add part_tags.py and mfrc522.py if it says part tags not started. Done when: tapping a tag or the fob prints a tag was tapped, and it shows on the Gadgets page as Tag and two characters, ready to be given something to do.`,
     'A case: on the phone, More, Workshop, Models, Design something with Claude, then pick Room box case under Start from a board case (needs MODEL_DESIGN on). Done when: the board sits in it with its USB socket reachable and the BME280 in the pocket at its far end, on its lead, a wall away from the Pico.',
   ],
@@ -1624,10 +1636,13 @@ const roomBoxGuide: BuildGuide = {
     "It says movement all the time with no motion sensor fitted: GP15 is pulled low inside the Pico, so on a Pico WH something else is on GP15. A Pico 2 W may do it by itself: its early chips (before the version marked A4) have a fault that lets a pulled-low pin drift high. Fit the sensor, or join GP15 to GND through 8.2 kilohms or less.",
     "It prints part tags not started: no tag reader answers: the reader has no power, a wire is on the wrong pin, or its header isn't soldered through. The rest of the box carries on without it.",
     "A tag does nothing: the hub has never been told what it's for. Tap it once, then give it something to do on the Gadgets page.",
+    "The lamp never lights: the load wires are the wrong way round (an LED only lights one way: swap them), or the signal wire isn't on GP22. After a restart it goes back to the level it had, unless the hub has restarted too: then it stays off until you switch it on from the phone.",
     "Thonny loses the board about 8 seconds after you press Stop: that is the watchdog restarting it, as it would after a real hang, and nothing can switch it off. Type what you need straight after Stop, or press Stop again once it is back. For a new set-up file the same: Stop, then Run straight after. Nothing on the Pico changes until the shell says wrote.",
+    "The lamp shows as not answering on the phone: the box isn't running, or Light isn't ticked for it. The hub drops a change the lamp doesn't pick up within three seconds, so nothing switches it on later by surprise.",
   ],
   notCovered: [
     "Wi-Fi and the encrypted connection. The studio's network, socket and ssl are stand-ins that always join, check nothing and only print the post. The real ones take seconds and can fail.",
+    "The wooden lamp. The studio has no switch board, so the Room box starter runs the sensors only and nothing there lights. The lamp's own program has only run on the simulated Pico in the hub's tests.",
     "The tag reader. The studio has no RC522, so its driver was only run against a pretend reader on a desktop build of the same MicroPython.",
     "The real Pico. The studio simulates the original Pico (RP2040). This code uses nothing that differs on a Pico WH or a Pico 2 W, but it has not run on either.",
     "A sensor's warm-up, drift and placement. A real BME280 near a warm Pico reads high, and a motion sensor takes up to a minute to settle after power-up.",
@@ -1635,7 +1650,8 @@ const roomBoxGuide: BuildGuide = {
   safety: [
     "Everything here runs from USB's 5 V and the Pico's 3.3 V. Nothing in this build touches mains.",
     "Wire with the USB lead out. Check the meter's readings before the first power-up.",
-    "Every part here is fed from 3V3(OUT), never VBUS: the Pico's pins are not 5 V tolerant, and 5 V kills the tag reader.",
+    "Every sensor here is fed from 3V3(OUT), never VBUS: the Pico's pins are not 5 V tolerant, and 5 V kills the tag reader. Only the lamp's switch board takes VBUS, and only its signal wire meets a Pico pin.",
+    "The lamp is 5 V from USB and stays that way. Unplug the Pico and the lamp before touching its wires, keep bare ends apart, and never join it to anything with a mains plug.",
     "A tag's number never leaves the box. The box turns it into a name with a key it made itself and keeps to itself, and only that name is sent, so the hub can't show, log or leak the number.",
     "gadget-setup.py holds your Wi-Fi password and the box's token. Delete it from the laptop once it has run. Never put it in the repo or send it to anyone.",
   ],
@@ -1645,6 +1661,8 @@ const roomBoxGuide: BuildGuide = {
     "The tag reader's driver follows NXP's data sheet for the MFRC522. Copies of that chip are common in kits and may answer a little differently.",
     "That the link, the sensors and the tag reader all fit in a Pico WH's memory together: measured only on a desktop build of the same MicroPython.",
     "The VEML7700's bright-light correction is Vishay's own formula, used above 100 lux; a first check against a bright window is worth doing.",
+    "The lamp: which of its wires is plus, the colour of its LED and what it draws (about 40 mA is a guess from the 43 ohm resistor), and how even its dimming looks. The meter settles the first; the rest waits for the real lamp.",
+    "The switch board's lead: Adafruit's pinouts page gives the socket's order (V+, GND, In), the terminals' marks (+ and -) and the limits (3 to 30 V, a 3 to 20 V signal, a built-in diode), but which colour your lead gives each wire isn't on it.",
     "The exact file names on micropython.org's download pages, and Thonny's menu words for the Pico.",
   ],
 };
@@ -2640,7 +2658,7 @@ export const lessons: readonly Lesson[] = [
       },
     ],
     after: "That is the room box: one link, and a part for each thing fitted. The Room box starter is this, finished. The build guide puts it on a real Pico, with the tag reader last because it needs solder.",
-    sources: [bme280Sheet, veml7700Note, mfrc522Sheet, miniPir, i2cDocs, firmwareW, ...sensorSources],
+    sources: [bme280Sheet, veml7700Note, mfrc522Sheet, mosfetDriver, miniPir, i2cDocs, firmwareW, ...sensorSources],
     guide: roomBoxGuide,
   },
 ];

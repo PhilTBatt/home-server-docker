@@ -182,7 +182,8 @@ export const guides: readonly Guide[] = [
       { id: "server", short: "On the server", say: "On the server, PICO_GADGETS, SENSORS and LIGHTS each need to be on in the hub's settings, and the hub started again: lesson 21's build guide has the line. If the root certificate is missing, the Gadgets page shows its line when you set a gadget up.", done: "The Gadgets page has Add a gadget on it." },
       run("the room box's own program", "It joins the Wi-Fi and posts temperature, humidity, pressure, light and motion."),
       { id: "heat", short: "Away from heat", say: "Keep the air sensor on its lead, a hand's width from the Pico and not above it. The Pico runs warm, and the hub shows what the sensor reads, with nothing taken off.", done: "The sensor hangs clear of the Pico and the charger." },
-      { id: "tags", short: "Tag reader last", say: "The tag reader is the one part that needs solder, for its header pins, so it waits for the soldering iron. The box is whole without it. Its seven wires are in the build guide.", done: "Everything else works, and the reader is in its bag." },
+      { id: "lamp", short: "The lamp", say: "The wooden lamp joins through the small switch board: its two wires under the board's load terminals, the board's lead to VBUS, ground and GP22. It is 5 volts from USB, never mains. Unplug everything first. Lesson 21's build guide has each step.", done: "The lamp dims from the phone's slider." },
+      { id: "tags", short: "Tag reader last", say: "The tag reader is the one part that needs solder, for its header pins, so it waits for the soldering iron. The box is whole without it. Its seven wires are in lesson 21's build guide.", done: "Everything else works, and the reader is in its bag." },
     ],
   },
   {
