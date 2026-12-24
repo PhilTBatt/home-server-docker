@@ -9,7 +9,7 @@ const names = await import(new URL("../api/src/modules/bench/names.ts", import.m
 test("the workbench draws each board's case from the numbers at the top of the case's own file", () => {
   const folder = new URL("./circuits/boards/cases/", import.meta.url);
   const listed = JSON.parse(readFileSync(new URL("index.json", folder), "utf8"));
-  assert.deepEqual([...cases.cases.map((/** @type {{ file: string }} */ one) => one.file), "controller.scad", "light-dome.scad", "room-box.scad", "shortcut-pad.scad"].sort(), listed.map((/** @type {{ file: string }} */ one) => one.file).sort());
+  assert.deepEqual(cases.cases.map((/** @type {{ file: string }} */ one) => one.file).sort(), listed.map((/** @type {{ file: string }} */ one) => one.file).sort());
   for (const one of cases.cases) {
     const text = readFileSync(new URL(one.file, folder), "utf8");
     for (const [name, value] of Object.entries(one.sizes)) assert.equal(Number(new RegExp(`^${name} = ([0-9.]+);$`, "m").exec(text)?.[1]), value, `${one.file} ${name}`);

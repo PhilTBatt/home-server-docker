@@ -514,9 +514,8 @@ test("every wire in the board starters keeps its id and colour, for the build wa
 
 test("each board has a case to start from: a plain parametric box with its sizes named at the top", () => {
   const kept = readdirSync(new URL("cases/", folder)).sort();
-  assert.deepEqual(kept, ["controller.scad", "doorway.scad", "filament-box.scad", "index.json", "light-dome.scad", "room-box.scad", "room-door.scad", "room-window.scad", "room.scad", "shortcut-pad.scad"]);
-  const cases = kept.filter((name) => name.endsWith(".scad") && !Object.keys(gadgetCases).includes(name));
-  assert.equal(cases.length, 5);
+  assert.deepEqual(kept, ["doorway.scad", "filament-box.scad", "index.json", "room-door.scad", "room-window.scad", "room.scad"]);
+  const cases = kept.filter((name) => name.endsWith(".scad"));
   for (const name of cases) {
     const text = onDisk(`cases/${name}`);
     const top = text.slice(0, text.indexOf("\n\n"));
@@ -526,85 +525,6 @@ test("each board has a case to start from: a plain parametric box with its sizes
     assert.equal((text.match(/[{(\[]/g) ?? []).length, (text.match(/[})\]]/g) ?? []).length, `${name}'s brackets balance`);
     assert.ok(text.includes("module base()") && text.includes("module top()"));
   }
-});
-
-const gadgetCases = {
-  "controller.scad": ["screen_from_end", "joystick_from_end", "joystick_hole", "button_from_end", "button_pitch", "button_hole", "stack_gap", "front_room", "back_room", "usb_slot_width", "usb_slot_height", "clearance"],
-  "light-dome.scad": ["base_hole_diameter", "dome_height", "wall", "plug_depth", "rim_width", "plug_clearance"],
-  "room-box.scad": ["inner_length", "inner_width", "inner_height", "pocket_length", "light_window", "motion_hole", "cable_slot_width", "cable_slot_height", "vent_width", "vent_count", "tag_board_length", "tag_board_width"],
-  "shortcut-pad.scad": ["keypad_length", "keypad_width", "keypad_tail_width", "dial_count", "dial_shaft_hole", "dial_body_height", "knob_shaft_diameter", "knob_shaft_flat", "oled_window_length", "oled_window_width", "buzz_diameter", "inner_height"],
-};
-
-/** @param {string} name @returns {Record<string, number>} */
-function sizesOf(name) {
-  const text = onDisk(`cases/${name}`);
-  return Object.fromEntries([...text.slice(0, text.indexOf("\n\n")).matchAll(/^([a-z][a-z0-9_]*) = (-?[0-9.]+);$/gm)].map((found) => [found[1], Number(found[2])]));
-}
-
-test("each gadget has a case to print: one file that reads no other, with the sizes he'd change first at the top where the phone makes them sliders", () => {
-  const listed = JSON.parse(onDisk("cases/index.json"));
-  for (const [name, first] of Object.entries(gadgetCases)) {
-    const text = onDisk(`cases/${name}`);
-    const top = text.slice(0, text.indexOf("\n\n"));
-    assert.ok(listed.some((/** @type {{ file: string, title: string }} */ one) => one.file === name && one.title.length > 0), `${name} is offered on the phone`);
-    assert.deepEqual(top.split("\n").filter((line) => /^[a-z][a-z0-9_]* = -?[0-9.]+;$/.test(line)).slice(0, 12).map((line) => line.split(" ")[0]), first, `${name}'s sliders`);
-    for (const line of top.split("\n")) assert.match(line, /^[a-z][a-z0-9_]{0,31} = (-?\d{1,6}(\.\d{1,3})?|"both");$/, `${name}: ${line}`);
-    assert.equal(/\b(include|use|import|surface)\b/.test(text), false, `${name} reads no other file`);
-    assert.equal(/\/\/|\/\*/.test(text), false, `${name} has no comments`);
-    assert.equal((text.match(/[{(\[]/g) ?? []).length, (text.match(/[})\]]/g) ?? []).length, `${name}'s brackets balance`);
-    assert.equal(/\b(text|hull|minkowski|offset|assert|let|each|is_\w+|ord|chr)\s*\(|\^/.test(text), false, `${name} keeps to plain old OpenSCAD`);
-    assert.ok(Buffer.byteLength(text) < 32 * 1024);
-    if (name !== "light-dome.scad") assert.ok(text.includes("module base()") && text.includes("module top()") && top.endsWith('show = "both";'), name);
-  }
-  const dome = onDisk("cases/light-dome.scad");
-  assert.ok(dome.startsWith("base_hole_diameter = ") && dome.includes("rotate_extrude") && !dome.includes("sphere"), "the dome's first size is the hole in the wooden base, and it is one turned outline");
-});
-
-test("the gadget cases' own numbers add up: every part has room, every opening is on its part, and each lays out on a 256 mm bed", () => {
-  const bed = 256;
-  const c = sizesOf("controller.scad");
-  const ledge = (c.screen_board_width + 2 * c.clearance - c.board_width) / 2 - c.pico_gap;
-  assert.deepEqual([c.board_width, c.board_thickness, c.screen_board_length, c.screen_board_width, c.screen_window], [21, 1, 52, 26.5, 23.4], "the Pico's and the screen board's published sizes");
-  assert.ok(ledge >= 1.5 && ledge - c.clearance < (c.screen_board_width - 17.78 - 2.54) / 2, `the ledges hold the screen board's edges and miss its sockets: ${ledge}`);
-  assert.ok(c.joystick_from_end + c.joystick_hole / 2 < c.screen_from_end - c.screen_margin, "the joystick's hole stops before the screen's window");
-  assert.ok(c.screen_from_end + c.screen_window + c.screen_margin < c.screen_board_length - c.button_from_end - c.button_hole / 2, "the window stops before the buttons");
-  assert.ok(3 * c.button_pitch + c.button_hole <= c.screen_board_width && c.button_pitch > c.button_hole, "four separate button holes fit across the board");
-  const slotFrom = c.base_floor + c.back_room - c.usb_lift - c.usb_slot_height / 2;
-  assert.ok(slotFrom > 0.8 && slotFrom + c.usb_slot_height < c.base_floor + c.back_room + c.board_thickness + c.stack_gap, "the USB slot is in the end wall, clear of the bed and under the screen board");
-  assert.ok(c.usb_slot_width >= 11 && c.usb_slot_height >= 7, "the slot takes a lead's plug, not only its metal end");
-  const cap = [c.screen_board_length + 4 * c.clearance + 4 * c.wall, c.screen_board_width + 4 * c.clearance + 4 * c.wall];
-  assert.ok(cap[0] <= bed && 2 * cap[1] + 6 <= bed);
-
-  const d = sizesOf("light-dome.scad");
-  assert.deepEqual(Object.keys(d).slice(0, 3), ["base_hole_diameter", "dome_height", "wall"]);
-  assert.ok(d.wall <= 1.2 && d.wall >= 0.4, "thin enough to glow");
-  assert.ok(d.base_hole_diameter + 2 * d.rim_width <= bed && d.plug_depth + d.dome_height <= bed && d.dome_height > d.rim_width + 2 * d.wall && d.plug_clearance > 0 && d.rim_width <= d.plug_depth + 4);
-
-  const p = sizesOf("shortcut-pad.scad");
-  const keypadFrom = p.clearance + p.wall + 0.5 + p.keypad_tail_slot + 0.5;
-  const long = Math.max(p.keypad_width + 2 * p.gap, 2 * p.dial_board + p.oled_board_length + 4 * p.gap, p.breadboard_length + p.gap);
-  const wide = keypadFrom + p.keypad_length + p.dial_board + 2 * p.gap;
-  assert.deepEqual([p.dial_board, p.board_length, p.board_width, p.buzz_diameter, p.buzz_thickness], [38, 51, 21, 10, 2.7]);
-  assert.ok(2 * (long + 2 * p.wall) + 6 <= bed && wide + 2 * p.wall + 6 + p.knob_diameter <= bed, `base, lid and knobs on one plate: ${2 * (long + 2 * p.wall) + 6} by ${wide + 2 * p.wall + 6 + p.knob_diameter}`);
-  assert.ok(p.breadboard_from_front + p.breadboard_width + p.clearance + p.rail_width <= wide - p.gap - p.dial_board, "the breadboard sits in front of the dials' rests");
-  assert.ok(p.breadboard_length >= p.board_length && p.breadboard_width >= p.board_width);
-  const usb = p.base_floor + p.breadboard_height + p.header_height + p.board_thickness + p.usb_lift;
-  assert.ok(usb + p.usb_slot_height / 2 < p.base_floor + p.inner_height - p.lip - 1 && usb - p.usb_slot_height / 2 > p.base_floor + p.rail_height, "the USB slot is at the height of a Pico on a breadboard");
-  assert.ok(p.inner_height - p.dial_body_height - p.dial_board_thickness > p.breadboard_height + p.header_height + p.board_thickness, "the dials' boards rest above the Pico");
-  assert.ok([1, 2].includes(p.dial_count) && p.dial_shaft_hole > p.knob_shaft_diameter && p.dial_shaft_hole < p.knob_diameter && p.knob_bore_depth < p.knob_height - 2 && p.knob_shaft_flat <= p.knob_shaft_diameter, "the knob covers the hole it turns in and its bore stops short of its top");
-  assert.ok(p.keypad_tail_width < p.keypad_width && p.oled_window_length < p.oled_board_length && p.oled_window_width < p.oled_board_width);
-
-  const r = sizesOf("room-box.scad");
-  assert.deepEqual([r.driver_length, r.driver_width, r.light_board_length, r.light_board_width, r.air_board_length, r.air_board_width, r.tag_board_length, r.tag_board_width], [25.4, 17.7, 16.6, 16.5, 27, 20, 60, 40], "the makers' and sellers' board sizes");
-  assert.ok(r.breadboard_length + r.clearance + r.rail_width + r.fence + r.clearance <= r.inner_length - r.gap - r.driver_width, "the breadboard and the driver board lie end to end");
-  assert.ok(r.breadboard_width <= r.inner_width && r.driver_length + 2 * r.gap <= r.inner_width && r.air_board_length + 2 * r.gap <= r.inner_width);
-  assert.ok(r.pocket_length >= r.air_board_width + 2 * r.clearance && r.pocket_length > r.motion_hole + 4 && r.pocket_length >= 20, "the pocket at the far end holds the air sensor and the motion sensor's dome, a wall away from the Pico");
-  assert.ok(r.light_from_end + r.light_board_length / 2 + r.clearance + r.fence < r.inner_length - r.gap - r.tag_board_length - r.clearance - r.fence, "the tag reader's place under the lid is clear of the light sensor's");
-  assert.ok(r.light_window < Math.min(r.light_board_length, r.light_board_width) && r.tag_board_width + 2 * r.fence + 2 * r.clearance < r.inner_width - 2 * (r.clearance + r.wall));
-  assert.ok(r.inner_width * 0.45 < r.inner_width * 0.72 - r.motion_hole / 2 - 2, "the lid's vents stop before the motion sensor's hole");
-  assert.ok((r.vent_count - 1) * 3 * r.vent_width + r.vent_width < r.inner_width && 2 * 3 * r.vent_width + r.vent_width < r.pocket_length);
-  assert.ok(r.cable_slot_height > r.lip && r.cable_slot_width >= 5, "the light's lead has a way out under the lid's lip");
-  assert.ok(r.inner_length + r.pocket_length + 3 * r.wall <= bed && 2 * (r.inner_width + 2 * r.wall) + 6 <= bed);
 });
 
 /** @param {any} run @param {number} ask @param {number} [wait] */
