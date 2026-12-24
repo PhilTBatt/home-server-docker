@@ -114,3 +114,8 @@ paths:
 - Notes are in `home-notes.ts`. A note's `tab` is its kind (`noteKinds`), which is how the guest rules hide it and how Home leaves out a note its open tab already says. `server`, `train` and `print` are both kinds and tabs. All of them are sent, worst first; the screen shows two.
 - `cut` in `parts.ts` keeps no-break spaces: "16 min" must never break over two lines.
 - For a guest the readers for the private parts aren't even asked. Test a new part there first.
+## Your day, Good morning and Leave now
+- `look/pages/daymap.ts` joins; the choosing is in pure files with it: `day-bits.ts` (which four bits of the day, and their words), `day-things.ts` (What happened), `day-night.ts` (Goodnight), `day-trail.ts` (the trail thinned to at most 240 points). `DayMap.whole` is `read` plus each leg's metres and each stop's place id, for the hub only: ids and metres by leg never go to the screen, and `GET /daymap` and the old page are unchanged.
+- The trail goes once, in the first map tab's `draw.map`; the other tabs carry only which place and which minutes, and the drawing finds the map among every tab's `draw`. Names on it are his saved places' only: never a station, a street or an event's location. The land (`wall-look-daymap.js`) is a fixed made-up shape; never draw a road, a river, a scale or a north on it.
+- The map needs `WALL_DAY_MAP`, as the old page did. Everything else on the page comes from what's already on.
+- Past midnight `day` is the day just gone until `nightEnds` (04:00, as Goodnight's), for the map, the calendar (`yesterday`), the events and the score alike.

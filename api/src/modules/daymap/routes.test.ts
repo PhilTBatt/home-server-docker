@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { FastifyInstance } from "fastify";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
 import type { Location } from "../location/location.js";
 import type { Modes } from "../modes/modes.js";
+import { createJarvisDesk, type JarvisDesk } from "../wall/jarvis.js";
+import { londonNow } from "../trains/alerts.js";
 import { dayMapOff, notADay } from "./routes.js";
 import { createDayTally } from "./tally.js";
 
@@ -22,6 +25,11 @@ function fakeLocation(): Location {
 
 function modesAt(mode: string): Modes {
   return { view: () => ({ mode, since: new Date(now).toISOString(), until: null, by: "phone", held: 0 }) } as unknown as Modes;
+}
+
+function openAt(id: string): JarvisDesk {
+  const desk = createJarvisDesk();
+  return { ...desk, view: (at) => ({ ...desk.view(at), page: { id, by: "words", ageMs: 10, title: id } as never }) };
 }
 
 async function appWith(env: Record<string, string>, mode = "normal") {
@@ -86,6 +94,25 @@ test("WALL_DAY_MAP adds the private page daymap, opened by its words, whose deta
   assert.ok(!/"lat"|"lon"/.test(details.body));
   await tally.load();
   assert.equal(tally.day(details.json().details.day).pages.reduce((a: number, b: number) => a + b), 1, "the page opening was counted");
+});
+
+test("the new look's Your day carries the map only with WALL_DAY_MAP, answers only while it's open, and isn't there for a guest", async () => {
+  const look = (app: FastifyInstance) => app.inject({ method: "GET", url: "/wall/look/daymap", headers: wallHeader });
+  const place = { trail: async (day: string) => [25, 24, 1, 0.5].map((hours, i) => ({ at: now - hours * 3_600_000, lat: 0.001 * (i % 2), lon: 0.002, acc: 8, vel: null })).filter((point) => londonNow(new Date(point.at)).day === day), visits: async () => [{ id: "home", name: "Example Home", from: new Date(now - 25 * 3_600_000).toISOString(), to: null }] } as unknown as Location;
+  const app = await buildApp({ logger: false, config: readConfig({ ...fewest, ...located, DAY_MAP: "on", WALL_DAY_MAP: "on" }), location: place, dayTally: createDayTally({ folder: null }), modes: modesAt("normal") });
+  assert.equal((await look(app)).statusCode, 404, "not before it's open");
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "daymap", by: "words" } })).statusCode, 200);
+  const reply = await look(app);
+  assert.deepEqual([reply.statusCode, reply.json().title, reply.json().bar], [200, "Your day", "steps"]);
+  assert.match(reply.body, /"map":\{"pieces"/);
+  assert.match(reply.body, /Example Home/);
+  assert.doesNotMatch(reply.body, /"(lat|lon|id":"home)"/);
+  const guest = await look((await appWith({ ...located, DAY_MAP: "on", WALL_DAY_MAP: "on" }, "guest")).app);
+  assert.deepEqual([guest.statusCode, /Example|map/.test(guest.body)], [403, false]);
+  const off = await buildApp({ logger: false, config: readConfig({ ...fewest, ...located, DAY_MAP: "on", GOODNIGHT: "on" }), location: place, dayTally: createDayTally({ folder: null }), modes: modesAt("normal"), jarvisDesk: openAt("daymap") });
+  const bare = await look(off);
+  assert.equal(bare.statusCode, 200);
+  assert.ok(!/Example Home|"map"/.test(bare.body), "DAY_MAP alone keeps his places off the wall");
 });
 
 test("DAY_MAP_MUSIC asks Spotify's sign-in for recently played; WALL_DAY_MAP and DAY_MAP_MUSIC need their switches", () => {

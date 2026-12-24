@@ -17,4 +17,5 @@ export const lookPages = {
   how: () => import("./wall-look-how.js"),
   ask: () => import("./wall-look-ask.js"),
   settings: () => import("./wall-look-settings.js"),
+  daymap: () => import("./wall-look-daymap.js"),
 };

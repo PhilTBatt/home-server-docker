@@ -1906,6 +1906,16 @@ Reading it:
 - In guest mode every route answers `{"guest": true}` and nothing else.
 - Logs hold counts only.
 
+### Your day, in the wall's new look
+"Show me my day" opens one page with a line of steps along the bottom: up to four bits of the day, then **My commute**, **What happened** and **Goodnight**. It opens at the bit it is now, and at Goodnight from 22:00 or at bedtime. Until 04:00 it's still the day just gone.
+- **The bits** come from what the hub already has, and one with nothing behind it isn't there: the train in and the train home (the commute log, or the train you're leaving for), the office (`REACH_WORK_PLACE`, or without it the place you spent at least 3 hours at on a weekday), lunch (when you went out from the office between 11:15 and 14:30, named only if it was a place you've saved), anything in your calendar outside work, and other places you've saved. Football keeps its place first; then the office, the train, lunch and the rest.
+- **The map** is there with `WALL_DAY_MAP=on`. The line on it is your own trail and the names are your own; the hills are only decoration, so there's no road, river, scale or north on it. Without it the bits are beads on a line.
+- "Your usual train" means you didn't tap On my way, so the hub took the one you usually get. "How did you get on?" goes once you've told Jarvis the score.
+- **My commute** counts this month's trains, or last month's until this one has a journey. With today's ride on the map, each dot in the corner is one journey: green on time, amber late, grey not known.
+- **What happened** shows six things at most, the worst first and then the newest, in the order they happened. Apps that stopped within ten minutes of each other are one. The hub starting and notes arriving are left out.
+- **Goodnight** says "I'll wake you" only when tomorrow's a morning day and not a day off, "Lights" only while they're fading, and "Held back" only at bedtime.
+- It's always private: with guests here the page isn't there at all. A part that can't be read says so on its own step.
+
 ### A spoken recap
 "How was my day?" gets three short sentences from the hub's own data, and on Sunday evenings Jarvis says the week's by himself (patch 140, record 0166). Off by default; with `RECAP` off nothing changes and every recap route is a 404 that says so.
 - `RECAP`: `off` unless set, or `on`. It needs nothing else: it uses whichever of its sources are on, and a source that's off, fails or takes over 5 seconds is left out (its sentence says it can't tell, never a guess).

@@ -32,6 +32,8 @@ import { openedFor } from "./modules/look/pages/train.js";
 import { gameOn } from "./modules/look/pages/weather.js";
 import { lookRoutes } from "./modules/look/routes.js";
 import { printerFacts } from "./modules/printer/look-facts.js";
+import { startKey } from "./modules/look/pages/daymap.js";
+import { wakesTomorrow } from "./modules/look/day-night.js";
 import { boardFor, trains } from "./modules/trains/routes.js";
 import { createMyTrain, hisTrain } from "./modules/trains/my-train.js";
 import type { GuideBook } from "./modules/deals/guides.js";
@@ -119,7 +121,7 @@ import { looking } from "./modules/wall/looking.js";
 import { search, settingItems, type SearchReaders } from "./modules/search/search.js";
 import { createRoutines, mostRoutines, routineRoutes, type Routines } from "./modules/routines/routines.js";
 import { heldFor, movesFor, officeFrom } from "./modules/routines/starts.js";
-import type { Morning } from "./modules/morning/morning.js";
+import type { Morning, MorningView } from "./modules/morning/morning.js";
 import { events, wallReach } from "./modules/events/routes.js";
 import { updateJobOf, watchedServices } from "./modules/imagewatch/images.js";
 import { createLastNight } from "./modules/morning/last-night.js";
@@ -419,7 +421,7 @@ import { rideAround } from "./modules/daymap/draw.js";
 import { createDayTally, type DayTally } from "./modules/daymap/tally.js";
 import { dayMapRoutes } from "./modules/daymap/routes.js";
 import { pastWay } from "./modules/daymap/way.js";
-import { createOutings } from "./modules/outings/outings.js";
+import { createOutings, isFootball } from "./modules/outings/outings.js";
 import { talliedDesk } from "./modules/daymap/desk.js";
 import { createRecaps, type RecapSources } from "./modules/recap/recap.js";
 import { createSunday, type SaidStore } from "./modules/recap/sunday.js";
@@ -1272,6 +1274,34 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       goodnight: goodnightRead,
     },
     daymap: {
+      map: dayMapReader?.whole === undefined || options.config.dayMap?.wall !== true ? undefined : (choice) => (dayMapReader.whole as NonNullable<DayMap["whole"]>)(choice),
+      work: options.config.reach?.work ?? null,
+      calendar: calendarReader === undefined ? undefined : async (day, now) => {
+        if (day !== londonNow(now).day) return (await calendarReader.yesterday?.()) ?? null;
+        const read = await calendarReader.read(1);
+        return read.source.state === "ok" ? (read.days.find((one) => one.date === day) ?? null) : null;
+      },
+      commute: commuteLog === undefined ? undefined : (now, month) => commuteLog.view(now, month),
+      leave: leaveNudge === undefined ? undefined : (now) => leaveNudge.view(now),
+      stations: myTrain === undefined ? undefined : async (now) => {
+        const my = await myTrain.read(now, { live: false });
+        return my.from === null || my.to === null ? null : my.way === "out" ? { from: my.from, to: my.to } : { from: my.to, to: my.from };
+      },
+      events: feed === undefined ? undefined : (day) => {
+        const reach = wallReach(wallMode);
+        const today = feed.answer(0, reach, mostPerDay);
+        return today.day === day ? today.events : feed.previous(0, reach).filter((event) => londonNow(new Date(event.at)).day === day);
+      },
+      changed: (day) => jarvisChanges.view(false, Date.now()).changes.filter((one) => londonNow(new Date(one.at)).day === day).map((one) => one.at),
+      past: forecastReader?.past === undefined ? undefined : () => (forecastReader.past as NonNullable<Forecast["past"]>)(),
+      football: (event) => isFootball(event.title),
+      leaveBy: outings === undefined ? undefined : async (day) => new Map((await outings.forDay(day)).map((one) => [startKey({ title: one.title, start: new Date(one.startMs).toISOString() }), one.leaveAt])),
+      goodnight: goodnightRead,
+      wakeAt: shown.morning === undefined ? undefined : (now) => wakesTomorrow((shown.morning as (now: Date) => MorningView)(now), options.config.morning.days, now),
+      lights: options.wakeLight === undefined ? undefined : (now) => (options.wakeLight as WakeLight).view(now),
+      mode: wallMode,
+      held: features.modes && options.modes !== undefined ? () => (options.modes as Modes).view().held : undefined,
+      bedtimeFrom: features.modes ? options.config.modes.bedtimeFrom : null,
     },
     calendar: {
       calendar: calendarReader,

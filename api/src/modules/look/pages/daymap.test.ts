@@ -1,0 +1,225 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { CommuteView } from "../../commute/log.js";
+import { monthLines, monthStats } from "../../commute/month.js";
+import type { CommuteJourney } from "../../commute/record.js";
+import type { DayMapWhole } from "../../daymap/daymap.js";
+import type { DrawnPoint, Leg } from "../../daymap/draw.js";
+import { eventKinds, titleFor, type EventKind, type Facts, type HubEvent } from "../../events/feed.js";
+import type { CalendarDay, CalendarEvent } from "../../google/calendar.js";
+import type { GoodnightPage } from "../../goodnight/goodnight.js";
+import type { LeaveView } from "../../trains/leave.js";
+import type { LookAsk, LookPage } from "../types.js";
+import { gapWords, scoreWords, spanWords } from "../day-bits.js";
+import { wakesTomorrow } from "../day-night.js";
+import { beadsOf, thingsOf } from "../day-things.js";
+import { daymapLook, startKey, type DaymapParts } from "./daymap.js";
+
+const day = "2026-05-12";
+const at = (clock: string, on = day) => new Date(`${on}T${clock}:00.000+01:00`);
+const ask = (clock: string, on = day): LookAsk => ({ tab: null, guest: false, now: at(clock, on), picked: null });
+const minute = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+const leg = (kind: Leg["kind"], from: string, to: string, metres: number): Leg => ({ kind, from: minute(from), to: minute(to), metres });
+
+type Stop = [id: string, name: string, from: string, to: string | null];
+const officeDay: Stop[] = [["home", "Home", "00:00", "07:32"], ["work", "The office", "08:32", "12:52"], ["cafe", "Bakehouse", "12:58", "13:20"], ["work", "The office", "13:25", "17:32"], ["home", "Home", "18:28", "18:40"], ["pitch", "Millbank Pitches", "19:00", "19:58"], ["home", "Home", "20:24", null]];
+const officeLegs = [leg("walk", "07:32", "07:43", 900), leg("ride", "07:46", "08:18", 21_000), leg("walk", "08:18", "08:32", 1_000), leg("walk", "12:52", "12:58", 550), leg("walk", "13:20", "13:25", 550), leg("walk", "18:40", "19:00", 1_600), leg("walk", "19:58", "20:24", 1_600)];
+
+function wholeOf(stops: Stop[], now: string | null, legs: Leg[] = officeLegs): DayMapWhole {
+  const until = now === null ? 1440 : minute(now);
+  const seen = stops.filter((stop) => minute(stop[2]) <= until);
+  const drawing: DrawnPoint[] = seen.flatMap((stop, index) => [{ m: minute(stop[2]), x: 100 + index * 90, y: 100 + (index % 3) * 90, k: "walk" as const }]);
+  return {
+    view: { kind: "daymap", guest: false, day, today: now !== null, length: 1440, now: now === null ? null : until, drawing, stops: seen.map(([id, name, from, to], index) => ({ name, home: id === "home", from: minute(from), to: to === null || minute(to) > until ? null : minute(to), x: 100 + index * 90, y: 100 + (index % 3) * 90 })), strip: [], hours: { jarvis: [], pages: [], songs: [], commits: [] }, modes: [], totals: { rideMinutes: 0, walkMetres: 0, away: null, points: seen.length }, sources: { music: "off", games: "off", commits: "off", modes: "off" } },
+    legs: legs.filter((one) => one.to <= until),
+    places: seen.map((stop) => stop[0]),
+  };
+}
+
+const event = (title: string, from: string, to: string, more: Partial<CalendarEvent> = {}): CalendarEvent => ({ account: "a", title, start: at(from).toISOString(), end: at(to).toISOString(), allDay: false, kind: "event", tentative: false, location: null, ...more });
+const calendarOf = (...events: CalendarEvent[]): CalendarDay => ({ date: day, events, more: 0 });
+const standUp = event("Stand-up", "09:30", "09:45");
+const review = event("Sprint review", "14:00", "15:00");
+const football = event("Five-a-side", "19:00", "20:00", { guests: { yes: 9, asked: 10 } });
+
+const journey = (on: string, more: Partial<CommuteJourney> = {}): CommuteJourney => ({ day: on, way: "morning", planned: "07:44", taken: "07:44", by: "tap", late: 0, cancelled: false, change: null, lost: 0, platform: "1", ride: 32, tram: null, trains: [{ due: "07:44", late: 0, cancelled: false }, { due: "07:59", late: 9, cancelled: false }], ...more });
+function commuteOf(journeys: CommuteJourney[], month = "2026-05"): CommuteView {
+  return { at: at("21:40").toISOString(), month, lateFrom: 5, stats: monthStats(month, journeys), months: monthLines(month, journeys), journeys: journeys.filter((one) => one.day.startsWith(month)).reverse(), today: [], kept: { journeys: journeys.length, from: null }, trams: "not counted" };
+}
+
+const hubEvent = (kind: EventKind, clock: string, facts: Facts = {}, on = day): HubEvent => ({ seq: 1, at: at(clock, on).toISOString(), kind, audience: eventKinds[kind], title: titleFor(kind, facts), facts });
+const isFootball = (one: Pick<CalendarEvent, "title">) => /five-a-side/i.test(one.title ?? "");
+const night = (more: Partial<GoodnightPage> = {}): GoodnightPage => ({ kind: "goodnight", at: at("21:40").toISOString(), guest: false, today: { date: day, weekday: "Tuesday", office: true, items: [{ time: "09:30", title: "Stand-up", note: null, kind: "event", done: true }, { time: "17:51", title: "17:51 train home", note: null, kind: "train", done: true }], more: 0 }, tomorrow: { date: "2026-05-13", weekday: "Wednesday", office: false, items: [{ time: "09:30", title: "Stand-up", note: null, kind: "event", done: false }], more: 0, afternoon: { items: [{ time: "12:30", title: "Dentist", note: null, kind: "event", done: false }], more: 0, freeFrom: null }, first: "09:30" }, wake: null, line: "", sources: { calendar: "ok", office: "ok", reminders: "ok", trains: "ok" }, ...more });
+
+const full = (now: string | null, more: DaymapParts = {}): DaymapParts => ({
+  map: async () => wholeOf(officeDay, now),
+  work: "work",
+  calendar: async () => calendarOf(standUp, review, football),
+  commute: async (_now, month) => commuteOf([journey("2026-05-11"), journey("2026-05-08"), journey(day)], month),
+  stations: async () => ({ from: "Elmfield", to: "City station" }),
+  events: () => [],
+  football: isFootball,
+  goodnight: async () => night(),
+  ...more,
+});
+const read = async (parts: DaymapParts, clock: string, on = day): Promise<LookPage> => (daymapLook(parts) as NonNullable<ReturnType<typeof daymapLook>>)(ask(clock, on));
+const tabOf = (page: LookPage, name: string) => page.tabs.find((tab) => tab.name === name);
+const said = (page: LookPage, name: string) => {
+  const body = tabOf(page, name)?.body;
+  return body === null || body === undefined ? null : [body.kick, body.big, body.sub, body.rows];
+};
+const plain = (value: unknown) => JSON.parse(JSON.stringify(value).replace(/\u00a0/g, " "));
+
+test("an office day with football is four bits, then the commute, what happened and goodnight, each with its time", async () => {
+  const page = await read(full("21:40", { score: async () => ({ us: 6, them: 4 }) }), "21:40");
+  assert.deepEqual(page.tabs.map((tab) => [tab.id, tab.name, tab.chip]), [["stopa", "Train in", "07:44"], ["stopb", "The office", "08:32"], ["stopc", "Lunch", "12:52"], ["stopd", "Five-a-side", "19:00"], ["commute", "My commute", "May"], ["today", "What happened", "All day"], ["goodnight", "Goodnight", "Night"]]);
+  assert.deepEqual([page.title, page.under, page.bar, page.opens], ["Your day", "Tuesday 12 May", "steps", "stopd"]);
+  assert.deepEqual(plain(said(page, "Train in")), ["This morning", "32 min", "Elmfield to City station, on time.", [["Left home", "07:32"], ["Platform", "1"], ["Got in", "about 08:18"]]]);
+  assert.deepEqual(plain(said(page, "The office")), ["The office", "9 hours", "Two things in your calendar. Longest gap was 4 h 15.", [["Got there", "08:32"], ["Left", "17:32"], ["In your calendar", "2"]]]);
+  assert.deepEqual(plain(said(page, "Lunch")), ["Bakehouse", "33 min out", "The only time you left the office.", [["Walked", "1.1 km"], ["Back by", "13:25"]]]);
+  assert.deepEqual(plain(said(page, "Five-a-side")), ["Five-a-side", "Won 6–4", "Home by 20:24.", [["At the pitch", "58 minutes"], ["Walked there", "1.6 km"]]]);
+});
+
+test("the map is sent once, named only by his saved places, and nothing on the page is a coordinate, a street or a scale", async () => {
+  const page = await read(full("21:40"), "21:40");
+  const maps = page.tabs.filter((tab) => tab.body?.draw?.map !== undefined);
+  assert.deepEqual(maps.map((tab) => tab.id), ["stopa"]);
+  const map = maps[0].body?.draw?.map as { places: { name: string }[]; pieces: { p: number[][] }[] };
+  assert.deepEqual(map.places.map((place) => place.name).sort(), ["Bakehouse", "Home", "Millbank Pitches", "The office"]);
+  assert.ok(map.pieces.flatMap((piece) => piece.p).every(([x, y]) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= 1000 && y >= 0 && y <= 560));
+  assert.doesNotMatch(JSON.stringify(page), /"(lat|lon|scale|north|location)"/);
+  assert.equal(map.places[(page.tabs[1].body?.draw as { at: number }).at].name, "The office", "the office's tab lights the office");
+});
+
+test("football he hasn't told the score of asks how it went, with how long he was there; with no trail it's only over", async () => {
+  assert.deepEqual(plain(said(await read(full("21:40"), "21:40"), "Five-a-side")).slice(1, 3), ["58 min", "How did you get on? Tell me the score. Home by 20:24."]);
+  assert.deepEqual(plain(said(await read(full("21:40", { map: undefined }), "21:40"), "Five-a-side")), ["Five-a-side", "All done", "How did you get on? Tell me the score.", [["Ended", "20:00"]]]);
+  assert.deepEqual([scoreWords({ us: 4, them: 6 }), scoreWords({ us: 5, them: 5 })], ["Lost 4–6", "Drew 5–5"]);
+});
+
+test("in the middle of the day it opens at the bit he's in, counts it so far, and what's coming says when to leave", async () => {
+  const parts = full("14:10", { leaveBy: async () => new Map([[startKey(football), "18:40"]]) });
+  const page = await read(parts, "14:10");
+  assert.equal(page.opens, "stopc");
+  assert.deepEqual(plain(said(page, "The office")), ["The office", "5 h 38 so far", "You’re still there. Two things in your calendar.", [["Got there", "08:32"], ["In your calendar", "2"]]]);
+  assert.equal(plain(said(page, "Lunch"))[2], "The only time you’ve left the office.");
+  assert.deepEqual(plain(said(page, "Five-a-side")), ["Today at 19:00", "Five-a-side", "Leave by 18:40.", [["Ends", "20:00"], ["Coming", "9 of 10"]]]);
+  assert.equal(plain(said(await read(full("14:10"), "14:10"), "Five-a-side"))[2], "In five hours.");
+});
+
+test("a train that was only his usual one is said to be, a late one says how late, and a cancelled one is named", async () => {
+  const parts = full("21:40", { commute: async () => commuteOf([journey(day, { by: "usual", taken: "07:59", planned: "07:44", late: 26, cancelled: true, platform: null, ride: null })]) });
+  const body = plain(said(await read({ ...parts, map: async () => wholeOf(officeDay, "21:40", []) }, "21:40"), "Train in"));
+  assert.deepEqual(body, ["This morning", "07:59", "Elmfield to City station, 26 min late. The 07:44 was cancelled. Your usual train.", [["Left home", "07:32"]]]);
+});
+
+test("before he's left, the train in is what to leave for", async () => {
+  const leave: LeaveView = { state: "waiting", day, usual: "07:44", train: "07:44", expected: "On time", platform: "1", usualCancelled: false, leaveAt: "07:32", lastCall: null, stoppedBy: null, board: "live" };
+  const page = await read(full("07:10", { leave: () => leave, commute: async () => commuteOf([]) }), "07:10");
+  assert.deepEqual(plain(said(page, "Train in")), ["Your train in", "07:44", "Elmfield to City station, on time.", [["Leave by", "07:32"], ["Platform", "1"]]]);
+  assert.equal(page.opens, "stopa");
+});
+
+test("a day at home has no train, office or lunch, only what was on; nothing yet says the day's just starting", async () => {
+  const home: Stop[] = [["home", "Home", "00:00", null]];
+  const page = await read(full("16:00", { map: async () => wholeOf(home, "16:00", []), commute: async () => commuteOf([]), calendar: async () => calendarOf(event("Dentist", "12:30", "13:00")) }), "16:00");
+  assert.deepEqual(page.tabs.slice(0, 2).map((tab) => tab.name), ["Home", "Dentist"]);
+  assert.deepEqual(plain(said(page, "Dentist")).slice(0, 2), ["12:30 to 13:00", "Dentist"]);
+  const early = await read(full("06:30", { map: async () => wholeOf(home, "06:30", []), commute: async () => commuteOf([]), calendar: async () => calendarOf() }), "06:30");
+  assert.deepEqual([early.tabs[0].name, early.tabs[0].body?.state, early.tabs[0].body?.big], ["Today", "empty", "Just starting"]);
+});
+
+test("another place he went is a bit of its own, and only the four that matter most are kept, in the order they happened", async () => {
+  const busy: Stop[] = [...officeDay.slice(0, 5), ["shop", "The Old Mill", "18:32", "18:50"], ["home", "Home", "19:10", null]];
+  const page = await read(full("21:40", { map: async () => wholeOf(busy, "21:40", officeLegs.slice(0, 5)), calendar: async () => calendarOf(standUp) }), "21:40");
+  assert.deepEqual(page.tabs.slice(0, 4).map((tab) => tab.name), ["Train in", "The office", "Lunch", "The Old Mill"]);
+  const more = await read(full("21:40", { calendar: async () => calendarOf(event("Early call", "07:00", "07:15"), football, event("Film", "21:00", "23:00")) }), "21:40");
+  assert.equal(more.tabs.findIndex((tab) => tab.id === "commute"), 4);
+  assert.deepEqual(more.tabs.slice(0, 4).map((tab) => tab.id), ["stopa", "stopb", "stopc", "stopd"]);
+});
+
+test("the office is his longest weekday stay when no work place is set, and never at a weekend or for a short one", async () => {
+  assert.equal((await read(full("21:40", { work: null }), "21:40")).tabs[1].name, "The office");
+  const short: Stop[] = [["home", "Home", "00:00", "10:00"], ["shop", "The Old Mill", "10:20", "11:00"], ["home", "Home", "11:20", null]];
+  const page = await read(full("21:40", { work: null, map: async () => wholeOf(short, "21:40", []), calendar: async () => calendarOf(), commute: async () => commuteOf([]) }), "21:40");
+  assert.deepEqual(page.tabs[0].body?.rows.map((row) => row[0]), ["Got there", "Left"]);
+});
+
+test("past midnight it's still the day just gone, whole, and it opens at goodnight; from four it's today", async () => {
+  const asked: string[] = [];
+  const parts = full(null, { map: async (choice) => (asked.push(choice), wholeOf(officeDay, null)), calendar: async (on) => (asked.push(on), calendarOf(football)), events: (on) => (asked.push(on), []) });
+  const page = await read(parts, "00:40", "2026-05-13");
+  assert.deepEqual([asked, page.under, page.opens], [["yesterday", day, day], "Tuesday 12 May", "goodnight"]);
+  asked.length = 0;
+  const unseen = await read({ calendar: async () => null }, "00:40", "2026-05-13");
+  assert.deepEqual([unseen.tabs[0].body?.big, unseen.tabs[0].body?.sub], ["A quiet one", "I didn’t see much of it."], "it never says he stayed in when it doesn't know");
+  await read(parts, "04:00", "2026-05-13");
+  assert.deepEqual(asked, ["today", "2026-05-13", "2026-05-13"]);
+});
+
+test("with no trail the day is beads on a line; a trail that can't be read says so and the rest still shows", async () => {
+  const none = await read(full("21:40", { map: undefined }), "21:40");
+  assert.ok(none.tabs.slice(0, -3).every((tab) => tab.body?.draw?.kind === "line" && Array.isArray(tab.body.draw.beads)));
+  const lost = await read(full("21:40", { map: async () => { throw new Error("no disk"); } }), "21:40");
+  assert.match(lost.tabs[0].body?.sub ?? "", /I can’t see where you’ve been today\./);
+  const bare = await read({ map: async () => { throw new Error("no disk"); } }, "21:40");
+  assert.deepEqual([bare.tabs.length, bare.tabs[0].body?.state, bare.tabs[0].body?.draw], [1, "failed", null]);
+});
+
+test("each tab is there only with something behind it, and one failing source takes its own tab and no other", async () => {
+  assert.equal(daymapLook({}), undefined);
+  assert.equal(daymapLook({ work: "work", past: () => [] }), undefined);
+  const only = await read({ goodnight: async () => night() }, "21:40");
+  assert.deepEqual(only.tabs.map((tab) => tab.id), ["goodnight"]);
+  const broken = await read(full("21:40", { commute: async () => { throw new Error("bad file"); }, events: () => { throw new Error("no"); }, goodnight: async () => { throw new Error("no"); } }), "21:40");
+  assert.deepEqual(broken.tabs.slice(-3).map((tab) => tab.body?.state), ["failed", "failed", "failed"]);
+  assert.equal(said(broken, "The office")?.[1], "9\u00a0hours");
+});
+
+test("my commute counts the month, says so when some weren't seen, and shows last month until this one has a journey", async () => {
+  const kept = [journey("2026-05-07", { trains: [{ due: "07:44", late: 0, cancelled: false }, { due: "07:59", late: 9, cancelled: false }] }), journey("2026-05-08"), journey("2026-05-11", { late: 38, lost: 38 }), journey(day, { taken: null, by: null, late: null, lost: null, ride: null })];
+  const page = await read(full("21:40", { commute: async (_now, month) => commuteOf(kept, month) }), "21:40");
+  assert.deepEqual(plain(said(page, "My commute")), ["Your commute this month", "2 of 3", "On time, of the ones I saw.", [["Lost to delays", "38 min"], ["Best train", "the 07:44"], ["Worst", "the 07:59"]]]);
+  assert.deepEqual((tabOf(page, "My commute")?.body?.draw?.marks as { state: string }[]).map((mark) => mark.state), ["ok", "ok", "late", "unknown"]);
+  const first = await read(full("21:40", { commute: async (_now, month) => commuteOf([journey("2026-04-30")], month) }), "21:40");
+  assert.deepEqual([tabOf(first, "My commute")?.chip, said(first, "My commute")?.[0]], ["Apr", "Your commute in April"]);
+  const none = await read(full("21:40", { commute: async () => commuteOf([]) }), "21:40");
+  assert.equal(tabOf(none, "My commute")?.body?.state, "empty");
+});
+
+test("what happened joins apps that stopped together, leaves out the hub's own noise, and keeps the worst six in order", async () => {
+  const events = [hubEvent("hub.started", "01:00"), hubEvent("note.arrived", "02:00", { count: 1 }), hubEvent("backup.ran", "02:21", { ok: true }), hubEvent("deal.found", "14:05", { count: 1 }), hubEvent("container.stopped", "17:52", { name: "jellyfin" }), hubEvent("container.stopped", "17:58", { name: "qbittorrent" }), hubEvent("container.stopped", "19:30", { name: "jellyfin" }), hubEvent("lookup.finished", "18:10", { sites: 3 }), hubEvent("print.finished", "20:10", { minutes: 90 })];
+  const page = await read(full("21:40", { events: () => events, changed: () => [at("16:00").toISOString()] }), "21:40");
+  assert.deepEqual(plain(said(page, "What happened")), ["Around the hub", "9 things", "The server needed you twice.", [["From the server", "3"], ["From Jarvis", "2"], ["Deals", "1"]]]);
+  const beads = tabOf(page, "What happened")?.body?.draw?.beads as { time: string; name: string; on: boolean }[];
+  assert.deepEqual(beads.map((bead) => [bead.time, bead.name, bead.on]), [["17:52", "2 apps down", false], ["18:10", "Looked it up", false], ["18:28", "You got in", false], ["19:30", "Jellyfin down", true], ["20:10", "Print done", false], ["20:24", "You got in", false]]);
+  assert.equal(beadsOf(thingsOf([hubEvent("deal.found", "14:05", { count: 1 }), hubEvent("deal.found", "14:09", { count: 1 })])).length, 1, "the same thing again within ten minutes is one");
+  assert.equal(tabOf(await read(full("21:40", { map: undefined }), "21:40"), "What happened")?.body?.state, "empty");
+});
+
+test("goodnight says tomorrow's kind of day and only wakes him when it will; sleep and held alerts only when true", async () => {
+  const parts = full("21:40", { wakeAt: () => "07:45", mode: () => "bedtime", held: () => 3, bedtimeFrom: 23 * 60, lights: () => ({ fading: { kind: "wind", percent: 40 }, wake: null, wind: null, waits: [], paused: null }) });
+  const page = await read(parts, "23:00");
+  assert.equal(page.opens, "goodnight");
+  assert.equal(tabOf(page, "Goodnight")?.chip, "23:00");
+  assert.deepEqual(plain(said(page, "Goodnight")), ["Goodnight", "Sleep well", "Tomorrow’s a home day. I’ll wake you at 07:45.", [["Sleep", "8 h 45 if you go now"], ["Lights", "fading down"], ["Held back", "3 alerts"]]]);
+  const draw = tabOf(page, "Goodnight")?.body?.draw as { out: { name: string }[]; in: { name: string }[] };
+  assert.deepEqual([draw.out.map((one) => one.name), draw.in.map((one) => one.name)], [["Stand-up", "Train home"], ["Stand-up", "Dentist"]]);
+  const quiet = plain(said(await read(full("14:10", { held: () => 3 }), "14:10"), "Goodnight"));
+  assert.deepEqual(quiet, ["Tomorrow", "Home day", "The first thing’s at 09:30.", []], "in the afternoon it's about tomorrow, with no wake time, no sleep and nothing held");
+});
+
+test("he's woken tomorrow only on a morning day that isn't a day off; past midnight that's this morning", () => {
+  const view = { phase: "over" as const, day, at: "07:45", speakSlot: null, upAt: null, by: null, snoozedUntil: null };
+  const days = ["mon", "tue", "wed", "thu", "fri"];
+  assert.equal(wakesTomorrow(view, days, at("22:00")), "07:45");
+  assert.equal(wakesTomorrow({ ...view, offTomorrow: true }, days, at("22:00")), null);
+  assert.equal(wakesTomorrow(view, days, at("22:00", "2026-05-15")), null, "Friday night");
+  assert.equal(wakesTomorrow(view, days, at("01:00", "2026-05-16")), null, "the small hours of Saturday");
+  assert.equal(wakesTomorrow({ ...view, dayOff: true }, days, at("01:00")), null);
+});
+
+test("lengths are said the way he'd say them", () => {
+  assert.deepEqual([spanWords(32), spanWords(60), spanWords(106), spanWords(540)].map((one) => one.replace(/\u00a0/g, " ")), ["32 min", "1 hour", "1 h 46", "9 hours"]);
+  assert.deepEqual([gapWords(45), gapWords(60), gapWords(90), gapWords(120), gapWords(150), gapWords(255)].map((one) => one.replace(/\u00a0/g, " ")), ["45 minutes", "an hour", "an hour and a half", "two hours", "two and a half hours", "4 h 15"]);
+});
