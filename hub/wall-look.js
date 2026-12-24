@@ -1,0 +1,262 @@
+// @ts-check
+
+/** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
+/** @typedef {import("./wall-look-pen.js").LookTab} LookTab */
+/** @typedef {import("./wall-look-pen.js").LookBody} LookBody */
+/** @typedef {{ tone: "bad" | "next", what: string, since: string, tab?: string }} LookNote */
+/** @typedef {{ kind: "home", home: LookPage, notes: LookNote[], morning: LookPage | null, leave: LookPage | null, night: LookPage | null }} LookHome */
+/** @typedef {"locked" | "ringing" | "page" | "talk" | "leave" | "morning" | "night" | "standby" | "home"} Moment */
+
+export const lookScale = 2 / 3;
+export const homeTabMs = 120_000;
+export const captionMost = 70;
+export const captionPartMs = 4_500;
+export const changeMs = 1_300;
+export const barWide = 1728;
+export const stepKeptMs = 7 * 24 * 60 * 60 * 1000;
+export const looks = ["old", "new"];
+export const mostTabs = 40;
+const lookKey = "home-hub-wall-look";
+const stepKey = "home-hub-wall-look-step";
+
+/** @param {unknown} value @returns {value is Record<string, any>} */
+function isObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** @param {unknown} value @param {number} most @returns {value is string} */
+function words(value, most) {
+  return typeof value === "string" && value.length <= most;
+}
+
+/** @param {unknown} rows */
+function isRows(rows) {
+  return Array.isArray(rows) && rows.length <= 3 && rows.every((row) => Array.isArray(row) && row.length === 2 && words(row[0], 40) && words(row[1], 80));
+}
+
+/** @param {any} body */
+function hasWords(body) {
+  return isObject(body) && words(body.kick, 80) && words(body.big, 80) && words(body.sub, 400) && isRows(body.rows);
+}
+
+/** @param {unknown} body @returns {body is LookBody} */
+export function isLookBody(body) {
+  if (!hasWords(body)) return false;
+  const one = /** @type {Record<string, any>} */ (body);
+  if (!["ok", "empty", "failed", "off", "waiting"].includes(one.state) || !words(one.tone, 20) || (one.draw !== null && !isObject(one.draw))) return false;
+  if (one.credit !== undefined && !words(one.credit, 200)) return false;
+  return one.flip === undefined || (isObject(one.flip) && words(one.flip.on, 40) && words(one.flip.off, 40) && hasWords(one.flip.words));
+}
+
+/** @param {unknown} page @returns {page is LookPage} */
+export function isLookPage(page) {
+  if (!isObject(page) || page.kind !== "look" || !words(page.id, 20) || !words(page.title, 60) || !words(page.under, 120) || !["tabs", "toggle", "steps"].includes(page.bar) || !words(page.at, 40) || !words(page.opens, 20) || typeof page.guest !== "boolean") return false;
+  return Array.isArray(page.tabs) && page.tabs.length <= mostTabs && page.tabs.every((tab) => isObject(tab) && words(tab.id, 20) && words(tab.name, 60) && (tab.chip === undefined || words(tab.chip, 12)) && (tab.of === undefined || words(tab.of, 20)) && (tab.body === null || isLookBody(tab.body)));
+}
+
+/** @param {unknown} home @returns {home is LookHome} */
+export function isLookHome(home) {
+  if (!isObject(home) || home.kind !== "home" || !isLookPage(home.home) || !Array.isArray(home.notes)) return false;
+  if (!home.notes.every((note) => isObject(note) && (note.tone === "bad" || note.tone === "next") && words(note.what, 80) && words(note.since, 80) && (note.tab === undefined || words(note.tab, 20)))) return false;
+  return [home.morning, home.leave, home.night].every((page) => page === null || isLookPage(page));
+}
+
+/**
+ * @param {{ picture: unknown, asked: string, kept: string | null }} from
+ * @returns {"old" | "new"}
+ */
+export function lookFor({ picture, asked, kept }) {
+  const said = new URLSearchParams(asked).get("look");
+  const pick = said !== null && looks.includes(said) ? said : kept !== null && looks.includes(kept) ? kept : isObject(picture) ? picture.look : "old";
+  return pick === "new" ? "new" : "old";
+}
+
+/** @param {string} asked @param {Pick<Storage, "getItem" | "setItem" | "removeItem">} storage @returns {string | null} */
+export function keptLook(asked, storage) {
+  try {
+    const said = new URLSearchParams(asked).get("look");
+    if (said !== null && looks.includes(said)) storage.setItem(lookKey, said);
+    if (said === "usual") storage.removeItem(lookKey);
+    return storage.getItem(lookKey);
+  } catch {
+    return null;
+  }
+}
+
+/** @param {Pick<Storage, "getItem">} storage @param {number} now @returns {number} */
+export function keptStep(storage, now) {
+  try {
+    const kept = JSON.parse(storage.getItem(stepKey) ?? "null");
+    return isObject(kept) && Number.isInteger(kept.step) && kept.step >= 0 && kept.step <= 3 && typeof kept.at === "number" && now - kept.at < stepKeptMs ? kept.step : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** @param {Pick<Storage, "setItem">} storage @param {number} step @param {number} now */
+export function keepStep(storage, step, now) {
+  try {
+    storage.setItem(stepKey, JSON.stringify({ step, at: now }));
+  } catch {
+    return;
+  }
+}
+
+/** @param {unknown} activity @returns {boolean} */
+export function talkingNow(activity) {
+  return typeof activity === "string" && ["heard", "listening", "thinking", "looking", "speaking", "needs"].includes(activity);
+}
+
+/**
+ * @param {{ locked: boolean, ringing: boolean, opened: boolean, activity: unknown, showing: boolean, morning: boolean, leave: boolean, resting: boolean, bedtime: boolean, guest: boolean }} now
+ * @returns {Moment}
+ */
+export function momentOf(now) {
+  if (now.locked) return "locked";
+  if (now.ringing) return "ringing";
+  if (now.opened) return "page";
+  if (now.leave && !now.bedtime && !now.guest) return "leave";
+  if (talkingNow(now.activity) || now.showing) return "talk";
+  if (now.morning && !now.guest) return "morning";
+  if (now.bedtime) return "night";
+  if (now.resting) return "standby";
+  return "home";
+}
+
+/** @param {LookPage} page @returns {LookTab[]} */
+export function barTabs(page) {
+  return page.tabs.filter((tab) => tab.of === undefined);
+}
+
+/**
+ * @param {LookPage} page
+ * @param {string | null} picked
+ * @returns {LookTab | null}
+ */
+export function tabOf(page, picked) {
+  return page.tabs.find((tab) => tab.id === picked) ?? page.tabs.find((tab) => tab.id === page.opens) ?? page.tabs[0] ?? null;
+}
+
+/**
+ * @param {LookPage} page
+ * @param {string} tab
+ * @param {1 | -1} way
+ * @returns {string | null}
+ */
+export function tabBeside(page, tab, way) {
+  const bar = barTabs(page);
+  const here = page.tabs.find((one) => one.id === tab);
+  const at = bar.findIndex((one) => one.id === (here?.of ?? tab));
+  return at === -1 ? (bar[0]?.id ?? null) : (bar[at + way]?.id ?? null);
+}
+
+/**
+ * @param {{ tab: string, at: number } | null} mine
+ * @param {{ tab: string, at: number } | null} hub
+ * @param {number} now
+ * @returns {string | null}
+ */
+export function homeTabNow(mine, hub, now) {
+  const live = [mine, hub].filter((one) => one !== null && now - one.at < homeTabMs);
+  live.sort((a, b) => /** @type {{ at: number }} */ (b).at - /** @type {{ at: number }} */ (a).at);
+  return live[0]?.tab ?? null;
+}
+
+/**
+ * @typedef {{ x: number, w: number, chip: number, label: number, num: boolean, on: boolean }} BarStep
+ * @param {number} n
+ * @param {number} i
+ * @param {number} [W]
+ * @returns {BarStep[]}
+ */
+export function fit(n, i, W = barWide) {
+  const eq = W / n;
+  if (eq >= 184) return Array.from({ length: n }, (_, j) => ({ x: eq * (j + 0.5), w: eq, chip: eq >= 230 ? 60 : 54, label: eq >= 270 ? 34 : eq >= 215 ? 30 : 28, num: true, on: j === i }));
+  const want = [320, 200, 200];
+  const near = [0, 1, 2].filter((d) => d < 2 || n < 15);
+  const has = (/** @type {number} */ d) => (i - d >= 0 ? 1 : 0) + (d > 0 && i + d < n ? 1 : 0);
+  const used = near.reduce((sum, d) => sum + want[d] * has(d), 0);
+  const left = n - near.reduce((sum, d) => sum + has(d), 0);
+  const rest = left > 0 ? (W - used) / left : 0;
+  const stretch = left > 0 ? 1 : W / used;
+  let x = 0;
+  return Array.from({ length: n }, (_, j) => {
+    const d = Math.abs(j - i);
+    const named = near.includes(d);
+    const w = named ? want[d] * stretch : rest;
+    const chip = d === 0 ? 62 : named ? 50 : Math.max(14, Math.min(46, rest - 12));
+    x += w;
+    return { x: x - w / 2, w, chip, label: d === 0 ? 34 : named ? 26 : 0, num: chip >= 38, on: d === 0 };
+  });
+}
+
+/** @param {string} text @param {number} [most] @returns {string[]} */
+export function captionParts(text, most = captionMost) {
+  /** @type {string[]} */
+  const out = [];
+  let line = "";
+  for (const word of text.trim().split(/\s+/)) {
+    const next = line === "" ? word : `${line} ${word}`;
+    if (next.length <= most || line === "") {
+      line = next;
+      continue;
+    }
+    out.push(line);
+    line = word;
+  }
+  if (line !== "") out.push(line);
+  return out;
+}
+
+/** @param {string} text @param {number} ageMs @param {number} [most] @returns {string} */
+export function captionNow(text, ageMs, most = captionMost) {
+  const parts = captionParts(text, most);
+  return parts[Math.min(parts.length - 1, Math.max(0, Math.floor(ageMs / captionPartMs)))] ?? "";
+}
+
+/** @param {string} big @returns {number} */
+export function bigSize(big) {
+  const longest = Math.max(0, ...big.split(/\s+/).map((word) => word.length));
+  if (longest > 14 || big.length > 34) return 52;
+  if (longest > 11 || big.length > 24) return 64;
+  return 80;
+}
+
+/** @param {string} sub @returns {number} */
+export function subSize(sub) {
+  return sub.length > 180 ? 28 : sub.length > 120 ? 30 : 33;
+}
+
+/**
+ * @typedef {{ kind: "tab" | "spot" | "more", key: string, box: { left: number, top: number, width: number, height: number } }} LookTarget
+ * @param {import("./wall-look-pen.js").LookSpot[]} spots
+ * @returns {LookTarget[]}
+ */
+export function spotTargets(spots) {
+  return spots.map((spot) => ({ kind: /** @type {const} */ ("spot"), key: spot.key, box: { left: spot.box[0] * lookScale, top: spot.box[1] * lookScale, width: (spot.box[2] - spot.box[0]) * lookScale, height: (spot.box[3] - spot.box[1]) * lookScale } }));
+}
+
+/**
+ * @typedef {{ step: number, frames: number, cost: number, gap: number }} Pace
+ * @returns {Pace}
+ */
+export function startPace(step = 0) {
+  return { step, frames: 0, cost: 0, gap: 0 };
+}
+
+export const paceLooked = 24;
+
+/**
+ * @param {Pace} pace
+ * @param {{ cost: number, gap: number, changing: boolean }} frame
+ * @returns {{ pace: Pace, stepped: boolean }}
+ */
+export function paceAfter(pace, { cost, gap, changing }) {
+  const next = { step: pace.step, frames: pace.frames + 1, cost: pace.cost + cost, gap: pace.gap + gap };
+  if (next.frames < paceLooked) return { pace: next, stepped: false };
+  const meanCost = next.cost / next.frames;
+  const meanGap = next.gap / next.frames;
+  const slow = meanCost > (changing ? 55 : 40) || meanGap > 120;
+  if (!slow || pace.step >= 3) return { pace: startPace(pace.step), stepped: false };
+  return { pace: startPace(changing ? pace.step + 1 : Math.max(2, pace.step + 1)), stepped: true };
+}

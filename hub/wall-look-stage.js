@@ -1,0 +1,225 @@
+// @ts-check
+import { ease, lookTall, lookTheme, lookWide, Pen } from "./wall-look-pen.js";
+import { askingAgain, nothingThere } from "./wall-look-things.js";
+import { changeMs, paceAfter, startPace } from "./wall-look.js";
+
+/** @typedef {import("./wall-look-pen.js").Look} Look */
+/** @typedef {import("./wall-look-pen.js").LookPage} LookPage */
+/** @typedef {import("./wall-look-pen.js").LookBody} LookBody */
+/** @typedef {import("./wall-look-pen.js").LookFrame} LookFrame */
+/** @typedef {import("./wall-look-pen.js").LookSpot} LookSpot */
+/** @typedef {{ key: string, page: LookPage, tab: string, body: LookBody, look: Look | null, flip: boolean, pick: string | null }} Scene */
+/** @typedef {{ still: boolean, dim: boolean, awake: boolean, spin?: number, turn?: { yaw: number, pitch: number, zoom: number } | null }} Mood */
+/** @typedef {{ now: () => number, ask: (run: () => void) => number, cancel: (id: number) => void, makeCanvas: (wide: number, tall: number) => HTMLCanvasElement, visible: () => boolean, stepped?: (step: number) => void, failed?: (key: string) => void }} StageParts */
+
+const restGap = 62;
+const changeGap = 31;
+
+/** @param {Scene} scene @returns {string} */
+function sceneKey(scene) {
+  return `${scene.key}/${scene.tab}/${scene.flip}/${scene.pick ?? ""}`;
+}
+
+/** @param {Scene} scene */
+function drawsOf(scene) {
+  return Object.fromEntries(scene.page.tabs.map((tab) => [tab.id, tab.body?.draw ?? null]));
+}
+
+/** @param {Scene} scene @returns {boolean} */
+export function canPaint(scene) {
+  if (scene.look === null || scene.body.draw === null || scene.body.state === "failed") return false;
+  try {
+    return scene.look.fits(scene.tab, scene.body.draw);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @param {CanvasRenderingContext2D} context
+ * @param {StageParts} parts
+ * @param {number} [firstStep]
+ */
+export function createStage(context, parts, firstStep = 0) {
+  const pen = new Pen(context, parts.makeCanvas);
+  /** @type {Scene | null} */
+  let scene = null;
+  /** @type {Scene | null} */
+  let from = null;
+  /** @type {Mood} */
+  let mood = { still: false, dim: false, awake: true };
+  let changedAt = -Infinity;
+  let drawnAt = -Infinity;
+  let loopedAt = -Infinity;
+  let cost = 0;
+  let frame = 0;
+  let owed = true;
+  let pace = startPace(firstStep);
+  /** @type {LookSpot[]} */
+  let spots = [];
+  /** @type {Set<string>} */
+  const broken = new Set();
+
+  const still = () => mood.still || pace.step >= 3;
+
+  /** @param {Scene} one @param {number} t @param {string} was @param {number} e @param {number} a @returns {LookFrame} */
+  const frameOf = (one, t, was, e, a) => ({ t, tab: one.tab, from: was, e, a, draw: one.body.draw, draws: drawsOf(one), body: one.body, page: one.page, flip: one.flip, pick: one.pick, still: still(), spin: mood.spin ?? 0, look: mood.turn ?? null });
+
+  /** @param {Scene} one @param {number} t @param {string} was @param {number} e @param {number} a */
+  const paint = (one, t, was, e, a) => {
+    const f = frameOf(one, t, was, e, a);
+    if (canPaint(one) && !broken.has(sceneKey(one))) {
+      try {
+        /** @type {Look} */ (one.look).paint(pen, f);
+        return;
+      } catch {
+        broken.add(sceneKey(one));
+        parts.failed?.(one.key);
+      }
+    }
+    pen.scatter = 0;
+    if (one.body.state === "failed" || broken.has(sceneKey(one)) || (one.body.draw !== null && !canPaint(one))) {
+      pen.bare = true;
+      try {
+        if (one.look?.bare) one.look.bare(pen, f);
+        else nothingThere(pen, 0, a);
+      } catch {
+        nothingThere(pen, 0, a);
+      }
+      pen.bare = false;
+      askingAgain(pen, t, a, f.still);
+      return;
+    }
+    nothingThere(pen, f.still ? 0 : t, a, f.spin);
+    if (!f.still && pen.grains > 0) pen.swarm(1250, 520, 150, t, a, { s: 0.5, w: 0.18, j: 0.12, n: 5200 });
+  };
+
+  const draw = () => {
+    if (scene === null) return;
+    const now = parts.now();
+    const quiet = still();
+    const p = quiet ? 1 : Math.min(1, (now - changedAt) / changeMs);
+    const t = quiet ? 6 : (now / 1000) % 86_400;
+    const k = pen.k;
+    k.setTransform(1, 0, 0, 1, 0, 0);
+    k.globalCompositeOperation = "source-over";
+    k.globalAlpha = 1;
+    pen.grains = pace.step === 0 ? 1 : pace.step === 1 ? 0.4 : 0;
+    pen.scatter = 0;
+    pen.bare = false;
+    const e = ease(p);
+    const was = from;
+    const changing = p < 1 && was !== null;
+    pen.ground(changing ? was.body.tone : scene.body.tone, scene.body.tone, changing ? e : 1);
+    const same = changing && was.look === scene.look && was.key === scene.key && canPaint(was) && canPaint(scene);
+    const cont = same ? /** @type {Look} */ (scene.look).cont : 0;
+    if (!changing) paint(scene, t, scene.tab, 1, 1);
+    else if (cont !== 0) {
+      if (cont === 2) pen.scatter = pen.grains > 0 ? Math.sin(Math.PI * Math.min(1, p * 1.05)) : 0;
+      paint(scene, t, was.tab, e, 1);
+    } else {
+      const out = ease(p / 0.45);
+      if (out < 0.98) {
+        pen.scatter = pen.grains > 0 ? out : 0;
+        paint(was, t, was.tab, 1, 1 - out);
+      }
+      const back = ease((p - 0.28) / 0.72);
+      if (back > 0.01) {
+        pen.scatter = pen.grains > 0 ? 1 - back : 0;
+        paint(scene, t, scene.tab, 1, back);
+      }
+    }
+    pen.scatter = 0;
+    pen.bare = false;
+    spots = canPaint(scene) && scene.look?.spots !== undefined ? scene.look.spots(frameOf(scene, t, scene.tab, 1, 1)) : [];
+    if (mood.dim) {
+      k.globalAlpha = 0.55;
+      k.fillStyle = "#040409";
+      k.fillRect(0, 0, lookWide, lookTall);
+      k.globalAlpha = 1;
+    }
+    pen.ring(t, mood.awake);
+    if (p >= 1) from = null;
+  };
+
+  /** @returns {boolean} */
+  const moving = () => {
+    if (scene === null || still()) return false;
+    if (from !== null) return true;
+    if (!canPaint(scene) || scene.look?.rests === undefined) return true;
+    return !scene.look.rests(frameOf(scene, 0, scene.tab, 1, 1));
+  };
+
+  const loop = () => {
+    frame = 0;
+    const now = parts.now();
+    const gap = now - loopedAt;
+    loopedAt = now;
+    if (scene === null || !parts.visible()) return;
+    const changing = from !== null;
+    if (owed || (moving() && now - drawnAt >= Math.max(changing ? changeGap : restGap, cost * 3))) {
+      owed = false;
+      drawnAt = now;
+      draw();
+      const took = parts.now() - now;
+      cost = cost * 0.8 + took * 0.2;
+      if (!still() && gap < 5_000) {
+        const after = paceAfter(pace, { cost: took, gap: Math.min(gap, 1_000), changing });
+        pace = after.pace;
+        if (after.stepped) {
+          owed = true;
+          parts.stepped?.(pace.step);
+        }
+      }
+    }
+    if (owed || moving()) wake();
+  };
+
+  const wake = () => {
+    if (frame === 0 && scene !== null && parts.visible()) frame = parts.ask(loop);
+  };
+
+  return {
+    pen,
+    /** @param {Scene} next */
+    show(next) {
+      const first = scene === null;
+      const changed = scene === null || sceneKey(scene) !== sceneKey(next);
+      if (changed && !first && scene !== null && (scene.key !== next.key || scene.tab !== next.tab || scene.flip !== next.flip)) {
+        from = scene;
+        changedAt = parts.now();
+      }
+      if (changed || scene?.body !== next.body || scene?.page !== next.page) owed = true;
+      if (changed) broken.delete(sceneKey(next));
+      scene = next;
+      wake();
+    },
+    /** @param {Mood} next */
+    feel(next) {
+      if (next.still !== mood.still || next.dim !== mood.dim || next.awake !== mood.awake || next.spin !== mood.spin || next.turn !== mood.turn) owed = true;
+      mood = next;
+      wake();
+    },
+    again() {
+      owed = true;
+      wake();
+    },
+    blank() {
+      scene = null;
+      from = null;
+      spots = [];
+      if (frame !== 0) parts.cancel(frame);
+      frame = 0;
+      const k = pen.k;
+      k.setTransform(1, 0, 0, 1, 0, 0);
+      k.globalAlpha = 1;
+      k.fillStyle = lookTheme.bg;
+      k.fillRect(0, 0, lookWide, lookTall);
+    },
+    spots: () => spots,
+    step: () => pace.step,
+    changing: () => from !== null,
+    cost: () => cost,
+    draw,
+  };
+}
