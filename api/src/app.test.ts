@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
-import { buildApp as buildRealApp } from "./app.js";
+import { buildApp as buildRealAppOnce } from "./app.js";
 import { createChangeFeed } from "./modules/trains/changes.js";
 import { privateIdsOf } from "./modules/wall/pages.js";
 import { findListed, listing } from "./modules/wall/test-list.js";
@@ -67,6 +67,14 @@ const config: Config = {
   features: { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true }
 };
 
+const built: { close(): PromiseLike<unknown> }[] = [];
+
+const buildRealApp: typeof buildRealAppOnce = async (options) => {
+  const app = await buildRealAppOnce(options);
+  built.push(app);
+  return app;
+};
+
 function buildApp(options: { logger: boolean }) {
   return buildRealApp({ ...options, config });
 }
@@ -75,8 +83,15 @@ const goodHeader = { authorization: "Bearer test-token" };
 const goodCookie = { hub_token: "test-token" };
 const hash = "0123456789abcdef0123456789abcdef01234567";
 
-afterEach(() => {
+afterEach(async () => {
   mock.restoreAll();
+  await Promise.all(built.splice(0).map(async (app) => {
+    try {
+      await app.close();
+    } catch {
+      return;
+    }
+  }));
 });
 
 test("no token gets a 401 with the error body", async () => {
