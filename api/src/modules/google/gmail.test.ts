@@ -112,9 +112,14 @@ test("senders keep their name only (or the address when there's none), subjects 
   assert.equal(subjectOf("a\u202eb\u0000c\n d"), "a b c d");
   assert.equal(subjectOf("x".repeat(150)), `${"x".repeat(99)}\u2026`);
   assert.equal(subjectOf("   "), null);
-  assert.equal(decodeWords("=?koi8-r?B?abc?="), "=?koi8-r?B?abc?=", "a charset it doesn't know is left as it came");
-  assert.deepEqual(readMessage(message("1", "A <a@example.org>", "Hi", 1764489600000)), { from: "A", subject: "Hi", at: "2025-11-30T08:00:00.000Z" });
-  assert.deepEqual(readMessage({ id: "1", snippet: "the body", payload: { headers: [] } }), { from: null, subject: null, at: null }, "a snippet is never kept");
+  assert.equal(decodeWords("=?made-up?B?abc?="), "=?made-up?B?abc?=", "a charset it doesn't know is left as it came");
+  assert.equal(decodeWords("=?koi8-r?B?8NLJ18XU?= =?windows-1251?Q?_=EC=E8=F0?="), "\u041f\u0440\u0438\u0432\u0435\u0442 \u043c\u0438\u0440", "every charset Node knows is read");
+  assert.equal(decodeWords("=?windows-1252?Q?=93Hi=94?="), "\u201cHi\u201d");
+  assert.equal(decodeWords("=?UTF-8?B?w4PC?= \r\n =?utf-8*en?B?qQ==?= there"), "\u00c3\u00a9 there", "a letter cut in half between two words is put back together");
+  assert.equal(decodeWords("a =?utf-8?Q?b?= c =?utf-8?Q?d?==?utf-8?Q?e?= f"), "a b c de f");
+  assert.deepEqual(readMessage(message("1", "A <a@example.org>", "Hi", 1764489600000)), { id: "1", from: "A", subject: "Hi", at: "2025-11-30T08:00:00.000Z" });
+  assert.deepEqual(readMessage({ id: "1", snippet: "the body", payload: { headers: [] } }), { id: "1", from: null, subject: null, at: null }, "a snippet is never kept");
+  assert.deepEqual(readMessage({ id: "../x", payload: { headers: [] } }), { from: null, subject: null, at: null }, "an id that isn't one is left out, so that row doesn't open");
   assert.equal(readMessage("junk"), null);
   assert.deepEqual(readIds({ messages: [{ id: "a1" }, { id: "../x" }, "junk"] }), ["a1"]);
   assert.deepEqual(readIds({}), []);
@@ -138,7 +143,7 @@ test("both accounts are read with GETs to gmail.googleapis.com only, a token wit
   const read = await reader.read();
   assert.deepEqual(read.source, { state: "ok", why: null });
   assert.equal(read.at, new Date(start).toISOString());
-  assert.deepEqual(read.accounts[0], { id: "a", label: "Home", state: "ok", why: null, unread: 2, more: 0, messages: [{ from: "Corner Shop", subject: "Your order", at: new Date(start - 60_000).toISOString() }, { from: "hub@example.org", subject: "Hello there", at: new Date(start - 120_000).toISOString() }] });
+  assert.deepEqual(read.accounts[0], { id: "a", label: "Home", state: "ok", why: null, unread: 2, more: 0, messages: [{ id: "a1", from: "Corner Shop", subject: "Your order", at: new Date(start - 60_000).toISOString() }, { id: "a2", from: "hub@example.org", subject: "Hello there", at: new Date(start - 120_000).toISOString() }] });
   assert.equal(read.accounts[1].state, "no-access");
   assert.match(read.accounts[1].why ?? "", new RegExp(`${addGmail}$`));
   assert.equal(read.accounts[1].unread, null);
@@ -168,6 +173,11 @@ test("an empty inbox asks only for the count; more unread than listed are counte
   assert.equal(no.accounts[0].state, "no-access");
   assert.match(no.accounts[0].why ?? "", /sign out, then sign in again and tick every box/);
   assert.equal(no.source.state, "failed");
+
+  for (const reason of ["userRateLimitExceeded", "rateLimitExceeded"]) {
+    const busy = await createMail({ auth: fakeAuth(() => [account("a")]).auth, fetcher: standInGoogle(() => ({ status: 403, body: { error: { code: 403, errors: [{ reason }] } } })).fetcher, now: () => start }).read();
+    assert.deepEqual([busy.accounts[0].state, busy.accounts[0].why], ["failed", "Google asked the hub to slow down"], "too fast isn't a permission he has to sign in again for");
+  }
 
   const off = standInGoogle(() => ({ status: 403, body: { error: { code: 403, errors: [{ reason: "accessNotConfigured" }] } } }));
   const offRead = await createMail({ auth: fakeAuth(() => [account("a")]).auth, fetcher: off.fetcher, now: () => start }).read();
@@ -200,7 +210,7 @@ test("a read is kept 2 minutes (1 after a failure), and signing in again starts 
 });
 
 test("GET /mail gives senders and subjects, GET /mail/subjects leaves the senders out, and with GMAIL off both are a 404 saying so", async () => {
-  const read: MailRead = { source: { state: "ok", why: null }, at: new Date(start).toISOString(), accounts: [{ id: "a", label: "Home", state: "ok", why: null, unread: 1, more: 0, messages: [{ from: "Corner Shop", subject: "Your order", at: new Date(start).toISOString() }] }] };
+  const read: MailRead = { source: { state: "ok", why: null }, at: new Date(start).toISOString(), accounts: [{ id: "a", label: "Home", state: "ok", why: null, unread: 1, more: 0, messages: [{ id: "a1", from: "Corner Shop", subject: "Your order", at: new Date(start).toISOString() }] }] };
   const reader: Mail = { read: async () => read };
   const app = Fastify();
   app.register(mail, { prefix: "/mail", mail: reader });
@@ -210,6 +220,7 @@ test("GET /mail gives senders and subjects, GET /mail/subjects leaves the sender
   assert.deepEqual([all.statusCode, all.headers["cache-control"], all.json()], [200, "no-store", read]);
   const subjects = (await app.inject({ method: "GET", url: "/mail/subjects" })).json();
   assert.deepEqual(subjects, subjectsOnly(read));
+  assert.ok(!JSON.stringify(subjects).includes("a1"), "an email's id is for the phone's own page, never for a tool");
   assert.deepEqual(subjects.accounts[0].messages, [{ subject: "Your order", at: new Date(start).toISOString() }]);
   assert.ok(!JSON.stringify(subjects).includes("Corner"));
   for (const url of ["/mail", "/mail/subjects"]) {
@@ -232,6 +243,33 @@ test("the senders and subjects held in memory are counted, and forgetting them d
   assert.equal(mailbox.held?.(), null);
   await mailbox.read();
   assert.equal(google.seen.length, asked * 2);
+});
+
+test("a read still going when the copy's forgotten is never kept, and the next ask doesn't wait for it", async () => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const full = inbox({ "ya29.token-a": { unread: 1, messages: [message("m1", "Shop <shop@example.com>", "Archived since", start)] } });
+  const empty = inbox({ "ya29.token-a": { unread: 0, messages: [] } });
+  let archived = false;
+  const stand = standInGoogle(async (request) => {
+    if (archived) return empty(request);
+    await gate;
+    return full(request);
+  });
+  const reader = createMail({ auth: fakeAuth(() => [account("a")]).auth, fetcher: stand.fetcher, now: () => start });
+  const before = reader.read();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  archived = true;
+  reader.forget?.();
+  const after = await Promise.race([reader.read(), new Promise<null>((resolve) => setTimeout(() => resolve(null), 500))]);
+  archived = false;
+  release();
+  assert.ok(after !== null, "it didn't wait for the older read");
+  assert.equal(after.accounts[0].unread, 0);
+  assert.equal((await before).accounts[0].unread, 1);
+  assert.equal((await reader.read()).accounts[0].unread, 0, "and the older read, ending later, isn't what the next ask gets");
 });
 
 test("a read asked for after an account signs out doesn't wait for, or keep, the read still going for the accounts before: the signed-out account's mail isn't in it", async () => {

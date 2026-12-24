@@ -104,7 +104,7 @@ test("a switch that needed one of them needs the hub's tools now, and says so", 
 });
 
 test("no phrase and no line of what's new waits on a setting that's built in or follows the hub, or it would never be listed or said", () => {
-  const gone: readonly string[] = [...builtInSettings, ...twins.map((twin) => twin.was)];
+  const gone: readonly string[] = [...builtInSettings, ...twins.flatMap((twin) => (twin.was === undefined ? [] : [twin.was]))];
   assert.deepEqual(phrases.filter((phrase) => phrase.switches.some((name) => gone.includes(name))).map((phrase) => phrase.id), []);
   const known = Object.keys(offeredBy(readConfig(his)));
   const waits = readFileSync(new URL("../whats-new.md", import.meta.url), "utf8").split("\n").map((line) => /^- \d\S+ ([A-Z][A-Z0-9_]+):/.exec(line)?.[1]).filter((name) => name !== undefined);

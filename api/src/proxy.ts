@@ -1,4 +1,5 @@
 import { lookup } from "node:dns/promises";
+import type { IncomingMessage } from "node:http";
 import { isIPv4 } from "node:net";
 
 export const proxyFreshMs = 5_000;
@@ -19,6 +20,10 @@ export type ProxyTrust = {
   fresh(): Promise<void>;
   ignored(): void;
 };
+
+export function throughProxy(raw: Pick<IncomingMessage, "rawHeaders">): boolean {
+  return raw.rawHeaders.some((name, at) => at % 2 === 0 && (forwardedHeaders as readonly string[]).includes(name.toLowerCase()));
+}
 
 export function plainAddress(text: string): string {
   const lower = text.toLowerCase();

@@ -4,18 +4,21 @@ export const phraseWays = {
   does: ["morning-up", "morning-snooze", "morning-stop", "alarm-off", "reminder-snooze", "reminder-done", "found-phone", "bedtime", "gaming", "coding", "normal", "im-back", "awake", "bedtime-at", "mode-for", "mode-until", "office-in", "office-home", "patches-waiting", "patches-went", "build-next", "build-add", "build-off", "print-add", "print-read", "print-tick", "print-remove", "walk-start", "lights-power", "lights-level", "lights-look", "wake-light", "room-scene", "model-turn", "model-show", "printer-status", "printer-what", "printer-when", "printer-light", "design-new", "design-change", "printer-needs", "routine-next", "routines-due", "routine-skip", "day-off-undo", "see-screen", "cant-see-screen", "quieter", "louder", "quiet-mode-on", "quiet-mode-off", "volume-tell", "volume-set", "say-word", "forget-word", "whats-new", "whats-new-more", "what-can-i-say", "say-again", "why", "what-changed", "undo", "undo-some", "cant-do-list", "tv-power", "tv-open", "keep-up", "keep-up-for", "keep-up-until", "keep-trains-up", "let-go", "loop", "faster", "slower", "show-every", "note", "find-phone", "projector-on", "projector-off", "page", "back", "up-a-level", "next-tab", "previous-tab", "open-that", "not-now", "again-in", "that-wall", "that-brain", "list-add", "list-read", "review-start", "review-next", "review-finished", "review-needs-work", "review-unbin", "trains", "server-check", "dogs-fed", "dogs-walked", "dogs-fed-asked", "dogs-walked-asked", "slideshow", "show-next", "show-back", "show-pause", "show-stay", "show-go-on", "show-stop", "page-for", "music-pause", "music-play", "music-next", "music-previous", "music-volume"],
   asks: ["day-off", "away", "away-until"],
   tools: ["list-remove", "reminder-cancel", "reminder-stop", "that-phone"],
-  after: ["teach", "quiz", "brain-questions", "server-explain", "research-findings"],
+  after: ["teach", "quiz", "brain-questions", "server-explain", "research-findings", "email-important", "email-question", "email-reply"],
   never: ["lockdown", "lockdown-undo", "routine", "routine-run-after-all", "guest-on", "guest-off", "stop-listening", "forget-page", "cant-do-clear", "list-clear", "review-bin", "keep-page", "conversation", "page-mode"],
   none: ["tab-name""say-that-word", "walk-next", "walk-back", "walk-again", "walk-where", "walk-step", "walk-apart", "walk-together", "walk-show", "walk-stop", "quiz-stop", "not-going", "work-off", "work-home", "alarm-yes", "alarm-no", "lockdown-yes", "two-at-once", "stop-ring", "misheard", "wake-what", "wake-heard", "not-me", "page-mode-done", "page-mode-cancel", "page-mode-keep", "conversation-end", "stop", "never-mind", "time", "date", "look-up", "what-did-i-miss", "hows-my-day", "looking-at", "no-i-meant", "how-could-you-improve"],
 } as const satisfies Record<string, readonly string[]>;
 export type PhraseWay = keyof typeof phraseWays;
 
-export const freeAfterOutside: readonly string[] = ["research-findings", "morning-up", "morning-snooze", "morning-stop", "reminder-snooze", "found-phone", "see-screen", "cant-see-screen", "volume-tell", "whats-new", "whats-new-more", "what-can-i-say", "say-again", "why", "what-changed", "cant-do-list", "page", "page-for", "back", "up-a-level", "next-tab", "previous-tab", "open-that", "show-every", "not-now", "again-in", "list-add", "list-read", "print-add", "print-read", "trains", "server-check", "patches-waiting", "patches-went", "build-next", "routine-next", "routines-due", "dogs-fed-asked", "dogs-walked-asked", "slideshow", "show-next", "show-back", "show-pause", "show-stay", "show-go-on", "show-stop", "loop", "faster", "slower", "music-pause", "music-play", "music-next", "music-previous", "music-volume"];
+export const freeAfterOutside: readonly string[] = ["research-findings", "email-important", "morning-up", "morning-snooze", "morning-stop", "reminder-snooze", "found-phone", "see-screen", "cant-see-screen", "volume-tell", "whats-new", "whats-new-more", "what-can-i-say", "say-again", "why", "what-changed", "cant-do-list", "page", "page-for", "back", "up-a-level", "next-tab", "previous-tab", "open-that", "show-every", "not-now", "again-in", "list-add", "list-read", "print-add", "print-read", "trains", "server-check", "patches-waiting", "patches-went", "build-next", "routine-next", "routines-due", "dogs-fed-asked", "dogs-walked-asked", "slideshow", "show-next", "show-back", "show-pause", "show-stay", "show-go-on", "show-stop", "loop", "faster", "slower", "music-pause", "music-play", "music-next", "music-previous", "music-volume"];
 
 export const ownTools: Readonly<Record<string, string>> = { page: "open_wall_page", back: "wall_back", "list-add": "add_to_list", "list-read": "get_lists", "print-add": "add_to_print_list", "print-read": "get_print_list" };
 const shortParts: Readonly<Record<string, string>> = { "found-phone": "stop ringing my phone", trains: "train times", "see-screen": "I can see the screen for [any time], or until [a time]", "reminder-snooze": "remind me again in [any time up to a day]", loop: "loop it", "day-off-undo": "cancel my day off [today or tomorrow]", "walk-start": "walk me through [a board, the led strips or the door opener]", "lights-power": "turn [the lights or one light] on or off", "lights-look": "make [the lights or one light] warm, cool or [a colour]" };
 
+export const emailNone: readonly string[] = ["email-send", "email-gone"];
+
 export function wayOfId(id: string): PhraseWay | null {
+  if (emailNone.includes(id)) return "none";
   return (Object.keys(phraseWays) as PhraseWay[]).find((way) => (phraseWays[way] as readonly string[]).includes(id)) ?? null;
 }
 
@@ -24,17 +27,17 @@ function caught(phrase: Phrase, said: string): boolean {
   return found !== null && found.kind === phrase.kind && Object.entries(phrase.is ?? {}).every(([key, value]) => found[key] === value);
 }
 
-function idsOf(said: string): string[] {
-  return phrases.filter((phrase) => phrase.matcher !== "routineOf" && caught(phrase, said)).map((phrase) => phrase.id);
+function idsOf(said: string, off: readonly string[]): string[] {
+  return phrases.filter((phrase) => phrase.matcher !== "routineOf" && !(phrase.hub ?? []).some((name) => off.includes(name)) && caught(phrase, said)).map((phrase) => phrase.id);
 }
 
-export function wayOf(said: string): PhraseWay | null {
-  const ways = new Set(idsOf(said).map(wayOfId));
+export function wayOf(said: string, off: readonly string[] = []): PhraseWay | null {
+  const ways = new Set(idsOf(said, off).map(wayOfId));
   return (["never", "asks", "tools", "after", "does", "none"] as const).find((way) => ways.has(way)) ?? null;
 }
 
-export function changesThings(said: string): boolean {
-  const ids = idsOf(said).filter((id) => wayOfId(id) !== "none");
+export function changesThings(said: string, off: readonly string[] = []): boolean {
+  const ids = idsOf(said, off).filter((id) => wayOfId(id) !== "none");
   return ids.length === 0 || ids.some((id) => !freeAfterOutside.includes(id));
 }
 
@@ -45,6 +48,6 @@ export function phraseList(switches: Readonly<Record<string, string>>, tools: re
     .map((view) => `${shortParts[view.id] ?? view.parts ?? view.says[0]}: ${view.does}${view.when === null ? "" : `, ${view.when}`}`);
 }
 
-export function isSetPhrase(said: string): boolean {
-  return wayOf(said) !== null;
+export function isSetPhrase(said: string, off: readonly string[] = []): boolean {
+  return wayOf(said, off) !== null;
 }

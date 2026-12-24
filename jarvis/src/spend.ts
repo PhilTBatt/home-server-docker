@@ -45,11 +45,16 @@ function money(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 1_000_000 ? value : null;
 }
 
+function emailSpent(at: Date, usd: number | null): { at: Date; usd: number } | null {
+  return Number.isNaN(at.getTime()) || usd === null || usd === 0 ? null : { at, usd };
+}
+
 export function spentIn(line: unknown): { at: Date; usd: number } | null {
   if (typeof line !== "object" || line === null || Array.isArray(line)) return null;
   const fields = line as Record<string, unknown>;
   if (typeof fields.at !== "string") return null;
   const at = new Date(fields.at);
+  if (fields.kind === "email") return emailSpent(at, money(fields.costEstimateUsd));
   if (Number.isNaN(at.getTime())) return null;
   const usd = !("kind" in fields) ? money(fields.costUsd) : fields.kind === "look-up" && fields.by === "api" ? money(fields.costEstimateUsd) : fields.kind === "wiring-check" || fields.kind === "pc-photo-check" || fields.kind === "model-design" || fields.kind === "forge-ideas" || fields.kind === "print-watch" || fields.kind === "think-out-loud" || fields.kind === "photo-question" || fields.kind === "quiz-mark" || fields.kind === "online-voice" ? money(fields.costEstimateUsd) : null;
   return usd === null || usd === 0 ? null : { at, usd };

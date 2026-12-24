@@ -3,7 +3,7 @@ import { errorOf, hubAsk } from "./code-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 
 export type AbilityConfig = Pick<Config, "hubActions" | "web" | "pages" | "officeDays" | "dayOff" | "later" | "wallPages" | "teach" | "brainQuestions" | "research" | "phone">;
-type Ability = { says: string; hub?: readonly string[]; needs?: (config: AbilityConfig) => boolean };
+type Ability = { says: string; hub?: readonly string[]; not?: string; needs?: (config: AbilityConfig) => boolean };
 
 const abilities: readonly Ability[] = [
   { says: "how the server's doing: its health, alerts, backups, updates and what's running" },
@@ -15,7 +15,8 @@ const abilities: readonly Ability[] = [
   { says: "planning a journey and when to leave for it", hub: ["trainJourneys", "leavePlan"] },
   { says: "disruption on his commute and a way round it", hub: ["disruptions"] },
   { says: "his calendar", hub: ["calendar"] },
-  { says: "his newest emails, by who sent them and the subject", hub: ["mail"] },
+  { says: "his newest emails, by who sent them and the subject", hub: ["mail"], not: "emailReader" },
+  { says: "what matters in his email, finding things in it and writing replies he sends himself", hub: ["emailReader"] },
   { says: "deliveries on their way", hub: ["deliveries"] },
   { says: "reminders and timers", hub: ["reminders"] },
   { says: "doing something for him later, at a time or when he's home", hub: ["reminders"], needs: (config) => config.later === true && config.hubActions },
@@ -67,7 +68,7 @@ const abilities: readonly Ability[] = [
 ];
 
 export function whatHeCanDo(config: AbilityConfig, hub: ReadonlySet<string> | null): string[] {
-  return abilities.filter((one) => (one.needs?.(config) ?? true) && (one.hub === undefined || (hub !== null && one.hub.some((name) => hub.has(name))))).map((one) => one.says);
+  return abilities.filter((one) => (one.needs?.(config) ?? true) && (one.hub === undefined || (hub !== null && one.hub.some((name) => hub.has(name)))) && (one.not === undefined || hub?.has(one.not) !== true)).map((one) => one.says);
 }
 
 export function abilitiesFact(can: readonly string[]): string {

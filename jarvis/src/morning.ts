@@ -1,6 +1,7 @@
 import type { Speaker } from "./answer-speech.js";
 import { beep, joinSound, silence } from "./beep.js";
 import { clockReply, errorOf, hubAsk, reasonOf, requestIn, trainTimes } from "./code-words.js";
+import { emailMorning, type EmailMorning } from "./email-words.js";
 import { hubApiUrl } from "./hub-tools.js";
 import { playSound } from "./speech.js";
 import { pause } from "./wake.js";
@@ -13,7 +14,7 @@ export type MorningNews = { events: AsyncIterable<MorningEvent> };
 export type MorningAnswer = "up" | "snooze";
 export type MorningWord = MorningAnswer | "stop";
 export type MorningHub = { answer(kind: MorningAnswer, signal: AbortSignal): Promise<MorningView> };
-export type MorningDeps = { news: MorningNews; hub: MorningHub; loud(level: number | null): Promise<void>; sound(): Promise<void>; train(signal: AbortSignal): Promise<string | null>; volume: number };
+export type MorningDeps = { news: MorningNews; hub: MorningHub; loud(level: number | null): Promise<void>; sound(): Promise<void>; train(signal: AbortSignal): Promise<string | null>; email?: EmailMorning; volume: number };
 export type MorningUsual = () => number;
 export type MorningReply = { status: number; fields: Record<string, unknown> };
 export type MorningWatchDeps = { ask: (signal: AbortSignal) => Promise<MorningReply>; signal: AbortSignal; pollMs?: number; wait?: (ms: number, signal: AbortSignal) => Promise<void> };
@@ -153,9 +154,9 @@ export function soundLevel(volume: number): number {
   return Math.max(quietest, volume - quieterBy);
 }
 
-export function morningSay(now: Date, first: boolean, train: string | null): string {
+export function morningSay(now: Date, first: boolean, train: string | null, email: string | null = null): string {
   const time = clockReply("time", now).say;
-  return first ? ["Good morning.", time, train, morningHint].filter((part) => part !== null).join(" ") : `${time} ${morningGetUpSay}`;
+  return first ? ["Good morning.", time, train, email === null || /[.!?]$/.test(email) ? email : `${email}.`, morningHint].filter((part) => part !== null).join(" ") : `${time} ${morningGetUpSay}`;
 }
 
 export function morningSound(rate: number): Uint8Array {
@@ -188,6 +189,7 @@ export function morningWiring(options: { token: string; signal: AbortSignal; spe
       }, AbortSignal.any([options.signal, AbortSignal.timeout(morningSoundMs)]));
     },
     train: firstTrain(options.token, options.url),
+    email: emailMorning(options.token, options.url),
     volume,
   };
 }
