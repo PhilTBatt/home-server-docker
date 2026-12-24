@@ -103,6 +103,10 @@ export class Pen {
     /** @type {ImageData | null} */
     this.image = null;
     this.dirty = [lookWide, lookTall, 0, 0];
+    /** @type {{ tone: string, canvas: HTMLCanvasElement } | null} */
+    this.floor = null;
+    /** @type {HTMLCanvasElement | null} */
+    this.under = null;
     this.again = () => undefined;
   }
 
@@ -120,6 +124,7 @@ export class Pen {
 
   fresh() {
     this.kept.clear();
+    this.floor = null;
   }
 
   /** @param {string} hex @param {number} by @returns {string} */
@@ -186,6 +191,26 @@ export class Pen {
     this.path(q, true);
     k.globalAlpha = Math.min(1, a);
     k.fillStyle = this.colour(c);
+    k.fill();
+    k.globalAlpha = 1;
+  }
+
+  /** @param {string} under @param {string} over @param {number} share @returns {string} */
+  laid(under, over, share) {
+    const [u, o] = [under, over].map((hex) => this.keep(`h${hex}`, () => parts(hex)));
+    return `rgb(${[0, 1, 2].map((i) => Math.round(u[i] + (o[i] - u[i]) * share)).join(",")})`;
+  }
+
+  /** @param {Point[]} q @param {string} under @param {number} first @param {string} over @param {number} a */
+  areas(q, under, first, over, a) {
+    const A = Math.min(1, first), B = Math.min(1, a);
+    const all = 1 - (1 - A) * (1 - B);
+    if (B <= 0.004 || all <= 0.004) return this.area(q, under, first);
+    if (q.length < 3) return;
+    const k = this.k;
+    this.path(q, true);
+    k.globalAlpha = all;
+    k.fillStyle = this.laid(this.colour(under), this.colour(over), B / all);
     k.fill();
     k.globalAlpha = 1;
   }
@@ -273,9 +298,9 @@ export class Pen {
   /** @param {number} x @param {number} y @param {number} w @param {number} h @param {string} c @param {number} a @param {number} [closed] */
   lock(x, y, w, h, c, a, closed = 1) {
     if (a <= 0.01) return;
-    const open = 1 + (1 - closed) * 0.8;
-    const W = (w * open) / 2;
-    const H = (h * open) / 2;
+    const open = 1 - closed;
+    const W = w / 2 + Math.min(w * 0.4, 90) * open;
+    const H = h / 2 + Math.min(h * 0.4, 90) * open;
     const L = Math.min(W, H) * 0.42;
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.line([[x + i * W, y + j * (H - L)], [x + i * W, y + j * H], [x + i * (W - L), y + j * H]], c, 3.4, a);
   }
@@ -413,10 +438,38 @@ export class Pen {
     const k = this.k;
     k.imageSmoothingEnabled = true;
     k.globalAlpha = 1;
-    if (e < 1) k.drawImage(this.wash(from), 0, 0, lookWide, lookTall);
-    k.globalAlpha = e;
-    k.drawImage(this.wash(to), 0, 0, lookWide, lookTall);
-    k.globalAlpha = 1;
+    if (from === to || e >= 1) {
+      this.under = this.settledGround(to);
+      k.drawImage(this.under, 0, 0);
+      return;
+    }
+    const canvas = this.keep("mixed", () => this.makeCanvas(480, 270));
+    const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+    g.globalAlpha = 1;
+    g.drawImage(this.wash(from), 0, 0);
+    g.globalAlpha = e;
+    g.drawImage(this.wash(to), 0, 0);
+    this.under = canvas;
+    k.drawImage(canvas, 0, 0, lookWide, lookTall);
+  }
+
+  /** @param {number} a */
+  veil(a) {
+    if (a <= 0.004 || this.under === null) return;
+    this.k.globalAlpha = Math.min(1, a);
+    this.k.drawImage(this.under, 0, 0, lookWide, lookTall);
+    this.k.globalAlpha = 1;
+  }
+
+  /** @param {string} tone @returns {HTMLCanvasElement} */
+  settledGround(tone) {
+    if (this.floor?.tone === tone) return this.floor.canvas;
+    const canvas = this.floor?.canvas ?? this.makeCanvas(lookWide, lookTall);
+    const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+    g.imageSmoothingEnabled = true;
+    g.drawImage(this.wash(tone), 0, 0, lookWide, lookTall);
+    this.floor = { tone, canvas };
+    return canvas;
   }
 
   /** @param {number} t @param {boolean} [awake] */
@@ -530,8 +583,7 @@ export class Pen {
       if (!e.bare) this.line(q, "slab", 1.5, so * 0.7, { shut: 1 });
       return;
     }
-    this.area(q, lookTheme.deep, so * (e.see ?? 0.94));
-    this.area(q, this.shade(c, sh), so * (e.n ? 0.34 : 0.5) * (e.fl ?? 1) + hot * 0.22 * so);
+    this.areas(q, lookTheme.deep, so * (e.see ?? 0.94), this.shade(c, sh), so * (e.n ? 0.34 : 0.5) * (e.fl ?? 1) + hot * 0.22 * so);
     if (!e.bare) this.line(q, this.shade(c, 1.12), 2, so * (e.ed ?? 0.95), { shut: 1, flat: e.plain });
     else if (!e.nb) this.line(q, c, 1, so * 0.25, { shut: 1 });
     if (S > 0.02) this.grain(q, c, /** @type {number} */ (e.id) * 97, Math.min(1500, Math.abs(size) / 34 + 6) | 0, S);
@@ -564,17 +616,17 @@ export class Pen {
     if (e.glow) this.lamp(x, y, size * e.glow, c, a * 0.8);
     k.beginPath();
     k.arc(x, y, size, 0, 7);
-    k.globalAlpha = Math.min(1, a) * 0.94;
+    const under = Math.min(1, a) * 0.94, over = Math.min(1, a) * 0.82;
+    const all = 1 - (1 - under) * (1 - over);
+    k.globalAlpha = this.bare ? under : all;
     k.fillStyle = lookTheme.deep;
-    k.fill();
     if (!this.bare) {
       const g = k.createRadialGradient(x - size * 0.35, y - size * 0.4, size * 0.1, x, y, size);
-      g.addColorStop(0, c);
-      g.addColorStop(1, this.shade(c, 0.4));
-      k.globalAlpha = Math.min(1, a) * 0.82;
+      g.addColorStop(0, this.laid(lookTheme.deep, c, over / all));
+      g.addColorStop(1, this.laid(lookTheme.deep, this.shade(c, 0.4), over / all));
       k.fillStyle = g;
-      k.fill();
     }
+    k.fill();
     k.globalAlpha = Math.min(1, a);
     k.strokeStyle = c;
     k.lineWidth = 2;
@@ -708,8 +760,7 @@ export class Pen {
       const q = [];
       for (let x = 0; x <= 1920; x += 24) q.push([x, base + this.ridge((x - 700) / 1120, layer, t)]);
       const shut = [...q, [1920, 1080], [0, 1080]];
-      this.area(shut, "#090B13", a * 0.8);
-      this.area(shut, colours[layer], a * (0.1 + layer * 0.012));
+      this.areas(shut, "#090B13", a * 0.8, colours[layer], a * (0.1 + layer * 0.012));
       this.line(q, colours[layer], 2, a * (0.35 + layer * 0.13));
     }
   }

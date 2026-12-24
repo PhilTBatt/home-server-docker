@@ -128,7 +128,11 @@ export function createStage(context, parts, firstStep = 0) {
     const same = changing && was.look === scene.look && was.key === scene.key && canPaint(was) && canPaint(scene);
     const cont = same ? /** @type {Look} */ (scene.look).cont : 0;
     if (!changing) paint(scene, t, scene.tab, 1, 1);
-    else if (cont !== 0) {
+    else if (cont === 2 && pen.grains === 0) {
+      const old = p < 0.45;
+      paint(old ? was : scene, t, (old ? was : scene).tab, 1, 1);
+      pen.veil(old ? ease(p / 0.45) : 1 - ease((p - 0.45) / 0.55));
+    } else if (cont !== 0) {
       if (cont === 2) pen.scatter = pen.grains > 0 ? Math.sin(Math.PI * Math.min(1, p * 1.05)) : 0;
       paint(scene, t, was.tab, e, 1);
     } else {

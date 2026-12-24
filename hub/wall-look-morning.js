@@ -181,8 +181,7 @@ function land(pen, t, draw, a) {
     for (let x = 0; x <= 1920; x += 24) q.push([x, hillAt(pen, x, layer, t)]);
     if (layer === 1) city(pen, t, a, colours[1]);
     const shut = [...q, [1920, 1080], [0, 1080]];
-    pen.area(shut, "#090B13", a * 0.86);
-    pen.area(shut, colours[layer], a * (0.11 + layer * 0.012));
+    pen.areas(shut, "#090B13", a * 0.86, colours[layer], a * (0.11 + layer * 0.012));
     pen.line(q, colours[layer], 2, a * (0.35 + layer * 0.13));
     if (layer === 1 || layer === 3) for (let m = 0; m < 3; m++) pen.lamp(500 + m * 620 + 60 * Math.sin(t * 0.1 + m + layer), hillAt(pen, 900 + m * 300, layer, t) + 60, 330, draw.night ? "#7E8CE0" : "#FFC9A0", a * 0.09);
     if (layer === 3) train(pen, t, a, colours[3]);

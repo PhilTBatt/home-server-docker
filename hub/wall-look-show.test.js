@@ -288,3 +288,21 @@ test("a drawing's file that won't load is asked for again under another name", a
   await put({});
   assert.deepEqual(reloads, [["sky", 1]]);
 });
+
+test("a thing he picked is put back when it's no longer on the page, and stays picked while it is", async () => {
+  const { show, open, view, clock, answers, put } = await shown();
+  await open("sky", "sky");
+  show.tap({ kind: "spot", key: "third" });
+  assert.equal(view().picked?.big, "Three");
+  clock.move(31_000);
+  await put({});
+  await put({});
+  assert.equal(view().picked?.big, "Three");
+  answers.sky = page("sky", ["sky", "moon"]);
+  answers.sky.tabs[0].body.draw = { picks: {} };
+  clock.move(31_000);
+  await put({});
+  await put({});
+  assert.equal(view().picked, null);
+  assert.ok(view().wordsKey.endsWith("/"));
+});

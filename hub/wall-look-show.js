@@ -239,6 +239,7 @@ export function createLookShow(parts) {
       if (body === null) return;
       if (open.key !== now.key || open.tab !== face.id) open = { ...open, key: now.key, tab: face.id, more: false, flip: face.of !== undefined, pick: null };
       if (body.flip === undefined && open.flip) open.flip = false;
+      if (open.pick !== null && body.draw !== null && body.draw.picks?.[open.pick] === undefined) open.pick = null;
       up = { page: now.page, tab: face, key: now.key };
       setShown(true);
       const look = drawingOf(now.key === "home" || now.key === now.page.id ? now.page.id : now.key);

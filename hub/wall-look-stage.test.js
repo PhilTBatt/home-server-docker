@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { handClock, standInCanvas } from "./wall-look-canvas-rig.js";
 import { full } from "./wall-look-fixtures/home.js";
 import { look as homeLook } from "./wall-look-home.js";
+import { Pen } from "./wall-look-pen.js";
 import { canPaint, createStage, loadingMs, settlingMs } from "./wall-look-stage.js";
 import { paceLooked } from "./wall-look.js";
 
@@ -195,6 +196,20 @@ test("slow frames step it down to a still picture and it's told so, but not in t
   assert.equal(kept.frames(), 1, "a screen that needed it starts still");
 });
 
+test("with no grains left, a drawing that breaks up fades out and the next one in, and they're never both there", () => {
+  const { stage, clock } = staged({}, 2);
+  /** @type {[string, string, number][]} */
+  const painted = [];
+  const look = drawing({ cont: 2, paint: (_pen, f) => void painted.push([f.from, f.tab, f.e]), rests: () => true });
+  stage.show(scene({ look }));
+  clock.pass(100);
+  stage.show(scene({ look, tab: "outside", body: full.home.tabs[1].body }));
+  clock.pass(2_000);
+  assert.ok(painted.every(([from, tab, e]) => from === tab && e === 1), "nothing is drawn half way between two seats");
+  assert.deepEqual([...new Set(painted.map(([, tab]) => tab))], ["next", "outside"]);
+  assert.equal(stage.changing(), false);
+});
+
 test("changes that are slow step it down too, though each is over in a few frames", () => {
   /** @type {number[]} */
   const steps = [];
@@ -248,4 +263,21 @@ test("blanked, it paints over everything, forgets what it had and stops", () => 
   stage.again();
   clock.pass(1_000);
   assert.deepEqual([frames(), clock.waiting(), stage.spots()], [before, 0, []]);
+});
+
+test("two fills laid on each other are one fill of the same colour, over any ground", () => {
+  /** @type {{ alpha: number, colour: number[] }[]} */
+  const fills = [];
+  const context = /** @type {any} */ ({ globalAlpha: 1, fillStyle: "", beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() { fills.push({ alpha: this.globalAlpha, colour: /** @type {string} */ (this.fillStyle).match(/\d+/g)?.map(Number) ?? [] }); } });
+  const pen = new Pen(context, () => /** @type {any} */ ({}));
+  const under = [20, 40, 60], over = [200, 100, 250];
+  pen.areas([[0, 0], [9, 0], [9, 9]], "#14283C", 0.94, "#C864FA", 0.5);
+  assert.equal(fills.length, 1);
+  for (const ground of [0, 128, 255]) {
+    under.forEach((channel, i) => {
+      const twice = (ground * 0.06 + channel * 0.94) * 0.5 + over[i] * 0.5;
+      const once = ground * (1 - fills[0].alpha) + fills[0].colour[i] * fills[0].alpha;
+      assert.ok(Math.abs(twice - once) < 1, `${ground} ${i}: ${twice} ${once}`);
+    });
+  }
 });

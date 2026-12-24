@@ -202,7 +202,7 @@ function drawListening(pen, t, a, quiet) {
 /** @param {Pen} pen @param {number} t @param {number} a @param {Thing[]} things */
 function drawThinking(pen, t, a, things) {
   const [x, y] = middle;
-  pen.swarm(x, y, 300, t, a, { s: 0.12, w: 1.5, c: "civic" });
+  pen.swarm(x, y, 300, t, a, { s: 0.12, w: 1.5, c: "civic", wait: true });
   pen.swarm(x, y, 74, t, a, { n: 1500, c: "civic", w: 1 });
   for (const [r, s, w] of [[330, 0.8, 3], [360, -0.5, 2.4]]) pen.arc(x, y, r, t * s, t * s + 1.7, "civic", w, a, 0.42);
   things.forEach((one, i) => {
