@@ -26,7 +26,16 @@ def bend(value, dead, full, curve=0.5):
     return out if value > 0 else -out
 
 
-def ramp(was, to, ms, up=250, down=100):
-    slower = abs(to) < abs(was) or was * to < 0
-    step = ms / (down if slower else up)
-    return min(to, was + step) if to > was else max(to, was - step)
+def ramp(now, aims, ms, up=250, down=100):
+    part, whole = 1, 1
+    for i in range(len(now)):
+        was, to = now[i], aims[i]
+        far = abs(to - was)
+        step = 1000 * ms // (down if abs(to) < abs(was) or was * to < 0 else up)
+        if step * whole < part * far:
+            part, whole = step, far
+    for i in range(len(now)):
+        was, to = now[i], aims[i]
+        far = abs(to - was) * part // whole
+        far = was + far if to > was else was - far
+        now[i] = 0 if was * far < 0 else far
