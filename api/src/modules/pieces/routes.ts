@@ -216,7 +216,7 @@ export const piecesRoutes: FastifyPluginAsync<PiecesRouteOptions> = async (app, 
     const model = libraryIdPattern.test(request.params.id) ? await library.get(request.params.id) : null;
     if (model === null) return reply.code(404).send({ error: noSuchModel });
     const mesh = await cache.mesh(model);
-    return Buffer.isBuffer(mesh) ? reply.headers(bytesHeaders).type("application/octet-stream").send(mesh) : reply.code(422).send({ error: mesh.says });
+    return "says" in mesh ? reply.code(422).send({ error: mesh.says }) : reply.headers({ ...bytesHeaders, "content-length": mesh.bytes }).type("application/octet-stream").send(mesh.stream);
   });
 
   app.post<{ Params: { id: string } }>("/:id/write", { bodyLimit: writeBodyLimit }, async (request, reply) => {

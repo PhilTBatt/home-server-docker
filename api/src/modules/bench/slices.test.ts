@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { areaOf, lumps, pointsMost, readStl, slices, type Mesh } from "./slices.js";
+import { areaOf, layersLeast, loopPointsMost, lumps, pointsMost, readStl, slices, slicesPaused, thinned, type Mesh } from "./slices.js";
 import { boxMesh, stlOf, type Corner } from "./test-shapes.js";
 
 function soup(...boxes: number[][]): Mesh {
@@ -40,6 +40,28 @@ test("a hole runs the other way round, so it can be told from an outside, and a 
   assert.ok(areaOf(outside) > 0 && areaOf(hole) < 0);
   assert.ok(Math.abs(areaOf(outside) - Math.PI * 400) < 12, String(areaOf(outside)));
   assert.ok(outside.length / 2 <= pointsMost && outside.length / 2 >= 16);
+});
+
+test("a shape with more in it than can be drawn is cut in fewer layers, breathes all the way through and comes out the same as cutting it in one go", async () => {
+  const sides = 90_000;
+  const positions = new Float32Array(sides * 6);
+  const indices = new Uint32Array(sides * 6);
+  for (let i = 0; i < sides; i += 1) {
+    const [across, along] = [i, i].map((one, axis) => (50 * (0.5 + (0.5 * one) / sides) ** 3 + (one % 2) * 0.5) * (axis === 0 ? Math.cos : Math.sin)((2 * Math.PI * one) / sides)) as [number, number];
+    positions.set([across, along, 0, across, along, 100], i * 6);
+    const next = (i + 1) % sides;
+    indices.set([i * 2, next * 2, next * 2 + 1, i * 2, next * 2 + 1, i * 2 + 1], i * 6);
+  }
+  const mesh = { positions, indices };
+  let pauses = 0;
+  const cut = await slicesPaused(mesh, 0, indices.length, 26, 100, async () => void (pauses += 1));
+  assert.ok(cut.length >= layersLeast && cut.length < 26, String(cut.length));
+  assert.ok(pauses > cut.length * 5, String(pauses));
+  assert.ok(cut.every((layer) => layer.loops.every((loop) => loop.length / 2 <= pointsMost)));
+  const long = Array.from({ length: 180_000 }, (_, i) => i);
+  assert.deepEqual([thinned(long).length / 2, thinned(long).slice(0, 4), thinned([1, 2, 3, 4])], [loopPointsMost, [0, 1, 90, 91], [1, 2, 3, 4]], "a jagged edge ninety thousand points long isn't gone over point by point");
+  const box = soup(boxMesh([10, 20, 0], [40, 30, 8]));
+  assert.deepEqual(await slicesPaused(box, 0, box.indices.length, 4, 40, async () => undefined), slices(box, 0, box.indices.length, 4, 40));
 });
 
 test("two lumps that don't touch are two pieces, the bigger first, and one that shares a corner is one", () => {

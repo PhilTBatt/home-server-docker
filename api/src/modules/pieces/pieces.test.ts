@@ -185,6 +185,24 @@ test("taking a big model apart lets the hub breathe all the way through", async 
   assert.ok(longest < 1500, `${longest} ms without one`);
 });
 
+test("a file made to be slow, with every corner or every edge in the same place in the hub's table, is left as one piece at once", async () => {
+  const far = 65.536;
+  const corners = Array.from({ length: 21_000 }, (_, at): Vec => [(at % 28) * far, (Math.floor(at / 28) % 28) * far, Math.floor(at / 784) * far]);
+  const indices = Uint32Array.from(corners, (_, at) => at);
+  const piled = { positions: Float32Array.from(corners.flat()), indices };
+  const left = await shellsOf(piled, mostPieces, quick);
+  assert.deepEqual([left.count, left.shells, left.mesh === piled], [1, [{ first: 0, count: 21_000 }], true], "every corner lands on the first place");
+  const apart = { positions: piled.positions.map((value) => value * 1.013), indices };
+  assert.notEqual((await shellsOf(apart, mostPieces, quick)).mesh, apart, "the same shapes a little further apart are read as they always were");
+
+  const points = 3_000;
+  const size = 2 ** 15;
+  const hostile: number[] = [];
+  for (let low = 0; low < points && hostile.length < points * 3; low++) for (let high = low + 1; high < points; high++) if (((Math.imul(low, 73_856_093) ^ Math.imul(high, 19_349_663)) & (size - 1)) < 64) hostile.push(low, high, (high + 7) % points);
+  const edges = { positions: Float32Array.from({ length: points * 3 }, (_, at) => (at % 3 === 0 ? at / 3 : 0)), indices: Uint32Array.from(hostile.slice(0, points * 3)) };
+  assert.equal((await shellsOf(edges, mostPieces, quick)).mesh, edges, "and every edge the same");
+});
+
 test("shapes given in one file keep their order, and each keeps every triangle it had", async () => {
   const solids = [rod(5, 20), shifted(block([10, 10, 10]), [30, 0, 0])];
   const { mesh } = await stlApart(stlOf(solids), "Two", quick);

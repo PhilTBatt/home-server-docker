@@ -1,4 +1,4 @@
-import { layersMost, slices } from "../bench/slices.js";
+import { layersMost, slicesPaused } from "../bench/slices.js";
 import type { Outline, OutlinePiece } from "../bench/types.js";
 import { bedSide } from "../modellibrary/bed.js";
 import type { ModelLibrary } from "../modellibrary/library.js";
@@ -8,6 +8,7 @@ import { pieceColour, type Apart } from "./pieces.js";
 import type { Mesh, Pause, Range } from "./shells.js";
 
 export const outlineTriangles = 1_000_000;
+export const outlineBytes = outlineTriangles * 48 + 64 * 1024;
 export const outlinesKept = 2;
 export const leastLayers = 8;
 export const plateGapMm = 10;
@@ -38,9 +39,8 @@ export async function outlineOf(mesh: Mesh, ranges: readonly Range[], pieces: Ap
     const corner = corners.get(piece.plate);
     if (range === undefined || corner === undefined) return null;
     const wide = Math.max(piece.max[0] - piece.min[0], piece.max[1] - piece.min[1]);
-    const cut = slices(mesh, range.first, range.count, layers, wide).map((layer) => ({ z: near(layer.z - corner[2]), loops: layer.loops.map((loop) => loop.map((value, at) => near(value - corner[at % 2]))) }));
+    const cut = (await slicesPaused(mesh, range.first, range.count, layers, wide, pause)).map((layer) => ({ z: near(layer.z - corner[2]), loops: layer.loops.map((loop) => loop.map((value, at) => near(value - corner[at % 2]))) }));
     if (cut.length > 0) drawn.push({ id: piece.id, name: piece.name, colour: pieceColour, boxes: [], layers: cut, high: cut[cut.length - 1].z });
-    await pause();
   }
   return drawn.length === 0 ? null : { size: size.map(near) as [number, number, number], ...(plates.length === 1 ? { bed: bedSide } : {}), pieces: drawn };
 }
@@ -52,8 +52,13 @@ export function createOutlines(options: { library: Pick<ModelLibrary, "get">; ca
     const model = await options.library.get(id);
     const facts = model === null ? null : await options.cache.facts(model);
     if (model === null || facts === null || "says" in facts) return null;
-    const bytes = await options.cache.mesh(model);
-    const mesh = Buffer.isBuffer(bytes) ? decodeMesh(bytes) : null;
+    const file = await options.cache.mesh(model);
+    if ("says" in file) return null;
+    if (file.bytes > outlineBytes) {
+      file.stream.destroy();
+      return null;
+    }
+    const mesh = decodeMesh(Buffer.concat(await file.stream.toArray()));
     if (mesh === null || mesh.header.triangles > outlineTriangles) return null;
     return outlineOf(mesh, mesh.header.parts, facts.apart.pieces);
   }

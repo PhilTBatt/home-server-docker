@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { Readable } from "node:stream";
 import { encodeMesh } from "../modellibrary/mesh.js";
 import { libraryFolder, type LibraryModel, type ModelLibrary } from "../modellibrary/library.js";
 import { ModelRefused } from "../modellibrary/threemf.js";
@@ -13,9 +14,10 @@ export const mostStlBytes = 60 * 1024 * 1024;
 export const factsKept = 40;
 
 export type ApartRead = { apart: Apart } | { says: string };
+export type ApartFile = { bytes: number; stream: Readable };
 export type ApartCache = {
   facts(model: LibraryModel): Promise<ApartRead>;
-  mesh(model: LibraryModel): Promise<Buffer | { says: string }>;
+  mesh(model: LibraryModel): Promise<ApartFile | { says: string }>;
   gone(id: string | null): Promise<void>;
   bytes(): Promise<number>;
 };
@@ -26,7 +28,6 @@ export function createApartCache(options: { dir: string; library: ModelLibrary; 
   const files = createFileStore({ dir: join(options.dir, libraryFolder, apartFolder), mostBytes: apartStoreBytes, mostFiles: 200, mostFileBytes: apartFileMost });
   const pause = options.pause ?? breathe;
   const held = new Map<string, ApartRead>();
-  const reading = new Map<string, Promise<Buffer | { says: string }>>();
   let working: Promise<unknown> = Promise.resolve();
   const nameOf = (id: string) => `${id}.hhm`;
 
@@ -72,16 +73,9 @@ export function createApartCache(options: { dir: string; library: ModelLibrary; 
     async facts(model) {
       return held.get(model.id) ?? work(model);
     },
-    mesh(model) {
-      const already = reading.get(model.id);
-      if (already !== undefined) return already;
-      const mesh = (async () => {
-        const read = await work(model);
-        if ("says" in read) return read;
-        return (await files.read(nameOf(model.id))) ?? { says: notReadable };
-      })().finally(() => reading.delete(model.id));
-      reading.set(model.id, mesh);
-      return mesh;
+    async mesh(model) {
+      const read = await work(model);
+      return "says" in read ? read : ((await files.stream(nameOf(model.id))) ?? { says: notReadable });
     },
     async gone(id) {
       if (id === null) held.clear();

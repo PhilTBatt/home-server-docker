@@ -4,6 +4,10 @@ export type Mesh = { positions: Float32Array; indices: Uint32Array };
 export const layersMost = 26;
 export const pointsMost = 90;
 export const loopsMost = 24;
+export const layersLeast = 4;
+export const crossingsMost = 2_000_000;
+export const loopPointsMost = 2_000;
+export const breatheEvery = 20_000;
 
 function simplify(points: number[], tolerance: number): number[] {
   const count = points.length / 2;
@@ -59,29 +63,35 @@ export function areaOf(loop: readonly number[]): number {
   return sum / 2;
 }
 
-function chained(segments: number[], grid: number): number[][] {
+type Work<T> = Generator<undefined, T, undefined>;
+
+function* chained(segments: number[], grid: number): Work<number[][]> {
   const count = segments.length / 4;
   const key = (x: number, y: number) => `${Math.round(x / grid)},${Math.round(y / grid)}`;
-  const starts = new Map<string, number[]>();
+  const starts = new Map<string, { from: number; all: number[] }>();
   for (let i = 0; i < count; i += 1) {
+    if (i % breatheEvery === breatheEvery - 1) yield;
     const at = key(segments[i * 4] as number, segments[i * 4 + 1] as number);
     const list = starts.get(at);
-    if (list === undefined) starts.set(at, [i]);
-    else list.push(i);
+    if (list === undefined) starts.set(at, { from: 0, all: [i] });
+    else list.all.push(i);
   }
   const used = new Uint8Array(count);
   const loops: number[][] = [];
+  let steps = 0;
   for (let first = 0; first < count; first += 1) {
     if (used[first] === 1) continue;
     const loop: number[] = [];
     const home = key(segments[first * 4] as number, segments[first * 4 + 1] as number);
     let at = first;
     for (;;) {
+      steps += 1;
+      if (steps % breatheEvery === 0) yield;
       used[at] = 1;
       loop.push(segments[at * 4] as number, segments[at * 4 + 1] as number);
       const end = key(segments[at * 4 + 2] as number, segments[at * 4 + 3] as number);
       if (end === home) break;
-      const next = (starts.get(end) ?? []).find((one) => used[one] === 0);
+      const next = nextOf(starts.get(end), used);
       if (next === undefined) break;
       at = next;
     }
@@ -90,53 +100,104 @@ function chained(segments: number[], grid: number): number[][] {
   return loops;
 }
 
-export function slices(mesh: Mesh, first: number, count: number, layers: number, size: number): OutlineLayer[] {
+function nextOf(list: { from: number; all: number[] } | undefined, used: Uint8Array): number | undefined {
+  if (list === undefined) return undefined;
+  while (used[list.all[list.from] as number] === 1) list.from += 1;
+  return list.all[list.from];
+}
+
+export function thinned(loop: number[]): number[] {
+  const count = loop.length / 2;
+  if (count <= loopPointsMost) return loop;
+  const each = Math.ceil(count / loopPointsMost);
+  const out: number[] = [];
+  for (let i = 0; i < count; i += each) out.push(loop[i * 2] as number, loop[i * 2 + 1] as number);
+  return out;
+}
+
+function* slicing(mesh: Mesh, first: number, count: number, wanted: number, size: number): Work<OutlineLayer[]> {
   const { positions, indices } = mesh;
+  const heightOf = (corner: number) => positions[(indices[corner] as number) * 3 + 2] as number;
   let low = Infinity;
   let high = -Infinity;
   for (let i = first; i < first + count; i += 1) {
-    const z = positions[(indices[i] as number) * 3 + 2] as number;
+    const z = heightOf(i);
     if (z < low) low = z;
     if (z > high) high = z;
   }
   if (!(high > low)) return [];
-  const step = (high - low) / layers;
-  const found: number[][] = Array.from({ length: layers }, () => []);
+  const between = (layers: number, i: number): [number, number] => {
+    const [a, b, c] = [heightOf(i), heightOf(i + 1), heightOf(i + 2)];
+    const step = (high - low) / layers;
+    return [Math.max(0, Math.ceil((Math.min(a, b, c) - low) / step - 0.5)), Math.min(layers - 1, Math.floor((Math.max(a, b, c) - low) / step - 0.5))];
+  };
+  let crossings = 0;
   for (let i = first; i < first + count; i += 3) {
-    const at = [indices[i] as number, indices[i + 1] as number, indices[i + 2] as number].map((one) => [positions[one * 3] as number, positions[one * 3 + 1] as number, positions[one * 3 + 2] as number] as const);
-    const zs = at.map((one) => one[2]);
-    const from = Math.max(0, Math.ceil((Math.min(...zs) - low) / step - 0.5));
-    const to = Math.min(layers - 1, Math.floor((Math.max(...zs) - low) / step - 0.5));
-    for (let layer = from; layer <= to; layer += 1) {
-      const z = low + (layer + 0.5) * step;
+    if ((i - first) % (breatheEvery * 3) === 0) yield;
+    const [from, to] = between(wanted, i);
+    crossings += Math.max(0, to - from + 1);
+  }
+  const layers = crossings <= crossingsMost ? wanted : Math.min(wanted, Math.max(layersLeast, Math.floor((wanted * crossingsMost) / crossings)));
+  const step = (high - low) / layers;
+  const near = (value: number) => Math.round(value * 10) / 10;
+  const out: OutlineLayer[] = [];
+  for (let layer = 0; layer < layers; layer += 1) {
+    const z = low + (layer + 0.5) * step;
+    const segments: number[] = [];
+    for (let i = first; i < first + count; i += 3) {
+      if ((i - first) % (breatheEvery * 15) === 0) yield;
+      const [from, to] = between(layers, i);
+      if (layer < from || layer > to) continue;
       let up: [number, number] | null = null;
       let down: [number, number] | null = null;
       for (let side = 0; side < 3; side += 1) {
-        const a = at[side] as readonly [number, number, number];
-        const b = at[(side + 1) % 3] as readonly [number, number, number];
-        if (a[2] >= z === b[2] >= z) continue;
-        const f = (z - a[2]) / (b[2] - a[2]);
-        const spot: [number, number] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-        if (b[2] >= z) up = spot;
+        const one = (indices[i + side] as number) * 3;
+        const other = (indices[i + ((side + 1) % 3)] as number) * 3;
+        const [az, bz] = [positions[one + 2] as number, positions[other + 2] as number];
+        if (az >= z === bz >= z) continue;
+        const f = (z - az) / (bz - az);
+        const [ax, ay] = [positions[one] as number, positions[one + 1] as number];
+        const spot: [number, number] = [ax + ((positions[other] as number) - ax) * f, ay + ((positions[other + 1] as number) - ay) * f];
+        if (bz >= z) up = spot;
         else down = spot;
       }
-      if (up !== null && down !== null && (up[0] !== down[0] || up[1] !== down[1])) (found[layer] as number[]).push(down[0], down[1], up[0], up[1]);
+      if (up !== null && down !== null && (up[0] !== down[0] || up[1] !== down[1])) segments.push(down[0], down[1], up[0], up[1]);
     }
-  }
-  const near = (value: number) => Math.round(value * 10) / 10;
-  return found.flatMap((segments, layer) => {
-    const loops = chained(segments, size / 20_000)
-      .map((loop) => {
-        let tolerance = size / 400;
-        let kept = simplify(loop, tolerance);
-        while (kept.length / 2 > pointsMost) kept = simplify(loop, (tolerance *= 1.6));
-        return kept.map(near);
-      })
+    const found = yield* chained(segments, size / 20_000);
+    const biggest = found.length <= loopsMost * 2 ? found : [...found].sort((a, b) => Math.abs(areaOf(b)) - Math.abs(areaOf(a))).slice(0, loopsMost * 2);
+    const loops: number[][] = [];
+    for (const loop of biggest) {
+      const whole = thinned(loop);
+      if (whole.length > pointsMost * 8) yield;
+      let tolerance = size / 400;
+      let kept = simplify(whole, tolerance);
+      while (kept.length / 2 > pointsMost) kept = simplify(whole, (tolerance *= 1.6));
+      loops.push(kept.map(near));
+    }
+    const shown = loops
       .filter((loop) => loop.length >= 6 && Math.abs(areaOf(loop)) > (size * size) / 40_000)
       .sort((a, b) => Math.abs(areaOf(b)) - Math.abs(areaOf(a)))
       .slice(0, loopsMost);
-    return loops.length === 0 ? [] : [{ z: near(low + (layer + 1) * step), loops }];
-  });
+    if (shown.length > 0) out.push({ z: near(low + (layer + 1) * step), loops: shown });
+  }
+  return out;
+}
+
+export function slices(mesh: Mesh, first: number, count: number, layers: number, size: number): OutlineLayer[] {
+  const work = slicing(mesh, first, count, layers, size);
+  let next = work.next();
+  while (next.done !== true) next = work.next();
+  return next.value;
+}
+
+export async function slicesPaused(mesh: Mesh, first: number, count: number, layers: number, size: number, pause: () => Promise<void>): Promise<OutlineLayer[]> {
+  const work = slicing(mesh, first, count, layers, size);
+  let next = work.next();
+  while (next.done !== true) {
+    await pause();
+    next = work.next();
+  }
+  return next.value;
 }
 
 export function lumps(mesh: Mesh, grid: number): Mesh & { first: number[]; count: number[] } {

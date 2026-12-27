@@ -5,8 +5,8 @@ import type { LibraryModel, ModelLibrary } from "../modellibrary/library.js";
 import { ModelRefused } from "../modellibrary/threemf.js";
 import { modelText } from "../models/text.js";
 import type { Adapted } from "./from-walk.js";
-import { areaOf, layersMost, lumps, readStl, slices, type Mesh } from "./slices.js";
-import { counted, cut, mostStops, nameMost, valueMost, type Fact, type Outline, type OutlinePiece } from "./types.js";
+import { areaOf, layersMost, lumps, readStl, slicesPaused, type Mesh } from "./slices.js";
+import { counted, cut, mostStops, nameMost, valueMost, type Fact, type Outline, type OutlineLayer, type OutlinePiece } from "./types.js";
 
 export const trianglesMost = 1_000_000;
 export const lumpsMost = 400_000;
@@ -17,9 +17,10 @@ export const modelNotRead = "I couldn’t read its shape.";
 export const plainPiece = "#8c97a3";
 
 export type ModelShape = { outline: Outline; plate: number | null; plates: number[]; whole: boolean } | { problem: string; plate: number | null; plates: number[] };
+const breathe = (): Promise<void> => new Promise((done) => setImmediate(done));
 type Group = { name: string | null; colour: string; first: number; count: number };
 
-function outlineOf(mesh: Mesh, groups: readonly Group[]): Outline | null {
+async function outlineOf(mesh: Mesh, groups: readonly Group[]): Promise<Outline | null> {
   let min = [Infinity, Infinity, Infinity];
   let max = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < mesh.positions.length; i += 1) {
@@ -35,12 +36,14 @@ function outlineOf(mesh: Mesh, groups: readonly Group[]): Outline | null {
   const rest = groups.filter((one) => !biggest.includes(one));
   if (rest.length > 0) shown.push({ name: `${rest.length} small ones`, colour: rest[0]?.colour ?? plainPiece, from: rest });
   const layers = Math.max(8, Math.round(layersMost / Math.sqrt(shown.length)));
-  const pieces: OutlinePiece[] = shown.flatMap((piece, index) => {
-    const cutLayers = piece.from.slice(0, 40).flatMap((group) => slices(mesh, group.first, group.count, piece.from.length > 1 ? 4 : layers, wide).map((layer) => ({ z: Math.round((layer.z - (min[2] as number)) * 10) / 10, loops: layer.loops.map((loop) => loop.map((value, at) => Math.round((value - (min[at % 2] as number)) * 10) / 10)) })));
-    if (cutLayers.length === 0) return [];
+  const pieces: OutlinePiece[] = [];
+  for (const [index, piece] of shown.entries()) {
+    const cutLayers: OutlineLayer[] = [];
+    for (const group of piece.from.slice(0, 40)) cutLayers.push(...(await slicesPaused(mesh, group.first, group.count, piece.from.length > 1 ? 4 : layers, wide, breathe)).map((layer) => ({ z: Math.round((layer.z - (min[2] as number)) * 10) / 10, loops: layer.loops.map((loop) => loop.map((value, at) => Math.round((value - (min[at % 2] as number)) * 10) / 10)) })));
+    if (cutLayers.length === 0) continue;
     cutLayers.sort((a, b) => a.z - b.z);
-    return [{ id: `p${index + 1}`, name: piece.name, colour: piece.colour, boxes: [], layers: cutLayers, high: cutLayers[cutLayers.length - 1]?.z ?? 0 }];
-  });
+    pieces.push({ id: `p${index + 1}`, name: piece.name, colour: piece.colour, boxes: [], layers: cutLayers, high: cutLayers[cutLayers.length - 1]?.z ?? 0 });
+  }
   return pieces.length === 0 || !pieces.some((piece) => piece.layers.some((layer) => layer.loops.some((loop) => areaOf(loop) !== 0))) ? null : { size: size.map((one) => Math.round(one * 10) / 10) as [number, number, number], pieces };
 }
 
@@ -58,7 +61,7 @@ export async function modelShape(library: Pick<ModelLibrary, "mesh" | "path">, m
       const mesh = read === null ? null : decodeMesh(read.bytes);
       if (read === null || mesh === null) return { problem: modelNotRead, plate, plates };
       if (mesh.header.triangles > trianglesMost) return { problem: modelTooBig, plate: read.plate, plates };
-      const outline = outlineOf(mesh, mesh.header.parts.map((part) => ({ name: pieceName(part.name), colour: /^#[0-9a-f]{6}$/i.test(part.colour) ? part.colour : plainPiece, first: part.first, count: part.count })));
+      const outline = await outlineOf(mesh, mesh.header.parts.map((part) => ({ name: pieceName(part.name), colour: /^#[0-9a-f]{6}$/i.test(part.colour) ? part.colour : plainPiece, first: part.first, count: part.count })));
       return outline === null ? { problem: modelNotRead, plate: read.plate, plates } : { outline, plate: read.plate, plates: mesh.header.plates, whole: outline.pieces.length === 1 };
     }
     if (file.bytes > stlBytesMost) return { problem: modelTooBig, plate: null, plates };
@@ -67,7 +70,7 @@ export async function modelShape(library: Pick<ModelLibrary, "mesh" | "path">, m
     if (mesh === null) return { problem: modelNotRead, plate: null, plates };
     if (mesh === "too big") return { problem: modelTooBig, plate: null, plates };
     const apart = mesh.indices.length / 3 <= lumpsMost ? lumps(mesh, 0.001) : { ...mesh, first: [0], count: [mesh.indices.length] };
-    const outline = outlineOf(apart, apart.first.map((first, index) => ({ name: null, colour: plainPiece, first, count: apart.count[index] as number })));
+    const outline = await outlineOf(apart, apart.first.map((first, index) => ({ name: null, colour: plainPiece, first, count: apart.count[index] as number })));
     return outline === null ? { problem: modelNotRead, plate: null, plates } : { outline, plate: null, plates, whole: outline.pieces.length === 1 };
   } catch (error) {
     if (error instanceof ModelRefused) return { problem: cut(error.message, 160), plate, plates };

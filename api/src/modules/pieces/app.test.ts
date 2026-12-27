@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { test } from "node:test";
 import { buildApp, wallTokenRoutes } from "../../app.js";
 import { createLoginSessions } from "../auth/sessions.js";
@@ -9,18 +10,18 @@ import { benchNotForJarvis } from "../bench/routes.js";
 import { madeJpeg } from "../notebook/stand-in.js";
 import { readConfig } from "../../config.js";
 import { createLockdown, lockdownPath } from "../lockdown/lockdown.js";
-import { createModelLibrary } from "../modellibrary/library.js";
+import { createModelLibrary, libraryFolder } from "../modellibrary/library.js";
 import { decodeMesh, encodeMesh } from "../modellibrary/mesh.js";
 import { createModelViews } from "../modellibrary/view.js";
 import { createWalk } from "../guides/walk.js";
 import { createPieceParts } from "./setup.js";
-import { createApartCache } from "./cache.js";
+import { apartFolder, createApartCache } from "./cache.js";
 import { createModes } from "../modes/modes.js";
 import { noStepsSays, noSuchModel, onePieceSays } from "./builds.js";
 import { mostLooksADay as looksADay } from "../benchcam/looks.js";
 import { stepsFailureSays } from "./desk.js";
 import { assembled3mf, block, boxLaidOut, boxTogether, platesOf3mf, shifted, stlOf, tray } from "./fixtures.js";
-import { createOutlines, outlineOf, outlineTriangles } from "./outline.js";
+import { createOutlines, outlineBytes, outlineOf, outlineTriangles } from "./outline.js";
 import { notFoundSay, nothingShownSay, piecesCallers, piecesForJarvis, piecesFromPhone, piecesGuest, piecesLocked, piecesOff, severalSay, stepsBusy, stepsDayFull, stepsShape, writeShape } from "./routes.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "on", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off", JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef0123", NTFY_TOPIC: "test-topic", LOCKDOWN: "on" };
@@ -66,14 +67,19 @@ async function until(holds: () => Promise<boolean>): Promise<void> {
   for (let i = 0; i < 80 && !(await holds()); i++) await new Promise((done) => setTimeout(done, 25));
 }
 
-test("screens asking for the same model's shapes at once share one copy of it, so a big model isn't held over and over", async () => {
-  const { box, modelLibrary, folder } = await appWith();
+test("a model's shapes are sent a little at a time from the kept file, so many slow screens at once never hold it over and over", async () => {
+  const { ask, box, modelLibrary, folder } = await appWith();
   const cache = createApartCache({ dir: folder, library: modelLibrary });
   await cache.facts(box);
-  const [first, ...others] = await Promise.all(Array.from({ length: 6 }, () => cache.mesh(box)));
-  assert.ok(Buffer.isBuffer(first));
-  for (const one of others) assert.equal(one, first, "the very same bytes, not another copy");
-  assert.notEqual(await cache.mesh(box), first, "and nothing is kept once they have it");
+  const kept = await readFile(join(folder, libraryFolder, apartFolder, `${box.id}.hhm`));
+  const all = await Promise.all(Array.from({ length: 6 }, () => cache.mesh(box)));
+  for (const one of all) {
+    assert.ok("stream" in one);
+    assert.ok(one.stream.readableHighWaterMark <= 64 * 1024, "a piece of it at most, whatever its size");
+    assert.deepEqual([one.bytes, Buffer.concat(await one.stream.toArray()).equals(kept), one.stream.closed], [kept.length, true, true]);
+  }
+  const sent = await ask("GET", `/pieces/${box.id}/mesh`);
+  assert.deepEqual([sent.statusCode, sent.headers["content-length"], sent.headers["content-type"], sent.rawPayload.equals(kept)], [200, String(kept.length), "application/octet-stream", true]);
 });
 
 test("a model's pieces are named and measured for the phone, and a model in one piece just says so", async () => {
@@ -222,12 +228,18 @@ test("the drawing is cut once, let go with its model, and never tried for a shap
   assert.equal(await outlines.of("ffffffff"), null);
   const refused = createOutlines({ library: modelLibrary, cache: { facts: async () => ({ says: "no" }), mesh: cache.mesh } });
   assert.equal(await refused.of(box.id), null);
-  const small = decodeMesh((await cache.mesh(box)) as Buffer);
+  const file = await cache.mesh(box);
+  const small = "says" in file ? null : decodeMesh(Buffer.concat(await file.stream.toArray()));
   assert.ok(small !== null);
   const indices = new Uint32Array((outlineTriangles + 1) * 3);
   indices.set(small.indices);
   const huge = encodeMesh({ ...small.header, positions: small.positions, indices }, [1]);
-  assert.equal(await createOutlines({ library: modelLibrary, cache: { facts: cache.facts, mesh: async () => huge } }).of(box.id), null);
+  assert.equal(await createOutlines({ library: modelLibrary, cache: { facts: cache.facts, mesh: async () => ({ bytes: huge.length, stream: Readable.from([huge]) }) } }).of(box.id), null);
+  const whole = await cache.mesh(box);
+  assert.ok("stream" in whole);
+  const unread = whole.stream;
+  assert.equal(await createOutlines({ library: modelLibrary, cache: { facts: cache.facts, mesh: async () => ({ bytes: outlineBytes + 1, stream: unread }) } }).of(box.id), null);
+  assert.equal(unread.destroyed, true, "and one bigger than any of those isn't even read");
   const parts = createPieceParts({ dir: folder, library: modelLibrary, views: createModelViews(), walk: () => createWalk() });
   assert.notEqual(await parts.outlines.of(box.id), null);
   await modelLibrary.remove(box.id);

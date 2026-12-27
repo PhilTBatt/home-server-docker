@@ -9,6 +9,7 @@ export const shellsBetween = 2_000;
 export const leastShellTriangles = 4;
 export const leastShellMm = 1;
 export const boxSlackMm = 0.05;
+export const stepsEach = 16;
 
 export type Box = { min: Vec; max: Vec };
 
@@ -34,8 +35,12 @@ function volumeOfBox(box: Box): number {
   return Math.max(0, box.max[0] - box.min[0]) * Math.max(0, box.max[1] - box.min[1]) * Math.max(0, box.max[2] - box.min[2]);
 }
 
-async function welded(mesh: Mesh, pause: Pause): Promise<Mesh> {
+const mostSteps = (entries: number) => 4_096 + entries * stepsEach;
+
+async function welded(mesh: Mesh, pause: Pause): Promise<Mesh | null> {
   const total = mesh.positions.length / 3;
+  const most = mostSteps(total);
+  let steps = 0;
   let size = 1024;
   while (size < total * 2) size *= 2;
   const table = new Int32Array(size).fill(-1);
@@ -51,6 +56,7 @@ async function welded(mesh: Mesh, pause: Pause): Promise<Mesh> {
     while (table[slot] !== -1) {
       const held = table[slot] * 3;
       if (keys[held] === x && keys[held + 1] === y && keys[held + 2] === z) break;
+      if (++steps > most) return null;
       slot = (slot + 1) & (size - 1);
     }
     if (table[slot] === -1) {
@@ -84,8 +90,10 @@ function join(parents: Uint32Array, one: number, other: number): void {
   if (a !== b) parents[Math.max(a, b)] = Math.min(a, b);
 }
 
-async function joinedByEdges(mesh: Mesh, pause: Pause): Promise<Uint32Array> {
+async function joinedByEdges(mesh: Mesh, pause: Pause): Promise<Uint32Array | null> {
   const corners = mesh.indices.length;
+  const most = mostSteps(corners);
+  let steps = 0;
   const triangles = corners / 3;
   const parents = new Uint32Array(triangles);
   for (let t = 0; t < triangles; t++) parents[t] = t;
@@ -102,7 +110,10 @@ async function joinedByEdges(mesh: Mesh, pause: Pause): Promise<Uint32Array> {
     const low = Math.min(from(half), to(half));
     const high = Math.max(from(half), to(half));
     let slot = (Math.imul(low, 73_856_093) ^ Math.imul(high, 19_349_663)) & (size - 1);
-    while (table[slot] !== -1 && (edges.lows[table[slot]] !== low || edges.highs[table[slot]] !== high)) slot = (slot + 1) & (size - 1);
+    while (table[slot] !== -1 && (edges.lows[table[slot]] !== low || edges.highs[table[slot]] !== high)) {
+      if (++steps > most) return null;
+      slot = (slot + 1) & (size - 1);
+    }
     if (table[slot] === -1) {
       table[slot] = edges.count;
       edges.lows[edges.count] = low;
@@ -144,9 +155,12 @@ async function joinedByEdges(mesh: Mesh, pause: Pause): Promise<Uint32Array> {
 }
 
 export async function shellsOf(given: Mesh, most: number, pause: Pause): Promise<{ mesh: Mesh; shells: Range[]; count: number }> {
+  const leftWhole = { mesh: given, shells: [{ first: 0, count: given.indices.length }], count: 1 };
   const mesh = await welded(given, pause);
+  if (mesh === null) return leftWhole;
   const asOne = (count = 1) => ({ mesh, shells: [{ first: 0, count: mesh.indices.length }], count });
   const parents = await joinedByEdges(mesh, pause);
+  if (parents === null) return leftWhole;
   const triangles = mesh.indices.length / 3;
   const shellOf = new Map<number, number>();
   const labels = new Uint32Array(triangles);
