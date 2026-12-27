@@ -531,6 +531,7 @@ export function createEmailPage(given) {
       reply = got.reply;
       state = "open";
       for (const key of [...gone]) if (!reply.important.some((one) => one.key === key)) gone.delete(key);
+      if (asked || was?.look.state !== reply.look.state) lookTrouble = "";
       const looking = reply.look.state === "running";
       if (asked) answered.clear();
       listed = asked || was === null || (was.look.state === "running" && !looking) ? reply.important : inPlace(listed, reply.important, (key) => looking || answered.has(key) || sheet.doubts(key));

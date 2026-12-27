@@ -128,6 +128,7 @@ test("opening, archiving and undoing through the routes, with nothing kept by th
   assert.deepEqual((await opening.undoRows(new AbortController().signal)).rows.map((one) => [one.id, one.what, one.name, one.count]), [[undo, "archived", "Corner Shop", 1]]);
   assert.deepEqual((await post(`/undo/${undo}`)).json(), { count: 1 });
   assert.ok(rig.labels("a-m1").includes("INBOX"));
+  assert.equal(((await get("/message/a-m1")).json() as Record<string, unknown>).inbox, true, "opened again once it's put back, it has Archive again");
   assert.equal((await post(`/undo/${undo}`)).statusCode, 404);
   for (const path of ["/message/a-gone", "/message/nonsense", "/message/a-..%2Fx", `/draft/${zero}`, `/picture/${"0".repeat(32)}`]) assert.equal((await get(path)).statusCode, 404, path);
   await close();

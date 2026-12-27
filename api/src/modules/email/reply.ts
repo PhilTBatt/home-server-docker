@@ -3,6 +3,7 @@ import { unseenCharacters } from "../../unseen.js";
 import { londonDay } from "../google/calendar.js";
 import { freeMail } from "./names.js";
 import { mailboxesIn, sameBox } from "./head.js";
+import { tidyLines } from "./html.js";
 import { headerNamed, idsInHeader, oneAddress, replySubject, threadHeaders, writeMessage } from "./message.js";
 import type { Opened, OpenedMail, Readers } from "./opened.js";
 import { mostReplyWords, mostWant, type AskClaude, type EmailBox, type EmailFailure, type Head, type RawMail } from "./types.js";
@@ -113,6 +114,7 @@ export function replyTarget(head: Head, warn: string | null, sameOrg: Readers["s
     ...(elsewhere ? [`It came from ${from}, but a reply goes to ${domainIn(to)}`] : []),
     ...(another ? [`It came from ${head.address}, but a reply goes to ${to}`] : []),
     ...(from === null ? ["It doesn't say plainly who it's from"] : []),
+    ...(head.replyUnread === true ? ["It asks for answers somewhere else, but the hub can't use that address, so a reply goes to who sent it"] : []),
     ...(nobodyReads.test(to) ? ["That's an address nobody reads"] : []),
   ];
   return { to, note: notes.length === 0 ? null : notes.join(". ") };
@@ -124,7 +126,7 @@ export function isThatReply(raw: Pick<RawMail, "headers">, text: string, wanted:
   const ids = ["message-id", "x-google-original-message-id"].flatMap((name) => idsInHeader(headerNamed(raw.headers, name)));
   if (ids.includes(wanted.messageId)) return true;
   const to = mailboxesIn(headerNamed(raw.headers, "to") ?? "") ?? [];
-  return to.length === 1 && to[0].address !== null && sameBox(to[0].address, wanted.to) && replySubject(raw.headers) === wanted.subject && flat(text) === flat(wanted.text);
+  return to.length === 1 && to[0].address !== null && sameBox(to[0].address, wanted.to) && replySubject(raw.headers) === wanted.subject && flat(tidyLines(text)) === flat(tidyLines(wanted.text));
 }
 
 const sameText = (one: Pick<Tried, "text">, other: Pick<Tried, "text">) => flat(one.text) === flat(other.text);

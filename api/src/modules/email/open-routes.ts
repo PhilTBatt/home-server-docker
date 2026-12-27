@@ -131,7 +131,7 @@ export function createOpening(options: {
     opened,
     senders,
     replies,
-    undo,
+    undo: { ...undo, run: (id, signal) => undo.run(id, signal).finally(() => opened.returned()) },
     async view(key, signal) {
       const one = await opened.open(key, signal);
       if (one === null) return null;

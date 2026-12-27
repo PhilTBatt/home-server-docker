@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodeWords } from "../google/gmail.js";
+import { sameOrg } from "./domains.js";
+import { headOf } from "./head.js";
 import { encodedBody, encodedSubject, oneAddress, replySubject, threadHeaders, writeMessage } from "./message.js";
 import { createOpened } from "./opened.js";
 import { openRig, rigNow, RigProblem, type RigMail } from "./open-stand-in.js";
@@ -269,6 +271,12 @@ test("where a reply really goes is said when it's not where the email came from,
   assert.equal(target("dots").note, null);
   assert.deepEqual(target("robot").note, "That's an address nobody reads");
   assert.deepEqual([target("none"), target("nasty")], [{ to: null, note: null }, { to: null, note: null }]);
+});
+
+test("an email that asks for answers at an address the hub can't use says so, and never quietly goes to the sender instead", () => {
+  const target = (replyTo: string) => replyTarget(headOf({ account: "a", id: "m1", threadId: "t", labels: [], at: 1, snippet: "", headers: [{ name: "From", value: "Jo <jo@club.example>" }, { name: "Reply-To", value: replyTo }], root: null }, "me@home.example"), null, sameOrg);
+  for (const odd of ["Al <al@club.example>, Bo <bo@club.example>", `reply+${"a1".repeat(40)}@club.example`, "nobody in particular"]) assert.deepEqual(target(odd), { to: "jo@club.example", note: "It asks for answers somewhere else, but the hub can't use that address, so a reply goes to who sent it" }, odd);
+  for (const plain of ["jo@club.example", ""]) assert.deepEqual(target(plain), { to: "jo@club.example", note: null }, plain);
 });
 
 test("a security message never goes to Claude, and nor does anything when Jarvis isn't there", async () => {

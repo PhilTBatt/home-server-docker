@@ -121,6 +121,36 @@ test("with the hub's real reader: a send Google never took is said to be unsure,
   await site.close();
 });
 
+test("with the hub's real reader: a reply signed off under a dash is known in Sent when Google's answer is lost, so it can't go twice", async () => {
+  const { gmail, opening, site } = await made([{ id: "m1", at: at - 1000 }]);
+  const begun = await opening.replies.begin("a-m1", "yes", "phone", signal);
+  assert.ok("draft" in begun);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const ready = opening.replies.ready(begun.draft, "Yes, that's fine.\n-\nSam\n\n> Is Thursday alright?\n>\n> Jo");
+  assert.ok(typeof ready === "object");
+  gmail.fault("lost-after", { on: "send" });
+  assert.equal(await opening.replies.send(begun.draft, ready.yes), "sent");
+  assert.equal(gmail.outbox.length, 1);
+  await site.close();
+});
+
+test("with the hub's real reader: a reply Google says no to is told as not sent, and goes when Send's pressed again", async () => {
+  const { gmail, opening, site } = await made([{ id: "m1", at: at - 1000 }]);
+  const begun = await opening.replies.begin("a-m1", "yes", "phone", signal);
+  assert.ok("draft" in begun);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const send = async () => {
+    const ready = opening.replies.ready(begun.draft, "Yes");
+    assert.ok(typeof ready === "object");
+    return opening.replies.send(begun.draft, ready.yes);
+  };
+  gmail.fault("bad-ask", { on: "send" });
+  assert.equal(await send(), "refused");
+  assert.equal(await send(), "sent");
+  assert.equal(gmail.outbox.length, 1);
+  await site.close();
+});
+
 test("with the hub's real reader: a sign-in code is shown on the phone and never goes to Claude", async () => {
   const { opening, asked, site } = await made([{ id: "m1", at: at - 1000, from: "Account Team <no-reply@accounts.example>", subject: "Your sign-in code", text: "Your verification code is 482913. Never share this code with anyone." }]);
   const view = await opening.view("a-m1", signal);

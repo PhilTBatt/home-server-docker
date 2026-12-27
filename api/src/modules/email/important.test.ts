@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { secretInsideLine, secretLine } from "./secret.js";
-import { createImportant, EmailNotSaved, itemOf, mostImportant, rank, reminderKinds, reminderWords, sameThing, worthOf } from "./important.js";
+import { aloudWaitMs, createImportant, EmailNotSaved, itemOf, mostImportant, rank, reminderKinds, reminderWords, sameThing, worthOf } from "./important.js";
 import { learnedOf, teach, unteach } from "./learn.js";
 import { emailKit } from "./look-stand-in.js";
 import { standInMail } from "./stand-in.js";
@@ -174,6 +175,21 @@ test("one that's gone from Gmail drops out, and Gmail not answering still leaves
   assert.ok(blind.every((one) => one.from === null && one.subject === null) && blind.some((one) => one.line !== null));
 });
 
+test("with Gmail not answering Jarvis still gets the plain lines, before he stops waiting for them", async () => {
+  const his = readFileSync(new URL("../../../../jarvis/src/email-words.ts", import.meta.url), "utf8");
+  const waits = Number(/emailQuickMs = ([\d_]+);/.exec(his)?.[1].replaceAll("_", ""));
+  assert.ok(aloudWaitMs <= waits - 3_000, `${aloudWaitMs} of his ${waits}`);
+  const kit = emailKit();
+  await kit.looked();
+  const limits = new Set<AbortSignal>();
+  const never = (_key: string, limit: AbortSignal) => {
+    limits.add(limit);
+    return new Promise<null>((_got, failed) => limit.addEventListener("abort", () => failed(limit.reason), { once: true }));
+  };
+  const got = await createImportant({ store: kit.store, heads: { get: never }, undo: kit.undo, now: () => kit.clock.at, waitMs: 50 }).aloud();
+  assert.deepEqual([got.count > 3, got.lines.length, limits.size], [true, 3, 1]);
+});
+
 test("one he's archived isn't on the list or read out, at once from here and in ten minutes from Gmail, and Undo brings it back", async () => {
   const kit = emailKit();
   await kit.looked();
@@ -203,6 +219,8 @@ test("a reminder has fixed words by kind and never a word of the email", async (
   const item = (await kit.email.important.items()).find((one) => one.key === "a-mot1");
   assert.equal(item?.remindAt, when.toISOString());
   assert.equal(kit.email.important.reminded("00000001"), "a-mot1");
+  kit.cancelled.add("00000001");
+  assert.equal((await kit.email.important.items()).find((one) => one.key === "a-mot1")?.remindAt, null, "one he's cancelled since isn't still promised");
   assert.equal(await kit.email.important.remind("a-nothing", when), "unknown", "one he hasn't opened and the hub hasn't judged");
   await kit.email.opening.view("a-spam1", AbortSignal.timeout(5_000));
   assert.deepEqual(await kit.email.important.remind("a-spam1", when), { ok: true, undo: null });

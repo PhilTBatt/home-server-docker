@@ -150,3 +150,16 @@ test("pictures go after 5 minutes, and at once at a lockdown or for a guest; pre
   await site.close();
   assert.equal(site.asked.length, 2);
 });
+
+test("when not one picture came, pressing again really asks again", async () => {
+  const site = await standInSite("shop.example", (_asked, reply) => void reply.writeHead(200).end(jpeg));
+  sites.add(site);
+  let online = false;
+  const lookup = async () => (online ? ["93.184.215.14"] : Promise.reject(new Error("no internet")));
+  const pictures = createPictures({ guest: () => false, locked: () => false, lookup, request: site.request, now: () => rigNow });
+  const press = () => pictures.show("a-m1", [{ address: "https://shop.example/a", alt: "" }], signal);
+  assert.deepEqual(await press(), []);
+  online = true;
+  assert.equal((await press()).length, 1);
+  await site.close();
+});

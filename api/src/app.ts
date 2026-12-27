@@ -1442,7 +1442,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       reminders: shown.reminders,
       sessions: shown.sessions,
       bins: binsReader === undefined ? undefined : (now, guest) => binsReader.card(guest ? "guest" : (wallMode?.() ?? null), now),
-      parcels: deliveriesReader === undefined ? undefined : (guest) => deliveriesReader.card(guest),
+      parcels: deliveriesReader === undefined ? undefined : (guest) => wordsFor(deliveriesReader, options.config.google?.reader === true).card(guest),
       countdowns: countdownStore === undefined ? undefined : async (now) => (await countdownStore.view(now)).countdowns,
       disruption: disruptionWatch === undefined ? undefined : (now, guest) => disruptionWatch.card(now, guest),
       watched: options.config.watchTrains === true && watching !== undefined ? (now, guest) => wallTrainWatches(watching, guest, now) : undefined,

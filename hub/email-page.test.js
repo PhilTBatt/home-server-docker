@@ -108,6 +108,11 @@ test("before a look there's one card with Look through my email, and nothing say
   page.replies["/api/email/look/start"] = () => replied(409, { error: "Jarvis isn't running" });
   await page.click(button(look, "Start"));
   assert.equal(page.text("email-look-why"), "Couldn't start: Jarvis isn't running.");
+  page.replies["/api/email/look/start"] = () => replied(409, { error: "It's already going" });
+  now({ ...counted, state: "running", done: 7_300, total: 14_400 });
+  await page.click(button(look, "Start"));
+  await page.pass(lookEveryMs + 100);
+  assert.deepEqual([page.text("email-look-line").slice(0, 19), page.text("email-look-why")], ["50% of the way thro", ""], "once it's seen to be going, it doesn't still say it couldn't start");
 });
 
 test("the list shows its first few and the rest on a tap, and says so when there's nothing", async () => {
@@ -197,6 +202,30 @@ test("Archive shuts the email and can be undone, and an email that can't be open
   await page.click(page.byId("email-sheet").querySelector(".sheet-close"));
   await open(2);
   assert.deepEqual([page.text("email-sheet-status"), page.byId("email-open").children.length], ["Couldn't read the hub's reply.", 0], "another email's words are never shown as this one's");
+});
+
+test("with the sheet shut before the hub's answered, what came of an Archive or a reminder is still said, and the list's read again", async () => {
+  for (const [reply, words, reads] of /** @type {const} */ ([[{ ok: true, undo: "u7" }, "Archived. Undo", 1], [replied(502, { error: "Gmail didn't answer" }), "Couldn't archive it: Gmail didn't answer. Undo", 0]])) {
+    /** @type {((reply: unknown) => void) | null} */
+    let answer = null;
+    const page = await openEmail({ "POST /api/email/message/a-m10/archive": () => new Promise((done) => (answer = done)) });
+    await page.click(button(page.byId("email-list").children[0], "Open"));
+    await page.click(button(page.byId("email-open"), "Archive"));
+    await page.click(page.byId("email-sheet").querySelector(".sheet-close"));
+    page.forget();
+    /** @type {any} */ (answer)(reply);
+    await page.settle();
+    assert.deepEqual([page.shown("undo-line"), page.text("undo-line"), page.asked("/api/email")], [true, words, reads]);
+  }
+  /** @type {((reply: unknown) => void) | null} */
+  let set = null;
+  const page = await openEmail({ "POST /api/email/item/a-m10/remind": () => new Promise((done) => (set = done)) });
+  await page.click(button(page.byId("email-list").children[0], "Remind me"));
+  await page.click(button(page.byId("email-remind-times"), "Tomorrow"));
+  await page.click(page.byId("email-sheet").querySelector(".sheet-close"));
+  /** @type {any} */ (set)({ ok: true, undo: null });
+  await page.settle();
+  assert.equal(page.text("undo-line"), "I'll remind you Tue 15 Dec, 09:00. Undo");
 });
 
 test("a security message opens with its words and nothing that would send it to Claude", async () => {

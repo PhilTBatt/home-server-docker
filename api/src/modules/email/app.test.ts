@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { buildApp } from "../../app.js";
 import { readConfig } from "../../config.js";
@@ -30,7 +30,7 @@ async function built(reader: "on" | "off", dir = join(mkdtempSync(join(tmpdir(),
   await lockdown.load();
   const modes = createModes({ store: { load: async () => "missing", save: async () => {} }, settings: config.modes, topic: "test-topic", send: async () => {} });
   await modes.load(new Date());
-  const app = await buildApp({ logger: false, proxyLookup: async () => [], config: { ...config, lockdown: { on: true, suggest: false } }, lockdown, modes, google: { auth: gmail.auth, mail: createMail({ auth: gmail.auth, fetcher: gmail.fetcher }) }, emailParts: { box: createEmailBox({ auth: gmail.auth, fetcher: gmail.fetcher }) }, emailDir: dir, privacyFiles: { ...leftoverFilesIn(mkdtempSync(join(tmpdir(), "email-left-"))), email: dir } });
+  const app = await buildApp({ logger: false, proxyLookup: async () => [], config: { ...config, lockdown: { on: true, suggest: false } }, lockdown, modes, google: { auth: gmail.auth, mail: createMail({ auth: gmail.auth, fetcher: gmail.fetcher }) }, emailParts: { box: createEmailBox({ auth: gmail.auth, fetcher: gmail.fetcher }) }, emailDir: dir, deliveriesFile: join(dirname(dir), "deliveries.json"), privacyFiles: { ...leftoverFilesIn(mkdtempSync(join(tmpdir(), "email-left-"))), email: dir } });
   return { app, gmail, lockdown, modes, dir };
 }
 
@@ -99,6 +99,17 @@ test("the hub's own copy of the unread list goes when an email's archived, and a
   assert.deepEqual((await unread()).flat(), []);
   assert.deepEqual(await tap(`/email/undo/${undo}`), { count: 1 });
   assert.deepEqual((await unread()).flat(), ["one"]);
+  await app.close();
+});
+
+test("no word out of a subject reaches the wall, its new Home page included: only how many parcels, and shops from the hub's own list", async () => {
+  const { app, gmail } = await built("on", undefined, { DELIVERIES: "on" });
+  gmail.deliver(standInMail({ id: "p1", at: Date.now() - 1_000, subject: "Your Hollin Tea order is out for delivery" }), standInMail({ id: "p2", at: Date.now() - 2_000, subject: "Your Amazon order is out for delivery" }));
+  assert.equal((await app.inject({ method: "GET", url: "/deliveries", ...phone })).json().count, 2);
+  for (const url of ["/wall/look/home", "/wall"]) {
+    const { statusCode, body } = await app.inject({ method: "GET", url, cookies: { wall_token: wallToken } });
+    assert.deepEqual([statusCode, /Amazon/.test(body), /Hollin/.test(body)], [200, true, false], url);
+  }
   await app.close();
 });
 

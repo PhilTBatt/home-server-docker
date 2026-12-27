@@ -23,6 +23,7 @@ export const freshWarningDays = 3;
 export const justPastDays = 7;
 export const mostLateWarnings = 5;
 export const headsWaitMs = 12_000;
+export const aloudWaitMs = 8_000;
 export const remindAheadMostMs = 365 * 86_400_000;
 
 export type Item = { key: string; from: string | null; address: string | null; subject: string | null; at: string; kind: EmailKind; line: string | null; doBy: string | null; waiting: boolean; secret: boolean; warn: string | null; remindAt: string | null; proved: boolean; stopped: boolean };
@@ -220,8 +221,7 @@ export function createImportant(options: { store: EmailStore; heads: Pick<Heads,
     }
   }
 
-  async function withHeads(mails: readonly KeptMail[]): Promise<{ mail: KeptMail; head: Head | null }[]> {
-    const signal = AbortSignal.timeout(options.waitMs ?? headsWaitMs);
+  async function withHeads(mails: readonly KeptMail[], signal = AbortSignal.timeout(options.waitMs ?? headsWaitMs)): Promise<{ mail: KeptMail; head: Head | null }[]> {
     const read = await Promise.all(mails.map(async (mail) => ({ mail, head: await heads.get(mail.key, signal).catch(() => "failed" as const) })));
     const kept: { mail: KeptMail; head: Head | null }[] = [];
     for (const { mail, head } of read) {
@@ -254,9 +254,14 @@ export function createImportant(options: { store: EmailStore; heads: Pick<Heads,
 
   const ranked = () => rank(store.data(), now());
 
-  async function shown(mails: readonly KeptMail[], most: number): Promise<{ mail: KeptMail; head: Head | null }[]> {
+  const cancelled = (key: string) => {
+    const last = store.data().reminders.find(([, one]) => one === key)?.[0];
+    return last !== undefined && options.reminderThere?.(last) === false;
+  };
+
+  async function shown(mails: readonly KeptMail[], most: number, signal?: AbortSignal): Promise<{ mail: KeptMail; head: Head | null }[]> {
     const kept: { mail: KeptMail; head: Head | null }[] = [];
-    for (let i = 0; i < mails.length && kept.length < most; i += most) kept.push(...(await withHeads(mails.slice(i, i + most))));
+    for (let i = 0; i < mails.length && kept.length < most; i += most) kept.push(...(await withHeads(mails.slice(i, i + most), signal)));
     return kept.slice(0, most);
   }
 
@@ -267,7 +272,7 @@ export function createImportant(options: { store: EmailStore; heads: Pick<Heads,
       await store.load();
       const at = now();
       const read = await shown(rank(store.data(), at, mostRanked), mostImportant);
-      return read.map(({ mail, head }) => itemOf(mail, head, at, head !== null && options.stopped?.(head) === true));
+      return read.map(({ mail, head }) => itemOf(cancelled(mail.key) ? { ...mail, remindAt: null } : mail, head, at, head !== null && options.stopped?.(head) === true));
     },
     async warned() {
       await store.load();
@@ -289,8 +294,7 @@ export function createImportant(options: { store: EmailStore; heads: Pick<Heads,
         if (mail === undefined && !data.opened.some(([one]) => one === key)) return "unknown";
         if (options.remind === undefined) return { refused: "Reminders are switched off on the hub, so there's nothing to remind you with" };
         if (!(at.getTime() > now()) || at.getTime() > now() + remindAheadMostMs) return { refused: "A reminder needs a time that's still to come, within a year" };
-        const last = data.reminders.find(([, one]) => one === key)?.[0];
-        if (mail?.remindAt === at.getTime() && (last === undefined || options.reminderThere?.(last) !== false)) return { ok: true, undo: null };
+        if (mail?.remindAt === at.getTime() && !cancelled(key)) return { ok: true, undo: null };
         const added = await options.remind(reminderWords(mail?.kind ?? null), at);
         if ("refused" in added) return added;
         if (added.id !== undefined) {
@@ -322,7 +326,7 @@ export function createImportant(options: { store: EmailStore; heads: Pick<Heads,
       });
     },
     async aloud() {
-      const mails = (await shown(rank(store.data(), now(), mostRanked), mostImportant)).map((one) => one.mail).filter((mail) => !mail.secret);
+      const mails = (await shown(rank(store.data(), now(), mostRanked), mostImportant, AbortSignal.timeout(options.waitMs ?? aloudWaitMs))).map((one) => one.mail).filter((mail) => !mail.secret);
       return { count: mails.length, lines: mails.flatMap((mail) => (mail.line === null ? [] : [mail.line])).slice(0, 3) };
     },
   };

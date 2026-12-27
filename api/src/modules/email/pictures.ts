@@ -71,7 +71,7 @@ export function createPictures(options: { guest: () => boolean; locked: () => bo
       bodies.set(id, picture);
       return { id, alt: wanted[at].alt };
     });
-    kept = [...kept, { key, until: now() + picturesKeptMs, bytes, shown, bodies }];
+    if (shown.length > 0) kept = [...kept, { key, until: now() + picturesKeptMs, bytes, shown, bodies }];
     while (kept.reduce((sum, one) => sum + one.bytes, 0) > picturesHeldMostBytes) kept.shift();
     options.log?.({ email: "pictures", asked: wanted.length, shown: shown.length, bytes }, "an email's pictures were fetched, by his tap");
     return shown;

@@ -27,6 +27,13 @@ export function parameterOf(value: string, name: string): string | null {
   return found === null ? null : (found[1] ?? found[2] ?? "").trim();
 }
 
+function mostlyUtf8(bytes: Uint8Array): string | null {
+  const text = new TextDecoder("utf-8").decode(bytes);
+  const broken = text.match(/\ufffd/g)?.length ?? 0;
+  const whole = text.match(/[\u0080-\ufffc\u{10000}-\u{10ffff}]/gu)?.length ?? 0;
+  return whole > 0 && whole >= broken ? text : null;
+}
+
 export function textIn(bytes: Uint8Array, charset: string | null): string {
   const seen = bytes.subarray(0, mostBytes);
   const whole = seen.length < bytes.length ? { stream: true } : {};
@@ -35,7 +42,7 @@ export function textIn(bytes: Uint8Array, charset: string | null): string {
     try {
       return new TextDecoder("utf-8", { fatal: true }).decode(seen, whole);
     } catch {
-      if (/^utf-?8$/.test(label)) return new TextDecoder("windows-1252").decode(seen);
+      if (/^utf-?8$/.test(label)) return mostlyUtf8(seen) ?? new TextDecoder("windows-1252").decode(seen);
     }
   }
   try {

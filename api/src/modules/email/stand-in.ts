@@ -42,6 +42,7 @@ export type StandInFault =
   | "too-old"
   | "gone"
   | "not-json"
+  | "bad-ask"
   | "lost"
   | "lost-after"
   | "hang"
@@ -695,6 +696,7 @@ export function standInGmail(options: StandInGmailOptions = {}) {
     if (fault.kind === "unavailable") return problem(503, "backendError", "The service is currently unavailable.");
     if (fault.kind === "too-old" || fault.kind === "gone") return notFound();
     if (fault.kind === "not-json") return { status: 200, text: "<html>Sign in to the network</html>" };
+    if (fault.kind === "bad-ask") return badAsk("Invalid To header");
     if (fault.kind === "invalid-grant") return { status: 400, body: { error: "invalid_grant" } };
     return null;
   }

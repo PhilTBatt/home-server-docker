@@ -123,12 +123,12 @@ export function createEmailSheet(given) {
     for (const button of buttons) button.disabled = true;
     const got = await setReminder(reminding, new Date(at).toISOString());
     for (const button of buttons) button.disabled = false;
-    if (mine !== turn) return;
     if ("says" in got) {
-      tell(got.says);
+      if (mine === turn) tell(got.says);
+      else given.done(got.says, null);
       return;
     }
-    sheet.close();
+    if (mine === turn) sheet.close();
     given.done(`I'll remind you ${dayAndTime(at, Date.now())}.`, got.undo);
     given.changed();
   };
@@ -280,7 +280,11 @@ export function createEmailSheet(given) {
         const mine = turn;
         button.disabled = true;
         const got = await ask(`/message/${key}/archive`, "Couldn't archive it", {});
-        if (mine !== turn) return;
+        if (mine !== turn) {
+          given.done(got.ok ? "Archived." : got.says, got.ok ? undoIn(got.reply) : null);
+          if (got.ok) given.archived();
+          return;
+        }
         button.disabled = false;
         if (!got.ok) {
           tell(got.says);

@@ -48,6 +48,7 @@ export type OpenedMail = {
   head(key: string, signal: AbortSignal): Promise<Head | null>;
   read(one: Opened, signal: AbortSignal): Promise<void>;
   archived(key: string): void;
+  returned(): void;
   clear(): void;
   tidy(): void;
   held(): { mails: number; heads: number };
@@ -185,6 +186,10 @@ export function createOpened(options: { box: EmailBox; readers: Readers; guest: 
     },
     archived(key) {
       for (const head of [mails.get(key)?.value.head, heads.get(key)?.value]) if (head !== undefined) head.labels = head.labels.filter((label) => label !== "INBOX");
+    },
+    returned() {
+      mails.clear();
+      heads.clear();
     },
     clear,
     tidy,

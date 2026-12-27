@@ -6,6 +6,7 @@ import { calendarScope, gmailModifyScope, gmailScope, oldGmailScope } from "../g
 import { standInGoogle } from "../google/stand-in.js";
 import { gatedFetch } from "../lockdown/gate.js";
 import { accountRefused, askedToWait, boxAtOnce, boxDayHoldMs, boxHeaderMost, boxPartsDeep, boxPartsMost, boxTries, boxUnitsAMinute, boxUnitsAtOnce, boxWholeMost, createEmailBox, dayDone, EmailBoxProblem, readHeaders, readMail, readPart, sentUnsure, slowDown, tooBigToRead, whyNotReady } from "./gmail-box.js";
+import { isThatReply } from "./reply.js";
 import { standInGmail, standInMail, standInUnitsAMinute, type StandInFault, type StandInGmailOptions, type StandInMail } from "./stand-in.js";
 import type { EmailBox, MailPart } from "./types.js";
 
@@ -96,6 +97,12 @@ test("a head has the headers the hub uses, in Gmail's order with every copy, and
   assert.equal(await box.head("a", "gone1", never), null);
   assert.equal(await box.head("a", "../profile", never), null);
   assert.equal(gmail.seen.length, 2, "something that isn't an id is never put in an address");
+});
+
+test("an email Gmail gave a new Message-ID still has the hub's own beside it, which is how a reply is known in Sent", async () => {
+  const { box } = boxWith({ mail: [standInMail({ id: "s1", at: start, labels: ["SENT"], headers: [{ name: "X-Google-Original-Message-ID", value: "<ours@example.com>" }] })] });
+  const raw = await box.whole("a", "s1", never);
+  assert.ok(raw !== null && isThatReply(raw, "", { messageId: "<ours@example.com>", to: "jo@example.org", subject: "Re: Boiler", text: "Yes" }));
 });
 
 test("a whole email comes with its parts; words kept behind an attachment can be fetched, a real attachment never", async () => {
@@ -209,6 +216,8 @@ test("an email is sent once: never again after a lost answer, a 500 or a page th
     await box.send("a", raw, null, never);
   }
   assert.equal(gmail.outbox.length, 5, "turned away before it was taken, so it's asked again and goes once");
+  gmail.fault("bad-ask", { on: "send" });
+  await assert.rejects(box.send("a", raw, null, never), refusal(400, false), "a plain no is a 4xx, never the 502 that means it might have gone");
   await assert.rejects(box.send("a", raw, "nothread", never), refusal(404, false, /nothing was sent/));
   await assert.rejects(box.send("a", "To: jo@example.org", null, never), refusal(400, false));
   await assert.rejects(box.send("a", `To: jo@example.org\r\n\r\n${"x".repeat(1024 * 1024)}`, null, never), refusal(400, false));

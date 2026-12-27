@@ -50,6 +50,7 @@ export type Head = {
   address: string | null;
   domain: string | null;
   replyTo: string | null;
+  replyUnread?: true;
   direct: boolean;
   subject: string | null;
   snippet: string;

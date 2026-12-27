@@ -36,6 +36,7 @@ export const keptHeaders: ReadonlySet<string> = new Set([
   "subject",
   "date",
   "message-id",
+  "x-google-original-message-id",
   "in-reply-to",
   "references",
   "list-id",
@@ -338,7 +339,7 @@ export function createEmailBox(options: EmailBoxOptions): EmailBox {
       if (asked.once === true) throw new EmailBoxProblem(504, sentUnsure, false);
       return { again: new EmailBoxProblem(502, `Gmail is having trouble (${response.status})`, true) };
     }
-    throw new EmailBoxProblem(502, `Gmail answered ${response.status}`, false);
+    throw new EmailBoxProblem(asked.once === true && response.status >= 400 ? response.status : 502, `Gmail answered ${response.status}`, false);
   }
 
   async function ask(account: GoogleAccountId, url: string, asked: Asked): Promise<Reply> {

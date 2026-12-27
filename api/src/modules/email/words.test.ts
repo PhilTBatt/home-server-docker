@@ -39,6 +39,16 @@ test("words in any charset are read, whether Gmail has turned them into UTF-8 or
   assert.equal(textIn(Uint8Array.from([0xe9]), "nonsense"), "\u00e9");
 });
 
+test("one broken letter in an email doesn't spoil the pounds and quotes in the rest of it", () => {
+  const words = "Your bill is \u00a340. It\u2019s due on 3 January.";
+  const cut = Buffer.from(`${words} Don\u2019t`, "utf8");
+  const at = cut.length - 3;
+  assert.equal(textIn(cut.subarray(0, at), "utf-8"), `${words} Don\ufffd`, "cut off in the middle of a letter");
+  assert.equal(textIn(Buffer.concat([Buffer.from(words), Buffer.from([0xff]), Buffer.from(words)]), "UTF-8"), `${words}\ufffd${words}`);
+  assert.equal(textIn(Buffer.concat([Buffer.from("Your bill is \u00a340."), Buffer.from([0xff])]), "utf-8"), "Your bill is \u00a340.\ufffd", "with one pound sign and no more");
+  assert.equal(textIn(Buffer.from("Caf\u00e9 \u00a35 \u00a36", "latin1"), "utf-8"), "Caf\u00e9 \u00a35 \u00a36", "one that's really windows-1252 is still read as that");
+});
+
 test("lines broken by the sender's program are joined, and a signature's own line isn't", async () => {
   assert.equal((await read(typed("text/plain", 'text/plain; charset="UTF-8"; format=flowed', "This is one long \nline of words.\nThis is another.\n-- \nSam"))).text, "This is one long line of words.\nThis is another.\n--\nSam");
 });

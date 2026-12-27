@@ -122,6 +122,7 @@ export function headOf(raw: RawMail, own: string): Head {
   const precedence = first(headers, "precedence").trim().toLowerCase();
   const submitted = first(headers, "auto-submitted").trim().toLowerCase();
   const local = from.address?.split("@")[0] ?? "";
+  const replyTo = oneBox(headers, "reply-to").address;
   const ids = first(headers, "references").slice(0, mostHeader).match(idPattern) ?? [];
   const kept = ids.length > mostReferences ? [ids[0], ...ids.slice(1 - mostReferences)] : ids;
   return {
@@ -134,7 +135,8 @@ export function headOf(raw: RawMail, own: string): Head {
     name: from.name,
     address: from.address,
     domain: from.address === null ? null : from.address.slice(from.address.lastIndexOf("@") + 1),
-    replyTo: oneBox(headers, "reply-to").address,
+    replyTo,
+    ...(replyTo === null && first(headers, "reply-to").trim() !== "" ? { replyUnread: true } : {}),
     direct: to.some((one) => one.address !== null && sameBox(one.address, own)),
     subject: plainWords(decodeWords(first(headers, "subject").slice(0, 10_000)), mostSubject),
     snippet: plainWords(withoutEntities(raw.snippet.slice(0, 10_000)), mostSnippet) ?? "",
