@@ -84,13 +84,36 @@ test("the first to hold it drives, the rest are told it isn't theirs, and half a
   first(false);
   second(false);
   first(true, 0.5);
-  assert.deepEqual([second(true, -1).yours, session.order().drive], [false, 0.5]);
+  assert.deepEqual([second(false, -1).yours, session.order().drive], [false, 0.5]);
   first(false);
+  assert.equal(second(true, -1).yours, false, "picked up a moment too soon");
   wait(times.handOverMs - 100);
   assert.equal(second(true, -1).yours, false);
   wait(150);
   assert.equal(session.look().driver, null, "nobody has it");
-  assert.deepEqual([second(true, -0.4).yours, session.order().drive, session.look().driver?.name], [true, -0.4, "the page-1"]);
+  assert.deepEqual([second(true, -0.4).yours, session.order().drive, session.look().driver?.name], [true, -0.4, "the page-1"], "it only had to wait");
+});
+
+test("a controller that's held while somebody else is driving, squashed under a cushion say, doesn't set off by itself when they stop: it has to be let go first", () => {
+  const { session, hand, wait } = rig();
+  session.start("real");
+  const [driver, squashed] = [hand(), hand("pad", "bbbb0002", "pad")];
+  driver(false);
+  squashed(false);
+  driver(true, 0.5);
+  squashed(true, 1);
+  driver(false);
+  for (let gone = 0; gone < 3000; gone += 100) {
+    wait(100);
+    assert.equal(squashed(true, 1).yours, false);
+    assert.equal(session.order().go, false);
+  }
+  driver(true, 0.5);
+  assert.deepEqual([session.order().go, session.order().drive, session.look().driver?.id], [true, 0.5, "nunchuk-1"], "and it can't keep the controls from the one who was driving");
+  driver(false);
+  wait(times.handOverMs + 50);
+  squashed(false);
+  assert.deepEqual([squashed(true, 1).yours, session.order().drive], [true, 1]);
 });
 
 test("the server's clock being put back never keeps a stick or a picture alive", async (t) => {
@@ -173,6 +196,47 @@ test("nothing moves while the menu is open, whoever opened it moves the highligh
   push(false);
   push(true, 0.7);
   assert.equal(session.order().drive, 0.7);
+});
+
+for (const [how, act] of [["pushes", (push: (go: boolean, drive?: number) => unknown) => push(false, -0.6)], ["presses go", (push: (go: boolean, drive?: number) => unknown) => push(true)]] as const)
+  test(`a menu opened by a tap, with nobody driving, is worked by the first controller that ${how}, and by no other until it shuts`, () => {
+    const { session, hand, wait } = rig();
+    session.start("real");
+    const [first, second] = [hand(), hand("handheld-1", "dddd0004", "handheld")];
+    first(false);
+    second(false);
+    session.menu(true);
+    first(false, 0.5);
+    assert.equal(session.look().driver, null, "a nudge isn't a push");
+    act(first);
+    second(true, 1);
+    assert.deepEqual([session.look().menu, session.look().driver?.id, session.order().go], [true, "nunchuk-1", false]);
+    session.menu(false);
+    first(false);
+    second(false);
+    wait(times.handOverMs + 50);
+    session.menu(true);
+    second(false, 1);
+    assert.equal(session.look().driver?.id, "handheld-1");
+  });
+
+test("a menu isn't worked by a controller that was already held as it opened, and one that worked it and has gone leaves it to the next", () => {
+  const { session, hand, wait } = rig();
+  session.start("real");
+  const [held, other] = [hand(), hand("handheld-1", "dddd0004", "handheld")];
+  held(true);
+  other(false);
+  session.menu(true);
+  held(true);
+  assert.equal(session.look().driver, null);
+  held(false, 1);
+  assert.equal(session.look().driver?.id, "nunchuk-1");
+  for (let gone = 0; gone <= handKeptMs; gone += 500) {
+    wait(500);
+    other(false);
+  }
+  other(false, -1);
+  assert.equal(session.look().driver?.id, "handheld-1");
 });
 
 test("the order goes up by one when it changes and not otherwise, so a robot can say which it has", () => {
@@ -286,6 +350,39 @@ test("while it's off the real robot is the one remembered, unless it hasn't been
   skip(1);
   pretend();
   assert.equal(session.look().robot?.pretend, true);
+});
+
+test("a Nunchuk that's been put down leans all the way over, and that isn't a push: the menu's left to whoever picks something up", () => {
+  const { session, hand, wait } = rig();
+  session.start("real");
+  const [down, pad] = [hand(), hand("page-1", "dddd0004", "pad")];
+  down(false, -1);
+  pad(false);
+  session.menu(true);
+  for (let i = 0; i < 20; i++) {
+    wait(500);
+    down(false, i % 2 === 0 ? -0.93 : -1);
+    pad(false);
+  }
+  assert.equal(session.look().driver, null);
+  pad(false, 0.7);
+  assert.equal(session.look().driver?.id, "page-1");
+  session.menu(false);
+  session.menu(true);
+  down(false, -0.4);
+  assert.equal(session.look().driver, null);
+  down(false, -0.8);
+  assert.equal(session.look().driver?.id, "nunchuk-1", "picked up and pushed, it counts");
+});
+
+test("stopping it goes back to wanting the real robot, so its own cameras are the ones listed before the next drive", () => {
+  const { session, eye } = rig();
+  eye("room", "Room");
+  eye("pretend-robot", "Robot", { kind: "pretend" });
+  session.start("pretend");
+  assert.deepEqual([session.look().want, session.look().cameras.map((one) => one.id)], ["pretend", ["pretend-robot"]]);
+  session.stop();
+  assert.deepEqual([session.wants(), session.look().want, session.look().cameras.map((one) => one.id)], ["real", "real", ["room"]]);
 });
 
 test("a robot that goes quiet is said to be gone, its own word for stopping is passed on, and a report that comes late is left out", () => {

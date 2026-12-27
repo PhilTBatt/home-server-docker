@@ -366,9 +366,19 @@ try {
   await until("an old picture", (one) => one.picture > 1700);
   await wait(450);
   await shot("22-old-picture");
+  tell("go 1");
+  tell("pad 0 156");
+  await until("a picture too old to show", (one) => one.picture === -1, 8000);
+  await wait(300);
+  assert.ok((await truth()).driver.drive <= 0.4, `half blind, it goes slowly: ${JSON.stringify((await truth()).driver)}`);
+  await shot("22-picture-gone");
   front.spoil = false;
-  await until("good pictures", (one) => one.picture >= 0 && one.picture < 900);
-  say("half a picture is thrown away, and an old one is called old");
+  await until("good pictures", (one) => one.picture >= 0 && one.picture < 200);
+  await wait(200);
+  assert.ok((await truth()).driver.drive > 0.9);
+  tell("go 0");
+  tell("pad 0 60");
+  say("half a picture is thrown away, an old one is called old, and after five seconds it's gone and the robot goes slowly");
 
   const boot = "abcdef01";
   let n = 0;

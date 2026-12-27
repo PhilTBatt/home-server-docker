@@ -38,6 +38,8 @@ test("the words: starting names a board, the strips or the opener; the rest are 
   assert.deepEqual(walkWordIn("Walk me through the shortcut pad."), { kind: "start", name: "shortcut pad" });
   assert.deepEqual(walkWordIn("Walk me through the controller."), { kind: "start", name: "controller" });
   assert.deepEqual(walkWordIn("Walk me through the room box."), { kind: "start", name: "room box" });
+  for (const [said, name] of [["Walk me through the robot.", "robot"], ["walk me through building my robot", "robot"], ["Let's build the little robot", "little robot"], ["walk me through the robot board", "robot board"]] as const) assert.deepEqual(walkWordIn(said), { kind: "start", name }, said);
+  for (const said of ["let's build a robot", "help me build a dancing robot", "walk me through how the robot works", "walk me through the robot's last run"]) assert.equal(walkWordIn(said), null, `${said}: that's for Claude`);
   assert.deepEqual(walkWordIn("walk me through the room board's case"), { kind: "start", name: "room board's case" });
   assert.deepEqual(walkWordIn("Walk me through building my PC."), { kind: "start", name: "pc" });
   for (const said of ["help me build a pc", "walk me through the case for a new pc", "just in case"]) assert.equal(walkWordIn(said), null, said);

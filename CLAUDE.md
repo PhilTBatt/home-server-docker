@@ -49,6 +49,14 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | pc | `pc.md`, then `docs/pc.md` |
 | forge (the Design studio) | `forge.md`, then `docs/forge.md` |
 | robots | `robots.md`, then `docs/robots.md` |
+| drive mode (robot, cameras, controllers, 3DS) | `drive.md` and the other `drive-*.md`, then `docs/drive.md` |
+| the screen you drive the robot with, and its page on the wall | `drive-screen.md`, then `docs/drive-screen.md` |
+| drive mode's cameras: `hub/drive-camera.*`, `cameras/esp32/` | `drive-cameras.md`, then `docs/drive-cameras.md` |
+| drive mode's controllers and the Nunchuk | `drive-controllers.md`, then `docs/drive-controllers.md` |
+| the robot's own program (`part_wheels.py`, `part_sweep.py`) | `drive-robot.md`, then `docs/drive-robot.md` |
+| the pretend robot and its room, `hub/drive-pretend*` | `drive-pretend.md`, then `docs/drive-pretend.md` |
+| away from home: a gadget's second Wi-Fi, the relay (`away/`), the controller that drives | `drive-away.md`, then `docs/drive-away.md` |
+| the 3DS app that drives the robot (`handheld/3ds/`) | `drive-3ds.md`, then `docs/drive-3ds.md` |
 | workshop (big files, ZIPs, uploads) | `workshop.md` |
 | printer | `printer.md`, `printer-prints.md` |
 | filament (the stock of spools, the filament box, filament deals) | `workshop.md` |

@@ -20,6 +20,7 @@ import { cameraChoices, cantStartWords } from "./hands-page.js";
 
 export const storeKey = "drive-camera";
 export const mostName = 24;
+const boardId = /^camera-\d+$/;
 export const mostBoxes = 12;
 export const mostZoom = 4;
 export const leastBox = 0.02;
@@ -71,7 +72,16 @@ const statusTroubles = Object.freeze({ 401: "login", 403: "address", 404: "off",
  * @returns {string}
  */
 export function eyeIdOf(name) {
-  return name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 16).replace(/-+$/, "");
+  const id = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 16).replace(/-+$/, "");
+  return boardId.test(id) ? `phone-${id}`.slice(0, 16) : id;
+}
+
+/**
+ * @param {number} count
+ * @returns {string}
+ */
+export function hiddenSays(count) {
+  return count === 0 ? "Nothing's hidden." : count === 1 ? "1 part is hidden." : `${count} parts are hidden.`;
 }
 
 /**
@@ -811,6 +821,7 @@ function startPage() {
     byId("dc-stop").hidden = now.stage === "taken";
     byId("dc-again").hidden = now.stage !== "taken";
     zoom.value = String(eye.zoom);
+    byId("dc-hidden").textContent = hiddenSays(eye.boxes.length);
     /** @type {HTMLButtonElement} */ (byId("dc-box-last")).disabled = eye.boxes.length === 0;
     /** @type {HTMLButtonElement} */ (byId("dc-box-all")).disabled = eye.boxes.length === 0;
     document.title = set ? "Camera" : `${byId("dc-word").textContent}: ${now.name}`;

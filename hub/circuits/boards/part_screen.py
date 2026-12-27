@@ -32,6 +32,7 @@ WHO = 2000
 DRAW = 150
 AWAY_AGAIN = 1000
 SHUT = 60000
+HAND_OVER = 500
 BITS = {"x": 1, "y": 2, "b": 16}
 TURN = 0.6
 CURVE = 0.35
@@ -76,6 +77,9 @@ drive = None
 lost = False
 asking = False
 driver = ""
+going = False
+stuck = None
+again = False
 me = None
 boot = ""
 count = 0
@@ -202,8 +206,9 @@ def still(name):
 
 
 def sticks():
-    global count
+    global count, going
     count += 1
+    going = still("a")
     ahead = still("up") - still("down")
     turn = still("right") - still("left")
     return {
@@ -211,7 +216,7 @@ def sticks():
         "boot": boot,
         "n": count,
         "kind": "controller",
-        "go": still("a"),
+        "go": going,
         "drive": ahead,
         "slide": 0,
         "spin": turn * (CURVE if ahead else TURN),
@@ -220,7 +225,7 @@ def sticks():
 
 
 def tell(now):
-    global sent, lost, driver, drive, asking, picked, dirty, said
+    global sent, lost, driver, drive, asking, picked, dirty, said, stuck, again
     status, reply = link.ask("POST", "/drive/sticks", sticks)
     sent = now if status else time.ticks_add(now, AWAY_AGAIN)
     was = drive
@@ -240,9 +245,13 @@ def tell(now):
         rested()
         ask(clock())
     gone = drive is not None and status == 0
-    if was != drive or gone or lost:
+    refused = going and drive is not None and not gone and not drive.get("yours")
+    stuck = (stuck or now) if refused else None
+    waits = refused and time.ticks_diff(now, stuck) >= HAND_OVER
+    if was != drive or gone or lost or waits != again:
         dirty = True
     lost = gone
+    again = waits
 
 
 def rested():
@@ -338,6 +347,8 @@ def dash():
     near = drive.get("near")
     if stopped in STOPS:
         words, ink = STOPS[stopped], GREY if stopped == "menu" else AMBER
+    elif again and stopped == "let-go":
+        words, ink = "Let go of A, then hold it again", GREY
     elif driver not in ("", "You", NOBODY):
         words, ink = "Let them stop, then hold A to take over", GREY
     elif stopped:

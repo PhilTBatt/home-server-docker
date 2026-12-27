@@ -1,6 +1,7 @@
 import { starredFirst } from "../wall/favourites.js";
 import { wallPages } from "../wall/pages.js";
 import type { OpenedRow } from "../opens/opens.js";
+import { drivePageId } from "./pages/drive.js";
 import type { LookTone } from "./types.js";
 
 export type ListedPage = { id: string; title: string };
@@ -14,7 +15,7 @@ const groupsOf: readonly { name: string; tone: LookTone; ids: readonly string[] 
   { name: "Server", tone: "jarvis", ids: ["server", "security"] },
   { name: "Jarvis", tone: "jarvis", ids: ["how", "ask"] },
   { name: "Watch and play", tone: "media", ids: ["library", "games", "music"] },
-  { name: "Workshop", tone: "watch", ids: ["bench", "printer"] },
+  { name: "Workshop", tone: "watch", ids: ["bench", "printer", drivePageId] },
   { name: "Extras", tone: "bad", ids: ["sky", "dealwatch"] },
   { name: "Settings", tone: "stone", ids: ["settings"] },
 ];

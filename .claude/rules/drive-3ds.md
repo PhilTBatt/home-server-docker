@@ -18,6 +18,7 @@ paths:
 - `json.c` is strict and `look.c` refuses a look with a key missing or added, as `readLook` does. The numbers and words in `shared.h` and `shared.c` are `hub/drive-shared.js`'s: `test/agree.test.mjs` fails if they part.
 - Both screens are drawn by `screens.c` into RGBA memory with the alpha already multiplied in, so what the tests draw is what the console shows. citro2d only stretches the camera's picture and lays the drawing over it. Every key on the bottom screen is at least 44 dots each way and `check.c` proves none overlap.
 - The menu's own list is moved by the D-pad and picked with A or a tap, not with the Circle Pad and L or R: those go to the hub as sticks, and work the menu on a laptop or TV that's showing it. With both on one control, one press would pick two different things.
+- `sight` says how old what he can see is, for `calm`: with a camera chosen and no picture under `PICTURE_FORGET_MS`, that's the oldest there is, never -1, or losing sight would speed him up. `forget_picture` drops one that old, so it's off the screen as it is on the page and the wall.
 - A press goes out as its bit on in one message and off in the next (`waiting` and `sent` in `sticks.c`), so two quick taps on Faster count twice.
 - Pictures stay in three slots in memory. The only file the app writes is `settings.json`, for the tilt.
 - `upload` in `source/main.c` doesn't flip: the first line of memory is the top of the screen. Flipped, both screens and every tap are upside down.

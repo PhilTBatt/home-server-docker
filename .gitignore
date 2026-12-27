@@ -63,6 +63,9 @@ host/digest.env
 host/mission.env
 hub/caddy-root.crt
 hub/circuits/boards/secrets.py
+gadget-setup.py
+camera_key.h
+home-hub-drive.json
 caddy/root.crt
 hub/node_modules/
 hub/dist/

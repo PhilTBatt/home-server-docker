@@ -16,10 +16,12 @@ Anything you pick up can drive the robot: a game controller, a Wii Nunchuk, the 
 | The phone's tilt | a thumb on the left stick | tilt it | tilt it | right stick | on the drive page | in the menu | on the drive page | on the drive page |
 
 - On two wheels it can't slide, so leaning steers it.
-- What you're holding wins. If two are held, the first keeps it until you let go.
+- What you're holding wins. If two are held, the first keeps it until you let go. Then the other carries on if they're on the same device, and has to be let go and held again if it's on another.
 - A button that's already down when a controller is first seen doesn't count until you've let it go once.
 - If you go to another tab or window, it stops there and then.
-- With the phone's tilt, however you're holding it as your thumb lands is level.
+- **A game controller that says nothing new for three seconds stops the robot,** in case its battery's gone: the browser goes on showing its last push. If you were only holding it very still, move a stick a little and it goes again. A dead one keeps the controls until the browser drops it, so nothing else can drive for those few seconds.
+- **"Let go, then hold again"** means it was already held when something ended: the menu shut, the robot changed, or somebody else stopped driving.
+- The phone's tilt is off until you ask: **Steer by tilting it** in the drive page's menu, or **Tilt this phone instead** on the try page. However you're holding it as your thumb lands is level.
 
 ## The Nunchuk
 It's a thumb stick, two buttons and a tilt sensor, on four wires. A Pico reads it and is a controller in one of two ways, and picks by itself:

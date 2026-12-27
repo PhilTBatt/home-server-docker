@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createReminders } from "../reminders/reminders.js";
+import { titleOfTarget } from "../wall/moves.js";
 import { fromServer, gadgetsApp, hub, page, phone, wall } from "../gadgets/test-app.js";
 import type { Menu } from "./menu.js";
 import { sectionIds } from "./order.js";
@@ -28,6 +29,20 @@ test("the menu holds every page the wall has something to show on, in either loo
   assert.ok(there.length > 10);
   assert.deepEqual(opens(await menuNow(old.app), "pages"), ["home", ...there], "in the old look, the pages of its folders that have something to show");
   await old.app.close();
+});
+
+test("Drive mode is in the wall's menu while its switch is on, by the very name a controller's small screen looks for, and never for a guest", async () => {
+  const has = async (settings: Record<string, string>) => {
+    const { app, modes } = await gadgetsApp(settings);
+    const row = async () => (await menuNow(app)).find((one) => one.id === "pages")?.items.find((item) => "open" in item.do && item.do.open === "drive") ?? null;
+    const his = await row();
+    await modes.set({ mode: "guest", by: "phone", until: null }, new Date());
+    const theirs = await row();
+    await app.close();
+    return [his === null ? null : [his.title, his.group], theirs];
+  };
+  assert.deepEqual(await has({ DRIVE_MODE: "on" }), [[titleOfTarget("drive"), "Workshop"], null]);
+  assert.deepEqual(await has({}), [null, null]);
 });
 
 test("a guest's menu has no private page in it, starred or not, and nothing a guest can't do", async () => {

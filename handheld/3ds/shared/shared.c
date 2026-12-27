@@ -40,6 +40,11 @@ float calm(int age_ms) {
   return floorf(clamp(1 - 0.6f * (float)(age_ms - 250) / 550, 0.4f, 1) * 100 + 0.5f) / 100;
 }
 
+int sight(int age_ms, int watching) {
+  if (age_ms >= 0 && age_ms <= PICTURE_FORGET_MS) return age_ms;
+  return watching ? PICTURE_FORGET_MS : -1;
+}
+
 int stop_named(const char *name) {
   for (int i = 1; i < stop_count; i++)
     if (strcmp(name, stop_names[i]) == 0) return i;

@@ -6,6 +6,7 @@ hub="${1:-hub.home}"
 given="${2:-}"
 port=8443
 relay=
+never='^(lo|eth|tun|tailscale|wg|ppp|rmnet|ccmni|v4-|clat|dummy|p2p|bt-)'
 
 stop() {
   echo "$1"
@@ -23,7 +24,7 @@ private() {
 hotspots() {
   local name address
   while read -r name address; do
-    [[ "$name" =~ ^(lo|wlan0|eth|tun|tailscale|wg|ppp|rmnet|ccmni|v4-|clat|dummy|p2p|bt-) ]] || ! private "$address" || echo "$name $address"
+    [[ "$name" == wlan0* || "$name" =~ $never ]] || ! private "$address" || echo "$name $address"
   done < <(seen)
 }
 
@@ -44,7 +45,8 @@ command -v socat > /dev/null || stop "One thing to install first, once: pkg inst
 
 if [ -n "$given" ]; then
   there "$given" || stop "This phone doesn't have the address $given. It has: $(seen | awk '{ print $1 " " $2 }' | paste -s -d , | sed 's/,/, /g')."
-  private "$given" || stop "$given isn't a hotspot's address, so nothing was opened on it."
+  name=$(seen | awk -v own="$given" '$2 == own { print $1; exit }')
+  private "$given" && [[ ! "$name" =~ $never ]] || stop "$given isn't a hotspot's address, so nothing was opened on it."
   own="$given"
 else
   found=$(hotspots)
@@ -52,11 +54,12 @@ else
 $(seen)"
   [ "$(wc -l <<< "$found")" -eq 1 ] || stop "More than one of these could be the hotspot. Pick the hotspot's and run: bash relay.sh $hub THE-ADDRESS
 $(seen)"
+  name="${found%% *}"
   own="${found#* }"
-  if [[ "$found" == wlan* ]]; then
-    read -r -p "$own is either this phone's hotspot or a Wi-Fi it has joined. Is Wi-Fi turned off on this phone, with only the hotspot on? y or n: " answer
-    [ "$answer" = y ] || stop "Nothing was opened. Turn Wi-Fi off, leave the hotspot on, and run this again."
-  fi
+fi
+if [[ "$name" == wlan* ]]; then
+  read -r -p "$own is either this phone's hotspot or a Wi-Fi it has joined. Is Wi-Fi turned off on this phone, with only the hotspot on? y or n: " answer
+  [ "$answer" = y ] || stop "Nothing was opened. Turn Wi-Fi off, leave the hotspot on, and run this again."
 fi
 
 socat -T 5 /dev/null "TCP4:$hub:443,connect-timeout=5" 2> /dev/null || stop "This phone can't reach $hub, so there's nothing to pass on to. Check Tailscale is on and that https://hub.home opens in Chrome, then run this again."

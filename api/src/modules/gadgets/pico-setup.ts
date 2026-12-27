@@ -12,10 +12,11 @@ function plain(value: unknown, least: number, most: number): string | null {
   return value.replace(unseenCharacters, "") === value ? value : null;
 }
 
-export function readSetupAsk(body: unknown): SetupAsk | null {
+export function readSetupAsk(body: unknown, onlyAddress = false): SetupAsk | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
   const ask = body as Record<string, unknown>;
   const names = Object.keys(ask).sort().join(",");
+  if (onlyAddress) return names === "address" && typeof ask.address === "string" && privateIPv4(ask.address) ? { wifiName: "", wifiPassword: "", address: ask.address } : null;
   const two = names === "address,otherWifiName,otherWifiPassword,wifiName,wifiPassword";
   if (!two && names !== "address,wifiName,wifiPassword") return null;
   const wifiName = plain(ask.wifiName, 1, 32);

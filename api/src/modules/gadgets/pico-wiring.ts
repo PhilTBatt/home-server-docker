@@ -53,6 +53,7 @@ export async function setUpPico(app: FastifyInstance, shared: Shared, wiring: Pi
     },
     testReadings: (minutes: number) => (wiring.on && !shared.locked() && !shared.guest() ? runs.readings(clock().getTime(), minutes) : undefined),
     forgetPrinted: () => runs.clear(),
+    heard: (id: string): void => updates.seen(id, clock().getTime()),
     shown: (gadget: Gadget): object => withOptions(gadget, shown(gadget)),
     updates,
     saved,

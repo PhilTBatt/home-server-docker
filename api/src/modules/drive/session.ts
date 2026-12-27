@@ -6,6 +6,7 @@ export const handKeptMs = 10_000;
 export const realHeardMs = 60_000;
 export const nearAheadDegrees = 20;
 export const nearHeardMs = 1_000;
+export const menuPush = 0.5;
 
 export type OffWhy = "asked" | "button" | "guests" | "locked" | "idle" | "other" | "closing";
 export type Counts = { ms: number; sticks: number; reports: number; pictures: number };
@@ -70,11 +71,14 @@ export function createSession(options: SessionOptions = {}): Session {
     count += 1;
     changed();
   };
-  const order = (): Order => {
+  const going = (): Sticks | null => {
     const hand = driving === null ? undefined : hands.get(driving);
-    const go = on && !menu && hand !== undefined && hand.free && hand.sticks.go && now() - hand.at <= times.sticksOldMs;
-    const { drive, slide, spin } = go ? hand.sticks : { drive: 0, slide: 0, spin: 0 };
-    const body = { on, go, drive, slide, spin, top: setup.top, wheels: setup.wheels, trim: setup.trim, flip: setup.flip };
+    return on && !menu && hand !== undefined && hand.free && hand.sticks.go && now() - hand.at <= times.sticksOldMs ? hand.sticks : null;
+  };
+  const order = (): Order => {
+    const held = going();
+    const { drive, slide, spin } = held ?? { drive: 0, slide: 0, spin: 0 };
+    const body = { on, go: held !== null, drive, slide, spin, top: setup.top, wheels: setup.wheels, trim: setup.trim, flip: setup.flip };
     const text = JSON.stringify(body);
     if (text !== toldText) {
       toldText = text;
@@ -118,6 +122,7 @@ export function createSession(options: SessionOptions = {}): Session {
   const off = (why: OffWhy): void => {
     if (!on) return;
     on = false;
+    want = "real";
     forgetAll();
     bump();
     options.turned?.(false, why, { ms: now() - onAt, ...counts });
@@ -172,7 +177,11 @@ export function createSession(options: SessionOptions = {}): Session {
     return look();
   };
   const forgetOld = (): void => {
-    for (const [who, hand] of hands) if (who !== driving && now() - hand.at > handKeptMs) hands.delete(who);
+    for (const [who, hand] of hands)
+      if (who !== driving && now() - hand.at > handKeptMs) {
+        hands.delete(who);
+        if (menuBy === who) menuBy = null;
+      }
     for (const [id, eye] of eyes) {
       if (eye.picture !== null && now() - eye.picture.at > times.pictureForgetMs) eye.picture = null;
       if (!seen(eye)) eyes.delete(id);
@@ -222,8 +231,10 @@ export function createSession(options: SessionOptions = {}): Session {
       if (was === undefined && hands.size >= mostHands) for (const [idle] of [...hands].filter(([one]) => one !== driving && one !== menuBy).sort((a, b) => a[1].at - b[1].at).slice(0, 1)) hands.delete(idle);
       counts.sticks += 1;
       const pressed = same ? sticks.buttons & ~was.sticks.buttons : 0;
-      const free = !sticks.go || (same && was.free);
+      const free = !sticks.go || (same && was.free && (driving === who || going() === null));
+      const pushed = same && Math.abs(sticks.drive) > menuPush && Math.abs(was.sticks.drive) <= menuPush;
       hands.set(who, { name, sticks, at: now(), free });
+      if (menu && menuBy === null && ((sticks.go && free) || pushed)) menuBy = who;
       if (driving !== null && driving !== who && now() - goAt > times.handOverMs) driving = null;
       if (sticks.go && free && (driving === null || driving === who)) {
         driving = who;

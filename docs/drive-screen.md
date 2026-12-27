@@ -4,7 +4,7 @@ What you look at while you drive the robot: what its camera sees, filling the sc
 
 ## Where it is
 - **Phone or laptop**: More, then Workshop, then Drive mode. The page is `drive.html`, so on a laptop you can go straight to `https://hub.home/drive.html`.
-- **The TV**: say "enter drive mode", or "show me the drive page". On a laptop plugged into the TV, open the page and click the picture for full screen.
+- **The TV**: say "enter drive mode", or "show me the drive page", or pick Drive mode from the wall's own menu (Every page, then under Workshop). On a laptop plugged into the TV, open the page and click the picture for full screen.
 - Leave the page open and it wakes by itself when drive mode's turned on.
 
 It needs `DRIVE_MODE` on. With it off, the page and the wall both say so.
@@ -28,14 +28,15 @@ They fade back when nothing's changed for a few seconds.
 **The map** has the robot in the middle, pointing up, with rings at 25 and 50 cm. The edge is 1.2 metres away. The bright curves are what its sensor's hearing now: each is as wide as the sensor's beam, because it can't tell where in the beam the thing is. The dots are everything it's heard since it started, and the dashed line is the way it's come. It works out where it is from its own wheels, so the longer you drive, the more the map drifts. It's a sketch.
 
 ## The menu
-The Menu button, M on a keyboard, or the menu button on any controller. Nothing moves while it's open. Push forwards or back to move the highlight and press the button you hold to drive to pick, or tap. A controller that's on the Wi-Fi by itself works all of it but three things, which are for the screen in front of you: spinning a wheel (the hub can't tell the screen when it's been let go), Use it as a camera and Try a controller.
+The Menu button, M on a keyboard, or the menu button on any controller. Nothing moves while it's open. Push forwards or back to move the highlight and press the button you hold to drive to pick, or tap. A controller that's on the Wi-Fi by itself works all of it but four things, which are for the screen in front of you: spinning a wheel (the hub can't tell the screen when it's been let go), Steer by tilting it, Use it as a camera and Try a controller.
 
 - **View**: which camera.
 - **Slower** and **Faster**: the most it'll do, 20% at a time.
 - **Two wheels** or **Three wheels**, and then each wheel by itself:
-  - **Hold to spin it** turns only that one, slowly, for as long as you hold it (five seconds at most). If a different wheel turns, two are swapped over. If it goes backwards, **Turn it round**.
+  - **Hold to spin it** turns only that one, slowly, for as long as you hold it (five seconds at most). If a different wheel turns, two are swapped over. If it goes backwards, **Turn it round**. With something close in front the robot holds back or turns the other wheel, so it says so and doesn't try: give it half a metre of room.
   - **Nudge up** and **Nudge down** are for a wheel that creeps when it should be still. Nudge it until it stops.
 - **Drive the pretend robot**, or back to the real one.
+- **Steer by tilting it**, on a phone or tablet: keep a thumb on the left stick and tilt it. Tap it again for the sticks. It's only for the one you're holding, and an iPhone asks you first.
 - **Use it as a camera**, and **Try a controller**.
 - **Leave drive mode** turns it off everywhere.
 

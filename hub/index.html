@@ -1978,7 +1978,7 @@
             </form>
             <form id="gadgets-setup-form" autocomplete="off" hidden>
               <p class="small">This makes one file, gadget-setup.py, to run once on the Pico from your laptop. Open this page in the laptop's browser and the file lands where you need it.</p>
-              <p id="gadgets-setup-again" class="small" hidden>Making the file gives this gadget a new token. The one it has now stops at once, so it does nothing until the new file has been run on it.</p>
+              <p id="gadgets-setup-again" class="small" hidden>Making the file gives this gadget a new token. The one it has now stops at once, so it does nothing until it has the new file.</p>
               <div id="gadgets-setup-noroot" class="gp-update" hidden>
                 <h3 class="gp-update-title">One step on the server is missing</h3>
                 <p class="small">The hub's root certificate is missing from the hub's data folder, so a gadget couldn't check it's talking to your hub. You do this once, for every gadget. On the server, in ~/docker, run:</p>
@@ -1986,12 +1986,14 @@
                 <button id="gadgets-root-again" class="rl-button gp-back" type="button">Look again</button>
               </div>
               <div id="gadgets-setup-fields">
-                <label for="gadgets-wifi-name">Your Wi-Fi's name</label>
-                <input id="gadgets-wifi-name" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
-                <p class="small gp-under">Exactly as your phone shows it. A Pico joins 2.4 GHz Wi-Fi only.</p>
-                <label for="gadgets-wifi-password">Your Wi-Fi's password</label>
-                <input id="gadgets-wifi-password" class="gp-masked" type="text" maxlength="63" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-                <button id="gadgets-wifi-show" class="rl-button gp-show" type="button" aria-pressed="false">Show the password</button>
+                <div id="gadgets-setup-wifi">
+                  <label for="gadgets-wifi-name">Your Wi-Fi's name</label>
+                  <input id="gadgets-wifi-name" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
+                  <p class="small gp-under">Exactly as your phone shows it. It joins 2.4 GHz Wi-Fi only.</p>
+                  <label for="gadgets-wifi-password">Your Wi-Fi's password</label>
+                  <input id="gadgets-wifi-password" class="gp-masked" type="text" maxlength="63" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+                  <button id="gadgets-wifi-show" class="rl-button gp-show" type="button" aria-pressed="false">Show the password</button>
+                </div>
                 <label for="gadgets-address">The server's address at home</label>
                 <input id="gadgets-address" type="text" inputmode="decimal" maxlength="15" autocomplete="off" spellcheck="false">
                 <p class="small gp-under">Four numbers with dots between, usually starting 192.168. On the server, <span class="gp-command">hostname -I</span> lists it with others: not one starting 172 or 100. Your router's list of what's connected has it too. The gadget uses it when it can't find the server by name.</p>

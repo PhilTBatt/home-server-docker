@@ -1,18 +1,16 @@
 // @ts-check
-import { createMenu, createPusher, menuOf, setupAfter, spinOf, testMostMs } from "./drive-menu.js";
+import { clearMm, createMenu, createPusher, menuOf, setupAfter, spinOf, testMostMs } from "./drive-menu.js";
 import { bootWord, sticksOf, times } from "./drive-shared.js";
 import { createView, nextEye, troubleOf, troubleWords } from "./drive-view.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
 /** @typedef {import("./drive-shared.js").Setup} Setup */
 /** @typedef {import("./drive-shared.js").Sticks} Sticks */
-/** @typedef {import("./drive-shared.js").SticksKind} SticksKind */
 /** @typedef {import("./drive-view.js").Trouble} Trouble */
-/** @typedef {{ kind: SticksKind, name: string, go: boolean, drive: number, slide: number, spin: number, buttons: number }} Held */
-/** @typedef {{ start: () => void, stop: () => void, now: () => Held | null, there: () => { kind: SticksKind, name: string }[] }} Controllers */
-/** @typedef {{ createSticks: (parts: { send: (sticks: Sticks) => Promise<unknown>, ageMs: () => number | null, surface: HTMLElement }) => Controllers }} SticksFile */
-/** @typedef {{ stop: () => void }} Pretend */
-/** @typedef {{ startPretend: (parts: { onStop: (why?: string) => void }) => Pretend | Promise<Pretend> }} PretendFile */
+/** @typedef {typeof import("./drive-sticks.js")} SticksFile */
+/** @typedef {ReturnType<SticksFile["createSticks"]>} Controllers */
+/** @typedef {typeof import("./drive-pretend.js")} PretendFile */
+/** @typedef {ReturnType<PretendFile["startPretend"]>} Pretend */
 
 const sticksFile = "./drive-sticks.js";
 const pretendFile = "./drive-pretend.js";
@@ -24,6 +22,9 @@ const saidMs = 5000;
 const readyEveryMs = 1000;
 const modeEveryMs = 10_000;
 const aloneMs = 1500;
+const theirsMs = 1500;
+const knownMs = 1000;
+const closeSays = "Something's close in front, so it can't be tried here. Give it half a metre of room";
 
 /** @param {string} id @returns {any} */
 const part = (id) => document.getElementById(id);
@@ -48,6 +49,11 @@ let driving = false;
 /** @type {Pretend | null} */
 let pretend = null;
 let pretendComing = false;
+let mineEndedAt = -Infinity;
+let ownSent = 0;
+let hubHasGo = false;
+let goComing = false;
+let refusedAt = Infinity;
 /** @type {Trouble | null} */
 let trouble = null;
 let guests = false;
@@ -88,6 +94,7 @@ const view = createView({
     show();
   },
   hold: () => sticks?.now()?.kind ?? sticks?.there()[0]?.kind ?? null,
+  again: () => performance.now() - refusedAt > times.handOverMs,
 });
 
 /**
@@ -118,7 +125,7 @@ async function tell(path, body, method = "POST") {
   return false;
 }
 
-/** @param {Sticks} one @returns {Promise<unknown>} */
+/** @param {Sticks} one @returns {Promise<any>} */
 async function send(one) {
   mine.add(`page-${one.boot}`);
   const stop = new AbortController();
@@ -133,8 +140,44 @@ async function send(one) {
   }
 }
 
+/** @param {Sticks} one @returns {Promise<any>} */
+async function sendOwn(one) {
+  const number = (ownSent += 1);
+  if (!one.go) hubHasGo = false;
+  goComing = one.go;
+  const got = await send(one);
+  if (number === ownSent) {
+    goComing = false;
+    hubHasGo = got !== null && one.go;
+  }
+  refusedAt = one.go && got?.yours === false && got.stopped === "let-go" ? Math.min(refusedAt, performance.now()) : Infinity;
+  return got;
+}
+
+/** @returns {Promise<boolean>} */
+async function hubKnows() {
+  const until = performance.now() + knownMs;
+  const known = () => hubHasGo || (sticks?.now()?.go !== true && !goComing);
+  while (!known() && performance.now() < until) await nap(10);
+  return known();
+}
+
 const isOn = () => view.look()?.on === true;
+/** @returns {boolean | null} */
+const tilting = () => {
+  const kinds = touch ? (sticks?.there().map((one) => one.kind) ?? []) : [];
+  return kinds.includes("tilt") ? true : kinds.includes("touch") ? false : null;
+};
 const sightMs = () => view.ageMs() ?? (view.look()?.view ? times.pictureForgetMs : null);
+
+function endPretend() {
+  if (pretend === null) return;
+  pretend.stop();
+  pretend = null;
+  mineEndedAt = performance.now();
+}
+
+const pretendThere = () => view.look()?.robot?.pretend === true && view.look()?.robot?.there === true;
 
 function settle() {
   if (driving) sticks?.stop();
@@ -142,8 +185,7 @@ function settle() {
   menuUp = false;
   place = "main";
   menu.hide();
-  pretend?.stop();
-  pretend = null;
+  endPretend();
   aloneSince = Infinity;
 }
 
@@ -159,10 +201,7 @@ function onLook(look) {
     driving = true;
     sticks.start();
   }
-  if (look.want !== "pretend" && pretend !== null) {
-    pretend.stop();
-    pretend = null;
-  }
+  if (look.want !== "pretend") endPretend();
   const alone = look.want === "pretend" && look.stopped === "no-robot" && pretend === null && !pretendComing;
   aloneSince = alone ? Math.min(aloneSince, performance.now()) : Infinity;
   if (look.driver?.go !== true) restSetup = look.setup;
@@ -185,7 +224,7 @@ function show() {
   again.hidden = away || menuUp || performance.now() - aloneSince < aloneMs;
   if (away) return showReady(look);
   if (!menuUp && !spinning) return menu.hide();
-  menu.show(menuOf({ ...look, setup: wantedSetup ?? look.setup }, place));
+  menu.show(menuOf({ ...look, setup: wantedSetup ?? look.setup }, place, tilting()));
 }
 
 /** @param {Look | null} look */
@@ -206,7 +245,7 @@ function showReady(look) {
   part("drv-robot").classList.toggle("drv-good", robot);
   part("drv-robot-says").textContent = robot ? "Ready" : "Not heard yet. Is it on?";
   part("drv-cameras").classList.toggle("drv-good", cameras.length > 0);
-  part("drv-cameras-say").textContent = cameras.length > 0 ? cameras.join(", ") : look.want === "pretend" ? "They show once the real robot's started" : "None yet. Any phone or laptop can be one";
+  part("drv-cameras-say").textContent = cameras.length > 0 ? cameras.join(", ") : "None yet. Any phone or laptop can be one";
   part("drv-controller").classList.toggle("drv-good", held.length > 0);
   part("drv-controller-says").textContent = held.length > 0 ? held.join(", ") : sticks === null && sticksAsked ? "This page can't read one yet. One on the Wi-Fi still drives" : "None yet. Press and let go of a button on it";
   part("drv-start").disabled = busy;
@@ -246,21 +285,19 @@ async function startPretend() {
   try {
     const file = /** @type {PretendFile | null} */ (await load(pretendFile));
     if (file === null) return say("The pretend robot isn't here yet");
+    const theirs = pretend === null && pretendThere() && performance.now() - mineEndedAt > times.robotGoneMs * 2;
     if (!(await tell("/start", { robot: "pretend" }))) return;
-    pretend?.stop();
-    pretend = null;
-    const robot = view.look()?.robot;
-    if (robot?.pretend === true && robot.there) return;
+    endPretend();
+    const until = performance.now() + theirsMs;
+    while (theirs && !pretendThere() && performance.now() < until) await nap(50);
+    if (pretendThere()) return;
     pretend = await file.startPretend({
       onStop(why) {
         pretend = null;
         if (typeof why === "string") say(why);
       },
     });
-    if (view.look()?.on !== true || view.look()?.want !== "pretend") {
-      pretend?.stop();
-      pretend = null;
-    }
+    if (view.look()?.on !== true || view.look()?.want !== "pretend") endPretend();
   } catch {
     say("The pretend robot couldn't start on this device");
   } finally {
@@ -287,13 +324,19 @@ async function spin(wheel, held) {
   let n = 0;
   const one = (/** @type {boolean} */ go) => send(sticksOf({ boot, n: n++, kind: "touch", go, ...(go ? push : { drive: 0 }) }));
   const still = () => held() && !document.hidden && isOn() && trouble === null;
+  const close = (/** @type {{ near?: number | null } | null} */ answer) => {
+    const is = push.drive > 0 && typeof answer?.near === "number" && answer.near < clearMm;
+    if (is) say(closeSays);
+    return is;
+  };
   try {
     if (!(await tell("/menu", { open: false })) || !still()) return;
-    await one(false);
+    if (close(await one(false))) return;
     const began = performance.now();
     while (still() && performance.now() - began < testMostMs) {
       const sentAt = performance.now();
-      const answer = /** @type {{ yours?: boolean } | null} */ (await one(true));
+      const answer = /** @type {{ yours?: boolean, near?: number | null } | null} */ (await one(true));
+      if (close(answer)) break;
       if (answer?.yours === false && performance.now() - began > takeOverMs) {
         say("Somebody else is driving");
         break;
@@ -319,8 +362,12 @@ async function pick(key, by = "here") {
   if (what === "main" || what === "wheels" || what === "wheel") {
     const from = place;
     place = key;
-    menu.show(menuOf(look, place), what === "main" ? "wheels" : what === "wheel" ? `spin:${which}` : from.startsWith("wheel:") ? from : look.setup.wheels);
+    menu.show(menuOf(look, place, tilting()), what === "main" ? "wheels" : what === "wheel" ? `spin:${which}` : from.startsWith("wheel:") ? from : look.setup.wheels);
     return;
+  }
+  if (by === "own" && ["drive", "spin", "pretend", "real", "camera"].includes(what)) {
+    if (!(await hubKnows())) return say(troubleWords.lost[0]);
+    if (!isOn() || spinning) return;
   }
   if (what === "drive") return void (await tell("/menu", { open: false }));
   if (what === "leave") return void (await tell("/stop", {}));
@@ -328,6 +375,10 @@ async function pick(key, by = "here") {
   if (what === "camera" || what === "try") {
     if (by === "far") return say("Tap that one on the screen itself");
     return goTo(pagesOf[what === "try" ? "drv-try" : "drv-camera"], what === "camera");
+  }
+  if (what === "tilt") {
+    if (by === "far") return say("Tap that one on the screen itself");
+    return steerByTilt();
   }
   if (what === "spin") {
     if (by === "far") return say("Hold that one on a phone or laptop");
@@ -344,6 +395,15 @@ async function pick(key, by = "here") {
   show();
   await tell("/setup", next, "PUT");
   if (wantedSetup === next) wantedSetup = null;
+  show();
+}
+
+async function steerByTilt() {
+  if (sticks === null) return;
+  if (tilting() === true) {
+    sticks.stop();
+    sticks.start();
+  } else if (!(await sticks.tilt())) say("This device has no tilt to read");
   show();
 }
 
@@ -471,7 +531,7 @@ void stayAwake();
 void askMode();
 void load(sticksFile).then((/** @type {SticksFile | null} */ file) => {
   sticksAsked = true;
-  if (file !== null) sticks = file.createSticks({ send, ageMs: sightMs, surface });
+  if (file !== null) sticks = file.createSticks({ send: sendOwn, ageMs: sightMs, surface });
   const look = view.look();
   if (look !== null) onLook(look);
   else show();

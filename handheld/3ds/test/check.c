@@ -456,6 +456,65 @@ static void states(const char *folder, const char *photo_path) {
   free(p.dots);
 }
 
+static int apart_up_top(const scene *a, const scene *b) {
+  static uint32_t dots[2][TOP_WIDE * SCREEN_TALL];
+  const scene *both[] = { a, b };
+  for (int i = 0; i < 2; i++) {
+    canvas c = canvas_of(dots[i], BOTTOM_WIDE, SCREEN_TALL, TOP_WIDE);
+    keys all;
+    pointer p = { 0 };
+    screens_keys(both[i], &all);
+    screens_bottom(&c, both[i], &all, &p);
+  }
+  return memcmp(dots[0], dots[1], TOP_WIDE * 60 * sizeof dots[0][0]) != 0;
+}
+
+static void check_old_map(void) {
+  static scene there, gone;
+  assert(look_read(&there.look, plain_look, (int)strlen(plain_look)));
+  there.now = 100000;
+  map_take(&there.map, &there.look, there.now);
+  gone = there;
+  gone.look.robot_there = 0;
+  assert(there.map.count > 0 && !apart_up_top(&there, &gone));
+  there.map.count = gone.map.count = 0;
+  assert(apart_up_top(&there, &gone));
+}
+
+static void check_sight(void) {
+  assert(sight(0, 1) == 0 && sight(PICTURE_FORGET_MS, 1) == PICTURE_FORGET_MS);
+  assert(sight(PICTURE_FORGET_MS + 1, 1) == PICTURE_FORGET_MS && sight(-1, 1) == PICTURE_FORGET_MS);
+  assert(sight(-1, 0) == -1);
+  assert(calm(sight(-1, 1)) == calm(PICTURE_FORGET_MS) && calm(sight(-1, 1)) < 0.41f);
+}
+
+static void check_forgotten(void) {
+  static hub h;
+  static scene s;
+  int fresh;
+  memset(&h, 0, sizeof h);
+  plat_lock_make(&h.lock);
+  h.shown = -1;
+  h.ready = 1;
+  h.fresh = 1;
+  h.pictures[1].taken = plat_ms() - (PICTURE_FORGET_MS - 1000);
+  assert(hub_picture(&h, &fresh) == &h.pictures[1] && fresh);
+  hub_scene(&h, &s);
+  assert(s.picture_age_ms >= PICTURE_FORGET_MS - 1000 && s.picture_age_ms <= PICTURE_FORGET_MS);
+  h.pictures[1].taken = plat_ms() - (PICTURE_FORGET_MS + 10);
+  assert(hub_picture(&h, &fresh) == NULL);
+  h.ready = 1;
+  hub_scene(&h, &s);
+  assert(s.picture_age_ms == -1 && hub_picture(&h, &fresh) == NULL);
+}
+
+static void check_waits(void) {
+  static hub h;
+  assert(!hub_waits(&h, 1, 1000) && !hub_waits(&h, 1, 1000 + HAND_OVER_MS));
+  assert(hub_waits(&h, 1, 1001 + HAND_OVER_MS));
+  assert(!hub_waits(&h, 0, 2000) && !hub_waits(&h, 1, 2050) && !hub_waits(&h, 1, 2100));
+}
+
 int main(int count, char **words) {
   assert(count >= 4);
   char folder[] = "/tmp/hub-3ds-XXXXXX";
@@ -463,6 +522,9 @@ int main(int count, char **words) {
   check_json();
   check_bend(words[1]);
   check_sticks();
+  check_sight();
+  check_forgotten();
+  check_waits();
   check_buttons();
   check_tilt();
   check_look();
@@ -471,6 +533,7 @@ int main(int count, char **words) {
   check_key(folder, words[2]);
   check_keys_fit();
   check_words();
+  check_old_map();
   if (count > 4) states(words[3], words[4]);
   char path[100];
   snprintf(path, sizeof path, "%s/" KEY_NAME, folder);

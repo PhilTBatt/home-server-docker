@@ -41,18 +41,20 @@ export const ownFiles = /** @type {Record<string, { makes: string, holds: string
     more: "The long version, with what to install first and which buttons to press, is docs/drive-cameras.md in the hub's repo.",
   },
   handheld: {
-    makes: "This makes one file, home-hub-drive.json, for the console's SD card. The console has its own Wi-Fi settings, so the Wi-Fi you type here isn't put in it.",
+    makes: "This makes one file, home-hub-drive.json, for the console's SD card. The console joins your Wi-Fi by its own settings, so all it needs from here is where the server is.",
     holds: "The file's ready. It holds this console's key, and it's gone from here once you close this.",
     where: "Then, on the SD card",
     steps: [
-      "Copy home-hub-drive.json onto the console's SD card, into the folder docs/drive-3ds.md says. If there's one there already, replace it.",
-      "Put the card back in the console and start the hub's app on it.",
+      "With the console off, put its SD card in a computer. Copy home-hub-drive.json into the card's 3ds/home-hub-drive folder, beside the app. If there's one there already, replace it.",
+      "Put the card back in the console, open the Homebrew Launcher and pick Home Hub drive.",
       "Delete home-hub-drive.json from the laptop, and from your phone if you saved it there. Whoever has it can drive the robot and see through its cameras.",
     ],
-    more: "The long version is docs/drive-3ds.md in the hub's repo.",
+    more: "The long version, with putting the app on the first time, is docs/drive-3ds.md in the hub's repo.",
   },
 });
 
+const onlyAddress = ["handheld"];
+const notHomeSays = "The server's address is four numbers with dots between, and at home it starts 192.168, 10 or 172.";
 const stamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const hidden = /[\u0000-\u001f\u007f-\u009f\u00a0\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
 const wordShape = /^[a-z]{1,20}$/;
@@ -270,7 +272,7 @@ export function setupAsk(name, password, address, otherName = "", otherPassword 
   if (bytes(name) > mostWifiBytes || hidden.test(name)) return "A Wi-Fi's name is up to 32 characters, with nothing hidden in it.";
   if (bytes(password) > mostPasswordBytes || hidden.test(password)) return "A Wi-Fi's password is up to 63 characters, with nothing hidden in it.";
   if (password !== "" && bytes(password) < 8) return "A Wi-Fi's password is at least 8 characters.";
-  if (!isHomeAddress(address.trim())) return "The server's address is four numbers with dots between, and at home it starts 192.168, 10 or 172.";
+  if (!isHomeAddress(address.trim())) return notHomeSays;
   const home = { wifiName: name, wifiPassword: password, address: address.trim() };
   if (otherName.trim() === "") return otherPassword === "" ? home : "Type the hotspot's name too, or clear its password.";
   if (otherName === name) return "The hotspot has the same name as your Wi-Fi at home. Give one of them another name, or leave the hotspot out.";
@@ -278,6 +280,14 @@ export function setupAsk(name, password, address, otherName = "", otherPassword 
   if (bytes(otherPassword) > mostPasswordBytes || hidden.test(otherPassword)) return "A hotspot's password is up to 63 characters, with nothing hidden in it.";
   if (otherPassword !== "" && bytes(otherPassword) < 8) return "A hotspot's password is at least 8 characters.";
   return { ...home, otherWifiName: otherName, otherWifiPassword: otherPassword };
+}
+
+/**
+ * @param {string} address
+ * @returns {{ address: string } | string}
+ */
+export function addressAsk(address) {
+  return isHomeAddress(address.trim()) ? { address: address.trim() } : notHomeSays;
 }
 
 const newPico = ["If this Pico is new, put MicroPython on it first: the first four steps under Setup in any build guide, like ", "lesson 20's", " in the circuit studio."];
@@ -397,7 +407,7 @@ function kindPicked() {
   named = one?.name ?? "";
   part("gadgets-add-about").textContent = one?.says ?? "";
   fillTicks(part("gadgets-add-parts"), kind, one?.parts ?? []);
-  part("gadgets-add-fitted").hidden = onlyOneFits(now, kind, one?.parts ?? []);
+  part("gadgets-add-fitted").hidden = Object.hasOwn(ownFiles, kind) || onlyOneFits(now, kind, one?.parts ?? []);
 }
 
 /**
@@ -547,6 +557,7 @@ export function showSetup(gadget, from) {
   part("gadgets-setup-status").textContent = "";
   part("gadgets-setup-again").hidden = !isSetUp(gadget);
   sayFile(gadget.kind);
+  part("gadgets-setup-wifi").hidden = onlyAddress.includes(gadget.kind);
   part("gadgets-other").hidden = now?.kinds.find((kind) => kind.id === gadget.kind)?.parts.length === 0;
   showRoot(now?.rootThere === true);
   showPane("gadgets-setup-form", `Set up ${gadget.name}`);
@@ -576,13 +587,13 @@ async function makeFile(event) {
   const gadget = working;
   const status = part("gadgets-setup-status");
   const value = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (part(id)).value;
-  const ask = setupAsk(value("gadgets-wifi-name"), value("gadgets-wifi-password"), value("gadgets-address"), value("gadgets-other-name"), value("gadgets-other-password"));
+  const ask = onlyAddress.includes(gadget.kind) ? addressAsk(value("gadgets-address")) : setupAsk(value("gadgets-wifi-name"), value("gadgets-wifi-password"), value("gadgets-address"), value("gadgets-other-name"), value("gadgets-other-password"));
   if (typeof ask === "string") {
     status.textContent = ask;
     return;
   }
-  if (ask.wifiPassword === "" && !window.confirm("No password? Leave it empty only if your Wi-Fi really has none.")) return;
-  if (ask.otherWifiPassword === "" && !window.confirm("No password for the hotspot? Leave it empty only if it really has none.")) return;
+  if ("wifiPassword" in ask && ask.wifiPassword === "" && !window.confirm("No password? Leave it empty only if your Wi-Fi really has none.")) return;
+  if ("otherWifiPassword" in ask && ask.otherWifiPassword === "" && !window.confirm("No password for the hotspot? Leave it empty only if it really has none.")) return;
   const go = /** @type {HTMLButtonElement} */ (part("gadgets-setup-go"));
   go.disabled = true;
   const reply = await hands.change("POST", `/api/gadgets/${gadget.id}/setup`, status, "Couldn't make the file", ask);
@@ -774,10 +785,11 @@ export function picoActs(gadget) {
     one.addEventListener("click", () => tapped(one));
     return one;
   };
-  const fitted = act("What's fitted", `Change what's fitted on ${gadget.name}`, (from) => showFitted(gadget, from));
-  const single = onlyOneFits(now, gadget.kind, gadget.parts ?? []);
   const setup = act(isSetUp(gadget) ? "Set it up again" : "Set it up", `Set up ${gadget.name}`, (from) => showSetup(gadget, from));
   if (!isSetUp(gadget)) setup.className = "primary gp-setup";
+  if (Object.hasOwn(ownFiles, gadget.kind)) return [setup];
+  const fitted = act("What's fitted", `Change what's fitted on ${gadget.name}`, (from) => showFitted(gadget, from));
+  const single = onlyOneFits(now, gadget.kind, gadget.parts ?? []);
   return single ? [setup] : [setup, fitted];
 }
 

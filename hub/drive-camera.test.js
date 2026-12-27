@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mock, test } from "node:test";
-import { againMs, awakeSays, boxBetween, busySays, cameraTrouble, createEye, dimAfterMs, drawEye, eyeIdOf, hiddenPart, lensNames, linesUp, liveSays, mostBoxes, mostName, nameSays, nameTrouble, newEye, pickSays, planOf, pretendSays, promptMs, readKept, readTold, readyMs, readySays, restMs, sendMs, stoppedSays, storeKey, stuckMs, troubleSays, unlinedSays } from "./drive-camera.js";
+import { againMs, awakeSays, boxBetween, busySays, cameraTrouble, createEye, dimAfterMs, drawEye, eyeIdOf, hiddenPart, hiddenSays, lensNames, linesUp, liveSays, mostBoxes, mostName, nameSays, nameTrouble, newEye, pickSays, planOf, pretendSays, promptMs, readKept, readTold, readyMs, readySays, restMs, sendMs, stoppedSays, storeKey, stuckMs, troubleSays, unlinedSays } from "./drive-camera.js";
 import { limits } from "./drive-shared.js";
 import { PageElement, pageEvent } from "./page-dom.js";
 import { openPage, replied } from "./page-rig.js";
@@ -150,6 +150,7 @@ function rig(given = {}) {
 
 test("a name of his own makes an id the contract takes, and one that can't is said", () => {
   assert.deepEqual(["Robot", "Room", "My désk!", "  -- Door 2 --", "x".repeat(24), "Behind the big sofa", "🙂"].map(eyeIdOf), ["robot", "room", "my-desk", "door-2", "x".repeat(16), "behind-the-big-s", ""]);
+  assert.deepEqual(["Camera", "Camera 1", "camera-12", eyeIdOf("Camera 1")].map(eyeIdOf), ["camera", "phone-camera-1", "phone-camera-12", "phone-camera-1"], "camera-1 is the first camera board's own, so a phone of that name would knock it off");
   for (const name of ["Robot", "My désk!", "Behind the big so sofa"]) assert.match(eyeIdOf(name), /^[a-z0-9-]{1,16}$/);
   assert.deepEqual([nameTrouble("Room"), nameTrouble(""), nameTrouble("🙂"), nameTrouble("a".repeat(mostName + 1)), nameTrouble("Pretend robot")], ["", nameSays, nameSays, nameSays, pretendSays]);
 });
@@ -750,8 +751,10 @@ test("the room's camera hides what he drags over, in the bytes that leave, keeps
   assert.deepEqual(again.pressed(), ["dc-room"]);
   await again.click("dc-go");
   await again.pass(200);
-  assert.equal(again.byId("dc-box-last").disabled, false);
+  assert.deepEqual([again.byId("dc-box-last").disabled, again.text("dc-hidden")], [false, "1 part is hidden."]);
   await again.click("dc-box-last");
+  assert.equal(again.text("dc-hidden"), "Nothing's hidden.", "and it says so when this device has forgotten, before he taps Get it ready");
+  assert.equal(hiddenSays(3), "3 parts are hidden.");
   assert.equal(readKept(again.store.get(storeKey) ?? null).eyes.room.boxes.length, 0);
 });
 

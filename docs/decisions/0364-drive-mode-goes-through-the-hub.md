@@ -27,7 +27,7 @@ Phil wants to drive a small robot from the sofa and see through a camera on it, 
 ## Decision
 All of it goes through one module, `api/src/modules/drive/`, behind `DRIVE_MODE`, off unless it's `on`. One table (`mayDrive` in `who.ts`) says which key may use which address. Stop works for everyone who can drive, with guests here and in a lockdown. Guests, a lockdown and a restart each end it. No new way in from the internet: away from home still means Tailscale.
 
-**A camera only sends when all of these are true:** it was opened and left ready by hand, drive mode is on, and a screen has asked for its picture in the last 3 seconds. Nothing starts one from somewhere else that wasn't left ready.
+**A camera only sends when all of these are true:** it was opened and left ready by hand, drive mode is on, and a screen has asked for its picture in the last 3 seconds. Nothing starts one from somewhere else that wasn't left ready. A camera board has no screen to tap, so plugging it in is leaving it ready, and after a power cut it's ready again by itself.
 
 **What each lost key could do.** Each works only while `DRIVE_MODE` is on, only on the home network or the tailnet, never with guests here or in a lockdown, and stops the moment it's removed on the Gadgets page.
 

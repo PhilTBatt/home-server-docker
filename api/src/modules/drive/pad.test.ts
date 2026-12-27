@@ -39,6 +39,24 @@ test("one that's been quiet for half a second is heard afresh, so a trigger held
   assert.equal(say(1), true);
 });
 
+test("a pad that's back within half a second says everything's held until it has looked, and none of that is a press", () => {
+  const { read, skip, now } = rig();
+  const session = createSession({ now });
+  session.start("real");
+  const say = (squeeze: number, held: number) => session.sticks(padWho, padName, read([0, 0, 0, 0, 0, squeeze], held));
+  say(0, 0);
+  const top = session.setup().top;
+  skip(300);
+  say(1, padButtonsMost);
+  assert.deepEqual([session.isOn(), session.look().menu, session.setup().top, session.order().go], [true, false, top, false]);
+  say(1, buttons.leave);
+  assert.deepEqual([session.isOn(), session.order().go], [true, false], "what was down as it came back isn't a press either");
+  say(0, 0);
+  assert.equal(say(1, 0).yours, true);
+  say(0, buttons.leave);
+  assert.equal(session.isOn(), false);
+});
+
 test("the buttons it keeps from the wall are the ones the other drive keeps, and the contract's five", () => {
   assert.equal(padButtonsMost, mostHeld);
   assert.deepEqual(Object.values(buttons), [1, 2, 4, 8, 16]);

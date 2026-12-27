@@ -425,6 +425,61 @@ test("a controller that drops off and comes back with its trigger held waits to 
   assert.equal(sent.at(-1)?.body.go, true);
 });
 
+test("a controller whose battery goes while it's held stops the robot in three seconds, though the browser goes on showing its last push, and a nudge carries on", async () => {
+  const pad = xbox();
+  const { sticks, go, last, sent } = openPage({ pads: [pad] });
+  sticks.start();
+  await go(100);
+  Object.assign(pad.buttons[7], { pressed: true, value: 1 });
+  pad.axes[1] = -1;
+  press(pad, 4, true);
+  await go(2900);
+  assert.deepEqual([last().go, last().drive, last().buttons], [true, 1, slower]);
+  await go(300);
+  assert.deepEqual([last().go, last().drive, last().slide, last().spin, last().buttons], [true, 0, 0, 0, slower]);
+  await go(20_000);
+  assert.equal(last().drive, 0);
+  const from = sent.length;
+  pad.axes[0] = 0.004;
+  await go(100);
+  assert.deepEqual([last().go, last().drive], [true, 1], "it was only held very still");
+  assert.equal(sent.slice(from).every((one) => one.body.buttons === slower), true, "a button still down isn't pressed again");
+  await go(3200);
+  assert.equal(last().drive, 0);
+  pad.axes[1] = 0;
+  press(pad, 7, false);
+  press(pad, 4, false);
+  await go(10_000);
+  press(pad, 7, true);
+  await go(100);
+  assert.equal(last().go, true, "one that's been left alone a while still answers the first pull");
+});
+
+test("keeping very still is never taken for letting go: a trigger that was down when the page was opened, or came back, still has to be let go", async () => {
+  const pad = xbox();
+  press(pad, 7, true);
+  pad.axes[1] = -1;
+  const { sticks, go, last, sent, seen } = openPage({ pads: [pad] });
+  sticks.start();
+  await go(3500);
+  pad.axes[0] = 0.004;
+  await go(300);
+  assert.equal(sent.some((one) => one.body.go), false, "held as the page opened");
+  press(pad, 7, false);
+  await go(60);
+  press(pad, 7, true);
+  await go(3500);
+  assert.deepEqual([last().go, last().drive], [true, 0]);
+  seen.focus = false;
+  await go(100);
+  seen.focus = true;
+  const from = sent.length;
+  await go(3500);
+  pad.axes[0] = 0.008;
+  await go(300);
+  assert.equal(sent.slice(from).some((one) => one.body.go), false, "held all the while he was in another window");
+});
+
 test("a Nunchuk put down on the desk, leaning all the time, never takes the menu's highlight from what's in his hand", async () => {
   const nunchuk = padOf("Home Hub Nunchuk", 6, 16);
   nunchuk.axes[1] = -1;

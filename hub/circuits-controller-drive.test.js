@@ -7,6 +7,7 @@ import { buttons, limits, stopWords, times } from "./drive-shared.js";
 const keys = { up: 2, down: 18, left: 16, right: 20, press: 3, a: 15, b: 17, x: 19, y: 21 };
 const says = { near: 30, quiet: 31, "no-robot": 32, tipped: 34, low: 35 };
 const other = 33;
+const squashed = 36;
 const switchedOff = 38;
 const guests = 39;
 const far = (/** @type {number} */ tens) => 40 + tens;
@@ -24,7 +25,7 @@ STOPS = ${JSON.stringify(Object.fromEntries(Object.entries(says).map(([word, cod
 now = {"on": ON, "menu": False, "was": 0, "mine": False}
 def stopped(go):
     code = machine.mem32[SCRIPT]
-    return "off" if not now["on"] else "menu" if now["menu"] else STOPS[code] if code in STOPS else None if go or code == ${other} else "let-go"
+    return "off" if not now["on"] else "menu" if now["menu"] else STOPS[code] if code in STOPS else None if (go and code != ${squashed}) or code == ${other} else "let-go"
 def near():
     code = machine.mem32[SCRIPT]
     return 140 if code == 30 else (code - 40) * 100 + 45 if code > 40 else None
@@ -48,7 +49,7 @@ def sticks(query, body):
         now["on"] = now["menu"] = False
     if pressed & 2:
         now["menu"] = not now["menu"]
-    now["mine"] = one["go"] and machine.mem32[SCRIPT] != ${other} and not now["menu"]
+    now["mine"] = one["go"] and machine.mem32[SCRIPT] not in (${other}, ${squashed}) and not now["menu"]
     import part_screen
     print("sticks", time.ticks_ms(), pressed, body)
     time.sleep_ms(SLOW)
@@ -194,6 +195,36 @@ test("held for a long drive the screen stays lit, and every reason it can stop f
   assert.ok(run.state.light > 0.99, `lit after 22 seconds of holding A: ${run.state.light}`);
   assert.equal(run.screen().startsWith("Driving | You"), true);
   assert.equal(run.state.text.includes("stopped:"), false, "the part never broke");
+  assert.equal(run.state.error, null, run.state.text);
+});
+
+test("held while somebody else was driving, it says to let go of A first, and not in the half second anybody has to wait", () => {
+  const run = controller({ on: true });
+  run.reply(squashed);
+  run.hold("a");
+  run.go(0.4);
+  assert.ok(run.screen().includes("Hold A to drive"), run.screen());
+  assert.equal(run.shows("Let go of A, then | hold it again", 2), true, run.screen());
+  run.free("a");
+  assert.equal(run.shows("Hold A to drive", 2), true, run.screen());
+  run.reply(other);
+  assert.equal(run.shows("Nunchuk", 5), true, run.screen());
+  run.hold("a");
+  run.go(1);
+  assert.ok(run.screen().includes("Let them stop, then"), run.screen());
+  run.reply(squashed);
+  assert.equal(run.shows("Let go of A, then | hold it again", 1), true, `and once they have stopped: ${run.screen()}`);
+  run.reply(other);
+  assert.equal(run.shows("Let them stop, then", 1), true, run.screen());
+  run.reply(squashed);
+  run.free("a");
+  assert.equal(run.shows("Hold A to drive", 5), true, run.screen());
+  run.go(1);
+  assert.ok(run.screen().includes("Hold A to drive"), run.screen());
+  run.reply(far(8));
+  run.hold("a");
+  run.go(1.5);
+  assert.ok(run.screen().startsWith("Driving | You") && !run.screen().includes("hold it again"), run.screen());
   assert.equal(run.state.error, null, run.state.text);
 });
 

@@ -41,6 +41,8 @@ static void off_now(hub *h) {
   h->scene.picture_age_ms = -1;
   h->fresh = 0;
   h->ready = -1;
+  h->waits = 0;
+  h->refused_at = 0;
   map_clear(&h->scene.map);
   sticks_let_go(&h->sticks);
   sticks_forget_presses(&h->sticks);
@@ -214,13 +216,22 @@ static int picture_age(const hub *h, int64_t now) {
   return age < 0 ? 0 : age > 3600000 ? 3600000 : (int)age;
 }
 
+static void forget_picture(hub *h, int64_t now) {
+  if (picture_age(h, now) > PICTURE_FORGET_MS) h->ready = -1;
+}
+
+int hub_waits(hub *h, int refused, int64_t now) {
+  if (!refused) h->refused_at = 0;
+  else if (h->refused_at == 0) h->refused_at = now;
+  return h->refused_at != 0 && now - h->refused_at > HAND_OVER_MS;
+}
+
 static push push_now(hub *h) {
   plat_take(&h->lock);
   int64_t now = plat_ms();
-  int age = picture_age(h, now);
-  push one = sticks_push(&h->sticks, &h->hand, now, age > PICTURE_FORGET_MS ? -1 : age, h->scene.look.menu);
+  push one = sticks_push(&h->sticks, &h->hand, now, sight(picture_age(h, now), h->scene.look.view[0] != 0), h->scene.look.menu);
   h->scene.go = one.go;
-  h->scene.held_too_soon = h->hand.go && !one.go;
+  h->scene.held_too_soon = h->hand.go && (!one.go || h->waits);
   plat_give(&h->lock);
   return one;
 }
@@ -299,6 +310,7 @@ static void drive_work(void *with) {
       h->scene.look.top = said.top;
       h->scene.look.menu = said.menu;
       h->scene.look.stopped = said.stopped;
+      h->waits = hub_waits(h, one.go && !said.yours && said.stopped == stop_let_go, plat_ms());
       if (!said.on) off_now(h);
     }
     plat_give(&h->lock);
@@ -523,6 +535,7 @@ void hub_scene(hub *h, scene *out) {
   h->scene.now = now;
   h->scene.clock = plat_clock();
   h->scene.tilt = h->sticks.tilt;
+  forget_picture(h, now);
   h->scene.picture_age_ms = picture_age(h, now);
   h->scene.away = h->roads.last >= h->key.address_count && h->key.address_count > 0;
   if (h->scene.note != note_none && now - h->note_at > NOTE_MS) h->scene.note = note_none;
@@ -532,6 +545,7 @@ void hub_scene(hub *h, scene *out) {
 
 const picture *hub_picture(hub *h, int *fresh) {
   plat_take(&h->lock);
+  forget_picture(h, plat_ms());
   if (h->ready >= 0) h->shown = h->ready;
   *fresh = h->fresh;
   h->fresh = 0;

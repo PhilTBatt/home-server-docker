@@ -31,7 +31,7 @@ function parts(more: Partial<SettingsParts> = {}): SettingsParts {
     switches: () => switchesNow(),
     changed: () => ({ name: "gaming alerts", others: 0 }),
     wifi: (guest) => wifiPage(secret, guest),
-    listed: (guest) => listedNow((id) => id !== "printer", (id) => guest && id !== "weather"),
+    listed: (guest) => listedNow((id) => id !== "printer" && id !== "drive", (id) => guest && id !== "weather"),
     most: async () => "The server",
     asks: () => true,
     ...more,
@@ -135,7 +135,7 @@ test("the example is a switch he can really flip now, and isn't there when he ca
 
 test("every page is the real list in its groups, with what's switched off counted", async () => {
   const said = body(await read(parts()), "pages");
-  assert.deepEqual([said.big, said.sub, said.rows], ["17\u00a0pages", "And four that come up by themselves.", [["You open most", "The server"], ["Comes up itself", "4"], ["Switched off", "1"]]]);
+  assert.deepEqual([said.big, said.sub, said.rows], ["17\u00a0pages", "And four that come up by themselves.", [["You open most", "The server"], ["Comes up itself", "4"], ["Switched off", "2"]]]);
   assert.ok(!JSON.stringify(said.draw).includes("The printer"));
 });
 

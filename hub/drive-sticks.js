@@ -15,7 +15,7 @@ import { sticksOf } from "./pad-sticks.js";
  * @typedef {{ menu?: boolean } | null | undefined} Answer
  */
 
-export const sticksRules = Object.freeze({ pollMs: 10, restMs: 500, soonMs: 25, againMs: 250, lostMs: 2000, beatOldMs: 300, goIn: 0.4, goOut: 0.25, menuPush: 0.5, pushStart: 0.3, pushRest: 0.1, tiltDead: 4, tiltFull: 35, tiltEveryMs: 10, thumbDead: 0.08, sensorMs: 1000, mostWaiting: 3 });
+export const sticksRules = Object.freeze({ pollMs: 10, restMs: 500, soonMs: 25, againMs: 250, lostMs: 2000, beatOldMs: 300, stillMs: 3000, goIn: 0.4, goOut: 0.25, menuPush: 0.5, pushStart: 0.3, pushRest: 0.1, tiltDead: 4, tiltFull: 35, tiltEveryMs: 10, thumbDead: 0.08, sensorMs: 1000, mostWaiting: 3 });
 export const kindNames = Object.freeze({ nunchuk: "Nunchuk", pad: "Controller", touch: "Touch", keys: "Keyboard", tilt: "This phone's tilt", controller: "My controller", handheld: "Handheld" });
 export const unknownPad = "A controller this browser doesn't know";
 
@@ -190,6 +190,8 @@ export function createSticks({ send, ageMs = () => null, surface = null }, { pag
   const gates = new Map();
   /** @type {Map<string, { beat: number, at: number }>} */
   const beats = new Map();
+  /** @type {Map<string, { says: string, at: number }>} */
+  const felt = new Map();
   /** @type {Map<string, { still: boolean, buttons: number }>} */
   const hands = new Map();
   /** @type {Map<number, number>} */
@@ -221,6 +223,13 @@ export function createSticks({ send, ageMs = () => null, surface = null }, { pag
     return was !== undefined && now() - (beats.get(key)?.at ?? 0) <= rules.beatOldMs;
   }
 
+  /** @param {Pad} pad @returns {boolean} */
+  function silent(pad) {
+    const key = `pad-${pad.index}`, says = JSON.stringify([pad.axes, pad.buttons.map((one) => one.value)]);
+    if (felt.get(key)?.says !== says) felt.set(key, { says, at: now() });
+    return now() - (felt.get(key)?.at ?? 0) > rules.stillMs;
+  }
+
   /** @returns {Reading[]} */
   function read() {
     /** @type {Reading[]} */
@@ -232,7 +241,7 @@ export function createSticks({ send, ageMs = () => null, surface = null }, { pag
         const heard = fresh(pad);
         all.push({ key, kind: "nunchuk", name: kindNames.nunchuk, ...(heard ? readNunchuk(pad) : none), quiet: !heard });
       }
-      if (!isNunchuk(pad.id) && pad.mapping === "standard") all.push({ key, kind: "pad", name: padName(pad.id), ...readPad(pad, gates.get(key)?.was === true) });
+      if (!isNunchuk(pad.id) && pad.mapping === "standard") all.push({ key, kind: "pad", name: padName(pad.id), ...readPad(pad, gates.get(key)?.was === true), ...(silent(pad) ? { drive: 0, slide: 0, spin: 0 } : {}) });
     }
     all.push({ key: "keys", kind: "keys", name: kindNames.keys, ...readKeys(down) });
     if (thumbs !== null) {
@@ -247,6 +256,7 @@ export function createSticks({ send, ageMs = () => null, surface = null }, { pag
     }
     for (const key of gates.keys()) if (!all.some((one) => one.key === key)) gates.delete(key);
     for (const key of beats.keys()) if (!all.some((one) => one.key === key)) beats.delete(key);
+    for (const key of felt.keys()) if (!all.some((one) => one.key === key)) felt.delete(key);
     return all.map((one) => {
       if (one.key === "keys" || one.key === "thumbs" || one.quiet === true) return one;
       const gate = gates.get(one.key) ?? { free: false, was: false, before: one.buttons };

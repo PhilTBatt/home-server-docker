@@ -42,6 +42,19 @@ function frame(page, more = {}) {
   return { t: 6, tab: "bench", from: "bench", e: 1, a: 1, draw: tab.body.draw, draws: {}, body: tab.body, page, flip: false, pick: null, still: true, spin: 0, look: null, ...more };
 }
 
+test("with no build open every walk-through the hub has is on the page, each at a size to read", () => {
+  const guides = readFileSync(new URL("../api/src/modules/guides/guides.ts", import.meta.url), "utf8");
+  const titles = [...guides.matchAll(/^    id: "[a-z-]+",\n    title: "([^"]+)",$/gm)].map((one) => one[1]);
+  assert.ok(titles.includes("The robot"), titles.join(", "));
+  const page = structuredClone(fixtures.empty);
+  page.tabs[0].body.draw.walks = titles.map((name, index) => ({ name, steps: index + 7 }));
+  const { pen, said } = fake();
+  drawing.look.paint(pen, frame(page));
+  for (const name of titles) assert.ok(said.some((one) => one.words === name), `${name} isn't on it`);
+  const rows = titles.map((name) => said.find((one) => one.words === name)?.y ?? 0);
+  assert.ok(rows.every((y, index) => index === 0 || y - rows[index - 1] >= 44), rows.join(", "));
+});
+
 test("nothing is mirrored: the Pico's pin 1, its USB end and the plus rail are on the side of the drawing they are on the board", () => {
   const scene = paint.painted(board.sceneOf(room));
   const pico = scene.groups.find((/** @type {any} */ group) => group.id === "pico1");

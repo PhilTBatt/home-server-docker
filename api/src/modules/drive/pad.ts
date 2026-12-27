@@ -18,7 +18,7 @@ export function createPadReader(newBoot: () => string, now: () => number = stead
   let heardAt = -Infinity;
   let going = false;
   return ([across, along, turn, , , squeeze], held) => {
-    if (now() - heardAt > times.handOverMs) {
+    if (held === padButtonsMost || now() - heardAt > times.handOverMs) {
       boot = newBoot();
       n = 0;
     }

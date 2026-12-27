@@ -12,7 +12,7 @@ Any phone, tablet or laptop can be the robot's eyes, or a camera watching the ro
 
 Done when: with drive mode on and its picture open on another screen, the phone says Live. **Stop** on the phone turns the camera off at once.
 
-Next time it's steps 3 and 5: it remembers the name, the turn, the lens and what you hid. It always waits for you to tap Get it ready, so nobody can start a camera you haven't left ready yourself.
+Next time it's steps 3 and 5: it remembers the name, the turn, the lens and what you hid. The room's page says how many parts are hidden, so look at that first: a browser that's been cleared, or a private window, has forgotten. It always waits for you to tap Get it ready, so nobody can start a camera you haven't left ready yourself.
 
 Chrome needs Android 10 today. An Android 8 or 9 phone stays on Chrome 138, which has everything this page uses.
 
@@ -86,6 +86,8 @@ To hear why in words, leave it plugged into the laptop and open Tools, Serial Mo
 - More: https://randomnerdtutorials.com/upload-code-esp32-cam-mb-usb/ and https://randomnerdtutorials.com/esp32-cam-troubleshooting-guide/
 
 There's no hiding part of the picture on a board: point it where you're happy for it to see. Its bright white light is never used.
+
+**A board is ready whenever it has power,** after a power cut too. Plugging it in is how you leave it ready, and there's nothing on it to tap. So take the plug out when you've finished driving.
 
 ## What's sent, and what isn't
 

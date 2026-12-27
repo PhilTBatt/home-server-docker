@@ -567,7 +567,7 @@
     top: auto;
     bottom: var(--drv-in-y);
     width: auto;
-    max-height: 84vh;
+    max-height: 86vh;
   }
 }
 
@@ -634,6 +634,13 @@
 
   .drv-short > .drv-rows {
     flex: 1 1 auto;
+  }
+
+  .drv-short .drv-row:first-child:nth-last-child(3),
+  .drv-short .drv-row:first-child:nth-last-child(3) ~ .drv-row {
+    flex-basis: 26%;
+    padding: 0.2em 0.4em;
+    font-size: 0.94em;
   }
 
   .drv-menu-up .drv:not(.drv-tall) .drv-words {

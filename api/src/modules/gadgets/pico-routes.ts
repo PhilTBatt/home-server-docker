@@ -18,7 +18,7 @@ export const picoOff = { error: "Pico gadgets are switched off: set PICO_GADGETS
 export const picoShape = { error: `Send exactly { kind, name, parts }: kind one of ${picoKinds.join(", ")}, name 1 to 40 characters, parts a list of what's fitted from GET /gadgets/pico; or exactly { board } to add an old sensor board again` };
 export const partsShape = { error: "Send exactly { parts }: a list of what's fitted, each once, from the parts GET /gadgets/pico gives for that kind, with one that sends readings at most" };
 export const notPico = { error: "That gadget isn't a Pico gadget, so it has no parts, files or set-up" };
-export const setupShape = { error: "Send exactly { wifiName, wifiPassword, address }: the Wi-Fi's name (1 to 32 characters) and password (up to 63), and the server's address on the home network" };
+export const setupShape = { error: "Send exactly { wifiName, wifiPassword, address }: the Wi-Fi's name (1 to 32 characters) and password (up to 63), and the server's address on the home network. For a second Wi-Fi add otherWifiName and otherWifiPassword, both together. A handheld takes { address } and nothing else" };
 export const noRoot = { error: "The hub's root certificate isn't in the API's data folder yet, so a gadget couldn't check it's talking to the hub: copy it there once, as the README's gadget steps say" };
 export const noSensors = { error: "That gadget has no sensors fitted: add them to its parts on the phone first" };
 export const fileUnknown = { error: "That isn't one of this gadget's files" };
@@ -45,7 +45,7 @@ export function picoShown(on: boolean, saved: SavedParts, updates: Updates, now:
     const update = updates.view(gadget.id, version, now().getTime());
     const ran = running(gadget.id);
     const later = update.heardAt !== null && ran !== null && ran > Date.parse(update.heardAt);
-    return { parts, version, update: later ? { ...update, heardAt: new Date(ran).toISOString() } : update };
+    return { parts, ...(deviceFiles[gadget.kind] === undefined ? { version } : {}), update: later ? { ...update, heardAt: new Date(ran).toISOString() } : update };
   };
 }
 
@@ -146,7 +146,8 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     const gadget = pico(request.params.id);
     if (gadget === null) return reply.code(404).send(gadgetUnknown);
     if (!isPicoKind(gadget.kind)) return reply.code(409).send(notPico);
-    const ask = readSetupAsk(request.body);
+    const own = deviceFiles[gadget.kind];
+    const ask = readSetupAsk(request.body, own?.onlyAddress);
     if (ask === null) return reply.code(400).send(setupShape);
     const pinned = await root();
     if (pinned === null) return reply.code(409).send(noRoot);
@@ -157,7 +158,6 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     const manifest = manifestOf(saved.of(gadget));
     updates.forget(gadget.id);
     updates.allow(gadget.id, at.getTime(), setupMs);
-    const own = deviceFiles[gadget.kind];
     if (own !== undefined) return { id: gadget.id, name: own.name, text: own.text(ask, { id: gadget.id, hub: hubName, server: options.server, token, root: pinned }), version: manifest.version };
     const secrets = secretsText(ask, { server: options.server, token, root: pinned, since: Math.floor(at.getTime() / 1000) });
     return { id: gadget.id, name: setupName, text: setupText(secrets, manifest, programTexts), version: manifest.version };

@@ -68,7 +68,7 @@ bash relay.sh
 ```
 **Done when:** it says `ON. What's joined to this phone's hotspot can reach the hub`. Leave Termux open. To stop it: Ctrl and C, and it says OFF. Exit on Termux's own notification stops it too.
 
-It may ask first whether Wi-Fi is turned off on the phone, because on some phones the hotspot and a Wi-Fi you've joined have the same kind of name. Type `y` only if it is. If it says it can't tell which address is the hotspot's, it lists what the phone has and says what to type. It opens nothing until it's sure.
+It may ask first whether Wi-Fi is turned off on the phone, because on some phones the hotspot and a Wi-Fi you've joined have the same kind of name. Type `y` only if it is: on a café's Wi-Fi, a `y` would open the relay to everybody there. If it says it can't tell which address is the hotspot's, it lists what the phone has and says what to type. It opens nothing until it's sure.
 
 If the hotspot goes off, the relay stops and says so. Run it again once the hotspot is back.
 
@@ -79,12 +79,12 @@ While drive mode is on, the controller's screen changes by itself:
 |---|---|
 | Driving, then a name | Who has the controls. You, or whoever else is holding on |
 | The arc, and a number | How close the nearest thing straight ahead is. It turns amber close up |
-| A line under it | Why it's stopped, or Hold A to drive |
+| A line under it | Why it's stopped, or Hold A to drive. "Let go of A, then hold it again" means it was already held when the menu shut or somebody else stopped driving |
 | Top speed | What the drive menu is set to |
 
 - **Hold A** and use the joystick. Let go of A and it stops.
 - **X** is the next view, **Y** the drive menu (the joystick moves, A picks, Y shuts it), **B** ends drive mode.
-- To turn drive mode on from the controller: open its menu, pick Drive, and it asks once. A is yes, B is no.
+- To turn drive mode on from the controller: open its menu, pick Every page, then Drive mode (with The workbench and The printer), and it asks once. A is yes, B is no.
 - `(away)` at the top means it's on the hotspot.
 
 When drive mode is off, every button does what it always did.

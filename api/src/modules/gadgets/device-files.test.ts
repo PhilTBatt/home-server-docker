@@ -11,7 +11,10 @@ test("a camera board and a handheld are added on the phone like any gadget, and 
   const { app, gadgets } = await gadgetsApp({ PICO_GADGETS: "on" }, { root: async () => root });
   for (const kind of ["camera", "handheld"] as const) {
     assert.equal((await app.inject({ method: "POST", url: "/gadgets/pico", ...tap, payload: { kind, name: `My ${kind}`, parts: [] } })).statusCode, 201);
-    const made = await app.inject({ method: "POST", url: `/gadgets/${kind}-1/setup`, ...tap, payload: wifi });
+    const setUp = (payload: object) => app.inject({ method: "POST", url: `/gadgets/${kind}-1/setup`, ...tap, payload });
+    const [takes, not] = kind === "camera" ? [wifi, { address: wifi.address }] : [{ address: wifi.address }, wifi];
+    assert.equal((await setUp(not)).statusCode, 400, `what a ${kind} doesn't use isn't taken`);
+    const made = await setUp(takes);
     assert.equal(made.statusCode, 200);
     const { name, text } = made.json() as { name: string; text: string };
     assert.equal(name, deviceFiles[kind]?.name);

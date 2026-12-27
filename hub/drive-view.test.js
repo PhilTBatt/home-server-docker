@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import { fakeCanvas, fakeClock, fakeHub, lookOf, pictured, replied, settle } from "./drive-rig.js";
-import { stopWords, times } from "./drive-shared.js";
-import { ageOf, areaOf, createEyes, createLooks, createTrips, createView, delayWords, fitIn, holdWords, nextAfter, nextEye, saysFor, troubleOf, troubleWords } from "./drive-view.js";
+import { sticksKinds, stopWords, times } from "./drive-shared.js";
+import { againWords, ageOf, areaOf, createEyes, createLooks, createTrips, createView, delayWords, fitIn, holdWords, nextAfter, nextEye, saysFor, troubleOf, troubleWords } from "./drive-view.js";
 import { PageDocument, PageElement, PageTarget, pageEvent } from "./page-dom.js";
 
 const read = (/** @type {string} */ name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
@@ -53,7 +53,10 @@ test("every stop has its words in the middle, and the ones that matter don't fad
   }
   assert.deepEqual(says({ stopped: null }), { big: "", small: "", firm: false }, "nothing over the picture while it's moving");
   for (const [kind, words] of Object.entries(holdWords)) assert.equal(says({}, { hold: kind }).small, words);
-  assert.equal(says({}, { hold: "tilt" }).small, "");
+  assert.equal(says({}, { hold: null }).small, "");
+  assert.deepEqual(says({}, { hold: "pad", again: true }), { big: againWords, small: "", firm: true });
+  assert.equal(says({ stopped: "near" }, { again: true }).big, stopWords.near);
+  assert.deepEqual(Object.keys(holdWords).sort(), [...sticksKinds].sort(), "every kind of controller is told how it's held");
   assert.deepEqual(says({ stopped: "menu" }, { menus: true }), { big: "", small: "", firm: true }, "a page with the menu on it needs no words about it");
   assert.match(says({ stopped: "no-robot", want: "pretend" }).small, /pretend/);
   assert.equal(says({}, { trouble: "lost" }).big, "Can't reach the hub");

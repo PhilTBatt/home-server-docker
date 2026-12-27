@@ -39,6 +39,7 @@ export type GadgetsSetUp = {
   onScreen(screen: OnScreen): void;
   menuUp(up: () => boolean): void;
   takeOver(first: (press: { gadget: Gadget; button: string }) => ButtonSet | null): void;
+  heard(id: string): void;
   wall(does: WallDoes): void;
   wallNow(): WallDoes | undefined;
   screen(of: ScreenOf): void;
@@ -108,6 +109,7 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     onScreen: (screen) => presses.onScreen(screen),
     menuUp: (up) => presses.menuUp(up),
     takeOver: (first) => presses.takeOver(first),
+    heard: pico.heard,
     wall: (does) => void (wallDoes = does),
     wallNow: () => wallDoes,
     forgetPrinted: pico.forgetPrinted,

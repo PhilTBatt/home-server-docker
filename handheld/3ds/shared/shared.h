@@ -3,6 +3,7 @@
 #define STICKS_EVERY_MS 50
 #define STICKS_REST_MS 500
 #define STICKS_LEAST_MS 30
+#define HAND_OVER_MS 500
 #define LOOK_EVERY_MS 100
 #define LOOK_WAIT_MS 10000
 #define PICTURE_WAIT_MS 2000
@@ -23,4 +24,5 @@ extern const char *const stop_words[stop_count];
 float tidy(float value);
 float bend(float value, float dead, float full, float curve);
 float calm(int age_ms);
+int sight(int age_ms, int watching);
 int stop_named(const char *name);

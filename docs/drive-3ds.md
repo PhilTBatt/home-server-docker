@@ -49,6 +49,8 @@ The hub needs `DRIVE_MODE` on. The 3DS needs a 2.4 GHz Wi-Fi with WPA2: it can't
 
 The menu's list is worked with the D-pad and A, or by tapping. If a laptop or the TV is showing the drive screen as well, the Circle Pad and L or R work the menu on that one.
 
+A picture goes grey after a second and a half, and after five it's gone. Until there's a new one the robot goes at two fifths of the speed, since you can't see where it's going.
+
 Shutting the lid lets go of the controls. When it opens, let go of L and R and hold again. The same goes for a lost connection.
 
 ## Out of the house

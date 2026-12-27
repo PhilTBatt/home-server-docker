@@ -23,7 +23,7 @@ What it's for and how to turn it on: `docs/drive-away.md`. Why the relay is shap
 - The set-up body takes `otherWifiName` and `otherWifiPassword`, both or neither. They're treated as the first two are: into the one file, never kept, never logged, and masked and forgotten by the page.
 
 ## The relay
-- Bytes in, bytes out. It never ends the encryption, never holds a key, and never listens on more than the hotspot's own address. If a script can't tell which address is the hotspot's, it opens nothing: `relay.sh` asks before it uses a `wlan` address, since that can be a Wi-Fi the phone has joined.
+- Bytes in, bytes out. It never ends the encryption, never holds a key, and never listens on more than the hotspot's own address. If a script can't tell which address is the hotspot's, it opens nothing: `relay.sh` asks before it uses a `wlan` address, typed in or found, since that can be a Wi-Fi the phone has joined, and never takes one of the names in `never`.
 - `relay.sh` runs `socat` in a process group of its own (`set -m` round that one line) and stops the whole group, or a connection already open would outlive it. It looks every 5 seconds for the hotspot's address and stops when it's gone. On Windows what was put on stays on, through a restart too, until `relay-off.ps1`.
 - On Windows, leaving out `listenaddress` means every address, so it's always given. `Remove-Relay` takes away only port 8443 to 443 and its own firewall rule, never `portproxy reset`.
 - The `.ps1` files are plain letters only: Windows PowerShell 5.1 reads a file with no mark at its start in the machine's old code page. Nothing newer than 5.1 either.

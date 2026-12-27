@@ -28,6 +28,12 @@ test("a set-up takes a second Wi-Fi's name and password, both or neither, each h
   ]) assert.equal(readSetupAsk(wrong), null, JSON.stringify(wrong));
 });
 
+test("one that joins the Wi-Fi by its own settings is asked for the server's address and nothing else", () => {
+  assert.deepEqual(readSetupAsk({ address: home.address }, true), { wifiName: "", wifiPassword: "", address: home.address });
+  for (const wrong of [home, both, {}, { address: "203.0.113.9" }, { address: 5 }, null]) assert.equal(readSetupAsk(wrong, true), null, JSON.stringify(wrong));
+  assert.equal(readSetupAsk({ address: home.address }), null, "any other gadget still needs its Wi-Fi");
+});
+
 test("the gadget's own file holds the second Wi-Fi beside the first, quoted safely, and without one it is the file it always was", () => {
   const asBefore = 'WIFI_NAME = "made-up wifi"\nWIFI_PASSWORD = "made up words"\nHUB = "hub.home"\nSERVER = "made-up-server"\nADDRESS = "192.168.50.2"\nTOKEN = "made-up-token"\nROOT = "bWFkZS11cA=="\nSINCE = 1\nGADGET = True\n';
   assert.equal(secretsText(home, more), asBefore);

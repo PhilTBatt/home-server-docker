@@ -32,7 +32,7 @@ export const pretendName = "Pretend robot";
 
 const guestsRefused: readonly DriveRoute[] = ["POST /drive/start", "PUT /drive/setup", "POST /drive/view", "POST /drive/menu", "POST /drive/cameras/:id/ready", "GET /drive/cameras/:id/frame"];
 
-export type DriveRouteOptions = { on: boolean; session: Session; waits: Waits; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; now?: () => number };
+export type DriveRouteOptions = { on: boolean; session: Session; waits: Waits; gadgets: Gadgets; origins: readonly string[]; guest: () => boolean; locked: () => boolean; save: (setup: Setup) => Promise<void>; heard?: (id: string) => void; now?: () => number };
 type Named = { Params: { id: string } };
 type After = { Querystring: { after?: string } };
 
@@ -69,6 +69,7 @@ export const driveModeRoutes: FastifyPluginAsync<DriveRouteOptions> = async (app
       if (route === "POST /drive/cameras/:id/frame" && notItself(asker, request.params)) return reply.code(403).send(ownCamera);
       if (!options.on) return reply.code(404).send(driveModeOff);
       askers.set(request, asker);
+      if (asker.gadget !== null) options.heard?.(asker.gadget.id);
       if (route === "POST /drive/stop") return session.stop("asked");
       const no = shut(route);
       if (no !== null) return reply.code(no.code).send(no.words);

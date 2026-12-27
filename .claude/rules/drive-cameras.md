@@ -21,4 +21,6 @@ paths:
 - `cameras/esp32/eye.h` is the same rules in plain C++ with no Arduino in it, so `g++` can test it: `Kit` is everything the chip does. `esp32.ino` is only the chip: Wi-Fi, the certificate, the camera, the light. Keep it that way. Its folder has to be called `esp32`, as its `.ino` is, or the Arduino IDE won't open it, and the IDE builds every `.cpp` beside it, which is why the test is in `test/`.
 - `camera_key.h` comes from `camera-file.ts`. A new name in it goes in the program too (`test.sh` compares them). It and `build/` are in `cameras/esp32/.gitignore`: a built program has the Wi-Fi's password and the key inside.
 - The board has no clock and Espressif's kit doesn't check a certificate's dates, only who signed it and its name. Never `setInsecure`.
+- `eyeIdOf` puts `phone-` before `camera-<number>`, because those are the camera boards' own ids and the newest with an id has it: a phone called Camera 1 would stop the first board.
+- A camera board and a handheld aren't Picos, and `deviceFiles` (API) and `ownFiles` (page) are what say so: no version, no drawing, nothing to fit. A handheld's set-up is asked for the address alone (`onlyAddress`), since it joins the Wi-Fi by its own settings.
 - The words for a camera's and a handheld's file are `ownFiles` in `hub/gadgets-pico.js`. `sayFile` swaps them in and puts a Pico's back.

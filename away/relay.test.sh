@@ -134,6 +134,19 @@ has "so is its Tailscale address" "isn't a hotspot's address" "$out"
 check "nothing listened there" "0" "$(opened)"
 out=$(phone "$usual" hub.home 0.0.0.0)
 check "nor on every address at once" "0" "$(opened)"
+out=$(phone "$usual" hub.home 10.20.30.40)
+has "nor on the mobile network's, which looks like a hotspot's" "isn't a hotspot's address" "$out"
+check "and nothing listened there" "0" "$(opened)"
+
+cafe=$'lo 127.0.0.1\nrmnet1 10.20.30.40\nwlan0 192.168.1.30'
+for answer in n "" yes; do
+  out=$(phone "$cafe" hub.home 192.168.1.30)
+  has "typed in, the address of a Wi-Fi it has joined still needs a plain y, not '$answer'" "Nothing was opened. Turn Wi-Fi off" "$out"
+  check "so on somebody else's Wi-Fi nothing listened" "0" "$(opened)"
+done
+unset answer
+out=$(phone "$cafe" hub.home 192.168.1.30)
+has "a phone whose hotspot really has that name can still say so" "through 192.168.1.30," "$out"
 
 out=$(PRETEND_HUB=1 phone "$usual")
 has "with no way to the hub it says what to check" "can't reach hub.home" "$out"

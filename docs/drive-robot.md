@@ -54,7 +54,7 @@ Do this first, with nothing wired.
 2. In the laptop's browser, on the hub's Gadgets page, add a **Robot**. Leave **Wheels** and **Sweeping distance sensor** ticked. Make its set-up file with your Wi-Fi's name and password and the server's address at home, and save it. If the page says something has to be switched on or copied first, do that and come back.
 3. Open the set-up file in [Thonny](https://thonny.org). At the bottom right it should say MicroPython (Raspberry Pi Pico): if not, click there and pick it. Press Run, once. It says Set up, then Restarting, then Connection lost in red. That's right. Don't press Stop. Close Thonny and delete the file: your Wi-Fi password is in it.
 4. Leave it plugged in for two minutes while it fetches its own program.
-5. Drive mode has to be switched on at the hub, once: `DRIVE_MODE=on` in `api/.env`, then `docker compose up -d --wait api` from `~/docker` on the server. After that the drive page opens from Workshop on your phone.
+5. Drive mode has to be switched on at the hub, once: `DRIVE_MODE=on` in `api/.env`, then `docker compose up -d --wait api` from `~/docker` on the server. After that, on your phone open More, then Workshop, then **Drive mode**.
 
 **You should see:** Heard just now, beside the robot on the Gadgets page, and the drive page on your phone.
 
@@ -76,9 +76,9 @@ A servo's plug is three little sockets: push a jumper wire into each. Push the w
 
 **Check before the cells go in.** Follow every wire on the plus rail with a finger. It should reach the motor box's red lead and the servo's red wire, and nothing else. No wire goes from the plus rail to the Pico. With a meter on its beep setting, plus rail to minus rail must not beep.
 
-Put the cells in, each one's flat end against its spring, switch the motor box on if it has a switch, and plug the small box into the Pico. **Wait half a minute** while it finds the hub. On your phone open the drive page, turn drive mode on with the real robot, hold the left stick and push it up.
+Put the cells in, each one's flat end against its spring, switch the motor box on if it has a switch, and plug the small box into the Pico. **Wait half a minute** while it finds the hub. On your phone open Drive mode and tap **Start**. Put a thumb on the left stick and push it up: a thumb on it is how you say go.
 
-**You should see:** the wheel turns while you hold the stick, and stops when you let go.
+**You should see:** the wheel turns while your thumb's on the stick, and stops when you lift it.
 
 - **Nothing moves:** is the motor box switched on, is pin 3 joined to the minus rail, and does the Gadgets page say it was heard?
 - **It turns when nothing's held:** see the next step.
@@ -86,7 +86,7 @@ Put the cells in, each one's flat end against its spring, switch the motor box o
 ## 3. Make it stand still
 An FS90R stops when it's told "1500", but each one's idea of 1500 is slightly off. With drive mode on and nothing held, look at the wheel.
 
-If it creeps, there's a tiny adjuster in a small hole in the servo's case, at the end away from the shaft. It isn't one of the four corner screws. Turn it gently with the small screwdriver, a hair at a time, until the wheel stops. It only goes part of the way round, so don't force it. Or leave it alone and use that wheel's **trim** in the drive menu: change it by 5 at a time, up or down, until it stops.
+If it creeps, there's a tiny adjuster in a small hole in the servo's case, at the end away from the shaft. It isn't one of the four corner screws. Turn it gently with the small screwdriver, a hair at a time, until the wheel stops. It only goes part of the way round, so don't force it. Or leave it alone and nudge it from the phone: tap **Menu**, then **Two wheels**, then **Left wheel**, and tap **Nudge up** or **Nudge down** until it stops. **Hold to spin it** there turns that one wheel, so you can see which is which.
 
 **You should see:** a still wheel.
 
@@ -114,7 +114,7 @@ Tape both servos to a box, taller than the wheels and narrow enough for a wheel 
 - Down: both roll towards you.
 - Right: the left wheel rolls away, the right one rolls back.
 
-If a wheel goes the wrong way, change that wheel's **flip** in the drive menu. No wire has to move. Then do step 3 again for this wheel.
+If a wheel goes the wrong way, tap **Menu**, **Two wheels**, that wheel, then **Turn it round**. No wire has to move. Then do step 3 again for this wheel.
 
 ## 6. The sensor
 Power off.
@@ -170,16 +170,16 @@ Leave the cells where you can reach them, and keep every wire clear of the wheel
 **You should see:** with the cells in and nothing switched on, it stands level and doesn't tip when you nudge it. The wheels won't roll when you push it: that's their gears.
 
 ## 8. On the floor
-Put it on the floor with a clear metre all round, then power on and wait half a minute. Set the most speed to 20 in the drive menu. Forwards, back, left, right. Then drive it at a wall and keep pushing: it slows from 40 cm and stops at about 15.
+Put it on the floor with a clear metre all round, then power on and wait half a minute. Tap **Menu**, then **Slower** until the top speed says 20%. Forwards, back, left, right. Then drive it at a wall and keep pushing: it slows from 40 cm and stops at about 15.
 
-Turn the speed up a step at a time, and only when it stops where you expect.
+Tap **Faster** a step at a time, and only when it stops where you expect.
 
 **You should see:** it goes where you push. A gentle curve when you ask for straight on is normal, since no two motors match: steer a little.
 
 **Know what it can't see.** Curtains, bedding, cushions and thin chair legs often give no echo. It has no idea about stairs. It only looks ahead, never behind.
 
 ## Three wheels
-Same Pico, same program. Once it's wired, pick **three wheels** in the drive menu: it stops first, then changes over.
+Same Pico, same program. Once it's wired, tap **Menu**, **Two wheels**, then **Three wheels**: it stops first, then changes over.
 
 | Wheel | Where it sits | Orange goes to |
 |---|---|---|

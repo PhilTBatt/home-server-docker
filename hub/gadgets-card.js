@@ -2,7 +2,7 @@
 import { clearLoad, sayLoad } from "./load-line.js";
 import { loadMenuOrder, showMenuOrder, wireMenuOrder } from "./gadgets-menu.js";
 import { emptyBluetooth, readBluetooth, stopBluetooth, wireBluetooth } from "./gadgets-bluetooth.js";
-import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, updateBox, wirePico } from "./gadgets-pico.js";
+import { addAgain, boardLine, forgetPico, isPicoReply, isPicoSide, isSetUp, lampLines, lastHeard, notHeardSays, notSetUpSays, offSays, onLine, onlyOneFits, optionRows, ownFiles, picoActs, picoNow, programLine, readingsLine, sendsReadings, showPane, updateBox, wirePico } from "./gadgets-pico.js";
 import { isDial, isFitted, isTag, picoButtonName, picoDrawing } from "./gadgets-shapes.js";
 import { emptyBoards, leaveOut, readSensors, sensorWhen, wireBoards } from "./room-sensors.js";
 
@@ -304,6 +304,7 @@ const padDrawing = { viewBox: "0 0 320 216", body: padBody, marks: padMarks, sha
  */
 function drawingOf(gadget, off = false) {
   if (gadget.kind === "pad") return padDrawing;
+  if (Object.hasOwn(ownFiles, gadget.kind)) return null;
   return gadget.parts === undefined && !off ? null : picoDrawing(gadget, partName);
 }
 
@@ -548,6 +549,7 @@ export function playlistsFrom(reply) {
 }
 
 export const tokenNote = "The token is shown this once: the hub keeps only a fingerprint of it. Put it where this gadget keeps its token.";
+export const fileTokenNote = "The token is shown this once: the hub keeps only a fingerprint of it. Set it up again is easier: it makes a new token and the file that holds it.";
 export const picoTokenNote = "The token is shown this once: the hub keeps only a fingerprint of it. On the Pico it's the TOKEN line in secrets.py. Set it up again is easier: it makes a new token and the file that puts it on.";
 
 /**
@@ -1057,7 +1059,7 @@ async function newToken(gadget, from) {
   showPane("gadgets-token", `${gadget.name}'s token`);
   /** @type {HTMLTextAreaElement} */ (part("gadgets-lines")).value = reply.token;
   part("gadgets-copied").textContent = "";
-  part("gadgets-where").textContent = gadget.parts === undefined ? tokenNote : picoTokenNote;
+  part("gadgets-where").textContent = Object.hasOwn(ownFiles, gadget.kind) ? fileTokenNote : gadget.parts === undefined ? tokenNote : picoTokenNote;
   const sheet = /** @type {HTMLDialogElement} */ (part("gadgets-sheet"));
   if (!sheet.open) sheets?.open(sheet, from);
 }
@@ -1284,7 +1286,7 @@ function gadgetRow(gadget, now) {
   const plan = drawingOf(gadget, off);
   if (plan !== null) row.append(drawing(gadget, plan, keys));
   if (plan !== null && plan.shapes.length > 0) row.append(made("p", "small", off || (pico && !isSetUp(gadget)) ? tapOneSays : `Press a button on it and it lights up here. ${tapOneSays}`));
-  if (gadget.parts?.length === 0) row.append(made("p", "small", nothingFittedSays));
+  if (gadget.parts?.length === 0 && plan !== null) row.append(made("p", "small", nothingFittedSays));
   else if (gadget.parts !== undefined && plan !== null && plan.shapes.length > 0 && !onlyOneFits(picoRead?.reply ?? null, gadget.kind, gadget.parts)) row.append(made("p", "small", `Fitted: ${gadget.parts.map(partName).join(", ")}.`));
   const rows = (/** @type {string[]} */ buttons) => {
     const list = made("div", "options gp-list");

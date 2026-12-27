@@ -23,7 +23,7 @@ Then any of these starts a drive:
 
 A page on the wall goes away by itself after a while. While drive mode's on and its page is the one that's up, the hub keeps it there.
 
-These end it: "stop drive mode", "turn the camera off", B on the Xbox pad, the stop on any screen, guests arriving, a lockdown, a restart of the hub, driving a robot on the TV from the Robotics studio, and ten minutes with nobody driving. Stop always works, with guests here and in a lockdown too.
+These end it: "stop drive mode", "turn the camera off", B on the Xbox pad or your controller, Leave drive mode in the drive page's menu, the big Stop on the 3DS, guests arriving, a lockdown, a restart of the hub, driving a robot on the TV from the Robotics studio, and ten minutes with nobody driving. Stop always works, with guests here and in a lockdown too.
 
 ## How it goes round
 ```
@@ -34,11 +34,11 @@ Nunchuk, pad, 3DS, keys, touch --sticks--> hub --order--> robot
 Everything goes through the hub over plain https, held open where something has to arrive at once. No device talks to another. The hub's half is `api/src/modules/drive/`; the numbers and words every piece shares are `hub/drive-shared.js`, and good and bad messages are in `hub/drive-examples.json`.
 
 ## The rules of a drive
-- **Holding is how you take the controls.** The first one to hold drives. Once they've let go for half a second anyone can pick up. A controller that's already held when the hub first hears it doesn't count until it's been let go once.
+- **Holding is how you take the controls.** The first one to hold drives. Once they've let go for half a second anyone can pick up. A controller that's already held doesn't count until it's been let go once: one held when the hub first hears it, and one held while another device was driving. So a controller squashed under a cushion can't set the robot off when you let go of yours, or keep you from driving again.
 - **Anything odd, late or lost means stop.** The hub forgets sticks older than 300 ms. The robot stops by itself 400 ms after the last answer it got, whatever it was told.
-- **With the menu open nothing moves.** When it shuts, the controller has to be let go before anything can.
+- **With the menu open nothing moves.** Opened with a controller's own button, it's that one's to work. Opened by a tap, it's worked by the first controller to push or pick after that, so one that was already leaning, put down on a desk say, doesn't get it. When it shuts, the controller has to be let go before anything can.
 - **A camera only sends while drive mode is on and somebody has asked for its picture in the last 3 seconds.** A camera board shows the name you gave it on the Gadgets page.
-- **One robot at a time.** Changing between the real and the pretend one drops the controls, the menu and what the sensor heard. If one robot drops off and another answers, whoever's holding has to let go before it moves.
+- **One robot at a time.** Changing between the real and the pretend one drops the controls, the menu and what the sensor heard. If one robot drops off and another answers, whoever's holding has to let go before it moves. Stopping drive mode always goes back to the real one.
 
 ## The Xbox pad on the server
 The pad that's already joined to the server drives the real robot while drive mode's on: right trigger held to drive, left stick to go and lean, right stick to turn, Y for the next view, bumpers slower and faster, Menu for the menu, B to leave. Until it's off, those buttons do nothing else on the wall. While the wall's own menu is up, or Jarvis is asking something, the pad is the wall's and the robot stops. It also stops while another of the pad's buttons waits on the hub for longer than a blink, and when the pad has said nothing at all for three seconds, in case its battery has gone: move a stick and it goes again.

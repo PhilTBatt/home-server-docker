@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { againAfterMs, againEveryMs, createMenu, createPusher, menuOf, setupAfter, spinOf, testShare, trimStep, trimWords, wheelOf } from "./drive-menu.js";
+import { againAfterMs, againEveryMs, clearMm, createMenu, createPusher, menuOf, pushMostMs, setupAfter, spinOf, testShare, trimStep, trimWords, wheelOf } from "./drive-menu.js";
 import { lookOf } from "./drive-rig.js";
 import { limits, mix, wheelNames } from "./drive-shared.js";
 import { PageDocument, PageTarget, pageEvent } from "./page-dom.js";
@@ -20,6 +20,12 @@ test("the menu holds what the page says it does and nothing else, with going bac
   assert.deepEqual([row(menu, "view:robot")?.on, row(menu, "view:room")?.on, menu.groups[2].label], [true, false, "Top speed, now 60%"]);
   assert.deepEqual(keys(menuOf(lookOf({ want: "pretend", cameras: [], view: null }), "main")), ["drive", "slower", "faster", "wheels", "real", "camera", "try", "leave"]);
   assert.deepEqual([row(menuOf(lookOf({ setup: { ...setup, top: 20 } }), "main"), "slower")?.off, row(menuOf(lookOf({ setup: { ...setup, top: 100 } }), "main"), "faster")?.off], [true, true]);
+});
+
+test("steering by tilting is only offered where there's something to tilt, and shows whether it's on", () => {
+  assert.equal(row(menuOf(lookOf(), "main"), "tilt"), undefined);
+  assert.deepEqual([row(menuOf(lookOf(), "main", false), "tilt")?.on, row(menuOf(lookOf(), "main", true), "tilt")?.on], [false, true]);
+  assert.equal(row(menuOf(lookOf(), "wheels", true), "tilt"), undefined);
 });
 
 test("each wheel has its own page, for two wheels and for three, and one that isn't there goes back to the wheels", () => {
@@ -64,6 +70,11 @@ test("testing a wheel turns that one forwards and no other, slowly, whatever the
   }
 });
 
+test("how close is too close to try a wheel is where the robot starts to hold back", () => {
+  const sweep = readFileSync(new URL("./circuits/boards/part_sweep.py", import.meta.url), "utf8");
+  assert.equal(clearMm, Number(/^SLOW_MM = (\d+)$/m.exec(sweep)?.[1]));
+});
+
 test("pushing past half moves one row, held it goes on after half a second, and only a fresh press picks", () => {
   const pusher = createPusher();
   const held = (/** @type {number} */ drive, go = false) => ({ drive, go });
@@ -79,6 +90,21 @@ test("pushing past half moves one row, held it goes on after half a second, and 
   assert.deepEqual(pusher.read(null, 1050), { move: 0, pick: false });
   pusher.reset();
   assert.deepEqual(pusher.read(held(0, true), 1100), { move: 0, pick: false });
+});
+
+test("a push that never comes back isn't a hand: after three seconds the highlight stops, and a new push moves it again", () => {
+  const pusher = createPusher();
+  let moves = 0;
+  let last = 0;
+  for (let at = 0; at < 20_000; at += 16) {
+    if (pusher.read({ drive: -1, go: false }, at).move === 0) continue;
+    moves++;
+    last = at;
+  }
+  assert.ok(moves >= 10 && moves <= 14 && last < pushMostMs, `${moves} rows, the last at ${last}`);
+  assert.equal(pusher.read({ drive: 0, go: false }, 20_016).move, 0);
+  assert.equal(pusher.read({ drive: -1, go: false }, 20_032).move, 1);
+  assert.equal(pusher.read({ drive: -1, go: false }, 20_032 + againAfterMs).move, 1);
 });
 
 test("the highlight goes round, stays where it was when the menu's drawn again, and a tap picks what's tapped", () => {

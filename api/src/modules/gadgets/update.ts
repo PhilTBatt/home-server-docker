@@ -10,6 +10,7 @@ export type UpdateView = { runs: string | null; heardAt: string | null; ready: b
 export type Heard = { have: string | null; was: string | null; board: string | null };
 export type Updates = {
   heard(id: string, told: Heard, wanted: string, now: number): boolean;
+  seen(id: string, now: number): void;
   allow(id: string, now: number, ms?: number): void;
   ready(id: string, wanted: string): boolean;
   view(id: string, wanted: string, now: number): UpdateView;
@@ -18,7 +19,7 @@ export type Updates = {
   forget(id: string): void;
 };
 
-type Kept = { runs: string | null; at: number; board: string | null; until: number; asked: string | null; last: UpdateLast | null };
+type Kept = { runs: string | null; at: number; seen: number; board: string | null; until: number; asked: string | null; last: UpdateLast | null };
 
 export function readVersion(value: unknown): string | null {
   return typeof value === "string" && versionPattern.test(value) ? value : null;
@@ -42,7 +43,7 @@ export function createUpdates(): Updates {
   const of = (id: string): Kept => {
     const found = kept.get(id);
     if (found !== undefined) return found;
-    const made: Kept = { runs: null, at: 0, board: null, until: 0, asked: null, last: null };
+    const made: Kept = { runs: null, at: 0, seen: 0, board: null, until: 0, asked: null, last: null };
     kept.set(id, made);
     return made;
   };
@@ -67,6 +68,9 @@ export function createUpdates(): Updates {
       one.asked = wanted;
       return true;
     },
+    seen(id, now) {
+      of(id).seen = now;
+    },
     allow(id, now, ms = tapMs) {
       const one = of(id);
       one.until = now + ms;
@@ -78,7 +82,8 @@ export function createUpdates(): Updates {
     view(id, wanted, now) {
       const one = kept.get(id);
       if (one === undefined) return { runs: null, heardAt: null, ready: false, allowed: 0, last: null, board: null };
-      return { runs: one.runs, heardAt: one.at > 0 ? new Date(one.at).toISOString() : null, ready: one.at > 0 && one.runs !== wanted, allowed: Math.max(0, Math.ceil((one.until - now) / 1000)), last: one.last, board: one.board };
+      const newest = Math.max(one.at, one.seen);
+      return { runs: one.runs, heardAt: newest > 0 ? new Date(newest).toISOString() : null, ready: one.at > 0 && one.runs !== wanted, allowed: Math.max(0, Math.ceil((one.until - now) / 1000)), last: one.last, board: one.board };
     },
     board: (id) => kept.get(id)?.board ?? null,
     heardAt: (id) => {

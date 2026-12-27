@@ -25,7 +25,7 @@ export type DriveModeSetUp = {
   guest: () => boolean;
   locked: () => boolean;
   held: () => boolean;
-  gadgets: Pick<GadgetsSetUp, "gadgets" | "takeOver">;
+  gadgets: Pick<GadgetsSetUp, "gadgets" | "takeOver" | "heard">;
   studio: Pick<Drive, "join" | "stop" | "look">;
   wall?: Pick<JarvisDesk, "keepPage">;
 };
@@ -82,7 +82,7 @@ export function setUpDriveMode(app: FastifyInstance, wiring: DriveModeSetUp): Se
       return { press: { move: "close" } };
     });
   }
-  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, now: wiring.now });
+  app.register(driveModeRoutes, { prefix: wiring.prefix, on: wiring.on, session, waits, gadgets: wiring.gadgets.gadgets, origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, save, heard: (id) => wiring.gadgets.heard(id), now: wiring.now });
   app.addHook("preClose", async () => {
     session.stop("closing");
     waits.close();

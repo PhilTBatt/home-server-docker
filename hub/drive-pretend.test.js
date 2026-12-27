@@ -218,9 +218,9 @@ test("the 3D and the robot are in the worker's file alone, which names no other 
   const built = await build({ entryPoints: ["src/drive-pretend-worker.tsx"], bundle: true, minify: true, format: "esm", target: "es2020", legalComments: "none", write: false, logLevel: "silent", absWorkingDir: here, metafile: true });
   const inputs = Object.keys(built.metafile.inputs);
   assert.ok(inputs.some((name) => name.includes("node_modules/three/")));
-  assert.deepEqual([...new Set(inputs.filter((name) => name.startsWith("node_modules/")).map((name) => name.split("/")[1]))], ["three"], "no other package");
+  assert.deepEqual([...new Set(inputs.flatMap((name) => /(?:^|\/)node_modules\/([^/]+)/.exec(name)?.[1] ?? []))], ["three"], "no other package");
   assert.equal(inputs.some((name) => /rapier|physics|src\/robots/.test(name)), false);
-  const mine = inputs.filter((name) => !name.startsWith("node_modules/")).map((name) => read(`./${name}`));
+  const mine = inputs.filter((name) => !name.includes("node_modules/")).map((name) => read(`./${name}`));
   for (const text of [...mine, read("./drive-pretend.js"), read("./drive-pretend-page.js")]) {
     assert.doesNotMatch(text, /https?:|localStorage|indexedDB|caches|console\.|\.innerHTML|WebSocket|RTCPeer/);
     assert.doesNotMatch(text, /^\s*\/\/(?! @ts-check)|\/\*(?!\*)/m, "no comments");

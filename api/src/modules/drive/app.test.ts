@@ -109,6 +109,16 @@ test("his phone changes things only from the hub's own page, and a camera board 
   assert.deepEqual((await look()).cameras.map((one) => one.name), ["My camera"], "a board is called what he called it");
 });
 
+test("a 3DS or a camera board counts as heard from by using drive mode, one that's refused doesn't, and neither says a program version", async (t) => {
+  const { ask, hand, camera } = await hubWith(t);
+  const shown = async () => ((await ask("login", "GET", "/gadgets")).body as { gadgets: { id: string; kind: string; version?: string; parts: string[]; update: { heardAt: string | null; ready: boolean } }[] }).gadgets;
+  await hand("handheld", "handheld")(false);
+  assert.equal((await ask("camera", "GET", "/drive")).code, 403);
+  assert.deepEqual((await shown()).map(({ kind, update }) => [kind, update.heardAt !== null]), [["handheld", true], ["camera", false]], "one that was refused isn't counted");
+  assert.equal((await camera("camera-1", "Room", -1, "camera")).code, 200);
+  assert.deepEqual((await shown()).map(({ kind, version, parts, update }) => [kind, version, parts, update.heardAt !== null, update.ready]), [["handheld", undefined, [], true, false], ["camera", undefined, [], true, false]]);
+});
+
 test("what isn't the right shape, too big, not a picture or too often is refused in one plain sentence, and a stop with a broken body still stops", async (t) => {
   const { ask, start, look, hand, camera } = await hubWith(t);
   assert.deepEqual((await ask("login", "POST", "/drive/start", '{"robot":')).body, wrongShape);

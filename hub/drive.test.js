@@ -11,7 +11,7 @@ import { PageElement, pageEvent } from "./page-dom.js";
 import { offline, openPage, replied } from "./page-rig.js";
 
 /** @typedef {import("./drive-shared.js").Look} Look */
-/** @typedef {{ parts: any, on: boolean, held: any, there: any[], starts: number, stops: number }} StandSticks */
+/** @typedef {{ parts: any, on: boolean, held: any, there: any[], starts: number, stops: number, tilts: number, canTilt: boolean }} StandSticks */
 
 const html = readFileSync(new URL("./drive.html", import.meta.url), "utf8");
 const here = /** @type {{ sticks: boolean, pretend: boolean }} */ ({ sticks: true, pretend: true });
@@ -41,13 +41,18 @@ async function openDrive({ look = { on: false, stopped: "off" }, status = 200, m
   /** @type {Set<() => void>} */
   const waiting = new Set();
   /** @type {StandSticks} */
-  const sticks = { parts: null, on: false, held: null, there: [{ kind: "keys", name: "Keyboard" }], starts: 0, stops: 0 };
+  const sticks = { parts: null, on: false, held: null, there: [{ kind: "keys", name: "Keyboard" }], starts: 0, stops: 0, tilts: 0, canTilt: true };
   /** @type {{ on: boolean, stops: number, parts: any }[]} */
   const pretends = [];
   Object.defineProperty(globalThis, "driveStand", { configurable: true, value: {
     sticks: (/** @type {any} */ parts) => {
       sticks.parts = parts;
-      return { start: () => void (sticks.on = true, sticks.starts++), stop: () => void (sticks.on = false, sticks.stops++), now: () => sticks.held, there: () => sticks.there };
+      const tilt = async () => {
+        sticks.tilts++;
+        if (sticks.canTilt) sticks.there = [{ kind: "tilt", name: "This phone's tilt" }];
+        return sticks.canTilt;
+      };
+      return { start: () => void (sticks.on = true, sticks.starts++), stop: () => void (sticks.on = false, sticks.stops++), now: () => sticks.held, there: () => sticks.there, tilt };
     },
     pretend: (/** @type {any} */ parts) => {
       const one = { on: true, stops: 0, parts };
@@ -376,6 +381,7 @@ test("a wheel can be held with this page's own controller or Enter, and waits it
   drive.sticks.held = { kind: "pad", name: "Pad", go: false, drive: 0, slide: 0, spin: 0, buttons: 0 };
   await drive.pass(50, 10);
   drive.sticks.held.go = true;
+  await drive.sticks.parts.send(sticksOf({ boot: "0a0b0c0d", n: 1, kind: "pad", go: true }));
   await drive.pass(600, 10);
   assert.ok(asked > 8 && drive.sent("/sticks").at(-1).go === true);
   drive.sticks.held.go = false;
@@ -388,6 +394,134 @@ test("a wheel can be held with this page's own controller or Enter, and waits it
   drive.page.dispatchEvent(pageEvent("keyup", { key: "Enter" }));
   await drive.pass(100, 10);
   assert.equal(drive.sent("/sticks").at(-1).go, false);
+});
+
+test("picking with this page's own controller waits till the hub knows it's held, or the hub would shut the menu, hear it a moment later and drive off", async () => {
+  for (const [ends, key] of [["he lets go", "drive"], ["the hub's told", "drive"], ["the hub's told", "wheels"], ["the hub can't be told", "drive"]]) {
+    const drive = await openDrive({ look: { menu: true, stopped: "menu" } });
+    const own = (/** @type {number} */ n, /** @type {boolean} */ go) => drive.sticks.parts.send(sticksOf({ boot: "0a0b0c0d", n, kind: "pad", go }));
+    drive.sticks.held = { kind: "pad", name: "Pad", go: false, drive: 0, slide: 0, spin: 0, buttons: 0 };
+    await own(1, false);
+    if (key === "wheels") {
+      await atWheel(drive);
+      await drive.pass(50, 10);
+    }
+    await drive.pass(50, 10);
+    drive.sticks.held.go = true;
+    await drive.pass(300, 10);
+    assert.deepEqual([drive.sent("/menu"), drive.sent("/sticks").length], [[], 1], `${ends}: nothing's done yet`);
+    if (ends === "he lets go") drive.sticks.held.go = false;
+    else if (ends === "the hub's told") await own(2, true);
+    else {
+      drive.replies["POST /api/drive/sticks"] = offline;
+      await own(2, true);
+      await drive.pass(1000, 10);
+      assert.deepEqual([drive.sent("/menu"), drive.shown("drv-menu"), drive.text("drv-said")], [[], true, troubleWords.lost[0]]);
+      continue;
+    }
+    await drive.pass(50, 10);
+    assert.deepEqual(drive.sent("/menu"), [{ open: false }], ends);
+    drive.sticks.held.go = false;
+    await drive.pass(100, 10);
+  }
+});
+
+test("what the hub had heard before he let go isn't what it knows now, and a quick tap's hold may still be on its way: neither shuts the menu too soon", async () => {
+  const drive = await openDrive({ look: { menu: true, stopped: "menu" } });
+  let n = 0;
+  /** @type {(() => void)[]} */
+  const answers = [];
+  const own = (/** @type {boolean} */ go) => drive.sticks.parts.send(sticksOf({ boot: "0a0b0c0d", n: ++n, kind: "pad", go }));
+  const pad = (/** @type {boolean} */ go) => void (drive.sticks.held = { kind: "pad", name: "Pad", go, drive: 0, slide: 0, spin: 0, buttons: 0 });
+  pad(true);
+  await own(true);
+  await drive.pass(50, 10);
+  drive.forget();
+  drive.replies["POST /api/drive/sticks"] = () => new Promise((done) => answers.push(() => done({ v: 1, on: true, yours: true })));
+  pad(false);
+  void own(false);
+  await drive.pass(50, 10);
+  pad(true);
+  await drive.pass(300, 10);
+  assert.deepEqual(drive.sent("/menu"), [], "the hub's last word was from before he let go");
+  answers.shift()?.();
+  await drive.pass(20, 10);
+  void own(true);
+  await drive.pass(100, 10);
+  assert.deepEqual(drive.sent("/menu"), []);
+  pad(false);
+  await drive.pass(100, 10);
+  assert.deepEqual(drive.sent("/menu"), [], "he's let go, but the hub will hear that he held first");
+  answers.shift()?.();
+  await drive.pass(50, 10);
+  assert.deepEqual(drive.sent("/menu"), [{ open: false }]);
+
+  await drive.click("drv-open");
+  await drive.pass(100, 10);
+  drive.forget();
+  void own(true);
+  void own(false);
+  answers.shift()?.();
+  await drive.pass(20, 10);
+  pad(true);
+  await drive.pass(300, 10);
+  assert.deepEqual(drive.sent("/menu"), [], "an answer that comes after he's let go is about the one before");
+  answers.shift()?.();
+  pad(false);
+  await drive.pass(50, 10);
+  assert.deepEqual(drive.sent("/menu"), [{ open: false }]);
+});
+
+test("held while somebody else was driving, it says to let go first, and not in the half second anybody has to wait", async () => {
+  const drive = await openDrive({ look: {} });
+  const big = () => drive.page.querySelector(".drv-big")?.textContent;
+  const own = (/** @type {number} */ n, /** @type {boolean} */ go) => drive.sticks.parts.send(sticksOf({ boot: "0a0b0c0d", n, kind: "keys", go }));
+  drive.replies["POST /api/drive/sticks"] = { v: 1, on: true, yours: false, stopped: "let-go" };
+  await own(1, true);
+  await drive.pass(450, 10);
+  await own(2, true);
+  assert.equal(big(), "Hold to drive");
+  await drive.pass(500, 10);
+  await own(3, true);
+  await drive.pass(200, 10);
+  assert.equal(big(), "Let go, then hold again");
+  await own(4, false);
+  await drive.pass(600, 10);
+  assert.equal(big(), "Hold to drive");
+  drive.replies["POST /api/drive/sticks"] = { v: 1, on: true, yours: false, stopped: null };
+  await own(5, true);
+  await drive.pass(900, 10);
+  assert.equal(big(), "Hold to drive", "the one who's driving is going, so there's nothing to say yet");
+});
+
+test("a wheel isn't tried with something close in front, since the robot would hold it back or turn the other one: it says so and lets the menu back", async () => {
+  let near = /** @type {number | null} */ (390);
+  const drive = await openDrive({ look: { menu: true, stopped: "menu" }, replies: { "POST /api/drive/sticks": () => ({ v: 1, on: true, yours: true, near }) } });
+  await atWheel(drive);
+  await pressDown(drive, "spin:0");
+  await drive.pass(300, 10);
+  assert.deepEqual([drive.sent("/sticks").map((one) => one.go), drive.sent("/menu"), drive.shown("drv-menu")], [[false], [{ open: false }, { open: true }], true]);
+  assert.match(drive.text("drv-said"), /^Something's close in front/);
+  await letGo(drive);
+  drive.forget();
+  near = null;
+  await pressDown(drive, "spin:0");
+  await drive.pass(300, 10);
+  assert.equal(drive.sent("/sticks").at(-1).go, true);
+  near = 150;
+  await drive.pass(300, 10);
+  const count = drive.sent("/sticks").length;
+  await drive.pass(300, 10);
+  assert.deepEqual([drive.sent("/sticks").at(-1).go, drive.sent("/sticks").length], [false, count], "nor goes on once something is");
+  await letGo(drive);
+  drive.set({ setup: { ...lookOf().setup, wheels: "three" } });
+  await drive.click(drive.row("wheels"));
+  await drive.click(drive.row("wheel:1"));
+  drive.forget();
+  await pressDown(drive, "spin:1");
+  await drive.pass(300, 10);
+  assert.equal(drive.sent("/sticks").at(-1).go, true, "a wheel that's tried without going forwards isn't held back by it");
+  await letGo(drive);
 });
 
 test("a wheel isn't tested with no robot there, and the test ends if somebody else goes on driving", async () => {
@@ -421,6 +555,39 @@ test("what a gadget can't be seen letting go of, or would send every open screen
   await atWheel(drive);
   await press();
   assert.deepEqual([drive.text("drv-said"), drive.sent("/sticks"), drive.view.left, drive.sent("/menu")], ["Hold that one on a phone or laptop", [], [], []]);
+});
+
+test("a phone can be steered by tilting it, from a tap in the menu, and another tap goes back to the sticks on the screen", async () => {
+  const drive = await openDrive({ look: { menu: true, stopped: "menu" }, touch: true });
+  const tap = async () => {
+    await drive.click(drive.row("tilt"));
+    await drive.pass(200, 20);
+  };
+  const chosen = () => drive.row("tilt")?.classList.contains("drv-chosen");
+  assert.ok(drive.row("tilt") === null, "nothing here to tilt");
+  drive.sticks.there = [{ kind: "touch", name: "Touch" }];
+  drive.set({});
+  await drive.pass(200, 20);
+  assert.equal(chosen(), false);
+  drive.sticks.canTilt = false;
+  await tap();
+  assert.deepEqual([drive.sticks.tilts, chosen(), drive.text("drv-said")], [1, false, "This device has no tilt to read"]);
+  drive.sticks.canTilt = true;
+  await tap();
+  assert.deepEqual([drive.sticks.tilts, chosen(), drive.sticks.stops], [2, true, 0]);
+  await tap();
+  assert.deepEqual([drive.sticks.tilts, drive.sticks.stops, drive.sticks.starts, drive.sticks.on], [2, 1, 2, true], "stopping the sticks puts the tilt away");
+  const driver = (/** @type {boolean} */ go) => ({ id: "nunchuk-1", name: "Nunchuk", kind: /** @type {const} */ ("nunchuk"), go, drive: 0, slide: 0, spin: 0 });
+  drive.set({ driver: driver(false) });
+  await drive.pass(200, 20);
+  drive.set({ driver: driver(true) });
+  await drive.pass(200, 20);
+  assert.deepEqual([drive.sticks.tilts, drive.sticks.stops, drive.text("drv-said")], [2, 1, "Tap that one on the screen itself"], "a gadget can't tilt a phone for him");
+  const laptop = await openDrive({ look: { menu: true, stopped: "menu" } });
+  laptop.sticks.there = [{ kind: "touch", name: "Touch" }];
+  laptop.set({});
+  await laptop.pass(200, 20);
+  assert.ok(laptop.row("tilt") === null, "a laptop with a touch screen isn't shown the sticks, so there's no thumb to tilt with");
 });
 
 test("the pretend robot runs in the page that starts it, and stops when drive mode goes off or back to the real one", async () => {
@@ -462,6 +629,28 @@ test("one pretend robot at a time: one that's running on another device is left 
   assert.equal(drive.pretends.length, 1);
   drive.pretends[0].parts.onStop("Another pretend robot was started somewhere");
   assert.equal(drive.text("drv-said"), "Another pretend robot was started somewhere");
+});
+
+test("one waiting on another device is given a moment to answer, since the hub forgets it on a start, and only then is one run here", async () => {
+  const running = { id: "login", name: "Pretend robot", pretend: true, there: true, ageMs: 20, backMs: 30 };
+  const drive = await openDrive({ look: { on: false, stopped: "off", robot: running } });
+  drive.replies["POST /api/drive/start"] = () => drive.set({ on: true, want: "pretend", robot: null, stopped: "no-robot" });
+  await drive.click("drv-pretend");
+  await drive.pass(400, 20);
+  assert.equal(drive.pretends.length, 0, "not while the other might still answer");
+  drive.set({ robot: running, stopped: "let-go" });
+  await drive.pass(3000, 50);
+  assert.equal(drive.pretends.length, 0, "the laptop's goes on being the one");
+  drive.set({ on: false, stopped: "off" });
+  await drive.pass(100, 20);
+  await drive.click("drv-pretend");
+  await drive.pass(2000, 50);
+  assert.equal(drive.pretends.length, 1, "the other never answered");
+  drive.set({ on: false, stopped: "off", robot: running });
+  await drive.pass(100, 20);
+  await drive.click("drv-pretend");
+  await drive.pass(100, 20);
+  assert.equal(drive.pretends.length, 2, "the one just heard was this page's own, so there's nobody to wait for");
 });
 
 test("a page opened while a pretend robot's wanted and nobody's running one offers to run it here", async () => {

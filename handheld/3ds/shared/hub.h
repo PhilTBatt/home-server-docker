@@ -57,6 +57,8 @@ typedef struct {
   hand hand;
   sticks sticks;
   int want_start, want_stop, want_menu;
+  int waits;
+  int64_t refused_at;
   char want_view[17];
   int64_t note_at;
   picture pictures[3];
@@ -78,4 +80,5 @@ void hub_sleep(hub *h);
 void hub_wake(hub *h);
 void hub_scene(hub *h, scene *out);
 const picture *hub_picture(hub *h, int *fresh);
+int hub_waits(hub *h, int refused, int64_t now);
 counts hub_counts(hub *h);

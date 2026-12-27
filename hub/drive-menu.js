@@ -11,9 +11,11 @@ import { clamp, limits, tidy, wheelNames } from "./drive-shared.js";
 export const trimStep = 5;
 export const testShare = 25;
 export const testMostMs = 5000;
+export const clearMm = 400;
 export const pushedPast = 0.5;
 export const againAfterMs = 500;
 export const againEveryMs = 220;
+export const pushMostMs = 3000;
 export const shortLabel = 20;
 
 /** @param {string} words @returns {string} */
@@ -33,9 +35,10 @@ export function wheelOf(place) {
 /**
  * @param {Look} look
  * @param {string} place
+ * @param {boolean | null} [tilt]
  * @returns {Menu}
  */
-export function menuOf(look, place) {
+export function menuOf(look, place, tilt = null) {
   const { setup } = look;
   const names = wheelNames[setup.wheels];
   const wheel = wheelOf(place);
@@ -66,7 +69,7 @@ export function menuOf(look, place) {
       ...(look.cameras.length === 0 ? [] : [{ label: "View", rows: look.cameras.map((eye) => ({ key: `view:${eye.id}`, words: eye.name, on: eye.id === look.view })) }]),
       { label: `Top speed, now ${setup.top}%`, rows: [{ key: "slower", words: "Slower", off: setup.top <= limits.topLeast }, { key: "faster", words: "Faster", off: setup.top >= limits.topMost }] },
       { label: "Robot", rows: [{ key: "wheels", words: setup.wheels === "two" ? "Two wheels" : "Three wheels", more: true }, look.want === "pretend" ? { key: "real", words: "Drive the real robot" } : { key: "pretend", words: "Drive the pretend robot" }] },
-      { label: "This device", rows: [{ key: "camera", words: "Use it as a camera" }, { key: "try", words: "Try a controller" }] },
+      { label: "This device", rows: [...(tilt === null ? [] : [{ key: "tilt", words: "Steer by tilting it", on: tilt }]), { key: "camera", words: "Use it as a camera" }, { key: "try", words: "Try a controller" }] },
       { label: "", rows: [{ key: "leave", words: "Leave drive mode" }] },
     ],
   };
@@ -109,6 +112,7 @@ export function spinOf(wheels, wheel, top) {
 
 export function createPusher() {
   let way = 0;
+  let fromAt = 0;
   let nextAt = Infinity;
   let held = true;
   return {
@@ -129,8 +133,10 @@ export function createPusher() {
       const fresh = to !== way;
       way = to;
       if (to === 0) return { move: 0, pick };
-      if (fresh) nextAt = now + againAfterMs;
-      else if (now >= nextAt) nextAt = now + againEveryMs;
+      if (fresh) {
+        fromAt = now;
+        nextAt = now + againAfterMs;
+      } else if (now >= nextAt && now - fromAt < pushMostMs) nextAt = now + againEveryMs;
       else return { move: 0, pick };
       return { move: to, pick };
     },

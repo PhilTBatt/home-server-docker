@@ -29,6 +29,7 @@ import { setUpPageFavourites } from "./modules/wall/favourite-routes.js";
 import { starredMap, type PageFavourites } from "./modules/wall/favourites.js";
 import { createLook } from "./modules/look/look.js";
 import { hisNeeds } from "./modules/look/pages/ask.js";
+import { drivePageId } from "./modules/look/pages/drive.js";
 import { lookHome, lookPages, type LookParts } from "./modules/look/pages/index.js";
 import { printerPartsOf } from "./modules/look/pages/printer.js";
 import { openedFor } from "./modules/look/pages/train.js";
@@ -1447,7 +1448,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   }
   app.register(privacy, { prefix: "/privacy", stores: privacyStores, forget: options.config.privacy?.forget === true, jarvis: privacyDesk, guest: () => guestNow() });
   const jarvisHas = (key: string) => (jarvisSwitches.view(Date.now())?.switches ?? []).some(([name, value]) => name === key && value === "on");
-  const lookThere = (id: string) => wallLook.has(id) && !binnedPage(id);
+  const lookThere = (id: string) => wallLook.has(id) && !binnedPage(id) && (id !== drivePageId || options.config.driveMode?.on === true);
   const guestHides = hiddenLook(options.config.wall.privatePages, "guest");
   const lookListed = (guest: boolean) => listedNow(lookThere, guest ? guestHides.page : () => false, pageFavourites.favourites.list());
   const lookMost = async (at: Date) => mostOpened((await appOpens.view(at)).opened, (id) => resolvePage(id)?.page ?? null, lookThere);

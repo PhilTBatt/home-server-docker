@@ -277,7 +277,7 @@ static void draw_map(canvas *c, const scene *s) {
     paint_line(c, middle + 6, foot + 6, middle, foot - 8, 3, TEXT, 255);
     paint_line(c, middle - 6, foot + 6, middle + 6, foot + 6, 3, TEXT, 255);
     if (m->count == 0) paint_words(c, small_words, (int)middle, MAP_Y + 10, MAP_WIDE - 16, to_middle, FAINT, "Nothing on the map yet");
-  } else paint_words(c, small_words, (int)middle, MAP_Y + 10, MAP_WIDE - 16, to_middle, FAINT, "No robot, so no map");
+  } else if (m->count == 0) paint_words(c, small_words, (int)middle, MAP_Y + 10, MAP_WIDE - 16, to_middle, FAINT, "No robot, so no map");
   canvas_whole(c);
 }
 

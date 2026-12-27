@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { readCircuit, wireColours, type Part, type Wire } from "../circuits/model.js";
 import { starters } from "../circuits/starters.js";
@@ -20,6 +21,13 @@ test("there is a walk-through for each sensor board, the light strips and the do
   }
   assert.equal(guideNamed("The Room Board."), guideById("room"));
   assert.equal(guideNamed("kettle"), null);
+});
+
+test("Claude's tool names every walk-through there is, so none has to be guessed", () => {
+  const tools = readFileSync(new URL("../../../../mcp/src/tools.ts", import.meta.url), "utf8");
+  const words = /name: "get_build_guide",\n    description: "([^"]+)"/.exec(tools)?.[1] ?? "";
+  assert.match(words, /^The build walk-throughs/);
+  for (const { id } of guides) assert.match(words, new RegExp(`[(, ]${id}[,)]`), `${id} isn't in the tool's words`);
 });
 
 test("a board's walk-through takes its wiring from the starter: every wire it shows is there, named by its colour and both holes, and every wire and part is shown once", () => {

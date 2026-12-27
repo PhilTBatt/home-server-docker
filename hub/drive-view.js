@@ -53,7 +53,10 @@ export const holdWords = {
   handheld: "Hold L or R, and use the Circle Pad",
   keys: "Hold Space, and steer with W, A, S and D",
   touch: "Put a thumb on the left stick",
+  tilt: "Put a thumb on the left stick, and tilt the phone",
 };
+
+export const againWords = "Let go, then hold again";
 
 /** @type {Partial<Record<import("./drive-shared.js").Stopped, string>>} */
 export const helpWords = {
@@ -132,10 +135,10 @@ export function delayWords(ms) {
 }
 
 /**
- * @param {{ look: Look | null, trouble: Trouble | null, ageMs: number | null, hold: SticksKind | null, menus?: boolean }} now
+ * @param {{ look: Look | null, trouble: Trouble | null, ageMs: number | null, hold: SticksKind | null, menus?: boolean, again?: boolean }} now
  * @returns {Words}
  */
-export function saysFor({ look, trouble, ageMs, hold, menus = false }) {
+export function saysFor({ look, trouble, ageMs, hold, menus = false, again = false }) {
   if (trouble !== null) return { big: troubleWords[trouble][0], small: troubleWords[trouble][1], firm: true };
   if (look === null) return { big: "", small: "Finding the hub", firm: true };
   if (!look.on) return { big: stopWords.off, small: "Say “enter drive mode”", firm: true };
@@ -145,6 +148,7 @@ export function saysFor({ look, trouble, ageMs, hold, menus = false }) {
   const picture = eye === null ? "No camera is on yet" : ageMs === null ? `Waiting for a picture from ${eye.name}` : old ? `This picture is ${seconds} seconds old` : "";
   if (look.stopped === null) return { big: picture, small: "", firm: picture !== "" };
   if (look.stopped === "menu" && menus) return { big: "", small: "", firm: true };
+  if (look.stopped === "let-go" && again) return { big: againWords, small: "", firm: true };
   if (look.stopped === "let-go") return { big: stopWords["let-go"], small: picture || (hold === null ? "" : (holdWords[hold] ?? "")), firm: picture !== "" };
   const pretend = look.stopped === "no-robot" && look.want === "pretend";
   return { big: stopWords[look.stopped], small: pretend ? "The pretend one runs on the screen that started it" : (helpWords[look.stopped] ?? picture), firm: true };
@@ -388,10 +392,10 @@ function say(element, words) {
  * @param {{
  *   host: HTMLElement, ask: Ask, clock?: Clock, changes?: boolean,
  *   heard?: (look: Look) => void, troubled?: (trouble: Trouble | null) => void,
- *   hold?: () => SticksKind | null, hidden?: () => boolean, size?: () => { w: number, h: number, sharp: number },
+ *   hold?: () => SticksKind | null, again?: () => boolean, hidden?: () => boolean, size?: () => { w: number, h: number, sharp: number },
  * }} parts
  */
-export function createView({ host, ask, clock = ownClock(), changes = false, heard, troubled, hold = () => null, hidden = () => document.hidden, size }) {
+export function createView({ host, ask, clock = ownClock(), changes = false, heard, troubled, hold = () => null, again = () => false, hidden = () => document.hidden, size }) {
   const root = made("div", "drv");
   const picture = /** @type {HTMLCanvasElement} */ (made("canvas", "drv-picture"));
   const over = made("div", "drv-over");
@@ -584,7 +588,7 @@ export function createView({ host, ask, clock = ownClock(), changes = false, hea
 
   const paintWords = () => {
     const now = clock.now();
-    const said = saysFor({ look, trouble, ageMs: liveMs(), hold: look?.driver?.kind ?? hold(), menus: changes });
+    const said = saysFor({ look, trouble, ageMs: liveMs(), hold: look?.driver?.kind ?? hold(), menus: changes, again: again() });
     const key = `${said.big}\n${said.small.replace(/\d+/, "")}`;
     if (key !== wordsKey) {
       wordsKey = key;
