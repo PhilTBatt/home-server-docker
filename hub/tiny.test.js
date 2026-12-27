@@ -156,7 +156,7 @@ test("the frame is never given the hub's origin, a way to move the page that hol
   assert.doesNotMatch(holder, refusedInTheFrame);
 });
 
-test("Caddy lets only the hub's own pages frame the folder, and only the phone's page for it frame the hub's own files", () => {
+test("Caddy lets only the hub's own pages frame the folder, and only the phone's page for it and the wall frame the hub's own files", () => {
   assert.match(caddy, /\n\t\t@tiny path \/tiny\/\*\n\t\theader @tiny Content-Security-Policy "frame-ancestors 'none'" "frame-ancestors 'self'"\n\t\theader @tiny X-Frame-Options SAMEORIGIN\n\t\theader @tiny Access-Control-Allow-Origin \*\n/);
-  assert.match(caddy, /\n\t\t@tiny_holder path \/tiny\.html\n\t\theader @tiny_holder Content-Security-Policy "frame-src " "frame-src 'self' "\n/);
+  assert.match(caddy, /\n\t\t@tiny_holder path \/tiny\.html \/wall\.html\n\t\theader @tiny_holder Content-Security-Policy "frame-src " "frame-src 'self' "\n/);
 });

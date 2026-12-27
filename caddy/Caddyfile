@@ -160,7 +160,7 @@ https://hub.home, https://{$HUB_HOSTNAME:hub-hostname-unset.invalid} {
 		header @tiny Content-Security-Policy "frame-ancestors 'none'" "frame-ancestors 'self'"
 		header @tiny X-Frame-Options SAMEORIGIN
 		header @tiny Access-Control-Allow-Origin *
-		@tiny_holder path /tiny.html
+		@tiny_holder path /tiny.html /wall.html
 		header @tiny_holder Content-Security-Policy "frame-src " "frame-src 'self' "
 		root * /srv/hub
 		file_server {

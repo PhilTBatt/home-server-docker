@@ -122,7 +122,7 @@ test("what's private for the new pages is private in code, tab by tab, and the r
   const shown = wallTabs.filter((tab) => !guest.tab(tab.page, tab.id)).map((tab) => `${tab.page} ${tab.id}`);
   for (const page of ["daymap", "security", "train", "games", "printer"]) assert.ok(guest.page(page) && !shown.some((one) => one.startsWith(`${page} `)), page);
   assert.deepEqual(shown.filter((one) => one.startsWith("server ")), ["server server"], "guests see the city and no more of the server");
-  assert.deepEqual(shown.filter((one) => one.startsWith("how ")), ["how how", "how listens", "how thinks", "how answers"]);
+  assert.deepEqual(shown.filter((one) => one.startsWith("how ")), ["how how", "how listens", "how thinks", "how answers", "how tiny"]);
   assert.deepEqual(shown.filter((one) => one.startsWith("settings ")), ["settings wifi"], "guests get the Wi-Fi and none of the switches");
   assert.ok(!shown.includes("calendar reminder") && shown.includes("calendar month"));
   for (const page of ["calendar", "weather", "departures", "ask", "library", "music", "bench", "sky", "dealwatch", "settings"]) assert.equal(guest.page(page), false, page);

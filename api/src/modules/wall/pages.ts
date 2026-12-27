@@ -8,9 +8,10 @@ export const pageShortestSeconds = 10;
 export const pageLongestSeconds = 600;
 export const pageHeldLongestMs = 43_200_000;
 export const showOffShownMs = 160_000;
+export const tinyShownMs = 300_000;
 
 export function usualShownMs(id: string): number {
-  return id === "showoff" ? showOffShownMs : pageShownMs;
+  return id === "showoff" ? showOffShownMs : id === "tiny" ? tinyShownMs : pageShownMs;
 }
 
 export function isPageSeconds(value: unknown): value is number {

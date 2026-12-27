@@ -155,6 +155,15 @@ test("where a tab's name already means something to him, the old meaning is what
   assert.deepEqual(words, ["Carry on: show control"]);
 });
 
+test("the tiny AI opens however its letters are written, for a while, kept up or by its name with How Jarvis works open, and a question about it is still a question", () => {
+  for (const said of ["Show me the tiny AI.", "Show me the tiny A.I.", "Jarvis, show me the tiny AI on the wall please", "Put the tiny AI on the TV", "Show me how the tiny AI thinks"]) assert.deepEqual(codeWordIn(said, true, true, true, pages, true, true, true), { kind: "page", id: "tiny" }, said);
+  assert.deepEqual(moreWordIn("show me the tiny AI for ten minutes", { pages, music: true }), { kind: "page for", id: "tiny", seconds: 600 });
+  for (const said of ["keep the tiny AI up", "leave the tiny AI up"]) assert.deepEqual(pinWordIn(said, pages, true), { kind: "keep", page: "tiny" }, said);
+  assert.deepEqual(pinWordIn("keep the tiny AI up for an hour", pages, true), { kind: "for", page: "tiny", minutes: 60 });
+  assert.equal(bareTabIn("The tiny AI", pages, "how"), "tiny");
+  assert.deepEqual([bareTabIn("The tiny AI", pages, "server"), codeWordIn("How does the tiny AI work?", true, true, true, pages, true, true, true)], [null, null]);
+});
+
 test("next tab and previous tab move the wall's tab with or without the trackpad's switch, and are never a question", async () => {
   for (const [words, move] of [[nextTabWords, "nexttab"], [previousTabWords, "previoustab"]] as const) {
     for (const said of words) for (const moves of [true, false]) assert.deepEqual(codeWordIn(`${said}, please.`, true, true, true, pages, true, true, moves), { kind: "page move", move }, said);

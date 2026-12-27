@@ -401,7 +401,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if (place === null) return { code: 404, body: pageGone };
     const name = asked as string;
     const page = place.page;
-    const seconds = body.seconds === undefined ? usualShownMs(page) / 1000 : (body.seconds as number);
+    const seconds = body.seconds === undefined ? usualShownMs(name) / 1000 : (body.seconds as number);
     if (cardOnlyPages.includes(page)) {
       app.log.info({ page: { id: page, by: body.by, refused: "card only" } }, "a page that only a card opens wasn't opened by name");
       return { code: 409, body: pageByCardOnly };
@@ -457,7 +457,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if (open !== null) show?.takenOver(at);
     app.log.info({ move: { do: move, by, phrase: movePhrases[move], open: page, tab: target } }, "the wall's page was moved");
     const title = open === null ? homeTabs.find((tab) => tab.id === target)?.title : titleOfTab(target);
-    return { code: 200, body: { move, phrase: movePhrases[move], open: page, tab: target, seconds: pageShownMs / 1000, title: title ?? target } };
+    return { code: 200, body: { move, phrase: movePhrases[move], open: page, tab: target, seconds: usualShownMs(target) / 1000, title: title ?? target } };
   };
 
   const upNow = (name: string): boolean => {

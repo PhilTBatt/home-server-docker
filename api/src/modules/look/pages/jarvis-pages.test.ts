@@ -30,7 +30,7 @@ test("each of the three pages answers the wall only while it's open, with Jarvis
   assert.equal((await app.inject({ method: "POST", url: "/wall/jarvis/switches", headers: jarvis, payload: { switches: { JARVIS_EARS: "push", JARVIS_VOICE: "piper", JARVIS_HUB_TOOLS: "on" } } })).statusCode, 200);
   const how = (await look("how")).page;
   assert.equal(how.tabs[0].body?.big, "Hold to talk");
-  assert.deepEqual(how.tabs.map((tab) => [tab.id, tab.body === null]), [["how", false], ["listens", false], ["thinks", false], ["answers", false], ["brain", true]]);
+  assert.deepEqual(how.tabs.map((tab) => [tab.id, tab.body === null]), [["how", false], ["listens", false], ["thinks", false], ["answers", false], ["brain", true], ["tiny", false]]);
   assert.equal((await look("how", "brain")).page.tabs[4].body?.big, "Waiting for him");
 });
 

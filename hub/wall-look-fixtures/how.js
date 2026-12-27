@@ -14,14 +14,15 @@ const listens = tab("listens", "He listens", { kick: "Whisper", big: "Sound to w
 const thinks = tab("thinks", "He thinks", { kick: "Claude", big: "Works it out", sub: "He looks things up if he needs to.", tone: "civic", rows: [["First words in", "1.2\u00a0s"], ["Can use", "the hub, notes, web"], ["Can’t", "unmute himself"]], draw: wire([3], null) });
 const answers = tab("answers", "He answers", { kick: "Kokoro", big: "Words to voice", sub: "He starts talking before he’s finished thinking.", tone: "watch", rows: [["Takes", "0.4\u00a0s"], ["Manner", "his own"], ["Music", "dips for him"]], draw: wire([4, 5], "out") });
 const brain = tab("brain", "What he knows", { kick: "The brain", big: "148\u00a0notes", sub: "The notes he can read. The lines are folders that mention each other.", tone: "media", rows: [["Newest", "Which screws fit the lid"], ["Most linked", "The garden"], ["Changed this week", "6"]], draw: { kind: "brain", folders, links: [{ a: 0, b: 1, strands: 6 }, { a: 1, b: 2, strands: 4 }, { a: 1, b: 4, strands: 2 }, { a: 1, b: 3, strands: 3 }, { a: 0, b: 2, strands: 1 }] } });
+const tiny = tab("tiny", "The tiny AI", { kick: "The tiny AI", big: "Makes up a story", sub: "A very small AI that writes dinosaur stories, one word at a time.", tone: "civic", rows: [], draw: wire([3], null) });
 
 /** @param {any[]} tabs @param {any} [more] */
 const how = (tabs, more = {}) => ({ kind: "look", id: "how", title: "How Jarvis works", under: "From your voice to his", bar: "steps", at: "2026-05-12T17:24:00.000Z", opens: "how", guest: false, tabs, ...more });
 /** @param {any} one @param {any} body */
 const but = (one, body) => ({ ...one, body: { ...one.body, ...body } });
 
-export const full = how([talk, listens, thinks, answers, brain]);
-export const guest = how([talk, listens, thinks, answers], { guest: true });
+export const full = how([talk, listens, thinks, answers, brain, tiny]);
+export const guest = how([talk, listens, thinks, answers, tiny], { guest: true });
 const plain = balls.map((one) => ({ ...one, time: null }));
 const built = "Jarvis isn’t running, so this is how he’s built.";
 export const untold = how([but(talk, { sub: built, rows: talk.body.rows.slice(0, 2), draw: wire([0, 1], "in", plain, true) }), but(listens, { sub: built, rows: [["Memory", "1.6\u00a0GB"]], draw: wire([2], null, plain, true) }), but(thinks, { sub: built, rows: [["Can’t", "unmute himself"]], draw: wire([3], null, plain, true) }), but(answers, { sub: built, rows: [], draw: wire([4, 5], "out", plain, true) }), { ...brain, body: { state: "empty", kick: "The brain", big: "Waiting for him", sub: "Jarvis hasn’t read his notes out yet. They come a moment after he starts.", tone: "media", rows: [], draw: null } }]);

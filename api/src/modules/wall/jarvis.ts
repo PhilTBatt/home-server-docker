@@ -245,7 +245,7 @@ export function createJarvisDesk(): JarvisDesk {
       const place = resolvePage(tab);
       if (page === null || place === null || place.tab === null || place.page !== page.id) return false;
       const leftMs = page.shownMs - (at - page.at);
-      const renewedMs = Math.min(pageShownMs, page.since + pageHeldLongestMs - at);
+      const renewedMs = Math.min(usualShownMs(place.tab), page.since + pageHeldLongestMs - at);
       page = { id: page.id, tab: place.tab, by: page.by, since: page.since, ...(leftMs >= renewedMs ? { at: page.at, shownMs: page.shownMs } : { at, shownMs: renewedMs }) };
       seq++;
       stir();

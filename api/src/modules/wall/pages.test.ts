@@ -33,7 +33,7 @@ test("each page has a short name, a title and the words that open it, and no two
   assert.deepEqual([usualShownMs("showoff"), usualShownMs("ask"), pageShownMs], [showOffShownMs, pageShownMs, 120_000]);
   const plain = /^(?:show me|show my|put|what's on|what's new|what's the|what do i|run) [a-z' ]{2,40}[a-z]$/;
   const special = ["ask", "showoff", "goodnight", "overnight"];
-  assert.deepEqual(allSaid.filter(([words, id]) => !plain.test(words) && !special.includes(id)).map(([words]) => words), ["tonight's weather", "tomorrow's weather", "the week's weather", "what's blocked", "what's downloading"]);
+  assert.deepEqual(allSaid.filter(([words, id]) => !plain.test(words) && !special.includes(id)).map(([words]) => words), ["tonight's weather", "tomorrow's weather", "the week's weather", "what's blocked", "show the tiny ai", "open the tiny ai", "what's downloading"]);
   assert.deepEqual(said.filter((words) => words.startsWith("run ")), ["run diagnostics", "run the diagnostics", "run a diagnostic", "run a full diagnostic", "run full diagnostics"], "only the diagnostics page opens with run: it runs nothing but its own reads, and run the suites stays a chore that asks");
   for (const mode of ["normal", "guest", "bedtime", "gaming", "coding", "away"]) assert.ok(!said.some((words) => words.includes(`${mode} mode`)), `no page's words say "${mode} mode", which switches the mode`);
   for (const generic of ["what's on tonight", "show me what's new", "show me what's on"]) assert.ok(!said.includes(generic), `"${generic}" is too general to open one page`);

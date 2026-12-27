@@ -36,7 +36,7 @@ const body = (page: LookPage, id: string): LookBody => page.tabs.find((tab) => t
 
 test("each step has its real time, its own words and what it can do", async () => {
   const page = await read(parts());
-  assert.deepEqual([page.id, page.bar, page.opens, page.tabs.map((tab) => tab.id)], ["how", "steps", "how", ["how", "listens", "thinks", "answers", "brain"]]);
+  assert.deepEqual([page.id, page.bar, page.opens, page.tabs.map((tab) => tab.id)], ["how", "steps", "how", ["how", "listens", "thinks", "answers", "brain", "tiny"]]);
   assert.deepEqual(body(page, "how").rows, [["It keeps", "the last 3 seconds"], ["Or", "hold your phone’s button"], ["Picks it up in", "0.1\u00a0s"]]);
   assert.deepEqual(body(page, "listens").rows, [["Takes", "0.6\u00a0s"], ["Memory", "1.6\u00a0GB"], ["Whole wait", "2.3\u00a0s"]]);
   assert.match(body(page, "listens").sub, /The sound never leaves the house\./);
@@ -105,6 +105,18 @@ test("what he knows is read only while its tab is up, and never for guests", asy
   assert.deepEqual(draw.folders.map((one) => [one.name, one.count, one.dots]), [["You", 1, 1], ["Projects", 2, 2], ["Photo scans", 1, 1]]);
   assert.deepEqual(draw.links, [{ a: 0, b: 1, strands: 6 }, { a: 2, b: 1, strands: 2 }]);
   assert.ok(!JSON.stringify(draw).includes("screws"), "no note's title is in the drawing");
+});
+
+test("the tiny AI is the last step for him and for guests, the same words whatever he's switched on, with nothing of his in it", async () => {
+  const tiny = body(await read(parts()), "tiny");
+  assert.deepEqual([tiny.kick, tiny.big, tiny.rows, tiny.state], ["The tiny AI", "Makes up a story", [], "ok"]);
+  assert.deepEqual((tiny.draw as HowDraw).lit, [3], "behind the frame it's Claude's ball, so there's a drawing to go back from");
+  for (const [given, more] of [[parts(null), {}], [parts(), { tab: "tiny" }], [parts(), { guest: true, tab: "tiny" }]] as [HowParts, Partial<LookAsk>][]) {
+    const page = await read(given, more);
+    const { draw: _draw, ...words } = body(page, "tiny");
+    const { draw: _was, ...usual } = tiny;
+    assert.deepEqual([page.tabs.at(-1)?.id, words], ["tiny", usual]);
+  }
 });
 
 test("a brain he hasn't read out, an empty one and one that can't be read each say so", async () => {

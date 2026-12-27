@@ -26,6 +26,7 @@ export const pageAbout: Readonly<Record<string, string>> = {
   backup: "The backup: when the server was last backed up, whether it worked, and how many backups are kept.",
   how: "How I work: what happens between you speaking and me answering, and every part of me, solid when it's on and dim when it's off.",
   brain: "The brain as a galaxy: a cluster for each folder of your notes and a star for each note, with new notes arriving as comets.",
+  tiny: "The tiny AI: a very small language model making up a dinosaur story, with the parts it uses lit up as it chooses each word.",
   ask: "What you can ask me, in words that work: things to show, to do, to find out and to make.",
   library: "The library: what you're part way through, what's new, what's downloading and everything there is.",
   media: "What's new to watch: the newest things in the library, what's playing, what's coming up and what's downloading.",

@@ -102,7 +102,7 @@ export function talkWords(facts: HowFacts): { big: string; sub: string; rows: [s
   };
 }
 
-export function howBodies(facts: HowFacts): Record<"how" | "listens" | "thinks" | "answers", LookBody> {
+export function howBodies(facts: HowFacts): Record<"how" | "listens" | "thinks" | "answers" | "tiny", LookBody> {
   const { page } = facts;
   const times = page.told ? timesOf(page.timings) : timesOf(null);
   const balls = wireOf(facts);
@@ -149,6 +149,7 @@ export function howBodies(facts: HowFacts): Record<"how" | "listens" | "thinks" 
           draw: draw([4, 5], "out"),
         })
       : bodyOf({ kick: "His voice", big: "Words on screen", sub: "His voice is switched off, so he answers in writing.", tone: "watch", rows: [], draw: draw([4, 5], null) }),
+    tiny: bodyOf({ kick: "The tiny AI", big: "Makes up a story", sub: "A very small AI that writes dinosaur stories, one word at a time.", tone: "civic", rows: [], draw: draw([3], null) }),
   };
 }
 
@@ -201,6 +202,7 @@ export function howLook(parts: HowParts): LookReader {
         { id: "thinks", name: "He thinks", body: bodies.thinks },
         { id: "answers", name: "He answers", body: bodies.answers },
         !ask.guest && parts.brain !== undefined && { id: "brain", name: "What he knows", body: brain },
+        { id: "tiny", name: "The tiny AI", body: bodies.tiny },
       ],
     });
   };

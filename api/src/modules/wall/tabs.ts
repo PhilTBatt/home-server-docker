@@ -48,6 +48,7 @@ export const wallTabs: readonly WallTab[] = [
   { page: "how", id: "thinks", title: "He thinks", say: ["show me how you think"] },
   { page: "how", id: "answers", title: "He answers", say: ["show me how you answer", "show me how you talk"] },
   { page: "how", id: "brain", title: "What he knows", say: ["show me the brain", "show me my brain", "show me what you know"], was: ["brain"] },
+  { page: "how", id: "tiny", title: "The tiny AI", say: ["show me the tiny ai", "show me the tiny a i", "show the tiny ai", "show me tiny ai", "open the tiny ai", "put the tiny ai on the wall", "put the tiny ai on the tv", "show me the tiny ai thinking", "show me how the tiny ai thinks", "show me the little ai"] },
   { page: "ask", id: "ask", title: "Show me", say: [] },
   { page: "ask", id: "doit", title: "Do it", say: ["show me what you can get done"] },
   { page: "ask", id: "findout", title: "Find out", say: ["show me what you can find out"] },

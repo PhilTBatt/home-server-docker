@@ -10,6 +10,7 @@ import { createBenchTurn } from "./wall-bench-turn.js";
 import { tellTab } from "./wall-opened.js";
 import { isLowPower } from "./wall-low-power.js";
 import { isLookDrawer } from "./wall-preact.js";
+import { showTiny, tinyUp } from "./wall-tiny.js";
 
 /** @typedef {import("./wall-cards.js").Opened} Opened */
 /** @typedef {import("./wall-logic.js").WallPicture} WallPicture */
@@ -94,7 +95,7 @@ export function createWallLook(parts) {
     frame: (run) => requestAnimationFrame(run),
     cancel: (id) => cancelAnimationFrame(id),
     makeCanvas: (wide, tall) => Object.assign(document.createElement("canvas"), { width: wide, height: tall }),
-    visible: () => !document.hidden,
+    visible: () => !document.hidden && !tinyUp(show.now()),
     picked: (page, tab) => {
       if (!stepsByPhone.includes(page)) return void tellTab(page, tab, { touching: parts.touching });
       const step = show.now()?.tabs.indexOf(tab) ?? -1;
@@ -188,6 +189,7 @@ export function createWallLook(parts) {
         show.update(at.locked ? lockedNow : null);
         if (!at.locked && look === "new") show.feed.follow({ id: null, tab: null, home: true });
         stage.classList.toggle("lk-on", false);
+        showTiny(box, false);
         return false;
       }
       if (wantedAt === -Infinity) wantedAt = now;
@@ -238,12 +240,13 @@ export function createWallLook(parts) {
       covering = show.shown() && (show.ready() || (now - wantedAt < openingMs && !parts.gaveUp()));
       box.hidden = !covering;
       stage.classList.toggle("lk-on", covering);
+      showTiny(box, covering && tinyUp(show.now()));
       return covering;
     },
     covers: () => covering,
     waiting: () => wantedAt !== -Infinity && !show.ready(),
     morning: () => covering && show.now()?.page === "morning",
-    targets: () => (covering ? show.targets() : []),
+    targets: () => (covering && !tinyUp(show.now()) ? show.targets() : []),
     /** @param {{ kind: string, key: string }} target @returns {boolean} */
     tap: (target) => covering && show.tap(target),
     turns: () => covering && show.can("turns"),
