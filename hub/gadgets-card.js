@@ -1128,6 +1128,20 @@ function lettered(letter, className) {
   return text;
 }
 
+export const nearTapPx = 22;
+
+/**
+ * @param {{ left: number, right: number, top: number, bottom: number }[]} boxes
+ * @param {number} x
+ * @param {number} y
+ * @returns {number}
+ */
+export function nearestTo(boxes, x, y) {
+  const away = boxes.map((box) => Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom)));
+  const least = Math.min(...away);
+  return least <= nearTapPx ? away.indexOf(least) : -1;
+}
+
 /**
  * @param {Gadget} gadget
  * @param {Drawing} plan
@@ -1159,6 +1173,12 @@ function drawing(gadget, plan, keys) {
     if (shape.letter !== undefined) svg.append(lettered(shape.letter, shape.big === true ? "gp-letter gp-big" : "gp-letter"));
   }
   svg.append(drawn("path", { class: "gp-marks", d: plan.marks }));
+  svg.addEventListener("click", (event) => {
+    const { clientX, clientY, target } = /** @type {MouseEvent} */ (event);
+    if (!taps || (target instanceof Element && target.closest(".gp-key") !== null)) return;
+    const near = plan.shapes[nearestTo(plan.shapes.map((shape) => /** @type {Element[]} */ (keys.get(shape.button))[0].getBoundingClientRect()), clientX, clientY)];
+    if (near !== undefined) void openButton(gadget, near.button, /** @type {HTMLElement} */ (/** @type {unknown} */ (keys.get(near.button)?.[0])));
+  });
   return svg;
 }
 

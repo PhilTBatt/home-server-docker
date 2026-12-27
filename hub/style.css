@@ -8133,6 +8133,10 @@ dialog::backdrop {
   margin-top: 12px;
 }
 
+.small a[href^="#"]:not([class]) {
+  padding-block: 14px;
+}
+
 .lpl-form {
   display: flex;
   flex-direction: column;

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { backlogMs, buttonName, controllersOf, drawings, eachItsOwnSays, goneFromWall, goneSays, guestSays, heardLine, helpLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, neverHeardSays, noGadgetsSays, notPressedSays, nothingSays, notToldSays, offered, padShapes, padsFullSays, pagesFrom, plainSays, quietSays, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote, underHeadings } from "./gadgets-card.js";
+import { backlogMs, buttonName, controllersOf, drawings, eachItsOwnSays, goneFromWall, goneSays, guestSays, heardLine, helpLine, isAsking, isButtonSet, isGadget, isGadgetsReply, isLiveReply, isMovesReply, joinCommand, joinsAgain, listedButtons, litForMs, spareButtons, spareSays, liveStartMs, nearestTo, nearTapPx, neverHeardSays, noGadgetsSays, notPressedSays, nothingSays, notToldSays, offered, padShapes, padsFullSays, pagesFrom, plainSays, quietSays, refFrom, refWords, sameSet, scenesFrom, setWords, tokenNote, underHeadings } from "./gadgets-card.js";
 import { iconNames } from "./icons.js";
 import { pageEvent } from "./page-dom.js";
 import { pageReplies } from "./page-replies.js";
@@ -102,6 +102,26 @@ test("the drawing has every button the pad service names, each once and each nam
   assert.deepEqual([buttonName("pad", "xbox"), buttonName("pad", "ls"), buttonName("pad", "rstick-left"), buttonName("pad", "menu"), buttonName("pad", "key-13a"), buttonName("shortcuts", "a")], ["Middle button", "Left stick, pressed in", "Right stick left", "Menu button (three lines)", "Button key-13a", "Button a"]);
   const card = ["./gadgets-card.js", "./gadgets-shapes.js"].map((name) => readFileSync(new URL(name, import.meta.url), "utf8")).join("");
   assert.doesNotMatch(card, /xbox\.com|microsoft|<image|href/i, "the drawing is the page's own shapes, with nobody's artwork or logo");
+});
+
+test("a tap just beside a button on the picture is that button's, the nearest one's between two, and one well away from them all is nobody's", async () => {
+  const boxes = [{ left: 100, right: 115, top: 50, bottom: 65 }, { left: 140, right: 155, top: 50, bottom: 65 }];
+  assert.deepEqual([nearestTo(boxes, 108, 57), nearestTo(boxes, 122, 57), nearestTo(boxes, 134, 57), nearestTo(boxes, 108, 65 + nearTapPx), nearestTo(boxes, 108, 66 + nearTapPx), nearestTo(boxes, 60, 20), nearestTo([], 1, 1)], [0, 0, 1, 0, -1, -1, -1]);
+  const page = await opened();
+  const svg = row(page).querySelector(".gp-pad");
+  svg.querySelectorAll(".gp-key").forEach((/** @type {any} */ one, /** @type {number} */ i) => Object.assign(one.box, { left: i * 40, top: 100, width: 15, height: 15 }));
+  const tap = async (/** @type {any} */ on, /** @type {number} */ x, /** @type {number} */ y) => {
+    on.dispatchEvent(pageEvent("click", { clientX: x, clientY: y }));
+    await page.settle();
+    const words = page.byId("gadgets-sheet").open ? page.text("gadgets-sheet-title") : null;
+    page.byId("gadgets-sheet").close();
+    await page.settle();
+    return words;
+  };
+  const third = padShapes[2].button;
+  assert.equal(await tap(svg, 100, 107), buttonName("pad", third));
+  assert.equal(await tap(svg, 100, 300), null);
+  assert.equal(await tap(keyOf(page, third), 7, 107), buttonName("pad", third), "a tap on a button itself is that one's, whatever else is near");
 });
 
 test("what a button does is said in plain words, with the page's own name, and a button set to something that's gone says so", () => {
