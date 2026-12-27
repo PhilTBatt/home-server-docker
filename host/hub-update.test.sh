@@ -575,6 +575,9 @@ git -C "$work/laptop" push -q 2>/dev/null
 output=$(update)
 check_has "the pad service is offered for /usr/local/bin as home-hub-pad" "Skipped. To install it later: sudo install host/pad.py /usr/local/bin/home-hub-pad" "$output"
 check_has "and its template service for systemd's folder" "Skipped. To install it later: sudo install -m 644 host/home-hub-pad@.service /etc/systemd/system/home-hub-pad@.service" "$output"
+change host/pad.py
+output=$(ANSWERS='y\ny\n' update)
+check_has "and once it's in, it says the one running is still the old one, and how to restart it" 'Installed. The old one runs until it'"'"'s restarted: sudo systemctl restart home-hub-pad@$USER.service' "$output"
 
 with_hub() {
   mkdir -p "$work/laptop/hub/src"
@@ -1004,6 +1007,19 @@ git -C "$work/server" pull -q 2>/dev/null
 change host/patches.sh
 output=$(ANSWERS='y\n' update)
 check_has "and so is the patch script, which runs from the folder" "host/patches.sh: nothing to install or do" "$output"
+
+fresh_repos
+mkdir -p "$work/laptop/host"
+echo one | tee "$work/laptop/host/tv-check.sh" > "$work/laptop/host/bluetooth-setup.sh"
+git -C "$work/laptop" add -A
+git -C "$work/laptop" commit -q -m scripts > /dev/null
+git -C "$work/laptop" push -q 2>/dev/null
+git -C "$work/server" pull -q 2>/dev/null
+change host/tv-check.sh
+change host/bluetooth-setup.sh
+output=$(ANSWERS='y\n' update)
+check_has "the TV check says it's run from the folder" "host/tv-check.sh: nothing to install or do. You run it from this folder to check an LG TV: bash host/tv-check.sh" "$output"
+check_has "and the Bluetooth set-up that it's run once, with sudo" "host/bluetooth-setup.sh: nothing to install. You run it once from this folder: sudo bash host/bluetooth-setup.sh" "$output"
 
 fresh_repos
 mkdir -p "$work/laptop/host"

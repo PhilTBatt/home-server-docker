@@ -31,7 +31,7 @@ function wall(options = {}) {
       tapped.push(one.key);
       return one.kind === "spot" ? on.opens : null;
     },
-    more: () => on.more, tellMore: () => void tells++, putBack: () => on.back,
+    more: () => on.more, tellMore: () => void tells++, putBack: () => on.back, beside: () => on.beside === true, driven: () => on.driven === true,
     ask: async (/** @type {any} */ body) => {
       asked.push(body);
       if (on.ask instanceof Error) throw on.ask;
@@ -464,4 +464,28 @@ test("from the trackpad the list of what he can do leaves out what every button 
   one.controls.take({ boot: "k3", n: 0, lead: true, by: { kind: "touch", buttons: {} } });
   one.controls.take({ boot: "k3", n: 1, lead: true, by: { kind: "touch", buttons: {} }, steps: [{ n: 1, do: "all", agoMs: 0 }] });
   assert.equal(one.drawer()?.rows.includes("What every button does"), false);
+});
+
+test("while a robot's driven the strip never offers what A and Y would do any other time, and a page with nothing to choose steps along its tabs or opens the remote's menu", async () => {
+  const it = wall();
+  await it.press("right");
+  assert.match(it.strip(), /AOpen.*YMore/);
+  it.on.driven = true;
+  await it.press("up");
+  assert.match(it.strip(), /XTell me more☰Menu$/);
+  assert.doesNotMatch(it.strip(), /AOpen|YMore/);
+  await it.press("buttons");
+  assert.match(it.drawer()?.rows[0] ?? "", /^While you drive.*the robot's/);
+  await it.press("buttons");
+  it.on.driven = false;
+  it.on.things = [];
+  it.on.beside = true;
+  await it.press("left");
+  assert.equal(it.missed.some(([, why]) => why === "nothing to choose"), false);
+  it.on.beside = false;
+  await it.press("left");
+  assert.equal(it.missed.at(-1)?.[1], "nothing to choose");
+  it.controls.press("left", { press: null, device: "remote" });
+  await it.settle();
+  assert.equal(it.controls.tells().drawer, "menu");
 });

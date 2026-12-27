@@ -72,6 +72,23 @@ export function heldNow(pad, was) {
   return { down, left, right };
 }
 
+/** @param {PadSample} pad @returns {PadSample} */
+export function whileDriven(pad) {
+  const leaves = pad.buttons[1]?.pressed === true || pad.buttons[3]?.pressed === true;
+  return { mapping: pad.mapping, axes: [0, 0, 0, 0], buttons: pad.buttons.map((button, i) => (i === 1 ? { pressed: leaves, value: Number(leaves) } : [0, 3, 6, 7].includes(i) ? { pressed: false, value: 0 } : button)) };
+}
+
+/** @param {{ driven: () => boolean, drop: () => void }} parts @returns {(pad: PadSample) => PadSample} */
+export function createDriving({ driven, drop }) {
+  let was = false;
+  return (pad) => {
+    const now = driven();
+    if (was !== now) drop();
+    was = now;
+    return now ? whileDriven(pad) : pad;
+  };
+}
+
 /** @param {ButtonSet} set @returns {boolean} */
 function early(set) {
   return (set.press?.move === "close" || set.press?.move === "menu-close") && set.hold?.move === "home";

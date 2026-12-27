@@ -12,6 +12,7 @@ import { createModes } from "../modes/modes.js";
 import { fakeEvolver, walker } from "./test-kit.js";
 import { createRobotStore } from "./store.js";
 import { createRunStore } from "./runs.js";
+import { askWords } from "../controls/asks.js";
 
 async function hubWith(settings: Record<string, string> = {}) {
   const dir = await mkdtemp(join(tmpdir(), "drive-app-"));
@@ -70,5 +71,31 @@ test("on the whole hub: the wall's token follows a drive and can't start one, a 
   assert.equal((await app.inject({ url: "/robots/drive/live", headers: wall })).statusCode, 409);
   assert.doesNotMatch(JSON.stringify((await app.inject({ url: "/wall/look/robots", headers: wall })).json()), /Walker|hipl/);
   assert.equal((await drive()).statusCode, 409);
+  await app.close();
+});
+
+test("on the whole hub: with the menu or a question open over a drive the controller works that, and the robot has its buttons back afterwards", async () => {
+  const { app, pad, press, drive, openOn } = await hubWith();
+  const screen = (says = "") => app.inject({ url: `/wall/jarvis?after=-1&screen=tvscreen01${says}`, headers: wall });
+  const sticks = async () => (await app.inject({ method: "POST", url: "/gadgets/sticks", headers: fromServer(pad), payload: { s: [0, 1, 0, 0, 0, 0], a: 0 } })).json().on;
+  const robots = async () => [(await press("a")).ok, (await press("stick-up")).ok, (await press("dpad-up")).did, await sticks()];
+  await drive();
+  await screen();
+  assert.deepEqual(await robots(), [false, false, "menu-up", true], "A and the stick are the robot's, the D-pad is the screen's");
+  assert.equal((await press("menu")).did, "menu");
+  await screen("&drawer=menu");
+  assert.deepEqual([(await press("stick-down")).did, (await press("a")).did, (await press("b")).did, await sticks()], ["menu-down", "pick", "menu-close", false]);
+  await screen();
+  assert.equal(await openOn(), "robots", "B shut the menu, not the drive");
+  assert.deepEqual(await robots(), [false, false, "menu-up", true]);
+  const told = async (more: object) => assert.ok((await app.inject({ method: "POST", url: "/wall/jarvis", headers: jarvis, payload: { muted: false, heard: null, said: null, ...more } })).statusCode < 300);
+  await told({ activity: "needs", yes: { counts: "voice", from: "room", ms: null, id: "00000000000000a1", button: true } });
+  await screen("&ask=00000000000000a1");
+  assert.equal(await sticks(), false);
+  assert.equal((await press("b")).said, askWords.notThere, "B is for his question, and the robot's still there");
+  assert.equal(await openOn(), "robots");
+  await told({ activity: "waiting" });
+  await screen();
+  assert.deepEqual(await robots(), [false, false, "menu-up", true]);
   await app.close();
 });

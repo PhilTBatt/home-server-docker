@@ -37,8 +37,12 @@ const post = (app: Made["app"], token: string, board: string, readings: object, 
 const boards = async (app: Made["app"]) => (await app.inject({ url: "/sensors", headers: hub })).json().boards as { id: string; name: string; role: string; temp: number | null; open: { now: boolean; since: string } | null; heardAt: string | null }[];
 const pico = async (app: Made["app"]) => (await app.inject({ url: "/gadgets/pico", headers: hub })).json();
 const setUp = async (app: Made["app"], id: string) => /TOKEN = \\"([A-Za-z0-9_-]{43})\\"/.exec((await app.inject({ method: "POST", url: `/gadgets/${id}/setup`, ...tap, payload: wifi })).json().text)?.[1] ?? "";
-const oldBoard = async (app: Made["app"], id: string, name: string, role: string) => (await app.inject({ method: "POST", url: "/sensors/boards", ...tap, payload: { id, name, role } })).json().token as string;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const oldBoard = async (app: Made["app"], id: string, name: string, role: string) => {
+  const { token } = (await app.inject({ method: "POST", url: "/sensors/boards", ...tap, payload: { id, name, role } })).json();
+  await wait(5);
+  return token as string;
+};
 const settled = () => wait(50);
 
 test("the filament box, the door board and the window board are gadgets: added on the phone, set up by the one file, given their own files and updates, and their readings land under their own role", async () => {

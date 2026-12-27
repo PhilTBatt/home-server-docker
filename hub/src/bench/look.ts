@@ -797,10 +797,12 @@ export function panes(board: "half" | "full", floor: number): { photo: Box; draw
 
 function covered(pen: Pen, floor: number, a: number): void {
   if (pen.under === null || a <= 0) return;
-  const by = pen.under.width / lookWide;
-  pen.k.globalAlpha = a;
-  pen.k.drawImage(pen.under, 700 * by, 180 * by, 1124 * by, (floor - 180) * by, 700, 180, 1124, floor - 180);
-  pen.k.globalAlpha = 1;
+  pen.k.save();
+  pen.k.beginPath();
+  pen.k.rect(700, 180, 1124, floor - 180);
+  pen.k.clip();
+  pen.veil(a);
+  pen.k.restore();
 }
 
 function building(pen: Pen, f: LookFrame, draw: Draw, build: Build): void {

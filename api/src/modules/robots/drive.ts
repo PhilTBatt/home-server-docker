@@ -26,6 +26,7 @@ export type Screen = { send: (message: ToScreen) => void; beat: () => void; clos
 export type DriveParts = {
   up: () => boolean;
   shut: () => boolean;
+  held?: () => boolean;
   task: (task: EvolverTask) => Promise<Record<string, unknown> | null>;
   ended?: (why: Ended, robot: Drivable) => void;
   now?: () => number;
@@ -41,6 +42,7 @@ export type Drive = {
   ask(after: number, gone: (leave: () => void) => void, waitMs?: number): Promise<Told>;
   pressed(): void;
   moving(): void;
+  look(): void;
   pad(): PadSeen;
   screen(screen: Screen): () => void;
   close(): void;
@@ -63,6 +65,7 @@ export function createDrive(parts: DriveParts): Drive {
   let askedAt = -Infinity;
   let pressedAt = -Infinity;
   let known = false;
+  let held = false;
   let learning = "";
   let unlearnt: Driving | null = null;
   let asking = 0;
@@ -74,13 +77,20 @@ export function createDrive(parts: DriveParts): Drive {
   const screens: Screen[] = [];
   const gaits = new Map<string, Gait>();
 
-  const told = (): Told => ({ on: going !== null, every: sticksEveryMs, rev });
+  const told = (): Told => ({ on: going !== null && !held, every: sticksEveryMs, rev });
   const tellAll = (message: ToScreen): void => {
     for (const screen of [...screens]) screen.send(message);
   };
   const changed = (): void => {
     rev += 1;
     for (const wake of waiting.splice(0)) wake();
+  };
+  const look = (): void => {
+    const next = going !== null && parts.held?.() === true;
+    if (next === held) return;
+    held = next;
+    if (held) tellAll({ s: noSticks, a: again });
+    changed();
   };
   const pad = (): PadSeen => {
     const at = now();
@@ -107,6 +117,7 @@ export function createDrive(parts: DriveParts): Drive {
   };
   const tick = (): void => {
     if (current() === null) return;
+    look();
     const seen = pad();
     if (seen !== padWas) tellAll({ pad: (padWas = seen) });
     ticks += 1;
@@ -160,7 +171,9 @@ export function createDrive(parts: DriveParts): Drive {
       ticks = 0;
       padWas = pad();
       untick = every(tickMs, tick);
+      held = false;
       changed();
+      look();
       learn(driving);
       return driving;
     },
@@ -184,6 +197,11 @@ export function createDrive(parts: DriveParts): Drive {
       heardAt = now();
       known = true;
       if (current() === null) return told();
+      look();
+      if (held) {
+        if (count !== again) tellAll({ s: noSticks, a: (again = count) });
+        return told();
+      }
       if (count !== again || sticks.some((value) => Math.abs(value) > restingBelow)) movedAt = heardAt;
       again = count;
       if (padWas !== "there") tellAll({ pad: (padWas = "there") });
@@ -224,6 +242,7 @@ export function createDrive(parts: DriveParts): Drive {
     moving() {
       movedAt = now();
     },
+    look,
     pad,
     screen(screen) {
       const driving = current();

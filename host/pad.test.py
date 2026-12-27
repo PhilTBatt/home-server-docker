@@ -1422,6 +1422,25 @@ class Driving(Case):
         self.wait_for("b down", "dpad-right down")
         self.assertEqual({one.split()[0] for one in self.stand.acts()}, {"b", "dpad-right"})
 
+    def test_while_the_walls_menu_or_a_question_is_over_a_drive_every_button_is_an_ordinary_one_and_then_the_robots_again(self):
+        self.rig.add(3)
+        self.start()
+        self.driven()
+        self.stand.drive(False)
+        self.assertTrue(self.spin(until=lambda: not self.service.sticks.on))
+        self.rig.key(3, 0x130, 1)
+        self.rig.key(3, 0x130, 0)
+        self.rig.axis(3, 1, -32768)
+        self.wait_for("a down", "stick-up down")
+        self.rig.axis(3, 1, 0)
+        self.wait_for("stick-up up")
+        self.stand.drive(True)
+        self.assertTrue(self.spin(until=lambda: self.service.sticks.on))
+        self.stand.sticks.clear()
+        self.rig.axis(3, 1, -32768)
+        self.assertTrue(self.pushes([0, 1, 0, 0, 0, 0]))
+        self.assertEqual({sent[2] for sent in self.stand.sticks}, {0}, "an A that chose something in the menu never reached the robot")
+
     def test_a_stick_that_drifts_reads_as_let_go(self):
         self.rig.add(3)
         self.start()

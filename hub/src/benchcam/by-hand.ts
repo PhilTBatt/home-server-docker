@@ -6,7 +6,7 @@ import { byTouch } from "./words.js";
 
 export type Lit = { what: "wire" | "part"; id: string };
 export type HandDrawing = { by: "circuit" | "diagram"; circuit: Circuit };
-export type HandSeen = { guide: string | null; step: StepNow | null; lit: Lit | null; shows: string };
+export type HandSeen = { guide: string | null; step: StepNow | null; lit: Lit | null; shows: string; closed?: boolean };
 export type HandRead = ({ ok: true } & HandSeen) | { ok: false; status: number; words: string };
 export type HandMoved = ({ ok: true; note: string; held: boolean } & HandSeen) | { ok: false; status: number; words: string };
 export type HandPlaces = { id: string; mark: StepMark | null }[];
@@ -16,6 +16,7 @@ export type HandHub = {
   move: (to: HandTo, key: number) => Promise<HandMoved>;
   drawing: () => Promise<HandDrawing | null>;
   places: (guide: string) => Promise<HandPlaces>;
+  reopen: (guide: string) => Promise<boolean>;
   carryOn: () => Promise<{ ok: boolean; words: string }>;
   finish: () => Promise<{ ok: boolean; status: number; words: string }>;
 };
@@ -95,8 +96,19 @@ export function createByHand(deps: HandDeps) {
     show({ drawing: drawing ?? (step.board !== null && same ? view.drawing : null) });
   }
 
-  function took(read: HandSeen): void {
+  async function reopened(guide: string): Promise<void> {
+    const mine = run;
+    show({ busy: true });
+    const read = (await deps.hub.reopen(guide)) && run === mine ? await deps.hub.walk() : null;
+    if (run !== mine) return;
+    show({ busy: false });
+    if (read === null || !read.ok || read.step === null) return ended(handClosedWords);
+    took(read);
+  }
+
+  function took(read: HandSeen, back = false): void {
     const had = view.step;
+    if (back && read.closed !== true && read.step === null && had !== null && had.step !== had.of && view.guide !== null) return void reopened(view.guide);
     if (read.step === null || read.guide === null) return ended(had !== null && had.step === had.of ? handFinishedWords : handClosedWords);
     const moved = had === null || had.id !== read.step.id || view.guide !== read.guide;
     show({ guide: read.guide, step: read.step, lit: read.lit, ...(moved && !view.busy ? { note: null, held: false } : {}) });
@@ -115,9 +127,10 @@ export function createByHand(deps: HandDeps) {
     const read = await deps.hub.walk();
     if (run !== mine || sent !== asked) return;
     if (!read.ok) return refused(read.status, read.words);
-    if (away) show({ note: null });
+    const back = away;
+    if (back) show({ note: null });
     away = false;
-    took(read);
+    took(read, back);
   }
 
   async function sending(work: () => Promise<void>): Promise<void> {

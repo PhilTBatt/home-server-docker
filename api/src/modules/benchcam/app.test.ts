@@ -485,3 +485,17 @@ test("a hub that's restarted goes on from the looks it had already asked for tod
   await start();
   assert.equal((await seen()).json().looks.usedToday, 41);
 });
+
+test("the wall is given the picture only while the bench is what's on it, and a read from any other page never asks his phone for one", async () => {
+  const { app, phone, start, seen, frame, build } = await made();
+  await build();
+  await start();
+  await seen();
+  await frame();
+  const onWall = async () => (await app.inject({ url: "/wall/jarvis", headers: hub })).json().page?.id ?? null;
+  const read = async () => (await app.inject({ url: "/benchcam/frame", headers: wall })).statusCode;
+  assert.deepEqual([await onWall(), await read()], ["bench", 200]);
+  assert.equal((await app.inject({ method: "POST", url: "/wall/page/back", headers: hub, payload: { by: "words" } })).statusCode, 200);
+  assert.deepEqual([await onWall(), await read()], [null, 404]);
+  assert.equal((await app.inject({ url: "/benchcam/frame", ...phone })).statusCode, 200, "his own phone still sees it");
+});

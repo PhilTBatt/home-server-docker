@@ -319,3 +319,15 @@ test("a case, the PC and putting things apart still open and move by the same wo
   const missing = await post("jarvis", "/guides/open", { guide: "the kettle" });
   assert.deepEqual([missing.statusCode, (missing.json() as unknown as { guides: unknown[] }).guides.length], [404, 10]);
 });
+
+test("a build that was closed says so, and one a restart of the hub took away doesn't, so a page can tell which to open again", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "guides-"));
+  const first = await appWith({ dir });
+  const openIn = async (app: typeof first.app) => (await app.inject({ url: "/guides/open", headers: hub })).json();
+  assert.equal((await first.app.inject({ method: "POST", url: "/guides/open", headers: hub, payload: { guide: "room" } })).statusCode, 201);
+  assert.equal("closed" in (await openIn(first.app)), false);
+  assert.equal((await first.app.inject({ method: "DELETE", url: "/guides/open", headers: hub })).statusCode, 200);
+  assert.deepEqual(await openIn(first.app), { open: null, closed: true });
+  const again = await appWith({ dir });
+  assert.deepEqual(await openIn(again.app), { open: null });
+});

@@ -101,7 +101,7 @@ export const piecesRoutes: FastifyPluginAsync<PiecesRouteOptions> = async (app, 
   });
 
   app.addHook("onRequest", async (request, reply) => {
-    const key = `${request.method} ${request.routeOptions.url ?? ""}`;
+    const key = `${request.method === "HEAD" ? "GET" : request.method} ${request.routeOptions.url ?? ""}`;
     if (forJarvis.has(key)) return request.caller === "jarvis" ? undefined : reply.code(403).send(piecesForJarvis);
     const allowed = request.caller === "login" || request.caller === "hub" || (request.caller === "jarvis" && key === `POST ${base}/start`);
     if (!allowed) return reply.code(403).send(piecesCallers);

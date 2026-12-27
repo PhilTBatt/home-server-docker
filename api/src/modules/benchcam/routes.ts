@@ -68,6 +68,7 @@ export type CameraRouteOptions = {
   buzz?: () => Promise<boolean>;
   ticked?: () => void;
   showWall?: () => void;
+  wallShows?: () => boolean;
   now?: () => number;
 };
 
@@ -176,8 +177,8 @@ export const cameraRoutes: FastifyPluginAsync<CameraRouteOptions> = async (app, 
     return desk.keepFrame(clean.bytes, now()) ? reply.code(204).send() : reply.code(404).send(benchOff);
   });
 
-  app.get("/frame", gate((request) => request.caller === "login" || request.caller === "wall", benchPictures), async (_request, reply) => {
-    const jpeg = desk.frame(now());
+  app.get("/frame", gate((request) => request.caller === "login" || request.caller === "wall", benchPictures), async (request, reply) => {
+    const jpeg = request.caller === "wall" && options.wallShows?.() === false ? null : desk.frame(now());
     if (jpeg === null) return reply.code(404).send(benchOff);
     return reply.header("content-type", "image/jpeg").header("x-content-type-options", "nosniff").header("content-security-policy", "default-src 'none'; sandbox").send(jpeg);
   });

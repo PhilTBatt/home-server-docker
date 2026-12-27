@@ -15,7 +15,7 @@ import { createRobotWall, robotsLook, wallPageId, type RobotWall, type WallOpene
 
 export type RobotParts = { store?: RobotStore; runs?: RunStore; evolver?: Evolver; controls?: KeptControls; file?: string; folder?: string; controlsFile?: string };
 export type RobotSet = { store: RobotStore; runs: RunStore; runner: Runner; evolver: Evolver; drive: Drive; personal: PersonalStore; wall: RobotWall; look: LookReader };
-export type RobotSetUp = { prefix: string; parts?: RobotParts; guest: () => boolean; locked: () => boolean; busy?: () => boolean; ping?: Ping; openWall?: (by: "jarvis" | "wand", forMs?: number) => Exclude<WallOpened, "off">; pad?: Pick<GadgetsSetUp, "gadgets" | "wallNow" | "takeOver"> };
+export type RobotSetUp = { prefix: string; parts?: RobotParts; guest: () => boolean; locked: () => boolean; busy?: () => boolean; ping?: Ping; openWall?: (by: "jarvis" | "wand", forMs?: number) => Exclude<WallOpened, "off">; held?: () => boolean; pad?: Pick<GadgetsSetUp, "gadgets" | "wallNow" | "takeOver"> };
 
 export function setUpRobots(app: FastifyInstance, options: RobotSetUp): RobotSet {
   const parts = options.parts ?? {};
@@ -30,6 +30,7 @@ export function setUpRobots(app: FastifyInstance, options: RobotSetUp): RobotSet
   const drive = createDrive({
     up,
     shut: () => options.guest() || options.locked(),
+    held: options.held,
     task: (task) => evolver.task(task),
     ended: (why) => {
       app.log.info({ robots: { step: "drive ended", why } }, "a robot is no longer being driven");
@@ -41,7 +42,7 @@ export function setUpRobots(app: FastifyInstance, options: RobotSetUp): RobotSet
   app.register(driveRoutes, { prefix: options.prefix, drive, store, kept, guest: options.guest, locked: options.locked, openWall: options.openWall });
   if (options.pad !== undefined) {
     app.register(sticksRoute, { prefix: "/gadgets", drive, gadgets: options.pad.gadgets });
-    options.pad.takeOver((press) => claimed(drive, press));
+    options.pad.takeOver((press) => (options.held?.() === true ? null : claimed(drive, press)));
   }
   app.addHook("onReady", async () => {
     await runner.resume().catch(() => note({ event: "not resumed" }, "the robot runs couldn't be read to carry one on"));

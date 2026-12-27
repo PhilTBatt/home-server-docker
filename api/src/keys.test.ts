@@ -30,6 +30,7 @@ const whoMayUse = {
     GET /backup-drill
     GET /bench
     POST /bench/look /bench/show
+    GET /benchcam
     GET /bins /bins/evening
     GET /calendar
     GET /canvas/pages
@@ -62,6 +63,7 @@ const whoMayUse = {
     GET /devices
     POST /devices/:id/name
     GET /diagnostics
+    GET /diagnostics/speed
     GET /disruptions /disruptions/heads-up
     GET /dogs
     POST /dogs
@@ -82,12 +84,14 @@ const whoMayUse = {
     POST /forge/designs/:id/ops
     GET /friends
     GET /gadgets /gadgets/moves /gadgets/pico
+    GET /gadgets/bluetooth
     GET /github
     GET /goodnight
     GET /google/accounts
     GET /guides /guides/:id
     POST /guides/open /guides/open/move /guides/open/show
     DELETE /guides/open
+    POST /guides/open/without
     GET /health
     GET /house-map
     PUT /house-map/devices/:id /house-map/rooms
@@ -143,6 +147,7 @@ const whoMayUse = {
     POST /pc/:id/ops
     POST /phone/find /phone/found
     GET /phrases
+    POST /pieces/start
     GET /planes
     GET /playtime
     GET /print-list
@@ -168,6 +173,7 @@ const whoMayUse = {
     GET /roadmap
     GET /robots/challenges /robots/open /robots/runs /robots/runs/:id/told /robots/runs/:id/why/:at
     POST /robots/runs/:id/stop /robots/wall
+    POST /robots/drive /robots/drive/stop
     GET /room-twin
     POST /room-twin/drafts
     GET /routines /routines/due
@@ -225,6 +231,7 @@ const whoMayUse = {
     GET /canvas /canvas/picture/:from/:card/:n
     POST /changes/:id/back
     GET /circuits /circuits/:id
+    GET /controls/missed
     GET /design/stl
     POST /design/open /design/params /design/save /design/starter
     DELETE /design
@@ -237,7 +244,11 @@ const whoMayUse = {
     DELETE /model-library/:id
     GET /page-review /page-review/todo
     GET /pc /pc/:id
+    GET /pieces/:id /pieces/:id/mesh /pieces/:id/scene
+    PUT /pieces/:id/steps
+    DELETE /pieces/:id/steps
     GET /robots /robots/:id /robots/challenges/tries/:id /robots/runs/:id /robots/runs/:id/replay/:node
+    GET /robots/:id/controls /robots/drive /robots/drive/live
     POST /room-twin/current /room-twin/layouts /room-twin/shown
     PUT /room-twin/layouts/:id /room-twin/room
     DELETE /room-twin/layouts/:id
@@ -253,6 +264,7 @@ const whoMayUse = {
     POST /wall/pair/confirm /wall/pair/open
   `,
   "phone or Jarvis": `
+    POST /benchcam/ask /benchcam/wait
     POST /door/close
     POST /page-review/pile /page-review/show /page-review/unbin
   `,
@@ -288,6 +300,9 @@ const whoMayUse = {
     POST /wall/jarvis /wall/jarvis/answered /wall/jarvis/brain /wall/jarvis/switches /wall/loudness /wall/voice /wall/voice/stop
   `,
   "phone only": `
+    GET /benchcam/circuit /benchcam/frame
+    POST /benchcam/look /benchcam/seen /benchcam/start /benchcam/stop
+    PUT /benchcam/frame
     GET /cant-do
     POST /cant-do/build
     POST /canvas/answer
@@ -295,6 +310,10 @@ const whoMayUse = {
     POST /circuits /circuits/:id/copy /circuits/photo-check
     PUT /circuits/:id /circuits/lessons /circuits/live /circuits/open
     DELETE /circuits/:id
+    GET /controls/menu /controls/order /controls/pad
+    POST /controls/do /controls/missed /controls/pad /controls/press
+    PUT /controls/order
+    POST /diagnostics/speed /diagnostics/speed/phone /diagnostics/speed/press /diagnostics/speed/stop
     POST /door/fault/clear /door/open/ask
     GET /email /email/draft/:id /email/lately /email/message/:key /email/picture/:id /email/reminded/:id /email/senders /email/told /email/undo
     POST /email/draft/:id/drop /email/draft/:id/ready /email/draft/:id/send /email/draft/:id/went /email/item/:key/done /email/item/:key/not-important
@@ -311,6 +330,8 @@ const whoMayUse = {
     POST /gadgets/:id/setup /gadgets/:id/token /gadgets/:id/update /gadgets/code /gadgets/pair/allow /gadgets/pico
     PUT /gadgets/:id/buttons/:button /gadgets/:id/options /gadgets/:id/parts
     DELETE /gadgets/:id /gadgets/:id/buttons /gadgets/:id/buttons/:button /gadgets/:id/pads/:pad /gadgets/code
+    POST /gadgets/bluetooth/:what
+    DELETE /gadgets/bluetooth/:pad
     POST /google/callback /google/sign-in /google/sign-out
     POST /lockdown/pin /lockdown/undo /lockdown/undo/ask
     GET /mail
@@ -322,6 +343,7 @@ const whoMayUse = {
     POST /pc /pc/:id/copy /pc/photo-check
     PUT /pc/:id /pc/lessons /pc/open
     DELETE /pc/:id
+    POST /pieces/:id/write
     GET /printer/camera /printer/camera/last /printer/lapse /printer/lapses/:id /printer/lapses/:id/frames/:layer /printer/prints/:id/frame /printer/watch/frame
     POST /printer/again /printer/files /printer/power /printer/power/auto /printer/power/keep /printer/quiet /printer/resume /printer/speed /printer/start
     POST /printer/start/ask /printer/trust /printer/upkeep/:id/done /printer/upkeep/:id/snooze
@@ -336,6 +358,7 @@ const whoMayUse = {
     POST /robots/runs/:id/fork /robots/runs/:id/keep /robots/runs/:id/split
     PUT /robots/:id /robots/open /robots/runs/:id
     DELETE /robots/:id /robots/challenges/tries/:id /robots/runs/:id
+    PUT /robots/:id/controls
     POST /scenes
     PUT /scenes/:id
     DELETE /scenes/:id
@@ -347,6 +370,7 @@ const whoMayUse = {
     POST /talk/photo /talk/typed
     GET /voice /voice/clip/:id
     POST /voice/play /voice/use /voice/words /voice/words/play /voice/words/remove
+    POST /wall/speed
     GET /workshop-log/photos/:photo
     POST /workshop-log/:id/brain /workshop-log/:id/photos
     PUT /workshop-log/:id /workshop-log/notebook/:id
@@ -357,6 +381,8 @@ const whoMayUse = {
     POST /gadgets/pair/ask /gadgets/pair/claim
   `,
   "Jarvis only": `
+    GET /benchcam/look/next /benchcam/next
+    POST /benchcam/look/:look/answer /benchcam/wanted
     GET /canvas/pages/draft
     POST /canvas/pages/like /canvas/replace
     GET /circuits/photo-check/next
@@ -371,6 +397,8 @@ const whoMayUse = {
     POST /parts/box/:id/answer
     GET /pc/photo-check/next
     POST /pc/photo-check/:id/answer
+    GET /pieces/next
+    POST /pieces/work/:work/answer
     GET /printer/watch/next
     POST /printer/watch/:look/verdict
     POST /recent
@@ -382,6 +410,8 @@ const whoMayUse = {
   "its own key": `
     GET /gadgets/mine /gadgets/update /gadgets/update/:file
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
+    GET /gadgets/sticks
+    POST /gadgets/sticks
     POST /location/positions
     POST /sensors/readings
     POST /wall/opened
@@ -390,17 +420,24 @@ const whoMayUse = {
 
 const alsoOpenTo = {
   "the wall": `
+    GET /benchcam/frame
+    GET /controls/menu
+    POST /controls/do /controls/missed
     GET /events/feed /events/today
     GET /library/poster/:id /media/poster/:id /models/pictures/:key /notebook/photos/:photo /shapes/:key /spotify/cover/:id
     GET /model-library/:id/file /model-library/:id/mesh/:plate /model-library/:id/plates/:plate
     GET /printer/camera /printer/camera/last /printer/lapse /printer/lapses/:id/frames/:layer /printer/plate
+    GET /robots/drive/live
     GET /wall /wall/bench/look /wall/canvas /wall/canvas/picture/:card/:n /wall/claudepage /wall/jarvis /wall/look/:page /wall/loudness /wall/pages/:id
     GET /wall/sky /wall/voice/clip /wall/voice/next /wall/wand /wall/weather
     POST /canvas/answer /canvas/pages/keep /wall/opened
+    POST /wall/speed
   `,
   "a gadget": `
     GET /gadgets/mine /gadgets/update /gadgets/update/:file
     POST /gadgets/pads /gadgets/presses /gadgets/readings /gadgets/run
+    GET /gadgets/sticks
+    POST /gadgets/sticks
   `,
   "a sensor board": "POST /sensors/readings",
   "the phone's location app": "POST /location/positions",

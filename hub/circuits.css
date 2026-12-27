@@ -2722,6 +2722,8 @@
     right: auto;
     bottom: 8px;
     left: calc(60px + env(safe-area-inset-left, 0px));
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
   }
 
   .cs-tray {

@@ -92,6 +92,37 @@ test("only a stick that's really pushed, a new press of A or the phone's own wor
   assert.equal(rig.drive.current(), null, "a stick resting off its middle, and the same count of A again, are nothing pressed");
 });
 
+test("while the wall's menu or a question of Jarvis's is over a drive the pad is told to rest, the robot stands still, and it's the robot's again when that's gone", async () => {
+  let held = false;
+  const rig = driving({ held: () => held });
+  rig.drive.look();
+  rig.drive.start(saved(), null);
+  const screen = rig.screenOf();
+  assert.equal(rig.drive.sticks([0, 1, 0, 0, 0, 0], 2).on, true);
+  const waiting = rig.drive.ask(rig.drive.sticks([0, 1, 0, 0, 0, 0], 2).rev, () => undefined);
+  held = true;
+  rig.drive.look();
+  assert.equal((await waiting).on, false, "a pad that's waiting hears it at once");
+  const pushed = () => screen.heard.filter((one) => "s" in one);
+  assert.deepEqual(pushed().at(-1), { s: noSticks, a: 2 });
+  const before = pushed().length;
+  assert.equal(rig.drive.sticks([1, 1, 0, 0, 0, 0], 2).on, false);
+  assert.equal(pushed().length, before, "a push that was already on its way goes nowhere");
+  rig.drive.sticks([1, 1, 0, 0, 0, 0], 3);
+  assert.deepEqual(pushed().at(-1), { s: noSticks, a: 3 }, "an A that was is told while the screen's still leaving them out, so it can't put the robot back later");
+  assert.notEqual(rig.drive.current(), null, "and the drive isn't over");
+  held = false;
+  rig.tick();
+  assert.equal(rig.drive.sticks([0, 1, 0, 0, 0, 0], 3).on, true);
+  assert.deepEqual(pushed().at(-1), { s: [0, 1, 0, 0, 0, 0], a: 3 });
+  rig.drive.stop("stopped");
+  held = true;
+  rig.drive.look();
+  held = false;
+  rig.drive.start(saved(), null);
+  assert.equal(rig.drive.sticks([0, 1, 0, 0, 0, 0], 2).on, true, "one started afterwards isn't left resting");
+});
+
 test("the sticks go to every screen that follows it, are answered with whether to go on, and are never kept: a screen that joins later is told none of them", () => {
   const rig = driving();
   assert.deepEqual(rig.drive.sticks([0, 1, 0, 0, 0, 0], 0), { on: false, every: 25, rev: 0 }, "with nothing driven they go nowhere");

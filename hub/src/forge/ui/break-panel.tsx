@@ -10,6 +10,7 @@ import { plastic, sources } from "../screws.js";
 import { pickTool } from "../store.js";
 import { changesFor, gainWords, leastGain, mostProofs, proved, ranked, stout, tried, wallSteps, type Change, type Tried } from "../stronger.js";
 import type { Strain } from "../view3d.js";
+import { useBack } from "../../studio/back.js";
 import { CloseIcon } from "./icons.js";
 import { LayerPicture } from "./layer-picture.js";
 import { restPose } from "./stage.js";
@@ -407,6 +408,10 @@ function Dock({ context, snap, onSize }: { context: FgContext; snap: Snap; onSiz
     snap.setPicking(null);
     context.edit((before) => pickTool(before, null));
   };
+  useBack(true, () => {
+    drop();
+    snap.close();
+  });
   const setWay = (way: V3) => (holding === null ? undefined : snap.setHolding({ ...holding, way }));
   const facing = holding?.push?.facing ?? null;
   const stuck = marks === null && found !== null;

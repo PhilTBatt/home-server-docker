@@ -114,7 +114,8 @@ import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, is
 import { isClaudePageDrawer } from "./wall-preact.js";
 import { pageViews, preactFolder } from "./wall-preact.js";
 import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, castVoiceReady, keepAwake, startCast } from "./wall-cast.js";
-import { createPadHand, padSays } from "./wall-cast-pad.js";
+import { createDriving, createPadHand, padSays } from "./wall-cast-pad.js";
+import { robotDriven, sticksRestWhile } from "./robots-frame.js";
 import { padHere } from "./pad-sticks.js";
 import { browserTalkSound, startCastTalk, talkOffered, talkOver, talkStep, talkSupported } from "./wall-cast-talk.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
@@ -2949,6 +2950,8 @@ const controls = createWallControls({
   words: controlWords,
   tap: controlTap,
   more: () => (newLook.covers() ? newLook.show.more() : null),
+  beside: (way) => newLook.covers() && newLook.show.beside(way),
+  driven: robotDriven,
   tellMore: () => void newLook.tap({ kind: "more", key: "more" }),
   putBack: controlPutBack,
   pageRun: () => (controlPlace().page === "music" ? musicRuns : []),
@@ -3058,8 +3061,12 @@ function castPadTick() {
   if (!here) return padHand.drop();
   const name = pad.id.replace(/\s*\(.*$/, "").slice(0, 60);
   if (name !== castPad.name || Date.now() - castPad.askedAt > (castPad.buttons === null && !castPad.login ? padButtonsAgainMs : padButtonsEveryMs)) readPadButtons(name);
-  padHand.see(pad);
+  padHand.see(padDriving(pad));
 }
+
+const padIsTheWalls = () => controls.drawn() || controls.asking() !== null;
+const padDriving = createDriving({ driven: () => robotDriven() && !padIsTheWalls(), drop: () => padHand.drop() });
+sticksRestWhile(padIsTheWalls);
 
 const missedRunMs = 2_000;
 const missedLast = { page: "", why: "", at: -Infinity };
@@ -3421,7 +3428,7 @@ function drawDayMapAt(page, t) {
   const x = xOf(t, page.length, dayMapScrub.x0, dayMapScrub.x1);
   byId("dy-lit").style.width = `${Math.max(0, x - dayMapScrub.x0)}px`;
   byId("dy-playhead").style.transform = `translateX(${x - dayMapScrub.x0}px)`;
-  setText(byId("dy-playhead"), clockText(t));
+  setText(byId("dy-playhead"), clockText(t, page.length));
   setText(byId("dy-doing"), doingAt(page, t).text);
 }
 
@@ -3481,7 +3488,7 @@ function showDayMap(open, now) {
         const name = drawn("text", "dy-stop-name", { x: 0, y: below ? 38 : stop.home ? -44 : -40, "text-anchor": anchorOf(stop.x) });
         name.textContent = stop.name;
         const when = drawn("text", "dy-stop-when", { x: 0, y: below ? 60 : stop.home ? -22 : -18, "text-anchor": anchorOf(stop.x) });
-        when.textContent = stop.to === null ? `${clockText(stop.from)} on` : `${clockText(stop.from)} to ${clockText(stop.to)}`;
+        when.textContent = stop.to === null ? `${clockText(stop.from, page.length)} on` : `${clockText(stop.from, page.length)} to ${clockText(stop.to, page.length)}`;
         group.append(mark, name, when);
         return [group];
       }),

@@ -84,7 +84,7 @@ export const guideRoutes: FastifyPluginAsync<GuideRoutes> = async (app, options)
 
   app.get<{ Params: { id: string } }>("/:id", async (request, reply) => {
     if (shut()) return reply.code(423).send({ error: lockedSay });
-    if (request.params.id === "open") return { open: openNow() };
+    if (request.params.id === "open") return { open: openNow(), ...(walk.closed() ? { closed: true } : {}) };
     const guide = options.guest() ? guideById(request.params.id) : desk.read(request.params.id);
     if (guide === null) return reply.code(404).send({ error: "There's no walk-through by that name" });
     const open = openNow();

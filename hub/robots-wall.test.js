@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { againMs, createPadReader, createRobotsFrame, fadeMs, framePage, livePath, loadMost, messagesIn, movingMs, padRest, putAwayMs, sticksOf } from "./robots-frame.js";
+import { againMs, createPadReader, createSticksGate, createRobotsFrame, fadeMs, framePage, livePath, loadMost, messagesIn, movingMs, padRest, putAwayMs, sticksOf } from "./robots-frame.js";
 
 const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
 const folder = mkdtempSync(join(tmpdir(), "robots-wall-"));
@@ -347,4 +347,19 @@ test("a pad joined to the screen that's showing it drives too, without its stick
   await rig.pass(1);
   await rig.turn();
   assert.deepEqual(lives().map(([address]) => address), [livePath, `${livePath}?moving=yes`]);
+});
+
+test("while the wall's menu is open over a drive the robot stands still, and an A that chose something there never reaches it afterwards", () => {
+  let busy = false;
+  const gate = createSticksGate(() => busy);
+  const push = [0, 1, 0, 0, 0, 0];
+  const still = [0, 0, 0, 0, 0, 0];
+  assert.deepEqual(gate({ pad: "there" }), { pad: "there" });
+  assert.deepEqual(gate({ s: push, a: 4 }), { s: push, a: 4 });
+  busy = true;
+  assert.deepEqual([gate({ s: push, a: 4 }), gate({ s: push, a: 5 }), gate({ s: push, a: 6 })], [{ s: still, a: 4 }, { s: still, a: 4 }, { s: still, a: 4 }]);
+  assert.deepEqual(gate({ s: push, a: 9, own: true }), { s: still, a: 9, own: true }, "a pad on this screen is counted by itself");
+  busy = false;
+  assert.deepEqual([gate({ s: push, a: 6 }), gate({ s: push, a: 7 })], [{ s: push, a: 4 }, { s: push, a: 5 }]);
+  assert.deepEqual(gate({ s: push, a: 0 }), { s: push, a: 0 }, "a pad service that started again counts from nothing");
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { padHere, restingPush, sticksOf } from "./pad-sticks.js";
-import { againFirstMs, againMs, createPadHand, heldNow, holdMs, padSays, screenDos, standardButtons, talkHoldMs, wayOf } from "./wall-cast-pad.js";
+import { againFirstMs, againMs, createPadHand, heldNow, holdMs, padSays, screenDos, standardButtons, talkHoldMs, createDriving, wayOf, whileDriven } from "./wall-cast-pad.js";
 import { createHeardTwice, twiceMs } from "./wall-controls.js";
 
 const moves = readFileSync(new URL("../api/src/modules/gadgets/moves.ts", import.meta.url), "utf8");
@@ -24,7 +24,7 @@ function hand(buttons = /** @type {any} */ (usual), tabs = true) {
   const did = [];
   const one = createPadHand({ buttons: () => buttons, now: () => now, step: (what) => void did.push(what), tab: (way) => tabs && did.push(`tab ${way}`) > 0, run: (ref) => void did.push(`hub ${ref.move}${ref.with === undefined ? "" : ` ${ref.with}`}`), talk: { down: () => void did.push("talk"), up: () => void did.push("sent"), drop: () => void did.push("dropped") }, nothing: (button) => void did.push(`nothing on ${button}`) });
   one.see(pad());
-  return { did, one, see: (/** @type {string[]} */ down = [], /** @type {number[] | undefined} */ axes = undefined, ms = 16) => { now += ms; return one.see(pad(down, axes)); } };
+  return { did, one, pass: (/** @type {number} */ ms) => void (now += ms), see: (/** @type {string[]} */ down = [], /** @type {number[] | undefined} */ axes = undefined, ms = 16) => { now += ms; return one.see(pad(down, axes)); } };
 }
 
 test("the sticks read as how far each is pushed, still when they're resting, and nothing at all from a pad the browser can't tell apart", () => {
@@ -174,4 +174,37 @@ test("one press heard here and by the hub is done once, whichever comes first, a
 
 test("nothing here shakes a pad or asks anything of the network by itself", () => {
   assert.doesNotMatch(handJs, /vibrat|playEffect|fetch\(|localStorage/);
+});
+
+test("while a robot's driven the sticks, the triggers and A are the robot's alone, B and Y leave, and everything else is as it was", () => {
+  const it = hand({ ...usual, rt: { hold: { move: "talk" } }, "stick-right": { press: { move: "menu-right" } }, "rstick-right": { press: { move: "next-page" } }, menu: { press: { move: "menu" } }, "dpad-up": { press: { move: "menu-up" } } });
+  /** @type {any} */
+  const see = (/** @type {string[]} */ down = [], /** @type {number[] | undefined} */ axes = undefined) => it.one.see(whileDriven(pad(down, axes)));
+  for (const down of [["a"], ["rt"], ["lt"], []]) see(down, [1, 0, 1, 0]);
+  assert.deepEqual(it.did, []);
+  for (const down of [["dpad-up"], [], ["menu"], [], ["b"], [], ["y"], []]) see(down);
+  assert.deepEqual(it.did, ["up", "menu", "back", "back"]);
+});
+
+test("what's still held as a drive ends, or as the menu comes over one, isn't a press of the wall's: a trigger never opens the microphone and Y never opens a page behind", () => {
+  const it = hand({ ...usual, rt: { hold: { move: "talk" } } });
+  let driven = true;
+  const driving = createDriving({ driven: () => driven, drop: () => it.one.drop() });
+  const see = (/** @type {string[]} */ down = [], /** @type {number[] | undefined} */ axes = undefined, ms = 16) => {
+    it.pass(ms);
+    return it.one.see(driving(pad(down, axes)));
+  };
+  see([]);
+  see(["rt", "y"], [1, 0, 0, 0]);
+  driven = false;
+  for (let times = 0; times < 5; times += 1) see(["rt", "y"], [1, 0, 0, 0], talkHoldMs);
+  assert.deepEqual(it.did, ["back"], "Y left the drive, and that's all it did");
+  see([]);
+  see(["y"]);
+  see([]);
+  assert.deepEqual(it.did, ["back", "hub music-next"], "let go and pressed again, it's its usual self");
+  see(["y"]);
+  driven = true;
+  for (let times = 0; times < 3; times += 1) see(["y"]);
+  assert.deepEqual(it.did, ["back", "hub music-next"], "and the Y that shut a page over a drive doesn't leave the drive as well");
 });

@@ -31,6 +31,7 @@ export type Walk = {
   show(colour: WireColour, pick?: string, by?: By): ShowAnswer | null;
   close(by?: By): { say: string } | null;
   drop(): void;
+  closed(): boolean;
   wrong(words: string): void;
   hold(guide: string, say: string | null): void;
   wording(how: (view: WalkView, to: Move) => string): void;
@@ -93,6 +94,7 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean; f
   const now = deps.now ?? (() => Date.now());
   let at: Open | null = null;
   let keys = 0;
+  let opened = false;
   let worded = (seen: WalkView, _to: Move): string => seen.say;
   const holds = new Map<string, string>();
   const listeners = new Set<WalkListener>();
@@ -165,6 +167,7 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean; f
 
   function go(source: WalkSource, guide: Guide | null, index: number, wrong: string[], why: WalkWhy, by: By, ticked = false): WalkView {
     keys += 1;
+    opened = true;
     const same = at !== null && why !== "opened" && at.source.what === source.what && at.source.id === source.id && at.index === index && at.source.steps[index]?.id === source.steps[index]?.id;
     at = { source, guide, index, since: same ? (at as Open).since : now(), first: same ? (at as Open).first : keys, flash: ownFlash(source.steps[index]), key: keys, touched: now(), wrong, ticked };
     deps.changed?.();
@@ -333,6 +336,7 @@ export function createWalk(deps: { now?: () => number; locked?: () => boolean; f
       tell(null, "closed", by);
       return { say };
     },
+    closed: () => opened && current() === null,
     drop() {
       if (at === null) return;
       at = null;

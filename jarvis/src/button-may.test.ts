@@ -57,7 +57,7 @@ test("the gate is open only for Phil's own question in a chat where nothing from
   assert.equal(gate.asks(), false, "the house's own words, his notes and the tools a button may say yes to don't shut it");
   pc.spoke(false);
   assert.equal(gate.asks(), true, "not for a question that wasn't in his own words");
-  for (const tool of ["get_calendar", "get_mail", "get_library_shelves", "get_reminders", "get_pc_build", "look_up", "mcp__web__look_up", "something_new", undefined]) {
+  for (const tool of ["get_calendar", "get_mail", "get_spotify_search", "get_spotify_playing", "get_library_shelves", "get_reminders", "get_pc_build", "look_up", "mcp__web__look_up", "something_new", undefined]) {
     pc.fresh(false);
     pc.spoke(true);
     assert.equal(gate.asks(), false, `${tool}: open to begin with`);

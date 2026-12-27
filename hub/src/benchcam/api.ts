@@ -263,7 +263,7 @@ export function createBenchHub(ask: Ask = askHub) {
       const reply = await ask("GET", "/api/guides/open");
       if (reply === null || !good(reply.status) || !isObject(reply.json)) return { ok: false, ...errorOf(reply) };
       const read = readWalk(reply.json.open);
-      return read === null ? { ok: false, status: 502, words: oddWords } : { ok: true, ...read };
+      return read === null ? { ok: false, status: 502, words: oddWords } : { ok: true, ...read, closed: reply.json.closed === true };
     },
     async move(to: HandTo, key: number): Promise<HandMoved> {
       const reply = await ask("POST", "/api/guides/open/move", to === "next" ? { to, key } : { to });
@@ -279,6 +279,12 @@ export function createBenchHub(ask: Ask = askHub) {
       const reply = idWords.test(guide) ? await ask("GET", `/api/guides/${guide}`) : null;
       if (reply === null || !good(reply.status) || !isObject(reply.json) || !Array.isArray(reply.json.steps)) return [];
       return reply.json.steps.slice(0, 240).flatMap((one: unknown) => (isObject(one) && typeof one.id === "string" ? [{ id: one.id.slice(0, 60), mark: readMark(one.mark) }] : []));
+    },
+    async reopen(guide: string): Promise<boolean> {
+      const listing = await ask("GET", "/api/guides");
+      if (listing === null || !good(listing.status) || !isObject(listing.json) || planOf(listing.json.open) !== null || !readKept(listing.json.builds).some((one) => one.id === guide)) return false;
+      const opened = await ask("POST", "/api/guides/open", { resume: guide }, openMs);
+      return opened !== null && good(opened.status);
     },
     async carryOn(): Promise<{ ok: boolean; words: string }> {
       const reply = await ask("POST", "/api/benchcam/wait", { on: false });

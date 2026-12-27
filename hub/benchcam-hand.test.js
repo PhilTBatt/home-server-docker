@@ -272,3 +272,33 @@ test("his step by hand has the words in full, only the buttons that do something
   assert.match(wordsIn(panel(first)), /Get the parts out first, and a multimeter/);
   for (const [over, props] of /** @type {[any, any][]} */ ([[{}, {}], [first, { kept }], [{ step: { ...first.step, board: null } }, {}]])) assert.doesNotMatch(wordsIn(panel(over, props)), /Get the parts out/);
 });
+
+test("a hub that restarts in the middle of a build by hand has the same build opened again where he was, once, and never one that was closed on purpose or finished", async () => {
+  const gone = { status: 200, json: { open: null } };
+  /** @param {any} listing @param {boolean} away @param {boolean} closed */
+  const after = async (listing, away = true, closed = false) => {
+    const one = rig({ "GET /api/guides": { status: 200, json: listing }, "POST /api/guides/open": () => ((one.replies["GET /api/guides/open"] = { status: 200, json: { open: view } }), { status: 200, json: { open: view } }) });
+    one.hand.start();
+    await rest();
+    if (away) {
+      one.replies["GET /api/guides/open"] = null;
+      one.seen.timers[0].work();
+      await rest();
+      assert.equal(one.hand.view().note.words, H.unreachableWords);
+    }
+    one.replies["GET /api/guides/open"] = closed ? { status: 200, json: { open: null, closed: true } } : gone;
+    one.seen.timers[0].work();
+    await rest();
+    await rest();
+    return one;
+  };
+  const kept = { open: null, builds: [{ id: view.guide, title: view.title, step: 2, of: 7, at: "2026-12-25T10:00:00.000Z" }] };
+  const back = await after(kept);
+  assert.deepEqual([back.hand.view().over, back.hand.view().step?.id, back.hand.view().busy], [null, view.id, false]);
+  assert.deepEqual(back.seen.asked.filter((/** @type {any[]} */ one) => one[0] === "POST /api/guides/open"), [["POST /api/guides/open", { resume: view.guide }]]);
+  for (const [listing, away, closed] of /** @type {[any, boolean, boolean][]} */ ([[kept, false, false], [{ open: null, builds: [] }, true, false], [kept, true, true]])) {
+    const one = await after(listing, away, closed);
+    assert.equal(one.hand.view().over.words, H.handClosedWords);
+    assert.equal(one.paths().includes("POST /api/guides/open"), false);
+  }
+});

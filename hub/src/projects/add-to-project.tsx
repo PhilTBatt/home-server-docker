@@ -24,7 +24,7 @@ export function AddToProject({ thing, ask = askMaking }: AddToProjectProps) {
       if (!live) return;
       const reply = answer.ok && isMakingReply(answer.reply) ? answer.reply : null;
       setProjects(reply?.projects ?? null);
-      setSaid(reply === null ? `Couldn't read your projects: ${why(answer)}` : reply.guest ? "Your projects are hidden while the hub's in guest mode." : reply.damaged ? "Your projects can't be read just now." : "");
+      setSaid(reply === null ? (answer.status === 401 ? "Log in to see your projects, then come back." : `Couldn't read your projects: ${why(answer)}`) : reply.guest ? "Your projects are hidden while the hub's in guest mode." : reply.damaged ? "Your projects can't be read just now." : "");
     });
     return () => {
       live = false;

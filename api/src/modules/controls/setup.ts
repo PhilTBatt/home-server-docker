@@ -38,8 +38,9 @@ export type ControlsWiring = {
   now?: () => number;
   orderFile?: string;
   missedFile?: string;
+  polled?: () => void;
 };
-export type ControlsSetUp = { controls: Controls; order: MenuOrderStore; missed: Missed; wall: WallControls; menu: () => Promise<Menu>; drawn: () => Promise<{ at: string | null; groups: MenuGroup[] } | null> };
+export type ControlsSetUp = { controls: Controls; order: MenuOrderStore; missed: Missed; wall: WallControls; over: () => boolean; menu: () => Promise<Menu>; drawn: () => Promise<{ at: string | null; groups: MenuGroup[] } | null> };
 
 export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): ControlsSetUp {
   const now = wiring.now ?? (() => Date.now());
@@ -137,10 +138,12 @@ export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): Con
     order,
     missed,
     menu,
+    over: () => controls.lead(now()) !== null && (controls.drawer(now()) !== null || asking() !== null),
     wall: {
       polled(screen, at) {
         if (screen.says.ask !== null && controls.lead(at) === screen.id) wiring.asks?.shown(screen.says.ask, at);
         const left = controls.polled(screen.id, screen.says, at);
+        wiring.polled?.();
         if (screen.says.usedMs !== null && screen.says.usedMs < usedNowMs && controls.lead(at) === screen.id) keepPage(at);
         return left;
       },

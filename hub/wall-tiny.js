@@ -32,7 +32,7 @@ function takeKeysBack() {
  * @param {boolean} on
  */
 export function showTiny(box, on) {
-  const frame = box.querySelector("iframe");
+  const frame = box.querySelector(`iframe.${tinyFrameRules[0][1]}`);
   if (on === (frame !== null)) return;
   box.classList.toggle(tinyOnClass, on);
   if (frame !== null) {

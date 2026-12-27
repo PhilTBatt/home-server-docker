@@ -1,4 +1,5 @@
 import type { BrainTools, ToolOutcome } from "./brain-tools.js";
+import { benchTool } from "./circuit-tools.js";
 import type { ToolDefinition } from "./direct.js";
 import { answerMarginMs, betterLookUpWithinMs, hiddenCharacters, lookUp, lookUpWithinMs, questionCap, type Helper, type LookedUp, type Watching } from "./look-up.js";
 import { isPhraseTool } from "./phrase-tool.js";
@@ -49,7 +50,7 @@ export function bringsOutsideText(name: string): boolean {
 export const onlyReadsNote = "Nothing may be changed, shown, sent or started while you answer this, so that wasn't done, and Phil wasn't asked. Answer with what you can read, and don't try it again.";
 
 export function onlyReads(name: string): boolean {
-  return name === toolSearch || name === "get_wall_answers" || [brainToolNames, hubReadTools, hubDeckbuilderTools, hubPlacesTools].some((names) => names.includes(name));
+  return name === toolSearch || name === "get_wall_answers" || (name !== benchTool && [brainToolNames, hubReadTools, hubDeckbuilderTools, hubPlacesTools].some((names) => names.includes(name)));
 }
 
 export const ownWordsTools: readonly string[] = ["get_status", "get_features", "get_mode", "get_forecast", "get_office_days", "get_tvs", "get_wall_pin", "get_page_sets", "set_reminder", "snooze_reminder", "set_countdown", "add_to_list", "add_to_print_list", "note_score", "get_five_a_side", "get_circuit", "change_circuit", "bench_ask", "stop_phone_ring", "run_chore", "open_wall_page", "open_wall_page_for", "wall_back", "start_slideshow", "control_slideshow", "get_spotify_search", "get_spotify_playing", "spotify_play", "spotify_pause", "spotify_next", "spotify_previous", "spotify_seek", "spotify_volume", "spotify_shuffle", "spotify_repeat"];

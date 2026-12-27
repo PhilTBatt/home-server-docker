@@ -670,7 +670,7 @@ async function byHand() {
   if (model === null) return;
   const first = model.pieces[0];
   picked = 1;
-  if (await saveSteps([{ say: `Start with the ${first.name}.`, done: "It sits flat and steady.", pieces: [first.id], on: null, where: "start", way: "as-printed", holds: "rest" }])) {
+  if (await saveSteps([{ say: /^Piece \d+$/.test(first.name) ? `Start with ${first.name.toLowerCase()}.` : `Start with the ${first.name}.`, done: "It sits flat and steady.", pieces: [first.id], on: null, where: "start", way: "as-printed", holds: "rest" }])) {
     editing = 0;
     showSteps();
     bring("start");

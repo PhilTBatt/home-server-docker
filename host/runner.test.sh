@@ -1691,7 +1691,7 @@ check "one that's seen just as the minute runs out is still paired" '"paired"' "
 bluetooth
 echo 1 > "$BT/scan-short"
 a_pad "$pad_a" After=300
-pairs
+PAUSE=0.3 pairs
 check "a search that stops early is started again" '"paired"' "$(in_json "$step" said)"
 bluetooth
 echo yes > "$BT/scan-dies"
@@ -1740,12 +1740,16 @@ check "and it doesn't look on for the rest of the minute" '"locked" yes' "$(in_j
 
 stop_midway() {
   local main tries
+  for tries in $(seq 1 150); do
+    pgrep -f "^bash ${RUNNER:-$script}\$" > /dev/null || break
+    sleep 0.2
+  done
   bt_run > /dev/null 2>&1 &
   for tries in $(seq 1 100); do
     [ ! -s "$BT/$1" ] || break
     sleep 0.05
   done
-  main=$(pgrep -f "^bash ${RUNNER:-$script}\$" | head -n 1)
+  main=$(pgrep -o -f "^bash ${RUNNER:-$script}\$")
   kill "-$2" "$main"
   wait 2> /dev/null
   for tries in $(seq 1 80); do

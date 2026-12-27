@@ -83,7 +83,8 @@ Robot evolution's first tab walks the best robot each time a better one was foun
 - **A** puts it back where it started. **B or Y** leaves. The other buttons keep their usual jobs. It ends by itself after three minutes with nothing pressed.
 - It says why when a robot can't be driven: no motors, legs whose brain has no beat yet, a brain that's your own code, or nothing put on a stick. With no controller connected it says so and joins in when one is.
 - The controller's service on the server has to be a version from this patch or later. README's "A game controller, straight to the server" has the two lines, and the phone and the wall both say so until it is.
-- A controller joined to the browser that's showing the wall drives too: its sticks, triggers and A, but not B or Y, so leave with your phone. Unless that browser's logged in as you, the hub can't tell it's moving, so the drive ends after three minutes all the same.
+- With the wall's menu open, or while Jarvis is asking you something, the robot stands still and the controller works that instead. It's the robot's again as soon as that's gone.
+- A controller joined to the browser that's showing the wall drives too (a phone that casts it, say): its sticks, triggers and A are the robot's, and B or Y leaves. Unless that browser's logged in as you, the hub can't tell it's moving, so the drive ends after three minutes all the same.
 - With two controllers on the server, whichever one's pushed drives.
 - **How fast**: 22 ms in the middle and 37 ms at the 95th percentile from the push to the robot drawn moving, at 60 pictures a second, in Chrome on a computer with no graphics chip. With its processor slowed four times: 124 and 159 ms at 17 a second for wheels, 206 and 375 ms at 10 a second for legs. Nearly all of that is the browser waiting for graphics the processor was doing, so the TV will differ and only it can say. If it can't keep up it drops shadows and sharpness before speed.
 

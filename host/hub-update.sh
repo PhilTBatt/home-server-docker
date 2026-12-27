@@ -199,6 +199,10 @@ by_hand() {
     echo "  $1: nothing to install or do. You run it from this folder when the new server is here"
   elif [ "$1" = host/patches.sh ]; then
     echo "  $1: nothing to install or do. The next batch goes in with the new one"
+  elif [ "$1" = host/tv-check.sh ]; then
+    echo "  $1: nothing to install or do. You run it from this folder to check an LG TV: bash host/tv-check.sh"
+  elif [ "$1" = host/bluetooth-setup.sh ]; then
+    echo "  $1: nothing to install. You run it once from this folder: sudo bash host/bluetooth-setup.sh"
   else
     echo "  $1: install it by hand, as its step says"
   fi
@@ -248,7 +252,11 @@ offer_installs() {
       echo "That didn't install. To try again: $(install_command "$file")"
       continue
     fi
-    echo "Installed."
+    if [ "$file" = host/pad.py ]; then
+      echo "Installed. The old one runs until it's restarted: sudo systemctl restart home-hub-pad@\$USER.service"
+    else
+      echo "Installed."
+    fi
     installs=$(grep -vxF -- "$file" <<< "$installs")
     case "$file" in
       *.service) reload=yes ;;

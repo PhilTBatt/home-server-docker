@@ -19,7 +19,7 @@ export const fonts = [[600, "fonts/chakra-petch-latin-600-normal.woff2"], [700, 
  * @typedef {{
  *   doc: Pick<Document, "createElement">, win: Pick<Window, "addEventListener" | "requestAnimationFrame" | "cancelAnimationFrame" | "devicePixelRatio">,
  *   before: HTMLElement, fetch: (address: string, init?: RequestInit) => Promise<Response>,
- *   pads?: () => readonly (PadLike | null)[], now: () => number, wait: (run: () => void, ms: number) => any, unwait: (timer: any) => void, again: () => void,
+ *   pads?: () => readonly (PadLike | null)[], now: () => number, wait: (run: () => void, ms: number) => any, unwait: (timer: any) => void, again: () => void, busy?: () => boolean,
  * }} FrameParts
  */
 
@@ -64,6 +64,22 @@ export function messagesIn(text) {
   return { messages, left: left.length > mostLine * 16 ? "" : left };
 }
 
+/** @param {() => boolean} busy */
+export function createSticksGate(busy) {
+  /** @type {Map<boolean, { heard: number, skipped: number }>} */
+  const counts = new Map();
+  /** @param {any} message */
+  return (message) => {
+    if (typeof message !== "object" || message === null || !Array.isArray(message.s) || typeof message.a !== "number") return message;
+    const from = message.own === true;
+    const was = counts.get(from) ?? { heard: message.a, skipped: 0 };
+    const held = busy();
+    const skipped = message.a < was.heard ? 0 : was.skipped + (held ? message.a - was.heard : 0);
+    counts.set(from, { heard: message.a, skipped });
+    return { ...message, ...(held ? { s: message.s.map(() => 0) } : {}), a: message.a - skipped };
+  };
+}
+
 /** @param {FrameParts} parts */
 export function createRobotsFrame(parts) {
   /** @type {HTMLIFrameElement | null} */
@@ -93,6 +109,7 @@ export function createRobotsFrame(parts) {
 
   /** @param {object} message */
   const tell = (message) => frame?.contentWindow?.postMessage(message, "*");
+  const gate = createSticksGate(() => parts.busy?.() === true);
 
   const sized = () => {
     if (frame === null) return;
@@ -172,7 +189,7 @@ export function createRobotsFrame(parts) {
       const moved = own === null || seen.a !== own.a || seen.s.some((one, at) => one !== own?.s[at]);
       if (moved || seen.s.some((one) => one !== 0)) {
         ownMovedAt = parts.now();
-        tell({ kind: "live", message: { ...seen, own: true } });
+        tell({ kind: "live", message: gate({ ...seen, own: true }) });
       } else if (own === null) tell({ kind: "live", message: { pad: "there" } });
       own = seen;
     }
@@ -200,7 +217,7 @@ export function createRobotsFrame(parts) {
             if (done || live !== mine) break;
             const read = messagesIn(left + words.decode(value, { stream: true }));
             left = read.left;
-            for (const message of read.messages) tell({ kind: "live", message });
+            for (const message of read.messages) tell({ kind: "live", message: gate(message) });
           }
           wait = againMs;
         }
@@ -302,7 +319,7 @@ export function robotsFrame() {
   const before = document.getElementById("look-frame");
   if (before === null) return null;
   const pads = typeof navigator !== "undefined" && typeof navigator.getGamepads === "function" ? () => /** @type {(PadLike | null)[]} */ ([...navigator.getGamepads()]) : undefined;
-  one = createRobotsFrame({ doc: document, win: window, before, fetch: (address, init) => fetch(address, init), pads, now: () => performance.now(), wait: (run, ms) => setTimeout(run, ms), unwait: (timer) => clearTimeout(timer), again: () => ask?.() });
+  one = createRobotsFrame({ doc: document, win: window, before, fetch: (address, init) => fetch(address, init), pads, now: () => performance.now(), wait: (run, ms) => setTimeout(run, ms), unwait: (timer) => clearTimeout(timer), again: () => ask?.(), busy: () => busy() });
   return one;
 }
 
@@ -312,6 +329,14 @@ let ask = null;
 /** @param {() => void} run */
 export function whenItChanges(run) {
   ask = run;
+}
+
+/** @type {() => boolean} */
+let busy = () => false;
+
+/** @param {() => boolean} is */
+export function sticksRestWhile(is) {
+  busy = is;
 }
 
 /** @returns {boolean} */

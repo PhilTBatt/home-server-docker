@@ -336,6 +336,29 @@ test("the stage says what's up, and a turn that's the same isn't a reason to dra
   assert.equal(rig.stage.pen.up()?.still, false, "a dimmed page is drawn whole, or the picture would be brighter than the rest");
 });
 
+test("the step's words are laid on the page's own ground, drawn again under them, whether the page has settled or is still coming in", () => {
+  for (const share of [0, 0.5, 1]) {
+    const { context } = standInCanvas();
+    /** @type {any[]} */
+    const images = [];
+    context.drawImage = (/** @type {any} */ what) => void images.push(what);
+    const canvas = () => /** @type {any} */ ({ width: 1920, height: 1080, getContext: () => context });
+    const pen = new Pen(context, canvas);
+    pen.ground("civic", "watch", share);
+    const body = bodyOf(fixtures.wireLive);
+    const shot = { src: "", naturalWidth: 1188, naturalHeight: 756, decode: () => ({ then: (/** @type {() => void} */ good) => good() }) };
+    lib.liveSeams({ shot: () => shot, now: () => 0, later: (/** @type {() => void} */ run, /** @type {number} */ ms) => void (ms === 0 && run()), unlater: () => undefined });
+    pen.up = () => ({ draw: body.draw, guest: false, still: true });
+    images.length = 0;
+    const f = { t: 6, tab: "bench", from: "bench", e: 1, a: 1, draw: body.draw, draws: {}, body, page: pages[0][1], flip: false, pick: null, still: true, spin: 0, look: null };
+    lib.look.paint(pen, f);
+    lib.look.paint(pen, f);
+    const under = pen.under;
+    assert.ok(under !== null && images.includes(under.first), `${share}: the ground is drawn again`);
+    for (const what of images) assert.ok(what === shot || typeof what?.getContext === "function", `${share}: only a picture can be drawn, never a list of them`);
+  }
+});
+
 test("what to pick up is drawn for every part there is, named large, with only whole sentences about it", () => {
   const pen = { wrap: Pen.prototype.wrap, clip: Pen.prototype.clip, wide };
   const strip = (/** @type {any} */ build) => lib.stripFor(pen, { kind: "part", need: null, mark: null, live: null, note: null, saw: null, ...build }, 848);

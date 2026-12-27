@@ -24,7 +24,11 @@ afterEach(() => {
 
 /** @param {Parameters<typeof openWall>[0]} [more] */
 async function wallWith(more = {}) {
-  const wall = await openWall({ picture: newLook, looks: { home, sky, how: how.full }, ...more });
+  /** @type {Wall | null} */
+  let made = null;
+  const replies = { "POST /api/controls/do": (/** @type {any} */ ask) => (ask.body.back === true ? (made?.hub.back(), { ok: true, page: "home", said: "Home" }) : { ok: true }) };
+  const wall = await openWall({ picture: newLook, looks: { home, sky, how: how.full }, replies, ...more });
+  made = wall;
   opened.push(wall);
   await wall.pass(second);
   return wall;
@@ -130,7 +134,7 @@ test("it never keeps the keyboard: whatever in it takes the focus, the wall has 
   await wall.pass(100);
   assert.notEqual(wall.page.activeElement, frame);
   await wall.key("Escape");
-  await wall.pass(second);
+  await wall.pass(2 * second);
   assert.equal(watching(), before);
 });
 
@@ -192,4 +196,31 @@ test("the style sheet: the frame fills the stage, everything of the page's but h
   assert.doesNotMatch(css, /pointer-events|animation|transition/, "it's inert, so it takes no touch: a swipe on the phone's copy is the wall's");
   for (const name of readdirSync(new URL(".", import.meta.url)).filter((one) => one.endsWith(".css") && one !== "wall-tiny.css")) assert.doesNotMatch(read(name), /\.wt-/, name);
   assert.equal(tinyAddress, "tiny/index.html?from=wall", "the hub's own file, by a relative address, so it works under either of the hub's names");
+});
+
+test("the remote's Left steps back along How Jarvis works from the tiny AI, since there's nothing on it to choose, and Up and Down leave it up", async () => {
+  for (const [key, to] of /** @type {[string, string | undefined][]} */ ([["ArrowLeft", "thinks"], ["ArrowUp", "tiny"], ["ArrowDown", "tiny"]])) {
+    const wall = await wallWith();
+    await openHow(wall);
+    const before = step(wall);
+    assert.equal(before, "tiny");
+    await wall.key(key);
+    await wall.pass(second);
+    assert.equal(frames(wall).length, to === "tiny" ? 1 : 0, key);
+  }
+});
+
+test("it takes away its own frame and nobody else's: the robots' stays whatever the wall draws, before the tiny AI, with it up and after it", async () => {
+  const wall = await wallWith();
+  const robots = wall.page.createElement("iframe");
+  wall.byId("look-frame").before(robots);
+  const there = async () => {
+    await wall.pass(2 * second);
+    return robots.isConnected;
+  };
+  assert.equal(await there(), true, "with the tiny AI nowhere");
+  await openHow(wall);
+  assert.deepEqual([await there(), frames(wall).length], [true, 1]);
+  await wall.see(() => wall.hub.open("sky", "Night sky"));
+  assert.deepEqual([await there(), frames(wall).length], [true, 0]);
 });

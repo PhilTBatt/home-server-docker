@@ -36,6 +36,7 @@ export type CameraSetup = {
   send?: (notification: Notification) => Promise<void>;
   changed?: () => void;
   showWall?: () => void;
+  wallShows?: () => boolean;
   now?: () => number;
 };
 export type Bench = { desk: CameraDesk; looks: LookCount };
@@ -60,6 +61,7 @@ export function setUpBenchCamera(app: FastifyInstance, options: CameraSetup): Be
     buzz: send === undefined ? undefined : () => send(benchNote).then(() => true, () => false),
     ticked: options.changed,
     showWall: options.showWall,
+    wallShows: options.wallShows,
     now,
   });
   return { desk, looks };

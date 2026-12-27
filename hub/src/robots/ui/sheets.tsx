@@ -76,7 +76,7 @@ export function SavedSheet({ hub, openId, name, onOpen, onRename, onNew, onGone,
           </button>
         </div>
       )}
-      {problem !== null ? <Note tone="warn">{`Couldn't read the saved robots: ${problem}.`}</Note> : null}
+      {problem !== null ? <Note tone="warn">{`Couldn't read the saved robots: ${problem.replace(/\.$/, "")}.`}</Note> : null}
       {list === null && problem === null ? <Note>Reading…</Note> : null}
       {list !== null && list.length === 0 ? <Note>Nothing saved yet. A robot saves itself on its first change.</Note> : null}
       <ul class="rb-saved">
