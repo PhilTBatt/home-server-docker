@@ -2,7 +2,7 @@ import type { Location } from "../location/location.js";
 import { placeId } from "../location/places.js";
 import { londonAt, nextDay, type Mode } from "../modes/modes.js";
 import type { MorningPhase } from "../morning/morning.js";
-import { weekdayOf, type OfficeView } from "../office/days.js";
+import { usuallyIn, weekdayOf, type OfficeView } from "../office/days.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 
 export const startDays = ["daily", "weekdays", "office"] as const;
@@ -48,7 +48,7 @@ function isStart(value: Record<string, unknown>): value is Record<string, unknow
 }
 
 export function officeFrom(view: OfficeView): OfficeOn {
-  return (day) => [view.today, view.tomorrow].find((one) => one.day === day)?.office ?? view.days.includes(weekdayOf(day));
+  return (day) => [view.today, view.tomorrow].find((one) => one.day === day)?.office ?? usuallyIn(view.days, day);
 }
 
 export function heldFor(house: { mode: Mode | null; morning: MorningPhase | null; locked: boolean }): string | null {

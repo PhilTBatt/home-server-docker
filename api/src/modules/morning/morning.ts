@@ -1,5 +1,6 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import type { EventSink } from "../events/feed.js";
+import { bankHolidayOn } from "../google/holidays.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 import { nextDay } from "../office/days.js";
 
@@ -19,7 +20,7 @@ export type OffWhen = (typeof offWhens)[number];
 export type MorningSettings = { at: number; days: string[] };
 export type MorningPhase = "none" | "skipped" | "before" | "early" | "brightening" | "sound" | "speaking" | "snoozed" | "up" | "over";
 export type MorningView = { phase: MorningPhase; day: string; at: string; speakSlot: number | null; upAt: string | null; by: MorningBy | null; snoozedUntil: string | null; dayOff?: true; offTomorrow?: true };
-export type MorningDay = { day: string; upAt: string | null; by: MorningBy | null; snoozedUntil: string | null; off?: string[] };
+export type MorningDay = { day: string; upAt: string | null; by: MorningBy | null; snoozedUntil: string | null; off?: string[]; on?: string[] };
 export type MorningStore = { load(): Promise<MorningDay | "missing" | null>; save(day: MorningDay): Promise<void> };
 export type MorningLog = { info?: (fields: Record<string, unknown>, message: string) => void; warn?: (fields: Record<string, unknown>, message: string) => void };
 export type MorningAnswer = { done: true; view: MorningView } | { refused: string };
@@ -44,6 +45,14 @@ export function readMorningAt(text: string): number | null {
   return Number(match[2]) < 60 && minutes >= earliestAt && minutes <= latestAt ? minutes : null;
 }
 
+function readDays(value: unknown): string[] | null {
+  return Array.isArray(value) && value.length <= 2 && value.every((day) => typeof day === "string" && /^\d{4}-\d\d-\d\d$/.test(day)) ? (value as string[]) : null;
+}
+
+function listsOf(off: string[], on: string[]): Pick<MorningDay, "off" | "on"> {
+  return { ...(off.length === 0 ? {} : { off }), ...(on.length === 0 ? {} : { on }) };
+}
+
 function readDay(text: string): MorningDay | null {
   let parsed: unknown;
   try {
@@ -55,9 +64,10 @@ function readDay(text: string): MorningDay | null {
   const fields = parsed as Record<string, unknown>;
   const isTime = (value: unknown) => value === null || (typeof value === "string" && Number.isFinite(Date.parse(value)));
   if (typeof fields.day !== "string" || !/^\d{4}-\d\d-\d\d$/.test(fields.day) || !isTime(fields.upAt) || !isTime(fields.snoozedUntil) || !(fields.by === null || isMorningBy(fields.by))) return null;
-  const off = Array.isArray(fields.off) && fields.off.length <= 2 && fields.off.every((day) => typeof day === "string" && /^\d{4}-\d\d-\d\d$/.test(day)) ? (fields.off as string[]) : null;
-  if (fields.off !== undefined && off === null) return null;
-  return { day: fields.day, upAt: fields.upAt as string | null, by: fields.by as MorningBy | null, snoozedUntil: fields.snoozedUntil as string | null, ...(off === null || off.length === 0 ? {} : { off }) };
+  const off = fields.off === undefined ? [] : readDays(fields.off);
+  const on = fields.on === undefined ? [] : readDays(fields.on);
+  if (off === null || on === null) return null;
+  return { day: fields.day, upAt: fields.upAt as string | null, by: fields.by as MorningBy | null, snoozedUntil: fields.snoozedUntil as string | null, ...listsOf(off, on) };
 }
 
 export function createMorningStore(path: string): MorningStore {
@@ -93,23 +103,24 @@ export class MorningNotSaved extends Error {
   }
 }
 
-export function createMorning(options: { settings: MorningSettings; store: MorningStore; mode?: () => string | null; log?: MorningLog; events?: EventSink }): Morning {
+export function createMorning(options: { settings: MorningSettings; store: MorningStore; mode?: () => string | null; office?: (day: string) => boolean; log?: MorningLog; events?: EventSink }): Morning {
   const { settings, store, log, events } = options;
   let today: MorningDay | null = null;
   let offDays: string[] = [];
+  let onDays: string[] = [];
 
   const kept = (day: string): MorningDay => (today !== null && today.day === day ? today : { day, upAt: null, by: null, snoozedUntil: null });
-  const offFrom = (day: string) => offDays.filter((one) => one >= day);
+  const isOff = (day: string) => offDays.includes(day) || (bankHolidayOn(day) !== null && !onDays.includes(day) && options.office?.(day) !== true);
 
   const view = (now: Date): MorningView => {
     const london = londonNow(now);
     const mine = kept(london.day);
-    const tomorrowOff = offFrom(london.day).includes(nextDay(london.day)) ? { offTomorrow: true as const } : {};
+    const tomorrowOff = isOff(nextDay(london.day)) ? { offTomorrow: true as const } : {};
     const base = { day: london.day, at: clockText(settings.at), upAt: mine.upAt, by: mine.by, snoozedUntil: null, speakSlot: null, ...tomorrowOff };
     const m = london.minutes;
     const end = settings.at + windowMinutes;
     if (!settings.days.includes(london.weekday)) return { ...base, phase: "none" };
-    if (offFrom(london.day).includes(london.day)) return { ...base, phase: "skipped", dayOff: true };
+    if (isOff(london.day)) return { ...base, phase: "skipped", dayOff: true };
     const mode = options.mode?.() ?? null;
     if (mode === "away" || mode === "guest") return { ...base, phase: "skipped" };
     if (mine.upAt !== null) return { ...base, phase: m < end ? "up" : "over" };
@@ -123,11 +134,11 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
   };
 
   const keep = async (day: MorningDay): Promise<boolean> => {
-    const { off: _off, ...plain } = day;
+    const { off: _off, on: _on, ...plain } = day;
     today = plain;
-    const off = offFrom(day.day);
+    const from = (days: string[]) => days.filter((one) => one >= day.day);
     try {
-      await store.save(off.length === 0 ? plain : { ...plain, off });
+      await store.save({ ...plain, ...listsOf(from(offDays), from(onDays)) });
       return true;
     } catch {
       log?.warn?.({ morning: { day: day.day } }, "the morning couldn't be saved, so a restart today would start it again");
@@ -141,8 +152,9 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
       if (saved === null) log?.warn?.({}, "the saved morning couldn't be read, so it was moved to morning.json.bad and today starts fresh");
       today = saved === null || saved === "missing" ? null : saved;
       offDays = today?.off ?? [];
+      onDays = today?.on ?? [];
       if (today !== null) {
-        const { off: _off, ...plain } = today;
+        const { off: _off, on: _on, ...plain } = today;
         today = plain;
       }
       const shown = view(now);
@@ -161,12 +173,14 @@ export function createMorning(options: { settings: MorningSettings; store: Morni
     async setOff(when, off, now) {
       const day = londonNow(now).day;
       const target = when === "today" ? day : nextDay(day);
-      const was = offFrom(day).includes(target);
+      const was = isOff(target);
       if (was !== off) {
-        const before = offDays;
-        offDays = off ? [...offFrom(day), target].sort() : offFrom(day).filter((one) => one !== target);
+        const before = [offDays, onDays];
+        const others = (days: string[]) => days.filter((one) => one >= day && one !== target);
+        offDays = off ? [...others(offDays), target].sort() : others(offDays);
+        onDays = !off && bankHolidayOn(target) !== null ? [...others(onDays), target].sort() : others(onDays);
         if (!(await keep(kept(day)))) {
-          offDays = before;
+          [offDays, onDays] = before;
           throw new MorningNotSaved();
         }
         log?.info?.({ morning: { dayOff: when, off } }, off ? "a day off: no morning that day" : "a day off was called off");

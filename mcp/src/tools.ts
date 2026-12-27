@@ -253,7 +253,7 @@ export const readTools: ReadTool[] = [
   },
   {
     name: "get_office_days",
-    description: "Phil's office days, from OFFICE_DAYS in the hub's settings: days is his usual office weekdays (mon to sun); today and tomorrow are each a London date, its weekday, office (true when he's going in) and oneOff (true when he changed that day himself, by saying I'm going in tomorrow or I'm working from home tomorrow to Jarvis, so it isn't his usual pattern); oneOffs lists the changed days still to come. A one-off lasts that day only. On a home day the hub keeps the train alerts, the phone's next-train card and the wall's train card and morning train line away. Bank holidays aren't known: he says he's not going in. It only reads. It's off while OFFICE_DAYS is empty, the default, and fails with a 404 then.",
+    description: "Phil's office days, from OFFICE_DAYS in the hub's settings: days is his usual office weekdays (mon to sun); today and tomorrow are each a London date, its weekday, office (true when he's going in) and oneOff (true when he changed that day himself, by saying I'm going in tomorrow or I'm working from home tomorrow to Jarvis, so it isn't his usual pattern); oneOffs lists the changed days still to come. A one-off lasts that day only. On a home day the hub keeps the train alerts, the phone's next-train card and the wall's train card and morning train line away. A bank holiday is a home day unless he's said he's going in. It only reads. It's off while OFFICE_DAYS is empty, the default, and fails with a 404 then.",
     path: "/office-days",
   },
   {

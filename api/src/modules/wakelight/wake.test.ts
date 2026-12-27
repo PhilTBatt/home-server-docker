@@ -215,7 +215,8 @@ test("what's next: today before the fade, tomorrow after it, the next morning da
   const { wake } = rig();
   assert.deepEqual(wake.view(at("2026-12-21T05:00:00Z")), { fading: null, wake: { from: "06:40", when: "today" }, wind: { from: "22:00", when: "today" }, waits: [], paused: null });
   assert.deepEqual(wake.view(at("2026-12-21T12:00:00Z")).wake, { from: "06:40", when: "tomorrow" });
-  assert.deepEqual(wake.view(at("2026-12-25T12:00:00Z")).wake, { from: "06:40", when: "on Monday" });
+  assert.deepEqual(wake.view(at("2026-12-18T12:00:00Z")).wake, { from: "06:40", when: "on Monday" });
+  assert.deepEqual(wake.view(at("2026-12-25T12:00:00Z")).wake, { from: "06:40", when: "on Tuesday" }, "Monday the 28th is a bank holiday");
   assert.deepEqual(wake.view(at("2026-12-21T22:10:00Z")).wind, { from: "22:00", when: "tomorrow" });
   const room = createRoom([]);
   const bare = createWakeLight({ settings: { wakeMinutes: 20, windMinutes: 30 }, room, bedtimeFrom: null, mode: () => "normal" });

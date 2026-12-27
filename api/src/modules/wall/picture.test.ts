@@ -31,6 +31,12 @@ test("bedtime mode is bedtime, the train window on its days is morning, and ever
   assert.equal(phaseOf("normal", alerts, new Date("2026-06-01T06:02:00Z")), "morning", "summer time is London's, an hour ahead");
 });
 
+test("a bank holiday's morning is daytime on the wall, unless office days say he's going in", async () => {
+  const sources = { problems: async () => [], backup: async () => ({ lastRun: null, lastSuccess: null }) };
+  const phase = async (now: string, officeDay?: () => boolean) => (await buildPicture({ ...sources, ...(officeDay === undefined ? {} : { officeDay }) }, { speaking: "wobble", trainAlerts: alerts }, new Date(now))).phase;
+  assert.deepEqual([await phase("2026-12-28T07:02:00Z"), await phase("2027-01-04T07:02:00Z"), await phase("2026-12-28T07:02:00Z", () => true), await phase("2026-12-28T07:02:00Z", () => false)], ["daytime", "morning", "morning", "daytime"]);
+});
+
 test("the server counts the checks that are on, and names the worst", () => {
   assert.deepEqual(serverItem(report(["ok", "ok", "off"])), { key: "server", label: "Server", value: "2/2", note: "all good", colour: "mint", needs: false });
   assert.deepEqual(serverItem(report(["ok", "warn", "ok"], "warn")), { key: "server", label: "Server", value: "2/3", note: "check 1 needs a look", colour: "yellow", needs: false });

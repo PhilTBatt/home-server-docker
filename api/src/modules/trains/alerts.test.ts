@@ -611,6 +611,21 @@ test("with office days, the check runs only when today is an office day as well 
   assert.equal(await check(at("2026-11-24T06:50:00Z")), "not today", "an office day that isn't one of TRAIN_ALERT_DAYS gets no alerts: both are needed");
 });
 
+test("a bank holiday gets no train alerts, unless office days say he's going in", async () => {
+  const made = (officeDay?: () => boolean) => {
+    const sent: Notification[] = [];
+    let asked = 0;
+    const check = createTrainAlerts({ settings, board: async () => (asked++, board([train("07:14")])), send: async (notification) => void sent.push(notification), ...(officeDay === undefined ? {} : { officeDay }) });
+    return { check, sent, asked: () => asked };
+  };
+  const plain = made();
+  assert.equal(await plain.check(at("2026-12-28T06:46:00Z")), "not today");
+  assert.deepEqual([plain.sent.length, plain.asked()], [0, 0]);
+  assert.equal(await plain.check(at("2027-01-04T06:46:00Z")), "reminded", "the Monday after is as usual");
+  assert.equal(await made(() => true).check(at("2026-12-28T06:46:00Z")), "reminded");
+  assert.equal(await made(() => false).check(at("2026-12-28T06:46:00Z")), "not today");
+});
+
 test("the evening watch's reminder and outage notices are titled Evening trains, from TRAINS_HOME's title", async () => {
   const evening = { ...settings, title: "Evening trains" };
   assert.equal(reminderFor(board([train("07:14")]), evening, 405).title, "Evening trains");

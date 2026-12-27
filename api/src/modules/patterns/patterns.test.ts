@@ -116,6 +116,8 @@ test("a watched train changing on each of the last 4 train days is a pattern on 
   assert.deepEqual(findPatterns(keptWith({ ...days, "2026-11-25": { trains: 0 } }), now, context), []);
   assert.deepEqual(findPatterns(keptWith(days, "2026-11-24"), now, context), [], "days before the count began aren't known");
   assert.deepEqual(findPatterns(keptWith(days), now, { ...context, trainDays: ["mon", "wed"] }), [], "only weekdays or every day can be one reminder");
+  const january = { "2026-12-29": { trains: 1 }, "2026-12-30": { trains: 1 }, "2026-12-31": { trains: 2 }, "2027-01-04": { trains: 1 } };
+  assert.equal(findPatterns(keptWith(january), at("2027-01-04T10:00:00.000Z"), context).length, 1, "a bank holiday has no alerts, so it's skipped");
   assert.deepEqual([trainRepeat(["mon", "tue", "wed", "thu", "fri"]), trainRepeat(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]), trainRepeat(["sat"])], ["weekdays", "daily", null]);
 });
 

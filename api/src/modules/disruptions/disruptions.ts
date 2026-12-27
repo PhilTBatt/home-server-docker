@@ -5,6 +5,7 @@ import type { JourneySearch, JourneysView } from "../journeys/search.js";
 import { dataDir } from "../modes/setup.js";
 import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
+import { nextDay, usuallyIn } from "../office/days.js";
 import { londonDayOf, londonLocalMs } from "../rtt/clock.js";
 import { pageReserve } from "../rtt/limits.js";
 import { leftOf } from "../trainexplorer/explorer.js";
@@ -86,8 +87,8 @@ function weekdayName(day: string): string {
 }
 
 export function defaultOffice(now: Date): { today: boolean; tomorrow: boolean } {
-  const index = dayNames.indexOf(londonNow(now).weekday as (typeof dayNames)[number]);
-  return { today: index >= 0 && index < 5, tomorrow: index === 6 || (index >= 0 && index < 4) };
+  const { day } = londonNow(now);
+  return { today: usuallyIn(dayNames.slice(0, 5), day), tomorrow: usuallyIn(dayNames.slice(0, 5), nextDay(day)) };
 }
 
 export function slotNow(now: Date, settings: Pick<DisruptionSettings, "evening" | "morning">, office: { today: boolean; tomorrow: boolean }): { slot: Slot; when: When } | null {

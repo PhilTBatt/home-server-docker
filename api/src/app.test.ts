@@ -3810,7 +3810,7 @@ test("when to leave needs LEAVE_PLANNER: off, its routes are 404s and the phone 
   const every = Array.from({ length: 130 }, (_, step): [string, number, number, string] => ["ALL", 300 + step * 10, 315 + step * 10, "Far End"]);
   const timetable = { version: 1 as const, built: new Date().toISOString(), services: { ALL: { days: "1111111", start: "20200101", end: "20991231", plus: [], minus: [] } }, out: null, home: null, stops: [], trips: 1, places: [{ to: "Example Quay", found: 1, trams: every }] };
   const tramTimetable = { refresh: async () => false, view: async () => Promise.reject(new Error("unused")), stops: async () => [], timetable: async () => timetable };
-  const nudge = createLeaveNudge({ nudge: true, train: "07:14", walk: 12, spare: 5, link: null }, { days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], send: async () => undefined });
+  const nudge = createLeaveNudge({ nudge: true, train: "07:14", walk: 12, spare: 5, link: null }, { days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], officeDay: () => true, send: async () => undefined });
   const base = { ...config, trainAlerts: { ...config.trainAlerts, start: 0, end: 23 * 60 }, leave: { nudge: true, train: "07:14", walk: 12, spare: 5, link: null }, trainExplorer: { standIn: true, token: "", tokenKind: "access" as const, journeys: true as const }, tramTimetable: { url: "https://odata.tfgm.com/x.zip", change: 8, out: { from: "Example Square", to: "Example Quay" }, home: { from: "Example Quay", to: "Example Square" }, places: ["Example Quay"] } };
   const off = await buildRealApp({ logger: false, config: base, leave: nudge, tramTimetable });
   assert.equal((await off.inject({ method: "GET", url: "/leave-plan", headers: goodHeader })).statusCode, 404);

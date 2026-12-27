@@ -1,5 +1,6 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { nightEndsMinutes } from "../goodnight/goodnight.js";
+import { bankHolidayOn } from "../google/holidays.js";
 import { dayNames, londonNow } from "../trains/alerts.js";
 
 export const officeWhens = ["today", "tomorrow"] as const;
@@ -27,6 +28,10 @@ export function nextDay(day: string): string {
 export function weekdayOf(day: string): string {
   const [year, month, date] = day.split("-").map(Number);
   return dayNames[(new Date(Date.UTC(year, month - 1, date)).getUTCDay() + 6) % 7];
+}
+
+export function usuallyIn(days: readonly string[], day: string): boolean {
+  return days.includes(weekdayOf(day)) && bankHolidayOn(day) === null;
 }
 
 export function saidWhen(when: OfficeWhen, now: Date): OfficeWhen {
@@ -90,7 +95,7 @@ export function createOfficeDays(options: { settings: OfficeSettings; store: Off
   let oneOffs: OneOff[] = [];
 
   const current = (today: string) => oneOffs.filter((one) => one.day >= today);
-  const usual = (day: string) => settings.days.includes(weekdayOf(day));
+  const usual = (day: string) => usuallyIn(settings.days, day);
   const dayOf = (day: string): OfficeDay => {
     const kept = oneOffs.find((one) => one.day === day);
     return { day, weekday: weekdayOf(day), office: kept?.office ?? usual(day), oneOff: kept !== undefined };

@@ -1,5 +1,6 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import type { HubEvent } from "../events/feed.js";
+import { bankHolidayOn } from "../google/holidays.js";
 import { londonAt, nextDay, nextLondon, type Mode } from "../modes/modes.js";
 import type { Asked, Reminder } from "../reminders/reminders.js";
 import { clockText, londonNow } from "../trains/alerts.js";
@@ -225,7 +226,7 @@ function trainPattern(kept: Kept, today: string, context: Context): Pattern | nu
   const alertDays: string[] = [];
   let day = today;
   for (let i = 0; i < 14 && alertDays.length < lateTrainDays && day >= kept.since; i++, day = dayBefore(day)) {
-    if (!context.trainDays.includes(weekdayOf(day))) continue;
+    if (!context.trainDays.includes(weekdayOf(day)) || (bankHolidayOn(day) !== null && (kept.days[day]?.trains ?? 0) === 0)) continue;
     if (day === today && (kept.days[day]?.trains ?? 0) === 0) continue;
     alertDays.push(day);
   }

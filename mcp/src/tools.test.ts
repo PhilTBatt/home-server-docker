@@ -1465,7 +1465,7 @@ test("get_office_days asks GET /office-days, returns it as text, and says what e
   const fake = fakeApi(page);
   const { listTools, callTool } = await connect(fake, false);
   const tool = (await listTools()).find((one) => one.name === "get_office_days");
-  for (const words of [/OFFICE_DAYS/, /London date/, /oneOff/, /that day only/, /train alerts/, /Bank holidays/, /only reads/, /404/]) assert.match(tool?.description ?? "", words);
+  for (const words of [/OFFICE_DAYS/, /London date/, /oneOff/, /that day only/, /train alerts/, /A bank holiday is a home day unless he's said he's going in\./, /only reads/, /404/]) assert.match(tool?.description ?? "", words);
   assert.deepEqual(tool?.inputSchema.properties ?? {}, {});
   const reply = await callTool("get_office_days", {});
   assert.deepEqual(fake.calls, ["GET /office-days"]);

@@ -1,3 +1,4 @@
+import { bankHolidayOn } from "../google/holidays.js";
 import { clockText, londonNow } from "../trains/alerts.js";
 
 export type DayFacts = { bedtimeFrom: number | null; bedtimeUntil: number | null; morningAt: number | null; morningDays: readonly string[]; out: { from: number; to: number } | null; officeDay(day: string, weekday: string): boolean };
@@ -13,13 +14,13 @@ export const eveningFrom = 12 * 60;
 const minute = 60_000;
 const dayMs = 24 * 60 * minute;
 
-export function wakeAt(weekday: string, facts: DayFacts): number | null {
-  return facts.morningAt !== null && facts.morningDays.includes(weekday) ? facts.morningAt : facts.bedtimeUntil;
+export function wakeAt(weekday: string, facts: DayFacts, dayOff = false): number | null {
+  return !dayOff && facts.morningAt !== null && facts.morningDays.includes(weekday) ? facts.morningAt : facts.bedtimeUntil;
 }
 
 export function whereAt(at: number, facts: DayFacts): Where {
   const london = londonNow(new Date(at));
-  const wake = wakeAt(london.weekday, facts);
+  const wake = wakeAt(london.weekday, facts, bankHolidayOn(london.day) !== null && !facts.officeDay(london.day, london.weekday));
   const from = facts.bedtimeFrom;
   if (from !== null && wake !== null) {
     if (from >= eveningFrom ? london.minutes >= from || london.minutes < wake : london.minutes >= from && london.minutes < wake) return "asleep";

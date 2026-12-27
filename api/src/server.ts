@@ -22,7 +22,7 @@ import { loggerOf } from "./request-logs.js";
 import { countWaiting } from "./modules/memory/routes.js";
 import { readBackupState } from "./modules/system/backup.js";
 import { dealGuidesFor, dealWatcherFor } from "./modules/deals/setup.js";
-import { boardForAlerts, createTrainAlerts, tickMs, trainAlertSender, type AlertHooks } from "./modules/trains/alerts.js";
+import { boardForAlerts, createTrainAlerts, goesIn, tickMs, trainAlertSender, type AlertHooks } from "./modules/trains/alerts.js";
 import { createJourneyAlerts, journeysForAlerts } from "./modules/trains/journey-alerts.js";
 import { createTramsBody, tramsOfBody } from "./modules/trams/board.js";
 import { checkMs as stationsCheckMs, createRailStations, firstTryMs as stationsFirstMs } from "./modules/railstations/stations.js";
@@ -171,7 +171,7 @@ const leaveNudge = leaveSettings === undefined
   ? undefined
   : createLeaveNudge(leaveSettings, {
       days: config.trainAlerts.days,
-      officeDay: (now) => office?.officeToday(now) ?? true,
+      officeDay: (now) => goesIn(office?.officeToday, now),
       mode: () => modes?.view().mode ?? null,
       send: trainAlertSender(config.ntfyTopic),
       board: config.trains.journey === undefined ? async () => trainsOfBoard(await boardForAlerts(config.trains)()) : async () => trainsOfJourneys(await journeysForAlerts(config.trains)()),
@@ -246,18 +246,18 @@ const tvs = config.projectorTvs !== undefined
     })
   : undefined;
 
-const morning = config.features.morning
-  ? morningFor(config, modes === undefined ? undefined : () => modes.view().mode, {
-      info: (fields, message) => app.log.info(fields, message),
-      warn: (fields, message) => app.log.warn(fields, message),
-    }, events)
-  : undefined;
-
-const wakeLight = wakeLightFor(config, { room, morning, mode: () => modes?.view().mode ?? null, locked: () => shut(), log: { info: (fields, message) => app.log.info(fields, message) } });
 const office = officeFor(config, {
   info: (fields, message) => app.log.info(fields, message),
   warn: (fields, message) => app.log.warn(fields, message),
 });
+const morning = config.features.morning
+  ? morningFor(config, modes === undefined ? undefined : () => modes.view().mode, {
+      info: (fields, message) => app.log.info(fields, message),
+      warn: (fields, message) => app.log.warn(fields, message),
+    }, events, dataDir, office === undefined ? undefined : (day) => office.officeToday(new Date(`${day}T12:00:00Z`)))
+  : undefined;
+
+const wakeLight = wakeLightFor(config, { room, morning, mode: () => modes?.view().mode ?? null, locked: () => shut(), log: { info: (fields, message) => app.log.info(fields, message) } });
 const beszel = config.beszel.on ? createBeszel(config.beszel, { log: (facts) => app.log.info({ beszel: facts }, "read beszel"), swap: config.memoryWatch?.on === true }) : undefined;
 const kuma = config.kuma.on ? createKuma(config.kuma, { log: (facts) => app.log.info({ kuma: facts }, "read kuma") }) : undefined;
 const drill = config.drill.on ? createDrill({ log: (facts) => app.log.info({ drill: facts }, "read the restore drill") }) : undefined;

@@ -269,6 +269,8 @@ test("the slot is the evening before an office day and the office morning, withi
   assert.deepEqual(slotNow(at("2026-06-08T18:10:00Z"), settings, office), { slot: "evening", when: "tomorrow" });
   assert.deepEqual(defaultOffice(at("2026-12-06T12:00:00Z")), { today: false, tomorrow: true });
   assert.deepEqual(defaultOffice(at("2026-12-11T12:00:00Z")), { today: true, tomorrow: false });
+  assert.deepEqual(defaultOffice(at("2026-12-12T12:00:00Z")), { today: false, tomorrow: false });
+  assert.deepEqual([defaultOffice(at("2026-12-27T12:00:00Z")), defaultOffice(at("2026-12-28T12:00:00Z")), defaultOffice(at("2026-12-31T12:00:00Z"))], [{ today: false, tomorrow: false }, { today: false, tomorrow: true }, { today: true, tomorrow: false }], "bank holidays aren't working days");
 });
 
 test("the evening before an office day it warns once on the phone, with fixed words in the title and nothing on a home day", async () => {

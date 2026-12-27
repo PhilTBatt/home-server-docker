@@ -1,7 +1,7 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
-import { clockMinutes, clockText, londonNow } from "./alerts.js";
+import { clockMinutes, clockText, goesIn, londonNow } from "./alerts.js";
 import type { Board } from "./board.js";
 import type { OnBoard } from "./change-watch.js";
 import type { JourneyBoards } from "./journeys.js";
@@ -197,7 +197,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
     const mode = hooks.mode?.() ?? null;
     return mode === "away" || mode === "guest";
   };
-  const officeMorning = (now: Date, weekday: string) => hooks.days.includes(weekday) && hooks.officeDay?.(now) !== false && !quietMode();
+  const officeMorning = (now: Date, weekday: string) => hooks.days.includes(weekday) && goesIn(hooks.officeDay, now) && !quietMode();
   const live = (now: Date) => seen !== null && now.getTime() - seen.at <= liveForMs && now.getTime() >= seen.at - 60_000;
   const target = (now: Date): { train: LeaveTrain | null; usualCancelled: boolean; live: boolean } => {
     const planned = plannedTrain();
@@ -286,7 +286,7 @@ export function createLeaveNudge(settings: LeaveSettings, hooks: LeaveHooks): Le
     const time = dayOf(now);
     if (chosenDay !== time.day && chosenDay !== dayAfter(time.day)) return { ok: false, why: "day" };
     const noon = new Date(Date.parse(`${chosenDay}T12:00:00Z`));
-    if (!hooks.days.includes(londonNow(noon).weekday) || hooks.officeDay?.(noon) === false) return { ok: false, why: "not-office" };
+    if (!hooks.days.includes(londonNow(noon).weekday) || !goesIn(hooks.officeDay, noon)) return { ok: false, why: "not-office" };
     if (chosenDay !== time.day) return { ok: true };
     if (quietMode()) return { ok: false, why: "quiet" };
     const state = stateOf(now, time.weekday);

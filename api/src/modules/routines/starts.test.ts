@@ -104,6 +104,7 @@ test("weekdays leave out the weekend, and office days follow the hub's own with 
   await offices.set("tomorrow", true, friday("08:20"));
   assert.equal(await next(friday("08:20")), "2026-12-19");
   assert.equal((await office.routines.due(new Date("2026-12-19T08:20:00.000Z")))?.day, "2026-12-19");
+  assert.deepEqual([await next(new Date("2026-12-24T09:00:00.000Z")), await next(new Date("2026-12-29T09:00:00.000Z"))], ["2026-12-29", "2027-01-05"], "Christmas Day and New Year's Day are Fridays, and bank holidays aren't office days");
 });
 
 test("times are London's on both sides of a clock change, and an hour that comes twice or never counts once", async () => {

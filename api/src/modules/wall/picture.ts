@@ -9,7 +9,7 @@ import type { Item, Playing } from "../spotify/client.js";
 import type { DoctorReport } from "../system/doctor.js";
 import type { Problem } from "../system/alerts.js";
 import { backupMissing, type BackupState } from "../system/backup.js";
-import { clockMinutes, clockText, londonNow, type AlertSettings } from "../trains/alerts.js";
+import { clockMinutes, clockText, goesIn, londonNow, type AlertSettings } from "../trains/alerts.js";
 import { modeLooksOf, type ModeLooks } from "./modes-page.js";
 import { friendsCardOf, gameCardOf, sparksOf, type WallFriends, type WallGame } from "./game-card.js";
 import type { FriendsRead } from "../friends/types.js";
@@ -284,7 +284,7 @@ export async function buildPicture(sources: WallSources, settings: PictureSettin
     at: now.toISOString(),
     clock: clockText(london.minutes),
     day: `${weekdays[london.weekday] ?? ""} ${partOfDay(london.minutes)}`.trim(),
-    phase: homeDay && mode !== "bedtime" ? "daytime" : phaseOf(mode, settings.trainAlerts, now),
+    phase: !goesIn(sources.officeDay, now) && mode !== "bedtime" ? "daytime" : phaseOf(mode, settings.trainAlerts, now),
     mode,
     modeUntil: view?.until ?? null,
     speaking: settings.speaking,

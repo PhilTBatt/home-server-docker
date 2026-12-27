@@ -18,6 +18,12 @@ test("asleep is from bedtime to that day's wake-up: the morning routine's time o
   assert.equal(whereAt(at("2026-12-30T03:00:00Z"), { ...facts, bedtimeUntil: null }), "up");
 });
 
+test("on a bank holiday he isn't woken, so asleep goes on until bedtime's end, unless he's going in", () => {
+  const working: DayFacts = { ...facts, morningDays: ["mon", "fri"], officeDay: () => false };
+  assert.deepEqual(["2026-12-28T06:46:00Z", "2026-12-28T08:29:00Z", "2026-12-28T08:30:00Z", "2027-01-01T06:46:00Z", "2027-01-04T06:46:00Z"].map((when) => whereAt(at(when), working)), ["asleep", "asleep", "up", "asleep", "up"]);
+  assert.equal(whereAt(at("2026-12-28T06:46:00Z"), { ...working, officeDay: (day) => day === "2026-12-28" }), "up");
+});
+
 test("out is office hours on an office day, only when the hub knows them", () => {
   assert.deepEqual(["2026-12-29T07:29:00Z", "2026-12-29T07:30:00Z", "2026-12-29T12:00:00Z", "2026-12-29T17:59:00Z", "2026-12-29T18:00:00Z"].map((when) => whereAt(at(when), facts)), ["up", "out", "out", "out", "up"]);
   assert.equal(whereAt(at("2026-12-30T12:00:00Z"), facts), "up", "a home day");

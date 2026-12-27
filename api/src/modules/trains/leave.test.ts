@@ -123,6 +123,18 @@ test("on a home day, another weekday, or a dropped office day it does nothing; a
   assert.equal(sent.length, 1);
 });
 
+test("a bank holiday has no nudge and no train to choose for it, unless office days say he's going in", async () => {
+  const make = (officeDay?: (now: Date) => boolean) => createLeaveNudge(settings, { days: ["mon", "tue", "thu"], officeDay, send: async () => {} });
+  const plain = make();
+  plain.see([train("07:14")], on("06:50", "2026-12-28"));
+  assert.equal(await plain.tick(on("06:58", "2026-12-28")), "off today");
+  assert.deepEqual(plain.canChoose("2026-12-28", on("20:00", "2026-12-27")), { ok: false, why: "not-office" });
+  assert.deepEqual(plain.canChoose("2026-12-29", on("20:00", "2026-12-28")), { ok: true });
+  const going = make(() => true);
+  going.see([train("07:14")], on("06:50", "2026-12-28"));
+  assert.equal(await going.tick(on("06:58", "2026-12-28")), "sent");
+});
+
 test("without a fresh board it asks for one from half an hour before, at most every 2 minutes, and falls back to the timetable", async () => {
   let asked = 0;
   let failing = true;

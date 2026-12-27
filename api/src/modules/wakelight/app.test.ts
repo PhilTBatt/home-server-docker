@@ -64,7 +64,7 @@ test("switched on, the phone, the hub's token and Jarvis read the next fades, an
     assert.equal(reply.statusCode, 200);
     const view = reply.json();
     assert.deepEqual([view.on, view.wake.from, view.wind.from, view.waits, view.paused], [true, "06:40", "00:00", [], null]);
-    assert.match(view.wake.when, /^(?:today|tomorrow)$/);
+    assert.match(view.wake.when, /^(?:today|tomorrow|on \w+day)$/, "a bank holiday is passed over, whatever day this runs on");
   }
   assert.equal((await app.inject({ method: "GET", url: "/wake-light", headers: wall })).statusCode, 401);
   assert.equal((await app.inject({ method: "GET", url: "/wake-light" })).statusCode, 401);

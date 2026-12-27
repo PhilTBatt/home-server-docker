@@ -1,3 +1,4 @@
+import { bankHolidayOn } from "../google/holidays.js";
 import { appLinks } from "../notify/app-links.js";
 import { sendToNtfy, type Notification } from "../notify/notifier.js";
 import { boardMs, fetchBoard, type Board, type Departure, type TrainSettings } from "./board.js";
@@ -204,6 +205,10 @@ export function changeNotification(lines: string[], cancelled: boolean): Notific
   return { title: lines.length === 1 ? "Train change" : "Train changes", message: lines.join("\n"), tags: "warning", click: appLinks.travel, ...(cancelled ? { priority: 4 as const, urgent: true } : {}) };
 }
 
+export function goesIn(officeDay: ((now: Date) => boolean) | undefined, now: Date): boolean {
+  return officeDay === undefined ? bankHolidayOn(londonNow(now).day) === null : officeDay(now);
+}
+
 export type AlertHooks = { settings: AlertSettings; send: (notification: Notification) => Promise<void>; officeDay?: (now: Date) => boolean; changed?: (lines: string[], at: Date) => void; warn?: (message: string) => void; info?: (message: string) => void; more?: (seen: unknown, now: number) => Promise<string[]> };
 
 export async function withMore(notification: Notification, more: AlertHooks["more"], seen: unknown, now: number): Promise<Notification> {
@@ -254,7 +259,7 @@ export function createAlerts<Seen, Kept>(options: AlertHooks & { watch: Watch<Se
       unsent = [];
       unsentCancelled = false;
     }
-    if (!settings.days.includes(time.weekday) || options.officeDay?.(now) === false) return "not today";
+    if (!settings.days.includes(time.weekday) || !goesIn(options.officeDay, now)) return "not today";
     if (time.minutes < settings.reminder) return "too early";
     if (finished) return "finished";
     if (time.minutes > settings.end + afterWindowMinutes) {
