@@ -102,6 +102,19 @@ test("logging something is a sheet behind the Log's +: what's wrong shows in it 
   assert.equal(page.shown("notebook-new"), false, "the + is only on the Log");
 });
 
+test("losing the signal once an entry's saved says what didn't go, and never asks for it to be saved again", async () => {
+  const id = "0123456789ab";
+  const all = pageReplies()["/api/workshop-log/all"];
+  const page = await openPage({ features: {}, replies: { ...pageReplies(), "/api/workshop-log/all": { ...all, brain: true }, "POST /api/notebook": () => replied(201, { entry: { id } }), [`POST /api/notebook/${id}/brain`]: offline } });
+  await page.open("workshop/log");
+  await page.click("notebook-new");
+  page.byId("notebook-title").value = "Lamp driver";
+  page.byId("notebook-brain").checked = true;
+  page.byId("notebook-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.byId("notebook-sheet").open, page.text("notebook-form-status"), page.text("worklog-status")], [false, "", "Saved. Not sent to the brain: the API couldn't be reached."]);
+});
+
 test("a part is added or edited in a sheet, an unknown code opens it filled in, and its problems are said inside it", async () => {
   const page = await openPage({ features: { parts: true }, replies: { ...pageReplies(), "/api/parts/lookup": { part: null } } });
   await page.open("parts");

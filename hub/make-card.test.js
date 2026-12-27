@@ -97,6 +97,15 @@ test("one that's been deleted since says so and stays where it was", async () =>
   await page.click("make-carry");
   await page.settle();
   assert.deepEqual([page.view.left, page.text("make-status")], [[], goneWords]);
+  for (const [kind, api] of /** @type {const} */ ([["pc", "pc"], ["design", "forge"], ["robot", "robots"]])) {
+    page.replies["/api/projects/last"] = { guest: false, last: { ...circuit, kind } };
+    page.replies[`PUT /api/${api}/open`] = () => replied(404, { error: "No such thing" });
+    await page.pass(31_000);
+    page.byId("make-status").textContent = "";
+    await page.click("make-carry");
+    await page.settle();
+    assert.deepEqual([page.view.left, page.text("make-status")], [[], goneWords], kind);
+  }
 });
 
 test("carrying on with a print that's running goes to the Print tab, and back comes back here", async () => {
@@ -176,7 +185,7 @@ test("a thing whose studio isn't on this hub, or a hub that can't be reached, sa
   /** @type {string[][]} */
   const said = [];
   const open = createOpenThing({ go: (route) => went.push(route), studio: (page) => went.push(page), ask: async () => null, visible: async () => true, says: (...words) => said.push(words), entry: async () => "gone", repo: async () => "gone", model: async () => "gone", print: async () => "gone" });
-  assert.equal(await open({ kind: "design", id: "x1" }), pages.some((one) => one.id === "forge") ? null : noStudioWords);
+  assert.equal(await open({ kind: "design", id: "x1" }), pages.some((one) => one.id === "forge") ? unreachedWords : noStudioWords);
   assert.equal(await open({ kind: "pc", id: "x1" }), unreachedWords);
   assert.deepEqual([await open({ kind: "model", id: "x1" }), said], [null, [["models", goneWords]]]);
   assert.deepEqual(went.filter((one) => typeof one === "object"), [{ page: "workshop", view: "models" }]);

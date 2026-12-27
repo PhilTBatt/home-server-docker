@@ -172,7 +172,10 @@ export function createShapes(options: ShapeOptions): Shapes {
       if (!isShapeKey(key)) return null;
       if (last?.key === key && ready.has(key)) return last.shape;
       const bytes = await store.read(nameOf(key)).catch(() => null);
-      if (bytes === null) return null;
+      if (bytes === null) {
+        ready.delete(key);
+        return null;
+      }
       let value: unknown;
       try {
         value = JSON.parse(bytes.toString("utf8"));

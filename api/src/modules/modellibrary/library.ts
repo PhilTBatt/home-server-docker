@@ -107,7 +107,10 @@ export function kindInside(head: Buffer, bytes: number): LibraryKind | null {
 
 export function fileLabel(as: unknown): string | null {
   if (typeof as !== "string") return null;
-  return libraryWords(as.slice(-600).replace(/^.*[\\/]/, ""), libraryNameMost);
+  const whole = libraryWords(as.slice(-600).replace(/^.*[\\/]/, ""), 600);
+  if (whole === null || whole.length <= libraryNameMost) return whole;
+  const ending = /(\.gcode)?\.(3mf|stl)$/i.exec(whole)?.[0] ?? "";
+  return `${cutWhole(whole.slice(0, whole.length - ending.length), libraryNameMost - ending.length).trim()}${ending}`;
 }
 
 function titleFrom(as: string): string {

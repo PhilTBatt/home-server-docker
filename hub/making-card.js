@@ -36,7 +36,7 @@ let sure = false;
 let hidden = false;
 /** @type {{ name: string, next: string, notes: string }} */
 let was = { name: "", next: "", notes: "" };
-/** @type {Map<string, typeof was>} */
+/** @type {Map<string, Partial<typeof was>>} */
 const drafts = new Map();
 let asked = 0;
 
@@ -255,8 +255,9 @@ function fill(words) {
 function keepDraft() {
   if (openId === null || dialog("making-sheet").open) return;
   const now = typed();
-  if (now.name === was.name && now.next === was.next && now.notes === was.notes) drafts.delete(openId);
-  else drafts.set(openId, now);
+  const changed = { ...(now.name === was.name ? {} : { name: now.name }), ...(now.next === was.next ? {} : { next: now.next }), ...(now.notes === was.notes ? {} : { notes: now.notes }) };
+  if (Object.keys(changed).length === 0) drafts.delete(openId);
+  else drafts.set(openId, changed);
 }
 
 /**
@@ -271,7 +272,7 @@ export function openMaking(id, from) {
   part("making-sheet-title").textContent = project.name;
   was = { name: project.name, next: project.next?.text ?? "", notes: project.notes };
   const draft = drafts.get(id);
-  fill(draft ?? was);
+  fill({ ...was, ...draft });
   part("making-sheet-status").textContent = draft === undefined ? "" : unsavedWords;
   part("making-delete").textContent = deleteWords;
   showPieces(project);
@@ -291,10 +292,15 @@ async function save(event) {
     status.textContent = "Give it a name.";
     return;
   }
-  const next = field("making-next").value.trim();
   const sent = typed();
+  const next = sent.next.trim();
+  const body = { ...(name === was.name ? {} : { name }), ...(next === was.next ? {} : { next: next === "" ? null : next }), ...(sent.notes === was.notes ? {} : { notes: sent.notes }) };
+  if (Object.keys(body).length === 0) {
+    status.textContent = "Saved.";
+    return;
+  }
   status.textContent = "Saving…";
-  const answer = await askMaking(`/${id}`, { method: "PUT", body: { name, next: next === "" ? null : next, notes: field("making-notes").value } });
+  const answer = await askMaking(`/${id}`, { method: "PUT", body });
   const project = kept(answer);
   if (project === null) {
     status.textContent = `Couldn't save it: ${why(answer)}.`;
@@ -415,18 +421,23 @@ export async function addToProject(piece, from) {
   await loadMaking();
 }
 
+let starting = false;
+
 /**
  * @param {Event} event
  */
 async function start(event) {
   event.preventDefault();
+  if (starting) return;
   const status = part("addto-status");
   const name = field("addto-name").value.trim();
   if (name === "") {
     status.textContent = "Give the project a name.";
     return;
   }
+  starting = true;
   const answer = await startProject(name, adding);
+  starting = false;
   const project = kept(answer);
   if (project === null) {
     status.textContent = `Couldn't start it: ${why(answer)}.`;

@@ -87,7 +87,7 @@ test("a page that opens on its own goes back to the page of the app its door is 
   }
 });
 
-test("a page whose tile opens a file has no page of its own in the app, and that file goes back to the tab its tile is on", () => {
+test("a page whose tile opens a file has no page of its own in the app, and that file goes back to the page its tile is on or the tab over it", () => {
   const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
   const backs = { "circuits.html": "./src/circuits/ui/top-bar.tsx", "pc.html": "./src/pc/ui/top-bar.tsx", "forge.html": "./src/forge/ui/top-bar.tsx", "robots.html": "./src/robots/ui/top-bar.tsx" };
   const away = pages.filter((one) => one.file !== undefined);
@@ -98,7 +98,7 @@ test("a page whose tile opens a file has no page of its own in the app, and that
     assert.deepEqual([one.views, page.querySelectorAll("a").filter((link) => (link.getAttribute("href") ?? "").includes(String(one.file)))], [[], []], "its tile is the only way in");
     assert.deepEqual([settled({ page: one.id, view: null }, {}), hashOf({ page: one.id, view: null }, all)], [{ page: one.id, view: null }, `#${one.id}`]);
     const back = [...read(Object.entries(backs).find(([file]) => file === one.file)?.[1] ?? "").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((link) => routeFrom(link[1] ?? ""));
-    assert.deepEqual(back, [{ page: one.tab, view: null }], "a link to its own page would open it again");
+    assert.ok(back.length === 1 && back[0].view === null && [one.place, one.tab].includes(back[0].page), `${one.id}: a link to its own page would open it again`);
   }
   assert.deepEqual([...read("./src/circuits/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#circuits"], "the studio's Log in link comes straight back once you're in");
   assert.deepEqual([...read("./src/pc/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#pc"], "the PC studio's Log in link comes straight back once you're in");

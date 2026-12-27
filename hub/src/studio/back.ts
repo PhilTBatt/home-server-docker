@@ -6,13 +6,27 @@ type View = {
   setTimeout: (work: () => void, ms: number) => unknown;
 };
 
-type Arrived = { location: Pick<Location, "pathname" | "search" | "hash">; history: Pick<History, "state" | "replaceState"> };
+type Arrived = { location: Pick<Location, "pathname" | "search" | "hash">; history: Pick<History, "state" | "replaceState">; addEventListener?: (type: "click", work: (event: MouseEvent) => void, first: boolean) => void };
+
+export const oneTapMs = 1000;
+export const backLink = 'a[aria-label="Back to the hub"]';
 
 const isOver = (state: unknown): boolean => typeof state === "object" && state !== null && (state as { over?: unknown }).over === true;
 const isInApp = (state: unknown): boolean => typeof state === "object" && state !== null && (state as { app?: unknown }).app === true;
 
 export function arrive(view: Arrived): void {
   if (new URLSearchParams(view.location.search).get("from") === "app") view.history.replaceState({ app: true }, "", `${view.location.pathname}${view.location.hash}`);
+  let tapped = -Infinity;
+  const once = (event: MouseEvent): void => {
+    if ((event.target as Partial<Element> | null)?.closest?.(backLink) == null) return;
+    if (event.timeStamp - tapped >= oneTapMs) {
+      tapped = event.timeStamp;
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  view.addEventListener?.("click", once, true);
 }
 
 export function stepsToApp(state: unknown): number | null {

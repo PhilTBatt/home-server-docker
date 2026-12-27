@@ -114,6 +114,7 @@ export class Stale extends Error {
 
 export type PcStore = {
   list(): Promise<PcView>;
+  things(): Promise<Summary[]>;
   get(id: string): Promise<Saved | null>;
   opened(): Promise<Saved | null>;
   add(name: string, build: Build, by: By, at: Date): Promise<Saved>;
@@ -182,6 +183,9 @@ export function createPcStore(options: { file?: string; note?: PcNote; save?: (f
   return {
     list() {
       return inTurn(async () => pcView(await loaded()));
+    },
+    things() {
+      return inTurn(async () => pcView(await writable()).builds);
     },
     get(id) {
       return inTurn(async () => (await loaded()).builds.find((one) => one.id === id) ?? null);

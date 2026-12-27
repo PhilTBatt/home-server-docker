@@ -2,6 +2,8 @@
 
 import { draftFrom, mostPhotos, photoQuality, photoSize } from "./notebook.js";
 
+const unreached = "the API couldn't be reached";
+
 /**
  * @param {string} id
  * @returns {HTMLElement}
@@ -92,18 +94,19 @@ export function wireLogSomething(sheets, log) {
       const problems = [];
       for (const [index, file] of files.entries()) {
         formStatus.textContent = `Saved. Sending photo ${index + 1} of ${files.length}...`;
-        try {
-          const sent = await fetch(`/api/notebook/${id}/photos`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: await shrunk(file) });
-          if (sent.ok) kept++;
-          else problems.push(await reasonOf(sent));
-        } catch {
+        const photo = await shrunk(file).catch(() => null);
+        if (photo === null) {
           problems.push("that photo couldn't be read on this phone");
+          continue;
         }
+        const sent = await fetch(`/api/notebook/${id}/photos`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: photo }).catch(() => null);
+        if (sent?.ok === true) kept++;
+        else problems.push(sent === null ? unreached : await reasonOf(sent));
       }
       let brainWords = "";
       if (log.brain() && brain.checked) {
-        const sent = await fetch(`/api/notebook/${id}/brain`, { method: "POST" });
-        brainWords = sent.ok ? " Sent to the brain's inbox." : ` Not sent to the brain: ${await reasonOf(sent)}.`;
+        const sent = await fetch(`/api/notebook/${id}/brain`, { method: "POST" }).catch(() => null);
+        brainWords = sent?.ok === true ? " Sent to the brain's inbox." : ` Not sent to the brain: ${sent === null ? unreached : await reasonOf(sent)}.`;
       }
       const photoWords = files.length === 0 ? "" : ` ${kept} of ${files.length} ${files.length === 1 ? "photo" : "photos"} kept.`;
       saveStatus.textContent = `Saved.${photoWords}${problems.length > 0 ? ` (${problems[0]})` : ""}${brainWords}`;

@@ -56,6 +56,12 @@ export const boxRoutes: FastifyPluginAsync<BoxOptions> = async (app, options) =>
   const waitMs = options.waitMs ?? boxNextWaitMs;
   const closing = new AbortController();
   const quiet = { logLevel: "warn" as const };
+  let adding: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = adding.then(work, work);
+    adding = next.catch(() => undefined);
+    return next;
+  };
   if (on) {
     const sweeping = setInterval(() => desk.sweep(now()), boxSweepMs);
     sweeping.unref();
@@ -136,7 +142,7 @@ export const boxRoutes: FastifyPluginAsync<BoxOptions> = async (app, options) =>
     return reply.send(view);
   });
 
-  app.post<{ Params: { id: string } }>("/:id/add", { bodyLimit: 1024 }, async (request, reply) => {
+  app.post<{ Params: { id: string } }>("/:id/add", { bodyLimit: 1024 }, (request, reply) => inTurn(async () => {
     if (!on || drawer === undefined) return reply.code(404).send(off);
     if (request.caller !== "login" || !fromOwnPage(request.headers, origins, true)) return reply.code(403).send(boxTickFromPhone);
     const shut = dropped();
@@ -165,5 +171,5 @@ export const boxRoutes: FastifyPluginAsync<BoxOptions> = async (app, options) =>
     }
     app.log.info({ partsBox: { id: request.params.id, added } }, "added what a photo showed to the parts drawer, by a tick on the phone");
     return reply.code(201).send({ added, view: await drawer.view(), box: desk.view(request.params.id, now()) });
-  });
+  }));
 };

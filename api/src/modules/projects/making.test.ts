@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -221,6 +221,28 @@ test("guests see no projects and change nothing, lockdown shuts it, a bad file s
   const reply = await broken.inject({ method: "POST", url: "/projects/making", headers: own, cookies: testPhone, payload: { name: "Lamp" } });
   assert.deepEqual([reply.statusCode, reply.json(), (await broken.inject({ url: "/projects/making", cookies: testPhone })).json().damaged, await readFile(file, "utf8")], [409, makingDamaged, true, "not json"]);
   assert.ok([makingCallers, makingFull, makingLinksFull, makingNotSaved].every((one) => one.error.length > 10));
+});
+
+test("while the PC builds' file or either of the Log's books can't be read, a project says the hub can't tell whether they're there, never that they've gone", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "making-damaged-"));
+  const file = join(dir, "projects", "making.json");
+  const link = (kind: string, id: string) => ({ kind, id, name: "Example thing", at: at(0).toISOString() });
+  await mkdir(join(dir, "projects"));
+  await mkdir(join(dir, "notebook"));
+  await writeFile(file, JSON.stringify({ v: 1, projects: [{ id: "0a0b0c0d", name: "Walker", next: null, notes: "", made: at(0).toISOString(), changed: at(0).toISOString(), links: [link("pc", "0a1b2c3d"), link("log", "log/0123456789ab"), link("log", "notebook/0123456789ab")] }] }));
+  const here = async () => {
+    const app = await buildApp({ logger: false, loginSessions: testSessions(), config: readConfig({ ...fewest, LOCKDOWN: "off", MODES: "off" }), modelsDir: dir, pcFile: join(dir, "pc.json"), workshopLogDir: dir, printListFile: join(dir, "print-list.json"), notebook: createNotebook({ folder: join(dir, "notebook") }), makingFile: file });
+    const reply = (await app.inject({ url: "/projects/making", cookies: testPhone })).json();
+    await app.close();
+    return reply.projects[0].links.map((one: { here: boolean | null }) => one.here);
+  };
+  assert.deepEqual(await here(), [false, false, false]);
+  await writeFile(join(dir, "pc.json"), "not json");
+  await writeFile(join(dir, "notebook", "entries.json"), "not json");
+  assert.deepEqual(await here(), [null, null, null]);
+  await writeFile(join(dir, "notebook", "entries.json"), JSON.stringify({ entries: [] }));
+  await writeFile(join(dir, "workshop-log.json"), "not json");
+  assert.deepEqual(await here(), [null, null, null]);
 });
 
 test("the routes refuse the wall and anyone they don't know by themselves, whatever let the request through", async () => {

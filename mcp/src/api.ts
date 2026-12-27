@@ -61,6 +61,14 @@ async function cappedJson(response: Response): Promise<unknown> {
   }
 }
 
+function namesIn(value: unknown): string[] {
+  const named = (one: unknown): string => {
+    const { kind, name } = typeof one === "object" && one !== null ? (one as Record<string, unknown>) : { kind: undefined, name: one };
+    return typeof name !== "string" ? "" : oneLine(typeof kind === "string" ? `${kind} ${name}` : name);
+  };
+  return (Array.isArray(value) ? value : []).slice(0, mostProblems).map(named).filter((one) => one !== "");
+}
+
 async function saidWhy(response: Response): Promise<string> {
   const body: unknown = await cappedJson(response).catch(() => null);
   const fields = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
@@ -69,6 +77,10 @@ async function saidWhy(response: Response): Promise<string> {
   const text = oneLine(error);
   const problems = Array.isArray(fields.problems) ? fields.problems.filter((one): one is string => typeof one === "string").slice(0, mostProblems).map(oneLine).filter((one) => one !== "") : [];
   if (text === "") return "";
+  for (const list of ["projects", "things"]) {
+    const names = namesIn(fields[list]);
+    if (names.length > 0) problems.push(`${list}: ${names.join(", ")}`);
+  }
   return problems.length === 0 ? `: ${text}` : `: ${text} (${problems.join("; ")})`;
 }
 

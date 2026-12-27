@@ -170,7 +170,7 @@ test("one sheet opens any entry: a hand-logged one can be retitled, marked, sent
   page.byId("worklog-form").requestSubmit();
   await page.settle();
   const last = (/** @type {string} */ method) => page.asks.findLast((one) => one.method === method);
-  assert.deepEqual([last("PUT")?.path, last("PUT")?.body, page.byId("worklog-sheet").open], ["/api/workshop-log/notebook/0123456789ab", { title: "Blink board v2", notes: "Dim LED", worked: "yes" }, false]);
+  assert.deepEqual([last("PUT")?.path, last("PUT")?.body, page.byId("worklog-sheet").open], ["/api/workshop-log/notebook/0123456789ab", { title: "Blink board v2", worked: "yes" }, false]);
   await open(1);
   await page.click("worklog-brain");
   await page.settle();
@@ -191,6 +191,31 @@ test("one sheet opens any entry: a hand-logged one can be retitled, marked, sent
   await page.click("worklog-brain");
   await page.settle();
   assert.equal(last("POST")?.path, "/api/workshop-log/0123456789ad/brain");
+});
+
+test("a save sends only what he changed in the sheet, so one left open doesn't put back what he's since written on another screen", async () => {
+  const page = await openPage({ features: {}, replies: { ...pageReplies(), "PUT /api/workshop-log/notebook/0123456789ab": { entry: {} }, "PUT /api/workshop-log/0123456789ac": { entry: {} } } });
+  await page.open("workshop/log");
+  const sheetOf = async (/** @type {number} */ at) => {
+    await page.click(page.byId("worklog-rows").querySelectorAll("button")[at]);
+    await page.settle();
+  };
+  const save = async () => {
+    page.byId("worklog-form").requestSubmit();
+    await page.settle();
+    return page.asks.filter((one) => one.method === "PUT").map((one) => one.body);
+  };
+  await sheetOf(1);
+  page.replies["/api/workshop-log/all"] = { ...good, rows: good.rows.map((/** @type {any} */ row) => (row.entry.id === blink.entry.id && row.book === "notebook" ? more(row, { notes: "Typed on the laptop since" }) : row)) };
+  await page.pass(61_000);
+  page.byId("worklog-worked").value = "partly";
+  assert.deepEqual(await save(), [{ worked: "partly" }]);
+  await sheetOf(2);
+  page.byId("worklog-notes").value = "Used the brim";
+  assert.deepEqual(await save(), [{ worked: "partly" }, { notes: "Used the brim" }]);
+  await sheetOf(2);
+  assert.equal((await save()).length, 2, "and with nothing changed there's nothing to send");
+  assert.equal(page.byId("worklog-sheet").open, false);
 });
 
 test("something logged with the + is there to see once it's saved, whatever the list was narrowed to", async () => {

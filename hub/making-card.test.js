@@ -47,7 +47,7 @@ async function hub(projects = structuredClone(good.projects), more = {}, feature
         project.links = project.links.filter((/** @type {any} */ link) => link.kind !== ask.body.kind || link.id !== ask.body.id);
         return change(project);
       },
-      [`PUT /api/projects/making/${walker.id}`]: (/** @type {any} */ ask) => change({ ...one(walker.id), name: ask.body.name, notes: ask.body.notes, next: ask.body.next === null ? null : { text: ask.body.next, at: away(0) } }),
+      [`PUT /api/projects/making/${walker.id}`]: (/** @type {any} */ ask) => change({ ...one(walker.id), ...ask.body, ...(ask.body.next === undefined || ask.body.next === null ? {} : { next: { text: ask.body.next, at: away(0) } }) }),
       [`DELETE /api/projects/making/${walker.id}`]: () => {
         state.projects = state.projects.filter((project) => project.id !== walker.id);
         return { removed: walker.id };
@@ -118,7 +118,7 @@ test("a project's sheet saves its name, next step and notes, takes a thing out, 
   page.byId("making-notes").value = "Two hinges each";
   page.byId("making-form").requestSubmit();
   await page.settle();
-  assert.deepEqual([page.asks.findLast((one) => one.method === "PUT")?.body, page.text("making-sheet-status"), state.projects[0].next], [{ name: "Walker", next: null, notes: "Two hinges each" }, "Saved.", null]);
+  assert.deepEqual([page.asks.findLast((one) => one.method === "PUT")?.body, page.text("making-sheet-status"), state.projects[0].next], [{ next: null, notes: "Two hinges each" }, "Saved.", null]);
   page.byId("making-notes").value = "half typed";
   await page.pass(31_000);
   assert.equal(page.byId("making-notes").value, "half typed", "a refresh leaves what he's typing");
@@ -130,6 +130,37 @@ test("a project's sheet saves its name, next step and notes, takes a thing out, 
   assert.deepEqual([page.byId("making-sheet").open, titles(page, "making-list", ".projects-card-name")], [false, ["Desk lamp"]]);
   await page.click(page.byId("making-list").children[0]);
   assert.equal(page.text("making-delete"), deleteWords, "the next one starts by asking again");
+});
+
+test("a save sends only what he changed in the sheet, so one left open doesn't put back what he's since written on another screen", async () => {
+  const { page, state } = await hub();
+  await page.open("projects");
+  await page.click(page.byId("making-list").children[0]);
+  state.projects = state.projects.map((project) => (project.id === walker.id ? { ...project, notes: "Typed on the laptop since" } : project));
+  await page.pass(31_000);
+  page.byId("making-next").value = "Buy bearings";
+  page.byId("making-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.asks.findLast((one) => one.method === "PUT")?.body, page.text("making-sheet-status"), state.projects[0].notes, state.projects[0].next.text], [{ next: "Buy bearings" }, "Saved.", "Typed on the laptop since", "Buy bearings"]);
+  const sent = page.asks.filter((one) => one.method === "PUT").length;
+  page.byId("making-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.asks.filter((one) => one.method === "PUT").length, page.text("making-sheet-status")], [sent, "Saved."], "and with nothing changed there's nothing to send");
+});
+
+test("a sheet shut with something typed keeps only that, so opening it again shows what he's since written on another screen and a save leaves it be", async () => {
+  const { page, state } = await hub();
+  await page.open("projects");
+  await page.click(page.byId("making-list").children[0]);
+  page.byId("making-next").value = "Buy bearings";
+  page.byId("making-sheet").close();
+  state.projects = state.projects.map((project) => (project.id === walker.id ? { ...project, notes: "Typed on the laptop since" } : project));
+  await page.pass(31_000);
+  await page.click(page.byId("making-list").children[0]);
+  assert.deepEqual([page.byId("making-next").value, page.byId("making-notes").value, page.text("making-sheet-status")], ["Buy bearings", "Typed on the laptop since", unsavedWords]);
+  page.byId("making-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.asks.findLast((one) => one.method === "PUT")?.body, state.projects[0].notes], [{ next: "Buy bearings" }, "Typed on the laptop since"]);
 });
 
 test("Add something asks what sort, then which, leaves out what's in already, and says when there's none", async () => {
@@ -188,6 +219,19 @@ test("each thing's own sheet has Add to a project: a tap puts it in, another tak
   assert.equal(page.text("addto-status"), "Couldn't start it: There's already a project with that name.");
   await page.back();
   assert.deepEqual([page.byId("addto-sheet").open, page.byId("modellib-sheet").open], [false, true]);
+});
+
+test("Start it tapped twice starts one project, and says it did", async () => {
+  const { page, state } = await hub();
+  await page.open("workshop/models");
+  await page.click(page.byId("modellib-rows").querySelectorAll("button")[1]);
+  await page.click("modellib-project");
+  await page.settle();
+  page.byId("addto-name").value = "Phone stand";
+  page.byId("addto-form").requestSubmit();
+  page.byId("addto-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual([page.text("addto-status"), state.projects.filter((project) => project.name === "Phone stand").length, page.asks.filter((one) => one.method === "POST" && one.path === "/api/projects/making").length], ["Started Phone stand, with this in it.", 1, 1]);
 });
 
 test("a log entry goes in as itself and a print as the print, so the same print is never in twice; the rest have the button too", async () => {

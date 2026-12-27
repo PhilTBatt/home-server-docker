@@ -1267,7 +1267,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const printsKept = printerSet.parts?.prints;
   const thingReads: ThingReads = {
     circuit: async () => (await circuitStore.list()).circuits,
-    pc: async () => (await pcBuilds.list()).builds,
+    pc: () => pcBuilds.things(),
     design: () => forgeDesigns.things(),
     robot: () => robotSet.store.things(),
     model: async () => (await modelLibrary.list()).map((one) => ({ id: one.id, name: one.title, changed: one.added })),
@@ -1280,6 +1280,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     "to-print": async () => (await printList.view()).items.map((one) => ({ id: one.id, name: one.text, changed: one.done ?? one.at })),
     log: async () => {
       await workshopLogSet.parts.ready();
+      if (workshopLogSet.parts.log.damaged() || (await notebook?.damaged()) === true) throw new Error("one of the Log's two books can't be read");
       return [...workshopLogSet.parts.log.entries().filter((one) => one.print === null).map((one) => ({ id: `log/${one.id}`, name: one.title, changed: one.at })), ...((await notebook?.list()) ?? []).map((one) => ({ id: `notebook/${one.id}`, name: one.title, changed: one.at }))];
     },
     ...(projectsReader === undefined ? {} : { repo: async () => projectsReader.read().projects.map((one) => ({ id: projectKey(one.owner, one.name), name: one.name, changed: one.lastCommit?.at ?? one.pushedAt ?? new Date(0).toISOString() })) }),

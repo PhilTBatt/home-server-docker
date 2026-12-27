@@ -18,8 +18,8 @@ export const unreadWords = "That couldn't be opened just now. Try again in a mom
 const studios = {
   circuit: { page: "circuits", asks: "/api/circuits/open" },
   pc: { page: "pc", asks: "/api/pc/open" },
-  design: { page: "forge", asks: null },
-  robot: { page: "robots", asks: null },
+  design: { page: "forge", asks: "/api/forge/open" },
+  robot: { page: "robots", asks: "/api/robots/open" },
 };
 
 /**

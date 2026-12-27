@@ -3,9 +3,12 @@ import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import Fastify from "fastify";
+import { createNotebook } from "../notebook/book.js";
 import { logNote } from "./all.js";
-import type { LogEntry } from "./log.js";
+import { createWorkshopLog, logFileName, type LogEntry } from "./log.js";
 import { createLogMarks, marksFileName, readMarks } from "./marks.js";
+import { workshopLogRoutes } from "./routes.js";
 
 const at = "2026-12-24T10:00:00.000Z";
 const known = { notebook: new Set(["aaaaaaaaaaaa", "bbbbbbbbbbbb"]), log: new Set(["cccccccccccc"]) };
@@ -52,4 +55,29 @@ test("a mark that couldn't be saved is never shown as kept", async () => {
 test("a print's note for the brain has how it ended, its filament, its settings, whether it worked and why not, with your notes last", () => {
   const entry: LogEntry = { id: "cccccccccccc", kind: "print", at, title: "Cable clip", own: true, print: { id: "dddddddddddd", name: "clip", plate: 1, result: "failed", minutes: 14, grams: 3, filament: { type: "PETG", colour: "Black", hex: "#111111", brand: "eSun", spool: null }, settings: null, cost: null }, guide: null, model: null, tag: null, notes: "Came off the plate", worked: "no", wrong: ["didn't stick"], photos: ["cccccccccccc-00000001"] };
   assert.deepEqual(logNote(entry), { title: "Workshop log Cable clip", text: "# Workshop log: Cable clip\n\n- Kind: Print\n- Ended: 2026-12-24 10:00 (London)\n- Result: Failed, 14 min\n- Filament: Black PETG eSun\n- Settings: settings not known\n- Didn't work: didn't stick\n- Photos: 1, kept on the hub (workshop log entry cccccccccccc)\n\nCame off the plate\n" });
+});
+
+test("a tap on the Log before its file has been read after a restart waits for it: the entry is found, and marks already kept aren't lost", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "marks-"));
+  const build = (id: string) => ({ id, kind: "build", at, title: "Lamp driver", own: true, print: null, guide: null, model: null, tag: null, notes: "", worked: null, wrong: [], photos: [] });
+  await writeFile(join(dir, logFileName), JSON.stringify({ v: 1, entries: [build("cccccccccccc"), build("dddddddddddd")] }));
+  await writeFile(join(dir, marksFileName), JSON.stringify({ v: 1, worked: {}, sent: { cccccccccccc: at } }));
+  const notebook = createNotebook({ folder: join(dir, "notebook") });
+  const hand = await notebook.add({ kind: "board", title: "Blink board", notes: "" }, new Date(at));
+  const log = createWorkshopLog({ dir });
+  const marks = createLogMarks({ dir });
+  let read: () => void = () => {};
+  const ready = new Promise<void>((done) => (read = done)).then(async () => {
+    await log.load();
+    await marks.load();
+  });
+  const app = Fastify();
+  app.decorateRequest("caller", "login");
+  const never = () => Promise.reject(new Error("not asked for here"));
+  await app.register(workshopLogRoutes, { prefix: "/workshop-log", log, marks, ready: () => ready, notebook, brain: async () => "note.md", view: never, all: never, guest: () => false, locked: () => false, origins: ["https://hub.home"], now: () => Date.parse(at) });
+  const headers = { origin: "https://hub.home", "sec-fetch-site": "same-origin" };
+  const taps = [app.inject({ method: "PUT", url: `/workshop-log/notebook/${hand.id}`, headers, payload: { worked: "yes" } }), app.inject({ method: "POST", url: "/workshop-log/dddddddddddd/brain", headers })].map((tap) => tap.then((reply) => reply.statusCode));
+  setTimeout(read, 20);
+  assert.deepEqual(await Promise.all(taps), [200, 201]);
+  assert.deepEqual(JSON.parse(await readFile(join(dir, marksFileName), "utf8")), { v: 1, worked: { [hand.id]: "yes" }, sent: { cccccccccccc: at, dddddddddddd: at } });
 });

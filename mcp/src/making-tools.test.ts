@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
-import type { ApiDelete, ApiGet, ApiPost } from "./api.js";
+import { createApiPost, type ApiDelete, type ApiGet, type ApiPost } from "./api.js";
 import { buildServer } from "./tools.js";
 import { toolFeatures } from "./hide-off.js";
 import { makingActionTools, makingReadTools } from "./making-tools.js";
@@ -70,4 +70,21 @@ test("add_to_project sends the project and what he said, null for this, and star
   const about = tools.find((one) => one.name === "add_to_project")?.description ?? "";
   for (const words of [/only links it/, /Only do it when Phil himself asks/, /ask which/, /only start it if he says so/]) assert.match(about, words);
   assert.deepEqual(tools.map((one) => one.name).filter((name) => /making|_project$/.test(name)).sort(), ["add_to_project", "get_making"], "nothing takes a thing out, deletes a project or writes its next step");
+});
+
+test("when more than one project or thing fits, or none does, he's told the names there are, so he can ask which", async () => {
+  const post = createApiPost("test-token");
+  const real = globalThis.fetch;
+  const said = async (status: number, body: object) => {
+    globalThis.fetch = async () => new Response(JSON.stringify(body), { status });
+    return post("/projects/making/add", { project: "walker", what: null }).then(() => "", (error: Error) => error.message);
+  };
+  try {
+    assert.equal(await said(409, { error: "More than one project fits that name", projects: ["Walker one", "Walker two"] }), "The API replied 409 to /projects/making/add: More than one project fits that name (projects: Walker one, Walker two)");
+    assert.equal(await said(409, { error: "More than one thing you've made fits that", things: [{ kind: "circuit", name: "Door board" }, { kind: "model", name: "Door\nboard case" }] }), "The API replied 409 to /projects/making/add: More than one thing you've made fits that (things: circuit Door board, model Door board case)");
+    assert.equal(await said(404, { error: "There's no project by that name", projects: [] }), "The API replied 404 to /projects/making/add: There's no project by that name");
+    assert.equal(await said(404, { error: "There's no project by that name", projects: [5, null, { name: 7 }, "Lamp"] }), "The API replied 404 to /projects/making/add: There's no project by that name (projects: Lamp)");
+  } finally {
+    globalThis.fetch = real;
+  }
 });

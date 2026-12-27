@@ -345,6 +345,8 @@ const asked = { show: null, words: "", run: 0 };
 let showAll = false;
 /** @type {Row | null} */
 let opened = null;
+/** @type {{ row: Row, body: Record<string, unknown> } | null} */
+let asOpened = null;
 let removeAsked = false;
 /** @type {ModelChoice[]} */
 let choices = [];
@@ -506,6 +508,7 @@ function openRow(from, row) {
   part("worklog-model-row").hidden = log === null || log.print === null;
   choices = [];
   if (log !== null) drawChoices(log, []);
+  asOpened = { row, body: typed(row).body };
   part("worklog-remove").textContent = "Delete this entry";
   part("worklog-sheet-status").textContent = "";
   if (log !== null && log.print !== null) void loadChoices(log);
@@ -708,11 +711,13 @@ function typed(row) {
 }
 
 async function save() {
-  if (opened === null || bookOf(opened) === null) return;
+  if (asOpened === null || bookOf(asOpened.row) === null) return;
   const button = /** @type {HTMLButtonElement} */ (part("worklog-save"));
-  const { url, body } = typed(opened);
+  const was = asOpened.body;
+  const { url, body } = typed(asOpened.row);
+  const changed = Object.fromEntries(Object.entries(body).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(was[key])));
   button.disabled = true;
-  const done = await send(url, "PUT", body);
+  const done = Object.keys(changed).length === 0 ? /** @type {const} */ ({ ok: true }) : await send(url, "PUT", changed);
   button.disabled = false;
   if (!done.ok) {
     part("worklog-sheet-status").textContent = done.says;

@@ -35,7 +35,7 @@ function fields(body: unknown, allowed: readonly string[]): Record<string, unkno
 
 function nameSent(request: FastifyRequest): string | null {
   const sent = request.headers["file-name"];
-  if (typeof sent !== "string" || sent.length > 600) return null;
+  if (typeof sent !== "string" || sent.length > 800) return null;
   try {
     return fileLabel(decodeURIComponent(sent));
   } catch {

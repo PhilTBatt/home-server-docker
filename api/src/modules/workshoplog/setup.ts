@@ -158,6 +158,6 @@ export type LogWiring = { prefix: string; config: Config; parts?: LogParts; prin
 
 export function setUpWorkshopLog(app: FastifyInstance, wiring: LogWiring): { parts: LogParts; stores: PersonalStore[] } {
   const parts = wiring.parts ?? createLogParts({ dir: wiring.dir, printer: wiring.printer, filament: wiring.filament, library: wiring.library, printList: wiring.printList, notebook: wiring.notebook, brain: wiring.brain !== undefined, note: (event) => app.log.warn({ workshopLog: { event } }, "workshop log") });
-  app.register(workshopLogRoutes, { prefix: wiring.prefix, log: parts.log, marks: parts.marks, notebook: wiring.notebook, brain: wiring.brain, view: (words) => parts.view(words), all: (asked) => parts.all(asked), guest: wiring.guest, locked: wiring.locked, origins: ownOrigins(wiring.config.hubHostname) });
+  app.register(workshopLogRoutes, { prefix: wiring.prefix, log: parts.log, marks: parts.marks, ready: () => parts.ready(), notebook: wiring.notebook, brain: wiring.brain, view: (words) => parts.view(words), all: (asked) => parts.all(asked), guest: wiring.guest, locked: wiring.locked, origins: ownOrigins(wiring.config.hubHostname) });
   return { parts, stores: [workshopLogStore(parts.log, parts.marks, parts.file, parts.marksFile)] };
 }

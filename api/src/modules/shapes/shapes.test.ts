@@ -9,7 +9,7 @@ import { gcodeOf, sliceInfoOf, slicedOf } from "../printer/test-files.js";
 import { arcPoints, commentsChecked, outlineFromGcode } from "./gcode.js";
 import { outlineFromMesh, stlPoints } from "./mesh.js";
 import { areaOf, isOutline, mostLayers, mostLoops, mostPoints, sampled, simplified, type Outline } from "./outline.js";
-import { createShapes, isShapeKey, modelShapeKey, printShapeKey } from "./shapes.js";
+import { createShapes, isShapeKey, modelShapeKey, mostShapes, printShapeKey } from "./shapes.js";
 
 type Made = { layers?: number; comments?: boolean; relative?: boolean; walls?: number; hole?: boolean; start?: boolean; lobes?: number; at?: [number, number] };
 const quiet = async () => undefined;
@@ -211,6 +211,24 @@ test("shapes are made in the background, one at a time, kept beside the file, an
   await files.remove(taken.file.id);
   await shapes.tidy();
   assert.deepEqual([shapes.state(key), await readdir(join(dir, "shapes"))], ["coming", []]);
+});
+
+test("a shape cleared away to make room for newer ones is made again when it's next wanted, not left as there with nothing to draw", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "shapes-"));
+  const files = createPrintFiles({ dir });
+  const taken = await files.receive(slicedOf([{ plate: 1, gcode: vaseOf({ layers: 8 }) }]), "Wavy vase.gcode.3mf");
+  assert.ok(taken.ok);
+  const key = printShapeKey(taken.file.id, 1);
+  const shapes = createShapes({ dir, files, pause: quiet });
+  shapes.want(key);
+  await shapes.settled();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  for (let at = 0; at < mostShapes; at++) await shapes.store.put(`${modelShapeKey(at.toString(16).padStart(8, "0"))}.json`, Buffer.from("{}"));
+  assert.equal(await shapes.store.has(`${key}.json`), false, "the oldest went");
+  assert.deepEqual([await shapes.get(key), shapes.state(key)], [null, "coming"]);
+  shapes.want(key);
+  await shapes.settled();
+  assert.deepEqual([shapes.state(key), (await shapes.get(key))?.outline.layers.length], ["ready", 8]);
 });
 
 test("a key is a file or a model of the hub's own and nothing else", () => {

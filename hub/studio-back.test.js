@@ -5,7 +5,7 @@ import test from "node:test";
 import { build } from "esbuild";
 
 const built = await build({ entryPoints: [new URL("./src/studio/back.ts", import.meta.url).pathname], bundle: true, format: "esm", write: false, logLevel: "silent", absWorkingDir: new URL(".", import.meta.url).pathname });
-const { arrive, createBack, goBack, stepsToApp } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
+const { arrive, backLink, createBack, goBack, stepsToApp } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
 
 /**
  * @param {unknown[]} [states]
@@ -107,6 +107,23 @@ test("opened from the app, the mark rides on the step and the arrow goes back ov
   globalThis.history.state = null;
   assert.deepEqual([click(), went], [false, [-1]], "opened some other way, the link is followed");
   Reflect.deleteProperty(globalThis, "history");
+});
+
+test("a double tap on the back arrow goes back once, in all four studios, and the arrow still works when the page is come back to", () => {
+  /** @type {any} */
+  let heard = null;
+  arrive({ location: { pathname: "/pc.html", search: "", hash: "" }, history: { state: null, replaceState() {} }, addEventListener: (/** @type {string} */ type, /** @type {unknown} */ work, /** @type {boolean} */ first) => (heard = [type, work, first]) });
+  assert.deepEqual([heard[0], heard[2]], ["click", true], "it's heard before the arrow's own tap");
+  const tap = (/** @type {number} */ timeStamp, back = true) => {
+    /** @type {string[]} */
+    const did = [];
+    heard[1]({ timeStamp, target: { closest: (/** @type {string} */ link) => (back && link === backLink ? {} : null) }, preventDefault: () => did.push("held"), stopPropagation: () => did.push("stopped") });
+    return did;
+  };
+  assert.deepEqual([tap(5000), tap(5200), tap(5900)], [[], ["held", "stopped"], ["held", "stopped"]]);
+  assert.deepEqual([tap(5950, false), tap(9000)], [[], []], "nothing else on the page waits");
+  const label = /^a\[(.+)\]$/.exec(backLink)?.[1] ?? "none";
+  for (const studio of ["circuits", "pc", "forge", "robots"]) assert.ok(readFileSync(new URL(`./src/${studio}/ui/top-bar.tsx`, import.meta.url), "utf8").includes(`${label} onClick={goBack}`), studio);
 });
 
 test("a studio opened on one thing from the app drops the copy it kept of another and the lesson it was in, but never changes that aren't saved", async () => {

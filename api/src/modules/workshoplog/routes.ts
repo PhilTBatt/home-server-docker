@@ -28,7 +28,7 @@ export const logDamaged = { error: "The workshop log's file couldn't be read, so
 export const logNotKept = { error: "The workshop log couldn't be saved" };
 export const logBodyLimit = 8 * 1024;
 
-export type LogRouteOptions = { log: WorkshopLog; marks: LogMarks; notebook?: Notebook; brain?: (note: { title: string; text: string }) => Promise<string>; view: (words: readonly string[]) => Promise<LogView>; all: (asked: AllAsked) => Promise<AllView>; guest: () => boolean; locked: () => boolean; origins: readonly string[]; now?: () => number };
+export type LogRouteOptions = { log: WorkshopLog; marks: LogMarks; ready: () => Promise<void>; notebook?: Notebook; brain?: (note: { title: string; text: string }) => Promise<string>; view: (words: readonly string[]) => Promise<LogView>; all: (asked: AllAsked) => Promise<AllView>; guest: () => boolean; locked: () => boolean; origins: readonly string[]; now?: () => number };
 
 export const workshopLogRoutes: FastifyPluginAsync<LogRouteOptions> = async (app, options) => {
   const now = options.now ?? (() => Date.now());
@@ -77,6 +77,7 @@ export const workshopLogRoutes: FastifyPluginAsync<LogRouteOptions> = async (app
     return why === "damaged" ? reply.code(409).send(logMarksDamaged) : reply.code(500).send(logNotKept);
   }
 
+  app.addHook("preHandler", () => options.ready());
   app.addContentTypeParser("image/jpeg", { parseAs: "buffer", bodyLimit: mostPhotoBytes }, (_request, body, done) => done(null, body));
 
   app.get<{ Querystring: { q?: string } }>("/", async (request, reply) => {

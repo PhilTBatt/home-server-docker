@@ -126,6 +126,15 @@ test("nothing reaches the drawer without a tick, and the tick is the phone's log
   assert.deepEqual((await drawer()).map((part) => [part.name, part.count]), [["Laptop charger", 1], ["Toggle switch", 5]], "more of a part already there is counted on, not listed twice");
 });
 
+test("the same tick sent twice at once goes in the drawer once, and the second is told so", async () => {
+  const { answered, tick, drawer } = await appWith();
+  const check = await answered([item({ count: 2 }), item({ name: "Red LED", count: 5 })]);
+  const both = await Promise.all([tick(check, [0, 1]), tick(check, [0, 1])]);
+  assert.deepEqual(both.map((one) => one.statusCode), [201, 409]);
+  assert.deepEqual(both[1]?.json(), boxAddedAlready);
+  assert.deepEqual((await drawer()).map((part) => [part.name, part.count]), [["Red LED", 5], ["Toggle switch", 2]]);
+});
+
 test("a tick goes through the drawer's own limits: a full drawer refuses, and a bad file is never written over", async () => {
   const full = await appWith();
   const stamp = "2026-12-24T10:00:00.000Z";

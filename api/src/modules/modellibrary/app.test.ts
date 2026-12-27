@@ -65,6 +65,10 @@ test("a file sent from the phone becomes a model with a manifest; its name is cl
   assert.deepEqual([shared.statusCode, shared.json().model.origin, shared.json().model.type, shared.json().model.licence], [201, "shared", "stl", "licence not stated"]);
   const sliced = await upload(makeZip(bambuParts([{ name: "Metadata/plate_1.gcode", data: "G28\n" }])), "clip.gcode.3mf");
   assert.equal(sliced.json().model.sliced, true);
+  const long = await upload(binaryStl(), `${"shelf bracket for the spare room ".repeat(4)}v12.stl`);
+  assert.deepEqual([long.statusCode, long.json().model?.type, long.json().model?.files[0].as], [201, "stl", "shelf bracket for the spare room shelf bracket for the spare room shelf brac.stl"]);
+  const chinese = await upload(makeZip(bambuParts([{ name: "Metadata/plate_1.gcode", data: "G28\n" }])), `${"\u6536\u7eb3\u76d2".repeat(27)}.gcode.3mf`);
+  assert.deepEqual([chinese.statusCode, chinese.json().model?.sliced, chinese.json().model?.files[0].as.length], [201, true, 80]);
   for (const [name, body] of [["notes.txt", Buffer.from("hi")], ["", Buffer.from("hi")], ["model.step", Buffer.from("hi")]] as const) {
     const reply = await upload(body, name);
     assert.deepEqual([reply.statusCode, reply.json()], [400, libraryKind], name);
@@ -76,7 +80,7 @@ test("a file sent from the phone becomes a model with a manifest; its name is cl
   assert.deepEqual([noName.statusCode, noName.json()], [400, libraryKind]);
   const asJson = await app.inject({ method: "POST", url: "/model-library/upload", cookies: phone, headers: { "file-name": "hook.stl" }, payload: { file: "x" } });
   assert.equal(asJson.statusCode, 415);
-  assert.equal((await app.inject({ method: "GET", url: "/model-library", headers: hub })).json().models.length, 3);
+  assert.equal((await app.inject({ method: "GET", url: "/model-library", headers: hub })).json().models.length, 5);
   await app.close();
 });
 
