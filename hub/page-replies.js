@@ -88,6 +88,7 @@ function eachReply() {
     "/api/system/backup": { lastRun: { time: away(-5 * hour), problem: null }, lastSuccess: away(-5 * hour) },
     "/api/system/alerts": { ok: false, problems: [{ code: "disk", message: "Jellyfin's transcode folder is over 20 GB." }] },
     "/api/system/doctor": { state: "warn", summary: "1 thing to look at, 17 fine, 4 switched off.", checkedAt: away(-3 * minute), checks: [...["Caddy", "AdGuard", "Tailscale", "API", "Jarvis", "Ears"].map((name) => check(name)), check("Jellyfin", "warn", "Transcode folder is 23 GB.", "Clear old transcodes in Jellyfin's dashboard."), ...["Whisper", "Kokoro", "qBittorrent", "Sonarr", "Radarr", "Seerr", "Uptime Kuma", "Beszel", "Heartbeat", "Backup", "Disk"].map((name) => check(name)), ...["Projector", "Train explorer", "Shared", "Lab"].map((name) => check(name, "off", "switched off"))] },
+    "/api/diagnostics/speed": fixture("speed-check", "fromTheApi"),
     "/api/system/wifi-reconnects": { total: 14, recent: [{ time: away(-2 * day), message: "reconnected" }] },
     "/api/media/downloads": [
       { name: "Ocean Documentary S02E03", percent: 64, speedKBps: 2400, etaSeconds: 610, state: "downloading" },

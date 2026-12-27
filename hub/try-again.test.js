@@ -56,6 +56,7 @@ const routes = {
   "status-card": ["/api/system/status"],
   "backup-card": ["/api/system/backup"],
   "wifi-card": ["/api/system/wifi-reconnects"],
+  "speed-card": ["/api/diagnostics/speed"],
   "home-devices": ["/api/devices"],
   "home-explorer": ["/api/explorer"],
   "house-map": ["/api/house-map"],

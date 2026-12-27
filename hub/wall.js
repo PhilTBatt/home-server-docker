@@ -118,6 +118,7 @@ import { showPin } from "./wall-pin-show.js";
 import { watchZoom } from "./wall-hands-show.js";
 import { sayHint } from "./tap-answers.js";
 import { createWallLook } from "./wall-look-wall.js";
+import { arrivedAt, createWallSpeed, padsSeen, straightAfter, wallSpeedPath, watchStalls } from "./wall-speed.js";
 import { keepLook, lastLook, lookScale, soonTimer } from "./wall-look.js";
 import { lookPages, readAhead } from "./wall-look-pages.js";
 import { arcState, arrivalShownMs, arrivalsBetween, pairingLine, pairRefusedLine, pairRetryMs, pairClosedRetryMs, spacedCode, bedtimeLine, captionFor, countdownOf, countdownText, itemColour, leavesText, londonClock, middleFor, middleKey, modeColour, orbitSlots, poseFor, poseLabels, trainState } from "./wall-logic.js";
@@ -5675,6 +5676,7 @@ async function followJarvis(signal) {
       const jarvis = await response.json();
       told.jarvis = jarvis;
       told.at = Date.now();
+      wallSpeed?.heard(jarvis);
       showTold();
       const privateBefore = pages.privateNow.join(",");
       takePages(jarvis);
@@ -5683,6 +5685,7 @@ async function followJarvis(signal) {
       state.seq = jarvis.seq;
       state.jarvisFailures = 0;
       carriedOn(render);
+      wallSpeed?.rendered();
     } catch {
       if (signal.aborted) return;
       if (again.signal.aborted) continue;
@@ -5711,6 +5714,43 @@ const newLook = createWallLook({
   again: () => carriedOn(render),
   now: () => Date.now(),
 });
+
+/** @returns {import("./wall-speed.js").UpNow} */
+function upNow() {
+  const page = pages.opened?.page.asked ?? pages.opened?.page ?? null;
+  if (!newLook.covers()) return { page: page?.id ?? "home", ready: true };
+  return { page: newLook.show.now()?.page ?? null, ready: page === null || newLook.show.feed.page(page.id).page !== null };
+}
+
+/** @param {(ms: number) => void} seen */
+function observeStalls(seen) {
+  if (typeof PerformanceObserver === "undefined" || PerformanceObserver.supportedEntryTypes?.includes("longtask") !== true) return;
+  new PerformanceObserver((list) => {
+    for (const one of list.getEntries()) seen(one.duration);
+  }).observe({ type: "longtask" });
+}
+
+const wallSpeed = touching
+  ? null
+  : createWallSpeed({
+      now: () => performance.now(),
+      frame: (run) => requestAnimationFrame(run),
+      after: straightAfter,
+      arrived: () => arrivedAt(/** @type {PerformanceResourceTiming[]} */ (performance.getEntriesByType("resource")), "/api/wall/jarvis?", performance.now()),
+      fresh: () => performance.clearResourceTimings(),
+      up: upNow,
+      cost: () => newLook.show.stage?.cost() ?? 0,
+      step: () => newLook.show.stage?.step() ?? 0,
+      pads: () => padsSeen(navigator),
+      secure: () => window.isSecureContext === true,
+      size: () => ({ wide: window.innerWidth, tall: window.innerHeight }),
+      send: (body) => void fetch(wallSpeedPath, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => undefined),
+      note: (words) => {
+        setText(byId("sp-note"), words);
+        byId("sp-note").hidden = words === "";
+      },
+      screen: 1 + Math.floor(Math.random() * 9_999),
+    }, watchStalls({ now: () => performance.now(), up: () => upNow().page, observe: observeStalls }));
 
 const topCanvas = /** @type {HTMLCanvasElement} */ (byId("wx-top"));
 /** @type {CanvasRenderingContext2D | null} */

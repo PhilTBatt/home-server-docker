@@ -835,6 +835,40 @@ test("a wall that was in the new look opens in it, before the hub has said a wor
   assert.match(readFileSync(new URL("./wall-look.css", import.meta.url), "utf8"), /body\.starting #stage > \* \{\s+visibility: hidden;/);
 });
 
+test("a speed check he starts on his phone runs on the wall's own page: it says it's there, how a press went and its pages, then stops", async () => {
+  /** @type {any[]} */
+  const sent = [];
+  const wall = await openWall({ picture: newLook, looks, replies: { "/api/wall/speed": (ask) => (sent.push(ask.body), replied(204, null)) } });
+  await wall.pass(second);
+  assert.deepEqual([sent, wall.shown("sp-note")], [[], false], "nothing's sent while none is running");
+  const id = "0a1b2c3d";
+  const told = (/** @type {string} */ doing, /** @type {number} */ n) => wall.see(() => wall.hub.say({ speed: { id, doing, n } }));
+  await told("press", 0);
+  assert.deepEqual([Object.keys(sent[0]).sort(), sent[0].id, wall.text("sp-note")], [["here", "id", "screen"], id, "Speed check"]);
+  await told("press", 1);
+  await wall.pass(100);
+  await wall.settle();
+  assert.deepEqual(Object.keys(sent[1]).sort(), ["drawMs", "id", "n", "screen", "waitMs", "wallMs"]);
+  await told("pages", 1);
+  await wall.see(() => wall.hub.open("weather", "Weather"));
+  await wall.pass(second);
+  await wall.see(() => wall.hub.open("server", "Server"));
+  await wall.pass(second);
+  await told("send", 1);
+  const last = sent.at(-1);
+  assert.deepEqual(last.wall.pages.map((/** @type {any} */ one) => [one.page, one.openMs !== null]), [["weather", true], ["server", true]]);
+  assert.deepEqual(Object.keys(last.wall).sort(), ["fps", "longestMs", "pads", "pages", "secure", "since", "step", "tall", "wide"]);
+  assert.ok([last.wall.fps, last.wall.longestMs, last.wall.wide, ...last.wall.pages.flatMap((/** @type {any} */ one) => [one.openMs, one.fps, one.longestMs, one.drawMs])].every(Number.isInteger), JSON.stringify(last.wall));
+  const { speed: _speed, ...rest } = wall.hub.jarvis;
+  wall.hub.jarvis = rest;
+  await wall.see(() => wall.hub.moved());
+  assert.equal(wall.shown("sp-note"), false);
+  const before = sent.length;
+  await wall.pass(5 * second);
+  assert.equal(sent.length, before);
+  fine(wall);
+});
+
 test("in the old look a tab opens its old page, and one that never had an old page is drawn in the new look, then goes with it", async () => {
   const old = { ...ownPages, ...builtPages };
   const wall = await openWall({ details: detailsFor(old), looks });

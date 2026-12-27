@@ -311,3 +311,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-25: The circuit studio's menu has Build it for real. It takes whatever you've drawn, a lesson's board too, and I guide you through building it.
 - 2026-12-25: With the bench camera on, the workbench on the TV shows your own board live, with a ring on each hole for this step, the part to pick up drawn as it looks, and a cross on an end that looks a hole out.
 - 2026-12-25: While I take you through putting a printed model together, the workbench on the TV shows the piece to add lifted off, the right way up, with a dashed outline where it goes.
+- 2026-12-25: On your phone, open More, then Health, and tap Check the speed. It times your taps, a press on its way to the wall, and each of the wall's pages, so you can see which bit's slow.

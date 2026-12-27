@@ -7922,6 +7922,73 @@ dialog::backdrop {
   border-top: 1px solid var(--line);
 }
 
+.speed-area {
+  position: relative;
+  height: 54vh;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.speed-area[hidden],
+.speed-ring[hidden],
+.speed-track[hidden] {
+  display: none;
+}
+
+.speed-ring {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+}
+
+.speed-ring::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.speed-track {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.speed-track.speed-up {
+  left: 50%;
+  right: auto;
+  top: 14%;
+  bottom: 14%;
+  width: 4px;
+  height: auto;
+  margin: 0 0 0 -2px;
+}
+
+.speed-go {
+  min-height: 96px;
+}
+
+#speed-card .fold {
+  margin-top: 12px;
+}
+
 .lpl-form {
   display: flex;
   flex-direction: column;

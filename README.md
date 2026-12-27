@@ -2067,6 +2067,22 @@ The five checks, in this order, each reusing a read the hub already has (nothing
 
 How a run works: one at a time, each check with 10 seconds before it's marked "Couldn't run" (an error's own words are never shown); the wall's page starts a run when it's opened and follows that run; `GET /diagnostics` waits for a whole run and gives a run that ended in the last minute again rather than running twice. Everything is in memory; the log has one line per run with milliseconds and counts only.
 
+### The speed check
+How quick your phone and the wall really are, where a press's time goes, and how near your taps land (record 0357). No switch. On your phone: More, then Health, then **Check the speed**. It takes about two minutes:
+1. Tap the dot in eight rings and swipe along two lines. That gives how far off your taps land in millimetres and which way, how long a tap takes to show, and this phone's frames a second. The millimetres are worked out from the usual size of a phone's pixels (160 to the inch), so they're about right, not exact.
+2. If a screen has the wall open, tap a button five times while you look at it. Press up or down on your controller a few times too, if it's on.
+3. The wall goes through its pages by itself, about a minute. You can close the sheet and it carries on. Opening another page yourself ends it early and keeps your page up.
+
+What it shows, all numbers:
+- From your phone, and from your controller, to the wall: the middle press leg by leg (the phone, the trip to the hub, the hub, the trip to the wall, waiting while the wall finishes drawing what it was on, the wall's page, drawing it) and the slowest. The two trips are worked out as half the time there and back; every other leg is timed on one clock. A controller's own wireless isn't in it, nor is what the TV does to the picture after its browser has drawn it (game mode and the like).
+- The wall's frames a second and longest wait, the three pages slowest to open and every page behind a fold, and whether the wall has gone down to fewer grains by itself to keep up.
+- Long stops (over a quarter of a second) since that screen opened the wall, with the longest and the page it was on: for a wall that lags now and then rather than all the time.
+- Whether this phone's browser and the wall's can see a game pad. A browser only says so once a button's been pressed on one that's connected to that screen while the check runs, and some only on the hub's https address, so it says when the page isn't on it. Nothing's built on it.
+
+With no screen open only the phone is checked, and it says so. Guest mode and a lockdown refuse a check and end one that's running. The last 20 are kept in `api/data/speed-checks.json` (mode 600), and you can forget them on What the hub knows about me. `GET /diagnostics/speed` (your phone's login, the hub's token or Jarvis's) gives them all, and `GET /diagnostics`, so Claude Code's `get_diagnostics`, the last three as `speed`. The log has one line a check, with counts and milliseconds.
+
+If the controller's leg is long while the phone's is short, the wait is between the controller and the server: xpadneo's Bluetooth settings are the next thing to try, by hand.
+
 ### Jarvis's spend
 The spend watcher (record 0114) adds up what Jarvis costs you, from his own answer log (his Anthropic API credit, and what his online voice says at its list price if he uses one), and warns your phone when it nears a limit you set. One switch, off by default; with it off nothing changes, `GET /spend` is a 404 that says so, and Jarvis neither adds anything up nor tells the hub.
 - `SPEND` in `api/.env`: `off` unless set, or `on`. It needs `NTFY_TOPIC`, since the warnings go to your phone.

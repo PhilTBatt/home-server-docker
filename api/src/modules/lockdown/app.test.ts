@@ -19,6 +19,7 @@ import { shapeWallReads } from "../shapes/routes.js";
 import { driveWallReads } from "../robots/drive-routes.js";
 import { notebookPhotoRead, wallReads } from "../wall/routes.js";
 import { wallOpenedRoute } from "../opens/wall.js";
+import { wallSpeedRoute } from "../diagnostics/speed-routes.js";
 import { canvasPictureRead, canvasWallReads } from "../canvas/routes.js";
 import { claudePageWallReach, pageServeRoute } from "../canvas/page-routes.js";
 import { wandLocked } from "../wand/routes.js";
@@ -368,7 +369,7 @@ function routesOf(printed: string): [string, string][] {
 }
 
 test("while locked every route the wall's token can read gets the 423 but GET /wall and GET /wall/jarvis, found by sending it to every route the API has, the cards, pictures and pages from Claude included", async () => {
-  assert.deepEqual([...wallTokenRoutes].sort(), [...new Set([...wallReads, notebookPhotoRead, wallOpenedRoute, ...printerWallReads, modelPictureRead, ...libraryWallReads, ...shapeWallReads, ...driveWallReads, benchFrameRead])].sort());
+  assert.deepEqual([...wallTokenRoutes].sort(), [...new Set([...wallReads, notebookPhotoRead, wallOpenedRoute, wallSpeedRoute, ...printerWallReads, modelPictureRead, ...libraryWallReads, ...shapeWallReads, ...driveWallReads, benchFrameRead])].sort());
   for (const route of lockedWallReads) assert.ok(wallTokenRoutes.has(route), route);
   const { lockdown } = await madeLockdown();
   const config: Config = readConfig({ ...env, LOCKDOWN: "on", LAB_NOTEBOOK: "on", WALL_PREACT: "on", CANVAS: "on", CANVAS_PICTURES: "on", CANVAS_PAGES: "on", MODELS: "on" });

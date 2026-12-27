@@ -109,7 +109,7 @@ export type WallDoes = {
   at(): { open: string | null; tab: string | null; folder: string | null; since?: number | null; more?: boolean | null };
 };
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void; pad?: () => object }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void; pad?: () => object; speed?: () => object | null }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -142,6 +142,10 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
   const ringKey = () => ringing()?.state ?? "";
   const homeTabShown = <T extends { homeTab: { tab: string } | null }>(view: T) => (view.homeTab === null || wasLocked || hiddenLook(options.settings.privatePages, options.mode?.() ?? null).homeTab(view.homeTab.tab) ? null : view.homeTab);
   const withShow = <T extends { homeTab: { tab: string; ageMs: number } | null }>(view: T) => ({ ...view, homeTab: homeTabShown(view), ringing: ringing(), ...(show === undefined ? {} : { show: show.view(gone, now()) }), ...(options.pins === undefined ? {} : { pin: options.pins.view(now()) }), ...(presenceNow() === null ? {} : { presence: presenceNow() }), ...(options.pad === undefined || wasLocked ? {} : { pad: options.pad() }) });
+  const withSpeed = <T extends object>(view: T) => {
+    const speed = options.speed?.() ?? null;
+    return speed === null ? view : { ...view, speed };
+  };
   const oldOf = (open: OpenPlace): { old?: string } => {
     const old = (open.id === "bench" && open.what === undefined ? [options.oldBench?.() ?? "circuit"] : oldPagesOf(nameOf(open))).find((one) => !openOnlyPages.includes(one) || options.pageDetails?.[one] !== undefined);
     return old === undefined ? {} : { old };
@@ -344,7 +348,7 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     while (!signal.aborted && deskNow().seq === Number(after) && privateKey() === privateBefore && presenceKey() === presenceBefore && ringKey() === ringBefore && Date.now() - started < waitMs) {
       await desk.waitForChange(Number(after), Math.min(privacyCheckMs, waitMs - (Date.now() - started)), signal);
     }
-    return reply.header("cache-control", "no-store").send(shownView(request.caller));
+    return reply.header("cache-control", "no-store").send(withSpeed(shownView(request.caller)));
   });
 
   app.get("/weather", quiet, async (_request, reply) => {

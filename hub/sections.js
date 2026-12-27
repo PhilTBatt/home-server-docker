@@ -59,6 +59,7 @@ export const cardRules = {
   "health-card": always,
   "lockdown-card": always,
   "doctor-card": always,
+  "speed-card": always,
   "explain-card": (on) => on.explain === true,
   "alerts-card": always,
   "status-card": always,
@@ -150,7 +151,7 @@ export const pages = [
   { id: "benchcam", tab: "more", place: "workshop", name: "Build with Jarvis", about: "A step at a time, with your phone watching the board", icon: "mic", tone: "purple", views: [], file: "benchcam.html" },
   { id: "room", tab: "more", place: "things", name: "My room", about: "Lights, scenes, the door, sensors and build walk-throughs", icon: "bulb", tone: "warm", views: [{ id: "lights", name: "Lights", cards: ["lights-card", "wake-card", "scenes-card"] }, { id: "door", name: "Door", cards: ["door-card"] }, { id: "sensors", name: "Sensors", cards: ["sensors-card"] }, { id: "build", name: "Build", cards: ["guide-card"] }] },
   { id: "gadgets", tab: "more", place: "things", name: "Gadgets", about: "Game pads, your own gadgets and sensor boards", icon: "pad", tone: "purple", views: [{ id: "all", name: "Gadgets", cards: ["gadgets-card"] }] },
-  { id: "health", tab: "more", place: "server", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card"] }] },
+  { id: "health", tab: "more", place: "server", name: "Health", about: "The doctor, alerts, backups, Wi-Fi", icon: "pulse", tone: "warm", views: [{ id: "all", name: "Health", cards: ["doctor-card", "explain-card", "alerts-card", "status-card", "backup-card", "wifi-card", "speed-card"] }] },
   { id: "house", tab: "more", place: "server", name: "Around the house", about: "What's on the network", icon: "network", tone: "mint", views: [{ id: "devices", name: "Devices", cards: ["home-devices"] }, { id: "explorer", name: "Out there", cards: ["home-explorer"] }, { id: "map", name: "House map", cards: ["house-map"] }, { id: "room", name: "3D room", cards: ["room-twin-card"] }] },
   { id: "security", tab: "more", place: "server", name: "Security", about: "Lockdown, and who's logged in", icon: "shield", tone: "blue", holds: true, views: [{ id: "all", name: "Security", cards: ["lockdown-card", "devices", "expiry"] }] },
   { id: "privacy", tab: "more", place: "security", name: "What the hub knows about me", about: "Everything it keeps, and how to forget it", icon: "eye", tone: "purple", views: [{ id: "all", name: "What the hub knows about me", cards: ["privacy"] }] },
@@ -180,7 +181,7 @@ export const tabIds = ["home", "media", "wall", "more"];
 /** @type {Record<string, string>} */
 export const movedHashes = { server: "more", wand: "wall", deck: "wall", notebook: "workshop/log" };
 
-export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "gadgets-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet", "pieces-sheet", "making-sheet", "addto-sheet", "email-sheet"];
+export const sheets = ["board-sheet", "countdowns-sheet", "phrase-sheet", "deal-sheet", "explain-sheet", "deckbuilder-edit", "notebook-sheet", "parts-sheet", "pick-sheet", "read-sheet", "routines-sheet", "mode-sheet", "note-dialog", "find-sheet", "speed-sheet", "recent-sheet", "scene-sheet", "printer-sheet", "model-sheet", "modellib-sheet", "sensors-sheet", "gadgets-sheet", "printer-timing-sheet", "upkeep-sheet", "filament-sheet", "worklog-sheet", "printer-past-sheet", "design-sheet", "pieces-sheet", "making-sheet", "addto-sheet", "email-sheet"];
 
 /** @type {string[]} */
 export const openIds = [

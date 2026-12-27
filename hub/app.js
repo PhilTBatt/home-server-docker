@@ -102,6 +102,7 @@ import { forgetTile, onTileRead, tileFailed, tileRead } from "./tile-reads.js";
 import { askingAgain, offerAgain, readAgain } from "./try-again.js";
 import { createOpens, sendEveryMs } from "./app-opens.js";
 import { backOnline, cardWaitMs, createKept, keptFeatures, keptNote, openWaitMs, startWorker, within } from "./kept.js";
+import { createSpeedCard } from "./speed-card.js";
 import { createUses } from "./uses-card.js";
 import { createBenchDoor, isBusy } from "./benchcam-door.js";
 import { aimFrom, centreFrom, createBackoff, createSeq, createThrottle, createWandGestures, dialAngle, dialTurns, isReading, movesPerSecond, pagesFrom, pointingHeader, pointingText, roundPoint, screenAxes, smoothPoint, starLabel, starRequest, starredRows, starsFrom, starsPath, stateEveryMs, takenFrom, wandStateFrom } from "./wand.js";
@@ -778,6 +779,7 @@ dropSecondTaps(document);
 const dayMapCard = createDayMapCard(sheets);
 const recentSheet = createRecentSheet(sheets, (id, words) => followTalk(id, words));
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true, addTo: (piece, from) => void addToProject(piece, from) });
+const speed = createSpeedCard(sheets);
 const uses = createUses(byId("uses-card"));
 const libraryCard = createLibraryCard({ features: () => knownFeatures, over: levels.over });
 wireLogSomething(sheets, { brain: canSendToBrain, saved: () => showNewestLogged() });
@@ -3043,6 +3045,7 @@ const cardLoads = {
   "backup-card": { every: statusEveryMs, load: () => loadBackup() },
   "status-card": { every: statusEveryMs, load: () => loadServer() },
   "wifi-card": { every: statusEveryMs, load: () => loadWifi() },
+  "speed-card": { every: slowEveryMs, load: () => speed.load(), busy: () => speed.busy() },
   "explain-card": { every: statusEveryMs, load: (tapped) => explainer.load(tapped), busy: () => explainer.busy() },
   "lockdown-card": { every: 0, load: () => lockdown.load(), busy: () => lockdown.busy() },
   "devices": { every: statusEveryMs, load: () => loadDevices() },
