@@ -73,3 +73,7 @@ test("the phone asks for GET /wrapped, with its places, only when the features l
   assert.match(app, /fetch\("\/api\/wrapped\?places=on", \{ cache: "no-store" \}\)/);
   assert.match(app, /const wrappedEveryMs = 600_000;/);
 });
+
+test("a library scan that couldn't start says what the hub said went wrong, not just a number", () => {
+  assert.match(app, /Couldn't start a scan: \$\{isObject\(said\) && typeof said\.error === "string" \? said\.error : /);
+});

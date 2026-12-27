@@ -1,6 +1,6 @@
 import { cappedJson } from "../../capped.js";
 import { tidyText } from "../mediapage/ask.js";
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyError, FastifyPluginAsync } from "fastify";
 import type { Config } from "../../config.js";
 
 const qbitNoEta = 8640000;
@@ -126,6 +126,14 @@ export async function libraryCounts(jellyfinApiKey: string, signal?: AbortSignal
 export const media: FastifyPluginAsync<Pick<Config, "qbitApiKey" | "jellyfinApiKey">> = async (app, options) => {
   const qbitAuth = `Bearer ${options.qbitApiKey}`;
   const jellyfinAuth = `MediaBrowser Token="${options.jellyfinApiKey}"`;
+
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    if (error.validation !== undefined || (error.statusCode !== undefined && error.statusCode < 500)) return reply.send(error);
+    const name = request.routeOptions.url?.includes("/library") === true ? "Jellyfin" : "qBittorrent";
+    request.log.warn({ media: { app: name, why: error.message } }, "an app didn't answer the hub");
+    return reply.code(502).send({ error: error.message.startsWith(name) ? error.message : `${name} isn't answering` });
+  });
+
   app.get("/downloads", async () => {
     return downloading(options.qbitApiKey);
   });

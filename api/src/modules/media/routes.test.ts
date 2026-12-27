@@ -53,10 +53,10 @@ test("a hash qBittorrent doesn't have is a 404, even if it replies with other to
   assert.equal((await buildApp().inject({ method: "GET", url: `/media/downloads/${hash}` })).statusCode, 404);
 });
 
-test("an error from qBittorrent on looking up one download becomes a 500", async () => {
+test("an error from qBittorrent on looking up one download is a 502 that says what it replied", async () => {
   mock.method(globalThis, "fetch", async () => Response.json([], { status: 403 }));
   const response = await buildApp().inject({ method: "GET", url: `/media/downloads/${hash}` });
-  assert.equal(response.statusCode, 500);
+  assert.equal(response.statusCode, 502);
 });
 
 test("stop sends the hash to qBittorrent's stop endpoint", async () => {
@@ -86,10 +86,10 @@ test("an action other than stop or start is refused", async () => {
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
-test("an error from qBittorrent becomes a 500", async () => {
+test("an error from qBittorrent is a 502 that says what it replied", async () => {
   mock.method(globalThis, "fetch", async () => new Response(null, { status: 403 }));
   const response = await buildApp().inject({ method: "GET", url: "/media/downloads" });
-  assert.equal(response.statusCode, 500);
+  assert.equal(response.statusCode, 502);
 });
 
 
@@ -140,10 +140,10 @@ test("looking up the hash 'all' is refused before anything reaches qBittorrent",
   assert.equal(fetchMock.mock.callCount(), 0);
 });
 
-test("an error from qBittorrent on stop becomes a 500", async () => {
+test("an error from qBittorrent on stop is a 502 that says what it replied", async () => {
   mock.method(globalThis, "fetch", async () => new Response(null, { status: 403 }));
   const response = await buildApp().inject({ method: "POST", url: `/media/downloads/${hash}/stop` });
-  assert.equal(response.statusCode, 500);
+  assert.equal(response.statusCode, 502);
 });
 
 test("library maps Jellyfin's counts and sends the Jellyfin key", async () => {
@@ -161,10 +161,10 @@ test("library maps Jellyfin's counts and sends the Jellyfin key", async () => {
   );
 });
 
-test("an error from Jellyfin on library becomes a 500", async () => {
+test("an error from Jellyfin on library is a 502 that says what it replied", async () => {
   mock.method(globalThis, "fetch", async () => new Response(null, { status: 401 }));
   const response = await buildApp().inject({ method: "GET", url: "/media/library" });
-  assert.equal(response.statusCode, 500);
+  assert.equal(response.statusCode, 502);
 });
 
 test("scan posts to Jellyfin's refresh endpoint", async () => {
@@ -181,10 +181,10 @@ test("scan posts to Jellyfin's refresh endpoint", async () => {
   );
 });
 
-test("an error from Jellyfin on scan becomes a 500", async () => {
+test("an error from Jellyfin on scan is a 502 that says what it replied", async () => {
   mock.method(globalThis, "fetch", async () => new Response(null, { status: 500 }));
   const response = await buildApp().inject({ method: "POST", url: "/media/library/scan" });
-  assert.equal(response.statusCode, 500);
+  assert.equal(response.statusCode, 502);
 });
 test("finished downloads are asked for with the API key and keep only complete torrents with a completion time, in milliseconds", async () => {
   const fetchMock = mock.method(globalThis, "fetch", async () =>
@@ -258,7 +258,7 @@ test("a torrent's name is written by strangers: hidden characters go and it's cu
   let asked: RequestInit | undefined;
   mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => ((asked = init), Response.json({ error: "nope" })));
   const odd = await buildApp().inject({ method: "GET", url: "/media/downloads" });
-  assert.equal(odd.statusCode, 500);
+  assert.equal(odd.statusCode, 502);
   assert.equal(asked?.redirect, "error");
   assert.ok(asked?.signal instanceof AbortSignal, "every read has a time limit");
 });
@@ -276,7 +276,21 @@ test("pausing a download and scanning the library give up after a time, like the
   }));
   for (const url of [`/media/downloads/${hash}/stop`, "/media/library/scan"]) {
     const reply = await buildApp().inject({ method: "POST", url });
-    assert.deepEqual([reply.statusCode, reply.json().message], [500, "given up"], url);
+    assert.deepEqual([reply.statusCode, reply.json()], [502, { error: url.includes("library") ? "Jellyfin isn't answering" : "qBittorrent isn't answering" }], url);
   }
   assert.deepEqual(limits, [qbitMs, jellyfinMs]);
+});
+
+test("an app that's down is named, so the phone says which one it is and not just that something went wrong", async () => {
+  mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("fetch failed");
+  });
+  const asks: ["GET" | "POST", string, string][] = [["GET", "/media/downloads", "qBittorrent"], ["GET", `/media/downloads/${hash}`, "qBittorrent"], ["POST", `/media/downloads/${hash}/start`, "qBittorrent"], ["GET", "/media/library", "Jellyfin"], ["POST", "/media/library/scan", "Jellyfin"]];
+  for (const [method, url, name] of asks) {
+    const reply = await buildApp().inject({ method, url });
+    assert.deepEqual([reply.statusCode, reply.json()], [502, { error: `${name} isn't answering` }], url);
+  }
+  mock.method(globalThis, "fetch", async () => Response.json({}, { status: 403 }));
+  assert.deepEqual((await buildApp().inject({ method: "GET", url: "/media/library" })).json(), { error: "Jellyfin replied 403" });
+  assert.equal((await buildApp().inject({ method: "GET", url: "/media/downloads/not-a-hash" })).statusCode, 400, "a hash that isn't one is still the asker's mistake");
 });

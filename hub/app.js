@@ -5556,7 +5556,8 @@ scanButton.addEventListener("click", async () => {
   } else if (response.ok) {
     libraryText.textContent = "Scan started. Refresh in a minute for new counts.";
   } else {
-    libraryText.textContent = `Couldn't start a scan: the API replied ${response.status}.`;
+    const said = await response.json().catch(() => null);
+    libraryText.textContent = `Couldn't start a scan: ${isObject(said) && typeof said.error === "string" ? said.error : `the API replied ${response.status}`}.`;
   }
   scanButton.disabled = false;
 });
