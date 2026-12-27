@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
 import type { RoomTwin, RoomTwinPage, SaveResult } from "./roomtwin.js";
-import { roomTwinRoutes } from "./routes.js";
+import type { Caller } from "../../caller.js";
+import { draftsOnly, roomTwinRoutes } from "./routes.js";
 import { layoutHelp, pickHelp, roomHelp, roomTwinOff } from "./settings.js";
 
 const empty: RoomTwinPage = { kind: "room", guest: false, room: null, current: null, shown: null, layouts: [], devices: { state: "off", list: [] }, counts: { layouts: 0, drafts: 0 } };
@@ -73,5 +74,23 @@ test("the room, saving, deleting, current and shown pass the body on and answer 
     const shown = await one.inject({ method: "POST", url: "/room-twin/shown", payload: {} });
     assert.deepEqual([room.statusCode, save.statusCode, add.statusCode, shown.statusCode], [code, code, code, code], result);
     if (result === "bad") assert.deepEqual([room.json().error, save.json().error, add.json().error, shown.json().error], [roomHelp, layoutHelp, layoutHelp, pickHelp]);
+  }
+});
+
+test("Jarvis's own token reads the room and saves drafts, and nothing else: only the app sets the size, adds, changes, deletes, picks or shows a layout", async () => {
+  const changes = [["PUT", "/room-twin/room"], ["POST", "/room-twin/layouts"], ["PUT", "/room-twin/layouts/0a1b2c3d"], ["DELETE", "/room-twin/layouts/0a1b2c3d"], ["POST", "/room-twin/current"], ["POST", "/room-twin/shown"]] as const;
+  for (const caller of ["jarvis", "login", "hub"] as Caller[]) {
+    const { asked, twin } = fake();
+    const app = Fastify();
+    app.addHook("onRequest", async (request) => void (request.caller = caller));
+    app.register(roomTwinRoutes, { prefix: "/room-twin", roomTwin: twin, guest: () => false });
+    assert.equal((await app.inject({ method: "GET", url: "/room-twin" })).statusCode, 200, caller);
+    assert.equal((await app.inject({ method: "POST", url: "/room-twin/drafts", payload: { name: "B" } })).statusCode, 200, caller);
+    for (const [method, url] of changes) {
+      const reply = await app.inject({ method, url, payload: method === "DELETE" ? undefined : {} });
+      assert.equal(reply.statusCode, caller === "jarvis" ? 403 : 200, `${caller} ${method} ${url}`);
+      if (caller === "jarvis") assert.deepEqual(reply.json(), draftsOnly);
+    }
+    assert.equal(asked.length, caller === "jarvis" ? 2 : 2 + changes.length);
   }
 });

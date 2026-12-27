@@ -106,7 +106,7 @@ export const designRoutes: FastifyPluginAsync<DesignRouteOptions> = async (app, 
 
   app.addHook("preHandler", async (request, reply) => {
     if (!on) return reply.code(404).send(designOff);
-    const key = `${request.method} ${(request.routeOptions.url ?? "").replace(/(.)\/$/, "$1")}`;
+    const key = `${request.method === "HEAD" ? "GET" : request.method} ${(request.routeOptions.url ?? "").replace(/(.)\/$/, "$1")}`;
     if (forJarvis.has(key)) return request.caller === "jarvis" ? undefined : reply.code(403).send(designForJarvis);
     if (request.caller !== "login" && request.caller !== "hub" && request.caller !== "jarvis") return reply.code(403).send(designCallers);
     if (request.caller === "jarvis" && !byVoice.has(key)) return reply.code(403).send(designOwners);

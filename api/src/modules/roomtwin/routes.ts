@@ -3,6 +3,7 @@ import type { RoomTwin, SaveResult } from "./roomtwin.js";
 import { isLayoutId, layoutHelp, mostLayouts, pickHelp, roomHelp, roomTwinOff } from "./settings.js";
 
 const noLayout = { error: "There's no layout with that id" };
+export const draftsOnly = { error: "Jarvis's token reads the 3D room and saves drafts in it, nothing more: its size and its other layouts are changed in the app" };
 
 function answer(result: SaveResult, help: string): [number, unknown] {
   if (result === "ok") return [200, { ok: true }];
@@ -15,6 +16,10 @@ function answer(result: SaveResult, help: string): [number, unknown] {
 }
 
 export const roomTwinRoutes: FastifyPluginAsync<{ roomTwin?: RoomTwin; guest: () => boolean }> = async (app, options) => {
+  app.addHook("onRequest", async (request, reply) => {
+    if (request.caller === "jarvis" && request.method !== "GET" && request.method !== "HEAD" && request.routeOptions.url !== `${app.prefix}/drafts`) return reply.code(403).send(draftsOnly);
+  });
+
   app.get("/", async (_request, reply) => {
     if (options.roomTwin === undefined) return reply.code(404).send(roomTwinOff);
     return reply.header("cache-control", "no-store").send(await options.roomTwin.page(options.guest()));

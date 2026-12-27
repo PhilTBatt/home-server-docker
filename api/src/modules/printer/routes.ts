@@ -52,7 +52,7 @@ export const printerRoutes: FastifyPluginAsync<PrinterRouteOptions> = async (app
 
   app.addHook("preHandler", async (request, reply) => {
     if (!options.on || watch === undefined) return reply.code(404).send(printerOff);
-    const route = `${request.method} ${request.routeOptions.url}`;
+    const route = `${request.method === "HEAD" ? "GET" : request.method} ${request.routeOptions.url}`;
     if (!readers(request.caller) && !(request.caller === "wall" && printerWallReads.has(route))) return reply.code(403).send(printerCallers);
     if (cameraRoutes.has(route) && request.caller !== "login" && request.caller !== "wall") return reply.code(403).send(cameraCallers);
     if (options.locked()) return reply.code(423).send(printerLocked);

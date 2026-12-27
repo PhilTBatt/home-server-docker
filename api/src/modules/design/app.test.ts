@@ -106,6 +106,16 @@ test("the API starts and answers with the designer's container not running, and 
   assert.deepEqual(await none.render("cube(1);", {}), { failed: "not running", says: notRunningSays });
 });
 
+test("a waiting design is taken with Jarvis's own token only, whichever way it's asked for", async () => {
+  const { app, post, get } = await appWith();
+  const sent = await post("/design/ask", { request: "a hook for the hallway" });
+  assert.equal(sent.statusCode, 202, sent.body);
+  for (const who of [{ headers: hub }, { cookies: phone }]) assert.equal((await app.inject({ method: "HEAD", url: "/design/next", ...who })).statusCode, 403);
+  const next = await get("/design/next", { headers: jarvis });
+  assert.deepEqual([next.statusCode, next.json().work], [200, sent.json().work], "it's still there for him");
+  await app.close();
+});
+
 test("the phone asks, Jarvis takes it and answers with a design, the hub makes the model, and sliders remake it with no Claude", async () => {
   const { app, post, get, state, asked } = await appWith();
   assert.deepEqual((await post("/design/change", { request: "make it taller" })).json(), designNothingOpen);

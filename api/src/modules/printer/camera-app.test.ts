@@ -88,6 +88,7 @@ test("the phone and the wall get the newest picture as a JPEG that's never cache
     for (const headers of [hub, jarvis]) {
       const refused = await app.inject({ url, headers });
       assert.deepEqual([refused.statusCode, refused.json()], [403, cameraCallers], url);
+      assert.equal((await app.inject({ method: "HEAD", url, headers })).statusCode, 403, `${url}, only its headers`);
     }
     assert.equal((await app.inject({ url })).statusCode, 401, url);
     assert.equal((await app.inject({ method: "POST", url, cookies: phone, payload: {} })).statusCode, 404, "there's nothing to send the camera");

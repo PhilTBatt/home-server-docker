@@ -6,6 +6,7 @@ export const locationOff = { error: "Where you are is switched off: set LOCATION
 export const notTailnet = { error: "Positions are only taken over Tailscale" };
 export const notTailnetOrLan = { error: "Positions are only taken over Tailscale or from the home network" };
 export const notHttps = { error: "Positions are only taken over https, so the token is never sent in the clear" };
+export const notLocationApp = { error: "Positions are only taken with the location app's own token, LOCATION_TOKEN" };
 export const notPositions = { error: "Send a position as Colota does: a JSON object with lat, lon, acc and tst, or a list of up to 500" };
 export const positionsPath = "/location/positions";
 export const positionsBodyLimit = 256 * 1024;
@@ -23,6 +24,7 @@ export const locationRoutes: FastifyPluginAsync<{ location?: Location; lan?: str
       options.refused?.();
       return reply.code(403).send(notHttps);
     }
+    if (request.caller !== "location") return reply.code(403).send(notLocationApp);
     const taken = await options.location.take(request.body);
     if (taken === null) return reply.code(400).send(notPositions);
     return reply.header("cache-control", "no-store").send(taken);

@@ -4,7 +4,7 @@ import { buildApp } from "../../app.js";
 import { readConfig, type Config } from "../../config.js";
 import type { LeaveNudge } from "../trains/leave.js";
 import { createLocation, type Location } from "./location.js";
-import { locationOff, notHttps, notPositions, notTailnet, notTailnetOrLan, positionsPath } from "./routes.js";
+import { locationOff, notHttps, notLocationApp, notPositions, notTailnet, notTailnetOrLan, positionsPath } from "./routes.js";
 import type { LocationStore } from "./store.js";
 
 const fewest = { API_TOKEN: "test-token-0123456789abcdef0123456789", QBIT_API_KEY: "q", JELLYFIN_API_KEY: "j", ALERTS: "off", HEARTBEAT: "off", DAILY_SUMMARY: "off", MEMORY_INBOX: "off", MEMORY_UPLOAD: "off", DEALS: "off", FIND_PHONE: "off", TRAINS: "off", TRAIN_ALERTS: "off", EXPIRY_ALERTS: "off", WATCHERS: "off", CATCH_UP: "off", MODES: "off", REMINDERS: "off", CHORES: "off", SESSIONS: "off", SPOTIFY: "off", TALK: "off", WALL: "on", WALL_TOKEN: "test-wall-token-0123456789abcdef0123", WALL_SPEAKING: "wobble", LOGIN_GUARD: "off", PROJECTOR: "off", EVENTS: "off", MORNING: "off", SWITCHES: "off" };
@@ -72,6 +72,17 @@ test("positions are taken only when Caddy says they came over Tailscale: a LAN a
   assert.equal(store.lines(), 0, "nothing refused was kept");
   const ipv6 = await app.inject({ method: "POST", url: positionsPath, headers: { authorization: `Bearer ${token}`, "x-forwarded-for": "fd7a:115c:a1e0::5", "x-forwarded-proto": "https" }, payload: fix(start) });
   assert.equal(ipv6.statusCode, 200);
+});
+
+test("where he is is only ever told with the location app's own token: the phone's login, the hub's token and Jarvis's are refused over Tailscale too, and nothing is kept", async () => {
+  const { app, store } = await appWith({ ...on, JARVIS_API_TOKEN: "test-jarvis-token-0123456789abcdef01" });
+  const { API_TOKEN: hubToken } = fewest;
+  for (const who of [{ headers: { ...tailnet, authorization: `Bearer ${hubToken}` } }, { headers: { ...tailnet, authorization: "Bearer test-jarvis-token-0123456789abcdef01" } }, { headers: tailnet, cookies: { hub_token: hubToken } }]) {
+    const reply = await app.inject({ method: "POST", url: positionsPath, ...who, payload: fix(start) });
+    assert.deepEqual([reply.statusCode, reply.json()], [403, notLocationApp]);
+  }
+  assert.equal(store.lines(), 0);
+  assert.equal((await app.inject({ method: "POST", url: positionsPath, headers: phone, payload: fix(start) })).statusCode, 200);
 });
 
 test("with LOCATION_LAN, positions are also taken from the server's own home /24 as Caddy saw it, still only over https and only with the location token", async () => {
