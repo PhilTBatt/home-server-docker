@@ -119,6 +119,37 @@ test("changing a scene keeps what's saved unless it's changed, a built-in one ke
   assert.deepEqual([sent(page, "DELETE").map((one) => one.path), page.text("scenes-status")], [["/api/scenes/reading"], "Removed."]);
 });
 
+test("once a scene's set, the lights above it show how they are now", async () => {
+  const page = await opened({ "POST /api/scenes/gaming/set": { scene: "gaming", parts: {}, said: "Gaming: lights set." } });
+  const lines = () => page.byId("lights-list").querySelectorAll(".rl-line").map((/** @type {any} */ one) => one.textContent);
+  assert.equal(lines()[0], "On, 80%, warm");
+  const before = page.replies["/api/lights"];
+  page.replies["/api/lights"] = { ...before, lights: before.lights.map((/** @type {any} */ light, /** @type {number} */ at) => (at === 0 ? { ...light, on: false } : light)) };
+  await page.click(page.byId("scenes-list").children[0].querySelectorAll("button")[0]);
+  assert.deepEqual([page.text("scenes-status"), lines()[0]], ["Gaming: lights set.", "Off"]);
+});
+
+test("what you pick for a light while the lights are still being read is kept when they come", async () => {
+  const page = await opened({ "PUT /api/scenes/film": { scene: fromTheApi.scenes[1] } });
+  const lights = page.replies["/api/lights"];
+  /** @type {(value?: unknown) => void} */
+  let answer = () => {};
+  const waits = new Promise((done) => (answer = done));
+  page.replies["/api/lights"] = async () => (await waits, replied(200, lights));
+  await page.click(page.byId("scenes-list").children[1].querySelectorAll("button")[1]);
+  const first = page.byId("scene-lights").querySelectorAll("select");
+  assert.deepEqual(first.map((/** @type {any} */ one) => [one.getAttribute("aria-label"), one.value]), [["Desk in this scene", "kept"]]);
+  first[0].value = "off";
+  first[0].dispatchEvent(pageEvent("change"));
+  answer();
+  await page.settle();
+  const picks = page.byId("scene-lights").querySelectorAll("select");
+  assert.deepEqual(picks.map((/** @type {any} */ one) => [one.getAttribute("aria-label"), one.value]), [["Big light in this scene", "leave"], ["Desk in this scene", "off"], ["Strip in this scene", "leave"]]);
+  page.byId("scene-form").requestSubmit();
+  await page.settle();
+  assert.deepEqual(sent(page, "PUT").map((one) => /** @type {any} */ (one.body).lights), [[{ target: "desk", on: false }]]);
+});
+
 test("guest mode, lockdown, a bad reply and no answer each say so", async () => {
   const guest = await opened({ "/api/scenes": { guest: true, scenes: [], most: 12, tvs: [], parts: { lights: true, tv: false, music: false } } });
   assert.deepEqual([guest.shown("scenes-guest"), guest.text("scenes-guest"), guest.shown("scenes-new"), guest.byId("scenes-list").children.length], [true, scenesGuestSays, false, 0]);

@@ -19,6 +19,7 @@ import { notebookPhotoRead, wallReads } from "../wall/routes.js";
 import { wallOpenedRoute } from "../opens/wall.js";
 import { canvasPictureRead, canvasWallReads } from "../canvas/routes.js";
 import { claudePageWallReach, pageServeRoute } from "../canvas/page-routes.js";
+import { wandLocked } from "../wand/routes.js";
 
 const switches = ["ALERTS", "HEARTBEAT", "DAILY_SUMMARY", "MEMORY_INBOX", "MEMORY_UPLOAD", "DEALS", "FIND_PHONE", "TRAINS", "TRAIN_ALERTS", "EXPIRY_ALERTS", "WATCHERS", "CATCH_UP", "MODES", "REMINDERS", "CHORES", "SESSIONS", "SPOTIFY", "TALK", "WALL", "PROJECTOR", "EVENTS", "MORNING", "SWITCHES"];
 const wallToken = "test-wall-token-0123456789abcdef0123";
@@ -257,6 +258,20 @@ test("locking down sends the wall back to its main page at once and says so in t
   assert.equal((await app.inject({ method: "POST", url: "/wall/page", headers: bearer, payload: { page: "today", by: "words" } })).statusCode, 200);
   assert.equal((await read(-1)).page, null, "a page opened meanwhile isn't named either");
   await app.close();
+});
+
+test("while locked a page sent to the wall from the phone is refused with why, where unlocked it opens", async () => {
+  const { lockdown } = await madeLockdown();
+  const app = await built({ LOCKDOWN: "on", WAND: "on" }, { lockdown });
+  const send = (seq: number) => app.inject({ method: "POST", url: "/wand/gesture", headers: bearer, payload: { seq, kind: "flick-up", page: "calendar" } });
+  await lockdown.lock("phone", new Date());
+  const refused = await send(1);
+  assert.deepEqual([refused.statusCode, refused.json()], [423, wandLocked]);
+  assert.equal((await app.inject({ url: "/wand/state", headers: bearer })).json().open, null);
+  const open = await built({ LOCKDOWN: "on", WAND: "on" }, { lockdown: (await madeLockdown()).lockdown });
+  assert.equal((await open.inject({ method: "POST", url: "/wand/gesture", headers: bearer, payload: { seq: 1, kind: "flick-up", page: "calendar" } })).statusCode, 200);
+  await app.close();
+  await open.close();
 });
 
 test("while locked the wall's picture is blank apart from the clock and says locked down; open again, it's as before", async () => {

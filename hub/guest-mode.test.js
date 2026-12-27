@@ -129,6 +129,43 @@ test("once guests have gone, a card that can't be read says why instead of that 
   assert.deepEqual([hushed(page).includes("worklog-card"), page.text("worklog-status")], [false, "Couldn't load the workshop log: starting."]);
 });
 
+test("a card read while guests were here says only what stops it once they've gone and the hub's locked down", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  const spots = { "workshop/print": ["printlist-guest"], "workshop/models": ["modellib-guest", "models-guest"], "workshop/filament": ["filament-guest", "upkeep-guest"], "workshop/log": ["worklog-guest"], "room/lights": ["scenes-guest"], "lists/lists": ["lists-guest"] };
+  page.replies["/api/mode"] = mode("guest");
+  await page.click(page.byId("mode-buttons").children[1]);
+  Object.assign(page.replies, {
+    ...guestReplies(),
+    "/api/printer/upkeep": { ...page.replies["/api/printer/upkeep"], guest: true, tasks: [] },
+    "/api/scenes": { guest: true, scenes: [], most: 12, tvs: [], parts: { lights: true, tv: false, music: false } },
+  });
+  /** @type {string[]} */
+  const seen = [];
+  for (const [spot, lines] of Object.entries(spots)) {
+    await page.open(spot);
+    seen.push(...lines.filter((id) => page.shown(id)));
+  }
+  assert.deepEqual(seen, Object.values(spots).flat(), "with guests here each says so");
+  page.replies["/api/mode"] = mode("normal");
+  await page.click(page.byId("mode-buttons").children[0]);
+  for (const path of ["/api/print-list", "/api/model-library", "/api/models", "/api/filament", "/api/printer/upkeep", "/api/workshop-log/all", "/api/scenes", "/api/lists"]) page.replies[path] = () => replied(423, { error: "The hub's locked down" });
+  await page.pass(6_000);
+  for (const [spot, lines] of Object.entries(spots)) {
+    await page.open(spot);
+    assert.deepEqual(lines.filter((id) => page.shown(id)), [], spot);
+  }
+});
+
+test("a page taken off the wall to this phone goes as guests come, as the cards do", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "POST /api/wand/gesture": { seq: 1, kept: true }, "/api/wand/take": { id: "today", title: "What happened", details: { events: ["Dentist"] } } } });
+  await page.open("wall/wand");
+  await page.click("wand-take");
+  assert.deepEqual([page.shown("wand-taken"), page.byId("wand-taken-lines").children.length > 0], [true, true]);
+  page.replies["/api/mode"] = mode("guest");
+  await page.click(page.byId("mode-buttons").children[1]);
+  assert.deepEqual([page.shown("wand-taken"), page.byId("wand-taken-lines").children.length], [false, 0]);
+});
+
 test("the day map is read again too, though it was read a moment ago", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   await page.open("day/map");

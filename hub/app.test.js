@@ -90,7 +90,7 @@ test("Yes and No stay up and work through a gap, and go whenever the page stops 
 });
 
 test("a line a load left is cleared by the next good load, and a line something else wrote is kept", async () => {
-  const line = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ textContent: "" }));
+  const line = /** @type {HTMLElement} */ (/** @type {unknown} */ ({ textContent: "", closest: () => null }));
   sayLoad(line, "Couldn't reach the API.");
   clearLoad(line);
   assert.equal(line.textContent, "");

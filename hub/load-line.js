@@ -10,6 +10,7 @@ const said = new WeakMap();
 export function sayLoad(line, text) {
   line.textContent = text;
   said.set(line, text);
+  for (const one of line.closest("section")?.querySelectorAll("p") ?? []) if (one.id.endsWith("-guest")) one.hidden = true;
 }
 
 /**

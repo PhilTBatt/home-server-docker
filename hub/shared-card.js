@@ -203,6 +203,17 @@ function part(id) {
 }
 
 /**
+ * @param {number} status
+ * @param {unknown} features
+ * @returns {string}
+ */
+export function sharingStops(status, features) {
+  if (status === 401) return "Log in to Home Hub first, then share it again.";
+  if (status !== 200 || !isObject(features)) return "The hub isn't answering just now. It wasn't kept: share it again in a minute.";
+  return features.shared === true ? "" : "Sharing to the hub is switched off (SHARED in api/.env), so nothing was kept.";
+}
+
+/**
  * @param {unknown} reply
  * @param {number} status
  * @returns {string}

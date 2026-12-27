@@ -1,6 +1,6 @@
 // @ts-check
 import { clearLoad, sayLoad } from "./load-line.js";
-import { isLightsReply, lightColours, lightTitle } from "./room-lights.js";
+import { isLightsReply, lightColours, lightTitle, loadLights } from "./room-lights.js";
 
 export const scenesGuestSays = "Scenes are hidden while the hub's in guest mode.";
 export const scenesLockedSays = "Scenes wait while the hub's locked down. The lights still work.";
@@ -193,26 +193,28 @@ async function setScene(scene) {
   } catch {
     status.textContent = "Couldn't reach the API.";
   }
+  if (latest?.parts.lights === true) await loadLights();
 }
 
 /**
  * @param {string} target
  * @param {SceneLight | undefined} saved
  * @param {Light | undefined} now
+ * @param {SceneLight | undefined} picked
  * @returns {HTMLElement}
  */
-function lightChoice(target, saved, now) {
+function lightChoice(target, saved, now, picked) {
   const row = document.createElement("label");
   row.className = "rs-choice";
   const words = document.createElement("span");
   words.textContent = lightTitle(target.replace(/-/g, " "));
   const pick = document.createElement("select");
   pick.setAttribute("aria-label", `${lightTitle(target.replace(/-/g, " "))} in this scene`);
-  pick.append(option("leave", "Leave alone", saved === undefined));
-  if (saved !== undefined) pick.append(option("kept", `As saved: ${lookWords(saved)}`, true));
-  pick.append(option("off", "Off"));
+  pick.append(option("leave", "Leave alone", picked === undefined));
+  if (saved !== undefined) pick.append(option("kept", `As saved: ${lookWords(saved)}`, picked === saved));
+  pick.append(option("off", "Off", picked !== undefined && picked !== saved));
   if (now !== undefined && now.answering) pick.append(option("now", `As it is now: ${lookWords({ on: now.on === true, brightness: now.brightness, warmth: now.warmth, colour: now.colour })}`));
-  if (saved !== undefined) choices.set(target, saved);
+  if (picked !== undefined) choices.set(target, picked);
   pick.addEventListener("change", () => {
     if (pick.value === "leave") choices.delete(target);
     else if (pick.value === "off") choices.set(target, { target, on: false });
@@ -252,7 +254,7 @@ async function openSheet(scene, from) {
   part("scene-music-note").textContent = latest.parts.music ? "Leave the device empty to use the one Spotify is playing on." : "Spotify isn't switched on in settings, so a scene skips its music.";
   const list = part("scene-lights");
   const saved = scene?.lights ?? [];
-  list.replaceChildren(...saved.map((one) => lightChoice(one.target, one, undefined)));
+  list.replaceChildren(...saved.map((one) => lightChoice(one.target, one, undefined, one)));
   part("scene-lights-note").textContent = latest.parts.lights ? "" : "The lights aren't switched on in settings, so a scene skips its lights.";
   sheets.open(/** @type {HTMLDialogElement} */ (part("scene-sheet")), from);
   if (!latest.parts.lights) return;
@@ -264,9 +266,10 @@ async function openSheet(scene, from) {
       if (editing === scene) part("scene-lights-note").textContent = "Couldn't read the lights just now, so they stay as saved.";
       return;
     }
+    const picked = choices;
     choices = new Map();
     const known = reply.lights.map((light) => light.id);
-    list.replaceChildren(...saved.filter((one) => !known.includes(one.target)).map((one) => lightChoice(one.target, one, undefined)), ...reply.lights.map((light) => lightChoice(light.id, saved.find((one) => one.target === light.id), light)));
+    list.replaceChildren(...saved.filter((one) => !known.includes(one.target)).map((one) => lightChoice(one.target, one, undefined, picked.get(one.target))), ...reply.lights.map((light) => lightChoice(light.id, saved.find((one) => one.target === light.id), light, picked.get(light.id))));
   } catch {
     if (editing === scene) part("scene-lights-note").textContent = "Couldn't read the lights just now, so they stay as saved.";
   }
@@ -318,6 +321,7 @@ export async function loadScenes() {
       clearLoad(status);
       part("scenes-list").replaceChildren();
       part("scenes-new").hidden = true;
+      part("scenes-guest").hidden = true;
       part("scenes-status").textContent = scenesLockedSays;
       return true;
     }

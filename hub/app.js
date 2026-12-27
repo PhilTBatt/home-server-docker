@@ -1972,6 +1972,7 @@ function guestsChanged() {
     sheets.closeRead();
     /** @type {HTMLDialogElement} */ (byId("routines-sheet")).close();
     projectsTab.close();
+    if (!wandTaken.hidden) wandTakenClose.click();
     if (knownFeatures?.emailReader === true) emailPage.hide("guest");
     for (const card of guestCardsOn(knownFeatures ?? {})) if (cardLoads[card].busy?.() !== true) hush(card);
   }
@@ -2658,8 +2659,8 @@ pairForm.addEventListener("submit", async (event) => {
     if (response.ok) {
       pairForm.reset();
       pairStatus.textContent = "Paired. The screen shows the wall in a moment.";
-      if (!pairOpenBox.hidden) void loadPairOpen();
     } else pairStatus.textContent = said;
+    if (!pairOpenBox.hidden) void loadPairOpen();
   } catch {
     pairStatus.textContent = "Couldn't reach the API.";
   }
@@ -5512,6 +5513,7 @@ wandTake.addEventListener("click", wandTakeIt);
 wandSend.addEventListener("click", wandFling);
 wandTakenClose.addEventListener("click", () => {
   wandTaken.hidden = true;
+  wandTakenLines.replaceChildren();
   wandSay(wandHint);
 });
 wandDial.addEventListener("pointerdown", (event) => {

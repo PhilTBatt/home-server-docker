@@ -86,6 +86,18 @@ test("the wand reads the tilt and asks about the wall only while its own view is
   assert.ok(page.asked("/api/wand/state") > 0);
 });
 
+test("a code the hub doesn't know has the phone ask again whether pairing's open, so it never says open once the hub has closed it", async () => {
+  const page = await openPage({ features: { wall: true, pairWindow: true }, replies: { ...pageReplies(), "POST /api/wall/pair/open": { open: true, seconds: 300, refused: 0 }, "POST /api/wall/pair/confirm": () => replied(404, { error: "No screen is showing that code" }), "/api/wall/pair/open": { open: false, seconds: 0, refused: 0 } } });
+  await page.open("wall/screens");
+  await page.click("pair-open-button");
+  assert.match(page.text("pair-open-status"), /^Pairing is open for 5 more minutes/);
+  page.byId("pair-code").value = "123456";
+  page.byId("pair-form").requestSubmit();
+  await page.settle();
+  assert.equal(page.text("pair-status"), "No screen is showing that code");
+  assert.match(page.text("pair-open-status"), /^Pairing is closed/);
+});
+
 test("pairing a screen sends what it sent, and each way to cast folds away with only this phone's opening the wall", async () => {
   const page = await openPage({ features: { wall: true, pairWindow: true, cast: true }, replies: { ...pageReplies(), "POST /api/wall/pair/confirm": { ok: true }, "/api/wall/pair/open": { open: false, seconds: 0, refused: 0 } } });
   await page.click("tab-button-wall");

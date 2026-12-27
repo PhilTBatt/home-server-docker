@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { hostWords, isSharedItem, isSharedList, safeLink, sharedEmptyWords, sharedError, sharedFrom, sharedLine, sharedPreview, sharedWallSeconds, withoutTail } from "./shared-card.js";
+import { hostWords, isSharedItem, isSharedList, safeLink, sharedEmptyWords, sharedError, sharedFrom, sharedLine, sharedPreview, sharedWallSeconds, sharingStops, withoutTail } from "./shared-card.js";
 import { wiringProblems } from "./card-wiring.js";
 
 const item = { id: "0123abcd", title: "A clip", text: "for the printer", link: "https://www.example.com/reel/1?x=2", print: true, at: "2026-12-08T14:05:00.000Z" };
@@ -50,6 +50,14 @@ test("what another app shares is read from the address: the title, the words and
   assert.equal(safeLink("http://[::1]:8080/x"), null);
 });
 
+test("sharing while the hub's starting again says it isn't answering, and only a hub that says so has sharing switched off", () => {
+  assert.equal(sharingStops(200, { shared: true }), "");
+  assert.equal(sharingStops(200, { shared: false }), "Sharing to the hub is switched off (SHARED in api/.env), so nothing was kept.");
+  assert.equal(sharingStops(200, {}), "Sharing to the hub is switched off (SHARED in api/.env), so nothing was kept.");
+  assert.equal(sharingStops(401, { error: "Unauthorized" }), "Log in to Home Hub first, then share it again.");
+  for (const status of [500, 502, 503, 504]) assert.equal(sharingStops(status, null), "The hub isn't answering just now. It wasn't kept: share it again in a minute.", String(status));
+});
+
 test("the installed app is a share target that posts to the share page so files can come too, the app's worker hands the words on in the address, and the page takes them out of the address at once", () => {
   const manifest = JSON.parse(readFileSync(new URL("./manifest.webmanifest", import.meta.url), "utf8"));
   assert.deepEqual({ ...manifest.share_target, params: { title: manifest.share_target.params.title, text: manifest.share_target.params.text, url: manifest.share_target.params.url } }, { action: "/share.html", method: "POST", enctype: "multipart/form-data", params: { title: "title", text: "text", url: "url" } });
@@ -59,7 +67,7 @@ test("the installed app is a share target that posts to the share page so files 
   assert.match(page, /const asked = sharedFrom\(window\.location\.search\);\nwindow\.history\.replaceState\(null, "", window\.location\.pathname\);\n/);
   assert.match(page, /body: JSON\.stringify\(\{ title: preview\.title, text: preview\.text, url: preview\.url, print: print\.checked \}\)/, "what's sent is what was shown");
   assert.doesNotMatch(page, /Reload the page/, "the address was emptied, so a reload would lose what was shared");
-  assert.match(page, /if \(features\?\.shared !== true\) \{\n    message\.textContent = "Sharing to the hub is switched off/);
+  assert.match(page, /const stops = sharingStops\(response\.status, await response\.json\(\)\.catch\(\(\) => null\)\);\n  if \(stops !== ""\) \{\n    message\.textContent = stops;\n    return;\n  \}/);
   assert.doesNotMatch(page, /innerHTML|document\.write|eval\(|\.href = /, "what was shared is only ever put on the page as text");
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   assert.match(html, /<script type="module" src="share\.js"><\/script>/);

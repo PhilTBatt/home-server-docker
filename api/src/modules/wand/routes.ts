@@ -12,6 +12,7 @@ export const afterWrong = { error: "after must be -1 or a whole number, the seq 
 export const screenWrong = { error: "screen must be 1 to 16 lower-case letters and digits" };
 export const nothingToTake = { error: "Nothing is pointed at or open on the wall to take" };
 export const noPageToSwipe = { error: "There's no page the wall can show just now" };
+export const wandLocked = { error: "The hub is locked down, so the wall stays blank until that's undone" };
 export { notSwiped };
 export const nextWaitMs = 20_000;
 export const tallyMs = 60_000;
@@ -21,7 +22,7 @@ export const mostWaiting = 8;
 
 const quiet = { logLevel: "warn" as const };
 
-export type WandOptions = { on: boolean; touch?: boolean; hands?: boolean; desk: JarvisDesk; privatePages: readonly string[]; mode?: () => string | null; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; wand?: Wand; now?: () => number; waitMs?: number; tallyMs?: number; binned?: (id: string) => boolean };
+export type WandOptions = { on: boolean; touch?: boolean; hands?: boolean; desk: JarvisDesk; privatePages: readonly string[]; mode?: () => string | null; locked?: () => boolean; pageDetails?: Partial<Record<string, () => Promise<unknown>>>; wand?: Wand; now?: () => number; waitMs?: number; tallyMs?: number; binned?: (id: string) => boolean };
 
 export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
   const kept = options.wand ?? createWand();
@@ -83,6 +84,7 @@ export const wand: FastifyPluginAsync<WandOptions> = async (app, options) => {
   app.post("/wand/gesture", { ...quiet, bodyLimit: gestureBodyLimit }, async (request, reply) => {
     const gesture = readGesture(request.body, options.touch === true, options.hands === true);
     if ("refused" in gesture) return reply.code(400).send({ error: gesture.refused });
+    if ((gesture.kind === "flick-up" || gesture.kind === "swipe") && options.locked?.() === true) return reply.code(423).send(wandLocked);
     const at = now();
     const swiped = gesture.kind === "swipe" && gesture.way !== undefined ? nextPage(openNow(at), gesture.way, swipeable) : undefined;
     if (swiped === null) return reply.code(409).send(noPageToSwipe);

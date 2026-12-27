@@ -1,5 +1,5 @@
 // @ts-check
-import { sharedError, sharedFrom, sharedPreview, showSharedOnWall } from "./shared-card.js";
+import { sharedError, sharedFrom, sharedPreview, sharingStops, showSharedOnWall } from "./shared-card.js";
 import { fileSizeWords, keptWords, sharedFileState, sharedFromWords, sharedOtherWords, sharedRefusedWords, takeSharedFile, sendSharedFile, forgetSharedFile } from "./share-file.js";
 
 /**
@@ -95,14 +95,9 @@ async function start() {
     return;
   }
   const response = await fetch("/api/system/features");
-  if (response.status === 401) {
-    message.textContent = "Log in to Home Hub first, then share it again.";
-    return;
-  }
-  /** @type {{ shared?: boolean } | null} */
-  const features = response.ok ? await response.json().catch(() => null) : null;
-  if (features?.shared !== true) {
-    message.textContent = "Sharing to the hub is switched off (SHARED in api/.env), so nothing was kept.";
+  const stops = sharingStops(response.status, await response.json().catch(() => null));
+  if (stops !== "") {
+    message.textContent = stops;
     return;
   }
   byId("share-title").textContent = preview.title;

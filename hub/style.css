@@ -1805,7 +1805,7 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 45vh;
+  max-height: 64vh;
   overflow-y: auto;
   padding: 14px;
   border-radius: 20px;
@@ -1956,18 +1956,14 @@ dialog::backdrop {
   flex-wrap: wrap;
 }
 
-.talk-sheet.thinks,
-.talk-sheet:has(.photo-in:not([hidden])) {
-  max-height: 64vh;
-}
-
 .talk-sheet.thinks .talk-heard,
 .talk-sheet.thinks .talk-answer,
 .talk-sheet.thinks .photo-in,
 .talk-sheet.thinks #talk-photo,
 .talk-sheet.thinks #talk-not-me,
 .talk-sheet:has(.photo-in:not([hidden])) #talk-think,
-.talk-sheet:has(.photo-in:not([hidden])) #talk-not-me {
+.talk-sheet:has(.photo-in:not([hidden])) #talk-not-me,
+.talk-sheet:has(#talk-asking:not([hidden]), #talk-taps:not([hidden])) :is(#talk-think, #talk-photo, #talk-not-me) {
   display: none;
 }
 
