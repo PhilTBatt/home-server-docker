@@ -38,6 +38,23 @@ test("while the workbench is up the wall keeps one ask open, takes each turn, an
   assert.deepEqual([told, turn.turn() === same], [{ turned: 1, stepped: 1 }, true]);
 });
 
+test("the page is read again at once when only the camera has something new, and never for an answer that says nothing's moved", async () => {
+  const { asks, told, turn } = rig();
+  turn.open(true);
+  const same = { key: 2, yaw: 10, pitch: 40, zoom: 1 };
+  asks[0].answer(200, { rev: 4, ...same });
+  await settle();
+  asks[1].answer(200, { rev: 4, ...same });
+  await settle();
+  assert.deepEqual(told, { turned: 1, stepped: 0 });
+  asks[2].answer(200, { rev: 5, ...same });
+  await settle();
+  assert.deepEqual(told, { turned: 1, stepped: 1 });
+  asks[3].answer(200, { rev: 6, ...same, yaw: 20 });
+  await settle();
+  assert.deepEqual(told, { turned: 2, stepped: 1 }, "a turn alone isn't a reason to read it again");
+});
+
 test("it stops with the page, and a hub that can't answer is asked again after a wait, never in a tight loop", async () => {
   const { asks, waits, turn } = rig();
   turn.open(true);

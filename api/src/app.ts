@@ -438,6 +438,7 @@ import { guidePage } from "./modules/guides/wall.js";
 import { createBench, heardFrom, oldBenchPages } from "./modules/bench/bench.js";
 import { benchedDesk } from "./modules/bench/desk.js";
 import { createBenchLook, type BenchLook } from "./modules/bench/look.js";
+import { createBuildOnWall, type BuildOnWall } from "./modules/bench/on-wall.js";
 import { benchLookRoute, benchRoutes, type Opened as BenchOpened } from "./modules/bench/routes.js";
 import { noPrices, pcPrices, pcWallPage, totalOf } from "./modules/wall/pc.js";
 import type { OfficeDays } from "./modules/office/days.js";
@@ -1289,7 +1290,9 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   app.register(lastRoutes, { prefix: "/projects", reads: thingReads, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true });
   const guideSet: GuideSet = setUpGuides(app, { prefix: "/guides", circuits: circuitStore, drawer: () => partsDrawer, file: options.benchBuildsFile, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, finished: (guide) => void workshopLogSet.parts.built(guide).catch(() => undefined), changed: () => benchLook.stir(), others: (name) => bench.start(name), elsewhere: async (asked, caller) => (caller === "login" || benchUp() ? bench.move(asked, guestNow()) : null), openWall: (caller) => openBench?.(caller) ?? "off" });
   const guideWalk = guideSet.walk;
-  setUpBenchCamera(app, { prefix: "/benchcam", on: options.config.benchCamera?.on === true, walk: guideWalk, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, whenLocked: lockdownStore?.whenLocked, looksOn: options.config.circuitsPhotoCheck?.on === true, jarvisToken: options.config.jarvisToken !== undefined, origins: ownOrigins(options.config.hubHostname), ownerOf: signInSession, send: options.config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(options.config.ntfyTopic, notification) });
+  const benchCamera = setUpBenchCamera(app, { prefix: "/benchcam", on: options.config.benchCamera?.on === true, walk: guideWalk, guest: () => guestNow(), locked: () => lockdownStore?.locked() === true, whenLocked: lockdownStore?.whenLocked, looksOn: options.config.circuitsPhotoCheck?.on === true, jarvisToken: options.config.jarvisToken !== undefined, origins: ownOrigins(options.config.hubHostname), ownerOf: signInSession, send: options.config.ntfyTopic === "" ? undefined : (notification) => sendToNtfy(options.config.ntfyTopic, notification), changed: () => benchBuild.look() });
+  const benchBuild: BuildOnWall = createBuildOnWall({ walk: guideWalk, glance: (wanted) => benchCamera.desk.glance(wanted), changed: () => benchLook.stir() });
+  guideWalk.onChange(() => benchBuild.look());
   const bench = createBench({
     walk: guideWalk,
     circuits: circuitStore,
@@ -1302,7 +1305,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     heard: heardFrom({ sensors: sensorsKept === undefined ? undefined : (now) => sensorsKept.sensors.view(now), door: options.config.door === undefined || options.door === undefined ? undefined : () => options.door?.door.view().doorway.at ?? null }),
     changed: () => benchLook.stir(),
   });
-  const benchLook: BenchLook = createBenchLook(() => bench.key());
+  const benchLook: BenchLook = createBenchLook(() => bench.key(), () => benchBuild.moves());
   const openBench = features.wall ? (by: string): Exclude<BenchOpened, "off"> => {
     if (binnedPage("bench")) return "binned";
     if (hiddenNow(options.config.wall.privatePages, wallMode?.() ?? null)("bench")) return "private";
@@ -1608,6 +1611,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
       read: (guest) => bench.view(guest),
       phoneTurns: () => benchLook.phoneTurns(Date.now()),
       walks: () => guideWalk.list(),
+      build: (guest) => benchBuild.read(guest),
       shown: (up) => {
         const at = Date.now();
         const until = up.heard !== null ? at - up.heard + pageShownMs : up.at > 0 && up.steps.length > 0 ? at + pageShownMs : null;

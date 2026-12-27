@@ -34,10 +34,11 @@ export function createBenchTurn(parts) {
         await new Promise((resolve) => parts.wait(() => resolve(undefined), turnAgainMs));
         continue;
       }
+      const moved = got.rev !== rev;
       rev = got.rev;
       const next = { yaw: got.yaw, pitch: got.pitch, zoom: got.zoom };
       const changed = turn === null || turn.yaw !== next.yaw || turn.pitch !== next.pitch || turn.zoom !== next.zoom;
-      const stepped = key !== null && key !== got.key;
+      const stepped = key !== null && (key !== got.key || (moved && !changed));
       key = got.key;
       if (changed) {
         turn = next;

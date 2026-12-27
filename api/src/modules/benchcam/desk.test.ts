@@ -618,12 +618,14 @@ test("before power a danger stops next step, by voice, by a tap and by skipping 
     answer(send("board"), swapped);
     const stop = `${words.dangerWords("power-backwards", "high")} ${words.holdOn}`;
     assert.deepEqual(rig.heard(), [stop]);
+    assert.equal(rig.desk.glance()?.stop, words.dangerWords("power-backwards", "high"), "the TV says it too");
     rig.pass(heardLong);
     assert.equal(next(rig), stop, "he hears why again, and not the power step");
     assert.deepEqual([stepNow(rig), rig.see().waiting], ["look", true]);
     rig.pass(heardLong);
     assert.deepEqual(rig.desk.wait(false, "voice", rig.at()), { waiting: false, say: words.sortedNow });
     assert.equal(stepNow(rig), "look", "carry on only lets him: next step is still his to say");
+    assert.equal(rig.desk.glance()?.stop, null);
     rig.walk.move("next", undefined, undefined, "voice");
     assert.equal(stepNow(rig), "power");
   }

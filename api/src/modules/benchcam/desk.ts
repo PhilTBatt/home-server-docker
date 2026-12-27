@@ -51,7 +51,7 @@ type Pending = { id: string; ask: BenchAsk; said: string | null; by: Asker; plac
 type Place = { place: string; step: StepNow };
 type Photo = { bytes: Buffer; width: number; height: number };
 export type LookRefused = "off" | "session" | "moved" | "once" | "busy" | "day" | "no-jarvis" | "no-board" | "no-build" | "no-drawing";
-export type DeskOptions = { link: WalkLink; looksOn: boolean; count: LookCount; pieceSays?: (answer: LookAnswer, piece: LookPiece) => string; now?: () => number };
+export type DeskOptions = { link: WalkLink; looksOn: boolean; count: LookCount; pieceSays?: (answer: LookAnswer, piece: LookPiece) => string; changed?: () => void; now?: () => number };
 
 export type CameraDesk = {
   start(mode: BenchMode, owner: string, take: boolean, at: number): { session: string } | { refused: "taken" };
@@ -64,7 +64,7 @@ export type CameraDesk = {
   seen(post: SeenPost, at: number): SeenReply | null;
   keepFrame(jpeg: Buffer, at: number): boolean;
   frame(at: number): Buffer | null;
-  glance(): BenchGlance | null;
+  glance(wanted?: boolean): BenchGlance | null;
   state(at: number): BenchState;
   wait(on: boolean, by: "voice" | "phone", at: number): WaitReply | null;
   ask(ask: BenchAsk, said: string | null, by: "voice" | "phone", at: number): { until: number; reply: Promise<AskReply> } | null;
@@ -481,6 +481,7 @@ export function createCameraDesk(options: DeskOptions): CameraDesk {
       wake("line");
     } else if (why !== "taken") plain("closed", stoppedAt(why, step), false, at);
     wake("look");
+    options.changed?.();
   }
 
   function sweep(at: number): void {
@@ -552,6 +553,7 @@ export function createCameraDesk(options: DeskOptions): CameraDesk {
       if (post.tapped !== null) tap(post.tapped, at);
       if (post.verdict !== null) judge(post.verdict, at);
       noteTrouble(at);
+      options.changed?.();
       return {
         session: one.id,
         step: placeNow()?.step ?? null,
@@ -574,13 +576,13 @@ export function createCameraDesk(options: DeskOptions): CameraDesk {
       wantedAt = at;
       return session?.frame?.jpeg ?? null;
     },
-    glance() {
+    glance(wanted = true) {
       const at = clock();
       sweep(at);
       if (session === null) return null;
-      wantedAt = at;
+      if (wanted) wantedAt = at;
       const { mode, camera, trouble, board, rails, frame } = session;
-      return { mode, camera, trouble, board, rails, frameAt: frame?.at ?? null, verdict };
+      return { mode, camera, trouble, board, rails, frameAt: frame?.at ?? null, verdict, stop: holds.stop(link.guide() ?? "") };
     },
     state(at) {
       sweep(at);

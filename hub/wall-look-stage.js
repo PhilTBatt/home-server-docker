@@ -25,6 +25,11 @@ function sceneKey(scene) {
   return `${scene.key}/${scene.tab}/${scene.flip}/${scene.pick ?? ""}`;
 }
 
+/** @param {Mood["turn"]} one @param {Mood["turn"]} other @returns {boolean} */
+function sameTurn(one, other) {
+  return one === other || (!!one && !!other && one.yaw === other.yaw && one.pitch === other.pitch && one.zoom === other.zoom);
+}
+
 /** @param {Scene} scene */
 function drawsOf(scene) {
   return Object.fromEntries(scene.page.tabs.map((tab) => [tab.id, tab.body?.draw ?? null]));
@@ -235,6 +240,7 @@ export function createStage(context, parts, firstStep = 0) {
     owed = true;
     wake();
   };
+  pen.up = () => (scene === null || !parts.visible() ? null : { draw: scene.body.draw, guest: scene.page.guest, still: from === null && !owed && !mood.dim });
 
   return {
     pen,
@@ -261,7 +267,7 @@ export function createStage(context, parts, firstStep = 0) {
     },
     /** @param {Mood} next */
     feel(next) {
-      if (next.still !== mood.still || next.dim !== mood.dim || next.awake !== mood.awake || next.spin !== mood.spin || next.turn !== mood.turn) {
+      if (next.still !== mood.still || next.dim !== mood.dim || next.awake !== mood.awake || next.spin !== mood.spin || !sameTurn(next.turn, mood.turn)) {
         owed = true;
         mood = next;
         wake();

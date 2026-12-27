@@ -63,4 +63,4 @@ export type Ended = "stopped" | "idle" | "quiet" | "taken" | "guest" | "locked" 
 export type SeenGone = { error: string; ended: Ended };
 export type CircuitNow = { mark: string | null; circuit: Circuit | null };
 export type BenchNow = BenchState & { wanted?: boolean; circuit?: LookCircuit | null };
-export type BenchGlance = { mode: BenchMode; camera: CameraState; trouble: SeeTrouble | null; board: Board | null; rails: RailsNow | null; frameAt: number | null; verdict: { key: number; verdict: StepVerdict; say: string; at: number } | null };
+export type BenchGlance = { mode: BenchMode; camera: CameraState; trouble: SeeTrouble | null; board: Board | null; rails: RailsNow | null; frameAt: number | null; verdict: { key: number; verdict: StepVerdict; say: string; at: number } | null; stop: string | null };

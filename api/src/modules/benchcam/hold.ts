@@ -16,6 +16,7 @@ export type Holds = {
   told(guide: string, said: string, at: number): void;
   carryOn(guide: string, at: number): "lifted" | "too soon" | "nothing";
   isDanger(guide: string): boolean;
+  stop(guide: string): string | null;
   isTold(guide: string): boolean;
   words(guide: string): string | null;
 };
@@ -78,6 +79,7 @@ export function createHolds(): Holds {
       return "lifted";
     },
     isDanger: (guide) => of(guide).danger !== null,
+    stop: (guide) => of(guide).danger?.say ?? null,
     isTold: (guide) => of(guide).danger !== null || of(guide).mistakes.some((one) => one.toldAt !== null),
     words(guide) {
       const { danger, mistakes } = of(guide);

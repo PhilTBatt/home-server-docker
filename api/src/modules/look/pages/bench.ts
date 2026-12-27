@@ -1,4 +1,5 @@
 import { listed, partName } from "../../bench/names.js";
+import type { WallBuild } from "../../bench/on-wall.js";
 import type { Bench, BenchStep, Fact } from "../../bench/types.js";
 import type { FaultKind, Frame } from "../../circuits/live.js";
 import { catalogue, stripOf, type Circuit } from "../../circuits/model.js";
@@ -8,7 +9,7 @@ import { onTheBed } from "../../modellibrary/bed.js";
 import { bodyOf, clockOf, cut, emptyBody, failedBody, pageOf, subMost, within } from "../parts.js";
 import type { LookBody, LookReader, LookRow, LookTab, LookTone } from "../types.js";
 
-export type BenchParts = { read?: (guest: boolean) => Promise<Bench>; phoneTurns?: () => boolean; walks?: () => readonly { title: string; steps: number }[]; shown?: (bench: Bench) => void };
+export type BenchParts = { read?: (guest: boolean) => Promise<Bench>; phoneTurns?: () => boolean; walks?: () => readonly { title: string; steps: number }[]; shown?: (bench: Bench) => void; build?: (guest: boolean, shows: boolean) => WallBuild | null };
 
 export const benchTitle = "The workbench";
 export const staleMs = 5_000;
@@ -224,7 +225,9 @@ export function benchLook(parts: BenchParts): LookReader | undefined {
     const page = { id: "bench", title: benchTitle, bar: "steps" as const, now, opens: "bench", guest };
     if (bench === null) return pageOf({ ...page, under: "", tabs: [{ id: "bench", name: benchTitle, body: failedBody("the workbench") }] });
     parts.shown?.(bench);
-    const body = benchBody(bench, parts.walks?.() ?? []);
+    const plain = benchBody(bench, parts.walks?.() ?? []);
+    const build = bench.what === "walk" ? (parts.build?.(guest, plain.draw?.thing === "circuit" && plain.draw.apart !== true) ?? null) : null;
+    const body = build === null || plain.draw === null ? plain : { ...plain, draw: { ...plain.draw, build } };
     return pageOf({ ...page, under: underLine(bench, parts.phoneTurns?.() === true), tabs: benchTabs(bench, body) });
   };
 }

@@ -189,3 +189,17 @@ test("a build made from a circuit is drawn like a written one: every position fi
     }
   }
 });
+
+test("the drawing says what a guide's step picks up, and a page that isn't a guide's never does, whatever else is open", async () => {
+  const build = { kind: "part" as const, need: null, mark: null, live: null, note: null, saw: null };
+  const asked: boolean[] = [];
+  const read = async (bench: Bench, guest: boolean) => {
+    const look = benchLook({ read: async () => bench, build: (to) => { asked.push(to); return build; } });
+    const shown = await look?.({ tab: null, guest, now, picked: null });
+    return (shown?.tabs.find((tab) => tab.id === "bench")?.body?.draw as { build?: unknown }).build;
+  };
+  assert.deepEqual([await read(walkAt("door", 1), false), await read(walkAt("door", 1), true)], [build, build]);
+  assert.deepEqual(asked, [false, true]);
+  assert.equal(await read(none, true), undefined, "a guest whose page is empty isn't told what his guide needs");
+  assert.equal(asked.length, 2);
+});

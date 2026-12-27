@@ -41,14 +41,14 @@ export function readLook(body: unknown): LookAsk | { refused: string } {
   return { seq, yaw: yaw % 360, pitch, zoom };
 }
 
-export function createBenchLook(key: () => number): BenchLook {
+export function createBenchLook(key: () => number, more: () => number = () => 0): BenchLook {
   let held: Look = { ...homeLook };
   let turns = 0;
   let last: { seq: number; at: number } | null = null;
   let times: number[] = [];
   const waiters = new Set<() => void>();
   const clamp = (value: number, [least, most]: readonly [number, number]) => Math.min(most, Math.max(least, value));
-  const seen = (): LookSeen => ({ rev: turns + key(), ...held, key: key() });
+  const seen = (): LookSeen => ({ rev: turns + key() + more(), ...held, key: key() });
   const stir = () => {
     for (const waiter of [...waiters]) waiter();
   };

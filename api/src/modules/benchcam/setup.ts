@@ -33,6 +33,7 @@ export type CameraSetup = {
   ownerOf: (request: FastifyRequest) => Promise<string>;
   pieces?: BenchPieces & { says(answer: LookAnswer, piece: LookPiece): string };
   send?: (notification: Notification) => Promise<void>;
+  changed?: () => void;
   now?: () => number;
 };
 export type Bench = { desk: CameraDesk; looks: LookCount };
@@ -40,7 +41,7 @@ export type Bench = { desk: CameraDesk; looks: LookCount };
 export function setUpBenchCamera(app: FastifyInstance, options: CameraSetup): Bench {
   const looks = createLookCount();
   const now = options.now ?? (() => Date.now());
-  const desk = createCameraDesk({ link: createWalkLink(options.walk), looksOn: options.looksOn, count: looks, pieceSays: options.pieces?.says, now });
+  const desk = createCameraDesk({ link: createWalkLink(options.walk), looksOn: options.looksOn, count: looks, pieceSays: options.pieces?.says, changed: options.changed, now });
   options.whenLocked?.(() => desk.end("locked", now()));
   const { send } = options;
   app.register(cameraRoutes, {
@@ -55,6 +56,7 @@ export function setUpBenchCamera(app: FastifyInstance, options: CameraSetup): Be
     openGuide: () => options.walk.open(),
     pieces: options.pieces,
     buzz: send === undefined ? undefined : () => send(benchNote).then(() => true, () => false),
+    ticked: options.changed,
     now,
   });
   return { desk, looks };

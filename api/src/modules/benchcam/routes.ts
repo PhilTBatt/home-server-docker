@@ -65,6 +65,7 @@ export type CameraRouteOptions = {
   openGuide: () => { guide: string; step: number } | null;
   pieces?: BenchPieces;
   buzz?: () => Promise<boolean>;
+  ticked?: () => void;
   now?: () => number;
 };
 
@@ -85,6 +86,7 @@ export const cameraRoutes: FastifyPluginAsync<CameraRouteOptions> = async (app, 
   };
   const tick = () => {
     if (!desk.open() || shut() === null) desk.sweep(now());
+    options.ticked?.();
   };
   const sweeping = setInterval(tick, sweepMs);
   sweeping.unref();

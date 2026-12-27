@@ -15,7 +15,7 @@ export function drawn(look, page, tab, more = {}) {
   const context = new Proxy(kept, {
     get(_, name) {
       if (name === "measureText") return (/** @type {string} */ words) => ({ width: wide(words) });
-      if (name === "createRadialGradient") return () => ({ addColorStop() {} });
+      if (name === "createRadialGradient" || name === "createLinearGradient") return () => ({ addColorStop() {} });
       if (name === "createImageData") return () => ({ data: { buffer: new ArrayBuffer(1920 * 1080 * 4) } });
       if (name === "fillText") return (/** @type {string} */ words, /** @type {number} */ x, /** @type {number} */ y) => {
         const w = wide(words);

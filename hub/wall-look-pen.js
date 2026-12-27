@@ -108,6 +108,8 @@ export class Pen {
     /** @type {HTMLCanvasElement | null} */
     this.under = null;
     this.again = () => undefined;
+    /** @type {() => { draw: unknown, guest: boolean, still: boolean } | null} */
+    this.up = () => null;
   }
 
   /** @param {string} name @returns {string} */

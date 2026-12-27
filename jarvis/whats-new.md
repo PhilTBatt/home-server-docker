@@ -304,3 +304,4 @@ Everything up to 15 December 2026, kept as a record and never said.
 - 2026-12-25: Open Workshop on your phone, then Build with Jarvis, and I take you through a real build a step at a time, with the holes ringed on the drawing. With the bench camera switched on, stand the phone over your breadboard and press Start: I ring the holes on your own board and tick what I can see is right.
 - 2026-12-25: On that page, put your finger on a hole and tap Is it this one? Your phone works out which hole it is and tells you which way to move, for nothing.
 - 2026-12-25: The circuit studio's menu has Build it for real. It takes whatever you've drawn, a lesson's board too, and I guide you through building it.
+- 2026-12-25: With the bench camera on, the workbench on the TV shows your own board live, with a ring on each hole for this step, the part to pick up drawn as it looks, and a cross on an end that looks a hole out.
