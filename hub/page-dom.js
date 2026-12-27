@@ -39,18 +39,18 @@ export class PageText {
 
 export class PageTarget {
   constructor() {
-    /** @type {Map<string, { run: (event: any) => void, once: boolean }[]>} */
+    /** @type {Map<string, { run: (event: any) => void, once: boolean, first: boolean }[]>} */
     this.listening = new Map();
   }
 
   /**
    * @param {string} type
    * @param {(event: any) => void} run
-   * @param {{ once?: boolean } | boolean} [options]
+   * @param {{ once?: boolean, capture?: boolean } | boolean} [options]
    */
   addEventListener(type, run, options) {
     const kept = this.listening.get(type) ?? [];
-    if (!kept.some((one) => one.run === run)) this.listening.set(type, [...kept, { run, once: typeof options === "object" && options.once === true }]);
+    if (!kept.some((one) => one.run === run)) this.listening.set(type, [...kept, { run, once: typeof options === "object" && options.once === true, first: options === true || (typeof options === "object" && options.capture === true) }]);
   }
 
   /**
@@ -61,10 +61,13 @@ export class PageTarget {
     this.listening.set(type, (this.listening.get(type) ?? []).filter((one) => one.run !== run));
   }
 
-  /** @param {any} event */
-  heard(event) {
+  /**
+   * @param {any} event
+   * @param {boolean} [first]
+   */
+  heard(event, first = false) {
     event.currentTarget = this;
-    for (const one of this.listening.get(event.type) ?? []) {
+    for (const one of (this.listening.get(event.type) ?? []).filter((one) => one.first === first)) {
       if (one.once) this.removeEventListener(event.type, one.run);
       one.run.call(this, event);
     }
@@ -76,6 +79,7 @@ export class PageTarget {
    */
   dispatchEvent(event) {
     event.target ??= this;
+    this.heard(event, true);
     this.heard(event);
     return event.defaultPrevented !== true;
   }
@@ -347,6 +351,7 @@ export class PageElement extends PageTarget {
     for (const one of this.childNodes) one.parentElement = null;
     this.childNodes = [];
     this.append(...nodes);
+    for (const one of this.ownerDocument.watchers) one.changed(this);
   }
 
   /** @param {(PageElement | PageText | string)[]} nodes */
@@ -490,6 +495,13 @@ export class PageElement extends PageTarget {
    */
   dispatchEvent(event) {
     event.target ??= this;
+    /** @type {PageTarget[]} */
+    const way = [];
+    for (let one = /** @type {PageElement | null} */ (this); one !== null; one = one.parentElement) way.unshift(one);
+    for (const one of [this.ownerDocument, ...way]) {
+      one.heard(event, true);
+      if (event.stopped) return !event.defaultPrevented;
+    }
     for (let one = /** @type {PageElement | null} */ (this); one !== null; one = event.bubbles === false ? null : one.parentElement) {
       one.heard(event);
       if (event.stopped) return !event.defaultPrevented;
@@ -638,6 +650,26 @@ function readInto(into, html, page) {
   }
 }
 
+export class PageWatcher {
+  /** @param {(changes: { target: PageElement }[]) => void} run */
+  constructor(run) {
+    this.run = run;
+    /** @type {PageElement[]} */
+    this.watched = [];
+  }
+
+  /** @param {PageElement} target */
+  observe(target) {
+    this.watched.push(target);
+    target.ownerDocument.watchers.add(this);
+  }
+
+  /** @param {PageElement} target */
+  changed(target) {
+    if (this.watched.some((one) => one.contains(target))) queueMicrotask(() => this.run([{ target }]));
+  }
+}
+
 export class PageDocument extends PageTarget {
   /**
    * @param {string} html
@@ -647,6 +679,8 @@ export class PageDocument extends PageTarget {
     super();
     this.hidden = false;
     this.defaultView = view;
+    /** @type {Set<PageWatcher>} */
+    this.watchers = new Set();
     /** @type {Map<string, PageElement>} */
     this.found = new Map();
     /** @type {PageElement | null} */

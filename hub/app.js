@@ -92,6 +92,7 @@ import { bestDeals, byPartType, formatMoney, listingAddress, listingsFirst, list
 import { createLevels } from "./levels.js";
 import { letSheetsMove, rollTo } from "./motion.js";
 import { createSeeAll } from "./see-all.js";
+import { dropSecondTaps } from "./second-tap.js";
 import { createSheets } from "./sheets.js";
 import { changeLine, laterTrains, trainStateText } from "./train-rows.js";
 import { cardOn, cardRules, guestCardsOn, pageOf, tiles } from "./sections.js";
@@ -772,6 +773,7 @@ letSheetsMove();
 onTileRead(homeTiles.draw);
 const levels = createLevels({ flags: () => knownFeatures, shown: pageShown, linked: linkArrived, leave: leaveFor, tiles: homeTiles.show });
 const sheets = createSheets(levels, (id) => opens.count(`sheet:${id}`));
+dropSecondTaps(document);
 const dayMapCard = createDayMapCard(sheets);
 const recentSheet = createRecentSheet(sheets, (id, words) => followTalk(id, words));
 const projectsTab = createProjectsTab({ over: levels.over, ideas: () => knownFeatures?.memoryUpload === true, wall: () => knownFeatures?.wall === true, addTo: (piece, from) => void addToProject(piece, from) });
@@ -985,7 +987,7 @@ async function loadBackup() {
   }
   const backup = /** @type {BackupState} */ (got.reply);
   backupText.textContent = backupSummary(backup);
-  ringState.backup = backup.lastRun === null ? "unknown" : backup.lastRun.problem === null ? "ok" : "problem";
+  ringState.backup = backup.lastRun === null ? "off" : backup.lastRun.problem === null ? "ok" : "problem";
   ringState.backupAt = backup.lastRun === null ? null : new Date(backup.lastRun.time).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" });
   showRing();
 }
@@ -3145,12 +3147,12 @@ async function readCard(id, one, tapped) {
     return;
   }
   cardRead(id, read !== false);
+  if (reads.get(id) === mine && (read !== false || (modeSeen !== null && modeSeen !== "guest" && !modeMissed))) card.classList.remove("hushed");
   if (read === false) {
     if (!levels.isGone(id)) card.hidden = false;
     tileFailed(id);
     return false;
   }
-  if (reads.get(id) === mine) card.classList.remove("hushed");
   levels.gone(id, card.hidden === true);
 }
 
@@ -5561,6 +5563,7 @@ async function checkLogin(tries = 0) {
   try {
     const early = takeEarly("/api/health");
     response = early === null ? await fetch("/api/health", { signal: within(openWaitMs) }) : await earlyWithin(early, openWaitMs).then((got) => got ?? Promise.reject(new Error("no answer")));
+    if (response.status === 502 || response.status === 504) throw new Error("the hub is away");
   } catch {
     dropEarly();
     if (await openKept()) return;

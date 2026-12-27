@@ -56,7 +56,7 @@ function isRow(row) {
   if (typeof row.place !== "string" || !Object.keys(places).includes(row.place)) return false;
   if (row.read !== "ok" && row.read !== "failed") return false;
   if (!isCountOrNull(row.items) || !isCountOrNull(row.bytes)) return false;
-  if (typeof row.unit !== "string" || !/^[a-z-]{0,20}$/.test(row.unit)) return false;
+  if (typeof row.unit !== "string" || !/^[a-z, -]{0,40}$/.test(row.unit)) return false;
   if (row.oldest !== null && (typeof row.oldest !== "string" || !instantPattern.test(row.oldest))) return false;
   if (row.forget !== "yes" && row.forget !== "no" && row.forget !== "waiting") return false;
   return row.why === null || isPlain(row.why);
@@ -93,7 +93,7 @@ export function sizeWords(bytes) {
 export function howMuch(row, dayOf) {
   if (row.read === "failed") return "Couldn't count it just now.";
   if (row.items === null) return row.place === "jarvis" ? "Jarvis hasn't said how big it is yet." : "Not counted here.";
-  const parts = [`${row.items} ${row.items === 1 ? row.unit.replace(/ies$/, "y").replace(/s$/, "") : row.unit}`];
+  const parts = [`${row.items} ${row.items === 1 ? row.unit.replace(/^([a-z-]+)ies\b/, "$1y").replace(/^([a-z-]+)s\b/, "$1") : row.unit}`];
   if (row.bytes !== null) parts.push(sizeWords(row.bytes));
   if (row.oldest !== null) parts.push(`since ${dayOf(row.oldest)}`);
   return `${parts.join(", ")}.`;

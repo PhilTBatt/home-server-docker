@@ -208,6 +208,15 @@ test("with no signal and nothing kept, the app says it can't reach the hub, as b
   assert.equal(page.text("message"), "Couldn't reach the hub. Trying again...");
 });
 
+test("opened while the hub starts again, the app waits for it instead of stopping at Caddy's 502", async () => {
+  const away = () => replied(502, null);
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/health": away }, around: { caches: fakeCaches() } });
+  assert.deepEqual([page.shown("dashboard"), page.text("message")], [false, "Couldn't reach the hub. Trying again..."]);
+  page.replies["/api/health"] = { status: "ok" };
+  await page.pass(13_000);
+  assert.equal(page.shown("dashboard"), true);
+});
+
 test("guest mode clears what's kept and keeps nothing while it lasts", async () => {
   const caches = fakeCaches();
   const guest = { .../** @type {Record<string, unknown>} */ (pageReplies()["/api/mode"]), mode: "guest" };

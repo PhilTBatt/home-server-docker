@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { mock } from "node:test";
-import { PageDocument, PageElement, PageTarget, pageEvent } from "./page-dom.js";
+import { PageDocument, PageElement, PageTarget, PageWatcher, pageEvent } from "./page-dom.js";
 
 const here = new URL(".", import.meta.url).href;
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -226,6 +226,7 @@ export async function openPage(options = {}) {
     HTMLElement: PageElement,
     Element: PageElement,
     Node: PageElement,
+    MutationObserver: PageWatcher,
     ...options.around,
   };
   for (const [name, value] of Object.entries(around)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });

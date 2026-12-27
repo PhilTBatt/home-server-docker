@@ -114,6 +114,21 @@ test("switching guest mode on from this phone hides every private card and tile 
   assert.deepEqual([hushed(page).includes("printer-card"), page.shown("printer-guest"), page.shown("printer-now"), page.shown("printer-start"), page.text("printer-status")], [false, true, false, false, ""]);
 });
 
+test("once guests have gone, a card that can't be read says why instead of that they're here", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.open("workshop/log");
+  await page.click("tab-button-home");
+  page.replies["/api/mode"] = mode("guest");
+  await page.click(page.byId("mode-buttons").children[1]);
+  page.replies["/api/workshop-log/all"] = replied(500, { error: "starting" });
+  await page.open("workshop/log");
+  assert.equal(hushed(page).includes("worklog-card"), true, "with guests here it stays hidden");
+  page.replies["/api/mode"] = mode("normal");
+  await page.click(page.byId("mode-buttons").children[0]);
+  await page.pass(1_000);
+  assert.deepEqual([hushed(page).includes("worklog-card"), page.text("worklog-status")], [false, "Couldn't load the workshop log: starting."]);
+});
+
 test("the day map is read again too, though it was read a moment ago", async () => {
   const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
   await page.open("day/map");

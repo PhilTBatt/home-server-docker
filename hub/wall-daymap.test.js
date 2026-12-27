@@ -168,6 +168,11 @@ test("a stop's name goes below its mark when it would sit on a name already plac
   assert.deepEqual(labelSides([{ name: "A", home: false, from: 0, to: 1, x: 300, y: 300 }, { name: "B", home: false, from: 2, to: 3, x: 290, y: 340 }, { name: "C", home: false, from: 4, to: null, x: 800, y: 100 }, { name: "D", home: false, from: 5, to: null, x: null, y: null }]), ["above", "below", "above", "above"]);
 });
 
+test("a name with no room above its place goes below it, so the top of the map never cuts it off", () => {
+  const at = (/** @type {number} */ y) => labelSides([{ name: "A", home: false, from: 0, to: 1, x: 300, y }])[0];
+  assert.deepEqual([at(48), at(69), at(70), at(300)], ["below", "below", "above", "above"]);
+});
+
 test("names near the left or right edge are anchored inwards so they stay on the map", () => {
   assert.deepEqual([anchorOf(20), anchorOf(500), anchorOf(990)], ["start", "middle", "end"]);
 });

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { listFirst, lookEveryMs, reminderWords } from "./email-page.js";
 import { cantTellWords, draftEveryMs, laterNot, laterWent, noSignalWords, notFoundWords, notSentWords, sentWords, wentWords } from "./email-sheet.js";
 import { hiddenWords, noHeadsWords, pressWords, secretLine } from "./email-view.js";
+import { pageEvent } from "./page-dom.js";
 import { away, featuresOf, pageReplies } from "./page-replies.js";
 import { offline, openPage, replied, silent } from "./page-rig.js";
 import { cardRules, guestCards, guestCardsOn, pages, sheets } from "./sections.js";
@@ -295,6 +296,21 @@ test("a reply goes only from the last screen, on exactly the words shown there, 
   send.click();
   await page.settle();
   assert.deepEqual([page.text("email-sheet-status"), page.shown("email-send"), page.shown("email-change"), sent(page, "/api/email/draft/d1/send").length], ["Sent.", false, false, 1]);
+});
+
+test("Check it tapped twice shows the reply to read and never sends it, though Send comes up on the same spot", async () => {
+  const page = await openEmail({ "POST /api/email/draft/d1/ready": { yes: "0123456789abcdef", account: "a", to: draft.to, subject: draft.subject, text: "Hi" }, "POST /api/email/draft/d1/send": { sent: true } });
+  await page.click(button(page.byId("email-drafts"), "Jarvis wrote a reply: read itTo office@hollinlettings.example · Re: Boiler visit"));
+  const tap = async (/** @type {string} */ id, /** @type {number} */ at) => {
+    page.byId(id).dispatchEvent(pageEvent("pointerdown", { clientX: 180, clientY: 678, timeStamp: at }));
+    await page.click(id);
+  };
+  await tap("email-draft-check", 5_000);
+  assert.equal(page.shown("email-send"), true);
+  await tap("email-send", 5_180);
+  assert.deepEqual([page.shown("email-send"), sent(page, "/api/email/draft/d1/send")], [true, []]);
+  await tap("email-send", 7_000);
+  assert.deepEqual(sent(page, "/api/email/draft/d1/send"), [{ yes: "0123456789abcdef" }]);
 });
 
 test("a Send Google refused says so and can be changed and tried again, and one that's too old goes back to Check it", async () => {

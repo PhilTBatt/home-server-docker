@@ -1,4 +1,5 @@
 // @ts-check
+import { onTheWay } from "./leave-card.js";
 import { clockMinutes, londonMinutes } from "./london.js";
 
 /**
@@ -75,6 +76,7 @@ export function laterTrains(via, legs) {
  */
 function leaveParts(leave, now) {
   if (leave === null) return [];
+  if (leave.state === "stopped" && !onTheWay(leave, londonMinutes(now))) return [];
   if (leave.state === "stopped") return [{ is: "bright", text: "On your way" }];
   if ((leave.state !== "waiting" && leave.state !== "sent") || leave.leaveAt === null) return [];
   const left = clockMinutes(leave.leaveAt) - londonMinutes(now);

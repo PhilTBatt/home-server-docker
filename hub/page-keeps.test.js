@@ -201,6 +201,58 @@ test("a sheet that belongs to a page you've left is never opened, since it would
   assert.deepEqual([sheet.open, opened], [true, ["parts-sheet"]]);
 });
 
+test("a second tap on one spot presses nothing that's come under it since, and every other tap works as ever", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: pageReplies() });
+  await page.open("lists/countdowns");
+  const sheet = page.byId("countdowns-sheet");
+  const under = page.byId("tab-button-media");
+  /** @type {string[]} */
+  const pressed = [];
+  under.addEventListener("pointerdown", () => pressed.push("down"));
+  under.addEventListener("click", () => pressed.push("click"));
+  const tap = (/** @type {any} */ on, /** @type {number} */ at, x = 200) => {
+    on.dispatchEvent(pageEvent("pointerdown", { clientX: x, clientY: 800, timeStamp: at }));
+    on.dispatchEvent(pageEvent("click", { clientX: x, clientY: 800, timeStamp: at + 60 }));
+  };
+  for (const [at, second, x, hears] of /** @type {[number, number, number, string[]][]} */ ([[5_000, 180, 205, []], [15_000, 180, 320, ["down", "click"]], [25_000, 1200, 200, ["down", "click"]]])) {
+    await page.click("countdowns-new");
+    assert.equal(sheet.open, true);
+    tap(sheet.querySelector(".sheet-close"), at);
+    await page.settle();
+    assert.equal(sheet.open, false);
+    tap(under, at + second, x);
+    assert.deepEqual(pressed.splice(0), hears, `${second} ms later, at ${x}`);
+    await page.settle();
+    await page.open("lists/countdowns");
+  }
+  tap(under, 35_000);
+  tap(under, 35_150);
+  assert.deepEqual(pressed, ["down", "click", "down", "click"], "the same button twice is two presses");
+});
+
+test("the answer to a tap in a sheet is brought into view, unless he's touched the sheet since", async () => {
+  const page = await openPage({ features: featuresOf("all"), replies: { ...pageReplies(), "/api/projects/making/things?kind=robot": { guest: false, kind: "robot", things: [], more: 0, off: true } } });
+  await page.open("projects");
+  page.byId("making-list").querySelector("button").click();
+  await page.settle();
+  const document = page.byId("making-sheet").ownerDocument;
+  const pickRobot = async () => {
+    await page.click("making-add");
+    document.scrolledInto = null;
+    const robot = page.byId("pick-options").querySelectorAll(".option").find((/** @type {any} */ one) => one.textContent === "Robot");
+    robot.dispatchEvent(pageEvent("pointerdown"));
+    robot.click();
+  };
+  await pickRobot();
+  await page.pass(1_000);
+  assert.equal(page.text("making-sheet-status"), "There's none of those yet.");
+  assert.equal(document.scrolledInto?.id, "making-sheet-status");
+  await pickRobot();
+  page.byId("making-sheet").dispatchEvent(pageEvent("pointerdown"));
+  await page.pass(1_000);
+  assert.deepEqual([page.text("making-sheet-status"), document.scrolledInto], ["There's none of those yet.", null]);
+});
+
 test("what a film or YouTube search found stays up while you look at it, and the shelves are back when you next open Media", async () => {
   const good = pageReplies();
   const item = { ...good["/api/library"].shelves[0].items[0], title: "A found film" };

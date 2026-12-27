@@ -356,7 +356,7 @@ async function toWall() {
   }
   const up = isObject(shown.reply) && shown.reply.wall === "opened";
   part("modellib-turn").hidden = !up;
-  status.textContent = up ? "On the wall. Drag below to turn it, or say turn it round, zoom in or next plate." : isObject(shown.reply) && typeof shown.reply.say === "string" ? shown.reply.say : "The wall didn't open it.";
+  status.textContent = up ? "On the wall. Drag in the box to turn it, or say turn it round, zoom in or next plate." : isObject(shown.reply) && typeof shown.reply.say === "string" ? shown.reply.say : "The wall didn't open it.";
 }
 
 async function toPrintList() {

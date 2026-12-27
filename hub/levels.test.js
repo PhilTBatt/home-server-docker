@@ -232,6 +232,9 @@ test("the ring's four answers are asked for once for Home and More together, aga
   page.replies["/api/system/alerts"] = { ok: true, problems: [] };
   await page.pass(30_000);
   assert.equal(page.text("ring-title"), "All good", "one that failed is asked for again at the next refresh");
+  page.replies["/api/system/backup"] = { lastRun: null, lastSuccess: null };
+  await page.pass(61_000);
+  assert.equal(page.text("ring-title"), "All good", "backups that haven't started yet don't leave it checking for ever");
 });
 
 test("mode and lockdown keep up too, and a refresh never wipes a refusal's reason, a half-typed PIN or a question that's open", async () => {

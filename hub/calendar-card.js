@@ -107,6 +107,7 @@ export function calendarCard(reply, now, days = 3) {
   return { days: shown.filter((day) => day.events.length > 0 || day.name === "Today"), problems, empty };
 }
 
+const tileLetters = 25;
 const lineFrom = 7 * 60;
 const lineLong = 15 * 60;
 
@@ -130,12 +131,13 @@ export function calendarTile(reply, now) {
   const going = Date.parse(next.start) <= now;
   const later = ahead !== undefined && ahead.events[0] === next;
   const when = next.allDay ? "" : going ? ` until ${londonClock(Date.parse(next.end))}` : ` ${londonClock(Date.parse(next.start))}`;
+  const first = when !== "" && [...named].length + when.length > tileLetters;
   const spans = events.filter((event) => !event.allDay).map((event) => {
     const from = (/** @type {string} */ at, /** @type {number} */ other) => (londonDay(Date.parse(at)) === reply.today ? (londonMinutes(Date.parse(at)) - lineFrom) / lineLong : other);
     return { from: from(event.start, 0), to: from(event.end, 1), ink: /** @type {"accent" | "blue"} */ (event.account === "a" ? "accent" : "blue") };
   });
   return [
-    { is: "title", text: `${named}${when}` },
+    { is: "title", text: !first ? `${named}${when}` : going ? `Until ${londonClock(Date.parse(next.end))}: ${named}` : `${when.trim()} ${named}` },
     ...(spans.length === 0 ? [] : [/** @type {import("./home-tiles.js").Part} */ ({ is: "picture", picture: { draw: "day", spans, now: (londonMinutes(now) - lineFrom) / lineLong } })]),
     { is: "line", text: later ? `${dayName(ahead.date, reply.today).name}${count === 0 ? ", nothing today" : ""}` : `${count} today` },
     ...trouble,

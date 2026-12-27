@@ -53,3 +53,10 @@ test("the 3D tab follows the bench, and the photo check is a ⋯ item only when 
   assert.match(studio, /extras=\{allSheets\.filter\(/);
   assert.match(studio, /\(allSheets\.find\(\(one\) => `extra:\$\{one\.id\}` === sheet\)/);
 });
+
+test("a button with a line under its name wraps that line, so none of it is cut off on a phone", () => {
+  const rule = (/** @type {string} */ name) => css.slice(css.indexOf(`\n${name} {`), css.indexOf("}", css.indexOf(`\n${name} {`)));
+  assert.match(rule(".pc-pill"), /white-space: nowrap;/);
+  assert.match(rule(".pc-tall"), /white-space: normal;/);
+  assert.ok(css.indexOf("\n.pc-tall {") > css.indexOf("\n.pc-pill {"), "the later rule wins");
+});

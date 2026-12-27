@@ -1,10 +1,12 @@
 // @ts-check
+import { clockMinutes } from "./london.js";
 
 /**
  * @typedef {{ state: "off today" | "waiting" | "sent" | "stopped" | "done", usual: string, train: string | null, expected: string | null, platform: string | null, usualCancelled: boolean, leaveAt: string | null, lastCall: string | null, stoppedBy: "tap" | "home" | null }} LeaveView
  */
 
 export const onMyWayHash = "#on-my-way";
+export const onTheWayMinutes = 180;
 const londonClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const states = ["off today", "waiting", "sent", "stopped", "done"];
 
@@ -38,10 +40,20 @@ export function isLeaveView(reply) {
 
 /**
  * @param {LeaveView} view
+ * @param {number} minutes
+ * @returns {boolean}
+ */
+export function onTheWay(view, minutes) {
+  return view.state === "stopped" && minutes <= clockMinutes(view.train ?? view.usual) + onTheWayMinutes;
+}
+
+/**
+ * @param {LeaveView} view
  * @param {Date} [now]
  * @returns {string | null}
  */
 export function leaveLine(view, now = new Date()) {
+  if (view.state === "stopped" && !onTheWay(view, clockMinutes(londonClock.format(now)))) return null;
   if (view.state === "stopped") return view.stoppedBy === "home" ? "On your way: your phone left the Wi-Fi" : "On your way";
   if ((view.state !== "waiting" && view.state !== "sent") || view.train === null || view.leaveAt === null) return null;
   const instead = view.usualCancelled && view.train !== view.usual ? `The ${view.usual} is cancelled. ` : "";

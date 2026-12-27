@@ -79,3 +79,16 @@ test("the library's line wraps under its own words when Try again joins Scan lib
   assert.ok(Number(basis[1]) * 16 + 2 * 12 + scan + again > 390 - 2 * 16, "with Try again too, a button goes under it");
   assert.match(readFileSync(new URL("./index.html", import.meta.url), "utf8"), /<section id="library-card" class="library-foot"[^>]*>\n\s*<h2 [^>]*>[^<]*<\/h2>\n\s*<p id="library" class="small">Loading...<\/p>\n\s*<button id="scan-library" type="button">Scan library<\/button>/);
 });
+
+test("what an open email's sheet says comes after its bar of buttons, clear of it, so none of it is hidden behind them", () => {
+  const under = /margin: 0 -18px calc\(-(\d+)px - env\(safe-area-inset-bottom, 0px\)\);/.exec(ruleOf("\n.email-acts-stay"));
+  const clear = /margin-top: calc\((\d+)px \+ env\(safe-area-inset-bottom, 0px\)\);/.exec(ruleOf("\n#email-open:not([hidden]) ~ #email-sheet-status:not(:empty)"));
+  assert.equal(clear?.[1], under?.[1]);
+});
+
+test("the line under a fold's name takes a second line when it needs one, so Undo's and Spin the orbit's are read whole", () => {
+  const line = ruleOf("\n.fold-sub");
+  assert.match(line, /-webkit-line-clamp: 2;/);
+  assert.doesNotMatch(line, /nowrap/);
+  assert.ok(style.indexOf("\n.fold[open] .fold-sub {") > style.indexOf("\n.fold-sub {"), "an open one still hides it");
+});

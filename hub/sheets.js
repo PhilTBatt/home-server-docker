@@ -17,6 +17,16 @@ export function createSheets(levels, opened = () => {}) {
   const pickTitle = /** @type {HTMLElement} */ (document.getElementById("pick-title"));
   const pickOptions = /** @type {HTMLElement} */ (document.getElementById("pick-options"));
   const sheets = /** @type {HTMLDialogElement[]} */ ([...document.querySelectorAll("dialog.sheet")]);
+  let answering = false;
+  document.addEventListener("pointerdown", () => {
+    answering = false;
+  }, true);
+  const answers = new MutationObserver((changes) => {
+    for (const { target } of changes) {
+      const answer = /** @type {Element} */ (target).closest("p[aria-live]");
+      if (answering && answer !== null && answer.textContent !== "" && answer.closest("dialog")?.open === true) answer.scrollIntoView({ block: "nearest" });
+    }
+  });
 
   /**
    * @param {HTMLDialogElement} sheet
@@ -37,6 +47,10 @@ export function createSheets(levels, opened = () => {}) {
     /** @type {number | null} */
     let from = null;
     const top = sheet.querySelector(".sheet-top");
+    sheet.addEventListener("click", () => {
+      answering = true;
+    }, true);
+    for (const answer of sheet.querySelectorAll("p[aria-live]")) answers.observe(answer, { childList: true });
     sheet.querySelector(".sheet-close")?.addEventListener("click", () => sheet.close());
     sheet.addEventListener("click", (event) => {
       if (event.target === sheet && event.clientY < sheet.getBoundingClientRect().top) sheet.close();

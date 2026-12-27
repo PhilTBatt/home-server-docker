@@ -30,6 +30,8 @@ test("the ring's words come from what's been read: how many are fine, the worst 
   assert.equal(healthFace({ ...good, backup: "problem" }).line, "Backup failed 03:05 · 65% disk free · no alerts");
   assert.equal(healthFace({ ...good, alerts: "problem", alertsUp: 2 }).title, "An alert is up");
   assert.equal(healthFace({ ...good, backup: "unknown", backupAt: null }).title, "Checking", "one it can't read isn't all good");
+  assert.deepEqual(healthFace({ ...good, backup: "off", backupAt: null }), { title: "All good", count: "18/18", line: "65% disk free \u00b7 no alerts", look: false }, "no backup has run yet, which isn't still being checked");
+  assert.equal(ringColour({ ...good, backup: "off" }, "backup"), ringColour(newRing(), "backup"));
   assert.deepEqual(["services", "backup"].map((part) => ringColour({ ...good, services: "problem" }, /** @type {"services" | "backup"} */ (part))), ["#FF9F5A", "#8FA8FF"]);
 });
 

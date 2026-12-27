@@ -140,7 +140,7 @@ export function weatherTile(reply, now) {
   if (hours.length === 0 && temp === null) return [{ is: "line", text: "No forecast just now" }];
   return [
     { is: "big", text: degrees(temp), unit: sky },
-    ...(hours.some((hour) => hour.rainChance !== null) ? [/** @type {import("./home-tiles.js").Part} */ ({ is: "picture", picture: { draw: "rain", chances: hours.map((hour) => hour.rainChance) } }), /** @type {import("./home-tiles.js").Part} */ ({ is: "line", text: `Rain, next ${hours.length} ${hours.length === 1 ? "hour" : "hours"}` })] : []),
+    ...(hours.some((hour) => hour.rainChance !== null) ? [/** @type {import("./home-tiles.js").Part} */ ({ is: "picture", picture: { draw: "rain", chances: hours.map((hour) => hour.rainChance) } }), /** @type {import("./home-tiles.js").Part} */ ({ is: "line", text: `Chance of rain, next ${hours.length} ${hours.length === 1 ? "hour" : "hours"}` })] : []),
     ...(reply.forecastFor === "here" ? [/** @type {import("./home-tiles.js").Part} */ ({ is: "line", text: "Where you are" })] : []),
   ];
 }

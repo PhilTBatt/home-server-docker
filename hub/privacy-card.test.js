@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { forgetAnswer, forgetQuestion, howMuch, mostStores, privacyFrom, privacySummary, showPrivacy, sizeWords } from "./privacy-card.js";
 import { wiringProblems } from "./card-wiring.js";
 
@@ -22,6 +22,17 @@ test("the API's GET /privacy reply is accepted as it is, and anything odd is ref
   const row = fixture.stores[0];
   const bad = [null, [], { ...fixture, forget: "yes" }, { ...fixture, stores: [row, row] }, { ...fixture, stores: [{ ...row, id: "Dogs" }] }, { ...fixture, stores: [{ ...row, title: "<b>x</b>\u202e" }] }, { ...fixture, stores: [{ ...row, place: "cloud" }] }, { ...fixture, stores: [{ ...row, items: -1 }] }, { ...fixture, stores: [{ ...row, forget: "maybe" }] }, { ...fixture, stores: [{ ...row, oldest: "yesterday" }] }];
   for (const reply of bad) assert.equal(privacyFrom(reply), null, JSON.stringify(reply).slice(0, 80));
+});
+
+test("the card takes what every store on the hub counts in, so one new kind of thing never empties the whole page", () => {
+  const modules = new URL("../api/src/modules/", import.meta.url);
+  const files = readdirSync(modules, { recursive: true }).map(String).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"));
+  const sources = files.map((file) => readFileSync(new URL(file.replaceAll("\\", "/"), modules), "utf8")).filter((source) => source.includes("PersonalStore"));
+  const units = new Set(sources.flatMap((source) => [...source.matchAll(/\bunit: "([^"]*)"/g)].map((match) => match[1])));
+  assert.ok(units.has("robots, tries and runs") && units.has("jobs done") && units.has("things said"), [...units].join(" | "));
+  for (const unit of units) assert.notEqual(privacyFrom({ ...fixture, stores: [{ ...fixture.stores[0], unit }] }), null, unit);
+  assert.equal(howMuch({ ...rows[0], items: 3, unit: "jobs done" }, dayOf), "3 jobs done, 120 bytes, since 2026-11-29.");
+  assert.equal(howMuch({ ...rows[0], items: 1, unit: "jobs done" }, dayOf), "1 job done, 120 bytes, since 2026-11-29.");
 });
 
 test("each store says how much, in plain words, and the summary says whether forgetting is on", () => {

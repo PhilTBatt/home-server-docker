@@ -9,6 +9,7 @@ export const bandKinds = ["home", "place", "walk", "ride", "gaming"];
 export const tickKinds = ["jarvis", "songs", "commits", "pages"];
 export const hoursKept = 25;
 export const labelLeast = 70;
+export const labelRoom = 70;
 const hidden = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -426,7 +427,7 @@ export function labelSides(stops) {
     if (stop.x === null || stop.y === null) return "above";
     const { x, y } = stop;
     const near = placed.some((one) => Math.abs(one.x - x) < 260 && Math.abs(one.y - (y - 30)) < 84);
-    const side = near ? "below" : "above";
+    const side = near || y < labelRoom ? "below" : "above";
     placed.push({ x, y: side === "above" ? y - 30 : y + 40 });
     return side;
   });

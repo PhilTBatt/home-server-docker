@@ -128,6 +128,7 @@ test("the next train's tile: the time, where to, its platform and how it's runni
   assert.deepEqual(picture(trainTile(read, now + 5 * minute)).words, "7");
   const after = (/** @type {object} */ leave) => words(trainTile({ ...read, leave: { ...read.leave, ...leave } }, now)).slice(3, -1);
   assert.deepEqual([after({ leaveAt: "08:05" }), after({ state: "sent" }), after({ state: "stopped" }), after({ leaveAt: "09:06" }), after({ state: "done" }), after({ state: "off today", leaveAt: null })], [["Time to go"], ["Time to go"], ["On your way"], ["Leave at 09:06"], [], []]);
+  assert.ok(!words(trainTile({ ...read, leave: { ...read.leave, state: "stopped" } }, now + 11 * 60 * minute)).includes("On your way"), "by the evening he got there long ago");
   const late = trainTile({ ...read, legs: read.legs.slice(1), leave: null }, now);
   assert.deepEqual(late[2], { is: "pill", text: "Platform 2 · expected 08:52", late: true });
   assert.deepEqual(trainTile({ ...read, via: null, legs: [{ ...read.legs[0], platform: null, cancelled: true }], leave: null }, now)[2], { is: "pill", text: "Cancelled", late: true });
@@ -154,6 +155,8 @@ test("the calendar's tile: the next thing today with the day on a line, then the
   assert.deepEqual(words(calendarTile(reply, Date.parse("2026-12-14T14:30:00Z"))), ["Five-a-side 19:00", "3 today"], "the next to start comes before the one that's on");
   assert.deepEqual(words(calendarTile({ ...reply, days: [{ ...reply.days[0], events: reply.days[0].events.slice(0, 2) }] }, Date.parse("2026-12-14T14:30:00Z"))), ["Sprint review until 15:00", "2 today"]);
   assert.deepEqual(words(calendarTile(reply, Date.parse("2026-12-14T21:00:00Z"))), ["Birthday tea 17:30", "Tomorrow"]);
+  const long = { ...reply, days: [{ ...reply.days[0], events: [{ ...reply.days[0].events[0], title: "Quarterly planning with the whole third floor" }] }] };
+  assert.deepEqual(["2026-12-14T00:30:00Z", "2026-12-14T09:35:00Z"].map((at) => words(calendarTile(long, Date.parse(at)))[0]), ["09:30 Quarterly planning with the whole third floor", "Until 09:45: Quarterly planning with the whole third floor"], "a long name goes after its time, so only the name can be cut");
   assert.deepEqual(words(calendarTile({ ...reply, days: [{ ...reply.days[0], events: [] }, ...reply.days.slice(1)] }, now)), ["Birthday tea 17:30", "Tomorrow, nothing today"]);
   assert.deepEqual(words(calendarTile({ ...reply, days: [{ ...reply.days[0], events: [{ account: "a", title: null, start: "2026-12-14", end: "2026-12-15", allDay: true, kind: "birthday", tentative: false, location: null }] }] }, now)), ["birthday", "1 today"]);
   assert.deepEqual(words(calendarTile({ ...reply, days: [] }, now)), ["Nothing planned."]);
@@ -165,7 +168,7 @@ test("the calendar's tile: the next thing today with the day on a line, then the
 test("the weather's tile: how warm it is and the sky, and the chance of rain for the next eight hours only", () => {
   const reply = pageReplies()["/api/forecast/here"];
   const face = weatherTile(reply, now);
-  assert.deepEqual(words(face), ["7° drizzle", "Rain, next 8 hours"]);
+  assert.deepEqual(words(face), ["7° drizzle", "Chance of rain, next 8 hours"]);
   assert.equal(picture(face).chances.length, 8);
   assert.deepEqual(picture(face).chances, reply.forecast.hours.slice(0, 8).map((/** @type {any} */ one) => one.rainChance));
   assert.deepEqual(picture(weatherTile(reply, now + 60 * minute)).chances[0], reply.forecast.hours[1].rainChance, "an hour that's gone isn't the next one");

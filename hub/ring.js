@@ -1,7 +1,7 @@
 // @ts-check
 
 /**
- * @typedef {"ok" | "problem" | "unknown"} PartState
+ * @typedef {"ok" | "problem" | "unknown" | "off"} PartState
  * @typedef {{ services: PartState, backup: PartState, alerts: PartState, worst: string | null, doctor: "ok" | "warn" | "problem" | null, fine: number | null, counted: number | null, backupAt: string | null, diskFree: number | null, alertsUp: number | null }} RingState
  * @typedef {{ name: string, state: "ok" | "warn" | "problem" | "off" }} Check
  * @typedef {{ title: string, count: string, line: string, look: boolean }} HealthFace
