@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import type { Features } from "../../config.js";
 import { howGroups, howPage, mostGroupName, mostGroupSays, mostHowGroups } from "./how.js";
@@ -86,6 +86,15 @@ test("README's API test line sends every Jarvis file this test reads, so it pass
   const sent = line.slice(0, line.indexOf("|")).split(" ").slice(3);
   const unsent = read.map((file) => `${jarvisFolder}${file}`).filter((path) => !sent.includes(path));
   assert.deepEqual(unsent, [], `add ${unsent.join(" ")} to the API suite's git ls-files line in README's "Running the tests on the server"`);
+});
+
+test("README's command that rebuilds the MCP server by hand lends its tests every file they read outside mcp/", () => {
+  const command = /`(docker run --rm -u node -v "\$PWD\/mcp:\/repo\/mcp" [^`]*npm test)`/.exec(readFileSync(new URL("README.md", repo), "utf8"))?.[1] ?? "";
+  const lent = [...command.matchAll(/-v "\$PWD\/([^":]+):\/repo\/([^":]+):ro"/g)].map((mount) => (assert.equal(mount[1], mount[2]), mount[1]));
+  const folder = new URL("mcp/src/", repo);
+  const reads = readdirSync(folder).filter((file) => file.endsWith(".test.ts")).flatMap((file) => [...readFileSync(new URL(file, folder), "utf8").matchAll(/"\.\.\/\.\.\/((?:api|\.claude)\/[^"]+)"/g)].map((found) => found[1]));
+  assert.ok(reads.length > 5 && lent.length > 5);
+  assert.deepEqual([...new Set(reads)].filter((path) => !lent.some((one) => path === one || path.startsWith(`${one}/`))), []);
 });
 
 const allOn = { alerts: true, heartbeat: true, dailySummary: true, memoryInbox: true, memoryUpload: true, deals: true, findPhone: true, trains: true, trainAlerts: true, expiryAlerts: true, watchers: true, catchUp: true, modes: true, reminders: true, chores: true, sessions: true, spotify: true, talk: true, wall: true, projector: true, events: true, morning: true, switches: true } satisfies Features;
