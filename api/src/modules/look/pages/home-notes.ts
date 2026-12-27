@@ -10,7 +10,7 @@ import type { Problem } from "../../system/alerts.js";
 import type { BackupState } from "../../system/backup.js";
 import { londonNow } from "../../trains/alerts.js";
 import type { WallTrainWatch } from "../../watchers/train-card.js";
-import { appsFrom } from "../apps.js";
+import { appName, appsFrom } from "../apps.js";
 import { clockOf, cut } from "../parts.js";
 import type { LookNote } from "../types.js";
 
@@ -43,12 +43,10 @@ export const lastMinuteMs = 60_000;
 export const countdownNear = 7;
 export const notesMost = 12;
 
-const nodeNames: Readonly<Record<string, string>> = { caddy: "Caddy", api: "The hub’s API", homepage: "Homepage", adguard: "AdGuard", jellyfin: "Jellyfin", seerr: "Seerr", qbittorrent: "qBittorrent", sonarr: "Sonarr", radarr: "Radarr", prowlarr: "Prowlarr", byparr: "Byparr", kuma: "Uptime Kuma", beszel: "Beszel", "beszel-agent": "Beszel’s agent" };
-
 const weekdayWords = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long" });
 
-export function appName(id: string): string {
-  return nodeNames[id] ?? capital(id);
+export function namesFrom(ids: readonly string[]): string[] {
+  return ids.map((id, index) => (index === 0 ? appName(id) : appName(id).replace(/^The /, "the ")));
 }
 
 export function listWords(names: readonly string[], most = 2): string {
@@ -77,9 +75,9 @@ const sentence = (message: string) => message.replace(/\bWi-Fi\b/g, "Wi‑Fi").r
 function serverNotes(server: ServerSeen | null): LookNote[] {
   if (server === null || server.state === "failed") return [];
   const notes: LookNote[] = [];
-  const names = server.down.map(appName);
+  const names = namesFrom(server.down);
   if (names.length > 0) notes.push({ tone: "bad", what: names.length === 1 ? `${names[0]}’s stopped` : `${names.length} apps have stopped`, since: server.since !== null ? `Since ${server.since}` : names.length === 1 ? "On the server" : listWords(names), tab: "server" });
-  if (server.unwell.length > 0) notes.push({ tone: "bad", what: server.unwell.length === 1 ? `${appName(server.unwell[0])} isn’t well` : `${server.unwell.length} apps aren’t well`, since: server.unwell.length === 1 ? "It’s failing its own check" : listWords(server.unwell.map(appName)), tab: "server" });
+  if (server.unwell.length > 0) notes.push({ tone: "bad", what: server.unwell.length === 1 ? `${appName(server.unwell[0])} isn’t well` : `${server.unwell.length} apps aren’t well`, since: server.unwell.length === 1 ? "It’s failing its own check" : listWords(namesFrom(server.unwell)), tab: "server" });
   return notes;
 }
 

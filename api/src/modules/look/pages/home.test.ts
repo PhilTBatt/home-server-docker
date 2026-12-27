@@ -3,14 +3,16 @@ import { test } from "node:test";
 import type { BeszelRead } from "../../beszel/types.js";
 import type { ForecastHour, ForecastRead } from "../../forecast/types.js";
 import type { CalendarEvent, CalendarRead } from "../../google/calendar.js";
-import type { GoodnightPage } from "../../goodnight/goodnight.js";
+import { goodnightPage, type GoodnightPage } from "../../goodnight/goodnight.js";
 import type { PrinterFacts } from "../../printer/look-facts.js";
 import type { Reminder } from "../../reminders/reminders.js";
 import type { MyTrain } from "../../trains/my-train.js";
 import { serverNodes } from "../../wall/server-map.js";
+import { appName } from "../apps.js";
+import { wakesTomorrow } from "../day-night.js";
 import type { LookAsk, LookBody, LookHome } from "../types.js";
 import { homeNotes, listWords, serverSeen, sinceWhen, type HomeNotesRead } from "./home-notes.js";
-import { homeLook as readerOf, lengthWords, moonWords, nightPage, opensAt, pickNext, printTab, scoreRow, trainTab, underOf, whereLine, type HomeOuting, type HomeParts, type HomePrint, type HomeTrain } from "./home.js";
+import { homeLook as readerOf, lengthWords, moonWords, nightPage, opensAt, pickNext, printTab, scoreRow, serverTab, trainTab, underOf, whereLine, type HomeOuting, type HomeParts, type HomePrint, type HomeTrain } from "./home.js";
 
 const now = new Date("2026-05-12T17:24:00Z");
 const ask: LookAsk = { tab: null, guest: false, now, picked: null };
@@ -280,13 +282,41 @@ const goodnight: GoodnightPage = {
 };
 
 test("the night page is one line about tomorrow, and says only sleep well when it can't know", async () => {
-  const night = (await homeLook({ goodnight: async () => goodnight, wakeAt: () => "06:50", moon: all.moon })(ask)).night;
+  const week = async () => calendar([five], [event("Dentist", "13T08:30", "13T09:00")]);
+  const night = (await homeLook({ calendar: week, goodnight: async () => goodnight, wakeAt: () => "06:50", moon: all.moon })(ask)).night;
   const body = night?.tabs[0].body;
   assert.deepEqual([night?.id, body?.kick, body?.big, body?.sub, body?.rows], ["night", "Tomorrow", "Home day", "I\u2019ll wake you at 06:50.", [["First thing", "09:30"]]]);
   assert.deepEqual([body?.draw?.lit, body?.draw?.growing], [0.95, true]);
-  assert.equal((await homeLook({ goodnight: async () => goodnight, wakeAt: () => null })(ask)).night?.tabs[0].body?.sub, "First thing: Dentist at 09:30.");
+  assert.equal((await homeLook({ calendar: week, goodnight: async () => goodnight, wakeAt: () => null })(ask)).night?.tabs[0].body?.sub, "First thing: Dentist at 09:30.");
   assert.equal((await homeLook({})(ask)).night?.tabs[0].body?.big, "Sleep well");
   assert.equal((await homeLook({ goodnight: async () => goodnight })({ ...ask, guest: true })).night?.tabs[0].body?.big, "Sleep well");
+});
+
+test("from four until he's up the night page is still about the day he's waking to: today, with today's wake time and only what's still to come", async () => {
+  const week = calendar([event("Stand-up", "12T08:30", "12T09:00")], [event("Quiz", "13T18:00", "13T20:00")]);
+  const night = async (at: string) => {
+    const from = new Date(`2026-05-12T${at}:00Z`);
+    const morning = { phase: "before" as const, day: "2026-05-12", at: "06:45", speakSlot: null, upAt: null, by: null, snoozedUntil: null };
+    const office = { days: ["tue"], today: { day: "2026-05-12", weekday: "tue", office: true, oneOff: false }, tomorrow: { day: "2026-05-13", weekday: "wed", office: false, oneOff: false }, oneOffs: [] };
+    const read = (then: Date) => goodnightPage({ calendar: async () => week, office: () => office, leave: { nudge: true, train: "07:44", walk: 12, spare: 3, link: null } }, false, then);
+    const body = (await homeLook({ calendar: async () => week, goodnight: read, wakeAt: (then) => wakesTomorrow(morning, ["tue"], then) })({ ...ask, now: from })).night?.tabs[0].body;
+    return [body?.kick, body?.big, body?.sub, body?.rows];
+  };
+  const rows = [["First thing", "09:30"], ["Leave by", "07:29"]];
+  assert.deepEqual(await night("02:59"), ["Tomorrow", "Office day", "I\u2019ll wake you at 06:45.", rows]);
+  assert.deepEqual(await night("03:01"), ["Today", "Office day", "I\u2019ll wake you at 06:45.", rows]);
+  assert.deepEqual(await night("05:46"), ["Today", "Office day", "First thing: Stand-up at 09:30.", rows], "a wake time that's gone isn't promised");
+  assert.deepEqual(await night("06:31"), ["Today", "Office day", "First thing: Stand-up at 09:30.", [["First thing", "09:30"]]]);
+  assert.deepEqual(await night("08:45"), ["Today", "Office day", "", []], "nor a first thing that's already begun");
+  assert.deepEqual(await night("21:00"), ["Tomorrow", "Home day", "First thing: Quiz at 19:00.", [["First thing", "19:00"]]]);
+});
+
+test("the night page's first thing is the day's first timed event, however many all-day or carried-over things come before it", async () => {
+  const allDay = ["Holiday", "Bank holiday", "A birthday"].map((title) => event(title, "13T00:00", "14T00:00", { allDay: true, start: "2026-05-13", end: "2026-05-14" }));
+  const film = event("Late film", "12T21:00", "13T00:30");
+  const week = calendar([film], [...allDay, film, event("Dentist\u202e  check", "13T10:00", "13T10:30")]);
+  const read = (then: Date) => goodnightPage({ calendar: async () => week }, false, then);
+  for (const at of ["2026-05-12T20:00:00Z", "2026-05-12T22:58:00Z", "2026-05-12T23:01:00Z"]) assert.equal((await homeLook({ calendar: async () => week, goodnight: read })({ ...ask, now: new Date(at) })).night?.tabs[0].body?.rows[0]?.[1], "11:00", at);
 });
 
 const quietRead: HomeNotesRead = { server: null, problems: null, backup: null, print: null, sessions: [], reminders: [], bins: null, parcels: null, countdowns: [], disruption: null, watched: [], jarvis: null };
@@ -328,6 +358,22 @@ test("a timer leaves the notes for its last minute, and a yesterday's failed bac
   const at = (ms: number) => homeNotes({ ...quietRead, reminders: [reminder("pasta", new Date(now.getTime() + ms).toISOString(), { timer: true })] }, now, false).length;
   assert.deepEqual([at(61_000), at(60_000), at(-1)], [1, 0, 0]);
   assert.equal(homeNotes({ ...quietRead, backup: { lastRun: { time: "2026-05-11T03:00:00Z", problem: "x" }, lastSuccess: null } }, now, false)[0].since, "Monday, 04:00");
+});
+
+test("something still going from an earlier day says which day it began", async () => {
+  const next = async (start: string) => bodies(await homeLook({ calendar: async () => calendar([event("Weekend away", start, "13T16:00")]) })(ask)).next.rows[0];
+  assert.deepEqual([await next("12T17:00"), await next("11T17:00"), await next("10T17:00")], [["Started", "18:00"], ["Started", "yesterday at 18:00"], ["Started", "on Sunday at 18:00"]]);
+});
+
+test("an app has one name on Home, in its notes and on the server's page", () => {
+  const down = serverNodes.filter((node) => node.container !== undefined).map((node) => node.id);
+  for (const id of down) {
+    const server = { state: "ok" as const, down: [id], unwell: [], running: 1, all: 2, since: null, memoryPct: null };
+    assert.equal(homeNotes({ ...quietRead, server }, now, false)[0].what, `${appName(id)}\u2019s stopped`);
+    assert.equal(homeNotes({ ...quietRead, server: { ...server, down: [], unwell: [id] } }, now, false)[0].what, `${appName(id)} isn\u2019t well`);
+    assert.equal(serverTab(server, null, () => false, null).body.sub, `${appName(id)}.`);
+  }
+  assert.equal(homeNotes({ ...quietRead, server: { state: "ok", down: [], unwell: ["mcp", "ears"], running: 1, all: 2, since: null, memoryPct: null } }, now, false)[0].since, "The tools and the ears");
 });
 
 test("small words", () => {

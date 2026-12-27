@@ -12,7 +12,7 @@ import type { LeaveView } from "../../trains/leave.js";
 import type { LookAsk, LookPage } from "../types.js";
 import { gapWords, spanWords } from "../day-bits.js";
 import { sleepWords, wakesTomorrow } from "../day-night.js";
-import { beadsOf, thingsOf } from "../day-things.js";
+import { beadsOf, neededWords, thingsOf } from "../day-things.js";
 import { daymapLook, startKey, type DaymapParts } from "./daymap.js";
 
 const day = "2026-05-12";
@@ -195,6 +195,15 @@ test("what happened joins apps that stopped together, leaves out the hub's own n
   assert.deepEqual(beads.map((bead) => [bead.time, bead.name, bead.on]), [["17:52", "2 apps down", false], ["18:10", "Looked it up", false], ["18:28", "You got in", false], ["19:30", "Jellyfin down", true], ["20:10", "Print done", false], ["20:24", "You got in", false]]);
   assert.equal(beadsOf(thingsOf([hubEvent("deal.found", "14:05", { count: 1 }), hubEvent("deal.found", "14:09", { count: 1 })])).length, 1, "the same thing again within ten minutes is one");
   assert.equal(tabOf(await read(full("21:40", { map: undefined }), "21:40"), "What happened")?.body?.state, "empty");
+});
+
+test("apps that only run while Jarvis does aren't down when he quits, and ones that should always be up still are", () => {
+  const stopped = (names: string[]) => thingsOf(names.map((name) => hubEvent("container.stopped", "20:20", { name })));
+  assert.deepEqual(stopped(["jarvis", "ears", "whisper", "kokoro", "openwakeword", "piper"]), []);
+  assert.equal(neededWords(stopped(["ears", "whisper"])), "Nothing went wrong.");
+  assert.deepEqual(stopped(["ears", "jellyfin", "whisper"]).map((one) => one.name), ["Jellyfin down"]);
+  assert.equal(thingsOf([hubEvent("container.unhealthy", "20:20", { name: "api" })])[0].name, "The hub unwell", "by the server page's name for it");
+  assert.equal(thingsOf([hubEvent("container.unhealthy", "20:20", { name: "openwakeword" })])[0].name, "The wake word unwell");
 });
 
 test("the sleep left is said right when it's short, and not at all in the daytime", () => {

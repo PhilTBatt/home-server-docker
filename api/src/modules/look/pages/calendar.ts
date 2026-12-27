@@ -84,10 +84,20 @@ export function inLanes<T extends { from: number; to: number }>(spans: readonly 
   return sorted;
 }
 
+function carriedWords(event: CalendarEvent, date: string): string | null {
+  if (event.allDay || londonDay(new Date(event.start)) >= date) return null;
+  return londonDay(new Date(event.end)) > date ? "all day" : `until ${clockIn(event.end)}`;
+}
+
+function endWords(event: CalendarEvent, now: Date): string {
+  const end = Date.parse(event.end);
+  return end - Date.parse(event.start) < 24 * 60 * 60_000 ? clockIn(event.end) : whenWords(end, now, false).replace("Tomorrow", "tomorrow");
+}
+
 function listOf(day: CalendarDay, guest: boolean, parcels: number): { list: ListDraw[]; extra: number } {
   const all: ListDraw[] = day.events.map((event) => {
     const span = spanIn(event, day.date);
-    return { time: event.allDay ? "All day" : clockIn(event.start), title: titleOf(event, guest), tone: eventTone(event, guest), from: span === null ? null : span.from };
+    return { time: event.allDay ? "All day" : capital(carriedWords(event, day.date) ?? clockIn(event.start)), title: titleOf(event, guest), tone: eventTone(event, guest), from: span === null ? null : span.from };
   });
   if (parcels > 0) all.splice(all.filter((one) => one.from === null).length, 0, { time: "Parcel", title: parcels === 1 ? "One due" : `${capital(numberWords(parcels))} due`, tone: "media", from: null });
   const room = all.length > listMost || day.more > 0 ? listMost - 1 : listMost;
@@ -135,13 +145,14 @@ function mainEvent(day: CalendarDay, more: DayExtras): CalendarEvent | null {
 function daySub(day: CalendarDay, main: CalendarEvent | null, more: DayExtras): string {
   if (day.events.length === 0) return bankHolidayOn(day.date) !== null ? "It\u2019s a bank holiday." : more.parcels > 0 ? "Just a parcel to take in." : "Nothing in the calendar.";
   if (main === null) return "That\u2019s all done for today.";
-  if (more.guest) return main.allDay ? "Busy all day." : `Busy at ${clockIn(main.start)}.`;
+  const carried = carriedWords(main, day.date);
+  if (more.guest) return main.allDay ? "Busy all day." : `Busy ${carried ?? `at ${clockIn(main.start)}`}.`;
   const title = titleOf(main, false);
-  if (main.allDay) return `${title}, all day.`;
+  if (main.allDay || carried !== null) return `${title}, ${carried ?? "all day"}.`;
   const started = Date.parse(main.start) <= more.now.getTime();
   const outing = more.outings.find((one) => one.title === main.title && one.startMs === Date.parse(main.start) && one.startMs > more.now.getTime());
   const coming = comingWords(main);
-  return sentences([started ? `${title}, until ${clockIn(main.end)}.` : `${title} at ${clockIn(main.start)}.`, outing === undefined ? null : outing.leaveMs <= more.now.getTime() ? "Leave now." : `Leave ${outing.walk.about ? "by about" : "by"} ${outing.leaveAt}.`, coming === null ? null : `${coming} coming.`]);
+  return sentences([started ? `${title}, until ${endWords(main, more.now)}.` : `${title} at ${clockIn(main.start)}.`, outing === undefined ? null : outing.leaveMs <= more.now.getTime() ? "Leave now." : `Leave ${outing.walk.about ? "by about" : "by"} ${outing.leaveAt}.`, coming === null ? null : `${coming} coming.`]);
 }
 
 export function dayWords(day: CalendarDay, more: DayExtras): LookWords & { tone: LookTone } {
@@ -344,7 +355,8 @@ export function calendarLook(parts: CalendarParts): LookReader | undefined {
 function pastSub(day: CalendarDay, guest: boolean): string {
   if (guest) return "Been and gone.";
   const main = day.events.find((event) => !event.allDay && dayKind(event) !== "work") ?? day.events[0];
-  return main.allDay ? `${titleOf(main, false)}, all day.` : `${titleOf(main, false)} was at ${clockIn(main.start)}.`;
+  const carried = main.allDay ? "all day" : carriedWords(main, day.date);
+  return carried !== null ? `${titleOf(main, false)}, ${carried}.` : `${titleOf(main, false)} was at ${clockIn(main.start)}.`;
 }
 
 export function weatherOn(ahead: Ahead | null, date: string): string | null {

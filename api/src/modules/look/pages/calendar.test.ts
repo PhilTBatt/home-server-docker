@@ -78,6 +78,27 @@ test("a lifted day says what's on, when to leave, and what else that day has", a
   assert.equal(bodyIn(late, "tuesday").sub, "That\u2019s all done for today.");
 });
 
+test("something that began on an earlier day says all day, or until when it ends, never the time it began", async () => {
+  const away = timed("Weekend away", "2026-12-25T18:00", "2026-12-27T16:00");
+  const over = <T extends { date: string; events: CalendarEvent[] }>(days: T[]) => days.map((day) => (["2026-12-26", "2026-12-27"].includes(day.date) ? { ...day, events: [away] } : day));
+  const read = { ...readOf([away]), days: over(readOf([away]).days) };
+  const month = { ...monthRead([away]), days: over(monthRead([away]).days) };
+  const said = async (more: Partial<LookAsk> = {}) => {
+    const found = await page({ calendar: calendar(read, month) }, more);
+    return { subs: ["friday", "saturday", "sunday"].map((tab) => bodyIn(found, tab)?.sub), times: daysIn(found).flatMap((day) => day.list.map((one) => one.time)), page: found };
+  };
+  const his = await said();
+  assert.deepEqual([his.subs, his.times], [["Weekend away at 18:00.", "Weekend away, all day.", "Weekend away, until 16:00."], ["18:00", "All day", "Until 16:00"]]);
+  assert.deepEqual((await said({ guest: true })).subs, ["Busy at 18:00.", "Busy all day.", "Busy until 16:00."]);
+  assert.equal((await said({ now: new Date("2026-12-25T20:00:00Z") })).subs[0], "Weekend away, until Sunday.", "on the day it began, the day it ends");
+  assert.equal((await said({ now: new Date("2026-12-26T09:00:00Z") })).subs[1], "Weekend away, all day.");
+  const past = await said({ now: new Date("2026-12-28T09:00:00Z"), tab: "month" });
+  const picks = (bodyIn(past.page, "month").draw as { picks: Record<string, { sub: string }> }).picks;
+  assert.deepEqual(["2026-12-25", "2026-12-26", "2026-12-27"].map((day) => picks[day].sub), ["Weekend away was at 18:00.", "Weekend away, all day.", "Weekend away, until 16:00."]);
+  const gig = timed("Gig", "2026-12-22T19:00", "2026-12-23T01:00");
+  assert.equal(bodyIn(await page({ calendar: calendar(readOf([gig])) }, { now: new Date("2026-12-22T20:00:00Z") }), "tuesday").sub, "Gig, until 01:00.", "a late night still says its time");
+});
+
 test("a guest gets the times and nothing that says what they are", async () => {
   let told = 0;
   const parts: CalendarParts = { calendar: calendar(), reminders: () => list, office: () => true, outings: async () => (told++, []), parcels: async () => (told++, []), bins: async () => (told++, null as never) };

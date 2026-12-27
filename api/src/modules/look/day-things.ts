@@ -1,6 +1,6 @@
 import { numberWords } from "../forecast/words.js";
 import type { HubEvent } from "../events/feed.js";
-import { appName } from "../morning/last-night.js";
+import { alwaysOn, appName } from "./apps.js";
 import { clockOf, cut } from "./parts.js";
 import type { LookTone } from "./types.js";
 
@@ -58,7 +58,7 @@ function plainThing(event: HubEvent): Omit<Thing, "at"> | null {
 
 function stoppedThings(events: readonly HubEvent[]): Thing[] {
   const things: { at: number; last: number; names: string[] }[] = [];
-  for (const event of events.filter((one) => one.kind === "container.stopped")) {
+  for (const event of events.filter((one) => one.kind === "container.stopped" && alwaysOn.has(String(one.facts.name)))) {
     const at = Date.parse(event.at);
     const name = String(event.facts.name);
     const open = things.at(-1);

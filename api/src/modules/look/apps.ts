@@ -31,6 +31,7 @@ export const appNames: Readonly<Record<string, string>> = {
 };
 
 export const cityApps = serverNodes.filter((node) => node.container !== undefined);
+export const alwaysOn: ReadonlySet<string> = new Set(cityApps.filter((node) => node.container === "always").map((node) => node.id));
 export type AppState = "up" | "down" | "unwell" | "off" | "unknown";
 export type App = { id: string; name: string; district: District; state: AppState; mb: number | null; cpu: number | null };
 export type Apps = { sees: "ok" | "off" | "failed"; why: string | null; all: App[]; down: App[]; unwell: App[]; running: number; meant: number };

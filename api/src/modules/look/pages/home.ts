@@ -10,7 +10,7 @@ import type { ForecastRead } from "../../forecast/types.js";
 import { capital, degreesWords, isWetSky } from "../../forecast/words.js";
 import { londonDay, type CalendarEvent, type CalendarRead } from "../../google/calendar.js";
 import { clockIn, comingWords, dayKind, nextEvent, ownColour, type DayKind } from "../../google/day-facts.js";
-import type { GoodnightPage } from "../../goodnight/goodnight.js";
+import { nightEndsMinutes, noonMinutes, type GoodnightPage } from "../../goodnight/goodnight.js";
 import { isFootball, type Outing } from "../../outings/outings.js";
 import type { Reminder } from "../../reminders/reminders.js";
 import type { Session } from "../../sessions/sessions.js";
@@ -21,11 +21,12 @@ import { londonNow } from "../../trains/alerts.js";
 import { afterWords, firstLine } from "../../trains/my-train-words.js";
 import { partOfDay } from "../../wall/picture.js";
 import type { WallTrainWatch } from "../../watchers/train-card.js";
+import { whenWords } from "../apps.js";
 import type { HomeReader } from "../look.js";
 import { bodyOf, cut, emptyBody, failedBody, pageOf, within } from "../parts.js";
 import type { LookAsk, LookBody, LookPage, LookTab, LookTone } from "../types.js";
 import { goingWell } from "./printer.js";
-import { appName, homeNotes, listWords, serverSeen, type ServerSeen, type StoppedEvent, type Unheard } from "./home-notes.js";
+import { homeNotes, listWords, namesFrom, serverSeen, type ServerSeen, type StoppedEvent, type Unheard } from "./home-notes.js";
 
 export type HomeTrainRow = { leaves: string; expected: string | null; late: number | null; delayed: boolean; cancelled: boolean; platform: string | null };
 export type HomeTrain = {
@@ -175,7 +176,7 @@ export function nextTab(read: NextRead, now: Date): HomeTab {
     sub: said(guest ? null : long || (on && !football) ? `${title}.` : null, mine !== null && mine.walk.about ? `It\u2019s about a ${mine.walk.minutes}\u00a0minute walk.` : null, dry, missing),
     rows: [
       guest ? null : ["Coming", comingWords(event)],
-      on ? ["Started", start] : ["Ends", end],
+      on ? ["Started", londonDay(new Date(event.start)) === londonDay(now) ? start : whenWords(event.start, now)] : ["Ends", end],
       football ? scoreRow(read.score, now) : null,
       then === undefined ? null : ["Then", `${cut(plain(then.title ?? "Busy"), 22)}, ${clockIn(then.start)}`],
     ],
@@ -276,8 +277,8 @@ export function trainTab(read: HomeTrain | null, now: Date, office: boolean): Ho
 export function serverTab(seen: ServerSeen, problems: readonly Problem[] | null, canRestart: (down: readonly string[]) => boolean, memoryBytes: number | null, unheard: readonly Unheard[] = []): HomeTab {
   const tab = (body: LookBody): HomeTab => ({ id: "server", name: "Server", body, due: never });
   if (seen.state === "failed") return tab(failedBody("the server"));
-  const down = seen.down.map(appName);
-  const unwell = seen.unwell.map(appName);
+  const down = namesFrom(seen.down);
+  const unwell = namesFrom(seen.unwell);
   const worry = (problems ?? []).find((problem) => ["disk-low", "memory-low"].includes(problem.code)) ?? null;
   const total = memoryBytes === null || memoryBytes <= 0 ? null : memoryBytes / gigabyte;
   const memory = seen.memoryPct === null ? null : total === null ? `${Math.round(seen.memoryPct)}%` : `${((seen.memoryPct * total) / 100).toFixed(1)} of ${Math.round(total)}\u00a0GB`;
@@ -339,16 +340,24 @@ export function opensAt(tabs: readonly HomeTab[]): string | null {
   return (soon ?? bad ?? next ?? after ?? working.find((tab) => tab.id === "outside") ?? working[0] ?? tabs[0])?.id ?? null;
 }
 
-export function nightPage(goodnight: GoodnightPage | null, ahead: Ahead | null, moon: HomeMoon | null, now: Date, under: string, guest: boolean, wakeAt: string | null = null): LookPage {
+export function nightOf(now: Date): Date {
+  const { minutes } = londonNow(now);
+  return minutes >= nightEndsMinutes && minutes < noonMinutes ? new Date(now.getTime() - (minutes - nightEndsMinutes + 1) * minuteMs) : now;
+}
+
+export function nightPage(goodnight: GoodnightPage | null, ahead: Ahead | null, moon: HomeMoon | null, now: Date, under: string, guest: boolean, wakes: string | null = null, calendar: CalendarRead | null = null): LookPage {
   const tomorrow = goodnight?.tomorrow ?? null;
   const known = !guest && goodnight !== null && goodnight.guest !== true && tomorrow !== null;
-  const first = known ? (tomorrow.items.find((item) => item.time !== null && item.kind === "event") ?? tomorrow.afternoon?.items.find((item) => item.time !== null && item.kind === "event") ?? null) : null;
-  const leave = known ? (tomorrow.items.find((item) => item.kind === "leave") ?? null) : null;
+  const begun = nightOf(now) !== now;
+  const still = (time: string | null): string | null => (time !== null && (!begun || time > clockIn(now.toISOString())) ? time : null);
+  const wakeAt = still(wakes);
+  const first = known ? (calendar?.days.find((day) => day.date === tomorrow.date)?.events.find((event) => !event.allDay && londonDay(new Date(event.start)) === tomorrow.date && Date.parse(event.start) > now.getTime()) ?? null) : null;
+  const leaveBy = known ? still(tomorrow.items.find((item) => item.kind === "leave")?.time ?? null) : null;
   const rain = guest || ahead === null ? null : rainRow(ahead, now);
   const big = !known ? "Sleep well" : tomorrow.office === null ? tomorrow.weekday : tomorrow.office ? "Office day" : "Home day";
-  const line = !known ? null : wakeAt !== null ? `I\u2019ll wake you at ${wakeAt}.` : first !== null ? `First thing: ${plain(first.title)} at ${first.time}.` : null;
+  const line = !known ? null : wakeAt !== null ? `I\u2019ll wake you at ${wakeAt}.` : first !== null ? `First thing: ${cut(plain(first.title ?? "Busy"), 40)} at ${clockIn(first.start)}.` : null;
   const draw = { thing: "night", words: "Goodnight", lit: moon?.lit ?? null, growing: moon === null ? null : moon.phase.startsWith("waxing") || moon.phase === "first quarter" };
-  const body = bodyOf({ kick: known ? "Tomorrow" : "Goodnight", big, sub: line ?? "", rows: [first === null ? null : ["First thing", `${first.time}`], leave === null || leave.time === null ? null : ["Leave by", leave.time], rain], tone: "civic", draw });
+  const body = bodyOf({ kick: !known ? "Goodnight" : begun ? "Today" : "Tomorrow", big, sub: line ?? "", rows: [first === null ? null : ["First thing", clockIn(first.start)], leaveBy === null ? null : ["Leave by", leaveBy], rain], tone: "civic", draw });
   return pageOf({ id: "night", title: "Goodnight", under, now, guest, tabs: [{ id: "night", name: "Goodnight", body }] });
 }
 
@@ -396,7 +405,7 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
       his(parts.printer),
       his(() => parts.bins?.(now, guest) ?? null),
       his(() => parts.countdowns?.(now) ?? []),
-      his(() => parts.goodnight?.(now) ?? null),
+      his(() => parts.goodnight?.(nightOf(now)) ?? null),
       his(() => parts.morning?.(ask) ?? null),
       his(() => parts.leave?.(ask) ?? null),
     ]);
@@ -436,7 +445,7 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
       }, now, guest),
       morning,
       leave,
-      night: safely(() => nightPage(goodnight, ahead, moon, now, under, guest, guest ? null : quietly(() => parts.wakeAt?.(now) ?? null, null)), () => nightPage(null, null, null, now, under, guest)),
+      night: safely(() => nightPage(goodnight, ahead, moon, now, under, guest, guest ? null : quietly(() => parts.wakeAt?.(nightOf(now)) ?? null, null), calendar), () => nightPage(null, null, null, now, under, guest)),
     };
   };
 }
