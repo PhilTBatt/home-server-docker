@@ -206,6 +206,8 @@ check "the log holds numbers, times and results only" "1" "$(grep -c '"did":"app
 check_lacks "never a subject" "lights" "$(cat "$server/api/data/patches/log.jsonl")"
 output=$(run list)
 check_has "afterwards nothing is waiting, and the number has moved on" "Next patch number: 44." "$output"
+output=$(run undo lights <<< y)
+check "undo with a batch's name after it does nothing, since it can only take out all of the last run, and says so" "1|undo takes out everything the last apply put in and can't pick out one batch, so nothing was done. For all of it: bash host/patches.sh undo|41: the start|42: the lights dim|43: the lights brighten" "$?|$output|$(subjects)"
 
 deliver lights
 output=$(run list)

@@ -85,7 +85,7 @@ Just before it moves the repo on, it looks again for changes that aren't committ
 ## The commands
 - `bash host/patches.sh` or `list`: what's waiting, in what order, what's already in and as which numbers, what can't go in yet, and anything added to the build list by voice. If the last run stopped part way, it says that first.
 - `bash host/patches.sh apply`: as above. `--yes` skips the one question, for a run with no terminal, and leaves clashes for a chat. `--fix` has Claude Code fit them together even then; `--no-fix` never does.
-- `bash host/patches.sh undo`: takes the last batch back out with new commits that reverse it, rebuilds and restarts. It says which patches changed saved data.
+- `bash host/patches.sh undo`: takes the last batch back out with new commits that reverse it, rebuilds and restarts. It says which patches changed saved data. It takes out everything the last `apply` put in, so two batches that went in together come out together. With a batch's name after it, it does nothing and says so (patch 877).
 - `bash host/patches.sh note "words"`: your remark on the last batch.
 - `bash host/patches.sh stats`: how many runs, how many went in first time, how long they took, what stopped the others, your notes, the slowest step, and what each step usually takes and its longest.
 - `bash host/patches.sh fit`: whether everything lines up (below).

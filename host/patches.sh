@@ -1794,7 +1794,11 @@ git_agrees() {
 
 undo() {
   local yes=no
-  [ "${1:-}" = --yes ] && yes=yes
+  case "${1:-}" in
+    "") ;;
+    --yes) yes=yes ;;
+    *) stop "undo takes out everything the last apply put in and can't pick out one batch, so nothing was done. For all of it: bash host/patches.sh undo" ;;
+  esac
   guards
   resume
   local before tip first last data_changed
