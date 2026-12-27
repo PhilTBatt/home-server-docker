@@ -5,6 +5,7 @@ import { calendarLook, type CalendarParts } from "./calendar.js";
 import { daymapLook, type DaymapParts } from "./daymap.js";
 import { dealsLook, type DealsLookParts } from "./deals.js";
 import { departuresLook, type DeparturesParts } from "./departures.js";
+import { driveLook } from "./drive.js";
 import { gamesLook, type GamesParts } from "./games.js";
 import { homeLook, type HomeParts } from "./home.js";
 import { howLook, type HowParts } from "./how.js";
@@ -61,6 +62,7 @@ export function lookPages(parts: LookParts): LookPages {
     dealwatch: dealsLook(parts.dealwatch),
     settings: settingsLook(parts.settings),
     overnight: overnightLook(parts.overnight),
+    drive: driveLook(),
   };
 }
 

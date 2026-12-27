@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#05070b">
+    <title>Drive mode</title>
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="drive.css">
+    <script type="module" src="drive.js"></script>
+  </head>
+  <body class="drv-page">
+    <main id="drv-view" class="drv-view"></main>
+    <div id="drv-sticks" class="drv-sticks" hidden></div>
+    <button id="drv-open" class="drv-open" type="button" hidden>Menu</button>
+    <button id="drv-again" class="drv-again" type="button" hidden>Run the pretend robot here</button>
+    <p id="drv-said" class="drv-said" role="status" hidden></p>
+    <section id="drv-menu" class="drv-menu" aria-label="Menu" hidden></section>
+    <section id="drv-ready" class="drv-ready" aria-labelledby="drv-title">
+      <div class="drv-ready-in">
+        <a id="drv-back" class="drv-back" href="/#workshop">Workshop</a>
+        <h1 id="drv-title" class="drv-title">Drive mode</h1>
+        <p id="drv-lead" class="drv-lead">Finding the hub</p>
+        <ul id="drv-list" class="drv-list" hidden>
+          <li id="drv-robot" class="drv-item"><span class="drv-name">Robot</span><span id="drv-robot-says" class="drv-says"></span></li>
+          <li id="drv-cameras" class="drv-item"><span class="drv-name">Cameras</span><span id="drv-cameras-say" class="drv-says"></span></li>
+          <li id="drv-controller" class="drv-item"><span class="drv-name">Controller</span><span id="drv-controller-says" class="drv-says"></span></li>
+        </ul>
+        <div id="drv-go" class="drv-go" hidden>
+          <button id="drv-start" class="drv-start" type="button">Start</button>
+          <button id="drv-pretend" class="drv-other" type="button" hidden>Drive the pretend robot</button>
+        </div>
+        <p id="drv-links" class="drv-links" hidden><a id="drv-camera" href="drive-camera.html">Use this device as a camera</a><a id="drv-try" href="drive-try.html">Try a controller</a><a id="drv-room" href="drive-pretend.html">The pretend robot's own page</a></p>
+      </div>
+    </section>
+  </body>
+</html>

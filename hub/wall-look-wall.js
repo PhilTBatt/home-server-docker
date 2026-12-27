@@ -12,6 +12,7 @@ import { tellTab } from "./wall-opened.js";
 import { isLowPower } from "./wall-low-power.js";
 import { isLookDrawer } from "./wall-preact.js";
 import { showTiny, tinyUp } from "./wall-tiny.js";
+import { driveUp, showDrive } from "./wall-drive.js";
 
 /** @typedef {import("./wall-cards.js").Opened} Opened */
 /** @typedef {import("./wall-logic.js").WallPicture} WallPicture */
@@ -95,7 +96,7 @@ export function createWallLook(parts) {
     frame: (run) => requestAnimationFrame(run),
     cancel: (id) => cancelAnimationFrame(id),
     makeCanvas: (wide, tall) => Object.assign(document.createElement("canvas"), { width: wide, height: tall }),
-    visible: () => !document.hidden && !tinyUp(show.now()),
+    visible: () => !document.hidden && !tinyUp(show.now()) && !driveUp(show.now()),
     held: () => parts.held?.() === true,
     picked: (page, tab) => {
       if (!stepsByPhone.includes(page)) return void tellTab(page, tab, { touching: parts.touching });
@@ -192,6 +193,7 @@ export function createWallLook(parts) {
         if (!at.locked && look === "new") show.feed.follow({ id: null, tab: null, home: true });
         stage.classList.toggle("lk-on", false);
         showTiny(box, false);
+        showDrive(box, false);
         return false;
       }
       if (wantedAt === -Infinity) wantedAt = now;
@@ -246,13 +248,14 @@ export function createWallLook(parts) {
       box.hidden = !covering;
       stage.classList.toggle("lk-on", covering);
       showTiny(box, covering && tinyUp(show.now()));
+      showDrive(box, covering && !guest && driveUp(show.now()));
       return covering;
     },
     covers: () => covering,
     waiting: () => wantedAt !== -Infinity && !show.ready(),
     morning: () => covering && show.now()?.page === "morning",
     /** @param {boolean} [all] */
-    targets: (all) => (covering && !tinyUp(show.now()) ? show.targets(all) : []),
+    targets: (all) => (covering && !tinyUp(show.now()) && !driveUp(show.now()) ? show.targets(all) : []),
     /** @param {{ kind: string, key: string }} target @returns {boolean} */
     tap: (target) => covering && show.tap(target),
     turns: () => covering && show.can("turns"),

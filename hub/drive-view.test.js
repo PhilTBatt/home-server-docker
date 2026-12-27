@@ -1,0 +1,445 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { afterEach, test } from "node:test";
+import { fakeCanvas, fakeClock, fakeHub, lookOf, pictured, replied, settle } from "./drive-rig.js";
+import { stopWords, times } from "./drive-shared.js";
+import { ageOf, areaOf, createEyes, createLooks, createTrips, createView, delayWords, fitIn, holdWords, nextAfter, nextEye, saysFor, troubleOf, troubleWords } from "./drive-view.js";
+import { PageDocument, PageElement, PageTarget, pageEvent } from "./page-dom.js";
+
+const read = (/** @type {string} */ name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+const silent = { trips: createTrips(), failed: () => undefined, heard: () => undefined };
+
+test("the next view is the one after this in the hub's own order, round again at the end, and there's none with one camera", () => {
+  assert.equal(nextEye(lookOf())?.id, "room");
+  assert.equal(nextEye(lookOf({ view: "room" }))?.id, "robot");
+  assert.equal(nextEye(lookOf({ cameras: lookOf().cameras.slice(0, 1) })), null);
+  assert.equal(nextEye(null), null);
+});
+
+test("a picture fills a wide screen, and on an upright phone it's at the top with a little cut from the sides, never most of it", () => {
+  const picture = { width: 640, height: 480 };
+  assert.deepEqual(fitIn(picture, areaOf(1920, 1080)), { x: 0, y: -180, w: 1920, h: 1440 });
+  assert.deepEqual(fitIn(picture, areaOf(844, 390)), { x: 0, y: -121.5, w: 844, h: 633 });
+  assert.deepEqual(areaOf(390, 844), { x: 0, y: 0, w: 390, h: 390 });
+  const up = fitIn(picture, areaOf(390, 844));
+  assert.deepEqual([up.w, up.h, up.x], [520, 390, -65]);
+  const tall = fitIn({ width: 480, height: 640 }, areaOf(1920, 1080));
+  assert.ok(tall.w < 1920 && Math.abs(tall.h - 1080 * 1.34) < 1, "a phone held upright on the robot is shown whole enough to drive by, with dark at the sides");
+});
+
+test("the delay is the hub's own age for the picture, the way back and the time since, in plain words", () => {
+  const trips = createTrips();
+  assert.equal(trips.least(), 0);
+  for (const ms of [90, 30, 200]) trips.note(ms);
+  assert.equal(trips.least(), 30, "a request that was held open says nothing about the signal, so the shortest one counts");
+  for (let at = 0; at < 60; at++) trips.note(80);
+  assert.equal(trips.least(), 80, "and an old good one is forgotten");
+  assert.equal(ageOf({ n: 1, picture: { width: 1, height: 1 }, ageMs: 40, backMs: 15, gotAt: 1000 }, 1100), 155);
+  assert.deepEqual([delayWords(4), delayWords(83), delayWords(420), delayWords(2549)], ["10 ms", "80 ms", "420 ms", "2.5 s"]);
+});
+
+test("what an answer means is said in plain words", () => {
+  assert.deepEqual([401, 403, 404, 409, 423, 500, 502].map(troubleOf), ["login", "login", "switch", "guests", "locked", "lost", "lost"]);
+  for (const [big, small] of Object.values(troubleWords)) assert.ok(big.length > 5 && big.length < 40 && small.length > 5);
+});
+
+test("every stop has its words in the middle, and the ones that matter don't fade", () => {
+  const says = (/** @type {any} */ look, /** @type {any} */ more = {}) => saysFor({ look: look === null ? null : lookOf(look), trouble: null, ageMs: 60, hold: null, ...more });
+  for (const stopped of /** @type {(keyof typeof stopWords)[]} */ (Object.keys(stopWords))) {
+    const said = says({ stopped, on: stopped !== "off" });
+    assert.equal(said.big, stopWords[stopped]);
+    assert.equal(said.firm, stopped !== "let-go", stopped);
+  }
+  assert.deepEqual(says({ stopped: null }), { big: "", small: "", firm: false }, "nothing over the picture while it's moving");
+  for (const [kind, words] of Object.entries(holdWords)) assert.equal(says({}, { hold: kind }).small, words);
+  assert.equal(says({}, { hold: "tilt" }).small, "");
+  assert.deepEqual(says({ stopped: "menu" }, { menus: true }), { big: "", small: "", firm: true }, "a page with the menu on it needs no words about it");
+  assert.match(says({ stopped: "no-robot", want: "pretend" }).small, /pretend/);
+  assert.equal(says({}, { trouble: "lost" }).big, "Can't reach the hub");
+  assert.equal(says(null).small, "Finding the hub");
+});
+
+test("an old picture, one that hasn't come and no camera at all each say so, driving or not", () => {
+  const says = (/** @type {any} */ look, /** @type {number | null} */ ageMs) => saysFor({ look: lookOf(look), trouble: null, ageMs, hold: "pad" });
+  assert.equal(says({ stopped: null }, times.pictureOldMs).big, "");
+  assert.equal(says({ stopped: null }, times.pictureOldMs + 1).big, "This picture is 2 seconds old");
+  assert.equal(says({}, 3400).small, "This picture is 3 seconds old");
+  assert.equal(says({ stopped: null }, null).big, "Waiting for a picture from Robot");
+  assert.equal(says({ stopped: null, cameras: [], view: null }, null).big, "No camera is on yet");
+  assert.equal(says({ stopped: "near" }, 3400).big, stopWords.near);
+  for (const age of [3400, null]) assert.equal(says({}, age).firm, true);
+});
+
+test("a second request is always one picture ahead of the first", () => {
+  assert.deepEqual([nextAfter(-1, []), nextAfter(-1, [-1]), nextAfter(5, [5]), nextAfter(9, [5])], [-1, 0, 6, 9]);
+});
+
+test("two requests are on the go at once, the newest picture wins, and a late one is dropped and shut", async () => {
+  const { clock, pass, pictures, slow } = fakeClock();
+  const hub = fakeHub();
+  /** @type {string[]} */
+  const heard = [];
+  const eyes = createEyes({ ...silent, ask: hub.ask, clock, heard: (id) => heard.push(id) });
+  eyes.watch([{ id: "robot", lanes: 2, gapMs: 0 }]);
+  await settle();
+  assert.deepEqual(hub.open().map((one) => one.path), ["/api/drive/cameras/robot/frame?after=-1", "/api/drive/cameras/robot/frame?after=0"]);
+  const [first, second] = hub.open();
+  second.answer(pictured(7));
+  await settle();
+  first.answer(pictured(6));
+  await settle();
+  assert.deepEqual([eyes.shot("robot")?.n, pictures.map((one) => one.name), heard], [7, ["picture 7"], ["robot"]], "the late one isn't even opened");
+  assert.equal(hub.open().length, 2);
+  assert.deepEqual(hub.open().map((one) => one.path.split("=")[1]).sort(), ["7", "8"]);
+  let go = () => {};
+  slow((name) => (name === "picture 8" ? new Promise((done) => (go = () => done(undefined))) : Promise.resolve()));
+  const [a, b] = hub.open();
+  a.answer(pictured(8));
+  await settle();
+  b.answer(pictured(9));
+  await settle();
+  go();
+  await settle();
+  assert.equal(eyes.shot("robot")?.n, 9, "one that took longer to open doesn't take the screen back");
+  assert.deepEqual(pictures.map((one) => [one.name, one.shut]), [["picture 7", true], ["picture 9", false], ["picture 8", true]]);
+  eyes.watch([]);
+  await pass(100);
+  assert.deepEqual([hub.open().length, pictures.every((one) => one.shut), eyes.shot("robot")], [0, true, null], "nothing's asked for or kept once nobody's looking");
+});
+
+test("with nothing new it starts from the beginning, so a camera or a hub that counts from one again is still seen", async () => {
+  const { clock, pass } = fakeClock();
+  const hub = fakeHub();
+  const eyes = createEyes({ ...silent, ask: hub.ask, clock });
+  eyes.watch([{ id: "robot", lanes: 1, gapMs: 0 }]);
+  await settle();
+  hub.open()[0].answer(pictured(900));
+  await settle();
+  assert.match(hub.open()[0].path, /after=900$/);
+  hub.open()[0].answer(new Response(null, { status: 204 }));
+  await settle();
+  assert.equal(hub.open().length, 0, "and never in a tight loop");
+  await pass(200);
+  assert.match(hub.open()[0].path, /after=-1$/);
+  hub.open()[0].answer(pictured(900));
+  await settle();
+  assert.match(hub.open()[0].path, /after=900$/, "the same picture again isn't a new one");
+  hub.open()[0].answer(new Response(null, { status: 204 }));
+  await pass(200);
+  hub.open()[0].answer(pictured(1));
+  await settle();
+  assert.equal(eyes.shot("robot")?.n, 1);
+  eyes.watch([]);
+});
+
+test("the small picture is asked for a few times a second, and at once when it becomes the big one", async () => {
+  const { clock, pass } = fakeClock();
+  const hub = fakeHub();
+  const eyes = createEyes({ ...silent, ask: hub.ask, clock });
+  eyes.watch([{ id: "room", lanes: 1, gapMs: 250 }]);
+  await settle();
+  hub.open()[0].answer(pictured(1));
+  await pass(200);
+  assert.equal(hub.open().length, 0);
+  eyes.watch([{ id: "room", lanes: 2, gapMs: 0 }]);
+  await settle();
+  assert.equal(hub.open().length, 2);
+  assert.equal(eyes.shot("room")?.n, 1, "with the picture it already had still there");
+  eyes.watch([{ id: "room", lanes: 1, gapMs: 250 }]);
+  for (const one of hub.open()) one.answer(new Response(null, { status: 204 }));
+  await pass(300);
+  assert.equal(hub.open().length, 1);
+  eyes.watch([]);
+});
+
+test("a camera that's gone is asked for gently, a refusal is told, and a request that hangs is given up on", async () => {
+  const { clock, pass } = fakeClock();
+  const hub = fakeHub();
+  /** @type {string[]} */
+  const told = [];
+  const eyes = createEyes({ ...silent, ask: hub.ask, clock, failed: (is) => told.push(is) });
+  eyes.watch([{ id: "robot", lanes: 1, gapMs: 0 }]);
+  await settle();
+  hub.open()[0].answer(replied({ error: "No camera of that name is on" }, 404));
+  await pass(400);
+  assert.deepEqual([hub.open().length, told], [0, []]);
+  await pass(100);
+  hub.open()[0].answer(replied({ error: "Not while guests are here" }, 409));
+  await settle();
+  assert.deepEqual(told, ["guests"]);
+  await pass(500);
+  const [hung] = hub.open();
+  await pass(8100);
+  assert.deepEqual([hung.open, hub.open().length], [false, 1]);
+  eyes.watch([]);
+});
+
+test("the look is asked for past the last one, no sooner than a tenth of a second after the last ask, and an older one that comes late is left out", async () => {
+  const { clock, pass } = fakeClock();
+  const hub = fakeHub();
+  /** @type {number[]} */
+  const heard = [];
+  const looks = createLooks({ ...silent, ask: hub.ask, clock, heard: (look) => heard.push(look.n) });
+  looks.start();
+  await settle();
+  assert.equal(hub.open()[0].path, "/api/drive/live?after=-1");
+  hub.open()[0].answer(replied(lookOf({ n: 40 })));
+  await pass(99);
+  assert.equal(hub.open().length, 0);
+  await pass(1);
+  assert.match(hub.open()[0].path, /after=40$/);
+  looks.seen(55);
+  hub.open()[0].answer(replied(lookOf({ n: 50 })));
+  await pass(100);
+  assert.deepEqual(heard, [40], "the page's own change is already newer");
+  assert.match(hub.open()[0].path, /after=55$/);
+  await pass(times.lookWaitMs);
+  hub.open()[0].answer(replied(lookOf({ n: 3 })));
+  await pass(100);
+  assert.deepEqual(heard, [40, 3], "one held the whole time with nothing past it is a hub that's started again");
+  looks.stop();
+  assert.equal(hub.open().length, 0);
+});
+
+test("a hub that's gone is asked again more and more slowly, and one that says why not is believed", async () => {
+  const { clock, pass } = fakeClock();
+  const hub = fakeHub();
+  /** @type {string[]} */
+  const told = [];
+  const looks = createLooks({ ...silent, ask: hub.ask, clock, failed: (is) => told.push(is) });
+  looks.start();
+  /** @type {number[]} */
+  const waits = [];
+  for (let turn = 0; turn < 6; turn++) {
+    await settle();
+    hub.open()[0].fail();
+    let waited = 0;
+    for (; hub.open().length === 0; waited += 100) await pass(100);
+    waits.push(waited);
+  }
+  assert.deepEqual(waits, [500, 1000, 2000, 4000, 5000, 5000]);
+  assert.match(hub.open()[0].path, /after=-1$/, "and it takes whatever the hub has when it's back");
+  for (const [status, is] of /** @type {[number, string][]} */ ([[404, "switch"], [423, "locked"], [401, "login"], [502, "lost"]])) {
+    hub.open()[0].answer(replied({ error: "no" }, status));
+    await pass(5000);
+    assert.equal(told.at(-1), is);
+  }
+  hub.open()[0].answer(replied({ odd: true }));
+  await settle();
+  assert.equal(told.at(-1), "lost", "an answer that isn't a look is no look");
+  looks.stop();
+});
+
+/** @type {(() => void)[]} */
+const after = [];
+afterEach(() => {
+  for (const run of after.splice(0)) run();
+});
+
+/** @param {{ changes?: boolean, w?: number, h?: number, hidden?: () => boolean }} [more] */
+function viewed({ changes = false, w = 1280, h = 720, hidden = () => false } = {}) {
+  const page = new PageDocument("<!doctype html><html><body><main id=\"host\"></main></body></html>", /** @type {any} */ (new PageTarget()));
+  /** @type {Map<string, ReturnType<typeof fakeCanvas>>} */
+  const canvases = new Map();
+  Object.assign(PageElement.prototype, {
+    /** @this {any} */
+    getContext() {
+      const kept = canvases.get(this.className) ?? fakeCanvas();
+      canvases.set(this.className, kept);
+      return kept.context;
+    },
+  });
+  for (const [name, value] of Object.entries({ document: page, getComputedStyle: () => ({ getPropertyValue: () => "" }) })) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  const time = fakeClock();
+  const hub = fakeHub();
+  /** @type {any[]} */
+  const troubles = [];
+  const view = createView({ host: /** @type {any} */ (page.getElementById("host")), ask: hub.ask, clock: time.clock, changes, hidden, size: () => ({ w, h, sharp: 1 }), troubled: (is) => troubles.push(is) });
+  after.push(() => view.stop());
+  view.start();
+  const one = (/** @type {string} */ name) => /** @type {any} */ (page.querySelector(`.${name}`));
+  const live = () => hub.open("/live")[0];
+  return {
+    view, hub, time, troubles, one, live,
+    has: (/** @type {string} */ name) => one("drv").classList.contains(name),
+    last: (/** @type {string} */ name) => canvases.get(name)?.calls.at(-1)?.[0],
+    drawn: (/** @type {string} */ name) => canvases.get(name)?.calls.filter(([what]) => what === "drawImage").map(([, picture]) => /** @type {any} */ (picture).name) ?? [],
+    async look(/** @type {any} */ more) {
+      live().answer(replied(lookOf(more)));
+      await time.pass(100);
+    },
+    async picture(/** @type {string} */ id, /** @type {number} */ n, /** @type {number} */ ageMs = 20) {
+      hub.open(`/${id}/frame`)[0].answer(pictured(n, ageMs));
+      await time.pass(20);
+    },
+  };
+}
+
+test("the picture, the next view's with its own name, who's driving, the delay and the top speed are on the screen", async () => {
+  const { look, picture, one, drawn, hub, has, time } = viewed();
+  await look({ n: 2, stopped: null, driver: { id: "nunchuk-1", name: "Nunchuk", kind: "nunchuk", go: true, drive: 0.5, slide: 0, spin: 0 } });
+  assert.deepEqual([hub.open("/robot/frame").length, hub.open("/room/frame").length], [2, 1]);
+  await picture("robot", 11);
+  await picture("room", 21);
+  await time.pass(400);
+  assert.deepEqual([drawn("drv-picture"), drawn("drv-next-picture")], [["picture 11"], ["picture 21"]]);
+  assert.deepEqual([one("drv-who").textContent, one("drv-top").textContent, one("drv-next-name").textContent, one("drv-delay").hidden], ["Nunchuk is driving", "Top speed 60%", "Room", false]);
+  assert.match(one("drv-delay").textContent, /^\d+ ms$/);
+  assert.deepEqual([one("drv-words").hidden, has("drv-away")], [true, false]);
+});
+
+test("a swap shows the other camera at once from what's already here, and the small picture and its name change together", async () => {
+  const { look, picture, one, drawn } = viewed();
+  await look({ n: 2 });
+  await picture("robot", 11);
+  await picture("room", 21);
+  await look({ n: 3, view: "room" });
+  assert.equal(drawn("drv-picture").at(-1), "picture 21", "no new picture had to come first");
+  assert.deepEqual([drawn("drv-next-picture").at(-1), one("drv-next-name").textContent], ["picture 11", "Robot"]);
+});
+
+test("a view with no picture yet is never the last one's: the screen goes dark and says what it's waiting for", async () => {
+  const { look, picture, one, drawn, last, time } = viewed();
+  const cameras = [...lookOf().cameras, { id: "door", name: "Door", kind: /** @type {const} */ ("board"), live: false, ageMs: null }];
+  await look({ n: 2, cameras });
+  await picture("robot", 11);
+  const before = drawn("drv-picture").length;
+  assert.equal(last("drv-picture"), "drawImage");
+  await look({ n: 3, cameras, view: "door", stopped: null });
+  assert.equal(last("drv-picture"), "fillRect");
+  await time.pass(200);
+  assert.deepEqual([drawn("drv-picture").length, one("drv-big").textContent, one("drv-delay").hidden], [before, "Waiting for a picture from Door", true]);
+});
+
+test("a picture goes grey and says so past a second and a half, and is dropped after five", async () => {
+  const { look, picture, one, has, time, view } = viewed();
+  await look({ n: 2 });
+  await picture("robot", 11, 30);
+  assert.equal(has("drv-old"), false);
+  await time.pass(1600);
+  assert.deepEqual([has("drv-old"), one("drv-small").textContent], [true, "This picture is 2 seconds old"]);
+  assert.ok(Number(view.ageMs()) > 1500);
+  for (let n = 3; n < 7; n++) {
+    await look({ n });
+    await time.pass(900);
+  }
+  assert.deepEqual([has("drv-old"), view.ageMs(), one("drv-small").textContent, time.pictures.find((each) => each.name === "picture 11")?.shut], [false, null, "Waiting for a picture from Robot", true]);
+});
+
+test("Slow signal comes on over 250 ms and goes off under 200, so it doesn't flicker", async () => {
+  const { look, picture, one, view } = viewed();
+  await look({ n: 2 });
+  let n = 10;
+  const at = async (/** @type {number} */ age) => {
+    for (let turn = 0; turn < 40; turn++) await picture("robot", ++n, age);
+    return [view.slow(), one("drv-delay").textContent.startsWith("Slow signal"), one("drv-delay").classList.contains("drv-slow")];
+  };
+  assert.deepEqual(await at(150), [false, false, false]);
+  assert.deepEqual(await at(400), [true, true, true]);
+  assert.deepEqual(await at(180), [true, true, true]);
+  assert.deepEqual(await at(100), [false, false, false]);
+});
+
+test("what's on top fades back after a few seconds with nothing changing, and comes back when something does", async () => {
+  const { look, has, time, one, view } = viewed();
+  await look({ n: 2 });
+  assert.deepEqual([has("drv-quiet"), has("drv-map-quiet")], [false, false]);
+  await time.pass(4500);
+  assert.deepEqual([has("drv-quiet"), has("drv-map-quiet"), one("drv-words").classList.contains("drv-words-quiet")], [true, true, false], "a missing picture's words stay");
+  await look({ n: 3, at: { x: 100, y: 0, turn: 0 } });
+  assert.deepEqual([has("drv-quiet"), has("drv-map-quiet")], [true, false], "moving only wakes the map");
+  await look({ n: 4, setup: { ...lookOf().setup, top: 80 } });
+  assert.deepEqual([has("drv-quiet"), one("drv-top").textContent], [false, "Top speed 80%"]);
+  await time.pass(4500);
+  view.stir();
+  await time.pass(20);
+  assert.equal(has("drv-quiet"), false);
+});
+
+test("nothing's asked for while drive mode is off or the page is hidden", async () => {
+  let hidden = false;
+  const { look, hub, time, one, has } = viewed({ hidden: () => hidden });
+  await look({ n: 2, on: false, stopped: "off", view: null, cameras: lookOf().cameras });
+  assert.deepEqual([hub.open("/frame").length, one("drv-big").textContent, has("drv-away")], [0, stopWords.off, true]);
+  await look({ n: 3 });
+  assert.equal(hub.open("/frame").length, 3, "it wakes by itself");
+  hidden = true;
+  await time.pass(200);
+  assert.equal(hub.open("/frame").length, 0);
+  hidden = false;
+  await time.pass(200);
+  assert.equal(hub.open("/frame").length, 3);
+});
+
+test("the moment the page is hidden the pictures go from the screen as well as from memory, without waiting for a frame to be drawn", async () => {
+  let hidden = false;
+  const { look, picture, last, time, hub } = viewed({ hidden: () => hidden });
+  await look({ n: 2 });
+  await picture("robot", 11);
+  await picture("room", 21);
+  await time.pass(300);
+  assert.deepEqual([last("drv-picture"), last("drv-next-picture")], ["drawImage", "drawImage"]);
+  hidden = true;
+  /** @type {any} */ (globalThis.document).dispatchEvent(pageEvent("visibilitychange"));
+  assert.deepEqual([last("drv-picture"), last("drv-next-picture"), time.pictures.every((one) => one.shut)], ["fillRect", "fillRect", true]);
+  await settle();
+  assert.equal(hub.open("/frame").length, 0);
+});
+
+test("a robot that goes quiet isn't taken for a hub that's gone: the hub is asked straight away, and believed", async () => {
+  const { look, live, time, one, troubles } = viewed();
+  await look({ n: 2 });
+  const held = live();
+  await time.pass(2700);
+  assert.deepEqual([held.open, live().path.endsWith("after=-1"), troubles], [false, true, []]);
+  await look({ n: 2, stopped: "no-robot", robot: { ...lookOf().robot, there: false, ageMs: 2700 } });
+  assert.deepEqual([one("drv-big").textContent, troubles], [stopWords["no-robot"], []]);
+  await time.pass(5000);
+  assert.deepEqual(troubles, [], "and with nothing changing, waiting is all it does");
+});
+
+test("a hub that's gone, or goes quiet while the robot's there, is said; a refusal empties the screen", async () => {
+  const { look, live, time, one, troubles, view, hub } = viewed();
+  await look({ n: 2 });
+  live().fail();
+  await time.pass(400);
+  assert.deepEqual(troubles, [], "one miss isn't said");
+  for (let turn = 0; turn < 12; turn++) {
+    live()?.fail();
+    await time.pass(300);
+  }
+  assert.deepEqual([troubles.at(-1), one("drv-big").textContent, hub.open("/frame").length], ["lost", "Can't reach the hub", 0]);
+  while (live() === undefined) await time.pass(100);
+  await look({ n: 3 });
+  assert.deepEqual([troubles.at(-1), view.look()?.n], [null, 3]);
+  await time.pass(4900);
+  assert.equal(troubles.at(-1), "lost", "a request that just hangs, and hangs again, is as gone as one that fails");
+  await look({ n: 4 });
+  hub.open("/robot/frame")[0].answer(replied({ error: "Not while guests are here" }, 409));
+  await time.pass(20);
+  assert.deepEqual([troubles.at(-1), view.look(), view.map.kept().spots, one("drv-big").textContent], ["guests", null, 0, troubleWords.guests[0]]);
+});
+
+test("stopping leaves nothing running and nothing kept", async () => {
+  const { look, picture, view, time, hub } = viewed();
+  await look({ n: 2 });
+  await picture("robot", 11);
+  view.stop();
+  await settle();
+  assert.deepEqual([hub.open().length, time.pictures.every((one) => one.shut), view.look()], [0, true, null]);
+  await time.pass(20_000);
+  assert.deepEqual([hub.open().length, time.waiting()], [0, 0]);
+});
+
+test("a picture is only ever drawn: never made into an address, read back, kept or sent on", () => {
+  for (const name of ["drive-view.js", "drive-map.js", "drive-menu.js", "drive.js", "wall-drive.js", "wall-look-drive.js"]) {
+    assert.doesNotMatch(read(name), /createObjectURL|toDataURL|toBlob|convertToBlob|getImageData|localStorage|sessionStorage|indexedDB|caches|innerHTML|console\./, name);
+  }
+});
+
+test("the wall and the page use the one view, and no class of its is another page's", () => {
+  assert.match(read("wall-drive.js"), /from "\.\/drive-view\.js"/);
+  assert.match(read("drive.js"), /from "\.\/drive-view\.js"/);
+  for (const name of read("drive.css").matchAll(/\.([a-z][\w-]*)/g)) if (!/^(?:woff2|lk-canvas|lk-frame|lk-caption)$/.test(name[1])) assert.match(name[1], /^drv(?:-|$)/, name[1]);
+});

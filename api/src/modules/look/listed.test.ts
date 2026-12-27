@@ -11,7 +11,7 @@ test("the wall's list is eighteen pages in nine groups, each one a page the new 
   assert.deepEqual(listedPages, wallPages.filter((page) => page.listed !== false).map(({ id, title }) => ({ id, title })), "the wall's own list, in its own order, each in one group");
   const parts = new Proxy({}, { get: () => ({}) }) as LookParts;
   const known = Object.keys(lookPages(parts));
-  assert.deepEqual(known.filter((id) => id !== "overnight").sort(), listedPages.map((page) => page.id).sort());
+  assert.deepEqual(known.filter((id) => !["overnight", "drive"].includes(id)).sort(), listedPages.map((page) => page.id).sort());
 });
 
 test("a page that's off is counted as off, a hidden one is neither there nor off, and an empty group goes", () => {

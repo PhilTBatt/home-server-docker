@@ -1,0 +1,743 @@
+// @ts-check
+import { createMap } from "./drive-map.js";
+import { limits, readLook, stopWords, times } from "./drive-shared.js";
+
+/** @typedef {import("./drive-shared.js").Look} Look */
+/** @typedef {import("./drive-shared.js").Eye} Eye */
+/** @typedef {import("./drive-shared.js").SticksKind} SticksKind */
+/** @typedef {(path: string, init?: RequestInit) => Promise<Response>} Ask */
+/** @typedef {"lost" | "switch" | "guests" | "locked" | "login"} Trouble */
+/** @typedef {{ width: number, height: number, close?: () => void }} Picture */
+/** @typedef {{ n: number, picture: Picture, ageMs: number, backMs: number, gotAt: number }} Shot */
+/** @typedef {{ id: string, lanes: number, gapMs: number }} Watched */
+/** @typedef {{ big: string, small: string, firm: boolean }} Words */
+/** @typedef {{ x: number, y: number, w: number, h: number }} Box */
+/**
+ * @typedef {{
+ *   now: () => number, frame: (run: () => void) => number, unframe: (id: number) => void,
+ *   later: (run: () => void, ms: number) => any, unlater: (timer: any) => void,
+ *   picture: (body: Blob) => Promise<Picture>,
+ * }} Clock
+ */
+
+export const viewLanes = 2;
+export const nextGapMs = 250;
+export const giveUpMs = 6000;
+export const quietMs = 4000;
+export const tickMs = 125;
+export const factsMs = 400;
+export const slowFromMs = 250;
+export const slowUntilMs = 200;
+export const lostAfterMs = 1500;
+export const silentMs = 2500;
+export const answerMs = 2000;
+export const cropMost = 1.34;
+export const cropAll = 1.65;
+export const tallFrom = 1.1;
+const recentTrips = 40;
+
+/** @type {Record<Trouble, readonly [string, string]>} */
+export const troubleWords = {
+  lost: ["Can't reach the hub", "Still trying"],
+  switch: ["Drive mode is switched off", "On the server, DRIVE_MODE has to be on in api/.env"],
+  guests: ["Not while guests are here", "Drive mode stays off until they've gone"],
+  locked: ["The hub is locked down", "Drive mode stays off until it's unlocked"],
+  login: ["You're not logged in", "Log in to the hub on this device, and it comes back here"],
+};
+
+/** @type {Partial<Record<SticksKind, string>>} */
+export const holdWords = {
+  nunchuk: "Hold Z, and tilt it",
+  pad: "Hold the right trigger, and use the left stick",
+  controller: "Hold A, and use the joystick",
+  handheld: "Hold L or R, and use the Circle Pad",
+  keys: "Hold Space, and steer with W, A, S and D",
+  touch: "Put a thumb on the left stick",
+};
+
+/** @type {Partial<Record<import("./drive-shared.js").Stopped, string>>} */
+export const helpWords = {
+  "no-robot": "It should come back by itself. If it doesn't, turn it off and on",
+  "quiet": "It carries on when it hears the hub again",
+  "near": "Back away from it, or turn",
+  "tipped": "Stand it back up",
+  "low": "Change its batteries",
+  "menu": "It's on any phone or laptop with drive mode open",
+};
+
+/** @param {number} status @returns {Trouble} */
+export function troubleOf(status) {
+  if (status === 401 || status === 403) return "login";
+  if (status === 404) return "switch";
+  if (status === 409) return "guests";
+  if (status === 423) return "locked";
+  return "lost";
+}
+
+/** @param {Look | null} look @returns {Eye | null} */
+export function nextEye(look) {
+  if (look === null || look.cameras.length < 2) return null;
+  const at = look.cameras.findIndex((eye) => eye.id === look.view);
+  return look.cameras[(at + 1) % look.cameras.length] ?? null;
+}
+
+/** @param {number} newest @param {Iterable<number>} asking @returns {number} */
+export function nextAfter(newest, asking) {
+  let after = newest;
+  for (const one of asking) after = Math.max(after, one + 1);
+  return after;
+}
+
+/** @param {number} w @param {number} h @returns {Box} */
+export function areaOf(w, h) {
+  return h > w * tallFrom ? { x: 0, y: 0, w, h: Math.round(Math.min(w, h * 0.5)) } : { x: 0, y: 0, w, h };
+}
+
+/**
+ * @param {{ width: number, height: number }} picture
+ * @param {Box} area
+ * @returns {Box}
+ */
+export function fitIn(picture, area) {
+  const whole = Math.min(area.w / picture.width, area.h / picture.height);
+  const filled = Math.max(area.w / picture.width, area.h / picture.height);
+  const scale = filled / whole > cropAll ? whole * cropMost : filled;
+  const w = picture.width * scale;
+  const h = picture.height * scale;
+  return { x: area.x + (area.w - w) / 2, y: area.y + (area.h - h) / 2, w, h };
+}
+
+/** @param {Shot} shot @param {number} now @returns {number} */
+export function ageOf(shot, now) {
+  return shot.ageMs + shot.backMs + Math.max(0, now - shot.gotAt);
+}
+
+export function createTrips() {
+  /** @type {number[]} */
+  let trips = [];
+  return {
+    /** @param {number} ms */
+    note(ms) {
+      trips.push(ms);
+      if (trips.length > recentTrips) trips = trips.slice(-recentTrips);
+    },
+    least: () => (trips.length === 0 ? 0 : Math.min(...trips)),
+  };
+}
+
+/** @param {number} ms @returns {string} */
+export function delayWords(ms) {
+  if (ms < 1000) return `${Math.max(10, Math.round(ms / 10) * 10)} ms`;
+  return `${Math.round(ms / 100) / 10} s`;
+}
+
+/**
+ * @param {{ look: Look | null, trouble: Trouble | null, ageMs: number | null, hold: SticksKind | null, menus?: boolean }} now
+ * @returns {Words}
+ */
+export function saysFor({ look, trouble, ageMs, hold, menus = false }) {
+  if (trouble !== null) return { big: troubleWords[trouble][0], small: troubleWords[trouble][1], firm: true };
+  if (look === null) return { big: "", small: "Finding the hub", firm: true };
+  if (!look.on) return { big: stopWords.off, small: "Say “enter drive mode”", firm: true };
+  const eye = look.cameras.find((one) => one.id === look.view) ?? null;
+  const old = ageMs !== null && ageMs > times.pictureOldMs;
+  const seconds = ageMs === null ? 0 : Math.max(2, Math.round(ageMs / 1000));
+  const picture = eye === null ? "No camera is on yet" : ageMs === null ? `Waiting for a picture from ${eye.name}` : old ? `This picture is ${seconds} seconds old` : "";
+  if (look.stopped === null) return { big: picture, small: "", firm: picture !== "" };
+  if (look.stopped === "menu" && menus) return { big: "", small: "", firm: true };
+  if (look.stopped === "let-go") return { big: stopWords["let-go"], small: picture || (hold === null ? "" : (holdWords[hold] ?? "")), firm: picture !== "" };
+  const pretend = look.stopped === "no-robot" && look.want === "pretend";
+  return { big: stopWords[look.stopped], small: pretend ? "The pretend one runs on the screen that started it" : (helpWords[look.stopped] ?? picture), firm: true };
+}
+
+/** @returns {Clock} */
+export function ownClock() {
+  return {
+    now: () => performance.now(),
+    frame: (run) => requestAnimationFrame(run),
+    unframe: (id) => cancelAnimationFrame(id),
+    later: (run, ms) => setTimeout(run, ms),
+    unlater: (timer) => clearTimeout(timer),
+    picture: (body) => createImageBitmap(body),
+  };
+}
+
+/**
+ * @param {{ ask: Ask, clock: Clock, trips: ReturnType<typeof createTrips>, heard: (look: Look) => void, failed: (trouble: Trouble) => void }} parts
+ */
+export function createLooks({ ask, clock, trips, heard, failed }) {
+  let round = 0;
+  let after = -1;
+  /** @type {AbortController | null} */
+  let cut = null;
+  let fresh = false;
+  /** @type {(() => void) | null} */
+  let wake = null;
+
+  /** @param {number} ms */
+  const nap = (ms) => new Promise((done) => {
+    const timer = clock.later(() => done(undefined), ms);
+    wake = () => {
+      clock.unlater(timer);
+      done(undefined);
+    };
+  });
+
+  /** @param {number} mine */
+  const follow = async (mine) => {
+    let misses = 0;
+    while (round === mine) {
+      const askedAt = clock.now();
+      /** @type {number} */
+      let wait = times.lookEveryMs;
+      const stop = new AbortController();
+      cut = stop;
+      const giveUp = clock.later(() => stop.abort(), times.lookWaitMs + giveUpMs);
+      try {
+        const reply = await ask(`/api/drive/live?after=${after}`, { cache: "no-store", signal: stop.signal });
+        const tripMs = clock.now() - askedAt;
+        const look = reply.ok ? readLook(await reply.json()) : null;
+        if (round !== mine) return;
+        if (look === null) {
+          misses++;
+          after = -1;
+          failed(reply.ok ? "lost" : troubleOf(reply.status));
+        } else {
+          const late = misses === 0 && look.n < after && tripMs < times.lookWaitMs * 0.9;
+          misses = 0;
+          trips.note(tripMs);
+          if (!late) {
+            after = look.n;
+            heard(look);
+          }
+        }
+      } catch {
+        if (round !== mine) return;
+        after = -1;
+        if (!fresh) {
+          misses++;
+          failed("lost");
+        }
+      } finally {
+        fresh = false;
+        clock.unlater(giveUp);
+      }
+      if (misses > 0) wait = Math.min(5000, 500 * 2 ** Math.min(4, misses - 1));
+      await nap(Math.max(0, askedAt + wait - clock.now()));
+    }
+  };
+
+  return {
+    start() {
+      after = -1;
+      void follow(++round);
+    },
+    stop() {
+      round++;
+      cut?.abort();
+      wake?.();
+    },
+    again() {
+      if (cut === null || cut.signal.aborted) return;
+      fresh = true;
+      cut.abort();
+    },
+    /** @param {number} n */
+    seen(n) {
+      after = Math.max(after, n);
+    },
+  };
+}
+
+/**
+ * @param {{ ask: Ask, clock: Clock, trips: ReturnType<typeof createTrips>, heard: (id: string) => void, failed: (trouble: Trouble) => void }} parts
+ */
+export function createEyes({ ask, clock, trips, heard, failed }) {
+  /**
+   * @typedef {{ id: string, lanes: number, gapMs: number, on: boolean, running: Set<number>, asking: Map<number, number>, newest: number, taken: number, put: number, shot: Shot | null, cut: AbortController, wakes: Set<() => void> }} Kept
+   */
+  /** @type {Map<string, Kept>} */
+  const eyes = new Map();
+
+  /** @param {Kept} eye @param {number} ms */
+  const nap = (eye, ms) => new Promise((done) => {
+    if (ms <= 0 || !eye.on) return done(undefined);
+    const wake = () => {
+      clock.unlater(timer);
+      eye.wakes.delete(wake);
+      done(undefined);
+    };
+    const timer = clock.later(wake, ms);
+    eye.wakes.add(wake);
+  });
+
+  /** @param {Kept} eye @param {Shot} shot */
+  const put = (eye, shot) => {
+    eye.shot?.picture.close?.();
+    eye.shot = shot;
+    heard(eye.id);
+  };
+
+  /** @param {Kept} eye @param {number} lane @returns {Promise<number>} */
+  const once = async (eye, lane) => {
+    const askedAt = clock.now();
+    const after = nextAfter(eye.newest, eye.asking.values());
+    eye.asking.set(lane, after);
+    const stop = new AbortController();
+    const cut = () => stop.abort();
+    eye.cut.signal.addEventListener("abort", cut);
+    const giveUp = clock.later(cut, times.pictureWaitMs + giveUpMs);
+    try {
+      const reply = await ask(`/api/drive/cameras/${encodeURIComponent(eye.id)}/frame?after=${after}`, { cache: "no-store", signal: stop.signal });
+      const headsAt = clock.now();
+      if (reply.status !== 200) {
+        eye.newest = -1;
+        if (reply.status === 204) return askedAt + 200;
+        if (reply.status !== 404 && eye.on) failed(troubleOf(reply.status));
+        return askedAt + 500;
+      }
+      trips.note(headsAt - askedAt);
+      const n = Number(reply.headers.get("x-frame"));
+      if (!Number.isInteger(n) || n <= eye.newest || n === eye.shot?.n) {
+        if (n === eye.shot?.n) eye.newest = Math.max(n, eye.newest);
+        await reply.body?.cancel();
+        return askedAt + eye.gapMs;
+      }
+      eye.newest = n;
+      const taken = ++eye.taken;
+      const body = await reply.blob();
+      const gotAt = clock.now();
+      const age = Number(reply.headers.get("x-age-ms"));
+      eye.asking.delete(lane);
+      if (body.size > limits.pictureBytes * 2) return askedAt + 500;
+      const picture = await clock.picture(body);
+      if (!eye.on || taken < eye.put) picture.close?.();
+      else {
+        eye.put = taken;
+        put(eye, { n, picture, ageMs: Number.isFinite(age) ? Math.max(0, age) : 0, backMs: trips.least() / 2 + gotAt - headsAt, gotAt });
+      }
+      return askedAt + eye.gapMs;
+    } catch {
+      return askedAt + 500;
+    } finally {
+      eye.asking.delete(lane);
+      eye.cut.signal.removeEventListener("abort", cut);
+      clock.unlater(giveUp);
+    }
+  };
+
+  /** @param {Kept} eye @param {number} lane */
+  const run = async (eye, lane) => {
+    eye.running.add(lane);
+    while (eye.on && lane < eye.lanes) {
+      const again = await once(eye, lane);
+      await nap(eye, again - clock.now());
+    }
+    eye.running.delete(lane);
+  };
+
+  /** @param {Kept} eye */
+  const drop = (eye) => {
+    eye.on = false;
+    eye.cut.abort();
+    for (const wake of [...eye.wakes]) wake();
+    eye.shot?.picture.close?.();
+    eye.shot = null;
+    eyes.delete(eye.id);
+  };
+
+  return {
+    /** @param {readonly Watched[]} wanted */
+    watch(wanted) {
+      for (const eye of [...eyes.values()]) if (!wanted.some((one) => one.id === eye.id)) drop(eye);
+      for (const { id, lanes, gapMs } of wanted) {
+        const eye = eyes.get(id) ?? { id, lanes, gapMs, on: true, running: new Set(), asking: new Map(), newest: -1, taken: 0, put: 0, shot: null, cut: new AbortController(), wakes: new Set() };
+        eyes.set(id, eye);
+        if (lanes > eye.lanes || gapMs < eye.gapMs) for (const wake of [...eye.wakes]) wake();
+        Object.assign(eye, { lanes, gapMs });
+        for (let lane = 0; lane < lanes; lane++) if (!eye.running.has(lane)) void run(eye, lane);
+      }
+    },
+    /** @param {string | null} id @returns {Shot | null} */
+    shot: (id) => (id === null ? null : (eyes.get(id)?.shot ?? null)),
+    /** @param {string} id */
+    forget(id) {
+      const eye = eyes.get(id);
+      if (eye === undefined) return;
+      eye.shot?.picture.close?.();
+      eye.shot = null;
+    },
+    watched: () => [...eyes.keys()],
+  };
+}
+
+/** @param {string} tag @param {string} name @param {string} [words] @returns {HTMLElement} */
+function made(tag, name, words) {
+  const one = document.createElement(tag);
+  one.className = name;
+  if (words !== undefined) one.textContent = words;
+  return one;
+}
+
+/** @param {HTMLElement} element @param {string} words */
+function say(element, words) {
+  if (element.textContent !== words) element.textContent = words;
+}
+
+/**
+ * @param {{
+ *   host: HTMLElement, ask: Ask, clock?: Clock, changes?: boolean,
+ *   heard?: (look: Look) => void, troubled?: (trouble: Trouble | null) => void,
+ *   hold?: () => SticksKind | null, hidden?: () => boolean, size?: () => { w: number, h: number, sharp: number },
+ * }} parts
+ */
+export function createView({ host, ask, clock = ownClock(), changes = false, heard, troubled, hold = () => null, hidden = () => document.hidden, size }) {
+  const root = made("div", "drv");
+  const picture = /** @type {HTMLCanvasElement} */ (made("canvas", "drv-picture"));
+  const over = made("div", "drv-over");
+  const next = made(changes ? "button" : "div", "drv-next");
+  const nextPicture = /** @type {HTMLCanvasElement} */ (made("canvas", "drv-next-picture"));
+  const nextName = made("span", "drv-next-name");
+  const facts = made("div", "drv-facts");
+  const who = made("span", "drv-who");
+  const delay = made("span", "drv-delay");
+  const top = made("span", "drv-top");
+  const map = /** @type {HTMLCanvasElement} */ (made("canvas", "drv-map"));
+  const words = made("div", "drv-words");
+  const big = made("p", "drv-big");
+  const small = made("p", "drv-small");
+  if (changes) next.setAttribute("type", "button");
+  words.setAttribute("role", "status");
+  map.setAttribute("role", "img");
+  map.setAttribute("aria-label", "A rough map of what the robot has heard round it");
+  next.append(nextPicture, nextName);
+  facts.append(who, delay, top);
+  words.append(big, small);
+  over.append(next, facts, map);
+  root.append(picture, over, words);
+  next.hidden = true;
+  delay.hidden = true;
+
+  const rough = createMap();
+  const trips = createTrips();
+  /** @type {Look | null} */
+  let look = null;
+  /** @type {Trouble | null} */
+  let trouble = null;
+  let troubleSince = -Infinity;
+  let missedAt = Infinity;
+  let heardAt = -Infinity;
+  let checkedAt = -Infinity;
+  let running = false;
+  let frame = 0;
+  /** @type {any} */
+  let ticker = null;
+  let drawnPicture = "";
+  let drawnNext = "";
+  let mapOwed = true;
+  let smoothMs = 0;
+  let slow = false;
+  let factsAt = -Infinity;
+  let factsKey = "";
+  let changedAt = -Infinity;
+  let mapKey = "";
+  let mapChangedAt = -Infinity;
+  let wordsKey = "";
+  let wordsAt = -Infinity;
+  /** @type {{ w: number, h: number, sharp: number }} */
+  let box = { w: 0, h: 0, sharp: 1 };
+  /** @type {import("./drive-map.js").MapColours | null} */
+  let colours = null;
+
+  const measured = () => {
+    if (size !== undefined) return size();
+    const { width, height } = host.getBoundingClientRect();
+    return { w: host.clientWidth || width, h: host.clientHeight || height, sharp: (width / Math.max(1, host.clientWidth)) * (globalThis.devicePixelRatio || 1) };
+  };
+
+  const laid = () => {
+    const now = measured();
+    if (now.w === box.w && now.h === box.h && now.sharp === box.sharp) return;
+    box = now;
+    const area = areaOf(box.w, box.h);
+    const tall = area.h < box.h;
+    root.classList.toggle("drv-tall", tall);
+    root.style.setProperty("--drv-u", `${Math.min(box.w / 1280, box.h / 720)}px`);
+    root.style.setProperty("--drv-w", `${box.w / 100}px`);
+    root.style.setProperty("--drv-h", `${box.h / 100}px`);
+    root.style.setProperty("--drv-area", `${area.h}px`);
+    const sharp = Math.min(box.sharp, 1280 / Math.max(1, box.w));
+    Object.assign(picture, { width: Math.max(1, Math.round(area.w * sharp)), height: Math.max(1, Math.round(area.h * sharp)) });
+    picture.style.width = `${area.w}px`;
+    picture.style.height = `${area.h}px`;
+    drawnPicture = "";
+    drawnNext = "";
+    mapOwed = true;
+  };
+
+  const readColours = () => {
+    const style = getComputedStyle(root);
+    const one = (/** @type {string} */ name, /** @type {string} */ usual) => style.getPropertyValue(name).trim() || usual;
+    return { back: one("--drv-glass", "#080c13"), line: one("--drv-ring", "#4d658c"), soft: one("--drv-soft", "#a9b8ca"), ink: one("--drv-ink", "#e4ecf5"), accent: one("--drv-accent", "#5fd4f4") };
+  };
+
+  const liveMs = () => {
+    const shot = eyes.shot(look?.view ?? null);
+    return shot === null ? null : ageOf(shot, clock.now());
+  };
+
+  /** @param {HTMLCanvasElement} canvas @param {Shot | null} shot @param {Box} area */
+  const paintShot = (canvas, shot, area) => {
+    const k = canvas.getContext("2d", { alpha: false });
+    if (k === null) return;
+    const to = shot === null ? null : fitIn(shot.picture, area);
+    if (to === null || to.w < area.w - 1 || to.h < area.h - 1) {
+      k.fillStyle = "#05070b";
+      k.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    if (to !== null && shot !== null) k.drawImage(/** @type {CanvasImageSource} */ (/** @type {unknown} */ (shot.picture)), to.x, to.y, to.w, to.h);
+  };
+
+  const paintPictures = () => {
+    const now = clock.now();
+    const view = look?.on === true ? look.view : null;
+    let shot = eyes.shot(view);
+    if (shot !== null && ageOf(shot, now) > times.pictureForgetMs) {
+      eyes.forget(/** @type {string} */ (view));
+      shot = null;
+    }
+    const key = `${view} ${shot?.n ?? ""}`;
+    if (key !== drawnPicture) {
+      const first = shot !== null && drawnPicture.split(" ")[0] !== String(view);
+      drawnPicture = key;
+      paintShot(picture, shot, { x: 0, y: 0, w: picture.width, h: picture.height });
+      if (shot !== null) {
+        const age = ageOf(shot, now);
+        smoothMs = first || smoothMs === 0 ? age : smoothMs + 0.15 * (age - smoothMs);
+      }
+    }
+    root.classList.toggle("drv-old", shot !== null && ageOf(shot, now) > times.pictureOldMs);
+    const beside = look?.on === true ? nextEye(look) : null;
+    let nextShot = eyes.shot(beside?.id ?? null);
+    if (nextShot !== null && beside !== null && ageOf(nextShot, now) > times.pictureForgetMs) {
+      eyes.forget(beside.id);
+      nextShot = null;
+    }
+    const old = nextShot !== null && ageOf(nextShot, now) > times.pictureOldMs;
+    const nextKey = beside === null ? "" : `${beside.id} ${nextShot?.n ?? ""} ${beside.name}`;
+    if (nextKey !== drawnNext) {
+      drawnNext = nextKey;
+      next.hidden = beside === null;
+      if (beside !== null) {
+        const wide = Math.max(1, Math.round((nextPicture.clientWidth || 160) * Math.min(2, box.sharp)));
+        const high = Math.round((wide * 3) / 4);
+        if (nextPicture.width !== wide || nextPicture.height !== high) Object.assign(nextPicture, { width: wide, height: high });
+        paintShot(nextPicture, nextShot, { x: 0, y: 0, w: wide, h: high });
+        say(nextName, beside.name);
+        if (changes) next.setAttribute("aria-label", `Change the view to ${beside.name}`);
+      }
+    }
+    next.classList.toggle("drv-next-old", old || nextShot === null);
+  };
+
+  const paintMap = () => {
+    if (!mapOwed || look?.on !== true) return;
+    mapOwed = false;
+    const k = map.getContext("2d");
+    if (k === null) return;
+    const across = Math.max(1, Math.round((map.clientWidth || 200) * Math.min(2, box.sharp)));
+    if (map.width !== across || map.height !== across) Object.assign(map, { width: across, height: across });
+    colours ??= readColours();
+    rough.paint(k, across, clock.now(), colours);
+  };
+
+  const paintFacts = () => {
+    const now = clock.now();
+    const live = liveMs();
+    const shown = live === null ? null : live > times.pictureOldMs / 2 ? live : smoothMs;
+    const was = slow;
+    slow = shown !== null && shown > (slow ? slowUntilMs : slowFromMs);
+    const key = `${look?.view} ${look?.driver?.id} ${look?.driver?.go} ${look?.setup.top} ${look?.menu} ${look?.stopped} ${look?.cameras.length} ${slow}`;
+    if (key !== factsKey) {
+      factsKey = key;
+      changedAt = now;
+      factsAt = -Infinity;
+    }
+    if (now - factsAt >= factsMs || was !== slow) {
+      factsAt = now;
+      say(who, look?.driver ? `${look.driver.name} ${look.menu ? "has the menu" : "is driving"}` : "Nobody's driving");
+      who.classList.toggle("drv-on", look?.driver?.go === true);
+      say(top, `Top speed ${look?.setup.top ?? limits.topUsual}%`);
+      delay.hidden = shown === null;
+      delay.classList.toggle("drv-slow", slow);
+      if (shown !== null) say(delay, slow ? `Slow signal, ${delayWords(shown)}` : delayWords(shown));
+    }
+    const at = rough.place();
+    const seat = at === null ? "" : `${Math.round(at.x / 20)} ${Math.round(at.y / 20)} ${Math.round(at.turn / 4)}`;
+    if (seat !== mapKey) {
+      mapKey = seat;
+      mapChangedAt = now;
+    }
+    root.classList.toggle("drv-quiet", now - changedAt > quietMs);
+    root.classList.toggle("drv-map-quiet", now - Math.max(changedAt, mapChangedAt) > quietMs);
+  };
+
+  const paintWords = () => {
+    const now = clock.now();
+    const said = saysFor({ look, trouble, ageMs: liveMs(), hold: look?.driver?.kind ?? hold(), menus: changes });
+    const key = `${said.big}\n${said.small.replace(/\d+/, "")}`;
+    if (key !== wordsKey) {
+      wordsKey = key;
+      wordsAt = now;
+    }
+    say(big, said.big);
+    say(small, said.small);
+    words.hidden = said.big === "" && said.small === "";
+    words.classList.toggle("drv-words-quiet", !said.firm && now - Math.max(wordsAt, changedAt) > quietMs);
+    root.classList.toggle("drv-away", trouble !== null || look?.on !== true);
+  };
+
+  const paint = () => {
+    frame = 0;
+    if (!running) return;
+    paintPictures();
+    paintMap();
+    paintFacts();
+    paintWords();
+  };
+
+  const wake = () => {
+    if (running && frame === 0) frame = clock.frame(paint);
+  };
+
+  /** @returns {Watched[]} */
+  const wanted = () => {
+    if (look === null || !look.on || hidden() || (trouble === "lost" && clock.now() - troubleSince > lostAfterMs)) return [];
+    const beside = nextEye(look);
+    return [
+      ...(look.view === null ? [] : [{ id: look.view, lanes: viewLanes, gapMs: 0 }]),
+      ...(beside === null || beside.id === look.view ? [] : [{ id: beside.id, lanes: 1, gapMs: nextGapMs }]),
+    ];
+  };
+
+  const tick = () => {
+    if (!running) return;
+    const now = clock.now();
+    laid();
+    if (rough.busy(now)) mapOwed = true;
+    if (now - missedAt > lostAfterMs) setTrouble("lost");
+    if (look?.on === true && look.robot?.there === true && !hidden() && now - heardAt > silentMs) {
+      if (checkedAt < heardAt) {
+        checkedAt = now;
+        looks.again();
+      } else if (now - checkedAt > answerMs) setTrouble("lost");
+    }
+    eyes.watch(wanted());
+    wake();
+    ticker = clock.later(tick, tickMs);
+  };
+
+  /** @param {Trouble | null} is */
+  const setTrouble = (is) => {
+    if (trouble === is) return;
+    trouble = is;
+    troubleSince = clock.now();
+    if (is !== null && is !== "lost") {
+      eyes.watch([]);
+      rough.clear();
+      look = null;
+    }
+    troubled?.(is);
+    wake();
+  };
+
+  /** @param {Look} now */
+  const take = (now) => {
+    if (!running) return;
+    look = now;
+    heardAt = clock.now();
+    if (!now.on) smoothMs = 0;
+    rough.hear(now, clock.now());
+    mapOwed = true;
+    setTrouble(null);
+    eyes.watch(wanted());
+    heard?.(now);
+    wake();
+  };
+
+  const eyes = createEyes({ ask, clock, trips, heard: wake, failed: (is) => (is === "lost" ? undefined : setTrouble(is)) });
+  const rest = () => {
+    if (!hidden()) return wake();
+    eyes.watch([]);
+    drawnPicture = "";
+    drawnNext = "";
+    paintShot(picture, null, { x: 0, y: 0, w: picture.width, h: picture.height });
+    paintShot(nextPicture, null, { x: 0, y: 0, w: nextPicture.width, h: nextPicture.height });
+  };
+
+  const looks = createLooks({
+    ask,
+    clock,
+    trips,
+    heard(now) {
+      missedAt = Infinity;
+      take(now);
+    },
+    failed(is) {
+      if (is !== "lost") missedAt = Infinity;
+      else if (missedAt === Infinity) missedAt = clock.now();
+      if (is !== "lost" || look === null) setTrouble(is);
+    },
+  });
+
+  return {
+    root,
+    next,
+    facts,
+    start() {
+      if (running) return;
+      running = true;
+      if (root.parentNode !== host) host.append(root);
+      document.addEventListener("visibilitychange", rest);
+      looks.start();
+      tick();
+    },
+    stop() {
+      if (!running) return;
+      running = false;
+      document.removeEventListener("visibilitychange", rest);
+      looks.stop();
+      eyes.watch([]);
+      missedAt = Infinity;
+      if (frame !== 0) clock.unframe(frame);
+      frame = 0;
+      clock.unlater(ticker);
+      rough.clear();
+      look = null;
+      trouble = null;
+      drawnPicture = "";
+      drawnNext = "";
+      smoothMs = 0;
+      slow = false;
+      wordsKey = "";
+      factsKey = "";
+    },
+    /** @param {Look} now */
+    take(now) {
+      if (look !== null && now.n < look.n) return;
+      looks.seen(now.n);
+      take(now);
+    },
+    stir() {
+      changedAt = clock.now();
+      wake();
+    },
+    wake,
+    look: () => look,
+    trouble: () => trouble,
+    ageMs: liveMs,
+    slow: () => slow,
+    map: rough,
+    eyes,
+  };
+}

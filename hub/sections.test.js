@@ -37,7 +37,7 @@ test("every page on the map is in index.html with its name at the top, and a sec
 });
 
 test("a section is there only while one of its cards is on, and a tab always is", () => {
-  assert.deepEqual(sectionsOn({}).map((one) => one.id), ["projects", "workshop", "circuits", "pc", "forge", "robots", "benchcam", "room", "gadgets", "health", "security", "settings", "uses"]);
+  assert.deepEqual(sectionsOn({}).map((one) => one.id), ["projects", "workshop", "circuits", "pc", "forge", "robots", "benchcam", "drive", "room", "gadgets", "health", "security", "settings", "uses"]);
   for (const one of pages.filter((each) => !isTab(each.id) && each.file === undefined)) {
     const cards = [one, ...inside(one.id)].flatMap((each) => each.views.flatMap((view) => view.cards));
     assert.ok(sectionsOn(all).includes(one), one.id);
@@ -89,7 +89,7 @@ test("a page that opens on its own goes back to the page of the app its door is 
 
 test("a page whose tile opens a file has no page of its own in the app, and that file goes back to the page its tile is on", () => {
   const read = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), "utf8");
-  const backs = { "circuits.html": "./src/circuits/ui/top-bar.tsx", "pc.html": "./src/pc/ui/top-bar.tsx", "forge.html": "./src/forge/ui/top-bar.tsx", "robots.html": "./src/robots/ui/top-bar.tsx", "benchcam.html": "./src/benchcam/ui/top-bar.tsx" };
+  const backs = { "circuits.html": "./src/circuits/ui/top-bar.tsx", "pc.html": "./src/pc/ui/top-bar.tsx", "forge.html": "./src/forge/ui/top-bar.tsx", "robots.html": "./src/robots/ui/top-bar.tsx", "benchcam.html": "./src/benchcam/ui/top-bar.tsx", "drive.html": "./drive.html" };
   const away = pages.filter((one) => one.file !== undefined);
   assert.deepEqual(away.map((one) => one.file), Object.keys(backs), "a new one goes in this list, with the file that holds its link back");
   for (const one of away) {
@@ -103,4 +103,5 @@ test("a page whose tile opens a file has no page of its own in the app, and that
   assert.deepEqual([...read("./src/circuits/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#circuits"], "the studio's Log in link comes straight back once you're in");
   assert.deepEqual([...read("./src/pc/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#pc"], "the PC studio's Log in link comes straight back once you're in");
   assert.deepEqual([...read("./src/forge/ui/studio.tsx").matchAll(/href="\/(#[a-z/-]*)?"/g)].map((one) => one[1]), ["#forge"], "the Design studio's Log in link comes straight back once you're in");
+  assert.deepEqual([...read("./drive.js").matchAll(/"\/(#[a-z/-]*)"/g)].map((one) => one[1]), ["#drive", "#workshop"], "and so does drive mode's");
 });

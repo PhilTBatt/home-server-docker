@@ -23,6 +23,7 @@ export const oldPlaces = {
   settings: { settings: "connections", switches: "switches", wifi: "wifi", pages: "pages" },
   overnight: {},
   robots: {},
+  drive: {},
 };
 export const oldWhats = ["trainrun", "circuit", "pc", "model"];
 export const stepsByPhone = ["bench"];

@@ -50,6 +50,7 @@ export const pageAbout: Readonly<Record<string, string>> = {
   claudepage: "A page Claude made for you, from what you asked for.",
   shared: "Shared things: what you shared to the hub from other apps, newest first, and the ones marked as things to print.",
   sensors: "The sensors: how warm and how damp your room is, whether its door and window are open and since when, and how damp the filament box is, from your own sensor boards.",
+  drive: "Drive mode: what the robot's camera sees, with a rough map from its sensor, who's driving and how far behind the picture is.",
   overnight: "While you slept: what went on overnight, what I held back, and what's there this morning.",
 };
 

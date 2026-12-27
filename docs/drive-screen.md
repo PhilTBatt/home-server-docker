@@ -1,0 +1,62 @@
+# The drive screen
+
+What you look at while you drive the robot: what its camera sees, filling the screen, with a rough map of what it's heard round it.
+
+## Where it is
+- **Phone or laptop**: More, then Workshop, then Drive mode. The page is `drive.html`, so on a laptop you can go straight to `https://hub.home/drive.html`.
+- **The TV**: say "enter drive mode", or "show me the drive page". On a laptop plugged into the TV, open the page and click the picture for full screen.
+- Leave the page open and it wakes by itself when drive mode's turned on.
+
+It needs `DRIVE_MODE` on. With it off, the page and the wall both say so.
+
+## Before you start
+The page says what's ready: whether the robot's been heard, which cameras are there, and what this device can read to steer with. **Start** turns drive mode on. With no robot, it offers the pretend one.
+
+## While you drive
+| Where | What |
+|---|---|
+| The whole screen | What the camera sees |
+| Top left | A small picture of the next view, with its name. Tap it to swap |
+| Top right | Who's driving, how far behind the picture is, and the top speed |
+| Bottom left | The map |
+| The middle | Why it's stopped, in big words |
+
+They fade back when nothing's changed for a few seconds.
+
+**The delay** is how old the picture is by the time you see it, counted from when it reached the hub. The time it takes to get from the camera to the hub isn't in it, because the hub can't know that. Over 250 ms it says "Slow signal" and your own driving is slowed down to match. A picture more than a second and a half old goes grey and says how old it is.
+
+**The map** has the robot in the middle, pointing up, with rings at 25 and 50 cm. The edge is 1.2 metres away. The bright curves are what its sensor's hearing now: each is as wide as the sensor's beam, because it can't tell where in the beam the thing is. The dots are everything it's heard since it started, and the dashed line is the way it's come. It works out where it is from its own wheels, so the longer you drive, the more the map drifts. It's a sketch.
+
+## The menu
+The Menu button, M on a keyboard, or the menu button on any controller. Nothing moves while it's open. Push forwards or back to move the highlight and press the button you hold to drive to pick, or tap. A controller that's on the Wi-Fi by itself works all of it but three things, which are for the screen in front of you: spinning a wheel (the hub can't tell the screen when it's been let go), Use it as a camera and Try a controller.
+
+- **View**: which camera.
+- **Slower** and **Faster**: the most it'll do, 20% at a time.
+- **Two wheels** or **Three wheels**, and then each wheel by itself:
+  - **Hold to spin it** turns only that one, slowly, for as long as you hold it (five seconds at most). If a different wheel turns, two are swapped over. If it goes backwards, **Turn it round**.
+  - **Nudge up** and **Nudge down** are for a wheel that creeps when it should be still. Nudge it until it stops.
+- **Drive the pretend robot**, or back to the real one.
+- **Use it as a camera**, and **Try a controller**.
+- **Leave drive mode** turns it off everywhere.
+
+On the TV through the wall you can see the drive but not pick from the menu, because the wall's own login may only look. Pick on a phone or laptop with the page open. Slower, faster, next view and leave still work from the controller's own buttons.
+
+## Guests, and the lockdown
+The camera's in your own room, so with guests here drive mode goes off, the page says so and names nothing, and the wall won't open it. A lockdown shuts it too. A picture is only ever drawn: it isn't kept, it's gone from the screen within five seconds of the last one, and it goes at once when the page is put in the background.
+
+## How it was measured
+On 26 December 2026, in Chrome 159 in a cloud workspace with two processors and no graphics chip, with the kit's pretend hub, robot and two cameras on the same machine.
+
+| | Pictures shown a second (12.5 sent) | From reaching the hub to being on the screen |
+|---|---|---|
+| 1920 by 1080 | 12.5 | 14 ms in the middle, 32 ms at worst |
+| 1280 by 720 | 12.4 | 14 ms, 32 ms at worst |
+| 1280 by 720, slowed 6 times | 12.3 | 56 ms, 186 ms at worst |
+| 390 by 844, slowed 6 times | 12.4 | 44 ms, 166 ms at worst |
+| 1280 by 720, on a signal with 120 ms added | 10.9 | 198 ms, 271 ms at worst |
+
+- Swapping between two cameras took 6 to 48 ms, and 68 to 192 ms slowed 6 times. The small picture named the right camera every time.
+- Swapping to a third camera that nobody had been watching took 84 to 129 ms. A real phone's camera needs longer to wake.
+- After 20 minutes of driving Chrome's page process was at 226 MB, the same as at 8 minutes, with never more than two pictures open.
+
+Not measured: a real phone, TV, camera, robot, or your own Wi-Fi.
