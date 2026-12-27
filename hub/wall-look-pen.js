@@ -37,6 +37,11 @@ export const lookColours = {
 const pools = [[1350, 260, 900, 0.7, "#33287A", 0.42], [1560, 980, 820, 0.55, "#0F5560", 0.4], [420, 1000, 760, 0.6, "#5A2E3C", 0.42]];
 const grainMask = 4095;
 const sheetsHeld = 4;
+const floorsHeld = 2;
+const unseen = 0.002;
+export const keptGlowFrom = 100;
+export const keptGlowPixels = 5_000_000;
+const glowsAskedHeld = 24;
 const turn = Math.PI * 2;
 
 /** @param {number} seed @returns {() => number} */
@@ -103,10 +108,14 @@ export class Pen {
     /** @type {ImageData | null} */
     this.image = null;
     this.dirty = [lookWide, lookTall, 0, 0];
-    /** @type {{ tone: string, canvas: HTMLCanvasElement } | null} */
-    this.floor = null;
-    /** @type {HTMLCanvasElement | null} */
+    /** @type {{ tone: string, canvas: HTMLCanvasElement }[]} */
+    this.floors = [];
+    /** @type {{ first: HTMLCanvasElement, over: HTMLCanvasElement | null, share: number } | null} */
     this.under = null;
+    /** @type {Map<string, { canvas: HTMLCanvasElement, left: number, top: number, size: number }>} */
+    this.glows = new Map();
+    /** @type {Set<string>} */
+    this.glowsAsked = new Set();
     this.again = () => undefined;
     /** @type {() => { draw: unknown, guest: boolean, still: boolean } | null} */
     this.up = () => null;
@@ -126,7 +135,7 @@ export class Pen {
 
   fresh() {
     this.kept.clear();
-    this.floor = null;
+    this.floors = [];
   }
 
   /** @param {string} hex @param {number} by @returns {string} */
@@ -168,12 +177,46 @@ export class Pen {
     });
   }
 
+  /** @param {string} hex @param {number} x @param {number} y @param {number} r @returns {{ canvas: HTMLCanvasElement, left: number, top: number } | null} */
+  glowAt(hex, x, y, r) {
+    const key = `${hex}/${x}/${y}/${r}`;
+    const had = this.glows.get(key);
+    if (had !== undefined) {
+      this.glows.delete(key);
+      this.glows.set(key, had);
+      return had;
+    }
+    const left = Math.floor(x - r), top = Math.floor(y - r);
+    const wide = Math.ceil(x + r) - left, tall = Math.ceil(y + r) - top;
+    const size = wide * tall;
+    if (size > keptGlowPixels) return null;
+    if (!this.glowsAsked.delete(key)) {
+      this.glowsAsked.add(key);
+      if (this.glowsAsked.size > glowsAskedHeld) this.glowsAsked.delete([...this.glowsAsked][0]);
+      return null;
+    }
+    for (const [old, one] of this.glows) {
+      if ([...this.glows.values()].reduce((sum, each) => sum + each.size, size) <= keptGlowPixels) break;
+      one.canvas.width = 0;
+      this.glows.delete(old);
+    }
+    const canvas = this.makeCanvas(wide, tall);
+    const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+    g.drawImage(this.glow(hex), x - r - left, y - r - top, r * 2, r * 2);
+    const made = { canvas, left, top, size };
+    this.glows.set(key, made);
+    return made;
+  }
+
   /** @param {number} x @param {number} y @param {number} r @param {string} c @param {number} a */
   lamp(x, y, r, c, a) {
     if (a <= 0.004 || this.bare) return;
     const k = this.k;
+    const hex = this.colour(c);
+    const kept = r >= keptGlowFrom ? this.glowAt(hex, x, y, r) : null;
     k.globalAlpha = Math.min(1, a);
-    k.drawImage(this.glow(this.colour(c)), x - r, y - r, r * 2, r * 2);
+    if (kept === null) k.drawImage(this.glow(hex), x - r, y - r, r * 2, r * 2);
+    else k.drawImage(kept.canvas, kept.left, kept.top);
     k.globalAlpha = 1;
   }
 
@@ -440,37 +483,48 @@ export class Pen {
     const k = this.k;
     k.imageSmoothingEnabled = true;
     k.globalAlpha = 1;
-    if (from === to || e >= 1) {
-      this.under = this.settledGround(to);
-      k.drawImage(this.under, 0, 0);
+    if (from === to || e >= 1 || e < unseen) {
+      this.under = { first: this.settledGround(e < unseen ? from : to), over: null, share: 0 };
+      k.drawImage(this.under.first, 0, 0);
       return;
     }
-    const canvas = this.keep("mixed", () => this.makeCanvas(480, 270));
-    const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
-    g.globalAlpha = 1;
-    g.drawImage(this.wash(from), 0, 0);
-    g.globalAlpha = e;
-    g.drawImage(this.wash(to), 0, 0);
-    this.under = canvas;
-    k.drawImage(canvas, 0, 0, lookWide, lookTall);
+    const first = this.settledGround(from);
+    const over = this.settledGround(to);
+    this.under = { first, over, share: e };
+    k.drawImage(first, 0, 0);
+    k.globalAlpha = e;
+    k.drawImage(over, 0, 0);
+    k.globalAlpha = 1;
   }
 
   /** @param {number} a */
   veil(a) {
     if (a <= 0.004 || this.under === null) return;
-    this.k.globalAlpha = Math.min(1, a);
-    this.k.drawImage(this.under, 0, 0, lookWide, lookTall);
-    this.k.globalAlpha = 1;
+    const k = this.k;
+    const { first, over, share } = this.under;
+    const all = Math.min(1, a);
+    const second = all * share;
+    if (second < 1) {
+      k.globalAlpha = (all - second) / (1 - second);
+      k.drawImage(first, 0, 0);
+    }
+    if (over !== null) {
+      k.globalAlpha = second;
+      k.drawImage(over, 0, 0);
+    }
+    k.globalAlpha = 1;
   }
 
   /** @param {string} tone @returns {HTMLCanvasElement} */
   settledGround(tone) {
-    if (this.floor?.tone === tone) return this.floor.canvas;
-    const canvas = this.floor?.canvas ?? this.makeCanvas(lookWide, lookTall);
-    const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
-    g.imageSmoothingEnabled = true;
-    g.drawImage(this.wash(tone), 0, 0, lookWide, lookTall);
-    this.floor = { tone, canvas };
+    const had = this.floors.find((one) => one.tone === tone);
+    const canvas = had?.canvas ?? (this.floors.length < floorsHeld ? this.makeCanvas(lookWide, lookTall) : this.floors[floorsHeld - 1].canvas);
+    if (had === undefined) {
+      const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+      g.imageSmoothingEnabled = true;
+      g.drawImage(this.wash(tone), 0, 0, lookWide, lookTall);
+    }
+    this.floors = [{ tone, canvas }, ...this.floors.filter((one) => one.canvas !== canvas)];
     return canvas;
   }
 
