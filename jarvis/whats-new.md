@@ -238,6 +238,7 @@ One line for each thing a patch lets Phil do, newest last, in Jarvis's own words
 - 2026-12-26: On the room's camera, drag across anything you don't want seen. It's painted out on that phone before the picture leaves it, so not even the hub has it. I never see any of the pictures.
 - 2026-12-26: Once drive mode is switched on, there's a drive screen for your robot. It's under Workshop on your phone, or say show me the drive page for the TV: what its camera sees, a rough map of what it's heard, and how far behind the picture is.
 - 2026-12-26: The drive screen has a menu. Swap the view, change the top speed, say if the robot has two wheels or three, and spin one wheel at a time to see it's wired the right way round.
+- 2026-12-26: Once drive mode's switched on, you can drive a pretend robot round a made-up room, with nothing built. You see through its eyes or from the corner of the room, and you can make its signal drop or tip it over to see what happens.
 
 ## Already told
 

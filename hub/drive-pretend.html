@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#080c13">
+    <title>Pretend robot</title>
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="drive-pretend.css">
+    <script type="module" src="drive-pretend-page.js"></script>
+  </head>
+  <body class="dp-page">
+    <header class="dp-head">
+      <a class="dp-back" href="/#workshop">Workshop</a>
+      <h1>Pretend robot</h1>
+      <p class="dp-lead">A made-up robot in a made-up room, so you can try drive mode with nothing built. It runs on this device and talks to the hub the way the real one will.</p>
+    </header>
+    <main class="dp-main">
+      <section class="dp-now" aria-label="How it's doing">
+        <p id="dp-state" class="dp-state" role="status">Loading</p>
+        <p id="dp-more" class="dp-more"></p>
+        <div class="dp-buttons">
+          <button id="dp-start" class="primary" type="button" hidden>Start</button>
+          <button id="dp-stop" type="button" hidden>Stop</button>
+          <a id="dp-drive" class="dp-drive" href="drive.html" target="_blank" rel="noopener" hidden>Open the drive screen</a>
+        </div>
+      </section>
+      <section id="dp-views" class="dp-views" aria-label="Its cameras" hidden>
+        <h2>Its cameras</h2>
+        <dl class="dp-list">
+          <div><dt>Robot</dt><dd id="dp-robot">Nobody's watching</dd></div>
+          <div><dt>Room</dt><dd id="dp-room">Nobody's watching</dd></div>
+        </dl>
+        <p id="dp-slow" class="dp-slow" hidden>This device is too slow to do both cameras well, so the room's gets fewer pictures.</p>
+      </section>
+      <section id="dp-faults" class="dp-faults" aria-label="Things that go wrong" hidden>
+        <h2>Make something go wrong</h2>
+        <p class="dp-about">See what a drive does when it happens for real. Switch it off again and it carries on.</p>
+        <label class="dp-fault"><input type="checkbox" data-fault="slow"><span><b>Slow signal</b><small>Everything takes up to a quarter of a second longer</small></span></label>
+        <label class="dp-fault"><input type="checkbox" data-fault="lost"><span><b>Lost signal</b><small>Nothing gets through, so the robot stops itself</small></span></label>
+        <label class="dp-fault"><input type="checkbox" data-fault="low"><span><b>Flat battery</b><small>The motors stop until it's charged</small></span></label>
+        <label class="dp-fault"><input type="checkbox" data-fault="tipped"><span><b>Tipped over</b><small>It's on its side, and so is its view</small></span></label>
+        <label class="dp-fault"><input type="checkbox" data-fault="dead"><span><b>Dead camera</b><small>The robot's view stops coming, the room's carries on</small></span></label>
+      </section>
+    </main>
+  </body>
+</html>
