@@ -36,6 +36,8 @@ I built it using my own ideas, with AI helping me plan and learn what I needed t
 | `prowlarr.home` | Prowlarr | indexers, with Byparr |
 | `qbit.home` | qBittorrent | downloads |
 
+Byparr has no page. It opens other people's web pages in a real browser when Prowlarr asks, so it's on a Docker network of its own that only Prowlarr shares (record 0367): it can't go straight to the hub, qBittorrent or any container but Prowlarr. What it can still reach is what any device on the Wi-Fi can: the published ports below, and the internet, which it needs.
+
 Those pages are reached only through Caddy, by their `.home` names (record 0087). The only ports published to the LAN are AdGuard's DNS (53, TCP and UDP), Caddy's 80 and 443, qBittorrent's torrent port (6881, TCP and UDP) and Jellyfin's 8096, kept for TV apps. Beszel's 8090 is published on the server itself only (`127.0.0.1`), because `beszel-agent` uses the host's network and reaches its hub at `localhost:8090`. Docker's published ports skip Caddy, and [Docker's docs](https://docs.docker.com/network/packet-filtering-firewalls/) say they skip the firewall's rules too, which is why the others are closed. Homepage's links use the `.home` names. `bash host/ports.test.sh` checks the compose file publishes nothing else, and that nothing in `compose/` (`.yaml` or `.yml`) or a `compose.yaml` or `compose.yml` beside it publishes anything.
 
 ### Admin pages over Tailscale only (`ADMIN_REACH`)

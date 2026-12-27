@@ -59,6 +59,22 @@ for file in "${others[@]}" "${addons[@]}"; do overlays=$((overlays + $(grep -cE 
 check "the add-on compose files, and any compose.yaml or compose.yml, publish nothing" "0" "$overlays"
 check "the add-on compose files are the six in compose/, and none is left beside the main one" "docker-compose.lab-ai.yaml docker-compose.lab.yaml docker-compose.mic.yaml docker-compose.sound.yaml docker-compose.talk.yaml docker-compose.voice.yaml|" "$(cd "$repo/compose" && ls *.yaml *.yml 2> /dev/null | paste -sd ' ')|$(cd "$repo" && ls docker-compose.*.yaml docker-compose.*.yml compose.yaml compose.yml 2> /dev/null | paste -sd ' ')"
 
+joined() {
+  awk '
+    /^networks:$/ { exit }
+    /^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1); innet = 0; next }
+    /^    networks:$/ { innet = 1; next }
+    innet && /^      / { line = $0; sub(/^ +(- )?/, "", line); sub(/:.*/, "", line); print name, line; next }
+    { innet = 0 }
+  ' "$1"
+}
+networks=$(for file in "${everyfile[@]}"; do joined "$file"; done)
+check "Byparr, which opens other people's web pages, is on its own network and no other" "byparr" "$(awk '$1 == "byparr" { print $2 }' <<< "$networks" | paste -sd ' ')"
+check "Prowlarr, which asks it, is on that one and the usual one" "default byparr" "$(awk '$1 == "prowlarr" { print $2 }' <<< "$networks" | paste -sd ' ')"
+check "and nothing else in any compose file joins it" "byparr prowlarr" "$(awk '$2 == "byparr" { print $1 }' <<< "$networks" | sort -u | paste -sd ' ')"
+check "every networks list is written as a list, where the checks above can read it" "0" "$(cat "${everyfile[@]}" | grep -cE '^ +networks:[[:space:]]*[^[:space:]#]')"
+check "Byparr's network has the internet, which it's for, and nothing else set" "1" "$(awk '/^networks:$/ { on = 1; next } on && last == "  byparr:" && /^  [a-z]/ { print "bare" } { last = $0 }' "$compose" | grep -c bare)"
+
 mounts() {
   awk -v want="$1" '
     /^  [a-z][a-z0-9-]*:$/ { name = substr($1, 1, length($1) - 1); invol = 0; next }
