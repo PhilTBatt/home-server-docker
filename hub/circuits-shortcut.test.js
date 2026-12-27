@@ -490,6 +490,58 @@ print("held", press(900))
   assert.deepEqual(b.lines().slice(-2), ["tapped down up", "held down held up"]);
 });
 
+test("a dial's click made while the pad was waiting for the hub is sent with its real age, so the hub can drop it, and one still held down is a press now", () => {
+  const b = bench(whole(), `${pretendDial}class Remembers(Bus):
+    event = 0
+    def readfrom(self, address, most):
+        data = super().readfrom(address, most)
+        if data[4] or not self.event:
+            return data
+        event, self.event = self.event, 0
+        return data[:4] + bytes((event,))
+bus = dial.bus = Remembers()
+wait = [0, 0]
+def press(button, action, ago=0, steps=None):
+    if steps is None:
+        sent.append((action, ago))
+    if wait[0]:
+        ms, bus.event = wait
+        wait[0] = 0
+        while ms > 0:
+            later(1000)
+            ms -= 1000
+        return None
+    later(20)
+    return {"ok": True}
+link.press = press
+def ages():
+    said = ["%s %s" % (one[0], "old" if one[1] >= 14000 else "new" if one[1] < 100 else one[1]) for one in sent]
+    del sent[:]
+    return " ".join(said)
+go(100)
+bus.event = 1
+go(100)
+print("click", ages())
+for event in (1, 2):
+    wait[:] = [14000, event]
+    bus.count += 1
+    go(200)
+    print("waited", ages())
+bus.event = 1
+go(100)
+print("after", ages())
+wait[:] = [14000, 0]
+bus.count += 1
+finger[0] = now[0]
+finger[1] = time.ticks_add(now[0], 14200)
+go(100)
+print("held", ages())
+`);
+  assert.equal(b.until(() => b.state.ended, 8), true, b.state.text);
+  assert.equal(b.state.error, null, b.state.text);
+  assert.deepEqual(b.lines().slice(-5), ["click down new up new", "waited down old up old", "waited down old up old down old up old", "after down new up new", "held down new"]);
+});
+
 test("a dial's lead out and back in turns nothing, and one left alone for over six days turns at the first click", () => {
   const b = bench(whole(), `${pretendDial}bus.count = 43
 go(200)

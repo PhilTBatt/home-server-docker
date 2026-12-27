@@ -29,6 +29,7 @@ class Dial:
         self.bus = bus_of(mine)
         self.address = FIRST + number - 1
         self.name = "dial-%d" % number
+        self.looked = time.ticks_ms()
         self.count, state = self.read()
         self.owed = 0
         self.due = 0
@@ -46,8 +47,8 @@ class Dial:
         count = int.from_bytes(data[:4], "little")
         return (count - 0x100000000 if count & 0x80000000 else count), data[4]
 
-    def send(self, action, steps=None):
-        reply = self.link.press(self.name, action, 0, steps)
+    def send(self, action, steps=None, ago=0):
+        reply = self.link.press(self.name, action, ago, steps)
         for hear in self.mine.get("heard", ()):
             try:
                 hear(action, reply)
@@ -55,9 +56,9 @@ class Dial:
                 print("the pad couldn't show that:", problem)
         return reply or {}
 
-    def click(self):
-        self.send("down")
-        self.send("up")
+    def click(self, ago):
+        self.send("down", None, ago)
+        self.send("up", None, ago)
 
     def let_go(self):
         self.down = self.hold = False
@@ -71,6 +72,7 @@ class Dial:
         if time.ticks_diff(now, self.due) < 0:
             return
         self.due = time.ticks_add(now, EVERY_MS)
+        began = time.ticks_ms()
         try:
             count, state = self.read()
         except OSError:
@@ -81,6 +83,8 @@ class Dial:
         if self.quiet >= GONE:
             self.count = count
         self.quiet = 0
+        ago = max(0, time.ticks_diff(began, self.looked))
+        self.looked = began
         moved = (count - self.count + 0x80000000) % 0x100000000 - 0x80000000
         self.count = count
         self.owed += moved
@@ -89,10 +93,10 @@ class Dial:
             if self.up >= GONE:
                 self.let_go()
         if state == CLICK:
-            self.click()
+            self.click(ago)
         elif state == DOUBLE:
-            self.click()
-            self.click()
+            self.click(ago)
+            self.click(ago)
         elif state == LONG and not self.down:
             self.down = True
             self.up = 0
