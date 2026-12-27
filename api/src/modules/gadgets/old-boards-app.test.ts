@@ -166,6 +166,28 @@ test("taking the gadget off again before it was ever set up leaves the old board
   await app.close();
 });
 
+test("unticking a gadget's sensors takes its board off the sensors, ticking them again brings it back, and an old board not yet set up again is left alone", async () => {
+  const { app } = await bench();
+  await app.inject({ method: "POST", url: "/gadgets/pico", ...tap, payload: { kind: "roombox", name: "Room box", parts: ["sensors", "light"] } });
+  const token = await setUp(app, "roombox-1");
+  const fit = async (id: string, parts: string[]) => assert.equal((await app.inject({ method: "PUT", url: `/gadgets/${id}/parts`, ...tap, payload: { parts } })).statusCode, 200);
+  const ids = async () => (await boards(app)).map((one) => one.id);
+  assert.equal((await post(app, token, "roombox-1", { temp: 20 })).statusCode, 204);
+  await fit("roombox-1", ["sensors"]);
+  assert.deepEqual(await ids(), ["roombox-1"], "still reading, so still there");
+  await fit("roombox-1", ["light"]);
+  assert.deepEqual(await ids(), []);
+  await fit("roombox-1", ["sensors"]);
+  assert.equal((await post(app, token, "roombox-1", { temp: 21 })).statusCode, 204);
+  assert.deepEqual(await ids(), ["roombox-1"]);
+  const old = await oldBoard(app, "room", "My room", "room");
+  assert.equal((await post(app, old, "room", { temp: 20 }, "/sensors/readings")).statusCode, 204);
+  assert.equal((await app.inject({ method: "POST", url: "/gadgets/pico", ...tap, payload: { board: "room" } })).statusCode, 201);
+  await fit("room", ["light"]);
+  assert.deepEqual(await ids(), ["roombox-1", "room"], "it still reads the old way");
+  await app.close();
+});
+
 test("a new gadget never takes an old board's id, so its readings can't land under another board's name or role", async () => {
   const { app } = await bench();
   await oldBoard(app, "doorboard-1", "Not a door", "other");

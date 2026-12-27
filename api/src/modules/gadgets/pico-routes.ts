@@ -122,6 +122,8 @@ export const picoRoutes: FastifyPluginAsync<PicoOptions> = async (app, options) 
     const parts = typeof body === "object" && body !== null && !Array.isArray(body) && Object.keys(body).join(",") === "parts" ? readParts(body.parts, gadget.kind) : null;
     if (parts === null) return reply.code(400).send(pinShared(body?.parts) ?? partsShape);
     if (!(await saved.set(gadget.id, parts))) return reply.code(500).send(gadgetNotSaved);
+    const board = options.sensors?.boards.find(gadget.id) ?? null;
+    if (board !== null && readingParts(parts).length === 0 && !setUpTheOldWay(board, gadget)) await options.sensors?.boards.remove(gadget.id);
     return { id: gadget.id, parts, version: manifestOf(parts).version };
   });
 
