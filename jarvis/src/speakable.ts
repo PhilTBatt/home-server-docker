@@ -50,7 +50,7 @@ export function speakable(piece: string, options: { skipCode?: boolean } = {}): 
       .replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "")
       .replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ")
       .replace(/\\([\\`*_{}[\]()#+\-.!|<>~])/g, "$1")
-      .replace(/^\s*(>\s*)+/, "")
+      .replace(/^\s*(>(?![=\d\u00a3$\u20ac])\s*)+/, "")
       .replace(/^\s*#{1,6}\s+/, "")
       .replace(/^\s*[-*+•]\s+(\[[ xX]\]\s+)?/, "")
       .replace(/^\s*(\d{1,3})[.)]\s+/, "$1, ")

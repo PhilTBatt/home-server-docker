@@ -43,7 +43,7 @@ test("opening the hub on a TV or the projector is caught by the TV's name", () =
 });
 
 test("questions, a TV with no name, the projector's own power words and other words are left alone", () => {
-  for (const said of ["Is the bedroom TV on?", "Turn the TV off", "Turn the projector off", "Turn the projector TV off", "Turn the music off", "Open the hub", "Open the hub on the TV", "Open the hub on the bedroom TV?", "Turn the very long name for a tv over there tv off", "What's on the bedroom TV", "Turn the bedroom TV off. Is it off?"]) assert.equal(tvWordIn(said), null, said);
+  for (const said of ["Turn off the lights and the TV", "Turn off the lights and TV", "Turn off the projector and the TV", "Is the bedroom TV on?", "Turn the TV off", "Turn the projector off", "Turn the projector TV off", "Turn the music off", "Open the hub", "Open the hub on the TV", "Open the hub on the bedroom TV?", "Turn the very long name for a tv over there tv off", "What's on the bedroom TV", "Turn the bedroom TV off. Is it off?"]) assert.equal(tvWordIn(said), null, said);
 });
 
 test("power goes to the TV's own route and the answer is said with its name", async () => {

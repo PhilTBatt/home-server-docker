@@ -65,7 +65,7 @@ test("every number from 1 to 9999 is said as itself, on its own and before a nou
 });
 
 const amounts = ["1", "2", "8", "11", "18", "21", "45", "80", "99", "100", "240", "1,200", "0.4", "1.5", "2.25", "18.5"];
-const units = ["%", "\u00b0", "\u00b0C", "C", "\u00b0F", "mm", "cm", "km", "kg", "g", "mg", "GB", "MB", "TB", "MB/s", "mm/s", "km/h", "V", "mV", "A", "mA", "W", "kW", "kWh", "mAh", "\u03a9", "k\u03a9", "uF", "nF", "GHz", "MHz", "Hz", "mph", "fps", "rpm", "dB", "ppm", "ml", "L", "mins", "min", "hrs", "secs", "ms", "ft", "lb", "oz", "p", "k", "bn"];
+const units = ["%", "\u00b0", "\u00b0C", "C", "\u00b0F", "mm", "cm", "km", "kg", "g", "mg", "GB", "MB", "TB", "MB/s", "mm/s", "km/h", "V", "mV", "A", "mA", "W", "kW", "kWh", "mAh", "\u03a9", "k\u03a9", "uF", "nF", "GHz", "MHz", "Hz", "mph", "fps", "rpm", "dB", "hPa", "mbar", "lx", "ppm", "ml", "L", "mins", "min", "hrs", "secs", "ms", "ft", "lb", "oz", "p", "k", "bn"];
 const priced = amounts.flatMap((amount) => ["\u00a3", "$", "\u20ac"].flatMap((sign) => [`${sign}${amount}`, `${sign}${amount}k`]));
 const measured = [...amounts.flatMap((amount) => units.map((unit) => `${amount}${unit}`)), ...amounts.flatMap((amount) => units.filter((unit) => /^\p{L}{2}/u.test(unit)).map((unit) => `${amount} ${unit}`)), ...priced];
 const alone = (written: string) => saidProperly(`It's ${written} now.`).slice("It's ".length, -" now.".length);

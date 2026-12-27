@@ -3,7 +3,7 @@ import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { applyWord, fileVolumes, levelFor, noVolumes, quietLevel, readVolumes, tellVolumes, volumeWordIn } from "./volumes.js";
+import { applyWord, fileVolumes, levelFor, noVolumes, quietLevel, readVolumes, tellVolumes, volumeWordIn, type Volumes } from "./volumes.js";
 
 test("his own volume words, apart from the music's", () => {
   for (const said of ["Hey Jarvis, quieter", "You're too loud.", "Turn yourself down"]) assert.deepEqual(volumeWordIn(said), { kind: "step", by: -10 }, said);
@@ -34,11 +34,27 @@ test("words change the levels, within 10 to 100, and say what they did", () => {
   assert.deepEqual(applyWord(noVolumes, { kind: "step", by: -10 }, 80), { volumes: { ...noVolumes, answers: 70 }, say: "Quieter: 70." });
   assert.deepEqual(applyWord({ ...noVolumes, answers: 100 }, { kind: "step", by: 10 }, 80), { volumes: { ...noVolumes, answers: 100 }, say: "That's as loud as I go, short of shouting." });
   assert.deepEqual(applyWord({ ...noVolumes, answers: 10 }, { kind: "step", by: -10 }, 80).say, "That's as quiet as I go, short of miming.");
-  assert.deepEqual(applyWord({ ...noVolumes, quiet: true }, { kind: "step", by: 10 }, 80).volumes, { ...noVolumes, answers: 90 }, "a step ends quiet mode, from his usual level");
+  assert.deepEqual(applyWord({ ...noVolumes, quiet: true }, { kind: "step", by: 10 }, 80).volumes, { ...noVolumes, answers: 90 }, "a step louder ends quiet mode, from his usual level");
+  assert.deepEqual(applyWord({ ...noVolumes, quiet: true }, { kind: "step", by: -10 }, 80), { volumes: { ...noVolumes, quiet: true, low: 15 }, say: "Quieter: 15." }, "quieter in quiet mode is quieter still, and stays in it");
+  assert.equal(applyWord({ ...noVolumes, answers: 10, quiet: true }, { kind: "step", by: -10 }, 80).say, "That's as quiet as I go, short of miming.");
   assert.deepEqual(applyWord(noVolumes, { kind: "set", what: "morning", level: 40 }, 80), { volumes: { ...noVolumes, morning: 40 }, say: "The morning at 40." });
   assert.deepEqual(applyWord(noVolumes, { kind: "set", what: "alerts", level: 5 }, 80), { volumes: noVolumes, say: "Volumes go from 10 to 100." });
   assert.equal(applyWord(noVolumes, { kind: "quiet", on: true }, 80).volumes.quiet, true);
   assert.equal(tellVolumes({ ...noVolumes, morning: 40, quiet: true }, 80), "My voice 25, the morning 40, reminders and alerts 25, and quiet mode is on.");
+});
+
+test("quieter in quiet mode lasts until quiet mode ends, and then his voice is back where you had it", () => {
+  const said = (from: Volumes, ...words: string[]) => words.reduce((volumes, word) => applyWord(volumes, volumeWordIn(word) as Parameters<typeof applyWord>[1], 80).volumes, from);
+  for (const [had, level] of [[noVolumes, 80], [{ ...noVolumes, answers: 60 }, 60]] as const) {
+    const night = said(had, "quiet mode on", "quieter");
+    assert.deepEqual([levelFor(night, "answers", 80), levelFor(night, "alerts", 80), night.quiet], [15, quietLevel, true]);
+    assert.equal(levelFor(said(night, "quiet mode on"), "answers", 80), 15);
+    assert.deepEqual(readVolumes(JSON.parse(JSON.stringify(night))), night, "through a restart too");
+    assert.deepEqual(said(night, "normal volume"), had);
+    assert.equal(levelFor(said(night, "louder"), "answers", 80), level + 10);
+    assert.equal(levelFor(said(night, "set your volume to 20"), "answers", 80), 20);
+    assert.equal(levelFor(said(night, "quieter", "quieter"), "answers", 80), 10);
+  }
 });
 
 test("a saved file is read back, and anything odd in it is ignored", async () => {

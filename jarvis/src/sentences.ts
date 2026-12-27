@@ -13,6 +13,7 @@ export type Sentences = {
 const bySentence = new Intl.Segmenter("en", { granularity: "sentence" });
 const shortForm = /(^|[\s("'])(Dr|Mr|Mrs|Ms|Prof|St|vs|Vs|e\.g|E\.g|i\.e|I\.e)\.$/;
 const initial = /(^|[\s("'.])[A-Z]\.$/;
+const beforeNumber = /[\p{L}\p{N},(]\s+(?:Nos?|approx)\.$/u;
 const listNumber = /^\s*([-*+•]\s+)?\d{1,3}\.\s*$/;
 const clauseEnd = /[,;:]\s|\s[–-]\s|\s?—\s?/g;
 
@@ -42,10 +43,10 @@ function insideLink(piece: string): boolean {
   return linkStart.test(piece.split(/\s/).at(-1) ?? "");
 }
 
-function joinsNext(piece: string): boolean {
+function joinsNext(piece: string, next: string): boolean {
   if (insideLink(piece)) return true;
   const end = piece.trimEnd();
-  return shortForm.test(end) || initial.test(end) || listNumber.test(piece);
+  return shortForm.test(end) || (/^\d/.test(next) && beforeNumber.test(end)) || initial.test(end) || listNumber.test(piece);
 }
 
 function cutPoint(text: string, limit: number): number {
@@ -109,7 +110,7 @@ export function createSentences(options: { start: SpeechStart; skipCode?: boolea
     segments.forEach((segment, index) => {
       current += segment;
       at += segment.length;
-      if (index === segments.length - 1 || joinsNext(current) || inCode(at)) return;
+      if (index === segments.length - 1 || joinsNext(current, segments[index + 1]) || inCode(at)) return;
       pieces.push(current);
       current = "";
     });

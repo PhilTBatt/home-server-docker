@@ -54,6 +54,10 @@ function dateSaid(day: number, month: number, year: string | undefined): string 
   return `the ${ordinal(day)} of ${monthNames[month - 1]}${year === undefined ? "" : ` ${yearSaid(year.length === 2 ? `20${year}` : year)}`}`;
 }
 
+const betting = /\b(?:odds|favourites?|bet|bets|betting|priced|backed|bookies|punt|outsiders?|to win)\b/i;
+
+const notShare = String.raw`(?![\d/%]|\.\d| ?(?:of|full|done|day|hours?|GB|MB)\b)`;
+
 const dates: readonly Rule[] = [
   [new RegExp(String.raw`(?<![\d-])((?:19|20)\d\d)-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::\d\d(?:\.\d{1,9})?)?(?:Z|[+-]\d\d:?\d\d)?)?(?![\d-])`, "g"), ([all, year, month, day, hour, minute]) => {
     const said = dateSaid(Number(day), Number(month), year);
@@ -61,34 +65,46 @@ const dates: readonly Rule[] = [
   }],
   [/(?<![\d/.-])(?:the )?(\d{1,2})([/.-])(\d{1,2})\2((?:19|20)\d\d)(?![\d/-]|\.\d)/gi, ([all, day, , month, year]) => dateSaid(Number(day), Number(month), year) ?? String(all)],
   [/(?<![\d/.-])(\d{1,2})\/(\d{1,2})\/(\d\d)(?![\d/]|\.\d)/g, ([all, day, month, year]) => dateSaid(Number(day), Number(month), year) ?? String(all)],
-  [/\b(on|by|until|till|since|before|after) (\d{1,2})\/(\d{1,2})(?![\d/%]|\.\d| ?(?:of|full|done|GB|MB)\b)/gi, ([all, before, day, month]) => {
+  [new RegExp(String.raw`\b${days}\b\.? (\d{1,2})\/(\d{1,2})${notShare}`, "g"), ([all, weekday, day, month]) => {
+    const said = dateSaid(Number(day), Number(month), undefined);
+    return said === null ? String(all) : `${dayOf(String(weekday))} ${said}`;
+  }],
+  [new RegExp(String.raw`\b(on|by|until|till|since|before|after|due) (\d{1,2})\/(\d{1,2})${notShare}`, "gi"), ([all, before, day, month]) => {
     const said = dateSaid(Number(day), Number(month), undefined);
     return said === null ? String(all) : `${before} ${said}`;
   }],
   [new RegExp(String.raw`\b${months}\s?[-\u2013\u2014]\s?(?=\d{1,2}${suffix}? ${months}\b)`, "g"), ([, month]) => `${monthOf(String(month))} to `],
+  [new RegExp(String.raw`\b${shortMonths}\.?\s?[-\u2013]\s?${shortMonths}\b`, "g"), ([, from, to]) => `${monthOf(String(from))} to ${monthOf(String(to))}`],
   [/\b(between) ((?:1[5-9]|20)\d\d) and ((?:1[5-9]|20)\d\d)(?![\w%]|[.,]\d)/gi, ([, before, from, to]) => `${before} ${yearSaid(String(from))} and ${yearSaid(String(to))}`],
-  [/(?<![\d/.\p{L}])(\d\d)\/(\d\d)(?![\d/%\p{L}]|\.\d| ?(?:of|full|done|GB|MB)\b)/gu, ([all, day, month]) => (String(day).startsWith("0") || String(month).startsWith("0") ? (dateSaid(Number(day), Number(month), undefined) ?? String(all)) : String(all))],
+  [/(?<![\d/.\p{L}])(\d\d)\/(\d\d)(?![\d/%\p{L}]|\.\d| ?(?:of|full|done|GB|MB)\b)/gu, ([all, day, month], at, whole) => (String(day).startsWith("0") || String(month).startsWith("0") || (Number(day) > 12 && Number(month) > 10 && !betting.test(whole)) ? (dateSaid(Number(day), Number(month), undefined) ?? String(all)) : String(all))],
   [new RegExp(String.raw`(?:\b${days}\b\.?,? (?:the )?)?(?<![\d.:/\u00a3$\u20ac#-])(?:\b[Tt]he )?(?<!\d)(\d{1,2})${suffix}?(?:\s?[-\u2013]\s?(\d{1,2})${suffix}?)?,? (?:of )?${months}\b(?:\.(?=,? \d| [a-z]))?(?:,? ((?:1[5-9]|20)\d\d)\b)?`, "g"), ([all, weekday, from, to, month, year]) => {
     if (Number(from) < 1 || Number(from) > 31 || (to !== undefined && (Number(to) < 1 || Number(to) > 31))) return String(all);
     return `${weekday === undefined ? "" : `${dayOf(weekday)} `}the ${ordinal(Number(from))}${to === undefined ? "" : ` to the ${ordinal(Number(to))}`} of ${monthOf(String(month))}${year === undefined ? "" : ` ${yearSaid(year)}`}`;
   }],
   [new RegExp(String.raw`\b${months}\.? (\d{1,2})\s?[-\u2013]\s?(\d{1,2})(?![\d:%/\p{L}]|[.,]\d)`, "gu"), ([all, month, from, to]) => (Number(from) < 1 || Number(to) > 31 || Number(from) >= Number(to) ? String(all) : `${monthOf(String(month))} the ${ordinal(Number(from))} to the ${ordinal(Number(to))}`)],
-  [new RegExp(String.raw`\b${months}\.?,? ((?:1[5-9]|20)\d\d)(?![\d:]|\.\d)`, "g"), ([, month, year]) => `${monthOf(String(month))} ${yearSaid(String(year))}`],
-  [new RegExp(String.raw`(?:\b${days}\b\.?,? )?\b${months}\.? (\d{1,2})(?:${suffix}\b|(?![\d:%/]|\.\d|,\d|\s?[ap]\.?m\b)${goesOn})(?:,? ((?:1[5-9]|20)\d\d)\b)?`, "g"), ([all, weekday, month, day, year]) => {
+  [new RegExp(String.raw`\b${months}\.?,? ((?:1[5-9]|20)\d\d)(?!:?\d|\.\d)`, "g"), ([, month, year]) => `${monthOf(String(month))} ${yearSaid(String(year))}`],
+  [new RegExp(String.raw`(?:\b${days}\b\.?,? )?\b${months}\.? (\d{1,2})(?:${suffix}\b|(?!:?\d|[%/]|\.\d|,\d|\s?[ap]\.?m\b)${goesOn})(?:,? ((?:1[5-9]|20)\d\d)\b)?`, "g"), ([all, weekday, month, day, year]) => {
     if (Number(day) < 1 || Number(day) > 31) return String(all);
     return `${weekday === undefined ? "" : `${dayOf(weekday)} `}${monthOf(String(month))} the ${ordinal(Number(day))}${year === undefined ? "" : ` ${yearSaid(year)}`}`;
   }],
   [new RegExp(String.raw`\b${days}\.? (\d{1,2})(?:${suffix}\b|(?=[,.;!?)](?!\d)|$))`, "g"), ([all, weekday, day]) => (Number(day) < 1 || Number(day) > 31 ? String(all) : `${dayOf(String(weekday))} the ${ordinal(Number(day))}`)],
   [new RegExp(String.raw`\b${shortDays}\.?\s?[-\u2013]\s?${shortDays}\b`, "g"), ([, from, to]) => `${dayOf(String(from))} to ${dayOf(String(to))}`],
+  [new RegExp(String.raw`(?<![\p{L}\p{N}])(\d{1,2}${suffix})\s?[-\u2013]\s?(?=\d{1,2}${suffix}(?![\p{L}\p{N}]))`, "gu"), "$1 to "],
   [new RegExp(String.raw`\b${shortDays}\/${shortDays}\b`, "g"), ([, one, two]) => `${dayOf(String(one))} or ${dayOf(String(two))}`],
   [/\b(Q[1-4]|H[12]) ((?:19|20)\d\d)(?![\w%]|[.,]\d)/g, ([, part, year]) => `${part} ${yearSaid(String(year))}`],
   [/\b(Mon|Tues?|Weds|Thu(?:rs?)?|Fri)\b(?:\.(?= \d| [a-z]))?/g, ([, day]) => dayOf(String(day))],
   [new RegExp(String.raw`\b(on|by|until|till|from|next|last|this|every|or|and) (Wed|Sat|Sun)\b`, "gi"), ([, before, day]) => `${before} ${dayOf(String(day))}`],
-  [new RegExp(String.raw`\b(Wed|Sat|Sun)(?=,? \d)`, "g"), ([, day]) => dayOf(String(day))],
+  [new RegExp(String.raw`\b(Wed|Sat|Sun)(?=,? \d| (?:night|morning|afternoon|evening)\b)`, "g"), ([, day]) => dayOf(String(day))],
   [new RegExp(String.raw`\b(in|since|until|till|last|next|early|late|mid|this|end of) ${shortMonths}\b(?:\.(?= [a-z]))?`, "gi"), ([, before, month]) => `${before} ${monthOf(String(month))}`],
 ];
 
+const tensSaid = (decades: string | undefined) => String(decades).replace(/([2-9]0)s/g, (_, decade: string) => `${cardinal(Number(decade)).slice(0, -1)}ies`);
+
 const decades: readonly Rule[] = [
+  [/(?<![\p{L}\p{N}])((?:1[5-9]|20)\d0['\u2019]?s)((?:(?:, and |, | and | or | to )(?:the )?[2-9]0s){1,8})(?![\p{L}\p{N}])/gu, ([, first, more]) => `${first}${tensSaid(more)}`],
+  [/(?<=\b[Tt]he )([2-9]0s(?:(?:, and |, | and | or )(?:the )?[2-9]0s){1,8})(?![\p{L}\p{N}])/gu, ([, all]) => tensSaid(all)],
+  [/(?<![\p{L}\p{N}.,])([2-9]0s)(?= (?:music|hits?|songs?|films?|movies?|pop|rock|disco|classics?|playlists?|party|sitcoms?|cartoons?)\b)/gu, ([, decade]) => tensSaid(decade)],
+  [/(?<![\p{L}\p{N}.,])(10|100|1,?000)s(?= of (?:them|people|\p{Ll}{2,}s)\b)/gu, ([, many]) => (many === "10" ? "tens" : many === "100" ? "hundreds" : "thousands")],
   [/(?<![\p{L}\p{N}])['\u2019]([2-9]0)s(?![\p{L}\p{N}])/gu, ([, decade]) => `${cardinal(Number(decade)).slice(0, -1)}ies`],
   [/(?<![\p{L}\p{N}.,])((?:1[5-9]|20)\d)0['\u2019]?s(?![\p{L}\p{N}])/gu, ([, start]) => {
     const decade = Number(String(start).slice(2)) * 10;
@@ -125,14 +141,14 @@ function trainClock(time: string): string {
   return `${cardinal(h)} ${withOh(minute)}`;
 }
 
-const trainTimes = (text: string) => text.replace(new RegExp(String.raw`(?<![\d:])${clock}(?![\d:])`, "g"), trainClock);
+const trainTimes = (text: string) => text.replace(new RegExp(String.raw`(?<![\d:])${clock}(?!:?\d)`, "g"), trainClock);
 const counted = (value: string, one: string, many: string) => `${numberSaid(value)} ${value === "1" ? one : many}`;
 const halves = (value: string, one: string, many: string) => (value === "0.5" ? `half ${/^[aeiou]|^hour/.test(one) ? "an" : "a"} ${one}` : /^\d{1,3}\.5$/.test(value) ? `${cardinal(Math.floor(Number(value)))} and a half ${many}` : counted(value, one, many));
 
 const aLength = /\b(?:gap|spools?|filament|cables?|wires?|wiring|reels?|rolls?|tape|rope|hose|pipe|long|length|distance|wide|width|tall|height|high|deep|depth|uses|used|away|along|across|apart|metres?|metre-long|km|cm|swim|climb|ceiling|fence)\b|\b(?:garden|room|wall|range|strip|shed|drive) (?:is|was|runs|goes)\b|\d ?(?:mm|cm|km)\b|\d ?m (?:by|x) \d/i;
 const lengthNext = /^ ?(?:lengths?|long|wide|deep|high|tall|of|away|apart|along|across|cables?|rolls?|reels?|hose|rope|swim|drop|run of)\b/i;
 
-const notMeasured = String.raw`(?![\d%\u00b0]|\.\d| ?(?:[VAWCmgsk]|mm|cm|km|kg|GB|MB|TB|volts?|amps?|watts?|per ?cent|percent|degrees|metres|million|billion|times|out of|hours?|hrs?|seconds?|secs?|minutes?|mins?|litres?|kilos?|grams?|miles?|inch(?:es)?|points?|pounds|dollars|euros|quid|pence|against|an? (?:litre|head|pint|kilo|mile|metre|share))\b)`;
+const notMeasured = String.raw`(?![\d%\u00b0]|\.\d| ?(?:[VAWCmgskx]|mm|cm|km|kg|GB|MB|TB|[kMG]?Hz|dB|volts?|amps?|watts?|per ?cent|percent|degrees|metres|million|billion|times|out of|hours?|hrs?|seconds?|secs?|minutes?|mins?|litres?|kilos?|grams?|miles?|inch(?:es)?|points?|pounds|dollars|euros|quid|pence|against|an? (?:litre|head|pint|kilo|mile|metre|share))\b)`;
 const weekdays = "(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day";
 const hasHours = new RegExp(String.raw`(?:['\u2019](?:s|re)|\b(?:is|are|be|stays?|was|were)) (?:open|closed|shut)\b|\b(?:open|closed|shut) (?:from|between)\b|\bopening (?:hours|times)\b|\b(?:trains|(?:the|a|your|my|next|last|no) train|bus(?:es)?|trams?|flights?|ferry|meetings?|appointments?|shifts|(?:the|a|your|my|his|her|day|night|late|early) shift|class(?:es)?|lessons?|parcels?|deliver(?:y|ies|ed)|arriv(?:es?|ing|als?)|depart(?:s|ures?)?|doors|visits?|on ${weekdays}s?)\b`, "i");
 const hasPrices = /[\u00a3$\u20ac%]|\b(?:pounds?|dollars?|euros?|sterling|shares?|market|prices?|fares?|costs?|scores?|averages?|rates?|versions?|ratios?|odds|percent|rose|rises|fell|falls|went|goes|gone|grew|dropped|climbed|slipped|up|down)\b/i;
@@ -154,20 +170,22 @@ const times: readonly Rule[] = [
   [new RegExp(String.raw`\b([Tt]he|[Yy]our|[Mm]y) (${dotTime})${trainEnds}`, "g"), ([all, before, time], at, whole) => (ofTrains.test(sentenceAt(whole, at)) && !notTrains.test(sentenceAt(whole, at)) ? `${before} ${trainClock(String(time).replace(".", ":"))}` : String(all))],
   [/(?<=\d)-(min|hr|sec)(?![\p{L}\p{N}])/gu, ([, unit]) => `-${unit === "min" ? "minute" : unit === "hr" ? "hour" : "second"}`],
   [new RegExp(String.raw`(?<![\d:.])(\d{1,2}(?:[:.][0-5]\d)?\s?[ap]\.?m\.?|${clock})\s?[-\u2013\u2014]\s?(?=(?:\d{1,2}(?:[:.][0-5]\d)?\s?[ap]\.?m\b|${clock}))`, "gi"), "$1 to "],
+  [new RegExp(String.raw`(?<![\d:.])(${clock}|(?:1[0-2]|[1-9])\s?[ap]\.?m)[-\u2013](?=(?:1[0-2]|[1-9])(?!\d|[:.]\d|[%\u00b0\p{L}]))`, "giu"), "$1 to "],
+  [new RegExp(String.raw`(?<![\d:.,/\u00a3$\u20ac-])(1[0-2]|[1-9])[-\u2013](?=${clock}(?!:?\d))`, "g"), ([, from]) => `${numberSaid(String(from))} to `],
   [/(?<=(?:\d[:.][0-5]\d|\b\d{1,2})) ?-?ish\b/g, "-ish"],
   [/(?<![\d:.\u00a3$\u20ac-])(\d{1,2})[:.]([0-5]\d)\s?[-\u2013\u2014]\s?(?=\d{1,2}(?:[:.][0-5]\d)?\s?[ap]\.?m\b)/gi, ([, h, m]) => `${clockSaid(Number(h), String(m))} to `],
   [/(?<![\d:.])(\d{1,3}):([0-5]\d)(?= (?:left|remaining|to go|long|in length)\b)/g, ([, m, s]) => (Number(m) === 0 ? counted(String(Number(s)), "second", "seconds") : `${counted(String(m), "minute", "minutes")}${s === "00" ? "" : ` ${counted(String(Number(s)), "second", "seconds")}`}`)],
-  [/(?<![\d:.])(?<!\b(?:at|by|from|until|till|the) )0:([0-5]\d)(?![\d:])/g, ([, s]) => counted(String(Number(s)), "second", "seconds")],
+  [/(?<![\d:.])(?<!\b(?:at|by|from|until|till|the) )0:([0-5]\d)(?!:?\d)/g, ([, s]) => counted(String(Number(s)), "second", "seconds")],
   [/(?<![\d:.\u00a3$\u20ac-])(\d{1,2})\s?[-\u2013\u2014]\s?(?=\d{1,2}(?::[0-5]\d)?\s?[ap]\.?m\b)/gi, ([, from]) => `${numberSaid(String(from))} to `],
-  [new RegExp(String.raw`\b(the|your|my|that|this) (${clock}(?:(?:, and |, or |, | and | or )(?:the )?${clock}(?![\d:]))*)(?![\d:]|\s?[ap]\.?m\b)`, "gi"), ([, before, all]) => `${before} ${trainTimes(String(all))}`],
+  [new RegExp(String.raw`\b(the|your|my|that|this) (${clock}(?:(?:, and |, or |, | and | or )(?:the )?${clock}(?!:?\d))*)(?!:?\d|\s?[ap]\.?m\b)`, "gi"), ([, before, all]) => `${before} ${trainTimes(String(all))}`],
   [new RegExp(String.raw`(?<!\b(?:from|between|at|until|till|by|to|before|after|since) )(?<![\d:])(${clock})(?= (?:trains?|service|departure)\b| (?:to|from) (?!Mon|Tue|Wed|Thu|Fri|Sat|Sun|Mid)\p{Lu}\p{Ll})`, "gu"), ([, time]) => trainClock(String(time))],
-  [/(?<![\d:.])(\d):([0-5]\d):([0-5]\d)(?![\d:])/g, ([, h, m, s]) => `${counted(String(h), "hour", "hours")}, ${counted(String(Number(m)), "minute", "minutes")} and ${counted(String(Number(s)), "second", "seconds")}`],
-  [/(?<![\d:.])([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?![\d:])/g, ([, h, m, s]) => `${clockSaid(Number(h), String(m))} and ${counted(String(Number(s)), "second", "seconds")}`],
+  [/(?<![\d:.])(\d):([0-5]\d):([0-5]\d)(?!:?\d)/g, ([, h, m, s]) => `${counted(String(h), "hour", "hours")}, ${counted(String(Number(m)), "minute", "minutes")} and ${counted(String(Number(s)), "second", "seconds")}`],
+  [/(?<![\d:.])([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?!:?\d)/g, ([, h, m, s]) => `${clockSaid(Number(h), String(m))} and ${counted(String(Number(s)), "second", "seconds")}`],
   [new RegExp(String.raw`(?<![\d:.])([01]?\d|2[0-4])[:.]([0-5]\d)${half}`, "gi"), ([, h, m, pm]) => clockSaid(Number(h), String(m), pm)],
   [new RegExp(String.raw`(?<![\d:.,\u00a3$\u20ac])(1[0-2]|0?[1-9])${half}`, "gi"), ([, h, pm]) => clockSaid(Number(h), "00", pm)],
-  [/(?<![\d:.])(2[4-9]|[3-9]\d):([0-5]\d)(?![\d:])(?<!24:00)/g, ([, m, s]) => `${cardinal(Number(m))} ${s === "00" ? "minutes" : withOh(String(s))}`],
-  [/(?<![\d:.])([01]?\d|2[0-4]):([0-5]\d)(?![\d:])/g, ([, h, m]) => clockSaid(Number(h), String(m))],
-  [new RegExp(String.raw`\b([Aa]t|[Bb]y|[Uu]ntil|[Tt]ill|(?:[Aa]round|[Aa]bout)(?= \d{1,2}\.(?:00|15|30|45))|[Kk]ick-?off(?:['\u2019]s| is)?) (?:([01]?\d|2[0-3])\.([0-5]\d))${notMeasured}`, "g"), ([, before, h, m]) => `${before} ${clockSaid(Number(h), String(m))}`],
+  [/(?<![\d:.])(2[4-9]|[3-9]\d):([0-5]\d)(?!:?\d)(?<!24:00)/g, ([, m, s]) => `${cardinal(Number(m))} ${s === "00" ? "minutes" : withOh(String(s))}`],
+  [/(?<![\d:.])([01]?\d|2[0-4]):([0-5]\d)(?!:?\d)/g, ([, h, m]) => clockSaid(Number(h), String(m))],
+  [new RegExp(String.raw`\b([Aa]t|[Bb]y|[Uu]ntil|[Tt]ill|(?:[Aa]round|[Aa]bout)(?= \d{1,2}\.(?:00|15|30|45))|[Kk]ick-?off(?:['\u2019]s| is)?) (0\d|1\d|2[0-3]|[1-9])\.([0-5]\d)${notMeasured}`, "g"), ([, before, h, m]) => `${before} ${clockSaid(Number(h), String(m))}`],
   [new RegExp(String.raw`(?<=[AaPp]\.?[Mm]\.? (?:to|and|or|until|till) )(1[0-2]|[1-9])\.([0-5]\d)${notMeasured}`, "g"), ([, h, m]) => clockSaid(Number(h), String(m))],
   [new RegExp(String.raw`\b((?:[Ss]tart|[Ee]nd|[Oo]pen|[Cc]lose|[Ss]hut)s) (1\d|2[0-3]|[1-9])\.(00|15|30|45)(?=[,;:!?]|\.(?!\d)|$| (?:on|today|tonight|tomorrow|sharp|every|${weekdays}s?)\b)`, "g"), ([all, before, h, m], at, whole) => (hasPrices.test(sentenceAt(whole, at)) ? String(all) : `${before} ${clockSaid(Number(h), String(m))}`)],
   [new RegExp(String.raw`\b([Bb]etween|[Ff]rom) (1[0-2]|[1-9])\.([0-5]\d)(?= (?:and|to) (?:midday|midnight|\p{Ll}{3,9}(?:[ -]\p{Ll}{2,9}){0,2} [ap]\.m\.))`, "gu"), ([, before, h, m]) => `${before} ${clockSaid(Number(h), String(m))}`],
@@ -290,6 +308,7 @@ const shorts: readonly Rule[] = [
   [/(?<![\p{L}\p{N}.,:])(\d{1,4})-?ish\b/gu, ([, n]) => `${numberSaid(String(n))}-ish`],
   [/\b(between [^\s\u2013-]{1,12})\s?[-\u2013\u2014]\s?(?=[\d\u00a3$\u20ac])/gi, "$1 and "],
   [/(?<=\d) ?(?:p\/m|pcm)\b/g, " a month"],
+  [/(?<=[\u00a3$\u20ac][\d.,]{0,11}\d)(p[pmw])\b/g, ([, each]) => (each === "pp" ? " per person" : each === "pm" ? " a month" : " a week")],
   [/\b(Ctrl|Alt|Shift|Cmd|Win) ?\+ ?(?=\w)/g, ([, key]) => `${key === "Ctrl" ? "Control" : key === "Cmd" ? "Command" : key} `],
   [/(?<=\d) ?x ?(?=[\u00a3$\u20ac])/g, " times "],
   [/(?<![\p{L}\p{N}.,/])(\d)['\u2019\u2032] ?(\d{1,2})["\u201d\u2033]?(?![\p{L}\p{N}'\u2019])/gu, ([, feet, more]) => `${cardinal(Number(feet))} foot ${cardinal(Number(more))}`],
@@ -306,7 +325,7 @@ const codes: readonly Rule[] = [
   [/\b(patch(?:es)?|PRs?|pull requests?|tickets?|issues?|build) (#?\d{1,6}(?:(?:, and | and |, or | or |, | to | & |\s?[-\u2013]\s?)#?\d{1,6})*)(?![\p{L}\p{N}%:]|[.,]\d)/giu, ([, word, all]) => `${/^PR/.test(String(word)) ? `P R${String(word).slice(2)}` : word} ${digitRun(all, asCode)}`],
   [/\b(record|decision) (0\d{3})\b/gi, ([, word, n]) => `${word} ${asCode(String(Number(n)))}`],
   [/\b(error|status|status code|error code|bus|flight|room|extension) (\d{3,4})(?![\p{L}\p{N}%:]|[.,]\d)/giu, ([, word, n]) => `${word} ${asCode(String(n))}`],
-  [/\b(call|ring|dial|phone|rang|on|to|and|or) (999|111|112|101|105)(?![\p{L}\p{N}%:.,/-]\w| (?!(?:for|if|in|now|and|or|to|when|straight|instead)\b)\p{L})/giu, ([, word, n]) => `${word} ${singly(String(n))}`],
+  [/\b(call|ring|dial|phone|rang|on|to|and|or) (999|111|112|101|105)(?!\d|[\p{L}%:.,/-]\w| (?!(?:for|if|in|now|and|or|to|when|straight|instead)\b)\p{L})/giu, ([, word, n]) => `${word} ${singly(String(n))}`],
   [/(?<![\w-])(#?)(\d{2,12}(?:-\d{2,12}){1,5})(?![\w-])/g, ([all, mark, code]) => {
     const groups = String(code).split("-");
     if (!groups.some((group) => group.length > 4) || groups.join("").length < 8) return String(all);
@@ -329,6 +348,7 @@ const codes: readonly Rule[] = [
   [/(?<![\w.])(18650|21700|14500|26650|18350|16340|32700)(s)?(?![\w]|[.,]\d)/g, ([, cell, many]) => plural(chipSaid(String(cell)), many)],
   [/(?<![\w.,-])(\d{1,4}(?:\.\d{1,8}){2})(?![\w]|\.\d)/g, ([, version]) => versionSaid(String(version))],
   [/\b(Python|Node|TypeScript|Docker|Compose|Caddy|Preact|Ubuntu|Debian|Linux|kernel|firmware|version|release) (\d{1,3}\.\d{1,3})(?![\w%]|\.\d)/gi, ([, name, version]) => `${name} ${versionSaid(String(version))}`],
+  [/#(\d{1,3}(?:,\d{3}){1,4})(?![\d,])/g, ([, n]) => `number ${numberSaid(String(n))}`],
   [/#(\d{1,18})\b/g, ([, n]) => `number ${asCode(String(n))}`],
   [/#(?=\p{L})/gu, ""],
 ];
@@ -343,6 +363,8 @@ function versionSaid(version: string): string {
 
 const perSaid = (name: string) => `${/^hour/.test(name) ? "an" : "a"} ${name}`;
 const pers: readonly Rule[] = [
+  [/(?<=[\u00a3$\u20ac][\d.,]{1,12}|\dp|\d ?kcal) ?\/ ?(?=\d{1,4} ?(?:g|kg|ml|l|L|km)(?![\p{L}\p{N}]))/gu, " per "],
+  [/(?<=[\u00a3$\u20ac][\d.,]{1,12}|\dp)\/[lL](?![\p{L}\p{N}])/gu, " a litre"],
   [/(?<=\p{L}|[\u00b0%])\/(sec|s|min|hour|hr|h|kWh)(?![\p{L}\p{N}])/gu, ([, name], at, whole) => (/(?:^|[^\p{L}])(?:B|b|[KMGTk]i?[Bb]|m|mm|cm|km|g|kg|l|L|ml|p|k|rev|GB|\u00b0|%|\u00b0C)$/u.test(whole.slice(Math.max(0, at - 6), at)) ? ` ${perSaid(perNames[String(name)])}` : `/${name}`)],
   [/(?<=\d ?(?:\p{L}{1,6}|%)?)\/(mo|mth|month|yr|year|day|wk|week|hr|hour|min|kg|night|person|mile|kWh|GB|TB|MB|litre)(?![\p{L}\p{N}])/gu, ([, name]) => ` ${perSaid(perNames[String(name)])}`],
 ];
@@ -391,8 +413,8 @@ const money: readonly Rule[] = [
   [new RegExp(String.raw`${amount}(?:${cashThing}|(?=-(?:an?|per)-))`, "gu"), describing],
   [new RegExp(String.raw`([\u00a3$\u20ac])(${number})\s?[-\u2013\u2014]\s?(${number})\s?(k|K|m|M|bn)(?![\p{L}\p{N}]|[.,]\d)`, "gu"), ([, sign, from, to, size]) => `${numberSaid(String(from))} to ${moneySaid(String(sign), String(to), size)}`],
   [new RegExp(String.raw`([\u00a3$\u20ac])(${number})\s?[-\u2013\u2014]\s?(${number})(?![\p{L}\p{N}]|[.,]\d)`, "gu"), ([, sign, from, to]) => `${numberSaid(String(from))} to ${moneySaid(String(sign), String(to), undefined)}`],
-  [new RegExp(String.raw`(?:(?<![\p{L}\p{N}])([-+~])\s?)?(?:US)?([\u00a3$\u20ac])\s?([-+])?(${number})(?:\s?(k|K|m|M|mn|bn|B|tn|million|billion|thousand|trillion))?(?![\p{L}\p{N}])`, "gu"), ([, before, sign, after, amount, size]) => `${signSaid(before ?? after)}${moneySaid(String(sign), String(amount), size)}`],
-  [new RegExp(String.raw`(?:(?<![\p{L}\p{N}])([-+~])\s?)?(?:US)?([\u00a3$\u20ac])\s?([-+])?(${number})`, "gu"), ([, before, sign, after, amount]) => `${signSaid(before ?? after)}${moneySaid(String(sign), String(amount), undefined)} `],
+  [new RegExp(String.raw`(?:(?<![\p{L}\p{N}])([-+~])\s?)?(?:US)?([\u00a3$\u20ac])\s?([-+])?(${number})(?:\s?(k|K|m|M|mn|bn|B|tn|million|billion|thousand|trillion))?(?![\p{L}\p{N}]|\.\d)`, "gu"), ([, before, sign, after, amount, size]) => `${signSaid(before ?? after)}${moneySaid(String(sign), String(amount), size)}`],
+  [new RegExp(String.raw`(?:(?<![\p{L}\p{N}])([-+~])\s?)?(?:US)?([\u00a3$\u20ac])\s?([-+])?(${number})(?!\.?\d)`, "gu"), ([, before, sign, after, amount]) => `${signSaid(before ?? after)}${moneySaid(String(sign), String(amount), undefined)} `],
   [new RegExp(String.raw`${alone}(${number}) ?(GBP|USD|EUR)${wordEnd}`, "gu"), ([, amount, name]) => moneySaid({ GBP: "\u00a3", USD: "$", EUR: "\u20ac" }[String(name)] ?? "\u00a3", String(amount), undefined)],
   [/(?<![\p{L}\p{N}])(240|360|480|720|1080|1440|2160|4320)([pi])(?![\p{L}\p{N}])/gu, ([, lines, kind]) => `${inPairs(String(lines))} ${String(kind).toUpperCase()}`],
   [new RegExp(String.raw`${alone}(${number})p${wordEnd}`, "gu"), ([, amount]) => `${numberSaid(String(amount))} p`],
@@ -406,7 +428,7 @@ const units: readonly Unit[] = [
   ["kV", "kilovolt", "kilovolts"], ["mV", "millivolt", "millivolts"], ["V", "volt", "volts"], ["mA", "milliamp", "milliamps"], ["uA", "microamp", "microamps"], ["kW", "kilowatt", "kilowatts"], ["mW", "milliwatt", "milliwatts"], ["W", "watt", "watts"],
   ["k\u03a9", "kilohm", "kilohm"], ["K\u03a9", "kilohm", "kilohm"], ["M\u03a9", "megohm", "megohm"], ["\u03a9", "ohm", "ohms"], ["kohm", "kilohm", "kilohm"],
   ["nF", "nanofarad", "nanofarads"], ["uF", "microfarad", "microfarads"], ["pF", "picofarad", "picofarads"], ["mH", "millihenry", "millihenries"], ["uH", "microhenry", "microhenries"],
-  ["GHz", "gigahertz", "gigahertz"], ["MHz", "megahertz", "megahertz"], ["kHz", "kilohertz", "kilohertz"], ["Hz", "hertz", "hertz"], ["dB", "decibel", "decibels"], ["rpm", "R P M", "R P M"], ["fps", "frame a second", "frames a second"], ["mpg", "mile to the gallon", "miles to the gallon"], ["psi", "P S I", "P S I"], ["kcal", "calorie", "calories"], ["AWG", "gauge", "gauge"], ["ppm", "part per million", "parts per million"],
+  ["GHz", "gigahertz", "gigahertz"], ["MHz", "megahertz", "megahertz"], ["kHz", "kilohertz", "kilohertz"], ["Hz", "hertz", "hertz"], ["dB", "decibel", "decibels"], ["rpm", "R P M", "R P M"], ["fps", "frame a second", "frames a second"], ["mpg", "mile to the gallon", "miles to the gallon"], ["psi", "P S I", "P S I"], ["kcal", "calorie", "calories"], ["AWG", "gauge", "gauge"], ["ppm", "part per million", "parts per million"], ["hPa", "hectopascal", "hectopascals"], ["mbar", "millibar", "millibars"], ["lx", "lux", "lux"],
   ["km\u00b2", "square kilometre", "square kilometres"], ["m\u00b2", "square metre", "square metres"], ["m\u00b3", "cubic metre", "cubic metres"], ["cm\u00b2", "square centimetre", "square centimetres"], ["cm\u00b3", "cubic centimetre", "cubic centimetres"], ["mm\u00b2", "square millimetre", "square millimetres"],
   ["km", "kilometre", "kilometres"], ["cm", "centimetre", "centimetres"], ["mm", "millimetre", "millimetres"], ["um", "micron", "microns"], ["nm", "nanometre", "nanometres"], ["ft", "foot", "feet"],
   ["mg", "milligram", "milligrams"], ["kg", "kilo", "kilos"], ["kgs", "kilo", "kilos"], ["g", "gram", "grams"], ["lbs?", "pound", "pounds"], ["oz", "ounce", "ounces"], ["ml", "millilitre", "millilitres"], ["cl", "centilitre", "centilitres"], ["[lL]", "litre", "litres"],
@@ -421,7 +443,7 @@ const unitPattern = [...unitNames.keys()].sort((a, b) => b.length - a.length).jo
 const describes = String.raw`(?= (?:\d[\d.]{0,6} ?(?:V|A|W|mm|GB|kg|m) )?(?:PSUs?|USB|DDR\d|radiators?|cards?|drives?|sticks?|laptops?|disks?|SSDs?|models?|versions?|spools?|reels?|rolls?|nozzles?|suppl(?:y|ies)|fans?|batter(?:y|ies)|chargers?|adapters?|plugs?|LEDs?|relays?|regulators?|resistors?|capacitors?|caps?|rails?|pins?|lines?|signals?|logic|hotend|cables?|filaments?|motors?|servos?|strips?|screws?|bolts?|holes?|tubes?|pipes?|rods?|bearings?|layers?|walls?|limit|zone|walk|drive|run|gap|bulbs?|heaters?|kettle|wait|delay|timer|break|call|video|clip|bed|screen|boards?)\b)`;
 const named = String.raw`(?= (?:\d|(?!(?:${plain})\b|\p{L}+(?:ing|ed|ly)\b)\p{L}))`;
 const determined = String.raw`(?<=\b(?:[Aa]n?|[Tt]he|[Yy]our|[Mm]y|[Oo]ne|[Tt]hat|[Tt]his|[Ii]ts|[Hh]is|[Aa]nother|[Nn]ew|[Ee]ach|[Ee]very) )`;
-const inches = String.raw`(?=\s(?:TV|screen|monitor|display|tablet|panel|laptop|projector|pipe|wheel|LED|LCD|OLED)s?\b)`;
+const inches = String.raw`(?=\s(?:TV|screen|monitor|display|tablet|panel|laptop|projector|pipe|wheel|LED|LCD|OLED|SSD|HDD|drive|disk|rack|bay|pizza)s?\b)`;
 
 const timeUnit = /^(?:hour|minute|second|day|week|month|year)$/;
 
@@ -436,10 +458,10 @@ const between = String.raw`(?:(${number})(?:\s?[-\u2013\u2014]\s?| to ))?`;
 const placed = String.raw`(?<!\b(?i:bus|flat|coach|seat|gate|class|platform|stand|bay|room|option|part|section|junction|route|step|figure|unit|level|row|zone|grade|year|type|number) )`;
 const afterDegrees = String.raw`(?= (?:turn|angle|bend|rotation|corner|elbow|heat|wash|bed|day|night|drop|rise|swing|difference)\b)`;
 
-function degrees(sign: string | undefined, from: string | undefined, value: string, kind: string | undefined, one = false): string {
+function degrees(sign: string | undefined, from: string | undefined, value: string, kind: string | undefined, one = false, second?: string): string {
   const scale = kind === "F" ? " Fahrenheit" : kind === "K" ? " kelvin" : "";
   const first = from === undefined ? "" : `${numberSaid(from)} to `;
-  return `${signSaid(sign)}${first}${numberSaid(value)} ${one || (value === "1" && from === undefined) ? "degree" : "degrees"}${scale}`;
+  return `${signSaid(sign)}${first}${signSaid(second)}${numberSaid(value)} ${one || (value === "1" && from === undefined) ? "degree" : "degrees"}${scale}`;
 }
 
 const notStreet = String.raw`(?! (?:\p{Lu}[\p{L}'\u2019]{1,20} ){0,3}(?:(?:Street|St|Road|Rd|Lane|Ln|Avenue|Ave|Drive|Close|Court|Crescent|Terrace|Place|Way|Gardens|Grove|Row|Square|Mews)\b|\p{Lu}\p{Ll}{1,20}gate\b))`;
@@ -493,9 +515,13 @@ const measures: readonly Rule[] = [
   [/(?<![\p{L}\p{N}.,])(\d{1,3})\+(\d{1,2})(st|nd|rd|th)(?![\p{L}\p{N}])/gu, ([, whole, more]) => `${cardinal(Number(whole))} plus ${ordinal(Number(more))}`],
   [/(?<![\p{L}\p{N}.])(\d{1,3}(?:\.\d)?) ?GbE\b/gu, ([, speed]) => `${numberSaid(String(speed))} gigabit ethernet`],
   [/(?<=\d ?V)\/(?=\d{1,3}(?:\.\d{1,2})? ?m?A(?= \p{Ll}))/gu, " "],
+  [/(?<=\d ?[mk]?V) ?\/ ?(?=\d[\d.,]{0,11} ?[kKM]?\u03a9)/gu, " over "],
+  [new RegExp(String.raw`(?<=${alone}${number} ?(?:\u00b0 ?[CF]?|C|[KMGT]i?B)) ?\/ ?(?=-?${number} ?(?:\u00b0|(?:C|${unitPattern})${wordEnd}))`, "gu"), ", "],
+  [new RegExp(String.raw`(?<=${alone}${number} ?(?:${unitPattern})) ?\/ ?(?=${number} ?(?:${unitPattern})${wordEnd})`, "gu"), " or "],
+  [/(?<![\d/.,])1\/([248]) ?W(?![\p{L}\p{N}])/gu, ([, bottom]) => `${String(partSaid(1, Number(bottom))).replace(/^an? /, "")} watt`],
   [new RegExp(String.raw`${alone}(${number})\/(${number}) ?(${unitPattern})${wordEnd}`, "gu"), ([, one, two, unit]) => `${numberSaid(String(one))} out of ${counted(String(two), ...(unitNames.get(String(unit)) ?? (["", ""] as const)))}`],
-  [new RegExp(String.raw`${lead}${between}([-+]?)(${number}) ?\u00b0 ?([CFK])?${afterDegrees}`, "gu"), ([, sign, from, second, value, kind]) => degrees(sign, from, `${value}`, kind, true).replace(/^/, second === "-" && from === undefined ? "minus " : "")],
-  [new RegExp(String.raw`${lead}${between}([-+]?)(${number}) ?\u00b0 ?([CFK])?${wordEnd}`, "gu"), ([, sign, from, , value, kind]) => degrees(sign, from, String(value), kind)],
+  [new RegExp(String.raw`${lead}${between}([-+]?)(${number}) ?\u00b0 ?([CFK])?${afterDegrees}`, "gu"), ([, sign, from, second, value, kind]) => degrees(sign, from, String(value), kind, true, second)],
+  [new RegExp(String.raw`${lead}${between}([-+]?)(${number}) ?\u00b0 ?([CFK])?${wordEnd}`, "gu"), ([, sign, from, second, value, kind]) => degrees(sign, from, String(value), kind, false, second)],
   [new RegExp(String.raw`${placed}${lead}${between}(\d{1,3}(?:\.\d{1,2})?)C${wordEnd}(?!-)${notStreet}`, "gu"), ([, sign, from, value]) => degrees(sign, from, String(value), undefined)],
   [new RegExp(String.raw`${lead}${between}(${number}) ?%`, "gu"), ([, sign, from, value]) => `${signSaid(sign)}${from === undefined ? "" : `${numberSaid(from)} to `}${numberSaid(String(value))} percent`],
   [new RegExp(String.raw`${alone}(\d{1,2}) ?x ?(${number}) ?([KMGT]B|m?Ah|k?W|V|k?g|m?l)${wordEnd}${describes}`, "gu"), ([, many, value, unit]) => `${cardinal(Number(many))} ${numberSaid(String(value))} ${unitNames.get(String(unit))?.[0] ?? unit}`],
@@ -525,8 +551,9 @@ const measures: readonly Rule[] = [
   [/(?<![\p{L}\p{N}.])(\d{1,3})k(\d)(?![\p{L}\p{N}])/gu, ([, k, rest]) => `${cardinal(Number(k))} K ${cardinal(Number(rest))}`],
   [new RegExp(String.raw`${alone}(\d{1,3}(?:\.\d)?)[kK](?= (?:resistors?|pots?|pull-?ups?|pull-?downs?|potentiometers?|thermistors?|run|race|TV|video|screen|monitor)\b)`, "gu"), ([, value]) => `${numberSaid(String(value))} K`],
   [new RegExp(String.raw`${lead}${between}(${number})(k|M|bn|mn)${wordEnd}`, "gu"), ([, sign, from, value, size]) => `${signSaid(sign)}${from === undefined ? "" : `${numberSaid(from)} to `}${numberSaid(String(value))} ${sizes[String(size)]}`],
+  [/(?<![\p{L}\p{N}.,/-])(\d{1,4}(?:\.\d)?)[-\u2013](\d{1,4}(?:\.\d)?)x(?![\p{L}\p{N}])/gu, ([, from, to]) => `${numberSaid(String(from))} to ${numberSaid(String(to))} times`],
   [/(?<![\p{L}\p{N}.-])(\d{1,4})x(?= (?!(?:faster|slower|quicker|cheaper|bigger|smaller|better|worse|more|less|as|is|was|the|speed|zoom|playback|a|an|per|real|daily|weekly|and|or|to|in|on|for|than|its|your|what)\b)\p{L})/gu, ([, value]) => numberSaid(String(value))],
-  [/(?<![\p{L}\p{N}.-])(\d{1,4}(?:\.\d)?)x(?![\p{L}\p{N}])/gu, ([, value]) => `${numberSaid(String(value))} times`],
+  [/(?<![\p{L}\p{N}.-])(\d{1,4}(?:\.\d{1,2})?)x(?![\p{L}\p{N}])/gu, ([, value]) => `${numberSaid(String(value))} times`],
   [/(?<![\p{L}\p{N}.])x ?(\d{1,4})(?![\p{L}\p{N}])/gu, ([, value]) => `times ${numberSaid(String(value))}`],
 ];
 
@@ -576,16 +603,21 @@ const models: readonly Rule[] = [
 
 const scoring = /\b(?:won|wins?|winning|lost|lose|losing|beat|beaten|drew|draws?|scored?|defeat|defeated|victory|lead|leads|led|leading|goals?|half[- ]time|full[- ]time|aggregate|extra time|penalties)\b/i;
 const goals = (n: string) => (Number(n) === 0 ? "nil" : cardinal(Number(n)));
-const workingDay = (from: number, to: number) => from >= 7 && from <= 11 && to >= 1 && to <= 7;
+const scoreEnds = /^(?:\s*(?:[.,;:!?)\]"'\u201d\u2019]|$)| (?:to|at|against|in|on|by|with|after|before|and|or|but|from|away|up|down|win|wins|defeat|loss|victory|draw|lead|again|last|yesterday|today|tonight|home|so|now|then|there|this|already|overall|earlier|because|when|while|which|since|as|despite)\b| [\p{Lu}(\u2013\u2014-])/u;
+const workingDay = (from: number, to: number) => from >= 7 && from <= 12 && to >= 1 && to <= 7;
 
 const pairs: readonly Rule[] = [
   [/(?<![\p{L}\p{N}.,/-])((?:1[5-9]|20)\d\d)\s?[-\u2013/]\s?(\d\d)(?![\p{L}\p{N}/]|[.,-]\d)/gu, ([all, from, to]) => (Number(to) > Number(from) % 100 || Number(to) === (Number(from) + 1) % 100 ? `${yearSaid(String(from))} ${withOh(String(to))}` : String(all))],
   [/(?<![\p{L}\p{N}.,/-])((?:18|19|20)\d\d)\s?[-\u2013]\s?((?:18|19|20)\d\d)(?![\p{L}\p{N}/]|[.,-]\d)/gu, ([, from, to]) => `${yearSaid(String(from))} to ${yearSaid(String(to))}`],
-  [/(?<![\p{L}\p{N}.,:/-])(\d{1,3})\s?[-\u2013]\s?(\d{1,3})(?![\p{N}:/%]|\p{L}|[.,]\d|[-\u2013]\d| ?=)/gu, ([, one, two], at, whole) => {
+  [/(?<![\p{L}\p{N}.,:/-])(\d{1,3})\s?[-\u2013]\s?(\d{1,3})(?![\p{N}:/%]|\p{L}|[.,]\d|[-\u2013]\d| ?=)/gu, ([all, one, two], at, whole) => {
     const [from, to] = [Number(one), Number(two)];
     const near = whole.slice(Math.max(0, at - 40), at + 40);
+    const [before, after] = [whole.slice(0, at), whole.slice(at + String(all).length)];
+    const nilFirst = from === 0 && (/^ down\b/.test(after) || (/\p{Lu}\p{Ll}+ $/u.test(before) && /^ (?!(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b)\p{Lu}\p{Ll}/u.test(after)));
+    const scored = scoreEnds.test(after) && (scoring.test(near) || nilFirst || /^ loss\b/.test(after) || /\b(?:finish(?:ed|es)|ended) $/i.test(before));
+    if (from === 1 && to === 1 && !scoring.test(near) && (/^(?:['\u2019]s\b| (?:meetings?|chat|call|session|catch-?up)\b)/.test(after) || (/^ with\b/.test(after) && /\b(?:an?|the|my|your|our|next|first|weekly) $/i.test(before)))) return "one to one";
     if (from === to) return from > 9 ? `${cardinal(from)} ${cardinal(to)}` : from === 0 ? "nil nil" : `${cardinal(from)} all`;
-    if (from < to) return from < 20 && scoring.test(near) && !/\b(?:minutes?|hours?|days?|weeks?|times)\b/i.test(whole.slice(at, at + 20)) ? `${goals(String(one))} ${goals(String(two))}` : `${numberSaid(String(one))} to ${numberSaid(String(two))}`;
+    if (from < to) return from < 20 && scored && !/\b(?:minutes?|hours?|days?|weeks?|times)\b/i.test(whole.slice(at, at + 20)) ? `${goals(String(one))} ${goals(String(two))}` : `${numberSaid(String(one))} to ${numberSaid(String(two))}`;
     return from < 20 && (scoring.test(near) || !workingDay(from, to)) ? `${goals(String(one))} ${goals(String(two))}` : `${numberSaid(String(one))} to ${numberSaid(String(two))}`;
   }],
   [new RegExp(String.raw`${alone}(${number})\s?[\u2013\u2014]\s?(${number})(?![\p{L}\p{N}]|[.,]\d)`, "gu"), ([, from, to]) => `${numberSaid(String(from))} to ${numberSaid(String(to))}`],
@@ -599,7 +631,7 @@ const pairs: readonly Rule[] = [
   [/\b(step|page|part|question|episode|attempt|layer|plate|lesson|stage|day|slide|chapter|number) (\d{1,5})\/(\d{1,5})(?![\d/]|\.\d)/gi, ([, word, one, two]) => `${word} ${numberSaid(String(one))} of ${numberSaid(String(two))}`],
   [new RegExp(String.raw`(?<![\d/.,\p{L}])(${number})\/(${number})(?![\d/\p{L}]|\.\d)`, "gu"), ([, one, two], at, whole) => {
     const [top, bottom] = [Number(one), Number(two)];
-    const odds = /\b(?:odds|favourites?|bet|bets|betting|priced|backed|bookies|punt|outsiders?|to win)\b/i.test(whole);
+    const odds = betting.test(whole);
     if (top !== bottom && bottom > 0 && !/[.,]/.test(`${one}${two}`) && (odds || (top > bottom && bottom < 10 && !/^ (?:stars?|on|for|marks?|rating)\b/i.test(whole.slice(at + `${one}/${two}`.length))))) return `${numberSaid(String(one))} to ${numberSaid(String(two))}`;
     const rated = /^ (?:stars?|on|for|marks?|rating)\b/i.test(whole.slice(at + String(one).length + String(two).length + 1));
     const part = rated ? null : partSaid(top, bottom);
@@ -623,7 +655,7 @@ const tidyParts: readonly Rule[] = [
 ];
 const nextTo = String.raw`(?=[\p{L}\p{N}\u00a3$\u20ac(.-])`;
 const symbols: readonly Rule[] = [
-  [new RegExp(String.raw`(?<=^|[\s(])~ ?(?=[\p{N}.])`, "gu"), "about "],
+  [new RegExp(String.raw`(?<=^|[\s(])~ ?(?=[\p{L}\p{N}.])(?![^~]{0,60}[^~\s]~(?![\p{L}\p{N}]))`, "gu"), "about "],
   [new RegExp(String.raw`(?<=^|[\s(\p{N}\p{L}])\s?>= ?(?=[\p{N}\p{L}-])`, "gu"), " at least "],
   [new RegExp(String.raw`(?<=^|[\s(\p{N}\p{L}])\s?<= ?(?=[\p{N}\p{L}-])`, "gu"), " at most "],
   [/\s?(?:->|=>|-->)\s?/g, " to "],
@@ -641,7 +673,7 @@ const symbols: readonly Rule[] = [
   [new RegExp(String.raw`(?<=[\p{L}\p{N})]) ?\+ ?${nextTo}`, "gu"), " plus "],
   [/(?<=[\p{L}\p{N}])\+/gu, " plus"],
   [/ ?& ?/g, " and "],
-  [/@ ?(?=[\p{L}\p{N}\u00a3$\u20ac])/gu, "at "],
+  [/ ?@ ?(?=[\p{L}\p{N}\u00a3$\u20ac])/gu, " at "],
   [/(?<=\p{L}|\d)\^2(?!\d)/gu, " squared"],
   [/(?<=\p{L}|\d)\^3(?!\d)/gu, " cubed"],
   [/(?<=\p{Lu})\/(?=\p{Lu}(?!\p{Ll}))/gu, " "],
@@ -682,8 +714,12 @@ function plainMarks(text: string): string {
     .replace(/[\u00a0\u2007\u2009\u200a\u202f]/g, " ")
     .replace(/[\u200b-\u200f\u2060\ufeff]/g, "")
     .replace(/[\u2010\u2011\u2212]/g, "-")
+    .replace(/(?<![\p{L}\p{N}])x(?=[\u2080-\u2089])/gu, "X")
+    .replace(/[\u2080-\u2089]/g, (mark) => String(mark.charCodeAt(0) - 0x2080))
+    .replace(/(?<![\p{L}\p{N}_.,/\\)\]])\.(?=\d{1,2}(?:(?:mm|cm|kg|g|ml|V|A|W|s)(?![\p{L}\p{N}])|(?![\p{L}\p{N}]|\.\d)))/gu, "0.")
     .replace(/(\d)?([\u00bd\u00bc\u00be\u2153\u2154\u215b-\u215e])/g, (_, before: string | undefined, mark: string) => `${before === undefined ? "" : `${before} `}${fractionMarks[mark] ?? ""}`)
     .replace(/(?<=\d ?(?:mm|cm|km|m|ft|in)? ?)\u00d7(?= ?\d)|(?<=\d)\u00d7(?= \p{Lu})/gu, "x")
+    .replace(/(?<=\d) [x\u00d7] (?=\p{Lu}\d)/gu, " ")
     .replace(/(?<=\d)\u00d7(?=[\s,.;:!?)]|$)/g, " times")
     .replace(/[\u00b5\u03bc](?=[AFHms])/g, "u")
     .replace(/\u2126/g, "\u03a9")
@@ -698,6 +734,7 @@ const menuPath = /\b(?:settings|menu|options|preferences|tap|press|click|select|
 const condition = /\b(?:if|when|while|until|unless)\b/i;
 
 const compared: readonly Rule[] = [
+  [/(?<![\d/.,:-])(\d{1,3} \d\/\d|\d{1,3}(?=\s?[-\u2013]\s?\d{1,3} \d\/\d))\s?[-\u2013]\s?(?=\d{1,3}(?! ?=))/g, "$1 to "],
   [/(?<=[\p{L}\p{N}]) > (?=(?:[2-6]G|[23]D|2FA|\d{1,2}(?:st|nd|rd|th))(?![\p{L}\p{N}]))/gu, ", "],
   [/(?<=(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}-]{1,30}) > (?=\d)/gu, ([all], at, whole) => (menuPath.test(sentenceAt(whole, at)) && !condition.test(sentenceAt(whole, at)) ? ", " : String(all))],
   [/(?<=^|[\s(])> ?(?=-?(?:\.?\d|[\u00a3$\u20ac]))/g, "more than "],

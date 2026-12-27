@@ -33,7 +33,7 @@ const looks: readonly RegExp[] = [new RegExp(`^(?:make|turn|set|put|change) (${t
 
 function target(words: string): string | null {
   const tidy = words.replace(/^(?:all (?:of )?)?(?:the |my )?/, "").trim();
-  return /\b(?:printer|tv|projector|traffic|party|fairy|are|is|was|were|did|do|does|why|what|which|who|when|how|can|could|should|would|will|have|has|if|not|keep|leave|left|it|them|i|you|we|and|or)\b/.test(tidy) ? null : tidy;
+  return /\b(?:printer|tv|projector|traffic|party|fairy|are|is|was|were|did|do|does|why|what|which|who|when|how|can|could|should|would|will|have|has|if|not|keep|leave|left|it|them|i|you|we|and|or|the|my|never|said)\b/.test(tidy) ? null : tidy;
 }
 
 function shadeChange(shade: string): LightChange {

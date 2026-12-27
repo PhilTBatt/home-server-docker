@@ -59,7 +59,7 @@ test("dimming, a percentage, warm, cool and a colour are caught", () => {
 });
 
 test("a question, something that isn't a light, the printer's light, a TV and the hub's modes are never light words", () => {
-  for (const said of ["Are the lights on?", "are the lights on", "Is the lamp on", "Turn the heating on.", "Turn the printer light on.", "Turn the bedroom TV off.", "Why are the lights blue", "Turn it off", "Lights", "Turn the lights on and the lamp off", "What colour are the lights?", "Party lights on", "Gaming mode", "Bedtime", "Make the lights beige"]) assert.equal(lightWordIn(said), null, said);
+  for (const said of ["Mum turned the lights off.", "Never turn the lights off.", "The dog knocked my lamp off.", "Warren said lights on.", "Are the lights on?", "are the lights on", "Is the lamp on", "Turn the heating on.", "Turn the printer light on.", "Turn the bedroom TV off.", "Why are the lights blue", "Turn it off", "Lights", "Turn the lights on and the lamp off", "What colour are the lights?", "Party lights on", "Gaming mode", "Bedtime", "Make the lights beige"]) assert.equal(lightWordIn(said), null, said);
   assert.notEqual(tvWordIn("Turn the bedroom TV off."), null, "the TV's words are still the TV's");
   assert.deepEqual(modeWordIn("Gaming mode", "normal"), { kind: "set mode", mode: "gaming" });
   assert.deepEqual(modeWordIn("Bedtime", "normal"), { kind: "set mode", mode: "bedtime" });

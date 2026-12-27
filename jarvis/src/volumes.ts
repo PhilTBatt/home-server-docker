@@ -4,7 +4,7 @@ import { requestIn } from "./code-words.js";
 
 export const volumeKinds = ["answers", "morning", "alerts"] as const;
 export type VolumeKind = (typeof volumeKinds)[number];
-export type Volumes = { answers: number | null; morning: number | null; alerts: number | null; quiet: boolean };
+export type Volumes = { answers: number | null; morning: number | null; alerts: number | null; quiet: boolean; low?: number };
 export type VolumeWord = { kind: "step"; by: number } | { kind: "set"; what: VolumeKind; level: number } | { kind: "quiet"; on: boolean } | { kind: "tell" };
 
 export const volumesFile = fileURLToPath(new URL("../data/volumes.json", import.meta.url));
@@ -47,19 +47,21 @@ export function levelFor(volumes: Volumes, kind: VolumeKind, usual: number): num
   const set = volumes[kind];
   if (kind === "morning") return set ?? Math.max(lowestLevel, usual - 30);
   const level = set ?? usual;
-  return volumes.quiet ? Math.min(level, quietLevel) : level;
+  return volumes.quiet ? Math.min(level, (kind === "answers" ? volumes.low : undefined) ?? quietLevel) : level;
 }
 
 export function applyWord(volumes: Volumes, word: Exclude<VolumeWord, { kind: "tell" }>, usual: number): { volumes: Volumes; say: string } {
-  if (word.kind === "quiet") return { volumes: { ...volumes, quiet: word.on }, say: word.on ? `Quiet mode on: I'll keep my voice down, except the morning.` : "Quiet mode off." };
+  const { low: _low, ...lasting } = volumes;
+  if (word.kind === "quiet") return { volumes: word.on ? { ...volumes, quiet: true } : { ...lasting, quiet: false }, say: word.on ? `Quiet mode on: I'll keep my voice down, except the morning.` : "Quiet mode off." };
   if (word.kind === "set") {
     if (!Number.isInteger(word.level) || word.level < lowestLevel || word.level > 100) return { volumes, say: `Volumes go from ${lowestLevel} to 100.` };
-    return { volumes: { ...volumes, [word.what]: word.level }, say: `${capital(kindNames[word.what])} at ${word.level}.` };
+    return { volumes: { ...(word.what === "answers" ? lasting : volumes), [word.what]: word.level }, say: `${capital(kindNames[word.what])} at ${word.level}.` };
   }
-  const now = levelFor({ ...volumes, quiet: false }, "answers", usual);
+  const quiet = word.by < 0 && volumes.quiet;
+  const now = levelFor({ ...volumes, quiet }, "answers", usual);
   const level = Math.min(100, Math.max(lowestLevel, now + word.by));
   if (level === now) return { volumes, say: word.by < 0 ? "That's as quiet as I go, short of miming." : "That's as loud as I go, short of shouting." };
-  return { volumes: { ...volumes, answers: level, quiet: false }, say: `${word.by < 0 ? "Quieter" : "Louder"}: ${level}.` };
+  return { volumes: quiet ? { ...volumes, low: level } : { ...lasting, answers: level, quiet: false }, say: `${word.by < 0 ? "Quieter" : "Louder"}: ${level}.` };
 }
 
 export function tellVolumes(volumes: Volumes, usual: number): string {
@@ -75,7 +77,8 @@ export function readVolumes(fields: unknown): Volumes {
   if (typeof fields !== "object" || fields === null || Array.isArray(fields)) return noVolumes;
   const all = fields as Record<string, unknown>;
   const level = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= lowestLevel && value <= 100 ? value : null);
-  return { answers: level(all.answers), morning: level(all.morning), alerts: level(all.alerts), quiet: all.quiet === true };
+  const low = all.quiet === true ? level(all.low) : null;
+  return { answers: level(all.answers), morning: level(all.morning), alerts: level(all.alerts), quiet: all.quiet === true, ...(low === null ? {} : { low }) };
 }
 
 export type VolumeStore = { load(): Promise<Volumes>; save(volumes: Volumes): Promise<void> };

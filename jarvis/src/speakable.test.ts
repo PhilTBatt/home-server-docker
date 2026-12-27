@@ -37,6 +37,8 @@ test("heading, bullet, tick-box and quote marks at the start of a line are left 
     ["> A quoted line", "A quoted line"],
     [">> Quoted twice", "Quoted twice"],
     ["> - A bullet in a quote", "A bullet in a quote"],
+    [">90% of it is free", ">90% of it is free"],
+    ["> >\u00a35 each", ">\u00a35 each"],
   ]);
 });
 

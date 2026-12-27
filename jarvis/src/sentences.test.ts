@@ -69,6 +69,13 @@ test("a full stop followed by a number isn't taken for an end until a letter sho
   }
 });
 
+test("No. with its number after it is joined to it, and an answer of No. on its own isn't", () => {
+  assert.deepEqual(whole("It's No. 5."), ["It's No. 5."]);
+  assert.deepEqual(whole("It's at No. 10 Testing Street. Fine."), ["It's at No. 10 Testing Street.", "Fine."]);
+  assert.deepEqual(whole("Is it on? No. 5."), ["Is it on?", "No.", "5."]);
+  assert.deepEqual(fed(["Get the No", ". ", "5. ", "Then go."]), [[], [], [], ["Get the No. 5."], ["Then go."]]);
+});
+
 test("a short form split across two arrivals is still joined", () => {
   assert.deepEqual(fed(["Ask Dr. ", "Smith. ", "Then go."]), [[], [], ["Ask Dr. Smith."], ["Then go."]]);
 });

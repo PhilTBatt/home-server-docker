@@ -727,6 +727,136 @@ test("a sentence with nothing in it to change keeps every one of its words: his 
   for (const line of instantLineList().flatMap(sentencesOf)) assert.equal(saidProperly(line, []), line, "a fixed line is said as it's written");
 });
 
+test("a time with a colon after it is still a time, and a range is one with minutes on only one side", () => {
+  all([
+    ["09:30: stand-up.", "nine thirty: stand-up."],
+    ["Sat 26 Dec, 15:00: the match.", "Saturday the twenty-sixth of December, three o'clock: the match."],
+    ["At 16:05: platform 3.", "At four oh five: platform three."],
+    ["The 17:16: on time.", "The seventeen sixteen: on time."],
+    ["It's 7:30-8.", "It's seven thirty to eight."],
+    ["Free 7:30-8 tonight.", "Free seven thirty to eight tonight."],
+    ["Open 9-5:30.", "Open nine to five thirty."],
+    ["Free 11am-2.", "Free eleven a.m. to two."],
+    ["Lunch 12-1.", "Lunch twelve to one."],
+    ["09:30 - 2 meetings.", "nine thirty, two meetings."],
+  ]);
+});
+
+test("a second minus is never lost, in the cold or anywhere else", () => {
+  all([
+    ["Tonight 2 to -3\u00b0C.", "Tonight two to minus three degrees."],
+    ["It's -2 to -5\u00b0C.", "It's minus two to minus five degrees."],
+    ["It's 5\u00b0 to -1\u00b0.", "It's five degrees to minus one degree."],
+    ["It's 8\u00b0C/-2\u00b0C.", "It's eight degrees, minus two degrees."],
+    ["It's 18-21\u00b0C.", "It's eighteen to twenty-one degrees."],
+  ]);
+});
+
+test("a four figure number after and, or, to or on is itself, never the start of a phone number", () => {
+  all([
+    ["45% humidity and 1013.2 hPa.", "forty-five percent humidity and one thousand and thirteen point two hectopascals."],
+    ["From 1009 to 1015.", "From one thousand and nine to one thousand and fifteen."],
+    ["It has 12 or 1050 of them.", "It has twelve or one thousand and fifty of them."],
+    ["Ring 101 or 999.", "Ring one oh one or nine nine nine."],
+  ]);
+});
+
+test("a range near won, lost or draws is a range, and a score is one when it's what was finished", () => {
+  all([
+    ["It draws 2-3 amps.", "It draws two to three amps."],
+    ["You'll lose 5-10 frames.", "You'll lose five to ten frames."],
+    ["They won 3-4 games.", "They won three to four games."],
+    ["Use 3-4 screws per lead.", "Use three to four screws per lead."],
+    ["You lost 5-8.", "You lost five eight."],
+    ["You lost 5-8 on Tuesday.", "You lost five eight on Tuesday."],
+    ["It finished 4-6.", "It finished four six."],
+    ["Testham 0-2 Testley.", "Testham nil two Testley."],
+    ["They're 0-2 down.", "They're nil two down."],
+    ["A 6-8 loss.", "A six eight loss."],
+    ["Your 1-1 with Sam is at 11.", "Your one to one with Sam is at eleven."],
+    ["They drew 1-1 with Testley.", "They drew one all with Testley."],
+    ["Testham 1-1 with Testley.", "Testham one all with Testley."],
+  ]);
+});
+
+test("a day and a month with no year is a date when it can't be anything else", () => {
+  all([
+    ["Boxing Day (26/12).", "Boxing Day, the twenty-sixth of December."],
+    ["From 25/12 to 27/12.", "From the twenty-fifth of December to the twenty-seventh of December."],
+    ["The odds are 13/10.", "The odds are thirteen to ten."],
+    ["It's Fri 1/1, and it's due 3/1.", "It's Friday the first of January, and it's due the third of January."],
+    ["Dec 25: closed. December 2026: cold.", "December the twenty-fifth: closed. December twenty twenty-six: cold."],
+    ["The 1st\u20133rd, or Jan-Mar 2027.", "The first to third, or January to March twenty twenty-seven."],
+    ["Out Sat night.", "Out Saturday night."],
+    ["It's 10/12.", "It's ten out of twelve."],
+    ["He's a 13/10 dog.", "He's a thirteen out of ten dog."],
+  ]);
+});
+
+test("a price with letters stuck to it keeps its pence", () => {
+  all([
+    ["It's \u00a39.99pp.", "It's nine pounds ninety-nine per person."],
+    ["It's \u00a325pm, or \u00a36.50pw.", "It's twenty-five pounds a month, or six pounds fifty a week."],
+    ["It's \u00a31.99ea.", "It's one pound ninety-nine ea."],
+    ["It's \u00a35,10 now.", "It's five pounds, ten now."],
+    ["It's \u00a31.35/L, or 135.9p/l.", "It's one pound thirty-five a litre, or one hundred and thirty-five point nine p a litre."],
+    ["It's \u00a33.49/100g.", "It's three pounds forty-nine per one hundred grams."],
+  ]);
+});
+
+test("decades in a list or before what they made are never seconds, and 100s of things are hundreds", () => {
+  all([
+    ["The 80s and 90s.", "The eighties and nineties."],
+    ["The 1970s, 80s and 90s.", "The nineteen seventies, eighties and nineties."],
+    ["Here's some 80s music.", "Here's some eighties music."],
+    ["It holds 100s of files, or 1000s of them.", "It holds hundreds of files, or thousands of them."],
+    ["It took 60s and 90s.", "It took sixty seconds and ninety seconds."],
+    ["Play 10s of audio.", "Play ten seconds of audio."],
+  ]);
+});
+
+test("a decimal after at isn't a time with nought hours or a unit, one that starts at its point is under one, and nothing after a slash is left out", () => {
+  all([
+    ["Load's at 0.45.", "Load's at nought point four five."],
+    ["It runs at 2.45 GHz.", "It runs at two point four five gigahertz."],
+    ["It plays at 1.25x.", "It plays at one point two five times."],
+    ["A .4 nozzle, .25 mm up.", "A nought point four nozzle, nought point two five millimetres up."],
+    ["It's at .200 now.", "It's at .two hundred now."],
+    ["It's 2-3x faster.", "It's two to three times faster."],
+    ["Bake it at 180\u00b0C/160\u00b0C fan.", "Bake it at one hundred and eighty degrees, one hundred and sixty degrees fan."],
+    ["It weighs 200g/7oz.", "It weighs two hundred grams or seven ounces."],
+    ["It has 16GB/256GB.", "It has sixteen gigabytes, two hundred and fifty-six gigabytes."],
+    ["A 1/4W resistor.", "A quarter watt resistor."],
+    ["A 2.5\" SSD and a 3.5\" drive.", "A two point five inch S S D and a three point five inch drive."],
+    ["Use 3 \u00d7 M3\u00d710.", "Use three M three by ten."],
+    ["Give it 1\u00bd\u20132 hours, or 2-2\u00bd.", "Give it one and a half to two hours, or two to two and a half."],
+    ["The CO\u2082 is 800 ppm.", "The C O two is eight hundred parts per million."],
+    ["There's ~2h 5m left, so ~7:30.", "There's about two hours five minutes left, so about seven thirty."],
+    ["Use ~this~ one.", "Use this one."],
+    ["You're #1,234.", "You're number one thousand two hundred and thirty-four."],
+    ["It wants 5V@3A.", "It wants five volts at three amps."],
+    ["Pressure's 1013 hPa, and it's 340 lx.", "Pressure's one thousand and thirteen hectopascals, and it's three hundred and forty lux."],
+  ]);
+});
+
+test("a score is a score whatever comes after it, a share after a day's name isn't a date, volts over ohms are divided, and x with a small number is a name", () => {
+  all([
+    ["Leeds are losing 0-2 so far.", "Leeds are losing nil two so far."],
+    ["Leeds were beaten 0-3 by City.", "Leeds were beaten nil three by City."],
+    ["You lost 5-8 this afternoon.", "You lost five eight this afternoon."],
+    ["You lost 1-3 then won 2-0.", "You lost one three then won two nil."],
+    ["You lost 2-3 (away).", "You lost two three, away."],
+    ["Your lead is 2-3 metres long.", "Your lead is two to three metres long."],
+    ["On Sunday 2/3 of trains are running.", "On Sunday two thirds of trains are running."],
+    ["The disk was 3/4 full on Friday, and Sat 3/4 full.", "The disk was three quarters full on Friday, and Saturday three quarters full."],
+    ["It was due 1/2 hour ago.", "It was due half an hour ago."],
+    ["Mon 1/2 day.", "Monday half a day."],
+    ["1.3V/220\u03a9 is about 6mA.", "one point three volts over two hundred and twenty ohms is about six milliamps."],
+    ["5V/10k\u03a9 = 0.5mA.", "five volts over ten kilohm equals nought point five milliamps."],
+    ["It's x\u2081 and x\u2082.", "It's X one and X two."],
+  ]);
+});
+
 test("numbers as words", () => {
   assert.deepEqual([0, 13, 21, 100, 101, 999, 1000, 1001, 12_345, 1_000_001, 2_000_000_000].map(cardinal), ["zero", "thirteen", "twenty-one", "one hundred", "one hundred and one", "nine hundred and ninety-nine", "one thousand", "one thousand and one", "twelve thousand three hundred and forty-five", "one million and one", "two billion"]);
   assert.deepEqual([1, 2, 3, 5, 8, 9, 12, 20, 21, 30, 100, 101].map(ordinal), ["first", "second", "third", "fifth", "eighth", "ninth", "twelfth", "twentieth", "twenty-first", "thirtieth", "one hundredth", "one hundred and first"]);
