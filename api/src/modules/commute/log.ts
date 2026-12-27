@@ -8,6 +8,7 @@ import { commuteWays, freshSeen, journeyOf, lateFrom, mostMinutesLate, mostTrain
 
 export type CommuteView = { at: string; month: string; lateFrom: number; stats: MonthStats; months: MonthLine[]; journeys: CommuteJourney[]; today: { way: CommuteWay; trains: number; tapped: boolean }[]; kept: { journeys: number; from: string | null }; trams: "not counted" };
 export type CommuteNote = (facts: Record<string, string | number | boolean>, line: string) => void;
+export type RideReader = (day: string, way: CommuteWay, leaves: string) => Promise<number | null>;
 export type Commute = {
   see(way: CommuteWay, sighting: Sighting, at: Date): void;
   tap(at: Date, leaves: string | null): void;
@@ -16,6 +17,7 @@ export type Commute = {
   load(): Promise<void>;
   kept(): Promise<{ journeys: number; oldest: string | null }>;
   forget(): Promise<void>;
+  rides?(read: RideReader): void;
 };
 
 export const commuteFile = "/data/commute.json";
@@ -111,8 +113,9 @@ export function readMonth(value: unknown): string | null | undefined {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : undefined;
 }
 
-export function createCommute(ways: WaySettings[], options: { file?: string; note?: CommuteNote; ride?: (day: string, way: CommuteWay, leaves: string) => Promise<number | null>; save?: (file: string, text: string) => Promise<void> } = {}): Commute {
+export function createCommute(ways: WaySettings[], options: { file?: string; note?: CommuteNote; ride?: RideReader; save?: (file: string, text: string) => Promise<void> } = {}): Commute {
   const file = options.file ?? commuteFile;
+  let rideRead = options.ride;
   const save =
     options.save ??
     (async (path: string, text: string) => {
@@ -173,7 +176,7 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
     if (settings === undefined || kept === undefined) return false;
     const journey = journeyOf(on, kept, settings);
     if (journey === null) return false;
-    const ride = journey.ride ?? (journey.taken === null || options.ride === undefined ? null : await options.ride(on, way, journey.taken).catch(() => null));
+    const ride = journey.ride ?? (journey.taken === null || rideRead === undefined ? null : await rideRead(on, way, journey.taken).catch(() => null));
     return await record({ ...journey, ride: isMinutes(ride) ? ride : null }, at);
   };
   const dayOf = async (at: Date) => {
@@ -259,6 +262,9 @@ export function createCommute(ways: WaySettings[], options: { file?: string; not
         bad = false;
         seen.clear();
       });
+    },
+    rides(read) {
+      rideRead = read;
     },
   };
 }

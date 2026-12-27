@@ -84,6 +84,18 @@ test("the train his leave nudge follows wins, and once he's tapped it stays his 
   assert.equal(yourTrainWords(gone).kick, "You\u2019re on it");
 });
 
+test("once he's set off, a train that's then cancelled is never one he's on: the next he can make is his", async () => {
+  let rows = evening;
+  const { my } = reader({ his: () => ({ train: "18:51", going: true }) }, () => board(rows));
+  assert.equal((await my.read(at("18:40"))).train?.leaves, "18:51");
+  rows = [departure("18:51", "Cancelled", null, true), ...evening.slice(1)];
+  const cancelled = await my.read(at("18:43"));
+  assert.deepEqual([cancelled.train?.leaves, cancelled.train?.onIt], ["19:06", false]);
+  assert.notEqual(yourTrainWords(cancelled).kick, "You\u2019re on it");
+  rows = evening.slice(1);
+  assert.equal((await my.read(at("18:52"))).train?.leaves, "19:06", "nor once it has gone from the board");
+});
+
 test("the explorer is asked at most every three minutes, only for a train within forty, never when little of the day's reads is left", async () => {
   const { my, asked } = reader();
   await my.read(at("18:05"));

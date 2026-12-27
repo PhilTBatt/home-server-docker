@@ -95,6 +95,11 @@ test("getting the connection back needs a minute more than the walk, so a train 
   assert.deepEqual(back.lines, ["The 08:33 now makes the 08:45, platform 16, 4 minutes to change, in at 09:36."]);
   assert.equal(back.cancelled, false);
   assert.equal(back.next.links.get("08:33")?.connection, "08:45");
+  const lateOne = [second("08:45", "09:36", { expected: "08:51", arrivesExpected: "09:42" }), second("09:00", "09:52", { destination: "Zeta" })];
+  const early = first("08:33", "08:42", { arrivesExpected: "08:41" });
+  const late = step(boards([early], lateOne), level.next);
+  assert.deepEqual(late.lines, ["The 08:33 now makes the 08:45 (expected 08:51), platform 16, 10 minutes to change, in at 09:42."]);
+  assert.deepEqual(step(boards([early], lateOne), late.next).lines, [], "it has just said when that one's expected");
   assert.equal(step(boards([first("08:33", "08:42", { arrivesExpected: "08:43" })]), back.next).lines.length, 1, "a real swing back down to 2 minutes is said again");
 });
 

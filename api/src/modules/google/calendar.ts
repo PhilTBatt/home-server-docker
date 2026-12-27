@@ -30,6 +30,7 @@ export type CalendarRead = { source: SourceState; at: string | null; today: stri
 export type CalendarMonth = CalendarRead & { month: string };
 export type Calendar = { read(days?: number): Promise<CalendarRead>; month?(): Promise<CalendarMonth>; yesterday?(): Promise<CalendarDay | null>; last?(): Promise<CalendarRead | null>; held?(): { events: number; at: string | null } | null; forget?(): void };
 
+const dayMs = 24 * 60 * 60_000;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const londonDays = new Intl.DateTimeFormat("en-CA", { timeZone: londonZone, year: "numeric", month: "2-digit", day: "2-digit" });
 const londonParts = new Intl.DateTimeFormat("en-GB", { timeZone: londonZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
@@ -136,7 +137,7 @@ export function byDay(events: CalendarEvent[], today: string, count: number): Ca
     const on = events.filter((event) => {
       if (event.allDay) return event.start <= date && (event.end > date || (event.end === event.start && event.start === date));
       const day = londonDay(new Date(event.start));
-      return day === date || (date === today && day < today);
+      return day === date || (day < date && (date === today || (Date.parse(event.end) - Date.parse(event.start) >= dayMs && londonDay(new Date(Date.parse(event.end) - 1)) >= date)));
     });
     const sorted = [...on].sort((a, b) => Number(b.allDay) - Number(a.allDay) || startMs(a) - startMs(b) || (a.title ?? "").localeCompare(b.title ?? ""));
     return { date, events: sorted.slice(0, eventsPerDayMost), more: Math.max(0, sorted.length - eventsPerDayMost) };

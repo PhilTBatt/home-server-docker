@@ -1,5 +1,5 @@
 import { londonNow } from "../trains/alerts.js";
-import { coldest, covers, dayFrom, dayHours, dayName, dryUntil, eveningFrom, firstWet, frostHour, heaviest, hoursBetween, isWindy, minutesOf, needsCoat, needsUmbrella, nextHours, nightHours, staysDry, warmest, warmFrom, wetnessOf, wetSpell, windiest, coldUnder, likelyChance, maybeChance, type Ahead, type AheadDay, type AheadHour } from "./ahead.js";
+import { coldest, dayFrom, dayHours, dayName, dryUntil, eveningFrom, firstWet, frostHour, heaviest, hoursBetween, isWindy, minutesOf, needsCoat, needsUmbrella, nextHours, nightHours, nightUntil, staysDry, warmest, warmFrom, wetnessOf, wetSpell, windiest, coldUnder, likelyChance, maybeChance, type Ahead, type AheadDay, type AheadHour } from "./ahead.js";
 import { capital, degreesSaid, degreesWords, dryLook, hourWords, isWetSky, numberWords, wetName, wetNow } from "./words.js";
 
 export type WeatherWords = { big: string; sub: string; rows: [string, string][] };
@@ -92,7 +92,7 @@ export function dryLine(ahead: Ahead, at: Date, until?: Date): string | null {
     return fallingNow(ahead, dry.last) ? `${capital(name)} when you go.` : wetnessOf(dry.last) === "likely" ? `${capital(name)} likely when you go.` : `It ${mightWords(name)} when you go.`;
   }
   if (dry.until !== null) return `It\u2019s dry till ${hourWords(dry.until.time)}.`;
-  return covers(ahead.hours, at, until ?? new Date(at.getTime() + (homeHours - 1) * 3_600_000)) ? (isEvening(at) ? "It\u2019s dry till morning." : "It\u2019s dry all day.") : null;
+  return staysDry(ahead.hours, at, until ?? new Date(at.getTime() + (homeHours - 1) * 3_600_000)) === true ? (isEvening(at) ? "It\u2019s dry till morning." : "It\u2019s dry all day.") : null;
 }
 
 export function dryRow(ahead: Ahead, at: Date): [string, string] | null {
@@ -100,7 +100,7 @@ export function dryRow(ahead: Ahead, at: Date): [string, string] | null {
   if (dry === null) return null;
   if (dry.wetNow) return [capital(wetName(dry.last.sky)), fallingNow(ahead, dry.last) ? "wet now" : `${wetnessOf(dry.last)} when you go`];
   if (dry.until !== null) return ["Dry till", dry.until.time];
-  return covers(ahead.hours, at, new Date(at.getTime() + (homeHours - 1) * 3_600_000)) ? ["Dry till", isEvening(at) ? "morning" : "tonight"] : null;
+  return staysDry(ahead.hours, at, new Date(at.getTime() + (homeHours - 1) * 3_600_000)) === true ? ["Dry till", isEvening(at) ? "morning" : "tonight"] : null;
 }
 
 export function takeWords(ahead: Ahead, now: Date): { coat: boolean; umbrella: boolean; words: string } | null {
@@ -138,6 +138,11 @@ export function rainRow(ahead: Ahead, now: Date): [string, string] | null {
   return staysDry(hours, now, new Date(now.getTime() + (homeHours - 1) * 3_600_000)) === true ? ["Rain", "none"] : null;
 }
 
+function unbroken(hours: AheadHour[], until: number): boolean {
+  const last = hours[hours.length - 1];
+  return last !== undefined && minutesOf(last.time) === until - 60 && Date.parse(last.at) - Date.parse(hours[0].at) === (hours.length - 1) * 3_600_000;
+}
+
 function lasting(count: number): string {
   return count === 1 ? "An hour" : `${capital(numberWords(count))} hours`;
 }
@@ -150,7 +155,7 @@ export function tonightWords(ahead: Ahead, now: Date): WeatherWords | null {
   const low = coldest(hours);
   const cold: [string, string] | null = low === null || low.temp === null ? null : ["Coldest", `${degreesWords(low.temp)} at ${low.time}`];
   if (spell === null) {
-    if (hours.some((hour) => wetnessOf(hour) === "unknown")) return null;
+    if (hours.some((hour) => wetnessOf(hour) === "unknown") || !unbroken(hours, nightUntil)) return null;
     const windy = windiest(hours);
     return {
       big: frost === null ? "Dry all night" : "Dry and frosty",
@@ -192,7 +197,7 @@ export function tomorrowWords(ahead: Ahead, now: Date): WeatherWords | null {
   const wind = windiest(hours);
   const rain = wet === null ? null : wet.from === hours[0] ? `${capital(wetName(wet.from.sky))} first thing${wet.dryAgain === null ? "" : `, dry by ${hourWords(wet.dryAgain.time)}`}.` : rainLine(hours);
   const said = sentences([rain, windLine(hours)]);
-  const allDry = hours.length > 0 && hours.every((hour) => wetnessOf(hour) === "dry");
+  const allDry = hours[0]?.time === "07:00" && unbroken(hours, 22 * 60) && hours.every((hour) => wetnessOf(hour) === "dry");
   return {
     big: day.high === null ? capital(look ?? "") : look === null ? degreesWords(day.high) : `${degreesWords(day.high)} and ${look}`,
     sub: sentences([said === "" ? (allDry ? "Dry all day." : null) : said, staleWords(ahead)]),

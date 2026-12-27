@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { londonDayOf } from "../rtt/clock.js";
 import { factNames, factSpecs, placesOf, spotsOf, type Build, type Kind, type Part, type PlugKind } from "./model.js";
 
 export const photoWaitMs = 90_000;
@@ -164,10 +165,6 @@ export type PcPhotoDesk = {
   held(): { checks: number; bytes: number; today: number };
 };
 
-function dayOf(at: number): string {
-  return new Date(at).toISOString().slice(0, 10);
-}
-
 export function createPcPhotoDesk(): PcPhotoDesk {
   let entry: Entry | null = null;
   let day = { date: "", count: 0 };
@@ -197,7 +194,7 @@ export function createPcPhotoDesk(): PcPhotoDesk {
     add(photo, build, at) {
       sweep(at);
       if (entry !== null && (entry.state === "waiting" || entry.state === "taken")) return { refused: "busy" };
-      if (day.date !== dayOf(at)) day = { date: dayOf(at), count: 0 };
+      if (day.date !== londonDayOf(at)) day = { date: londonDayOf(at), count: 0 };
       if (day.count >= mostChecksADay) return { refused: "day" };
       day.count += 1;
       entry = { id: randomBytes(8).toString("hex"), bytes: photo.bytes, width: photo.width, height: photo.height, build, at, state: "waiting", answer: null, why: null };

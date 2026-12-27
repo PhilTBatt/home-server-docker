@@ -85,6 +85,15 @@ test("events go on their London day, all-day ones first and on every day they sp
   assert.deepEqual([crowded.events.length, crowded.more], [30, 5]);
 });
 
+test("something with a time that lasts a day or longer is on every day it touches, so none of them looks free, and a late night is only on the day it starts", () => {
+  const of = (title: string, from: string, to: string) => readEvent(timed(title, from, to), "a") as CalendarEvent;
+  const titles = (events: CalendarEvent[], today: string, count: number) => byDay(events, today, count).map((day) => day.events.map((event) => event.title));
+  const away = of("Weekend away", "2026-12-18T18:00:00Z", "2026-12-20T16:00:00Z");
+  assert.deepEqual(titles([away, of("Party", "2026-12-21T20:00:00Z", "2026-12-22T02:00:00Z")], "2026-12-18", 5), [["Weekend away"], ["Weekend away"], ["Weekend away"], ["Party"], []]);
+  assert.deepEqual(titles([of("Till midnight", "2026-12-18T00:00:00Z", "2026-12-20T00:00:00Z")], "2026-12-18", 3), [["Till midnight"], ["Till midnight"], []]);
+  assert.deepEqual(titles([of("Clocks go back", "2026-10-24T17:00:00Z", "2026-10-26T00:30:00Z")], "2026-10-23", 4), [[], ["Clocks go back"], ["Clocks go back"], ["Clocks go back"]]);
+});
+
 test("days asked are read strictly", () => {
   assert.deepEqual(["", undefined, "1", "7", "0", "8", "3.5", "x", "007"].map((one) => readDaysAsked(one)), [7, 7, 1, 7, null, null, null, null, null]);
 });

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { londonDayOf } from "../rtt/clock.js";
 import { readDesign, withValues, type DesignDraft } from "./scad.js";
 import type { Rendered } from "./render.js";
 
@@ -52,10 +53,6 @@ export type DesignDesk = {
   forget(): void;
 };
 
-function dayOf(at: number): string {
-  return new Date(at).toISOString().slice(0, 10);
-}
-
 export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
   const most = options.most ?? defaultDesignsADay;
   let work: Work | null = null;
@@ -85,7 +82,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
       sweep(at);
       if (work !== null) return { refused: "busy" };
       if (asked.kind === "change" && open === null) return { refused: "nothing open" };
-      if (day.date !== dayOf(at)) day = { date: dayOf(at), count: 0 };
+      if (day.date !== londonDayOf(at)) day = { date: londonDayOf(at), count: 0 };
       if (day.count >= most) return { refused: "day" };
       day.count += 1;
       failed = null;
@@ -162,7 +159,7 @@ export function createDesignDesk(options: { most?: number } = {}): DesignDesk {
     },
     view(at) {
       sweep(at);
-      return { jarvis: at - seen < jarvisSeenMs, today: day.date === dayOf(at) ? day.count : 0, most, work: work === null ? null : { id: work.id, kind: work.kind, state: work.state === "waiting" ? "waiting" : "working", request: work.request }, failed: failed === null ? null : { why: failed.why, says: failed.says }, open };
+      return { jarvis: at - seen < jarvisSeenMs, today: day.date === londonDayOf(at) ? day.count : 0, most, work: work === null ? null : { id: work.id, kind: work.kind, state: work.state === "waiting" ? "waiting" : "working", request: work.request }, failed: failed === null ? null : { why: failed.why, says: failed.says }, open };
     },
     waitForWork(ms, signal) {
       return new Promise((resolve) => {

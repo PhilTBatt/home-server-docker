@@ -90,7 +90,7 @@ export function createDayMapCard(sheets) {
     for (const one of byId("daymap-stops").children) one.classList.toggle("daymap-stop-lit", Number(one.getAttribute("data-from")) <= t);
     for (const one of [...byId("daymap-where").children, ...byId("daymap-did").children]) one.classList.toggle("daymap-band-lit", Number(one.getAttribute("data-from")) <= t);
     scrub.value = String(Math.round(t));
-    byId("daymap-doing").textContent = `${clockText(t)} · ${doingAt(page, t).text || "Nothing recorded"}`;
+    byId("daymap-doing").textContent = `${clockText(t, page.length)} · ${doingAt(page, t).text || "Nothing recorded"}`;
     const word = playingWord(state.play);
     for (const button of box.querySelectorAll(".daymap-play")) {
       const on = button.getAttribute("data-play") === word;

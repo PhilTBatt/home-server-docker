@@ -1,4 +1,4 @@
-import { alertRows, clockMinutes, createAlerts, inWindow, londonNow, trainKeys, withReason, type AlertHooks, type AlertSettings, type Watch } from "./alerts.js";
+import { alertRows, boardReach, changesFor, clockMinutes, createAlerts, inWindow, londonNow, trainKeys, withReason, type AlertHooks, type AlertSettings, type Watch } from "./alerts.js";
 import { connectionChange, connectionLate, connectionText, firstOf, journeyChanges, journeyWatch, type JourneyKept } from "./journey-alerts.js";
 import { bestOf, connectionOf, expectedOffset, journeysFrom, offset, optionsFor, type Journey, type JourneyBoards, type SecondLeg } from "./journeys.js";
 import { pickUsual } from "./leave.js";
@@ -9,7 +9,7 @@ export type OnBoard = { tap(at: Date, leaves?: string | null): void; peek(now: D
 
 export type Boarded = { first: string; key: string; connection: string | null; platform: string | null; late?: number | null };
 
-export type WatchKept = JourneyKept & { boarded: Boarded | null; done: boolean };
+export type WatchKept = JourneyKept & { boarded: Boarded | null; done: boolean; since?: number };
 
 export const tapKeptMs = 30 * 60_000;
 
@@ -126,6 +126,15 @@ export function followBoarded(boards: JourneyBoards, boarded: Boarded, now: numb
   return { lines, cancelled: false, boarded: { ...boarded, platform: leg.platform ?? boarded.platform, late: lateness.late }, done: false };
 }
 
+function beforeItLeaves(boards: JourneyBoards, boarded: Boarded, told: JourneyKept["first"], now: number, walk: number): Pick<ReturnType<typeof changesFor>, "lines" | "cancelled" | "next"> {
+  const journeys = journeysFrom(boards, walk, now, alertRows).journeys;
+  const his = journeys.filter((journey) => journey.leaves === boarded.first);
+  const leaving = his.length === 0 ? offset(now, boarded.first) : firstLeaving(his[0], now);
+  const waiting = his.some((journey) => /^(cancelled|delayed)$/i.test(journey.expected));
+  if (!waiting && (leaving === null || leaving <= 0)) return { lines: [], cancelled: false, next: told };
+  return changesFor(his.map(firstOf), told, { now, reach: boardReach(journeys.map(firstOf), now), full: boards.arrivals.legs.length >= alertRows });
+}
+
 export type UsualTrain = string | (() => string | undefined);
 
 export function usualOf(usual: UsualTrain | undefined): string | undefined {
@@ -135,9 +144,11 @@ export function usualOf(usual: UsualTrain | undefined): string | undefined {
 export function changeWatch(settings: AlertSettings, boards: () => Promise<JourneyBoards>, walk: number, onBoard: OnBoard, clock: () => Date = () => new Date(), usual?: UsualTrain, walkTo = 0): Watch<JourneyBoards, WatchKept> {
   const base = journeyWatch(settings, boards, walk);
   const insideOf = (seen: JourneyBoards, now: number) => journeysFrom(seen, walk, now, alertRows).journeys.filter((journey) => inWindow(firstOf(journey), settings));
-  const boardOn = (seen: JourneyBoards, kept: JourneyKept, now: number, tap: Tap | null): Boarded | null => {
+  const boardOn = (seen: JourneyBoards, kept: JourneyKept & Pick<WatchKept, "since">, now: number, tap: Tap | null): Boarded | null => {
     const inside = insideOf(seen, now);
-    const chosen = pickBoarded(inside, now, tap, usualOf(usual), walkTo);
+    const since = tap === null ? kept.since : undefined;
+    const still = since === undefined ? inside : inside.filter((journey) => (firstLeaving(journey, now) ?? -Infinity) >= since - now);
+    const chosen = pickBoarded(still, now, tap, usualOf(usual), walkTo);
     if (chosen === null) return null;
     const key = trainKeys(inside.map(firstOf))[inside.indexOf(chosen)];
     const link = kept.links.get(key);
@@ -166,17 +177,25 @@ export function changeWatch(settings: AlertSettings, boards: () => Promise<Journ
       const boarded = kept.boarded;
       if (boarded === null) {
         const step = journeyChanges(seen, kept, now, walk, settings);
-        const next: WatchKept = { ...step.next, boarded: null, done: false };
+        const next: WatchKept = { ...step.next, boarded: null, done: false, since: kept.since };
         next.boarded = boardOn(seen, next, now, null);
         following = next.boarded !== null;
         return { lines: step.lines, cancelled: step.cancelled, next };
       }
       const others: JourneyBoards = { ...seen, arrivals: { ...seen.arrivals, legs: seen.arrivals.legs.filter((leg) => leg.leaves !== boarded.first) } };
-      const rest = journeyChanges(others, kept, now, walk, settings);
+      const isHis = (key: string) => key.split("|")[0] === boarded.first;
+      const told = [...kept.first];
+      const rest = journeyChanges(others, { ...kept, first: new Map(told.filter(([key]) => !isHis(key))) }, now, walk, settings);
+      const train = beforeItLeaves(seen, boarded, new Map(told.filter(([key]) => isHis(key))), now, walk);
+      const first = new Map([...rest.next.first, ...train.next]);
+      if (train.cancelled) {
+        following = false;
+        return { lines: [...train.lines, ...rest.lines], cancelled: true, next: { ...rest.next, first, boarded: null, done: false, since: now } };
+      }
       const mine = kept.done ? null : followBoarded(seen, boarded, now, walk);
-      const next: WatchKept = { ...rest.next, boarded: mine?.boarded ?? boarded, done: mine?.done ?? true };
+      const next: WatchKept = { ...rest.next, first, boarded: mine?.boarded ?? boarded, done: mine?.done ?? true };
       following = !next.done;
-      return { lines: [...(mine?.lines ?? []), ...rest.lines], cancelled: (mine?.cancelled ?? false) || rest.cancelled, next };
+      return { lines: [...train.lines, ...(mine?.lines ?? []), ...rest.lines], cancelled: (mine?.cancelled ?? false) || rest.cancelled, next };
     },
     left: (seen, now) => base.left(seen, now) + (following ? 1 : 0),
   };

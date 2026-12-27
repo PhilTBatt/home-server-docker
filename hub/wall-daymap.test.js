@@ -91,6 +91,17 @@ test("the strip, the hour ticks and the scrub bar are placed by minute across th
   assert.deepEqual(hoursView(page(), 0, 100).map((hour) => hour.label), ["00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00", "24:00"]);
 });
 
+test("the times are the clock's on the two days it changes, when a day is 23 or 25 hours long", () => {
+  const spring = { ...page(), day: "2027-03-28", length: 1380, now: 1060 };
+  assert.deepEqual([0, 59, 60, 120, 1379].map((minute) => clockText(minute, 1380)), ["00:00", "00:59", "02:00", "03:00", "23:59"]);
+  assert.equal(dayLine(spring), "Sunday 28 Mar \u00b7 now 18:40");
+  const autumn = { ...page(), day: "2027-10-31", length: 1500, now: 1180 };
+  assert.deepEqual([0, 119, 120, 180, 1499].map((minute) => clockText(minute, 1500)), ["00:00", "01:59", "01:00", "02:00", "23:59"]);
+  assert.equal(dayLine(autumn), "Sunday 31 Oct \u00b7 now 18:40");
+  for (const one of [spring, autumn]) assert.deepEqual(hoursView(one, 0, 100).map((hour) => hour.label), ["00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00", "24:00"]);
+  assert.deepEqual([hoursView(spring, 0, 1380)[1].x, hoursView(spring, 0, 1380)[8].x, hoursView(autumn, 0, 1500)[1].x, hoursView(autumn, 0, 1500)[8].x], [120, 1380, 240, 1500]);
+});
+
 test("the words: durations, the day line, the stats and what he was doing at the playhead", () => {
   assert.deepEqual([durationText(42), durationText(102), durationText(500)], ["42 m", "1 h 42 m", "8 h 20 m"]);
   assert.deepEqual([clockText(0), clockText(1160), clockText(1439.9)], ["00:00", "19:20", "23:59"]);

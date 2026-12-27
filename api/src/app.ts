@@ -347,7 +347,7 @@ import { phrasesRoutes } from "./modules/phrases/routes.js";
 import { patternRoutes } from "./modules/patterns/routes.js";
 import type { Patterns } from "./modules/patterns/service.js";
 import { imageUpdates } from "./modules/imagewatch/routes.js";
-import { createRestarts, isRestartJob, type Restarts } from "./modules/chores/restart.js";
+import { createRestarts, isRestartJob, restartApps, restartJobOf, type Restarts } from "./modules/chores/restart.js";
 import { slowestConnection } from "./modules/connections/answer-times.js";
 import type { SwitchChanges } from "./modules/settings/switch-changes.js";
 import { restartRoutes } from "./modules/chores/restart-routes.js";
@@ -818,7 +818,8 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     const ride = whole === undefined || whole.view.day !== day ? null : rideAround(whole.legs, clockMinutes(leaves) ?? 0);
     return ride === null ? null : Math.round(ride.to - ride.from);
   };
-  const commuteLog = options.config.commute?.on === true && features.trainAlerts ? (options.commute ?? createCommute(commuteWaysFor({ trains: options.config.trains, alerts: options.config.trainAlerts, leave: options.config.leave, home: options.config.trainWatch?.home ?? null }), { note: (facts, line) => app.log.warn({ commute: facts }, line), ride: (day, _way, leaves) => rideOf(day, leaves) })) : undefined;
+  const commuteLog = options.config.commute?.on === true && features.trainAlerts ? (options.commute ?? createCommute(commuteWaysFor({ trains: options.config.trains, alerts: options.config.trainAlerts, leave: options.config.leave, home: options.config.trainWatch?.home ?? null }), { note: (facts, line) => app.log.warn({ commute: facts }, line) })) : undefined;
+  commuteLog?.rides?.((day, _way, leaves) => rideOf(day, leaves));
   app.register(commuteRoutes, { prefix: "/commute", commute: commuteLog });
   const wrappedReader = options.config.wrapped?.on === true ? (options.wrapped ?? createWrapped({ playTime: playTimeReader, location: locationReader, github: githubReader })) : undefined;
   app.register(wrappedRoutes, { prefix: "/wrapped", wrapped: wrappedReader, guest: () => guestNow(), now: options.wrappedNow });
@@ -1139,6 +1140,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
     watchingApps: beszelRead !== undefined,
     nightly: nightly === undefined ? undefined : (now) => nightly.view(now),
     updates: !features.chores || options.chores === undefined ? undefined : async () => (await Promise.all(watchedServices.map(async (service) => ({ service, result: await (options.chores as Chores).latest(updateJobOf(service)) })))).flatMap(({ service, result }) => (result === null ? [] : [{ service, result }])),
+    restarts: !features.chores || options.chores === undefined ? undefined : async () => (await Promise.all(restartApps.map(async ({ service }) => ({ service, result: await (options.chores as Chores).latest(restartJobOf(service)) })))).flatMap(({ service, result }) => (result === null ? [] : [{ service, result }])),
     batches: async () => (await patchesIn.view()).went,
     prints: printerSet.parts === undefined ? undefined : () => printerSet.parts?.prints.news(0).news ?? [],
     released: features.modes && options.modes !== undefined ? () => (options.modes as Modes).released?.() ?? null : undefined,

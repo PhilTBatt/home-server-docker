@@ -135,7 +135,7 @@ export function journeyChanges(boards: JourneyBoards, kept: JourneyKept, now: nu
       if (strict === null || strict.leg.leaves === before.connection || strict.arriving > oldArriving) continue;
       const better = connectionOf(strict);
       lines.push(`${name} now makes ${connectionText(better)}.`);
-      links.set(key, { connection: better.leaves, arriving: arrivalText(better), platform: better.platform, tights: before.tights });
+      links.set(key, { connection: better.leaves, arriving: arrivalText(better), platform: better.platform, tights: before.tights, late: connectionLate(better) });
       continue;
     }
     const into = /^\d\d:\d\d$/.test(journey.arrivesExpected) ? journey.arrivesExpected : journey.arrives;

@@ -95,6 +95,60 @@ test("the watch keeps telling the other trains' changes, follows his own, and a 
   assert.deepEqual([step.next.boarded?.first, step.next.boarded?.connection, onBoard.peek(clock)], ["08:33", "08:45", null]);
 });
 
+test("after a tap and before his train has left, it hasn't gone from the board, and he's told when it runs late, is cancelled or really goes", () => {
+  const tapped = (firsts: FirstLeg[], then: FirstLeg[], minute = "08:16") => {
+    const onBoard = createOnBoard();
+    const watch = changeWatch(settings, async () => boards([]), 3, onBoard, () => on("08:14"), "08:20", 5);
+    const kept = watch.first(boards(firsts), at("07:45"));
+    onBoard.tap(on("08:14"));
+    const step = watch.changes(boards(firsts), kept, at("08:14"));
+    assert.deepEqual([step.lines, step.cancelled, step.next.boarded?.first, [...step.next.first.keys()].sort()], [[], false, "08:20", firsts.map((one) => one.leaves).sort()]);
+    return { watch, step: watch.changes(boards(then), step.next, at(minute)) };
+  };
+  const firsts = [first("08:13", "08:22"), first("08:20", "08:29"), first("08:33", "08:42")];
+  assert.deepEqual(tapped(firsts, firsts).step.lines, []);
+  assert.deepEqual(tapped(firsts, [firsts[0], first("08:20", "08:29", { expected: "08:27", arrivesExpected: "08:36" }), firsts[2]]).step.lines, ["The 08:20 is now expected 08:27, 7 minutes late."]);
+  const cancelled = tapped(firsts, [firsts[0], first("08:20", "08:29", { cancelled: true }), firsts[2]]);
+  assert.deepEqual([cancelled.step.lines, cancelled.step.cancelled, cancelled.step.next.boarded], [["The 08:20 is cancelled."], true, null]);
+  const later = cancelled.watch.changes(boards([first("08:20", "08:29", { cancelled: true }), firsts[2]]), cancelled.step.next, at("08:34"));
+  assert.deepEqual([later.lines, later.next.boarded?.first], [[], "08:33"], "said once, and the next one's his when it has left");
+  assert.deepEqual(tapped(firsts, [firsts[0], firsts[2]]).step.lines, ["The 08:20 has gone from the board before it was due. It may have been cancelled or replaced by a bus."]);
+  assert.deepEqual(tapped(firsts, [firsts[2]], "08:21").step.lines, [], "it has left");
+});
+
+test("a late train cancelled after it was due but before it left is still said, as is one still delayed, and once it has left it isn't", () => {
+  const seenAt = (minute: string, more: Partial<FirstLeg>, before: Partial<FirstLeg> = { expected: "08:29", arrivesExpected: "08:38" }) => {
+    const firsts = [first("08:13", "08:22"), first("08:20", "08:29", before), first("08:33", "08:42")];
+    const onBoard = createOnBoard();
+    const watch = changeWatch(settings, async () => boards([]), 3, onBoard, () => on("08:14"), "08:20", 5);
+    onBoard.tap(on("08:14"));
+    const step = watch.changes(boards(firsts), watch.first(boards(firsts), at("07:45")), at("08:19"));
+    return watch.changes(boards([first("08:20", "08:29", more), firsts[2]]), step.next, at(minute));
+  };
+  const cancelled = seenAt("08:24", { expected: "Cancelled", arrivesExpected: "Cancelled", cancelled: true });
+  assert.deepEqual([cancelled.lines, cancelled.cancelled, cancelled.next.boarded], [["The 08:20 is cancelled."], true, null]);
+  assert.deepEqual(seenAt("08:21", { expected: "Delayed", arrivesExpected: "Delayed" }, {}).lines, ["The 08:20 is delayed, with no expected time yet."]);
+  assert.deepEqual(seenAt("08:30", { expected: "08:29", arrivesExpected: "08:38" }).lines, []);
+});
+
+test("after a cancelled one the next to leave is his, not one that had left before it, with or without LEAVE_TRAIN", () => {
+  const onBoard = createOnBoard();
+  const firsts = [first("08:13", "08:42"), first("08:20", "08:49"), first("08:33", "09:02")];
+  const off = first("08:20", "08:49", { cancelled: true });
+  for (const [usualTrain, named, his] of [[undefined, null, "08:20"], ["08:13", "08:20", "08:20"]] as const) {
+    const watch = changeWatch(settings, async () => boards([]), 3, onBoard, () => on("08:14"), usualTrain);
+    onBoard.tap(on("08:14"), named);
+    let step = watch.changes(boards(firsts), watch.first(boards(firsts), at("07:45")), at("08:14"));
+    assert.equal(step.next.boarded?.first, his);
+    step = watch.changes(boards([firsts[0], off, firsts[2]]), step.next, at("08:16"));
+    assert.deepEqual([step.lines, step.next.boarded], [["The 08:20 is cancelled."], null]);
+    step = watch.changes(boards([firsts[0], off, firsts[2]]), step.next, at("08:18"));
+    assert.equal(step.next.boarded, null, "the 08:13 left before he set off");
+    step = watch.changes(boards([firsts[0], off, firsts[2]]), step.next, at("08:34"));
+    assert.equal(step.next.boarded?.first, "08:33");
+  }
+});
+
 test("a tap is kept 30 minutes at most", () => {
   const onBoard = createOnBoard();
   onBoard.tap(on("08:00"));

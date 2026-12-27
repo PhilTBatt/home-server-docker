@@ -192,6 +192,14 @@ test("a photo is one per login, forgotten after two minutes, and 30 a day", () =
   assert.match(photoDayFull.error, /At most 30 photos a day/);
 });
 
+test("the day's photos start again at midnight in London, not an hour later in summer", () => {
+  const hold = createPhotoHold();
+  const photo = { bytes: Buffer.alloc(10), width: 1, height: 1 };
+  for (let count = 0; count < mostPhotosADay; count++) hold.hold("a", photo, Date.parse("2027-06-30T22:50:00Z"));
+  assert.deepEqual(hold.hold("a", photo, Date.parse("2027-06-30T22:59:00Z")), { refused: "day" });
+  assert.ok("key" in hold.hold("a", photo, Date.parse("2027-06-30T23:01:00Z")));
+});
+
 test("no file is written and the log holds sizes, never the key or the picture", async () => {
   const lines: string[] = [];
   const one = await appWith(on, { stream: new Writable({ write: (chunk: Buffer, _encoding, done) => (lines.push(chunk.toString()), done()) }) });

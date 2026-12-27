@@ -78,6 +78,11 @@ test("Outside says the rain and the frost to come, and dry till morning only whe
   const gap = aheadOf(readOf(hoursFrom("2026-12-22T18:00:00.000Z", 48).filter((_, index) => index !== 4)), evening) as Ahead;
   assert.equal(aheadLine(gap, evening), null);
   assert.equal(dryLine(gap, evening), null);
+  const lost = aheadOf(readOf(hoursFrom("2026-12-22T18:00:00.000Z", 48, (_time, index) => (index === 4 ? { rainChance: null, rainMm: null, sky: "unknown" } : {}))), evening) as Ahead;
+  assert.deepEqual([aheadLine(lost, evening), dryLine(lost, evening), dryRow(lost, evening)], [null, null, null], "an hour that came back empty isn't dry either");
+  assert.deepEqual([dryLine(dry, evening), dryRow(dry, evening)], ["It\u2019s dry till morning.", ["Dry till", "morning"]]);
+  const ends = (count: number) => aheadOf(readOf(hoursFrom("2026-12-22T18:00:00.000Z", count), daysFrom("2026-12-22", [{}, {}])), evening) as Ahead;
+  assert.deepEqual([ends(48), ends(9), ends(20)].map((one) => [tonightWords(one, evening)?.big ?? null, tomorrowWords(one, evening)?.sub]), [["Dry all night", "Dry all day."], [null, ""], ["Dry all night", ""]], "nor is a night or a day the forecast stops short of");
 });
 
 test("rain falling now, a maybe and snow are each said as they are", () => {

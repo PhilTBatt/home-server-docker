@@ -195,7 +195,7 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
   let refused: { at: number; why: string } | null = null;
   let kept: { at: number; read: Promise<BeszelRead> } | null = null;
   let systemId: string | null = null;
-  let keptHistory: { at: number; ms: number; read: Promise<MemoryHistory | null> } | null = null;
+  let keptHistory: { at: number; day: string; ms: number; read: Promise<MemoryHistory | null> } | null = null;
 
   const signIn = async (): Promise<string> => {
     triedAt = now();
@@ -322,8 +322,9 @@ export function createBeszel(settings: BeszelSettings, options: BeszelOptions = 
     read,
     memoryHistory() {
       const at = now();
-      if (keptHistory !== null && at - keptHistory.at < keptHistory.ms && at >= keptHistory.at) return keptHistory.read;
-      const one = { at, ms: historyKeptMs, read: historyOf(at).catch(() => null) };
+      const day = londonDay(new Date(at));
+      if (keptHistory !== null && keptHistory.day === day && at - keptHistory.at < keptHistory.ms && at >= keptHistory.at) return keptHistory.read;
+      const one = { at, day, ms: historyKeptMs, read: historyOf(at).catch(() => null) };
       keptHistory = one;
       void one.read.then((found) => {
         if (found === null) one.ms = signInAgainMs;

@@ -97,6 +97,18 @@ test("the day's cap counts requests to Claude, starts again the next day, and sl
   assert.equal(desk.view(t0 + 24 * 60 * 60_000).today, 1);
 });
 
+test("the day's requests start again at midnight in London, not an hour later in summer", () => {
+  const desk = createDesignDesk({ most: 1 });
+  const at = Date.parse("2027-06-30T22:50:00Z");
+  const asked = desk.ask({ kind: "new", request: "a hook" }, at);
+  assert.ok("work" in asked);
+  desk.take(at);
+  desk.answer(asked.work, hook, at);
+  assert.deepEqual(desk.ask({ kind: "new", request: "a hook" }, Date.parse("2027-06-30T22:59:00Z")), { refused: "day" });
+  assert.equal(desk.view(Date.parse("2027-06-30T23:01:00Z")).today, 0);
+  assert.ok("work" in desk.ask({ kind: "new", request: "a hook" }, Date.parse("2027-06-30T23:01:00Z")));
+});
+
 test("a render belongs to the design it was started for: a newer slider move drops an older result", () => {
   const desk = createDesignDesk();
   const first = desk.open(hook, { request: "a hook", remix: null });

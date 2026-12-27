@@ -277,7 +277,7 @@ export function createMyTrain(options: MyTrainOptions): MyTrainReader {
     const rows = page.rows.map((row) => myRow(row, way, timing, page.via !== null));
     const last = ask.last === true ? await lastOf(way, settings, now) : (lasts.get(way)?.day === londonDayOf(clock - 3 * 3_600_000) ? (lasts.get(way)?.time ?? null) : null);
     const his = way === "out" ? (options.his?.(now) ?? null) : null;
-    if (held !== null && (held.day !== day || held.way !== way || held.until <= clock)) held = null;
+    if (held !== null && (held.day !== day || held.way !== way || held.until <= clock || rows.some((row) => row.cancelled && row.leaves === held?.row.leaves))) held = null;
     let index = pickRow(rows, minutes, timing.walk, his?.train ?? null);
     const goingIndex = his?.going === true ? rows.findIndex((row) => row.leaves === his.train && !row.cancelled) : -1;
     if (goingIndex !== -1) {

@@ -64,3 +64,18 @@ test("the history is read with the same read-only login, for this server's own r
   broken = true;
   assert.equal(await read(), null, "one that can't be read is not known, never nought");
 });
+
+test("at London's midnight yesterday moves on by a day and the day that's over isn't today's busiest any more", async () => {
+  let ms = Date.parse("2026-07-10T22:55:00Z");
+  const fetcher = (async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    const filter = url.searchParams.get("filter") ?? "";
+    const from = Date.parse((/created>='([^']+)'/.exec(filter)?.[1] ?? "").replace(" ", "T"));
+    const items = init?.method === "POST" ? [] : url.pathname.includes("/systems/") ? [{ id: "abcdefghij12345", name: "your-server", status: "up", updated: new Date(ms).toISOString(), info: {} }] : filter.includes("type='120m'") ? Array.from({ length: 12 }, (_, i) => dated(from + (i + 1) * 2 * hour, from < Date.parse("2026-07-09T12:00:00Z") ? 4_000 : 5_000)) : filter.includes("type='20m'") && Date.parse("2026-07-10T18:20:00Z") >= from ? [dated(Date.parse("2026-07-10T18:20:00Z"), 5_600)] : [];
+    return new Response(JSON.stringify({ items, token: "tok", record: { role: "readonly" } }), { headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  const beszel = createBeszel({ on: true, url: "http://beszel.invalid", user: "u", password: "p", system: "" } as never, { fetcher, now: () => ms });
+  assert.deepEqual(await beszel.memoryHistory?.(), { yesterdayMB: 4_000, busiest: { usedMB: 5_600, at: "2026-07-10T18:10:00.000Z" } });
+  ms += 6 * 60_000;
+  assert.deepEqual(await beszel.memoryHistory?.(), { yesterdayMB: 5_000, busiest: null });
+});

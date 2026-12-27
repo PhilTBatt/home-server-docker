@@ -89,22 +89,22 @@ export function pastBetween(hours: PastHour[], from: Date, to: Date): PastHour[]
   return hours.filter((hour) => Date.parse(hour.at) + hourMs > from.getTime() && Date.parse(hour.at) < to.getTime());
 }
 
+const hoursIn = (from: Date, to: Date) => Math.ceil((to.getTime() - startOf(from.getTime())) / hourMs);
 const wasWet = (hour: PastHour) => isWetSky(hour.sky) || (hour.sky === "unknown" && (hour.rainMm ?? 0) > 0);
 
 export function wasWords(hours: PastHour[], from: Date, to: Date): string | null {
   const found = pastBetween(hours, from, to);
   const temps = found.flatMap((hour) => hour.temp ?? []);
   const known = found.filter((hour) => hour.sky !== "unknown" || hour.rainMm !== null);
-  const sky = known.length === 0 ? null : known.some(wasWet) ? "wet" : "dry";
+  const sky = known.some(wasWet) ? "wet" : known.length < hoursIn(from, to) ? null : "dry";
   const temp = temps.length === 0 ? null : degreesWords(temps.reduce((sum, one) => sum + one, 0) / temps.length);
   return sky === null ? temp : temp === null ? sky : `${sky}, ${temp}`;
 }
 
 export function rainWas(hours: PastHour[], from: Date, to: Date): "missed it" | "caught you" | null {
   const during = pastBetween(hours, from, to).filter((hour) => hour.sky !== "unknown" || hour.rainMm !== null);
-  const needed = Math.ceil((to.getTime() - startOf(from.getTime())) / hourMs);
   if (during.some(wasWet)) return "caught you";
-  if (during.length < needed) return null;
+  if (during.length < hoursIn(from, to)) return null;
   const { day } = londonNow(from);
   return hours.some((hour) => londonNow(new Date(hour.at)).day === day && wasWet(hour)) ? "missed it" : null;
 }

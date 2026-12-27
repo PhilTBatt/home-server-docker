@@ -268,10 +268,12 @@ export function durationText(minutes) {
 
 /**
  * @param {number} minute
+ * @param {number} [length]
  * @returns {string}
  */
-export function clockText(minute) {
-  const whole = Math.max(0, Math.floor(minute)) % 1440;
+export function clockText(minute, length = 1440) {
+  const moved = length !== 1440 && minute >= (length < 1440 ? 60 : 120) ? 1440 - length : 0;
+  const whole = Math.max(0, Math.floor(minute + moved)) % 1440;
   return `${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`;
 }
 
@@ -294,7 +296,7 @@ export function statsOf(page) {
 export function dayLine(page) {
   const date = new Date(`${page.day}T12:00:00Z`);
   const named = `${weekdays[date.getUTCDay()]} ${date.getUTCDate()} ${months[date.getUTCMonth()]}`;
-  return page.today && page.now !== null ? `${named} · now ${clockText(page.now)}` : `Yesterday, ${named}`;
+  return page.today && page.now !== null ? `${named} · now ${clockText(page.now, page.length)}` : `Yesterday, ${named}`;
 }
 
 /**
@@ -407,7 +409,10 @@ export function doingAt(page, t) {
  * @returns {{ label: string, x: number }[]}
  */
 export function hoursView(page, x0, x1) {
-  return Array.from({ length: Math.floor(page.length / 180) + 1 }, (_, i) => ({ label: clockText(i * 180 === 1440 ? 0 : i * 180).replace(/^00:00$/, i === 0 ? "00:00" : "24:00"), x: xOf(i * 180, page.length, x0, x1) }));
+  return Array.from({ length: 9 }, (_, i) => {
+    const minute = i === 0 ? 0 : i * 180 - (1440 - page.length);
+    return { label: i === 8 ? "24:00" : clockText(minute, page.length), x: xOf(minute, page.length, x0, x1) };
+  });
 }
 
 /**

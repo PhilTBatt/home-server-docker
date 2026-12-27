@@ -84,6 +84,56 @@ test("everything going down together is one line, and an app that keeps falling 
   assert.deepEqual((await night([bed, ...flaky])).items.map((item) => item.what), ["Sonarr fell over twice but got back up"]);
 });
 
+test("an app that was back up before the hub looked still fell over, unless it was down before he slept or an update had just gone in", async () => {
+  const quick = await night([bed, ["22T03:12", "container.started", { name: "jellyfin" }], up]);
+  assert.deepEqual([quick.items.map((item) => [item.tone, item.what]), quick.sub], [[["watch", "Jellyfin fell over at 03:12 but got back up"]], "Jellyfin fell over at 03:12 but got back up."]);
+  assert.deepEqual((await night([["21T22:00", "container.stopped", { name: "jellyfin" }], bed, ["22T03:12", "container.started", { name: "jellyfin" }]])).items, []);
+  const batch = { batches: async () => [{ name: null, first: 610, last: 622, at: iso("22T03:15").toISOString() }] };
+  assert.deepEqual((await night([bed, ["22T03:12", "container.started", { name: "homepage" }]], batch)).items.map((item) => item.what), ["An update went in, patches 610 to 622"]);
+  assert.deepEqual((await night([bed, ["22T03:12", "container.started", { name: "jellyfin" }]], { updates: async () => [{ service: "jellyfin", result: chore("22T03:11", "22T03:12") }] })).items.map((item) => item.what), ["Jellyfin was updated"]);
+});
+
+test("an app you had restarted yourself in the night hasn't fallen over, and one that was down before you did has", async () => {
+  const asked = { restarts: async () => [{ service: "jellyfin", result: chore("22T00:40", "22T00:41") }] };
+  const back: Happened = ["22T00:41", "container.started", { name: "jellyfin" }];
+  assert.deepEqual((await night([bed, back, up], asked)).items, []);
+  assert.deepEqual((await night([bed, ["22T00:40", "container.stopped", { name: "jellyfin" }], back, up], asked)).items, []);
+  assert.deepEqual((await night([bed, ["22T00:10", "container.stopped", { name: "jellyfin" }], back, up], asked)).items.map((item) => item.what), ["Jellyfin was down 00:10 to 00:41"]);
+  assert.deepEqual((await night([bed, back, up])).items.map((item) => item.what), ["Jellyfin fell over at 00:41 but got back up"]);
+});
+
+test("the apps the backup stops for a moment and starts again haven't fallen over", async () => {
+  const apps = ["jellyfin", "sonarr", "radarr", "kuma"].map((name): Happened => ["22T03:32", "container.started", { name }]);
+  assert.deepEqual((await night([bed, ...apps, ["22T03:36", "backup.ran", { ok: true }], up])).items.map((item) => item.what), ["The backup ran at 03:36"]);
+  assert.deepEqual((await night([bed, ["22T02:10", "container.started", { name: "kuma" }], ["22T03:36", "backup.ran", { ok: true }], up])).items.map((item) => item.what), ["Uptime Kuma fell over at 02:10 but got back up", "The backup ran at 03:36"]);
+});
+
+test("an app seen to stop and start again for the backup hasn't fallen over, and one that didn't come back has", async () => {
+  const backup: Happened = ["22T03:36", "backup.ran", { ok: true }];
+  const stopped: Happened = ["22T03:31", "container.stopped", { name: "jellyfin" }];
+  assert.deepEqual((await night([bed, stopped, ["22T03:33", "container.started", { name: "jellyfin" }], backup, up])).items.map((item) => item.what), ["The backup ran at 03:36"]);
+  assert.deepEqual((await night([bed, stopped, backup, up])).items.map((item) => item.what), ["Jellyfin stopped at 03:31 and isn\u2019t back", "The backup ran at 03:36"]);
+  assert.deepEqual((await night([bed, stopped, ["22T05:10", "container.started", { name: "jellyfin" }], backup, up])).items.map((item) => item.what), ["Jellyfin was down 03:31 to 05:10", "The backup ran at 03:36"]);
+});
+
+test("a part of Jarvis's that only runs while he's used hasn't fallen over when it stops or starts", async () => {
+  const off = ["ears", "whisper", "kokoro"].map((name): Happened => ["21T23:20", "container.stopped", { name }]);
+  const quiet = await night([bed, ...off, ["22T06:45", "container.started", { name: "whisper" }], up]);
+  assert.deepEqual([quiet.items, quiet.big, quiet.sub], [[], "All quiet", "Nothing fell over."]);
+});
+
+test("something that went wrong in the night and was put right once he was up is told as over, and what starts in the day isn't the night's", async () => {
+  const stopped: Happened = ["22T05:00", "container.stopped", { name: "jellyfin" }];
+  const failing: Happened = ["22T05:10", "monitor.down", { count: 1 }];
+  const still = await night([bed, stopped, failing, up], {}, "22T07:05");
+  assert.deepEqual([still.needs, still.items.map((item) => item.what)], [2, ["A check has been failing since 05:10", "Jellyfin stopped at 05:00 and isn\u2019t back"]]);
+  const day: Happened[] = [["22T07:03", "container.started", { name: "jellyfin" }], ["22T07:04", "monitor.up", { count: 1 }], ["22T07:30", "container.stopped", { name: "sonarr" }], ["22T07:40", "container.started", { name: "radarr" }]];
+  const over = await night([bed, stopped, failing, up, ...day], {}, "22T08:00");
+  assert.deepEqual([over.needs, over.big, over.items.map((item) => item.what)], [0, "All quiet", ["Jellyfin was down 05:00 to 07:03"]]);
+  const other = await night([bed, failing, up, ["22T07:02", "monitor.down", { count: 1 }], ["22T07:04", "monitor.up", { count: 1 }]], {}, "22T08:00");
+  assert.equal(other.needs, 1, "one that came and went in the day doesn't clear the night's");
+});
+
 test("prints, the update, tests, Claude's work, parcels and held alerts are all told, five lines at most", async () => {
   const read = await night([bed, ["22T01:20", "print.finished", { minutes: 200 }], ["22T03:02", "backup.ran", { ok: true }], ["22T05:00", "deal.found", { count: 2 }], up], {
     nightly: () => nightly("passed"),

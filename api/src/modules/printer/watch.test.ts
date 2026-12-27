@@ -152,6 +152,20 @@ test("a daily cap on looks: once reached nothing more is handed over until the n
   assert.equal(watcher.view().today, 1);
 });
 
+test("the day's looks start again at midnight in London, not an hour later in summer, so a print overnight is watched on", () => {
+  const { facts, watcher, pass } = rig({ mostADay: 1, everyMinutes: 1 });
+  facts.at = Date.parse("2027-06-30T22:50:00Z");
+  pass(minute);
+  const look = watcher.take();
+  assert.ok(look !== null);
+  void watcher.verdict(look.look, fine);
+  pass(7 * minute);
+  assert.deepEqual([watcher.take(), watcher.view().today], [null, 1]);
+  pass(3 * minute);
+  assert.ok(watcher.take() !== null);
+  assert.equal(watcher.view().today, 1);
+});
+
 test("no setting gets past the ceiling: handed a bigger cap than the hub allows, it stops at the ceiling", async () => {
   const { watcher, pass } = rig({ mostADay: 100_000, everyMinutes: 1 });
   assert.equal(watcher.view().mostADay, mostLooksEver);

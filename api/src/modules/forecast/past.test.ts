@@ -44,6 +44,9 @@ test("what the weather was is said from the hours it saw, and nothing when it sa
   assert.equal(rainWas([hour("12:00", { sky: "showers" })], from, to), "caught you");
   assert.equal(rainWas([hour("11:00", { sky: "rain" }), hour("12:00")], from, to), null);
   assert.equal(wasWords([], from, to), null);
+  assert.equal(wasWords([hour("12:00")], from, to), "6\u00b0", "an hour nobody saw isn't dry");
+  assert.equal(wasWords([hour("12:00", { sky: "unknown", rainMm: null }), hour("13:00")], from, to), "6\u00b0");
+  assert.equal(wasWords([hour("13:00", { sky: "rain" })], from, to), "wet, 6\u00b0");
 });
 
 test("a path might be icy only when it's two degrees or less and it has been wet in the last twelve hours", () => {

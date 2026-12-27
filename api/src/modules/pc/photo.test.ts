@@ -285,6 +285,19 @@ test("at most 20 photos in a day, counted when sent, and the count starts again 
   assert.ok("check" in desk.add(photo(), inside, day + 24 * 3_600_000));
 });
 
+test("the day's photos start again at midnight in London, not an hour later in summer", () => {
+  const desk = createPcPhotoDesk();
+  const at = Date.parse("2027-06-30T22:50:00Z");
+  for (let sent = 0; sent < mostChecksADay; sent++) {
+    const added = desk.add(photo(), inside, at + sent * 10);
+    assert.ok("check" in added, `photo ${sent + 1}`);
+    desk.take(at + sent * 10 + 1);
+    desk.fail(added.check, "claude-failed", at + sent * 10 + 2);
+  }
+  assert.deepEqual(desk.add(photo(), inside, Date.parse("2027-06-30T22:59:00Z")), { refused: "day" });
+  assert.ok("check" in desk.add(photo(), inside, Date.parse("2027-06-30T23:01:00Z")));
+});
+
 test("waiting for work ends when a photo comes, when the time's up or when the caller goes", async () => {
   const desk = createPcPhotoDesk();
   const waiting = desk.waitForWork(60_000, new AbortController().signal);

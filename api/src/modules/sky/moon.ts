@@ -89,7 +89,7 @@ export function moonNow(settings: SkySettings, now: Date, noon: number): MoonNow
   const start = up ? since : rises;
   const sets = up ? riseSet(-1, now, 2) : rises === null ? null : riseSet(-1, rises, 2);
   const top = start === null ? null : SearchHourAngle(Body.Moon, observer, 0, start, 1).time.date;
-  const full = SearchMoonPhase(180, new Date(noon), 40)?.date ?? null;
+  const full = SearchMoonPhase(180, new Date(noon - 2 * hourMs), 40)?.date ?? null;
   const fullNight = full === null ? null : Math.max(0, Math.round((full.getTime() - noon - 10 * hourMs) / dayMs));
   const nights: MoonNight[] = Array.from({ length: 7 }, (_, i) => {
     const at = new Date(noon + i * dayMs + 10 * hourMs);

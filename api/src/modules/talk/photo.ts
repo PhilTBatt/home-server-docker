@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { londonDayOf } from "../rtt/clock.js";
 
 export const photoKeptMs = 2 * 60_000;
 export const mostPhotosADay = 30;
@@ -27,7 +28,7 @@ export function createPhotoHold(makeKey: () => string = () => randomBytes(16).to
   return {
     hold(owner, photo, at) {
       sweep(at);
-      const date = new Date(at).toISOString().slice(0, 10);
+      const date = londonDayOf(at);
       if (day.date !== date) day = { date, count: 0 };
       if (day.count >= mostPhotosADay) return { refused: "day" };
       for (const [key, entry] of entries) if (entry.owner === owner && !entry.asked) entries.delete(key);

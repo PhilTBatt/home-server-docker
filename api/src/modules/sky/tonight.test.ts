@@ -176,3 +176,11 @@ test("the next full moon is on the evening nearest to it, the week marks that ni
   const closest = Array.from({ length: 12 }, (_, i) => moonNow(sea, new Date(Date.UTC(2027, i, 3, 20)), Date.UTC(2027, i, 3, 12)).full).filter((one) => one?.closest === true && one.at.startsWith("2027"));
   assert.equal(new Set(closest.map((one) => one?.at.slice(0, 10))).size, 1);
 });
+
+test("a moon that's full late in the morning is that evening's, not next month's", () => {
+  const seen = ["2027-03-21", "2027-03-22", "2027-03-23"].map((day) => moonNow(sea, at(`${day}T20:00:00Z`), Date.parse(`${day}T12:00:00Z`)));
+  assert.deepEqual(seen.map((one) => [one.full?.at.slice(0, 16), one.full?.night]), [["2027-03-22T10:44", 1], ["2027-03-22T10:44", 0], ["2027-04-20T22:27", 28]]);
+  assert.deepEqual(seen.map((one) => one.nights.findIndex((night) => night.full)), [1, 0, -1]);
+  const summer = skyTonight(sea, at("2027-05-20T21:30:00Z"), null).moon;
+  assert.deepEqual([summer.full?.at.slice(0, 16), summer.full?.night, summer.nights[0].full], ["2027-05-20T10:59", 0, true]);
+});

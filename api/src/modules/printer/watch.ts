@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { appLinks } from "../notify/app-links.js";
 import type { Notification } from "../notify/notifier.js";
+import { londonDayOf } from "../rtt/clock.js";
 import { isJpeg, mostFrameBytes } from "./camera.js";
 import type { Standing } from "./mode.js";
 import type { PrinterView } from "./state.js";
@@ -101,10 +102,6 @@ export function watchNotification(acted: Acted, kind: FailKind | null, layer: nu
   return { title: "The print looks like it has failed", message: `Jarvis thinks the print has failed${where}: ${what}. It's still printing: the hub couldn't pause it. Look at the picture on the Printer card.`, tags: "warning", click: appLinks.printer, priority: 4, unbatched: true, urgent: true };
 }
 
-function dayOf(at: number): string {
-  return new Date(at).toISOString().slice(0, 10);
-}
-
 export function createPrintWatch(deps: WatchDeps): PrintWatch {
   const { now } = deps;
   const settings = { ...deps.settings, mostADay: Math.min(deps.settings.mostADay, mostLooksEver) };
@@ -113,13 +110,13 @@ export function createPrintWatch(deps: WatchDeps): PrintWatch {
   let per: Per | null = null;
   let desk: Look | null = null;
   let taken: (Look & { hash: string; takenAt: number }) | null = null;
-  let day = { key: dayOf(now()), looks: 0 };
+  let day = { key: londonDayOf(now()), looks: 0 };
   let polledAt: number | null = null;
   let waiters: (() => void)[] = [];
   let turn: Promise<unknown> = Promise.resolve();
 
   function today(at: number): number {
-    if (day.key !== dayOf(at)) day = { key: dayOf(at), looks: 0 };
+    if (day.key !== londonDayOf(at)) day = { key: londonDayOf(at), looks: 0 };
     return day.looks;
   }
 

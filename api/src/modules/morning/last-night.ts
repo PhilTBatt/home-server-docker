@@ -8,6 +8,7 @@ import { londonAt, type Released } from "../modes/modes.js";
 import type { PrintNewsItem } from "../printer/history.js";
 import type { BatchIn } from "../roadmap/patches.js";
 import { clockText, londonNow } from "../trains/alerts.js";
+import { serverNodes } from "../wall/server-map.js";
 import { cutWhole } from "../../unseen.js";
 
 export type NightTone = "bad" | "watch" | "next" | "soft";
@@ -19,6 +20,7 @@ export type LastNightSources = {
   watchingApps: boolean;
   nightly?: (now: Date) => NightlyView;
   updates?: () => Promise<AppUpdate[]>;
+  restarts?: () => Promise<AppUpdate[]>;
   batches?: () => Promise<BatchIn[]>;
   prints?: () => PrintNewsItem[];
   released?: () => Released | null;
@@ -36,8 +38,10 @@ export const bedtimeUntilMinutes = 5 * 60;
 export const nightUntilMinutes = 12 * 60;
 export const togetherMs = 5 * 60_000;
 export const aroundUpdateMs = 3 * 60_000;
+export const aroundBatchMs = 15 * 60_000;
 export const manyApps = 3;
 const minuteMs = 60_000;
+const alwaysOn = new Set(serverNodes.filter((node) => node.container === "always").map((node) => node.id));
 
 const appNames: Readonly<Record<string, string>> = { qbittorrent: "qBittorrent", adguard: "AdGuard", mcp: "Claude\u2019s tools", api: "The hub", kuma: "Uptime Kuma", byparr: "Byparr", dockerproxy: "The Docker proxy" };
 
@@ -64,19 +68,24 @@ export function nightWindow(now: Date, events: readonly HubEvent[]): { from: num
 
 type Down = { name: string; from: number; to: number | null };
 
-export function downTimes(events: readonly HubEvent[]): Down[] {
+export function downTimes(events: readonly HubEvent[], already: readonly string[] = []): Down[] {
   const downs: Down[] = [];
+  const waiting = new Set(already);
   for (const event of events) {
     const name = String(event.facts.name ?? "");
+    if (!alwaysOn.has(name)) continue;
     const open = downs.find((down) => down.name === name && down.to === null);
     if (event.kind === "container.stopped" && open === undefined) downs.push({ name, from: Date.parse(event.at), to: null });
-    if (event.kind === "container.started" && open !== undefined) open.to = Date.parse(event.at);
+    if (event.kind !== "container.started") continue;
+    const at = Date.parse(event.at);
+    if (open !== undefined) open.to = at;
+    else if (!waiting.delete(name)) downs.push({ name, from: at, to: at });
   }
   return downs;
 }
 
-function appItems(events: readonly HubEvent[], updated: readonly { service: string; from: number; to: number }[]): NightItem[] {
-  const downs = downTimes(events).filter((down) => !updated.some((one) => one.service === down.name && down.from >= one.from - aroundUpdateMs && down.to !== null && down.to <= one.to + aroundUpdateMs));
+function appItems(events: readonly HubEvent[], until: number, already: readonly string[], restarts: readonly number[], backups: readonly number[], updated: readonly { service: string; from: number; to: number }[]): NightItem[] {
+  const downs = downTimes(events, already).filter((down) => down.from <= until && (down.from !== down.to || !restarts.some((at) => Math.abs(at - down.from) <= aroundBatchMs)) && !backups.some((at) => down.to !== null && Math.max(Math.abs(at - down.from), Math.abs(at - down.to)) <= aroundBatchMs)).filter((down) => !updated.some((one) => one.service === down.name && down.from >= one.from - aroundUpdateMs && down.to !== null && down.to <= one.to + aroundUpdateMs));
   const still = downs.filter((down) => down.to === null);
   const back = downs.filter((down): down is Down & { to: number } => down.to !== null);
   const items: NightItem[] = [];
@@ -95,7 +104,7 @@ function appItems(events: readonly HubEvent[], updated: readonly { service: stri
   return items;
 }
 
-function otherItems(events: readonly HubEvent[], prints: readonly PrintNewsItem[]): NightItem[] {
+function otherItems(events: readonly HubEvent[], later: readonly HubEvent[], prints: readonly PrintNewsItem[]): NightItem[] {
   const items: NightItem[] = [];
   const add = (event: HubEvent, tone: NightTone, what: string) => items.push({ kind: event.kind, tone, at: clock(Date.parse(event.at)), atMs: Date.parse(event.at), what });
   const downNames = new Set(events.filter((event) => event.kind === "container.stopped").map((event) => String(event.facts.name)));
@@ -125,6 +134,15 @@ function otherItems(events: readonly HubEvent[], prints: readonly PrintNewsItem[
       deals += Number(event.facts.count);
       lastDeal = event;
     }
+  }
+  let fresh = 0;
+  for (const event of later) {
+    if (event.kind === "monitor.down") fresh += Number(event.facts.count);
+    if (event.kind !== "monitor.up") continue;
+    const back = Number(event.facts.count);
+    monitors = Math.max(0, monitors - Math.max(0, back - fresh));
+    fresh = Math.max(0, fresh - back);
+    if (monitors === 0) monitorDown = null;
   }
   for (const [name, event] of unwell) add(event, "watch", `${appName(name)} wasn\u2019t well at ${clock(Date.parse(event.at))}`);
   if (monitorDown !== null) add(monitorDown, "bad", `${monitors === 1 ? "A check has" : `${count(monitors, "check")} have`} been failing since ${clock(Date.parse(monitorDown.at))}`);
@@ -175,12 +193,18 @@ export function createLastNight(sources: LastNightSources): LastNightReader {
     const seen = events.filter((event) => inside(Date.parse(event.at)));
     const homeReach = canSee("home", reach);
     const [updates, batches, claude, parcels] = homeReach ? await Promise.all([quietly(sources.updates, []), quietly(sources.batches, []), quietly<MissionSlept | null>(sources.claude, null), quietly<number | null>(sources.parcels, null)]) : [[], [], null, null];
-    const done = updates.flatMap(({ service, result }) => {
+    const doneOf = (jobs: readonly AppUpdate[]) => jobs.flatMap(({ service, result }) => {
       const to = result.endedAt === null ? NaN : Date.parse(result.endedAt);
       const from = result.startedAt === null ? to : Date.parse(result.startedAt);
       return result.state === "done" && inside(to) ? [{ service, from, to, ok: result.exit === 0 }] : [];
     });
-    const items = [...appItems(seen, done.filter((one) => one.ok)), ...otherItems(seen, homeReach ? await quietly(sources.prints, []) : [])];
+    const done = doneOf(updates);
+    const asked = homeReach ? doneOf(await quietly(sources.restarts, [])) : [];
+    const already = downTimes(events.filter((event) => Date.parse(event.at) < window.from)).filter((down) => down.to === null).map((down) => down.name);
+    const later = events.filter((event) => Date.parse(event.at) > window.until);
+    const restarts = batches.map((one) => Date.parse(one.at));
+    const backups = events.filter((event) => event.kind === "backup.ran").map((event) => Date.parse(event.at));
+    const items = [...appItems([...seen, ...later], window.until, already, restarts, backups, [...done, ...asked].filter((one) => one.ok)), ...otherItems(seen, later, homeReach ? await quietly(sources.prints, []) : [])];
     const good = done.filter((one) => one.ok);
     if (good.length > 0) items.push({ kind: "updates", tone: "next", at: clock(good[good.length - 1].to), atMs: Math.max(...good.map((one) => one.to)), what: good.length === 1 ? `${appName(good[0].service)} was updated` : `${good.length} apps were updated` });
     for (const one of done.filter((other) => !other.ok)) items.push({ kind: "updates", tone: "bad", at: clock(one.to), atMs: one.to, what: `${appName(one.service)} couldn\u2019t be updated` });
