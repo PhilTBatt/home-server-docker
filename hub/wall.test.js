@@ -1,5 +1,6 @@
 // @ts-check
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fixture } from "./page-replies.js";
 import { pageEvent } from "./page-dom.js";
@@ -598,6 +599,24 @@ test("a wall that isn't logged in shows a pairing code, waits for the phone, the
   await wall.pass(3 * second);
   assert.deepEqual([wall.shown("login"), wall.text("pair-code"), orbit(wall)], [false, "", ["Deals", "Server"]]);
   fine(wall);
+});
+
+test("a screen that's no longer let in covers what was up at once and starts again with nothing, in either look and on the phone's copy, and only once", async () => {
+  for (const [picture, search] of /** @type {[Record<string, unknown>, string][]} */ ([[newLook, ""], [{ remote: true }, ""], [{ wand: true, touch: true }, "?touch=1"]])) {
+    const wall = await openWall({ picture, search, looks, replies: { "POST /api/wall/pair": { code: "123456", seconds: 300 } } });
+    await wall.pass(second);
+    assert.deepEqual([wall.is("lg-on"), wall.reloads()], [false, 0]);
+    wall.hub.refused = true;
+    await wall.see(() => wall.hub.changes.stir());
+    assert.deepEqual([wall.is("lg-on"), wall.reloads()], [true, 1], search);
+    await wall.pass(minute);
+    assert.deepEqual([wall.reloads(), wall.asked("/api/wall/pair", "POST")], [1, 0], "the code is for the page that starts again to ask for");
+    fine(wall);
+  }
+  const fresh = await openWall({ refused: true, replies: { "POST /api/wall/pair": { code: "123456", seconds: 300 } } });
+  await fresh.pass(minute);
+  assert.deepEqual([fresh.is("lg-on"), fresh.reloads(), fresh.shown("login"), fresh.text("pair-code")], [false, 0, true, "123 456"], "a screen that has read nothing has nothing to let go");
+  assert.match(readFileSync(new URL("./wall.css", import.meta.url), "utf8"), /^body\.lg-on > :not\(#login\) \{\n  display: none !important;\n\}$/m);
 });
 
 test("pairing that's closed, or a code that runs out, is said and tried again", async () => {

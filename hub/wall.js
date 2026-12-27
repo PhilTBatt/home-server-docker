@@ -5597,6 +5597,7 @@ function showLookUp(lookUp) {
  */
 function refused(response) {
   if (response.status !== 401) return false;
+  letGo();
   if (touchControl !== null) touchControl.refuse();
   else if (login.hidden) showLogin();
   return true;
@@ -6094,12 +6095,18 @@ function showTold() {
   state.jarvisAt = over === null ? told.at : now;
 }
 
+function letGo() {
+  if ((state.picture === null && told.jarvis === null) || document.body.classList.contains("lg-on")) return;
+  document.body.classList.add("lg-on");
+  window.location.reload();
+}
+
 function showLogin() {
   state.running?.abort();
   const pairing = new AbortController();
   state.running = pairing;
   login.hidden = false;
-  void pairScreen(pairing.signal);
+  if (!document.body.classList.contains("lg-on")) void pairScreen(pairing.signal);
 }
 
 /**

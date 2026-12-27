@@ -287,6 +287,8 @@ export async function openWall(options = {}) {
     replies: { ...hub.replies(), ...options.replies },
     otherwise: (/** @type {import("./page-rig.js").Ask} */ ask) => hub.otherwise(ask.path),
   });
+  let reloads = 0;
+  Object.assign(opened.view.location, { reload: () => void reloads++ });
   const settled = () => opened.pass(settleMs, 1);
   await settled();
   const body = () => opened.page.body;
@@ -296,6 +298,7 @@ export async function openWall(options = {}) {
     stored,
     troubles,
     drawn,
+    reloads: () => reloads,
     built: () => void (preact.built = true),
     viewsAsked: () => [...preact.asked],
     is: (/** @type {string} */ name) => body().classList.contains(name),
