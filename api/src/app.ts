@@ -1437,7 +1437,7 @@ export async function buildApp(options: { logger: boolean | QuietLogger; config:
   const lookParts: LookParts = {
     home: {
       calendar: calendarReader === undefined ? undefined : () => calendarReader.read(2),
-      calendarWorked: calendarReader?.last === undefined ? undefined : async () => (await calendarReader.last?.())?.at ?? null,
+      calendarLast: calendarReader?.last === undefined ? undefined : async () => (await calendarReader.last?.()) ?? null,
       outing: outings === undefined ? undefined : (now) => outings.next(now),
       score: (now) => fiveASide.before(londonNow(now).day),
       forecast: forecastReader === undefined ? undefined : () => forecastReader.read(),

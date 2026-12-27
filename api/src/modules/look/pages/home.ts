@@ -25,6 +25,7 @@ import { whenWords } from "../apps.js";
 import type { HomeReader } from "../look.js";
 import { bodyOf, cut, emptyBody, failedBody, pageOf, within } from "../parts.js";
 import type { LookAsk, LookBody, LookPage, LookTab, LookTone } from "../types.js";
+import { oldWeekMs } from "./calendar.js";
 import { goingWell } from "./printer.js";
 import { homeNotes, listWords, namesFrom, serverSeen, type ServerSeen, type StoppedEvent, type Unheard } from "./home-notes.js";
 
@@ -53,7 +54,7 @@ export type HomeScore = Pick<Score, "us" | "them" | "day">;
 export type HomeMoon = Pick<SkyMoon, "lit" | "phase">;
 export type HomeParts = {
   calendar?: () => Promise<CalendarRead>;
-  calendarWorked?: () => Promise<string | null>;
+  calendarLast?: () => Promise<CalendarRead | null>;
   outing?: (now: Date) => Promise<HomeOuting | null> | HomeOuting | null;
   score?: (now: Date) => Promise<HomeScore | null> | HomeScore | null;
   forecast?: () => ForecastRead | null;
@@ -149,7 +150,7 @@ export function nextTab(read: NextRead, now: Date): HomeTab {
   if (calendar === null) return broken(failedBody("your calendar"));
   if (calendar.source.state !== "ok") return broken(keepTrying("your calendar", read.worked));
   const today = calendar.days.find((day) => day.date === londonDay(now)) ?? null;
-  const missing = calendar.accounts.some((account) => account.state !== "ok") ? "One of your calendars didn\u2019t answer." : null;
+  const missing = said(read.worked === null ? null : `From ${read.worked}, since Google isn\u2019t answering.`, calendar.accounts.some((account) => account.state !== "ok") && "One of your calendars didn\u2019t answer.");
   const picked = pickNext(today?.events ?? [], now, guest ? null : outing);
   if (picked === null) {
     const allDay = guest ? undefined : today?.events.find((event) => event.allDay && event.title !== null);
@@ -409,13 +410,15 @@ export function homeLook(parts: HomeParts): HomeReader | undefined {
       his(() => parts.morning?.(ask) ?? null),
       his(() => parts.leave?.(ask) ?? null),
     ]);
-    const worked = calendar === null || calendar.source.state !== "ok" ? await his(parts.calendarWorked) : null;
+    const last = calendar?.source.state === "ok" ? null : await asked(parts.calendarLast);
+    const worked = last?.at ?? null;
+    const known = worked !== null && now.getTime() - Date.parse(worked) < oldWeekMs ? last : calendar;
     const forecast = quietly(parts.forecast, null);
     const ahead = quietly(() => aheadOf(forecast, now), null);
     const moon = quietly(parts.moon === undefined ? undefined : () => parts.moon?.(now) ?? null, null);
     const seen = guest || parts.containers === undefined ? null : safely<ServerSeen | null>(() => serverSeen(containers, quietly(parts.events, [])), () => ({ state: "failed" }));
     const unheard: Unheard[] = guest ? [] : [...(parts.problems !== undefined && problems === null ? ["alerts" as const] : []), ...(parts.backup !== undefined && backup === null ? ["backup" as const] : [])];
-    const next = parts.calendar === undefined ? null : safely(() => nextTab({ calendar, worked: worked === null ? null : sinceWords(worked, now), outing, score, ahead, guest }, now), lost("next", "Next", "your calendar"));
+    const next = parts.calendar === undefined ? null : safely(() => nextTab({ calendar: known, worked: worked === null ? null : sinceWords(worked, now), outing, score, ahead, guest }, now), lost("next", "Next", "your calendar"));
     const outside = parts.forecast === undefined ? null : ahead === null ? lost("outside", "Outside", "the forecast")() : safely(() => outsideTab(ahead, now), lost("outside", "Outside", "the forecast"));
     const printed = guest ? null : safely(() => printTab(print, now), lost("print", "Print", "the printer"));
     const tabs = guest

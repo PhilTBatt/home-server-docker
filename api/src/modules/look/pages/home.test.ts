@@ -123,10 +123,26 @@ test("a day with only an all-day thing in it isn't called empty, and something t
   assert.deepEqual([await big("13T00:30"), await big("13T12:00"), await big("15T12:00")], ["Till 01:30", "Till tomorrow", "Till Friday"]);
 });
 
+test("while Google isn't answering, Next is what the calendar last said, with when that was, for a day at most, and the night page claims nothing from it", async () => {
+  const failing = { ...calendar([]), source: { state: "failed" as const, why: "no" }, at: null };
+  const last = { ...calendar([event("Call the bank", "12T18:00", "12T18:15")], [event("Dentist", "13T08:30", "13T09:00")]), at: "2026-05-12T08:55:00Z" };
+  const home = await homeLook({ calendar: async () => failing, calendarLast: async () => last, goodnight: async () => goodnight })(ask);
+  const { next } = bodies(home);
+  assert.deepEqual([next.state, home.home.tabs[0].name, next.big, next.sub, home.home.opens], ["ok", "Call the bank", "In 36\u00a0min", "From 09:55, since Google isn\u2019t answering.", "next"]);
+  assert.deepEqual(home.night?.tabs[0].body?.rows, []);
+  const thrown = bodies(await homeLook({ calendar: async () => { throw new Error("no"); }, calendarLast: async () => ({ ...last, days: calendar([]).days }) })(ask)).next;
+  assert.deepEqual([thrown.big, thrown.sub], ["Nothing else today", "Nothing in tomorrow\u2019s calendar yet. From 09:55, since Google isn\u2019t answering."]);
+  const guest = await homeLook({ calendar: async () => failing, calendarLast: async () => last })({ ...ask, guest: true });
+  assert.equal(bodies(guest).next.big, "In 36\u00a0min");
+  assert.doesNotMatch(JSON.stringify(guest), /bank|Dentist/);
+  const live = await homeLook({ calendar: async () => calendar([five]), calendarLast: async () => last })(ask);
+  assert.deepEqual([live.home.tabs[0].name, bodies(live).next.sub.includes("Google")], ["Five-a-side", false], "what it says now always goes first");
+});
+
 test("a calendar or a forecast that fails says when it last worked, with the day when that wasn't today", async () => {
   const failing = { ...calendar([]), source: { state: "failed" as const, why: "no" }, at: null };
-  const sub = async (worked: string | null) => bodies(await homeLook({ calendar: async () => failing, calendarWorked: async () => worked })(ask)).next.sub;
-  assert.deepEqual([await sub("2026-05-12T13:20:00Z"), await sub("2026-05-11T22:00:00Z"), await sub(null)], ["It last worked at 14:20. I\u2019ll keep trying.", "It last worked at 23:00 yesterday. I\u2019ll keep trying.", "I\u2019ll keep trying."]);
+  const sub = async (worked: string | null) => bodies(await homeLook({ calendar: async () => failing, calendarLast: async () => (worked === null ? null : { ...calendar([]), at: worked }) })(ask)).next.sub;
+  assert.deepEqual([await sub("2026-05-11T17:23:00Z"), await sub("2026-05-09T08:00:00Z"), await sub(null)], ["It last worked at 18:23 yesterday. I\u2019ll keep trying.", "It last worked at 09:00 on Saturday. I\u2019ll keep trying.", "I\u2019ll keep trying."]);
   const read = forecast();
   const old = (more: object): ForecastRead => ({ ...read, sources: [{ ...read.sources[0], state: "failed", now: null, hours: [], days: [], ...more }] });
   assert.equal(bodies(await homeLook({ forecast: () => old({ fetchedAt: "2026-05-10T09:00:00Z" }) })(ask)).outside.sub, "It last worked at 10:00 on Sunday. I\u2019ll keep trying.");
@@ -316,6 +332,9 @@ test("the night page's first thing is the day's first timed event, however many 
   const film = event("Late film", "12T21:00", "13T00:30");
   const week = calendar([film], [...allDay, film, event("Dentist\u202e  check", "13T10:00", "13T10:30")]);
   const read = (then: Date) => goodnightPage({ calendar: async () => week }, false, then);
+  const play = calendar([event("Radio play", "11T23:45", "12T02:15"), event("Dentist", "12T08:30", "12T09:00")]);
+  const small = await homeLook({ calendar: async () => play, goodnight: (then) => goodnightPage({ calendar: async () => play }, false, then) })({ ...ask, now: new Date("2026-05-12T02:30:00Z") });
+  assert.equal(small.night?.tabs[0].body?.rows[0]?.[1], "09:30", "one from the small hours that's over isn't first thing");
   for (const at of ["2026-05-12T20:00:00Z", "2026-05-12T22:58:00Z", "2026-05-12T23:01:00Z"]) assert.equal((await homeLook({ calendar: async () => week, goodnight: read })({ ...ask, now: new Date(at) })).night?.tabs[0].body?.rows[0]?.[1], "11:00", at);
 });
 

@@ -53,6 +53,18 @@ test("guests get their three cards whichever tab is up, and only the ones that o
   }
 });
 
+test("a guest's card says its words whole, in smaller letters when they're long: every name the moon has, and the longest sky", () => {
+  const page = sets.guest.home;
+  for (const words of ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent", "\u221212\u00b0, heavy rain"]) {
+    const tabs = page.tabs.map((/** @type {any} */ one) => (one.id === "outside" ? { ...one, body: { ...one.body, draw: { ...one.body.draw, cards: one.body.draw.cards.map((/** @type {any} */ card) => (card.thing === "moon" ? { ...card, words } : card)) } } } : one));
+    const { written } = drawn(look, { ...page, tabs }, "outside");
+    const said = written.find((one) => one.words === words);
+    assert.ok(said !== undefined, `${words}: ${written.map((one) => one.words).join(", ")}`);
+    const [left, top, right, bottom] = said.box;
+    assert.ok(right - left <= 296.5 && bottom - top >= 28, words);
+  }
+});
+
 test("an odd drawing is turned down", () => {
   const good = sets.plain.home.tabs[1].body.draw;
   for (const bad of [{}, { ...good, thing: "house" }, { ...good, label: 4 }, { ...good, tone: undefined }, { ...good, thing: "cards" }, { ...good, thing: "cards", cards: [] }]) assert.equal(look.fits("outside", bad), false, JSON.stringify(bad));

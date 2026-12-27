@@ -116,7 +116,8 @@ function paintCards(pen, f, cards) {
       pen.clockRing(x, 420, 100, card.share ?? 0, card.tone, g, card.clock ?? undefined);
     } else pen.model(outside(card), f.t, x, 430, 23, g, { thin: true, c: card.tone });
     pen.text(card.name, x, 640, 34, lookTheme.soft, g, "center", 500, true);
-    pen.text(pen.clip(card.words, cardWide - 24, 46, 700), x, 694, 46, lookTheme.ink, g, "center", 700);
+    const size = Math.max(28, Math.min(46, Math.floor((46 * (cardWide - 24)) / Math.max(1, pen.wide(card.words, 46, 700)))));
+    pen.text(pen.clip(card.words, cardWide - 24, size, 700), x, 694, size, lookTheme.ink, g, "center", 700);
   });
 }
 
