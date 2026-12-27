@@ -10,7 +10,21 @@ const longPollMs = 20_000;
 const settleMs = 10;
 
 const drawers = [...new Set(readFileSync(new URL("./wall-preact.js", import.meta.url), "utf8").match(/\b(?:draw|forget)[A-Z]\w*/g))].sort();
-const standInPages = `${drawers.map((name) => `export const ${name} = (...given) => void globalThis.wallDrawn?.push({ name: "${name}", given });`).join("\n")}`;
+const standInFrame = `
+export const drawFrame = (holder, given, acts) => {
+  globalThis.wallDrawn?.push({ name: "drawFrame", given: [holder, given, acts] });
+  const made = (key, left, name) => {
+    const one = Object.assign(document.createElement("button"), { textContent: name });
+    one.dataset.lk = key;
+    for (const [what, value] of Object.entries({ offsetLeft: left, offsetTop: 948, offsetWidth: 180, offsetHeight: 80, offsetParent: holder })) Object.defineProperty(one, what, { value });
+    one.addEventListener("click", () => (key === "more" ? acts.more() : acts.tab(key.slice(4))));
+    return one;
+  };
+  holder.classList.add("lk");
+  const tabs = given.page.tabs.length < 2 ? [] : given.page.tabs.filter((tab) => tab.of === undefined);
+  holder.replaceChildren(...tabs.map((tab, i) => made("tab:" + tab.id, 100 + i * 200, tab.name)), ...(given.body.flip === undefined && given.body.rows.length === 0 ? [] : [made("more", 1560, "Tell me more")]));
+};`;
+const standInPages = `${drawers.filter((name) => name !== "drawFrame").map((name) => `export const ${name} = (...given) => void globalThis.wallDrawn?.push({ name: "${name}", given });`).join("\n")}${drawers.includes("drawFrame") ? standInFrame : ""}`;
 const preact = { built: true, slow: false, loads: 0, /** @type {string[]} */ asked: [] };
 
 registerHooks({
@@ -284,7 +298,7 @@ export async function openWall(options = {}) {
       Audio: StandInSound,
       navigator: { vibrate: () => true },
     },
-    replies: { ...hub.replies(), ...options.replies },
+    replies: { ...hub.replies(), "./dist/wall-look-view.js": () => new Response(null, { status: preact.built ? 200 : 404 }), ...options.replies },
     otherwise: (/** @type {import("./page-rig.js").Ask} */ ask) => hub.otherwise(ask.path),
   });
   let reloads = 0;

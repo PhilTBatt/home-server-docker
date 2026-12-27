@@ -16,6 +16,7 @@ const restGap = 62;
 const changeGap = 31;
 const frameMs = 17;
 export const heldAgainMs = 50;
+export const easyMs = 8;
 const barelyBegun = 0.3;
 const spinLeast = 0.002;
 export const settlingMs = 3_000;
@@ -231,7 +232,7 @@ export function createStage(context, parts, firstStep = 0) {
     }
     if (step > 0 && now - steppedAt >= stepKeptMs) stepTo(0);
     const changing = from !== null;
-    if (!owed && !changing && parts.held?.() === true) {
+    if (!owed && !changing && busy > easyMs && parts.held?.() === true) {
       going = false;
       return rest(heldAgainMs);
     }
@@ -285,6 +286,7 @@ export function createStage(context, parts, firstStep = 0) {
     show(next) {
       const first = scene === null;
       if (first) startedAt = parts.now();
+      if (scene?.key !== next.key) spots = [];
       const changed = scene === null || sceneKey(scene) !== sceneKey(next);
       if (changed && !first && scene !== null && (scene.key !== next.key || scene.tab !== next.tab || scene.flip !== next.flip)) {
         const early = from !== null && parts.now() - changedAt < changeMs * barelyBegun;

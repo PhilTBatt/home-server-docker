@@ -25,6 +25,7 @@ import { createPins } from "./pin.js";
 import { anotherPage, noSuchPage, noSuchTab, notOpenNow, notRinging, pageGone, pageSwitchedOff, privateInGuest, wall, type WallDoes } from "./routes.js";
 import { createSlideShow } from "./sets.js";
 import { homeTabs, retiredPages, wallTabs } from "./tabs.js";
+import { createTrail, trailDesk } from "./trail.js";
 
 const allOn = { wall: true } as Features;
 const settings: WallSettings = { token: "w".repeat(40), speaking: "wobble", privatePages: [], remote: false, standby: null, notes: false, music: false, lookUps: false, wand: false, weather: false, weatherTop: "off", builtPages: false };
@@ -149,6 +150,7 @@ test("each thing that passes a page on to the desk passes its tab too", () => {
     ["Claude's pages", (desk) => guestPagesDesk(desk, {} as ClaudePages, nobody)],
     ["the workbench", (desk) => benchedDesk(desk, () => undefined)],
     ["the lights", (desk) => lightsDesk(desk, {} as Lights)],
+    ["the way back", (desk) => trailDesk(desk, createTrail())],
   ];
   for (const [name, by] of wrap) {
     const inner = createJarvisDesk();

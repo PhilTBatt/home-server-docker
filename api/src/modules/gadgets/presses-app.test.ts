@@ -10,6 +10,7 @@ import { lockedSaid, pressShape } from "./presses.js";
 import { buttonShape } from "./press-routes.js";
 import { gadgetOnly, gadgetsCallers, gadgetsFromPhone, gadgetsGuest, gadgetsLocked, gadgetUnknown } from "./routes.js";
 import { fromServer, gadgetsApp, hub, jarvis, page, phone, wall } from "./test-app.js";
+import { screenOld } from "./tv-moves.js";
 
 function sender(app: Awaited<ReturnType<typeof gadgetsApp>>["app"], token: string) {
   let n = 0;
@@ -21,22 +22,27 @@ function sender(app: Awaited<ReturnType<typeof gadgetsApp>>["app"], token: strin
 }
 const openOn = async (app: Awaited<ReturnType<typeof gadgetsApp>>["app"]) => (await app.inject({ url: "/wall/jarvis", headers: hub })).json().page?.id ?? null;
 
-test("a pad's next and previous move the wall's page with the trackpad switched off, through the same code the trackpad's route runs, and that route is still switched off", async () => {
+test("a pad's next and previous move the wall's page with the trackpad switched off, through the same code the trackpad's route runs, and that route is still switched off; the D-pad does the same for a screen from before it had its own highlight", async () => {
   const { app, join: joined } = await gadgetsApp({ WALL_LOOK: "old" });
   const { token } = await joined();
   const send = sender(app, token);
   assert.deepEqual((await app.inject({ method: "POST", url: "/wall/page/move", headers: hub, payload: { move: "next", by: "wand" } })).json(), trackpadOff);
   assert.equal(await openOn(app), null);
-  const next = await send("dpad-right");
+  const next = await send("rstick-right");
   assert.deepEqual([next.ok, next.did, next.again > 0, next.hold, next.holding], [true, "next-page", true, null, false]);
   assert.match(next.said, /^Next page: ./);
   const first = await openOn(app);
   assert.equal(typeof first, "string");
-  await send("dpad-right", "up");
-  await send("stick-right");
+  await send("rstick-right", "up");
+  const stepped = await send("stick-right");
+  assert.deepEqual([stepped.did, stepped.said.startsWith("Next page: ")], ["menu-right", true]);
   const second = await openOn(app);
   assert.notEqual(second, first);
-  assert.equal((await send("dpad-left")).did, "previous-page");
+  assert.equal((await send("rstick-left")).did, "previous-page");
+  assert.equal(await openOn(app), first);
+  await send("dpad-right");
+  assert.equal(await openOn(app), second);
+  assert.equal((await send("dpad-left")).said, `Previous page: ${next.said.slice("Next page: ".length)}`);
   assert.equal(await openOn(app), first);
   assert.equal((await send("rb")).said.startsWith("Next page: "), true, "the old look has no tabs, so a bumper moves the page");
   assert.equal(await openOn(app), second);
@@ -50,7 +56,7 @@ test("a pad's next and previous move the wall's page with the trackpad switched 
   await withTrackpad.app.close();
 });
 
-test("in the new look a bumper moves the tab, Y goes home, a set button opens a page, and what isn't built yet says so without an error", async () => {
+test("in the new look a bumper moves the tab, the Xbox button goes home, a set button opens a page, and what isn't built yet says so without an error", async () => {
   const { app, join: joined } = await gadgetsApp();
   const { token, id } = await joined();
   const send = sender(app, token);
@@ -62,8 +68,12 @@ test("in the new look a bumper moves the tab, Y goes home, a set button opens a 
   const opened = await send("view");
   assert.deepEqual([opened.ok, opened.did], [true, "open-page"]);
   assert.equal(await openOn(app), "server");
-  assert.equal((await send("y")).did, "home");
+  assert.equal((await send("xbox")).did, "home");
   assert.equal(await openOn(app), null);
+  for (const [button, did] of [["y", "all-of-it"], ["view", "what-buttons-do"]]) {
+    await app.inject({ method: "DELETE", url: `/gadgets/${id}/buttons/${button}`, cookies: phone, headers: page });
+    assert.deepEqual(await send(button), { ok: false, why: "nothing there", did, said: screenOld, again: null, hold: null, holding: false }, "both are drawn by the screen, so with none that can he's told what to do about it");
+  }
   assert.deepEqual(await send("a"), { ok: true, did: "pick", said: "Picked what's highlighted", again: null, hold: null, holding: false });
   assert.deepEqual([(await send("rt")).hold > 0, (await send("rt", "held")).why], [true, "switched off"]);
   const again = await app.inject({ method: "POST", url: "/gadgets/presses", headers: fromServer(token), payload: { boot: "bootbootboot", n: 1, ago: 5, button: "y", action: "down" } });
@@ -71,7 +81,7 @@ test("in the new look a bumper moves the tab, Y goes home, a set button opens a 
   await app.close();
 });
 
-test("Y goes all the way home: it closes whatever's up and shows Home's first tab, from a page, from the menu or from another of Home's tabs, while B and the spoken back leave Home on the tab it was on", async () => {
+test("the Xbox button and a hold of B go all the way home: each closes whatever's up and shows Home's first tab, from a page, from the menu or from another of Home's tabs, while B and the spoken back leave Home on the tab it was on", async () => {
   const { app, modes, join: joined } = await gadgetsApp({ WALL_PRIVATE_PAGES: "calendar" });
   const { token } = await joined();
   const send = sender(app, token);
@@ -79,34 +89,38 @@ test("Y goes all the way home: it closes whatever's up and shows Home's first ta
   const drawn = homeTabs.map((tab) => tab.id);
   const open = () => app.inject({ method: "POST", url: "/wall/page", headers: hub, payload: { page: "server", by: "words" } });
   const away = async () => {
-    await send("y");
+    await send("xbox");
     assert.equal((await send("rb")).did, "next-tab");
     assert.equal(await homeTab(), drawn[1], "Home is on the tab the bumper moved it to");
   };
   await away();
-  assert.equal((await send("y")).did, "home");
+  assert.equal((await send("xbox")).did, "home");
   assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[0]], "from Home on another tab");
+  await away();
+  await send("b");
+  assert.equal((await send("b", "held")).did, "home");
+  assert.deepEqual([(await send("b", "up")).did, await openOn(app), await homeTab()], [null, null, drawn[0]], "and by holding B");
   await away();
   await open();
   assert.equal(await openOn(app), "server");
-  assert.equal((await send("y")).did, "home");
+  assert.deepEqual([(await send("b")).did, (await send("b", "held")).did], ["close", "home"]);
   assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[0]], "from a page");
   await away();
   await send("menu");
   assert.equal(await openOn(app), "settings");
-  assert.equal((await send("y")).did, "home");
+  assert.equal((await send("xbox")).did, "home");
   assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[0]], "from the menu");
   await away();
   await open();
   assert.equal((await send("b")).did, "close");
-  assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[1]], "B only closes the page");
+  assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[1]], "a tap of B only closes the page");
   await send("b");
   assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[1]], "and on Home it leaves the tab alone");
   await open();
   assert.equal((await app.inject({ method: "POST", url: "/wall/page/back", headers: jarvis, payload: { by: "words" } })).statusCode, 200);
   assert.deepEqual([await openOn(app), await homeTab()], [null, drawn[1]], "as the spoken back does");
   await modes.set({ mode: "guest", by: "phone", until: null }, new Date());
-  await send("y");
+  await send("xbox");
   const guests = await homeTab();
   assert.equal(guests, drawn[1], "a guest gets the first tab a guest may see");
   await app.close();
@@ -170,13 +184,13 @@ test("a button is changed and put back only by the phone's tap, the change is ke
   assert.equal((await send("key-1f")).did, "home");
   assert.equal((await send("x")).why, "nothing there", "a button set to nothing does nothing");
   const listed = (await app.inject({ url: "/gadgets", cookies: phone })).json().gadgets[0];
-  assert.deepEqual([listed.changed.sort(), listed.buttons.y, listed.defaults.y, listed.buttons.a, listed.seen, typeof listed.heardAt, listed.inMenu.b], [["key-1f", "x", "y"], { press: { move: "close" } }, { press: { move: "home" } }, { press: { move: "pick" } }, ["y", "key-1f", "x"], "string", { press: { move: "menu-close" } }]);
+  assert.deepEqual([listed.changed.sort(), listed.buttons.y, listed.defaults.y, listed.buttons.a, listed.seen, typeof listed.heardAt, listed.inMenu.b], [["key-1f", "x", "y"], { press: { move: "close" } }, { press: { move: "all-of-it" } }, { press: { move: "pick" } }, ["y", "key-1f", "x"], "string", { press: { move: "menu-close" }, hold: { move: "home" } }]);
   assert.ok(listed.names.includes("rstick-up"));
   const file = join(dir, "gadget-buttons.json");
   assert.deepEqual(JSON.parse(await readFile(file, "utf8")).gadgets[id].y, { press: { move: "close" } });
   for (const who of [{ headers: hub }, { cookies: phone }]) assert.equal((await app.inject({ method: "DELETE", url: `/gadgets/${id}/buttons/y`, ...who })).statusCode, 403);
-  assert.deepEqual((await app.inject({ method: "DELETE", url: `/gadgets/${id}/buttons/y`, cookies: phone, headers: page })).json(), { button: "y", set: { press: { move: "home" } }, changed: false });
-  assert.equal((await send("y")).did, "home");
+  assert.deepEqual((await app.inject({ method: "DELETE", url: `/gadgets/${id}/buttons/y`, cookies: phone, headers: page })).json(), { button: "y", set: { press: { move: "all-of-it" } }, changed: false });
+  assert.equal((await send("y")).did, "all-of-it");
   assert.equal((await app.inject({ method: "DELETE", url: `/gadgets/${id}/buttons`, headers: hub })).statusCode, 403);
   assert.deepEqual((await app.inject({ method: "DELETE", url: `/gadgets/${id}/buttons`, cookies: phone, headers: page })).json().changed, []);
   assert.equal((await send("key-1f")).why, "nothing there");

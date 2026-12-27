@@ -22,12 +22,13 @@ import { barTabs, captionLine, captionNow, homeTabNow, keepStep, keptStep, lookS
  *   ask: (address: string) => Promise<{ status: number, body: unknown }>,
  *   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">,
  *   now: () => number, frame: (run: () => void) => number, cancel: (id: number) => void,
- *   makeCanvas: (wide: number, tall: number) => HTMLCanvasElement, visible: () => boolean,
- *   picked: (page: string, tab: string) => void, again: () => void, fonts?: () => Promise<unknown>, opens?: (id: string) => void,
+ *   makeCanvas: (wide: number, tall: number) => HTMLCanvasElement, visible: () => boolean, held?: () => boolean,
+ *   picked: (page: string, tab: string) => void, again: () => void, fonts?: () => Promise<unknown>, opens?: (id: string) => void, failed?: (page: string, how: "not drawn" | "not read") => void,
  *   later?: (run: () => void, ms: number) => unknown, unlater?: (timer: any) => void,
  * }} ShowParts
  */
 
+const barEnds = 1025;
 export const holdMs = 900;
 export const fontsMs = 1_500;
 export const viewsAgainMs = 5_000;
@@ -51,7 +52,10 @@ function quoted(text, on) {
 /** @param {ShowParts} parts */
 export function createLookShow(parts) {
   const context = parts.canvas.getContext("2d", { alpha: false });
-  const stage = context === null ? null : createStage(/** @type {CanvasRenderingContext2D} */ (context), { now: parts.now, ask: parts.frame, cancel: parts.cancel, makeCanvas: parts.makeCanvas, visible: () => shown && parts.visible(), stepped: (step) => keepStep(parts.storage, step, parts.now()), failed: () => parts.again(), later: parts.later, unlater: parts.unlater }, keptStep(parts.storage, parts.now()));
+  const stage = context === null ? null : createStage(/** @type {CanvasRenderingContext2D} */ (context), { now: parts.now, ask: parts.frame, cancel: parts.cancel, makeCanvas: parts.makeCanvas, visible: () => shown && parts.visible(), held: () => parts.held?.() === true, stepped: (step) => keepStep(parts.storage, step, parts.now()), failed: (key) => {
+    parts.failed?.(key, "not drawn");
+    parts.again();
+  }, later: parts.later, unlater: parts.unlater }, keptStep(parts.storage, parts.now()));
   const feed = createLookFeed(parts.ask, parts.now, parts.again);
   let shown = false;
   let fontsAskedAt = Infinity;
@@ -80,6 +84,7 @@ export function createLookShow(parts) {
   let up = null;
   /** @type {LookNow | null} */
   let last = null;
+  let unread = "";
 
   const wakeViews = () => {
     const at = parts.now();
@@ -158,6 +163,14 @@ export function createLookShow(parts) {
     parts.again();
   };
 
+  /** @returns {string | null} */
+  const moreNow = () => {
+    const body = up?.tab.body ?? null;
+    if (body === null || last === null || last.moment === "ringing" || last.moment === "talk") return null;
+    if (body.flip !== undefined) return open.flip ? body.flip.off : body.flip.on;
+    return body.rows.length === 0 ? null : open.more ? "That’ll do" : "Tell me more";
+  };
+
   /** @param {boolean} on */
   const setShown = (on) => {
     if (shown === on) return;
@@ -224,6 +237,10 @@ export function createLookShow(parts) {
         return;
       }
       const opening = at.moment === "page" && at.open !== null && feed.page(at.open.id).page === null && !feed.page(at.open.id).failed;
+      if (at.moment === "page" && at.open !== null && feed.page(at.open.id).failed && unread !== at.open.key) {
+        unread = at.open.key;
+        parts.failed?.(at.open.id, "not read");
+      }
       if (!opening) held = null;
       else if (up !== null && up.key !== now.key) {
         if (held === null || held.key !== now.key) {
@@ -233,6 +250,7 @@ export function createLookShow(parts) {
         if (parts.later !== undefined && parts.now() - held.at < holdMs) now = { page: up.page, picked: up.tab.id, key: up.key, notes: [] };
       }
       if (mine !== null && (mine.key === "leave" || mine.key === "morning") && mine.key !== now.key) mine = null;
+      if (now.page.tabs.length === 0) now = { ...now, page: waitingPage(now.page.id, false), picked: "" };
       const tab = tabOf(now.page, now.picked);
       if (tab === null) {
         setShown(false);
@@ -269,11 +287,11 @@ export function createLookShow(parts) {
         picked,
       }, { tab: pickTab, more: tellMore });
     },
-    /** @returns {LookTarget[]} */
-    targets() {
+    /** @param {boolean} [all] @returns {LookTarget[]} */
+    targets(all = false) {
       if (!shown || up === null) return [];
       /** @type {LookTarget[]} */
-      const list = [...spotTargets((stage?.spots() ?? []).filter((spot) => spot.open === undefined || parts.opens !== undefined))];
+      const list = [...spotTargets((stage?.spots() ?? []).filter((spot) => spot.open === undefined || all || parts.opens !== undefined))];
       for (const element of parts.holder.querySelectorAll("[data-lk]")) {
         if (!(element instanceof HTMLElement)) continue;
         const key = element.dataset.lk ?? "";
@@ -282,9 +300,42 @@ export function createLookShow(parts) {
           left += one.offsetLeft;
           top += one.offsetTop;
         }
-        list.push({ kind: key === "more" ? "more" : "tab", key: key === "more" ? "more" : key.slice(4), box: { left: left * lookScale, top: top * lookScale, width: element.offsetWidth * lookScale, height: element.offsetHeight * lookScale } });
+        list.push({ kind: key === "more" ? "more" : "tab", key: key === "more" ? "more" : key.slice(4), box: { left: left * lookScale, top: top * lookScale, width: element.offsetWidth * lookScale, height: Math.min(element.offsetHeight, barEnds - top) * lookScale } });
       }
       return list;
+    },
+    /** @param {{ kind: string, key: string }} target @returns {{ title: string, choose: string, now?: string }} */
+    words(target) {
+      const nothing = { title: up?.page.title ?? "", choose: "Choose" };
+      if (up === null) return nothing;
+      const spot = target.kind === "spot" ? (stage?.spots() ?? []).find((one) => one.key === target.key) : undefined;
+      if (target.kind === "more") return { title: up.page.title, choose: moreNow() ?? "Tell me more" };
+      const id = target.kind === "tab" ? target.key : spot?.tab;
+      if (id !== undefined) {
+        const tab = up.page.tabs.find((one) => one.id === id);
+        const title = tab?.name ?? up.page.title;
+        if (id === (up.tab.of ?? up.tab.id)) return { title, choose: "Open", now: "That's the one showing" };
+        return stepsByPhone.includes(up.page.id) ? { title, choose: "Open", now: "Your phone moves the steps" } : { title, choose: "Open" };
+      }
+      if (spot === undefined) return nothing;
+      if (spot.open !== undefined) return { title: up.page.title, choose: "Open" };
+      const picked = spot.pick === undefined ? undefined : up.tab.body?.draw?.picks?.[spot.pick];
+      return { title: picked?.kick || picked?.big || up.page.title, choose: spot.pick !== undefined && open.pick === spot.pick ? "Put it back" : "Look closer" };
+    },
+    more: () => (shown ? moreNow() : null),
+    /** @param {string} key @returns {string | null} */
+    opensAt: (key) => (stage?.spots() ?? []).find((one) => one.key === key)?.open ?? null,
+    /** @returns {boolean} */
+    opening: () => shown && last !== null && last.moment === "page" && last.open !== null && !feed.page(last.open.id).failed && (feed.page(last.open.id).page === null || up?.key !== last.open.id),
+    /** @returns {boolean} */
+    putBack() {
+      if (!shown || up === null) return false;
+      if (open.pick !== null) open.pick = null;
+      else if (open.more) open.more = false;
+      else if (open.flip && up.tab.of === undefined) open.flip = false;
+      else return false;
+      parts.again();
+      return true;
     },
     /** @param {{ kind: string, key: string }} target @returns {boolean} */
     tap(target) {
@@ -327,8 +378,8 @@ export function createLookShow(parts) {
       return true;
     },
     shown: () => shown,
-    /** @returns {{ page: string, tab: string, tabs: string[] } | null} */
-    now: () => (up === null || !shown ? null : { page: up.key, tab: up.tab.id, tabs: barTabs(up.page).map((tab) => tab.id) }),
+    /** @returns {{ page: string, title: string, tab: string, tabs: string[] } | null} */
+    now: () => (up === null || !shown ? null : { page: up.key, title: up.page.title, tab: up.tab.id, tabs: barTabs(up.page).map((tab) => tab.id) }),
     size: [lookWide, lookTall],
     colours: lookColours,
   };

@@ -23,6 +23,8 @@ import { gapSecondsUsually, leastGapSeconds, mostGapSeconds, mostShowMinutes, mo
 import { projectPageIds, type ProjectPages, type ProjectRef } from "./projects-r9.js";
 import type { Pins } from "./pin.js";
 import { folderPages, isFolderId, type FolderPick } from "./folders.js";
+import type { Trail } from "./trail.js";
+import { readScreen, screenShape, type WallControls } from "../controls/steps.js";
 
 export const nextWaitMs = 20_000;
 export const privacyCheckMs = 1_000;
@@ -106,10 +108,11 @@ export type WallDoes = {
   move(move: Move, by: PageBy): Promise<{ code: number; body: object }>;
   open(body: Record<string, unknown>): Promise<{ code: number; body: object }>;
   home(by: PageBy): Promise<{ code: number; body: object }>;
+  back(by: PageBy): Promise<{ code: number; body: object }>;
   at(): { open: string | null; tab: string | null; folder: string | null; since?: number | null; more?: boolean | null };
 };
 
-export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void; pad?: () => object; speed?: () => object | null }> = async (app, options) => {
+export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettings; guard?: boolean; desk?: JarvisDesk; pairings?: Pairings; pairWindow?: PairWindow; locked?: () => boolean; presence?: () => { moved: number; empty: boolean } | null; picture?: () => Promise<WallPicture>; now?: () => number; waitMs?: number; events?: EventSink; mode?: () => string | null; pageDetails?: PageParts; jarvisSwitches?: JarvisSwitches; jarvisVolumes?: JarvisVolumes; answered?: Answered; brainMaps?: BrainMaps; tally?: Tally; weatherTop?: () => WeatherTop; built?: BuiltPages; projectPages?: ProjectPages; show?: SlideShow; claudePages?: boolean; pins?: Pins; folders?: FolderPick; binned?: (id: string) => boolean; ringing?: () => Ringing | null; tabsThere?: (page: string) => readonly string[] | undefined; stationsPicked?: () => Promise<number>; tabAt?: (page: string) => string | undefined; dealPick?: FolderPick; oldBench?: () => string | undefined; handed?: (does: WallDoes) => void; pad?: () => object; trail?: Trail; controls?: WallControls; speed?: () => object | null }> = async (app, options) => {
   const desk = options.desk ?? createJarvisDesk();
   const jarvisSwitches = options.jarvisSwitches ?? createJarvisSwitches();
   const brainMaps = options.brainMaps ?? createBrainMaps();
@@ -330,12 +333,14 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return { notes: told.notes, inbox: told.inbox };
   });
 
-  app.get<{ Querystring: { after?: string; private?: string; more?: string } }>("/jarvis", quiet, async (request, reply) => {
+  app.get<{ Querystring: { after?: string; private?: string; more?: string } & Record<string, unknown> }>("/jarvis", quiet, async (request, reply) => {
     const after = request.query.after ?? "-1";
     if (!/^(-1|\d{1,15})$/.test(after)) return reply.code(400).send({ error: "after must be -1 or a whole number, the seq of the last answer" });
     const more = request.query.more;
     if (more !== undefined && more !== "yes" && more !== "no") return reply.code(400).send(moreShape);
-    if (more !== undefined && request.caller === "wall" && deskNow().seq === Number(after)) moreSeen = { ...upNowAt(), more: more === "yes" };
+    const screen = options.controls === undefined || (request.caller !== "wall" && request.caller !== "login") ? null : readScreen(request.query);
+    if (screen === "wrong") return reply.code(400).send(screenShape);
+    if (more !== undefined && (request.caller === "wall" || screen !== null) && deskNow().seq === Number(after)) moreSeen = { ...upNowAt(), more: more === "yes" };
     const held = request.query.private;
     if (held !== undefined && (typeof held !== "string" || !/^([a-z]{1,20}(,[a-z]{1,20}){0,149})?$/.test(held))) return reply.code(400).send({ error: "private must be the page names the screen was last told are private, with commas between" });
     const gone = new AbortController();
@@ -345,10 +350,13 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     const started = Date.now();
     const presenceBefore = presenceKey();
     const ringBefore = ringKey();
+    const left = screen === null ? undefined : options.controls?.polled(screen, now());
     while (!signal.aborted && deskNow().seq === Number(after) && privateKey() === privateBefore && presenceKey() === presenceBefore && ringKey() === ringBefore && Date.now() - started < waitMs) {
       await desk.waitForChange(Number(after), Math.min(privacyCheckMs, waitMs - (Date.now() - started)), signal);
     }
-    return reply.header("cache-control", "no-store").send(withSpeed(shownView(request.caller)));
+    left?.(now());
+    const view = withSpeed(shownView(request.caller));
+    return reply.header("cache-control", "no-store").send(screen === null || options.controls === undefined || wasLocked ? view : { ...view, controls: options.controls.view(screen.id, now()) });
   });
 
   app.get("/weather", quiet, async (_request, reply) => {
@@ -518,7 +526,8 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     if (target === "nothing") return { code: 409, body: nothingOpen };
     if (target === "top") return { code: 409, body: atTheTop };
     if (target === null) return { code: 409, body: nothingBesideAt(level) };
-    const answer = await openAsked({ page: target, by: asked.by });
+    const opening = () => openAsked({ page: target, by: asked.by });
+    const answer = await (asked.move === "up" || options.trail === undefined ? opening() : options.trail.sideways(opening));
     if (!("open" in answer.body)) return answer;
     app.log.info({ move: { do: asked.move, by: asked.by, phrase, open: answer.body.open } }, "the wall's page was moved");
     return { code: 200, body: { move: asked.move, phrase, open: answer.body.open, seconds: answer.body.seconds, title: titleOfTarget(answer.body.open) } };
@@ -529,7 +538,24 @@ export const wall: FastifyPluginAsync<{ features: Features; settings: WallSettin
     return { open, tab };
   };
 
+  const stepBack = async (by: PageBy): Promise<{ code: number; body: object }> => {
+    const { trail } = options;
+    while (trail !== undefined) {
+      const { view, open, folder } = openNow(now());
+      if (open === null) break;
+      if (folder !== null && options.settings.look !== "new") return movePage({ move: "up", by });
+      const last = trail.back(view.opens);
+      if (last === null) break;
+      if (isUp(view.page, last)) continue;
+      const answer = await trail.sideways(() => openAsked({ page: last, by }));
+      if (answer.code !== 200) continue;
+      return { code: 200, body: { move: "close", phrase: movePhrases.close, back: true, open: last, title: titleOfPlace(last) } };
+    }
+    return movePage({ move: "close", by });
+  };
+
   options.handed?.({
+    back: stepBack,
     move: (move, by) => movePage({ move, by }),
     open: (body) => openAsked(body),
     home: async (by) => {

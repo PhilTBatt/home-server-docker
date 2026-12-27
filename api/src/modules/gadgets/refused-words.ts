@@ -10,7 +10,7 @@ import { noLightAnswers, notInGuestSaid, noVolume, oddPlaylist } from "./house-m
 import { jarvisRefusals } from "./jarvis-moves.js";
 import { neverSaid, runsAny } from "./moves.js";
 import { cleanFrom, heldKey, lostAfterMs, moveGone, nothingSet, turnSaid, type Press, type PressReply } from "./presses.js";
-import { menuEmpty, moreOldLook } from "./tv-moves.js";
+import { menuEmpty, moreOldLook, screenOld } from "./tv-moves.js";
 import { wallNotUp } from "./wall-moves.js";
 
 export const refusedShownMs = 3_000;
@@ -22,7 +22,7 @@ export const elseSaid = "That didn't work just now";
 export const ownSentences: ReadonlySet<string> = new Set([
   ...[lightsNone, lightsOff, scenesGuest, scenesNoSuch, scenesOff, atTheTop, besideInFolder, besideTheMap, noOtherTab, nothingBeside, nothingOpen, noSuchStation, notAProject, notRinging, pageBinned, pageByCardOnly, pageGone, pageSwitchedOff, privateInGuest].map((one) => one.error),
   ...jarvisRefusals,
-  ...[noDevice, notFound, playlistGone, notSignedIn, switchedOffError, noLightAnswers.said, notInGuestSaid, noVolume, oddPlaylist, neverSaid, moveGone, nothingSet, turnSaid, menuEmpty, moreOldLook, wallNotUp, offSaid, spotifySaid, elseSaid],
+  ...[noDevice, notFound, playlistGone, notSignedIn, switchedOffError, noLightAnswers.said, notInGuestSaid, noVolume, oddPlaylist, neverSaid, moveGone, nothingSet, turnSaid, menuEmpty, moreOldLook, screenOld, wallNotUp, offSaid, spotifySaid, elseSaid],
 ]);
 
 export type RefusedView = { refused?: { said: string; leftMs: number } };

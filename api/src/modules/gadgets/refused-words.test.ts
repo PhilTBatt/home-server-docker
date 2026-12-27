@@ -143,7 +143,7 @@ test("hold to talk switched off says so on every wall screen at once, in either 
     await send("rt", "up", { from: "say this instead" });
     await send("ls");
     assert.equal((await seen(app)).pad.refused.said, nothingSet);
-    assert.equal((await send("y")).ok, true);
+    assert.equal((await send("xbox")).ok, true);
     assert.equal("refused" in (await seen(app)).pad, false, "something worked, so the words go");
     await app.close();
   }

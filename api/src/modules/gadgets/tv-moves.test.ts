@@ -85,6 +85,10 @@ function fakeWall(start: { open: string | null; folder?: string | null } = { ope
       else now.open = String(body.page);
       return { code: 200, body: { open: body.page, seconds: 120 } };
     },
+    back: async (by) => {
+      did.push(`back ${by}`);
+      return { code: 200, body: {} };
+    },
     home: async (by) => {
       did.push(`home ${by}`);
       now.open = null;

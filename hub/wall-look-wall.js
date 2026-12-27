@@ -25,14 +25,13 @@ import { showTiny, tinyUp } from "./wall-tiny.js";
  * }} WallNow
  * @typedef {{
  *   touching: boolean, search: string,
- *   views: () => unknown, gaveUp: () => boolean,
+ *   views: () => unknown,
  *   fetch: (address: string) => Promise<{ status: number, body: unknown }>,
  *   post: (address: string, body: Record<string, unknown>) => void,
- *   again: () => void, now: () => number,
+ *   again: () => void, now: () => number, missing?: () => boolean, held?: () => boolean, failed?: (page: string, how: "not drawn" | "not read") => void,
  * }} WallLookParts
  */
 
-export const openingMs = 6_000;
 const fullTurn = Math.PI * 2;
 export const pageAskPath = "/api/wall/page";
 export const stepPath = "/api/guides/open/move";
@@ -97,6 +96,7 @@ export function createWallLook(parts) {
     cancel: (id) => cancelAnimationFrame(id),
     makeCanvas: (wide, tall) => Object.assign(document.createElement("canvas"), { width: wide, height: tall }),
     visible: () => !document.hidden && !tinyUp(show.now()),
+    held: () => parts.held?.() === true,
     picked: (page, tab) => {
       if (!stepsByPhone.includes(page)) return void tellTab(page, tab, { touching: parts.touching });
       const step = stepPicked(show.now()?.tabs ?? [], tab);
@@ -104,6 +104,7 @@ export function createWallLook(parts) {
     },
     again: wake,
     fonts: fontsIn,
+    failed: (page, how) => parts.failed?.(page, how),
     later: (run, ms) => setTimeout(run, ms),
     unlater: (timer) => clearTimeout(timer),
     ...(parts.touching ? { opens: (/** @type {string} */ id) => parts.post(pageAskPath, { page: id, by: "wand" }) } : {}),
@@ -241,7 +242,7 @@ export function createWallLook(parts) {
         turn: page?.id === "bench" ? { ...(benchTurn.turn() ?? { yaw: 0, pitch: 32 }), zoom: Math.min(3, (benchTurn.turn()?.zoom ?? 1) * zoom) } : turned,
         spin,
       });
-      covering = show.shown() && (show.ready() || (now - wantedAt < openingMs && !parts.gaveUp()));
+      covering = show.shown() && (show.ready() || parts.missing?.() !== true);
       box.hidden = !covering;
       stage.classList.toggle("lk-on", covering);
       showTiny(box, covering && tinyUp(show.now()));
@@ -250,7 +251,8 @@ export function createWallLook(parts) {
     covers: () => covering,
     waiting: () => wantedAt !== -Infinity && !show.ready(),
     morning: () => covering && show.now()?.page === "morning",
-    targets: () => (covering && !tinyUp(show.now()) ? show.targets() : []),
+    /** @param {boolean} [all] */
+    targets: (all) => (covering && !tinyUp(show.now()) ? show.targets(all) : []),
     /** @param {{ kind: string, key: string }} target @returns {boolean} */
     tap: (target) => covering && show.tap(target),
     turns: () => covering && show.can("turns"),
@@ -265,14 +267,6 @@ export function createWallLook(parts) {
       zoom = to === null ? 1 : to;
       turned = heldTurn({ yaw: spin, pitch: 0, zoom });
       wake();
-      return true;
-    },
-    /** @param {string} key @param {boolean} pointing @returns {boolean} */
-    key(key, pointing) {
-      if (!covering || pointing || (key !== "ArrowLeft" && key !== "ArrowRight")) return false;
-      const up = show.now();
-      if (up === null || up.tabs.length < 2 || up.page === "bench" || up.page === "talk" || up.page === "phone") return false;
-      show.beside(key === "ArrowRight" ? 1 : -1);
       return true;
     },
     /** @returns {boolean} */

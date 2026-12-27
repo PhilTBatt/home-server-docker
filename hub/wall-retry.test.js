@@ -311,8 +311,8 @@ test("a drawing that throws doesn't end the wall's two reads or stop it starting
   const picturesLoop = wall.slice(wall.indexOf("async function followPicture("), wall.indexOf("async function followJarvis("));
   const jarvisLoop = wall.slice(wall.indexOf("async function followJarvis("), wall.indexOf("const topCanvas"));
   assert.match(picturesLoop, /const sent = await response\.json\(\);\n      if \(!isPicture\(sent\)\) throw new Error\(/);
-  assert.equal(picturesLoop.match(/carriedOn\(render\);/g)?.length, 1);
-  assert.equal(jarvisLoop.match(/carriedOn\(render\);/g)?.length, 2);
+  assert.equal(picturesLoop.match(/carriedOn\(render\);/g)?.length, 2, "one for each picture, one for a press whose highlight has already moved");
+  assert.equal(jarvisLoop.match(/carriedOn\(render\);/g)?.length, 3, "a press's redraw a moment later is guarded too");
   assert.doesNotMatch(picturesLoop + jarvisLoop, /^\s+render\(\);/m, "neither loop draws unguarded");
   assert.match(wall, /\nfitStage\(\);\ncarriedOn\(render\);\nstart\(\);\n/, "a first drawing that throws still starts the reads");
 });

@@ -42,6 +42,7 @@ paths:
 - `ringing` in `GET /wall/jarvis` is the phone's own watch (`phone/watch.ts`), not a page: `onChange` stirs the long poll, `ringingNow` says how long each ending stays.
 - A tab picked on the TV (`POST /wall/opened` with `tab`) is the only thing the wall's token changes (record 0324). Never widen it.
 - Its token may also send how fast the screen was, only while a speed check he started is running (record 0357, `alerts-and-health.md`). That changes nothing on the wall.
+- A tab picked on the TV (`POST /wall/opened` with `tab`) was the only thing the wall's token changed (record 0324) before the controls (`controls.md`). Never widen it without a record.
   - "api/src/modules/wall/using.ts"
   - "jarvis/src/using.ts"
   - "api/src/modules/network/lookup-kinds.ts"

@@ -16,7 +16,7 @@ import { createPairing, type Pairing } from "./pairing.js";
 import { isPicoKind } from "./pico.js";
 import { picoOff } from "./pico-routes.js";
 import { setUpPico, type PicoWiring } from "./pico-wiring.js";
-import { createPresses, type Presses } from "./presses.js";
+import { createPresses, type OnScreen, type Presses } from "./presses.js";
 import { pressRoutes, shownGadget } from "./press-routes.js";
 import { gadgetsStore } from "./privacy.js";
 import { gadgetAt, ownNets, type Net } from "./reach.js";
@@ -34,6 +34,8 @@ export type GadgetsSetUp = {
   stores: PersonalStore[];
   seen(routeKey: string, bearer: string | undefined, request: FastifyRequest): Gadget | "refused" | null;
   register(group: MoveGroup, runner: Runner): void;
+  runnerOf(group: MoveGroup): Runner;
+  onScreen(screen: OnScreen): void;
   menuUp(up: () => boolean): void;
   takeOver(first: (press: { gadget: Gadget; button: string }) => ButtonSet | null): void;
   wall(does: WallDoes): void;
@@ -101,6 +103,8 @@ export async function setUpGadgets(app: FastifyInstance, wiring: GadgetsWiring):
     stores: [gadgetsStore(gadgets, wiring.parts?.file, saved, wiring.parts?.buttonsFile, wiring.parts?.partsFile)],
     seen: (routeKey, bearer, request) => pico.seen(gadgetAt(gadgets, routeKey, bearer, { protocol: request.protocol, ip: request.ip }, nets())),
     register: (group, runner) => runners.register(group, runner),
+    runnerOf: (group) => runners.of(group),
+    onScreen: (screen) => presses.onScreen(screen),
     menuUp: (up) => presses.menuUp(up),
     takeOver: (first) => presses.takeOver(first),
     wall: (does) => void (wallDoes = does),

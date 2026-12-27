@@ -386,8 +386,8 @@ test("a walk round every folder never lands on a kept page's holder, a card-only
 });
 
 test("with nothing beside, the trackpad's answer says which swipe goes on from there", () => {
-  assert.deepEqual(nothingBesideAt({ open: "weather", folder: null }), { error: "There's nothing beside this to move to: swipe up for its folder" });
-  assert.deepEqual(nothingBesideAt({ open: "pages", folder: null }), { error: "There's nothing beside this to move to: swipe down to close it" });
+  assert.deepEqual(nothingBesideAt({ open: "weather", folder: null }), { error: "There's nothing beside this to move to: it's the only page in its folder just now" });
+  assert.deepEqual(nothingBesideAt({ open: "pages", folder: null }), { error: "There's nothing beside this to move to: every page is on this one" });
   assert.deepEqual([nothingBesideAt({ open: null, folder: null }), nothingBesideAt({ open: "pages", folder: "server" })], [nothingBeside, nothingBeside]);
   assert.equal(atTheTop.error, "That's the top: the map of every page is already up");
 });

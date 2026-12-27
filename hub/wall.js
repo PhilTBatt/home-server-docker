@@ -102,7 +102,9 @@ import { backoffMs, dropBox, dropMs, dropPath, flingState, freshGestures, holdLi
 import { followVoice, voiceLimitMs, voiceNextAddress, voiceOn } from "./wall-voice.js";
 import { mirrorAddress, touchMode, zoomFor, zoomPages, zoomTransform } from "./wall-touch.js";
 import { tellOpened } from "./wall-opened.js";
-import { isPad, menuSpots, menuTiles, moreQuery, moreWord, padAims, padBubblePad, padHolds, padShown, padSpot, padSteps, refusedFrom, refusedNow } from "./wall-menu.js";
+import { moreQuery, moreWord, refusedFrom } from "./wall-menu.js";
+import { newScreenId, remoteCodes, remoteKeys, screenQuery } from "./wall-controls.js";
+import { createWallControls } from "./wall-controls-show.js";
 import { startTouch } from "./wall-touch-show.js";
 import { startHands } from "./wall-hands-show.js";
 import { server3dOn } from "./wall-server3d.js";
@@ -110,7 +112,7 @@ import { isServer3dDrawer } from "./wall-preact.js";
 import { addSurface, cardView, clearMain, clockView, placeSurface, removeSurface, spotFor, surfaceHeight, surfaceShown, surfacesOn, surfaceWidth } from "./wall-surfaces.js";
 import { answerFor, createPageFrame, framesHere, frameView, hiddenFromGuests, isShownPage, keptNote, notHereWords } from "./claude-page.js";
 import { isClaudePageDrawer } from "./wall-preact.js";
-import { pageViews } from "./wall-preact.js";
+import { pageViews, preactFolder } from "./wall-preact.js";
 import { castAsked, castHeading, castNote, castNoteMs, castOn, castShadeShown, castSteps, castVoiceReady, keepAwake, startCast } from "./wall-cast.js";
 import { browserTalkSound, startCastTalk, talkOffered, talkOver, talkStep, talkSupported } from "./wall-cast-talk.js";
 import { dropSurfaces, hideSurfaceBar, keepSurfaces, savedSurfaces, showSurfaceBar, showSurfaces } from "./wall-surfaces-show.js";
@@ -181,6 +183,7 @@ fullPages.push("cp-shown");
 fullPages.push("wf-shown");
 fullPages.push("lk-on");
 export const keepOutMs = 1_000;
+export const renderSoonMs = 120;
 
 /**
  * @param {string} id
@@ -2848,7 +2851,6 @@ function targets() {
   if (!castShade.hidden) return list;
   if (newLook.covers()) {
     list.push(...newLook.targets());
-    list.push(...menuSpots(padNow.at, newLook.show.stage?.spots() ?? [], list, lookScale));
     if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: lookFitChip });
     return lockedTargets(list, state.picture, state.jarvis);
   }
@@ -2860,59 +2862,150 @@ function targets() {
   list.push(...tapTargets(stage.classList.contains("cv-shown") && !byId("canvas").hidden, shrunkUnderCaption(document.body.classList.contains("captioned"), fitClasses.find((fit) => byId("cv-box").classList.contains(fit)) ?? ""), [...byId("cv-box").querySelectorAll("[data-cv-tap]")].flatMap((element) => (element instanceof HTMLElement ? [{ key: element.dataset.cvTap ?? "", box: boxInStage(element) }] : []))));
   if (!fitChipBox.hidden) list.push({ kind: "fit", key: "fit", box: fitChip });
   list.push(...claudePageTargets());
-  if (stage.classList.contains("listed")) list.push(...menuTiles(padNow.at, [...byId("pm-panels").querySelectorAll("[data-pm]")].flatMap((tile) => (tile instanceof HTMLElement ? [{ id: tile.dataset.pm ?? "", box: boxInStage(tile), panel: tile.parentElement?.parentElement instanceof HTMLElement ? boxInStage(tile.parentElement.parentElement) : null }] : []))));
   return lockedTargets(list, state.picture, state.jarvis);
 }
 
-/** @type {{ seen: import("./wall-menu.js").Pad | null, at: string | null, refused: { said: string, until: number } | null, clear: ReturnType<typeof setTimeout> | null }} */
-const padNow = { seen: null, at: null, refused: null, clear: null };
-/** @type {{ word: "yes" | "no" | null, again: AbortController }} */
-const moreTold = { word: null, again: new AbortController() };
+const screenName = touching ? null : newScreenId();
+/** @type {{ word: "yes" | "no" | null, urgent: string, again: AbortController, at: number }} */
+const moreTold = { word: null, urgent: "", again: new AbortController(), at: -Infinity };
 
 /**
- * @param {unknown} view
- * @param {number} now
+ * @returns {Target[]}
  */
-function followPad(view, now) {
-  const next = isPad(view) ? view : null;
-  const did = padSteps(padNow.seen, next);
-  const was = padNow.at;
-  padNow.seen = next;
-  padNow.at = next === null ? null : next.at;
-  padNow.refused = refusedFrom(next, now);
-  if (was !== null && padNow.at === null) pages.movedAt = -Infinity;
-  showPad();
-  showRefused(now);
-  if (did.pick && pointerShown(pages.movedAt, now) && login.hidden && setup.hidden) openReached(now);
-  if (did.more > 0 && targets().some((one) => one.kind === "more")) newLook.tap({ kind: "more", key: "more" });
+function controlTargets() {
+  if (!login.hidden || !setup.hidden) return [];
+  if (newLook.covers()) return castShade.hidden ? lockedTargets(newLook.targets(true), state.picture, state.jarvis) : [];
+  return targets().filter((one) => one.kind !== "fit" && one.kind !== "firefly");
 }
 
 /**
- * @param {number} now
+ * @returns {import("./wall-controls-show.js").Place}
  */
-function showRefused(now) {
-  const words = refusedNow(padNow.refused, now, lockedDown(state.picture) || lockedDown(state.jarvis));
-  const box = byId("pad-said");
-  setText(box, words);
-  box.hidden = words === "";
-  if (padNow.clear !== null) clearTimeout(padNow.clear);
-  padNow.clear = words === "" || padNow.refused === null ? null : setTimeout(() => showRefused(Date.now()), padNow.refused.until - now);
-}
-
-function showPad() {
-  stage.classList.toggle("pad-on", padShown(padNow.at, targets()));
+function controlPlace() {
+  const opened = pages.opened;
+  const up = newLook.covers() ? newLook.show.now() : null;
+  const id = opened === null ? (up?.page ?? "home") : (opened.page.asked ?? opened.page).id;
+  return { page: id, title: up?.title ?? opened?.page.title ?? "Home", tab: up?.tab ?? null, tabs: up?.tabs.length ?? 0, opening: up !== null && newLook.show.opening(), open: opened !== null };
 }
 
 /**
- * @param {number} now
+ * @param {import("./wall-controls.js").Target} target
+ * @returns {{ title: string, choose: string, now?: string }}
  */
-function aimPad(now) {
-  showPad();
-  const spot = padSpot(padNow.at, targets());
-  if (spot === null || !padAims(spot, pages.point, pages.movedAt, now)) return;
-  pages.point = spot;
-  pages.points = [];
-  pages.movedAt = now;
+function controlWords(target) {
+  if (newLook.covers()) return newLook.show.words(target);
+  if (target.kind === "card") return { title: pages.opened?.page.title ?? "This card", choose: "Close" };
+  if (target.kind === "item") return { title: state.picture?.items.find((one) => one.key === target.key)?.label ?? "This", choose: "Open" };
+  return { title: pages.opened?.page.title ?? "This", choose: "Choose" };
+}
+
+/**
+ * @param {import("./wall-controls.js").Target} target
+ * @returns {string | null}
+ */
+function controlTap(target) {
+  if (newLook.covers()) {
+    const opens = target.kind === "spot" && !touching ? newLook.show.opensAt(target.key) : null;
+    if (opens === null) newLook.tap(target);
+    return opens;
+  }
+  pages.reached = /** @type {Target} */ (target);
+  openReached(Date.now());
+  pages.movedAt = -Infinity;
+  return null;
+}
+
+/**
+ * @returns {boolean}
+ */
+function controlPutBack() {
+  if (newLook.covers() && newLook.show.putBack()) return true;
+  if (pages.opened?.here === true) {
+    pages.opened = null;
+    render();
+    return true;
+  }
+  return pages.opened === null && newLook.back();
+}
+
+/**
+ * @param {string} path
+ * @param {RequestInit} [init]
+ * @returns {Promise<{ status: number, body: unknown }>}
+ */
+async function askControls(path, init = {}) {
+  const response = await fetch(`/api/controls/${path}`, { cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs), ...init });
+  if (refused(response)) return { status: 401, body: null };
+  return { status: response.status, body: await response.json().catch(() => null) };
+}
+
+const controls = createWallControls({
+  box: byId("controls"),
+  targets: controlTargets,
+  place: controlPlace,
+  words: controlWords,
+  tap: controlTap,
+  more: () => (newLook.covers() ? newLook.show.more() : null),
+  tellMore: () => void newLook.tap({ kind: "more", key: "more" }),
+  putBack: controlPutBack,
+  pageRun: () => (controlPlace().page === "music" ? musicRuns : []),
+  ask: (body) => askControls("do", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ screen: screenName, press: null, ...body }) }),
+  menu: () => askControls("menu"),
+  missed: tellMissed,
+  changed: (what) => {
+    if (what === "now") tellNow();
+    newLook.show.stage?.again();
+  },
+  used: () => {
+    const now = Date.now();
+    pages.movedAt = -Infinity;
+    pages.opened = heldOpen(pages.opened, now + pageKeptMs, now);
+    drawPointer(now);
+    tellNow();
+  },
+  now: () => Date.now(),
+  later: (run, ms) => void setTimeout(run, ms),
+  still: () => stillNow(stillMotion.matches, state.picture),
+  locked: () => lockedDown(state.picture, state.jarvis),
+});
+
+const musicRuns = [{ title: "Play or pause", run: "music-play-pause" }, { title: "Next song", run: "music-next" }, { title: "Previous song", run: "music-previous" }];
+const pageKeptMs = 120_000;
+const deafMs = 25_000;
+
+const missedRunMs = 2_000;
+const missedLast = { page: "", why: "", at: -Infinity };
+
+/**
+ * @param {string} page
+ * @param {string} why
+ */
+function tellMissed(page, why) {
+  if (touching) return;
+  const now = Date.now();
+  const same = missedLast.page === page && missedLast.why === why && now - missedLast.at < missedRunMs;
+  Object.assign(missedLast, { page, why, at: now });
+  if (same) return;
+  void fetch("/api/controls/missed", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page, why }) }).catch(() => undefined);
+}
+
+const tellAgainMs = 1_000;
+const keepToldMs = 20_000;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let tellSoon = null;
+
+function tellNow() {
+  const tells = controls.tells();
+  const since = Date.now() - moreTold.at;
+  const used = tells.usedMs !== null && tells.usedMs < tellAgainMs;
+  const wants = used && (!controls.told() || (pages.opened !== null && since > keepToldMs));
+  if (since > deafMs || controls.urgent() !== moreTold.urgent || (wants && since >= tellAgainMs)) return moreTold.again.abort();
+  if (!wants || tellSoon !== null) return;
+  const at = moreTold.at;
+  tellSoon = setTimeout(() => {
+    tellSoon = null;
+    if (moreTold.at === at) moreTold.again.abort();
+  }, tellAgainMs - since);
 }
 
 /**
@@ -3093,7 +3186,7 @@ function drawPointer(now) {
   const list = showing ? targets() : [];
   const reached = bubbleFor(pages.point, list.map((one) => one.box));
   pages.reached = reached === null ? null : list[reached];
-  const box = reached === null ? { left: pages.point.x - 18, top: pages.point.y - 18, width: 36, height: 36 } : bubbleAround(list[reached].box, padNow.at === null ? undefined : padBubblePad);
+  const box = reached === null ? { left: pages.point.x - 18, top: pages.point.y - 18, width: 36, height: 36 } : bubbleAround(list[reached].box);
   bubble.style.left = `${box.left}px`;
   bubble.style.top = `${box.top}px`;
   bubble.style.width = `${box.width}px`;
@@ -4354,6 +4447,7 @@ function takePages(view) {
  */
 function pointerKey(event) {
   if (state.picture?.remote !== true) return false;
+  if (newLook.look() === "new") return remoteKey(event);
   const now = Date.now();
   const showing = pointerShown(pages.movedAt, now);
   if (["Escape", "Backspace", "GoBack", "BrowserBack"].includes(event.key) && pages.opened !== null) {
@@ -4363,14 +4457,6 @@ function pointerKey(event) {
     return true;
   }
   if (["Escape", "Backspace", "GoBack", "BrowserBack"].includes(event.key) && newLook.back()) {
-    event.preventDefault();
-    return true;
-  }
-  if (newLook.key(event.key, showing)) {
-    event.preventDefault();
-    return true;
-  }
-  if (padHolds(padShown(padNow.at, targets()), event.key)) {
     event.preventDefault();
     return true;
   }
@@ -4390,6 +4476,19 @@ function pointerKey(event) {
   if (event.key !== "Enter" || !showing) return false;
   event.preventDefault();
   openReached(now);
+  return true;
+}
+
+/**
+ * @param {KeyboardEvent} event
+ * @returns {boolean}
+ */
+function remoteKey(event) {
+  const what = remoteKeys[event.key] ?? remoteCodes[event.keyCode];
+  if (what === undefined || event.ctrlKey || event.altKey || event.metaKey) return false;
+  event.preventDefault();
+  const steers = what === "up" || what === "down" || what === "left" || what === "right";
+  if (steers || !event.repeat) controls.press(what, { press: null, device: "remote" });
   return true;
 }
 
@@ -5150,6 +5249,8 @@ function showBinsCard(card, on) {
   if (note.hidden !== (view.note === "")) note.hidden = view.note === "";
 }
 
+let menuFor = "";
+
 export function render() {
   const picture = state.picture;
   const now = Date.now();
@@ -5165,7 +5266,7 @@ export function render() {
   else showMorning(picture, clockNow);
   const soonest = picture === null ? null : countdownOf(picture.timers, now);
   const bigView = picture?.bigTimer === true ? bigTimerView(bigTimer.known, now + clockOffset(bigTimer.offsets), { hidden: pages.privateNow.includes("reminder") }) : null;
-  const signs = { jarvisSeq: state.jarvis?.seq ?? null, activity: state.jarvis?.activity ?? null, opened: pages.opened?.page.id ?? null, movedAt: pages.movedAt, mode: picture?.mode ?? null, playing: picture?.playing?.title ?? null, morningOn: document.body.classList.contains("morning-on"), timerSoon: timerSoonSign(soonest, bigTimer.on), fitting: document.body.classList.contains("fitting"), arrived: arrivedOf(picture), ...presenceSigns(told.jarvis) };
+  const signs = { jarvisSeq: state.jarvis?.seq ?? null, activity: state.jarvis?.activity ?? null, opened: pages.opened?.page.id ?? null, movedAt: Math.max(pages.movedAt, controls.usedAt()), mode: picture?.mode ?? null, playing: picture?.playing?.title ?? null, morningOn: document.body.classList.contains("morning-on"), timerSoon: timerSoonSign(soonest, bigTimer.on), fitting: document.body.classList.contains("fitting"), arrived: arrivedOf(picture), ...presenceSigns(told.jarvis) };
   const key = signKey(signs);
   if (key !== state.signKey || busy(signs.activity)) {
     state.signKey = key;
@@ -5213,9 +5314,13 @@ export function render() {
   showZoom();
   touchControl?.show();
   if (moreWord(newLook.covers(), targets()) !== moreTold.word) moreTold.again.abort();
-  aimPad(now);
   drawPointer(now);
-  showRefused(now);
+  const seenBy = locked ? "locked" : picture?.mode === "guest" ? "guest" : "him";
+  if (menuFor !== seenBy) {
+    if (menuFor !== "") controls.forget();
+    menuFor = seenBy;
+  }
+  controls.paint();
   caption.hidden = covered || words === null;
   document.body.classList.toggle("captioned", words !== null);
   if (canvasNow.card !== null && !byId("canvas").hidden && canvasNow.fittedCaptioned !== (words !== null)) fitCanvas(byId("cv-box"), words !== null);
@@ -5649,8 +5754,29 @@ async function followPicture(signal) {
       state.pictureFailures++;
     }
     carriedOn(render);
+    document.body.classList.remove("starting");
     if (!pictureWait.again) await wakeablePause(pictureWait, state.pictureFailures > 0 ? retryMs * 2 : lockedDown(state.picture) !== lockedDown(state.jarvis) ? retryMs : pictureEveryMs, signal);
   }
+}
+
+/** @type {ReturnType<typeof setTimeout> | null} */
+let rendersSoon = null;
+
+function renderSoon() {
+  if (rendersSoon !== null) return;
+  rendersSoon = setTimeout(() => {
+    rendersSoon = null;
+    carriedOn(render);
+  }, renderSoonMs);
+}
+
+/**
+ * @param {JarvisView | null} was
+ * @param {JarvisView} now
+ * @returns {boolean}
+ */
+function jarvisSame(was, now) {
+  return was !== null && was.activity === now.activity && was.running === now.running && was.muted === now.muted && was.said === now.said && was.heard?.text === now.heard?.text && JSON.stringify([was.lookUp, /** @type {any} */ (was).ringing ?? null, /** @type {any} */ (was).homeTab?.tab ?? null, /** @type {any} */ (was).yes?.say ?? null]) === JSON.stringify([now.lookUp, /** @type {any} */ (now).ringing ?? null, /** @type {any} */ (now).homeTab?.tab ?? null, /** @type {any} */ (now).yes?.say ?? null]);
 }
 
 function lookAgain() {
@@ -5668,8 +5794,10 @@ async function followJarvis(signal) {
     signal.addEventListener("abort", stop);
     try {
       moreTold.word = moreWord(newLook.covers(), targets());
+      moreTold.urgent = controls.urgent();
       moreTold.again = again;
-      const response = await fetch(`/api/wall/jarvis?after=${state.seq}&private=${encodeURIComponent(pages.privateNow.join(","))}${moreQuery(moreTold.word)}`, { cache: "no-store", signal: limited(again.signal, jarvisLimitMs) });
+      moreTold.at = Date.now();
+      const response = await fetch(`/api/wall/jarvis?after=${state.seq}&private=${encodeURIComponent(pages.privateNow.join(","))}${moreQuery(moreTold.word)}${screenName === null ? "" : screenQuery(screenName, controls.tells(), document.hidden)}`, { cache: "no-store", signal: limited(again.signal, jarvisLimitMs) });
       if (refused(response)) return;
       if (!response.ok) throw new Error(`the hub answered ${response.status}`);
       /** @type {JarvisView} */
@@ -5679,12 +5807,14 @@ async function followJarvis(signal) {
       wallSpeed?.heard(jarvis);
       showTold();
       const privateBefore = pages.privateNow.join(",");
+      const before = jarvisSame(state.jarvis, jarvis) && lockedDown(jarvis) === lockedDown(state.picture) ? pages.opened : undefined;
       takePages(jarvis);
-      followPad(/** @type {{ pad?: unknown }} */ (jarvis).pad, Date.now());
+      const acted = controls.take(/** @type {{ controls?: unknown }} */ (jarvis).controls, refusedFrom(/** @type {{ pad?: unknown }} */ (jarvis).pad));
       if (lockedDown(jarvis) !== lockedDown(state.picture) || pages.privateNow.join(",") !== privateBefore) lookAgain();
       state.seq = jarvis.seq;
       state.jarvisFailures = 0;
-      carriedOn(render);
+      if (acted && before === pages.opened) renderSoon();
+      else carriedOn(render);
       wallSpeed?.rendered();
     } catch {
       if (signal.aborted) return;
@@ -5700,11 +5830,35 @@ async function followJarvis(signal) {
   }
 }
 
+const builtAgainMs = 30_000;
+const lookFile = { missing: false, askedAt: -Infinity };
+
+/** @returns {boolean} */
+function lookNeverBuilt() {
+  if (!preactPages.gaveUp(["wall-look-view"])) return false;
+  const now = Date.now();
+  if (now - lookFile.askedAt >= builtAgainMs) {
+    lookFile.askedAt = now;
+    fetch(`${preactFolder}wall-look-view.js`, { method: "HEAD", cache: "no-store" }).then(
+      (response) => {
+        const missing = response.status === 404;
+        if (missing === lookFile.missing) return;
+        lookFile.missing = missing;
+        carriedOn(render);
+      },
+      () => undefined,
+    );
+  }
+  return lookFile.missing;
+}
+
 const newLook = createWallLook({
   touching,
   search: window.location.search,
   views: () => preactPages.viewsFor("wall-look-view"),
-  gaveUp: () => preactPages.gaveUp(["wall-look-view"]),
+  missing: lookNeverBuilt,
+  held: () => controls.holding(),
+  failed: tellMissed,
   fetch: async (address) => {
     const response = await fetch(address, { cache: "no-store", signal: limited(state.running?.signal ?? new AbortController().signal, pictureLimitMs) });
     if (refused(response)) return { status: 401, body: null };
@@ -6430,6 +6584,8 @@ window.addEventListener("keydown", (event) => {
   tryCorners(moveCorner(fitting.corners, fitting.picked, [x + step[0] * by, y + step[1] * by], window.innerWidth, window.innerHeight));
 });
 
+document.addEventListener("visibilitychange", () => moreTold.again.abort());
+window.addEventListener("online", () => moreTold.again.abort());
 window.addEventListener("pointermove", offerSetup);
 fitOpen.addEventListener("click", openSetup);
 byId("fit-save").addEventListener("click", () => {
@@ -6514,11 +6670,14 @@ if (server3dOn) {
   });
 }
 buildRays();
-newLook.took(/** @type {WallPicture} */ (/** @type {unknown} */ (lastLook(() => window.localStorage))));
+const lookBefore = lastLook(() => window.localStorage);
+newLook.took(/** @type {WallPicture} */ (/** @type {unknown} */ (lookBefore)));
 fitStage();
 carriedOn(render);
 start();
-document.body.classList.remove("starting");
+const begun = () => document.body.classList.remove("starting");
+if (lookBefore.look === undefined) setTimeout(begun, 4_000);
+else begun();
 setInterval(render, tickMs);
 if (!touching) readAhead({ pages: Object.values(lookPages), later: (run, ms) => setTimeout(run, ms), may: () => newLook.covers() && !document.hidden && newLook.show.stage?.changing() !== true });
 

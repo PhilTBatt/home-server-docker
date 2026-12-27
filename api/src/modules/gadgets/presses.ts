@@ -75,19 +75,27 @@ export function readPress(body: unknown): Press | null {
 
 type End = (how: "let-go" | "lost") => Promise<RunDone>;
 type Holding = { move: MoveEntry; ref: MoveRef; stop: () => void; live?: () => boolean; end?: End };
-type State = { boot: string | null; n: number; old: string[]; heardAt: number | null; from: string | null; seen: string[]; live: LiveEntry[]; seq: number; waiting: Set<string>; starting: Set<string>; holding: Map<string, Holding>; waiters: (() => void)[] };
+type State = { boot: string | null; n: number; old: string[]; heardAt: number | null; from: string | null; seen: string[]; live: LiveEntry[]; seq: number; waiting: Map<string, boolean>; starting: Set<string>; holding: Map<string, Holding>; waiters: (() => void)[] };
+
+export type OnScreen = { first(ask: RunAsk): Promise<RunDone> | RunDone | null; after(ask: RunAsk, done: RunDone): void };
+
+export function pressedEarly(set: ButtonSet): boolean {
+  return (set.press?.move === "close" || set.press?.move === "menu-close") && set.hold?.move === "home";
+}
 
 export type Presses = {
   press(gadget: Gadget, press: Press): Promise<PressReply>;
   setFor(gadget: Gadget, button: string, pad?: string | null): ButtonSet | null;
-  buttonsOf(gadget: Gadget): Record<string, ButtonSet>;
+  buttonsOf(gadget: Gadget, pad?: string | null): Record<string, ButtonSet>;
   heard(id: string): Heard;
   live(id: string, after: number): { seq: number; presses: LiveEntry[] };
   wait(id: string, after: number, ms: number): Promise<{ seq: number; presses: LiveEntry[] }>;
   forget(id: string): void;
   keepPads(pads: Pads): void;
+  moved(id: string): void;
   padsOf(gadget: Gadget): (Omit<PadsShown, "pads"> & { pads: (PadShown & { buttons: Record<string, ButtonSet> })[] }) | null;
   menuUp(up: () => boolean): void;
+  onScreen(screen: OnScreen): void;
   takeOver(first: (press: { gadget: Gadget; button: string }) => ButtonSet | null): void;
 };
 
@@ -102,11 +110,12 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
   const froms = new Map<string, string[]>();
   const firsts: ((press: { gadget: Gadget; button: string }) => ButtonSet | null)[] = [];
   let menuUp: () => boolean = () => false;
+  let screen: OnScreen | undefined;
   let pads: Pads | undefined;
   const stateOf = (id: string): State => {
     let state = states.get(id);
     if (state === undefined) {
-      state = { boot: null, n: -1, old: [], heardAt: null, from: null, seen: [], live: [], seq: 0, waiting: new Set(), starting: new Set(), holding: new Map(), waiters: [] };
+      state = { boot: null, n: -1, old: [], heardAt: null, from: null, seen: [], live: [], seq: 0, waiting: new Map(), starting: new Set(), holding: new Map(), waiters: [] };
       states.set(id, state);
     }
     return state;
@@ -130,19 +139,24 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
     const known = [...(froms.get(gadget.id) ?? []).filter((one) => one !== from), from];
     froms.set(gadget.id, known.slice(-mostFroms));
     for (const gone of known.slice(0, -mostFroms)) {
-      for (const key of [...state.waiting]) if (fromOfKey(key) === gone) state.waiting.delete(key);
+      for (const key of [...state.waiting.keys()]) if (fromOfKey(key) === gone) state.waiting.delete(key);
       for (const key of [...state.holding.keys()]) if (fromOfKey(key) === gone) void endHold(gadget, key.slice(0, key.indexOf(" ")), key, state, "lost");
     }
   };
 
-  const run = async (gadget: Gadget, button: string, ref: MoveRef, how: RunAsk["how"]): Promise<{ done: RunDone; move: MoveEntry | null }> => {
+  const run = async (gadget: Gadget, button: string, ref: MoveRef, how: RunAsk["how"], more: Pick<RunAsk, "ago" | "pad"> = {}): Promise<{ done: RunDone; move: MoveEntry | null }> => {
     if (isNever(ref.move)) return { done: { ok: false, why: "never", said: neverSaid }, move: null };
     const move = moveOf(ref.move);
     if (barredFor(gadget.kind, ref.move, button)) return { done: { ok: false, why: "never", said: barredSaid(gadget.kind, ref.move) }, move: null };
     if (move === null || (move.takes !== undefined && ref.with === undefined)) return { done: { ok: false, why: "nothing there", said: moveGone }, move: null };
     if (how !== "turn") turns.pressed(move.id);
     try {
-      return { done: await options.runners.of(move.group)({ move, how, gadget, button, ...(ref.with === undefined ? {} : { with: ref.with }) }), move };
+      const ask: RunAsk = { move, how, gadget, button, ...(ref.with === undefined ? {} : { with: ref.with }), ...more };
+      const shown = (await screen?.first(ask)) ?? null;
+      if (shown !== null) return { done: shown, move };
+      const done = await options.runners.of(move.group)(ask);
+      screen?.after(ask, done);
+      return { done, move };
     } catch {
       return { done: { ok: false, why: "failed", said: `${move.name} didn't work` }, move };
     }
@@ -194,15 +208,18 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
       state.live = [...state.live, { seq: ++state.seq, button, action: press.action, at: new Date(state.heardAt).toISOString(), ...(pad === null ? {} : { pad }) }].slice(-liveKept);
       for (const wake of state.waiters.splice(0)) wake();
       const late = press.ago > mostAgoMs;
+      const more = { ago: press.ago, pad };
       if (press.action === "up") {
         if (state.holding.has(key)) return endHold(gadget, button, key, state, "let-go");
         if (state.starting.delete(key)) return quiet();
-        if (!state.waiting.delete(key)) return quiet();
+        const early = state.waiting.get(key);
+        state.waiting.delete(key);
+        if (early !== false) return quiet();
         if (late) return refused("late", "");
         if (options.locked()) return refused("locked", lockedSaid);
         const set = setFor(gadget, button, pad);
         if (set?.press === undefined) return quiet();
-        return replyOf(await run(gadget, button, set.press, "press"), set.press);
+        return replyOf(await run(gadget, button, set.press, "press", more), set.press);
       }
       const waited = press.action === "held" && state.waiting.delete(key);
       if (press.action === "down") state.waiting.delete(key);
@@ -221,23 +238,26 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
       if (press.action === "down") {
         if (set.hold !== undefined) {
           if (isNever(set.hold.move)) return refused("never", neverSaid);
-          state.waiting.add(key);
-          for (const oldest of [...state.waiting].slice(0, -mostWaiting)) state.waiting.delete(oldest);
-          return quiet({ hold: moveOf(set.hold.move)?.holdAfter ?? holdAfterMs });
+          const early = set.press !== undefined && pressedEarly(set);
+          state.waiting.set(key, early);
+          for (const oldest of [...state.waiting.keys()].slice(0, -mostWaiting)) state.waiting.delete(oldest);
+          const hold = moveOf(set.hold.move)?.holdAfter ?? holdAfterMs;
+          if (!early) return quiet({ hold });
+          return { ...replyOf(await run(gadget, button, set.press as MoveRef, "press", more), set.press as MoveRef), hold };
         }
         const ref = set.press as MoveRef;
-        const ran = await run(gadget, button, ref, "press");
+        const ran = await run(gadget, button, ref, "press", more);
         return replyOf(ran, ref, { again: ran.move?.again ?? null });
       }
       if (press.action === "again") {
         const ref = set.press;
         const move = ref === undefined || set.hold !== undefined ? null : moveOf(ref.move);
         if (ref === undefined || move === null || move.again === undefined) return quiet();
-        return replyOf(await run(gadget, button, ref, "again"), ref, { again: move.again });
+        return replyOf(await run(gadget, button, ref, "again", more), ref, { again: move.again });
       }
       if (set.hold === undefined || !waited) return quiet();
       state.starting.add(key);
-      const ran = await run(gadget, button, set.hold, "hold");
+      const ran = await run(gadget, button, set.hold, "hold", more);
       const letGo = !state.starting.delete(key);
       const holding = ran.done.ok && ran.done.holding === true && ran.move !== null;
       const end = ran.done.ok ? ran.done.end : undefined;
@@ -279,11 +299,13 @@ export function createPresses(options: { saved: SavedButtons; runners: Runners; 
       froms.delete(id);
     },
     keepPads: (kept) => void (pads = kept),
+    moved: (id) => turns.pressed(id),
     padsOf(gadget) {
       const shown = gadget.kind === "pad" ? pads?.shown(gadget.id) : undefined;
       return shown === undefined ? null : { ...shown, pads: shown.pads.map((pad) => ({ ...pad, buttons: buttonsOf(gadget, pad.id) })) };
     },
     menuUp: (up) => void (menuUp = up),
+    onScreen: (given) => void (screen = given),
     takeOver: (first) => void firsts.push(first),
   };
 }

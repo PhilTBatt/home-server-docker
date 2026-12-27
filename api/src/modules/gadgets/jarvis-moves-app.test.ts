@@ -70,7 +70,7 @@ test("hold to talk has its own switch, off unless set, the phone can only switch
   await send("rt");
   assert.deepEqual([(await send("rt", "up")).why, (await send("rt", "up")).said], ["switched off", ""], "a tap is switched off too");
   assert.match(talkOff, / is switched off$/);
-  assert.equal((await send("y")).did, "home");
+  assert.equal((await send("xbox")).did, "home");
   assert.equal((await app.inject({ method: "PUT", url: `/gadgets/${id}/buttons/view`, cookies: phone, headers: page, payload: { press: { move: "mute" } } })).statusCode, 200);
   assert.deepEqual(await send("view"), { ok: true, did: "mute", said: "Jarvis is muted. Unmuting him is done on the server", again: null, hold: null, holding: false });
   assert.deepEqual(he.asks.map((ask) => ask.what), ["mute"], "nothing about talking reached him");

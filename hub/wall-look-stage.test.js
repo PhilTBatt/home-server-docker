@@ -119,28 +119,38 @@ test("the time it leaves free on purpose is never taken for a slow screen", () =
   assert.ok(truly.stage.step() > 0);
 });
 
-test("held after a press, a resting page draws nothing till it's let go, but a page that opens is drawn at once and never waits", () => {
+test("held after a press on a screen that takes its time, a resting page draws nothing till it's let go, but a page that opens is drawn at once and never waits", () => {
   let held = false;
   const { stage, clock, frames } = staged({ held: () => held });
-  stage.show(scene({ look: drawing({}) }));
+  const slow = drawing({ paint: () => clock.move(20) });
+  stage.show(scene({ look: slow }));
   clock.pass(1_000);
   held = true;
   const before = frames();
   clock.pass(1_000);
   assert.equal(frames(), before);
-  stage.show(scene({ look: drawing({}), tab: "outside", body: full.home.tabs[1].body }));
+  stage.show(scene({ look: slow, tab: "outside", body: full.home.tabs[1].body }));
   clock.pass(700);
-  assert.ok(frames() > before + 8, "the change itself is drawn, held or not");
+  assert.ok(frames() > before + 4, "the change itself is drawn, held or not");
   clock.pass(1_500);
   const settled = frames();
   clock.pass(1_000);
   assert.equal(frames(), settled);
-  stage.show(scene({ look: drawing({}), tab: "outside", body: { ...full.home.tabs[1].body, big: "5°, dry" } }));
+  stage.show(scene({ look: slow, tab: "outside", body: { ...full.home.tabs[1].body, big: "5°, dry" } }));
   clock.pass(200);
   assert.equal(frames(), settled + 1, "new words for the page that's up are drawn too");
   held = false;
   clock.pass(heldAgainMs + 200);
   assert.ok(frames() > settled, "and it carries on by itself");
+});
+
+test("a screen that draws each picture with time to spare is never held, so nothing stops moving when he presses", () => {
+  const { stage, clock, frames } = staged({ held: () => true });
+  stage.show(scene({ look: drawing({}) }));
+  clock.pass(1_000);
+  const before = frames();
+  clock.pass(1_000);
+  assert.ok(frames() > before + 8);
 });
 
 test("a change draws both, then settles, and a second change part way starts from what was coming", () => {

@@ -4,7 +4,7 @@ import { createSavedButtons } from "./buttons.js";
 import { kindDefaults, padButtons } from "./defaults.js";
 import type { Gadget } from "./gadgets.js";
 import { createRunners, holdAfterMs, isNever, menuAgainMs, moveOf, moves, neverSaid, pageAgainMs, readRef, talkAfterMs, withFits, type RunAsk, type RunDone } from "./moves.js";
-import { cleanFrom, createPresses, heldKey, lockedSaid, lostAfterMs, mostAgoMs, mostFromChars, mostFroms, mostWaiting, nothingSet, readPress, type Press } from "./presses.js";
+import { cleanFrom, createPresses, heldKey, lockedSaid, lostAfterMs, mostAgoMs, mostFromChars, mostFroms, mostWaiting, nothingSet, pressedEarly, readPress, type Press } from "./presses.js";
 import { readButtonSet } from "./press-routes.js";
 
 const pad: Gadget = { id: "pad-1", name: "Sofa pad", kind: "pad", addedAt: "2026-12-24T10:00:00.000Z", tokenAt: "2026-12-24T10:00:00.000Z" };
@@ -41,7 +41,7 @@ function rig(more: { locked?: () => boolean; saved?: string; answer?: (ask: RunA
 }
 
 test("the list of moves has every move the brief names, each once, with a plain name, and nothing on the never-list", () => {
-  assert.deepEqual(moves.map((move) => move.id), ["next-page", "previous-page", "next-tab", "previous-tab", "up", "close", "home", "open-page", "menu", "pick", "tell-me-more", "menu-up", "menu-down", "menu-left", "menu-right", "menu-close", "scene", "lights-on", "lights-off", "lights-switch", "lights-dim", "music-play-pause", "music-next", "music-previous", "music-volume", "music-playlist", "timer", "talk", "stop-talking", "mute", "louder", "quieter"]);
+  assert.deepEqual(moves.map((move) => move.id), ["next-page", "previous-page", "next-tab", "previous-tab", "up", "close", "home", "open-page", "menu", "pick", "tell-me-more", "all-of-it", "what-buttons-do", "menu-up", "menu-down", "menu-left", "menu-right", "menu-close", "scene", "lights-on", "lights-off", "lights-switch", "lights-dim", "music-play-pause", "music-next", "music-previous", "music-volume", "music-playlist", "timer", "talk", "stop-talking", "mute", "louder", "quieter"]);
   for (const move of moves) {
     assert.match(move.id, /^[a-z-]{1,32}$/);
     assert.match(move.name, /^[\x20-\x7E]{2,60}$/);
@@ -52,12 +52,16 @@ test("the list of moves has every move the brief names, each once, with a plain 
   for (const id of ["unmute", "door-open", "door-close", "open-door", "print-start", "start-print", "lockdown-undo", "undo-lockdown", "unlock", "buy", "buy-it", "order-filament", "delete-brain", "forget", "restart-server"]) assert.equal(isNever(id), true, id);
   assert.equal(moveOf("unmute"), null);
   assert.deepEqual([moveOf("next-page")?.again, moveOf("menu-left")?.again, moveOf("close")?.again, moveOf("talk")?.holdAfter], [pageAgainMs, menuAgainMs, undefined, talkAfterMs]);
+  assert.deepEqual(["menu-up", "menu-down", "menu-left", "menu-right"].map((id) => [moveOf(id)?.name, moveOf(id)?.again]), [["Move the highlight up", 150], ["Move the highlight down", 150], ["Move the highlight left", 150], ["Move the highlight right", 150]], "a button he set to one of these keeps it: only the words changed");
+  assert.deepEqual(["pick", "all-of-it", "what-buttons-do"].map((id) => [moveOf(id)?.name, moveOf(id)?.group, moveOf(id)?.suits]), [["Choose what's highlighted", "tv", ["press"]], ["Everything you can do with it", "tv", ["press", "hold"]], ["What every button does here", "tv", ["press", "hold"]]]);
 });
 
 test("the pad's default buttons are the settled ones, each naming a real move that suits a press or a hold, and the menu's own buttons are kept beside them", () => {
   const flat = Object.fromEntries(Object.entries(kindDefaults.pad.buttons).map(([button, set]) => [button, `${set.press?.move ?? ""}/${set.hold?.move ?? ""}`]));
-  assert.deepEqual(flat, { "dpad-left": "previous-page/", "stick-left": "previous-page/", "dpad-right": "next-page/", "stick-right": "next-page/", "dpad-up": "menu-up/", "stick-up": "menu-up/", "dpad-down": "menu-down/", "stick-down": "menu-down/", a: "pick/", b: "close/", x: "tell-me-more/", y: "home/", menu: "menu/", lb: "previous-tab/", rb: "next-tab/", rt: "talk/talk" });
-  assert.deepEqual(Object.fromEntries(Object.entries(kindDefaults.pad.inMenu).map(([button, set]) => [button, set.press?.move])), { "dpad-left": "menu-left", "stick-left": "menu-left", "dpad-right": "menu-right", "stick-right": "menu-right", b: "menu-close" });
+  assert.deepEqual(flat, { "dpad-left": "menu-left/", "stick-left": "menu-left/", "dpad-right": "menu-right/", "stick-right": "menu-right/", "dpad-up": "menu-up/", "stick-up": "menu-up/", "dpad-down": "menu-down/", "stick-down": "menu-down/", a: "pick/", b: "close/home", x: "tell-me-more/", y: "all-of-it/", menu: "menu/", view: "what-buttons-do/", xbox: "home/", lb: "previous-tab/", rb: "next-tab/", lt: "stop-talking/", rt: "talk/talk", "rstick-left": "previous-page/", "rstick-right": "next-page/" });
+  assert.deepEqual(padButtons.filter((button) => !(button in kindDefaults.pad.buttons)), ["ls", "rs", "share", "rstick-up", "rstick-down"], "and these stay free for him");
+  const inMenu = Object.fromEntries(Object.entries(kindDefaults.pad.inMenu).map(([button, set]) => [button, `${set.press?.move ?? ""}/${set.hold?.move ?? ""}`]));
+  assert.deepEqual(inMenu, { "dpad-up": "menu-up/", "stick-up": "menu-up/", "dpad-down": "menu-down/", "stick-down": "menu-down/", "dpad-left": "menu-left/", "stick-left": "menu-left/", "dpad-right": "menu-right/", "stick-right": "menu-right/", a: "pick/", b: "menu-close/home" }, "whatever he has set these to, they work the menu while it's up, so he's never stuck in it");
   for (const table of [kindDefaults.pad.buttons, kindDefaults.pad.inMenu]) {
     for (const [button, set] of Object.entries(table)) {
       assert.ok((padButtons as readonly string[]).includes(button), button);
@@ -90,21 +94,21 @@ test("a press has an exact shape: anything else, a turn without steps or steps w
 
 test("a press runs its move once and says what happened; a move that repeats says how often and runs on each again, and one that doesn't never repeats", async () => {
   const { send, ran } = rig();
-  assert.deepEqual(await send("dpad-right", "down", { from: "Pad" }), { ok: true, did: "next-page", said: "Next page", again: pageAgainMs, hold: null, holding: false });
-  assert.deepEqual(await send("dpad-right", "again"), { ok: true, did: "next-page", said: "Next page", again: pageAgainMs, hold: null, holding: false });
-  assert.deepEqual(await send("dpad-right", "up"), { ok: true, did: null, said: "", again: null, hold: null, holding: false });
-  assert.deepEqual((await send("b", "down")).again, null);
-  assert.deepEqual(await send("b", "again"), { ok: true, did: null, said: "", again: null, hold: null, holding: false });
-  assert.deepEqual(await send("b", "held"), { ok: true, did: null, said: "", again: null, hold: null, holding: false });
-  assert.deepEqual(ran, ["next-page:press", "next-page:again", "close:press"]);
-  assert.deepEqual(await send("view", "down"), { ok: false, why: "nothing there", did: null, said: nothingSet, again: null, hold: null, holding: false });
+  assert.deepEqual(await send("rstick-right", "down", { from: "Pad" }), { ok: true, did: "next-page", said: "Next page", again: pageAgainMs, hold: null, holding: false });
+  assert.deepEqual(await send("rstick-right", "again"), { ok: true, did: "next-page", said: "Next page", again: pageAgainMs, hold: null, holding: false });
+  assert.deepEqual(await send("rstick-right", "up"), { ok: true, did: null, said: "", again: null, hold: null, holding: false });
+  assert.deepEqual((await send("a", "down")).again, null);
+  assert.deepEqual(await send("a", "again"), { ok: true, did: null, said: "", again: null, hold: null, holding: false });
+  assert.deepEqual(await send("a", "held"), { ok: true, did: null, said: "", again: null, hold: null, holding: false });
+  assert.deepEqual(ran, ["next-page:press", "next-page:again", "pick:press"]);
+  assert.deepEqual(await send("share", "down"), { ok: false, why: "nothing there", did: null, said: nothingSet, again: null, hold: null, holding: false });
   assert.equal((await send("lb", "turn", { steps: 2 })).why, "nothing there");
   assert.equal(ran.length, 3);
 });
 
 test("a press is never run twice or late: the same or a lower count, a boot that's been replaced, or one made over a second and a half ago does nothing", async () => {
   const { presses, ran } = rig();
-  const press = (boot: string, n: number, ago = 10, action: Press["action"] = "down") => presses.press(pad, { boot, n, ago, button: "dpad-right", action });
+  const press = (boot: string, n: number, ago = 10, action: Press["action"] = "down") => presses.press(pad, { boot, n, ago, button: "rstick-right", action });
   assert.equal((await press("firstboot", 5)).ok, true);
   for (const n of [5, 4, 0]) assert.deepEqual(await press("firstboot", n), { ok: false, why: "repeat", did: null, said: "", again: null, hold: null, holding: false });
   assert.equal((await press("firstboot", 6)).ok, true);
@@ -139,6 +143,36 @@ test("a button with something set for a hold runs nothing on the way down: held 
   assert.deepEqual([(await send("rt", "down")).hold, ran], [talkAfterMs, []]);
 });
 
+test("Back acts on the way down even with a hold of Home on the same button, and letting go never does it a second time", async () => {
+  const { send, ran, saved, presses } = rig();
+  await saved.load();
+  const quietly = { ok: true, did: null, said: "", again: null, hold: null, holding: false };
+  assert.deepEqual(await send("b", "down"), { ok: true, did: "close", said: "Back", again: null, hold: holdAfterMs, holding: false }, "at once, and it says a hold is worth waiting for");
+  assert.deepEqual(await send("b", "up"), quietly);
+  await send("b", "down");
+  assert.deepEqual(await send("b", "held"), { ok: true, did: "home", said: "Home", again: null, hold: null, holding: false });
+  assert.deepEqual([await send("b", "up"), await send("b", "held")], [quietly, quietly]);
+  assert.deepEqual(ran, ["close:press", "close:press", "home:hold"]);
+  await send("b", "down");
+  assert.deepEqual(await send("b", "up", { ago: mostAgoMs + 1 }), quietly, "its let-go told late is no refusal: there was nothing left to do");
+  ran.length = 0;
+  let menu = true;
+  presses.menuUp(() => menu);
+  assert.equal(await saved.set("pad-1", "b", { press: { move: "lights-off" }, hold: { move: "timer", with: 5 } }), "saved");
+  assert.deepEqual([(await send("b", "down")).did, (await send("b", "up")).did], ["menu-close", null]);
+  await send("b", "down");
+  menu = false;
+  assert.equal((await send("b", "up")).did, null, "the menu it closed was up when he pressed it, so letting go isn't a press of what he set it to");
+  assert.deepEqual(ran, ["menu-close:press", "menu-close:press"]);
+  assert.deepEqual([(await send("b", "down")).did, (await send("b", "up")).did], [null, "lights-off"], "with no menu up it's his own button again, and that one waits to see whether it's held");
+});
+
+test("only Back with a hold of Home is done early: anything else with a hold waits, since doing the press first couldn't be taken back", () => {
+  const home = { move: "home" };
+  assert.deepEqual([pressedEarly({ press: { move: "close" }, hold: home }), pressedEarly({ press: { move: "menu-close" }, hold: home })], [true, true]);
+  for (const set of [{}, { press: { move: "close" } }, { hold: home }, { press: { move: "close" }, hold: { move: "talk" } }, { press: { move: "pick" }, hold: home }, { press: home, hold: { move: "close" } }, { press: { move: "talk" }, hold: { move: "talk" } }]) assert.equal(pressedEarly(set), false, JSON.stringify(set));
+});
+
 test("a hold that stays live is kept going by alive, ended by letting go, and ended by the hub itself when alive stops for three seconds", async () => {
   const { send, ran, pass } = rig({ answer: (ask) => (ask.move.id === "talk" && ask.how === "hold" ? { ok: true, said: "Listening", holding: true } : { ok: true, said: ask.move.name }) });
   await send("rt", "down");
@@ -163,9 +197,9 @@ test("a hold that stays live is kept going by alive, ended by letting go, and en
 test("every let-go may arrive: one with no hold waiting is quiet, never a press and never an error, and a hold told late is neither a hold nor a tap", async () => {
   const { send, ran } = rig();
   const quietly = { ok: true, did: null, said: "", again: null, hold: null, holding: false };
-  assert.equal((await send("y", "down")).did, "home");
-  assert.deepEqual(await send("y", "up"), quietly);
-  assert.deepEqual(await send("y", "up", { ago: mostAgoMs + 500 }), quietly, "a late let-go of a plain button is still just quiet");
+  assert.equal((await send("xbox", "down")).did, "home");
+  assert.deepEqual(await send("xbox", "up"), quietly);
+  assert.deepEqual(await send("xbox", "up", { ago: mostAgoMs + 500 }), quietly, "a late let-go of a plain button is still just quiet");
   assert.deepEqual(await send("key-99", "up"), quietly, "so is one for a button with nothing set");
   assert.deepEqual(ran, ["home:press"]);
   await send("rt", "down");
@@ -256,18 +290,20 @@ test("a saved button that names something on the never-list is refused and nothi
   assert.deepEqual(ran, []);
 });
 
-test("locked down nothing runs and the press says why; while the menu is up left, right and B are the menu's, and something that takes over a button comes first", async () => {
+test("locked down nothing runs and the press says why; while the menu is up the D-pad, A and B are the menu's whatever he set them to, and something that takes over a button comes first", async () => {
   let locked = true;
   let menu = false;
-  const { presses, ran, send } = rig({ locked: () => locked });
+  const { presses, ran, send, saved } = rig({ locked: () => locked });
+  await saved.load();
+  for (const [button, move] of [["dpad-left", "previous-page"], ["a", "lights-on"], ["b", "lights-off"]]) assert.equal(await saved.set("pad-1", button, { press: { move } }), "saved");
   assert.deepEqual(await send("dpad-right", "down"), { ok: false, why: "locked", did: null, said: lockedSaid, again: null, hold: null, holding: false });
   assert.equal((await send("rt", "down")).why, "locked");
   assert.deepEqual(ran, []);
   locked = false;
   presses.menuUp(() => menu);
-  assert.equal((await send("dpad-left", "down")).did, "previous-page");
+  assert.deepEqual([(await send("dpad-left", "down")).did, (await send("a", "down")).did, (await send("b", "down")).did], ["previous-page", "lights-on", "lights-off"]);
   menu = true;
-  assert.deepEqual([(await send("dpad-left", "down")).did, (await send("stick-right", "down")).again, (await send("b", "down")).did, (await send("y", "down")).did], ["menu-left", menuAgainMs, "menu-close", "home"]);
+  assert.deepEqual([(await send("dpad-left", "down")).did, (await send("stick-right", "down")).again, (await send("a", "down")).did, (await send("b", "down")).did, (await send("xbox", "down")).did], ["menu-left", menuAgainMs, "pick", "menu-close", "home"]);
   presses.takeOver(({ button }) => (button === "y" ? { press: { move: "pick" } } : null));
   assert.equal((await send("y", "down")).did, "pick");
 });
@@ -277,7 +313,7 @@ test("a group nobody has registered says plainly it isn't here yet, and a runner
   assert.deepEqual([runners.there("tv"), runners.there("jarvis")], [false, false]);
   const saved = createSavedButtons({ read: async () => JSON.stringify({ v: 1, gadgets: {} }), save: async () => {} });
   const presses = createPresses({ saved, runners, locked: () => false });
-  assert.deepEqual(await presses.press(pad, { boot: "bootboot", n: 1, ago: 0, button: "a", action: "down" }), { ok: false, why: "nothing there", did: "pick", said: "Pick what's highlighted isn't here yet", again: null, hold: null, holding: false });
+  assert.deepEqual(await presses.press(pad, { boot: "bootboot", n: 1, ago: 0, button: "a", action: "down" }), { ok: false, why: "nothing there", did: "pick", said: "Choose what's highlighted isn't here yet", again: null, hold: null, holding: false });
   runners.register("tv", async () => {
     throw new Error("broken");
   });

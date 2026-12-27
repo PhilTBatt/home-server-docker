@@ -56,7 +56,7 @@ test("two of the same name share one entry and its buttons, whichever was plugge
   assert.deepEqual((await listed(app)).pads.map((pad) => [pad.name, pad.connected]), [[cable, 2], ["Pro 2", 1]]);
   const { id } = await padNamed(app, cable);
   assert.equal((await put(app, "y", { press: { move: "next-page" } }, id)).statusCode, 200);
-  assert.deepEqual([(await press("y", cable)).did, (await press("y", `${cable} 2`)).did, (await press("y", "Pro 2")).did], ["next-page", "next-page", "home"]);
+  assert.deepEqual([(await press("y", cable)).did, (await press("y", `${cable} 2`)).did, (await press("y", "Pro 2")).did], ["next-page", "next-page", "all-of-it"]);
   assert.equal((await listed(app)).pads.length, 2);
   await app.close();
   const old = await gadgetsApp();
@@ -79,8 +79,8 @@ test("a new controller starts from the buttons changed before each had its own, 
   assert.deepEqual([(await press("y", cable)).did, (await press("y", air)).did], ["next-page", "next-page"]);
   await put(app, "b", { press: { move: "home" } }, first.id);
   assert.deepEqual([(await press("b", cable)).did, (await press("b", air)).did], ["home", "close"]);
-  assert.deepEqual((await app.inject({ method: "DELETE", url: `/gadgets/pad-1/buttons/y?pad=${first.id}`, ...tapped })).json(), { button: "y", set: { press: { move: "home" } }, changed: false });
-  assert.deepEqual([(await press("y", cable)).did, (await press("y", air)).did], ["home", "next-page"]);
+  assert.deepEqual((await app.inject({ method: "DELETE", url: `/gadgets/pad-1/buttons/y?pad=${first.id}`, ...tapped })).json(), { button: "y", set: { press: { move: "all-of-it" } }, changed: false });
+  assert.deepEqual([(await press("y", cable)).did, (await press("y", air)).did], ["all-of-it", "next-page"]);
   assert.deepEqual((await app.inject({ method: "DELETE", url: `/gadgets/pad-1/buttons?pad=${second.id}`, ...tapped })).json().changed, []);
   assert.deepEqual([(await padNamed(app, air)).changed, (await padNamed(app, cable)).changed, (await listed(app)).changed], [[], ["b"], ["y"]]);
   assert.equal(await readFile(join(dir, "gadget-buttons.json"), "utf8"), before, "the file from before each had its own is never touched by a controller's change");
@@ -203,7 +203,7 @@ test("a controller that gives no name is Game pad itself, as it always was, and 
   let now = await listed(app);
   assert.deepEqual([now.plugged, now.plain, now.pads.map((pad) => pad.name)], [3, true, [cable]]);
   await put(app, "y", { press: { move: "next-page" } });
-  assert.deepEqual([(await press("y")).did, (await press("y", "Controller 2")).did, (await press("y", cable)).did], ["next-page", "next-page", "home"]);
+  assert.deepEqual([(await press("y")).did, (await press("y", "Controller 2")).did, (await press("y", cable)).did], ["next-page", "next-page", "all-of-it"]);
   await tell([one(cable)]);
   now = await listed(app);
   assert.deepEqual([now.plugged, now.plain, now.pads.length], [1, true, 1], "one that has been pressed keeps its card until the hub restarts");

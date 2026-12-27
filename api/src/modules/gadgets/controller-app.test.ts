@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { controllerButtons, kindButtons, kindDefaults } from "./defaults.js";
 import { talkOff } from "./jarvis-moves.js";
-import { moveOf, talkAfterMs } from "./moves.js";
+import { holdAfterMs, moveOf, talkAfterMs } from "./moves.js";
 import { gadgetParts, kindParts, manifestOf, programTexts } from "./pico.js";
 import { lockedSaid } from "./presses.js";
 import { haveShape } from "./routes.js";
 import { controllerScreen, mostScreenEntries, mostScreenTitle, noList, plainWords, screenKind, screenMenu, screenStates, screenView, type ScreenView } from "./screen.js";
 import { fromServer, gadgetsApp, hub, jarvis, overHttps, page, phone } from "./test-app.js";
-import type { TvShown } from "./tv-moves.js";
+import { screenOld, type TvShown } from "./tv-moves.js";
 
 const on = { PICO_GADGETS: "on" };
 type App = Awaited<ReturnType<typeof gadgetsApp>>["app"];
@@ -28,26 +28,26 @@ async function controller(settings: Record<string, string> = {}, more: { locked?
 
 const shownAt = (open: string | null, menu: TvShown["menu"] = { up: false, at: null, groups: [] }): TvShown => ({ open, tab: null, folder: null, menu });
 
-test("the controller's own buttons: the joystick turns pages and walks the menu, its press picks, and the four keys from the top are the menu, back, Tell me more and home, with hold to talk on the last", () => {
+test("the controller's own buttons: the joystick moves the highlight, its press chooses, and the four keys from the top are the menu, back with Home on a hold, Tell me more and what you can do with it, with hold to talk on the last", () => {
   const { buttons, inMenu } = kindDefaults.controller;
   assert.deepEqual(kindButtons.controller, ["up", "down", "left", "right", "press", "a", "b", "x", "y"]);
   assert.deepEqual(Object.keys(buttons).sort(), [...controllerButtons].sort(), "every button it has does something");
   assert.deepEqual(buttons, {
-    left: { press: { move: "previous-page" } },
-    right: { press: { move: "next-page" } },
+    left: { press: { move: "menu-left" } },
+    right: { press: { move: "menu-right" } },
     up: { press: { move: "menu-up" } },
     down: { press: { move: "menu-down" } },
     press: { press: { move: "pick" } },
     a: { press: { move: "menu" } },
-    b: { press: { move: "close" } },
+    b: { press: { move: "close" }, hold: { move: "home" } },
     x: { press: { move: "tell-me-more" } },
-    y: { press: { move: "home" }, hold: { move: "talk" } },
+    y: { press: { move: "all-of-it" }, hold: { move: "talk" } },
   });
-  assert.deepEqual(inMenu, { left: { press: { move: "menu-left" } }, right: { press: { move: "menu-right" } }, b: { press: { move: "menu-close" } } });
+  assert.deepEqual(inMenu, { left: buttons.left, right: buttons.right, up: buttons.up, down: buttons.down, press: buttons.press, b: { press: { move: "menu-close" }, hold: { move: "home" } } });
   for (const set of [...Object.values(buttons), ...Object.values(inMenu)]) {
     for (const [how, ref] of Object.entries(set)) assert.ok(moveOf(ref.move)?.suits.includes(how as "press" | "hold"), `${ref.move} is on the one list of moves and suits a ${how}`);
   }
-  assert.deepEqual(kindDefaults.pad.buttons.y, { press: { move: "home" } }, "the same home the pad's Y is");
+  assert.deepEqual([kindDefaults.pad.buttons.b, kindDefaults.pad.buttons.x, kindDefaults.pad.buttons.y], [buttons.b, buttons.x, { press: { move: "all-of-it" } }], "the same letters do the same things on the pad, bar the hold to talk, which is on its trigger");
 });
 
 test("the screen part is one line: its two files and the cable's are in what a controller is sent, and nothing else is", () => {
@@ -114,7 +114,7 @@ test("a controller reads what its screen needs and nothing else, a press's reply
   assert.equal("screen" in (await sender(app, pad.token)("dpad-right")), false);
 
   const next = await send("right");
-  assert.deepEqual([next.ok, next.did, next.again > 0], [true, "next-page", true]);
+  assert.deepEqual([next.ok, next.did, next.again > 0], [true, "menu-right", true], "with no screen that keeps its own highlight, left and right turn the page as they did");
   const wallNow = (await app.inject({ url: "/wall/jarvis", headers: hub })).json();
   assert.equal(next.said, `Next page: ${next.screen.title}`, "the reply says what the wall now shows, with no second ask");
   assert.notEqual(wallNow.page, null, "the wall's own page changed");
@@ -148,7 +148,10 @@ test("a controller reads what its screen needs and nothing else, a press's reply
   const held = await send("y");
   assert.deepEqual([held.ok, held.did, held.hold], [true, null, talkAfterMs], "the bottom button waits to see whether it's a hold");
   const tapped = await send("y", "up");
-  assert.deepEqual([tapped.ok, tapped.did, tapped.screen.title], [true, "home", "Home"], "let go first, it is home");
+  assert.deepEqual([tapped.ok, tapped.did, tapped.said], [false, "all-of-it", screenOld], "let go first, it is what he can do with what's highlighted, which only a screen that has a highlight can show");
+  const back = await send("b");
+  assert.deepEqual([back.ok, back.did, back.hold, back.screen.title], [true, "close", holdAfterMs, "Home"], "Back is done at once, and a hold of it goes Home");
+  assert.deepEqual([(await send("b", "held")).did, (await send("b", "up")).did], ["home", null]);
   await send("y");
   const talk = await send("y", "held");
   assert.deepEqual([talk.ok, talk.did, talk.why, talk.said, talk.holding], [false, "talk", "switched off", talkOff, false], "held, it is hold to talk, which says plainly that it's switched off");

@@ -9,6 +9,7 @@ import { lookFitChip } from "./wall-cards.js";
 import { gettingNote, notBuiltNote } from "./wall-retry.js";
 import { oldPlaces } from "./wall-look-places.js";
 import * as drawnHome from "./wall-look-fixtures/home.js";
+import { litMs } from "./wall-controls.js";
 import { openWall, wallItem } from "./wall-rig.js";
 
 /** @typedef {Awaited<ReturnType<typeof openWall>>} Wall */
@@ -789,6 +790,28 @@ function frameNow(wall) {
 
 const newLook = { look: "new", remote: true };
 
+/** @param {Wall} wall @param {string} name @returns {any} */
+function part(wall, name) {
+  return wall.page.querySelector(`.${name}`);
+}
+
+/** @param {Wall} wall @returns {string | null} */
+function ringNow(wall) {
+  const ring = part(wall, "ct-ring");
+  return ring === null || ring.hidden ? null : ring.style.transform;
+}
+
+/** @param {number} left @returns {string} */
+function ringAt(left) {
+  return `translate(${Math.round((left * 2) / 3 - 5)}px, 627px)`;
+}
+
+/** @param {Wall} wall @returns {string} */
+function stripNow(wall) {
+  const strip = part(wall, "ct-strip");
+  return strip === null || strip.hidden ? "" : strip.textContent;
+}
+
 test("in the new look Home, every page of it and each of its tabs are drawn there with everything old put away, and what never got a new drawing opens in its old one", async () => {
   const old = { ...ownPages, ...builtPages };
   const wall = await openWall({ picture: newLook, details: detailsFor(old), looks });
@@ -900,28 +923,112 @@ function weatherAsks(wall) {
   return wall.asks.filter((/** @type {any} */ ask) => /\/api\/wall\/(weather|sky|pages)/.test(ask.path));
 }
 
-test("in the new look the remote's left and right go along the tabs, up brings the pointer, OK presses what it's on, and Back goes back", async () => {
-  const wall = await openWall({ picture: newLook, looks });
+test("in the new look the remote moves one highlight between the tabs and the button, OK chooses it, and Back asks the hub to go back a page", async () => {
+  const wall = await openWall({ picture: newLook, looks, replies: { "POST /api/controls/do": { ok: true, page: "home", said: "Home" } } });
   await wall.pass(second);
+  assert.equal(ringNow(wall), null, "nothing's highlighted until the remote's picked up");
   await wall.key("ArrowRight");
+  assert.deepEqual([frameNow(wall)?.tab.id, ringNow(wall)], ["next", ringAt(300)], "the highlight moves, and the tab waits for OK");
+  await wall.key("Enter");
   assert.equal(frameNow(wall)?.tab.id, "server");
+  assert.match(stripNow(wall), /Open|Menu/);
   await wall.key("ArrowRight");
-  assert.equal(frameNow(wall)?.tab.id, "server", "and stops at the end");
+  assert.equal(ringNow(wall), ringAt(1560));
+  await wall.key("Enter");
+  assert.equal(frameNow(wall)?.body.big, "server");
+  assert.match(stripNow(wall), /That’ll do/);
+  await wall.key("ArrowRight");
+  assert.match(stripNow(wall), /Nothing that way/);
   assert.equal(wall.shown("pointer"), false);
-  await wall.key("Escape");
-  assert.equal(frameNow(wall)?.tab.id, "next");
-  await wall.key("ArrowUp");
-  assert.equal(wall.shown("pointer"), true);
   assert.ok(lookFitChip.top + lookFitChip.height < 632, "the fit chip is clear of the tabs and the button");
-  await wall.key("ArrowRight");
-  assert.equal(frameNow(wall)?.tab.id, "next", "while the pointer's up the arrows move it");
   await wall.see(() => wall.hub.open("server", "server", { tab: "memory" }));
   await wall.pass(10 * second);
   assert.equal(frameNow(wall)?.tab.id, "memory");
   await wall.key("Escape");
-  await wall.pass(second);
-  assert.equal(frameNow(wall)?.page.id, "home");
+  await wall.settle();
+  assert.deepEqual(wall.asks.filter((ask) => ask.path === "/api/controls/do").map((ask) => /** @type {any} */ (ask.body).back), [true]);
+  await wall.pass(minute, 2_000);
+  assert.deepEqual([ringNow(wall) !== null, stripNow(wall)], [true, ""], "the strip goes first");
+  await wall.pass(litMs, 2_000);
+  assert.equal(ringNow(wall), null, "and the highlight once it's been left alone");
   fine(wall);
+});
+
+test("a screen whose read of the hub has gone dead asks again at the next press, and one that's hidden says so at once, so it never takes the presses", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(second);
+  const reads = () => wall.asks.filter((ask) => ask.path.startsWith("/api/wall/jarvis"));
+  assert.match(reads().at(-1)?.path ?? "", /&screen=[a-z0-9]{12}/);
+  wall.hub.hung = true;
+  await wall.pass(21 * second);
+  const before = reads().length;
+  await wall.key("ArrowRight");
+  assert.equal(reads().length, before + 1, "the TV's remote was used, so the hub hears which screen it was");
+  assert.match(reads().at(-1)?.path ?? "", /&used=\d+/);
+  await wall.pass(5 * second);
+  wall.hub.hung = false;
+  const quiet = reads().length;
+  Object.defineProperty(wall.page, "hidden", { value: true, configurable: true });
+  wall.page.dispatchEvent(pageEvent("visibilitychange"));
+  await wall.settle();
+  assert.equal(reads().length, quiet + 1);
+  assert.match(reads().at(-1)?.path ?? "", /&hidden=yes/);
+  fine(wall);
+});
+
+test("the menu goes at once when the hub's locked down or guests arrive, and what guests may see is asked for afresh", async () => {
+  const sections = [{ id: "pages", title: "Every page", tone: "civic", items: [{ id: "page-sky", title: "His own page", do: { open: "sky" } }] }];
+  const wall = await openWall({ picture: newLook, looks, replies: { "/api/controls/menu": { sections } } });
+  await wall.pass(second);
+  const drawer = () => part(wall, "ct-drawer").hidden === false;
+  await wall.key("ContextMenu");
+  await wall.settle();
+  assert.equal(drawer(), true);
+  assert.match(part(wall, "ct-drawer").textContent, /Every page/);
+  const asked = wall.asked("/api/controls/menu");
+  wall.hub.picture = { ...wall.hub.picture, mode: "guest" };
+  await wall.pass(31 * second);
+  assert.equal(drawer(), false);
+  await wall.key("ContextMenu");
+  await wall.settle();
+  assert.equal(wall.asked("/api/controls/menu"), asked + 1);
+  assert.equal(drawer(), true);
+  await wall.see(() => wall.hub.lock(true));
+  await wall.pass(2 * second);
+  assert.equal(drawer(), false);
+  await wall.key("ContextMenu");
+  await wall.settle();
+  assert.equal(drawer(), false, "and it can't be opened while it's locked");
+  fine(wall);
+});
+
+test("holding the remote's arrow at the edge asks the hub for no more than one read a second, and counts as one press that did nothing", async () => {
+  const wall = await openWall({ picture: newLook, looks });
+  await wall.pass(5 * second);
+  const reads = () => wall.asked("/api/wall/jarvis");
+  const before = reads();
+  for (let i = 0; i < 60; i++) {
+    await wall.key("ArrowDown", { repeat: i > 0 });
+    await wall.pass(50, 50);
+  }
+  assert.ok(reads() - before <= 5, `${reads() - before} reads in 3 seconds`);
+  assert.equal(wall.asked("/api/controls/missed", "POST"), 1);
+  await wall.pass(5 * second);
+  await wall.key("ArrowDown");
+  assert.equal(wall.asked("/api/controls/missed", "POST"), 2);
+  fine(wall);
+});
+
+test("a page the hub sends with nothing on it waits in the new look, and a wall that has never been opened before shows nothing till the hub's first picture", async () => {
+  const wall = await openWall({ picture: newLook, looks: { ...looks, sky: { ...lookPage("sky", ["sky"]), tabs: [] } } });
+  await wall.pass(second);
+  await wall.see(() => wall.hub.open("sky", "sky"));
+  await wall.pass(3 * second);
+  assert.deepEqual([wall.shown("look"), frameNow(wall)?.page.id], [true, "sky"]);
+  fine(wall);
+  const first = await openWall({ picture: newLook, looks, away: true });
+  assert.equal(first.is("starting"), false, "a hub that isn't there is said");
+  fine(first);
 });
 
 test("in the new look what he says is the whole page with nothing else up and a caption over a page that is, Jarvis and the old orbit do nothing behind it, and nothing asks for the old weather or details", async () => {
@@ -980,6 +1087,7 @@ test("Good morning and Leave now come up by themselves in the new look, a page g
   await wall.pass(second);
   assert.equal(frameNow(wall)?.page.id, "morning");
   await wall.key("ArrowRight");
+  await wall.key("Enter");
   assert.equal(frameNow(wall)?.tab.id, "slept");
   await wall.see(() => wall.hub.back());
   await wall.pass(second);

@@ -64,6 +64,16 @@ test("while the phone's frame is fresh the page is held until two minutes after 
   assert.equal(circuitHeldUntil(circuitPage(null, frame, false, 1500), 5000), null);
 });
 
+test("a controller's press, which gives the page two more minutes, doesn't stop a running circuit holding it, and a page opened for less than that is left to go", () => {
+  const asked: number[] = [];
+  const deskWith = (shownMs: number) => ({ keepPage: (_id: string, _at: number, untilAt: number) => (asked.push(untilAt), true), view: () => ({ page: { id: "bench", ageMs: 40_000, shownMs } }) });
+  const page = circuitPage(open, frame, false, 1000);
+  keepCircuitUp(deskWith(40_000 + pageShownMs), page, 100_000);
+  assert.deepEqual(asked, [99_000 + pageShownMs]);
+  keepCircuitUp(deskWith(60_000), page, 100_000);
+  assert.equal(asked.length, 1);
+});
+
 test("keeping the page up asks the desk to hold only the circuit page, and hands the page on unchanged", () => {
   const asked: [string, number, number][] = [];
   const desk = { keepPage: (id: string, at: number, untilAt: number) => (asked.push([id, at, untilAt]), true) };

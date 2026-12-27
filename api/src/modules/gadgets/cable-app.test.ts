@@ -65,7 +65,7 @@ async function house(settings: Record<string, string> = {}, more: { locked?: boo
 test("a press from the cable runs the controller's own button, with its own mapping, reply and screen, and lights that button and no other gadget's", async () => {
   const { app, pad, controller, cabled, onWall } = await house();
   const next = await cabled("right");
-  assert.deepEqual([next.ok, next.did, next.said], [true, "next-page", `Next page: ${next.screen.title}`]);
+  assert.deepEqual([next.ok, next.did, next.said], [true, "menu-right", `Next page: ${next.screen.title}`]);
   assert.notEqual(await onWall(), null, "the wall moved");
   assert.deepEqual(Object.keys(next).sort(), ["again", "did", "hold", "holding", "ok", "said", "screen"], "the very reply it would have over Wi-Fi");
   await cabled("right", "up");
@@ -162,7 +162,7 @@ test("with Pico gadgets switched off nothing is passed on, and the pad itself ca
   const answer = await press(fromServer(pad.token), signed({ button: "right" }));
   assert.deepEqual([answer.statusCode, answer.json()], [404, picoOff]);
   assert.deepEqual((await app.inject({ url: `/gadgets/mine?for=${controller.id}`, headers: fromServer(pad.token) })).json(), picoOff);
-  assert.equal((await press(fromServer(pad.token), { button: "dpad-right" })).json().did, "next-page");
+  assert.equal((await press(fromServer(pad.token), { button: "rstick-right" })).json().did, "next-page");
   await app.close();
 });
 
@@ -200,7 +200,7 @@ test("nothing from the cable is believed without the controller's own signature 
   assert.equal(await onWall(), there, "and nothing ran");
   const heard = (await app.inject({ url: "/gadgets", cookies: phone, headers: page })).json().gadgets.find((one: { id: string }) => one.id === controller.id).heardAt;
   assert.equal(heard, null, "nor did it count as hearing from the controller, so its own count is untouched");
-  assert.equal((await press(from, good)).json().did, "next-page", "the very same press with its own proof runs");
+  assert.equal((await press(from, good)).json().did, "menu-right", "the very same press with its own proof runs");
   assert.equal((await press(from, good)).json().why, "repeat", "once");
   for (const url of [`/gadgets/mine?for=${controller.id}&have=0`, asked("0").replace(/proof=[0-9a-f]{8}/, "proof=00000000"), asked("0", pad.token), asked().concat("&have=0"), `/gadgets/mine?for=${controller.id}&mark=${mark}`, asked("0").replace(mark, "f".repeat(16)), `${asked("0")}&proof=${"0".repeat(64)}`]) {
     const mine = await app.inject({ url, headers: from });

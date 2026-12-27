@@ -32,6 +32,7 @@ Each part has its own notes in `.claude/rules/`, loaded when you open a file the
 | projector, screens, network, whohome, wled, devices, explorer, housemap, roomtwin, wifi, sensors | `house.md` |
 | projector, its LG TVs (`lg:` in `PROJECTOR_TVS`) | `lg-tv.md` |
 | gadgets | `gadgets.md` |
+| controls (the wall's highlight, its menu, Back, what the wall's own screen may ask for) | `controls.md` |
 | gadgets on a Pico: the link, the parts, updates over Wi-Fi, running code | `gadgets-pico.md` |
 | the room box (its sensors, tags and lamp), and reading sensors back | `room-box.md` |
 | jarvislight | `jarvis-light.md` |

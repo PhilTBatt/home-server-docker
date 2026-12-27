@@ -11,13 +11,14 @@ export const pickedSaid = "Picked what's highlighted";
 export const moreSaid = "Tell me more, where the page up has that button";
 export const moreOldLook = "Tell me more is the new wall look's button. In the old look, say what am I looking at";
 export const menuClosed = "Menu closed";
+export const screenOld = "The wall's page on that screen is from before this: open it again, or restart the TV's browser";
 
 export type MenuEntry = { id: string; title: string };
 export type MenuGroup = { name: string; entries: MenuEntry[] };
 export type MenuWay = "up" | "down" | "left" | "right";
 export type PadView = { at: string | null; pick: number; more: number } & RefusedView;
 export type TvShown = { open: string | null; tab: string | null; folder: string | null; menu: { up: boolean; at: string | null; groups: MenuGroup[] } };
-export type TvParts = { wall: () => WallDoes | undefined; list: () => Promise<MenuGroup[]>; stir: () => void; newLook: () => boolean; guest: () => boolean; looking?: Runner; refused?: () => RefusedView };
+export type TvParts = { wall: () => WallDoes | undefined; list: () => Promise<MenuGroup[]>; stir: () => void; newLook: () => boolean; guest: () => boolean; looking?: Runner; refused?: () => RefusedView; drawn?: () => Promise<{ at: string | null; groups: MenuGroup[] } | null> };
 export type Tv = { runner: Runner; up(): boolean; view(): PadView; shown(): Promise<TvShown>; looking(ask: Runner): void };
 
 const idPattern = /^[a-z]{1,20}$/;
@@ -118,7 +119,9 @@ export function createTv(parts: TvParts): Tv {
       if (back.ok) point(folder);
       return back;
     }
+    if (id === "all-of-it" || id === "what-buttons-do") return { ok: false, why: "nothing there", said: screenOld };
     if (id in ways) {
+      if (!up() && (ways[id] === "left" || ways[id] === "right")) return doneOf(ways[id] === "right" ? "Next page" : "Previous page", await does.move(ways[id] === "right" ? "next" : "previous", wallBy), guest);
       if (!up()) return opened(does, "The menu");
       const groups = await parts.list();
       const next = menuStep(groups, at, ways[id]);
@@ -160,6 +163,8 @@ export function createTv(parts: TvParts): Tv {
     view: () => ({ at: up() ? at : null, pick, more, ...parts.refused?.() }),
     async shown() {
       const { open, tab, folder } = parts.wall()?.at() ?? { open: null, tab: null, folder: null };
+      const drawn = (await parts.drawn?.()) ?? null;
+      if (drawn !== null) return { open, tab, folder, menu: { up: true, at: drawn.at, groups: drawn.groups } };
       const menuUp = up();
       return { open, tab, folder, menu: { up: menuUp, at, groups: menuUp ? await parts.list() : [] } };
     },

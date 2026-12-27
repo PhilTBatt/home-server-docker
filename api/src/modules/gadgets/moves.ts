@@ -11,7 +11,7 @@ export type MoveEntry = { id: string; name: string; suits: readonly Suits[]; tak
 export type MoveRef = { move: string; with?: string | number };
 
 export const pageAgainMs = 600;
-export const menuAgainMs = 180;
+export const menuAgainMs = 150;
 export const holdAfterMs = 400;
 export const talkAfterMs = 250;
 
@@ -26,12 +26,14 @@ const listed: readonly MoveEntry[] = [
   { id: "home", name: "Home", suits: ["press", "hold"], group: "wall" },
   { id: "open-page", name: "Open a page", suits: ["press", "hold"], takes: "page", group: "wall" },
   { id: "menu", name: "The menu", suits: ["press", "hold"], group: "tv" },
-  { id: "pick", name: "Pick what's highlighted", suits: ["press"], group: "tv" },
+  { id: "pick", name: "Choose what's highlighted", suits: ["press"], group: "tv" },
   { id: "tell-me-more", name: "Tell me more", suits: ["press", "hold"], group: "tv" },
-  { id: "menu-up", name: "Menu: up", suits: ["press"], group: "tv", again: menuAgainMs },
-  { id: "menu-down", name: "Menu: down", suits: ["press"], group: "tv", again: menuAgainMs },
-  { id: "menu-left", name: "Menu: left", suits: ["press"], group: "tv", again: menuAgainMs },
-  { id: "menu-right", name: "Menu: right", suits: ["press"], group: "tv", again: menuAgainMs },
+  { id: "all-of-it", name: "Everything you can do with it", suits: ["press", "hold"], group: "tv" },
+  { id: "what-buttons-do", name: "What every button does here", suits: ["press", "hold"], group: "tv" },
+  { id: "menu-up", name: "Move the highlight up", suits: ["press"], group: "tv", again: menuAgainMs },
+  { id: "menu-down", name: "Move the highlight down", suits: ["press"], group: "tv", again: menuAgainMs },
+  { id: "menu-left", name: "Move the highlight left", suits: ["press"], group: "tv", again: menuAgainMs },
+  { id: "menu-right", name: "Move the highlight right", suits: ["press"], group: "tv", again: menuAgainMs },
   { id: "menu-close", name: "Close the menu", suits: ["press"], group: "tv" },
   { id: "scene", name: "Set a room scene", suits: ["press", "hold"], takes: "scene", group: "house" },
   { id: "lights-on", name: "Lights on", suits: ["press", "hold"], group: "house" },
@@ -83,7 +85,7 @@ export function runsAny(kind: GadgetKind): boolean {
 
 export const whys = ["guest", "locked", "switched off", "nothing there", "repeat", "late", "never", "failed"] as const;
 export type Why = (typeof whys)[number];
-export type RunAsk = { move: MoveEntry; how: "press" | "hold" | "again" | "let-go" | "lost" | "turn"; with?: string | number; gadget: Gadget; button: string };
+export type RunAsk = { move: MoveEntry; how: "press" | "hold" | "again" | "let-go" | "lost" | "turn"; with?: string | number; gadget: Gadget; button: string; ago?: number; pad?: string | null };
 export type RunDone = { ok: true; said: string; holding?: true; live?: () => boolean; end?: (how: "let-go" | "lost") => Promise<RunDone> } | { ok: false; said: string; why: Why };
 export type Runner = (ask: RunAsk) => Promise<RunDone>;
 

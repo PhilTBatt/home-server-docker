@@ -16,8 +16,8 @@ export const nothingOpen = { error: "Nothing is open on the wall, so there's not
 export const atTheTop = { error: "That's the top: the map of every page is already up" };
 export const noOtherTab = { error: "There's no other tab here to move to" };
 export const nothingBeside = { error: "There's nothing beside this to move to" };
-export const besideInFolder = { error: `${nothingBeside.error}: swipe up for its folder` };
-export const besideTheMap = { error: `${nothingBeside.error}: swipe down to close it` };
+export const besideInFolder = { error: `${nothingBeside.error}: it's the only page in its folder just now` };
+export const besideTheMap = { error: `${nothingBeside.error}: every page is on this one` };
 
 export type Level = { open: string | null; folder: string | null };
 

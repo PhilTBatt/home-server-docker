@@ -1,0 +1,467 @@
+// @ts-check
+import assert from "node:assert/strict";
+import test from "node:test";
+import { PageDocument } from "./page-dom.js";
+import { litMs, sayMs, stripMs } from "./wall-controls.js";
+import { askGraceMs, createWallControls, menuEveryMs, ownLeadMs } from "./wall-controls-show.js";
+
+/** @param {string} kind @param {string} key @param {number} left @param {number} top */
+const at = (kind, key, left, top) => ({ kind, key, box: { left, top, width: 100, height: 50 } });
+const things = [at("tab", "next", 60, 630), at("tab", "server", 200, 630), at("spot", "tile", 900, 300), at("more", "more", 1040, 630)];
+const menu = { sections: [{ id: "favourites", title: "Favourites", tone: "next", items: [{ id: "fav-train", title: "Trains", do: { open: "train" }, star: true }] }, { id: "pages", title: "Every page", tone: "civic", items: [{ id: "page-train", title: "Trains", do: { open: "train" }, star: true }, { id: "page-sky", title: "Tonight's sky", do: { open: "sky" } }] }, { id: "music", title: "Music", tone: "media", items: [{ id: "next", title: "Next song", do: { run: "music-next" } }] }] };
+const by = { kind: "pad", buttons: { a: { press: "pick" }, b: { press: "close", hold: "home" }, x: { press: "tell-me-more" }, y: { press: "all-of-it" }, menu: { press: "menu" }, view: { press: "what-buttons-do" } } };
+
+/** @param {any} [options] */
+function wall(options = {}) {
+  const page = new PageDocument("");
+  Object.defineProperty(globalThis, "document", { value: page, configurable: true, writable: true });
+  const box = page.createElement("div");
+  let now = 1_000;
+  /** @type {{ at: number, run: () => void }[]} */
+  let timers = [];
+  /** @type {any} */
+  const on = { things, place: { page: "home", title: "Home", tab: "next", tabs: 2, opening: false, open: false }, more: "Tell me more", menu: { status: 200, body: menu }, ask: { status: 200, body: { ok: true } }, back: false, opens: null, ...options };
+  /** @type {any[]} */
+  const asked = [], tapped = [], missed = [], told = [];
+  let menus = 0, tells = 0;
+  const controls = createWallControls(/** @type {any} */ ({
+    box, targets: () => on.things, place: () => on.place, now: () => now, still: () => false, locked: () => on.locked === true,
+    words: (/** @type {any} */ one) => ({ title: one.key, choose: one.kind === "more" ? "Tell me more" : "Open", ...(one.kind === "tab" && one.key === on.place.tab ? { now: "That's the one showing" } : {}) }),
+    tap: (/** @type {any} */ one) => {
+      tapped.push(one.key);
+      return one.kind === "spot" ? on.opens : null;
+    },
+    more: () => on.more, tellMore: () => void tells++, putBack: () => on.back,
+    ask: async (/** @type {any} */ body) => {
+      asked.push(body);
+      if (on.ask instanceof Error) throw on.ask;
+      return on.ask;
+    },
+    menu: async () => {
+      menus++;
+      if (on.menu instanceof Error) throw on.menu;
+      return on.menu;
+    },
+    ...(options.answer === undefined ? {} : { answer: async (/** @type {string} */ id, /** @type {boolean} */ yes) => {
+      asked.push({ id, yes });
+      return on.answer;
+    } }),
+    missed: (/** @type {string} */ where, /** @type {string} */ why) => void missed.push([where, why]),
+    changed: (/** @type {string} */ what) => void told.push(what),
+    used: () => undefined,
+    later: (/** @type {() => void} */ run, /** @type {number} */ ms) => void timers.push({ at: now + ms, run }),
+  }));
+  const find = (/** @type {string} */ name) => /** @type {any} */ (box.querySelector(`.${name}`));
+  let n = 0;
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) await new Promise((done) => setImmediate(done));
+  };
+  controls.take({ boot: "k1", n: 0, lead: true, by });
+  return {
+    controls, on, asked, tapped, missed, told, settle,
+    menus: () => menus, tells: () => tells,
+    async press(/** @type {string[]} */ ...dos) {
+      const steps = dos.map((what) => ({ n: ++n, do: what, agoMs: 5 }));
+      controls.take({ boot: "k1", n, lead: true, by, steps });
+      await settle();
+    },
+    take: (/** @type {any} */ more) => controls.take({ boot: "k1", n, lead: true, by, ...more }),
+    async pass(/** @type {number} */ ms, /** @type {boolean} */ redrawn = true) {
+      now += ms;
+      const due = timers.filter((one) => one.at <= now);
+      timers = timers.filter((one) => one.at > now);
+      for (const one of due) one.run();
+      await settle();
+      if (redrawn) controls.paint();
+    },
+    ring: () => (find("ct-ring").hidden ? null : find("ct-ring").style.transform),
+    strip: () => (find("ct-strip").hidden ? "" : find("ct-strip").textContent),
+    drawer: () => (find("ct-drawer").hidden ? null : { title: find("ct-title").textContent, rows: [...find("ct-list").children].map((/** @type {any} */ row) => row.textContent), on: [...find("ct-list").children].find((/** @type {any} */ row) => row.classList.contains("ct-on"))?.textContent ?? null }),
+  };
+}
+
+const ringAt = (/** @type {number} */ left, /** @type {number} */ top) => `translate(${left - 5}px, ${top - 5}px)`;
+
+test("nothing's drawn until something's pressed, a direction shows the highlight and moves it at once, and the strip then the highlight go when it's left alone", async () => {
+  const one = wall();
+  assert.deepEqual([one.ring(), one.strip(), one.drawer()], [null, "", null]);
+  await one.press("right");
+  assert.equal(one.ring(), ringAt(200, 630));
+  assert.equal(one.strip(), "AOpenXTell me moreYMore☰Menu", "no Back on Home, where there's nowhere to go");
+  await one.pass(stripMs + 1);
+  assert.deepEqual([one.ring(), one.strip()], [ringAt(200, 630), ""]);
+  await one.press("up");
+  assert.deepEqual([one.ring(), one.strip() === ""], [ringAt(900, 300), false]);
+  await one.pass(litMs + 1);
+  assert.deepEqual([one.ring(), one.strip()], [null, ""]);
+});
+
+test("several presses in one go are each done, in order", async () => {
+  const one = wall();
+  await one.press("right", "up", "down");
+  assert.equal(one.ring(), ringAt(1040, 630));
+});
+
+test("the first A after a rest only shows where the highlight is; the next one chooses, and a tab that's up already says so", async () => {
+  const one = wall();
+  await one.press("choose");
+  assert.deepEqual([one.tapped, one.ring()], [[], ringAt(60, 630)]);
+  await one.press("choose");
+  assert.deepEqual([one.tapped, one.strip().startsWith("That's the one showing")], [[], true]);
+  await one.press("right", "choose");
+  assert.deepEqual(one.tapped, ["server"]);
+});
+
+test("choosing something that opens a page asks the hub for it with the press it came from, and says so if the hub won't", async () => {
+  const one = wall({ opens: "server" });
+  await one.press("up", "choose");
+  assert.deepEqual(one.asked, [{ press: 2, open: "server" }]);
+  one.on.ask = { status: 409, body: { error: "Guests are here" } };
+  await one.press("choose");
+  assert.match(one.strip(), /^Guests are here/);
+  one.on.ask = new Error("gone");
+  await one.press("choose");
+  assert.match(one.strip(), /^The hub isn't answering/);
+  assert.deepEqual(one.missed, [["home", "hub said no"], ["home", "hub said no"]]);
+});
+
+test("a press that can do nothing says why in a few words, and the hub's told only the page and which of a few reasons", async () => {
+  const one = wall();
+  await one.press("left");
+  assert.match(one.strip(), /^Nothing that way/);
+  one.on.things = [];
+  await one.press("choose");
+  assert.match(one.strip(), /^There's nothing to choose on this page/);
+  assert.equal(one.ring(), null, "a page with nothing to choose has no highlight");
+  one.on.place = { page: "train", title: "Trains", tab: null, tabs: 0, opening: true, open: true };
+  await one.press("right");
+  assert.match(one.strip(), /^Still opening/);
+  one.on.more = null;
+  await one.press("more");
+  assert.match(one.strip(), /no more to tell/);
+  assert.deepEqual(one.missed, [["home", "nothing that way"], ["home", "nothing to choose"], ["train", "still opening"], ["train", "nothing to choose"]]);
+  await one.pass(sayMs + 1);
+  assert.doesNotMatch(one.strip(), /no more/);
+});
+
+test("Back goes back a step: what's turned over on the page first, then the page he came from, with the highlight where he left it", async () => {
+  const one = wall();
+  await one.press("up");
+  one.on.place = { page: "server", title: "Server", tab: "a", tabs: 1, opening: false, open: true };
+  one.on.things = [at("spot", "city", 700, 200), at("spot", "disk", 850, 200)];
+  await one.press("right");
+  assert.equal(one.ring(), ringAt(850, 200), "a page he's just come to starts on its first thing");
+  one.on.back = true;
+  await one.press("back");
+  assert.deepEqual(one.asked, []);
+  one.on.back = false;
+  await one.press("back");
+  assert.deepEqual(one.asked, [{ press: 4, back: true }]);
+  one.on.place = { page: "home", title: "Home", tab: "next", tabs: 2, opening: false, open: false };
+  one.on.things = things;
+  one.controls.paint();
+  assert.equal(one.ring(), ringAt(900, 300));
+  await one.press("back");
+  assert.match(one.strip(), /^You're on Home/);
+  assert.equal(one.asked.length, 1);
+});
+
+test("the menu slides over with favourites first, walks into a part and back out, and B puts it away with the highlight where it was", async () => {
+  const one = wall();
+  await one.press("up", "menu");
+  assert.deepEqual(one.drawer(), { title: "Menu", rows: ["Trains", "Every page›", "Music›"], on: "Trains" });
+  assert.equal(one.ring(), null, "one highlight at a time");
+  assert.deepEqual([one.controls.urgent(), one.told.at(-1)], ["menu/", "now"], "the hub hears at once, so the next press goes to the menu");
+  await one.press("down", "choose");
+  assert.deepEqual([one.drawer()?.title, one.drawer()?.on], ["Every page", "Trains★"]);
+  await one.press("down", "back");
+  assert.deepEqual([one.drawer()?.title, one.drawer()?.on], ["Menu", "Every page›"]);
+  await one.press("back");
+  assert.deepEqual([one.drawer(), one.ring(), one.asked], [null, ringAt(900, 300), []]);
+});
+
+test("a page picked in the menu puts it away and opens; something to do is done with the menu left up, and says it's done", async () => {
+  const one = wall();
+  await one.settle();
+  await one.press("menu", "down", "down", "choose", "choose");
+  assert.deepEqual([one.asked, one.drawer()?.title], [[{ press: 5, run: "music-next" }], "Music"]);
+  assert.match(one.strip(), /^Done: Next song/);
+  await one.press("back", "up", "choose", "choose");
+  assert.deepEqual([one.asked.at(-1), one.drawer()], [{ press: 9, open: "train" }, null]);
+});
+
+test("a menu the hub can't give says so and fills in when it can, and it's asked for again only when it's getting old", async () => {
+  const one = wall({ menu: new Error("gone") });
+  await one.press("menu");
+  assert.deepEqual(one.drawer()?.rows, ["The hub isn't answering just now"]);
+  await one.press("choose");
+  assert.match(one.strip(), /nothing to choose here yet/);
+  one.on.menu = { status: 200, body: menu };
+  await one.press("back");
+  await one.pass(2_500);
+  await one.press("menu");
+  assert.equal(one.drawer()?.rows.length, 3);
+  const before = one.menus();
+  await one.press("down", "up", "down");
+  assert.equal(one.menus(), before);
+  await one.pass(menuEveryMs + 1);
+  await one.press("down");
+  assert.equal(one.menus(), before + 1);
+});
+
+test("Y lists everything he can do with what's highlighted, and on a page in the menu, whether to keep it in favourites", async () => {
+  const one = wall({ opens: "server" });
+  await one.press("up", "all");
+  assert.deepEqual(one.drawer(), { title: "tile", rows: ["Open", "Tell me more", "The menu", "What every button does"], on: "Open" });
+  await one.press("choose");
+  assert.deepEqual([one.drawer(), one.asked], [null, [{ press: 3, open: "server" }]]);
+  await one.press("menu", "down", "choose", "down", "all");
+  assert.deepEqual(one.drawer(), { title: "Tonight's sky", rows: ["Open it", "Keep Tonight's sky in favourites"], on: "Open it" });
+  await one.press("down", "choose");
+  assert.deepEqual(one.asked.at(-1), { press: 10, star: "sky", on: true });
+  assert.equal(one.drawer()?.title, "Every page", "and he's back where he was in the list");
+  assert.match(one.strip(), /^Kept in favourites/);
+});
+
+test("View lists what every button does here and goes away with the same button", async () => {
+  const one = wall();
+  await one.press("right", "buttons");
+  assert.deepEqual(one.drawer(), { title: "What the buttons do here", rows: ["AOpen", "BNothing: you're on Home; held, go Home", "XTell me more", "YEverything you can do with it", "☰The menu", "ViewThis list"], on: null });
+  await one.press("buttons");
+  assert.equal(one.drawer(), null);
+});
+
+test("a button that isn't about the screen only wakes the strip, with its name, and one that opens a page puts the menu away", async () => {
+  const one = wall();
+  await one.press("menu");
+  one.controls.take({ boot: "k1", n: 2, lead: true, by, steps: [{ n: 2, do: "used", agoMs: 0, name: "Next song" }] });
+  assert.deepEqual([one.drawer()?.title, one.strip().startsWith("Next song")], ["Menu", true]);
+  one.controls.take({ boot: "k1", n: 3, lead: true, by, steps: [{ n: 3, do: "used", agoMs: 0, away: true }] });
+  assert.equal(one.drawer(), null);
+});
+
+test("another screen leading takes the highlight, menu and strip off this one, and the TV's own remote brings them back here", async () => {
+  const one = wall();
+  await one.press("right");
+  one.controls.take({ boot: "k1", n: 1, lead: false, by });
+  one.controls.paint();
+  assert.deepEqual([one.ring(), one.strip()], [null, ""]);
+  one.controls.press("right", { press: null, device: "remote" });
+  assert.equal(one.ring(), ringAt(1040, 630));
+  assert.match(one.strip(), /^OKTell me more/);
+  assert.equal(one.controls.tells().usedMs, 0, "and the hub's told, so a pad pressed next comes here too");
+});
+
+test("left from the left edge on the remote opens the menu, since a remote has no menu button to count on", () => {
+  const one = wall();
+  one.controls.press("up", { press: null, device: "remote" });
+  one.controls.press("left", { press: null, device: "remote" });
+  one.controls.press("left", { press: null, device: "remote" });
+  one.controls.press("left", { press: null, device: "remote" });
+  assert.equal(one.drawer()?.title, "Menu");
+});
+
+test("when he asks shall I, the strip says yes and no on the screen that's leading, and tells the hub it's showing; one that needs more than a button says so", async () => {
+  const one = wall();
+  await one.press("right");
+  assert.equal(one.controls.tells().ask, null);
+  await one.press("back");
+  assert.match(one.strip(), /^You're on Home/);
+  one.take({ ask: { id: "q1", can: true } });
+  one.controls.paint();
+  assert.deepEqual([one.strip(), one.controls.tells().ask, one.controls.urgent()], ["AYesBNo", "q1", "/q1"], "with nothing left over from the press before it");
+  one.take({ ask: { id: "q2", can: false } });
+  one.controls.paint();
+  assert.equal(one.strip(), "This one needs your voice or your phoneBNo");
+  one.controls.take({ boot: "k1", n: 1, lead: false, by, ask: { id: "q2", can: true } });
+  one.controls.paint();
+  assert.deepEqual([one.strip(), one.controls.tells().ask], ["", null], "never on a screen that isn't leading");
+});
+
+test("words from the hub about a refused button come up on the strip for as long as the hub says", async () => {
+  const one = wall();
+  await one.press("right");
+  one.controls.take({ boot: "k1", n: 1, lead: true, by }, { said: "Hold to talk is switched off", leftMs: 1_200 });
+  one.controls.paint();
+  assert.match(one.strip(), /^Hold to talk is switched off/);
+  await one.pass(1_201);
+  assert.doesNotMatch(one.strip(), /switched off/);
+});
+
+test("a hub that sends no controls, or odd ones, leads nothing and breaks nothing; a lockdown forgets the menu and where he was", async () => {
+  const one = wall();
+  await one.press("menu");
+  one.controls.forget();
+  assert.deepEqual([one.drawer(), one.ring(), one.strip()], [null, null, ""]);
+  for (const odd of [undefined, null, {}, { boot: "k1", n: "4", lead: true }]) assert.equal(one.controls.take(odd), false);
+  one.controls.paint();
+  assert.equal(one.controls.leading(), false);
+});
+
+test("a controller read on this very screen moves its highlight at once, by his own buttons, and one the hub hears too is done once", async () => {
+  const one = wall();
+  one.controls.take({ boot: "k1", n: 0, lead: false });
+  one.controls.own({ kind: "pad", buttons: { b: { press: "pick" }, a: { press: "close" } } });
+  one.controls.press("right", { press: null, device: "pad", here: true });
+  assert.deepEqual([one.ring(), one.strip()], [ringAt(200, 630), "BOpen"], "with no need to be told it leads, and his own buttons on the strip");
+  assert.equal(one.controls.tells().usedMs, 0, "and the hub hears it was used");
+  one.controls.take({ boot: "k1", n: 1, lead: true, by, steps: [{ n: 1, do: "right", agoMs: 30 }] });
+  assert.equal(one.ring(), ringAt(200, 630));
+  one.controls.take({ boot: "k1", n: 2, lead: true, by, steps: [{ n: 2, do: "right", agoMs: 30 }] });
+  assert.equal(one.ring(), ringAt(1040, 630), "the next one is its own press");
+});
+
+test("a yes or no on this screen's own controller goes to the hub with the question it was for, only once it's showing, and never one that needs more than a button", async () => {
+  const one = wall({ answer: { status: 200, body: { ok: true, said: "Told him yes" } } });
+  one.controls.own(by);
+  one.controls.press("right", { press: null, device: "pad", here: true });
+  one.take({ ask: { id: "q1", can: true } });
+  one.controls.press("choose", { press: null, device: "pad", here: true });
+  assert.deepEqual([one.asked, one.tapped], [[], ["server"]], "the question hadn't been drawn yet, so that A was for the page");
+  await one.pass(800);
+  one.controls.press("choose", { press: null, device: "pad", here: true });
+  await one.settle();
+  assert.deepEqual(one.asked, [{ id: "q1", yes: true }]);
+  assert.match(one.strip(), /Told him yes/);
+  one.take({ ask: { id: "q2", can: false } });
+  await one.pass(800);
+  one.controls.press("choose", { press: null, device: "pad", here: true });
+  one.controls.press("back", { press: null, device: "pad", here: true });
+  assert.deepEqual(one.asked.slice(1), [{ id: "q2", yes: false }]);
+  one.take({});
+  await one.settle();
+  one.controls.asks({ id: "mine", can: true });
+  assert.deepEqual([one.strip().includes("AYes"), one.controls.tells().ask], [true, null], "one asked through this phone is this phone's own, and the hub isn't told it's showing");
+  await one.pass(askGraceMs - 100);
+  one.controls.press("choose", { press: null, device: "pad", here: true });
+  assert.match(one.strip(), /too soon/);
+  assert.equal(one.asked.length, 2);
+  await one.pass(800);
+  one.controls.press("choose", { press: null, device: "pad", here: true });
+  assert.deepEqual(one.asked.at(-1), { id: "mine", yes: true });
+});
+
+test("the TV's remote and the trackpad are never shown a yes, since only a controller's button can say it", async () => {
+  const one = wall();
+  one.controls.press("right", { press: null, device: "remote" });
+  one.take({ ask: { id: "q1", can: true } });
+  one.controls.paint();
+  assert.deepEqual([one.strip().startsWith("OK"), one.controls.tells().ask], [true, null]);
+});
+
+test("the menu goes by itself when the page under it changes, when another screen's in charge, and when nobody's touched it for a minute", async () => {
+  const one = wall();
+  await one.settle();
+  await one.press("menu");
+  one.on.place = { page: "weather", title: "Weather", tab: null, tabs: 1, opening: false, open: true };
+  one.controls.paint();
+  assert.equal(one.drawer(), null, "he said show me the weather, and there it is");
+  await one.press("menu");
+  one.controls.take({ boot: "k1", n: 9, lead: false, by });
+  one.controls.paint();
+  assert.equal(one.drawer(), null);
+  const mine = wall();
+  await mine.settle();
+  mine.controls.press("menu", { press: null, device: "remote" });
+  mine.controls.take({ boot: "k1", n: 0, lead: false, by });
+  mine.controls.paint();
+  assert.equal(mine.drawer()?.title, "Menu", "the remote was only just used here, so the hub's old answer doesn't count yet");
+  await mine.pass(ownLeadMs + 1);
+  mine.controls.take({ boot: "k1", n: 0, lead: false, by });
+  mine.controls.paint();
+  assert.equal(mine.drawer(), null);
+  const left = wall();
+  await left.settle();
+  await left.press("menu");
+  await left.pass(litMs - 1_000);
+  assert.equal(left.drawer()?.title, "Menu");
+  await left.pass(1_001);
+  assert.equal(left.drawer(), null, "a still, bright menu never stays on the TV all night");
+  assert.equal(left.told.at(-1), "now");
+});
+
+test("in a lockdown no press opens or says anything", async () => {
+  const one = wall({ locked: true });
+  await one.press("menu", "right", "all");
+  one.controls.press("left", { press: null, device: "remote" });
+  assert.deepEqual([one.drawer(), one.ring(), one.strip()], [null, null, ""]);
+});
+
+test("the highlight comes back to where he left it even when the page's tabs are there before its drawing, until he moves it himself", async () => {
+  const one = wall();
+  await one.press("up");
+  one.on.place = { page: "server", title: "Server", tab: "a", tabs: 1, opening: false, open: true };
+  one.on.things = [at("spot", "city", 700, 200)];
+  await one.press("back");
+  one.on.place = { page: "home", title: "Home", tab: "next", tabs: 2, opening: false, open: false };
+  one.on.things = things.filter((thing) => thing.kind !== "spot");
+  one.controls.paint();
+  assert.equal(one.ring(), ringAt(60, 630), "the tab, while there's nothing else");
+  one.on.things = things;
+  await one.pass(40, false);
+  assert.equal(one.ring(), ringAt(900, 300), "as soon as it's drawn, with nothing else to wake it");
+  one.on.place = { page: "sky", title: "Sky", tab: "a", tabs: 2, opening: false, open: true };
+  one.on.things = [at("tab", "a", 60, 630), at("tab", "b", 200, 630)];
+  await one.press("right");
+  one.on.things = [at("spot", "moon", 500, 300), ...one.on.things];
+  one.controls.paint();
+  assert.equal(one.ring(), ringAt(200, 630), "one he moved himself stays put");
+});
+
+test("something looked at closer leaves the list, so the highlight waits on what's nearest and goes back to it after", async () => {
+  const one = wall();
+  const deals = [at("spot", "one", 400, 100), at("spot", "two", 400, 200), at("spot", "three", 400, 300), at("tab", "a", 60, 630)];
+  one.on.things = deals;
+  one.on.place = { page: "dealwatch", title: "Deals", tab: "a", tabs: 1, opening: false, open: true };
+  await one.press("used", "down");
+  assert.equal(one.ring(), ringAt(400, 200));
+  await one.press("choose");
+  one.on.things = deals.filter((thing) => thing.key !== "two");
+  one.controls.paint();
+  assert.ok([ringAt(400, 100), ringAt(400, 300)].includes(one.ring() ?? ""), "not away down at the tabs");
+  one.on.things = deals;
+  one.controls.paint();
+  assert.equal(one.ring(), ringAt(400, 200));
+});
+
+test("a page he keeps shows as kept as soon as the hub has it, and asks for the menu only after", async () => {
+  const one = wall();
+  await one.settle();
+  await one.press("menu", "down", "choose", "down", "all", "down");
+  const before = one.menus();
+  one.on.menu = { status: 200, body: { sections: [menu.sections[0], { ...menu.sections[1], items: menu.sections[1].items.map((item) => ({ ...item, star: true })) }] } };
+  await one.press("choose");
+  await one.settle();
+  assert.equal(one.menus(), before + 1);
+  assert.deepEqual(one.drawer()?.rows, ["Trains★", "Tonight's sky★"]);
+});
+
+test("words too long to share the strip have it to themselves, and it's never drawn empty", async () => {
+  const one = wall({ ask: { status: 409, body: { error: "The room lights were switched off at the wall, so there's nothing for the hub to turn on." } }, opens: "server" });
+  await one.press("up", "choose");
+  assert.equal(one.strip(), "The room lights were switched off at the wall, so there's nothing for the hub to turn on.");
+  one.on.things = [];
+  one.on.place = { page: "home", title: "Home", tab: null, tabs: 0, opening: false, open: false };
+  await one.pass(sayMs + 1);
+  one.controls.take({ boot: "k2", n: 0, lead: true, by: { kind: "touch", buttons: {} } });
+  one.controls.take({ boot: "k2", n: 1, lead: true, by: { kind: "touch", buttons: {} }, steps: [{ n: 1, do: "used", agoMs: 0 }] });
+  assert.equal(one.strip(), "");
+});
+
+test("in the menu a press with nothing to do says what would, by the button or key he's using", async () => {
+  const one = wall();
+  await one.settle();
+  await one.press("menu", "right");
+  assert.match(one.strip(), /^A chooses it/);
+  one.controls.press("left", { press: null, device: "remote" });
+  assert.match(one.strip(), /^Back puts this away/);
+  one.controls.press("right", { press: null, device: "remote" });
+  assert.match(one.strip(), /^OK chooses it/);
+});
+
+test("from the trackpad the list of what he can do leaves out what every button does, since it has none", async () => {
+  const one = wall();
+  one.controls.take({ boot: "k3", n: 0, lead: true, by: { kind: "touch", buttons: {} } });
+  one.controls.take({ boot: "k3", n: 1, lead: true, by: { kind: "touch", buttons: {} }, steps: [{ n: 1, do: "all", agoMs: 0 }] });
+  assert.equal(one.drawer()?.rows.includes("What every button does"), false);
+});

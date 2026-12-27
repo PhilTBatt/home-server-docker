@@ -1,0 +1,115 @@
+import type { FastifyInstance } from "fastify";
+import type { GadgetsSetUp } from "../gadgets/setup.js";
+import type { Gadget } from "../gadgets/gadgets.js";
+import type { RunAsk, RunDone } from "../gadgets/moves.js";
+import type { MenuGroup } from "../gadgets/tv-moves.js";
+import type { JarvisDesk } from "../wall/jarvis.js";
+import { pageShownMs, shownMsOf } from "../wall/pages.js";
+import { menuOf, type Menu, type MenuParts } from "./menu.js";
+import { createMissed, type Missed } from "./missed.js";
+import { createMenuOrder, usualOrder, type MenuOrderStore } from "./order.js";
+import { controlsRoutes, noScreen, phoneGadget, type Favourites } from "./routes.js";
+import { byOf, createControls, type Controls, type StepDo, type WallControls } from "./steps.js";
+
+export const screenDos: Readonly<Record<string, StepDo>> = { "menu-up": "up", "menu-down": "down", "menu-left": "left", "menu-right": "right", pick: "choose", close: "back", "menu-close": "back", menu: "menu", "all-of-it": "all", "what-buttons-do": "buttons", "tell-me-more": "more" };
+export const stepSaid: Readonly<Record<StepDo, string>> = { up: "Up", down: "Down", left: "Left", right: "Right", choose: "Chosen", back: "Back", more: "Tell me more", all: "What you can do with it", menu: "The menu", buttons: "What every button does", used: "" };
+export const toldKinds: readonly Gadget["kind"][] = ["pad", "controller"];
+export const notTold: readonly string[] = ["talk"];
+export const usedNowMs = 2_000;
+export const screenAwayMs = 10 * 60_000;
+
+export type ControlsWiring = {
+  prefix: string;
+  on: boolean;
+  gadgets: Pick<GadgetsSetUp, "gadgets" | "presses" | "onScreen" | "runnerOf" | "wallNow" | "menuUp">;
+  desk: JarvisDesk;
+  tvUp: () => boolean;
+  menu: Omit<MenuParts, "order" | "guest">;
+  pageThere: (id: string) => boolean;
+  favourites: () => Favourites;
+  origins: readonly string[];
+  guest: () => boolean;
+  locked: () => boolean;
+  now?: () => number;
+  orderFile?: string;
+  missedFile?: string;
+};
+export type ControlsSetUp = { controls: Controls; order: MenuOrderStore; missed: Missed; wall: WallControls; menu: () => Promise<Menu>; drawn: () => Promise<{ at: string | null; groups: MenuGroup[] } | null> };
+
+export function setUpControls(app: FastifyInstance, wiring: ControlsWiring): ControlsSetUp {
+  const now = wiring.now ?? (() => Date.now());
+  const controls = createControls({ stir: () => wiring.desk.stir() });
+  const order = createMenuOrder({ file: wiring.orderFile, note: (line) => app.log.warn({ controls: { event: "order" } }, line) });
+  const missed = createMissed({ file: wiring.missedFile, note: (line) => app.log.warn({ controls: { event: "missed" } }, line) });
+  const { gadgets } = wiring;
+  const menu = () => menuOf({ ...wiring.menu, order: order.now, guest: wiring.guest });
+  const allowed = () => menuOf({ ...wiring.menu, order: () => usualOrder, guest: wiring.guest });
+
+  const keepPage = (at: number) => {
+    const open = wiring.desk.view(at).page;
+    if (open !== null && open.ageMs < shownMsOf(open)) wiring.desk.keepPage?.(open.id, at, at + pageShownMs);
+  };
+  const step = (what: StepDo, gadget: Gadget, button: string, more: { by?: Parameters<Controls["press"]>[0]["by"]; ago?: number } = {}): Promise<RunDone> | null => {
+    const at = now();
+    if (controls.lead(at) === null) return null;
+    keepPage(at);
+    controls.press({ do: what, from: { gadget: { id: gadget.id, kind: gadget.kind, name: gadget.name }, button }, at: at - (more.ago ?? 0), ...(more.by === undefined ? {} : { by: more.by }) });
+    return Promise.resolve({ ok: true, said: stepSaid[what] });
+  };
+  const told = (name: string | undefined, away: boolean) => {
+    const at = now();
+    if (controls.lead(at) === null) return;
+    keepPage(at);
+    controls.press({ do: "used", from: null, at, ...(name === undefined ? {} : { name }), ...(away ? { away: true as const } : {}) });
+  };
+  const runnerOf = (group: Parameters<GadgetsSetUp["runnerOf"]>[0]): ReturnType<GadgetsSetUp["runnerOf"]> => {
+    const run = gadgets.runnerOf(group);
+    return (ask) => {
+      gadgets.presses.moved(ask.move.id);
+      return run(ask);
+    };
+  };
+  const buttonsOf = (ask: RunAsk) => byOf(ask.gadget.kind, gadgets.presses.buttonsOf(ask.gadget, ask.pad ?? null));
+
+  gadgets.onScreen({
+    first(ask) {
+      const what = screenDos[ask.move.id];
+      if (what === undefined || ask.how === "let-go" || ask.how === "lost") return null;
+      if (controls.lead(now()) === null && controls.seenLately(now(), screenAwayMs)) return { ok: false, why: "nothing there", said: noScreen.error };
+      if (what === "more" && gadgets.wallNow()?.at().more === false && controls.drawer(now()) === null) return null;
+      if (!toldKinds.includes(ask.gadget.kind)) return step(what, ask.gadget, ask.button, { ago: ask.ago });
+      return step(what, ask.gadget, ask.button, { by: buttonsOf(ask), ago: ask.ago });
+    },
+    after(ask, done) {
+      if (!done.ok || !toldKinds.includes(ask.gadget.kind) || notTold.includes(ask.move.id) || ask.how === "let-go" || ask.how === "lost") return;
+      told(ask.move.name, ask.move.group === "wall");
+    },
+  });
+  gadgets.menuUp(() => controls.drawer(now()) !== null || wiring.tvUp());
+
+  app.addHook("onReady", async () => {
+    await Promise.all([order.load(), missed.load()]);
+  });
+  app.register(controlsRoutes, { prefix: wiring.prefix, on: wiring.on, controls, wall: gadgets.wallNow, runner: runnerOf, menu, allowed, order, missed, pageThere: wiring.pageThere, favourites: wiring.favourites, step: (what, gadget, button) => step(what, gadget, button, { by: { kind: "touch", buttons: {} } }), moved: (name) => told(name, true), origins: wiring.origins, guest: wiring.guest, locked: wiring.locked, now });
+
+  return {
+    controls,
+    order,
+    missed,
+    menu,
+    wall: {
+      polled(screen, at) {
+        const left = controls.polled(screen.id, screen.says, at);
+        if (screen.says.usedMs !== null && screen.says.usedMs < usedNowMs && controls.lead(at) === screen.id) keepPage(at);
+        return left;
+      },
+      view: (id, at) => controls.view(id, at, null),
+    },
+    async drawn() {
+      const open = controls.drawer(now());
+      if (open === null || open.drawer !== "menu") return null;
+      return { at: open.on, groups: (await menu()).sections.map((section) => ({ name: section.title, entries: section.items.map((item) => ({ id: item.id, title: item.title })) })) };
+    },
+  };
+}
+export { phoneGadget };

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handClock } from "./wall-look-canvas-rig.js";
 import { full } from "./wall-look-fixtures/home.js";
-import { askAgainIn, askAgainMost, askAgainMs, createLookFeed, homeEveryMs, oddMost, joined, keptAnswerMs, mostKeptPages, pageEveryMs, quickPages } from "./wall-look-feed.js";
+import { askAgainIn, askAgainMost, askAgainMs, createLookFeed, homeEveryMs, joined, keptAnswerMs, mostKeptPages, pageEveryMs, quickPages } from "./wall-look-feed.js";
 
 /** @param {string} id @param {Record<string, string | null>} tabs @returns {import("./wall-look-pen.js").LookPage} */
 function page(id, tabs, guest = false) {
@@ -193,26 +193,19 @@ test("a hub that has never heard of the new look is told apart from one that can
   assert.equal(asked.length, before + 1);
 });
 
-test("Home answering with something the screen can't read three times running puts the old look back, as a hub without the new look does, and it keeps asking until one it can read comes", async () => {
+test("Home answering with something the screen can't read never brings the old look back: it keeps asking, and what it had stays until one it can read comes", async () => {
   const { answers, feed, settle, clock, asked } = fed();
   const want = { id: null, tab: null, home: true };
   const tab = full.home.tabs[0];
   const odd = { status: 200, body: { ...full, home: { ...full.home, tabs: [{ ...tab, body: { ...tab.body, state: "busy" } }] } } };
   answers["/api/wall/look/home"] = odd;
-  for (let tries = 1; tries <= oddMost; tries++) {
+  for (let tries = 1; tries <= 8; tries++) {
     feed.follow(want);
     await settle();
-    assert.deepEqual([asked.length, feed.home(), feed.homeNone()], [tries, null, tries === oddMost], `try ${tries}`);
-    clock.move(askAgainMs);
+    assert.deepEqual([asked.length, feed.home(), feed.homeNone()], [tries, null, false], `try ${tries}`);
+    clock.move(homeEveryMs);
   }
-  feed.follow(want);
-  assert.equal(asked.length, oddMost, "then twice a minute, as for a hub from before the new look");
-  clock.move(homeEveryMs);
-  feed.follow(want);
-  await settle();
-  assert.deepEqual([asked.length, feed.homeNone()], [oddMost + 1, true]);
   answers["/api/wall/look/home"] = { status: 200, body: full };
-  clock.move(homeEveryMs);
   feed.follow(want);
   await settle();
   assert.deepEqual([feed.homeNone(), feed.home()?.home.id], [false, "home"]);
@@ -220,19 +213,19 @@ test("Home answering with something the screen can't read three times running pu
   clock.move(homeEveryMs);
   feed.follow(want);
   await settle();
-  assert.equal(feed.homeNone(), false, "one odd answer after a good one starts the count again");
+  assert.deepEqual([feed.homeNone(), feed.home()?.home.id], [false, "home"], "an odd answer after a good one takes nothing away");
 });
 
-test("a page whose answers the screen can't read three times running is given its old drawing, and comes back when one can be read", async () => {
+test("a page whose answers the screen can't read is said to have failed, never handed to its old drawing, and comes up when one can be read", async () => {
   const { answers, feed, settle, clock } = fed();
   const want = { id: "bench", tab: null, home: false };
   const good = page("bench", { bench: "Step 1" });
   answers["/api/wall/look/bench"] = { status: 200, body: { ...good, tabs: Array(60).fill(good.tabs[0]) } };
-  for (let tries = 1; tries <= oddMost; tries++) {
+  for (let tries = 1; tries <= 6; tries++) {
     feed.follow(want);
     await settle();
-    assert.deepEqual(feed.page("bench"), { page: null, failed: true, none: tries === oddMost }, `try ${tries}`);
-    clock.move(askAgainMs);
+    assert.deepEqual(feed.page("bench"), { page: null, failed: true, none: false }, `try ${tries}`);
+    clock.move(askAgainMost);
   }
   answers["/api/wall/look/bench"] = { status: 200, body: good };
   feed.follow(want);
